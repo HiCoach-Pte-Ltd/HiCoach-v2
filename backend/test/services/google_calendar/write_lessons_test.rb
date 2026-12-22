@@ -183,6 +183,55 @@ class GoogleCalendarWriteLessonsTest < ActiveSupport::TestCase
     end
   end
 
+  # HiCoach can't clear the calendar while Google is down or once its access has gone, and Google can make an
+  # event although its answer never comes.
+  test "events HiCoach no longer knows are taken away, so no lesson is there twice; the coach's own stay" do
+    google do |fake|
+      write
+      titles = fake.titles(calendar)
+      made = calendar
+      own = GoogleCalendar::Event.new(id: "own", status: "confirmed", summary: "Buy balls", location: nil, description: nil,
+                                      starts_at: t("2026-12-13 12:00"), ends_at: t("2026-12-13 13:00"))
+      fake.made[made]["own"] = own
+
+      fake.down = true
+      GoogleCalendar::Disconnect.new(daniel).call(now: now)
+      fake.down = false
+      lessons(:marcus_today).update!(status: "cancelled")
+      GoogleCalendar::Connect.new(daniel, code: "c", now: now).call
+      again = daniel.calendar_connections.sole
+      assert_equal made, again.hicoach_calendar_id
+      2.times { GoogleCalendar::WriteLessons.new(again.reload, now: now).call }
+      assert_equal (titles - [ "[HiCoach] Tennis Lesson with Marcus" ] + [ "Buy balls" ]).sort, fake.titles(made).sort
+      assert_empty notices
+    end
+  end
+
+  test "two logins sharing one Google account each keep their lessons in it" do
+    google do |fake|
+      write
+      lisa = CalendarConnection.create!(user: users(:lisa), provider: "google", google_account: connection.google_account, access_token: "a", refresh_token: "r",
+                                       token_expires_at: t("2027-12-31 00:00"), hicoach_calendar_id: calendar)
+      before = fake.titles(calendar)
+      GoogleCalendar::WriteLessons.new(lisa, now: now).call
+      both = fake.titles(calendar)
+      assert_operator both.size, :>, before.size
+      write
+      assert_equal both, fake.titles(calendar)
+      assert_empty notices
+    end
+  end
+
+  test "a person with no lessons who deletes the HiCoach calendar isn't given it again" do
+    google do |fake|
+      nobody = User.create!(email: "wei@example.sg", name: "Wei Ling", roles: %w[student])
+      empty = CalendarConnection.create!(user: nobody, provider: "google", google_account: "wei@gmail.example", access_token: "a", refresh_token: "r",
+                                         token_expires_at: t("2027-12-31 00:00"), hicoach_calendar_id: "deleted")
+      GoogleCalendar::WriteLessons.new(empty, now: now).call
+      assert_empty fake.made
+    end
+  end
+
   test "connecting the same account again uses the HiCoach calendar already there, which never blocks lesson times" do
     google do |fake|
       fake.made["hicoach-old@group.calendar.example"] = {}

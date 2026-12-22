@@ -178,11 +178,15 @@ class PushOpening {
 
   /// A row of the list of notices (slice 8, piece 12): its address opens as
   /// a tapped push's does, side switch included. A screen of the side in
-  /// use opens over the list, so Back returns to it.
-  void openAddress(String address) =>
+  /// use opens over the list, so Back returns to it, and that completes it.
+  Future<void> openAddress(String address) =>
       _open(PushNotice(kind: '', address: address), overList: true);
 
-  void _open(PushNotice notice, {bool waited = false, bool overList = false}) {
+  Future<void> _open(
+    PushNotice notice, {
+    bool waited = false,
+    bool overList = false,
+  }) async {
     final session = _ref.read(sessionControllerProvider);
     if (session is! SignedIn) {
       _waiting = notice;
@@ -204,7 +208,7 @@ class PushOpening {
       if (uri.hasAuthority || !notice.address.startsWith('/')) {
         router.go(Routes.home);
       } else {
-        _openScreen(
+        await _openScreen(
           notice.address,
           session,
           body: notice.body,
@@ -224,9 +228,9 @@ class PushOpening {
           : appScreenFor(after);
       if (under != null && session.user.sides.contains(Side.student)) {
         _openScreen(under, session, overList: overList);
-        router.push(card!);
+        await router.push(card!);
       } else if (screen != null) {
-        _openScreen(screen, session, overList: overList);
+        await _openScreen(screen, session, overList: overList);
       } else {
         // A page the app doesn't show.
         _ref.read(openInBrowserProvider)(uri);
@@ -236,12 +240,12 @@ class PushOpening {
 
   /// [body], the notice's words, goes to the daily briefing, which shows them
   /// while its list can't load.
-  void _openScreen(
+  Future<void> _openScreen(
     String screen,
     SignedIn session, {
     String? body,
     bool overList = false,
-  }) {
+  }) async {
     final router = _ref.read(routerProvider);
     final uri = Uri.parse(screen);
     // An address of no screen (an older app, say) opens Home, not the
@@ -260,7 +264,7 @@ class PushOpening {
       }
       _ref.read(sessionControllerProvider.notifier).useSide(side);
     } else if (overList) {
-      router.push(screen);
+      await router.push(screen);
       return;
     }
     router.go(screen, extra: uri.path == Routes.briefing ? body : null);

@@ -288,14 +288,16 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
   }
 
   Future<void> _search(String query) async {
+    // An answer to words since typed over is dropped, a failed one too.
+    bool stale() => !mounted || _query.text.trim() != query;
     try {
       final json = await findStudents(ref.read(apiClientProvider), query);
-      if (!mounted || _query.text.trim() != query) return;
+      if (stale()) return;
       setState(() => _students = AsyncData(StudentOption.listFromJson(json)));
     } on ApiError catch (e, s) {
-      if (mounted) setState(() => _students = AsyncError(e, s));
+      if (!stale()) setState(() => _students = AsyncError(e, s));
     } on FormatException catch (e, s) {
-      if (mounted) setState(() => _students = AsyncError(e, s));
+      if (!stale()) setState(() => _students = AsyncError(e, s));
     }
   }
 
@@ -840,6 +842,10 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     final students = chatId != null && person == null
         ? const AsyncLoading<List<StudentOption>>()
         : _students;
+    final found = chatId == null && students.hasValue ? students.value : null;
+    final listLine = found == null
+        ? null
+        : studentListLine(found: found.length, name: _query.text);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: HiCoachShape.space8,
@@ -856,14 +862,29 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         if (students.isLoading)
           const LinearProgressIndicator()
         else if (students.hasError)
-          Text(
-            "Couldn't load your students.",
-            style: HiCoachText.label.copyWith(color: c.danger),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  "Couldn't load your students.",
+                  style: HiCoachText.label.copyWith(color: c.danger),
+                ),
+              ),
+              TextButton(
+                onPressed: () {
+                  setState(() => _students = const AsyncLoading());
+                  person == null
+                      ? _search(_query.text.trim())
+                      : _loadFor(person);
+                },
+                child: const Text('Try again'),
+              ),
+            ],
           )
         else
           for (final s
               in chatId == null
-                  ? students.value!.take(8)
+                  ? students.value!.take(studentsShown)
                   : students.value!.where((s) => s.payerId == person))
             _ChoiceTile(
               title: chatId != null && s.forChild ? s.learnerName : s.name,
@@ -878,6 +899,8 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
                 _studentChanged();
               },
             ),
+        if (listLine != null)
+          Text(listLine, style: HiCoachText.caption.copyWith(color: c.grey)),
         _ChoiceTile(
           title: chatId == null ? 'New student' : 'Someone new',
           subtitle: chatId == null

@@ -59,6 +59,22 @@ Future<Map<String, dynamic>> findStudents(ApiClient api, String name) =>
     ? api.get('/api/v1/coach/students')
     : api.post('/api/v1/coach/students/search', body: {'query': name});
 
+/// How many of the coach's students a form lists before they search.
+const studentsShown = 8;
+
+/// What the list of students leaves unsaid: that nobody matches the [name]
+/// typed, or that only the first [studentsShown] of the [found] are on show.
+/// Null when the list speaks for itself. No total: the API sends 50 at most.
+String? studentListLine({required int found, required String name}) {
+  final searched = name.trim().isNotEmpty;
+  if (found == 0) return searched ? 'No student with that name.' : null;
+  if (found <= studentsShown) return null;
+  return searched
+      ? 'Showing the first $studentsShown. Type more of the name to find the '
+            'rest.'
+      : 'Showing the first $studentsShown. Search by name to find the rest.';
+}
+
 /// What `GET /api/v1/coach/lesson_links/check` says about a time.
 class LinkCheck {
   const LinkCheck({

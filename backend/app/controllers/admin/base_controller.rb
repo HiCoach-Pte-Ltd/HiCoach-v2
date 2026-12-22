@@ -108,6 +108,9 @@ module Admin
     # list_as_left("coaches") => { q: "daniel", view: "verified" }
     def list_as_left(list) = session.dig(:admin_lists, list).to_h.symbolize_keys
 
+    # ?as_left=1 opens the list as it was left without what staff typed being in the address.
+    def reopen_list = (params.merge!(list_as_left(controller_name)) if params[:as_left])
+
     # "Tue 8 Dec, 3:05 pm" in Singapore time.
     def sg_time(time)
       time&.in_time_zone("Asia/Singapore")&.strftime("%a %-d %b %Y, %-l:%M %P")

@@ -101,13 +101,16 @@ module Student
     def skipped_weeks = @skipped_weeks ||= @agenda.skipped_weeks.map { cards.skipped_week(_1) }
 
     def coaches
-      @coaches ||= @agenda.coaches.map do |coach|
-        name = coach.user.name
-        CoachCard.new(name: name, first_name: Copy.first_name(name), photo_url: coach.photo_link,
-                      booking_path: "/#{coach.slug}", chat_path: "/chat/#{coach.slug}", credit_lines: @agenda.credit_lines(coach),
-                      renewals: renewals(coach), not_renewed: not_renewed(coach), closed_line: (Copy.refusal("coach_off") unless Identity::Access.bookable?(coach)),
-                      # shortcut: three small queries a coach card; batch them if a family ever has many coaches.
-                      review: ReviewPage.link(@user, coach, now: @now))
+      @coaches ||= begin
+        found = @agenda.coaches
+        reviews = ReviewPage.links(@user, found, now: @now)
+        found.map do |coach|
+          name = coach.user.name
+          CoachCard.new(name: name, first_name: Copy.first_name(name), photo_url: coach.photo_link,
+                        booking_path: "/#{coach.slug}", chat_path: "/chat/#{coach.slug}", credit_lines: @agenda.credit_lines(coach),
+                        renewals: renewals(coach), not_renewed: not_renewed(coach), closed_line: (Copy.refusal("coach_off") unless Identity::Access.bookable?(coach)),
+                        review: reviews[coach.id])
+        end
       end
     end
 
@@ -125,20 +128,22 @@ module Student
     # One that has been renewed shows as its renewal. Packages bought before auto-renew was built start
     # off, and the student can turn them on here (Joshua, 11 Dec 2026), but not while the coach's account is shut.
     def renewals(coach)
-      PackagePurchase.paid.where(payer_id: @user.id, coach_profile_id: coach.id, renewed_at: nil)
-                     .includes(:sport, :package, :credit_batch).order(:paid_at)
-                     .select { Packages::Renew.switchable?(_1, now: @now) && (_1.auto_renew || Identity::Access.bookable?(coach)) }
-                     .group_by { Copy.package_title(_1.hours, _1.sport.name) }.flat_map do |title, purchases|
+      load_renewals
+      can_renew(coach).group_by { Copy.package_title(_1.hours, _1.sport.name) }.flat_map do |title, purchases|
         # Two of the same package are told apart by when each was bought.
         purchases.map { renewal(_1, purchases.size > 1 ? "#{title} bought #{Copy.day_time(_1.paid_at)}" : title) }
       end
     end
 
+    # Whether there are any, without working out what each would take from the card.
+    def renewals?(coach) = can_renew(coach).any?
+
     # Their packages with this coach whose renewal didn't go through in the last 4 weeks, unless the same package was
     # bought again since (Recommended: Claude's choice, 22 Dec 2026).
     def not_renewed(coach)
       not_renewed_notices.select { |_, purchase| purchase.coach_profile_id == coach.id }.map do |notice, purchase|
-        link = purchase.package.package_links.find_by_code(notice.data["link_url"].to_s.split("/").last) if notice.data["link_url"]
+        link = links_to_buy_again[link_code(notice)]
+        link = nil if link && link.package_id != purchase.package_id
         open = link && PackageLinks::Page.open?(link)
         NotRenewed.new(line: Push::Words.for(notice).body, button: (NOT_RENEWED_KINDS.fetch(notice.kind) if open), path: ("/p/#{link.display_code}" if open))
       end
@@ -146,15 +151,43 @@ module Student
 
     private
 
+    def can_renew(coach)
+      purchases = still_to_renew.fetch(coach.id, [])
+      Identity::Access.bookable?(coach) ? purchases : purchases.select(&:auto_renew)
+    end
+
+    # { coach id => the packages that can still renew }, read once for every coach: Home has a card for each.
+    def still_to_renew
+      @still_to_renew ||= PackagePurchase.paid.where(payer_id: @user.id, renewed_at: nil).includes(:package, :credit_batch).order(:paid_at)
+                                         .select { Packages::Renew.switchable?(_1, now: @now) }.group_by(&:coach_profile_id)
+    end
+
+    # What the packages' lines, and Packages::Renew for each, read besides: for all of them at once.
+    def load_renewals
+      @load_renewals ||= ActiveRecord::Associations::Preloader.new(
+        records: still_to_renew.values.flatten,
+        associations: [ :sport, :payer, :card_disputes, { coach_profile: :user, credit_batch: :credit_uses } ]
+      ).call
+    end
+
     # [the notice, the purchase that didn't renew], the oldest first.
     def not_renewed_notices
       @not_renewed_notices ||= begin
         notices = Notification.where(user_id: @user.id, kind: NOT_RENEWED_KINDS.keys, created_at: (@now - NOT_RENEWED_SHOWN)..).order(:created_at).to_a
         bought = PackagePurchase.paid.where(payer_id: @user.id, id: notices.map { _1.data["purchase_id"] }).includes(:package).index_by(&:id)
-        notices.filter_map { |notice| (purchase = bought[notice.data["purchase_id"]]) && [ notice, purchase ] }
-               .reject { |notice, purchase| PackagePurchase.paid.exists?(payer_id: @user.id, package_id: purchase.package_id, paid_at: notice.created_at..) }
+        found = notices.filter_map { |notice| (purchase = bought[notice.data["purchase_id"]]) && [ notice, purchase ] }
+        last_paid = PackagePurchase.paid.where(payer_id: @user.id, package_id: found.map { _2.package_id }.uniq).group(:package_id).maximum(:paid_at)
+        found.reject { |notice, purchase| last_paid[purchase.package_id]&.>=(notice.created_at) }
       end
     end
+
+    # { its code => the link a notice was sent with }, for all of them.
+    def links_to_buy_again
+      @links_to_buy_again ||= PackageLink.where(code: not_renewed_notices.filter_map { |notice, _| link_code(notice) })
+                                         .includes(:package, :package_purchases).index_by(&:code)
+    end
+
+    def link_code(notice) = notice.data["link_url"]&.then { PackageLink.normalize(_1.split("/").last) }
 
     # The app's cards, each with the page it opens on hicoach.app.
     def cards = @cards ||= App::Cards.new(@user, now: @now, web: true)

@@ -42,6 +42,7 @@ works, for the ones that have a recommendation.
 | P20 | Can a parent remove someone added by a parent they removed? | Yes |
 | P22 | Only people who approve payouts can switch off someone who approves payouts? | Yes |
 | P21 | Keep the names staff search for out of web addresses? | Yes |
+| P24 | Show the terms sentence on hicoach.app's sign-in box, as the app does? | Yes |
 
 **Before the move from the old app**
 
@@ -70,6 +71,8 @@ works, for the ones that have a recommendation.
 | Q5 | Count a small class in a coach's expected earnings once it can't be cancelled any more? | Yes |
 | Q6 | Email a receipt for each payment? | None: your choice |
 | Q10 | Another time for a skipped week keeps the price that the student was shown? | Yes, as built |
+| P23 | May people change their own name? | Yes |
+| D1 to D6 | Six design changes that are a matter of taste ("Design findings waiting for your pick") | Yes to all six |
 
 ## Money decisions, built and merged
 
@@ -575,6 +578,13 @@ Nothing is waiting here now.
   "P21: keep them out" or "P21: leave it".
 - **P22. Who can switch off someone who approves payouts.** Today any staff member can. Recommended: only another
   person who approves payouts. Reply "P22: only approvers" or "P22: any staff".
+- **P23. Changing your own name.** The spec doesn't say. No screen offers it: a person gives their name once, at sign-up.
+  The server would already accept a new one from anyone signed in. Recommended: yes, a "Your name" row in the student's
+  Account and the coach's Settings, up to 80 characters. A coach's booking link and names on past records stay as they
+  are. If no, Claude makes the server refuse it too. Reply "P23: yes" or "P23: no".
+- **P24. The terms on hicoach.app's sign-in box.** The app says "By continuing you agree to our terms and privacy
+  policy." under its sign-in buttons. hicoach.app's sign-in box says nothing. Recommended: the same sentence there, with
+  both words as links. It is legal text, so nothing is changed. Reply "P24: yes" or "P24: no".
 - **P5. The terms and the privacy policy.**
 - **P6. The fee in the terms and on the website.** The coach terms (`website/public/terms.html`) say "less
   HiCoach's fee", give no figure and promise no notice period before a change. The app gives coaches 14 days;
@@ -1022,7 +1032,7 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   own, and the Google button always says "Continue with Google". Google's own version showed the name and email of the
   account signed in to the browser; people now see that only after they press it.
 
-The next ones (S200 to S229) come from 23 Dec 2026, when many agents worked at once.
+The next ones (S200 to S249) come from 23 Dec 2026, when many agents worked at once.
 
 - **S200. Crash reports** (#683, #688). Built and switched off: nothing is sent until you fill in Sentry's address
   (`docs/deploy/joshua-steps.md`, section N). A report says where in the code it broke. It never holds the error's own
@@ -1072,11 +1082,57 @@ The next ones (S200 to S229) come from 23 Dec 2026, when many agents worked at o
   ring round what is picked is the lighter green, which is easier to see.
 - **S226. Late cancellations that credit paid for** (#755). The job that charges cards no longer looks at them every 5
   minutes. If the credit goes back, the card is charged as before. No amount changes.
+- **S227. Sign in with Apple on hicoach.app** (#700). Pressed too early, the button says "Apple's sign-in is still loading.
+  Try again in a moment." If Apple's part can't load, the button isn't shown.
+- **S228. Screen readers on hicoach.app** (#700). A pop-up takes the keyboard when it opens, and each new chat message is
+  read out once.
+- **S229. Text size on hicoach.app** (#794). The student pages follow the text size set in the browser. The four tabs' names
+  grow only as far as all four fit. With large text on a phone, the booking bar sits at the end of the form.
+- **S230. More group classes on a booking page** (#797). The button has an arrow, and says "Show fewer classes" when open.
+- **S231. Large text in the coach app** (#791). What sat beside a word goes under it, and a long word is drawn a little
+  smaller, so no word or amount breaks in the middle.
+- **S232. The time on lesson and class cards** (#791) is in a block of the same width at every hour. A grey block has a
+  thin edge, so it can be seen on the grey page.
+- **S233. The withdraw deadline** (#795) reads the same on Home and in Wallet: "Withdraw by Sat 19 Dec, 11:59 pm to be paid
+  on Sun 20 Dec." On the day itself Home still says "11:59 pm tonight".
+- **S234. A lesson's time in the coach app** (#795) is written "9:00 to 10:00 am". Weekly hours keep their dash.
+- **S235. Charts in the coach app** (#795). Pale colours have a green edge, and the bars of "Your booking page" are one
+  colour.
+- **S236. Small marks** (#795). The bar for the open tab is under the tab's name, in the student app too. "Every Sat" is
+  grey, because green words look like a link. What accepting or declining will do is in larger text.
+- **S237. Close your account: each thing to finish opens its page** (#806), in the app and, for students, on hicoach.app.
+  Credit opens Home for a student and Students for a coach. A wait, such as a payment still on its way, is plain text.
+- **S238. The terms and the privacy policy open from the app's sign-in screen** (#806). The sentence is unchanged. If a page
+  can't open, the app says "Couldn't open the page. You can read it at hicoach.app/terms."
+- **S239. Picking a student for a lesson or a package** (#803). Eight are listed. With more, it says "Showing the first 8.
+  Search by name to find the rest.", and when nobody matches, "No student with that name."
+- **S240. A note that isn't saved** (#803). Leaving a student's page asks "Leave without saving?", with "Keep writing" and
+  "Leave". If a save fails after the coach has left, they are told whose note it was and why.
+- **S241. Leaving before a package link is made** (#804). The coach is told "Your package link is ready. Open it under Links
+  sent, in Packages, to share it.", or why it couldn't be made.
+- **S242. Answering a request** (#804). The button tapped says "Sending…" until the answer has gone.
 
 ## Design findings waiting for your pick
 
-- The student pages' other 17 findings.
-- The coach screens' 25 findings, less the 3 already fixed (`docs/reviews/2026-12-16-coach-screens-design-audit.md`).
+Six are left from the student pages (9 Dec) and the coach screens (16 Dec); the rest are fixed or gone. Claude recommends
+all six. Reply "D1 to D6 yes", or only the numbers you want.
+
+- **D1. The coach app on a computer.** Students and the wallet's Balance sit in a narrow column on the left. Centre them,
+  as lessons and settings are.
+- **D2. New booking requests** have a black "Requested" chip. Make them amber, as a request to move a lesson is, because
+  both need an answer.
+- **D3. Students and Messages on a phone** have no dark band at the top. Give them one, as the other three tabs have.
+- **D4. The coach's tags** read "Balls Provided". Write "Balls provided", as everything else is written. Students see them
+  too.
+- **D5. The leaderboard** tints the first two places green. Keep it on first place only.
+- **D6. The bottom of hicoach.app's student pages** says "Coach more. Chase less.", which speaks to coaches. Show only
+  "HiCoach".
+
+Left as it is unless you say otherwise: on a laptop, hicoach.app's detail pages stay one narrow column, which is easy to
+read.
+
+Still open from earlier:
+
 - The student app's findings 3 to 6 (`docs/reviews/2026-12-20-student-app-design-audit.md`).
 - Whether hicoach.app's home page swaps its mockup screens for photos of the built app.
 - The admin panel's "Fee" page, five matters of taste. The first four are how every admin page is built, not

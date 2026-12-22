@@ -243,27 +243,31 @@ class _Banner extends ConsumerWidget {
         radius: radius,
         builder: (context, _) => ClipRRect(
           borderRadius: radius,
-          child: Image.network(
-            banner.imageUrl,
-            width: double.infinity,
-            fit: BoxFit.fitWidth,
-            webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
-            errorBuilder: (context, _, _) {
-              final c = context.colors;
-              return Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(HiCoachShape.space16),
-                decoration: BoxDecoration(
-                  color: c.paper2,
-                  border: Border.all(color: c.line),
-                  borderRadius: radius,
-                ),
-                child: Text(
-                  banner.altText,
-                  style: HiCoachText.bodyText.copyWith(color: c.ink),
-                ),
-              );
-            },
+          // A picture from another site takes a press of Tab of its own in a
+          // browser, which shows nothing (as in HcAvatar).
+          child: ExcludeFocus(
+            child: Image.network(
+              banner.imageUrl,
+              width: double.infinity,
+              fit: BoxFit.fitWidth,
+              webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
+              errorBuilder: (context, _, _) {
+                final c = context.colors;
+                return Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(HiCoachShape.space16),
+                  decoration: BoxDecoration(
+                    color: c.paper2,
+                    border: Border.all(color: c.line),
+                    borderRadius: radius,
+                  ),
+                  child: Text(
+                    banner.altText,
+                    style: HiCoachText.bodyText.copyWith(color: c.ink),
+                  ),
+                );
+              },
+            ),
           ),
         ),
       ),

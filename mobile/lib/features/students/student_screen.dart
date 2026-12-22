@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -9,6 +12,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
+import '../../core/auth/session_controller.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/lesson_card.dart';
@@ -85,9 +89,7 @@ class StudentScreen extends ConsumerWidget {
                     alignment: Alignment.centerLeft,
                     child: IconButton(
                       tooltip: 'Back',
-                      onPressed: () => context.canPop()
-                          ? context.pop()
-                          : context.go(Routes.students),
+                      onPressed: () => _back(context),
                       icon: Icon(Symbols.chevron_left_rounded, color: c.ink),
                     ),
                   ),
@@ -175,6 +177,56 @@ void _say(BuildContext context, String message) => ScaffoldMessenger.of(context)
   ..hideCurrentSnackBar()
   ..showSnackBar(SnackBar(content: Text(message)));
 
+void _back(BuildContext context) =>
+    context.canPop() ? context.pop() : context.go(Routes.students);
+
+/// Whether the student's page may close, however the coach leaves it (Back,
+/// the menu on a computer, a notice): with a note typed and not saved, they
+/// are asked first. Signed out, or on the login's student side, the page can't
+/// stay. Answers at once when there is nothing to ask: a move that waits a turn
+/// is lost to a `push` right after it.
+FutureOr<bool> mayLeaveStudent(BuildContext context, String learnerId) {
+  // In the middle of a build nobody is leaving: the window changed size, or
+  // the computer layout went from a tab to a page, and AppFrame's new router
+  // sets the same screens again. The context can't be used then either.
+  if (SchedulerBinding.instance.schedulerPhase ==
+      SchedulerPhase.persistentCallbacks) {
+    return true;
+  }
+  final container = ProviderScope.containerOf(context);
+  final session = container.read(sessionControllerProvider);
+  if (session is! SignedIn ||
+      session.side != Side.coach ||
+      !container.read(studentPageProvider(learnerId).notifier).noteUnsaved) {
+    return true;
+  }
+  // The menu on a computer can be tapped beside the question: the last place
+  // tapped is asked about, in place of the one before.
+  const question = 'leave-note';
+  Navigator.of(
+    context,
+    rootNavigator: true,
+  ).popUntil((route) => route.settings.name != question);
+  return showDialog<bool>(
+    context: context,
+    routeSettings: const RouteSettings(name: question),
+    builder: (context) => AlertDialog(
+      title: const Text('Leave without saving?'),
+      content: const Text("What you typed in your note isn't saved yet."),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(false),
+          child: const Text('Keep writing'),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(true),
+          child: const Text('Leave'),
+        ),
+      ],
+    ),
+  ).then((leave) => leave ?? false);
+}
+
 /// The coach's one note about the student. Save is on only once the text
 /// differs from what is saved; a failed save keeps the text and says why.
 class _NoteBox extends ConsumerStatefulWidget {
@@ -199,7 +251,9 @@ class _NoteBoxState extends ConsumerState<_NoteBox>
   bool get wantKeepAlive => true;
 
   late final _text = TextEditingController(text: widget.note?.text ?? '');
-  bool _saving = false;
+
+  /// The words on their way to the server, or null when none are.
+  String? _saving;
 
   String get _saved => widget.note?.text ?? '';
   bool get _changed => _text.text.trim() != _saved;
@@ -222,60 +276,89 @@ class _NoteBoxState extends ConsumerState<_NoteBox>
   }
 
   Future<void> _save() async {
-    setState(() => _saving = true);
+    final text = _text.text.trim();
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _saving = text);
     try {
       await ref
           .read(studentPageProvider(widget.learnerId).notifier)
-          .saveNote(_text.text.trim());
-      if (mounted) _text.text = _text.text.trim();
+          .saveNote(text);
+      // Anything typed since Save stays, to be saved next.
+      if (mounted && _text.text.trim() == text) _text.text = text;
     } on ApiError catch (e) {
-      if (mounted) _say(context, e.message);
+      if (e.status != 401) _notSaved(messenger, e.message);
     } on FormatException {
-      if (mounted) {
-        _say(context, 'The server sent something the app does not understand.');
-      }
+      _notSaved(
+        messenger,
+        'The server sent something the app does not understand.',
+      );
     } finally {
-      if (mounted) setState(() => _saving = false);
+      if (mounted) setState(() => _saving = null);
     }
   }
+
+  /// Says why the note wasn't saved, and which note once the coach has left
+  /// the page.
+  void _notSaved(ScaffoldMessengerState messenger, String why) => messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: Text(
+          mounted ? why : "Your note about ${widget.name} wasn't saved. $why",
+        ),
+      ),
+    );
 
   @override
   Widget build(BuildContext context) {
     super.build(context);
     final c = context.colors;
     final note = widget.note;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        TextField(
-          controller: _text,
-          onChanged: (_) => setState(() {}),
-          minLines: 4,
-          maxLines: 10,
-          maxLength: 2000,
-          textCapitalization: TextCapitalization.sentences,
-          decoration: InputDecoration(
-            hintText: 'Add a note about ${widget.name}. Only you see it.',
-            counterText: '',
+    final unsaved = _changed && _text.text.trim() != _saving;
+    ref.read(studentPageProvider(widget.learnerId).notifier).noteUnsaved =
+        unsaved;
+    // The question itself is asked by the route (mayLeaveStudent). This stops
+    // the iPhone's edge swipe, which would slide the page away before asking.
+    return PopScope(
+      canPop: !unsaved,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _back(context);
+      },
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TextField(
+            controller: _text,
+            onChanged: (_) => setState(() {}),
+            minLines: 4,
+            maxLines: 10,
+            maxLength: 2000,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: InputDecoration(
+              hintText: 'Add a note about ${widget.name}. Only you see it.',
+              counterText: '',
+            ),
           ),
-        ),
-        const SizedBox(height: HiCoachShape.space8),
-        Row(
-          children: [
-            Expanded(
-              child: Text(
-                note == null ? '' : 'Saved ${note.savedOn} · only you see this',
-                style: HiCoachText.caption.copyWith(color: c.grey),
+          const SizedBox(height: HiCoachShape.space8),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  note == null
+                      ? ''
+                      : 'Saved ${note.savedOn} · only you see this',
+                  style: HiCoachText.caption.copyWith(color: c.grey),
+                ),
               ),
-            ),
-            const SizedBox(width: HiCoachShape.space8),
-            FilledButton(
-              onPressed: _changed && !_saving ? _save : null,
-              child: const Text('Save'),
-            ),
-          ],
-        ),
-      ],
+              const SizedBox(width: HiCoachShape.space8),
+              FilledButton(
+                onPressed: _changed && _saving == null ? _save : null,
+                child: const Text('Save'),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

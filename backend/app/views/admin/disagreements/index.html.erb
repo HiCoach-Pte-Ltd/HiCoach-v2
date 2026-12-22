@@ -103,9 +103,9 @@
         <% lesson = disagreement.lesson %>
         <tr>
           <td><%= link_to sg_time(lesson.starts_at), admin_lesson_path(lesson) %></td>
-          <td><%= lesson.learner.name %></td>
-          <td><%= lesson.coach_profile.user.name %></td>
-          <td><%= disagreement.opened_by.name %>: <span class="admin-text"><%= disagreement.reason %></span></td>
+          <td><% if lesson.learner.user %><%= person_link lesson.learner.user %><% else %><%= lesson.learner.name %><br><span class="admin-muted">Paid by <%= person_link lesson.payer %></span><% end %></td>
+          <td><%= person_link lesson.coach_profile.user %></td>
+          <td><%= person_link disagreement.opened_by %>: <span class="admin-text"><%= disagreement.reason %></span></td>
           <td><%= decided_words(disagreement) %>: <span class="admin-text"><%= disagreement.decision %></span></td>
           <td><%= sg_time(disagreement.decided_at) %>, <%= disagreement.decided_by.name %></td>
         </tr>

@@ -720,7 +720,7 @@ void main() {
       expect(find.text('Remove Tom Lee as a parent?'), findsOneWidget);
       expect(
         find.textContaining(
-          "Tom Lee can no longer book for Chloe or see Chloe's lessons.",
+          "Tom Lee can no longer book for Chloe or see the lessons others book for Chloe.",
         ),
         findsOneWidget,
       );

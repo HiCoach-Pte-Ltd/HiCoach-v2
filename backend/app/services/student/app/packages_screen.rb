@@ -15,7 +15,9 @@ module Student
       end
 
       def call
-        coaches = Student::Home.new(@user, now: @now).coaches.filter_map { coach(_1) }
+        agenda = Agenda.new(@user, now: @now)
+        home = Student::Home.new(@user, now: @now)
+        coaches = agenda.coaches.filter_map { coach(_1, agenda.credit_lines(_1), home.renewals(_1)) }
         { title: TITLE, coaches: coaches, none_line: (NONE_LINE if coaches.empty?) }
       end
 
@@ -24,11 +26,12 @@ module Student
 
       private
 
-      def coach(card)
-        return if card.credit_lines.empty? && card.renewals.empty?
+      def coach(coach, credit_lines, renewals)
+        return if credit_lines.empty? && renewals.empty?
 
-        { name: card.name, first_name: card.first_name, photo_url: card.photo_url,
-          credit_lines: card.credit_lines, packages: card.renewals.map { package(_1) } }
+        name = coach.user.name
+        { name: name, first_name: Copy.first_name(name), photo_url: coach.photo_link,
+          credit_lines: credit_lines, packages: renewals.map { package(_1) } }
       end
 
       # api_path: POST it to turn auto-renew off or on; nil while a card is needed first, which web_url adds.
