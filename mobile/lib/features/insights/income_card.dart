@@ -7,6 +7,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
+import '../../core/widgets/focus_ring.dart';
 import '../../core/widgets/label_and_value.dart';
 import '../../core/sharing/sharing.dart';
 import 'earnings_screen.dart';
@@ -267,47 +268,50 @@ class _YearPicker extends StatelessWidget {
       style: HiCoachText.labelStrong.copyWith(color: c.ink),
     );
     if (years.length < 2) return name;
-    return PopupMenuButton<String>(
-      key: const ValueKey('income-year'),
-      tooltip: 'Choose a year',
-      position: PopupMenuPosition.under,
-      color: c.paper,
-      surfaceTintColor: c.paper,
-      shape: RoundedRectangleBorder(
-        side: BorderSide(color: c.line),
-        borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
-      ),
-      onSelected: onPick,
-      itemBuilder: (_) => [
-        for (final y in years)
-          PopupMenuItem(
-            value: y,
-            child: Semantics(
-              selected: y == year,
-              child: Text(y, style: HiCoachText.label.copyWith(color: c.ink)),
-            ),
-          ),
-      ],
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 44),
-        padding: const EdgeInsets.symmetric(horizontal: HiCoachShape.space12),
-        decoration: BoxDecoration(
-          border: Border.all(color: c.line),
+    return HcFocusRing(
+      radius: BorderRadius.circular(HiCoachShape.radiusMd),
+      child: PopupMenuButton<String>(
+        key: const ValueKey('income-year'),
+        tooltip: 'Choose a year',
+        position: PopupMenuPosition.under,
+        color: c.paper,
+        surfaceTintColor: c.paper,
+        shape: RoundedRectangleBorder(
+          side: BorderSide(color: c.line),
           borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          spacing: HiCoachShape.space4,
-          children: [
-            name,
-            ExcludeSemantics(
-              child: Icon(
-                Symbols.keyboard_arrow_down_rounded,
-                size: 18,
-                color: c.ink,
+        onSelected: onPick,
+        itemBuilder: (_) => [
+          for (final y in years)
+            PopupMenuItem(
+              value: y,
+              child: Semantics(
+                selected: y == year,
+                child: Text(y, style: HiCoachText.label.copyWith(color: c.ink)),
               ),
             ),
-          ],
+        ],
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 44),
+          padding: const EdgeInsets.symmetric(horizontal: HiCoachShape.space12),
+          decoration: BoxDecoration(
+            border: Border.all(color: c.line),
+            borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: HiCoachShape.space4,
+            children: [
+              name,
+              ExcludeSemantics(
+                child: Icon(
+                  Symbols.keyboard_arrow_down_rounded,
+                  size: 18,
+                  color: c.ink,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

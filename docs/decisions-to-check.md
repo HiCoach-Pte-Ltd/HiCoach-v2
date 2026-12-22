@@ -479,6 +479,11 @@ Nothing is waiting here now.
   money on a card from abroad, which HiCoach doesn't accept. Airwallex won't cancel a payment it has taken, so
   neither the student paying again nor staff marking the lesson paid works, and only the server's log says so.
   Nothing is charged twice. Recommended: send that money back too, and let the student pay with another card.
+- **M200. Which month a lesson that ends at midnight counts in.** Daniel teaches from 11:00 pm to midnight on 31 December.
+  The card is charged just after midnight, so today the money counts in January. The spec says two things: the day it
+  was earned, and the month the lesson was taught. Recommended: the month of the lesson, for money taken at a lesson's
+  end. A cancellation charge, a refund and a disputed payment keep the day they happen. Only the monthly figures and
+  the yearly statement would change, never what is paid. Reply "M200: month of the lesson" or "M200: month it was earned".
 
 ## Privacy and legal: yours alone, nothing decided for you
 
@@ -496,7 +501,17 @@ Nothing is waiting here now.
 - **P3. The retention policy** had three rows changed after your 21 and 22 Dec answers, in pull request 532, which
   you merge. The "Close your account" screen gets one new sentence, Claude's words: "Reports and blocks in your chats are deleted 2
   years after your account closes."
-- **P4. Crash reports and Firebase Analytics** need your accounts and a line in the privacy policy.
+- **P4. Crash reports and Firebase Analytics.** Crash reports are built and switched off (S200). Before they go on, the
+  privacy policy needs a sentence about them, in your words; Claude can draft it for you. Recommended: keep them in
+  Sentry's EU storage, on the free plan. Firebase Analytics isn't built. Recommended: leave it until after launch.
+- **P20. A parent added by a parent who was removed.** Lisa adds Tom, and Tom adds Mei. Lisa then removes Tom. Mei stays,
+  and Lisa has no button to remove Mei. Nothing is changed. Recommended: yes, Lisa can remove Mei too. Nobody is removed
+  without Lisa pressing it. Reply "P20: yes" or "P20: no".
+- **P21. Names in the admin panel's web addresses.** When staff search, the name, email or phone number they type is in
+  the page's address, so it stays in the browser's history and the server's log. Recommended: keep them out. Reply
+  "P21: keep them out" or "P21: leave it".
+- **P22. Who can switch off someone who approves payouts.** Today any staff member can. Recommended: only another
+  person who approves payouts. Reply "P22: only approvers" or "P22: any staff".
 - **P5. The terms and the privacy policy.**
 - **P6. The fee in the terms and on the website.** The coach terms (`website/public/terms.html`) say "less
   HiCoach's fee", give no figure and promise no notice period before a change. The app gives coaches 14 days;
@@ -870,6 +885,57 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   choices made for you: Google and Apple are a pair of the same size and shape, email sits under "or" with no box of its
   own, and the Google button always says "Continue with Google". Google's own version showed the name and email of the
   account signed in to the browser; people now see that only after they press it.
+
+The next ones (S200 to S229) come from 23 Dec 2026, when many agents worked at once.
+
+- **S200. Crash reports** (#683, #688). Built and switched off: nothing is sent until you fill in Sentry's address
+  (`docs/deploy/joshua-steps.md`, section N). A report says where in the code it broke. It never holds the error's own
+  words or who the person is, and the app sends at most 20 in one run.
+- **S201. What the server's log leaves out** (#689): names, birth years, phone numbers, places, messages, notes, reviews
+  and reasons. It keeps the ids, so a problem can still be traced.
+- **S202. Too many tries at signing in** (#686). 10 tries in 15 minutes for one email from one connection, and 100 an hour
+  from one connection. A coach can send 30 messages and 30 uploads a minute.
+- **S203. A new password closes that person's chats on their other phones** (#736).
+- **S204. Connecting Google Calendar** (#733). Only the person who pressed Connect can finish it. In a browser they come
+  back to the app's own screen. An older build of the app is told to update.
+- **S205. What a coach or student types to search** (#706) no longer goes in the web address, where logs keep it. Older
+  builds of the app still work.
+- **S206. A parent who is removed** (#677) still sees a child they paid for but can't book, move or cancel for them. A
+  parent link they made and nobody used stops working.
+- **S207. "Your children" in the app** (#731). When the server refuses something about a child, the screen is read again,
+  so a child the other parent removed goes.
+- **S208. Signing out** (#734). "How will you use HiCoach?" has a "Sign out". Every "Sign out" says "Signing out…" and
+  takes no second tap.
+- **S209. A sign-in page left open too long** (#711) loads again and says why. Someone whose Google email already has a
+  password types it once. Spaces in an emailed code don't count.
+- **S210. A parent's invitation that can't be used** (#712) says what went wrong and what to do.
+- **S211. Changing your WhatsApp number on hicoach.app** (#710) has a page of its own.
+- **S212. Text size on hicoach.app** (#700). A sentence of its own is 14px. Only short help is 12px.
+- **S213. Dates on a student's lesson card in the app** (#761). A date or a time is never split over two lines.
+- **S214. Admin: pressing a button twice** (#675) does the thing once. The first person's name and reason stay. The last
+  person who approves payouts can't be taken off.
+- **S215. Admin: finding things** (#684, #751). Search by WhatsApp number and by day. Names open the person's page. A list
+  that is cut off says so. The search is kept across tabs and the way back, and a coach's page links to their chats.
+- **S216. Admin: a form that is refused** (#720) keeps what was typed. Making credit last longer and sending a refund
+  again ask first.
+- **S217. Admin: reasons in words** (#751). "Airwallex says: …" comes before Airwallex's own words. In the evidence for a
+  bank, a class reads "Class not cancelled", "Class cancelled" or "Another booking took the class's time". It never says
+  the class was held, because HiCoach has no record of who came.
+- **S218. Admin on a phone** (#744). The links open from "Menu", with the number of things waiting.
+- **S219. The wallet** (#727) has one sentence for each thing a payout can be waiting for. It says the wallet is empty
+  only when nothing is on its way either.
+- **S220. A new coach** (#728) is told what is missing before students can book, their hours first.
+- **S221. Coach settings** (#730) say "weekly lessons", not "recurring classes", and show where trips start. An address
+  HiCoach keeps for itself is refused with "HiCoach uses that address itself. Try another."
+- **S222. Leaving New lesson before the link is ready** (#752). The coach is told where they are now: "Your lesson link is
+  ready. Open the lesson on Schedule to share it."
+- **S223. Cancelling all future lessons** (#754). It says the weekly lesson stops and the coach can give the time to
+  someone else. The buttons are "Cancel weekly lesson" and "Keep the weekly lesson".
+- **S224. The number of requests** (#753) on Home and Schedule always matches the list.
+- **S225. The coach app with a keyboard** (#759). Tab goes through the screen and then the side menu. On dark parts the
+  ring round what is picked is the lighter green, which is easier to see.
+- **S226. Late cancellations that credit paid for** (#755). The job that charges cards no longer looks at them every 5
+  minutes. If the credit goes back, the card is charged as before. No amount changes.
 
 ## Design findings waiting for your pick
 

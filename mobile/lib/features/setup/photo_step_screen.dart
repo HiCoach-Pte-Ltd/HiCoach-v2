@@ -319,12 +319,15 @@ class _PhotoPreview extends StatelessWidget {
                 fit: StackFit.expand,
                 children: [
                   placeholder,
-                  Image.network(
-                    url!,
-                    fit: BoxFit.cover,
-                    semanticLabel: 'Your photo',
-                    webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
-                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                  // As in HcAvatar: a plain picture takes a press of Tab.
+                  ExcludeFocus(
+                    child: Image.network(
+                      url!,
+                      fit: BoxFit.cover,
+                      semanticLabel: 'Your photo',
+                      webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
+                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                    ),
                   ),
                 ],
               ),

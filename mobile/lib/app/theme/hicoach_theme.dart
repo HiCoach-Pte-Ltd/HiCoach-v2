@@ -43,6 +43,20 @@ abstract final class HiCoachShape {
   );
 }
 
+/// A button's edge: the 2px Emerald 700 ring while Tab is on it
+/// (docs/brand.md, "States"; Emerald 400 on Ink), else [rest]. A button with an
+/// edge of its own sets it with this, through `copyWith`: the `side` of
+/// `styleFrom` would take the ring away.
+WidgetStateProperty<BorderSide?> hcButtonSide(
+  HiCoachColors c, {
+  BorderSide? rest,
+  bool onDark = false,
+}) => WidgetStateProperty.resolveWith(
+  (states) => states.contains(WidgetState.focused)
+      ? BorderSide(color: onDark ? c.emerald400 : c.emerald700, width: 2)
+      : rest,
+);
+
 /// The app's light theme, built only from brand tokens.
 /// Primary buttons: Ink text on Emerald 500 (decided 2 Dec 2026).
 ThemeData buildHiCoachTheme() {
@@ -128,11 +142,7 @@ ThemeData buildHiCoachTheme() {
         }),
         overlayColor: const WidgetStatePropertyAll(Colors.transparent),
         // The overlay is off, so keyboard focus needs a ring of its own.
-        side: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.focused)
-              ? BorderSide(color: c.emerald700, width: 2)
-              : null,
-        ),
+        side: hcButtonSide(c),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -152,11 +162,7 @@ ThemeData buildHiCoachTheme() {
           if (states.contains(WidgetState.disabled)) return c.grey;
           return c.ink;
         }),
-        side: WidgetStateProperty.resolveWith(
-          (states) => states.contains(WidgetState.focused)
-              ? BorderSide(color: c.emerald700, width: 2)
-              : BorderSide(color: c.line),
-        ),
+        side: hcButtonSide(c, rest: BorderSide(color: c.line)),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
@@ -167,7 +173,10 @@ ThemeData buildHiCoachTheme() {
         // Seen under the pointer, while pressed and on focus: the other buttons'
         // corners, not Flutter's pill.
         shape: RoundedRectangleBorder(borderRadius: radiusMd),
-      ),
+      ).copyWith(side: hcButtonSide(c)),
+    ),
+    iconButtonTheme: IconButtonThemeData(
+      style: ButtonStyle(side: hcButtonSide(c)),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,

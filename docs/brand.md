@@ -292,6 +292,8 @@ above; gradients, glows and stock photos stay out.
 | Coach card | White, 1px Line, radius 18–22px; photo, name, sport · years, ★ rating, "From $X" (price in Sora; rating and price on one row) |
 
 States for every interactive component: default, pressed (Emerald 600), disabled (Paper2 fill, Grey text), loading, focus ring (2px Emerald 700, web only).
+On Ink the ring is Emerald 400: 9.84:1, where Emerald 700 is 3.64:1. In a browser Tab goes through the screen and then the side menu,
+and what it reaches is scrolled into view (Recommended: Claude's choice, 23 Dec 2026).
 
 ## Accessibility
 

@@ -212,8 +212,8 @@ Smaller, found while building:
   showed the card and used the credit only at their end. Found 12 Dec.
 - Fixed 22 Dec: someone who pressed a pay or card button too many times in a minute read "Cards can't be added
   right now", also on a page for paying a lesson. It now says "That's a lot at once. Wait a minute, then try again."
-- A late cancellation that credit paid in full stays in the list the charging job looks at every
-  5 minutes, and each run finds nothing to take for it. Found 12 Dec.
+- Fixed 23 Dec (#755): a late cancellation that credit paid in full stayed in the list the charging job looks at every
+  5 minutes, and each run found nothing to take for it. Found 12 Dec.
 - Fixed 22 Dec: a lesson that was taught, whose hold Airwallex dropped and said so (a lesson waiting more than
   about 7 days on a no-show report, or on an account that was switched off), and whose payer had no card left by
   then, was marked completed without being recorded as unpaid. The coach was not paid and nobody was told. It is
@@ -572,8 +572,10 @@ Smaller, found while building:
   Built 12 Dec 2026: the import replaces every email address and phone number on the rehearsal site
   (`docs/deploy/rehearsal.md`, "The import replaces every contact"). Before the first import on the real
   copy, Joshua runs `bash rehearsal.sh site` once so the site has that setting.
-- **The app itself:** crash reports (Sentry) and Firebase Analytics. Until crash reports are set up, a problem
-  the server catches and carries on from is written to its log as a line that starts "Error report:" (built
+- **The app itself:** crash reports (Sentry) are built and switched off, for the server and the app (23 Dec 2026, #683 and
+  #688). They wait on a sentence in the privacy policy and on `docs/deploy/joshua-steps.md`, section N; then
+  `SENTRY_DSN` is added to `.github/workflows/staging.yml` (`codemagic.yaml` has it). Firebase Analytics isn't built. Until
+  crash reports are on, a problem the server catches and carries on from is written to its log as a line that starts "Error report:" (built
   22 Dec 2026; before that these reports reached nobody; `docs/deploy/joshua-steps.md`, section L). The "Update required" screen is built,
   22 Dec 2026 (tests only; not run on a phone). Staff set the oldest version allowed on the admin panel's
   "App versions" page (22 Dec 2026; tried on the build machine in a browser at 1280 and 390 wide), so no
@@ -603,6 +605,14 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
 
 ### Questions for Joshua
 
+- From the many agents of 23 Dec 2026. Nothing is changed until you answer; each is told in full in
+  `docs/decisions-to-check.md` under its number.
+  1. M200 (money): which month a lesson that ends at midnight on the last day counts in. Recommended: the month of the
+     lesson.
+  2. P4 (privacy): a sentence about crash reports in the privacy policy, before they are switched on.
+  3. P20: may Lisa remove a parent that Tom added, once she has removed Tom? Recommended: yes.
+  4. P21: should the admin panel's searches stay out of the web address? Recommended: yes.
+  5. P22: should only someone who approves payouts be able to switch off another? Recommended: yes.
 - The booking and payment sweep (22 Dec 2026). Each is built on the cautious side or left as it was.
   1. A late cancellation whose card says no. Lisa cancels a S$80 lesson 3 hours before it, nothing was held, and her
      card is declined. Reply "owed" (built: she pays before booking again) or "drop it" at the end of the day, your 7
@@ -1921,10 +1931,13 @@ Chosen while building, where the spec and the findings did not settle it. Each s
 - A code sent to one of Apple's private addresses relies on Apple passing HiCoach's email on. Apple only
   does that for a sending address registered with it (Apple Developer, "Sign in with Apple for Email
   Communication"). Check that hicoach.app's sending address is registered before the cutover, and try one.
-- Forgotten password's limits for one connection count by the address Rails takes to be the person's
+- The limits on password tries and on forgotten passwords for one connection count by the address Rails takes to be the person's
   (`request.remote_ip`). That has to be the real person's address behind Google's front end on Cloud Run.
   Check it on the test site before launch, and again if a load balancer or a Firebase Hosting rewrite is
   ever put in front.
+- Google Calendar's new last step (#733) has only met a stand-in for Google. The server and the app have to be released
+  together for it: an older app is told to update. Connect a calendar once on the test site after the release.
+- Searches sent in the body (#706) need the server released before the app.
 - In Airwallex's test system, saving a card and holding it for a lesson have worked (pull request #186). Still to
   try: the charge at a lesson's end, buying a package, a refund and its fee, a payout, and Airwallex's
   messages to HiCoach.

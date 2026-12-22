@@ -43,13 +43,22 @@ typedef AppleCredentialFetcher =
       WebAuthenticationOptions? webAuthenticationOptions,
     });
 
-/// What Apple hands back: the token the API verifies, and the person's name
-/// (Apple only sends it the first time).
+/// What Apple hands back: the token the API verifies, the person's name (Apple
+/// only sends it the first time), and the one-time code the API can trade for
+/// what ends the sign-in at Apple when the account closes, with the return
+/// address it was asked for with (none on an iPhone).
 class AppleSignInResult {
-  const AppleSignInResult({required this.identityToken, this.name});
+  const AppleSignInResult({
+    required this.identityToken,
+    this.name,
+    this.authorizationCode,
+    this.redirectUri,
+  });
 
   final String identityToken;
   final String? name;
+  final String? authorizationCode;
+  final String? redirectUri;
 }
 
 /// Google and Apple sign-in behind one small interface, so tests use fakes.
@@ -115,17 +124,18 @@ class PluginSocialSignIn implements SocialSignIn {
 
   @override
   Future<AppleSignInResult?> apple() async {
+    final web = appleWebOptionsFor(
+      platform: _target,
+      serviceId: serviceId,
+      redirectUri: redirectUri,
+    );
     try {
       final credential = await _appleCredential(
         scopes: [
           AppleIDAuthorizationScopes.email,
           AppleIDAuthorizationScopes.fullName,
         ],
-        webAuthenticationOptions: appleWebOptionsFor(
-          platform: _target,
-          serviceId: serviceId,
-          redirectUri: redirectUri,
-        ),
+        webAuthenticationOptions: web,
       );
       final token = credential.identityToken;
       if (token == null) return null;
@@ -136,6 +146,8 @@ class PluginSocialSignIn implements SocialSignIn {
       return AppleSignInResult(
         identityToken: token,
         name: name.isEmpty ? null : name,
+        authorizationCode: credential.authorizationCode,
+        redirectUri: web?.redirectUri.toString(),
       );
     } on SignInWithAppleAuthorizationException catch (e) {
       if (e.code == AuthorizationErrorCode.canceled) return null;
