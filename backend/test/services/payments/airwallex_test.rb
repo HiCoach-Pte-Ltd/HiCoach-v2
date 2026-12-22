@@ -88,7 +88,20 @@ class PaymentsAirwallexTest < ActiveSupport::TestCase
     assert_equal [ "VERIFIED", "cus_1", "merchant", "mtd_1", "visa", "4242", 12, 2030 ],
                  [ consent.status, consent.customer_id, consent.next_triggered_by, consent.payment_method_id, consent.brand,
                    consent.last4, consent.expiry_month, consent.expiry_year ]
-    assert_equal "SG", consent.issuer_country
+    assert_equal [ "SG", nil ], [ consent.issuer_country, consent.wallet ]
+  end
+
+  test "a card behind Apple Pay is read as a card is, its country too" do
+    card = { brand: "mastercard", last4: "5454", expiry_month: "11", expiry_year: "2029", issuer_country_code: "SG" }
+    apple_pay = { id: "mtd_1", type: "applepay", applepay: { payment_data_type: "encrypted_payment_token", tokenized_card: card } }
+    @replies.push(signed_in,
+                  reply(200, id: "cst_1", status: "VERIFIED", customer_id: "cus_1", next_triggered_by: "merchant", payment_method: apple_pay),
+                  reply(200, id: "int_1", status: "REQUIRES_CAPTURE", customer_id: "cus_1", amount: 80,
+                             latest_payment_attempt: { payment_method: apple_pay }))
+    consent = @gateway.consent("cst_1")
+    assert_equal [ "apple_pay", "mastercard", "5454", 11, 2029, "SG" ],
+                 [ consent.wallet, consent.brand, consent.last4, consent.expiry_month, consent.expiry_year, consent.issuer_country ]
+    assert_equal "SG", @gateway.intent("int_1").issuer_country
   end
 
   test "ending a card's permission" do

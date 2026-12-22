@@ -132,7 +132,7 @@
                 // autoCapture false: the price is held, and HiCoach takes it once it has checked the card.
                 return window.AirwallexComponentsSDK.createElement("dropIn", {
                   intent_id: setup.intent_id, client_secret: setup.client_secret, currency: setup.currency,
-                  customer_id: setup.customer_id, methods: ["card"], autoCapture: false, autoSaveCardForFuturePayments: false
+                  customer_id: setup.customer_id, <%= pay_form_methods %>, autoCapture: false, autoSaveCardForFuturePayments: false
                 });
               })
               .then(function (form) {

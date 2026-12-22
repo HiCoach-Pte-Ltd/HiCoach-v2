@@ -11,9 +11,10 @@ class CoachBookingPageReservedTest < ActiveSupport::TestCase
     assert_empty pages - Coach::BookingPage::RESERVED
   end
 
+  # .well-known is left out: a booking page name can't have a dot (CoachProfile::SLUG_FORMAT).
   test "every top-level route of the server is reserved" do
     first_words = Rails.application.routes.routes.filter_map { _1.path.spec.to_s.split("/")[1]&.sub(/\(.*/, "") }
-                       .reject { _1.empty? || _1.start_with?(":", "*") || _1.end_with?("_historical_location") }.uniq
+                       .reject { _1.empty? || _1.start_with?(":", "*", ".") || _1.end_with?("_historical_location") }.uniq
     assert_empty first_words - Coach::BookingPage::RESERVED
   end
 

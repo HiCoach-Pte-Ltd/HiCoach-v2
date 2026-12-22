@@ -600,6 +600,8 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   understand." It now says "Something went wrong at HiCoach. Try again in a minute." hicoach.app showed a giant red
   number with "If you're the application owner check the logs". Its five error pages now have HiCoach's look, a plain
   sentence and a button. The one for a fault says to look at your lessons first if you were booking or paying.
+- **S39. How a card saved with Apple Pay reads.** "Apple Pay (Visa ending 4242)", since the digits Apple gives the
+  phone can differ from the ones printed on the card. Apple Pay shows above the card boxes in the form.
 
 ## Design findings waiting for your pick
 
