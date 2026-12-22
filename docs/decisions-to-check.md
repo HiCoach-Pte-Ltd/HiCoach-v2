@@ -422,6 +422,9 @@ use 10 hours of tennis at S$955.
   and the coach's earnings don't change. The other choice is to switch this off for moved lessons.
 - **M112. A moved lesson the old app was never paid for.** Built (#703): the coach can't give credit back for it, as for
   an unpaid lesson in the new app. The other choice is to allow it, which gives an hour nobody paid for.
+- **M116. A moved lesson that starts just over 24 hours after the move,** with no card saved. Your rule of 21 Dec keeps
+  one that starts within 24 hours. One that starts, say, 25 hours after gets an hour to add a card, perhaps at
+  night, and is then cancelled free. The other choice is to keep those too, for example any lesson in the first 48 hours.
 - **M114. A lesson under way at the moment of the move.** As it stands, it ends with nothing charged and the coach unpaid.
   The move is planned for the night, so there may be none. The other choice is that staff settle it by hand.
 - **M115. A moved lesson whose payment can't be told,** for example one the old app refunded. As it stands, the coach
