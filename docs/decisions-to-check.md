@@ -1086,6 +1086,13 @@ The next ones (S200 to S249) come from 23 Dec 2026, when many agents worked at o
   Credit opens Home for a student and Students for a coach. A wait, such as a payment still on its way, is plain text.
 - **S238. The terms and the privacy policy open from the app's sign-in screen** (#806). The sentence is unchanged. If a page
   can't open, the app says "Couldn't open the page. You can read it at hicoach.app/terms."
+- **S239. Picking a student for a lesson or a package** (#803). Eight are listed. With more, it says "Showing the first 8.
+  Search by name to find the rest.", and when nobody matches, "No student with that name."
+- **S240. A note that isn't saved** (#803). Leaving a student's page asks "Leave without saving?", with "Keep writing" and
+  "Leave". If a save fails after the coach has left, they are told whose note it was and why.
+- **S241. Leaving before a package link is made** (#804). The coach is told "Your package link is ready. Open it under Links
+  sent, in Packages, to share it.", or why it couldn't be made.
+- **S242. Answering a request** (#804). The button tapped says "Sending…" until the answer has gone.
 
 ## Design findings waiting for your pick
 
