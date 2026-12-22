@@ -331,7 +331,7 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
         post "#{path}/setup", as: :json
         assert_response :ok
         setup = response.parsed_body
-        assert_equal %w[client_secret currency customer_id env intent_id], setup.keys.sort
+        assert_equal %w[amount_cents client_secret currency customer_id env intent_id], setup.keys.sort
         # The form finishing without the bank's approval gives nothing.
         post "#{path}/pay", params: { intent_id: setup["intent_id"] }, as: :json
         assert_response :unprocessable_entity

@@ -47,7 +47,8 @@ class _HourlyCardState extends ConsumerState<HourlyCard> {
         );
     List<Widget> figures(HourlyEarnings hourly) {
       final rows = _places ? hourly.places : hourly.students;
-      final best = rows.first.size;
+      // No student rows when only group classes were taught.
+      final best = rows.firstOrNull?.size ?? 0;
       return [
         Wrap(
           spacing: HiCoachShape.space24,
@@ -76,6 +77,14 @@ class _HourlyCardState extends ConsumerState<HourlyCard> {
             _all = false;
           }),
         ),
+        if (rows.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: HiCoachShape.space12),
+            child: Text(
+              'Only group classes in this time. See them by place.',
+              style: grey,
+            ),
+          ),
         for (final r in _all ? rows : rows.take(_first))
           FigureBar(
             label: r.name,

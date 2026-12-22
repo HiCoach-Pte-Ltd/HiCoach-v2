@@ -14,7 +14,9 @@ import '../../core/widgets/avatar.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
 import 'booking_details.dart' show BookingRowHead, PromoCodeField;
 import 'booking_models.dart' show PromoRow;
+import 'card_form.dart';
 import 'package_models.dart';
+import 'student_card_screen.dart' show cardFailure;
 import 'student_lesson_screen.dart' show StudentFact, StudentPageBand;
 import 'student_page.dart';
 import 'student_providers.dart';
@@ -28,7 +30,9 @@ const packageLinkNotFound = "This package link isn't found.";
 /// package's rows and what the credit is for, then buying it with the saved
 /// card ("Renew automatically", "Promo code" while the coach has one for
 /// packages, what paying does, the button), or what stops that for now with
-/// its button to hicoach.app. Bought, it offers booking the coach.
+/// its button to hicoach.app. When the bank wants to approve the payment, that
+/// step takes the buying box's place, on Airwallex's screen in the app (the
+/// app in a browser goes to hicoach.app). Bought, it offers booking the coach.
 class StudentPackageLinkScreen extends ConsumerStatefulWidget {
   const StudentPackageLinkScreen({super.key, required this.code});
 
@@ -53,6 +57,16 @@ class _StudentPackageLinkScreenState
   /// card, money owed, the bank's approval) when there is one. One about the
   /// promo code ([promo]) is said under its box.
   ({String message, String? webUrl, bool promo})? _refusal;
+
+  /// The bank wants to approve the payment: its step, with the box and the
+  /// price as Pay sent them. Null while it doesn't, and after "Not now".
+  ({PackageApproval step, bool autoRenew, int? shownCents})? _approval;
+
+  /// Airwallex's screen has closed and the server is checking the payment.
+  bool _finishing = false;
+
+  /// Why the approval didn't go through, said in its step.
+  String? _approvalRefusal;
 
   /// The promo code as typed; the server reads it and says what it does.
   final _promo = TextEditingController();
@@ -115,8 +129,8 @@ class _StudentPackageLinkScreenState
     });
   }
 
-  /// The card or the bank's approval in the app, then the page read again;
-  /// anything else on hicoach.app.
+  /// The card in the app, then the page read again; anything else (the bank's
+  /// approval, for the app in a browser) on hicoach.app.
   Future<void> _open(String url) async {
     setState(() => _refusal = null);
     await openFix(GoRouter.of(context), ref.read(sharingProvider), url);
@@ -134,30 +148,105 @@ class _StudentPackageLinkScreenState
       final notice = await ref
           .read(_provider.notifier)
           .buy(apiPath, autoRenew: autoRenew, shownCents: shownCents);
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(notice)));
+      _saySo(messenger, notice);
       if (mounted) setState(() => _sending = false);
     } on Object catch (e) {
       // A 401 is a sign-out the session is already acting on.
       if (!mounted || (e is ApiError && e.status == 401)) return;
-      final webUrl = e is ApiError ? e.details['web_url'] as String? : null;
-      final promo = e is ApiError && e.code == 'promo_code';
-      // Closed meanwhile, no longer this login's, the price changed, or the
-      // code can't be used any more: the page says how it stands now.
-      if (e is ApiError &&
-          (e.status == 404 || (e.status == 409 && webUrl == null) || promo)) {
-        ref.invalidate(_provider);
+      final step = e is ApiError ? e.details['approve'] : null;
+      // The bank's approval, in the app where it can open Airwallex's screen.
+      if (step is Map<String, dynamic> && ref.read(cardFormProvider) != null) {
+        setState(() {
+          _sending = false;
+          _approvalRefusal = null;
+          _approval = (
+            step: PackageApproval.fromJson(step),
+            autoRenew: autoRenew,
+            shownCents: shownCents,
+          );
+        });
+      } else {
+        _refused(e);
       }
-      setState(() {
-        _sending = false;
-        if (promo) _promoOpen = true;
-        _refusal = e is ApiError && e.status == 404
-            ? null
-            : (message: refusalMessage(e), webUrl: webUrl, promo: promo);
-      });
     }
   }
+
+  void _saySo(ScaffoldMessengerState messenger, String notice) => messenger
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(notice)));
+
+  /// The buying box again, with why above it.
+  void _refused(Object e) {
+    final webUrl = e is ApiError ? e.details['web_url'] as String? : null;
+    final promo = e is ApiError && e.code == 'promo_code';
+    // Closed meanwhile, no longer this login's, the price changed, or the
+    // code can't be used any more: the page says how it stands now.
+    if (e is ApiError &&
+        (e.status == 404 || (e.status == 409 && webUrl == null) || promo)) {
+      ref.invalidate(_provider);
+    }
+    setState(() {
+      _sending = false;
+      _approval = null;
+      if (promo) _promoOpen = true;
+      _refusal = e is ApiError && e.status == 404
+          ? null
+          : (message: refusalMessage(e), webUrl: webUrl, promo: promo);
+    });
+  }
+
+  /// "Approve with your bank": Airwallex's screen, then the server asks
+  /// Airwallex what happened. Closed halfway, nothing is sent or taken.
+  Future<void> _approve(
+    ({PackageApproval step, bool autoRenew, int? shownCents}) approval,
+    CardForm form,
+  ) async {
+    if (_sending) return;
+    setState(() {
+      _sending = true;
+      _approvalRefusal = null;
+    });
+    final messenger = ScaffoldMessenger.of(context);
+    final step = approval.step;
+    try {
+      final control = ref.read(_provider.notifier);
+      final started = await control.startApproval(
+        step,
+        autoRenew: approval.autoRenew,
+        shownCents: approval.shownCents,
+      );
+      var notice = started.notice;
+      if (started.session case final session?) {
+        // Left while it was opening: the bank isn't asked over another page.
+        if (!mounted) return;
+        if (await form.open(session) == CardFormEnd.closed) return;
+        if (mounted) setState(() => _finishing = true);
+        notice = await control.finishApproval(step, session.intentId);
+      }
+      if (notice != null) _saySo(messenger, notice);
+      if (mounted) setState(() => _approval = null);
+    } on Object catch (e) {
+      if (!mounted || (e is ApiError && e.status == 401)) return;
+      if (e is ApiError && !_canApproveAgain(e)) return _refused(e);
+      setState(() => _approvalRefusal = cardFailure(e, step.failedLine));
+      // The answer may be all that was lost: the page then reads as bought.
+      if (_finishing) ref.invalidate(_provider);
+    } finally {
+      if (mounted) {
+        setState(() {
+          _sending = false;
+          _finishing = false;
+        });
+      }
+    }
+  }
+
+  /// Whether the bank's step is still the way on after [e]: the bank or the
+  /// card said no, or the server couldn't be asked just now. Anything else (the
+  /// price changed, the link closed) goes back to the buying box.
+  static bool _canApproveAgain(ApiError e) =>
+      const {'payment_not_approved', 'card_not_singapore'}.contains(e.code) ||
+      !const {404, 409, 422}.contains(e.status);
 
   @override
   Widget build(BuildContext context) {
@@ -171,6 +260,8 @@ class _StudentPackageLinkScreenState
         setState(() {
           _refusal = null;
           _priceFailed = false;
+          // The price may have changed: Pay again, at the one read now.
+          if (!_sending) _approval = null;
         });
         return ref.refresh(_provider.future);
       },
@@ -221,7 +312,14 @@ class _StudentPackageLinkScreenState
                 ),
               if (page.terms case final terms?)
                 Text(terms, style: HiCoachText.label.copyWith(color: c.ink2)),
-              if (page.buy case final buy?) _buyBox(buy),
+              if (page.buy case final buy?)
+                switch ((_approval, ref.watch(cardFormProvider))) {
+                  (final approval?, final form?) => _approvalBox(
+                    approval,
+                    form,
+                  ),
+                  _ => _buyBox(buy),
+                },
               if (page.bookButton case final label?)
                 FilledButton(
                   onPressed: () =>
@@ -229,6 +327,68 @@ class _StudentPackageLinkScreenState
                   child: Text(label, textAlign: TextAlign.center),
                 ),
             ],
+    );
+  }
+
+  /// The bank's approval, in the buying box's place.
+  Widget _approvalBox(
+    ({PackageApproval step, bool autoRenew, int? shownCents}) approval,
+    CardForm form,
+  ) {
+    final c = context.colors;
+    final step = approval.step;
+    return Semantics(
+      container: true,
+      child: Container(
+        key: const ValueKey('package-approval'),
+        padding: const EdgeInsets.all(HiCoachShape.space16),
+        decoration: BoxDecoration(
+          color: c.paper,
+          border: Border.all(color: c.line),
+          borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: HiCoachShape.space12,
+          children: [
+            // It takes Pay's place, so it is read out as it comes.
+            Semantics(
+              container: true,
+              liveRegion: true,
+              child: Text(
+                step.line,
+                style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+              ),
+            ),
+            // Its own node, so it is read out without the card's facts.
+            if (_approvalRefusal case final refusal?)
+              Semantics(container: true, child: StudentRefusal(refusal)),
+            FilledButton(
+              onPressed: _sending ? null : () => _approve(approval, form),
+              child: _finishing
+                  ? StudentSending(label: step.button)
+                  : Text(
+                      _sending ? step.openingLabel : step.button,
+                      textAlign: TextAlign.center,
+                    ),
+            ),
+            TextButton(
+              onPressed: _sending
+                  ? null
+                  : () => setState(() => _approval = null),
+              style: TextButton.styleFrom(foregroundColor: c.ink),
+              child: Text(step.notNowLabel),
+            ),
+            Semantics(
+              container: true,
+              child: Text(
+                step.factsLine,
+                style: HiCoachText.label.copyWith(color: c.ink2),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 

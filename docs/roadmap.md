@@ -392,7 +392,7 @@ Smaller, found while building:
   adding or changing a card and the bank's approval in Airwallex's own card screen, the browser build's line to
   hicoach.app; widget tests only, waiting on the card trial on a real phone; 17 Dec: every card, owed-lesson and
   bank-approval button in booking, a skipped week, a lesson link, a class, a package link and "Your packages" opens
-  these screens, except a package's bank approval, which stays on hicoach.app); A6 booking; A7 what the coach sends (a group class's page and its screen in the app are built, 12 Dec;
+  these screens, and since 22 Dec a package's bank approval is in the app too); A6 booking; A7 what the coach sends (a group class's page and its screen in the app are built, 12 Dec;
   joining a class is built, server and screen, 16 Dec; buying a package is built, server and screen, 16 Dec; accepting in the app is built, server and screen, 16 Dec,
   with the card and the bank's approval in the app's A5 screens); A8 messages (the server is
   built and tried on the test site, 12 Dec; the screens are built and tried on the test site in the published
@@ -595,6 +595,30 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
 
 ### Questions for Joshua
 
+- Small gaps found when the spec was read against the code (22 Dec 2026). Nothing is built for these until you
+  answer.
+  1. A group class where the coach doesn't turn up. A student can report this for a lesson, but not for a class. The
+     class charges each student when it ends. Example: 4 students paid S$25 each, and Daniel never came. Today they
+     can only write to HiCoach, and staff give the money back by hand. Reply "build it" for the same button as on a
+     lesson. Then say if one student's report should give money back to all 4 students ("everyone", recommended,
+     once Daniel accepts it or staff agree) or only to the student who reported ("reporter only").
+  2. Rain during a group class. Only the coach can say that weather stopped it. Reply "students too" to let a student
+     report it, as for a lesson, or "coach only" (recommended) to leave it.
+  3. The price of one lesson. A coach can change their hourly rate, but not the price of one lesson that is already
+     booked. Example: Daniel wants to give Marcus tomorrow's S$80 lesson for S$60. Reply "lower only" (recommended:
+     the student needn't agree, and the card pays the lower price), "both ways" (a higher price waits for the student
+     to agree), or "no".
+  4. When the bank stops HiCoach using a saved card. The next lesson's hold fails and the student is asked for another
+     card then. Reply "tell them at once" (recommended) to tell the student on the day the bank does it.
+  5. When staff settle an unpaid lesson: they mark it paid, or HiCoach pays the coach for it. Nobody is told today,
+     and the lesson's screen says it to the coach. Reply "tell the student" (recommended, only when it is marked
+     paid), "tell both" or "tell nobody".
+  6. Urgent problems. Staff see them only when they open the admin panel: a chat report, a disagreement, or money that
+     needs a person. Reply with the email address that should get them, and "at once" or "once a day".
+  7. Files on a disagreement aren't checked for viruses. Only the two sides and staff can open them, and only photos
+     and PDFs are taken. Reply "fine" (recommended for launch) or "check them", which needs a paid service.
+  8. "Only cards from Singapore can be used" shows when a card is refused, and on "Your card". The lesson link page
+     doesn't say it before the student types a card. Reply "add it" (recommended) or "leave it".
 - Two parents and one child in a weekly class (built 22 Dec 2026). Two things are open:
   1. Lisa books Chloe into the class every week and gives up Wed 16 Dec, and Tom adds Chloe back for that day.
      Then Lisa cancels the entire series. Today Tom's week goes too: nothing is charged, and he isn't told. If

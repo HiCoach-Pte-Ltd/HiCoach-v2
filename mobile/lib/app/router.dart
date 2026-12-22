@@ -681,8 +681,12 @@ GoRouter buildRouter({
       ),
       GoRoute(
         path: '/my/package-links/:code',
-        builder: (_, state) =>
-            StudentPackageLinkScreen(code: state.pathParameters['code']!),
+        // Its own state for each package: a push for another one can open over
+        // the bank's step, and that step is one package's payment.
+        builder: (_, state) => StudentPackageLinkScreen(
+          key: ValueKey(state.pathParameters['code']),
+          code: state.pathParameters['code']!,
+        ),
       ),
       GoRoute(
         path: '/my/classes/:id',
@@ -781,6 +785,7 @@ GoRouter buildRouter({
             ? null
             : Routes.studentCard,
         builder: (_, state) => StudentPaymentScreen(
+          key: ValueKey(state.uri.path),
           path:
               '$paymentsPath/${state.pathParameters['kind']}/'
               '${state.pathParameters['id']}',
