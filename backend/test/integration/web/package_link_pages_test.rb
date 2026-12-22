@@ -484,6 +484,7 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
       get path
       assert_includes response.body, "This package has been bought"
       assert_not_includes response.body, "Sarah"
+      assert_select ".web-detail form[action='/auth'] button", "Sign out", "the way to the account that bought it"
       post "#{path}/buy"
       assert_equal Copy.refusal("package_link_closed"), flash[:buy_error]
     end
