@@ -220,6 +220,29 @@ class WebSwitchedOffAccountsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a package with a switched-off coach can't be set to renew: no Turn on, and an older page's button does nothing" do
+    travel_to(now) do
+      package = Package.create!(coach_profile: coach, sport: sports(:tennis), hours: 5, price_cents: 50_000)
+      batch = CreditBatch.create!(payer: lisa, coach_profile: coach, sport: sports(:tennis), source: "package", minutes: 300,
+                                  added_at: now, expires_on: Date.new(2027, 12, 12))
+      purchase = PackagePurchase.create!(payer: lisa, coach_profile: coach, sport: sports(:tennis), package: package, credit_batch: batch,
+                                         hours: 5, price_cents: 50_000, expiry_weeks: 52, payout: "per_lesson", status: "paid",
+                                         charged_cents: 50_000, paid_at: now)
+      turn_on = "/account/packages/#{purchase.id}/auto_renew_on"
+      give_card(lisa)
+      password_sign_in
+      get "/home"
+      assert_select "form[action='#{turn_on}']"
+
+      switch_off(users(:daniel))
+      get "/home"
+      assert_select ".web-coach-card", text: /Daniel Reyes/
+      assert_not_includes response.body, "renew automatically"
+      assert_no_enqueued_jobs(only: RenewPackageJob) { post turn_on }
+      assert_not purchase.reload.auto_renew
+    end
+  end
+
   test "a parent link from someone whose account is now switched off reads as ended, and nobody joins through it" do
     travel_to(now) do
       invite = ParentLinks.create(lisa, learners(:chloe), now: now)
