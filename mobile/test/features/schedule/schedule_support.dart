@@ -50,6 +50,7 @@ TestApp scheduleApp({
   Map<String, Map<String, dynamic>> lessonPages = const {},
   ResponseBody Function(RequestOptions)? scheduleReply,
   FutureOr<ResponseBody> Function(RequestOptions)? answerReply,
+  FutureOr<ResponseBody> Function(RequestOptions)? settingReply,
 }) {
   final scheduleBody = schedule ?? example('coach_schedule');
   final requestsBody = requests ?? example('coach_requests');
@@ -69,6 +70,9 @@ TestApp scheduleApp({
             ? errorReply(404, 'not_found')
             : jsonReply(200, page);
       }(),
+      '/api/v1/coach/settings'
+          when o.method == 'PATCH' && settingReply != null =>
+        settingReply(o),
       _ when o.method == 'POST' && answerReply != null => answerReply(o),
       _ => errorReply(404, 'not_found'),
     },
