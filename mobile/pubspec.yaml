@@ -71,6 +71,11 @@ dependencies:
   # lib/features/student_side/card_form.dart; the browser build never calls
   # it. Pinned: the version the card trial was planned on.
   airwallex_payment_flutter: 0.4.0
+  # Crash reports, off unless the build has SENTRY_DSN
+  # (lib/core/crash_reports.dart). Sentry's plain Dart library, not
+  # sentry_flutter: that one adds native code that sends its own reports from
+  # outside the app's Dart code, where nothing here could check what they say.
+  sentry: ^10.9.0
 dev_dependencies:
   flutter_test:
     sdk: flutter

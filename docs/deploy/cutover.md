@@ -29,13 +29,16 @@ and `v1:check` fails while v1 still owes a refund.
    student.
 5. **Transfers still pending for coaches with no Stripe account.**
 6. **Weekly lessons the import sets aside** (the report's reasons `next_time_in_the_past`,
-   `crosses_8am_singapore`, `slots_not_back_to_back`, `latest_booking_off_pattern`): check each with its coach. They do not move; the coach books them
+   `crosses_8am_singapore`, `slots_not_back_to_back`, `slots_not_readable`, `latest_booking_off_pattern`): check each with its coach. They do not move; the coach books them
    again in v2.
+7. **Tables the import could not read** (`v1_columns_not_as_expected`, for reviews, favourites and coach tags):
+   none of that table moves. Ask Claude to add v1's column name (the import plan, piece 14) and run it again.
 
 A dry run of the import on a fresh copy (`docs/deploy/rehearsal.md`) prints all of these counts.
 
 Apple Pay on hicoach.app needs `docs/deploy/staging.md`, step 13, done again in the real Airwallex account once
 v2 answers on that address. Leave `AIRWALLEX_APPLE_PAY` off until then: cards work without it.
+Google Pay is the same with step 14 and `AIRWALLEX_GOOGLE_PAY`.
 
 ## The night, in order
 

@@ -319,7 +319,7 @@ module Student
     # child named on the form.
     def people
       @people ||= begin
-        children = @user ? Children.of(@user) : []
+        children = @user ? Children.acting_for(@user) : []
         [ [ "", "Me" ], *children.map { [ _1.id, _1.name ] }, [ Requests::Book::NEW_CHILD, "A new child" ] ]
       end
     end
