@@ -68,6 +68,21 @@ class Import::V1::PastLessonsTest < ActiveSupport::TestCase
     assert_equal %w[made cancelled], LessonEvent.where(lesson: lesson(:lisa_cancelled_late)).in_order.pluck(:kind)
   end
 
+  test "a student's late cancellation is late, and can be given back, only where v1's own record says it was paid for" do
+    report = import
+
+    { lisa_cancelled_late: [ true, true ], late_not_charged: [ false, nil ], late_charge_failed: [ false, nil ],
+      late_no_credits: [ true, true ], late_given_back: [ false, nil ], late_no_text: [ false, nil ], late_other_text: [ false, nil ],
+      early_no_credits: [ false, true ], rain_no_credits: [ true, true ], rain_given_back: [ false, nil ] }.each do |name, (late, paid)|
+      assert_equal [ "student", late, paid ], [ cancellation(name).reason, cancellation(name).inside_window, lesson(name).paid_in_old_app ], name
+      assert_equal late, cancellation(name).waivable?(now: NOW - 7.days), name
+    end
+    assert cancellation(:coach_cancelled_late).inside_window
+    assert_equal({ "cancelled_on_credit_given_back" => 2, "cancelled_on_credit_no_credits" => 3, "cancelled_on_credit_no_text" => 1,
+                   "cancelled_on_credit_other_text" => 1, "full_charge_flag_with_no_charge" => 1 },
+                 report.tables["past bookings"].notes.select { |note, _| note.start_with?("cancelled_on_credit", "full_charge") })
+  end
+
   test "a request the coach never answered is one that was never booked, and stays out of History" do
     import
 
@@ -133,12 +148,21 @@ class Import::V1::PastLessonsTest < ActiveSupport::TestCase
     report = import
 
     daniel = PenaltyPoint.where(coach_profile: moved(:daniel).coach_profile)
-    assert_equal [ [ "added_by_staff", nil ], [ "cancelled_within_24_hours", lesson(:coach_cancelled_late).id ] ], daniel.order(:given_at).pluck(:reason, :lesson_id)
+    assert_equal [ [ "added_by_staff", nil ], [ "added_by_staff", nil ], [ "cancelled_within_24_hours", lesson(:coach_cancelled_late).id ] ], daniel.order(:given_at).pluck(:reason, :lesson_id)
     assert_equal where(:daniel_late, "demerits", "demerit").v2_id, where(:daniel_late_again, "demerits", "demerit").v2_id
     assert_not PenaltyPoint.exists?(coach_profile: moved(:maya).coach_profile)
     demerits = report.tables["demerits"]
     assert_equal({ "coach_not_moved" => 1, "no_longer_counted" => 2, "not_a_coach_point" => 1 }, demerits.skipped)
     assert_equal({ "second_point_for_one_lesson" => 1 }, demerits.joined)
-    assert_equal 2, demerits.written
+    assert_equal 3, demerits.written
+  end
+
+  test "staff can remove a penalty point that came from v1" do
+    import
+
+    PenaltyPoint.where(coach_profile: moved(:daniel).coach_profile).find_each do |point|
+      Admin::PenaltyPoints.new(point.coach_profile, by: moved(:maya), now: NOW).remove!(point, "Agreed with the coach")
+      assert point.reload.removed?
+    end
   end
 end

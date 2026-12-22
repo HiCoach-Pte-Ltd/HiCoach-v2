@@ -5,14 +5,16 @@ module Student
   # one login: another parent of the same child sees their own.
   class CardPage
     TITLE = "Your card".freeze
-    # After Pay now took everything that was owed.
-    PAID = "Paid. Thank you.".freeze
+    # After a card was added and nothing was owed.
+    SAVED = "Your card is saved.".freeze
     # The link beside an owed line whose payment the bank wants to approve with the person.
     APPROVE = "Approve it with your bank".freeze
     # The add button while Airwallex's card form opens.
     OPENING = "Opening the card form".freeze
     # When Airwallex's card form fails without saying why.
     FORM_FAILED = "That card couldn't be saved. Check the details and try again.".freeze
+    # The button once the form is finished, until the next page opens.
+    SAVING = "Saving your card".freeze
     # The app opened in a browser can't show Airwallex's card screen (it is for iPhone and Android only), so
     # there it says this, with a link to this page on hicoach.app (WEB_PATH).
     BROWSER = "The app can't open the card form in a browser. Add or change your card on hicoach.app.".freeze
@@ -21,33 +23,43 @@ module Student
     # On Home, which says that something is owed and leads here (Recommended: Claude's choice, 22 Dec 2026).
     OWED_BUTTON = "See what's owed".freeze
 
-    # What Pay now did. approve: the lesson or class place whose payment the bank wants to approve with the
-    # person, on its own page; notice: PAID; refusal: the code of the sentence when something still isn't paid.
+    # What Pay now, or a new card, did about what was owed. approve: the lesson or class place whose payment the
+    # bank wants to approve with the person, on its own page; notice: paid_line; refusal: the code of the sentence
+    # when something still isn't paid. All nil when nothing was owed.
     Paid = Data.define(:approve, :notice, :refusal)
+    NOTHING_OWED = Paid.new(approve: nil, notice: nil, refusal: nil)
+    Saved = Data.define(:card, :paid)
+
+    # After what was owed was taken: "S$80 paid. Thank you."
+    def self.paid_line(cents) = "#{Copy.money(cents)} paid. Thank you."
 
     # The card form finished: the card is kept if Airwallex says it passed (Payments::SaveCard), and it pays
     # what is still owed at once. If Airwallex can't be reached for that just now the card is still saved, and
     # the page goes on saying what is owed. Sent again, the same card is answered and nothing is paid twice.
-    # Returns the PaymentCard. Raises Requests::Refused (card_not_saved, card_not_singapore) or Payments::Unavailable.
+    # Returns Saved: the PaymentCard, and what became of what was owed. Raises Requests::Refused (card_not_saved,
+    # card_not_singapore) or Payments::Unavailable.
     def self.save(user, intent_id:, now:)
       card = Payments::SaveCard.new(user, intent_id: intent_id, now: now).call
-      begin
-        Payments::Unpaid.pay(user, now: now)
-      rescue Payments::Unavailable => e
-        Rails.logger.warn("Card page: #{e.message}")
-      end
-      card
+      Saved.new(card: card, paid: pay(user, now: now))
+    rescue Payments::Unavailable => e
+      raise unless card
+
+      Rails.logger.warn("Card page: #{e.message}")
+      Saved.new(card: card, paid: Paid.new(approve: nil, notice: nil, refusal: "card_hold_unavailable"))
     end
 
     # Pay now: tries what the login still owes on its saved card (Payments::Unpaid.pay). Sent again, nothing is
     # owed any more and nothing is tried. Raises Payments::Unavailable; what was paid before that stays paid.
     def self.pay(user, now:)
       charges = Payments::Unpaid.pay(user, now: now)
+      return NOTHING_OWED if charges.empty?
+
       waiting = charges.reject(&:paid?).find { _1.subject.card_payments.exists?(status: "needs_action") }
       return Paid.new(approve: waiting.subject, notice: nil, refusal: nil) if waiting
       return Paid.new(approve: nil, notice: nil, refusal: "payment_not_taken") unless charges.all?(&:paid?)
 
-      Paid.new(approve: nil, notice: (PAID if charges.any?), refusal: nil)
+      taken = charges.sum { _1.subject.card_payments.where(status: "charged").sum(:charged_cents) }
+      Paid.new(approve: nil, notice: paid_line(taken), refusal: nil)
     end
 
     # What Home says about it: {title: "S$80 to pay", line:, button:}; nil with nothing owed, and while payments
@@ -58,12 +70,24 @@ module Student
       { title: new(user, now: now).owed_title, line: BLOCKED, button: OWED_BUTTON }
     end
 
+    # What Home says about a card that has expired while something booked is still to be held on it:
+    # {title:, line:, button:}; nil otherwise. A hold on an expired card is still tried, and a refused one
+    # cancels the lesson (Payments::HoldFailed), so it is said before that day.
+    def self.expired_on_home(user, now:)
+      return unless Payments.on?
+
+      risk = new(user, now: now).expired_risk
+      { title: "Your card has expired", line: "Add a new one, or #{risk}.", button: "Change your card" } if risk
+    end
+
     # The login's saved card, expired or not; nil with none.
     attr_reader :card
     # The login's UnpaidCharges still owing, oldest first.
     attr_reader :owed
 
     def initialize(user, now:)
+      @user = user
+      @now = now
       @card = user.payment_cards.active.first
       @expired = @card&.expired?(Credits.today(now)) || false
       @owed = UnpaidCharge.owing.where(payer: user)
@@ -79,7 +103,19 @@ module Student
     def usable? = !@card.nil? && !@expired
 
     def expiry_line = "Expires #{@card.expiry_label}"
-    def expired_line = ("This card has expired. Add a new one to keep booking lessons." if @expired)
+    def expired_line = ("This card has expired. Add a new one#{expired_risk ? ", or #{expired_risk}" : ' to keep booking lessons'}." if @expired)
+
+    # What an expired card can cost: "your booked lessons may be cancelled". Nil with nothing booked that is still
+    # to be held on it.
+    def expired_risk
+      return @expired_risk if defined?(@expired_risk)
+
+      @expired_risk = if !@expired then nil
+      elsif lessons_to_hold? then "your booked lessons may be cancelled"
+      elsif class_places_to_hold? then "your places in group classes may be given up"
+      end
+    end
+
     def none_line = ("Lessons are paid by card. Add yours once and it is used for every lesson you book." unless @card)
     def add_button = @card ? "Use a different card" : "Add a card"
 
@@ -116,6 +152,19 @@ module Student
     def facts_line = "#{'Nothing is taken when you add a card. ' if @by_card.empty?}#{Payments::PageBand::SAFE}"
 
     private
+
+    # Lessons they pay for by card, and places in classes, still to come and with no hold yet.
+    def lessons_to_hold?
+      Lesson.where(payer: @user, status: "confirmed").where("starts_at > ?", @now)
+            .where.not(id: CardPayment.for_lessons.where(status: "held").select(:lesson_id))
+            .any? { Lessons::Payment.new(_1, now: @now).card_cents.positive? }
+    end
+
+    def class_places_to_hold?
+      GroupClassPlace.confirmed.where(payer: @user, monthly: false).joins(:group_class)
+                     .where(group_classes: { status: "open" }).where("group_classes.starts_at > ?", @now)
+                     .where.not(id: CardPayment.for_classes.where(status: "held").select(:group_class_place_id)).exists?
+    end
 
     def package_line(charge)
       coach = Copy.first_name(charge.coach_profile.user.name)

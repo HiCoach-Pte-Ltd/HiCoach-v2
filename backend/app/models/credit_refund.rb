@@ -18,7 +18,7 @@ class CreditRefund < ApplicationRecord
   after_save { Credits::Settle.new(lesson, now: Time.current).call }
 
   # The lesson's, or one not saved yet for a lesson that can have one; nil for any other lesson: one
-  # that isn't over, was free, has no one paying, was never paid for, gives credit back another
+  # that isn't over, was free, has no one paying, was never paid for (here or in the old app), gives credit back another
   # way, or had money given back by HiCoach. A lesson past its end is still "confirmed" until it is charged, and stays so on a site with
   # payments off: it counts as taught, unless the student says the coach didn't show up and the coach
   # hasn't answered.
@@ -27,6 +27,7 @@ class CreditRefund < ApplicationRecord
     return unless taught && lesson.payer_id && !Cancellations::Rules.free?(lesson)
     return if lesson.refunded_by_hicoach? || lesson.cancellation || lesson.weather_report || lesson.no_show_report&.waiting?
     return if lesson.unpaid_charge && !lesson.unpaid_charge.paid?
+    return if lesson.paid_in_old_app == false
 
     lesson.credit_refund || new(lesson: lesson)
   end

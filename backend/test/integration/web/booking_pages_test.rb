@@ -640,6 +640,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       get PAGE
     end
     assert_includes response.body, "This is your booking page."
+    assert_select "a.web-book-message", 0, "nobody writes to themselves"
     assert_not_includes response.body, %(name="times[]")
 
     coach.coach_sports.update_all(hourly_rate_cents: nil)
@@ -672,6 +673,55 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
         assert_equal [ "held", 8000 ], [ lesson.card_payments.sole.status, lesson.card_payments.sole.amount_cents ]
         follow_redirect!
         assert_includes response.body, "S$80 is held on your card, not taken."
+      end
+    end
+  end
+
+  test "a declined card is changed from beside the message, and what was picked is there again after it" do
+    with_payments do |fake|
+      at_sample_time do
+        sign_in_as_lisa
+        give_card(lisa)
+        fake.decline_with = "card_declined"
+        post "#{PAGE}/book", params: { length: "60", times: [ "2026-12-13T09:00:00+08:00" ], note: "Bring balls" }
+        follow_redirect!
+        change = css_select("a.web-button").find { _1.text == "Change your card" }["href"]
+        assert_equal "/account/card?return_to=#{CGI.escape("#{PAGE}?length=60")}", change
+
+        get change
+        assert_select ".web-head-back[href=?]", "#{PAGE}?length=60", text: "Back to your booking"
+        fake.decline_with = nil
+        post "/account/card/setup", as: :json
+        intent = response.parsed_body["intent_id"]
+        fake.complete_setup(intent, last4: "1111")
+        post "/account/card", params: { intent_id: intent, return_to: "#{PAGE}?length=60" }, as: :json
+        get response.parsed_body["next"]
+        assert_select ".web-notice[role=status]", "Your card is saved."
+        assert_select "input[name='times[]'][value='2026-12-13T09:00:00+08:00'][checked]"
+        assert_select "textarea[name=note]", text: "Bring balls"
+        assert_select "a", text: "Change your card", count: 0
+      end
+    end
+  end
+
+  test "a custom time whose card is declined has the way to change it too, and comes back to that time and what was picked" do
+    coach.update!(custom_times: true)
+    with_payments do |fake|
+      at_sample_time do
+        sign_in_as_lisa
+        give_card(lisa)
+        fake.decline_with = "card_declined"
+        post "#{PAGE}/book", params: { day: "2026-12-16", starts: "07:15", minutes: "75", learner_id: learners(:chloe).id, note: "Bring balls" }
+        back = URI(response.location).request_uri
+        follow_redirect!
+        assert_select "a.web-button[href=?]", "/account/card?return_to=#{CGI.escape(back)}", text: "Change your card"
+        get css_select("a.web-button").find { _1.text == "Change your card" }["href"]
+        assert_select ".web-head-back[href=?]", back
+
+        get back
+        get "#{PAGE}?day=2026-12-16&starts=07:15&minutes=75"
+        assert_select "textarea[name=note]", text: "Bring balls"
+        assert_select "input[name=learner_id][value='#{learners(:chloe).id}'][checked]"
       end
     end
   end

@@ -63,7 +63,8 @@ module Payments
     def tell(series_ended)
       data = { starts_at: @lesson.starts_at.in_time_zone.iso8601, ends_at: @lesson.ends_at.in_time_zone.iso8601,
                learner_name: @lesson.learner.name, payer_name: @lesson.payer&.name, series_ended: series_ended,
-               card_failed: @lesson.card_payments.order(:created_at).last&.status == "failed" }
+               card_failed: @lesson.card_payments.order(:created_at).last&.status == "failed",
+               no_card: @lesson.payer.present? && @lesson.payer.payment_cards.active.none? }
       [ @lesson.payer, (@coach.user unless @by) ].compact.each do |user|
         Notify.record(user: user, kind: "lesson_hold_failed", lesson: @lesson, series: series, data: data)
       end

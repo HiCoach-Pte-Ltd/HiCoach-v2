@@ -49,6 +49,20 @@ module V1Database
   # Lisa cancelled 3 hours before (late, v1's window being 12 hours); Daniel cancelled 5 days before.
   booking.call(:lisa_cancelled_late, :daniel, :lisa, Time.utc(2027, 2, 12, 3), "cancelled", **cancelled.(:lisa, Time.utc(2027, 2, 12, 0)))
   booking.call(:coach_cancelled_early, :daniel, :lisa, Time.utc(2027, 2, 15, 3), "cancelled", **cancelled.(:daniel, Time.utc(2027, 2, 10, 3)))
+  # Lisa's other ones, by what v1 recorded: no charge, though v1 flagged one, or a charge that failed; and
+  # booked with credit, what its refund text says.
+  late = Time.utc(2027, 2, 14, 0)
+  booking.call(:late_not_charged, :daniel, :lisa, Time.utc(2027, 2, 14, 1), "cancelled", refund_amount: "$80.0", is_full_capture: true, **cancelled.(:lisa, late))
+  booking.call(:late_charge_failed, :daniel, :lisa, Time.utc(2027, 2, 14, 2), "cancelled", **cancelled.(:lisa, late))
+  charge.call(:late_charge_failed, status: "failed")
+  by_credit = ->(name, hour, text, at = late, **more) { booking.call(name, :daniel, :lisa, Time.utc(2027, 2, 14, hour), "cancelled", payment_type: "credit", refund_amount: text, **cancelled.(:lisa, at), **more) }
+  by_credit.call(:late_no_credits, 3, "No Credits")
+  by_credit.call(:late_given_back, 4, "1 hour and 30 minutes")
+  by_credit.call(:late_no_text, 5, nil)
+  by_credit.call(:late_other_text, 6, "No Charge")
+  by_credit.call(:early_no_credits, 7, "No Credits", Time.utc(2027, 2, 12))
+  by_credit.call(:rain_no_credits, 8, "No Credits", due_to_weather: true)
+  by_credit.call(:rain_given_back, 9, "1 hour", due_to_weather: true)
   # Daniel cancelled 7 hours before: late, and v1 gave him a demerit (twice, by a fault).
   booking.call(:coach_cancelled_late, :daniel, :lisa, Time.utc(2027, 2, 25, 3), "cancelled", **cancelled.(:daniel, Time.utc(2027, 2, 24, 20)))
   # A request Daniel never answered: v1's job cancels it in his name, with no reason.
@@ -77,6 +91,8 @@ module V1Database
     demerit.call(:daniel_by_staff, id("coach-daniel"), Time.utc(2027, 2, 15), reason: "other", booking_name: "gone"),
     demerit.call(:daniel_late, id("coach-daniel"), Time.utc(2027, 2, 24, 20)),
     demerit.call(:daniel_late_again, id("coach-daniel"), Time.utc(2027, 2, 24, 20, 1)),
+    # By staff, tied to a lesson that moves.
+    demerit.call(:daniel_by_staff_for_lesson, id("coach-daniel"), Time.utc(2027, 2, 16), reason: "other", booking_name: "daniel_lisa_first"),
     # Maya's is more than 14 days old.
     demerit.call(:maya_old, id("coach-maya"), Time.utc(2027, 1, 1), booking_name: "gone"),
     demerit.call(:nora, id("coach-nora_one"), Time.utc(2027, 2, 25), booking_name: "gone"),

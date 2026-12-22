@@ -46,6 +46,14 @@ class WebDisagreementPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # The file picker is an unseen input laid over "Add photos or PDFs". Without its label holding it, it
+  # covered the whole page: tapping Send, or the box to type in, opened the phone's files (23 Dec 2026).
+  test "the unseen file picker stays inside its own button" do
+    styles = Rails.root.join("app/assets/stylesheets/web.css").read
+    assert_match(/^\.web-files-add input \{ position: absolute;/, styles)
+    assert_match(/^\.web-files-add \{[^}]*position: relative;/, styles)
+  end
+
   # Asks where to send the file, as the page's script does, and "sends" it; its id.
   def upload(name, content_type)
     post "#{lesson_path}/disagree/files", params: { name: name, content_type: content_type, byte_size: 2_000 }, as: :json
