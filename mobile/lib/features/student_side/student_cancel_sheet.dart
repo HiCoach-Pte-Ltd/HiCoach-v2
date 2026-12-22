@@ -57,7 +57,11 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
           .read(studentLessonProvider(widget.id).notifier)
           .change(
             'cancel',
-            body: {'scope': ?sheet.scope, if (note.isNotEmpty) 'note': note},
+            body: {
+              'scope': ?sheet.scope,
+              'shown_cost': ?sheet.shownCost,
+              if (note.isNotEmpty) 'note': note,
+            },
           );
       if (mounted) Navigator.of(context).pop();
     } on Object catch (e) {
@@ -80,6 +84,10 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
         _sending = false;
         _refusal = refusalMessage(e);
       });
+      // It costs something else by now: the sheet is read again and says so.
+      if (e is ApiError && e.code == 'cancel_cost_changed') {
+        ref.invalidate(cancelSheetProvider((id: widget.id, scope: _scope)));
+      }
     }
   }
 

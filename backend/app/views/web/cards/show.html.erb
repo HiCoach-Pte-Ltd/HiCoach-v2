@@ -1,13 +1,13 @@
 <% content_for :title, "Your card · HiCoach" %>
 <% content_for :main_class, "web-main-detail" %>
 
-<%# design/student, Card, Card-none and Card-owed: the Ink band with the way back (to the booking that sent the
+<%# design/student, Card, Card-none and Card-owed: the Ink band with the way back (to the page that sent the
     person here, else Account), then what is owed in the amber box with Pay now, the card as a fact row, and
     the button that opens Airwallex's card form. @asking (Web::BookingPagesController#ask_for_card): a request
     for lessons that waits for a card. The page says what it asks for and what it holds, opens the card form by
     itself, and sends the request once the card is saved. %>
 <%= render "web/shared/head", title: Student::CardPage::TITLE, sheet: false,
-      **(current_user ? { back_path: @return_to || "/account", back_label: @return_to ? "Back to your booking" : "Account" } : {}) %>
+      **(current_user ? { back_path: @return_to || "/account", back_label: Student::CardPage.back_label(@return_to) } : {}) %>
 
 <div class="web-detail web-card-page">
   <% if current_user.nil? %>

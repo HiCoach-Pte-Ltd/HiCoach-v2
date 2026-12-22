@@ -2142,7 +2142,7 @@ What it means:
 
 Saving a card, the first piece built (Recommended details, 8 Dec 2026):
 
-- A student or parent adds their card on "Your card", `hicoach.app/account/card`. A lesson link page sends them there before they can confirm, when part of the lesson is paid by card, and brings them back afterwards.
+- A student or parent adds their card on "Your card", `hicoach.app/account/card`. A lesson link page sends them there before they can confirm, when part of the lesson is paid by card, and brings them back afterwards. The way back at the top names where it goes: "Back to the class" from a group class, "Back to the package" from a package link, "Home", or "Back to your booking" (Recommended: Claude's choice, 23 Dec 2026).
 - The card number is typed into Airwallex's own form on that page and goes straight to Airwallex. HiCoach's servers never receive it. HiCoach keeps the card's brand, last 4 digits and expiry, to show "Visa ending 4242", and Airwallex's permission to charge the card later.
 - Adding a card takes nothing from it: Airwallex checks the card with a zero-amount check, and the bank's 3-D Secure step runs then if the bank asks for it.
 - One card per login. Adding another replaces it, and HiCoach's permission to charge the old card is ended with Airwallex. A card can be replaced but not removed, so a booked lesson always has a card behind it.
@@ -2338,28 +2338,35 @@ Cancelling and rescheduling on the student's pages (piece 2; Joshua's answers of
 Details of cancelling (Confirmed by Joshua, 11 Dec 2026; were Claude's choices):
 
 - A booked lesson that hasn't started shows "Cancel lesson" on its page. For a lesson of a weekly series the student first picks "Just this lesson" or "This and all future lessons"; the second ends the series.
-- Before anything is cancelled, a page says what it costs, in the wording of the plan review: "Cancel Sat 19 Dec, 10:00 am? Nothing is charged." or "It's less than 24 hours before the lesson, so you pay S$80 and get no credit." For "this and all future lessons" each lesson is listed with its own line, because one already inside the cancellation window is still charged (see "Series cancellations and holidays"). For a lesson paid with credit and cancelled free, the page adds "1 h of credit goes back to your credits." (the coach's own words for it, question 6), and the cancelled lesson's page "1 h of credit went back to your credits.", with "Lisa's" for the other parent. It is left out for credit that has expired or whose package payment the bank has taken back (Recommended: Claude's choice, 22 Dec 2026).
+- Before anything is cancelled, a page says what it costs, in the wording of the plan review: "Cancel Sat 19 Dec, 10:00 am? Nothing is charged." or "It's less than 24 hours before the lesson, so you pay S$80 and get no credit." For "this and all future lessons" each lesson is listed with its own line, because one already inside the cancellation window is still charged (see "Series cancellations and holidays").
+  - The page and the app send back what they said it costs. When that has changed since, because the free time ran out while the page was open, nothing is cancelled: the page opens again with the new cost, the note kept, and "What cancelling costs has changed, so nothing is cancelled yet. Check it and press again." (Recommended: Claude's choice, 22 Dec 2026.)
 - The coach is told, with the note. A student who ends a series is told too, as "Recurring lessons" says.
+  - A free cancellation of a lesson paid with credit says what happens to the credit (Recommended: Claude's choice, 23 Dec 2026), in the app and when a family's holiday cancels lessons too: "Nothing is charged. Your 1 h of credit comes back, and still expires on 31 Dec." For a lesson paid partly with credit it is the credit's part. Credit of two packages: "Your 1 h of credit comes back, and 15 min of it still expires on 31 Dec."
+    - Credit that has passed its last day can't be booked with again, so the page says that before the lesson is cancelled: "Nothing is charged, but your 1 h of credit for the lesson doesn't come back: it expired on 14 Dec." A page left open past that last day asks again, as when the free time runs out.
+    - The other parent of the child, whose credit it isn't, reads "Lisa's 1 h of credit comes back." without its last day.
+    - Credit of a package whose payment the bank took back isn't mentioned, because it is taken as it comes free.
+    - The cancelled lesson's page says what came back: "1 h of credit went back to your credits.", with "Lisa's" for the other parent (Recommended: Claude's choice, 22 Dec 2026).
 - A cancelled lesson's page says who cancelled it and whether it was charged.
-  - Also when no person cancelled that one lesson (Recommended: Claude's choice, 23 Dec 2026): "This lesson was cancelled for Daniel's holiday, Fri 18 – Sun 20 Dec. Nothing is charged.", "Daniel skipped this week. Nothing is charged.", "This lesson was cancelled because the payment for it couldn't be held. Nothing is charged.", "This lesson was cancelled because the weekly lessons stopped: the payment couldn't be held 3 times. Nothing is charged.", "Someone else was confirmed for this time first. Nothing is charged." and, for a lesson link, "Nobody accepted this lesson before it ended. Nothing is charged."
+  - Also when no person cancelled that one lesson (Recommended: Claude's choice, 23 Dec 2026): "This lesson was cancelled for Daniel's holiday, Fri 18 – Sun 20 Dec. Nothing is charged.", "Daniel skipped this week. Nothing is charged.", "This lesson was cancelled because the payment for it couldn't be held. Nothing is charged.", "This lesson was cancelled because the weekly lessons stopped: the payment couldn't be held 3 times. Nothing is charged.", "Someone else was confirmed for this time first. Nothing is charged." and, for a lesson link, "Nobody accepted this lesson before it ended. Nothing is charged." A request turned down because the time went to someone else says that sentence too, not "Daniel couldn't take this time."
 - A request the student sent that the coach hasn't answered (a booking) is taken back with piece 3b: see "Holding the card at booking, and taking a booking back".
 
 Details of answering the coach's request (Confirmed by Joshua, 11 Dec 2026; were Claude's choices):
 
 - A lesson the coach has asked to move shows the request at the top of its page: "Daniel asks to move this lesson", the new time, until when the student can answer and that the lesson stays as booked otherwise, and "Moving a lesson is free." with Accept and Decline.
 - When the coach offered several times, each has its own button ("Accept Sun 13 Dec, 9:00 am"); one that has been taken since shows "No longer free".
-- A change to the weekly lesson reads "Daniel asks to change the weekly lesson", with the coach app's own sentence for it ("From Sat 12 Dec, every Sun at 9:00 am.") and one line for each week the coach isn't free at the new time: no lesson that week, or the other time the coach picked for it.
+- A change to the weekly lesson reads "Daniel asks to change the weekly lesson", with the coach app's own sentence for it ("From Sun 13 Dec, every Sun at 9:00 am.", from the first lesson at the new time) and one line for each week the coach isn't free at the new time: no lesson that week, or the other time the coach picked for it.
 
 Details of asking to move one lesson (Confirmed by Joshua, 11 Dec 2026; were Claude's choices):
 
 - A booked lesson that hasn't started shows "Move lesson" beside "Cancel lesson", unless a request is already waiting on it. For a coach who set "no reschedules" the page says instead: "Daniel doesn't take requests to move a lesson. Message Daniel, or cancel the lesson."
-- The move page lists the coach's free times, as long as the lesson, day by day for the next 5 weeks (the same days the coach's own picker shows), leaving out times sooner than the coach's minimum notice. The student ticks one or more, up to the coach's limit, can add a note for the coach of up to 300 characters, and presses "Ask Daniel". In the app, as on hicoach.app, the first 3 days show and "Show 18 more days" opens the rest; the times picked are repeated above "Ask Daniel", and with no free time the button is "Message Daniel" (Recommended: Claude's choice, 22 Dec 2026).
+- The move page lists the coach's free times, as long as the lesson, day by day for the next 5 weeks (the same days the coach's own picker shows), leaving out times sooner than the coach's minimum notice. The student ticks one or more, up to the coach's limit, can add a note for the coach of up to 300 characters, and presses "Ask Daniel".
+  - The times near the lesson come first, under "Suggested", as for a skipped week. On hicoach.app the days around the lesson show at once, with the ones before them behind "Show 3 earlier days", and once a time is picked "Ask Daniel" stays at the foot of the screen. With none picked it says "Pick a time first."; after a refusal the note and the times still free stay. In the app, the first 3 of the other days show and "Show 18 more days" opens the rest; the times picked are repeated above "Ask Daniel", and with no free time the button is "Message Daniel". (Recommended: Claude's choice, 22 Dec 2026.)
 - The coach finds the request on the Requests tab, as before. While it waits, the lesson's page shows the times offered and "Take back request".
 - A request that was taken back is not shown to the coach anywhere, and the coach gets no message about it.
 
 Details of asking to move a weekly lesson (Confirmed by Joshua, 11 Dec 2026; were Claude's choices):
 
-- "Move lesson" on a lesson of a weekly series first asks "What do you want to move?": "This lesson only", "Until a date" or "This and all later lessons", each with a line saying what it means. "Until a date" then asks for the last lesson to move, from the series' next 26 weeks.
+- "Move lesson" on a lesson of a weekly series first asks "What do you want to move?": "This lesson only", "Until a date" or "This and all future lessons", each with a line saying what it means. "Until a date" then asks for the last lesson to move, from the series' next 26 weeks.
 - A change to the weekly lesson offers one new time (as for the coach), picked from the coach's free times within 6 days of that week's usual day, because a change moves every week by the same amount and by less than a week.
 - A later week in which the coach isn't free at the new time doesn't stop the change. The student sees it under the time before sending ("No lesson on Sun 3 Jan: Daniel isn't free then."), and that week has no lesson if the coach accepts. Unlike the coach, the student can't pick another time for such a week; they can ask to move that one lesson afterwards.
 - The coach answers it on the Requests tab, where a student's series change was already shown.
@@ -2762,7 +2769,7 @@ How it was built where the points above are silent (Recommended: Claude's choice
 - The price of one lesson of the length shows under "Length" ("1 h 30 min, S$120"; one line for each sport when the coach teaches several). No total is shown for several lessons.
 - A request sent with no length is for 1 h, as the page opens on 1 h. The same start sent twice is one lesson.
 - A group class asked for on the booking page takes the length picked too.
-- Moving a weekly lesson ("Until a date" and "This and all later lessons") also gets half-hour starts. The coach's own pickers stay on the hour.
+- Moving a weekly lesson ("Until a date" and "This and all future lessons") also gets half-hour starts. The coach's own pickers stay on the hour.
 
 ### A custom time, 11 Dec 2026
 
@@ -2808,7 +2815,7 @@ Details (Confirmed by Joshua, 11 Dec 2026; were Claude's choices):
 
 On hicoach.app (built 12 Dec 2026; Recommended: Claude's choice, 12 Dec 2026, for Joshua to change):
 
-- The page is one page, as before: "Length" as four buttons, then the days, then the day's starts, then the form. Changing the length opens the page again at that length, which clears the starts picked.
+- The page is one page, as before: "Length" as four buttons, then the days, then the day's starts, then the form. Changing the length changes the price and the times on the page and clears the starts picked; until 22 Dec 2026 it opened the page again.
 - The days are the next 4 weeks. Since 12 Dec 2026 (the student pages' look, piece 4) the days with a free start are listed one under another, each with its name over its starts, as on the move page: the first three show and the rest open in place under "Show 19 more days". A day with no free start isn't listed. This replaces the row of seven days to tap. Changed 23 Dec 2026, see the end of this section.
 - The starts are under "Morning" (before 12 pm), "Afternoon" (12 to 5 pm) and "Evening" (from 5 pm), the parts "Lost to weather, by time of day" uses. The drawing has only Morning and Evening because Daniel's sample hours have no afternoon.
 - The starts picked are listed in a "Picked" box just above the money line ("Wed 16 Dec, 7:30 to 8:30 pm"); until 12 Dec 2026 they were under the starts.
@@ -2823,7 +2830,7 @@ Pick a day, then a time, and ask without scrolling (Decided, Joshua, 23 Dec 2026
 Details of the two (Recommended: Claude's choice, 23 Dec 2026):
 
 - The page opens on the first day with a free time. On a phone the days are one row to swipe; on a wider screen, rows of seven. Times picked on several days are all kept and all listed.
-- Changing the length shows as picked at once, while the page opens again, and it stays on the same day when that day still has a free time.
+- Changing the length changes the page at once, without loading it again, and it stays on the same day when that day still has a free time. Who the lesson is for, the promo code and everything typed stay, the address says the length, and the back button goes to the length before. The times are asked for again behind the change, so one that has gone since goes from the page too. Looking at another length no longer counts as another profile view. Without JavaScript the page opens again at that length. Recommended: Claude's choice, 22 Dec 2026.
 - The part that stays says who the lesson is for ("Picked for Chloe"), because "Who is it for?" is further down and may not have been seen. On a very short screen, such as a phone turned sideways, it sits at the end of the form instead.
 - A custom time has the same part at the foot. (Recommended: Claude's choice, 23 Dec 2026, as are the next five.)
 - "Book now" turns off at the first press and says "Sending your booking", as "Your card" does.

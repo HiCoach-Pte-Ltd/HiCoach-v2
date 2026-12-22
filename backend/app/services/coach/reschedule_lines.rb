@@ -23,9 +23,10 @@ module Coach
     # A change for a period: "From Sat 12 Dec until Sat 2 Jan. After that, back to Saturdays at 11:00 am."
     # from_on and until_on are usual dates; back_at: the first week after the period, in the pattern.
     def self.period(from_on, until_on, back_at)
-      "From #{Copy.day(from_on)} until #{Copy.day(until_on)}. " \
-        "After that, back to #{Copy.weekday_plural(back_at.to_date.cwday)} at #{Copy.time(back_at)}."
+      "From #{Copy.day(from_on)} until #{Copy.day(until_on)}. #{back(back_at)}"
     end
+
+    def self.back(back_at) = "After that, back to #{Copy.weekday_plural(back_at.to_date.cwday)} at #{Copy.time(back_at)}."
 
     # Under a date a period can end on: "After it, Chloe's lessons go back to Saturdays at 11:00 am."
     # back_at: the first week after that date, in the pattern.
@@ -33,9 +34,15 @@ module Coach
       "After it, #{learner_first_name}'s lessons go back to #{Copy.weekday_plural(back_at.to_date.cwday)} at #{Copy.time(back_at)}."
     end
 
-    # A change for good, once a time is chosen: "From Sat 12 Dec, every Sun at 9:00 am."
-    def self.all_later(from_on, new_starts_at)
-      "From #{Copy.day(from_on)}, every #{Copy.weekday_short(new_starts_at.in_time_zone.to_date.cwday)} at #{Copy.time(new_starts_at)}."
+    # A change for good, once a time is chosen: "From Sun 13 Dec, every Sun at 9:00 am." The date is the first
+    # new lesson's own, which can be before the lesson that moves.
+    def self.all_later(new_starts_at)
+      "From #{Copy.day(new_starts_at)}, #{every(new_starts_at)}."
+    end
+
+    # "every Sun at 9:00 am"
+    def self.every(starts_at)
+      "every #{Copy.weekday_short(starts_at.in_time_zone.to_date.cwday)} at #{Copy.time(starts_at)}"
     end
 
     # A week taken at the new time, named by the date it would fall on: "Sun 20 Dec is taken".

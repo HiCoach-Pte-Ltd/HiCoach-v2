@@ -1,0 +1,12 @@
+<%# With no free start for the length, no dead end: what to do instead, and the custom time where the coach takes
+    one. Message is at the top. In place of the form, so the cancellation rule comes with it. One of the three
+    parts a change of length puts in place (_length_parts); empty while there are free starts. %>
+<div class="web-length-part" data-length-part="none">
+  <% unless page.any_free? %>
+    <div class="web-empty web-book-none">
+      <p class="web-empty-text"><%= page.none_line %></p>
+      <%= render "custom_button", page: page %>
+    </div>
+    <% if pick %><%= render "policy", page: page %><% end %>
+  <% end %>
+</div>

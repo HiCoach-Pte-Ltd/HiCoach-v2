@@ -195,6 +195,19 @@ class Explore::SearchTest < ActiveSupport::TestCase
                  search.cards.to_h { [ _1.name, _1.rating.line ] })
   end
 
+  test "listing more coaches reads the database no more often" do
+    queries = lambda do
+      found = 0
+      counter = ->(*, payload) { found += 1 unless payload[:cached] || payload[:name] == "SCHEMA" }
+      ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { search; Explore::Sports.call(now: NOW) }
+      found
+    end
+    2.times { make_coach("Coach #{_1}") }
+    few = queries.call
+    4.times { make_coach("Coach #{_1 + 2}") }
+    assert_equal few, queries.call
+  end
+
   test "a card never gives where the trips start" do
     make_coach("Placed", place: :kallang)
     card = search(area: "geylang").cards.sole

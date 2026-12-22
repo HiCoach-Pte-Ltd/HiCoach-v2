@@ -19,6 +19,8 @@ module Student
     FIX_LABEL = "Fix the payment".freeze
     # What the home says once a booking or weekly request is taken back.
     TAKEN_BACK_NOTICE = "You took your request back. Nothing is charged.".freeze
+    # A booking or lesson link whose time went to another booking first.
+    TAKEN_LINE = "Someone else was confirmed for this time first. Nothing is charged.".freeze
 
     attr_reader :lesson
 
@@ -118,7 +120,8 @@ module Student
         else
           [ "If someone else is confirmed for this time first, you'll be told and can pick another time.", held_line ].compact.join(" ")
         end
-      when "declined" then "#{coach_first_name} couldn't take this time."
+      when "declined"
+        @lesson.cancellation&.reason == "another_booking_accepted" ? TAKEN_LINE : "#{coach_first_name} couldn't take this time."
       when "cancelled" then cancelled_line
       when "confirmed" then booked_by_coach_line
       end
@@ -411,7 +414,7 @@ module Student
       when "coach_no_show" then "This lesson was cancelled because #{coach_first_name} didn't show up. Nothing is charged."
       when "coach_holiday" then "This lesson was cancelled for #{coach_first_name}'s holiday#{dates_of(cancellation.coach_holiday)}. Nothing is charged."
       when "week_skipped" then "#{week_skipped_reason} Nothing is charged."
-      when "another_booking_accepted" then "Someone else was confirmed for this time first. Nothing is charged."
+      when "another_booking_accepted" then TAKEN_LINE
       when "no_answer_from_student" then "Nobody accepted this lesson before it ended. Nothing is charged."
       when "failed_hold" then "This lesson was cancelled because the payment for it couldn't be held. Nothing is charged."
       when "series_cancelled"

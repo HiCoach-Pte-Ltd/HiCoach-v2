@@ -58,20 +58,32 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
       ? context.pop()
       : context.go(Routes.studentLesson(widget.id));
 
+  /// The times picked that the screen still offers: after it is read again,
+  /// one that went is no longer picked.
+  List<String> _live(MoveSheet sheet) {
+    final offered = sheet.offered;
+    return [
+      for (final value in _picked)
+        if (offered.contains(value)) value,
+    ];
+  }
+
   void _pick(MoveSheet sheet, String value) => setState(() {
     _refusal = null;
+    final live = _live(sheet);
     if (sheet.oneTime) {
       _picked = [value];
-    } else if (_picked.contains(value)) {
-      _picked = [..._picked]..remove(value);
+    } else if (live.contains(value)) {
+      _picked = [...live]..remove(value);
     } else {
       // The coach's limit is the API's to say (too_many_times).
-      _picked = [..._picked, value];
+      _picked = [...live, value];
     }
   });
 
   Future<void> _send(MoveSheet sheet) async {
-    if (_sending || _picked.isEmpty) return;
+    final times = _live(sheet);
+    if (_sending || times.isEmpty) return;
     setState(() {
       _sending = true;
       _refusal = null;
@@ -83,7 +95,7 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
           .change(
             'move',
             body: {
-              'times': _picked,
+              'times': times,
               'scope': ?sheet.scope,
               'until_on': ?sheet.untilOn,
               if (note.isNotEmpty) 'note': note,
@@ -112,7 +124,6 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
         _refusal = refusalMessage(e);
         // A time that went meanwhile: the times are read again.
         if (e is ApiError && e.code == 'slot_not_offered') {
-          _picked = const [];
           ref.invalidate(moveSheetProvider(_key));
         }
       });
@@ -184,12 +195,12 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
                   sheet.button ??
                   (sheet.coachSlug == null ? null : sheet.messageLabel),
               sending: _sending,
-              chosen: chosenTimes(sheet.days, _picked),
+              chosen: chosenTimes(sheet.days, _live(sheet)),
               onKeep: _sending ? null : _leave,
               onSend: _sending
                   ? null
                   : picking
-                  ? (_picked.isEmpty ? null : () => _send(sheet))
+                  ? (_live(sheet).isEmpty ? null : () => _send(sheet))
                   : () => context.push(Routes.studentChat(sheet.coachSlug!)),
             ),
         ],
@@ -199,7 +210,7 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
 
   List<Widget> _steps(BuildContext context, MoveSheet sheet) {
     final c = context.colors;
-    // What to move: "This lesson only", "Until a date", "This and all later
+    // What to move: "This lesson only", "Until a date", "This and all future
     // lessons", each with what it means.
     if (sheet.scopeChoices.isNotEmpty) {
       return [
@@ -249,11 +260,17 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
         Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
       if (sheet.noneLine case final none?)
         Text(none, style: HiCoachText.bodyStrong.copyWith(color: c.ink)),
+      if (sheet.suggested case final suggested?)
+        MoveTimesDay(
+          day: suggested,
+          picked: _live(sheet),
+          onPick: _sending ? null : (value) => _pick(sheet, value),
+        ),
       if (sheet.days.isNotEmpty)
         MoveDays(
           days: sheet.days,
           fold: sheet.fold,
-          picked: _picked,
+          picked: _live(sheet),
           onPick: _sending ? null : (value) => _pick(sheet, value),
         ),
       if (sheet.noteLabel case final label?)

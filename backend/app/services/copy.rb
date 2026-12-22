@@ -27,6 +27,8 @@ module Copy
     "not_reschedulable" => "That lesson can't be rescheduled: it has started, or it isn't confirmed.",
     "reschedule_waiting" => "A reschedule is already waiting for an answer on this lesson.",
     "slot_not_offered" => "That time isn't free any more. Pick another time.",
+    # slot_not_offered, for a student's request with no time picked
+    "pick_a_time_first" => "Pick a time first.",
     "one_time_for_series" => "A change to a series offers one new time. To offer several, move this lesson only.",
     # Answering a request that offers several times
     "pick_a_time" => "Pick one of the times offered.",
@@ -36,6 +38,7 @@ module Copy
     # invalid_date, for the reschedule picker's date
     "picker_date" => "Pick a date the picker shows.",
     "not_cancellable" => "That lesson can't be cancelled: it has started, or it isn't booked.",
+    "cancel_cost_changed" => "What cancelling costs has changed, so nothing is cancelled yet. Check it and press again.",
     # invalid_scope, for the cancel sheet
     "cancel_scope" => "That isn't one of the ways to cancel this lesson.",
     "not_reportable" => "Weather can't be reported for that lesson: it isn't booked, it hasn't started, it has ended, or weather is already reported.",
