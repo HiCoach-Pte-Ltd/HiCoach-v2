@@ -82,7 +82,7 @@ module GroupClasses
     # The tile under the page that opens the chat with the coach, as on a lesson's page.
     def booking_page_button = "Go to #{coach_first_name}'s booking page"
     def message_label = "Message #{coach_first_name}"
-    def chat_path = "/chat/#{@coach.slug}"
+    def chat_path = Chat::StudentChat.path(@coach, @user)
 
     # The fields for children in the join and waiting list forms open from this.
     CHILD_BUTTON = "Add a child".freeze

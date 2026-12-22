@@ -249,12 +249,13 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen>
               if (buttons != null)
                 HcLessonActionBar(
                   actions: [
-                    HcLessonAction(
-                      icon: Symbols.chat_bubble_rounded,
-                      label: 'Message',
-                      onTap: () =>
-                          context.push(Routes.studentChat(lesson.coachSlug)),
-                    ),
+                    if (buttons.message case final label?)
+                      HcLessonAction(
+                        icon: Symbols.chat_bubble_rounded,
+                        label: label,
+                        onTap: () =>
+                            context.push(Routes.studentChat(lesson.coachSlug)),
+                      ),
                     if (buttons.move case final label?)
                       HcLessonAction(
                         icon: Symbols.edit_calendar_rounded,

@@ -522,6 +522,13 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, "Invite a friend"
   end
 
+  test "a coach whose account is switched off has no Message here: their chat is not found" do
+    users(:daniel).update_columns(switched_off_at: Time.current)
+    at_sample_time { get path }
+    assert_response :ok
+    assert_select "a[href^='/chat/']", count: 0
+  end
+
   # The look of a lesson link's page (the student pages' look, piece 6b).
   test "signed out, the band heads the page with the class and Daniel, with no way back, and the sign-in box asks to join" do
     at_sample_time { get path }
