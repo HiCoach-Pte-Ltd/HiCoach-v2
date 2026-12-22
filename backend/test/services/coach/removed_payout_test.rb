@@ -51,7 +51,8 @@ module Coach
       list = Payouts::List.new(now: t("2026-12-13 10:00"))
       list.ready
       remove
-      Payouts::List.stub(:new, list) { assert_empty approve("2026-12-13 10:00") }
+      Payouts::List.stub(:new, list) { assert_raises(Admin::Refused) { approve("2026-12-13 10:00") } }
+      assert_empty asked.payouts
       assert_equal "requested", asked.reload.status
     end
 
