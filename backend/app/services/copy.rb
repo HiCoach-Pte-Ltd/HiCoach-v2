@@ -22,6 +22,7 @@ module Copy
     "not_skippable" => "That week can't be skipped: it has started, it's already skipped, its lesson is cancelled, or the series isn't running.",
     "not_found" => "That lesson isn't in your schedule.",
     "group_class_not_found" => "That class isn't in your schedule.",
+    "class_place_gone" => "You don't have a place in this class any more.",
     "request_not_found" => "That request isn't yours to answer.",
     "series_not_found" => "That series isn't in your schedule.",
     "not_reschedulable" => "That lesson can't be rescheduled: it has started, or it isn't confirmed.",
