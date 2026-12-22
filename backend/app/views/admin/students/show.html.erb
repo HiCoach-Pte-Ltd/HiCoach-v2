@@ -79,6 +79,7 @@
     <p class="admin-muted">No children added.</p>
   <% end %>
   <% if @page.coaches.any? %>
+    <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Coaches">
     <table class="admin-table">
       <thead><tr><th>Coach</th><th>For</th><th>Since</th></tr></thead>
       <tbody>
@@ -91,6 +92,7 @@
         <% end %>
       </tbody>
     </table>
+    </div>
   <% else %>
     <p class="admin-muted">No coaches yet.</p>
   <% end %>
@@ -99,6 +101,7 @@
 <section class="admin-card" id="money">
   <h2 class="admin-subtitle">Credit and cards</h2>
   <% if @page.credit.any? %>
+    <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Credit">
     <table class="admin-table">
       <thead><tr><th>Credit</th><th>With</th><th>Left</th><th>Last day</th><th>Extend to a later day</th></tr></thead>
       <tbody>
@@ -125,6 +128,7 @@
         <% end %>
       </tbody>
     </table>
+    </div>
     <p class="admin-hint">Extending moves no money. <%= user.name %> is told; the coach sees the new date. Credit that has expired can't be extended: the coach may already have been paid for it.</p>
   <% else %>
     <p class="admin-muted">No credit left to book with.</p>
@@ -139,6 +143,7 @@
     </ul>
   <% end %>
   <% if @page.cards.any? %>
+    <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Cards">
     <table class="admin-table">
       <thead><tr><th>Card</th><th>Expires</th><th>State</th><th>Added</th></tr></thead>
       <tbody>
@@ -152,6 +157,7 @@
         <% end %>
       </tbody>
     </table>
+    </div>
   <% else %>
     <p class="admin-muted">No card saved.</p>
   <% end %>
@@ -162,6 +168,7 @@
   <section class="admin-card" id="<%= upcoming ? "upcoming" : "past" %>">
     <h2 class="admin-subtitle"><%= title %></h2>
     <% if lessons.any? %>
+      <div class="admin-table-scroll" role="region" tabindex="0" aria-label="<%= title %>">
       <table class="admin-table">
         <thead><tr><th>When</th><th>Who</th><th>Coach</th><th>Where</th><th>State</th><th>Paid</th><% if upcoming %><th></th><% end %></tr></thead>
         <tbody>
@@ -180,6 +187,7 @@
           <% end %>
         </tbody>
       </table>
+      </div>
       <% if title == "Past lessons" && lessons.size == Admin::Students::PAST_SHOWN %>
         <p class="admin-hint">The last <%= Admin::Students::PAST_SHOWN %> are shown.</p>
       <% end %>

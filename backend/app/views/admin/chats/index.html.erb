@@ -20,6 +20,7 @@
   <% if @chats.empty? %>
     <p class="admin-empty">Every student has had a reply within 24 hours.</p>
   <% else %>
+    <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Messages with no reply">
     <table class="admin-table">
       <thead><tr><th>Chat</th><th>Waiting since</th><th>Waiting</th></tr></thead>
       <tbody>
@@ -32,6 +33,7 @@
         <% end %>
       </tbody>
     </table>
+    </div>
   <% end %>
 
   <section aria-labelledby="requests-waiting">
@@ -64,6 +66,7 @@
   <% if @reports.empty? %>
     <p class="admin-empty"><%= @view == "reported" ? "No reports are waiting." : "No report has been marked as dealt with yet." %></p>
   <% else %>
+    <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Reported chats">
     <table class="admin-table">
       <thead><tr><th>Chat</th><th>Reported by</th><th>Reason</th><th>When</th><th><%= @view == "reported" ? "" : "Dealt with" %></th></tr></thead>
       <tbody>
@@ -78,6 +81,7 @@
         <% end %>
       </tbody>
     </table>
+    </div>
   <% end %>
 <% else %>
   <%= form_with url: admin_chats_path, method: :get, class: "admin-inline-form" do %>
@@ -91,6 +95,7 @@
   <% if @chats.empty? %>
     <p class="admin-empty"><%= @query.empty? ? "No chats yet." : "No chat matches “#{@query}”." %></p>
   <% else %>
+    <div class="admin-table-scroll" role="region" tabindex="0" aria-label="All chats">
     <table class="admin-table">
       <thead><tr><th>Chat</th><th>Last message</th></tr></thead>
       <tbody>
@@ -102,5 +107,6 @@
         <% end %>
       </tbody>
     </table>
+    </div>
   <% end %>
 <% end %>

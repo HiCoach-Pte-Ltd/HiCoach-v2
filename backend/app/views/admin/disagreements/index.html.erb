@@ -91,6 +91,7 @@
 
 <% if @decided.any? %>
   <h2 class="admin-subtitle">Decided</h2>
+  <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Decided">
   <table class="admin-table admin-table-quiet">
     <thead><tr><th>Lesson</th><th>Student</th><th>Coach</th><th>Who disagreed</th><th>Decision</th><th>Decided</th></tr></thead>
     <tbody>
@@ -107,4 +108,5 @@
       <% end %>
     </tbody>
   </table>
+  </div>
 <% end %>
