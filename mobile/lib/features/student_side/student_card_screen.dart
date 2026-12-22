@@ -38,6 +38,11 @@ String cardFailure(Object error, String? failedLine) => switch (error) {
   _ => refusalMessage(error),
 };
 
+/// Whether the server answered no to a finished card form. Without an answer
+/// (no connection, a server or Airwallex out of reach, too many tries) the
+/// same form's intent is sent again, which the server answers the same.
+bool _turnedDown(ApiError e) => e.status ~/ 100 == 4 && e.status != 429;
+
 /// Opens [url] in the phone's browser, or a new tab in the browser build.
 void _openWeb(WidgetRef ref, String url) {
   final uri = Uri.tryParse(url);
@@ -51,12 +56,13 @@ enum _At { pay, add }
 /// the bank wants to approve, the saved card or the line for none, and "Add
 /// a card" or "Use a different card", which opens Airwallex's card screen.
 /// One request at a time: the buttons are off while one is on its way.
-/// With [asking] it says which request the card is for, and closes once the
-/// card is saved.
+/// With [asking] it says which request the card is for. With [closes] it goes
+/// back to what needed the card once one is saved and nothing is owed.
 class StudentCardScreen extends ConsumerStatefulWidget {
-  const StudentCardScreen({super.key, this.asking});
+  const StudentCardScreen({super.key, this.asking, this.closes = false});
 
   final AskingCard? asking;
+  final bool closes;
 
   @override
   ConsumerState<StudentCardScreen> createState() => _StudentCardScreenState();
@@ -75,6 +81,10 @@ class _StudentCardScreenState extends ConsumerState<StudentCardScreen> {
 
   /// "Paid. Thank you."
   String? _notice;
+
+  /// The card typed in last, by its intent, while the server hasn't answered
+  /// for it: the next tap sends it again, not a new form.
+  String? _unanswered;
 
   void _clear() {
     _refusal = null;
@@ -119,14 +129,32 @@ class _StudentCardScreenState extends ConsumerState<StudentCardScreen> {
   /// Closed halfway, nothing was saved and nothing is sent.
   void _addCard(CardForm form) => _run(_At.add, () async {
     final control = ref.read(cardScreenProvider.notifier);
-    final session = await control.setup();
-    // Left while it was opening: no form over another screen.
-    if (!mounted) return;
-    if (await form.open(session) == CardFormEnd.closed) return;
+    if (_unanswered == null) {
+      final session = await control.setup();
+      // Left while it was opening: no form over another screen.
+      if (!mounted) return;
+      if (await form.open(session) == CardFormEnd.closed) return;
+      _unanswered = session.intentId;
+    }
     if (mounted) setState(() => _saving = true);
-    await control.save(session.intentId);
-    if (mounted && widget.asking != null) context.pop(true);
+    try {
+      await control.save(_unanswered!);
+      _unanswered = null;
+    } on ApiError catch (e) {
+      if (_turnedDown(e)) _unanswered = null;
+      rethrow;
+    }
+    if (!mounted || !widget.closes) return;
+    if (ref.read(cardScreenProvider).value?.owed == null) context.pop(true);
   });
+
+  Future<void> _refresh() async {
+    setState(_clear);
+    final before = ref.read(cardScreenProvider).value?.card;
+    final now = await ref.refresh(cardScreenProvider.future);
+    // The card whose answer was lost had been saved.
+    if (now.card != before) _unanswered = null;
+  }
 
   /// "Pay S$80 now". A payment the bank wants to approve opens its screen
   /// at once.
@@ -155,10 +183,7 @@ class _StudentCardScreenState extends ConsumerState<StudentCardScreen> {
         ? StudentRefusal(refusal.message)
         : null;
     return StudentBandPage(
-      onRefresh: () {
-        setState(_clear);
-        return ref.refresh(cardScreenProvider.future);
-      },
+      onRefresh: _refresh,
       band: StudentPageBand(when: screen?.title, back: Routes.studentAccount),
       children: switch (screen) {
         null => [
@@ -490,6 +515,10 @@ class _StudentPaymentScreenState extends ConsumerState<StudentPaymentScreen> {
   bool _finishing = false;
   String? _refusal;
 
+  /// The payment approved last, by its intent, while the server hasn't
+  /// answered for it: the next tap asks again, with no second approval.
+  String? _unanswered;
+
   AsyncNotifierProvider<PaymentScreenController, PaymentScreen> get _provider =>
       paymentScreenProvider(widget.path);
 
@@ -504,17 +533,22 @@ class _StudentPaymentScreenState extends ConsumerState<StudentPaymentScreen> {
     });
     try {
       final control = ref.read(_provider.notifier);
-      final session = await control.setup();
-      // Left while it was opening: no form over another screen.
-      if (!mounted) return;
-      if (await form.open(session) == CardFormEnd.closed) return;
+      if (_unanswered == null) {
+        final session = await control.setup();
+        // Left while it was opening: no form over another screen.
+        if (!mounted) return;
+        if (await form.open(session) == CardFormEnd.closed) return;
+        _unanswered = session.intentId;
+      }
       if (mounted) setState(() => _finishing = true);
-      final next = await control.finish(session.intentId);
+      final next = await control.finish(_unanswered!);
+      _unanswered = null;
       // Another place joined with this one: its approval first, then back
       // from both.
       if (next != null && mounted) await context.push(next);
       if (mounted) _back();
     } on Object catch (e) {
+      if (e is ApiError && _turnedDown(e)) _unanswered = null;
       if (!mounted || (e is ApiError && e.status == 401)) return;
       setState(() => _refusal = cardFailure(e, screen.failedLine));
       if (e is ApiError && _approvalGone.contains(e.code)) {

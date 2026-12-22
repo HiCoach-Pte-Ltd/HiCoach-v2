@@ -394,7 +394,9 @@ void main() {
         isEmpty,
       );
       final question = find.text('Cancel Sat 19 Dec, 11:00 am?');
-      final cost = find.text('Nothing is charged.');
+      final cost = find.text(
+        'Nothing is charged. Your 1 h of credit comes back.',
+      );
       expect(question, findsOneWidget);
       expect(cost, findsOneWidget);
       expect(
@@ -441,11 +443,14 @@ void main() {
         ),
       );
       await _tap(t, find.text('Cancel lesson'));
-      expect(find.text('Nothing is charged.'), findsOneWidget);
+      expect(
+        find.text('Nothing is charged. Your 1 h of credit comes back.'),
+        findsOneWidget,
+      );
       await t.enterText(find.byType(TextField), 'Unwell');
       await _tap(t, _button<OutlinedButton>('Cancel lesson'));
       expect(find.text('test message for cancel_cost_changed'), findsOneWidget);
-      expect(find.text('Nothing is charged.'), findsNothing);
+      expect(find.textContaining('Nothing is charged.'), findsNothing);
       expect(find.textContaining('less than 24 hours'), findsOneWidget);
       expect(find.text('Unwell'), findsOneWidget);
       await _tap(t, _button<OutlinedButton>('Cancel lesson'));
