@@ -54,7 +54,7 @@ class AdminChatsTest < ActionDispatch::IntegrationTest
 
     at_sample_time { get "/admin/chats" }
     assert_response :ok
-    links = css_select("section[aria-labelledby=requests-waiting] tbody a").map { _1["href"] }
+    links = css_select("section[aria-labelledby=requests-waiting] tbody a[href^='/admin/lessons/']").map { _1["href"] }
     assert_equal [ first_week, one_off ].map { "/admin/lessons/#{_1.id}" }, links, "longest wait first"
     assert_select ".admin-tabs a.is-current .admin-count", "2"
 
@@ -111,7 +111,7 @@ class AdminChatsTest < ActionDispatch::IntegrationTest
     assert_equal 1, chat.messages.count
   end
 
-  test "reported chats list each report with its reason, newest first" do
+  test "reported chats list each report with its reason" do
     chat = chat_with(:lisa, [ "student", "Hello", "2026-12-10 09:00" ])
     ChatReport.create!(conversation: chat, reporter: users(:lisa), reported_by: "student", reason: "Rude replies", created_at: t("2026-12-11 09:00"))
 
@@ -119,6 +119,43 @@ class AdminChatsTest < ActionDispatch::IntegrationTest
     assert_response :ok
     assert_includes response.body, "Rude replies"
     assert_includes response.body, "/admin/chats/#{chat.id}"
+  end
+
+  test "the reports waiting longest come first, and are never the ones a full list leaves out" do
+    chat = chat_with(:lisa, [ "student", "Hello", "2026-12-10 09:00" ])
+    report = lambda do |reason, at, **more|
+      ChatReport.create!(conversation: chat, reporter: users(:lisa), reported_by: "student", reason: reason, created_at: t(at), **more)
+    end
+    report.call("Second report", "2026-12-11 10:00")
+    report.call("First report", "2026-12-11 09:00")
+
+    at_sample_time { get "/admin/chats", params: { view: "reported" } }
+    assert_operator response.body.index("First report"), :<, response.body.index("Second report")
+    assert_not_includes response.body, "to see the rest"
+
+    100.times { report.call("Later report", "2026-12-12 08:00") }
+    at_sample_time { get "/admin/chats", params: { view: "reported" } }
+    assert_select "tbody tr", 100
+    assert_includes response.body, "First report"
+    assert_includes response.body, "Showing the oldest 100. Deal with these to see the rest."
+
+    ChatReport.update_all(dealt_with_at: t(NOW), dealt_with_by_id: @sam.id)
+    at_sample_time { get "/admin/chats", params: { view: "dealt_with" } }
+    assert_includes response.body, "The last 100 are shown."
+  end
+
+  test "a report two staff mark at once keeps the first one's name and time" do
+    chat = chat_with(:lisa, [ "student", "Hello", "2026-12-10 09:00" ])
+    report = ChatReport.create!(conversation: chat, reporter: users(:lisa), reported_by: "student", reason: "Rude replies")
+    read_before = ChatReport.find(report.id)
+
+    assert report.deal_with!(@sam, now: t(NOW))
+    assert_not read_before.deal_with!(users(:priya), now: t(NOW) + 1.second)
+    assert_equal [ t(NOW), @sam ], report.reload.then { [ _1.dealt_with_at, _1.dealt_with_by ] }
+
+    post "/admin/chat_reports/#{report.id}/dealt_with"
+    assert_equal "Already dealt with.", flash[:notice]
+    assert_equal t(NOW), report.reload.dealt_with_at
   end
 
   test "a report marked as dealt with records who and when, and moves to the Dealt with list" do

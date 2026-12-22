@@ -1,4 +1,6 @@
 <% content_for :title, "#{@page.title} · HiCoach" %>
+<% content_for :preview_title, "An invite to join a family on HiCoach" %>
+<% content_for :preview_line, "Open it to see who sent it." %>
 <% content_for :main_class, "web-main-detail" %>
 
 <%# Opened from a message, so signed out there is nowhere to go back to; signed in, the way back is Home. %>
@@ -12,7 +14,7 @@
     <% end %>
   </div>
 
-  <% if @page.state == :already %>
+  <% if @page.to_children? %>
     <a class="web-button" href="<%= @page.children_path %>">Your children</a>
   <% elsif @page.open? && @page.signed_in? %>
     <%= form_with url: @page.join_path, method: :post, class: "web-sheet" do %>

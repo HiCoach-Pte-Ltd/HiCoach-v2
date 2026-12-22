@@ -146,6 +146,7 @@ class WebParentLinkPagesTest < ActionDispatch::IntegrationTest
       get page
       assert_includes response.body, "This link can&#39;t be used"
       assert_includes response.body, "This is your own link. Send it to the other parent: it works once, until Sat 19 Dec."
+      assert_select "main a.web-button[href='#{CHILDREN}']", "Your children"
       assert_no_difference("GuardianLink.count") { post "#{page}/join" }
       assert_redirected_to page
 
@@ -166,9 +167,23 @@ class WebParentLinkPagesTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, "Join as Chloe"
   end
 
+  test "Lisa's own link, used or ended, tells her to make a new one, not to ask Lisa" do
+    page = at_sample_time { lisa_makes_the_link }
+    ParentInvite.sole.update!(used_at: t("2026-12-12 09:00"), used_by: tom)
+    late = ParentInvite.create!(learner: chloe, invited_by: lisa, expires_at: t("2026-12-12 08:00"))
+    at_sample_time do
+      get page
+      assert_select ".web-lines p", "This link has already been used. Make a new one under Your children."
+      assert_select "main a.web-button[href='#{CHILDREN}']", "Your children"
+      get "/parent/#{late.display_code}"
+      assert_select ".web-lines p", "This link ended on Sat 12 Dec. Make a new one under Your children."
+    end
+  end
+
   test "a code that matches no link, and someone else's child, are not found" do
     get "/parent/AAAAA-AAAAA"
     assert_response :not_found
+    assert_select ".web-head-line", "Check it was copied in full, or ask the other parent to send it again."
 
     at_sample_time do
       sign_in(lisa, CHILDREN)

@@ -237,9 +237,13 @@ class ClassRow {
   ClassRow.fromJson(Map<String, dynamic> j)
     : title = jsonString(j, 'title'),
       whenLine = jsonString(j, 'when_line'),
-      coachLine = jsonString(j, 'coach_line'),
+      coachLine = j.containsKey('coach_line')
+          ? jsonString(j, 'coach_line')
+          : null,
       locationName = jsonString(j, 'location_name'),
-      distanceLine = jsonOptString(j, 'distance_line'),
+      distanceLine = j.containsKey('distance_line')
+          ? jsonOptString(j, 'distance_line')
+          : null,
       placesLine = jsonString(j, 'places_line'),
       priceLine = jsonString(j, 'price_line'),
       firstLine = jsonOptString(j, 'first_line'),
@@ -250,8 +254,8 @@ class ClassRow {
   /// "Wed 16 Dec, 8:00 am · 1 h".
   final String whenLine;
 
-  /// "With Daniel Reyes".
-  final String coachLine;
+  /// "With Daniel Reyes"; null on the coach's own booking screen.
+  final String? coachLine;
   final String locationName;
 
   /// "About 4 km from Tampines"; null without an area or a position.

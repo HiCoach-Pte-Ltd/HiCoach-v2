@@ -27,7 +27,13 @@ module Coach
 
     def call
       { year: @year.to_s, years: years, title: "Income statement #{@year}", paid: Copy.signed_money(paid), fee: Copy.signed_money(-fee),
-        received: Copy.signed_money(received), note: so_far? ? "Every month of #{@year} so far, for your tax filing." : "Every month of #{@year}, for your tax filing." }
+        received: Copy.signed_money(received), note: [ "Every month of #{@year}#{' so far' if so_far?}, for your tax filing.", old_app_note ].compact.join(" ") }
+    end
+
+    # For the year a coach was moved from the old app; nil otherwise.
+    def old_app_note
+      moved_on = @coach.moved_on
+      "What you earned in the old app, before #{moved_on.strftime('%-d %B %Y')}, isn't included." if moved_on&.year == @year
     end
 
     def coach_name = @coach.user.name

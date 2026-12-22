@@ -1,8 +1,15 @@
-<% content_for :title, "Link not found · HiCoach" %>
+<%# A code or an id that matches nothing. Locals, where it isn't a coach's link that was opened: title, line, and
+    way_on, the one button's address and label. %>
+<% content_for :title, "#{local_assigns.fetch(:title, "Link not found")} · HiCoach" %>
 <% content_for :main_class, "web-main-detail" %>
 
-<%= render "web/shared/head", title: "This link isn't right", sheet: false,
-      line: "Check it was copied in full, or ask your coach to send it again." %>
+<%= render "web/shared/head", title: local_assigns.fetch(:title, "This link isn't right"), sheet: false,
+      line: local_assigns.fetch(:line, "Check it was copied in full, or ask your coach to send it again.") %>
 
 <%# A way on, so the page is no dead end (signed out, Home asks to sign in). %>
-<a class="web-button" href="/home">Go to your lessons</a>
+<% if local_assigns[:way_on] %>
+  <a class="web-button" href="<%= way_on.first %>"><%= way_on.last %></a>
+<% else %>
+  <a class="web-button" href="/home">Go to your lessons</a>
+  <a class="web-button web-button-secondary" href="/explore"><%= Explore::Words::TITLE %></a>
+<% end %>

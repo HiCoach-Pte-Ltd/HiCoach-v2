@@ -29,7 +29,9 @@ class PenaltyPoint < ApplicationRecord
   validates :reason, inclusion: { in: REASONS }
   validates :lesson_id, :group_class_id, uniqueness: true, allow_nil: true
   validate :for_a_lesson_or_a_class
-  validates :added_by, :note, presence: true, if: :added_by_staff?
+  validates :note, presence: true, if: :added_by_staff?
+  # One moved from the old app has nobody (Import::V1::PastLessons), and staff can still remove it.
+  validates :added_by, presence: true, if: :added_by_staff?, on: :create
   validates :note, :removed_note, length: { maximum: NOTE_MAX }
   validates :removed_by, :removed_note, presence: true, if: :removed_at
 

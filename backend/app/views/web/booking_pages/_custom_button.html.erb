@@ -1,6 +1,6 @@
 <%# "Custom time" under the starts (spec, "A custom time, 11 Dec 2026"), the secondary button, so the
-    starts stay the first choice. It opens on the first free day. Not there when the coach has custom
-    times off. %>
+    starts stay the first choice. It opens on the day shown, with what the form has kept (_details_script);
+    without JavaScript on the first free day. Not there when the coach has custom times off. %>
 <% if page.custom_times? %>
-  <a class="web-button web-button-secondary web-book-custom" href="<%= page.custom_path %>"><%= page.custom_label %></a>
+  <a class="web-button web-button-secondary web-book-custom" data-book-keep href="<%= page.custom_path %>"><%= page.custom_label %></a>
 <% end %>

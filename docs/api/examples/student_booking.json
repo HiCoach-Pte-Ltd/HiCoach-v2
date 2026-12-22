@@ -12,7 +12,8 @@
     "tags": ["Balls Provided", "Kid-Friendly"],
     "favourite": false,
     "heart_label": "Add Daniel Reyes to your favourites",
-    "heart": true
+    "heart": true,
+    "message_label": "Message Daniel"
   },
   "rating": { "line": "4.8 (12 reviews)", "spoken": "Rated 4.8 out of 5 from 12 reviews", "average": "4.8", "count": 12 },
   "reviews": [
@@ -25,6 +26,20 @@
   "reviews_heading": "Reviews",
   "all_reviews_label": "Show all reviews",
   "price_lines": ["Tennis · S$80 an hour"],
+  "classes_heading": "Group classes",
+  "classes": [
+    {
+      "title": "Beginners' clinic",
+      "when_line": "Wed 16 Dec, 8:00 am · 1 h",
+      "location_name": "Kallang Tennis Centre",
+      "places_line": "2 of 4 places left",
+      "price_line": "Each student pays S$90 with 2 in the class, S$75 with 3 or S$82.50 with 4.",
+      "first_line": "What you need first: Can hit 10 rallies in a row",
+      "web_url": "https://hicoach.app/g/K7QM4XP2RD"
+    }
+  ],
+  "classes_shown": 1,
+  "more_classes_label": null,
   "state": "open",
   "state_line": null,
   "web_label": null,

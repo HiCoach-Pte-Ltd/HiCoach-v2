@@ -242,11 +242,17 @@ class StudentNoShowApiTest < ActionDispatch::IntegrationTest
 
     travel_to t("2026-12-12 11:30")
     assert_equal "Booked", lesson_screen["status"]
-    assert_includes body["lines"], "Daniel says the lesson went ahead, so it is charged in full."
+    assert_includes body["lines"], "Daniel says the lesson went ahead, so it is charged in full." \
+                                   " If you disagree, you can report it for 48 hours after the lesson."
     assert_equal [ nil, nil ], body.values_at("report_no_show", "take_back_no_show")
     assert_equal 1, Notification.where(user: users(:lisa), kind: "no_show_declined").count
     report
     assert_equal NOT_REPORTABLE, [ response.status, *error ]
+
+    # Once the lesson has ended, Report is there and the line needn't say so.
+    travel_to t("2026-12-12 12:05")
+    assert_includes lesson_screen["lines"], "Daniel says the lesson went ahead, so it is charged in full."
+    assert_equal "Report", body.dig("report_disagreement", "label")
 
     # What HiCoach gives back on a disagreement is said by the decision, not beside "charged in full".
     decided = { lesson: lesson, side: "student", opened_by: users(:lisa), opened_at: Time.current, reason: "He came late.",

@@ -53,6 +53,7 @@
     }
   ],
   "buttons": {
+    "message": "Message",
     "move": "Move lesson",
     "cancel": "Cancel lesson",
     "take_back": null,

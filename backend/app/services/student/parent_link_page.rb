@@ -13,6 +13,8 @@ module Student
     def state = @state ||= ParentLinks.state(@invite, @user, now: @now)
     def open? = state == :open
     def signed_in? = @user.present?
+    # "Your children" is the way on: the child is there, or the login's own link and a new one are.
+    def to_children? = state == :already || ParentLinks.own?(@invite, @user)
 
     def child_name = @invite.learner.name
     def sender_name = @invite.invited_by.name
@@ -37,7 +39,7 @@ module Student
           "You'll be able to book lessons for #{child_name}, and to see, cancel and move #{child_name}'s lessons.",
           "Lessons #{sender} booked stay on #{sender}'s card. You pay for the lessons you book." ]
       when :already then [ "#{child_name} is on your list of children." ]
-      else [ ParentLinks.closed_line(@invite, state) ]
+      else [ ParentLinks.closed_line(@invite, state, @user) ]
       end
     end
 

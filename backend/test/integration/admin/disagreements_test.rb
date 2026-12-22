@@ -19,6 +19,29 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     CGI.unescapeHTML(response.body)
   end
 
+  # What the browser asks before the form is sent.
+  def assert_asks(path, question)
+    assert_equal "return confirm('#{ApplicationController.helpers.j(question)}')", css_select("form[action='#{path}']").sole["onsubmit"]
+  end
+
+  test "the page says how many decided ones there are when it doesn't show them all, and opens them all" do
+    sign_in_approver
+    earlier = Disagreements::Write.new(lessons(:marcus_today), user: users(:marcus), side: "student", text: "Daniel left early.",
+                                                               now: t("2026-12-12 12:30")).call
+    [ [ disagreement, "2026-12-12 14:00" ], [ earlier, "2026-12-12 13:00" ] ].each do |it, at|
+      it.update_columns(decided_at: t(at), decided_by_id: users(:priya).id, outcome: "unchanged", decision: "Both photos show 12:00.")
+    end
+    assert_not_includes page, "are shown."
+    stub_const(Admin::DisagreementsController, :DECIDED_SHOWN, 1) do
+      text = page
+      assert_includes text, "The last 1 are shown."
+      assert_not_includes text, "Daniel left early."
+      get css_select("a").find { _1.text == "All 2 decided" }["href"]
+      assert_includes response.body, "Daniel left early."
+      assert_not_includes response.body, "are shown."
+    end
+  end
+
   test "signed out, the page asks to sign in" do
     get admin_disagreements_path
     assert_redirected_to admin_sign_in_path
@@ -41,6 +64,25 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
 
     Disagreements::Write.new(lesson, user: users(:daniel), side: "coach", text: "We finished at 12.", now: t("2026-12-12 13:00")).call
     assert_includes page, "We finished at 12."
+  end
+
+  test "a lesson moved from the old app says it was paid there, not that nothing was charged" do
+    sign_in_staff
+    disagreement
+    lesson.update!(paid_in_old_app: true)
+    text = page
+    assert_includes text, "paid in the old app"
+    assert_not_includes text, "nothing charged to a card"
+  end
+
+  test "a lesson cancelled because the coach didn't show up doesn't say its credit was used: it went back" do
+    sign_in_staff
+    lesson.update_columns(reserved_credit_minutes: 60)
+    disagreement
+    assert_includes page, "1 h of credit used"
+    lesson.update_columns(status: "cancelled")
+    Cancellation.create!(lesson: lesson, reason: "coach_no_show", inside_window: true, cancelled_at: t("2026-12-12 11:30"), cancelled_by: users(:lisa))
+    assert_not_includes page, "of credit used"
   end
 
   test "someone who approves payouts decides, and it moves to the decided ones" do
@@ -85,6 +127,7 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
       CardRefundsJob.perform_now
       text = page
       [ "Disagreements (1)", "Refunds that didn't go through", "S$40 to Lisa Moh's card", "Send it again" ].each { assert_includes text, _1 }
+      assert_asks refund_again_admin_disagreement_path(disagreement), "Send S$40 back to Lisa Moh's card again? It can't be taken back."
       fake.refuse_refund = false
       post refund_again_admin_disagreement_path(disagreement)
       follow_redirect!
@@ -106,6 +149,7 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     sign_in_approver
     text = page
     [ "S$36 to Lisa Moh's card", "cancelled in December, which was paid monthly", "Card closed" ].each { assert_includes text.squish, _1 }
+    assert_asks month_refund_again_admin_disagreements_path(refund.id), "Send S$36 back to Lisa Moh's card again? It can't be taken back."
     post month_refund_again_admin_disagreements_path(refund.id)
     follow_redirect!
     assert_includes CGI.unescapeHTML(response.body), "S$36 is being sent back to the card again."
@@ -123,6 +167,9 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     assert_includes text, "S$955 to Lisa Moh's card, for a payment for a package with Daniel Reyes that didn't become a purchase. " \
                           "No credit was given for it."
     assert_not_includes text, "who was removed"
+    failed.update!(paynow: true)
+    assert_includes Nokogiri::HTML(page).text.squish, "S$955 to Lisa Moh's bank account, for a payment for a package with Daniel Reyes"
+    assert_asks refund_again_admin_coach_removal_path(daniel, refund.id), "Send S$955 back to Lisa Moh's bank account again? It can't be taken back."
     post refund_again_admin_coach_removal_path(daniel, refund.id)
     assert_equal "starting", refund.reload.status
   end

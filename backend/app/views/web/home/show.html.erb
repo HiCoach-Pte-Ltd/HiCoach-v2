@@ -12,7 +12,7 @@
   <% if flash[:notice].present? %>
     <p class="web-notice" role="status"><%= flash[:notice] %></p>
   <% end %>
-  <%= render "web/shared/sign_in", heading: "Sign in", return_to: "/home" %>
+  <%= render "web/shared/sign_in", heading: "Sign in", return_to: return_path_or_home %>
 <% else %>
   <% content_for :main_class, "web-main-home" %>
   <%# The one dark area (docs/brand.md, "The app's look"): the greeting and the next lesson. %>
@@ -42,7 +42,13 @@
   <% if @home.empty? %>
     <section class="web-empty">
       <h2 class="web-empty-title"><%= Student::Home::NEW_TITLE %></h2>
-      <p class="web-empty-text"><%= Student::Home::NEW_LINE %></p>
+      <%# With no coach at all, the way to find one, as in the app (Student::Home.find_coach?). %>
+      <% if Student::Home.find_coach?(current_user) %>
+        <p class="web-empty-text"><%= Student::Home::FIND_LINE %></p>
+        <a class="web-button" href="/explore"><%= Explore::Words::TITLE %></a>
+      <% else %>
+        <p class="web-empty-text"><%= Student::Home::NEW_LINE %></p>
+      <% end %>
     </section>
   <% end %>
 
@@ -54,6 +60,22 @@
           <h2 class="web-box-title" id="home-owed"><%= owed[:title] %></h2>
           <p><%= owed[:line] %></p>
           <a href="/<%= Student::CardPage::WEB_PATH %>" class="web-button web-button-secondary"><%= owed[:button] %></a>
+        </section>
+      <% end %>
+      <% if @home.to_approve.any? %>
+        <section class="web-ask" aria-labelledby="home-approve">
+          <h2 class="web-box-title" id="home-approve"><%= @home.to_approve_title %></h2>
+          <% @home.to_approve.each do |approval| %>
+            <p><%= approval.home_line %></p>
+            <a href="<%= approval_path(approval.lesson, return_to: "/home") %>" class="web-button web-button-secondary"><span><%= Student::LessonPage::APPROVE_LABEL %><span class="web-sr"> for <%= approval.when_line %></span></span></a>
+          <% end %>
+        </section>
+      <% end %>
+      <% if (expired = @home.expired_card) %>
+        <section class="web-ask" aria-labelledby="home-card-expired">
+          <h2 class="web-box-title" id="home-card-expired"><%= expired[:title] %></h2>
+          <p><%= expired[:line] %></p>
+          <a href="/<%= Student::CardPage::WEB_PATH %>" class="web-button web-button-secondary"><%= expired[:button] %></a>
         </section>
       <% end %>
       <%# What needs their answer is amber; what is booked later is Emerald 50; the rest waits, in Paper 2. %>

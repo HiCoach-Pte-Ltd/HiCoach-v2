@@ -188,6 +188,52 @@ class SurchargesTest < ActiveSupport::TestCase
     end
   end
 
+  # Priya's lesson is paid with an hour of credit, and she has never saved a card.
+  test "a lesson credit pays for can't move to a place with a charge while there is no card to pay it" do
+    priya = lessons(:priya_next_sunday)
+    priya.update!(surcharge_tiers: TIERS, reserved_credit_minutes: priya.duration_minutes)
+    coach.update!(trips_start_from: "1 Home Rd", trips_start_place: home)
+    edit = -> { Lessons::EditDetails.new(coach, priya, ActionController::Parameters.new(location_name: "Kallang", place_id: court.id), now: now).call }
+
+    with_payments do
+      with_places do
+        with_trips do
+          error = assert_raises(Requests::Refused, &edit)
+          assert_equal "distance_needs_card", error.code
+          assert_equal "This place has a S$30 distance charge, which is always paid by card, and Priya has no saved card. " \
+                       "Ask Priya to add a card in HiCoach, then change the place.", error.message
+          assert_equal 0, priya.reload.surcharge_cents
+          assert_not_equal "Kallang", priya.location_name
+          assert_not Notification.exists?(kind: "distance_charge_changed")
+
+          give_card(users(:priya))
+          edit.call
+          assert_equal 3000, priya.reload.surcharge_cents
+        end
+      end
+    end
+  end
+
+  # Such a week goes to the payer as a lesson link that asks for a card (Series::WeekAsLink).
+  test "a week of a weekly lesson booked as confirmed can move there, and then asks for a card" do
+    week = lessons(:chloe_dec_19)
+    week.update!(surcharge_tiers: TIERS, reserved_credit_minutes: 60)
+    week.recurring_series.update!(coach_confirmed_at: now)
+    coach.update!(trips_start_from: "1 Home Rd", trips_start_place: home)
+    with_payments do
+      with_places do
+        with_trips do
+          params = ActionController::Parameters.new(location_name: "Kallang", place_id: court.id)
+          Lessons::EditDetails.new(coach, week, params, now: now).call
+          assert_equal 3000, week.reload.surcharge_cents
+          travel_to(t("2026-12-14 09:00")) { CardHoldsJob.perform_now }
+          assert_equal "waiting_for_student", week.reload.status
+          assert_predicate week.lesson_link, :present?
+        end
+      end
+    end
+  end
+
   test "the coach's lesson screen, the student's page, Home and Settings say it" do
     priya = lessons(:priya_next_sunday)
     details = -> { Coach::LessonDetails.new(coach, priya.reload, now: now).call }

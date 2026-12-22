@@ -286,12 +286,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
 
   Future<void> _search(String query) async {
     try {
-      final json = await ref
-          .read(apiClientProvider)
-          .get(
-            '/api/v1/coach/students',
-            query: {if (query.isNotEmpty) 'query': query},
-          );
+      final json = await findStudents(ref.read(apiClientProvider), query);
       if (!mounted || _query.text.trim() != query) return;
       setState(() => _students = AsyncData(StudentOption.listFromJson(json)));
     } on ApiError catch (e, s) {

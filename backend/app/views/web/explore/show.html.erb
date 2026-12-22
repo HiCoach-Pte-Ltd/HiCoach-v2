@@ -1,4 +1,6 @@
 <% content_for :title, "Find a coach · HiCoach" %>
+<% content_for :preview_title, "Find a coach on HiCoach" %>
+<% content_for :preview_line, "Coaches and group classes in Singapore, with their prices and reviews." %>
 <% content_for :main_class, "web-main-explore" %>
 <%# Stimulus for the sport box and "Show more coaches" (app/javascript/explore.js), without Turbo. A browser
     without import maps gets the plain form and link. %>
@@ -24,7 +26,8 @@
     <% end %>
   <% end %>
 
-  <form class="web-box web-explore-filters" action="/explore" method="get" role="search" aria-label="Find a coach"
+  <%# On a phone the filters fill the screen, so the page opens again at the coaches, not at the filters. %>
+  <form class="web-box web-explore-filters" action="/explore#explore-coaches" method="get" role="search" aria-label="Find a coach"
         data-controller="explore-filters" data-action="submit->explore-filters#send">
     <fieldset class="web-explore-group" data-action="change->explore-filters#picked">
       <legend class="web-label" id="explore-sport"><%= Explore::Words::SPORT %></legend>
@@ -81,7 +84,11 @@
         <%= render partial: "card", collection: @favourites, locals: { favourite_ids: @favourite_ids, own_coach_id: @own_coach_id, return_to: @return_to, anchor: false } %>
       </ul>
     <% end %>
-    <h2 class="web-section-label" id="explore-coaches"><%= Explore::Words::COACHES %></h2>
+    <div class="web-explore-heading">
+      <h2 class="web-section-label" id="explore-coaches"><%= Explore::Words::COACHES %></h2>
+      <%# The classes are under as many as 20 coaches, so a way straight to them. %>
+      <% if @classes.present? %><a class="web-change-link" href="#explore-classes"><%= Explore::Words::SEE_CLASSES %></a><% end %>
+    </div>
     <% if @result.cards.any? %>
       <ul class="web-explore-cards" data-more-coaches-target="list">
         <%= render partial: "card", collection: @result.cards, locals: { favourite_ids: @favourite_ids, own_coach_id: @own_coach_id, return_to: @return_to, anchor: true } %>
@@ -94,7 +101,7 @@
     <% elsif @tags.any? %>
       <div class="web-empty web-explore-none">
         <p class="web-empty-text"><%= Explore::Words::NO_MATCH %></p>
-        <a class="web-button" href="<%= explore_path(tags: []) %>"><%= Explore::Words::CLEAR_TAGS %></a>
+        <a class="web-button" href="<%= explore_path(tags: []) %>#explore-coaches"><%= Explore::Words::CLEAR_TAGS %></a>
       </div>
     <% else %>
       <div class="web-empty web-explore-none">
