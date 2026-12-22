@@ -56,9 +56,9 @@
       <button type="submit" class="web-button"><%= Student::ReviewPage::SAVE_LABEL %></button>
     <% end %>
     <% if review %>
-      <%= form_with url: @page.path, method: :delete do %>
-        <button type="submit" class="web-button web-button-danger"><%= Student::ReviewPage::DELETE_LABEL %></button>
-      <% end %>
+      <%= render "web/shared/sure", id: "review-delete", label: Student::ReviewPage::DELETE_LABEL,
+            question: Student::ReviewPage::DELETE_QUESTION, lines: [ Student::ReviewPage::DELETE_LINE ],
+            keep: Student::ReviewPage::KEEP_LABEL, path: @page.path, method: :delete, button: "web-button web-button-danger" %>
     <% end %>
   <% end %>
 </div>
