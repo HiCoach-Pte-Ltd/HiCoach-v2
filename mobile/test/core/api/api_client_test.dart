@@ -183,7 +183,26 @@ void main() {
       throwsA(
         isA<ApiError>()
             .having((e) => e.code, 'code', 'unexpected_response')
-            .having((e) => e.status, 'status', 502),
+            .having((e) => e.status, 'status', 502)
+            .having(
+              (e) => e.message,
+              'message',
+              'Something went wrong at HiCoach. Try again in a minute.',
+            ),
+      ),
+    );
+  });
+
+  test("a refusal the app can't read isn't blamed on the server", () async {
+    final adapter = FakeAdapter((_) => ResponseBody.fromString('<html>', 404));
+    await expectLater(
+      client(adapter, InMemoryTokenStore()).get('/api/v1/me'),
+      throwsA(
+        isA<ApiError>().having(
+          (e) => e.message,
+          'message',
+          'The server sent something the app does not understand.',
+        ),
       ),
     );
   });
