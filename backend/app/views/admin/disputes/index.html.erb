@@ -18,9 +18,9 @@
         <% payment = dispute.card_payment %>
         <tr>
           <td><%= render "what", dispute: dispute %></td>
-          <td><%= dispute.payer.name %><br><%= dispute.payer.email %></td>
+          <td><%= person_link dispute.payer %><br><%= dispute.payer.email %></td>
           <td><%= payment&.learner&.name %></td>
-          <td><%= dispute.coach_profile.user.name %></td>
+          <td><%= person_link dispute.coach_profile.user %></td>
           <td><%= render "disputed", dispute: dispute %></td>
           <td><%= dispute.reason.to_s.tr("_", " ").downcase.presence || "not given" %></td>
           <td><%= dispute.standing %></td>
@@ -43,8 +43,8 @@
       <% @over.each do |dispute| %>
         <tr>
           <td><%= render "what", dispute: dispute %></td>
-          <td><%= dispute.payer.name %></td>
-          <td><%= dispute.coach_profile.user.name %></td>
+          <td><%= person_link dispute.payer %></td>
+          <td><%= person_link dispute.coach_profile.user %></td>
           <td><%= render "disputed", dispute: dispute %></td>
           <td><%= dispute.standing %></td>
           <td><%= dispute.airwallex_id %></td>

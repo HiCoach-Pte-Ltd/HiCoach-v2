@@ -674,6 +674,34 @@ void main() {
       expect(find.widgetWithText(OutlinedButton, 'Message'), findsNothing);
     });
 
+    testPhone("not from a lesson whose coach's chat can't be opened", (
+      t,
+    ) async {
+      final lesson = _example('lesson');
+      final buttons = lesson['buttons'] as Map<String, dynamic>;
+      final app = _app(
+        replies: {
+          ('GET', '/api/v1/student/lessons/l1'): (_) => jsonReply(200, {
+            ...lesson,
+            'buttons': {...buttons, 'message': null},
+          }),
+          ('GET', '/api/v1/student/lessons/l2'): (_) => jsonReply(200, {
+            ...lesson,
+            // A server from before it was sent.
+            'buttons': {...buttons}..remove('message'),
+          }),
+        },
+      );
+      await app.pump(t);
+      app.container.read(routerProvider).go(Routes.studentLesson('l1'));
+      await t.pumpAndSettle();
+      expect(find.text('Move lesson'), findsOneWidget);
+      expect(find.text('Message'), findsNothing);
+      app.container.read(routerProvider).go(Routes.studentLesson('l2'));
+      await t.pumpAndSettle();
+      expect(find.text('Message'), findsOneWidget);
+    });
+
     testPhone("from a lesson's page", (t) async {
       final app = _app(
         replies: {

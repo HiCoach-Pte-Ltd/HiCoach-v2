@@ -6,18 +6,23 @@
 <%= form_with url: admin_lessons_path, method: :get, class: "admin-inline-form" do %>
   <label class="admin-field">
     <span class="admin-label">Coach or student</span>
-    <input type="search" name="q" value="<%= @query %>" placeholder="Name or email">
+    <input type="search" name="q" value="<%= @query %>" placeholder="Name, email or WhatsApp number">
+  </label>
+  <label class="admin-field">
+    <span class="admin-label">Day of the lesson (optional)</span>
+    <input type="date" name="day" value="<%= @day&.iso8601 %>">
   </label>
   <button type="submit" class="admin-button admin-button-secondary">Search</button>
 <% end %>
 
-<% if @query.present? && @lessons.empty? && @classes.empty? %>
-  <p class="admin-empty">No lesson or class matches “<%= @query %>”.</p>
+<% on_day = " on #{Copy.day_year(@day)}" if @day %>
+<% if (@query.present? || @day) && @lessons.empty? && @classes.empty? %>
+  <p class="admin-empty">No lesson or class<%= " matches “#{@query}”" if @query.present? %><%= on_day %>.</p>
 <% end %>
 
 <% if @lessons.any? %>
   <section class="admin-card">
-    <h2 class="admin-subtitle">Lessons, latest made first</h2>
+    <h2 class="admin-subtitle">Lessons<%= on_day || ", latest made first" %></h2>
     <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Lessons">
     <table class="admin-table">
       <thead><tr><th>Made</th><th>Lesson</th><th>Coach</th><th>Student</th><th>State</th></tr></thead>
@@ -26,7 +31,7 @@
           <tr>
             <td><%= sg_time(lesson.created_at) %></td>
             <td><%= link_to sg_time(lesson.starts_at), admin_lesson_path(lesson) %></td>
-            <td><%= lesson.coach_profile.user.name %></td>
+            <td><%= person_link lesson.coach_profile.user %></td>
             <td><%= lesson.learner.name %></td>
             <td><%= lesson.status.tr("_", " ").capitalize %></td>
           </tr>
@@ -34,12 +39,15 @@
       </tbody>
     </table>
     </div>
+    <% if @lessons.size == Admin::LessonsController::SHOWN %>
+      <p class="admin-hint">The first <%= Admin::LessonsController::SHOWN %> are shown. <%= @day ? "Type a name to find another." : "Pick a day to find an older one." %></p>
+    <% end %>
   </section>
 <% end %>
 
 <% if @classes.any? %>
   <section class="admin-card">
-    <h2 class="admin-subtitle">Group classes, latest made first</h2>
+    <h2 class="admin-subtitle">Group classes<%= on_day || ", latest made first" %></h2>
     <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Group classes">
     <table class="admin-table">
       <thead><tr><th>Made</th><th>Class</th><th>Coach</th><th>State</th></tr></thead>
@@ -48,12 +56,15 @@
           <tr>
             <td><%= sg_time(group_class.created_at) %></td>
             <td><%= link_to "#{group_class.shown_title}, #{sg_time(group_class.starts_at)}", admin_group_class_path(group_class) %></td>
-            <td><%= group_class.coach_profile.user.name %></td>
+            <td><%= person_link group_class.coach_profile.user %></td>
             <td><%= group_class.status.capitalize %></td>
           </tr>
         <% end %>
       </tbody>
     </table>
     </div>
+    <% if @classes.size == Admin::LessonsController::SHOWN %>
+      <p class="admin-hint">The first <%= Admin::LessonsController::SHOWN %> are shown. <%= @day ? "Type a name to find another." : "Pick a day to find an older one." %></p>
+    <% end %>
   </section>
 <% end %>

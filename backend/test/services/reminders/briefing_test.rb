@@ -26,8 +26,8 @@ class RemindersBriefingTest < ActiveSupport::TestCase
   end
 
   # A class on Mon 14 Dec needing min_students, with students in it.
-  def group_class(starts_at, min_students: 2, students: 2, title: "Beginners' clinic")
-    travel_to(t("2026-12-10 10:00")) do
+  def group_class(starts_at, min_students: 2, students: 2, title: "Beginners' clinic", made_at: "2026-12-10 10:00")
+    travel_to(t(made_at)) do
       made = GroupClass.create!(coach_profile: coach, sport: sports(:tennis), title: title, starts_at: t(starts_at),
                                 ends_at: t(starts_at) + 90.minutes, location_name: "Farrer Park Tennis Centre", capacity: 4,
                                 min_students: min_students, rates: { "1" => 8000, "2" => 6000, "3" => 5000, "4" => 5500 })
@@ -92,6 +92,17 @@ class RemindersBriefingTest < ActiveSupport::TestCase
       run_at("2026-12-13 20:00")
 
       assert_equal "Tomorrow: 1 lesson, at 7:00 pm", fake.sent.sole.last.body
+    end
+  end
+
+  test "a class made after 8 pm for tomorrow counts with too few students, because no check will cancel it" do
+    give_phone(daniel)
+    group_class("2026-12-14 07:00", students: 1, made_at: "2026-12-13 20:10")
+
+    with_push do |fake|
+      run_at("2026-12-13 20:15")
+
+      assert_equal "Tomorrow: 1 lesson and 1 group class, the first at 7:00 am", fake.sent.sole.last.body
     end
   end
 

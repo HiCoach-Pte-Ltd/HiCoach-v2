@@ -4,18 +4,15 @@ module Admin
   class LessonsController < BaseController
     SHOWN = 50
 
-    # GET /lessons?q=: the latest lessons and classes made whose coach or student matches.
+    # GET /lessons?q=&day=: the lessons and classes whose coach or student matches, on that day in Singapore
+    # (in time order) or, with no day, the latest made. A day alone lists everyone's.
     def index
       @query = params[:q].to_s.strip
-      return @lessons = @classes = [] if @query.empty?
+      @day = day_typed
+      return @lessons = @classes = [] if @query.empty? && @day.nil?
 
-      like = "%#{ActiveRecord::Base.sanitize_sql_like(@query)}%"
-      coaches = CoachProfile.joins(:user).where("users.name ILIKE :q OR users.email ILIKE :q", q: like).select(:id)
-      people = User.where("name ILIKE :q OR email ILIKE :q", q: like).select(:id)
-      learners = Learner.where("name ILIKE :q", q: like).select(:id)
-      @lessons = Lesson.where(coach_profile_id: coaches).or(Lesson.where(payer_id: people)).or(Lesson.where(learner_id: learners))
-                       .includes(:learner, coach_profile: :user).order(created_at: :desc).limit(SHOWN)
-      @classes = GroupClass.where(coach_profile_id: coaches).includes(coach_profile: :user).order(created_at: :desc).limit(SHOWN)
+      @lessons = listed(@query.empty? ? Lesson.all : lessons_of(@query)).includes(:learner)
+      @classes = listed(@query.empty? ? GroupClass.all : GroupClass.where(coach_profile_id: coaches(@query)))
     end
 
     # GET /lessons/:id
@@ -26,6 +23,26 @@ module Admin
       @rows = LessonTimeline.new(@lesson).rows
       @reports = LessonReports.new(@lesson).rows
       @changes = LessonChange.where(lesson: @lesson).includes(:staff).order(created_at: :desc)
+    end
+
+    private
+
+    def day_typed
+      Date.iso8601(params[:day].to_s)
+    rescue Date::Error
+      nil
+    end
+
+    def coaches(query) = CoachProfile.where(user_id: People.search(query).select(:id)).select(:id)
+
+    def lessons_of(query)
+      learners = Learner.where("name ILIKE ?", "%#{Learner.sanitize_sql_like(query)}%").select(:id)
+      Lesson.where(coach_profile_id: coaches(query)).or(Lesson.where(payer_id: People.search(query).select(:id))).or(Lesson.where(learner_id: learners))
+    end
+
+    def listed(found)
+      found = @day ? found.where(starts_at: @day.in_time_zone.all_day).order(:starts_at) : found.order(created_at: :desc)
+      found.includes(coach_profile: :user).limit(SHOWN)
     end
   end
 end
