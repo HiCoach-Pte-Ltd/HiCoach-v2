@@ -33,6 +33,15 @@ module Web
       response.headers["Referrer-Policy"] = "strict-origin"
     end
 
+    # Find a coach and a coach's booking page: search engines may list them (Joshua, 21 Dec 2026), at the page's
+    # plain address. Only on hicoach.app: the test site has made-up coaches.
+    def open_to_search(path)
+      return unless WebAddress.base == WebAddress::DEFAULT
+
+      response.headers.delete("X-Robots-Tag")
+      @open_to_search = WebAddress.url(path)
+    end
+
     def current_tab = tab
 
     # The chat messages the signed-in person hasn't read, for the number on Messages, as the app shows it.

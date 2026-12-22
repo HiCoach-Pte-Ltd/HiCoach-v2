@@ -225,6 +225,35 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "turning on a used-up package says on the button what it takes now, and takes nothing the button didn't say" do
+    with_payments do
+      at_sample_time do
+        sign_in
+        give_card(lisa)
+        post "#{path}/buy", params: { auto_renew: "1" }
+        purchase = purchases.sole
+        purchase.update!(auto_renew: false)
+        turn_on = "/account/packages/#{purchase.id}/auto_renew_on"
+        get "/home"
+        assert_select "form[action='#{turn_on}'] button", text: "Turn on"
+
+        # The credit is used up after she opened the page: her tap buys nothing, and home says the price.
+        create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-14 08:00"), ends_at: t("2026-12-14 18:00"))
+        assert_no_enqueued_jobs(only: RenewPackageJob) { post turn_on }
+        assert_not purchase.reload.auto_renew
+        follow_redirect!
+        assert_select ".web-notice", text: "Nothing is bought yet. Turning this on now buys the next package for S$955."
+        assert_select ".web-renewal", text: /Turning this on buys the next package now: S\$955 from your card\./
+        assert_select "form[action='#{turn_on}'] button", text: "Turn on and pay S$955"
+
+        shown = css_select("form[action='#{turn_on}'] input[name=shown_cents]").sole["value"]
+        assert_enqueued_with(job: RenewPackageJob, args: [ purchase.id ]) { post turn_on, params: { shown_cents: shown } }
+        assert purchase.reload.auto_renew
+        assert_no_enqueued_jobs(only: RenewPackageJob) { post turn_on, params: { shown_cents: shown } }
+      end
+    end
+  end
+
   test "only the student who bought a package can turn its renewal off" do
     give_card(lisa)
     with_payments do
