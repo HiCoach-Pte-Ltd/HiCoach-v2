@@ -707,6 +707,10 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   none is dashed; and the bar that stays at the bottom says who the lesson is for ("Picked for Chloe"), so nobody asks
   for the wrong person. "Ask Daniel" in that bar sends the request at once, with the place left to agree with Daniel
   unless one was picked. The pages for moving a lesson and for a skipped week still list the days.
+- **S65. Pick a time first, then add a card** (23 Dec 2026). You chose this. The choices made for you: the card page names
+  the time and what is held before the card is added, opens the card form by itself, and sends the request as soon as
+  the card is saved, with no second "Ask Daniel". A request that can't go out is refused before a card is asked for. No
+  price, hold or fee changes.
 
 ## Design findings waiting for your pick
 

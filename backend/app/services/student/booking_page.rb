@@ -79,18 +79,19 @@ module Student
 
     # :own (the coach looking at their own page), :closed (not taking bookings here yet), :signed_out
     # (the times, and sign in to ask), :stopped (HiCoach stopped this login booking),
-    # :owes (a lesson still unpaid), :card (a card is needed first)
-    # or :open.
+    # :owes (a lesson still unpaid) or :open. Someone with no card yet picks a time first (card_needed?).
     def state
       return :own if @user && @coach.user_id == @user.id
       return :closed unless Requests::Book.open?(@coach)
       return :signed_out unless @user
       return :stopped if BookingStop.stopped?(@user)
       return :owes if Payments.on? && UnpaidCharge.owing_by?(@user)
-      return :card if Payments.on? && @user.usable_card(@now.in_time_zone("Asia/Singapore").to_date).nil?
 
       :open
     end
+
+    # Whether asking leads to "Your card" before the request goes out (Joshua, 22 Dec 2026: "Pick time first").
+    def card_needed? = Payments.on? && !@user.nil? && @user.usable_card(@now.in_time_zone("Asia/Singapore").to_date).nil?
 
     # "Buy a package" under Message (PackageLinks::Offered; Joshua, 21 Dec 2026): nil when the coach has none on
     # offer that this visitor could buy. Booking a lesson and paying for it stay as they are.
@@ -107,7 +108,16 @@ module Student
     def closed_line = "#{coach_first_name} isn't taking bookings here yet. Message #{coach_first_name} to set up a lesson."
     def stopped_line = Copy.refusal("account_stopped")
     def owes_line = "A lesson you've had isn't paid for yet. Pay for it on Your card, then book."
-    def card_line = "Lessons are paid by card. Nothing is taken when you add it."
+    def card_line = ("You add a card next. Nothing is taken when you add it." if card_needed?)
+
+    # "Your card" for a request that waits for one: what goes out once it is saved. asked: Requests::Book#asked.
+    def asking_line = "Add a card and your request goes to #{coach_first_name}."
+
+    def asking_times(asked, weekly:)
+      asked.runs.map { |starts_at, ends_at| "#{'Every week from ' if weekly}#{Copy.day(starts_at)}, #{Copy.times(starts_at, ends_at)}" }
+    end
+
+    def asking_sending = "Sending your request"
     def card_page = "/account/card?return_to=#{path}"
 
     # "Tennis · S$80 an hour" for each sport the coach has a rate for.

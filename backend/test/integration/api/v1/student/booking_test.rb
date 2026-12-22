@@ -277,18 +277,16 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     with_google_calendar { assert_nil send_it({ times: [ SUNDAY ] }, headers: headers)["calendar_offer"] }
   end
 
-  test "with no card, the screen and the request send Lisa to hicoach.app's card page" do
+  test "with no card, Lisa sees the times and the details; sending the request leads to hicoach.app's card page" do
     with_payments do
       screen = ask
-      assert_equal [ "card", "Lessons are paid by card. Nothing is taken when you add it.", "Add a card to book",
-                     "https://hicoach.app/account/card?return_to=/daniel-reyes" ],
-                   screen.values_at("state", "state_line", "web_label", "web_url")
+      assert_equal [ "open", nil, nil, nil ], screen.values_at("state", "state_line", "web_label", "web_url")
 
       send_it(times: [ SUNDAY ])
       assert_refused :conflict, "card_needed"
       assert_equal "https://hicoach.app/account/card?return_to=/daniel-reyes", response.parsed_body.dig("error", "web_url")
       ask("/details", params: { times: [ SUNDAY ] })
-      assert_refused :conflict, "card_needed"
+      assert_response :ok
       assert_empty Lesson.where(payer: lisa, created_via: "student_booking")
     end
   end

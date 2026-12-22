@@ -6,9 +6,8 @@ module Student
     # or in those pages; the app shows them as given.
     module Booking
       REPEAT_LABEL = "Repeat every week".freeze
-      # The button and line for a card to add or a lesson to pay for: hicoach.app's card page, which the app opens as
-      # its own "Your card" (piece A5).
-      CARD_BUTTONS = { card: "Add a card to book", owes: "Your card" }.freeze
+      # The button for a lesson to pay for: hicoach.app's card page, which the app opens as its own "Your card" (piece A5).
+      CARD_BUTTONS = { owes: "Your card" }.freeze
 
       # The booking screen for one coach at one length.
       def self.screen(page)
@@ -142,11 +141,12 @@ module Student
           reviews: page.reviews.map(&:to_h), all_reviews_count: rating.count }
       end
 
-      # state: open, closed, stopped, owes (a lesson unpaid) or card (no card yet). state_line says why
-      # the times can't be asked for; for owes and card, web_label and web_url open hicoach.app's card page.
+      # state: open, closed, stopped or owes (a lesson unpaid). state_line says why the times can't be asked for;
+      # for owes, web_label and web_url open hicoach.app's card page. With no card yet the times are asked for
+      # as usual, and sending is refused with card_needed.
       def self.state(page)
         state = page.state
-        line = { closed: page.closed_line, stopped: page.stopped_line, owes: page.owes_line, card: page.card_line }[state]
+        line = { closed: page.closed_line, stopped: page.stopped_line, owes: page.owes_line }[state]
         { state: state.to_s, state_line: line, web_label: CARD_BUTTONS[state],
           web_url: (card_url(page.coach) if CARD_BUTTONS.key?(state)) }
       end
