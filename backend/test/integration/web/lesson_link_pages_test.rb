@@ -598,6 +598,13 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
     @link = LessonLinks::Create.new(coach, params, now: t("2026-12-12 08:45")).call
   end
 
+  test "a coach whose account is switched off has no Message here: their chat is not found" do
+    users(:daniel).update_columns(switched_off_at: Time.current)
+    at_sample_time { get path }
+    assert_response :ok
+    assert_select "a[href^='/chat/']", count: 0
+  end
+
   # The look of the app's link screen (piece 6a): the Ink band, the facts, the answer box.
   test "while it waits, the band shows the time with Daniel and the lesson, and signed out there is no way back" do
     at_sample_time { get path }

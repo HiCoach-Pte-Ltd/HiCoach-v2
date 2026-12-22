@@ -24,12 +24,15 @@ module Student
           lines: lines, rows: rows, notes: notes, payment_line: (@page.payment_line.presence if waiting?),
           buttons: { accept: (@page.confirm_button if waiting?), decline: (LessonLinks::Page::DECLINE_BUTTON if waiting?),
                      message: @page.message_label },
-          accept: (accept if waiting?), decline: (decline if waiting?), web_url: @link.url, chat_url: WebAddress.url(@page.chat_path.delete_prefix("/")) }
+          accept: (accept if waiting?), decline: (decline if waiting?), web_url: @link.url, chat_url: chat_url }
       end
 
       private
 
       def waiting? = @page.state == :waiting
+
+      # nil when the chat can't be opened any more (the coach's account is shut): the app then shows no Message.
+      def chat_url = (WebAddress.url(@page.chat_path.delete_prefix("/")) if @page.chat_path)
 
       def lines
         [ @page.intro, (@page.confirmed_line if @page.state == :confirmed), *([ *@page.weeks_off.map(&:line), @page.ends_line, @page.surcharge_line ] if details?),

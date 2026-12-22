@@ -531,7 +531,9 @@ class LessonLinkPage {
       ),
       paymentLine = jsonOptString(j, 'payment_line'),
       acceptLabel = jsonOptString(jsonMap(j, 'buttons'), 'accept'),
-      messageLabel = jsonString(jsonMap(j, 'buttons'), 'message'),
+      messageLabel = j.containsKey('chat_url') && j['chat_url'] == null
+          ? null
+          : jsonString(jsonMap(j, 'buttons'), 'message'),
       decline = switch (jsonOptMap(j, 'decline')) {
         final d? => (
           question: jsonString(d, 'question'),
@@ -563,7 +565,8 @@ class LessonLinkPage {
   final String? acceptLabel;
 
   /// "Message Daniel".
-  final String messageLabel;
+  /// Null when the chat can't be opened any more: the coach's account is shut.
+  final String? messageLabel;
 
   /// What Decline asks first: "Decline this lesson?".
   final ({String question, String line, String button, String keep})? decline;
@@ -979,11 +982,17 @@ class LessonFact {
 /// null when it isn't offered.
 class LessonButtons {
   LessonButtons.fromJson(Map<String, dynamic> j)
-    : move = jsonOptString(j, 'move'),
+    : message = j.containsKey('message')
+          ? jsonOptString(j, 'message')
+          : 'Message',
+      move = jsonOptString(j, 'move'),
       cancel = jsonOptString(j, 'cancel'),
       takeBack = jsonOptString(j, 'take_back'),
       noMovesLine = jsonOptString(j, 'no_moves_line');
 
+  /// Null when the chat can't be opened any more: the coach's account is
+  /// shut. A server from before it was sent always has a chat.
+  final String? message;
   final String? move;
   final String? cancel;
 

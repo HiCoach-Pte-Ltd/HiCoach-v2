@@ -174,6 +174,27 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
     }
   }
 
+  /// What "Needs at least" means at this time.
+  String _minimumLine() {
+    if (_minimum == 1) {
+      return 'The class runs with any number of students, up to $_capacity.';
+    }
+    final check = _check?.value;
+    final by = check == null ? '8 pm the night before' : check.tooFewCheck;
+    if (_repeats) {
+      return 'Each week, if fewer than $_minimum have joined by 8 pm the '
+          "night before, that week's class is cancelled and nobody is charged."
+          '${by == null ? " It's too late to check the first class, so it runs "
+                    'with however many join.' : ''}';
+    }
+    if (by == null) {
+      return "It's too late to check for too few students, so this class runs "
+          'with however many join.';
+    }
+    return 'If fewer than $_minimum have joined by $by, the class is '
+        'cancelled and nobody is charged.';
+  }
+
   /// Reads what the API says about the time (a refusal, warnings).
   Future<void> _runCheck() async {
     final seq = ++_checkSeq;
@@ -527,17 +548,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
           ),
         ],
       ),
-      Text(
-        _minimum == 1
-            ? 'The class runs with any number of students, up to $_capacity.'
-            : _repeats
-            ? 'Each week, if fewer than $_minimum have joined by 8 pm the '
-                  "night before, that week's class is cancelled and nobody "
-                  'is charged.'
-            : 'If fewer than $_minimum have joined by 8 pm the night before, '
-                  'the class is cancelled and nobody is charged.',
-        style: HiCoachText.caption.copyWith(color: c.grey),
-      ),
+      Text(_minimumLine(), style: HiCoachText.caption.copyWith(color: c.grey)),
     ];
   }
 

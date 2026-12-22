@@ -32,7 +32,8 @@ and `v1:check` fails while v1 still owes a refund.
    `crosses_8am_singapore`, `slots_not_back_to_back`, `slots_not_readable`, `latest_booking_off_pattern`): check each with its coach. They do not move; the coach books them
    again in v2.
 7. **Tables the import could not read** (`v1_columns_not_as_expected`, for reviews, favourites and coach tags):
-   none of that table moves. Ask Claude to add v1's column name (the import plan, piece 14) and run it again.
+   none of that table moves. Ask Claude to add v1's column name (the import plan, piece 14) and run it again. The coaches'
+   line can say `hidden_from_search_v1_columns_not_as_expected`: the coaches move, but every hidden one would show in Find a coach.
 
 A dry run of the import on a fresh copy (`docs/deploy/rehearsal.md`) prints all of these counts.
 
@@ -158,5 +159,7 @@ the rehearsal site had on 21 Dec.
   closed their v1 account (Joshua, 21 Dec 2026), bookings refunded by hand, v1's payment history. The
   spec keeps the AWS copy 30 days; an archive copy is then kept for the retention period
   (`docs/data-retention.md`; the findings, section 5).
+- Coaches the old app hid from its search come in out of Find a coach (`stays_out_of_find_a_coach` in the import's
+  report). They aren't told. Any of them who wants new students turns on "Show me in Find a coach" in Settings.
 - `v1_imports`, and the Google and Apple ids kept aside, have no keeping time yet. That row of
   `docs/data-retention.md` is approved text and waits for Joshua.
