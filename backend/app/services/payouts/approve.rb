@@ -5,8 +5,11 @@ module Payouts
   # to approve payouts on the staff list can do either (decided 9 Dec 2026).
   #
   # Nothing is sent when Airwallex's balance doesn't cover the total, or when the list is no longer
-  # the one the staff member was looking at (count: and total_cents: are what their page showed).
+  # the one the staff member was looking at (count: and total_cents: are what their page showed; bank_account_id: is
+  # the account named in the question before one is sent again).
   class Approve
+    CHANGED = "The list changed while you were looking at it. Check it and approve again.".freeze
+
     def initialize(staff:, now:, only: nil)
       @staff = staff
       @now = now
@@ -14,7 +17,7 @@ module Payouts
     end
 
     # The Payouts started. Raises Admin::Refused.
-    def call(count: nil, total_cents: nil)
+    def call(count: nil, total_cents: nil, bank_account_id: nil)
       unless StaffMember.approves_payouts?(@staff)
         raise Admin::Refused, "Only staff named to approve payouts can send them. The Staff page shows who they are."
       end
@@ -25,11 +28,13 @@ module Payouts
       total = rows.sum { _1.withdrawal.amount_cents }
       raise Admin::Refused, "There is nothing to send." if rows.empty?
       if count && (rows.size != count.to_i || total != total_cents.to_i)
-        raise Admin::Refused, "The list changed while you were looking at it. Check it and approve again."
+        raise Admin::Refused, CHANGED
       end
 
       check_balance!(total)
-      payouts = rows.filter_map { start(_1.withdrawal) }
+      payouts = rows.filter_map { start(_1.withdrawal, bank_account_id) }
+      raise Admin::Refused, CHANGED if payouts.empty?
+
       payouts.each { SendPayoutJob.perform_later(_1.id) }
       payouts
     end
@@ -46,14 +51,16 @@ module Payouts
       raise Admin::Refused, "Airwallex couldn't be reached to check the balance. Nothing was sent: try again in a minute."
     end
 
-    # The Payout, or nil when the withdrawal can no longer be sent (a chargeback used it up, someone
-    # else approved it, or the coach's bank account is gone).
-    def start(listed)
+    # The Payout, or nil when the withdrawal can no longer be sent as approved (a chargeback used it up or made it
+    # smaller, someone else approved it, or the coach's bank account is gone or is another than the question named).
+    def start(listed, bank_account_id)
       # Read again: the coach may have been removed since the list was made.
       coach = CoachProfile.find(listed.coach_profile_id)
       CoachLock.with(coach) do
         withdrawal = Withdrawal.lock.find_by(id: listed.id)
         account = coach.bank_accounts.current.first
+        next if withdrawal && withdrawal.amount_cents != listed.amount_cents
+        next if bank_account_id && account&.id != bank_account_id
         next unless withdrawal&.to_send? && !withdrawal.held? && account && Coach::RemovedPayout.new(coach.reload, now: @now).waits_for.nil?
 
         withdrawal.update!(status: "sending")

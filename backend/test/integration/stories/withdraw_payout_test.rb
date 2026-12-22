@@ -391,7 +391,7 @@ class WithdrawPayoutStoryTest < ActionDispatch::IntegrationTest
 
           staff_open_payouts
           assert_includes daniel_row("approve"), "UOB account ending 7890"
-          perform_enqueued_jobs { post send_again_admin_payout_path(id) }
+          perform_enqueued_jobs { post send_again_admin_payout_path(id), params: css_select("form[action='#{send_again_admin_payout_path(id)}'] input[type=hidden]").to_h { [ _1["name"], _1["value"] ] } }
           assert_redirected_to admin_payouts_path
           follow_redirect!
           assert_includes flashes, "Daniel Reyes's #{money} is being sent again."
