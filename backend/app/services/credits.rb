@@ -34,6 +34,24 @@ module Credits
                 expiring_minutes: batches.select { _1.expires_on == first_day }.sum(&:left_minutes))
   end
 
+  # What becomes of the credit a booked lesson reserved if it is cancelled free (Settle, which gives it back with the
+  # last day it always had): back, the Balance the payer can book with again; and expired_minutes, past their last
+  # day expired_on, which can't be booked with any more. Credit of a package whose payment the payer's bank took back
+  # is taken as it comes free (Packages::Chargeback), so it is in neither.
+  Freed = Data.define(:back, :expired_minutes, :expired_on)
+
+  def self.freed_by_cancelling(lesson, now:)
+    uses = lesson.credit_uses.includes(credit_batch: { package_purchase: :card_disputes }).select(&:reserved?)
+    # Sample data has the minutes on the lesson and no uses (Settle).
+    return Freed.new(back: Balance.new(lesson.reserved_credit_minutes, nil, 0), expired_minutes: 0, expired_on: nil) if uses.empty?
+
+    expired, open = uses.partition { _1.credit_batch.expires_on < today(now) }
+    open.reject! { _1.credit_batch.package_purchase&.card_disputes&.any? { |dispute| Packages::Chargeback.taking?(dispute) } }
+    first_day = open.map { _1.credit_batch.expires_on }.min
+    Freed.new(back: Balance.new(open.sum(&:minutes), first_day, open.select { _1.credit_batch.expires_on == first_day }.sum(&:minutes)),
+              expired_minutes: expired.sum(&:minutes), expired_on: expired.map { _1.credit_batch.expires_on }.max)
+  end
+
   # "3 h of tennis credit, expires 1 Oct"; "3 h of tennis credit, 1 h expires 1 Oct" when only part
   # of it expires first. The year is said when it isn't this year's: "expires 8 Dec 2027". For the
   # coach, with whose it is: "Lisa has 3 h of tennis credit left, expires 1 Oct". Nil with nothing

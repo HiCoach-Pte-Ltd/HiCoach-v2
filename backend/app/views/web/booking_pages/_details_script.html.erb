@@ -36,14 +36,20 @@
     }
 
     var asked = 0;
+    var line; // the request the money line was last asked for
     var wait;
     var sent = ["length", "times[]", "sport_id", "repeat", "class_size", "place_ticket", "place_charge_cents", "day", "starts", "minutes", "promo_code"];
 
-    function ask() {
-      var mine = ++asked;
+    function request() {
       var query = new URLSearchParams();
       new FormData(form).forEach(function (value, name) { if (sent.indexOf(name) >= 0) query.append(name, value); });
-      fetch(form.getAttribute("data-money") + "?" + query.toString(), { credentials: "same-origin", headers: { "Accept": "text/html" } })
+      return query.toString();
+    }
+
+    function ask() {
+      var mine = ++asked;
+      line = request();
+      fetch(form.getAttribute("data-money") + "?" + line, { credentials: "same-origin", headers: { "Accept": "text/html" } })
         .then(function (response) {
           if (!response.ok) throw new Error(String(response.status));
           return response.text();
@@ -52,8 +58,8 @@
           if (mine !== asked) return; // a later change is being asked about
           var fresh = document.createElement("div");
           fresh.innerHTML = html;
-          var line = fresh.querySelector("[data-book-money-line]");
-          if (line) money.textContent = line.textContent;
+          var words = fresh.querySelector("[data-book-money-line]");
+          if (words) money.textContent = words.textContent;
         })
         .catch(function () { if (mine === asked) money.textContent = form.getAttribute("data-money-general"); });
     }
@@ -110,7 +116,20 @@
     // Back to this page as the browser kept it.
     window.addEventListener("pageshow", function (event) { if (event.persisted) sending(false); });
     rows();
-    // Starts the browser kept ticked, or a custom time: the line for them at once.
+    // A custom time, or what came back after a refusal: the line for it at once.
     ask();
+    // The browser's back button puts back what was typed only after all this ran, so it is read again. After a
+    // booking was sent (web/shared/_request_sent) the form starts clean.
+    window.addEventListener("pageshow", function (event) {
+      var booked = sessionStorage.getItem("booking-sent");
+      sessionStorage.removeItem("booking-sent");
+      // Kept whole by the browser, picks and all: the page is asked for again.
+      if (booked && event.persisted) { window.location.replace(window.location.pathname + window.location.search); return; }
+      if (booked) form.reset();
+      var size = form.querySelector("#book-class-size");
+      if (size) size.dispatchEvent(new Event("change")); // whether the place is needed
+      rows();
+      if (request() !== line) ask();
+    });
   })();
 </script>

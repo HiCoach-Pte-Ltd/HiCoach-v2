@@ -337,7 +337,11 @@ void main() {
       expect(_inSheet(find.text(text)), findsOneWidget, reason: text);
     }
     expect(
-      _inSheet(find.text('Cancelled. Nothing is charged.')),
+      _inSheet(
+        find.text(
+          'Cancelled. Nothing is charged. Your 1 h of credit comes back.',
+        ),
+      ),
       findsNWidgets(2),
     );
 

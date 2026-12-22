@@ -192,7 +192,7 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
 
   List<Widget> _steps(BuildContext context, MoveSheet sheet) {
     final c = context.colors;
-    // What to move: "This lesson only", "Until a date", "This and all later
+    // What to move: "This lesson only", "Until a date", "This and all future
     // lessons", each with what it means.
     if (sheet.scopeChoices.isNotEmpty) {
       return [
