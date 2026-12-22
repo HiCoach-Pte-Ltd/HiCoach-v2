@@ -1,4 +1,7 @@
 <% content_for :title, "#{@page.title} · HiCoach" %>
+<%# A class only people with the link can see names nobody in its preview. %>
+<% content_for :preview_title, @group_class.anyone? ? "#{@group_class.shown_title} with #{@page.coach_name}" : "A group class on HiCoach" %>
+<% content_for :preview_line, "Open it to see the class, the price and the places left." %>
 <% content_for :main_class, "web-main-detail" %>
 <% state = @page.state %>
 
@@ -85,7 +88,7 @@
       <p><%= invite.line %></p>
       <button type="button" class="web-button web-button-secondary" popovertarget="invite-friend"><%= GroupClasses::Page::INVITE_BUTTON %></button>
     </section>
-    <div id="invite-friend" popover class="web-popover" aria-labelledby="invite-friend-title">
+    <div id="invite-friend" popover role="dialog" tabindex="-1" autofocus class="web-popover" aria-labelledby="invite-friend-title">
       <h2 class="web-popover-title" id="invite-friend-title"><%= GroupClasses::Page::INVITE_BUTTON %></h2>
       <p class="web-invite-class"><%= invite.heading %></p>
       <p class="web-hint"><%= invite.summary %></p>
@@ -189,7 +192,7 @@
     </div>
   <% end %>
   <% leavers.each do |learner| %>
-    <div id="leave-<%= learner.id %>" popover class="web-popover" aria-labelledby="leave-<%= learner.id %>-title">
+    <div id="leave-<%= learner.id %>" popover role="dialog" tabindex="-1" autofocus class="web-popover" aria-labelledby="leave-<%= learner.id %>-title">
       <h2 class="web-popover-title" id="leave-<%= learner.id %>-title"><%= learner.question %></h2>
       <% if learner.note %>
         <p class="web-intro"><%= learner.note %></p>

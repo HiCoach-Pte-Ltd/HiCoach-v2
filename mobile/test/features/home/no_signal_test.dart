@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:hi_coach/core/offline/last_loaded.dart';
 import 'package:hi_coach/core/widgets/last_updated_strip.dart';
-import 'package:material_ui/material_ui.dart' show Size;
+import 'package:material_ui/material_ui.dart' show Size, SizedBox;
 
 import '../../support/fake_api.dart';
 import '../schedule/schedule_support.dart' show example, saturdayMorning;
@@ -21,11 +21,20 @@ final earlierThisMorning = DateTime.utc(2026, 12, 12, 0, 10);
 
 /// A signed-in coach (login `u1`) whose Home and Schedule answer while
 /// [online] says so, and get no answer at all otherwise.
-TestApp coachApp(bool Function() online) => TestApp(
+/// [login] says whether the sign-in check at the start gets an answer, and
+/// what login it is.
+TestApp coachApp(
+  bool Function() online, {
+  bool Function()? login,
+  Map<String, Object?>? user,
+}) => TestApp(
   token: 'tok',
   now: saturdayMorning,
   reply: (o) => switch ((o.method, o.path)) {
-    (_, '/api/v1/me') => jsonReply(200, {'user': userJson()}),
+    (_, '/api/v1/me') =>
+      login?.call() ?? true
+          ? jsonReply(200, {'user': user ?? userJson()})
+          : offline(o),
     ('DELETE', '/api/v1/session') => jsonReply(200, <String, Object?>{}),
     (_, '/api/v1/coach/home') =>
       online() ? jsonReply(200, example('coach_home')) : offline(o),
@@ -92,6 +101,43 @@ void main() {
     expect(find.byType(LastUpdatedStrip), findsNothing);
     expect(find.text('Marcus Tan'), findsWidgets);
     handle.dispose();
+  });
+
+  /// The app started with no signal at all, on a phone where [user] was
+  /// signed in before: the login as a start with signal kept it.
+  Future<TestApp> startOffline(
+    WidgetTester t,
+    Map<String, Object?> user,
+  ) async {
+    final before = coachApp(() => true, user: user);
+    await before.pump(t);
+    final login = await before.lastLogin.read();
+    await t.pumpWidget(const SizedBox());
+
+    final app = coachApp(() => false, login: () => false);
+    await app.lastLogin.write(login!);
+    await keep(app);
+    await app.pump(t);
+    return app;
+  }
+
+  testPhone('opened with no signal, the app goes to the kept Home', (t) async {
+    final app = await startOffline(t, userJson());
+    expect(find.text("Can't reach HiCoach right now."), findsNothing);
+    expect(find.text('Last updated 8:10 am'), findsOneWidget);
+    expect(find.text('Marcus Tan'), findsWidgets);
+
+    // Signed out, nothing of the login is left on the phone.
+    unawaited(app.container.read(sessionControllerProvider.notifier).signOut());
+    await t.pumpAndSettle();
+    expect(await app.lastLogin.read(), isNull);
+  });
+
+  testPhone('a student opening the app with no signal is asked to try again', (
+    t,
+  ) async {
+    await startOffline(t, userJson(sides: ['student']));
+    expect(find.text("Can't reach HiCoach right now."), findsOneWidget);
   });
 
   testPhone('a copy from another day says the day', (t) async {

@@ -883,8 +883,11 @@ void main() {
     };
     final app = chatApp(
       replies: {
-        ('GET', '$_chats/people'): (o) => jsonReply(200, {
-          'people': o.queryParameters['query'] == 'chl' ? [lisa] : [alex, lisa],
+        ('GET', '$_chats/people'): (_) => jsonReply(200, {
+          'people': [alex, lisa],
+        }),
+        ('POST', '$_chats/people'): (_) => jsonReply(200, {
+          'people': [lisa],
         }),
         ('POST', _chats): (_) => jsonReply(201, newChat),
         ('GET', '$_chats/c-alex'): (_) => jsonReply(200, newChat),
@@ -896,9 +899,12 @@ void main() {
     expect(find.text('Alex Tan'), findsOneWidget);
     expect(find.text('Parent of Chloe'), findsOneWidget);
 
-    // Found by a child's name.
+    // Found by a child's name, which stays out of the address.
     await t.enterText(find.byType(TextField), 'chl ');
     await t.pumpAndSettle();
+    final asked = app.requestsTo('POST', '$_chats/people').single;
+    expect(asked.data, {'query': 'chl'});
+    expect(asked.queryParameters, isEmpty);
     expect(find.text('Alex Tan'), findsNothing);
     expect(find.text('Lisa Moh'), findsOneWidget);
     await t.enterText(find.byType(TextField), '');
@@ -944,16 +950,17 @@ void main() {
   testPhone('a person found by typing opens their chat when tapped', (t) async {
     final app = chatApp(
       replies: {
-        ('GET', '$_chats/people'): (_) => jsonReply(200, {
-          'people': [
-            {
-              'id': 'p-lisa',
-              'name': 'Lisa Moh',
-              'line': 'Parent of Chloe',
-              'conversation_id': _lisa,
-            },
-          ],
-        }),
+        for (final method in ['GET', 'POST'])
+          (method, '$_chats/people'): (_) => jsonReply(200, {
+            'people': [
+              {
+                'id': 'p-lisa',
+                'name': 'Lisa Moh',
+                'line': 'Parent of Chloe',
+                'conversation_id': _lisa,
+              },
+            ],
+          }),
       },
     );
     await openMessages(t, app);

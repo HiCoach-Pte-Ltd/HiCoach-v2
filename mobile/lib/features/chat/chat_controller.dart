@@ -188,9 +188,11 @@ class ChatThreadController extends AsyncNotifier<ChatThread> {
 /// ('' for everyone).
 final chatPeopleProvider = FutureProvider.autoDispose
     .family<List<ChatPerson>, String>((ref, query) async {
-      final answer = await ref
-          .watch(apiClientProvider)
-          .get('$_chats/people', query: {if (query.isNotEmpty) 'query': query});
+      final api = ref.watch(apiClientProvider);
+      // A name typed goes in the body, out of the address, which servers log.
+      final answer = query.isEmpty
+          ? await api.get('$_chats/people')
+          : await api.post('$_chats/people', body: {'query': query});
       return jsonList(answer, 'people', ChatPerson.fromJson);
     });
 

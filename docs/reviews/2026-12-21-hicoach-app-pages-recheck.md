@@ -5,6 +5,8 @@
 anti-slop design rules and `docs/brand.md`. Nothing here plainly breaks a rule, so nothing was changed;
 the two findings wait for Joshua.
 
+**Checked again on 23 Dec 2026:** finding 1 still holds. Finding 2 is the website's and wasn't looked at.
+
 ## What was checked, and how
 
 - **Student pages, run for real** on the backend with the sample world and sample week, signed in as

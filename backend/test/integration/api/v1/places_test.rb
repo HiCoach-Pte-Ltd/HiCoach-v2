@@ -1,4 +1,5 @@
 require "test_helper"
+require "minitest/mock"
 
 # Searching for a lesson's place and saving the one picked (spec, "Lesson places from Google Maps, 8 Dec 2026").
 class PlacesApiTest < ActionDispatch::IntegrationTest
@@ -23,6 +24,25 @@ class PlacesApiTest < ActionDispatch::IntegrationTest
       assert_response :ok
       assert_equal [ "Farrer Park Tennis Centre" ], response.parsed_body["suggestions"].map { _1["name"] }
       assert_equal [ [ "farrer", "abc-123" ] ], google.searches
+    end
+  end
+
+  test "the words typed go in the body, and count with the searches of an app that still puts them in the address" do
+    store = ActiveSupport::Cache::MemoryStore.new
+    travel_to t("2026-12-12 08:45")
+    headers = auth(:lisa)
+    with_places do |google|
+      ActionController::Base.cache_store.stub(:increment, ->(*args, **options) { store.increment(*args, **options) }) do
+        post "/api/v1/places/search", params: { q: "farrer", session: "abc-123" }, headers: headers, as: :json
+        assert_response :ok
+        assert_equal [ "Farrer Park Tennis Centre" ], response.parsed_body["suggestions"].map { _1["name"] }
+        assert_equal [ [ "farrer", "abc-123" ] ], google.searches
+
+        29.times { get "/api/v1/places", params: { q: "farrer" }, headers: headers }
+        assert_response :ok
+        post "/api/v1/places/search", params: { q: "farrer" }, headers: headers, as: :json
+        assert_response :too_many_requests
+      end
     end
   end
 

@@ -23,6 +23,8 @@
     </header>
 
     <%= render "web/chats/messages", chat: @chat %>
+    <%# What arrives while the page is open, for a screen reader: the list above is swapped whole, so it can't say. %>
+    <p class="web-sr" role="status" id="chat-arrived"></p>
 
     <%# What a report or a send came to is said just above the box, where the page opens. %>
     <div class="web-chat-foot">
@@ -59,7 +61,7 @@
     </div>
 
     <% if @chat.conversation %>
-      <div id="chat-menu" popover class="web-popover web-chat-sheet" aria-labelledby="chat-menu-title">
+      <div id="chat-menu" popover role="dialog" tabindex="-1" autofocus class="web-popover web-chat-sheet" aria-labelledby="chat-menu-title">
         <h2 class="web-popover-title" id="chat-menu-title"><%= Chat::StudentView::MENU_LABEL %></h2>
         <%= form_with url: "#{page_path}/report", method: :post, class: "web-form" do %>
           <label class="web-field">
@@ -164,6 +166,16 @@
     document.addEventListener("submit", function () { leaving = true; });
     window.addEventListener("pageshow", function () { leaving = false; });
 
+    // Says the coach's and HiCoach's messages after the last one that was here.
+    function say(last) {
+      var messages = Array.prototype.slice.call(box.querySelectorAll(".web-msg"));
+      var from = messages.map(function (m) { return m.getAttribute("data-id"); }).indexOf(last) + 1;
+      document.getElementById("chat-arrived").textContent = messages.slice(from)
+        .filter(function (m) { return !m.classList.contains("web-msg-mine"); })
+        .map(function (m) { return m.querySelector(".web-msg-bubble, .web-msg-card-words").textContent.replace(/\s+/g, " ").trim(); })
+        .join(" ");
+    }
+
     // Asks for the messages again and swaps them in; what is being typed stays.
     function refresh() {
       if (leaving) return;
@@ -184,10 +196,10 @@
           if (!fresh || fresh.id !== "chat-messages") return;
           // Blocked or unblocked: the box to write in changes too.
           if (fresh.getAttribute("data-blocked") !== box.getAttribute("data-blocked")) { window.location.reload(); return; }
-          var grew = fresh.getAttribute("data-last") !== box.getAttribute("data-last");
+          var last = box.getAttribute("data-last"), grew = fresh.getAttribute("data-last") !== last;
           box.parentNode.replaceChild(fresh, box);
           box = fresh;
-          if (grew) toEnd();
+          if (grew) { toEnd(); say(last); }
           // The coach started the chat meanwhile: it can now be listened to.
           if (!started && fresh.getAttribute("data-last")) { started = true; connect(); }
         })

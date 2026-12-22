@@ -1,4 +1,5 @@
 <% content_for :title, "#{@offered.title} · HiCoach" %>
+<%= render "web/booking_pages/preview", title: @offered.title %>
 <% content_for :main_class, "web-main-detail" %>
 <% state = @offered.state %>
 <% listed = %i[signed_out own open].include?(state) %>

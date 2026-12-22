@@ -160,6 +160,9 @@ class WebChatPagesTest < ActionDispatch::IntegrationTest
     assert_select ".web-msg:not(.web-msg-mine) .web-msg-bubble", text: "Daniel: Court 2 on Saturday."
     assert_select ".web-msg:not(.web-msg-mine) .web-msg-bubble", text: /\AHiCoach\s*Hi both, HiCoach here.\z/
     assert_select ".web-msg-mine .web-msg-bubble", text: "You: Great, see you at 11."
+    # What arrives later is said in a line of its own; the page finds the new ones after the last it had.
+    assert_select "#chat-arrived[role=status]:empty"
+    assert_select "#chat-messages[data-last=?] .web-msg[data-id]:last-of-type", css_select(".web-msg").last["data-id"]
   end
 
   test "the box to write in has a label and the send button a name; a refused send points at the reason" do
@@ -188,7 +191,7 @@ class WebChatPagesTest < ActionDispatch::IntegrationTest
     at_sample_time do
       get PATH
       assert_select "header.web-chat-head button[popovertarget=chat-menu]", text: "Report or block"
-      assert_select "#chat-menu[popover]" do
+      assert_select "#chat-menu[popover][role=dialog]" do
         assert_select "h2", text: "Report or block"
         assert_select "form[action='#{PATH}/report'] textarea[name=reason]"
         assert_select "form[action='#{PATH}/block'] button", text: "Block Daniel"

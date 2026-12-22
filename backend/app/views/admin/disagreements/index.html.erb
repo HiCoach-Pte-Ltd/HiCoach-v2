@@ -28,10 +28,12 @@
       <% end %>
       <p class="admin-text"><%= refund.failure_reason %></p>
       <% if @approver %>
+        <% payer = (month || refund.package_purchase || refund.lesson).payer %>
+        <% ask = "Send #{Copy.money(refund.amount_cents)} back to #{payer.name}'s #{refund.package_purchase&.paynow? ? 'bank account' : 'card'} again? It can't be taken back." %>
         <%= button_to "Send it again", if month then month_refund_again_admin_disagreements_path(refund.id)
                                        elsif purchase then refund_again_admin_coach_removal_path(purchase.coach_profile_id, refund.id)
                                        else refund_again_admin_disagreement_path(refund.lesson.disagreement)
-                                       end, class: "admin-button" %>
+                                       end, class: "admin-button", form: { onsubmit: "return confirm('#{j ask}')" } %>
       <% end %>
     </section>
   <% end %>
@@ -92,7 +94,7 @@
 <% end %>
 
 <% if @decided.any? %>
-  <h2 class="admin-subtitle">Decided</h2>
+  <h2 class="admin-subtitle" id="decided">Decided</h2>
   <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Decided">
   <table class="admin-table admin-table-quiet">
     <thead><tr><th>Lesson</th><th>Student</th><th>Coach</th><th>Who disagreed</th><th>Decision</th><th>Decided</th></tr></thead>
@@ -111,4 +113,7 @@
     </tbody>
   </table>
   </div>
+  <% if @decided_count > @decided.size %>
+    <p class="admin-hint">The last <%= @decided.size %> are shown. <%= link_to "All #{@decided_count} decided", admin_disagreements_path(decided: "all", anchor: "decided") %></p>
+  <% end %>
 <% end %>

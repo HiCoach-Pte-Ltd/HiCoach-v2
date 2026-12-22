@@ -6,7 +6,7 @@ module Payments
     # needs_action: the bank wants every hold approved by the student.
     # refuse_recipient: no bank account is accepted. keep_recipients: none can be removed just now.
     # balance: what HiCoach's Airwallex account has, in cents. refuse_payout: no transfer is made.
-    # lose_answer: a transfer or a refund is made but its answer never arrives.
+    # lose_answer: a charge, a transfer or a refund is made but its answer never arrives.
     # refuse_refund: no money can go back to a card.
     attr_accessor :down, :decline_with, :needs_action, :refuse_recipient, :keep_recipients, :balance, :refuse_payout,
                   :lose_answer, :refuse_refund
@@ -126,15 +126,19 @@ module Payments
     # The payments held now: [intent id, amount in cents].
     def held = @intents.values.select { _1.status == "REQUIRES_CAPTURE" }.map { [ _1.id, _1.amount_cents ] }
 
-    # captured: [intent id, amount in cents] for each hold the money was taken from.
+    # captured: [intent id, amount in cents] for each hold the money was taken from. One already taken counts as taken
+    # and takes nothing more, as at Airwallex.
     def capture(intent_id, amount_cents)
       check!
       intent = @intents.fetch(intent_id)
+      return if intent.status == "SUCCEEDED"
       raise Unavailable, "nothing is held" unless intent.status == "REQUIRES_CAPTURE"
       raise Unavailable, "more than was held" if amount_cents > intent.amount_cents
 
       @intents[intent_id] = intent.with(status: "SUCCEEDED")
       @captured << [ intent_id, amount_cents ]
+      raise Unavailable, "the answer was lost" if lose_answer
+
       nil
     end
 

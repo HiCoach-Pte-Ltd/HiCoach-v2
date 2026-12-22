@@ -33,7 +33,7 @@ module Web
     private
 
     def find_week
-      return redirect_to("/home") unless current_user
+      return go_sign_in unless current_user
 
       @week = ::SkippedWeeks.find(current_user, params[:id], now: Time.current)
       not_found unless @week
