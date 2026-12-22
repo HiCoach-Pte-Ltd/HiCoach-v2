@@ -103,6 +103,8 @@ module Coach
         return Money.new(state: unpaid.paid_to == "coach" ? :paid_to_you : :paid_to_hicoach, cents: unpaid.amount_cents)
       end
       return Money.new(state: :charging, cents: held_cents, note: :charging) if held
+      # Cancelled late before the holds check had run: the saved card is charged by the next run (CardChargesJob).
+      return Money.new(state: :open, note: :charging) if Payments::Charge.still_to_charge(id: @lesson.id, now: @now).any?
 
       Money.new(state: :not_charged)
     end

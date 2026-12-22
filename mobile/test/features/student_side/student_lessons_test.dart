@@ -424,10 +424,6 @@ void main() {
         expect(find.text(cost), findsOneWidget);
       }
       expect(find.text('Show more'), findsNothing);
-      // A class has no page.
-      await t.tap(find.text("Beginners' clinic with Daniel"));
-      await t.pumpAndSettle();
-      expect(find.text('History'), findsOneWidget);
       await t.tap(find.text('Wed 2 Dec, 8:00 pm'));
       await t.pumpAndSettle();
       expect(find.text('Today, 11:00 am'), findsOneWidget);
@@ -436,6 +432,48 @@ void main() {
       await t.pumpAndSettle();
       expect(_path(app), Routes.studentLessons);
       expect(find.text('December'), findsOneWidget);
+    });
+
+    testPhone('opens a class it was in, and nothing for one with no page', (
+      t,
+    ) async {
+      Map<String, dynamic> row(String title, [Map<String, dynamic>? more]) => {
+        'id': null,
+        'when': 'Wed 25 Nov, 8:00 am',
+        'title': title,
+        'who': 'Chloe',
+        'cost': 'S\$50',
+        ...?more,
+      };
+      final app = await open(
+        t,
+        reply: (o) => o.path != _historyPath
+            ? null
+            : jsonReply(200, {
+                'months': [
+                  {
+                    'name': 'November',
+                    'lessons': [
+                      row('Clinic', {'class_id': 'k1'}),
+                      row('Given up', {'class_id': null}),
+                      row('From an older server'),
+                    ],
+                  },
+                ],
+                'next_page': null,
+              }),
+      );
+      for (final title in ['Given up', 'From an older server']) {
+        await t.tap(find.text(title));
+        await t.pumpAndSettle();
+        expect(find.text('Clinic'), findsOneWidget);
+      }
+      await t.tap(find.text('Clinic'));
+      await t.pumpAndSettle();
+      expect(
+        app.requestsTo('GET', '/api/v1/student/group_classes/k1'),
+        hasLength(1),
+      );
     });
 
     testPhone('adds the next page, and says when it cannot', (t) async {

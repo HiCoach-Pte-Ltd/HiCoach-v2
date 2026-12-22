@@ -8,7 +8,8 @@
 # - needs_action: the bank wants the student to approve it (3-D Secure) before it holds.
 # - failed: the card was declined; failure_code is Airwallex's word for why.
 # - released: the hold was let go and nothing was taken.
-# - charged: the money was taken.
+# - charged: the money was taken, charged_cents of it. On one still held, charged_cents is what a charge asked for
+#   without hearing back (Payments::Charge#taken_before?).
 class CardPayment < ApplicationRecord
   include ForLessonOrClass
 

@@ -220,7 +220,7 @@ module GroupClasses
       this_week, new_here = new_here.partition { one_week?(_1) }
       TakePlaces.call(this_week, payer: @user, classes: [ @class ], now: @now) if this_week.any?
       TakePlaces.call(new_here, payer: @user, classes: classes_joined, now: @now, every_week: @series.present?) if new_here.any?
-      tell_coach(learners, @class.joined) if learners.any?
+      tell_coach(learners, @class.joined, every_week: @series.present? && new_here == learners) if learners.any?
       Result.new(status: :joined, learners: learners)
     end
 
@@ -264,10 +264,11 @@ module GroupClasses
       @classes_joined ||= @series.group_classes.where(status: "open").where("starts_at > ?", @now).order(:starts_at).to_a
     end
 
-    def tell_coach(learners, joined)
+    # every_week: they all joined the weekly class, not one week of it.
+    def tell_coach(learners, joined, every_week:)
       Notify.record(user: @coach.user, kind: "class_joined",
                     data: class_data.merge(learner_names: learners.map(&:name), payer_name: @user.name, joined: joined,
-                                           capacity: @class.capacity))
+                                           capacity: @class.capacity, every_week: every_week))
     end
 
     def class_data
