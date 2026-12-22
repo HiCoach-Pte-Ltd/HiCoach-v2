@@ -20,6 +20,7 @@ import '../../core/widgets/section_label.dart';
 import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/new_lesson_button.dart';
 import '../../core/widgets/pressable.dart';
+import '../../core/widgets/label_and_value.dart';
 import '../../core/widgets/tab_bar.dart';
 import '../../core/models/class_card.dart';
 import '../../core/models/day_item.dart';
@@ -983,6 +984,7 @@ class _StudentBar extends StatelessWidget {
     final amount = SgFormat.money(student.earnedCents);
     final top = place == 1;
     final placeWords = joint ? 'Joint ${_ordinal(place)}' : _ordinal(place);
+    final large = HcLayout.largeTextOf(context);
     final still = MediaQuery.disableAnimationsOf(context);
     return Semantics(
       container: true,
@@ -1010,24 +1012,20 @@ class _StudentBar extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          student.name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-                        ),
-                      ),
-                      const SizedBox(width: HiCoachShape.space8),
-                      Text(
-                        amount,
-                        style:
-                            (top ? HiCoachText.bodyStrong : HiCoachText.label)
-                                .copyWith(color: c.ink),
-                      ),
-                    ],
+                  // With large text the amount goes under the name, which was
+                  // cut to a letter or two beside it.
+                  HcLabelAndValue(
+                    label: Text(
+                      student.name,
+                      maxLines: large ? null : 1,
+                      overflow: large ? null : TextOverflow.ellipsis,
+                      style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                    ),
+                    value: Text(
+                      amount,
+                      style: (top ? HiCoachText.bodyStrong : HiCoachText.label)
+                          .copyWith(color: c.ink),
+                    ),
                   ),
                   if (note != null)
                     Text(

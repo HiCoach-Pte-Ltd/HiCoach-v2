@@ -29,7 +29,7 @@ module Api
         # GET /api/v1/student/lessons/:id/move {scope, until_on}
         def move_sheet
           ::Reschedules::Ask.check_open!(@lesson, now: Time.current)
-          page = ::Student::MovePage.new(@lesson, scope: params[:scope], until_on: until_on_param, now: Time.current)
+          page = ::Student::MovePage.new(@lesson, current_user, scope: params[:scope], until_on: until_on_param, now: Time.current)
           render json: ::Student::App::Changes.move_sheet(page)
         end
 

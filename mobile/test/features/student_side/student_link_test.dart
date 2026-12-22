@@ -21,6 +21,8 @@ import 'student_card_test.dart' show FakeCardForm;
 // (docs/api/examples/student_lesson_link.json): Daniel sent Lisa a lesson for
 // Chloe. The app says only the API's words.
 
+/// What `errorReply` says of a refusal, here one that lands late.
+const _late = 'test message for closed';
 const _code = 'K7QM4-XP2RD';
 const _path = '/api/v1/student/lesson_links/$_code';
 const _homePath = '/api/v1/student/home';
@@ -850,6 +852,35 @@ void main() {
     expect(find.text(_notice), findsOneWidget);
     expect(_at(app), Routes.studentHome);
   });
+
+  testPhone(
+    'a refusal that comes once the sheet was closed is said on the page',
+    (t) async {
+      final gate = Completer<void>();
+      final app = await _open(
+        t,
+        _app(
+          reply: (o) => o.method == 'POST' && o.path == '$_path/decline'
+              ? errorReply(409, 'closed')
+              : null,
+        ),
+      );
+      await _askToDecline(t);
+      app.adapter.hold = gate.future;
+      await _confirmDecline(t);
+      await t.pump();
+      // The sheet closed by hand while the answer is on its way.
+      await t.tapAt(const Offset(195, 20));
+      await t.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsNothing);
+      app.adapter.hold = null;
+      gate.complete();
+      await t.pumpAndSettle();
+      expect(find.text(_late), findsOneWidget);
+      // The link is read again.
+      expect(app.requestsTo('GET', _path), hasLength(2));
+    },
+  );
 
   testPhone('declining from Lessons goes back to Lessons, read again', (
     t,

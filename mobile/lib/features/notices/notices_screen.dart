@@ -12,6 +12,7 @@ import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/pressable.dart';
+import '../../core/widgets/whole_text.dart';
 import 'notices.dart';
 
 /// "Notifications" (slice 8, piece 12; spec, "Slice 8's choices", the list
@@ -80,7 +81,7 @@ class NoticesScreen extends ConsumerWidget {
                       Expanded(
                         child: Semantics(
                           header: true,
-                          child: Text(
+                          child: HcWholeText(
                             'Notifications',
                             style: HiCoachText.title1.copyWith(color: c.ink),
                           ),

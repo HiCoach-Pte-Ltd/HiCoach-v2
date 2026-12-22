@@ -7,6 +7,7 @@ import '../../app/theme/hicoach_theme.dart';
 import 'hicoach_logo.dart';
 import 'pressable.dart';
 import 'tab_bar.dart';
+import 'whole_text.dart';
 
 /// The coach app's main navigation on a computer: the bottom tabs as a dark
 /// menu down the left side, with New lesson and Invite at the bottom, and
@@ -202,6 +203,10 @@ class _Item extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final fg = selected ? c.paper : c.greyOnDark;
+    final style = HiCoachText.label.copyWith(
+      color: fg,
+      fontWeight: FontWeight.w600,
+    );
     final radius = BorderRadius.circular(HiCoachShape.radiusMd);
     return Semantics(
       button: true,
@@ -233,13 +238,11 @@ class _Item extends StatelessWidget {
               Icon(icon, size: 22, color: selected ? c.emerald400 : fg),
               const SizedBox(width: HiCoachShape.space12),
               Expanded(
-                child: Text(
-                  label,
-                  style: HiCoachText.label.copyWith(
-                    color: fg,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
+                // A tab's one word shrinks to fit beside its number rather than
+                // break; "Profile and settings" wraps between its words.
+                child: label.contains(' ')
+                    ? Text(label, style: style)
+                    : HcWholeText(label, style: style),
               ),
               if (badge > 0)
                 Container(

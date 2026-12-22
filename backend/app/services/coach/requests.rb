@@ -299,7 +299,7 @@ module Coach
       lesson = entry.request if entry.kind == "booking"
       return unless lesson&.make_up?
 
-      "Instead of #{entry.learner.name}'s #{Copy.day(lesson.make_up_usual_starts_at)} lesson, which was skipped."
+      "Instead of #{Copy.first_name(entry.learner.name)}'s #{Copy.day(lesson.make_up_usual_starts_at)} lesson, which was skipped."
     end
 
     # For a booking or a weekly request that asks for a group class: its size, what each student pays and

@@ -297,10 +297,6 @@ class LessonCard {
 
   Duration get duration => endsAt.difference(startsAt);
 
-  /// "Chloe, 9 this year" for a child whose age is known, else the name.
-  String get learnerLabel =>
-      learnerAge == null ? learnerName : '$learnerName, $learnerAge';
-
   /// "Chloe (Lisa Moh)" when someone else pays, else the learner's name.
   String get whoLabel =>
       payerName == null ? learnerName : '$learnerName ($payerName)';

@@ -11,6 +11,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/models/line_names.dart';
 import '../../core/push/lock_screen.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/empty_state_card.dart';
@@ -151,11 +152,16 @@ class _RequestCardListState extends ConsumerState<RequestCardList> {
     }
   }
 
-  Widget _card(CoachRequest request, {bool inStack = false}) {
+  Widget _card(
+    CoachRequest request,
+    String Function(String) nameOf, {
+    bool inStack = false,
+  }) {
     if (request.classCancel case final gone?) {
       return _ClassCancelCard(
         key: ValueKey(request.id),
         gone: gone,
+        nameOf: nameOf,
         photoUrl: request.learnerPhotoUrl,
         sending: _sending,
         opens: widget.openLessons,
@@ -165,6 +171,7 @@ class _RequestCardListState extends ConsumerState<RequestCardList> {
     return _RequestCard(
       key: ValueKey(request.id),
       request: request,
+      nameOf: nameOf,
       inStack: inStack,
       onLesson: widget.onLesson,
       sending: _sending,
@@ -180,18 +187,30 @@ class _RequestCardListState extends ConsumerState<RequestCardList> {
     final limit = widget.limit;
     final all = sameTimeStacks(widget.requests);
     final items = limit == null ? all : all.take(limit).toList();
+    // Over the lock screen anyone can read the alarm, so it says first names
+    // (spec, Joshua, 22 Dec 2026).
+    final short = ref.watch(overLockScreenProvider)
+        ? lineNames([
+            for (final r in widget.requests) ...[
+              r.learnerName,
+              ...r.alsoRequestedBy,
+            ],
+          ])
+        : const <String, String>{};
+    String nameOf(String name) => short[name] ?? name;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (var i = 0; i < items.length; i++) ...[
           if (i > 0) const SizedBox(height: HiCoachShape.space12),
           if (items[i].length == 1)
-            _card(items[i].single)
+            _card(items[i].single, nameOf)
           else
             SameTimeStack(
               key: ValueKey('stack-${items[i].first.sameTime!.id}'),
               requests: items[i],
-              cardFor: (r) => _card(r, inStack: true),
+              nameOf: nameOf,
+              cardFor: (r) => _card(r, nameOf, inStack: true),
             ),
         ],
       ],
@@ -224,6 +243,7 @@ class _RequestCard extends StatelessWidget {
   const _RequestCard({
     super.key,
     required this.request,
+    required this.nameOf,
     required this.sending,
     required this.opens,
     required this.picked,
@@ -234,6 +254,9 @@ class _RequestCard extends StatelessWidget {
   });
 
   final CoachRequest request;
+
+  /// How a student is named here: in short over the lock screen.
+  final String Function(String name) nameOf;
   final bool sending;
 
   /// See [RequestCardList.onLesson].
@@ -268,7 +291,8 @@ class _RequestCard extends StatelessWidget {
     final others = request.alsoRequestedBy;
     final first = _firstName(request.lesson.learnerName);
     final whom = others.length == 1 ? _firstName(others.first) : 'them';
-    return '${joinNames(others)} also asked for this time. If you accept '
+    return '${joinNames([for (final o in others) nameOf(o)])} also asked for '
+        'this time. If you accept '
         "$first, we'll inform $whom and show your other open times.";
   }
 
@@ -276,6 +300,8 @@ class _RequestCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final lesson = request.lesson;
+    final name = nameOf(lesson.learnerName);
+    final age = lesson.learnerAge;
     final start = SgFormat.toSingapore(lesson.startsAt);
     final large = HcLayout.largeTextOf(context);
     final length = SgFormat.length(lesson.duration);
@@ -304,8 +330,8 @@ class _RequestCard extends StatelessWidget {
         button: request.kind != CoachRequestKind.series && !onLesson,
         onTap: open,
         label: report?.kind == StudentReportKind.lostHold
-            ? '$_ariaKind, ${lesson.learnerName}'
-            : '$_ariaKind from ${lesson.learnerName}',
+            ? '$_ariaKind, $name'
+            : '$_ariaKind from $name',
         child: Container(
           width: double.infinity,
           padding: onLesson
@@ -342,7 +368,7 @@ class _RequestCard extends StatelessWidget {
                           Semantics(
                             header: true,
                             child: Text(
-                              lesson.learnerLabel,
+                              age == null ? name : '$name, $age',
                               style: HiCoachText.bodyStrong.copyWith(
                                 color: c.ink,
                               ),
@@ -541,6 +567,7 @@ class _ClassCancelCard extends StatelessWidget {
   const _ClassCancelCard({
     super.key,
     required this.gone,
+    required this.nameOf,
     required this.photoUrl,
     required this.sending,
     required this.opens,
@@ -548,6 +575,7 @@ class _ClassCancelCard extends StatelessWidget {
   });
 
   final LateClassCancel gone;
+  final String Function(String name) nameOf;
   final String? photoUrl;
   final bool sending;
   final bool opens;
@@ -570,7 +598,7 @@ class _ClassCancelCard extends StatelessWidget {
         container: true,
         button: opens,
         onTap: open,
-        label: 'Cancelled late, ${cancel.learnerName}',
+        label: 'Cancelled late, ${nameOf(cancel.learnerName)}',
         child: Container(
           width: double.infinity,
           padding: const EdgeInsets.symmetric(
@@ -598,7 +626,7 @@ class _ClassCancelCard extends StatelessWidget {
                         Semantics(
                           header: true,
                           child: Text(
-                            cancel.learnerName,
+                            nameOf(cancel.learnerName),
                             style: HiCoachText.bodyStrong.copyWith(
                               color: c.ink,
                             ),
