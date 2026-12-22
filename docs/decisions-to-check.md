@@ -410,6 +410,17 @@ use 10 hours of tennis at S$955.
   they should be, and in what words. If their bank also gives the money back in a dispute they have it twice, so
   staff must answer that dispute at Airwallex; only the server's log says so. The other choice is to keep the money and give the package.
 
+### Lessons moved from the old app
+
+- **M110. A lesson the student cancelled late in the old app.** Built (#687): it counts as charged only where the
+  old app's own record says so. For a card, that is a payment that went through. For package credit, it is the note
+  "No Credits". Any other lesson says nothing was charged, and the coach can't give credit back for it. Please
+  confirm: does "No Credits" mean the student lost that hour? If it means something else, tell me before the move,
+  because a coach could then give back an hour the old app had already returned.
+- **M111. Giving credit in the new app for a lesson paid for in the old one.** Built as before: for 2 weeks after such
+  a lesson the coach can make an exception and give it back as credit. The student gets, say, 1 hour with that coach,
+  and the coach's earnings don't change. The other choice is to switch this off for moved lessons.
+
 ## Money decisions in work that is not merged yet
 
 Nothing is waiting here now.
@@ -459,6 +470,15 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   sees each as asked on the day of the move, with its first lesson on the first of its weekdays at least 7 days
   later. If the coach doesn't answer in time it lapses and the student is told, as for any request. The rate is
   the coach's rate on that day.
+- **V2. Coaches hidden from search in the old app.** The old app hid 34 of its 58 coaches. At least 6 of those still
+  have an account. Built: once they can be booked, they show in Find a coach like any other coach. The other choice
+  is to keep them hidden until they choose to show.
+- **V3. Reviews moved from the old app** (#679). Where one student reviewed a coach several times, only the latest is
+  kept, as the new app has one review for each pair. Words over 600 characters are cut. A coach's reviews of
+  themselves are left out. A reviewer with no name shows as "A student" until they give one.
+- **V4. Weekly lessons whose times can't be read** are set aside for a person to look at, and no longer stop the
+  move (#674). A coach's odd travel gap is rounded up to the next choice the new app has, 30 minutes at most.
+
 - **S1. The promo code field in the student app's booking screen** (8 choices; "The code field in the student
   app's booking screen").
 - **S2. The admin panel's "App versions" page** (6 choices; "Update required"). Any staff member sets the
