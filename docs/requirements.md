@@ -1487,6 +1487,8 @@ Joshua's answers to the slice 6 questions (plan `docs/superpowers/plans/2026-12-
 - The coach's Home shows the lesson requests waiting at a glance, easy to see and to answer (Decided, Joshua, 8 Dec 2026).
 - They take little room until the coach opens them, and the number waiting always shows (Decided, Joshua, 8 Dec 2026).
 - How (Recommended, built in the app): when requests wait, Home's day starts with one row, closed: the number waiting, "Requests waiting", and who asked ("James Wu, Sarah Koh and 2 more"). Tapping the row opens it: the two oldest as the same cards as on Requests, with Accept and Decline, so the coach answers without leaving Home, and "See all 4 requests", which opens Schedule on Requests. Tapping the row again closes it. It starts closed each time the app opens. With none waiting, Home shows nothing for them. On a computer the row sits above the day's lessons.
+- On the lesson's page (Recommended: Claude's choice, 22 Dec 2026): a booking request opened from Requests, or from the student's page, has Decline and Accept on it, with what the coach earns, the student's note and, when several times were offered, the times to pick from. They work as on Requests, and the page then shows the lesson as it stands.
+- A tapped notice about a request always shows Requests, also when Schedule is already open on another list.
 
 ### New lesson button, 8 Dec 2026
 

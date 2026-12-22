@@ -309,6 +309,115 @@ void main() {
     );
   });
 
+  group('answering a booking request on the lesson', () {
+    Map<String, dynamic> booking({List<Object?>? times}) {
+      final request =
+          (example('coach_requests')['requests'] as List).firstWhere(
+            (r) => (r as Map)['kind'] == 'booking',
+          ) as Map<String, dynamic>;
+      return {
+        ...request,
+        'id': _chloeLesson,
+        'lesson': {
+          ...request['lesson'] as Map<String, dynamic>,
+          'id': _chloeLesson,
+        },
+        'times': times,
+        'same_time': null,
+        'also_requested_by': <String>[],
+        'student_note': 'First lesson, please.',
+      };
+    }
+
+    Map<String, dynamic> list(List<Object?> requests) => {
+      ...example('coach_requests'),
+      'requests': requests,
+    };
+
+    void asked(Map<String, dynamic> j) {
+      (j['lesson'] as Map)['status'] = 'waiting_for_coach';
+      j['actions'] = <String>[];
+    }
+
+    testPhone('Accept confirms it, and the page reads the lesson again', (
+      t,
+    ) async {
+      var answered = false;
+      final app = await pumpLesson(
+        t,
+        lessonReply: (_) {
+          final body = example('coach_lesson');
+          if (!answered) asked(body);
+          return jsonReply(200, body);
+        },
+        requestsReply: (_) => jsonReply(200, list([booking()])),
+        bookingReply: (_) {
+          answered = true;
+          return jsonReply(200, {
+            ...list([]),
+            'requests_waiting': 0,
+            'declined_names': <String>[],
+          });
+        },
+      );
+      expect(find.text('Requested'), findsOneWidget);
+      expect(find.text('First lesson, please.'), findsOneWidget);
+      await t.tap(find.text('Accept'));
+      await t.pumpAndSettle();
+      expect(
+        app.requestsTo('POST', '/api/v1/coach/bookings/$_chloeLesson/accept'),
+        hasLength(1),
+      );
+      expect(find.text('Lesson confirmed.'), findsOneWidget);
+      expect(find.text('Requested'), findsNothing);
+      expect(find.text('Accept'), findsNothing);
+      expect(find.text('Reschedule'), findsOneWidget);
+    });
+
+    testPhone('Decline sends it', (t) async {
+      final app = await pumpLesson(
+        t,
+        change: asked,
+        requestsReply: (_) => jsonReply(200, list([booking()])),
+        bookingReply: (_) => jsonReply(200, {
+          ...list([]),
+          'requests_waiting': 0,
+          'declined_names': <String>[],
+        }),
+      );
+      await t.tap(find.text('Decline'));
+      await t.pumpAndSettle();
+      expect(
+        app.requestsTo('POST', '/api/v1/coach/bookings/$_chloeLesson/decline'),
+        hasLength(1),
+      );
+    });
+
+    testPhone("a list that can't be read has Try again", (t) async {
+      var fail = true;
+      await pumpLesson(
+        t,
+        change: asked,
+        requestsReply: (_) => fail
+            ? errorReply(500, 'server_error')
+            : jsonReply(200, list([booking()])),
+      );
+      expect(find.text('Accept'), findsNothing);
+      fail = false;
+      await t.tap(find.text('Try again'));
+      await t.pumpAndSettle();
+      expect(find.text('Accept'), findsOneWidget);
+    });
+
+    testPhone('a booked lesson has no answer buttons', (t) async {
+      await pumpLesson(
+        t,
+        requestsReply: (_) => jsonReply(200, list([booking()])),
+      );
+      expect(find.text('Accept'), findsNothing);
+    });
+  });
+
   group("answering the student's reschedule request on the lesson", () {
     /// What the API answers: the Requests screen as it now stands.
     ResponseBody answered(RequestOptions o) => jsonReply(200, {
