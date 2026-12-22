@@ -30,6 +30,7 @@ class StudentLessonLinkAcceptTest < ActionDispatch::IntegrationTest
   def error = response.parsed_body["error"]
   def lesson = @link.lesson.reload
   def accept_screen = (get path, headers: auth(:lisa); response.parsed_body)
+  def booked_price = accept_screen["rows"].find { _1["label"] == "Price" }["value"]
 
   def tom
     @tom ||= User.create!(email: "tom@example.sg", name: "Tom Lee", roles: [], password: "correct-horse").tap do |user|
@@ -114,6 +115,18 @@ class StudentLessonLinkAcceptTest < ActionDispatch::IntegrationTest
     end
     assert_equal [ "confirmed", 60 ], [ lesson.status, lesson.reserved_credit_minutes ]
     assert_empty lesson.card_payments
+    assert_equal "1 h of credit", booked_price
+  end
+
+  test "once booked, the price says what credit pays and what the card pays" do
+    give_credit(users(:lisa), 30)
+    give_card(users(:lisa))
+    with_payments do |fake|
+      post path("accept"), headers: auth(:lisa)
+      assert_response :ok
+      assert_equal [ 4000 ], fake.held.map(&:last)
+      assert_equal "30 min of credit, S$40", booked_price
+    end
   end
 
   test "with a saved card the price is held on it" do
