@@ -48,7 +48,7 @@ module ParentLinks
   #   :full     the child has 4 parents
   #   :open     they can join
   def self.state(invite, user, now:)
-    own = user && invite.invited_by_id == user.id
+    own = own?(invite, user)
     return :already if user && !own && GuardianLink.exists?(parent_id: user.id, learner_id: invite.learner_id)
     return :used if invite.used_at
     return :expired if invite.expires_at <= now
@@ -59,6 +59,8 @@ module ParentLinks
     :open
   end
 
+  def self.own?(invite, user) = user.present? && invite.invited_by_id == user.id
+
   # The login joins as a parent of the link's child, and the parent who sent it is told
   # (parent_joined). Someone who is a parent already changes nothing. Returns the child.
   def self.accept(invite, user, now:)
@@ -68,7 +70,7 @@ module ParentLinks
       found = state(invite, user, now: now)
       next child if found == :already
 
-      refuse("parent_link_closed", closed_line(invite, found)) unless found == :open
+      refuse("parent_link_closed", closed_line(invite, found, user)) unless found == :open
       GuardianLink.create!(parent: user, learner: child, invited_by: invite.invited_by)
       invite.update!(used_at: now, used_by: user)
       user.update!(roles: user.roles | [ "parent" ])
@@ -77,13 +79,13 @@ module ParentLinks
     end
   end
 
-  # Why a link can't be used, as its page and a refusal say it.
-  def self.closed_line(invite, state)
-    sender = Copy.first_name(invite.invited_by.name)
+  # Why a link can't be used, as its page and a refusal say it to this login (nil when signed out).
+  def self.closed_line(invite, state, user)
+    again = own?(invite, user) ? "Make a new one under Your children." : "Ask #{Copy.first_name(invite.invited_by.name)} for a new one."
     case state
-    when :used then "This link has already been used. Ask #{sender} for a new one."
-    when :expired then "This link ended on #{Copy.day(invite.expires_at)}. Ask #{sender} for a new one."
-    when :closed then "This link has ended. Ask #{sender} for a new one."
+    when :used then "This link has already been used. #{again}"
+    when :expired then "This link ended on #{Copy.day(invite.expires_at)}. #{again}"
+    when :closed then "This link has ended. #{again}"
     when :own then "This is your own link. Send it to the other parent: it works once, until #{Copy.day(invite.expires_at)}."
     when :full then Copy.parent_limit(invite.learner.name)
     end
