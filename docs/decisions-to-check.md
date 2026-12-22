@@ -681,6 +681,9 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S56. A lesson HiCoach gave something back for.** When the coach had said no to a no-show or weather report, the
   student's lesson page went on saying it "is charged in full", above HiCoach's decision to give part of it back. That
   line now goes once HiCoach gives something back. If you leave the lesson as it is, the line stays.
+- **S58. A coach who says no to a weather report, then stops the lesson for weather.** The student's page kept
+  "Daniel said no to the weather report, so the lesson is charged in full" and never said that credit came back. It
+  now says what stopped the lesson and how much credit comes back. The credit itself was always right.
 
 ## Design findings waiting for your pick
 

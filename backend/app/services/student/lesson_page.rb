@@ -245,13 +245,13 @@ module Student
     def weather_line
       report = @lesson.student_weather_report
       return waiting_weather_line(report) if report&.answerable?
+      # The coach can stop the lesson after saying no to an earlier report: what stopped it is what counts.
+      return stopped_line(@lesson.weather_report) if @lesson.weather_report
       # A lesson cancelled after the coach's no (a no-show, say) is charged as its cancellation says, not in full.
       # One HiCoach gave something back for says so under Disagreement.
-      if report&.status == "declined"
-        return @lesson.status == "cancelled" || @lesson.refunded_by_hicoach? ? nil : "#{coach_first_name} said no to the weather report, so #{declined_outcome}."
-      end
+      return if report&.status != "declined" || @lesson.status == "cancelled" || @lesson.refunded_by_hicoach?
 
-      stopped_line(@lesson.weather_report) if @lesson.weather_report
+      "#{coach_first_name} said no to the weather report, so #{declined_outcome}."
     end
 
     # What a "no" to a weather report leaves: before the lesson starts it goes ahead as booked; once it
