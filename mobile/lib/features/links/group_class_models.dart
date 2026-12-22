@@ -1,4 +1,5 @@
 import '../../core/models/json_fields.dart';
+import '../../core/models/lesson_card.dart';
 import '../places/place_models.dart';
 import 'late_cancel.dart';
 import 'link_models.dart';
@@ -98,6 +99,7 @@ class ClassStudent {
     required this.payerName,
     this.learnerAge,
     this.paysMonthly = false,
+    this.wayLine,
   });
 
   final String learnerName;
@@ -112,6 +114,10 @@ class ClassStudent {
   /// class.
   final bool paysMonthly;
 
+  /// On the waiting list, what they picked: "Joins automatically" or "Asked to
+  /// be told". Null for someone in the class.
+  final String? wayLine;
+
   factory ClassStudent.fromJson(Map<String, dynamic> j) => ClassStudent(
     learnerName: jsonString(j, 'learner_name'),
     payerName: jsonOptString(j, 'payer_name'),
@@ -120,6 +126,7 @@ class ClassStudent {
         ? jsonOptString(j, 'learner_age')
         : null,
     paysMonthly: j.containsKey('pays_monthly') && jsonBool(j, 'pays_monthly'),
+    wayLine: j.containsKey('way_line') ? jsonOptString(j, 'way_line') : null,
   );
 
   /// "Chloe, 9 this year" for a child whose age is known, else the name.
@@ -244,6 +251,7 @@ class GroupClassDetails {
     this.lateCancels = const [],
     this.canReportWeather = false,
     this.weatherLine,
+    this.rain,
   });
 
   final String id;
@@ -322,6 +330,10 @@ class GroupClassDetails {
   /// What the students pay when weather stopped the class partway, or null.
   final String? weatherLine;
 
+  /// The forecast and the rain check, as on the class's card; null when there
+  /// is nothing to say.
+  final LessonRain? rain;
+
   bool get open => status == 'open';
 
   /// The coach can still cancel it: open and not started.
@@ -385,6 +397,11 @@ class GroupClassDetails {
       weatherLine: j.containsKey('weather_line')
           ? _text(j, 'weather_line')
           : null,
+      // Not sent by a server from before this screen showed rain.
+      rain: switch (j['rain']) {
+        final Map<String, dynamic> rain => LessonRain.fromJson(rain),
+        _ => null,
+      },
     );
   }
 }
