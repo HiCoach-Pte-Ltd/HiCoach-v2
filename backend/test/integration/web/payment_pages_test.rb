@@ -386,6 +386,22 @@ class WebPaymentPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "both card forms have what they say while they save, and when Airwallex's form never appears" do
+    give_card(sarah)
+    lesson = sarahs_lesson
+    with_payments do
+      at_sample_time do
+        sign_in_sarah
+        { "/account/card" => [ "card", "Saving your card" ], pay_path(lesson) => [ "pay", "Checking with your bank" ] }.each do |page, (id, done)|
+          get page
+          assert_select "##{id}-start[data-done=?]", done
+          assert_select "##{id}-status[role=status]"
+          assert_includes response.body, "This is taking too long to open. Check your connection, then try again."
+        end
+      end
+    end
+  end
+
   test "Airwallex's own message can arrive before the page's: the lesson's page still says it is approved" do
     give_card(sarah)
     lesson = sarahs_lesson
