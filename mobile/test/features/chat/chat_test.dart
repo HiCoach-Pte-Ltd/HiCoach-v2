@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/providers.dart';
+import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/features/chat/chat_models.dart';
 import 'package:material_ui/material_ui.dart' show TextField, ValueKey;
@@ -1107,5 +1108,27 @@ void main() {
     expect(find.text('Great, see you at 11.'), findsOneWidget);
     // The side menu stays, with Messages lit.
     expect(find.text('Schedule'), findsOneWidget);
+  });
+
+  testPhone('words typed to one person never show in the chat with another a '
+      'notice opens', (t) async {
+    const marcus = '5f0c1a52-7d0e-4c0b-9a51-0d4b7f2c1a02';
+    final app = chatApp(
+      replies: {
+        ('GET', '$_chats/$marcus'): (_) => jsonReply(200, _thread()),
+        ('POST', '$_chats/$marcus/read'): (_) => jsonReply(200, {'unread': 0}),
+      },
+    );
+    await app.pump(t);
+    final router = app.container.read(routerProvider);
+    // As a tapped notice or link does.
+    router.go('/messages/chat/$_lisa');
+    await t.pumpAndSettle();
+    final box = find.byKey(const ValueKey('chat-text'));
+    await t.enterText(box, 'Chloe was late again.');
+    await t.pumpAndSettle();
+    router.go('/messages/chat/$marcus');
+    await t.pumpAndSettle();
+    expect(t.widget<TextField>(box).controller!.text, isEmpty);
   });
 }
