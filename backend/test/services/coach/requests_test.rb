@@ -249,11 +249,38 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     assert_equal({ id: series.id, starts_at: "2026-12-16T19:00:00+08:00", ends_at: "2026-12-16T20:00:00+08:00",
                    learner_name: "Sarah Koh", learner_age: nil, payer_name: nil, location_name: "Condo court, Tiong Bahru",
                    private_note: nil, private_note_from: nil, status: "waiting_for_coach", late_cancellation: false, weather_stopped: false,
-                   rain: nil, money: nil, credit: nil, card_missing: false, series: { weekday: 3, starts_on: "2026-12-16" }, reschedule: nil },
+                   rain: nil, money: { line: "You earn S$76.12 per lesson paid by card", card_cents: 8000, coach_receives_cents: 7612 },
+                   credit: nil, card_missing: false, series: { weekday: 3, starts_on: "2026-12-16" }, reschedule: nil },
                  sarah[:lesson])
     assert_equal({ weekday: 3, starts_on: "2026-12-16" }, sarah[:series])
     assert_equal "Looking for a regular evening slot.", sarah[:student_note]
     assert_equal "series", sarah[:kind]
+  end
+
+  test "a series request says what each lesson earns, as the lessons it makes then do" do
+    series = recurring_series(:sarah_koh_wednesdays)
+    series.update!(duration_minutes: 90, surcharge_cents: 2000)
+    travel_to t("2026-12-12 08:45") do
+      money = entry("Sarah Koh").dig(:lesson, :money)
+      # S$120 and S$20 distance: S$140 less 3.6% (S$5.04) and S$1.
+      assert_equal({ line: "You earn S$133.96 per lesson paid by card", card_cents: 14_000, coach_receives_cents: 13_396 }, money)
+      lessons = Requests::AcceptSeries.new(coach, series, now: Time.current).call.lessons
+      assert_equal [ 13_396 ], lessons.map { Coach::LessonMoney.for(_1)[:coach_receives_cents] }.uniq
+    end
+  end
+
+  test "a series request with a promo code: the coach's own is named, HiCoach's leaves what the coach earns" do
+    series = recurring_series(:sarah_koh_wednesdays)
+    line = -> { entry("Sarah Koh").dig(:lesson, :money, :line) }
+    series.update!(promo_code: PromoCode.create!(code: "SUMMER10", coach_profile: coach, percent_off: 50))
+    assert_equal "You earn S$76.12 per lesson paid by card, before your code SUMMER10", line.call
+    series.update!(promo_code: PromoCode.create!(code: "HELLO", percent_off: 50))
+    assert_equal "You earn S$76.12 per lesson paid by card", line.call
+  end
+
+  test "a series request in a stack is still not compared by what it earns" do
+    create_request(learner: :marcus, starts_at: t("2026-12-16 19:00"), ends_at: t("2026-12-16 20:00"))
+    assert_equal [ nil, nil ], [ "Sarah Koh", "Marcus Tan" ].map { entry(_1)[:same_time][:compare_line] }
   end
 
   test "a series request has the same keys as every other lesson card" do

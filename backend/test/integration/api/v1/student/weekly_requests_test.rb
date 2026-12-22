@@ -42,6 +42,13 @@ class StudentWeeklyRequestsApiTest < ActionDispatch::IntegrationTest
     assert_equal "Take back request", body.dig("buttons", "take_back")
   end
 
+  test "a distance charge has its own row, as on a lesson's page" do
+    asked.update!(surcharge_cents: 3000)
+    get path, headers: auth(:lisa)
+    assert_equal [ [ "Distance charge", "S$30 a lesson" ], [ "Price", "S$80 a lesson" ] ],
+                 response.parsed_body["rows"].map { _1.values_at("label", "value") }.last(2)
+  end
+
   test "the other parent of the child reads it and takes it back" do
     headers = tom_headers
     get path, headers: headers
