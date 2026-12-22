@@ -37,10 +37,10 @@ module Admin
     end
     private_class_method :search
 
-    # Credit that can still be booked with today and has minutes left.
+    # Credit that can still be booked with today and has minutes left (CreditBatch#left_minutes, in SQL).
     def self.with_credit(today)
       CreditBatch.bookable(today).where(<<~SQL.squish)
-        credit_batches.minutes > COALESCE((SELECT SUM(credit_uses.minutes) FROM credit_uses
+        credit_batches.minutes - credit_batches.paid_back_minutes > COALESCE((SELECT SUM(credit_uses.minutes) FROM credit_uses
           WHERE credit_uses.credit_batch_id = credit_batches.id AND credit_uses.status <> 'returned'), 0)
       SQL
     end

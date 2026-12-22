@@ -79,6 +79,18 @@ class AdminStudentsTest < ActiveSupport::TestCase
     assert_equal [ @hana.id ], Admin::Students.with_credit(Date.new(2026, 12, 12)).pluck(:payer_id).uniq
   end
 
+  test "credit paid back as money, or taken while a bank dispute is open, is not credit left" do
+    today = Date.new(2026, 12, 12)
+    batch = CreditBatch.create!(payer: @hana, coach_profile: coach_profiles(:daniel), sport: sports(:tennis), source: "package",
+                                minutes: 300, added_at: t("2026-11-01 10:00"), expires_on: Date.parse("2027-01-31"))
+    CreditUse.create!(credit_batch: batch, lesson: lesson("2026-12-05"), minutes: 60, status: "used")
+
+    batch.update!(paid_back_minutes: 210)
+    assert_includes Admin::Students.with_credit(today), batch
+    batch.update!(paid_back_minutes: 240)
+    assert_not_includes Admin::Students.with_credit(today), batch
+  end
+
   test "coaches and staff aren't students" do
     StaffMember.create!(email: "hana@hicoach.app", user: @hana)
     ids = Admin::Students.all.ids
