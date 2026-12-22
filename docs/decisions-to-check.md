@@ -428,8 +428,12 @@ use 10 hours of tennis at S$955.
   until it is paid, and the coach is paid when the student pays.
 - **M116. A moved lesson that starts just over 24 hours after the move,** with no card saved. M117 doesn't cover it. One
   that starts 25 hours after gets about an hour to add a card, perhaps at night, and is then cancelled free. If HiCoach's
-  timed jobs start later than the move, nobody may be asked at all. The other choice is to keep these too, for
-  example any lesson in the first 48 hours.
+  timed jobs start later than the move, nobody may be asked at all. The night's check says how many lessons that is and
+  the time the jobs must be running by (#762). The other choice is to keep these too, for example any lesson in the
+  first 48 hours.
+- **M118. A card replaced while the bank still wants approval on the old one** (left as it was). When a student adds a new
+  card during the lesson, the lesson ends owed and "Pay now" charges the new card once. Charging the new card by
+  itself was tried and taken out: a review showed that a payment could get stuck and leave the coach unpaid.
 - **M114. A lesson under way at the moment of the move.** As it stands, it ends with nothing charged and the coach unpaid.
   The move is planned for the night, so there may be none. The other choice is that staff settle it by hand.
 - **M115. A moved lesson whose payment can't be told,** for example one the old app refunded. As it stands, the coach
