@@ -13,7 +13,7 @@ class StudentFavouritesApiTest < ActionDispatch::IntegrationTest
 
   def assert_not_found
     assert_response :not_found
-    assert_equal "not_found", response.parsed_body.dig("error", "code")
+    assert_equal [ "not_found", "That coach's page isn't open." ], response.parsed_body["error"].values_at("code", "message")
   end
 
   test "signed out, both answer 401 and nothing is saved" do

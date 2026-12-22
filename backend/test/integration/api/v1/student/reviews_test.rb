@@ -157,6 +157,7 @@ class StudentReviewsApiTest < ActionDispatch::IntegrationTest
 
     get REVIEW, headers: auth(:lisa)
     assert_response :not_found
+    assert_equal "That coach's page isn't open.", response.parsed_body.dig("error", "message")
     put_review({ stars: 2 })
     assert_response :not_found
     get REVIEWS, headers: auth(:lisa)

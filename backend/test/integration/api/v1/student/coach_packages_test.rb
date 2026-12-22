@@ -126,6 +126,7 @@ class StudentCoachPackagesTest < ActionDispatch::IntegrationTest
     assert_response :not_found
     get "/api/v1/student/coaches/nobody-here/packages", headers: @headers
     assert_response :not_found
+    assert_equal "That coach's page isn't open.", response.parsed_body.dig("error", "message")
 
     users(:daniel).update_columns(switched_off_at: Time.current)
     get LIST, headers: @headers

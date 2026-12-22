@@ -1684,7 +1684,8 @@ void main() {
       t,
       _app(reply: (o) => o.path == _path ? errorReply(404, 'not_found') : null),
     );
-    expect(find.text("Couldn't load this class."), findsOneWidget);
+    expect(find.text('test message for not_found'), findsOneWidget);
+    expect(find.text('Go to your lessons'), findsOneWidget);
     await t.tap(find.byTooltip('Back'));
     await t.pumpAndSettle();
     expect(_at(app), Routes.studentHome);
