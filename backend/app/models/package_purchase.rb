@@ -4,7 +4,7 @@
 # - starting: Airwallex's form is open in the student's browser, or was left.
 # - paid: the money was taken and the credit given (its CreditBatch). On a site where payments are
 #   off, or when a promo code took the whole price, nothing is taken (charged_cents 0) and the coach
-#   receives nothing for it.
+#   receives nothing for it. paynow says it was paid by PayNow and not by card (Packages::PayNow).
 # - failed: the payment didn't go through, or a newer try replaced it.
 #
 # A coach's promo code (spec, "Promo codes", "A coach's code on a package"): price_cents stays the package's

@@ -28,6 +28,45 @@ class AdminLessonsPagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "45 min"
   end
 
+  test "a day finds an older lesson the latest 50 leave out, and lists everyone's when no name is typed" do
+    sign_in_staff
+    old = create_confirmed(learner: :marcus, starts_at: t("2026-03-03 19:00"), ends_at: t("2026-03-03 20:00"),
+                           status: "completed", created_at: t("2026-03-01 09:00"))
+    Admin::LessonsController::SHOWN.times do |i|
+      create_confirmed(learner: :marcus, starts_at: t("2027-02-01 19:00") + i.days, ends_at: t("2027-02-01 20:00") + i.days)
+    end
+    get admin_lessons_path(q: "Marcus")
+    assert_select "a[href=?]", admin_lesson_path(old), 0
+    assert_select ".admin-hint", "The first 50 are shown. Pick a day to find an older one."
+
+    get admin_lessons_path(q: "Marcus", day: "2026-03-03")
+    assert_select "a[href=?]", admin_lesson_path(old)
+    assert_select "h2", "Lessons on 3 Mar 2026"
+    assert_select "input[name=day][value='2026-03-03']"
+    get admin_lessons_path(day: "2026-03-03")
+    assert_select "a[href=?]", admin_lesson_path(old)
+    get admin_lessons_path(q: "Lisa", day: "2026-03-03")
+    assert_select ".admin-empty", "No lesson or class matches “Lisa” on 3 Mar 2026."
+    get admin_lessons_path(day: "yesterday")
+    assert_response :ok
+  end
+
+  test "a lesson and a group class link to the pages of the people in them" do
+    sign_in_staff
+    get admin_lesson_path(lessons(:chloe_dec_19))
+    assert_select ".admin-hint a[href=?]", admin_coach_path(coach_profiles(:daniel)), "Daniel Reyes"
+    assert_select ".admin-hint a[href=?]", admin_student_path(users(:lisa)), "Lisa Moh"
+  end
+
+  test "someone on the staff list has no page of their own, so only their name shows" do
+    sam = sign_in_staff
+    lesson = lessons(:chloe_dec_19)
+    lesson.update_columns(payer_id: sam.id)
+    get admin_lesson_path(lesson)
+    assert_select ".admin-hint", /paid by Sam Staff/
+    assert_select ".admin-hint a", text: "Sam Staff", count: 0
+  end
+
   test "a lesson's page shows what was reported about it" do
     lesson = lessons(:chloe_dec_19)
     sign_in_staff

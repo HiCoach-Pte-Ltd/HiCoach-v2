@@ -418,6 +418,18 @@ void main() {
     expect(find.text('Show more coaches'), findsNothing);
   });
 
+  testPhone("a coach who isn't there leads to Find a coach", (t) async {
+    final app = _app();
+    await app.pump(t);
+    await _open(t, app, Routes.studentBook('nobody-here'));
+    expect(find.text('test message for not_found'), findsOneWidget);
+    expect(find.text('Try again'), findsNothing);
+    await _tap(t, find.widgetWithText(OutlinedButton, 'Find a coach'));
+    expect(_path(app), Routes.studentFind);
+    await _tap(t, find.byTooltip('Back'));
+    expect(_path(app), Routes.studentHome);
+  });
+
   testPhone('a card opens the coach\'s booking screen', (t) async {
     final app = _app();
     await app.pump(t);

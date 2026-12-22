@@ -46,6 +46,32 @@ module GroupClasses
       "#{hours} #{'hour'.pluralize(hours)} before it starts"
     end
 
+    # When a class made now at the time form gives would first be checked, for the coach's form: "8 pm the night
+    # before", the second check when that has passed, or nil when it is too soon for either and runs with any number.
+    def self.first_check(form, now:)
+      made = GroupClass.new(starts_at: form.starts_at, ends_at: form.ends_at, created_at: now,
+                            **form.coach.booked_settings.slice(:cancellation_window_hours, :cancellation_night_before_minute))
+      if made.night_check_ahead? then "#{MINIMUM_CHECK} the night before"
+      elsif made.window_check_ahead? then second_check(made)
+      end
+    end
+
+    # For a class whose second check is the only one it still gets.
+    def self.second_check_only(group_class)
+      "It is checked #{second_check(group_class)}: if fewer are in it then, it is cancelled and nobody is charged."
+    end
+
+    # A class with fewer students than it needs and no check left to cancel it, such as one made for the same day:
+    # "This class runs with however many join. With fewer than 2 students, each pays S$60." nil for any other class,
+    # and once it is over.
+    def self.any_number_line(group_class, now:)
+      return unless group_class.runs_with_any? && group_class.ends_at > now && group_class.counted < group_class.min_students
+
+      which = group_class.weekly? ? "The class on #{Copy.day(group_class.starts_at)}" : "This class"
+      "#{which} runs with however many join. With fewer than #{group_class.min_students} students, each pays " \
+        "#{Copy.money(Price.cents(group_class, 0))}."
+    end
+
     # What someone in line picked, under their name.
     WAY_LINES = { "automatic" => "Joins automatically", "tell" => "Asked to be told" }.freeze
 
@@ -185,7 +211,7 @@ module GroupClasses
     def self.shown_lines(group_class, joined, places, now)
       return [ ended_line(group_class, joined, places) ] if group_class.ends_at <= now
 
-      filling = lines(group_class, joined) if group_class.starts_at > now
+      filling = lines(group_class, joined, now) if group_class.starts_at > now
       [ *started_lines(group_class), *filling, starter_note(group_class) ].compact
     end
 
@@ -206,16 +232,21 @@ module GroupClasses
     #   "Needs at least 3 students each week. A week with fewer by 8 pm the night before is
     #   cancelled, and nobody is charged for it."
     # When the class's cancellation window closes later than 8 pm the night before, either is
-    # followed by "It is checked again 2 hours before it starts, when your cancellation window closes."
-    def self.lines(group_class, joined)
+    # followed by "It is checked again 2 hours before it starts, when your cancellation window closes." A class
+    # no check can cancel any more says what being too small means then (any_number_line).
+    def self.lines(group_class, joined, now)
       minimum = group_class.min_students
       again = second_check(group_class)
       again = " It is checked again #{again}, when your cancellation window closes." if again
-      return weekly_lines(minimum, again) if group_class.weekly?
+      return [ *weekly_lines(minimum, again), any_number_line(group_class, now: now) ] if group_class.weekly?
 
-      [ ("Other students can still book this time until the first student joins." if joined.zero?),
-        ("Needs at least #{minimum} students. If fewer have joined by #{MINIMUM_CHECK} the night before, " \
-         "the class is cancelled and nobody is charged.#{again}" if minimum > 1) ]
+      needs = if minimum <= 1 then nil
+      elsif group_class.runs_with_any? then any_number_line(group_class, now: now)
+      elsif !group_class.night_check_ahead? then "Needs at least #{minimum} students. #{second_check_only(group_class)}"
+      else "Needs at least #{minimum} students. If fewer have joined by #{MINIMUM_CHECK} the night before, " \
+           "the class is cancelled and nobody is charged.#{again}"
+      end
+      [ ("Other students can still book this time until the first student joins." if joined.zero?), needs ]
     end
 
     def self.weekly_lines(minimum, again)
