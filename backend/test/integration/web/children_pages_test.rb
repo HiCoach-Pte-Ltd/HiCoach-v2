@@ -140,7 +140,7 @@ class WebChildrenPagesTest < ActionDispatch::IntegrationTest
     assert_select "ul.web-rows-list > li > details.web-kid", 2
     assert_select "details.web-kid summary .web-kid-name", text: /Chloe/
     assert_select "details.web-kid label", text: "Name"
-    assert_select "div[popover] h2", "Remove Ethan?"
+    assert_select "div[popover][role=dialog][autofocus][aria-labelledby] h2", "Remove Ethan?"
     assert_select "div[popover] p", "Ethan comes off your list."
     assert_select "div[popover] button[popovertargetaction=hide]", "Keep it"
     assert_select "div[popover] form button.web-button-danger", "Remove Ethan"

@@ -582,7 +582,7 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     assert_select ".web-head .web-chip-booked", text: "Booked"
     assert_select ".web-head-about", text: /Daniel Reyes\s*Beginners' clinic/
     assert_select ".web-actions button.web-action-danger[popovertarget=?]", "leave-#{chloe.id}", text: "Cancel Chloe's place"
-    assert_select "#leave-#{chloe.id}[popover] h2.web-popover-title", text: "Cancel Chloe's place in this class?"
+    assert_select "#leave-#{chloe.id}[popover][role=dialog] h2.web-popover-title", text: "Cancel Chloe's place in this class?"
     assert_select "#leave-#{chloe.id} button.web-button-danger[name=scope][value=this_class]"
   end
 
