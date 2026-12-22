@@ -150,7 +150,7 @@ module Student
       return if batches.empty?
 
       Item.new("my_credit", "You still have #{self.class.with_coaches(batches)}.",
-               "Use it first, or write to HiCoach. Closing gives nothing up and pays nothing back.")
+               "Use it first, or write to #{Emails::HELP}. Closing gives nothing up and pays nothing back.")
     end
 
     def lessons

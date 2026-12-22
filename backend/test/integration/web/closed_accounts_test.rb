@@ -5,7 +5,7 @@ require "minitest/mock"
 # "the profile and booking page are hidden at once, the chats stay to read only". Ben Ong closes on
 # Sat 12 Dec 2026 at 8:45 am; Lisa had a chat with him.
 class WebClosedAccountsTest < ActionDispatch::IntegrationTest
-  CLOSED = "This account has been closed. Write to HiCoach if you have a question about it.".freeze
+  CLOSED = "This account has been closed. Write to hello@hicoach.app if you have a question about it.".freeze
   READ_ONLY = "Ben is no longer on HiCoach. You can still read this chat, but no new messages can be sent.".freeze
 
   def ben = coach_profiles(:new_coach)

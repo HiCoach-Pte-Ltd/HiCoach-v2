@@ -6,7 +6,7 @@ require "minitest/mock"
 class WebSwitchedOffAccountsTest < ActionDispatch::IntegrationTest
   include ActiveJob::TestHelper
 
-  SENTENCE = "This account has been switched off. Write to HiCoach if you think this is a mistake.".freeze
+  SENTENCE = "This account has been switched off. Write to hello@hicoach.app if you think this is a mistake.".freeze
 
   # What a student is told about a coach whose account is switched off: no more than this.
   COACH_OFF = "This coach isn&#39;t taking bookings on HiCoach right now.".freeze

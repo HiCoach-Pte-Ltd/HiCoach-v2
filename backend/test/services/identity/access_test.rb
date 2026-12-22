@@ -5,7 +5,7 @@ require "test_helper"
 class Identity::AccessTest < ActiveSupport::TestCase
   include ActiveJob::TestHelper
 
-  SENTENCE = "This account has been switched off. Write to HiCoach if you think this is a mistake.".freeze
+  SENTENCE = "This account has been switched off. Write to hello@hicoach.app if you think this is a mistake.".freeze
 
   setup { ActionMailer::Base.deliveries.clear }
 

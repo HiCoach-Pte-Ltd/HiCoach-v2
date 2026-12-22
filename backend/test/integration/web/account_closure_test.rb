@@ -36,7 +36,7 @@ class WebAccountClosureTest < ActionDispatch::IntegrationTest
     assert_select "h2", "Finish these first"
     assert_select ".web-cost-rows li", minimum: 3
     assert_select ".web-cost-rows li:first-child .web-cost-when", "You still have 3 h of credit with Daniel Reyes."
-    assert_select ".web-cost-rows li:first-child .web-cost", "Use it first, or write to HiCoach. Closing gives nothing up and pays nothing back."
+    assert_select ".web-cost-rows li:first-child .web-cost", "Use it first, or write to hello@hicoach.app. Closing gives nothing up and pays nothing back."
     assert_select "h2", "What closing does"
     assert_select "h2", "What HiCoach keeps"
     assert_select "form[action='/account/close']", count: 0
@@ -84,7 +84,7 @@ class WebAccountClosureTest < ActionDispatch::IntegrationTest
     Identity::GoogleToken.stub(:verify, { uid: "g-sarah", email: sarah.email, name: "Sarah Koh", hd: nil }) do
       post "/auth/google", params: { credential: "x" }, as: :json
     end
-    assert_equal [ 422, { "error" => "This account has been closed. Write to HiCoach if you have a question about it." } ],
+    assert_equal [ 422, { "error" => "This account has been closed. Write to hello@hicoach.app if you have a question about it." } ],
                  [ response.status, response.parsed_body ]
   end
 

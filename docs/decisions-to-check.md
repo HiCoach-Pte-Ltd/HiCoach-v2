@@ -690,6 +690,10 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S59. Unused credit on a student's admin page.** A package that was paid back, or taken by a bank dispute, is no
   longer listed as "0 min" with a form to extend it. The Students list now gives the year a credit expires, "expires
   21 Dec 2027", because "expires Tue 21 Dec" read as already gone.
+- **S60. Where to write to HiCoach.** Five messages said "write to HiCoach" and gave no address: an account that is
+  switched off, one that is closed, unused credit that stops a student or a coach closing their account, and a wallet
+  below zero. They now say "write to hello@hicoach.app", the address you gave for the emails on 21 Dec. The messages that
+  say "on WhatsApp" are unchanged, and wait for your number.
 
 ## Design findings waiting for your pick
 
