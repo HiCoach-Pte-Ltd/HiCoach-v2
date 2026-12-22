@@ -391,6 +391,13 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
       assert_select "ul#closed-students li", "Sarah Koh: The saved card (Visa ending 4242) isn't removed at Airwallex yet. HiCoach tries again every hour, and never charges it."
       assert_select "ul#closed-credit", count: 0
 
+      # Someone on the staff list has no student page, so their name is no link to a page that isn't there.
+      member = StaffMember.create!(email: "sarah@hicoach.app", user: sarah)
+      page
+      assert_select "ul#closed-students li", text: /\ASarah Koh: /, count: 2
+      assert_select "ul#closed-students a", count: 0
+      member.destroy!
+
       # Airwallex is back, and staff settled the credit by hand: nothing is left to say.
       fake.down = false
       CreditBatch.where(payer: sarah).update_all(paid_back_minutes: 60)

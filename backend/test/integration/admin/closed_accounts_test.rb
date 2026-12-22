@@ -65,6 +65,24 @@ class AdminClosedAccountsTest < ActionDispatch::IntegrationTest
     assert_not_includes page, "isn't removed"
   end
 
+  test "a lesson that HiCoach decides to charge after the student has closed is on their page, and HiCoach can pay the coach" do
+    sarah = users(:sarah_koh)
+    taught = Lesson.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), learner: learners(:sarah_koh), payer: sarah,
+                            starts_at: t("2026-12-09 07:00"), ends_at: t("2026-12-09 08:00"), status: "cancelled", created_via: "student_booking",
+                            rate_cents: 8000, cancellation_window_hours: 24)
+    travel_to(t("2026-12-12 08:45")) { Identity::CloseAccount.new(sarah).close!("CLOSE") }
+    taught.update!(status: "confirmed")
+    travel_to t("2026-12-12 09:00")
+    with_payments do
+      sign_in_approver
+      get admin_student_path(sarah)
+      assert_select "table#not-charged tbody tr", count: 1
+      assert_select "table#not-charged button", "HiCoach pays Daniel"
+      assert_includes page.squish, "These aren't charged, because the account is closed. HiCoach can pay the coach instead: Sarah Koh still owes the full amount."
+      assert_not_includes page, "Once it is switched on again"
+    end
+  end
+
   test "a login that was a coach and a student reads what closing did to both sides, on the coach's page" do
     sign_in_staff
     get admin_coach_path(coach)

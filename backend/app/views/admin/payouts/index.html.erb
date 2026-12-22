@@ -31,9 +31,10 @@
       <p>A student or parent who closed their account still has something with HiCoach. They can't sign in to deal with it.</p>
       <ul class="admin-list" id="closed-students">
         <% @closed_students.each do |row| %>
-          <%# A login that is also a coach has no student page: its coach page is the one. %>
+          <%# A login that is also a coach has its coach page only; one on the staff list has neither. %>
           <% coach = row.user.coach_profile %>
-          <li><%= link_to row.user.name, coach ? admin_coach_path(coach) : admin_student_path(row.user) %>: <%= row.line %></li>
+          <% account_page = coach ? admin_coach_path(coach) : (admin_student_path(row.user) if Admin::Students.all.exists?(row.user.id)) %>
+          <li><%= link_to_if account_page, row.user.name, account_page %>: <%= row.line %></li>
         <% end %>
       </ul>
     <% end %>

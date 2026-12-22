@@ -638,7 +638,7 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
   cautious side, which moves no money and deletes nothing extra. You can change any of them:
   1. Unused package credit: stop them closing until it is used or expired, pay it back as removing a coach
      does (each hour's value, without the fee), or let them give it up with a typed confirmation? Built:
-     it stops them. The screen says how much credit with which coach, and "For money back instead, write to
+     it stops them. The screen says how much credit with which coach, and "Use it first, or write to
      HiCoach." Closing pays nothing back and takes nothing away.
   2. Booked lessons, weekly lessons and class places: stop them closing, cancel under the usual rules (so a
      late one is charged), or cancel free? Built: they stop them, as for a coach. So do a lesson or class
@@ -695,6 +695,13 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
   7. An open card dispute stops the person who pays from closing, and doesn't stop a coach (coach question
      list above). Is that the right way round?
   8. A closed student can't come back, as a closed coach can't (question 8 in the coach list).
+  9. Nothing in the admin panel ends one student's credit. So a person with a leftover hour (for weather, say)
+     who writes to HiCoach can't be helped: they can close only when it is used or past its last day, up to 52
+     weeks. Credit that reaches a closed student later stays on the Payouts page until its last day, even once
+     you have settled it with them, and what is left of a "Paid per lesson" package then goes to the coach.
+     Should staff be able to end a student's credit, and what happens to its money: back to the card, to the
+     coach, or kept by HiCoach? Recommended: yes, paid back to the card the way
+     removing a coach does.
 - A student disputing a package payment with their bank (built 22 Dec 2026, `Packages::Chargeback`; spec,
   "Chargebacks"). Your words of 21 Dec fix the main rule. Ten things about the money they don't say. For each,
   the version built is the one that moves nothing extra. The example throughout: 10 hours of tennis for S$955,

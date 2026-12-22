@@ -133,16 +133,19 @@ questions, with what is built for each, are in `docs/roadmap.md` under "Question
 are in `docs/requirements.md`, "A student or parent who leaves".
 
 - **M60. Unused credit stops a student or parent closing.** Built: credit of every kind counts, bought or
-  given back with no price. The screen says how much with which coach and "For money back instead, write to
-  HiCoach." Closing pays nothing back and takes nothing away. The other choices: pay it back as removing a
+  given back with no price. The screen says how much with which coach and "Use it first, or write to
+  HiCoach." Nothing in the admin panel ends one student's credit yet, so credit nobody uses can stop a person
+  closing until its last day, up to 52 weeks. Closing pays nothing back and takes nothing away. The other choices: pay it back as removing a
   coach does, or let them give it up by typing a word.
 - **M61. Lessons, weekly lessons and class places stop closing.** Built: closing cancels nothing, so they
   cancel each one themselves under the usual rules and a late cancellation is charged as usual. A lesson or
-  class still being charged stops it too. The other choices: closing cancels them under the usual rules, or
+  class still being charged stops it too, and so does a class place given up late, until the class has ended
+  and the place is charged. The other choices: closing cancels them under the usual rules, or
   cancels them free.
 - **M62. The 48 hours after a lesson or class stop closing.** Built: the person reads "You can close your
   account after Mon 14 Dec, 8:00 am." A person who has closed can't sign in to report a problem with the
-  lesson. The other choice is to let them close and lose the 48 hours.
+  lesson. The 48 hours a coach has to disagree with a no-show report count too. The other choice is to
+  let them close and lose the 48 hours.
 - **M63. Money owed and open matters stop closing.** Built: an unpaid lesson or class place, credit used
   from a package the bank took back, a weather or no-show report the coach hasn't answered, and a
   disagreement HiCoach hasn't decided. A card that couldn't be held leaves nothing owed, since the lesson is
@@ -153,7 +156,8 @@ are in `docs/requirements.md`, "A student or parent who leaves".
   is to let the student close too.
 - **M65. What closing cancels, free.** Built: requests still waiting, lesson links, new times and package
   links sent to them, and waiting-list places. Nobody is charged, and packages stop renewing by themselves.
-- **M66. The saved card.** Built: closing takes away HiCoach's permission to charge it at Airwallex. If
+- **M66. The saved card.** Built: closing takes away HiCoach's permission to charge it at Airwallex, and
+  for a card they had replaced too. If
   Airwallex can't be reached the account still closes, HiCoach tries again every hour, never charges the card
   meanwhile, and the Payouts page lists the person until it is done. Payment records stay.
 - **M67. Credit that reaches a closed student later** (for example a package whose payment the bank took as

@@ -39,6 +39,12 @@ module Identity
       assert_equal "CLOSE", closing.call.dig(:confirm, :word)
     end
 
+    test "someone on the staff list is told the admin panel closes to them too" do
+      user.update!(email: "ben@hicoach.app")
+      StaffMember.create!(email: user.email, user: user)
+      assert_equal "You are on HiCoach's staff list: you can't open the admin panel any more either.", closing.call.dig(:does, :lines).last
+    end
+
     test "what is outstanding on both sides is listed together, each with the screens it is on, and nothing closes until both are clear" do
       teaching = lesson(ben, learners(:sarah_koh), users(:sarah_koh), "2026-12-14 10:00")
       taking = lesson(daniel, @learner, user, "2026-12-15 10:00")

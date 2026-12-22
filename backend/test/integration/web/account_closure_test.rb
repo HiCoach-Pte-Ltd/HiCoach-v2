@@ -59,7 +59,8 @@ class WebAccountClosureTest < ActionDispatch::IntegrationTest
     post PATH, params: { confirm: "yes" }
     assert_redirected_to PATH
     follow_redirect!
-    assert_select "#close-word[aria-invalid=true][aria-describedby=close-word-error]"
+    # The field is under every section of the page, so the page opens at it.
+    assert_select "#close-word[autofocus][aria-invalid=true][aria-describedby=close-word-error]"
     assert_select "#close-word-error[role=alert]", "Type CLOSE to close your account."
     assert_nil sarah.reload.closed_at
   end
