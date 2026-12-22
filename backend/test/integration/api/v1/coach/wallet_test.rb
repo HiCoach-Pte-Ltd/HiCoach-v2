@@ -165,6 +165,31 @@ class CoachWalletApiTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "two withdrawals for different Sundays are each said with their own day" do
+    # Saturday's isn't sent yet when the coach withdraws again on Sunday morning, for the Sunday after.
+    daniel.withdrawals.create!(amount_cents: 5000, requested_at: t("2026-12-12 20:00"), paid_on: Date.new(2026, 12, 13))
+    travel_to(t("2026-12-13 09:00")) { post "/api/v1/coach/withdrawals", headers: auth(:daniel) }
+    body = response.parsed_body
+    assert_equal [ "To be paid on Sun 20 Dec", "To be paid on Sun 13 Dec" ], body["withdrawals"].first(2).map { _1["line"] }
+    assert_equal({ "amount_cents" => 139_956, "paid_on" => "2026-12-20",
+                   "line" => "S$50 is to be paid on Sun 13 Dec. S$1,349.56 is to be paid on Sun 20 Dec." }, body["on_the_way"])
+  end
+
+  test "a withdrawal on hold isn't promised for its Sunday at the top of the wallet" do
+    held = daniel.withdrawals.create!(amount_cents: 5000, requested_at: t("2026-12-12 08:00"), paid_on: Date.new(2026, 12, 13),
+                                      held_at: t("2026-12-12 08:30"), held_reason: "Checking a report")
+    body = wallet_at("2026-12-12 08:45")
+    assert_equal "On hold while HiCoach checks it", body["withdrawals"].find { _1["id"] == held.id }["line"]
+    assert_equal "S$50 is on hold while HiCoach checks it.", body.dig("on_the_way", "line")
+  end
+
+  test "money already with the bank is said apart from money still to be sent" do
+    daniel.withdrawals.create!(amount_cents: 5000, requested_at: t("2026-12-12 20:00"), paid_on: Date.new(2026, 12, 13), status: "sending")
+    daniel.withdrawals.create!(amount_cents: 7000, requested_at: t("2026-12-13 09:00"), paid_on: Date.new(2026, 12, 20))
+    assert_equal "S$50 is on its way to your bank. S$70 is to be paid on Sun 20 Dec.",
+                 wallet_at("2026-12-13 10:00").dig("on_the_way", "line")
+  end
+
   test "a coach who has earned nothing has an empty wallet and nothing to withdraw" do
     body = wallet_at("2026-12-12 08:45", as: :other_coach)
     assert_equal [ 0, 0, [], [], [] ], body.values_at("available_cents", "pending_cents", "pending", "withdrawals", "earnings")

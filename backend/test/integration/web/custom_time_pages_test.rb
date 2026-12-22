@@ -131,4 +131,59 @@ class WebCustomTimePagesTest < ActionDispatch::IntegrationTest
     at_sample_time { follow_redirect! }
     assert_equal "That time isn't free any more. Pick another time.", css_select(".web-error").sole.text
   end
+  test "\"Custom time\" and \"Change the time\" keep what was filled in, on the day that was open" do
+    sign_in_as_lisa
+    filled = { learner_id: learners(:chloe).id, note: "Sore wrist", times: [ "2026-12-16T07:00:00+08:00" ] }
+    at_sample_time do
+      get PAGE
+      assert css_select("a.web-book-custom").sole.key?("data-book-keep")
+      post "#{CUSTOM}?minutes=90&day=2026-12-16", params: filled.merge(length: "90")
+      assert_redirected_to "#{CUSTOM}?day=2026-12-16&minutes=90&starts=09%3A00"
+      follow_redirect!
+      get "#{CUSTOM}/check", params: { day: "2026-12-18", starts: "06:00", minutes: "75" }
+      get PAGE, params: { day: "2026-12-18", starts: "06:00", minutes: "75" }
+      assert_kept
+      assert css_select(".web-book-custom-change").sole.key?("data-book-keep")
+      assert_equal "Fri 18 Dec, 6:00 to 7:15 am", css_select(".web-book-ask .web-book-picked:not([hidden]) li").sole.text, "the bar at the foot"
+
+      post "#{CUSTOM}?day=2026-12-18&minutes=75&starts=06%3A00", params: filled.except(:times).merge(day: "2026-12-18", starts: "06:00", minutes: "75")
+      assert_redirected_to "#{CUSTOM}?day=2026-12-18&minutes=75&starts=06%3A00"
+      follow_redirect!
+      get PAGE
+    end
+    assert_kept
+    assert_empty css_select("input[name='times[]'][checked]"), "back to the times, none is ticked"
+  end
+
+  test "a custom time refused for its promo code or its child comes back to the form as it was; one refused for the time goes back to the time" do
+    PromoCode.create!(code: "SUMMER10", coach_profile: coach, percent_off: 50)
+    sign_in_as_lisa
+    time = { day: "2026-12-18", starts: "06:00", minutes: "75" }
+    filled = { learner_id: learners(:chloe).id, note: "Sore wrist", promo_code: "SUMER10" }
+    form = "#{PAGE}?day=2026-12-18&minutes=75&starts=06%3A00"
+    at_sample_time do
+      post "#{PAGE}/book", params: time.merge(filled)
+      assert_redirected_to "#{form}#book-promo"
+      follow_redirect!
+      assert_kept
+      assert_equal "SUMER10", css_select("#book-promo").sole["value"]
+      assert_equal "SUMER10 isn't a code we know. Check the spelling.", css_select("[role=alert]").sole.text
+
+      post "#{PAGE}/book", params: time.merge(learner_id: "new")
+      assert_redirected_to "#{form}#book-child-name"
+
+      post "#{PAGE}/book", params: filled.except(:promo_code).merge(day: "2026-12-13", starts: "07:45", minutes: "60")
+      assert_redirected_to "#{CUSTOM}?day=2026-12-13&minutes=60&starts=07%3A45"
+      follow_redirect!
+      get PAGE, params: time
+    end
+    assert_kept
+  end
+
+  # Chloe and her note, as they were filled in.
+  def assert_kept
+    assert_response :ok
+    assert css_select("input[name=learner_id][value='#{learners(:chloe).id}']").sole.key?("checked")
+    assert_equal "Sore wrist", css_select("textarea[name=note]").sole.text.strip
+  end
 end

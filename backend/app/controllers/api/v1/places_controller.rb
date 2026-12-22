@@ -23,7 +23,8 @@ module Api
         render_error(:not_found, "not_found", Copy.refusal("place_not_found"))
       end
 
-      # GET /api/v1/places?q=kallang&session=<uuid>
+      # POST /api/v1/places/search {q, session}. GET /api/v1/places?q=&session= is the same, for older apps
+      # and for the last places with nothing typed.
       def index
         suggestions = ::Places.suggest(params[:q], session: params[:session])
         # ticket: what a student's booking sends back for the suggestion picked (Places::Ticket).

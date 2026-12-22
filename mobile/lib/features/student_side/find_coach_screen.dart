@@ -12,12 +12,12 @@ import '../../app/web_links.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/ink_band.dart';
-import '../../core/sharing/sharing.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/segmented_control.dart';
 import '../../core/widgets/whole_text.dart';
 import 'booking_coach.dart';
+import 'class_row.dart';
 import 'find_coach_models.dart';
 import 'review_widgets.dart';
 import 'student_page.dart';
@@ -585,67 +585,8 @@ class _Classes extends StatelessWidget {
       spacing: HiCoachShape.space8,
       children: [
         HcSectionLabel(heading),
-        for (final row in page.classes) _ClassRowView(row),
+        for (final row in page.classes) ClassRowView(row),
       ],
-    );
-  }
-}
-
-/// A class, as on the coach's booking page: when, what, with whom, where and
-/// how far, the places left and the price. A tap opens the class, where it can
-/// be joined; a screen reader hears the row as one button.
-class _ClassRowView extends ConsumerWidget {
-  const _ClassRowView(this.row);
-
-  final ClassRow row;
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final c = context.colors;
-    final radius = BorderRadius.circular(HiCoachShape.radiusLg);
-    void open() => openPage(context, ref.read(sharingProvider), row.webUrl);
-
-    Text line(String text, {Color? color}) =>
-        Text(text, style: HiCoachText.label.copyWith(color: color ?? c.ink));
-    return MergeSemantics(
-      child: Semantics(
-        button: true,
-        onTap: open,
-        child: HcPressable(
-          onTap: open,
-          radius: radius,
-          builder: (context, pressed) => Container(
-            padding: const EdgeInsets.all(HiCoachShape.space16),
-            decoration: BoxDecoration(
-              color: pressed ? c.emerald50 : c.paper,
-              border: Border.all(color: pressed ? c.emerald600 : c.line),
-              borderRadius: radius,
-            ),
-            width: double.infinity,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              spacing: 2,
-              children: [
-                line(row.whenLine, color: c.grey),
-                Text(
-                  row.title,
-                  style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-                ),
-                line(row.coachLine),
-                line(row.locationName),
-                if (row.distanceLine case final distance?)
-                  line(distance, color: c.grey),
-                Text(
-                  row.placesLine,
-                  style: HiCoachText.labelStrong.copyWith(color: c.ink),
-                ),
-                line(row.priceLine),
-                if (row.firstLine case final first?) line(first),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

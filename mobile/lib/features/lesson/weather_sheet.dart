@@ -25,10 +25,11 @@ class _CancelInstead {
 
 /// "When did weather stop play?": the times the API offers, what the chosen
 /// one would do in the API's own lines, then "Weather stop at 9:20 am" and
-/// "Go back". Before the lesson starts it offers "Cancel for weather", which
-/// opens the cancel sheet with Weather chosen. Answers the lesson as it now
-/// stands once reported (already shown on the lesson screen, with Schedule and
-/// Home read again), or null when nothing was reported.
+/// "Go back". Before the lesson starts its title is "Weather cancellation", like
+/// the button that opens it, and it offers "Cancel for weather", which opens
+/// the cancel sheet with Weather chosen. Answers the lesson as it now stands
+/// once reported (already shown on the lesson screen, with Schedule and Home
+/// read again), or null when nothing was reported.
 Future<LessonDetails?> showWeatherSheet(
   BuildContext context,
   LessonDetails details,
@@ -160,7 +161,9 @@ class _WeatherSheetState extends ConsumerState<_WeatherSheet> {
                     Semantics(
                       header: true,
                       child: Text(
-                        'When did weather stop play?',
+                        data?.beforeStart == null
+                            ? 'When did weather stop play?'
+                            : 'Weather cancellation',
                         style: HiCoachText.title2.copyWith(color: c.ink),
                       ),
                     ),

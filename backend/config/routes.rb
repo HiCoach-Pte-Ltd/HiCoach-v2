@@ -50,7 +50,10 @@ Rails.application.routes.draw do
         get :unread, on: :collection
         post :read, on: :member
       end
-      resources :places, only: %i[index create], format: false
+      resources :places, only: %i[index create], format: false do
+        # What is typed goes in the body, out of the address, which servers log; the GET is for older apps.
+        post :search, on: :collection, action: :index
+      end
       namespace :student do
         resource :profile, only: :create, format: false
         resource :home, only: :show, format: false
@@ -245,6 +248,8 @@ Rails.application.routes.draw do
         resources :students, only: %i[index show], format: false do
           # The Students tab: every student with their lessons, earnings and credit.
           get :overview, on: :collection
+          # A name typed in the student picker, in the body; the GET is for older apps, and with no name.
+          post :search, on: :collection, action: :index
           # One student's page: more of their history, and the coach's private note about them.
           get :history, on: :member
           resource :note, only: :update, format: false, controller: "student_notes"
@@ -253,6 +258,8 @@ Rails.application.routes.draw do
           collection do
             get :unread
             get :people
+            # The same with the name typed in the body; the GET is for older apps, and with no name.
+            post :people
           end
           member do
             post :read
@@ -512,6 +519,9 @@ Rails.application.routes.draw do
     post "auth/confirm", to: "sign_in_codes#finish"
     delete "auth/confirm", to: "sign_in_codes#destroy"
     post "account/whatsapp_number", to: "accounts#whatsapp_number"
+    # The number changed later, from Account's WhatsApp row.
+    get "account/whatsapp", to: "accounts#edit_whatsapp"
+    post "account/whatsapp", to: "accounts#update_whatsapp"
     post "account/name", to: "accounts#name"
     # The link at the foot of a reminder email: stop the reminders, or turn them back on.
     get "emails/stop/:token", to: "emails#show", as: :stop_emails_page
@@ -623,6 +633,7 @@ Rails.application.routes.draw do
   post ":slug/book", to: "web/booking_pages#create", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
   post ":slug/place", to: "web/booking_pages#place", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
   get ":slug/custom", to: "web/booking_pages#custom", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
+  post ":slug/custom", to: "web/booking_pages#keep", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
   get ":slug/custom/check", to: "web/booking_pages#check", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
   get ":slug/money", to: "web/booking_pages#money", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
   # Every review of the coach that shows (spec, "Find a coach, 14 Dec 2026").

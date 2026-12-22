@@ -19,7 +19,7 @@ module Admin
         @chats = with_people(Conversation.not_answered(@now)).order(:waiting_since).limit(LIST_SIZE)
         @requests = Lesson.request_not_answered(@now).includes(:payer, coach_profile: :user).order(:created_at).limit(LIST_SIZE)
       when "reported", "dealt_with"
-        reports = @view == "reported" ? ChatReport.not_dealt_with.order(created_at: :desc) : ChatReport.dealt_with.order(dealt_with_at: :desc)
+        reports = @view == "reported" ? ChatReport.not_dealt_with.order(:created_at, :id) : ChatReport.dealt_with.order(dealt_with_at: :desc, id: :desc)
         @reports = reports.includes(:reporter, :dealt_with_by, conversation: [ :person, { coach_profile: :user } ]).limit(LIST_SIZE)
       else
         @chats = with_people(searched(Conversation.where.not(last_message_at: nil)))
