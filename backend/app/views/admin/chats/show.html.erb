@@ -1,7 +1,7 @@
 <% content_for :title, "#{@coach.name} with #{@chat.person.name}" %>
 <p class="admin-back"><%= link_to "← Chats", admin_chats_path %></p>
 <h1 class="admin-title"><%= render "people", chat: @chat %></h1>
-<p class="admin-hint">Your opening of this chat is logged. <%= link_to "Who has opened it", admin_chat_openings_path(chat_id: @chat.id) %></p>
+<p class="admin-hint">Between <%= person_link @coach %> and <%= person_link @chat.person %>. Your opening of this chat is logged. <%= link_to "Who has opened it", admin_chat_openings_path(chat_id: @chat.id) %></p>
 
 <% if @chat.blocked? %>
   <p class="admin-note">

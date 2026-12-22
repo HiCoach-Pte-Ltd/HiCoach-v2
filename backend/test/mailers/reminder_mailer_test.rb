@@ -36,6 +36,7 @@ class ReminderMailerTest < ActionMailer::TestCase
     stop = Emails.stop_url(marcus)
     assert_includes words(mail), "I no longer want to receive reminders: #{stop}"
     assert_includes mail.html_part.body.to_s, "I no longer want to receive reminders"
+    assert_includes words(mail), "These emails come when a lesson, class or package needs you, or a coach's price changes."
     assert_equal [ "<#{stop}>", "List-Unsubscribe=One-Click" ], [ mail["List-Unsubscribe"].value, mail["List-Unsubscribe-Post"].value ]
     assert_equal marcus, Emails.user_for(stop.split("/").last)
   end
@@ -45,6 +46,8 @@ class ReminderMailerTest < ActionMailer::TestCase
     [ email_for("lesson_unpaid", amount_cents: 8000), CodeMailer.password_changed(marcus) ].each do |mail|
       assert_includes words(mail), help
       assert_includes mail.html_part.body.to_s, help
+      # The words are as big on a phone as on a computer.
+      assert_select Nokogiri::HTML5(mail.html_part.body.to_s), "meta[name=viewport][content*='width=device-width']"
     end
   end
 

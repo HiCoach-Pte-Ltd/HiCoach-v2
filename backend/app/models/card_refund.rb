@@ -38,7 +38,7 @@ class CardRefund < ApplicationRecord
     case status
     when "starting" then "not with Airwallex yet"
     when "sent" then "being sent by Airwallex"
-    when "done" then "sent to the card"
+    when "done" then "sent to the #{package_purchase&.paynow? ? "bank account it was paid from" : "card"}"
     else "didn't go through: #{failure_reason}"
     end
   end

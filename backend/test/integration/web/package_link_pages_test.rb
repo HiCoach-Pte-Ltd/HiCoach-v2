@@ -611,6 +611,13 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
     assert_empty purchases
   end
 
+  test "a coach whose account is switched off has no Message here: their chat is not found" do
+    users(:daniel).update_columns(switched_off_at: Time.current)
+    at_sample_time { get path }
+    assert_response :ok
+    assert_select "a[href^='/chat/']", count: 0
+  end
+
   # The look of the app's link screen (piece 6a), which a package link shares with a lesson link.
   test "the band heads the page with the package and Daniel; signed out there is no way back" do
     at_sample_time { get path }

@@ -309,6 +309,22 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "an expired card with only a place in a class still to be held says the place may be given up" do
+    give_card(lisa, expiry_month: 11, expiry_year: 2026)
+    Lesson.where(payer: lisa).update_all(status: "completed")
+    place = @class.places.create!(learner: learners(:chloe), payer: lisa, status: "confirmed")
+    with_payments do
+      travel_to(now) do
+        sign_in_lisa
+        get "/home"
+        assert_select "section[aria-labelledby=home-card-expired] p", "Add a new one, or your places in group classes may be given up."
+        place.update!(status: "cancelled")
+        get "/home"
+        assert_select "#home-card-expired", count: 0
+      end
+    end
+  end
+
   test "a class that isn't paid for shows on Your card, the class page and the admin panel" do
     give_card(lisa)
     place = @class.places.create!(learner: learners(:chloe), payer: lisa, status: "confirmed")
@@ -325,7 +341,9 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
       sign_in_staff
       get admin_unpaid_lessons_path
       assert_response :ok
-      assert_includes shown, "Wed 16 Dec 2026, 8:00 am (class)"
+      assert_select "tbody td", text: /\AWed 16 Dec 2026, 8:00 am\s+\(class\)/ do
+        assert_select "a[href=?]", admin_group_class_path(@class), "Wed 16 Dec 2026, 8:00 am"
+      end
       assert_includes shown, "Chloe"
       get admin_student_path(lisa)
       assert_includes shown, "S$60 for the class on"

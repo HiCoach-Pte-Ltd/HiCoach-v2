@@ -531,7 +531,9 @@ class LessonLinkPage {
       ),
       paymentLine = jsonOptString(j, 'payment_line'),
       acceptLabel = jsonOptString(jsonMap(j, 'buttons'), 'accept'),
-      messageLabel = jsonString(jsonMap(j, 'buttons'), 'message'),
+      messageLabel = j.containsKey('chat_url') && j['chat_url'] == null
+          ? null
+          : jsonString(jsonMap(j, 'buttons'), 'message'),
       decline = switch (jsonOptMap(j, 'decline')) {
         final d? => (
           question: jsonString(d, 'question'),
@@ -563,7 +565,8 @@ class LessonLinkPage {
   final String? acceptLabel;
 
   /// "Message Daniel".
-  final String messageLabel;
+  /// Null when the chat can't be opened any more: the coach's account is shut.
+  final String? messageLabel;
 
   /// What Decline asks first: "Decline this lesson?".
   final ({String question, String line, String button, String keep})? decline;
@@ -979,11 +982,17 @@ class LessonFact {
 /// null when it isn't offered.
 class LessonButtons {
   LessonButtons.fromJson(Map<String, dynamic> j)
-    : move = jsonOptString(j, 'move'),
+    : message = j.containsKey('message')
+          ? jsonOptString(j, 'message')
+          : 'Message',
+      move = jsonOptString(j, 'move'),
       cancel = jsonOptString(j, 'cancel'),
       takeBack = jsonOptString(j, 'take_back'),
       noMovesLine = jsonOptString(j, 'no_moves_line');
 
+  /// Null when the chat can't be opened any more: the coach's account is
+  /// shut. A server from before it was sent always has a chat.
+  final String? message;
   final String? move;
   final String? cancel;
 
@@ -1088,7 +1097,9 @@ class MoveSheet {
       untilOn = jsonOptString(j, 'until_on'),
       title = jsonString(j, 'title'),
       keepLabel = jsonString(j, 'keep_label'),
-      coachSlug = jsonString(j, 'coach_slug'),
+      coachSlug = j.containsKey('coach_slug')
+          ? jsonString(j, 'coach_slug')
+          : null,
       scopeChoices = jsonList(
         j,
         'scope_choices',
@@ -1123,7 +1134,10 @@ class MoveSheet {
   /// "Move Sat 19 Dec, 11:00 am", or the question being asked.
   final String title;
   final String keepLabel;
-  final String coachSlug;
+
+  /// Opens the chat with the coach; null from a server from before it was
+  /// sent (22 Dec 2026).
+  final String? coachSlug;
   final List<({String scope, String label, String? hint})> scopeChoices;
   final String? untilHint;
   final String? untilLabel;
@@ -1165,17 +1179,19 @@ MoveDay moveDay(Map<String, dynamic> d) => (
 );
 
 /// A long list of days: only the first [firstDays] show, and [more] ("Show 18
-/// more days") opens the rest. Null when they all show.
+/// more days") opens the rest. Null when they all show, and from a server from
+/// before it was sent (22 Dec 2026).
 typedef DayFold = ({int firstDays, String more, String fewer});
 
-DayFold? dayFold(Map<String, dynamic> j) => switch (jsonOptMap(j, 'fold')) {
-  final f? => (
-    firstDays: jsonInt(f, 'first_days'),
-    more: jsonString(f, 'more_label'),
-    fewer: jsonString(f, 'fewer_label'),
-  ),
-  null => null,
-};
+DayFold? dayFold(Map<String, dynamic> j) =>
+    switch (j.containsKey('fold') ? jsonOptMap(j, 'fold') : null) {
+      final f? => (
+        firstDays: jsonInt(f, 'first_days'),
+        more: jsonString(f, 'more_label'),
+        fewer: jsonString(f, 'fewer_label'),
+      ),
+      null => null,
+    };
 
 /// GET /api/v1/student/skipped_weeks/:id: another time for a week of a
 /// weekly lesson that has no lesson. The times have the move sheet's shape.

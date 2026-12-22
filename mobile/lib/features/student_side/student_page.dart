@@ -312,6 +312,8 @@ class StudentNotLoaded extends StatelessWidget {
     required this.state,
     required this.failed,
     required this.onRetry,
+    this.wayOnLabel = 'Go to your lessons',
+    this.wayOn = Routes.studentLessons,
   });
 
   final AsyncValue<Object?> state;
@@ -319,6 +321,10 @@ class StudentNotLoaded extends StatelessWidget {
   /// "Couldn't load your lessons."
   final String failed;
   final VoidCallback onRetry;
+
+  /// The button in place of "Try again" for what isn't there, and its address.
+  final String wayOnLabel;
+  final String wayOn;
 
   @override
   Widget build(BuildContext context) {
@@ -339,8 +345,8 @@ class StudentNotLoaded extends StatelessWidget {
                 error: error,
                 failed: failed,
                 onRetry: onRetry,
-                wayOnLabel: 'Go to your lessons',
-                wayOn: Routes.studentLessons,
+                wayOnLabel: wayOnLabel,
+                wayOn: wayOn,
               ),
       ),
     );

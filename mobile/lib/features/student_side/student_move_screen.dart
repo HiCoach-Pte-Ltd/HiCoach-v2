@@ -180,7 +180,9 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
           if (sheet != null)
             MoveFooter(
               keepLabel: sheet.keepLabel,
-              button: sheet.button ?? sheet.messageLabel,
+              button:
+                  sheet.button ??
+                  (sheet.coachSlug == null ? null : sheet.messageLabel),
               sending: _sending,
               chosen: chosenTimes(sheet.days, _picked),
               onKeep: _sending ? null : _leave,
@@ -188,7 +190,7 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
                   ? null
                   : picking
                   ? (_picked.isEmpty ? null : () => _send(sheet))
-                  : () => context.push(Routes.studentChat(sheet.coachSlug)),
+                  : () => context.push(Routes.studentChat(sheet.coachSlug!)),
             ),
         ],
       ),

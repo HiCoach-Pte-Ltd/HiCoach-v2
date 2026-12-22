@@ -20,7 +20,7 @@ module Student
           rows: @page.fact_rows.map { |label, value| { label: label, value: value, maps_url: nil } },
           other_times: Changes.other_times(@page),
           notes: @page.notes.map { |label, text| { label: label, text: text } },
-          buttons: { take_back: (LessonPage::TAKE_BACK_LABEL if @page.take_back_path) } }
+          buttons: { message: (LessonPage::MESSAGE_LABEL if @page.chat_path), take_back: (LessonPage::TAKE_BACK_LABEL if @page.take_back_path) } }
       end
     end
   end

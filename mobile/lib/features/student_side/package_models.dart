@@ -41,7 +41,9 @@ class PackageEntry {
       button = jsonString(j, 'button'),
       autoRenew = jsonBool(j, 'auto_renew'),
       renewNowLine = jsonOptString(j, 'renew_now_line'),
-      shownCents = jsonOptInt(j, 'shown_cents'),
+      shownCents = j.containsKey('shown_cents')
+          ? jsonOptInt(j, 'shown_cents')
+          : null,
       apiPath = jsonOptString(j, 'api_path'),
       webUrl = jsonOptString(j, 'web_url');
 
