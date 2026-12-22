@@ -726,7 +726,8 @@ little differently from the names below. If one isn't there, send Claude a scree
       with Google Pay". Press it, choose the card and approve it. The page then shows "Google Pay (Visa ending ...)",
       or the card's own brand.
    3. If your Google account also has a card from a bank outside Singapore and the United States, look at it in Google's
-      list before you choose: it should be greyed out. If it isn't, tell Claude: the site still refuses it afterwards.
+      list before you choose: it should be greyed out. If it isn't, tell Claude, and don't choose it: Airwallex swaps
+      it for an American test card, which the test site takes. The live site checks the card's own country and refuses it.
    4. Open `/daniel-reyes` on the same address. Choose **30 min** and a time less than 6 days away, and send the
       request. S$40 is held at once.
    5. In the Airwallex sandbox, open **Payments → Payment activity** and the newest payment, for S$40. It must be
