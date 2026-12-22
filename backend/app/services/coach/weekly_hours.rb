@@ -4,7 +4,9 @@ module Coach
   # stay where they are.
   #
   # A block starts and ends on the hour or half hour, is at least an hour long (lessons are booked by
-  # the hour) and doesn't overlap another block that day; up to 6 blocks a day.
+  # the hour) and doesn't overlap another block that day; up to 6 blocks a day. Blocks that touch are kept as
+  # one, as the import from v1 keeps them: a lesson has to fit inside one block, so with 9 to 12 and 12 to 3
+  # kept apart nobody could book 11:30.
   class WeeklyHours
     WEEKDAYS = %w[Mon Tue Wed Thu Fri Sat Sun].freeze
     MAX_BLOCKS = 6
@@ -60,7 +62,7 @@ module Coach
         refuse("#{name} has more than #{MAX_BLOCKS} blocks of hours.") if blocks.size > MAX_BLOCKS
         refuse("Two blocks of hours on #{name} overlap.") if blocks.each_cons(2).any? { |a, b| b[0] < a[1] }
 
-        blocks.map { [ d["weekday"], *_1 ] }
+        blocks.slice_when { |a, b| a[1] < b[0] }.map { |run| [ d["weekday"], run.first[0], run.last[1] ] }
       end
     end
 
