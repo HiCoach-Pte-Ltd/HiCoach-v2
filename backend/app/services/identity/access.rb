@@ -21,9 +21,9 @@ module Identity
     CODE = "account_switched_off".freeze
     # Said only to someone who has shown the account is theirs: the right password, a sign-in Google
     # or Apple has checked, or a token or cookie given at an earlier sign-in.
-    SWITCHED_OFF = "This account has been switched off. Write to HiCoach if you think this is a mistake.".freeze
+    SWITCHED_OFF = "This account has been switched off. Write to #{Emails::HELP} if you think this is a mistake.".freeze
     # The same, for an account its own person closed (Recommended: Claude's choice, 22 Dec 2026).
-    CLOSED = "This account has been closed. Write to HiCoach if you have a question about it.".freeze
+    CLOSED = "This account has been closed. Write to #{Emails::HELP} if you have a question about it.".freeze
     # Said to a coach about one of their students.
     PERSON_SWITCHED_OFF = "This person's account is switched off.".freeze
     # The same, about a student who closed their own account (Recommended: Claude's choice, 22 Dec 2026).

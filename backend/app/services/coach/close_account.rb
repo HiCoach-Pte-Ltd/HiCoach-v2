@@ -201,7 +201,7 @@ module Coach
 
       shown = names.first(3) + (names.size > 3 ? [ "#{names.size - 3} more" ] : [])
       Item.new("credit", "#{some(names.size, 'student')} still #{names.one? ? 'has' : 'have'} unused credit with you: #{shown.to_sentence}.",
-               "Students. To leave before the credit is used, write to HiCoach.")
+               "Students. To leave before the credit is used, write to #{Emails::HELP}.")
     end
 
     def lessons
@@ -274,7 +274,7 @@ module Coach
     def owed
       return unless available.negative?
 
-      Item.new("owed", "Your wallet is #{Copy.money(-available)} below zero.", "Wallet. Write to HiCoach to settle what you owe.")
+      Item.new("owed", "Your wallet is #{Copy.money(-available)} below zero.", "Wallet. Write to #{Emails::HELP} to settle what you owe.")
     end
 
     # The 48 hours a student has to disagree with a lesson are over before the coach leaves: nobody

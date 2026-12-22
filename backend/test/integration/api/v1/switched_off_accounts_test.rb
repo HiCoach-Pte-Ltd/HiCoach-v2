@@ -6,7 +6,7 @@ require "minitest/mock"
 class Api::V1::SwitchedOffAccountsTest < ActionDispatch::IntegrationTest
   include ActiveJob::TestHelper
 
-  SENTENCE = "This account has been switched off. Write to HiCoach if you think this is a mistake.".freeze
+  SENTENCE = "This account has been switched off. Write to hello@hicoach.app if you think this is a mistake.".freeze
   BOOKING = "/api/v1/student/coaches/daniel-reyes/booking".freeze
 
   setup { ActionMailer::Base.deliveries.clear }

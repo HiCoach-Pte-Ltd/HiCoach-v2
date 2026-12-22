@@ -5,7 +5,7 @@ require "test_helper"
 # has just signed up and has nothing outstanding. It is Sat 12 Dec 2026, 8:45 am.
 class CoachAccountClosureApiTest < ActionDispatch::IntegrationTest
   PATH = "/api/v1/coach/account_closure".freeze
-  CLOSED = "This account has been closed. Write to HiCoach if you have a question about it.".freeze
+  CLOSED = "This account has been closed. Write to hello@hicoach.app if you have a question about it.".freeze
 
   setup { travel_to t("2026-12-12 08:45") }
 

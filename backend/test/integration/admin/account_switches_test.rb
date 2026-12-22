@@ -7,7 +7,7 @@ class AdminAccountSwitchesTest < ActionDispatch::IntegrationTest
   include AdminTestHelper
   include ActionCable::TestHelper
 
-  SENTENCE = "This account has been switched off. Write to HiCoach if you think this is a mistake.".freeze
+  SENTENCE = "This account has been switched off. Write to hello@hicoach.app if you think this is a mistake.".freeze
 
   def lisa = users(:lisa)
   def daniel = users(:daniel)
