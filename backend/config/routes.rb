@@ -495,6 +495,7 @@ Rails.application.routes.draw do
     # A package the coach sent: the page, buying with the saved card, and the bank's approval form.
     get "p/:code", to: "package_links#show", as: :package_link_page
     post "p/:code/promo", to: "package_links#promo"
+    post "p/:code/card", to: "package_links#card"
     post "p/:code/buy", to: "package_links#buy"
     post "p/:code/setup", to: "package_links#setup"
     post "p/:code/paynow", to: "package_links#paynow"
@@ -637,6 +638,7 @@ Rails.application.routes.draw do
   get ":slug/custom", to: "web/booking_pages#custom", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
   post ":slug/custom", to: "web/booking_pages#keep", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
   get ":slug/custom/check", to: "web/booking_pages#check", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
+  get ":slug/times", to: "web/booking_pages#times", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
   get ":slug/money", to: "web/booking_pages#money", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
   # Every review of the coach that shows (spec, "Find a coach, 14 Dec 2026").
   get ":slug/reviews", to: "web/booking_pages#reviews", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }

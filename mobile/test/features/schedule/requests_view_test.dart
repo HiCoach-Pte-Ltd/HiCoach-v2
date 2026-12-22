@@ -496,10 +496,17 @@ void main() {
     );
     asked['class_lines'] = lines;
     (asked['lesson'] as Map)['money'] = null;
-    await openRequests(t, scheduleApp(requests: body));
+    await openRequests(
+      t,
+      scheduleApp(requests: body, answerReply: (_) => answered({james})),
+    );
     for (final line in lines) {
       expect(find.text(line), findsOneWidget, reason: line);
     }
+
+    await t.tap(find.widgetWithText(OutlinedButton, 'Accept').first);
+    await confirmAccept(t);
+    expect(find.text('Class confirmed.'), findsOneWidget);
   });
 
   testPhone('a held-time refusal shows the API message, then reloads', (

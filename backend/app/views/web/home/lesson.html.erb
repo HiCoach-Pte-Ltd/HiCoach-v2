@@ -33,6 +33,7 @@
   <% end %>
 
   <% [ [ @page.approve_line, Student::LessonPage::APPROVE_LABEL ], [ @page.lost_hold_line, Student::LessonPage::FIX_LABEL ],
+       [ @page.add_card_line, nil ],
        [ @page.approve_booking_line, (Student::LessonPage::APPROVE_LABEL unless @page.other_payer) ] ].each do |line, label| %>
     <% next unless line %>
     <div class="web-alert">
@@ -56,11 +57,11 @@
         <% card.choices.select(&:free).each do |choice| %>
           <%= form_with url: card.accept_path, method: :post do %>
             <%= hidden_field_tag :starts_at, choice.starts_at, id: nil %>
-            <button type="submit" class="web-button"><%= card.accept_label(choice) %></button>
+            <button type="submit" class="web-button" data-busy="Accepting…"><%= card.accept_label(choice) %></button>
           <% end %>
         <% end %>
         <%= form_with url: card.decline_path, method: :post do %>
-          <button type="submit" class="web-button web-button-secondary"><%= card.decline_label %></button>
+          <button type="submit" class="web-button web-button-secondary" data-busy="Declining…"><%= card.decline_label %></button>
         <% end %>
       </div>
     </section>
@@ -73,7 +74,7 @@
         <p><%= line %></p>
       <% end %>
       <%= form_with url: own.take_back_path, method: :post do %>
-        <button type="submit" class="web-button web-button-secondary"><%= own.take_back_label %></button>
+        <button type="submit" class="web-button web-button-secondary" data-busy="Taking it back…"><%= own.take_back_label %></button>
       <% end %>
     </section>
   <% end %>
@@ -127,7 +128,7 @@
   </div>
   <% if @page.take_back_path %>
     <%= form_with url: @page.take_back_path, method: :post do %>
-      <button type="submit" class="web-button web-button-secondary"><%= Student::LessonPage::TAKE_BACK_LABEL %></button>
+      <button type="submit" class="web-button web-button-secondary" data-busy="Taking it back…"><%= Student::LessonPage::TAKE_BACK_LABEL %></button>
     <% end %>
   <% end %>
   <% if @page.no_moves_line %>

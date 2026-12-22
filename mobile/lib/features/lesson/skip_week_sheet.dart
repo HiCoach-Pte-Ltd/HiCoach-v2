@@ -93,7 +93,6 @@ class _SkipWeekSheetState extends State<_SkipWeekSheet> {
     ];
     setState(() => _sending = true);
     final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
     final container = ProviderScope.containerOf(context);
     try {
       final json = await container
@@ -113,7 +112,7 @@ class _SkipWeekSheetState extends State<_SkipWeekSheet> {
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(done.line)));
-      navigator.pop(true);
+      if (mounted) closeLessonSheet(context, true);
     } on ApiError catch (e) {
       if (e.status == 401) return;
       _failed(messenger, e.message);

@@ -50,10 +50,16 @@ module Payments
     def amount_cents = @amount_cents ||= Lessons::Payment.new(@lesson, now: @now, confirming: @user).card_cents
 
     # A confirmed lesson whose hold is waiting for the student's bank: approve by this time or the
-    # lesson is cancelled (PlaceHold.deadline). Nil otherwise.
+    # lesson is cancelled (PlaceHold.deadline). Nil otherwise, and for a lesson that goes ahead anyway.
     def approve_by
-      PlaceHold.deadline(@lesson) if reason == :hold && !hold_lost? && @lesson.card_payments.exists?(status: "needs_action")
+      PlaceHold.deadline(@lesson) if bank_waiting? && !paid_at_once?
     end
+
+    # A confirmed lesson whose hold is waiting for the student's bank.
+    def bank_waiting? = reason == :hold && !hold_lost? && @lesson.card_payments.exists?(status: "needs_action")
+
+    # A lesson that is never cancelled for its card (CardGrace.paid_at_once).
+    def paid_at_once? = CardGrace.paid_at_once?(@lesson)
 
     # The lesson's hold was lost close to it, and paying here holds the money again (LostHold).
     def hold_lost? = reason == :hold && @lesson.lost_hold.present?

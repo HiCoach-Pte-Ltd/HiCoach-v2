@@ -316,7 +316,7 @@ class AdminAccountSwitchesTest < ActionDispatch::IntegrationTest
 
       # On Unpaid lessons it is owed and covered, and says why.
       get admin_unpaid_lessons_path
-      assert_includes page, "account switched off"
+      assert_includes page, "not charged while the account was switched off"
       assert_includes page, "Paid by HiCoach (S$76.12): Sam Staff"
     end
   end

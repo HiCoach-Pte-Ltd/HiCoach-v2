@@ -394,7 +394,9 @@ void main() {
         isEmpty,
       );
       final question = find.text('Cancel Sat 19 Dec, 11:00 am?');
-      final cost = find.text('Nothing is charged.');
+      final cost = find.text(
+        'Nothing is charged. Your 1 h of credit comes back.',
+      );
       expect(question, findsOneWidget);
       expect(cost, findsOneWidget);
       expect(
@@ -405,6 +407,7 @@ void main() {
       await _tap(t, _button<OutlinedButton>('Cancel lesson'));
       expect(_posts(app, 'cancel').single.data, {
         'scope': 'this_lesson',
+        'shown_cost': '0-0-0',
         'note': 'Chloe is unwell.',
       });
       expect(question, findsNothing);
@@ -413,6 +416,49 @@ void main() {
         findsOneWidget,
       );
       expect(find.text('Cancelled'), findsOneWidget);
+    });
+
+    testPhone('when it costs something else by now, says the new cost', (
+      t,
+    ) async {
+      final late = {
+        ..._example('cancel'),
+        'intro_lines': [
+          "It's less than 24 hours before the lesson, so the lesson is "
+              'charged: S\$80.',
+        ],
+        'shown_cost': '1-0-8000',
+      };
+      var closed = false;
+      final app = await _openLesson(
+        t,
+        _app(
+          reply: (o) {
+            if (o.path != '$_lessonPath/cancel') return null;
+            if (o.method == 'GET') return closed ? jsonReply(200, late) : null;
+            if (closed) return jsonReply(200, _changed('Cancelled.'));
+            closed = true;
+            return errorReply(409, 'cancel_cost_changed');
+          },
+        ),
+      );
+      await _tap(t, find.text('Cancel lesson'));
+      expect(
+        find.text('Nothing is charged. Your 1 h of credit comes back.'),
+        findsOneWidget,
+      );
+      await t.enterText(find.byType(TextField), 'Unwell');
+      await _tap(t, _button<OutlinedButton>('Cancel lesson'));
+      expect(find.text('test message for cancel_cost_changed'), findsOneWidget);
+      expect(find.textContaining('Nothing is charged.'), findsNothing);
+      expect(find.textContaining('less than 24 hours'), findsOneWidget);
+      expect(find.text('Unwell'), findsOneWidget);
+      await _tap(t, _button<OutlinedButton>('Cancel lesson'));
+      expect(_posts(app, 'cancel').last.data, {
+        'scope': 'this_lesson',
+        'shown_cost': '1-0-8000',
+        'note': 'Unwell',
+      });
     });
 
     testPhone('a weekly lesson asks what to cancel first', (t) async {
@@ -487,7 +533,10 @@ void main() {
       expect(find.text('Sat 26 Dec, 11:00 am'), findsOneWidget);
       expect(find.textContaining('you pay S\$80'), findsOneWidget);
       await _tap(t, find.text('Cancel lessons'));
-      expect(_posts(app, 'cancel').single.data, {'scope': 'all_later'});
+      expect(_posts(app, 'cancel').single.data, {
+        'scope': 'all_later',
+        'shown_cost': '0-0-0',
+      });
       expect(find.textContaining('3 lessons are cancelled'), findsOneWidget);
     });
 
@@ -582,7 +631,8 @@ void main() {
       expect(t.widget<FilledButton>(send).onPressed, isNull);
       await _tap(t, find.text('9:00 am'));
       await _tap(t, find.text('8:00 am'));
-      expect(find.text('Chosen'), findsNWidgets(2));
+      // Each is picked on its day and under "Suggested".
+      expect(find.text('Chosen'), findsNWidgets(4));
       // Tapped again, a time is no longer picked.
       await _tap(t, find.text('9:00 am'));
       await _tap(t, find.text('9:00 am'));
@@ -628,6 +678,7 @@ void main() {
                   },
                 ],
                 'intro_lines': [],
+                'suggested': null,
                 'days': [],
                 'note_label': null,
                 'button': null,
@@ -644,6 +695,7 @@ void main() {
                 ],
                 'continue_label': 'Continue',
                 'intro_lines': [],
+                'suggested': null,
                 'days': [],
                 'note_label': null,
                 'button': null,
@@ -654,6 +706,7 @@ void main() {
                 'until_on': '2027-01-02',
                 'title': 'Move the lessons from Sat 19 Dec to Sat 2 Jan',
                 'one_time': true,
+                'suggested': null,
                 'days': [
                   {
                     'label': 'Sun 20 Dec',
@@ -711,6 +764,7 @@ void main() {
               ? jsonReply(200, {
                   ..._example('move'),
                   'intro_lines': [],
+                  'suggested': null,
                   'days': [],
                   'none_line':
                       'Daniel has no free times before Sun 17 Jan. Message '
@@ -729,6 +783,72 @@ void main() {
       expect(find.text('Move lesson'), findsOneWidget);
     });
 
+    testPhone('the suggested times come first, and are picked once', (t) async {
+      final app = await _openLesson(
+        t,
+        _app(
+          reply: (o) => o.method == 'POST' && o.path == '$_lessonPath/move'
+              ? jsonReply(200, _example('lesson_change'))
+              : null,
+        ),
+      );
+      await _tap(t, find.text('Move lesson'));
+      expect(
+        t.getTopLeft(find.text('Suggested')).dy,
+        lessThan(t.getTopLeft(find.text('Sun 13 Dec')).dy),
+      );
+      await _tap(t, find.text('Sun 13 Dec, 9:00 am'));
+      // It is picked on its own day as well.
+      expect(find.text('Chosen'), findsNWidgets(2));
+      await _tap(t, _button<FilledButton>('Ask Daniel'));
+      expect((_posts(app, 'move').single.data as Map)['times'], [
+        '2026-12-13T09:00:00+08:00',
+      ]);
+    });
+
+    testPhone('when one of the times has gone, the others and the note stay', (
+      t,
+    ) async {
+      var gone = false;
+      final left = _example('move');
+      (left['suggested'] as Map)['slots'] = <Object>[];
+      ((left['days'] as List).first as Map)['slots'] = [
+        {
+          'label': '7:00 am',
+          'value': '2026-12-13T07:00:00+08:00',
+          'note': null,
+        },
+      ];
+      final app = await _openLesson(
+        t,
+        _app(
+          reply: (o) {
+            if (o.path != '$_lessonPath/move') return null;
+            if (o.method == 'POST') {
+              if (gone) return jsonReply(200, _example('lesson_change'));
+              gone = true;
+              return errorReply(422, 'slot_not_offered');
+            }
+            return gone ? jsonReply(200, left) : null;
+          },
+        ),
+      );
+      await _tap(t, find.text('Move lesson'));
+      await _tap(t, find.text('9:00 am'));
+      await _tap(t, find.text('8:00 am'));
+      await t.enterText(find.byType(TextField), 'After school is best.');
+      await _tap(t, _button<FilledButton>('Ask Daniel'));
+      expect(find.text('test message for slot_not_offered'), findsOneWidget);
+      expect(find.text('9:00 am'), findsNothing);
+      expect(find.text('Chosen'), findsOneWidget);
+      await _tap(t, _button<FilledButton>('Ask Daniel'));
+      expect(_posts(app, 'move').last.data, {
+        'times': ['2026-12-16T08:00:00+08:00'],
+        'scope': 'this_lesson',
+        'note': 'After school is best.',
+      });
+    });
+
     testPhone('a time gone meanwhile is said, and the times read again', (
       t,
     ) async {
@@ -744,7 +864,6 @@ void main() {
       await _tap(t, find.text('9:00 am'));
       await _tap(t, find.text('Ask Daniel'));
       expect(find.text('test message for slot_not_offered'), findsOneWidget);
-      expect(find.text('Chosen'), findsNothing);
       expect(app.requestsTo('GET', '$_lessonPath/move'), hasLength(2));
       expect(find.text('Move Sat 19 Dec, 11:00 am'), findsOneWidget);
     });
