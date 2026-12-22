@@ -11,6 +11,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/models/json_fields.dart';
+import '../../core/models/line_names.dart';
 import '../../core/push/lock_screen.dart';
 import '../../core/widgets/ink_band.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
@@ -288,10 +289,22 @@ class _BriefingScreenState extends ConsumerState<BriefingScreen> {
         style: HiCoachText.bodyStrong.copyWith(color: c.ink),
       );
     }
+    // Over the lock screen anyone can read the list, so it says first names
+    // (spec, Joshua, 22 Dec 2026).
+    final short = ref.watch(overLockScreenProvider)
+        ? lineNames([
+            for (final item in briefing.items)
+              if (!item.groupClass) item.name,
+          ])
+        : const <String, String>{};
     return HcList(
       children: [
         for (final item in briefing.items)
-          _Row(item: item, onTap: () => _open(item)),
+          _Row(
+            item: item,
+            name: item.groupClass ? item.name : short[item.name] ?? item.name,
+            onTap: () => _open(item),
+          ),
       ],
     );
   }
@@ -334,9 +347,10 @@ class _Band extends StatelessWidget {
 /// One lesson or class: its time leads, in Sora, then who or what, then
 /// where.
 class _Row extends StatelessWidget {
-  const _Row({required this.item, required this.onTap});
+  const _Row({required this.item, required this.name, required this.onTap});
 
   final BriefingItem item;
+  final String name;
   final VoidCallback onTap;
 
   @override
@@ -367,7 +381,7 @@ class _Row extends StatelessWidget {
                       ),
                       const SizedBox(height: HiCoachShape.space4),
                       Text(
-                        item.name,
+                        name,
                         style: HiCoachText.bodyStrong.copyWith(color: c.ink),
                       ),
                       if (item.groupClass)

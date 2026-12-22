@@ -176,6 +176,7 @@ module SkippedWeeks
       marcus = create_request(learner: :marcus, starts_at: first, ends_at: first + 1.hour, created_at: now)
       ::Requests::AcceptBooking.new(coach, marcus, now: now).call
       assert_equal "waiting_for_coach", lesson.reload.status
+      lesson.learner.update!(name: "Chloe Moh")
       entry = ::Coach::Requests.new(coach).call(now: now)[:requests].find { _1[:id] == lesson.id }
       assert_equal [ false, true ], entry[:times].map { _1[:free] }
       assert_equal "Instead of Chloe's Sat 26 Dec lesson, which was skipped.", entry[:make_up_line]

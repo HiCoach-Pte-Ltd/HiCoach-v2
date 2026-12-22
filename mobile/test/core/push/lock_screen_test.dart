@@ -77,6 +77,38 @@ void main() {
     expect(phone.asked, 0);
   });
 
+  testPhone('locked, the alarm says first names; unlocked, whole names', (
+    t,
+  ) async {
+    final phone = FakeLockScreen();
+    final app = _app(phone, left: () => 1);
+    await app.pump(t);
+    expect(inAlarm(find.text('James')), findsOneWidget);
+    expect(
+      inAlarm(find.textContaining('Priya also asked for this time.')),
+      findsOneWidget,
+    );
+    expect(find.textContaining('James Wu'), findsNothing);
+    expect(find.textContaining('Priya Lim'), findsNothing);
+    expect(find.bySemanticsLabel(RegExp('James Wu')), findsNothing);
+
+    phone.isLocked = false;
+    await app.container.read(overLockScreenProvider.notifier).check();
+    await t.pumpAndSettle();
+    expect(inAlarm(find.text('James Wu')), findsOneWidget);
+  });
+
+  testPhone('locked, a stack of requests for one time says first names too', (
+    t,
+  ) async {
+    final phone = FakeLockScreen();
+    await _app(phone, left: () => 3).pump(t);
+    expect(find.bySemanticsLabel('Show James'), findsOneWidget);
+    expect(find.bySemanticsLabel('Show Priya'), findsOneWidget);
+    expect(find.textContaining('James Wu'), findsNothing);
+    expect(find.textContaining('Priya Lim'), findsNothing);
+  });
+
   testPhone('Close and Snooze work without unlocking, and leave the cover', (
     t,
   ) async {

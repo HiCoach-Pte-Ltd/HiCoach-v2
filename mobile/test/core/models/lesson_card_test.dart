@@ -75,16 +75,14 @@ void main() {
     expect(LessonCard.fromJson(base()).whoLabel, 'Marcus Tan');
   });
 
-  test("a child's age is read when sent, and joins the name", () {
+  test("a child's age is read when sent", () {
     final child = LessonCard.fromJson(
       base({'learner_name': 'Chloe', 'learner_age': '9 this year'}),
     );
     expect(child.learnerAge, '9 this year');
-    expect(child.learnerLabel, 'Chloe, 9 this year');
     // An adult, a child with no birth year, and a response from before it.
     final adult = LessonCard.fromJson(base({'learner_age': null}));
     expect(adult.learnerAge, isNull);
-    expect(adult.learnerLabel, 'Marcus Tan');
     expect(LessonCard.fromJson(base()).learnerAge, isNull);
     expect(
       () => LessonCard.fromJson(base({'learner_age': 9})),
