@@ -14,11 +14,12 @@
         <p><strong><%= Copy.money(refund.amount_cents) %> to <%= month.payer.name %>'s card</strong>, for a class
           <%= month.coach_profile.user.name %> cancelled in <%= month.name %>, which was paid monthly. The coach isn't paid for it.</p>
       <% elsif (purchase = refund.package_purchase) %>
+        <% to = purchase.paynow? ? "bank account" : "card" %>
         <% if purchase.paid? %>
-          <p><strong><%= Copy.money(refund.amount_cents) %> to <%= purchase.payer.name %>'s card</strong>, for unused package credit
+          <p><strong><%= Copy.money(refund.amount_cents) %> to <%= purchase.payer.name %>'s <%= to %></strong>, for unused package credit
             with <%= purchase.coach_profile.user.name %>, who was removed.</p>
         <% else %>
-          <p><strong><%= Copy.money(refund.amount_cents) %> to <%= purchase.payer.name %>'s card</strong>, for a payment for a package
+          <p><strong><%= Copy.money(refund.amount_cents) %> to <%= purchase.payer.name %>'s <%= to %></strong>, for a payment for a package
             with <%= purchase.coach_profile.user.name %> that didn't become a purchase. No credit was given for it.</p>
         <% end %>
       <% else %>

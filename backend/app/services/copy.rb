@@ -260,7 +260,13 @@ module Copy
     "package_card_declined" => "Your card was declined, so nothing was bought. Change your card and try again.",
     "package_needs_approval" => "Your bank wants to approve this payment with you.",
     "link_price_changed" => "What your card pays for this lesson changed. Check it and try again.",
-    "package_price_changed" => "The price changed. Check the new price and try again."
+    "package_price_changed" => "The price changed. Check the new price and try again.",
+    "paynow_unavailable" => "PayNow couldn't be opened right now. Try again in a minute, or pay by card.",
+    "paynow_promo_code" => "PayNow can't be used with a promo code. Pay by card, or take the code out.",
+    "paynow_still_open" => "Your last PayNow code is still open. If you've paid it, your package shows here in a few minutes. " \
+                           "If you haven't, try again in 10 minutes.",
+    "paynow_not_in" => "Your payment hasn't reached us yet. If you've paid, don't pay again: refresh this page in a few minutes to see your package.",
+    "paynow_sent_back" => "This package can't be bought through this link any more. Your money is going back to the bank account you paid from."
   }.freeze
 
   # The lowest rate a coach can set is the lowest card payment of the fee in force now (CoachSport.rate_range).
@@ -341,6 +347,11 @@ module Copy
 
   # "Add another parent" (ParentLinks).
   def self.parent_limit(name) = "#{name} already has #{ParentLinks::MAX_PARENTS} parents, the most a child can have."
+
+  # For a parent another parent removed, who still has the child on their list (Children.parent!).
+  def self.not_parent(name)
+    "You're no longer #{name}'s parent on HiCoach. To book for #{name} or change anything of #{name}'s, ask another of #{name}'s parents for a link."
+  end
 
   # A child's age for the coach: "9 this year" for a learner with a birth year, else nil (an adult,
   # or a child added before the birth year was asked).

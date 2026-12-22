@@ -742,6 +742,24 @@ little differently from the names below. If one isn't there, send Claude a scree
 The live site needs step 1 again for `hicoach.app`, in the real Airwallex account at `https://www.airwallex.com/app`, and
 `AIRWALLEX_GOOGLE_PAY=1` on the live backend after it.
 
+### 15. PayNow (for packages, on the student pages)
+
+Off until this is done. Nothing about it has been tried with Airwallex: the payment is built from their pages.
+
+1. **Joshua: activate it.** In the Airwallex sandbox, in the lower part for **HICOACH PTE. LTD.** (step 13, 5), open
+   **Payments → Payment methods** and activate **PayNow**.
+2. **Claude: switch it on for the test site.** Add `AIRWALLEX_PAYNOW: "1"` beside `AIRWALLEX_APPLE_PAY` in
+   `.github/workflows/staging.yml`, and `|AIRWALLEX_PAYNOW=$AIRWALLEX_PAYNOW` in its `--set-env-vars`, and merge.
+3. **Try it**, as Lisa on Daniel's package page. Check that:
+   - the code shows after "Pay with PayNow", and paying it in the sandbox shows "Your package is bought";
+   - closing the page after paying still gives the credit (Airwallex's message, or the hourly check);
+   - "Not now" and then "Pay by card" while a code is open works. If the page says the last code is still open,
+     Airwallex doesn't cancel an open PayNow code: note how long it takes until it does;
+   - a code left until it runs out can be replaced with "Get a new code";
+   - a refund of part of the payment goes through.
+
+The live site needs step 1 again in the real Airwallex account.
+
 ## Afterwards
 
 - Every merge to `main` that changes the backend or the app publishes again by itself.

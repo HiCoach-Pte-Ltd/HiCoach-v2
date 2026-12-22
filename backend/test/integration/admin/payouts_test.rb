@@ -136,6 +136,11 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
         assert_equal [ staff.id, "Checking a complaint first", t(SUNDAY) ], daniels.reload.values_at(:held_by_id, :held_reason, :held_at)
         assert_equal "On hold while HiCoach checks it", wallet[:withdrawals].first[:line]
 
+        # Someone who still had the list open holds it back too: the first name and reason stay.
+        post hold_admin_payout_path(daniels), params: { reason: "Same here" }
+        assert_includes back_on_the_page, "That payout is held back already."
+        assert_equal "Checking a complaint first", daniels.reload.held_reason
+
         approve(count: 1, total_cents: 5000)
         perform_enqueued_jobs
         assert_equal %w[requested sending], [ daniels.reload.status, meis.reload.status ]

@@ -25,4 +25,7 @@
     </tbody>
   </table>
   </div>
+  <% if @openings.size == Admin::ChatOpeningsController::LIST_SIZE %>
+    <p class="admin-hint">The last <%= Admin::ChatOpeningsController::LIST_SIZE %> are shown.<% unless @chat %> For older ones, open a chat and press "Who has opened it".<% end %></p>
+  <% end %>
 <% end %>

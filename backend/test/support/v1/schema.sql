@@ -373,3 +373,44 @@ CREATE TABLE message_reads (
   created_at timestamp NOT NULL,
   updated_at timestamp NOT NULL
 );
+
+-- The next four are written from the findings (docs/migration/v1-findings.md, sections 2 and 7 and queries 8.46
+-- to 8.49), not from v1's own schema: which columns exist is not checked against it yet. The import looks for
+-- each by the names it may have (Import::V1::AboutCoaches).
+CREATE TABLE reviews (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  author_id uuid,
+  reviewable_type varchar,
+  reviewable_id uuid,
+  sourceable_type varchar,
+  sourceable_id uuid,
+  rating integer,
+  comment text,
+  created_at timestamp NOT NULL,
+  updated_at timestamp NOT NULL
+);
+
+CREATE TABLE favorites (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid,
+  favoritable_type varchar,
+  favoritable_id uuid,
+  created_at timestamp NOT NULL,
+  updated_at timestamp NOT NULL
+);
+
+CREATE TABLE categories (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  name varchar,
+  created_at timestamp NOT NULL,
+  updated_at timestamp NOT NULL
+);
+
+CREATE TABLE categorizations (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  category_id uuid,
+  categorizable_type varchar,
+  categorizable_id uuid,
+  created_at timestamp NOT NULL,
+  updated_at timestamp NOT NULL
+);

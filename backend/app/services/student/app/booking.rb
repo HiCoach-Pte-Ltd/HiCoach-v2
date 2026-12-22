@@ -132,13 +132,15 @@ module Student
       # favourite: whether the login keeps the coach in "Your favourites" (slice 11, piece 7), for the app's heart;
       # heart_label: its name for a screen reader, which says what pressing it does; heart: whether the screen
       # shows it (slice 11, piece 8): while the coach can be added, or to take away one already kept.
+      # message_label: "Message Daniel", which opens the chat with the coach.
       def self.coach(page)
         coach = page.coach
         video_url = page.video_url
         { id: coach.id, slug: coach.slug, name: page.coach_name, first_name: page.coach_first_name, photo_url: page.coach_photo_url,
           video_url: video_url, video_label: (page.video_label if video_url),
           verified: page.verified?, badge: page.badge&.to_h, tags: page.tag_labels,
-          favourite: page.favourite?, heart_label: Favourites.heart_label(page.coach_name, page.favourite?), heart: page.heart? }
+          favourite: page.favourite?, heart_label: Favourites.heart_label(page.coach_name, page.favourite?), heart: page.heart?,
+          message_label: page.message_label }
       end
 
       # The coach's rating and the newest reviews that show, as on the booking page (slice 11, piece 5; the

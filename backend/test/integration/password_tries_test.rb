@@ -1,0 +1,93 @@
+require "test_helper"
+require "minitest/mock"
+
+# How often a password can be tried (PasswordTryLimits; spec, "Limits on passwords, messages and
+# uploads"), in the app and on hicoach.app: 10 tries in 15 minutes for one email from one connection,
+# and 100 an hour from one connection, right or wrong. The app and the pages share one count.
+class PasswordTriesTest < ActionDispatch::IntegrationTest
+  DANIEL = "daniel@example.sg".freeze
+  HOME = "203.0.113.7".freeze
+  FOR_EMAIL = "Too many tries with this email. Try again in 15 minutes.".freeze
+  FROM_HERE = "Too many tries from this connection. Try again in an hour.".freeze
+
+  setup { travel_to t("2026-12-12 08:45") }
+
+  # Request limits count in the cache, and tests run with none: this gives each test a real one.
+  def with_counting(&)
+    store = ActiveSupport::Cache::MemoryStore.new
+    ActionController::Base.cache_store.stub(:increment, ->(*args, **options) { store.increment(*args, **options) }, &)
+  end
+
+  def app_try(password = "nope", email: DANIEL, from: HOME)
+    post "/api/v1/sessions", params: { email: email, password: password }, as: :json, env: { "REMOTE_ADDR" => from }
+    response.status
+  end
+
+  def web_try(password = "nope", email: DANIEL, from: HOME)
+    post "/auth/password", params: { email: email, password: password, return_to: "/account" }, env: { "REMOTE_ADDR" => from }
+    assert_redirected_to "/account"
+    flash[:sign_in_error]
+  end
+
+  def google_try(password, email: DANIEL)
+    Identity::GoogleToken.stub(:verify, { uid: "g-1", email: email, name: "Daniel", hd: nil }) do
+      post "/api/v1/sessions/google", params: { id_token: "x", password: password }.compact, as: :json, env: { "REMOTE_ADDR" => HOME }
+    end
+    response.status
+  end
+
+  def said = response.parsed_body.fetch("error").values_at("code", "message")
+
+  test "after 10 tries for one email even the right password waits, in the app and on hicoach.app" do
+    with_counting do
+      9.times { assert_equal 401, app_try }
+      assert_equal "Email or password is not right.", web_try(email: "  Daniel@Example.SG ")
+      assert_equal 429, app_try("correct-horse")
+      assert_equal [ "too_many_tries", FOR_EMAIL ], said
+      assert_equal FOR_EMAIL, web_try("correct-horse")
+      assert_equal DANIEL, flash[:sign_in_email]
+      get "/account"
+      assert_select "p#sign-in-error", FOR_EMAIL
+
+      # Another email, and Daniel somewhere else, are not held up.
+      assert_equal 201, app_try("correct-horse", email: users(:lisa).email)
+      assert_equal 201, app_try("correct-horse", from: "198.51.100.4")
+    end
+  end
+
+  test "an email with no account is slowed down the same way" do
+    with_counting do
+      answers = [ DANIEL, "nobody@example.sg" ].map do |email|
+        Array.new(11) { [ app_try(email: email), said ] }
+      end
+      assert_equal answers.first, answers.last
+      assert_equal 429, answers.last.last.first
+    end
+  end
+
+  test "the password asked for when linking Google counts with the others" do
+    with_counting do
+      10.times { assert_equal 401, google_try("nope") }
+      assert_equal 429, google_try("correct-horse")
+      assert_equal "too_many_tries", said.first
+      assert_equal 429, app_try("correct-horse")
+      assert_nil users(:daniel).reload.google_uid
+      # A Google sign-in without a password tries none.
+      assert_equal 409, google_try(nil)
+    end
+  end
+
+  test "one connection gets 100 tries an hour, whichever emails it tries; an IPv6 home is one connection" do
+    with_counting do
+      100.times do |i|
+        travel 3.seconds
+        assert_equal 401, app_try(email: "person#{i}@example.sg", from: "2001:db8:1:2::#{i + 1}")
+      end
+      travel 1.minute
+      assert_equal 429, app_try(email: DANIEL, from: "2001:db8:1:2:ffff::9")
+      assert_equal [ "too_many_tries", FROM_HERE ], said
+      assert_equal FROM_HERE, web_try(from: "2001:db8:1:2::5")
+      assert_equal 401, app_try(from: "2001:db8:1:3::1")
+    end
+  end
+end
