@@ -64,6 +64,22 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a weekly class whose next week can't be cancelled free any more says so before joining" do
+    make_monthly
+    give_card(lisa)
+    line = "It's less than 24 hours before the class on Wed 16 Dec, so if you join and then cancel that one, you pay for it."
+    with_payments do
+      { "2026-12-15 08:00" => false, "2026-12-15 08:01" => true }.each do |at, late|
+        travel_to(t(at)) do
+          sign_in_lisa
+          get path
+          assert_includes shown, "You can cancel a week for free until 24 hours before its class."
+          assert_equal late, shown.include?(line), at
+        end
+      end
+    end
+  end
+
   test "the bank's approval has its own page, and approving it joins the class" do
     give_card(lisa)
     with_payments do |fake|
@@ -126,6 +142,8 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
         get path
         assert_includes shown, "You can cancel a week for free until 24 hours before its class. After that you pay for that week's place."
         assert_includes shown, "We hold S$60 on your card for each student now."
+        assert_includes shown, "For each week after this one, we hold it 6 days before the class."
+        assert_not_includes shown, "if you join and then cancel"
         [ "How do you want to pay?", "monthly", "a month", "If you pay for each class" ].each { assert_not_includes shown, _1 }
         get "/#{coach.slug}"
         assert_not_includes shown, "a month"
