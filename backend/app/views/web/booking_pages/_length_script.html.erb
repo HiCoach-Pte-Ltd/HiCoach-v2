@@ -104,15 +104,16 @@
       if (opening) lengths.setAttribute("aria-busy", "true"); else lengths.removeAttribute("aria-busy");
     }
 
-    // Signing in comes back to this length, so the start tapped is there to be ticked.
+    // Signing in comes back to this length, so the start tapped is there to be ticked. So do the heart and "Change
+    // your card".
     function comeBack(link) {
-      var pop = document.getElementById("sign-in");
       var back = link.pathname + link.search;
-      pop.querySelectorAll('[name="return_to"]').forEach(function (field) { field.value = back; });
-      var forgot = pop.querySelector(".web-forgot");
-      var to = new URL(forgot.href);
-      to.searchParams.set("return_to", back);
-      forgot.href = to.href;
+      document.querySelectorAll('[name="return_to"]').forEach(function (field) { field.value = back; });
+      document.querySelectorAll('a[href*="return_to="]').forEach(function (item) {
+        var to = new URL(item.href);
+        to.searchParams.set("return_to", back);
+        item.href = to.href;
+      });
     }
 
     function put(link, html) {
@@ -123,7 +124,8 @@
       });
       shown = link;
       lay();
-      if (!form) return comeBack(link);
+      comeBack(link);
+      if (!form) return;
       form.hidden = steps.hidden = !times.querySelector("[data-book-day]");
       // The form's other scripts hear it as a field that changed: no start is ticked now.
       var field = form.querySelector('[name="length"]');
