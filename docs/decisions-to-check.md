@@ -949,6 +949,9 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S124. A student whose account is closed or switched off** (#784). Their card says why and keeps only "Message". They are
   left out of New lesson, Send package, "Students to contact" and Home's count. If a child's other parent is still
   here, the card is for that parent.
+- **S125. Names on a locked phone** (#790). The request alarm and the daily briefing show first names until the phone is
+  unlocked. Two students with the same first name keep their whole names, so that the coach can tell them apart.
+- **S126. "Busy for you"** (#786) also shows when a student moves a lesson or picks another time for a skipped week.
 - **S60. Where to write to HiCoach.** Five messages said "write to HiCoach" and gave no address: an account that is
   switched off, one that is closed, unused credit that stops a student or a coach closing their account, and a wallet
   below zero. They now say "write to hello@hicoach.app", the address you gave for the emails on 21 Dec. The messages that
