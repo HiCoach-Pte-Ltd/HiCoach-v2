@@ -3,6 +3,9 @@ module Payouts
   # for this payout's request_id (an earlier try whose answer was lost), so a payout is never sent
   # twice. Raises Payments::Unavailable when Airwallex can't be reached: the payout stays as it is
   # and PayoutsJob tries again.
+  #
+  # One Airwallex doesn't have yet, of a coach HiCoach has removed since it was approved, isn't made: it waits
+  # as any payout of theirs does (Coach::RemovedPayout), and part of it may be a student's credit.
   class Send
     def initialize(payout, now:)
       @payout = payout
@@ -13,7 +16,12 @@ module Payouts
       return @payout unless @payout.status == "starting"
 
       gateway = Payments.gateway
-      transfer = gateway.find_payout(@payout.request_id) || create(gateway)
+      transfer = gateway.find_payout(@payout.request_id)
+      if transfer.nil? && Coach::RemovedPayout.new(@payout.withdrawal.coach_profile, now: @now).waits_for
+        return Outcome.new(@payout, now: @now).not_sent("HiCoach removed the coach before this was sent")
+      end
+
+      transfer ||= create(gateway)
       transfer ? Outcome.new(@payout, now: @now).from(transfer) : @payout
     end
 
