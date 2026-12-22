@@ -596,6 +596,10 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S37. A coach's wallet says at the top when a payout failed.** The box said "S$1,171.20 is waiting to be paid" though
   the bank had turned it away. It now says "S$1,171.20 couldn't be paid: check your bank account." Once the coach saves
   another account, it stops asking and says HiCoach will send the money to the new one.
+- **S38. What people read when HiCoach itself has a fault.** The app said "The server sent something the app does not
+  understand." It now says "Something went wrong at HiCoach. Try again in a minute." hicoach.app showed a giant red
+  number with "If you're the application owner check the logs". Its five error pages now have HiCoach's look, a plain
+  sentence and a button. The one for a fault says to look at your lessons first if you were booking or paying.
 
 ## Design findings waiting for your pick
 

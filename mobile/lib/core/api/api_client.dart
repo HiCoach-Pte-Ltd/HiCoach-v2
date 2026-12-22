@@ -147,7 +147,11 @@ class ApiClient {
     }
     return ApiError(
       'unexpected_response',
-      'The server sent something the app does not understand.',
+      // 5xx: the server broke, or is being restarted. It may have finished what it was asked, so this
+      // never says that nothing happened.
+      status >= 500
+          ? 'Something went wrong at HiCoach. Try again in a minute.'
+          : 'The server sent something the app does not understand.',
       status,
     );
   }
