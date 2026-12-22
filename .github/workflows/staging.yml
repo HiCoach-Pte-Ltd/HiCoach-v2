@@ -249,6 +249,17 @@ jobs:
           test -n "$url" || { echo "::error::The test backend isn't deployed yet. Run this workflow on main first."; exit 1; }
           echo "url=$url" >> "$GITHUB_OUTPUT"
 
+      # Only a measurement, it never fails the run: the test site was slow for people while its own log said fast
+      # (22 Dec 2026). "server" is what Rails took; the rest of "total" is waiting before it or on the way.
+      - name: Time the test backend
+        run: |
+          curl -s -o /dev/null -m 60 "$API_URL/up" || true   # wakes it when it sleeps
+          for n in $(seq 1 12); do
+            curl -s -o /dev/null -m 60 -w "$(date +%T) total %{time_total}s, server %header{x-runtime}s, %{http_code}\n" "$API_URL/up" || true
+          done
+        env:
+          API_URL: ${{ steps.api.outputs.url }}
+
       - name: Set up Flutter (same version as codemagic.yaml)
         uses: subosito/flutter-action@v2
         with:
