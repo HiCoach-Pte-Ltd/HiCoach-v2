@@ -27,6 +27,7 @@ Map<String, dynamic> waiting(int count, {String? snoozedUntil}) {
 /// is the app's "now".
 TestApp alarmApp({
   required Map<String, dynamic> Function() requests,
+  Map<String, dynamic>? home,
   ResponseBody Function(RequestOptions)? post,
   DateTime Function()? clock,
 }) => TestApp(
@@ -35,7 +36,7 @@ TestApp alarmApp({
   overrides: [clockProvider.overrideWithValue(clock ?? () => saturdayMorning)],
   reply: (o) => switch (o.path) {
     '/api/v1/me' => jsonReply(200, {'user': userJson()}),
-    '/api/v1/coach/home' => jsonReply(200, example('coach_home')),
+    '/api/v1/coach/home' => jsonReply(200, home ?? example('coach_home')),
     '/api/v1/coach/schedule' => jsonReply(200, example('coach_schedule')),
     '/api/v1/coach/requests' => jsonReply(200, requests()),
     _ when o.method == 'POST' && post != null => post(o),
@@ -220,6 +221,27 @@ void main() {
     await t.pumpAndSettle();
     expect(
       inAlarm(find.text('2 requests are waiting for your answer')),
+      findsOneWidget,
+    );
+  });
+
+  testPhone('a request that arrives while the app is open is on Home and on '
+      'the Schedule tab once the alarm is closed', (t) async {
+    var count = 0;
+    await alarmApp(
+      home: example('coach_home')..['requests_waiting'] = 0,
+      requests: () => waiting(count),
+    ).pump(t);
+    final row = find.byKey(const ValueKey('home-requests-row'));
+    expect(row, findsNothing);
+    count = 1;
+    await t.pump(const Duration(minutes: 1));
+    await t.pumpAndSettle();
+    await t.tap(inAlarm(find.byTooltip('Close for now')));
+    await t.pumpAndSettle();
+    expect(row, findsOneWidget);
+    expect(
+      find.bySemanticsLabel(RegExp('Schedule, 1 request waiting')),
       findsOneWidget,
     );
   });
