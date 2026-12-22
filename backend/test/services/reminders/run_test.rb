@@ -151,6 +151,7 @@ class RemindersRunTest < ActiveSupport::TestCase
   # schedule, not every other one (fixed 13 Dec 2026: the gap was counted from when a run sent the last).
   test "runs a few seconds past the minute keep the last 3 hours' every 30 minutes" do
     give_phone(daniel)
+    recurring_series(:sarah_koh_wednesdays).update!(created_at: t("2026-12-12 20:00")) # still in its first 3 days
 
     with_push do |fake|
       sent = %w[15:00:07 15:15:07 15:30:07 16:00:07 16:30:07].map do |at|
@@ -186,6 +187,7 @@ class RemindersRunTest < ActiveSupport::TestCase
 
   test "runs a few seconds past the minute keep the 4-hourly reminders" do
     give_phone(daniel)
+    recurring_series(:sarah_koh_wednesdays).update!(created_at: t("2026-12-12 20:00")) # still in its first 3 days
 
     with_push do |fake|
       sent = %w[08:00:07 09:00:07 10:00:07 11:00:07 12:00:07].map do |at|

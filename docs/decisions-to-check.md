@@ -433,6 +433,11 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   coach and their group classes out of Find a coach, and their link still works. "Group Lessons" also finds a coach
   with a class to come open to "Anyone", full or not. "Trial Class" is gone, and a coach's promo code isn't
   advertised on their card.
+- **S13. Five of the small choices, as built** (small choices 4, 7, 8, 10 and 16 of 21 Dec 2026). The holiday limit
+  is counted from its first day, also when a holiday is changed. The help address in emails is plain words, not a
+  link. After 3 days a reminder comes at the hour the request was made, or at 8 am when that is at night. An urgent
+  email that couldn't be sent is tried again for 3 hours. Someone who owes for a lesson still can't join a waiting
+  list either way.
 
 ## Design findings waiting for your pick
 
