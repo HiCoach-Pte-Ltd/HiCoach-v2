@@ -88,6 +88,12 @@ class SampleWorldTest < ActiveSupport::TestCase
                  "someone whose only booking is waiting for an answer isn't a student yet"
   end
 
+  test "Lisa is Chloe's parent, linked as every real parent is" do
+    SampleWorld.load!(anchor_saturday: DESIGN_SATURDAY)
+    lisa = User.find_by!(email: SampleWorld::PEOPLE.dig(:lisa, 1))
+    assert_equal [ "Chloe" ], Admin::Students::Page.new(lisa, now: now_for(DESIGN_SATURDAY)).children.map(&:name)
+  end
+
   test "every sample lesson sits inside Daniel's weekly hours" do
     SampleWorld.load!(anchor_saturday: Date.new(2027, 3, 6))
     assert_operator Lesson.where(coach_profile: daniel).count, :>, 70
