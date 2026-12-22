@@ -480,6 +480,15 @@ Nothing is waiting here now.
   policy doesn't mention closed accounts, the closing of accounts nobody has used for 3 years, or how long names
   (7 years) and chats (2 years) are kept. The support page doesn't say how to close an account.
 
+## For the app stores: your answers
+
+- **Q1. Offensive words.** Apple asks apps where people write to each other for a filter on what they post. HiCoach has
+  none and relies on reports and staff. Shall we block a list of offensive words in chats, reviews and profiles? Yes: it
+  is built and you approve the list. No: it is a risk when Apple reviews the app.
+- **Q2. The youngest age for having your own sign-in.** The terms and the app name none. Google's form is expected to ask.
+- **Q3. Encryption.** Apple asks for each build. If HiCoach uses only standard encryption, as you answered for the old
+  app, that answer can go in the app once and Apple stops asking.
+
 ## Choices on screens: no reply needed unless you want a change
 
 Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
@@ -771,16 +780,6 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   `docs/deploy/joshua-steps.md`, section O. It was written from the code. Please read it before the store forms.
 - **S111. Reporting a review or a coach's profile.** Being built: students can report both, as they can a chat, because
   Apple asks for it. Staff decide what happens.
-
-### For the app stores: your answers
-
-- **Q1. Offensive words.** Apple asks apps where people write to each other for a filter on what they post. HiCoach has
-  none and relies on reports and staff. Shall we block a list of offensive words in chats, reviews and profiles? Yes: it
-  is built and you approve the list. No: it is a risk when Apple reviews the app.
-- **Q2. The youngest age for having your own sign-in.** The terms and the app name none. Google's form is expected to ask.
-- **Q3. Encryption.** Apple asks for each build. If HiCoach uses only standard encryption, as you answered for the old
-  app, that answer can go in the app once and Apple stops asking.
-
 - **S60. Where to write to HiCoach.** Five messages said "write to HiCoach" and gave no address: an account that is
   switched off, one that is closed, unused credit that stops a student or a coach closing their account, and a wallet
   below zero. They now say "write to hello@hicoach.app", the address you gave for the emails on 21 Dec. The messages that
