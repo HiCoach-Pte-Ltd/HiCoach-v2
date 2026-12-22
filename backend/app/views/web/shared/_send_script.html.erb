@@ -15,7 +15,8 @@
     function lost() { throw problem("<%= script_text Payments::PageBand::LOST %>", true, true); }
 
     return fetch(to, { method: "POST", credentials: "same-origin",
-                       headers: { "X-CSRF-Token": token ? token.content : "", "Accept": "application/json", "Content-Type": "application/json" },
+                       headers: { "X-CSRF-Token": token ? token.content : "", "Accept": "application/json",
+                                  "Content-Type": "application/json", "X-Reopens": "1" },
                        body: JSON.stringify(body || {}) })
       .then(function (r) {
         return r.text().then(function (text) {

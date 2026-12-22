@@ -90,11 +90,17 @@ class WebOutOfDatePagesTest < ActionDispatch::IntegrationTest
 
     sign_in
     with_payments do
-      out_of_date { post "/account/card/setup", as: :json }
+      out_of_date { post "/account/card/setup", headers: { "X-Reopens" => "1" }, as: :json }
       assert_response :unprocessable_entity
       assert_equal true, response.parsed_body["reload"]
       get "/account/card"
       assert_select ".web-out-of-date", CHECK
+
+      # What a page asks for by itself is refused without a word on the next page.
+      out_of_date { post "/account/places", params: { query: "Kallang" }, as: :json }
+      assert_response :unprocessable_entity
+      get "/account"
+      assert_select ".web-out-of-date", 0
     end
   end
 

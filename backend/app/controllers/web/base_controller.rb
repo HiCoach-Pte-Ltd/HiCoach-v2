@@ -32,11 +32,12 @@ module Web
 
     # Such a page is opened again, saying so. Nothing is sent for them: another person may be signed in now, and what
     # the page showed (a price, a card, a child) was the first one's. reload: the page's script opens it again
-    # itself. sent_from: the page's own address (web/shared/_busy_script); without it, or a return address, the
+    # itself when it sent X-Reopens. Only then is the sentence kept for it, as a chat also asks for things nobody
+    # pressed. sent_from: the page's own address (web/shared/_busy_script); without it, or a return address, the
     # page in public/ says to go back.
     rescue_from ActionController::InvalidAuthenticityToken do |e|
       if request.format.json?
-        out_of_date
+        out_of_date if request.headers["X-Reopens"]
         render json: { error: "#{OUT_OF_DATE} Open it again and send it once more.", reload: true }, status: :unprocessable_entity
       elsif (back = safe_return_path(params[:sent_from]) || safe_return_path(params[:return_to]))
         out_of_date
@@ -126,8 +127,9 @@ module Web
       render "web/shared/slow_down", status: :too_many_requests
     end
 
-    def not_found
-      render "web/shared/not_found", status: :not_found
+    # words: other words than a coach's link's (web/shared/not_found).
+    def not_found(**words)
+      render "web/shared/not_found", status: :not_found, locals: words
     end
 
     # The Google web client id (one of GOOGLE_CLIENT_IDS) and the Apple Services ID (one of

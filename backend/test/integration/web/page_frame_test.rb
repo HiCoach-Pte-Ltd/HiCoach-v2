@@ -35,12 +35,11 @@ class WebPageFrameTest < ActionDispatch::IntegrationTest
     assert_select "script", text: /addEventListener\("submit".*if \(sent\) \{ event\.preventDefault\(\); return; \}.*One moment.*addEventListener\("pageshow"/m
   end
 
-  test "the sign-in pop-up is a dialog that takes the keyboard as it opens" do
+  test "the sign-in pop-up opens from its link, so Shift+Tab goes back to the link and not to the page behind" do
     CoachSport.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), hourly_rate_cents: 8000)
     get "/daniel-reyes"
-    assert_select "#sign-in[popover][role=dialog][aria-label], #sign-in[popover][role=dialog][aria-labelledby]", 1
-    assert_select "#sign-in[tabindex='-1']", 1
-    assert_select "script", text: /showPopover\(\{ source: link \}\);\s*pop\.focus\(\)/
+    assert_select "#sign-in[popover][role=dialog][autofocus]", 1
+    assert_select "script", text: /showPopover\(\{ source: link \}\)/
   end
 
   test "Google's own button lies over ours: screen readers get Google's, and it goes if Google's script can't load" do
@@ -51,6 +50,17 @@ class WebPageFrameTest < ActionDispatch::IntegrationTest
       assert_select ".g_id_signin[data-text=continue_with][data-size=large]", 1
     end
     assert_select "script[src='https://accounts.google.com/gsi/client'][onerror*=google-sign-in]", 1
+  end
+
+  test "the page doesn't wait for Apple's script: pressed too early the button says so, and it goes if the script can't load" do
+    before = ENV["APPLE_WEB_CLIENT_ID"]
+    ENV["APPLE_WEB_CLIENT_ID"] = "app.hicoach.web"
+    get "/home"
+    assert_select "script[src^='https://appleid.cdn-apple.com/'][async][onerror*=apple-sign-in]", 1
+    assert_select "#apple-sign-in + script[src^='https://appleid.cdn-apple.com/']", 1
+    assert_includes response.body, "Apple's sign-in is still loading. Try again in a moment."
+  ensure
+    ENV["APPLE_WEB_CLIENT_ID"] = before
   end
 
   test "\"or\" stands between the buttons and the email row, and is gone when email is the only way in" do

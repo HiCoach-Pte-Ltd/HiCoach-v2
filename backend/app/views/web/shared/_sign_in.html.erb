@@ -40,11 +40,12 @@
   <% end %>
 
   <% if apple_client_id %>
-    <script src="https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/en_US/appleid.auth.js"></script>
     <button type="button" class="web-provider web-apple" id="apple-sign-in">
       <svg viewBox="0 0 17 20" aria-hidden="true"><path fill="currentColor" d="M14.1 10.6c0-2.5 2.1-3.7 2.2-3.8-1.2-1.7-3-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9C3.6 4.9 2 5.9 1.1 7.4c-1.9 3.2-.5 8 1.3 10.6.9 1.3 1.9 2.7 3.3 2.6 1.3-.1 1.8-.8 3.4-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.2-2.6 1-1.5 1.4-2.9 1.4-3-.1 0-2.9-1.1-3-4.4zM11.5 3.2c.7-.9 1.2-2 1.1-3.2-1 0-2.3.7-3 1.6-.7.8-1.3 2-1.1 3.1 1.1.1 2.3-.6 3-1.5z"/></svg>
       Continue with Apple
     </button>
+    <%# As Google's: the page doesn't wait for it, and blocked or offline there is no button that does nothing. %>
+    <script src="https://appleid.cdn-apple.com/appleauth/static/jsapi/appleid/1/en_US/appleid.auth.js" async onerror="document.getElementById('apple-sign-in').hidden = true"></script>
   <% end %>
 
   <% if providers.any? %>
@@ -80,7 +81,7 @@
     function send(path, body) {
       error.hidden = true;
       fetch(path, { method: "POST", credentials: "same-origin",
-                    headers: { "Content-Type": "application/json", "X-CSRF-Token": token, "Accept": "application/json" },
+                    headers: { "Content-Type": "application/json", "X-CSRF-Token": token, "Accept": "application/json", "X-Reopens": "1" },
                     body: JSON.stringify(body) })
         .then(function (r) { return r.json(); })
         .then(function (j) {
@@ -95,7 +96,12 @@
     var apple = document.getElementById("apple-sign-in");
     if (apple) {
       apple.addEventListener("click", function () {
-        if (!window.AppleID) return;
+        if (!window.AppleID) {
+          error.textContent = "Apple's sign-in is still loading. Try again in a moment.";
+          error.hidden = false;
+          return;
+        }
+        error.hidden = true;
         AppleID.auth.init({ clientId: "<%= j apple_client_id %>", scope: "name email",
                             redirectURI: "<%= j apple_return_url %>", usePopup: true });
         AppleID.auth.signIn().then(function (data) {

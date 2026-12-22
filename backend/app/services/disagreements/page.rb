@@ -97,11 +97,14 @@ module Disagreements
       case @disagreement.outcome
       when "refunded" then [ "HiCoach looked into it.", *(@side == "coach" ? given_back_for_coach : given_back_for_student) ].join(" ")
       when "charged"
-        paid = " You're paid once #{payer_name}'s payment goes through." if @side == "coach"
+        paid = " You're paid once #{payer_name}'s payment goes through." if @side == "coach" && still_to_pay?
         "HiCoach looked into it and decided the lesson went ahead, so it is charged in full.#{paid}"
       else "HiCoach looked into it and the lesson stays as it is."
       end
     end
+
+    # A lesson charged after all waits for its charge, or is owed when the card said no.
+    def still_to_pay? = @lesson.status == "confirmed" || (@lesson.unpaid_charge && !@lesson.unpaid_charge.paid?)
 
     # "S$80 goes back to your card. Your bank can take some days to show it."
     def given_back_for_student
