@@ -643,6 +643,10 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   Nothing is charged." when it's free, and what is paid when it's late, as before. It also says "Mira's weekly class
   with James starts again on Wed 13 Jan.", as it does for a weekly lesson. The coach's page for one student's holiday
   says the same. What a holiday costs has not changed.
+- **S47. "Students away" and group classes.** A class place given up for a holiday isn't counted there, which
+  was an earlier recommended detail. The page then said only "Nothing lost", right after a notice that Mira is away. It now adds "1 group class
+  place given up for a holiday, not counted here." for the month, the week and the day. The notice also opens the month
+  the holiday starts in, where before it always opened this month.
 
 ## Design findings waiting for your pick
 

@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/features/insights/students_away_models.dart';
 import 'package:material_ui/material_ui.dart' show Size, Text, ValueKey;
 
@@ -116,6 +117,20 @@ void main() {
     await tap(t, find.byTooltip('Show January 2027'));
     expect(app.requestsTo('GET', _path).last.queryParameters, {
       'period': '2027-01',
+    });
+  });
+
+  testPhone('a notice about another month shows it on the open page', (
+    t,
+  ) async {
+    final app = earningsApp();
+    await openAway(t, app);
+    app.container.read(routerProvider).go(Routes.studentsAwayIn('2027-03'));
+    await t.pumpAndSettle();
+    app.container.read(routerProvider).go(Routes.studentsAwayIn('2027-04'));
+    await t.pumpAndSettle();
+    expect(app.requestsTo('GET', _path).last.queryParameters, {
+      'period': '2027-04',
     });
   });
 
