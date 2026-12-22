@@ -180,6 +180,8 @@ class ParentLinksTest < ActiveSupport::TestCase
     assert_equal [ :closed, :closed, :closed ], [ users(:marcus), nil, tom ].map { ParentLinks.state(toms, _1, now: now) }
     error = refusal { ParentLinks.accept(toms, users(:marcus), now: now) }
     assert_equal [ "parent_link_closed", "This link has ended. Ask Tom for a new one." ], [ error.code, error.message ]
+    # Tom himself can't make a new one, so he is told why.
+    assert_equal Copy.not_parent("Chloe"), refusal { ParentLinks.accept(toms, tom, now: now) }.message
     assert_equal [ lisa ], ParentLinks.parents(chloe)
   end
 

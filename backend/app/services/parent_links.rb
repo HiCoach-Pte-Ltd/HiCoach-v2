@@ -81,7 +81,10 @@ module ParentLinks
 
   # Why a link can't be used, as its page and a refusal say it to this login (nil when signed out).
   def self.closed_line(invite, state, user)
-    again = own?(invite, user) ? "Make a new one under Your children." : "Ask #{Copy.first_name(invite.invited_by.name)} for a new one."
+    own = own?(invite, user)
+    return Copy.not_parent(invite.learner.name) if own && !GuardianLink.exists?(parent_id: user.id, learner_id: invite.learner_id)
+
+    again = own ? "Make a new one under Your children." : "Ask #{Copy.first_name(invite.invited_by.name)} for a new one."
     case state
     when :used then "This link has already been used. #{again}"
     when :expired then "This link ended on #{Copy.day(invite.expires_at)}. #{again}"
