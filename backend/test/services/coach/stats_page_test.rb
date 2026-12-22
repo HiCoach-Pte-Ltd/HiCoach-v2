@@ -132,6 +132,17 @@ module Coach
       assert_equal %w[0 0 0], stats("2026-11")[:lessons][:rows].map { _1[:line] }
     end
 
+    test "the lessons a student missed, in the month they were booked for" do
+      missed = [ lesson("2026-12-01 17:00"), lesson("2026-12-02 17:00", status: "confirmed"), lesson("2026-11-10 17:00"),
+                 cancelled("2026-12-03 17:00", "student", inside: true) ] # a cancelled one isn't counted
+      missed.each { _1.update!(student_no_show_at: _1.starts_at) }
+      lesson("2026-10-06 17:00")
+      lessons(:marcus_today).update!(student_no_show_at: t("2026-12-12 09:10")) # Daniel's
+      assert_equal [ "Student didn't show up", "2" ], stats[:lessons][:rows].last.values
+      assert_equal [ "Student didn't show up", "1" ], stats("2026-11")[:lessons][:rows].last.values
+      assert_equal [ "Stopped by weather", "0" ], stats("2026-10")[:lessons][:rows].last.values, "no row for a month with none recorded"
+    end
+
     test "how quickly requests were answered" do
       [ 15, 45, 120 ].each_with_index do |minutes, i|
         asked = create_request(learner: :marcus, starts_at: t("2027-01-0#{i + 5} 07:00"), ends_at: t("2027-01-0#{i + 5} 08:00"), coach_profile: coach,

@@ -961,7 +961,16 @@ Small choices Joshua left to Claude on the same day ("I agree you decide whats b
 
 1. Chat blocks and reports are kept until the account closes. `docs/data-retention.md` needs that row changed; it is approved text, so the change goes to Joshua as its own pull request.
 2. hicoach.app gets the student app's shorter words, as its own piece.
-3. A "Student didn't show up" button, for the coach only, once the lesson has started.
+3. A "Student didn't show up" button, for the coach only, once the lesson has started. Built 22 Dec 2026. It is a record only: a student who doesn't turn up is charged in full as before, and the charge, the credit and the coach's pay are the same whether or not the button is pressed. For example, Chloe doesn't come to her 11:00 am lesson: Daniel taps it at 11:20, the lesson says "Chloe didn't show up. You recorded it on Sat 12 Dec, 11:20 am.", and Stats counts it. The details below are Recommended: Claude's choice, 22 Dec 2026:
+   - When: from the lesson's start until 48 hours after its end, the time either side has to report a problem. "Undo no-show" takes it back until the same moment. After that the record stays.
+   - One tap records it, with no question first, because nobody is told, no money moves and it can be undone.
+   - One-to-one lessons only. Places in a group class have no button yet.
+   - Not on a lesson that is cancelled, declined or not accepted yet, nor while a report that the coach didn't show up waits for an answer or once it was accepted (also when HiCoach then charged the lesson after all). It can be recorded after the coach said "I was there", or after the student took the report back.
+   - Not on a lesson that weather stopped, however much was played, nor while the student's weather report waits for the coach.
+   - The student can still report the coach, or weather, after the coach recorded a no-show. The record isn't shown or counted while that report waits, or once it is accepted.
+   - The student and the parents are told nothing and see nothing: no notice, no email, and nothing on hicoach.app or in the app. The coach's screen says so: "Lisa isn't told, and the payment doesn't change. HiCoach can see it if the lesson is disputed."
+   - HiCoach's staff see it, with the time it was recorded, on an open disagreement and on a disputed payment's evidence page ("Student didn't show up, recorded by the coach"). For a disputed package it is said beside the lesson.
+   - "Hours taught" and "lessons given" still count the lesson, because the coach was there and was paid for it.
 4. A holiday's last day is no more than 1 year after its first. Built 22 Dec 2026, for a coach's and a student's holiday. A longer one is refused: "A holiday can last up to 1 year. Pick an earlier last day."
 5. On a computer, no tab is lit in the menu while New lesson or Invite is open. Built 22 Dec 2026.
 6. Password reset: the retention policy says how long a code for an unknown address is kept, and the sign-in log is built before launch.
@@ -1873,7 +1882,7 @@ Earnings dashboard:
   - "How lessons went": how quickly the coach usually answers requests, requests not answered in time, and how many lessons were cancelled by students, cancelled by the coach or stopped by weather.
   - "Students to get in touch with": credit that runs out in the next 30 days (a "Message" button), packages with 2 hours or less left to book ("Send package"), and students with no lesson in the last 30 days and none booked ("Message"). It is about today, whatever period is picked.
   - Recommended details: for one month the squares use the 12 weeks that end with it, because one month has each hour only 4 times. The usual answer time is the middle one, counted as in the admin panel: 10 pm to 10 am doesn't count, unless the coach answers at night. Answer times start on 9 Dec 2026, when they were first kept. A late cancellation counts as cancelled by the student even though it was charged. A lesson link still waiting for the student counts as a lesson in the rest of the month, because it holds the time. A student with two reasons shows once, with the more urgent one.
-  - Not in it: student no-shows, because a coach has no way to record one yet (Open: whether to add a "Student didn't show up" button).
+  - Student no-shows, built 22 Dec 2026: "How lessons went" counts the lessons of the period the coach recorded with "Student didn't show up" (small choice 3 of 21 Dec 2026). The row shows only when there is at least one, because a 0 would say nobody missed a lesson when the coach may not have recorded it. Nothing from before 22 Dec 2026 is counted. Recommended: Claude's choice, 22 Dec 2026.
   - Added 11 Dec 2026 (Decided, Joshua, from drawn previews; built the same day):
     - "Your booking page": how often it was opened and by how many people, how many bookings were asked for, and how many of those were booked. A weekly lesson counts as one booking.
     - "New and returning students": how many students had their first lesson with the coach in the period and how many had been before, and "Packages bought again, 3 of 4": how many finished packages were followed by a new one within 30 days.

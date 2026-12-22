@@ -33,6 +33,9 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     text = page
     [ "Disagreements (1)", "Chloe with Daniel Reyes, Sat 12 Dec 2026, 11:00 am", "Lisa Moh", "Daniel left at 11:30.",
       "S$76.12 waits for Daniel Reyes", "The coach hasn't answered yet." ].each { assert_includes text, _1 }
+    assert_not_includes text, "didn't show up,"
+    StudentNoShows.record(lesson, now: t("2026-12-12 11:20"))
+    assert_includes page, "Daniel Reyes recorded that Chloe didn't show up, Sat 12 Dec 2026, 11:20 am."
     assert_not_includes text, "Leave it as it is"
     assert_includes text, "Only staff named to approve payouts can decide."
 
