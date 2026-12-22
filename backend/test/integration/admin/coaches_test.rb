@@ -25,6 +25,14 @@ class AdminCoachesTest < ActionDispatch::IntegrationTest
     assert_includes section, "S$76.12"
   end
 
+  test "a coach who took themselves out of Find a coach says so on their page" do
+    at_sample_time { get "/admin/coaches/#{coach.id}" }
+    assert_select ".admin-pill", text: "Took themselves out of Find a coach", count: 0
+    coach.update!(in_find_a_coach: false)
+    at_sample_time { get "/admin/coaches/#{coach.id}" }
+    assert_select ".admin-pill", text: "Took themselves out of Find a coach", count: 1
+  end
+
   test "a coach with no earnings says so" do
     CoachEarning.where(coach_profile: coach).delete_all
     at_sample_time { get "/admin/coaches/#{coach.id}" }

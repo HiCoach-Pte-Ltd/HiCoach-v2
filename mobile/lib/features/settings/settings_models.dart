@@ -21,6 +21,7 @@ class CoachSettings {
     this.customTimes = true,
     this.ratingLine,
     this.confirmSameTimeAccept,
+    this.inFindACoach,
     this.hiddenLine,
     this.tripsStartLine,
   });
@@ -45,6 +46,10 @@ class CoachSettings {
   /// Whether Accept asks first when other students asked for the same time.
   /// Null from a backend from before it existed: the row is then not shown.
   final bool? confirmSameTimeAccept;
+
+  /// "Show me in Find a coach". Null from a server from before the switch: the
+  /// row is then not shown.
+  final bool? inFindACoach;
 
   /// "Usually replies within 1 hour": how fast the coach answers chat
   /// messages, as students see it. Null until the coach has replied 5 times.
@@ -177,6 +182,9 @@ class CoachSettings {
       confirmSameTimeAccept: s.containsKey('confirm_same_time_accept')
           ? jsonBool(s, 'confirm_same_time_accept')
           : null,
+      inFindACoach: s.containsKey('in_find_a_coach')
+          ? jsonBool(s, 'in_find_a_coach')
+          : null,
     );
   }
 }
@@ -206,7 +214,7 @@ class RuleChoice {
 String? selectedLabel(List<RuleChoice> choices) =>
     choices.where((c) => c.selected).firstOrNull?.label;
 
-/// One of the six tags students can filter coaches by.
+/// One of the tags students can filter coaches by.
 class TagChoice {
   const TagChoice({
     required this.tag,
@@ -243,7 +251,11 @@ class SettingsLines {
     required this.surcharges,
     this.customTimes,
     this.confirmSameTimeAccept,
+    this.inFindACoach,
   });
+
+  /// Under "Show me in Find a coach"; null when not sent.
+  final String? inFindACoach;
 
   /// What Accept does when students ask for the same time; null when not
   /// sent.
@@ -272,6 +284,9 @@ class SettingsLines {
     // Read only when sent, so an answer from before it existed loads.
     confirmSameTimeAccept: json.containsKey('confirm_same_time_accept')
         ? jsonOptString(json, 'confirm_same_time_accept')
+        : null,
+    inFindACoach: json.containsKey('in_find_a_coach')
+        ? jsonOptString(json, 'in_find_a_coach')
         : null,
   );
 }

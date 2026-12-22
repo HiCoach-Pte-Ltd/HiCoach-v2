@@ -131,7 +131,7 @@ class StudentExploreApiTest < ActionDispatch::IntegrationTest
                    "clear_tags_label" => nil }, body["empty"])
 
     make_coach("Bare")
-    get PATH, params: { sport: "tennis", tags: %w[trial_class] }, headers: headers
+    get PATH, params: { sport: "tennis", tags: %w[court_provided] }, headers: headers
     assert_equal [], body["coaches"]
     assert_equal({ "line" => "No coaches match. Try fewer tags or another area.", "clear_tags_label" => "Clear the tags" }, body["empty"])
   end

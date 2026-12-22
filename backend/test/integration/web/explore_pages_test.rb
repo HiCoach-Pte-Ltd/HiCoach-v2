@@ -58,13 +58,13 @@ class WebExplorePagesTest < ActionDispatch::IntegrationTest
     assert_select "input[name=sport][value=''][checked]"
     assert_equal [ "Tennis", "Pickleball" ], css_select("input[name=sport]:not([value=''])").map { _1.parent.at_css("span").text },
                  "the sports with most coaches first"
-    assert_select "fieldset[hidden][disabled] input[name=tags]", 6
+    assert_select "fieldset[hidden][disabled] input[name=tags]", 5
 
     get "/explore?sport=pickleball"
     assert_equal [ "Ada Low" ], names
     assert_equal [ "Pickleball, S$60 an hour" ], css_select(".web-explore-line").map(&:text)
     assert_select "input[name=sport][value=pickleball][checked]"
-    assert_select "fieldset:not([hidden]) input[name=tags]", 6
+    assert_select "fieldset:not([hidden]) input[name=tags]", 5
   end
 
   test "the tags in the address keep the coaches with every one of them" do
@@ -78,7 +78,7 @@ class WebExplorePagesTest < ActionDispatch::IntegrationTest
     assert_equal [ "Kid And Balls" ], names
     assert_select "input[name=tags][value=kid_friendly][checked]"
     assert_select "input[name=tags][value=balls_provided][checked]"
-    assert_select "input[name=tags][value=trial_class]:not([checked])"
+    assert_select "input[name=tags][value=court_provided]:not([checked])"
   end
 
   test "the area in the address puts the nearest first, and only then do cards give a distance" do
@@ -100,7 +100,7 @@ class WebExplorePagesTest < ActionDispatch::IntegrationTest
     make_coach("Ada Low", tags: %w[kid_friendly])
     make_coach("Ben Ong")
 
-    [ "/explore?sport=squash&tags=no_such_tag&area=atlantis&page=junk", "/explore?tags=trial_class",
+    [ "/explore?sport=squash&tags=no_such_tag&area=atlantis&page=junk", "/explore?tags=court_provided",
       "/explore?sport%5B%5D=tennis&area%5B%5D=bedok&page%5B%5D=2", "/explore?sport=&area=&tags=",
       "/explore?sport=tennis&#{'a=1&' * 5000}" ].each do |path|
       get path
@@ -166,7 +166,7 @@ class WebExplorePagesTest < ActionDispatch::IntegrationTest
   test "with nothing found, the page says so and its button clears the tags, keeping the sport and the area" do
     make_coach("Ada Low", tags: %w[kid_friendly])
 
-    get "/explore?sport=tennis&tags=kid_friendly&tags=trial_class&area=tampines"
+    get "/explore?sport=tennis&tags=kid_friendly&tags=court_provided&area=tampines"
     assert_response :ok
     assert_empty cards
     assert_select ".web-explore-none p", "No coaches match. Try fewer tags or another area."

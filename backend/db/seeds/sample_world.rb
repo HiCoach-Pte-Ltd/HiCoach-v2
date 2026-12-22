@@ -116,7 +116,7 @@ module SampleWorld
       near: "Tampines" },
     { name: "Ethan Goh", email: "ethan.goh@example.sg", rates: { "Tennis" => 9000, "Pickleball" => 6000 },
       tags: %w[kid_friendly group_lessons court_provided], near: "Bishan", verified: true },
-    { name: "Siti Aminah", email: "siti.aminah@example.sg", rates: { "Tennis" => 6500 }, tags: %w[trial_class], near: nil, id_checked: true },
+    { name: "Siti Aminah", email: "siti.aminah@example.sg", rates: { "Tennis" => 6500 }, tags: %w[balls_provided], near: nil, id_checked: true },
     { name: "Raymond Teo", email: "raymond.teo@example.sg", rates: { "Tennis" => 8500 }, tags: %w[court_booking_required],
       near: "Jurong East", points: 5 }
   ].freeze

@@ -423,10 +423,11 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, "HiCoach has checked"
     assert_not_includes response.body, "data-book-badge"
 
-    coach.update!(tags: [ "trial_class" ])
+    coach.update!(tags: [ "court_provided" ], in_find_a_coach: false)
     at_sample_time { get PAGE }
+    assert_response :ok, "the link works for a coach who took themselves out of Find a coach"
     assert_select ".web-book-verified", 0, "tags alone don't make the coach verified"
-    assert_equal [ "Trial Class" ], css_select(".web-book-tags li").map(&:text)
+    assert_equal [ "Court Provided" ], css_select(".web-book-tags li").map(&:text)
   end
 
   test "signed in, the badge, the tags and the video are in the Ink band with the coach" do

@@ -46,7 +46,7 @@ module Student
         end
       end
 
-      # The six tags once a sport is picked, each with whether it is ticked; [] before.
+      # The tags once a sport is picked, each with whether it is ticked; [] before.
       def tags
         return [] unless @sport
 
