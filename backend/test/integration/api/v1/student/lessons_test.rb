@@ -199,6 +199,9 @@ class StudentLessonsApiTest < ActionDispatch::IntegrationTest
       CardChargesJob.perform_now
       rows = ask("lessons/#{lesson.id}", :sarah_koh)["rows"].to_h { _1.values_at("label", "value") }
       assert_equal [ nil, "S$80 charged to your card" ], rows.values_at("Price", "Payment")
+      assert_equal lesson.location_name, rows["Place"]
+      lesson.update!(location_name: nil)
+      assert_not_includes ask("lessons/#{lesson.id}", :sarah_koh)["rows"].map { _1["label"] }, "Place", "there is nothing left to agree"
     end
 
     travel_to t("2026-12-15 11:30")

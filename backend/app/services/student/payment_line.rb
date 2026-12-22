@@ -27,7 +27,7 @@ module Student
       parts.any? ? parts.join(", ").upcase_first : nothing_recorded
     end
 
-    # What it cost, for the app's History: "1 h of credit", "30 min of credit, S$40", "S$80, S$40 back",
+    # What it cost, for History: "1 h of credit", "30 min of credit, S$40", "S$80, S$40 back",
     # "Cancelled", "Cancelled, S$80". The lesson's page has the whole line (call).
     def short
       [ ("cancelled" if cancelled?), *(monthly? ? "paid monthly" : old_app&.downcase_first || short_parts) ].compact.join(", ").upcase_first.presence

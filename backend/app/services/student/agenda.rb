@@ -98,6 +98,12 @@ module Student
       end
     end
 
+    # What that credit reads as: "3 h of credit until 1 Oct 2027"; with credit in more than one sport each names its own.
+    def credit_lines(coach)
+      credit = credit(coach)
+      credit.map { |sport_name, balance| Credits.short_line(balance, sport_name: (sport_name if credit.many?), now: @now) }
+    end
+
     private
 
     def horizon = @now + WEEKS_AHEAD.weeks

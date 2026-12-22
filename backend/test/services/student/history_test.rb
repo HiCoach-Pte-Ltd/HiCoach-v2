@@ -8,8 +8,9 @@ module Student
     def daniel = coach_profiles(:daniel)
     def items(user = sarah, **options) = History.new(user, now: Time.current, **options).months.flat_map(&:items)
     def item(record, user = sarah) = items(user).find { _1.path == "/home/lessons/#{record.id}" }
-    def payment(user = sarah) = item(lesson, user).payment
-    # What the app's History says at the right.
+    # The whole line, on the lesson's own page.
+    def payment(record = lesson.reload, user = sarah) = PaymentLine.new(record, user).call
+    # What History says at the right.
     def cost(record = lesson.reload, user = sarah) = PaymentLine.new(record, user).short
 
     attr_reader :lesson
@@ -32,7 +33,7 @@ module Student
       lesson.reload
     end
 
-    test "a lesson is listed once it has ended, in the app's words, with how it was paid" do
+    test "a lesson is listed once it has ended, in the app's words, with what it cost" do
       with_payments do
         give_card(sarah)
         book
@@ -47,8 +48,8 @@ module Student
         CardChargesJob.perform_now
         assert_equal "S$80", cost
         shown = item(lesson)
-        assert_equal [ "Tue 15 Dec, 10:00 am", "Tennis with Daniel", "Sarah", nil, "S$80 charged to your card" ],
-                     [ shown.when_line, shown.title, shown.who, shown.state, shown.payment ]
+        assert_equal [ "Tue 15 Dec, 10:00 am", "Tennis with Daniel", "Sarah", "S$80" ],
+                     [ shown.when_line, shown.title, shown.who, shown.cost ]
         page = LessonPage.new(lesson.reload, sarah, now: Time.current)
         assert page.past?
         assert_includes page.rows, [ "Payment", "S$80 charged to your card" ]
@@ -66,7 +67,9 @@ module Student
       assert_equal 25, shown.count { _1.when_line.include?("Sep, 10:00 am") }
       assert_equal [ nil, "/home/history?page=2" ], [ first.newer_path, first.older_path ]
       assert_equal [ "/home/history", nil ], [ second.newer_path, second.older_path ]
-      assert_equal "September 2026", second.months.last.name
+      assert_equal "September", second.months.last.name
+      travel_to t("2027-01-05 10:00")
+      assert_equal "September 2026", History.new(james, now: Time.current, page: "2").months.last.name
       assert_equal "There are no older lessons.", History.new(james, now: Time.current, page: "99999999999999999999").none_line
     end
 
@@ -79,9 +82,9 @@ module Student
         Payments::PlaceHold.new(lessons(:chloe_today), now: Time.current).call
         travel_to t("2026-12-12 12:01")
         CardChargesJob.perform_now
-        assert_equal "S$80 charged to your card", item(lessons(:chloe_today), users(:lisa)).payment
+        assert_equal "S$80 charged to your card", payment(lessons(:chloe_today), users(:lisa))
         toms = item(lessons(:chloe_today), tom)
-        assert_equal [ "Chloe's backhand with Daniel", "Chloe", "S$80 charged to Lisa's card" ], [ toms.title, toms.who.sub(/\AChloe \S+\z/, "Chloe"), toms.payment ]
+        assert_equal [ "Chloe's backhand with Daniel", "Chloe", "S$80", "S$80 charged to Lisa's card" ], [ toms.title, toms.who, toms.cost, payment(lessons(:chloe_today), tom) ]
       end
     end
 
@@ -126,7 +129,7 @@ module Student
         give_credit(users(:lisa), 60)
         chloes = create_confirmed(learner: :chloe, payer: users(:lisa), starts_at: t("2026-12-15 10:00"), ends_at: t("2026-12-15 11:00"))
         travel_to t("2026-12-15 11:00")
-        assert_equal [ "1 h of credit reserved", "1 h of Lisa's credit reserved" ], [ users(:lisa), tom ].map { item(chloes, _1).payment }
+        assert_equal [ "1 h of credit reserved", "1 h of Lisa's credit reserved" ], [ users(:lisa), tom ].map { payment(chloes, _1) }
         assert_equal "1 h of credit", cost(chloes, users(:lisa))
       end
     end
@@ -168,12 +171,10 @@ module Student
         travel_to t("2026-12-15 08:00")
         [ lesson, free ].each { Lessons::CancelByStudent.new(sarah, _1, scope: "this_lesson", note: nil, now: Time.current).call }
         CardChargesJob.perform_now
-        assert_equal [ "Cancelled", "S$80 charged to your card" ], item(lesson).then { [ _1.state, _1.payment ] }
-        assert_equal "Cancelled, S$80", cost
+        assert_equal [ "Cancelled, S$80", "S$80 charged to your card" ], [ item(lesson).cost, payment ]
         assert_nil item(free)
         travel_to t("2026-12-17 11:00")
-        assert_equal [ "Cancelled", "Nothing charged" ], item(free).then { [ _1.state, _1.payment ] }
-        assert_equal "Cancelled", cost(free.reload)
+        assert_equal [ "Cancelled", "Nothing charged" ], [ item(free).cost, payment(free.reload) ]
       end
     end
 
@@ -191,7 +192,7 @@ module Student
       end
       travel_to t("2026-12-15 14:00")
       assert_equal [ nil, nil, nil ], [ taken_back, declined, withdrawn ].map { item(_1) }
-      assert_equal "Cancelled", item(accepted).state
+      assert_equal "Cancelled", item(accepted).cost
     end
 
     test "where payments are off, only what was recorded is said" do
@@ -229,12 +230,12 @@ module Student
         GroupClasses::Leave.new(group_class, users(:priya), learner_id: learners(:priya).id, scope: "this_class", now: Time.current).call
         assert_empty items.select { _1.title.include?("clinic") }
         travel_to t("2026-12-16 09:00")
-        assert_equal "Not charged yet", items.first.payment
+        assert_equal "Not charged yet", items.first.cost
         ClassPaymentsJob.perform_now
         shown = items.first
-        assert_equal [ "Beginners' clinic with Daniel", "Wed 16 Dec, 8:00 am", nil, "S$60 charged to your card", nil ],
-                     [ shown.title, shown.when_line, shown.state, shown.payment, shown.path ]
-        assert_equal [ "Cancelled", "Nothing charged" ], items(users(:priya)).first.then { [ _1.state, _1.payment ] }
+        assert_equal [ "Beginners' clinic with Daniel", "Wed 16 Dec, 8:00 am", "S$60", nil ],
+                     [ shown.title, shown.when_line, shown.cost, shown.path ]
+        assert_equal "Cancelled", items(users(:priya)).first.cost
       end
     end
 

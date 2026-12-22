@@ -28,7 +28,7 @@ module Student
 
     # The rows the top of the page already says, as on a lesson's page (LessonPage): the weekday and time
     # as the heading ("Wednesdays at 7:00 pm"), and whose it is with its length ("Chloe, 1 h").
-    BAND_ROWS = LessonPage::BAND_ROWS
+    BAND_ROWS = %w[When Length For].freeze
 
     def heading = rows.assoc("When").last
     def about = title
@@ -77,7 +77,7 @@ module Student
         [ "When", "#{Copy.weekday_plural(@series.weekday)} at #{Copy.time(first)}" ],
         [ @series.for_class? ? "First class" : "First lesson", Copy.day(first) ],
         [ "Length", Copy.duration(@series.duration_minutes) ],
-        [ "Place", @series.location_name || "To be agreed with #{coach_first_name}" ],
+        [ "Place", @series.location_name || "Agree with #{coach_first_name}" ],
         ([ "Court", court_line ] if court_line),
         ([ "For", @series.learner.name ] if @series.learner.user_id != @user.id),
         *price_rows
@@ -101,8 +101,8 @@ module Student
 
     def court_line
       case @series.court_booker
-      when "student" then "You book the court"
-      when "coach" then "#{coach_first_name} books the court"
+      when "student" then "You book it"
+      when "coach" then "#{coach_first_name} books it"
       end
     end
   end

@@ -164,7 +164,11 @@ module Requests
       lesson.update!(status: "cancelled")
       assert lesson.cancellation.charged?
       assert_equal [ 1, 4000 ], [ uses, payment(lesson).card_cents ]
-      assert_includes Student::LessonPage.new(lesson, marcus, now: now + 3.minutes).fact_rows, [ "Promo code", "SUMMER10: S$40 off" ]
+      # The full price beside what the code took off, on hicoach.app and in the app.
+      page = Student::LessonPage.new(lesson, marcus, now: now + 3.minutes)
+      assert_equal [ [ "Price", "S$80" ], [ "Promo code", "SUMMER10: S$40 off" ] ], page.rows.select { %w[Price Promo\ code].include?(_1.first) }
+      assert_includes Student::App::LessonScreen.new(page, marcus, now: now + 3.minutes).call[:rows],
+                      { label: "Promo code", value: "SUMMER10: S$40 off", maps_url: nil }
 
       other = book(t("2026-12-16 07:00"), by: :priya).lessons.sole
       AcceptBooking.new(coach, other, now: now + 1.minute).call
@@ -172,7 +176,7 @@ module Requests
       other.update!(status: "cancelled")
       assert_not other.cancellation.charged?
       assert_equal [ marcus.id ], @code.uses.counted.pluck(:user_id)
-      assert_empty Student::LessonPage.new(other, users(:priya), now: now + 3.minutes).fact_rows.select { _1.first == "Promo code" }
+      assert_empty Student::LessonPage.new(other, users(:priya), now: now + 3.minutes).rows.select { [ "Price", "Promo code" ].include?(_1.first) }
     end
 
     test "the code stays on a lesson that moves" do

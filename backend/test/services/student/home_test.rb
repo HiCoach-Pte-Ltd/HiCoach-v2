@@ -11,27 +11,25 @@ module Student
     test "Lisa's next lesson is Chloe's, named as hers, and opens its own page" do
       item = home(:lisa).next_lesson
       # Worded as the app's cards word it (App::Cards): the title, whose it is, the place.
-      assert_equal [ "Chloe's backhand with Daniel", "Chloe", "Condo court, East Coast" ], [ item.title, item.who, item.place ]
-      assert_equal Home::Block.new(day: "Today", time: "11:00 am", length: "1 h"), item.block
-      assert_nil item.when_line
-      assert_nil item.detail
-      assert_equal "/home/lessons/#{lessons(:chloe_today).id}", item.path
+      assert_equal [ "Chloe's backhand with Daniel", "Chloe", "Condo court, East Coast" ], item.values_at(:title, :who, :place)
+      assert_equal [ "Today", "11:00 am", "1 h", nil ], item.values_at(:day, :time, :length, :line)
+      assert_equal "/home/lessons/#{lessons(:chloe_today).id}", item[:path]
     end
 
     test "the lessons after it reach 4 weeks ahead, soonest first" do
-      days = home(:lisa).later_lessons.map { _1.block.day }
+      days = home(:lisa).later_lessons.map { _1[:day] }
       assert_includes days, "Sat 19 Dec"
       assert_includes days, "Sat 2 Jan"
       assert_operator days.index("Sat 19 Dec"), :<, days.index("Sat 2 Jan")
-      assert_not_includes home(:lisa).later_lessons.map(&:path), "/home/lessons/#{lessons(:chloe_today).id}"
+      assert_not_includes home(:lisa).later_lessons.map { _1[:path] }, "/home/lessons/#{lessons(:chloe_today).id}"
     end
 
     test "a lesson of the student's own names them by first name, and a lesson that has ended is gone" do
       marcus = Home.new(users(:marcus), now: t("2026-12-12 09:30"))
       today = "/home/lessons/#{lessons(:marcus_today).id}"
-      assert_equal [ "Tennis with Daniel", "Marcus" ], [ marcus.next_lesson.title, marcus.next_lesson.who ]
-      assert_equal today, marcus.next_lesson.path
-      assert_not_equal today, Home.new(users(:marcus), now: t("2026-12-12 10:00")).next_lesson&.path
+      assert_equal [ "Tennis with Daniel", "Marcus" ], marcus.next_lesson.values_at(:title, :who)
+      assert_equal today, marcus.next_lesson[:path]
+      assert_not_equal today, Home.new(users(:marcus), now: t("2026-12-12 10:00")).next_lesson&.dig(:path)
     end
 
     test "a lesson link sent to Lisa waits for her and opens the link page" do
@@ -45,34 +43,34 @@ module Student
       link = LessonLinks::Create.new(coach, params, now: now).call
 
       item = home(:lisa).waiting_for_you.first
-      assert_equal [ "Chloe's serve with Daniel", "Chloe" ], [ item.title, item.who ]
-      assert_equal [ "Wed 16 Dec", "8:00 am" ], [ item.block.day, item.block.time ]
-      assert_equal "/l/#{link.display_code}", item.path
-      assert_empty home(:lisa).later_lessons.select { _1.title.include?("serve") }
+      assert_equal [ "Chloe's serve with Daniel", "Chloe" ], item.values_at(:title, :who)
+      assert_equal [ "Wed 16 Dec", "8:00 am" ], item.values_at(:day, :time)
+      assert_equal "/l/#{link.display_code}", item[:path]
+      assert_empty home(:lisa).later_lessons.select { _1[:title].include?("serve") }
     end
 
     test "Daniel's request to move a lesson waits for Lisa" do
       RescheduleRequest.create!(lesson: lessons(:chloe_dec_19), requested_by: users(:daniel), scope: "this_lesson",
                                 new_starts_at: t("2026-12-20 09:00"), new_ends_at: t("2026-12-20 10:00"))
       item = home(:lisa).waiting_for_you.first
-      assert_equal "Daniel asked to move this lesson to Sun 20 Dec, 9:00 am.", item.detail
-      assert_equal "/home/lessons/#{lessons(:chloe_dec_19).id}", item.path
+      assert_equal "Move to Sun 20 Dec, 9:00 am?", item[:line]
+      assert_equal "/home/lessons/#{lessons(:chloe_dec_19).id}", item[:path]
       assert_empty home(:lisa).waiting_for_coach
     end
 
     test "Alex's own request to move a lesson waits for Daniel" do
-      details = home(:alex).waiting_for_coach.map(&:detail)
-      assert_includes details, "You asked to move this lesson to Sun 13 Dec, 7:00 am. Daniel hasn't answered yet."
+      lines = home(:alex).waiting_for_coach.map { _1[:line] }
+      assert_includes lines, "Asked to move to Sun 13 Dec, 7:00 am."
       assert_empty home(:alex).waiting_for_you
     end
 
     test "a booking Daniel hasn't answered waits for him and isn't among the booked lessons" do
       request = create_request(learner: :marcus, starts_at: t("2026-12-15 09:00"), ends_at: t("2026-12-15 10:00"))
       marcus = home(:marcus)
-      item = marcus.waiting_for_coach.find { _1.path == "/home/lessons/#{request.id}" }
-      assert_equal "Daniel hasn't confirmed yet.", item.detail
-      assert_equal [ "Tue 15 Dec", "9:00 am" ], [ item.block.day, item.block.time ]
-      assert_not_includes marcus.later_lessons.map(&:path), item.path
+      item = marcus.waiting_for_coach.find { _1[:path] == "/home/lessons/#{request.id}" }
+      assert_nil item[:line]
+      assert_equal [ "Tue 15 Dec", "9:00 am" ], item.values_at(:day, :time)
+      assert_not_includes marcus.later_lessons.map { _1[:path] }, item[:path]
     end
 
     test "a weekly request is one line" do
@@ -81,17 +79,16 @@ module Student
         create_request(learner: :sarah_koh, starts_at: t("#{day} 19:00"), ends_at: t("#{day} 20:00"),
                        recurring_series: series, series_usual_starts_at: t("#{day} 19:00"), created_via: "series")
       end
-      lines = home(:sarah_koh).waiting_for_coach.map(&:when_line)
-      assert_equal 1, lines.count { _1.start_with?("Wednesdays") }
-      assert_includes lines, "Wednesdays at 7:00 pm, from Wed 16 Dec"
+      cards = home(:sarah_koh).waiting_for_coach.select { _1[:kind] == "lesson" }
+      assert_equal [ [ "Wed 16 Dec", "7:00 pm", "Every Wednesday." ] ], cards.map { _1.values_at(:day, :time, :line) }
     end
 
     test "a weekly request from the booking page has no lesson yet: one line that opens its own page" do
       sarah = home(:sarah_koh)
       item = sarah.waiting_for_coach.sole
-      assert_equal [ "Wednesdays at 7:00 pm, from Wed 16 Dec", "Tennis with Daniel", "Daniel hasn't confirmed yet.",
+      assert_equal [ "Wed 16 Dec", "7:00 pm", "Tennis with Daniel", "Every Wednesday.",
                      "/home/requests/#{recurring_series(:sarah_koh_wednesdays).id}" ],
-                   [ item.when_line, item.title, item.detail, item.path ]
+                   item.values_at(:day, :time, :title, :line, :path)
       assert_includes sarah.coaches.map(&:name), "Daniel Reyes"
       assert_not sarah.empty?
     end
@@ -109,7 +106,19 @@ module Student
                           added_at: t("2026-12-01 10:00"), expires_on: Date.new(2027, 10, 1))
       CreditBatch.create!(payer: users(:marcus), coach_profile: coach, sport: sports(:tennis), source: "package", minutes: 60,
                           added_at: t("2026-12-01 10:00"), expires_on: Date.new(2027, 10, 1))
-      assert_equal [ "3 h of tennis credit, expires 1 Oct 2027" ], home(:lisa).coaches.sole.credit_lines
+      assert_equal [ "3 h of credit until 1 Oct 2027" ], home(:lisa).coaches.sole.credit_lines
+    end
+
+    # Joshua, 21 Dec 2026: hicoach.app gets the student app's shorter words.
+    test "Home on hicoach.app says what the app's Home says" do
+      travel_to now do
+        lisa = home(:lisa)
+        app = App::Home.new(users(:lisa), now: now).call
+        said = ->(cards) { cards.map { _1.except(:path) } }
+        assert_equal app[:next_lesson], lisa.next_lesson.except(:path)
+        assert_equal [ app[:waiting_for_you], app[:waiting_for_coach] ], [ said.(lisa.waiting_for_you), said.(lisa.waiting_for_coach) ]
+        assert_equal app[:coaches].map { _1[:credit_lines] }, lisa.coaches.map(&:credit_lines)
+      end
     end
 
     test "someone new has an empty home" do
