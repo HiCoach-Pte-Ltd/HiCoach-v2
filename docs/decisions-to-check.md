@@ -593,6 +593,10 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S36. The two staff buttons that send money to coaches ask first.** "Approve and send" and "Send again now" acted on
   one tap. Each now asks with the amount, for example "Send S$1,171.20 again, to Daniel Reyes's DBS / POSB account
   ending 6789?" If the amount or the account changed after the page was opened, nothing is sent.
+- **S38. What people read when HiCoach itself has a fault.** The app said "The server sent something the app does not
+  understand." It now says "Something went wrong at HiCoach. Try again in a minute." hicoach.app showed a giant red
+  number with "If you're the application owner check the logs". Its five error pages now have HiCoach's look, a plain
+  sentence and a button. The one for a fault says to look at your lessons first if you were booking or paying.
 
 ## Design findings waiting for your pick
 
