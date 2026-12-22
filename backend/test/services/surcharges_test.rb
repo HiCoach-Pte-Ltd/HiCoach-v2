@@ -157,6 +157,59 @@ class SurchargesTest < ActiveSupport::TestCase
     assert_equal 8000, payment(priya).card_cents
   end
 
+  # What the coach reads before saving a place, against what saving then does to the charge, who is told, and the card.
+  test "before a place is saved the coach reads the charge the payer then pays" do
+    set_up_charges
+    priya = lessons(:priya_next_sunday)
+    priya.update!(surcharge_tiers: TIERS)
+    with_payments do
+      give_card(users(:priya))
+      with_places do
+        with_trips do
+          asked = lambda do |**params|
+            edit = -> { Lessons::EditDetails.new(coach, Lesson.find(priya.id), ActionController::Parameters.new(params), now: now) }
+            line = edit.().charge_line
+            before = priya.reload.surcharge_cents
+            told = Notification.where(kind: "distance_charge_changed").count
+            edit.().call
+            assert_equal line.to_s.include?("is told"), Notification.where(kind: "distance_charge_changed").count > told, line.to_s
+            [ line, before, priya.reload.surcharge_cents ]
+          end
+          assert_equal [ "This place has a S$30 distance charge. When you save, Priya is told and pays it by card.", 0, 3000 ],
+                       asked.(location_name: "Kallang Tennis Centre", place_id: court.id)
+          other = Place.create!(google_place_id: "ChIJother0", address: "Kallang Basin")
+          assert_equal [ "The distance charge stays S$30.", 3000, 3000 ], asked.(location_name: "Kallang Basin", place_id: other.id)
+          priya.update!(surcharge_cents: 4000)
+          assert_equal [ "This place has a S$30 distance charge. It was S$40. When you save, Priya is told and pays it by card.", 4000, 3000 ],
+                       asked.(location_name: "Kallang Tennis Centre", place_id: court.id)
+
+          travel_to(priya.ends_at + 6.minutes) { CardChargesJob.perform_now }
+          assert_equal priya.price_cents + 3000, CardPayment.where(lesson: priya).sum(:charged_cents)
+        end
+      end
+    end
+  end
+
+  test "a place with no charge, a lesson link nobody has claimed, and a weekly lesson read their own words" do
+    set_up_charges
+    chloe = lessons(:chloe_dec_19)
+    [ chloe, *Lesson.where(recurring_series: chloe.recurring_series) ].each { _1.update!(surcharge_tiers: TIERS) }
+    line = ->(lesson, **params) { Lessons::EditDetails.new(coach, lesson, ActionController::Parameters.new(params), now: now).charge_line }
+    with_places do
+      with_trips do
+        assert_equal "This place has a S$30 distance charge a lesson. When you save, Lisa is told and pays it by card.",
+                     line.(chloe, location_name: "Kallang", place_id: court.id, scope: "all_later")
+        assert_equal 0, chloe.reload.surcharge_cents, "nothing is changed by asking"
+        chloe.update!(surcharge_cents: 3000)
+        assert_equal "This place has no distance charge. It was S$30. When you save, Lisa is told.", line.(chloe, location_name: "")
+        chloe.payer = nil
+        assert_equal "This place has no distance charge. It was S$30. When you save, the lesson link shows the new price.", Copy.distance_charge_change(chloe, 0)
+      end
+    end
+    chloe.reload.update!(surcharge_cents: 0)
+    assert_nil line.(chloe, location_name: "")
+  end
+
   test "a new place means a new charge, from the tiers the lesson was booked with, and the payer is told" do
     set_up_charges
     priya = lessons(:priya_next_sunday)

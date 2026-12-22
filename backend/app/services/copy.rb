@@ -435,6 +435,18 @@ module Copy
       "Ask #{payer} to add a card in HiCoach, then change the place."
   end
 
+  # Before the coach saves a new place (Lessons::EditDetails#charge_line): "This place has a S$30 distance charge. It
+  # was S$10. When you save, Lisa is told and pays it by card." each: the change is for several lessons.
+  def self.distance_charge_change(lesson, cents, each: false)
+    a_lesson = " a lesson" if each
+    now = cents.zero? ? "This place has no distance charge." : "This place has a #{money(cents)} distance charge#{a_lesson}."
+    was = "It was #{money(lesson.surcharge_cents)}#{a_lesson}." if lesson.surcharge_cents.positive?
+    after = if lesson.payer.nil? then "When you save, the lesson link shows the new price."
+    else "When you save, #{first_name(lesson.payer.name)} is told#{' and pays it by card' if cents.positive?}."
+    end
+    [ now, was, after ].compact.join(" ")
+  end
+
   # Under the place picked on the coach's booking page: "Daniel adds a S$30 distance charge to each
   # lesson here, because the place is 5 km or more from where Daniel's trips start. It isn't charged
   # if the lesson is cancelled." nil when the coach charges nothing for any place.

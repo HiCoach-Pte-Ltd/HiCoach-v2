@@ -303,6 +303,7 @@ Rails.application.routes.draw do
         resources :lessons, only: %i[index show create update], format: false do
           resource :reschedule_options, only: :show, format: false
           resource :week_options, only: :show, format: false
+          post :place_charge, on: :member
           resources :reschedule_requests, only: :create, format: false, controller: "lesson_reschedule_requests"
           get :cancellation_preview, to: "cancellations#preview", format: false
           resource :cancellation, only: :create, format: false

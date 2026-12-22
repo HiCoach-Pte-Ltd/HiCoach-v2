@@ -1205,6 +1205,35 @@ void main() {
       expect(find.textContaining('for New'), findsNothing);
     });
 
+    testPhone('a new place says its distance charge before saving', (t) async {
+      final lesson =
+          deepCopy(readExample('coach_lesson')) as Map<String, dynamic>;
+      lesson['edit'] = {
+        'scopes': ['this_lesson'],
+      };
+      final charge = readExample('coach_place_charge') as Map<String, dynamic>;
+      final path = '/api/v1/coach/lessons/$lessonId/place_charge';
+      final app = await open(
+        t,
+        linksApp(
+          lesson: lesson,
+          reply: (o) => o.path == path ? jsonReply(200, charge) : null,
+        ),
+        Routes.lesson(lessonId),
+      );
+      await tapText(t, 'Edit details');
+      await typeIn(t, 'Place', '');
+      expect(find.text(charge['line'] as String), findsOneWidget);
+      expect(sentBody(app, 'POST', path), {
+        'scope': 'this_lesson',
+        'location_name': '',
+      });
+      expect(
+        app.requestsTo('PATCH', '/api/v1/coach/lessons/$lessonId'),
+        isEmpty,
+      );
+    });
+
     testPhone('a lesson outside a series skips the scope question', (t) async {
       final lesson =
           deepCopy(readExample('coach_lesson')) as Map<String, dynamic>;
