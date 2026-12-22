@@ -21,7 +21,7 @@ class WebReviewPagesTest < ActionDispatch::IntegrationTest
 
   test "signed out, the page and its forms go to Home, which asks to sign in" do
     get PAGE
-    assert_redirected_to "/home"
+    assert_redirected_to student_home_page_path(return_to: request.path)
     post PAGE, params: { stars: 5 }
     assert_redirected_to "/home"
     delete PAGE
@@ -77,7 +77,14 @@ class WebReviewPagesTest < ActionDispatch::IntegrationTest
       assert_select "input#review-star-5[checked]"
       assert_select "textarea[name=words]", "Patient with Chloe."
       assert_select "form input[name=_method][value=patch]"
-      assert_select "form input[name=_method][value=delete] ~ button", "Delete review"
+      # Deleting asks first, in a pop-up.
+      assert_select "button[popovertarget=review-delete]", "Delete review"
+      assert_select "#review-delete[popover]" do
+        assert_select "h2", "Delete your review?"
+        assert_select "p", "Your stars and words are deleted. This can't be undone."
+        assert_select "form input[name=_method][value=delete] ~ button", "Delete review"
+        assert_select "button[popovertargetaction=hide]", "Keep it"
+      end
 
       get lesson_path
       assert_includes response.body, %(href="#{PAGE}">Change your review<svg)

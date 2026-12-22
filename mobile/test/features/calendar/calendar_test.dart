@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
@@ -59,6 +60,7 @@ TestApp _app(
   List<Uri>? opened,
   Sharing? sharing,
   bool web = false,
+  ResponseBody Function()? finish,
 }) => TestApp(
   token: 'tok',
   web: web,
@@ -84,11 +86,14 @@ TestApp _app(
     ('POST', '/api/v1/coach/calendar/connect') => jsonReply(200, {
       'url': 'https://accounts.google.com/o/oauth2/v2/auth?state=s',
     }),
+    ('POST', _finishPath) when finish != null => finish(),
     ('PATCH', '/api/v1/coach/calendar') ||
     ('DELETE', '/api/v1/coach/calendar') => jsonReply(200, after ?? calendar),
     _ => errorReply(404, 'not_found'),
   },
 );
+
+const _finishPath = '/api/v1/calendar/google/finish';
 
 Future<void> _open(WidgetTester t, TestApp app, [String query = '']) async {
   await app.pump(t);
@@ -171,7 +176,7 @@ void main() {
       await t.pumpAndSettle();
       expect(
         app.requestsTo('POST', '/api/v1/coach/calendar/connect').single.data,
-        {'from': from},
+        {'from': from, 'finishes': true},
       );
     });
   }
@@ -187,6 +192,78 @@ void main() {
     await _openAppLink(t, app, 'settings/calendar?calendar=connected');
     expect(find.text('Google Calendar connected.'), findsOneWidget);
     expect(find.text('Connected as $_main'), findsOneWidget);
+  });
+
+  testPhone('back from Google with an answer, the app finishes with its own '
+      'sign-in and shows what happened', (t) async {
+    final calendar = _calendar(connected: false);
+    final app = _app(
+      calendar,
+      finish: () {
+        calendar.addAll(_calendar());
+        return jsonReply(200, {'result': 'connected'});
+      },
+    );
+    await _open(t, app);
+    await _openAppLink(t, app, 'settings/calendar?finish_code=sealed');
+    expect(app.requestsTo('POST', _finishPath).single.data, {
+      'finish_code': 'sealed',
+    });
+    expect(
+      app.container.read(routerProvider).state.uri.toString(),
+      '${Routes.settingsCalendar}?calendar=connected',
+    );
+    expect(find.text('Google Calendar connected.'), findsOneWidget);
+    expect(find.text('Connected as $_main'), findsOneWidget);
+  });
+
+  testPhone('an answer someone else asked for connects nothing, and says so', (
+    t,
+  ) async {
+    final app = _app(
+      _calendar(connected: false),
+      finish: () => jsonReply(200, {'result': 'other_login'}),
+    );
+    await _open(t, app, '?finish_code=sealed');
+    expect(
+      find.text(
+        'That was started from a different sign-in, so nothing was connected. '
+        'Connect again here.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('calendar-connect')), findsOneWidget);
+  });
+
+  testPhone('finishing that fails can be tried again, or left', (t) async {
+    var fails = 2;
+    final app = _app(
+      _calendar(connected: false),
+      finish: () => fails-- > 0
+          ? errorReply(500, 'server_error')
+          : jsonReply(200, {'result': 'not_allowed'}),
+    );
+    await _open(t, app, '?finish_code=sealed');
+    expect(
+      find.text("Couldn't finish connecting Google Calendar."),
+      findsOneWidget,
+    );
+    await t.tap(find.text('Try again'));
+    await t.pumpAndSettle();
+    expect(find.text('Try again'), findsOneWidget);
+    await t.tap(find.text('Try again'));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('calendar-result')), findsOneWidget);
+
+    fails = 1;
+    app.container
+        .read(routerProvider)
+        .go('${Routes.settingsCalendar}?finish_code=another');
+    await t.pumpAndSettle();
+    await t.tap(find.text('Not now'));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('calendar-connect')), findsOneWidget);
+    expect(find.byKey(const ValueKey('calendar-result')), findsNothing);
   });
 
   testPhone('connecting again after disconnecting shows the calendar', (

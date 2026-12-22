@@ -150,7 +150,7 @@ module Coach
     def does
       [ "Your profile and booking page are hidden at once. Nobody can find you or book you.",
         "Your students can still read their chats with you. Nobody can send new messages.",
-        wallet_line ]
+        wallet_line ].compact
     end
 
     # What of a coach's is deleted at once, for the screen's sentence about it.
@@ -184,10 +184,18 @@ module Coach
     # What removing the coach would pay back to students for their unused package credit.
     def owed_back = @owed_back ||= ::Packages::PayBack.preview(@coach, now: @now)
 
-    # The Sunday a withdrawal made now is paid (Coach::Wallet.withdraw_on).
+    # What is in the wallet now, paid on the Sunday a withdrawal made now is (Coach::Wallet.withdraw_on), and
+    # what was asked for before and isn't paid yet, in the wallet's words. nil while the only money is still
+    # pending: that stops the closing, and is said there.
     def wallet_line
-      return "Your wallet is empty, so nothing is paid out." unless available.positive?
+      wallet = Wallet.new(@coach, now: @now).call
+      lines = [ (available_line if available.positive?), wallet[:on_the_way]&.fetch(:line) ].compact
+      return lines.join(" ") if lines.any?
 
+      "Your wallet is empty, so nothing is paid out." if wallet[:pending_cents].zero?
+    end
+
+    def available_line
       account = @coach.bank_accounts.current.first
       to = " to your #{account.line}" if account && Payments.on?
       "The #{Copy.money(available)} in your wallet is paid#{to} on #{Copy.day(Wallet.withdraw_on(@now) + 1)}, as usual."

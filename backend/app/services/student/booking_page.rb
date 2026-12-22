@@ -28,12 +28,13 @@ module Student
     # length: the minutes asked for in the address; the page opens on 1 h, and on 1 h for anything
     # that isn't one of the lengths. wanted: the times someone couldn't have (a request the coach declined or
     # didn't answer, or a start taken meanwhile), which the suggested ones are near.
-    def initialize(coach_profile, user, now:, length: nil, wanted: [])
+    def initialize(coach_profile, user, now:, length: nil, wanted: [], find_path: nil)
       @coach = coach_profile
       @user = user
       @now = now
       @length = Requests::Book::LENGTHS.find { _1.to_s == length.to_s } || Requests::Book::DEFAULT_LENGTH
       @wanted = wanted
+      @find_path = find_path
     end
 
     # The end of this page's address that suggests times near the one wanted: "length=60&wanted=2026-12-16T19%3A00..."
@@ -71,9 +72,10 @@ module Student
 
     # The heading in the band, as the app's booking screen has it; the coach's own page keeps the name.
     def heading = state == :own ? coach_name : "Book #{coach_name}"
-    # The way back for someone signed in: the Home tab, where the coach's card has "Book".
-    def back_path = "/home"
-    def back_label = "Home"
+    # The way back for someone signed in: Find a coach with its filters when they came from there (find_path),
+    # else the Home tab, where the coach's card has "Book".
+    def back_path = @find_path || "/home"
+    def back_label = @find_path ? "Find a coach" : "Home"
     # Under the coach for someone signed out: anyone sees the times; asking needs a sign-in, which
     # comes back to this page.
     def welcome_line = "Anyone can see #{coach_first_name}'s free times. Sign in to ask for one, and you come back to this page."

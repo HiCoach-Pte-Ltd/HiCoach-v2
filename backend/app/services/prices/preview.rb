@@ -1,13 +1,13 @@
 module Prices
   # What the price sheet shows while the coach types a new rate for one of their sports, before
-  # anything changes: the ways to apply it, each recurring class with what the new rate does to it,
+  # anything changes: the ways to apply it, each weekly lesson with what the new rate does to it,
   # the earliest day a rise can start, and lines for the lessons that keep their price. starts_on
   # (optional) shows a later start for a rise.
   class Preview
     CHOICES = [
       { key: "new_bookings", label: "New bookings only" },
-      { key: "all_series", label: "All recurring classes and new bookings" },
-      { key: "some_series", label: "Some recurring classes and new bookings" }
+      { key: "all_series", label: "All weekly lessons and new bookings" },
+      { key: "some_series", label: "Some weekly lessons and new bookings" }
     ].freeze
 
     def initialize(coach_profile, coach_sport, params, now:)
@@ -36,10 +36,10 @@ module Prices
 
     def lines
       kinds = @plan.series.map { @plan.kind(_1) }
-      [ ("Students in a recurring class you pick are told today. A rise reaches their class from " \
-         "#{Copy.day(@plan.rises_from)}, and they can cancel the series free." if kinds.include?("rise")),
-        ("Students in a recurring class you don't pick are told the new rate isn't for them." if kinds.include?("rise") && @plan.rise_for_new_bookings?),
-        ("A lower price reaches a recurring class you pick from its next lesson." if kinds.include?("drop")),
+      [ ("Students in a weekly lesson you pick are told today. A rise reaches their lessons from " \
+         "#{Copy.day(@plan.rises_from)}, and they can cancel the weekly lesson free." if kinds.include?("rise")),
+        ("Students in a weekly lesson you don't pick are told the new rate isn't for them." if kinds.include?("rise") && @plan.rise_for_new_bookings?),
+        ("A lower price reaches a weekly lesson you pick from its next lesson." if kinds.include?("drop")),
         Lines.one_offs_keep(@plan.one_off_lessons.size, told: @plan.rise_for_new_bookings?),
         "Lesson links already sent keep their price." ].compact
     end

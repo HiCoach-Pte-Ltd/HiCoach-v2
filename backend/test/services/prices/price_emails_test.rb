@@ -59,7 +59,7 @@ class PricesPriceEmailsTest < ActionMailer::TestCase
     notice = Notification.find_by!(kind: "price_rise_kept", recurring_series: ravi)
     assert_equal [ users(:ravi_nair), 8000, 9000, nil ],
                  [ notice.user, *notice.data.values_at("rate_cents", "new_booking_rate_cents", "next_rate_cents") ]
-    assert_includes @lines, "3 recurring classes aren't changed. Their students have been told."
+    assert_includes @lines, "3 weekly lessons aren't changed. Their students have been told."
   end
 
   test "an earlier rise still to come is given, not a kept price" do

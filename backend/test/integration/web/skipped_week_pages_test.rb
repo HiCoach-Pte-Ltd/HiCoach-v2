@@ -98,7 +98,7 @@ class WebSkippedWeekPagesTest < ActionDispatch::IntegrationTest
   test "someone else's week is not found, and signed out goes to the home" do
     page_path = path
     get page_path
-    assert_redirected_to "/home"
+    assert_redirected_to student_home_page_path(return_to: request.path)
     alex = users(:alex)
     alex.update!(password: "correct-horse")
     at_sample_time do
