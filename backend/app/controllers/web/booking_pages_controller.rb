@@ -89,7 +89,7 @@ module Web
                                                         sport_id: params[:sport_id], repeat: params[:repeat], class_size: params[:class_size],
                                                         place_ticket: params[:place_ticket], place_charge_cents: params[:place_charge_cents],
                                                         promo_code: text_param(:promo_code))
-      render partial: "money", locals: { line: page.money_line(book.held_cents), promo: book.promo_line }
+      render partial: "money", locals: { line: page.money_line(book.held_cents, credit: book.credit_pays?), promo: book.promo_line }
     end
 
     # POST /:slug/place {ticket, session}: the place picked in the booking form, before asking. Answers

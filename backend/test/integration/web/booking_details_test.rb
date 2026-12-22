@@ -142,7 +142,11 @@ class WebBookingDetailsTest < ActionDispatch::IntegrationTest
         give_card(lisa)
       end
       give_credit(lisa, 60)
-      assert_equal FREE, line(times: [ SUNDAY ]), "credit covers it"
+      assert_equal "Paid with your credit. #{FREE}", line(times: [ SUNDAY ]), "credit covers it"
+      assert_equal "Paid with your credit. #{FREE}", line(times: [ NEXT_WEDNESDAY ]), "also when no hold would be due yet"
+      assert_equal FREE, line(times: [ SUNDAY ], repeat: "1"), "the card may pay for later weeks"
+      assert_equal "NOSUCH isn't a code we know. Check the spelling. #{FREE}", line(times: [ SUNDAY ], promo_code: "NOSUCH")
+      assert_equal held(500), line(times: [ SUNDAY ], place_ticket: "x", place_charge_cents: 500), "a distance charge is always the card's"
       assert_equal held(4000), line(times: [ WEDNESDAY ], length: "90"), "credit covers 1 h of 1 h 30 min"
       assert_equal held(8000), line(times: [ WEDNESDAY, SUNDAY ])
 
