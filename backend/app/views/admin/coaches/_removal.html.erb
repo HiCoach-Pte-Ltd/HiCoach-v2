@@ -16,6 +16,12 @@
     <% if owes.positive? %>
       <p class="admin-note" id="removal-owes"><%= user.name %> owes HiCoach <%= Copy.money(owes) %>. It comes off any later earnings.</p>
     <% end %>
+    <% payout = Coach::RemovedPayout.new(coach, now: now) %>
+    <% if payout.left_cents.positive? && !closed %>
+      <p class="admin-note" id="removal-left"><%= Copy.money(payout.left_cents) %> is left in the wallet for <%= user.name %>. It is put on the Payouts
+        page by itself 14 days after the removal, once no student has a dispute open, and paid on the Sunday after.
+        <% if payout.waits_for %><%= payout.waits_for %>.<% end %></p>
+    <% end %>
     <% if refunds.any? %>
       <h3 class="admin-table-title" id="paid-back-title">Paid back</h3>
       <div class="admin-table-scroll">
@@ -56,7 +62,8 @@
       <% if closed %>leaves the account closed<% else %>switches the account off<% if user.switched_off_at %> (it is already off)<% end %><% end %>
       and pays the students back for package credit they haven't used: each hour's value without HiCoach's fee, to the card
       they paid with. Money for "Paid upfront" packages comes off the coach's wallet. If the wallet has less, HiCoach pays
-      the rest and the coach owes it.</p>
+      the rest and the coach owes it.
+      <% unless closed %>What is left in the wallet is paid out 14 days later, once no student has a dispute open.<% end %></p>
     <% if plan.rows.any? %>
       <h3 class="admin-table-title" id="pay-back-title">What would go back</h3>
       <div class="admin-table-scroll">
@@ -95,7 +102,7 @@
         </label>
         <button type="submit" class="admin-button admin-button-secondary">Remove coach and pay students back</button>
       <% end %>
-      <p class="admin-hint"><%= user.name %> isn't told: tell them in WhatsApp. Each student is told in the app what goes back.</p>
+      <p class="admin-hint"><%= user.name %> isn't told: tell them in WhatsApp. Each student is told in the app and by email what goes back.</p>
     <% else %>
       <p class="admin-hint">Only staff named to approve payouts can remove a coach.</p>
     <% end %>

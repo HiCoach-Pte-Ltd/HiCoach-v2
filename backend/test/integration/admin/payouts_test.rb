@@ -341,7 +341,7 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
       PackageCreditsJob.perform_now
 
       page
-      assert_select "section#closed-coaches[aria-labelledby=closed-coaches-title] h2#closed-coaches-title", "Closed accounts that need you"
+      assert_select "section#closed-coaches[aria-labelledby=closed-coaches-title] h2#closed-coaches-title", "Closed and removed accounts that need you"
       assert_select "ul#closed-credit li", "Ben Ong: Sarah Koh has unused credit. Removing the coach pays back S$915.12."
       assert_select "ul#closed-credit li a[href=?]", admin_coach_path(ben, anchor: "removal"), "Ben Ong"
       assert_select "ul#closed-unpaid", count: 0
@@ -364,7 +364,7 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
       assert_empty ben.withdrawals
 
       page
-      assert_select "section#closed-coaches h2", "Closed accounts that need you"
+      assert_select "section#closed-coaches h2", "Closed and removed accounts that need you"
       assert_select "ul#closed-unpaid li",
                     "Ben Ong: S$50. This is in the wallet with no bank account to pay it to, and the coach can't sign in to add one."
       assert_select "ul#closed-unpaid li a[href=?]", admin_coach_path(ben), "Ben Ong"
@@ -385,7 +385,7 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
       give_credit(sarah, 60, source: "decision")
 
       page
-      assert_select "section#closed-coaches h2", "Closed accounts that need you"
+      assert_select "section#closed-coaches h2", "Closed and removed accounts that need you"
       assert_select "ul#closed-students li a[href=?]", admin_student_path(sarah), text: "Sarah Koh", count: 2
       assert_select "ul#closed-students li", "Sarah Koh: Unused: 1 h of credit with Daniel Reyes. It can't be booked with, and nothing pays it back by itself: settle it by hand."
       assert_select "ul#closed-students li", "Sarah Koh: The saved card (Visa ending 4242) isn't removed at Airwallex yet. HiCoach tries again every hour, and never charges it."

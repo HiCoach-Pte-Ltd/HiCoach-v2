@@ -1,0 +1,69 @@
+module Coach
+  # What is left in a removed coach's wallet is paid 14 days after the removal, once no student's dispute is open
+  # (spec, "Small choices Joshua left to Claude", 18). A dispute is one with a student's bank (CardDispute) or a
+  # disagreement HiCoach hasn't decided (Disagreement).
+  #
+  # A payout the coach asked for before the removal waits the same way: Payouts::List and Payouts::Approve ask
+  # waits_for. The coach can't sign in to ask for the rest, so sweep asks for it (Coach::Withdraw), and staff approve
+  # it with the Sunday payouts like any other.
+  #
+  # A coach who closed their own account is paid on the next Sunday, also when staff removed them later to pay a
+  # student back (Coach::CloseAccount, Joshua, 21 Dec 2026).
+  class RemovedPayout
+    WAIT = 14.days
+
+    def self.removed = CoachProfile.where.not(removed_at: nil).where.not(user_id: Identity::Access.closed.select(:id)).includes(:user)
+
+    # Every hour (PackageCreditsJob). One coach's failure is reported and the next is still done.
+    def self.sweep(now:)
+      removed.find_each do |coach|
+        new(coach, now: now).ask
+      rescue StandardError => e
+        Rails.error.report(e, handled: true, context: { removed_coach: "CoachProfile #{coach.id}" })
+      end
+    end
+
+    # For staff, on the Payouts page: money that could be paid now but has nowhere to go.
+    def self.for_staff(now:)
+      removed.sort_by { _1.user.name.downcase }.reject { new(_1, now: now).waits_for }
+             .flat_map { CloseAccount.new(_1, now: now).unpaid }
+    end
+
+    def initialize(coach_profile, now:)
+      @coach = coach_profile
+      @now = now.in_time_zone
+    end
+
+    # Why nothing is paid to this coach yet, in staff's words; nil when nothing holds it back, as for any coach who
+    # isn't removed.
+    def waits_for
+      return if @coach.removed_at.nil? || Identity::Access.closed?(@coach.user)
+      return "Waits until #{Copy.day_year(from.to_date)}, 14 days after the removal" if @now < from
+
+      "Waits until a student's dispute is settled" if dispute_open?
+    end
+
+    # What the wallet still holds for the coach, with payouts asked for and not sent.
+    def left_cents = Wallet.available_cents(@coach, @now) + @coach.withdrawals.to_send.sum(:amount_cents)
+
+    def from = @coach.removed_at.in_time_zone + WAIT
+
+    def ask
+      CoachLock.with(@coach) do
+        @coach.reload
+        # Switched on again meanwhile, or a student's credit is still to be paid back from this wallet (PayBack.sweep).
+        next if @coach.removed_at.nil? || waits_for || ::Packages::PayBack.preview(@coach, now: @now).any?
+        next if Wallet.bank_account_needed?(@coach) || !Wallet.available_cents(@coach, @now).positive?
+
+        Withdraw.new(@coach, now: @now).call
+      end
+    end
+
+    private
+
+    def dispute_open?
+      Disagreement.undecided.joins(:lesson).exists?(lessons: { coach_profile_id: @coach.id }) ||
+        CardDispute.where.not(status: CardDispute::OVER_STATUSES).any? { _1.coach_profile == @coach }
+    end
+  end
+end
