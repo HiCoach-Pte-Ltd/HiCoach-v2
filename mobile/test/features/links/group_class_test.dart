@@ -1133,6 +1133,7 @@ void main() {
             'learner_name': 'Nina Park',
             'learner_age': null,
             'payer_name': null,
+            'way_line': 'Joins automatically',
           },
           {
             'learner_name': 'Chloe',
@@ -1149,6 +1150,23 @@ void main() {
         t.getTopLeft(find.text('Nina Park')).dy,
         lessThan(t.getTopLeft(find.text('Chloe, 9 this year')).dy),
       );
+      expect(find.text('Joins automatically'), findsOneWidget);
+    });
+
+    testPhone('shows the forecast and the rain check', (t) async {
+      const forecast = "NEA's forecast: thundery showers";
+      const check = 'No rain near Kallang Tennis Centre as of 7:15 am';
+      final details = classExample();
+      (details['group_class'] as Map<String, dynamic>)['rain'] = {
+        'forecast': 'Thundery showers',
+        'line': forecast,
+        'card_line': 'Thundery showers · no rain as of 7:15 am',
+        'check': {'rained': false, 'line': check, 'ask': null},
+      };
+      await open(t, classApp(details: details), Routes.groupClass(classId));
+      expect(find.text(forecast), findsOneWidget);
+      expect(find.text(check), findsOneWidget);
+      expect(find.text('Weather data: NEA'), findsOneWidget);
     });
 
     testPhone('reports the time weather stopped the class', (t) async {
