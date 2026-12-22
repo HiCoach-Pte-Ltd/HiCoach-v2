@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- docs/brand.md: paper behind the launch screen, emerald600 for a notice's icon. -->
+    <color name="paper">#F6FAF8</color>
+    <color name="notice">#009C63</color>
+</resources>
