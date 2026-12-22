@@ -442,12 +442,12 @@ module Student
     end
 
     # "S$80 a lesson." in front of hicoach.app's money line while the request is weekly, as nothing is held yet to
-    # name the price; nil for a group class, or when the promo code's sentence has the price. The app's heading says it.
+    # name the price, with the distance charge shown counted in, as the held amount has it; nil for a group class, or
+    # when the promo code's sentence has the price. The app's heading says it.
     def weekly_price_line(book)
-      return if !book.weekly? || book.class? || book.promo_line_if_weekly || (asked = book.asked).nil?
+      return if !book.weekly? || book.class? || book.promo_line_if_weekly
 
-      starts_at, ends_at = asked.runs.first
-      "#{Copy.money(Requests::Book.price_cents(asked.coach_sport, ((ends_at - starts_at) / 60).round))} a lesson."
+      book.weekly_lesson_cents&.then { "#{Copy.money(_1)} a lesson." }
     end
 
     # What the line says about cancelling. late: how many of the lessons asked for, the earliest ones, are already

@@ -2794,7 +2794,7 @@ Details of the two (Recommended: Claude's choice, 23 Dec 2026):
 - The part that stays says who the lesson is for ("Picked for Chloe"), because "Who is it for?" is further down and may not have been seen. On a very short screen, such as a phone turned sideways, it sits at the end of the form instead.
 - A custom time has the same part at the foot. (Recommended: Claude's choice, 23 Dec 2026, as are the next five.)
 - "Book now" turns off at the first press and says "Sending your booking", as "Your card" does.
-- With "Repeat every week" on, the times read "Every week from Wed 30 Dec, 5:00 to 6:00 pm" and hicoach.app's money line starts with "S$80 a lesson.", unless the promo code's sentence has the price or it is a group class.
+- With "Repeat every week" on, the times read "Every week from Wed 30 Dec, 5:00 to 6:00 pm" and hicoach.app's money line starts with "S$80 a lesson.", the distance charge for the place picked counted in, unless the promo code's sentence has the price or it is a group class.
 - A time the student has already asked for, still waiting for the coach, can't be picked and isn't suggested. On hicoach.app it says "You asked for this". The app crosses it out. Tapping it says "You've already asked for that time. It is on Home, under "Waiting for your coach"."
 - Signed out, tapping a time opens the sign-in. Signing in comes back to the same day and length with that time picked.
 - A refusal about one field (the new child's name or birth year, the place, the promo code) opens hicoach.app's page at that field with the reason under it. With a custom time, only a refusal about the time goes back to "Custom time". "Custom time", "Change the time" and the way back from "Your card" keep who the lesson is for and the rest of the form.

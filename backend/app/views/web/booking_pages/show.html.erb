@@ -253,7 +253,8 @@
           </div>
           <%= render "money", line: @page.money_line %>
           <% if @page.card_line %><p class="web-hint"><%= @page.card_line %></p><% end %>
-          <button type="submit" class="web-button"><%= @page.button %></button>
+          <%# autocomplete off: Firefox otherwise keeps the button turned off when the page is read again. %>
+          <button type="submit" class="web-button" autocomplete="off"><%= @page.button %></button>
         </div>
       <% end %>
       <%= render "details_script" %>

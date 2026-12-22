@@ -228,6 +228,16 @@ module Requests
       0
     end
 
+    # What the card pays for each lesson of a weekly request that no credit or promo code covers, the distance charge
+    # shown counted in, as every charge has it. nil while the request would be refused.
+    def weekly_lesson_cents
+      lesson = planned.first
+      lesson.assign_attributes(reserved_credit_minutes: 0, promo_code: nil)
+      Lessons::Payment.new(lesson, now: @now).card_cents
+    rescue Refused
+      nil
+    end
+
     def weekly? = @repeat
     def class? = !@class_size.nil?
 

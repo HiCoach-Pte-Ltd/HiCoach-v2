@@ -70,6 +70,8 @@ class WebBookingDetailsTest < ActionDispatch::IntegrationTest
       assert_equal held(16_000), line(times: [ SUNDAY, WEDNESDAY, NEXT_WEDNESDAY ]), "only the lessons held now, added up"
       assert_equal "S$80 a lesson. #{FREE}", line(times: [ SUNDAY ], repeat: "1"), "a weekly request is held once Daniel accepts"
       assert_equal held(9500), line(times: [ SUNDAY ], place_ticket: "picked", place_charge_cents: "1500"), "with the distance charge shown"
+      assert_equal "S$95 a lesson. #{FREE}", line(times: [ SUNDAY ], repeat: "1", place_ticket: "picked", place_charge_cents: "1500"),
+                   "each weekly lesson costs the distance charge too"
 
       at_sample_time { post "#{PAGE}/book", params: { times: [ SUNDAY, WEDNESDAY, NEXT_WEDNESDAY ] } }
       assert_equal 16_000, CardPayment.where(payer: lisa).sum(:amount_cents)
