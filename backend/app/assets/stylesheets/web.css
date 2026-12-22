@@ -691,6 +691,8 @@ button.web-head-back { background: none; border: 0; }
 
 /* The lesson's buttons as the app's action bar: an icon over a caption, the destructive one last in Danger. */
 .web-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+/* A past lesson can have nothing to press: no empty row, and no empty group for a screen reader. */
+.web-actions:not(:has(> *)) { display: none; }
 .web-action {
   display: flex; flex-direction: column-reverse; align-items: center; justify-content: center; gap: var(--space-1);
   min-width: 0; min-height: 64px; padding: 10px var(--space-1); background: var(--paper); border: 1px solid var(--line);

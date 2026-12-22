@@ -221,9 +221,10 @@
     </div>
   <% end %>
 
-  <% unless current_user && current_user.id == @link.coach_profile.user_id %>
+  <% chat_path = Chat::StudentChat.path(@link.coach_profile, current_user) unless current_user && current_user.id == @link.coach_profile.user_id %>
+  <% if chat_path %>
     <div class="web-actions" role="group" aria-label="Ask about this package">
-      <a class="web-action" href="/chat/<%= @link.coach_profile.slug %>">Message <%= @page.coach_first_name %><%= icon(:messages) %></a>
+      <a class="web-action" href="<%= chat_path %>">Message <%= @page.coach_first_name %><%= icon(:messages) %></a>
     </div>
   <% end %>
 </div>

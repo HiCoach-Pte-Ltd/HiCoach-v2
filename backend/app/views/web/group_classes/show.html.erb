@@ -174,11 +174,11 @@
   <%# Message and, with a place, cancelling it, as the app's action tiles (the coach's own page has neither
       Message nor a place). Each Cancel opens a pop-up that asks first (HTML popover, no script). %>
   <% leavers = state == :joined ? @page.my_learners : [] %>
-  <% coach_viewing = current_user && current_user.id == @page.coach.user_id %>
-  <% if !coach_viewing || leavers.any? %>
+  <% chat_path = @page.chat_path unless current_user && current_user.id == @page.coach.user_id %>
+  <% if chat_path || leavers.any? %>
     <div class="web-actions" role="group" aria-label="About this class">
-      <% unless coach_viewing %>
-        <a class="web-action" href="<%= @page.chat_path %>"><%= @page.message_label %><%= icon(:messages) %></a>
+      <% if chat_path %>
+        <a class="web-action" href="<%= chat_path %>"><%= @page.message_label %><%= icon(:messages) %></a>
       <% end %>
       <% leavers.each do |learner| %>
         <button type="button" class="web-action web-action-danger" popovertarget="leave-<%= learner.id %>"><%= learner.button %><%= icon(:close) %></button>

@@ -496,6 +496,13 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
     assert_equal 1, Notification.where(kind: "link_declined").count
   end
 
+  test "a coach whose account is switched off has no Message here: their chat is not found" do
+    users(:daniel).update_columns(switched_off_at: Time.current)
+    at_sample_time { get path }
+    assert_response :ok
+    assert_select "a[href^='/chat/']", count: 0
+  end
+
   # The look of the app's link screen (piece 6a): the Ink band, the facts, the answer box.
   test "while it waits, the band shows the time with Daniel and the lesson, and signed out there is no way back" do
     at_sample_time { get path }
