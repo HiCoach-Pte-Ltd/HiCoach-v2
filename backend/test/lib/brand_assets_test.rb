@@ -32,4 +32,12 @@ class BrandAssetsTest < ActiveSupport::TestCase
     assert_operator rules.size, :>, 300
     assert_empty rules.grep(/[{;\s]color:\s*var\(--grey-2\)/).grep_v(/placeholder|disabled/)
   end
+
+  # Brand: "focus ring (2px Emerald 700)". A coach's card draws the ring round the whole card, not its link; a
+  # pop-up is no control, it takes the focus only so its name is read.
+  test "no control on the student pages goes without the focus ring" do
+    rules = Rails.root.join("app/assets/stylesheets/web.css").read.scan(/([^{}]*)\{([^{}]*)\}/)
+    without = rules.select { |_, body| body.match?(/outline:\s*(none|0)\b/) }.map { |selector, _| selector.lines.last.strip }
+    assert_equal [ ".web-popover:focus-visible", ".web-explore-link:focus-visible" ], without
+  end
 end

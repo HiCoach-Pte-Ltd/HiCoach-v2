@@ -338,6 +338,8 @@ module Coach
     # cancellation it counts as, which decides the charge. "Lisa asked to cancel: Feeling unwell.
     # Counts as Lisa's late cancellation."; "Your reason: Sick. Lisa isn't charged." For one the student
     # cancelled, what they gave: "Lisa's reason: Fever". Nil otherwise.
+    # For a holiday, whose and when: "For Lisa's holiday, Wed 23 – Tue 29 Dec. Counts as Lisa's late
+    # cancellation."; "For your holiday, Sat 26 – Thu 31 Dec. Lisa isn't charged."
     # One HiCoach cancelled because an account was switched off (SwitchedOff): "HiCoach cancelled this
     # lesson. Nothing is charged.", never whose account.
     def reason_line(cancellation)
@@ -346,14 +348,27 @@ module Coach
 
       why = [ Copy.cancel_detail(cancellation.reason, cancellation.detail), cancellation.note&.delete_suffix(".") ].compact.join(". ")
       by = cancelled_by(cancellation)
+      return Copy.sentences("#{holiday_words(cancellation)}. #{charge_words(cancellation)}") if %w[student_holiday coach_holiday].include?(cancellation.reason)
       return ("#{Copy.first_name(cancellation.cancelled_by.name)}'s reason: #{why}" if why.present?) if by == "student"
       return unless by == "coach" && %w[student coach].include?(cancellation.reason)
 
       said = if cancellation.reason == "coach" then ("Your reason: #{why}. " if why.present?)
       else why.present? ? "#{payer} asked to cancel: #{why}. " : "#{payer} asked to cancel. "
       end
-      outcome = cancellation.charged? ? "Counts as #{payer}'s late cancellation." : "#{payer} isn't charged."
-      Copy.sentences("#{said}#{outcome}")
+      Copy.sentences("#{said}#{charge_words(cancellation)}")
+    end
+
+    def charge_words(cancellation)
+      payer = @payment.payer_first_name
+      cancellation.charged? ? "Counts as #{payer}'s late cancellation." : "#{payer} isn't charged."
+    end
+
+    # A holiday removed since leaves no dates to say.
+    def holiday_words(cancellation)
+      yours = cancellation.reason == "coach_holiday"
+      holiday = yours ? cancellation.coach_holiday : cancellation.student_holiday
+      dates = ", #{HolidayLines.range(holiday.starts_on, holiday.ends_on)}" if holiday
+      "For #{yours ? 'your' : "#{Copy.first_name(@lesson.learner.name)}'s"} holiday#{dates}"
     end
 
     def waived_line(waivable)

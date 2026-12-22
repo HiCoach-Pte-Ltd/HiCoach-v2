@@ -136,6 +136,7 @@ module LessonLinks
           pair.joined_on = @now.in_time_zone.to_date
         end
         tell_coach(lesson)
+        Chat::Live.card(@link)
         Result.new(status: :confirmed, skipped_dates: skipped, ending: ending)
       end
     end

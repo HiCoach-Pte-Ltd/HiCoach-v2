@@ -23,12 +23,14 @@ module Coach
     private
 
     # {label, line, more_line}: "Month to date", "S$1,084.60", "S$1,312.40 more expected". more_line is
-    # nil for a period that is over and when nothing is booked.
+    # nil for a period that is over and when nothing is booked. A period that began before the coach was moved
+    # from the old app also says that what they earned there isn't in it.
     def headline
       more = @period.now? ? ExpectedEarnings.new(@coach, now: @now).cents(month_range(@now.to_date)) : 0
       { label: @period.month? && @period.now? ? "Month to date" : "Earned #{@period.words}",
         line: Copy.signed_money(earned(@period.range)),
-        more_line: ("#{Copy.money(more)} more expected#{' this month' unless @period.month?}" if more.positive?) }
+        more_line: [ ("#{Copy.money(more)} more expected#{' this month' unless @period.month?}" if more.positive?),
+                     ("What you earned in the old app isn't counted here." if moved_on && @period.from < moved_on) ].compact.join(". ").presence }
     end
 
     # The figures under it, [{value "64%", label "of open hours taken"}]. The first is left out for a
@@ -43,9 +45,10 @@ module Coach
     end
 
     # The average month: {columns: ["Last 3", "Last 12"], rows: [{label, values}]}, whatever period is
-    # shown, over the last 3 and 12 months that are over; nil before one is.
+    # shown, over the last 3 and 12 months that are over; nil before one is. Months that began before the
+    # coach was moved from the old app are left out: v2 has their lessons and not what those earned.
     def average
-      months = @period.full_months
+      months = @period.full_months.reject { moved_on && _1 < moved_on }
       return if months.empty?
 
       spans = [ months.last(3), months.last(12) ].uniq
@@ -95,6 +98,7 @@ module Coach
         reason: LostLessons::REASONS.fetch(lost.reason), line: Copy.money(lost.cents) }
     end
 
+    def moved_on = defined?(@moved_on) ? @moved_on : @moved_on = @coach.moved_on
     def earned(range) = @coach.coach_earnings.where(earned_at: range).sum(:amount_cents)
     def month_range(date) = date.beginning_of_month.in_time_zone...(date.beginning_of_month >> 1).in_time_zone
   end

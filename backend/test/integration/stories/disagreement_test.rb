@@ -381,6 +381,10 @@ class DisagreementStoryTest < ActionDispatch::IntegrationTest
         end
         assert_includes decided, "Decided: the lesson is charged within a few minutes. Both sides are told."
         assert_equal "confirmed", lesson.reload.status
+        travel_to(t("2026-12-17 13:00")) do
+          get "/api/v1/coach/lessons/#{lesson.id}", headers: daniel_headers
+          assert_includes response.parsed_body.dig("disagreement", "line"), "so it is charged in full. You're paid once Lisa's payment goes through."
+        end
 
         # 5. The jobs run as production schedules them; Lisa's card is charged once, nothing goes back.
         travel_to(t("2026-12-17 13:01")) { CardChargesJob.perform_now }
@@ -395,8 +399,9 @@ class DisagreementStoryTest < ActionDispatch::IntegrationTest
           assert_includes sentences, line
           assert_includes dd_texts, "#{Copy.money(charge_cents)} charged to your card"
           get "/api/v1/coach/lessons/#{lesson.id}", headers: daniel_headers
+          # He was told before the charge. Now that it went through, the lesson doesn't say he waits for it.
+          assert_equal line, response.parsed_body.dig("disagreement", "line")
           daniel_line = "#{line} You're paid once Lisa's payment goes through."
-          assert_equal daniel_line, response.parsed_body.dig("disagreement", "line")
           told = [ "Disagreement decided", "Chloe's lesson on Wed 16 Dec, 9:00 am: #{line}" ]
           daniel_told = [ "Disagreement decided", "The lesson with Chloe on Wed 16 Dec, 9:00 am: #{daniel_line}" ]
           assert_equal [ told + [ "/my/lessons/#{lesson.id}/disagreement" ] ], pushed(push, lisa)

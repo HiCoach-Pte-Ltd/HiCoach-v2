@@ -102,7 +102,15 @@ module Student
     # The coach's classes anyone can join, the first few open on the page and the rest behind a line.
     CLASSES_SHOWN = 3
 
+    CLASSES_HEADING = "Group classes".freeze
+
     def classes = @classes ||= GroupClasses::Listed.call(@coach, @user, now: @now)
+
+    # "Show 2 more classes", or nil when they all show.
+    def more_classes_label(shown = CLASSES_SHOWN)
+      more = classes.size - shown
+      "Show #{ActionController::Base.helpers.pluralize(more, 'more class', plural: 'more classes')}" if more.positive?
+    end
 
     def own_line = "This is your booking page. Students pick a time here; you answer in the coach app."
     def closed_line = "#{coach_first_name} isn't taking bookings here yet. Message #{coach_first_name} to set up a lesson."

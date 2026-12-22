@@ -777,7 +777,7 @@ module GroupClasses
 
       [ [ "When", "Every #{@series.weekday_name}, #{Copy.time(@group_class.starts_at)}" ],
         [ @one_week ? "This class" : "Next class", Copy.day(@group_class.starts_at) ],
-        ([ "Until", "#{Copy.day(@series.ends_on)} #{@series.ends_on.year}" ] if @series.ends_on) ].compact
+        ([ "Until", @series.until_words ] if @series.ends_on) ].compact
     end
 
     # "You're in Beginners' clinic on Wed 16 Dec, 8:00 am.", "You and Chloe are in ..."; for a weekly class,
