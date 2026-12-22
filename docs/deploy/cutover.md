@@ -114,6 +114,22 @@ the person's list at Apple.
    (`bin/rails reviewers:reset`; `docs/deploy/joshua-steps.md`, O, item 3), after the check above so its
    counts stay v1's. **No-go:** v2 is not released, v1's database is made writable again and its
    API and jobs are turned back on, and v2 is emptied (step 5) before the next try.
+10. **After a go: coach.hicoach.app sends students and parents to hicoach.app.** First open
+    `https://hicoach.app/home` in a browser and see v2's sign-in page: until v2 answers there, a student
+    would be sent to a page that doesn't exist. Then publish the coach app for the browser, built with
+    both of these:
+
+    ```bash
+    flutter build web --release --dart-define=API_BASE_URL=<the live API's address> --dart-define=STUDENTS_ON_WEBSITE=true
+    ```
+
+    - Where it goes: the `flutter build web` line of the workflow that publishes the live
+      coach.hicoach.app. That workflow isn't written yet. The one that publishes it today is
+      `.github/workflows/staging.yml` (the step "Build the coach app for the browser"), which is the test
+      site: leave `STUDENTS_ON_WEBSITE` out of it, so testers keep the student side in the browser.
+    - Not in `codemagic.yaml`: the phone apps ignore it.
+    - To check: sign in as a student at coach.hicoach.app and land on hicoach.app/home. Sign in as someone
+      who is both a coach and a student and stay. To undo it, publish again without the value.
 
 Files (photos and videos) and saved cards are pieces 10 and 11 of the import plan. Neither is built:
 files need read access to v1's storage, and cards need the list Airwallex returns.

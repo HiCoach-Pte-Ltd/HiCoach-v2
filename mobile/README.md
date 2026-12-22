@@ -29,6 +29,7 @@ and stops the build if `API_BASE_URL` is empty.
 | Name | Used for | If missing |
 |---|---|---|
 | `API_BASE_URL` | The backend address, e.g. `https://api.hicoach.app` | The app cannot reach the API |
+| `STUDENTS_ON_WEBSITE` | Browser build only, for the live coach.hicoach.app: `true` sends someone who is only a student or parent to hicoach.app/home (`docs/deploy/cutover.md`, step 10). The phone apps ignore it, and Codemagic doesn't need it | Off: the browser build shows the student side, as the test site does |
 | `GOOGLE_CLIENT_ID` | Google sign-in, all platforms. The **web** OAuth client id from Google Cloud (the "server" client). The same id must be in the backend's `GOOGLE_CLIENT_IDS` | The Google button says "Google sign-in isn't set up in this build yet." |
 | `APPLE_SERVICE_ID` | Apple sign-in. The Services ID from Apple Developer (used by Android's web sign-in; iOS needs it set too). The backend's `APPLE_CLIENT_IDS` must list both audiences Apple signs for: the bundle id `com.app.hiCoach` (iOS) and this Services ID (Android) | iOS: the Apple button says "Apple sign-in isn't set up in this build yet." Android: no Apple button |
 | `APPLE_REDIRECT_URI` | Android only. The backend callback registered as the Services ID's return URL: `https://<api host>/api/v1/sessions/apple/callback` | Android: no Apple button |
