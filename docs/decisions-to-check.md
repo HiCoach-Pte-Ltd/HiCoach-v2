@@ -263,7 +263,10 @@ Nothing is waiting here now.
 ## Money questions with nothing built
 
 - **M42. Money Airwallex's card screen took that HiCoach only meant to hold.** Recommended: send it back at
-  once and hold the card again.
+  once and hold the card again. One more case, found 22 Dec 2026: a lesson is unpaid, and the screen takes the
+  money on a card from abroad, which HiCoach doesn't accept. Airwallex won't cancel a payment it has taken, so
+  neither the student paying again nor staff marking the lesson paid works, and only the server's log says so.
+  Nothing is charged twice. Recommended: send that money back too, and let the student pay with another card.
 
 ## Privacy and legal: yours alone, nothing decided for you
 
