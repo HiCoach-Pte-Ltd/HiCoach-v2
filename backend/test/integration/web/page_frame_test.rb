@@ -1,7 +1,7 @@
 require "test_helper"
 
 # What every student page carries around its content (design audit 001, 9 Dec 2026): the links to the
-# website's terms, privacy policy and support, and a Google sign-in button that fits its card on a phone.
+# website's terms, privacy policy and support, and the sign-in box.
 class WebPageFrameTest < ActionDispatch::IntegrationTest
   def with_google
     before = ENV["GOOGLE_WEB_CLIENT_ID"]
@@ -29,16 +29,27 @@ class WebPageFrameTest < ActionDispatch::IntegrationTest
     ENV["WEB_BASE_URL"] = before
   end
 
-  test "the Google button's width is set to the room in the card before Google's script reads it" do
+  test "Google's own button lies over ours: screen readers get Google's, and it goes if Google's script can't load" do
     with_google { get "/home" }
     assert_response :ok
-    body = response.body
-    assert_includes body, %(id="google-sign-in")
-    fit = body.index(%(holder.setAttribute("data-width", Math.max(200, Math.min(320, room)))))
-    google = body.index(%(<script src="https://accounts.google.com/gsi/client" async></script>))
-    assert fit, "the script that fits the button is on the page"
-    assert google, "Google's script is on the page"
-    assert_operator fit, :<, google
+    assert_select "#google-sign-in" do
+      assert_select ".web-google-face[aria-hidden=true]", "Continue with Google"
+      assert_select ".g_id_signin[data-text=continue_with][data-size=large]", 1
+    end
+    assert_select "script[src='https://accounts.google.com/gsi/client'][onerror*=google-sign-in]", 1
+  end
+
+  test "\"or\" stands between the buttons and the email row, and is gone when email is the only way in" do
+    with_google { get "/home" }
+    assert_select ".web-sign-in > .web-or + details.web-email:not([open])", 1
+
+    before = ENV.values_at("GOOGLE_WEB_CLIENT_ID", "APPLE_WEB_CLIENT_ID")
+    ENV["GOOGLE_WEB_CLIENT_ID"] = ENV["APPLE_WEB_CLIENT_ID"] = nil
+    get "/home"
+    assert_select ".web-or", 0
+    assert_select ".web-sign-in > details.web-email[open]", 1
+  ensure
+    ENV["GOOGLE_WEB_CLIENT_ID"], ENV["APPLE_WEB_CLIENT_ID"] = before if before
   end
 
   test "without a Google client id there is no Google button and no script of Google's" do
