@@ -256,6 +256,7 @@ module Copy
     "package_renew_closed" => "This package can't renew automatically any more.",
     "package_card_declined" => "Your card was declined, so nothing was bought. Change your card and try again.",
     "package_needs_approval" => "Your bank wants to approve this payment with you.",
+    "link_price_changed" => "What your card pays for this lesson changed. Check it and try again.",
     "package_price_changed" => "The price changed. Check the new price and try again."
   }.freeze
 

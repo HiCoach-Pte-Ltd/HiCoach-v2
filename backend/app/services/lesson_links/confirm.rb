@@ -19,6 +19,9 @@ module LessonLinks
   #   for a series link a weekly class at its time with no room before it), the
   #   link closes as taken instead, and the coach is told (link_taken), as when they accept another
   #   booking for it.
+  # - The page and the app send back what they said the card pays (shown_cents). When that has changed since, because
+  #   the student's credit was used or ran out, or another place was picked, nothing is held or confirmed
+  #   (link_price_changed) and the page shows it as it is now.
   # - The student joins the coach's students; the coach is told (link_confirmed).
   class Confirm
     NAME_MAX = 80
@@ -28,7 +31,9 @@ module LessonLinks
 
     # birth_year: for a link marked for a child, the child's (Children.year); a new child needs it.
     # location_detail: the optional "Court or meeting point" line for a place the student chooses.
-    def initialize(link, user, now:, learner_name: nil, birth_year: nil, location_name: nil, location_detail: nil)
+    # shown_cents: Page#shown_cents as the page was drawn; nil from an app build that doesn't send it, and then nothing
+    # is compared.
+    def initialize(link, user, now:, learner_name: nil, birth_year: nil, location_name: nil, location_detail: nil, shown_cents: nil)
       @link = link
       @user = user
       @now = now
@@ -36,12 +41,13 @@ module LessonLinks
       @birth_year = Children.year(birth_year, now)
       @location_name = location_name.to_s.strip.presence
       @location_detail = location_detail.to_s.squish.presence
+      @shown = shown_cents.to_s.strip.presence
       @coach = link.coach_profile
     end
 
     # Result status :confirmed or :taken. Raises Requests::Refused (link_closed, link_other_account,
     # payment_owed, card_needed, card_declined, card_needs_approval, card_hold_unavailable, link_name,
-    # link_place_needed, place_pick, text_too_long).
+    # link_place_needed, place_pick, text_too_long, link_price_changed).
     def call
       # Asked once, before the coach's lock: finding out can mean asking Google.
       @place_search = @link.place_chosen_by == "student" && Places.working?
@@ -98,6 +104,7 @@ module LessonLinks
       refuse("payment_owed") if Payments.on? && UnpaidCharge.owing_by?(@user)
       refuse("card_needed") if Page.card_needed?(lesson, @now, @user) && @user.usable_card(@now.in_time_zone("Asia/Singapore").to_date).nil?
       read_inputs(lesson)
+      refuse("link_price_changed") if @shown && @shown != Lessons::Payment.new(lesson, now: @now, confirming: @user).card_cents.to_s
     end
 
     def confirm

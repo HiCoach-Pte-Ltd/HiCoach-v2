@@ -573,6 +573,9 @@ class LinkAccept {
         ),
         null => null,
       },
+      shownCents = j.containsKey('shown_cents')
+          ? jsonInt(j, 'shown_cents')
+          : null,
       name = switch (jsonOptMap(j, 'name')) {
         final n? => (
           label: jsonString(n, 'label'),
@@ -603,6 +606,10 @@ class LinkAccept {
   /// "Lessons are paid by card. …", with "Add a card" and hicoach.app's card
   /// page; an account that can't book has no button.
   final ({String line, String? button, String? webUrl})? blocked;
+
+  /// What the page said the card pays, sent back with Accept: when it has
+  /// changed since, the API holds nothing. Null from a server without it.
+  final int? shownCents;
 
   /// A new student's own name, or a new child's, with the name to offer.
   final ({String label, String hint, String? value, int max})? name;

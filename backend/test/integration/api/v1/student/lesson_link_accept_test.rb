@@ -128,6 +128,50 @@ class StudentLessonLinkAcceptTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "credit gone since the screen was read: nothing is held or booked until Lisa sees what her card pays now" do
+    credit = give_credit(users(:lisa), 60)
+    give_card(users(:lisa))
+    with_payments do |fake|
+      assert_equal 0, accept_screen.dig("accept", "shown_cents")
+      credit.update!(expires_on: Date.new(2026, 12, 11))
+      post path("accept"), params: { shown_cents: 0 }, headers: auth(:lisa)
+      assert_equal [ 409, "link_price_changed", "What your card pays for this lesson changed. Check it and try again." ],
+                   [ response.status, *error.values_at("code", "message") ]
+      assert_empty fake.held
+      assert_empty lesson.card_payments
+      assert_equal "waiting_for_student", lesson.status
+
+      assert_equal 8000, accept_screen.dig("accept", "shown_cents")
+      post path("accept"), params: { shown_cents: 8000 }, headers: auth(:lisa)
+      assert_response :ok
+      assert_equal [ 8000 ], fake.held.map(&:last)
+    end
+  end
+
+  test "another place picked in a second window: the old price holds nothing" do
+    give_card(users(:lisa))
+    with_payments do |fake|
+      shown = accept_screen.dig("accept", "shown_cents")
+      lesson.update!(surcharge_cents: 3000)
+      post path("accept"), params: { shown_cents: shown }, headers: auth(:lisa)
+      assert_equal "link_price_changed", error["code"]
+      assert_empty fake.held
+      assert_equal 11_000, accept_screen.dig("accept", "shown_cents")
+    end
+  end
+
+  test "a figure that isn't the price is refused, and an app that sends none accepts as before" do
+    give_card(users(:lisa))
+    with_payments do
+      [ "S$80", "80", { a: 1 } ].each do |odd|
+        post path("accept"), params: { shown_cents: odd }, headers: auth(:lisa)
+        assert_equal "link_price_changed", error["code"]
+      end
+      post path("accept"), headers: auth(:lisa)
+      assert_response :ok
+    end
+  end
+
   test "with no card, accepting is refused with the hicoach.app card page, and the screen says so" do
     with_payments do
       blocked = accept_screen.dig("accept", "blocked")
