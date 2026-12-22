@@ -231,6 +231,23 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
     ENV.delete("AIRWALLEX_APPLE_PAY")
   end
 
+  test "with Google Pay on, approving a package's payment offers it too, and still only holds the price" do
+    give_card(lisa)
+    ENV["AIRWALLEX_GOOGLE_PAY"] = "1"
+    with_payments do |fake|
+      fake.needs_action = true
+      at_sample_time do
+        sign_in
+        post "#{path}/buy"
+        get path
+      end
+    end
+    assert_includes response.body, 'methods: ["googlepay", "card"]'
+    assert_includes response.body, '"totalPriceStatus":"FINAL","buttonType":"pay"}, autoCapture: false'
+  ensure
+    ENV.delete("AIRWALLEX_GOOGLE_PAY")
+  end
+
   test "a package bought before auto-renew existed starts off, and Lisa can turn it on from her home page" do
     with_payments do
       at_sample_time do
@@ -591,6 +608,13 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
     end
     assert_equal Copy.refusal("account_stopped"), flash[:buy_error]
     assert_empty purchases
+  end
+
+  test "a coach whose account is switched off has no Message here: their chat is not found" do
+    users(:daniel).update_columns(switched_off_at: Time.current)
+    at_sample_time { get path }
+    assert_response :ok
+    assert_select "a[href^='/chat/']", count: 0
   end
 
   # The look of the app's link screen (piece 6a), which a package link shares with a lesson link.

@@ -91,7 +91,7 @@ class Import::V1::WeeklyLessonsTest < ActiveSupport::TestCase
     import
 
     { stopped: "next_time_in_the_past", early: "crosses_8am_singapore", gap: "slots_not_back_to_back",
-      moved_day: "latest_booking_off_pattern" }.each do |name, reason|
+      moved_day: "latest_booking_off_pattern", no_slots: "slots_not_readable", empty_slot: "slots_not_readable" }.each do |name, reason|
       assert_equal reason, where(name).skip_reason, name
       assert_nil where(name).v2_id
     end
@@ -114,7 +114,7 @@ class Import::V1::WeeklyLessonsTest < ActiveSupport::TestCase
     assert_equal 4, RecurringSeries.where(id: V1Import.where(v2_table: "recurring_series").select(:v2_id)).count
     assert_equal({ "account_switched_off" => 2, "coach_has_no_rate" => 1, "coach_not_moved" => 1, "crosses_8am_singapore" => 1,
                    "deleted_in_v1" => 1, "latest_booking_off_pattern" => 1,
-                   "next_time_in_the_past" => 1, "not_running_in_v1" => 2, "slots_not_back_to_back" => 1, "student_not_moved" => 1 },
+                   "next_time_in_the_past" => 1, "not_running_in_v1" => 2, "slots_not_back_to_back" => 1, "slots_not_readable" => 2, "student_not_moved" => 1 },
                  weekly.skipped)
     assert_equal weekly.in_v1, weekly.written + weekly.skipped.values.sum
   end

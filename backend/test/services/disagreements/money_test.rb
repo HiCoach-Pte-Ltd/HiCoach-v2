@@ -55,6 +55,16 @@ module Disagreements
       end
     end
 
+    test "a lesson moved from the old app says why nothing can go back from here" do
+      book
+      lesson.update!(status: "completed", paid_in_old_app: true)
+      travel_to t("2026-12-15 12:00")
+      problem = -> { GiveBack.new(Lesson.find(lesson.id), now: Time.current).problem }
+      assert_equal "Sarah paid for this lesson in the old app, so nothing can go back from here. Give a card payment back in Stripe yourself.", problem.call
+      lesson.update!(paid_in_old_app: false)
+      assert_equal "This lesson wasn't paid for in the old app, so there is nothing to give back.", problem.call
+    end
+
     def disagree(side: "student", at: "2026-12-15 12:00")
       travel_to t(at)
       @disagreement = Write.new(lesson.reload, user: side == "coach" ? daniel.user : sarah, side: side, text: "It was half the time.", now: Time.current).call

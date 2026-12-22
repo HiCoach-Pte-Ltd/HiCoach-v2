@@ -3,20 +3,19 @@ module Web
   # an account that already has an email and password can sign in with them. The page sends the
   # Google or Apple token here and reloads; the email form posts and comes back.
   class SessionsController < BaseController
+    include PasswordTryLimits
+
     rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down }, only: %i[create google apple]
+    limit_password_tries only: :create
     # A sign-in that was waiting for an emailed code (SignInCodesController) ends when another starts.
     before_action -> { session.delete(:sign_in_confirmation) }, only: %i[create google apple]
 
     # POST /auth/password {email, password, return_to}
     def create
       user = Identity::PasswordLogin.call(email: params[:email], password: params[:password])
-      if user
-        sign_in(user, way: "password")
-      else
-        flash[:sign_in_error] = "Email or password is not right."
-        # The form shows the email again, so only the password is typed twice.
-        flash[:sign_in_email] = params[:email].first(254) if params[:email].is_a?(String)
-      end
+      return not_signed_in("Email or password is not right.") unless user
+
+      sign_in(user, way: "password")
       redirect_to return_path
     end
 
@@ -47,6 +46,16 @@ module Web
     private
 
     def return_path = return_path_or_home
+
+    # Back to the page the form was on, with why. The form shows the email again, so only the password
+    # is typed twice.
+    def not_signed_in(message)
+      flash[:sign_in_error] = message
+      flash[:sign_in_email] = params[:email].first(254) if params[:email].is_a?(String)
+      redirect_to return_path
+    end
+
+    def too_many_tries(message) = not_signed_in(message)
 
     # Signs in whoever the block finds and tells the page to reload, or says why not. A moved account
     # under another email is not signed in: the sign-in waits in the session cookie and the page goes

@@ -25,6 +25,7 @@ module Import
     #   next_time_in_the_past                v1 stopped booking it (fault 2)
     #   crosses_8am_singapore                its slots cross midnight UTC, which v1 can't rebook (fault 1)
     #   slots_not_back_to_back
+    #   slots_not_readable                   no slots, or one with no start or end, so its length can't be told
     #   latest_booking_off_pattern           a different Singapore weekday, or over 30 minutes from the usual start
     class WeeklyLessons
       WEEKLY = <<~SQL.freeze
@@ -69,7 +70,7 @@ module Import
         skipped = rows.to_h do |row|
           coach = coaches[profiles[row["coach_id"]]]
           learner = learners[row["student_id"]]
-          slots = JSON.parse(row["slots"].presence || "[]").map { [ minute(_1["start_time"]), minute(_1["end_time"]) ] }
+          slots = read_slots(row["slots"])
           booked = weeks.fetch(row["id"], [])
           reason = if row["deleted_at"] then "deleted_in_v1"
           elsif row["status"] != "processing" || row["interval"] != "weekly" then "not_running_in_v1"
@@ -105,10 +106,18 @@ module Import
 
       private
 
-      # "HH:MM" in UTC as minutes after midnight UTC.
+      # [ [ from, to ], ... ] in minutes after midnight UTC; nil when there are none or one can't be read.
+      def read_slots(text)
+        list = JSON.parse(text.presence || "null")
+        return unless list.is_a?(Array) && list.any? && list.all?(Hash)
+
+        slots = list.map { [ minute(_1["start_time"]), minute(_1["end_time"]) ] }
+        slots if slots.flatten.all?
+      end
+
+      # "HH:MM" in UTC as minutes after midnight UTC, or nil.
       def minute(text)
-        hour, min = text.to_s.split(":").map(&:to_i)
-        hour * 60 + min
+        text.to_s.match(/\A(\d{1,2}):(\d{2})/) { _1[1].to_i * 60 + _1[2].to_i }
       end
 
       # The reason a person must check it, or nil. v1's job looks from today 00:00 UTC on, never behind.
@@ -116,8 +125,10 @@ module Import
         return "next_time_in_the_past" if row["next_at"].nil? || row["next_at"].to_i < @now.utc.beginning_of_day.to_i
 
         weekday, hour, min = row["usual"].split.map(&:to_i)
-        taken = booked.reject { _1["deleted_at"] || NOT_TAKEN.include?(_1["status"]) }
-        if slots.empty? || slots.any? { |from, to| to <= from } || slots.any? { _1.first < slots.first.first } then "crosses_8am_singapore"
+        # A booking with no start says nothing about the pattern.
+        taken = booked.reject { _1["deleted_at"] || _1["starts"].nil? || NOT_TAKEN.include?(_1["status"]) }
+        if slots.nil? then "slots_not_readable"
+        elsif slots.any? { |from, to| to <= from } || slots.any? { _1.first < slots.first.first } then "crosses_8am_singapore"
         elsif slots.each_cons(2).any? { |(_, to), (from, _)| from != to } then "slots_not_back_to_back"
         elsif (latest = taken.last) && off_pattern?(latest["starts"], weekday, hour * 60 + min) then "latest_booking_off_pattern"
         end

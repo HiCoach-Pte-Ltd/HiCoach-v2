@@ -273,6 +273,20 @@ class StudentChatsApiTest < ActionDispatch::IntegrationTest
     assert_equal 1, chat_of(lisa).messages.count
   end
 
+  test "a lesson's page offers Message only while the chat with its coach can be opened" do
+    message = lambda do
+      get "/api/v1/student/lessons/#{lessons(:chloe_dec_19).id}", headers: auth(:lisa)
+      body["buttons"].fetch("message")
+    end
+    assert_equal "Message", message.call
+    users(:daniel).update_columns(closed_at: Time.current)
+    assert_nil message.call, "closed, and they have no chat to read"
+    chat_with([ "coach", "Hi Lisa.", "2026-12-11 18:00" ])
+    assert_equal "Message", message.call
+    users(:daniel).update_columns(switched_off_at: Time.current)
+    assert_nil message.call
+  end
+
   test "a switched-off person's token opens nothing" do
     chat_with([ "coach", "Hi Lisa.", "2026-12-11 18:00" ])
     headers = auth(:lisa)

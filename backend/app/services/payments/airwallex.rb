@@ -11,6 +11,8 @@ module Payments
     # other refusal is a fault to try again or fix, never a reason to cancel a lesson.
     DECLINES = %w[issuer_declined provider_declined risk_declined authentication_declined 3ds_not_supported
                   no_3ds_liability_shift card_brand_not_supported].freeze
+    # Airwallex's types of payment method that stand for a card, and what HiCoach calls them (PaymentCard).
+    WALLETS = { "applepay" => "apple_pay", "googlepay" => "google_pay" }.freeze
 
     # The version of Airwallex's API the payout calls are written for (the x-api-version header).
     # Their addresses and field names differ between versions: before 2024-09-27 a recipient was
@@ -55,7 +57,7 @@ module Payments
                   next_triggered_by: answer["next_triggered_by"], payment_method_id: answer.dig("payment_method", "id"),
                   brand: card["brand"], last4: card["last4"], expiry_month: card["expiry_month"].to_i,
                   expiry_year: card["expiry_year"].to_i, issuer_country: country(card),
-                  wallet: ("apple_pay" if answer.dig("payment_method", "type") == "applepay"))
+                  wallet: WALLETS[answer.dig("payment_method", "type")])
     end
 
     # Ends HiCoach's permission to charge a saved card. One that has ended already counts as ended (an
@@ -221,12 +223,13 @@ module Payments
       Refund.of(id: answer.fetch("id"), state: answer["status"], failure_reason: reason.to_s.first(200).presence)
     end
 
-    # The card behind a payment method: typed into the form, or the one Apple Pay stands for (Airwallex's
-    # official Node library, 2.1.0-beta.5: applepay.tokenized_card, with the same fields as card).
+    # The card behind a payment method: typed into the form, or the one Apple Pay or Google Pay stands for
+    # (Airwallex's official Node library, 2.1.0-beta.5: applepay.tokenized_card and googlepay.tokenized_card, with
+    # the same fields as card).
     def card_in(method)
       return {} unless method.is_a?(Hash)
 
-      method["card"] || method.dig("applepay", "tokenized_card") || {}
+      method["card"] || method.dig("applepay", "tokenized_card") || method.dig("googlepay", "tokenized_card") || {}
     end
 
     # Where a card was issued, as Airwallex's two-letter code; nil when it gives none.

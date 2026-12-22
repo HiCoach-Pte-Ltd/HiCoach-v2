@@ -99,6 +99,21 @@ class AdminStaffTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test "a button for someone already removed goes back to the page and says so" do
+    lee = StaffMember.create!(email: "lee@hicoach.app", added_by: @sam)
+    from_the_page = { "Referer" => admin_staff_index_url }
+    delete "/admin/staff/#{lee.id}", headers: from_the_page
+    delete "/admin/staff/#{lee.id}", headers: from_the_page
+    assert_redirected_to admin_staff_index_url
+    assert_equal "Nothing was done: this isn't there to change any more. Someone may have dealt with it already.", flash[:alert]
+
+    # Another site's page, or no page at all, gets no redirect.
+    delete "/admin/staff/#{lee.id}", headers: { "Referer" => "https://example.com/staff" }
+    assert_response :not_found
+    get "/admin/coaches/#{lee.id}", headers: from_the_page
+    assert_response :not_found
+  end
+
   test "nobody can remove themselves" do
     mine = StaffMember.active.find_by!(user: @sam)
     delete "/admin/staff/#{mine.id}"

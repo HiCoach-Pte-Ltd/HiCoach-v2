@@ -251,6 +251,8 @@ p.web-label { margin: 0; }
 
 /* Your card (hicoach.app/account/card): Airwallex's card form is drawn inside .web-card-form. */
 .web-card-form { margin: var(--space-4) 0; }
+/* The page's script brings the form, or why it failed, to the top of the screen (web/shared/_pay_form_script). */
+.web-card-form, .web-error { scroll-margin-top: var(--space-4); }
 .web-card-back { margin-top: var(--space-4); }
 .web-pay-card { margin-bottom: var(--space-2); }
 
@@ -485,6 +487,9 @@ p.web-said { margin: 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: a
 .web-home-columns { display: flex; flex-direction: column; gap: var(--space-6); }
 .web-home-columns > .web-section { margin-top: 0; }
 .web-stack:empty { display: none; }
+/* Two amber boxes on Home stand apart, and so does the first from what was just said above it. */
+.web-stack > .web-ask + .web-ask { margin-top: var(--space-4); }
+:is(.web-sent, .web-notice) + .web-home-columns { margin-top: var(--space-4); }
 @media (min-width: 720px) {
   .web-band { margin: var(--space-6) 0; padding: var(--space-6); border-radius: var(--radius-lg); }
 }
@@ -660,7 +665,7 @@ button.web-head-back { background: none; border: 0; }
 .web-chip-booked { background: var(--emerald-100); border-color: var(--emerald-200); color: var(--emerald-800); }
 .web-chip-ask { background: var(--amber-soft); border-color: var(--amber); color: var(--amber-deep); }
 .web-chip-cancelled { background: var(--paper); border-color: var(--danger); color: var(--danger); }
-.web-chip-done { background: var(--paper-2); border-color: var(--line); color: var(--grey); }
+.web-chip-done, .web-chip-stopped { background: var(--paper-2); border-color: var(--line); color: var(--grey); }
 
 .web-detail { display: flex; flex-direction: column; gap: var(--space-4); }
 .web-detail > * { margin: 0; }
@@ -692,6 +697,8 @@ button.web-head-back { background: none; border: 0; }
 
 /* The lesson's buttons as the app's action bar: an icon over a caption, the destructive one last in Danger. */
 .web-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+/* A past lesson can have nothing to press: no empty row, and no empty group for a screen reader. */
+.web-actions:not(:has(> *)) { display: none; }
 .web-action {
   display: flex; flex-direction: column-reverse; align-items: center; justify-content: center; gap: var(--space-1);
   min-width: 0; min-height: 64px; padding: 10px var(--space-1); background: var(--paper); border: 1px solid var(--line);
@@ -1271,6 +1278,12 @@ button.web-action { cursor: pointer; }
 .web-card-page .web-card-form, .web-box .web-card-form { margin: 0; }
 /* Once Airwallex's form is drawn the page's script hides the button that opened it. */
 .web-detail .web-button[hidden] { display: none; }
+/* PayNow in the package's buy box (web/package_links/_paynow): a line under it sets it apart from paying by
+   card. Once its code is open the rest of the box is put away. */
+.web-paynow { display: flex; flex-direction: column; gap: var(--space-3); padding-bottom: var(--space-4); border-bottom: 1px solid var(--line); }
+.web-paynow[hidden], .web-paynow > [hidden], .web-paynow-open > :not(.web-paynow) { display: none; }
+.web-paynow-open > .web-paynow { padding-bottom: 0; border-bottom: 0; }
+.web-detail .web-paynow .web-keep { margin-top: 0; }
 /* The phone app at the foot of a booking page and a lesson link (web/shared/_app_offer): its Grey label just
    above its box, as a section's, with more room above it than between the page's parts, as it is apart from
    what the page is for. */
@@ -1339,7 +1352,9 @@ a.web-explore-banner:focus-visible { outline: 2px solid var(--emerald-700); outl
   padding: 2px var(--space-2); border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--paper-2);
   font: 500 12px/16px var(--font-body); color: var(--ink);
 }
-.web-explore-favourites + .web-section-label { margin-top: var(--space-3); }
+/* "Coaches", with "See group classes" at its right while there are any. */
+.web-explore-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--space-3); }
+.web-explore-favourites + .web-explore-heading { margin-top: var(--space-3); }
 .web-explore-results .web-explore-more { margin-top: var(--space-2); }
 
 /* The heart (web/shared/_heart): a 48px round button at the right of a card or of the coach on a booking page,

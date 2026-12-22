@@ -15,6 +15,9 @@
   <% if flash[:buy_error] && !(current_user && state == :open && (@page.stopped? || @page.owes?)) %>
     <p class="web-error" role="alert"><%= flash[:buy_error] %></p>
   <% end %>
+  <% if @page.sent_back_line %>
+    <div class="web-lines"><p><%= @page.sent_back_line %></p></div>
+  <% end %>
   <% if (deal = @page.deal) %>
     <%= render "deal", deal: deal %>
   <% end %>
@@ -150,8 +153,12 @@
       </script>
     <% elsif @page.card_missing? %>
       <div class="web-box">
-        <p class="web-money"><%= PackageLinks::Page::CARD_LINE %></p>
-        <a class="web-button" href="<%= @page.card_page %>"><%= PackageLinks::Page::ADD_CARD_BUTTON %></a>
+        <% if @page.paynow? %>
+          <p class="web-money"><%= @page.paynow_renewal_line %></p>
+          <%= render "paynow", page: @page %>
+        <% end %>
+        <p class="web-money"><%= @page.card_line %></p>
+        <a class="web-button<%= " web-button-secondary" if @page.paynow? %>" href="<%= @page.card_page %>"><%= PackageLinks::Page::ADD_CARD_BUTTON %></a>
       </div>
     <% else %>
       <%# "Renew automatically" as the app's switch, a tick box underneath, so it works without JavaScript. %>
@@ -168,7 +175,7 @@
           <%= hidden_field_tag :auto_renew, "0", id: nil %>
           <input type="checkbox" name="auto_renew" value="1"<%= " checked" if @auto_renew %> aria-describedby="auto-renew-hint">
         </label>
-        <p class="web-money" id="auto-renew-hint"><%= @page.auto_renew_hint %></p>
+        <p class="web-money" id="auto-renew-hint"><%= [ @page.auto_renew_hint, @page.paynow_renewal_line ].compact.join(" ") %></p>
         <% if @page.promo_row? %>
           <%# The booking page's "Promo code" row. "Apply" sends the form to /promo, which opens this page again with
               what the code takes off, or why it can't be used, so it is read before paying and without JavaScript.
@@ -194,11 +201,14 @@
             </div>
           </details>
         <% end %>
-        <p class="web-money"><%= [ @page.promo_line, @page.payment_line ].compact.join(" ") %></p>
+        <% if @page.paynow? %>
+          <%= render "paynow", page: @page %>
+        <% end %>
+        <p class="web-money"><%= [ @page.promo_line, @page.paynow_refusal, @page.by_card_line ].compact.join(" ") %></p>
         <% if @page.charges? %>
           <p class="web-hint web-pay-card"><%= @page.paying_with %> · <a href="<%= @page.card_page %>">Change</a></p>
         <% end %>
-        <button type="submit" class="web-button"><%= @page.buy_button %></button>
+        <button type="submit" class="web-button<%= " web-button-secondary" if @page.paynow? %>"><%= @page.by_card_button %></button>
       <% end %>
     <% end %>
   <% end %>
@@ -221,9 +231,10 @@
     </div>
   <% end %>
 
-  <% unless current_user && current_user.id == @link.coach_profile.user_id %>
+  <% chat_path = Chat::StudentChat.path(@link.coach_profile, current_user) unless current_user && current_user.id == @link.coach_profile.user_id %>
+  <% if chat_path %>
     <div class="web-actions" role="group" aria-label="Ask about this package">
-      <a class="web-action" href="/chat/<%= @link.coach_profile.slug %>">Message <%= @page.coach_first_name %><%= icon(:messages) %></a>
+      <a class="web-action" href="<%= chat_path %>">Message <%= @page.coach_first_name %><%= icon(:messages) %></a>
     </div>
   <% end %>
 </div>

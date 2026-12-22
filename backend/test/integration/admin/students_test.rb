@@ -85,6 +85,14 @@ class AdminStudentsPagesTest < ActionDispatch::IntegrationTest
     assert_not ChatOpening.exists?, "opening a student's page isn't logged"
   end
 
+  test "a card saved with Google Pay reads as it does on the student's own page" do
+    PaymentCard.create!(user: lisa, consent_id: "cst_gpay", brand: "visa", last4: "4242", expiry_month: 12, expiry_year: 2030,
+                        issuer_country: "SG", wallet: "google_pay")
+    sign_in_staff
+    get admin_student_path(lisa)
+    assert_select "td", text: "Google Pay (Visa ending 4242)"
+  end
+
   test "a coach has no student page" do
     sign_in_staff
     get admin_student_path(users(:daniel))

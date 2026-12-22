@@ -60,7 +60,7 @@ class StudentWeatherApiTest < ActionDispatch::IntegrationTest
 
     travel_to t("2026-12-12 09:30")
     assert_equal({ "label" => "Report weather", "api_path" => path }, lesson_screen["report_weather"])
-    assert_equal({ "move" => "Move lesson", "cancel" => "Cancel lesson", "take_back" => nil, "no_moves_line" => nil }, body["buttons"])
+    assert_equal({ "message" => "Message", "move" => "Move lesson", "cancel" => "Cancel lesson", "take_back" => nil, "no_moves_line" => nil }, body["buttons"])
 
     travel_to t("2026-12-12 11:55")
     assert_equal path, lesson_screen.dig("report_weather", "api_path")
@@ -153,6 +153,16 @@ class StudentWeatherApiTest < ActionDispatch::IntegrationTest
     travel_to t("2026-12-12 11:40")
     assert_includes lesson_screen["lines"], "Weather stopped play at 11:20 am: 30 min played. 30 min of credit comes back to book with Daniel again."
     assert_nil body["report_weather"]
+    # The lesson is still charged at its end, but nobody plays: it isn't "Booked", or Home's next lesson.
+    assert_equal [ "Stopped by weather", false ], body.values_at("status", "booked")
+    get "/api/v1/student/home", headers: auth(:lisa)
+    assert_not_equal lesson.id, body.dig("next_lesson", "id")
+    get "/api/v1/student/lessons", headers: auth(:lisa)
+    assert_equal "Stopped by weather.", body["lessons"].find { _1["id"] == lesson.id }["line"]
+
+    lesson.update!(status: "completed")
+    travel_to t("2026-12-12 13:00")
+    assert_equal "Stopped by weather", lesson_screen["status"]
   end
 
   test "Daniel saying no shows on Lisa's lesson" do
@@ -161,7 +171,8 @@ class StudentWeatherApiTest < ActionDispatch::IntegrationTest
     travel_to t("2026-12-12 11:30")
     post "/api/v1/coach/lessons/#{lesson.id}/weather_report/decline", headers: auth(:daniel), as: :json
     assert_response :ok
-    assert_includes lesson_screen["lines"], "Daniel said no to the weather report, so the lesson is charged in full."
+    assert_includes lesson_screen["lines"], "Daniel said no to the weather report, so the lesson is charged in full." \
+                                           " If you disagree, you can report it for 48 hours after the lesson."
     assert_nil body["report_weather"]
 
     # What HiCoach gives back on a disagreement is said by the decision, not beside "charged in full".

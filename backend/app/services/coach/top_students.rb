@@ -44,11 +44,13 @@ module Coach
       { rows: rows.sort_by { [ -_1[:percent], _1[:name] ] }.first(TOP), note: "Students with #{ENOUGH_LESSONS} booked lessons or more" }
     end
 
-    # The period's lessons that were agreed, whatever came of them.
+    # The period's lessons that were agreed, whatever came of them. Those over in the old app are left out,
+    # the ones that went ahead too, so that the share stays fair.
     def booked_lessons
       lessons = Lesson.where(coach_profile: @coach, status: %w[confirmed completed cancelled], starts_at: @range).includes(:cancellation).to_a
       never_booked = LostLessons.never_booked_ids(lessons.select { _1.status == "cancelled" })
-      lessons.reject { never_booked.include?(_1.id) || LostLessons::NEVER_BOOKED.include?(_1.cancellation&.reason) }
+      over_in_v1 = LostLessons.over_in_v1_ids(lessons)
+      lessons.reject { never_booked.include?(_1.id) || over_in_v1.include?(_1.id) || LostLessons::NEVER_BOOKED.include?(_1.cancellation&.reason) }
     end
 
     # rows: {name, line "38 days", days}, the quickest first: the days from buying a package to the
