@@ -944,6 +944,11 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S119. Cancelling the entire series of a weekly class from a later week's page** (#781). It gives up the nearer weeks
   too, as before. The pop-up now names the first week and what it costs. It could say "You aren't charged" and then
   charge for a week that was past free cancelling.
+- **S123. Hours that touch are one block** (#769). With 9 to 12 and 12 to 3, a lesson at 11:30 can now be booked. A coach
+  who saved such hours before saves them once more.
+- **S124. A student whose account is closed or switched off** (#784). Their card says why and keeps only "Message". They are
+  left out of New lesson, Send package, "Students to contact" and Home's count. If a child's other parent is still
+  here, the card is for that parent.
 - **S60. Where to write to HiCoach.** Five messages said "write to HiCoach" and gave no address: an account that is
   switched off, one that is closed, unused credit that stops a student or a coach closing their account, and a wallet
   below zero. They now say "write to hello@hicoach.app", the address you gave for the emails on 21 Dec. The messages that
