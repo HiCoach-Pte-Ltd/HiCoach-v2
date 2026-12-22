@@ -433,10 +433,7 @@ class _RequestCard extends StatelessWidget {
                 if (i == 0)
                   _Line(icon: Symbols.groups_rounded, text: line)
                 else
-                  Text(
-                    line,
-                    style: HiCoachText.caption.copyWith(color: c.grey),
-                  ),
+                  Text(line, style: HiCoachText.label.copyWith(color: c.grey)),
               if (place != null && !onLesson)
                 _Line(icon: Symbols.location_on_rounded, text: place),
               if (report != null) ...[
@@ -465,7 +462,7 @@ class _RequestCard extends StatelessWidget {
                 Text(
                   'Pick one of the times ${_firstName(lesson.learnerName)} '
                   'offered · $length',
-                  style: HiCoachText.caption.copyWith(color: c.grey),
+                  style: HiCoachText.label.copyWith(color: c.grey),
                 ),
                 for (final t in request.times!)
                   _TimeOption(
@@ -476,14 +473,14 @@ class _RequestCard extends StatelessWidget {
                   ),
                 Text(
                   'The ${SgFormat.time(start)} lesson stands unless you accept.',
-                  style: HiCoachText.caption.copyWith(color: c.grey),
+                  style: HiCoachText.label.copyWith(color: c.grey),
                 ),
               ] else if (reschedule == null && request.times != null) ...[
                 // A booking offering several times: the coach books one.
                 Text(
                   'Pick one of the times ${_firstName(lesson.learnerName)} '
                   'offered · $length',
-                  style: HiCoachText.caption.copyWith(color: c.grey),
+                  style: HiCoachText.label.copyWith(color: c.grey),
                 ),
                 for (final t in request.times!)
                   _TimeOption(
@@ -506,7 +503,7 @@ class _RequestCard extends StatelessWidget {
                 ),
                 Text(
                   'The ${SgFormat.time(start)} lesson stands unless you accept.',
-                  style: HiCoachText.caption.copyWith(color: c.grey),
+                  style: HiCoachText.label.copyWith(color: c.grey),
                 ),
               ],
               if (note != null && note.isNotEmpty)
@@ -517,7 +514,7 @@ class _RequestCard extends StatelessWidget {
               if (request.alsoRequestedBy.isNotEmpty && !inStack)
                 Text(
                   _sameTime,
-                  style: HiCoachText.caption.copyWith(color: c.grey),
+                  style: HiCoachText.label.copyWith(color: c.grey),
                 ),
               const SizedBox(height: HiCoachShape.space4),
               if (disagreement != null)

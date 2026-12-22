@@ -70,6 +70,18 @@ class FigureBar extends StatelessWidget {
   }
 }
 
+/// A chart's colour on a white card. One too pale to be seen there (under 3
+/// to 1) gets an Emerald 700 edge, 4.92 to 1.
+BoxDecoration chartFill(HiCoachColors c, Color color, {double radius = 3}) {
+  final contrast =
+      (c.paper.computeLuminance() + 0.05) / (color.computeLuminance() + 0.05);
+  return BoxDecoration(
+    color: color,
+    border: contrast < 3 ? Border.all(color: c.emerald700) : null,
+    borderRadius: BorderRadius.circular(radius),
+  );
+}
+
 /// A rounded bar, filled for [share] of its length.
 class ShareBar extends StatelessWidget {
   const ShareBar({super.key, required this.share, this.color});

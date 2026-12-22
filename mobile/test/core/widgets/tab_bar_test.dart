@@ -95,6 +95,18 @@ void main() {
     expect(find.byKey(const ValueKey('hc-tab-badge')), findsNWidgets(2));
   });
 
+  // Coach screens audit, finding 21: on the bar's top edge it read as a line
+  // under whatever scrolled behind the bar.
+  testWidgets('the current-tab bar is inside the tab bar, under its label', (
+    t,
+  ) async {
+    await t.pumpWidget(wrap(HcTabBar(currentIndex: 1, onSelected: (_) {})));
+    final mark = t.getRect(find.byKey(const ValueKey('hc-tab-indicator')));
+    final bar = t.getRect(find.byType(HcTabBar));
+    expect(mark.top, greaterThan(t.getRect(find.text('Schedule')).bottom));
+    expect(mark.bottom, lessThan(bar.bottom - 4));
+  });
+
   testWidgets('the current-tab bar, the icon and the label share one centre', (
     t,
   ) async {

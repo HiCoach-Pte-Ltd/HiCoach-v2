@@ -414,6 +414,7 @@ class _LeaveSheetState extends ConsumerState<_LeaveSheet> {
     final provider = groupClassProvider(widget.classKey);
     final messenger = ScaffoldMessenger.of(context);
     final router = GoRouter.of(context);
+    final container = ProviderScope.containerOf(context);
     try {
       final answer = await ref
           .read(provider.notifier)
@@ -421,7 +422,11 @@ class _LeaveSheetState extends ConsumerState<_LeaveSheet> {
       if (mounted) closeLessonSheet<_Refusal>(context);
       _answered(answer, messenger, router);
     } on Object catch (e) {
-      if (!mounted || (e is ApiError && e.status == 401)) return;
+      if (e is ApiError && e.status == 401) return;
+      if (saidOnceClosed(this, messenger, e)) {
+        return container.invalidate(provider);
+      }
+      if (!mounted) return;
       if (e is ApiError && e.status == 404) {
         return leaveGoneLesson(context, e.message, fromSheet: true);
       }
@@ -593,6 +598,7 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
     final provider = groupClassProvider(widget.classKey);
     final messenger = ScaffoldMessenger.of(context);
     final router = GoRouter.of(context);
+    final container = ProviderScope.containerOf(context);
     try {
       final answer = await ref
           .read(provider.notifier)
@@ -600,7 +606,11 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
       if (mounted) closeLessonSheet<_Refusal>(context);
       _answered(answer, messenger, router);
     } on Object catch (e) {
-      if (!mounted || (e is ApiError && e.status == 401)) return;
+      if (e is ApiError && e.status == 401) return;
+      if (saidOnceClosed(this, messenger, e)) {
+        return container.invalidate(provider);
+      }
+      if (!mounted) return;
       if (e is ApiError && e.status == 404) {
         return leaveGoneLesson(context, e.message, fromSheet: true);
       }

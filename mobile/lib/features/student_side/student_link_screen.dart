@@ -532,6 +532,7 @@ class _DeclineSheetState extends ConsumerState<_DeclineSheet> {
     final provider = lessonLinkProvider(widget.code);
     final messenger = ScaffoldMessenger.of(context);
     final router = GoRouter.of(context);
+    final container = ProviderScope.containerOf(context);
     try {
       final notice = await ref.read(provider.notifier).decline();
       if (mounted) closeLessonSheet<String>(context);
@@ -540,7 +541,11 @@ class _DeclineSheetState extends ConsumerState<_DeclineSheet> {
         ..showSnackBar(SnackBar(content: Text(notice)));
       router.canPop() ? router.pop() : router.go(Routes.studentLessons);
     } on Object catch (e) {
-      if (!mounted || (e is ApiError && e.status == 401)) return;
+      if (e is ApiError && e.status == 401) return;
+      if (saidOnceClosed(this, messenger, e)) {
+        return container.invalidate(provider);
+      }
+      if (!mounted) return;
       if (e is ApiError && e.status == 404) {
         return leaveGoneLesson(context, e.message, fromSheet: true);
       }

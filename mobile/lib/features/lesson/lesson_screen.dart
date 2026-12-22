@@ -190,15 +190,15 @@ String? _recipient(LessonDetails details) {
   return learner == 'New student' ? null : _firstName(learner);
 }
 
-/// "Sat 12 Dec, 11:00 am to 12:00 pm".
+/// "Sat 12 Dec, 9:00 to 10:00 am"; past midnight it says the day it ends.
 String _range(DateTime start, DateTime end) {
   final s = SgFormat.toSingapore(start);
   final e = SgFormat.toSingapore(end);
   final sameDay = s.year == e.year && s.month == e.month && s.day == e.day;
-  final until = sameDay
-      ? SgFormat.time(e)
-      : '${SgFormat.day(e)}, ${SgFormat.time(e)}';
-  return '${SgFormat.day(s)}, ${SgFormat.time(s)} to $until';
+  return sameDay
+      ? '${SgFormat.day(s)}, ${SgFormat.times(s, e)}'
+      : '${SgFormat.day(s)}, ${SgFormat.time(s)} to '
+            '${SgFormat.day(e)}, ${SgFormat.time(e)}';
 }
 
 String _dayAndTime(DateTime instant) {
@@ -676,7 +676,7 @@ class _Proposal extends StatelessWidget {
                     lines[i],
                     style:
                         (i == lines.length - 1 && lines.length > 2
-                                ? HiCoachText.caption.copyWith(color: c.grey)
+                                ? HiCoachText.label.copyWith(color: c.grey)
                                 : HiCoachText.label.copyWith(color: c.ink))
                             .copyWith(
                               fontWeight: i == 0 ? FontWeight.w600 : null,
@@ -869,7 +869,7 @@ class _AnswerRescheduleState extends ConsumerState<_AnswerReschedule> {
         Text(
           'If you decline, ${widget.student} is told and the lesson stays as '
           'booked.',
-          style: HiCoachText.caption.copyWith(color: c.grey),
+          style: HiCoachText.label.copyWith(color: c.grey),
         ),
       ],
     );
