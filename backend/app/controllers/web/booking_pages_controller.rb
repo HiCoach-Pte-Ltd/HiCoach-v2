@@ -89,7 +89,7 @@ module Web
                                                         sport_id: params[:sport_id], repeat: params[:repeat], class_size: params[:class_size],
                                                         place_ticket: params[:place_ticket], place_charge_cents: params[:place_charge_cents],
                                                         promo_code: text_param(:promo_code))
-      render partial: "money", locals: { line: page.money_line(book.held_cents, credit: book.credit_pays?), promo: book.promo_line }
+      render partial: "money", locals: { line: page.money_line(book), promo: book.promo_line }
     end
 
     # POST /:slug/place {ticket, session}: the place picked in the booking form, before asking. Answers
@@ -160,7 +160,7 @@ module Web
       @return_to = custom_param ? custom_page.time_path : "#{page.path}?length=#{page.length}"
       @asking = { path: page.book_path, line: page.asking_line, sending: page.asking_sending, steps: page.steps,
                   times: page.asking_times(book.asked, weekly: params[:repeat].present?),
-                  money: [ book.promo_line, page.money_line(book.held_cents, credit: book.credit_pays?) ].compact.join(" "),
+                  money: [ book.promo_line, page.money_line(book) ].compact.join(" "),
                   fields: params.permit(*KEPT, :length, :day, :starts, :minutes, times: []).to_h.merge("card_added" => "1") }
       # Going back by the page's own link finds the picks as they were.
       flash[:book_kept] = keep_picks unless custom_param

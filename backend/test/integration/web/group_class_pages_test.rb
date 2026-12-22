@@ -39,6 +39,22 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     assert_equal "strict-origin", response.headers["Referrer-Policy"]
   end
 
+  test "someone with lesson credit is told that it can't be used for the class" do
+    said = "Your lesson credit with Daniel can&#39;t be used for classes."
+    give_card(users(:lisa))
+    with_payments do
+      at_sample_time do
+        sign_in_on_the_page(:lisa)
+        get path
+        assert_includes response.body, "on your card for each student now"
+        assert_not_includes response.body, said
+        give_credit(users(:lisa), 60)
+        get path
+        assert_includes response.body, said
+      end
+    end
+  end
+
   test "a weekly class's link shows when it runs each week, and joining gives a place in every week" do
     series = make_class(repeats: true).group_class_series
     weekly_path = "/g/#{series.display_code}"

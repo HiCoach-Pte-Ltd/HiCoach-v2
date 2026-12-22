@@ -357,7 +357,12 @@ module GroupClasses
       later = " For each week after this one, we hold it 6 days before the class." if due && @series && members_away.empty?
       held = due ? "we hold #{most} on your card for each student now" : "nothing is taken now. We hold #{most} on your card for each student 6 days before #{@series ? 'each' : 'the'} class"
       free = covered_line
-      "#{free ? "#{free} For anyone else you add, #{held}" : held.upcase_first}. When the class ends you pay the price above for the number of students in it, and the rest goes back to your card.#{later}"
+      "#{free ? "#{free} For anyone else you add, #{held}" : held.upcase_first}. When the class ends you pay the price above for the number of students in it, and the rest goes back to your card.#{later}#{credit_line}"
+    end
+
+    # For someone with credit to book with this coach, who would else expect it to pay.
+    private def credit_line
+      " Your lesson credit with #{coach_first_name} can't be used for classes." if @user && Student::Agenda.new(@user, now: @now).credit(@coach).any?
     end
 
     # How each of this account's learners with a month paid before monthly payments were taken out stands:

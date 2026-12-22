@@ -46,10 +46,10 @@ module Web
 
     # POST /account/card/pay {return_to}: tries the lessons that aren't paid yet on the saved card.
     def pay
-      back = card_page_path(return_to: safe_return_path(params[:return_to]))
+      back = card_page_path({ return_to: safe_return_path(params[:return_to]) }.compact)
       paid = Student::CardPage.pay(current_user, now: Time.current)
       # The bank wants to approve the payment with the student: that happens on its own page.
-      return redirect_to(approval_path(paid.approve, return_to: "/account/card")) if paid.approve
+      return redirect_to(approval_path(paid.approve, return_to: back)) if paid.approve
 
       flash[:card_paid] = paid.notice if paid.notice
       flash[:card_error] = Copy.refusal(paid.refusal) if paid.refusal

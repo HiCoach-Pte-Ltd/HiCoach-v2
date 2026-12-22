@@ -62,6 +62,16 @@ module Packages
       end
     end
 
+    test "the notice of a renewal counts the credit she has from another package too" do
+      with_payments do |fake|
+        buy(fake)
+        give_credit(sarah, 300)
+        book(3, 3, 3, 1)
+        left = Credits.balance(payer_id: sarah.id, coach_profile_id: daniel.id, sport_id: sports(:tennis).id, now: Time.current).minutes
+        assert_equal [ 900, 900 ], [ left, told("package_renewed").sole.data["minutes_left"] ]
+      end
+    end
+
     # Joshua, 11 Dec 2026: a request waiting for Daniel doesn't renew the package until he accepts it.
     def request_last_hour
       day = t("2026-12-17 09:00")

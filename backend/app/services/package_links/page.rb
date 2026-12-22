@@ -15,6 +15,12 @@ module PackageLinks
     CARD_LINE = "Packages are paid by card. Nothing is taken when you add it.".freeze
     ADD_CARD_BUTTON = "Add a card to buy".freeze
     APPROVE_BUTTON = "Approve with your bank".freeze
+    # In place of the bank's form once it has approved, while the money is taken and the credit given.
+    FINISHING = "Your bank has approved it. Finishing your payment.".freeze
+    # Under "Renew automatically": who says that it is about to renew, and where it is turned off. Someone who buys
+    # on hicoach.app gets no notice, so their home page says it (Student::Home).
+    TOLD_ON_HOME = "Your home page says when you have 1 hour left, and you can turn this off there.".freeze
+    TOLD_IN_APP = "We tell you when you have 1 hour left. You can turn this off in Your packages.".freeze
 
     # The link can still be bought through: live, and its package's price not under today's fee.
     def self.open?(link) = live?(link) && link.package.on_sale?
@@ -143,7 +149,7 @@ module PackageLinks
 
     # What the credit is for, under the rows of a link that can still be bought through.
     def terms
-      "It pays for your #{sport_name.downcase} lessons with #{coach_first_name}, of any length, until it is used up. " \
+      "It pays for your #{sport_name.downcase} lessons with #{coach_first_name}, of any length, until it is used up. It can't be used for group classes. " \
         "Credit you haven't used by #{Copy.day_year(use_by)} is lost, and it can't be refunded."
     end
 
@@ -164,11 +170,11 @@ module PackageLinks
     def paying_with = "Paying with #{card.label}"
 
     # Under "Renew automatically" (Packages::Renew). A promo code comes off this purchase only, so the hint
-    # says what a renewal costs before the student pays. turn_off: where the button is, which the app has on a screen of its own.
-    def auto_renew_hint(turn_off: "on your home page")
+    # says what a renewal costs before the student pays.
+    def auto_renew_hint(told: TOLD_ON_HOME)
       [ "When your last hour is booked, we buy this package again at #{coach_first_name}'s price then.",
         ("#{quote.code.code} comes off this purchase only, so a renewal costs the full price, #{Copy.money(quote.price_cents)} today." if quote.code),
-        "We tell you when you have 1 hour left. You can turn this off #{turn_off}." ].compact.join(" ")
+        told ].compact.join(" ")
     end
 
     # The "Promo code" row, only while this coach has a code running that works on packages (HiCoach's own
@@ -201,6 +207,9 @@ module PackageLinks
     def charges? = pays? && quote.due_cents.positive?
 
     def buy_button = charges? ? "Pay #{Copy.money(quote.due_cents)}" : "Get this package"
+
+    # The button from the press until the next page opens.
+    def buying_label = charges? ? "Paying #{Copy.money(quote.due_cents)}" : "Getting this package"
 
     # What the page says the package costs this login now, in cents: the figure in the button and in the
     # sentences beside it. The page and the app send it back with the press, and a press whose figure is no

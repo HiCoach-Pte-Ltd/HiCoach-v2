@@ -257,8 +257,10 @@ p.web-label { margin: 0; }
 /* The student's home (hicoach.app/home): the next lesson, lists of lessons, the coach cards. */
 /* A small text link ("Change") is tapped on a 44px area around the words, so the words stay where they are
    (docs/brand.md, tapTarget). */
-.web-pay-card a { position: relative; }
-.web-pay-card a::after {
+.web-pay-card a, .web-pay-card button { position: relative; }
+/* "Change" on the package page sends the form, so the card page can come back to it as it was; it looks as the link. */
+.web-pay-card button { min-height: 0; padding: 0; font: inherit; text-decoration: underline; }
+.web-pay-card a::after, .web-pay-card button::after {
   content: ""; position: absolute; top: 50%; left: calc(-1 * var(--space-2)); right: calc(-1 * var(--space-2));
   height: 44px; transform: translateY(-50%);
 }
@@ -1269,7 +1271,7 @@ button.web-action { cursor: pointer; }
 .web-fact dd { margin-left: auto; overflow-wrap: break-word; }
 .web-card-page .web-card-form, .web-box .web-card-form { margin: 0; }
 /* Once Airwallex's form is drawn the page's script hides the button that opened it. */
-.web-detail .web-button[hidden] { display: none; }
+.web-detail .web-button[hidden], .web-detail .web-keep[hidden] { display: none; }
 /* The phone app at the foot of a booking page and a lesson link (web/shared/_app_offer): its Grey label just
    above its box, as a section's, with more room above it than between the page's parts, as it is apart from
    what the page is for. */

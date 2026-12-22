@@ -8,15 +8,16 @@ module Web
     # Each try opens a payment with Airwallex, so they are limited more tightly than pages.
     TRIES_A_MINUTE = 10
 
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down }, only: %i[show promo]
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down }, only: %i[show promo card]
     rate_limit to: TRIES_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, name: "package", with: -> { slow_down }, only: :buy
     rate_limit to: TRIES_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, name: "package_form",
                with: -> { render json: { error: Copy.refusal("slow_down") }, status: :too_many_requests },
                only: %i[setup pay]
 
     before_action :find_link
-    before_action -> { ask_for_number(page_path) }, only: %i[show buy promo]
+    before_action -> { ask_for_number(page_path) }, only: %i[show buy promo card]
     before_action -> { head :forbidden unless current_user }, only: %i[setup pay]
+    helper_method :page_with
 
     # GET /p/:code?promo_code=&auto_renew=0: with the promo code typed (promo, below), what it takes off or
     # why it can't be used, before anything is paid.
@@ -32,6 +33,12 @@ module Web
     # counted: the page opens again at its buy box with the code read and the box as it was.
     def promo
       redirect_to "#{page_with(text_param(:promo_typed))}#buy"
+    end
+
+    # POST /p/:code/card {promo_code, auto_renew}: "Change" beside the card. The card page, which comes back to this
+    # page with the code still applied and the box as it was.
+    def card
+      redirect_to card_page_path(return_to: page_with(text_param(:promo_code)))
     end
 
     # POST /p/:code/buy {promo_code, auto_renew, shown_cents}: the one click. The saved card pays, or on a site with
@@ -107,8 +114,8 @@ module Web
     def page_path = "/p/#{@link.display_code}"
 
     # The page with this promo code read (none when nil) and an unticked "Renew automatically" kept.
-    def page_with(promo)
-      kept = { promo_code: promo.to_s.strip.first(PromoCodes::MAX_TYPED).presence, auto_renew: ("0" unless auto_renew?) }.compact
+    def page_with(promo, auto_renew: auto_renew?)
+      kept = { promo_code: promo.to_s.strip.first(PromoCodes::MAX_TYPED).presence, auto_renew: ("0" unless auto_renew) }.compact
       kept.empty? ? page_path : "#{page_path}?#{kept.to_query}"
     end
 

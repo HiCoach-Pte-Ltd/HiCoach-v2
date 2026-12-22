@@ -130,6 +130,9 @@ module Student
     # "Tennis · S$80 an hour" for each sport the coach has a rate for.
     def price_lines = sports.map { |_, label| label }
 
+    # What the signed-in login has left to book with, under the rate: "10 h of credit until 22 Dec 2027", as Home says it.
+    def credit_lines = @user && state != :own ? Agenda.new(@user, now: @now).credit_lines(@coach) : []
+
     def verified? = @coach.verified?
 
     # nil unless HiCoach staff gave the coach one.
@@ -400,18 +403,30 @@ module Student
     def button = "Book now"
 
     # The one line above the button about the money and cancelling (spec, "Simpler booking screens",
-    # 11 Dec 2026). held_cents: what asking holds on the card at once (Requests::Book#held_cents),
-    # or nil while that isn't known (nothing picked yet, or no JavaScript to ask): then the line
-    # says when a price is held. "S$80 is held on your card, not taken. Free to cancel until 24
-    # hours before." only when something is held at booking; else only the cancelling. credit: credit pays for
-    # all of it (Requests::Book#credit_pays?).
-    def money_line(held_cents = nil, credit: false)
+    # 11 Dec 2026). book: the Requests::Book the form asks for, or nil with none yet (no JavaScript to ask):
+    # while what it would hold isn't known (nothing picked yet), the line says when a price is held. "S$80 is held
+    # on your card, not taken. Free to cancel until 24 hours before." only when something is held at booking; else
+    # only the cancelling. Credit is said when it pays for all of it, or for a part with the card.
+    def money_line(book = nil)
       free = "Free to cancel until #{window_line}."
-      return "Paid with your credit. #{free}" if credit
+      return "Paid with your credit. #{free}" if book&.credit_pays?
+
+      held_cents = book&.held_cents
+      if (split = book&.split)
+        return "#{Copy.duration(split.credit_minutes)} of your credit is used. #{rest_line(split.card_cents, held_cents)} #{free}"
+      end
       return free if held_cents&.zero? || !Payments.on?
       return "#{Copy.money(held_cents)} is held on your card, not taken. #{free}" if held_cents
 
       "The price of a lesson in the next #{Lessons::Payment::HOLD_DAYS_BEFORE} days is held on your card, not taken. #{free}"
+    end
+
+    # What the card pays beside the credit: held now, held later (more than 6 days ahead), or some of each.
+    private def rest_line(card_cents, held_cents)
+      return "#{Copy.money(card_cents)} is held on your card, not taken." if held_cents == card_cents
+      return "#{Copy.money(card_cents)} is paid by card." if held_cents.zero?
+
+      "#{Copy.money(card_cents)} is paid by card: #{Copy.money(held_cents)} of it is held now, not taken."
     end
 
     # Where the form asks for the money line again as it changes.

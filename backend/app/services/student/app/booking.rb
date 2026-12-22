@@ -72,7 +72,7 @@ module Student
       # why it can't be used (null with no code, or no time picked).
       def self.details(page, book, repeat:, custom:, class_size:)
         asked = book.asked
-        money_line = page.money_line(book.held_cents, credit: book.credit_pays?)
+        money_line = page.money_line(book)
         return { money_line: money_line, promo_line: book.promo_line, title: nil, line: nil, weekly: nil } unless asked
 
         runs = asked.runs
@@ -107,7 +107,7 @@ module Student
       # What "Your card" says for a request that only waits for a card: the app sends it again once one is saved.
       def self.asking(page, book, weekly:)
         { steps: page.steps, line: page.asking_line, times: page.asking_times(book.asked, weekly: weekly),
-          money_line: [ book.promo_line, page.money_line(book.held_cents, credit: book.credit_pays?) ].compact.join(" ") }
+          money_line: [ book.promo_line, page.money_line(book) ].compact.join(" ") }
       end
 
       def self.approve(held, user, now:)

@@ -258,6 +258,44 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "someone who came from a package reads about the package, and once what they owe is paid goes back to it" do
+    owed = owed_lesson
+    package = "/p/K7QM4-XP2RD?auto_renew=0"
+    with_payments do
+      at_sample_time do
+        sign_in_lisa
+        get "/account/card", params: { return_to: package }
+        assert_select ".web-head-back[href='#{package}']", text: "Back to the package"
+        assert_includes response.body, "Packages are paid by card. Add yours once and it is used for every package you buy and lesson you book."
+
+        give_card(lisa)
+        post "/account/card/pay", params: { return_to: package }
+        assert_redirected_to "/account/card?#{{ return_to: package }.to_query}"
+        follow_redirect!
+        assert_select ".web-notice", text: "Paid. Thank you."
+        assert_select ".web-card-page a.web-button[href='#{package}']", text: "Back to the package"
+        get "/account/card", params: { return_to: package }
+        assert_select ".web-card-page a.web-button", count: 0
+      end
+    end
+    assert owed.reload.paid?
+  end
+
+  test "a payment the bank must approve on the way comes back to the card page, which still knows the package" do
+    owed_lesson
+    give_card(lisa)
+    with_payments do |fake|
+      fake.needs_action = true
+      at_sample_time do
+        sign_in_lisa
+        post "/account/card/pay", params: { return_to: "/p/K7QM4-XP2RD" }
+        assert_match %r{\A/account/pay/}, URI(response.location).path
+        follow_redirect!
+        assert_select "#pay-start[data-return='/account/card?return_to=%2Fp%2FK7QM4-XP2RD']"
+      end
+    end
+  end
+
   test "an expired card is shown as expired" do
     give_card(lisa, expiry_month: 11, expiry_year: 2026)
     with_payments do
