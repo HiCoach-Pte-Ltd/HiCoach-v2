@@ -80,9 +80,13 @@ Map<String, dynamic> notAsking() {
 void main() {
   testPhone('a request shows what the lesson earns', (t) async {
     await openRequests(t, scheduleApp());
-    // James's and Alex's requests; Sarah's weekly request has no line, and
-    // Priya's is behind James's in their stack.
+    // James's and Alex's requests. Priya's is behind James's in their stack.
     expect(find.text('You earn S\$76.12'), findsNWidgets(2));
+    // Sarah's weekly request.
+    expect(
+      find.text('You earn S\$76.12 per lesson paid by card'),
+      findsOneWidget,
+    );
   });
 
   testPhone('Accept is live and posts to the booking', (t) async {
