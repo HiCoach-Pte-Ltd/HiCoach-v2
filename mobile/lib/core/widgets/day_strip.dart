@@ -14,7 +14,6 @@ class HcDayStripDay {
     required this.date,
     required this.label,
     this.off = false,
-    this.offNote = 'Day off',
     this.today = false,
   });
 
@@ -27,11 +26,8 @@ class HcDayStripDay {
   /// The full date for screen readers, "Sun 13 Dec".
   final String label;
 
-  /// A day off: says [offNote] and can't be picked.
+  /// A day off: says "Day off" and can't be picked.
   final bool off;
-
-  /// The words under a day off; null shows none (say why in [label]).
-  final String? offNote;
 
   /// Ringed in Ink when it is not the chosen day.
   final bool today;
@@ -96,11 +92,7 @@ class _Day extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final radius = BorderRadius.circular(HiCoachShape.radiusMd);
-    final spoken = [
-      day.label,
-      if (day.today) 'today',
-      if (day.off && day.offNote != null) day.offNote!.toLowerCase(),
-    ];
+    final spoken = [day.label, if (day.today) 'today', if (day.off) 'day off'];
     return Semantics(
       button: true,
       selected: selected,
@@ -160,9 +152,9 @@ class _Day extends StatelessWidget {
                     ),
                     alignment: Alignment.center,
                   ),
-                  if (day.off && day.offNote != null)
+                  if (day.off)
                     Text(
-                      day.offNote!,
+                      'Day off',
                       textAlign: TextAlign.center,
                       style: HiCoachText.caption.copyWith(
                         color: c.grey,

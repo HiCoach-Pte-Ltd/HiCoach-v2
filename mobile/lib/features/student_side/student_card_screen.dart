@@ -11,6 +11,7 @@ import '../../core/api/api_error.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/link_line.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
+import 'booking_steps.dart';
 import 'card_form.dart';
 import 'card_models.dart';
 import 'student_lesson_screen.dart'
@@ -318,6 +319,7 @@ class _Asking extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: HiCoachShape.space12,
       children: [
+        BookingSteps(steps: asking.steps, at: 1),
         Text(asking.line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
         HcList(
           children: [

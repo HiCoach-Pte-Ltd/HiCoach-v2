@@ -39,6 +39,7 @@
     "hidden_from": [],
     "can_report_weather": false,
     "weather_line": null,
+    "can_share": true,
     "calendar_file_url": null,
     "link": {
       "url": "https://hicoach.app/g/K7QM4-XP2RD",

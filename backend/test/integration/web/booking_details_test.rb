@@ -2,7 +2,7 @@ require "test_helper"
 
 # The booking page's details step (spec, "Simpler booking screens", 11 Dec 2026): "Place", "Court
 # booking" and "Note" as three rows that show what is set and open when tapped, and one line about the
-# money above "Ask Daniel", which the page asks GET /daniel-reyes/money for as starts are picked. The
+# money above "Book now", which the page asks GET /daniel-reyes/money for as starts are picked. The
 # card part shows only when the price is held at booking: a lesson in the next 6 days that credit
 # doesn't cover. Sat 12 Dec 2026, 8:45 am: Daniel teaches tennis at S$80 an hour; Lisa pays for Chloe.
 class WebBookingDetailsTest < ActionDispatch::IntegrationTest

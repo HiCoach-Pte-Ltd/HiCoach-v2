@@ -47,7 +47,7 @@ class WebBookingPagePackagesTest < ActionDispatch::IntegrationTest
       get PAGE
     end
     assert_equal LIST, css_select("header.web-head a.web-book-packages").sole["href"]
-    assert_equal "Ask Daniel", css_select("form.web-book-form button[type=submit]").sole.text.strip
+    assert_equal "Book now", css_select("form.web-book-form button[type=submit]").sole.text.strip
   end
 
   test "the button shows only while the coach has a package on offer that the visitor could buy" do

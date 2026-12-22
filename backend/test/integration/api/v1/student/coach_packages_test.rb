@@ -32,7 +32,7 @@ class StudentCoachPackagesTest < ActionDispatch::IntegrationTest
   test "the booking screen carries Buy a package only while the login could buy one" do
     get BOOKING, headers: @headers
     assert_equal({ "label" => "Buy a package", "api_path" => LIST }, body["packages"])
-    assert_equal [ "open", "Ask Daniel" ], body.values_at("state", "button"), "booking stays as it was"
+    assert_equal [ "open", "Book now" ], body.values_at("state", "button"), "booking stays as it was"
 
     stop(lisa)
     get BOOKING, headers: @headers

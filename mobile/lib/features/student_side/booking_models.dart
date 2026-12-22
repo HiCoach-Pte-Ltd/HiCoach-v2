@@ -49,6 +49,8 @@ class BookingScreen {
         ),
         null => null,
       },
+      // Read only when sent, so an answer from before it existed loads.
+      steps = j.containsKey('steps') ? jsonStrings(j, 'steps') : const [],
       days = jsonList(j, 'days', BookingDay.fromJson),
       noneLine = jsonOptString(j, 'none_line'),
       customLabel = jsonOptString(j, 'custom_label'),
@@ -173,7 +175,11 @@ class BookingScreen {
   /// its label. They are on their days too.
   final ({String name, List<BookingStart> starts})? suggested;
 
-  /// The next 4 weeks.
+  /// The booking's steps: "Pick a time", "Add a card" (only with none
+  /// saved) and "Book".
+  final List<String> steps;
+
+  /// The days of the next 4 weeks with a free start.
   final List<BookingDay> days;
 
   /// No free start at this length.
@@ -234,7 +240,7 @@ class BookingScreen {
   /// card, or while payments are off.
   final String? cardLine;
 
-  /// "Ask Daniel".
+  /// "Book now".
   final String button;
 }
 
@@ -290,7 +296,6 @@ class BookingDay {
       name = jsonString(j, 'name'),
       number = jsonString(j, 'number'),
       label = jsonString(j, 'label'),
-      free = jsonBool(j, 'free'),
       parts = jsonList(
         j,
         'parts',
@@ -307,9 +312,6 @@ class BookingDay {
   final String name;
   final String number;
   final String label;
-
-  /// Whether any start can be picked.
-  final bool free;
 
   /// "Morning", "Afternoon", "Evening".
   final List<({String name, List<BookingStart> starts})> parts;
@@ -553,7 +555,13 @@ class PickedPlace {
 /// What sending answers.
 class BookingSent {
   BookingSent.fromJson(Map<String, dynamic> j)
-    : notice = jsonString(j, 'notice'),
+    : sent = switch (j.containsKey('sent') ? jsonOptMap(j, 'sent') : null) {
+        final s? => (
+          title: jsonString(s, 'title'),
+          line: jsonString(s, 'line'),
+        ),
+        null => (title: jsonString(j, 'notice'), line: ''),
+      },
       lessonId = switch (jsonOptMap(j, 'lesson')) {
         final lesson? => jsonString(lesson, 'id'),
         null => null,
@@ -577,8 +585,9 @@ class BookingSent {
         null => null,
       };
 
-  /// "Daniel has your request. You'll be told when Daniel answers."
-  final String notice;
+  /// "Booking sent" and "Daniel has to accept before the lesson is
+  /// confirmed. ...".
+  final ({String title, String line}) sent;
 
   /// The lesson's page to open, when one lesson was asked for; else Lessons.
   final String? lessonId;
@@ -595,6 +604,9 @@ class BookingSent {
   /// The card after a person's first booking; null when it isn't offered.
   final CalendarOffer? calendarOffer;
 }
+
+/// [BookingSent.sent] with the steps the booking went through.
+typedef BookingSentWords = ({String title, String line, List<String> steps});
 
 /// A calendar card's words: its title, its line and its button.
 typedef CalendarOfferWords = ({String title, String line, String buttonLabel});

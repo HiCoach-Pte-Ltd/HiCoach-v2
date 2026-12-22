@@ -48,6 +48,15 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
         follow_redirect!
         assert_includes shown, "Your place is booked"
         assert_equal [ 6000 ], fake.held.map(&:last)
+        assert_select ".web-chip", "Booked"
+      end
+      travel_to(t("2026-12-16 09:00")) do
+        ClassPaymentsJob.perform_now
+        sign_in_lisa
+        get path
+        assert_includes shown, "This class has ended"
+        assert_includes shown, "S$60 charged to your card."
+        assert_select ".web-chip", text: "Booked", count: 0
       end
     end
   end
@@ -60,6 +69,28 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
         sign_in_lisa
         get path
         assert_includes shown, "Nothing is taken now. We hold S$60 on your card for each student 6 days before the class."
+      end
+    end
+  end
+
+  test "a weekly class whose next week can't be cancelled free any more says so before joining" do
+    make_monthly
+    give_card(lisa)
+    line = "It's less than 24 hours before the class on Wed 16 Dec, so if you join and then cancel that one, you pay for it."
+    with_payments do
+      { "2026-12-15 08:00" => false, "2026-12-15 08:01" => true }.each do |at, late|
+        travel_to(t(at)) do
+          sign_in_lisa
+          get path
+          assert_includes shown, "You can cancel a week for free until 24 hours before its class."
+          assert_equal late, shown.include?(line), at
+          next unless late
+
+          post "#{path}/join", params: { myself: "1" }
+          follow_redirect!
+          assert_includes shown, "It's less than 24 hours before the class on Wed 16 Dec, so a place cancelled now is still paid for."
+          assert_not_includes shown, "if you join and then cancel"
+        end
       end
     end
   end
@@ -126,6 +157,8 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
         get path
         assert_includes shown, "You can cancel a week for free until 24 hours before its class. After that you pay for that week's place."
         assert_includes shown, "We hold S$60 on your card for each student now."
+        assert_includes shown, "For each week after this one, we hold it 6 days before the class."
+        assert_not_includes shown, "if you join and then cancel"
         [ "How do you want to pay?", "monthly", "a month", "If you pay for each class" ].each { assert_not_includes shown, _1 }
         get "/#{coach.slug}"
         assert_not_includes shown, "a month"

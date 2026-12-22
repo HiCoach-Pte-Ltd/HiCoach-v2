@@ -16,6 +16,15 @@
     var boxes = Array.prototype.slice.call(form.querySelectorAll("[data-from]"));
     var picked = form.querySelector("[data-book-picked]");
     var list = form.querySelector("[data-book-picked-list]");
+    var steps = document.querySelectorAll("[data-steps] > li");
+
+    // "Pick a time" is done once a start is ticked, and the next step is the one to do (web/shared/_booking_steps).
+    function step(at) {
+      steps.forEach(function (item, i) {
+        item.classList.toggle("web-step-done", i < at);
+        if (i === at) item.setAttribute("aria-current", "step"); else item.removeAttribute("aria-current");
+      });
+    }
 
     function overlaps(a, b) {
       return Number(a.getAttribute("data-from")) < Number(b.getAttribute("data-to")) &&
@@ -39,6 +48,7 @@
           list.appendChild(item);
         });
       picked.hidden = ticked.length === 0;
+      step(ticked.length ? 1 : 0);
     }
 
     // "Picked for Chloe": the button may be pressed without seeing "Who is it for?" further down.

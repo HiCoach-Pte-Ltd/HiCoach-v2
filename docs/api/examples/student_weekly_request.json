@@ -14,7 +14,7 @@
   },
   "alerts": [],
   "lines": [
-    "Daniel hasn't confirmed yet. If someone else is confirmed for this time first, you'll be told and can pick another time."
+    "If someone else is confirmed for this time first, you'll be told and can pick another time."
   ],
   "rows": [
     { "label": "First lesson", "value": "Wed 16 Dec", "maps_url": null },

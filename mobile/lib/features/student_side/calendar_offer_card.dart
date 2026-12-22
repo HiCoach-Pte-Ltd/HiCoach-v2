@@ -9,52 +9,56 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/auth/session_controller.dart';
 import 'booking_models.dart';
 
-/// The card after a first booking, waiting for the screen the booking lands
-/// on ([at], its address). That screen takes it once and the holder is
-/// empty again; nothing is kept on the phone.
-typedef WaitingCalendarOffer = ({String at, CalendarOfferWords words});
+/// What the screen a booking lands on ([at], its address) shows once: the
+/// green tick, and the calendar card after a first booking. That screen takes
+/// them and the holder is empty again; nothing is kept on the phone.
+typedef WaitingAfterBooking = ({
+  String at,
+  BookingSentWords sent,
+  CalendarOfferWords? offer,
+});
 
-final calendarOfferAfterBookingProvider =
-    NotifierProvider<CalendarOfferAfterBooking, WaitingCalendarOffer?>(
-      CalendarOfferAfterBooking.new,
-    );
+final afterBookingProvider =
+    NotifierProvider<AfterBooking, WaitingAfterBooking?>(AfterBooking.new);
 
-class CalendarOfferAfterBooking extends Notifier<WaitingCalendarOffer?> {
+class AfterBooking extends Notifier<WaitingAfterBooking?> {
   @override
-  WaitingCalendarOffer? build() {
+  WaitingAfterBooking? build() {
     // A new sign-in starts from nothing.
     ref.watch(sessionControllerProvider);
     return null;
   }
 
-  void hold(String at, CalendarOfferWords words) =>
-      state = (at: at, words: words);
+  void hold(WaitingAfterBooking waiting) => state = waiting;
 
-  void taken(WaitingCalendarOffer offer) {
-    if (state == offer) state = null;
+  void taken(WaitingAfterBooking waiting) {
+    if (state == waiting) state = null;
   }
 }
 
-/// A screen a booking can land on: [calendarOffer] is the card waiting for
-/// [offerAt] when the screen opened (or while it stayed open under the
-/// booking). It stays while the screen is open, also under a screen pushed
-/// on top and popped again, and goes when the screen is closed or its button
-/// is tapped.
-mixin TakesCalendarOffer<T extends ConsumerStatefulWidget> on ConsumerState<T> {
-  String get offerAt;
+/// A screen a booking can land on: [bookingSent] and [calendarOffer] are what
+/// waited for [landsAt] when the screen opened (or while it stayed open under
+/// the booking). They stay while the screen is open, also under a screen
+/// pushed on top and popped again, and go when the screen is closed; the
+/// calendar card also when its button is tapped.
+mixin TakesAfterBooking<T extends ConsumerStatefulWidget> on ConsumerState<T> {
+  String get landsAt;
 
+  BookingSentWords? bookingSent;
   CalendarOfferWords? calendarOffer;
 
   @override
   void initState() {
     super.initState();
-    final holder = ref.read(calendarOfferAfterBookingProvider.notifier);
-    ref.listenManual(calendarOfferAfterBookingProvider, fireImmediately: true, (
-      _,
-      waiting,
-    ) {
-      if (waiting == null || waiting.at != offerAt) return;
-      if (mounted) setState(() => calendarOffer = waiting.words);
+    final holder = ref.read(afterBookingProvider.notifier);
+    ref.listenManual(afterBookingProvider, fireImmediately: true, (_, waiting) {
+      if (waiting == null || waiting.at != landsAt) return;
+      if (mounted) {
+        setState(() {
+          bookingSent = waiting.sent;
+          calendarOffer = waiting.offer;
+        });
+      }
       // Not while the screen is being built: providers can't change then.
       Future.microtask(() => holder.taken(waiting));
     });

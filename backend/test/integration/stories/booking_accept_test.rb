@@ -74,7 +74,9 @@ class BookingAcceptStoryTest < ActionDispatch::IntegrationTest
           follow_redirect!
           assert_includes response.body, "Waiting for Daniel"
           assert_includes response.body, "Wed 16 Dec, 9:00 am"
-          assert_includes response.body, "Daniel hasn&#39;t confirmed yet."
+          assert_includes response.body, "Waiting for Daniel"
+          assert_includes response.body, "If someone else is confirmed for this time first, you&#39;ll be told and can pick another time."
+          assert_not_includes response.body, "hasn&#39;t confirmed yet"
         end
         charge_cents = lesson.fee.charge_cents(lesson.price_cents)
         receives_cents = lesson.fee.coach_receives_cents(lesson.price_cents)
@@ -127,7 +129,7 @@ class BookingAcceptStoryTest < ActionDispatch::IntegrationTest
           assert_response :ok
           assert_includes response.body, "Booked"
           assert_includes response.body, "Wed 16 Dec, 9:00 am"
-          assert_not_includes response.body, "Daniel hasn&#39;t confirmed yet."
+          assert_not_includes response.body, "If someone else is confirmed"
 
           get "/api/v1/student/lessons/#{lesson.id}", headers: lisa_headers
           assert_response :ok

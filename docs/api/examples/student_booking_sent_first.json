@@ -1,5 +1,6 @@
 {
   "notice": "Daniel has your request. You'll be told when Daniel answers.",
+  "sent": { "title": "Booking sent", "line": "Daniel has to accept before the lesson is confirmed. You'll be told when Daniel answers." },
   "lesson_ids": ["00000000-0000-4000-8000-000000000041"],
   "weekly_request_ids": [],
   "lesson": {
@@ -18,7 +19,7 @@
     },
     "alerts": [],
     "approve": null,
-    "lines": ["Daniel hasn't confirmed yet. If someone else is confirmed for this time first, you'll be told and can pick another time."],
+    "lines": ["If someone else is confirmed for this time first, you'll be told and can pick another time."],
     "rows": [
       { "label": "Place", "value": "Agree with Daniel", "maps_url": null },
       { "label": "Price", "value": "S$80", "maps_url": null }

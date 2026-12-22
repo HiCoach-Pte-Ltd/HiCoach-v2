@@ -1633,12 +1633,14 @@ Classes in Schedule and Home (Decided, Joshua, 8 Dec 2026):
 - Schedule: a class shows at its time in the day list and the week view, with its name and how many have joined ("2 of 4 joined"). Tapping it opens the class. A class nobody has joined yet shows too, marked as waiting like a lesson link the student hasn't confirmed, because it doesn't hold the time yet. A class that started with nobody in it, that lost its time to another booking, or that was cancelled is not shown.
 - Home: today's classes sit in today's list with the lessons, by start time. A class with at least one student can be what is next, today or on a later day.
 - Money on Home ("booked this month"): a class counts what the students who have joined would pay at the current class size, after HiCoach's fee. An empty class counts nothing. A class with fewer students than it needs counts nothing either, since it is cancelled the night before unless more join (Decided, Joshua, 8 Dec 2026).
+- The coach's page for a class that has ended says "This class has ended. Each student pays S$50." in place of what it says while the class fills, and has no "Share the link", as nobody can join it (Recommended: Claude's choice, 23 Dec 2026). A weekly class keeps the button: its link opens the weeks to come. With a student who pays monthly, or when weather stopped the class, the sentence names no price. A student or parent who had a place in it reads "This class has ended" and what was paid, in History's words ("S$50 charged to your card."), in the app and on hicoach.app.
 
 Paying for a class, the waiting list, finding a class and subscriptions (Joshua's answers of 11 Dec 2026; Decided unless marked Recommended). "Paying per class, the hold", cancelling late, weather, the waiting list, who can find a class, hiding one and the monthly subscription are built (11 Dec 2026); "Find a coach" isn't yet. The figures use a 1-hour class that needs at least 2 students, at S$60 each for two, S$50 each for three and S$55 each for four.
 
 - Paying per class, the hold. The price is only known when the class starts, so the most a place could cost is held, and the real price is charged: S$60 is held, three students come, and each pays S$50.
   - The most it could cost is the highest price among the class sizes it can run at, from "Needs at least N students" to its capacity (Recommended).
   - The rest follows lessons (Recommended): a student needs a saved card to join; the hold is placed 6 days before the class, or at joining when it is nearer; the charge is taken when the class ends; a student who owes for an unpaid lesson can't join. A card that is declined loses that student their place, not the whole class.
+  - A weekly class says two more things before someone joins (Recommended: Claude's choice, 23 Dec 2026). Once its next class is too near to cancel free: "It's less than 24 hours before the class on Wed 16 Dec, so if you join and then cancel that one, you pay for it." ("so a place cancelled now is still paid for" for someone in it). When this week's hold is placed at once: "For each week after this one, we hold it 6 days before the class."
   - A student who doesn't turn up pays in full, as for a lesson.
   - HiCoach's fee is taken on each student's payment: 3.6% + S$1. From S$50 the coach receives S$47.20.
   - Built 11 Dec 2026, with these details (Recommended):
@@ -2322,7 +2324,7 @@ Details of the booking page (Confirmed by Joshua, 11 Dec 2026; were Claude's cho
 - The form also has: "Repeat every week"; who the lesson is for, when the login already pays for a child's lessons (adding a child comes with piece 4); who books the court (the student, the coach, or not sure yet); and a note for the coach of up to 300 characters.
 - Under the form: "Your lesson is booked once Daniel accepts. If someone else is booked for a time first, we'll tell you and you can pick another time."
 - While payments are on, a saved card is needed before a request can be sent (since 23 Dec 2026 asked for after the time is picked: see "Pick a time first, then add a card" under "Simpler booking screens"), and someone with a lesson that is still unpaid can't book until it is paid. Holding the card at booking and taking a booking back are in the next block (piece 3b).
-- One booking opens its own page, which says the coach hasn't confirmed yet; several go to the home, under "Waiting for your coach". The coach finds each on the Requests tab, as before.
+- One booking opens its own page, marked "Waiting for Daniel" until the coach confirms; several go to the home, under "Waiting for your coach". The coach finds each on the Requests tab, as before.
 - A weekly request has no lesson until the coach accepts, so on the home it is one line under "Waiting for your coach" ("Wednesdays at 7:00 am, from Wed 16 Dec") that opens the request's own page. The same time can't be asked for twice by the same person while the first request waits.
 - Not yet, when this was written: travel time between lessons (came on 11 Dec 2026: see "Smart scheduling with travel time") and distance surcharges (built since: see "Distance surcharges"). The student's own Google Calendar came on 10 Dec 2026: see "The student's Google Calendar".
 
@@ -2747,30 +2749,43 @@ On hicoach.app (built 12 Dec 2026; Recommended: Claude's choice, 12 Dec 2026, fo
 - The days are the next 4 weeks. Since 12 Dec 2026 (the student pages' look, piece 4) the days with a free start are listed one under another, each with its name over its starts, as on the move page: the first three show and the rest open in place under "Show 19 more days". A day with no free start isn't listed. This replaces the row of seven days to tap. Changed 23 Dec 2026, see the end of this section.
 - The starts are under "Morning" (before 12 pm), "Afternoon" (12 to 5 pm) and "Evening" (from 5 pm), the parts "Lost to weather, by time of day" uses. The drawing has only Morning and Evening because Daniel's sample hours have no afternoon.
 - The starts picked are listed in a "Picked" box just above the money line ("Wed 16 Dec, 7:30 to 8:30 pm"); until 12 Dec 2026 they were under the starts.
-- The cancellation rule moved from above the times to just above "Ask Daniel". The sentence about picking several times is gone.
+- The cancellation rule moved from above the times to just above the button. The sentence about picking several times is gone.
 - The details step (built 12 Dec 2026): "Place", "Court booking" and "Title and note" are three rows in one box, each showing what is set (the place or note typed, who books the court) and opening when tapped, with the keyboard too and without JavaScript. Their fields are the ones the form always had. The one money line sits above "Ask Daniel" and changes as starts are picked; the server works it out from what the booking itself would hold. The green box with the cancellation rule, the sentences about the hold and "Your lesson is booked once Daniel accepts" are gone from the form, as in the drawing. The new child's name and birth year show only once "A new child" is picked.
 
 Pick a day, then a time, and ask without scrolling (Decided, Joshua, 23 Dec 2026):
 
-- Joshua: "it should be a button where I can press that will bring me to the day, and then it will show me the available timings for that day." The next 4 weeks are day buttons ("Wed 23"), and only the pressed day's times show. This replaces the list of days one under another on the booking page.
-- Joshua: "it is also horrible that i have to scroll so far down to press the button to confirm my slot". Once a time is picked, the times picked, the money line and "Ask Daniel" stay at the foot of the screen, above the tabs.
+- Joshua: "it should be a button where I can press that will bring me to the day, and then it will show me the available timings for that day." The next 4 weeks are day buttons ("Wed 23"), and only the pressed day's times show. A day with no free time for the length picked isn't shown (Joshua, 23 Dec 2026: "Maybe just don't display them if the coach is not available?"). This replaces the list of days one under another on the booking page.
+- Joshua: "it is also horrible that i have to scroll so far down to press the button to confirm my slot". Once a time is picked, the times picked, the money line and the button stay at the foot of the screen, above the tabs.
 
 Details of the two (Recommended: Claude's choice, 23 Dec 2026):
 
-- The page opens on the first day with a free time. A day with none is dashed and can't be pressed. On a phone the days are one row to swipe; on a wider screen, weeks of seven. Times picked on several days are all kept and all listed.
+- The page opens on the first day with a free time. On a phone the days are one row to swipe; on a wider screen, rows of seven. Times picked on several days are all kept and all listed.
 - Changing the length shows as picked at once, while the page opens again, and it stays on the same day when that day still has a free time.
 - The part that stays says who the lesson is for ("Picked for Chloe"), because "Who is it for?" is further down and may not have been seen. On a very short screen, such as a phone turned sideways, it sits at the end of the form instead.
 - Without JavaScript the days are listed one under another, as before. The pages for moving a lesson and for a skipped week keep their list of days.
 
+Steps, "Book now" and a finish (Decided, Joshua, 23 Dec 2026):
+
+- "theres no stages of completion to encourage the user to finish the booking": the booking page, "Your card" and the page after booking show the steps, with a tick on each one done.
+- "the ending page has no positive feedback like a confirmation or green tick": the page a booking opens starts with a green tick.
+- The booking page's button says "Book now", not "Ask Daniel", on hicoach.app and in the app. The coach still has to accept, as before.
+
+Details (Recommended: Claude's choice, 23 Dec 2026):
+
+- The steps are "Pick a time", "Add a card" and "Book". Someone with a card has only the first and the last. They stay at the top of the screen while the booking form scrolls. Signed out there are none.
+- The tick says "Booking sent" ("2 bookings sent", "Weekly booking sent") and "Daniel has to accept before the lesson is confirmed. You'll be told when Daniel answers." It never says booked, because it isn't until the coach accepts. The sentence under it no longer starts "Daniel hasn't confirmed yet.", which the tick and the "Waiting for Daniel" label already say. It shows once, also after the bank's approval page.
+- Moving a lesson and picking another time for a skipped week keep "Ask Daniel".
+- The app shows the same steps, tick and days, on its own screens. There the steps scroll with the page, because the times, the details and the card are each a screen of their own.
+
 Pick a time first, then add a card (Decided, Joshua, 23 Dec 2026: "Pick time first"):
 
 - Someone signed in with no usable card sees the times and picks one like anyone else. Until then the times were hidden behind "Add a card to book". No request goes to the coach without a card, as before.
-- Pressing "Ask Daniel" with no card opens "Your card", and the request goes out by itself once the card is saved. Nobody picks the time again.
+- Pressing the button with no card opens "Your card", and the request goes out by itself once the card is saved. Nobody picks the time again.
 
 Details (Recommended: Claude's choice, 23 Dec 2026):
 
 - The booking page says it ahead, above the button: "You add a card next. Nothing is taken when you add it."
-- "Your card" then says "Add a card and your request goes to Daniel.", the times asked for and the money line ("S$40 is held on your card, not taken. Free to cancel until 24 hours before."), and opens the card form by itself, because saving the card also sends the request.
+- "Your card" then says "Add a card and your booking goes to Daniel.", the times asked for and the money line ("S$40 is held on your card, not taken. Free to cancel until 24 hours before."), and opens the card form by itself, because saving the card also sends the request.
 - Anything else wrong with the request (a time gone, a place missing, a promo code that can't be used) is said before a card is asked for. The request is checked again when it goes out. If it is refused then, the card stays saved and the booking page says why, with what was picked.
 - Nothing about the request is kept on the server before it goes out, a new child included.
 - Someone who owes for a lesson still pays for it first.

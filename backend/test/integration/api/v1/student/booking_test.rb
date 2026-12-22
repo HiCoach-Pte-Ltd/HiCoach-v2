@@ -85,20 +85,22 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     assert_equal [ [ 30, "30 min", false ], [ 60, "1 h", true ], [ 90, "1 h 30 min", false ], [ 120, "2 h", false ] ],
                  screen["lengths"].map { _1.values_at("minutes", "label", "current") }
     assert_equal [ "1 h, S$80" ], screen["length_price_lines"]
+    assert screen["days"].all? { _1["free"] }, "a day with no free time is left out"
+    assert_not_includes screen["days"].map { _1["label"] }, "Fri 25 Dec"
     sunday = screen["days"].find { _1["date"] == "2026-12-13" }
     starts = sunday["parts"].flat_map { _1["starts"] }
     nine = starts.find { _1["starts_at"] == SUNDAY }
     assert_equal [ true, "Sun 13 Dec, 9:00 to 10:00 am", "2026-12-13T10:00:00+08:00" ], nine.values_at("free", "span", "ends_at")
     assert_equal "Daniel isn't free 8:00 to 9:00 am.", starts.find { _1["starts_at"] == "2026-12-13T08:00:00+08:00" }["taken_line"], "Priya's lesson"
     assert_equal [ [ "", "Me" ], [ learners(:chloe).id, "Chloe" ], [ "new", "A new child" ] ], screen["people"].map { _1.values_at("id", "name") }
-    assert_equal [ "Custom time", "Repeat every week", FREE, "Ask Daniel", 12, 300 ],
+    assert_equal [ "Custom time", "Repeat every week", FREE, "Book now", 12, 300 ],
                  [ screen["custom_label"], screen["repeat_label"], screen["money_line"], screen["button"], screen["max_times"], screen.dig("note", "max") ]
     assert_equal({ "place" => "Place", "court" => "Court booking", "note" => "Title and note" }, screen["rows"])
 
     longer = ask(params: { length: 90 })
     assert_equal [ "1 h 30 min, S$120" ], longer["length_price_lines"]
-    assert_equal "Daniel isn't free 9:00 to 10:30 am.",
-                 longer["days"].find { _1["date"] == "2026-12-13" }["parts"].flat_map { _1["starts"] }.find { _1["starts_at"] == SUNDAY }["taken_line"]
+    assert_equal "Daniel isn't free 6:00 to 7:30 pm.",
+                 longer["days"].find { _1["date"] == "2026-12-14" }["parts"].flat_map { _1["starts"] }.find { _1["starts_at"] == "2026-12-14T18:00:00+08:00" }["taken_line"]
   end
 
   # Slice 11, piece 5: what the app's booking screen shows from piece 6.
@@ -172,6 +174,8 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
         body = send_it(times: [ SUNDAY, WEDNESDAY ])
         assert_response :ok
         assert_equal "Daniel has your 2 requests. You'll be told when Daniel answers.", body["notice"]
+        assert_equal({ "title" => "2 bookings sent",
+                       "line" => "Daniel has to accept before each lesson is confirmed. You'll be told when Daniel answers." }, body["sent"])
         assert_nil body["lesson"]
       end
       assert_equal 2, Lesson.where(payer: lisa, created_via: "student_booking").count
@@ -293,11 +297,12 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
       send_it(times: [ SUNDAY ])
       assert_refused :conflict, "card_needed"
       assert_equal "https://hicoach.app/account/card?return_to=/daniel-reyes", response.parsed_body.dig("error", "web_url")
-      assert_equal({ "line" => "Add a card and your request goes to Daniel.", "times" => [ "Sun 13 Dec, 9:00 to 10:00 am" ],
+      assert_equal({ "steps" => [ "Pick a time", "Add a card", "Book" ], "line" => "Add a card and your booking goes to Daniel.", "times" => [ "Sun 13 Dec, 9:00 to 10:00 am" ],
                      "money_line" => "S$80 is held on your card, not taken. Free to cancel until 24 hours before." },
                    response.parsed_body.dig("error", "asking"))
+      assert_equal [ "Pick a time", "Add a card", "Book" ], screen["steps"]
       give_card(lisa)
-      assert_nil ask["card_line"]
+      assert_equal [ nil, [ "Pick a time", "Book" ] ], ask.values_at("card_line", "steps")
       lisa.payment_cards.delete_all
       ask("/details", params: { times: [ SUNDAY ] })
       assert_response :ok

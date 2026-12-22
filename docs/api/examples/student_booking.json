@@ -39,6 +39,7 @@
   ],
   "length_price_lines": ["1 h, S$80"],
   "suggested": null,
+  "steps": ["Pick a time", "Book"],
   "days": [
     {
       "date": "2026-12-13",
@@ -110,5 +111,5 @@
   },
   "money_line": "Free to cancel until 24 hours before.",
   "card_line": null,
-  "button": "Ask Daniel"
+  "button": "Book now"
 }

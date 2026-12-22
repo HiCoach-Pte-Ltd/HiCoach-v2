@@ -696,6 +696,14 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S67. A lesson you send to a student who has credit (23 Dec 2026).** While it waited for the student, the coach read
   "S$80 on Priya's card" and "You earn S$76.12", though it would use Priya's credit. The coach now reads "Uses 1 h of
   credit once Priya confirms". What is charged and paid is the same as before. Only the words were wrong.
+- **S68. A group class that is over (23 Dec 2026).** Your page for a finished class still had "Share the link" as its
+  main button, though nobody can join it. It now says "This class has ended. Each student pays S$50." and the button is
+  gone. A weekly class keeps the button, because its link opens the weeks to come. The student's page for it said "Your
+  place is booked". It now says "This class has ended" and what they paid, for example "S$50 charged to your card."
+- **S69. A weekly class, before a student joins (23 Dec 2026).** Two rules that already applied were not said. When this
+  week's class is too near to cancel free, the page now adds "It's less than 24 hours before the class on Wed 16 Dec, so
+  if you join and then cancel that one, you pay for it." The join form adds "For each week after this one, we hold it 6
+  days before the class." No charge changed.
 - **S60. Where to write to HiCoach.** Five messages said "write to HiCoach" and gave no address: an account that is
   switched off, one that is closed, unused credit that stops a student or a coach closing their account, and a wallet
   below zero. They now say "write to hello@hicoach.app", the address you gave for the emails on 21 Dec. The messages that
@@ -710,9 +718,12 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   ends "Not charged until you pick where your trips start". No price changes.
 - **S64. Booking on hicoach.app: pick a day, and ask without scrolling** (23 Dec 2026). You asked for both. The choices
   made for you: on a phone the days are one row to swipe; the page opens on the first day with a free time; a day with
-  none is dashed; and the bar that stays at the bottom says who the lesson is for ("Picked for Chloe"), so nobody asks
+  none is left out; and the bar that stays at the bottom says who the lesson is for ("Picked for Chloe"), so nobody asks
   for the wrong person. "Ask Daniel" in that bar sends the request at once, with the place left to agree with Daniel
   unless one was picked. The pages for moving a lesson and for a skipped week still list the days.
+- **S68. Booking steps, "Book now" and the green tick** (23 Dec 2026). You asked for the three. The choices made for you:
+  the steps are "Pick a time", "Add a card" (left out for someone who has one) and "Book"; the finish says "Booking sent"
+  and that Daniel has to accept, never "booked", so the sentence under it no longer repeats "Daniel hasn't confirmed yet"; and moving a lesson or a skipped week still says "Ask Daniel".
 - **S65. Pick a time first, then add a card** (23 Dec 2026). You chose this. The choices made for you: the card page names
   the time and what is held before the card is added, opens the card form by itself, and sends the request as soon as
   the card is saved, with no second "Ask Daniel". In the app you press "Add a card"
