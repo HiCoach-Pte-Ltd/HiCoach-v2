@@ -12,11 +12,11 @@ module Web
     rate_limit to: TRIES_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, name: "package", with: -> { slow_down }, only: :buy
     rate_limit to: TRIES_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, name: "package_form",
                with: -> { render json: { error: Copy.refusal("slow_down") }, status: :too_many_requests },
-               only: %i[setup pay]
+               only: %i[setup paynow pay]
 
     before_action :find_link
     before_action -> { ask_for_number(page_path) }, only: %i[show buy promo card]
-    before_action -> { head :forbidden unless current_user }, only: %i[setup pay]
+    before_action -> { head :forbidden unless current_user }, only: %i[setup paynow pay]
     helper_method :page_with
 
     # GET /p/:code?promo_code=&auto_renew=0: with the promo code typed (promo, below), what it takes off or
@@ -64,18 +64,10 @@ module Web
     # POST /p/:code/setup {promo_code, auto_renew, shown_cents}: what Airwallex's form needs to start. When the price
     # is no longer the one the step was drawn with, reload says to open the page again: it comes back at this step
     # with the new price and why.
-    def setup
-      render json: purchase.start
-    rescue Requests::Refused => e
-      changed = e.code == "package_price_changed"
-      if changed
-        flash[:buy_error] = e.message
-        approve_next
-      end
-      render json: { error: e.message, reload: changed }, status: :unprocessable_entity
-    rescue Payments::Unavailable => e
-      unavailable(e)
-    end
+    def setup = open_form(purchase) { approve_next }
+
+    # POST /p/:code/paynow {promo_code, auto_renew, shown_cents}: as setup, for the PayNow code in the buy box.
+    def paynow = open_form(purchase(Packages::PayNow), sorry: "paynow_unavailable")
 
     # POST /p/:code/pay {intent_id}: the form finished; check with Airwallex, take the money, give the credit.
     def pay
@@ -93,12 +85,26 @@ module Web
       @link = PackageLink.includes(:package_purchases, package: :sport, coach_profile: :user).find_by_code(params[:code])
       return if @link
 
-      %w[setup pay].include?(action_name) ? head(:not_found) : not_found
+      %w[setup paynow pay].include?(action_name) ? head(:not_found) : not_found
     end
 
-    def purchase
-      Packages::Buy.new(@link, current_user, now: Time.current, auto_renew: auto_renew?, promo_code: text_param(:promo_code),
-                                             shown_cents: params[:shown_cents])
+    def purchase(service = Packages::Buy)
+      service.new(@link, current_user, now: Time.current, auto_renew: auto_renew?, promo_code: text_param(:promo_code),
+                                       shown_cents: params[:shown_cents])
+    end
+
+    # The block runs before a page whose price changed opens again.
+    def open_form(buy, sorry: "card_hold_unavailable")
+      render json: buy.start
+    rescue Requests::Refused => e
+      changed = e.code == "package_price_changed"
+      if changed
+        flash[:buy_error] = e.message
+        yield if block_given?
+      end
+      render json: { error: e.message, reload: changed }, status: :unprocessable_entity
+    rescue Payments::Unavailable => e
+      unavailable(e, sorry)
     end
 
     # The page opens next at the bank's approval step, with the code and the "Renew automatically" box as sent.
@@ -119,9 +125,9 @@ module Web
       kept.empty? ? page_path : "#{page_path}?#{kept.to_query}"
     end
 
-    def unavailable(error)
+    def unavailable(error, sorry = "card_hold_unavailable")
       Rails.logger.warn("Package page: #{error.message}")
-      render json: { error: Copy.refusal("card_hold_unavailable") }, status: :service_unavailable
+      render json: { error: Copy.refusal(sorry) }, status: :service_unavailable
     end
   end
 end

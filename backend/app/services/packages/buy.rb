@@ -127,6 +127,7 @@ module Packages
       return purchase if purchase.paid?
 
       refuse_switched_off(purchase)
+      refuse(purchase.card_refunds.any? ? "paynow_sent_back" : "paynow_not_in") if purchase.paynow?
       refuse([ NOT_SINGAPORE, LINK_CLOSED ].include?(purchase.failure_code) ? purchase.failure_code : "payment_not_approved")
     end
 
@@ -243,8 +244,11 @@ module Packages
     # The money was taken on an earlier try whose answer never arrived: the purchase is paid and its credit
     # given. Unless someone else bought through the link while the answer was missing (a link nobody was named
     # for can be bought by any login): a link is bought once, so this try fails and its money goes back.
+    # PayNow money goes back too when the coach was switched off or removed while its code was open: a card's
+    # hold is let go then (take), and here Airwallex has the money before HiCoach hears of it.
     def self.taken(purchase, now)
-      return grant(purchase, charged_cents: purchase.due_cents, now: now) unless purchase.package_link&.reload&.bought?
+      coach_gone = purchase.paynow? && Identity::Access.refused_now?(purchase.coach_profile.user)
+      return grant(purchase, charged_cents: purchase.due_cents, now: now) unless coach_gone || purchase.package_link&.reload&.bought?
 
       purchase.update!(status: "failed", failure_code: LINK_CLOSED)
       send_back(purchase)
@@ -257,7 +261,7 @@ module Packages
       return if purchase.card_refunds.any?
 
       Rails.logger.error("Package purchase #{purchase.id}: Airwallex took its payment #{purchase.intent_id}, and the try had failed " \
-                         "(#{purchase.failure_code}). #{purchase.due_cents} cents are going back to the card.")
+                         "(#{purchase.failure_code}). #{purchase.due_cents} cents are going back to the #{purchase.paynow? ? "bank account" : "card"}.")
       purchase.card_refunds.create!(amount_cents: purchase.due_cents)
       CardRefundsJob.perform_later
     end
@@ -370,12 +374,17 @@ module Packages
     # package can be used up, and renew, the moment it is paid. A hold is only taken when it is for what this
     # press showed: the same amount, for credit that lasts as long. A press that sends no amount (an older app)
     # lets it go and pays today's price. When Airwallex can't say, Payments::Unavailable is raised and nothing
-    # is charged.
+    # is charged. A PayNow code Airwallex won't cancel can still be paid until it runs out, so they are told that.
     def give_up_earlier
       earlier_tries.each do |purchase|
         purchase.update!(auto_renew: @auto_renew)
         pressed = @shown if purchase.expiry_weeks == @link.package.expiry_weeks
-        self.class.give_up(purchase, "replaced", now: @now, pressed_cents: pressed || "none")
+        Buy.give_up(purchase, "replaced", now: @now, pressed_cents: pressed || "none")
+      rescue Payments::Unavailable => e
+        raise unless purchase.paynow?
+
+        Rails.logger.warn("Package purchase #{purchase.id}, by PayNow: #{e.message}")
+        refuse("paynow_still_open")
       end
       @link.reload
     end

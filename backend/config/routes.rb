@@ -489,6 +489,7 @@ Rails.application.routes.draw do
     post "p/:code/card", to: "package_links#card"
     post "p/:code/buy", to: "package_links#buy"
     post "p/:code/setup", to: "package_links#setup"
+    post "p/:code/paynow", to: "package_links#paynow"
     post "p/:code/pay", to: "package_links#pay"
     get "g/:code", to: "group_classes#show", as: :group_class_page
     post "g/:code/join", to: "group_classes#join", as: :join_group_class_page

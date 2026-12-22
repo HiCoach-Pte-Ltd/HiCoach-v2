@@ -224,6 +224,47 @@ module PackageLinks
       "#{Copy.money(quote.due_cents)} is taken from your card now."
     end
 
+    # --- PayNow, on hicoach.app only (Packages::PayNow; spec, "PayNow at package checkout") ---
+
+    PAYNOW_STEP = "Scan the code with your bank's app. On the phone you bank with, take a screenshot and open it from there.".freeze
+    PAYNOW_AGAIN = "Get a new code".freeze
+    OR_CARD_LINE = "Or pay by card. Nothing is taken when you add it.".freeze
+
+    def paynow? = Payments.paynow? && charges? && quote.code.nil?
+    def paynow_button = "Pay #{Copy.money(quote.due_cents)} with PayNow"
+
+    # In place of the button while a promo code is on.
+    def paynow_refusal = (Copy.refusal("paynow_promo_code") if Payments.paynow? && charges? && !paynow?)
+
+    # A renewal is charged to the saved card, however this purchase is paid.
+    def paynow_renewal_line
+      return unless paynow?
+
+      card ? "A renewal is charged to #{card.label}." : "Paid by PayNow, this package won't renew by itself: that needs a saved card."
+    end
+
+    # Someone with no card has no "Promo code" row here (paynow?): a code works on the card they add.
+    def card_line
+      return CARD_LINE unless paynow?
+
+      [ OR_CARD_LINE, ("A promo code works when you pay by card." if promo_row?) ].compact.join(" ")
+    end
+
+    def by_card_line = paynow? ? "If you pay by card, #{Copy.money(quote.due_cents)} is taken from it now." : payment_line
+    def by_card_button = paynow? ? "Pay #{Copy.money(quote.due_cents)} by card" : buy_button
+
+    # Money this login paid by PayNow that came too late, or for a link someone else had bought through by then
+    # (Packages::Buy.send_back).
+    def sent_back_line
+      return unless @user
+
+      tries = PackagePurchase.where(package_link: @link, payer: @user, paynow: true, status: "failed")
+      cents = CardRefund.where(package_purchase: tries).sum(:amount_cents)
+      return unless cents.positive?
+
+      "The #{Copy.money(cents)} you paid by PayNow is going back to the bank account you paid from. It can take a few days to show."
+    end
+
     # Above Airwallex's form, and in the app's step, when the bank wants to approve the payment with the student.
     def approve_line
       "Your bank wants to approve this payment with you. #{Copy.money(quote.due_cents)} is taken from your card once it has."
