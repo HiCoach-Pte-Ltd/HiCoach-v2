@@ -191,7 +191,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         hasEarlier: thread.earlier != null,
         loadingEarlier: _loadingEarlier,
         onEarlier: _earlier,
-        emptyLine: 'No messages yet. Say hello to ${thread.firstName}.',
+        emptyLine: thread.blocked == null
+            ? 'No messages yet. Say hello to ${thread.firstName}.'
+            : 'No messages yet.',
         card: (card) => ChatCardView(
           key: card.lessonId == null
               ? null

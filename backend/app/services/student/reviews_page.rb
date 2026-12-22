@@ -9,9 +9,11 @@ module Student
 
     attr_reader :coach, :page
 
-    # page: from 1, as the address has it; anything else is the first.
-    def initialize(coach, page:, now:)
+    # user: who is looking, for what they can report; nil signed out. page: from 1, as the address has it;
+    # anything else is the first.
+    def initialize(coach, user, page:, now:)
       @coach = coach
+      @user = user
       @page = page.to_s.to_i.clamp(1, MAX_PAGE)
       @now = now
     end
@@ -35,6 +37,8 @@ module Student
     def reviews
       @reviews ||= Reviews::Shown.list(coach, now: @now, limit: Reviews::Shown::PER_PAGE, offset: (page - 1) * Reviews::Shown::PER_PAGE)
     end
+
+    def reports = @reports ||= Reports.new(coach, @user)
 
     # Past the last page (an old link): the page goes back to the first.
     def past_the_end? = page > 1 && reviews.empty?

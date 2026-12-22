@@ -1,6 +1,6 @@
-# A coach asked HiCoach to look at a review about them (spec, "Find a coach, 14 Dec 2026"; Reviews::Report),
-# with a reason if they gave one. Open until staff hide the review ("hidden") or leave it ("left"); one open
-# report for each review (a partial unique index). The admin panel's reported list is piece 5b's.
+# Someone asked HiCoach to look at a review (Reviews::Report): the coach it is about, or a student or parent who
+# read it, with a reason if they gave one. Open until staff hide the review ("hidden") or leave it ("left"); one
+# open report for each person and review (a partial unique index). The admin panel's reported list is piece 5b's.
 class ReviewReport < ApplicationRecord
   REASON_MAX = 300
   OUTCOMES = %w[hidden left].freeze

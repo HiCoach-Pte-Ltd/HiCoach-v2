@@ -1122,6 +1122,21 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_110000) do
     t.index ["sport_id"], name: "index_price_changes_on_sport_id"
   end
 
+  create_table "profile_reports", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "coach_profile_id", null: false
+    t.uuid "reporter_id", null: false
+    t.text "reason", null: false
+    t.datetime "dealt_with_at"
+    t.uuid "dealt_with_by_id"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["coach_profile_id", "reporter_id"], name: "index_profile_reports_open", unique: true, where: "(dealt_with_at IS NULL)"
+    t.index ["coach_profile_id"], name: "index_profile_reports_on_coach_profile_id"
+    t.index ["dealt_with_by_id"], name: "index_profile_reports_on_dealt_with_by_id"
+    t.index ["reporter_id"], name: "index_profile_reports_on_reporter_id"
+    t.check_constraint "char_length(reason) <= 500", name: "profile_reports_reason"
+  end
+
   create_table "promo_code_uses", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "promo_code_id", null: false
     t.uuid "user_id", null: false
@@ -1328,7 +1343,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_110000) do
     t.datetime "updated_at", null: false
     t.index ["reporter_id"], name: "index_review_reports_on_reporter_id"
     t.index ["review_id"], name: "index_review_reports_on_review_id"
-    t.index ["review_id"], name: "index_review_reports_open", unique: true, where: "(handled_at IS NULL)"
+    t.index ["review_id", "reporter_id"], name: "index_review_reports_open", unique: true, where: "(handled_at IS NULL)"
     t.check_constraint "(handled_at IS NULL) = (outcome IS NULL)", name: "review_reports_handled"
     t.check_constraint "char_length(reason) <= 300", name: "review_reports_reason"
     t.check_constraint "outcome::text = ANY (ARRAY['hidden'::character varying, 'left'::character varying]::text[])", name: "review_reports_outcome"
@@ -1760,6 +1775,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_110000) do
   add_foreign_key "penalty_points", "users", column: "removed_by_id"
   add_foreign_key "price_changes", "coach_profiles"
   add_foreign_key "price_changes", "sports"
+  add_foreign_key "profile_reports", "coach_profiles"
+  add_foreign_key "profile_reports", "users", column: "dealt_with_by_id"
+  add_foreign_key "profile_reports", "users", column: "reporter_id"
   add_foreign_key "promo_code_uses", "lessons"
   add_foreign_key "promo_code_uses", "package_purchases"
   add_foreign_key "promo_code_uses", "promo_codes"

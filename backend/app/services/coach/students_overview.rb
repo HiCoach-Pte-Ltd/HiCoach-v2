@@ -30,7 +30,7 @@ module Coach
 
     # The coach's students in scope, by learner, with everything their rows need read once.
     def read(coach_students)
-      pairs = coach_students.includes(:learner, :payer).to_a.group_by(&:learner_id)
+      pairs = coach_students.includes(:payer, learner: :user).to_a.group_by(&:learner_id)
       @earned = StudentEarnings.new(@coach).by_learner
       @taught = taught_by_learner(pairs.keys)
       @latest_payer = latest_payer_by_learner(pairs.keys)
@@ -43,7 +43,10 @@ module Coach
     def row(learner_id, learner_pairs)
       learner = learner_pairs.first.learner
       payers = learner_pairs.map(&:payer).uniq.sort_by(&:name)
-      payer = payers.find { _1.id == @latest_payer[learner_id] } || learner_pairs.max_by(&:joined_on).payer
+      # With two parents and one gone, the card is for the one who is still here.
+      still_here = learner_pairs.reject { Identity::Access.student_shut?(_1) }.presence
+      candidates = still_here || learner_pairs
+      payer = candidates.map(&:payer).find { _1.id == @latest_payer[learner_id] } || candidates.max_by(&:joined_on).payer
       taught = @taught[learner_id]
       count = taught&.first.to_i
       earned = @earned.fetch(learner_id, 0)
@@ -53,6 +56,7 @@ module Coach
         last_lesson_on: taught&.last&.in_time_zone&.to_date&.iso8601, last_lesson: (day(taught.last) if count.positive?),
         next_lesson: @next[learner_id]&.then { Copy.day_time(_1.in_time_zone) },
         credit: payers.flat_map { credit_lines(_1) },
+        shut_line: (shut_line(learner_pairs.first) unless still_here),
         joined_on: learner_pairs.map(&:joined_on).max }
     end
 
@@ -60,6 +64,14 @@ module Coach
     def payer_line(learner, payers)
       return nil if payers.all? { _1.id == learner.user_id }
       payers.one? ? "#{payers.first.name} pays" : "#{payers.map(&:name).to_sentence} pay"
+    end
+
+    # Why nothing new can be sent to them (Identity::Access.check_student! refuses it), in place of the
+    # card's New lesson and Package.
+    def shut_line(pair)
+      person = [ pair.payer, pair.learner.user ].compact.find { Identity::Access.refused?(_1) }
+      name = Copy.first_name(person.name)
+      Identity::Access.closed?(person) ? "#{name} is no longer on HiCoach." : "#{name}'s account is switched off."
     end
 
     # { learner id => [completed lessons, latest completed start] }

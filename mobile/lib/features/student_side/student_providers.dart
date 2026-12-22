@@ -518,6 +518,33 @@ class FavouriteHearts extends Notifier<Map<String, ({bool on, String label})>> {
   }
 }
 
+/// The reports sent to HiCoach in this sign-in, by the address they were
+/// posted to, each with the line that stands in place of its button: the
+/// booking screen and all reviews then agree without being read again.
+final sentReportsProvider = NotifierProvider<SentReports, Map<String, String>>(
+  SentReports.new,
+);
+
+class SentReports extends Notifier<Map<String, String>> {
+  @override
+  Map<String, String> build() {
+    // A new sign-in starts from nothing.
+    ref.watch(sessionControllerProvider);
+    return const {};
+  }
+
+  /// Sends [reason] to [path] and answers the server's line for it. Sent
+  /// twice, the server keeps the first. Throws its refusal.
+  Future<String> send(String path, String reason) async {
+    final json = await ref
+        .read(apiClientProvider)
+        .post(path, body: {'reason': reason});
+    final reported = jsonString(json, 'reported_line');
+    if (ref.mounted) state = {...state, path: reported};
+    return jsonString(json, 'line');
+  }
+}
+
 final pastLessonsProvider =
     AsyncNotifierProvider.autoDispose<PastLessonsController, PastLessons>(
       PastLessonsController.new,

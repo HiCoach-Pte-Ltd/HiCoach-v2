@@ -111,6 +111,7 @@ module Copy
     "class_hide_student" => "Pick from your own students.",
     "class_hide_place" => "Someone you picked has a place in this class, or their family does, so it can't be hidden from them.",
     "class_started" => "This class has started or been cancelled, so it can't be changed now.",
+    "class_over" => "This class is over or was cancelled, so it can't be changed now.",
     "class_no_place" => "You don't have a place in this class.",
     "class_scope" => "Choose just this class, or every week.",
     # invalid_reason, for a group class the coach cancels
@@ -144,6 +145,7 @@ module Copy
     "message_empty" => "Type a message.",
     "message_too_long" => "Keep a message to 2,000 characters.",
     "chat_not_found" => "That chat isn't one of yours.",
+    "review_not_found" => "That review isn't there any more.",
     "coach_not_found" => "That coach's page isn't open.",
     "link_not_found" => "That link isn't right. Check it was copied in full, or ask your coach to send it again.",
     "child_not_found" => "That child isn't on your list.",
