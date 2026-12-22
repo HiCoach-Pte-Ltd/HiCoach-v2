@@ -25,7 +25,10 @@
           <% reported = ReviewReport.open.count %>
           <%= link_to(reported.zero? ? "Reviews" : "Reviews (#{reported})", admin_reviews_path,
                       class: ("is-current" if controller_name == "reviews")) %>
-          <%= link_to "Coaches", admin_coaches_path, class: ("is-current" if controller_name.in?(%w[coaches coach_verifications penalty_points coach_media coach_sports])) %>
+          <%# With reports waiting it opens them (ProfileReportsController), which has a tab for every coach. %>
+          <% reported = ProfileReport.not_dealt_with.count %>
+          <%= link_to(reported.zero? ? "Coaches" : "Coaches (#{reported})", reported.zero? ? admin_coaches_path : admin_profile_reports_path,
+                      class: ("is-current" if controller_name.in?(%w[coaches coach_verifications penalty_points coach_media coach_sports profile_reports]))) %>
           <%= link_to "Students", admin_students_path, class: ("is-current" if controller_name == "students") %>
           <%= link_to "Lessons", admin_lessons_path, class: ("is-current" if controller_name.in?(%w[lessons lesson_changes group_classes])) %>
           <%= link_to "Response times", admin_response_times_path, class: ("is-current" if controller_name == "response_times") %>

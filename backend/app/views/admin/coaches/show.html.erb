@@ -190,7 +190,7 @@
       <thead><tr><th>Review</th><th>State</th><th>Actions</th></tr></thead>
       <tbody>
         <% @reviews.each do |review| %>
-          <% report = review.reports.find { _1.handled_at.nil? } %>
+          <% reports = review.reports.select { _1.handled_at.nil? }.sort_by(&:created_at) %>
           <tr id="review-<%= review.id %>">
             <td class="admin-review"><%= render "admin/reviews/review", review: review %></td>
             <td>
@@ -200,8 +200,8 @@
               <% else %>
                 <span class="admin-pill">Shown</span>
               <% end %>
-              <% if report %>
-                <p class="admin-review-state">Reported <%= sg_time(report.created_at) %>: <span class="admin-text"><%= report.reason || "No reason given" %></span></p>
+              <% reports.each do |report| %>
+                <p class="admin-review-state">Reported <%= sg_time(report.created_at) %> by <%= render "admin/shared/person", user: report.reporter %>: <span class="admin-text"><%= report.reason || "No reason given" %></span></p>
               <% end %>
               <%# The record, once it says more than the hiding in force above. %>
               <% if review.moderations.size > (review.hidden? ? 1 : 0) %>
@@ -218,8 +218,8 @@
               <% else %>
                 <%= render "admin/reviews/hide_form", review: review, from: "coach" %>
               <% end %>
-              <% if report %>
-                <%= button_to "Leave it", leave_admin_review_report_path(report), method: :post, params: { from: "coach" }, class: "admin-link-button" %>
+              <% if reports.any? %>
+                <%= button_to "Leave it", leave_admin_review_report_path(reports.first), method: :post, params: { from: "coach" }, class: "admin-link-button" %>
               <% end %>
             </td>
           </tr>

@@ -36,7 +36,7 @@ module Admin
       @verifications = @coach.verifications.includes(:staff).order(created_at: :desc)
       @wallet = Coach::Wallet.new(@coach, now: @now).call
       @other_sports = Sport.order(Arel.sql("lower(name)"))
-      reviews = @coach.reviews.includes({ author: :coach_profile }, :hidden_by, :reports, moderations: :staff).order(updated_at: :desc, id: :desc)
+      reviews = @coach.reviews.includes({ author: :coach_profile }, :hidden_by, { reports: { reporter: :coach_profile } }, moderations: :staff).order(updated_at: :desc, id: :desc)
       @reviews_count = @coach.reviews.count
       @all_reviews = params[:reviews] == "all"
       @reviews = @all_reviews ? reviews : reviews.limit(REVIEWS_SHOWN)

@@ -27,6 +27,14 @@ class BookingScreen {
           ? jsonString(jsonMap(j, 'coach'), 'message_label')
           : null,
       reviews = BookingReviews.of(j),
+      reportReview = reportWords(j, 'review'),
+      reportCoach = reportWords(j, 'profile'),
+      coachReportedLine = j.containsKey('report')
+          ? switch (jsonOptMap(jsonMap(j, 'report'), 'profile')) {
+              final p? => jsonOptString(p, 'reported_line'),
+              null => null,
+            }
+          : null,
       priceLines = jsonStrings(j, 'price_lines'),
       classes = _classes(j),
       state = jsonString(j, 'state'),
@@ -136,6 +144,14 @@ class BookingScreen {
   /// The coach's rating and newest reviews; null from a server older than
   /// slice 11's piece 6a.
   final BookingReviews? reviews;
+
+  /// The words for reporting a review and the coach's profile to HiCoach.
+  final ReportWords? reportReview;
+  final ReportWords? reportCoach;
+
+  /// "You reported this coach. HiCoach will look at it.", while the person's
+  /// report is open.
+  final String? coachReportedLine;
 
   static ({String url, String label})? _video(Map<String, dynamic> coach) {
     if (!coach.containsKey('video_url')) return null;

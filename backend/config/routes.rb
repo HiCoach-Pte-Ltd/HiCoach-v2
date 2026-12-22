@@ -185,7 +185,11 @@ Rails.application.routes.draw do
           # Rating the coach, and every review of them that shows, as on hicoach.app/home/reviews/daniel-reyes and
           # hicoach.app/daniel-reyes/reviews (Api::V1::Student::ReviewsController).
           resource :review, only: %i[show update destroy], format: false
-          resources :reviews, only: :index, format: false
+          resources :reviews, only: :index, format: false do
+            post :report, on: :member
+          end
+          # Reporting the coach's profile to HiCoach (ProfileReports).
+          resource :report, only: :create, format: false
           # Keeping the coach in "Your favourites", as the heart on hicoach.app does (Api::V1::Student::FavouritesController).
           resource :favourite, only: %i[update destroy], format: false
         end
@@ -383,7 +387,11 @@ Rails.application.routes.draw do
       resources :chat_reports, only: [] do
         post :dealt_with, on: :member
       end
-      # Reviews coaches reported, and hiding or showing one again (Admin::ReviewsController).
+      # Coaches' profiles students and parents reported (Admin::ProfileReportsController).
+      resources :profile_reports, only: :index do
+        post :dealt_with, on: :member
+      end
+      # Reported reviews, and hiding or showing one again (Admin::ReviewsController).
       resources :reviews, only: :index do
         member do
           post :hide
@@ -638,6 +646,9 @@ Rails.application.routes.draw do
   get ":slug/money", to: "web/booking_pages#money", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
   # Every review of the coach that shows (spec, "Find a coach, 14 Dec 2026").
   get ":slug/reviews", to: "web/booking_pages#reviews", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
+  # Reporting the coach's profile, or one review of them (?review=), to HiCoach (Web::ReportsController).
+  get ":slug/report", to: "web/reports#show", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
+  post ":slug/report", to: "web/reports#create", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
   # The coach's packages on offer, and picking one, which opens its package link page (PackageLinks::Offered).
   get ":slug/packages", to: "web/booking_pages#packages", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
   post ":slug/packages/:id", to: "web/booking_pages#package", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }

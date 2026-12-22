@@ -145,11 +145,12 @@ module Student
 
       # The coach's rating and the newest reviews that show, as on the booking page (slice 11, piece 5; the
       # app shows them from piece 6a). all_reviews_count: how many show in all. The all-reviews screen
-      # (ReviewScreen.all) answers with the same.
+      # (ReviewScreen.all) answers with the same. report: the words of the two report sheets (Student::Reports).
       def self.reviews(page)
         rating = page.rating
         { rating: { line: rating.line, spoken: rating.spoken, average: rating.average_text, count: rating.count },
-          reviews: page.reviews.map(&:to_h), all_reviews_count: rating.count }
+          reviews: page.reviews.map { |review| review.to_h.merge(page.reports.review_json(review.id)) }, all_reviews_count: rating.count,
+          report: page.reports.words }
       end
 
       # The coach's "Anyone" classes, as on hicoach.app's booking page: the first classes_shown of them show, the

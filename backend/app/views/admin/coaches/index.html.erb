@@ -5,6 +5,7 @@
   <%= link_to "All coaches", admin_coaches_path, class: ("is-current" if @view == "all") %>
   <%= link_to "Hidden from search", admin_coaches_path(view: "hidden"), class: ("is-current" if @view == "hidden") %>
   <%= link_to "Verified", admin_coaches_path(view: "verified"), class: ("is-current" if @view == "verified") %>
+  <%= link_to "Reported", admin_profile_reports_path %>
 </nav>
 
 <% if @view == "hidden" %>

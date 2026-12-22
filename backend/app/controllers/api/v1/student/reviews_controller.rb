@@ -33,7 +33,21 @@ module Api
 
         # GET /api/v1/student/coaches/:slug/reviews {page}: every review that shows, the last changed first, 20 a page.
         def index
-          render json: ::Student::App::ReviewScreen.all(::Student::ReviewsPage.new(@coach, page: params[:page], now: Time.current))
+          render json: ::Student::App::ReviewScreen.all(::Student::ReviewsPage.new(@coach, current_user, page: params[:page], now: Time.current))
+        end
+
+        # POST /api/v1/student/coaches/:slug/reviews/:id/report {reason}: asks HiCoach to look at the review
+        # (Reviews::Report), with a reason if the person wants. Sent again, it answers the same report. 404 for a
+        # review of another coach and for the person's own. 422 review_reason over 300 characters.
+        def report
+          review = Review.find_by(id: params[:id], coach_profile_id: @coach.id)
+          reports = ::Student::Reports.new(@coach, current_user)
+          return not_found("review_not_found") unless review && reports.review_state(review.id) != :own
+
+          reported = ::Reviews::Report.call(review: review, reporter: current_user, reason: params[:reason], now: Time.current)
+          render json: { line: reported.line, reported_line: ::Student::Reports::REVIEW_REPORTED }
+        rescue ::Requests::Refused => e
+          render_error e.http_status, e.code, e.message
         end
 
         private

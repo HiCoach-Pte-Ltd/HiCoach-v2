@@ -19,7 +19,9 @@
       "stars": 5,
       "stars_spoken": "5 out of 5 stars",
       "words": "Patient with Chloe.",
-      "changed": "Sat 12 Dec"
+      "changed": "Sat 12 Dec",
+      "can_report": true,
+      "reported_line": null
     },
     {
       "id": "00000000-0000-4000-8000-000000000062",
@@ -27,10 +29,29 @@
       "stars": 4,
       "stars_spoken": "4 out of 5 stars",
       "words": null,
-      "changed": "Sun 2 Nov 2025"
+      "changed": "Sun 2 Nov 2025",
+      "can_report": true,
+      "reported_line": null
     }
   ],
   "all_reviews_count": 2,
+  "report": {
+    "review": {
+      "label": "Report",
+      "title": "Report this review",
+      "hint": "Tell HiCoach why, if you like. Up to 300 characters.",
+      "send": "Send report",
+      "reason_max": 300
+    },
+    "profile": {
+      "label": "Report this coach",
+      "title": "Report Daniel's profile",
+      "hint": "Say what is wrong, in up to 500 characters. HiCoach reads it. Daniel isn't told.",
+      "send": "Send report",
+      "reason_max": 500,
+      "reported_line": null
+    }
+  },
   "page": 1,
   "next_page": null,
   "older_label": "Older reviews"

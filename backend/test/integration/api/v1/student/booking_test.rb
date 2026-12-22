@@ -136,7 +136,7 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     assert_equal [ "Reviews", "Show all reviews" ], screen.values_at("reviews_heading", "all_reviews_label")
     assert_equal reviews.first(5).map(&:id), screen["reviews"].map { _1["id"] }
     assert_equal({ "id" => reviews.first.id, "author" => "Ana1 T.", "stars" => 4, "stars_spoken" => "4 out of 5 stars",
-                   "words" => "Clear drills.", "changed" => "Sat 12 Dec" }, screen["reviews"].first)
+                   "words" => "Clear drills.", "changed" => "Sat 12 Dec", "can_report" => true, "reported_line" => nil }, screen["reviews"].first)
     assert_nil screen["reviews"].second["words"]
   end
 

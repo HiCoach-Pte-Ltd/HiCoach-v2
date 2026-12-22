@@ -420,7 +420,7 @@ their answers for these forms. Copy theirs as well.
 | --- | --- |
 | Chat between people | Yes: a student or parent with a coach, one to one, text only. HiCoach staff can read it |
 | Things people write that others see | Yes: coaches' profiles, photos and videos, and reviews of coaches |
-| Reporting and blocking | A chat can be reported and the other person blocked, by a coach or a student. A coach can report a review. A student can't report a review or a coach's profile in the app |
+| Reporting and blocking | A chat can be reported and the other person blocked, by a coach or a student. A coach, a student or a parent can report a review. A student or a parent can report a coach's profile |
 | A filter that stops bad words | None |
 | Sharing where you are | No live location. A lesson's place is shown to the coach and the student |
 | Ads | None from other companies. HiCoach's own banner can show at the top of Find a coach |
