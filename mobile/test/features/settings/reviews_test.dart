@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../support/fake_api.dart';
 import '../../support/fake_push.dart';
 import '../../support/parse_example.dart';
+import '../../support/slow_sheet.dart';
 import '../lesson/lesson_support.dart' show deepCopy;
 import 'settings_screen_test.dart' show settingsWith;
 
@@ -307,6 +308,27 @@ void main() {
       expect(find.text('Keep the reason to 300 characters.'), findsOneWidget);
       expect(find.text('Rude.'), findsOneWidget);
       expect(find.text(_reported), findsNothing);
+    });
+
+    testPhone('closed before the answer, the list stays and says it was sent', (
+      t,
+    ) async {
+      final app = _app();
+      await _open(t, app);
+      await _openSheet(t);
+      await closeSheetBeforeAnswer(t, app, _send);
+      expect(find.text(_thanks), findsOneWidget);
+      expect(find.text(_reported), findsOneWidget);
+      expect(_at(app), Routes.settingsReviews);
+    });
+
+    testPhone('closed before a refusal, the list says why', (t) async {
+      final app = _app(report: () => errorReply(422, 'review_reason'));
+      await _open(t, app);
+      await _openSheet(t);
+      await closeSheetBeforeAnswer(t, app, _send);
+      expect(find.text('test message for review_reason'), findsOneWidget);
+      expect(_at(app), Routes.settingsReviews);
     });
   });
 

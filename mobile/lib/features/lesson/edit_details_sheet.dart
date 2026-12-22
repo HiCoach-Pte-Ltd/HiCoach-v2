@@ -9,6 +9,7 @@ import '../../core/api/api_error.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/segmented_control.dart';
+import '../../core/widgets/sheet_answers.dart';
 import '../home/home_controller.dart';
 import '../places/place_field.dart';
 import '../schedule/schedule_controller.dart';
@@ -126,11 +127,11 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
     // its way, and the answer still belongs on the lesson.
     final container = ProviderScope.containerOf(context);
     final messenger = ScaffoldMessenger.of(context);
-    void failed(String message) => mounted
-        ? setState(() => _error = message)
-        : (messenger
-            ..hideCurrentSnackBar()
-            ..showSnackBar(SnackBar(content: Text(message))));
+    void failed(String message) {
+      if (saidOnceClosed(this, messenger, message) || !mounted) return;
+      setState(() => _error = message);
+    }
+
     try {
       final json = await container
           .read(apiClientProvider)
