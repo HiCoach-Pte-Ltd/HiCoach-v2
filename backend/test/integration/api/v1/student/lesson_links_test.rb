@@ -48,6 +48,7 @@ class StudentLessonLinksApiTest < ActionDispatch::IntegrationTest
     assert_response :ok
     get "/api/v1/student/lesson_links/AAAAABBBBB", headers: auth(:lisa)
     assert_response :not_found
+    assert_equal "That link isn't right. Check it was copied in full, or ask your coach to send it again.", response.parsed_body.dig("error", "message")
     get path
     assert_response :unauthorized
   end

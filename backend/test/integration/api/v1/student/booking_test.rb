@@ -300,6 +300,7 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     assert_refused :not_found, "not_found"
     get "/api/v1/student/coaches/nobody-here/booking", headers: auth(:lisa)
     assert_refused :not_found, "not_found"
+    assert_equal "That coach's page isn't open.", response.parsed_body.dig("error", "message")
 
     stranger = Children.add(users(:alex), name: "Max Tan", birth_year: 2016, now: Time.current)
     send_it(times: [ SUNDAY ], learner_id: stranger.id)

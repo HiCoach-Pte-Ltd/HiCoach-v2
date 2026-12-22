@@ -469,6 +469,7 @@ class StudentPackageLinkBuyTest < ActionDispatch::IntegrationTest
 
     get path, headers: auth(:lisa)
     assert_response :not_found
+    assert_equal "That link isn't right. Check it was copied in full, or ask your coach to send it again.", response.parsed_body.dig("error", "message")
     send_buy
     assert_response :not_found
     assert_empty credit

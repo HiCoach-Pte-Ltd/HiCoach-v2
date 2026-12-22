@@ -41,7 +41,7 @@ module Api
         def find_coach
           slug = params[:coach_slug].to_s
           @coach = action_name == "destroy" ? CoachProfile.includes(:user).find_by(slug: slug) : ::Student::ReviewPage.coach(slug)
-          not_found unless @coach
+          not_found("coach_not_found") unless @coach
         end
 
         def screen = ::Student::App::ReviewScreen.call(::Student::ReviewPage.new(current_user, @coach, now: Time.current))

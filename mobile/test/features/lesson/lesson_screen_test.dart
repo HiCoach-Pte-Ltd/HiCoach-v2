@@ -812,13 +812,13 @@ void main() {
     expect(app.adapter.requests.length, greaterThan(before));
   });
 
-  testPhone('a lesson that is not found shows the error and goes back', (
-    t,
-  ) async {
+  testPhone('a lesson that is not found leads to the schedule', (t) async {
     await pumpLesson(t, lessonReply: (o) => errorReply(404, 'not_found'));
-    expect(find.text("Couldn't load this lesson."), findsOneWidget);
-    await t.tap(find.byTooltip('Back'));
+    expect(find.text('test message for not_found'), findsOneWidget);
+    expect(find.text('Try again'), findsNothing);
+    await t.tap(find.text('Go to your schedule'));
     await t.pumpAndSettle();
-    expect(find.text("Couldn't load this lesson."), findsNothing);
+    expect(find.text('test message for not_found'), findsNothing);
+    expect(find.text('Schedule'), findsWidgets);
   });
 }
