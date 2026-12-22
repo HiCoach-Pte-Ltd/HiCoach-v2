@@ -2061,6 +2061,7 @@ Joshua's answers to the slice 10 questions (plan `docs/superpowers/plans/2026-12
   - Coaches give theirs in the coach app straight after signing in, before anything else: "Your WhatsApp number". A coach who signed up before this is asked the next time they open the app. They can change it in "Your profile and settings".
   - Students give theirs on the student web pages straight after signing in, before a lesson link or class can be confirmed. For a child's lesson it is the parent's number, since the parent is the one who signs in.
     - The page that asks for it has a quiet "Sign out" under Continue, since every signed-in page asks for the number first and a phone otherwise has no way to sign out there. Recommended: Claude's choice, 12 Dec 2026.
+    - They can change it later. On hicoach.app the WhatsApp row on Account opens `/account/whatsapp`: the same page with the number filled in, "Account" to go back and "Save", which returns to Account and says "WhatsApp number saved." Recommended: Claude's choice, 23 Dec 2026.
   - A Singapore number is typed as its 8 digits ("9123 4567"); a number from another country is typed with its country code ("+60 12 345 6789"). There is no SMS code to prove it: the app only checks that it looks like a real number.
   - Who sees a coach's number: students who have a lesson, a lesson link or a chat with that coach, and HiCoach staff. It is not on the public booking page.
   - Who sees a student's number: coaches the student has a lesson or a chat with, and HiCoach staff.
