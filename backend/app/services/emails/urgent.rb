@@ -161,14 +161,18 @@ module Emails
     end
 
     def hold_failed
-      # Not every failed hold is the card's fault: the bank's approval may be missing, or Airwallex down.
-      failed = @data["card_failed"]
-      why = failed ? "Your card failed" : "We couldn't hold the payment"
+      # Not every failed hold is the card's fault: the bank's approval may be missing, or Airwallex down. Or
+      # there is no card: someone moved from the old app never added one.
+      why, again, button =
+        if @data["card_failed"] then [ "Your card failed", "You can book it again with a new card.", "Add a new card" ]
+        elsif @data["no_card"] then [ "You have no card saved", "Add a card, then book again.", "Add a card" ]
+        else [ "We couldn't hold the payment", "Check your card, then book again.", "Check your card" ]
+        end
       lines = [ "#{why}, so #{whose} lesson with #{coach} on #{day_time} is cancelled. Nothing was charged." ]
       lines << "It was the third time, so the weekly lessons have stopped too." if @data["series_ended"]
-      lines << (failed ? "You can book it again with a new card." : "Check your card, then book again.")
+      lines << again
       Message.new(subject: "#{whose.upcase_first} lesson on #{day} is cancelled", lines: lines,
-                  button: failed ? "Add a new card" : "Check your card", url: WebAddress.url("account/card"))
+                  button: button, url: WebAddress.url("account/card"))
     end
 
     def hold_lost
