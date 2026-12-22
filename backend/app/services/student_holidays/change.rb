@@ -277,14 +277,15 @@ module StudentHolidays
 
     # The learner's places that were given up since the holiday was set, in open classes in the
     # freed days that are still to start. A class they are in again isn't one of them, and one that both
-    # parents gave up, one after the other, is there once: the place one of them pays for, else the last given up.
+    # parents gave up, one after the other, is there once: the place one of them pays for, else the first given up,
+    # which is the one the holiday took: the other parent gave theirs up themselves.
     def given_up_places
       @given_up_places ||= GroupClassPlace.where(learner_id: @learner.id, status: "cancelled", cancelled_reason: nil).joins(:group_class)
                                           .where(group_classes: { status: "open", **with_coach }).where("group_classes.starts_at > ?", @now)
                                           .where("group_class_places.cancelled_at >= ?", @holiday.created_at)
                                           .includes(group_class: [ :group_class_series, :places, { coach_profile: :user } ])
                                           .where.not(group_class_id: GroupClassPlace.confirmed.where(learner_id: @learner.id).select(:group_class_id))
-                                          .order(Arel.sql("group_class_places.late_charge_cents IS NULL, group_class_places.cancelled_at DESC")).to_a.uniq(&:group_class_id)
+                                          .order(Arel.sql("group_class_places.late_charge_cents IS NULL, group_class_places.cancelled_at")).to_a.uniq(&:group_class_id)
                                           .select { freed?(_1.group_class.starts_at, _1.group_class.ends_at) }
                                           .sort_by { _1.group_class.starts_at }
     end
@@ -302,13 +303,16 @@ module StudentHolidays
         given_up = given_up_places.select { member_of(_1.group_class) }
                                   .map { ClassWeek.new(group_class: _1.group_class, place: _1, member: member_of(_1.group_class)) }
         never = GroupClass.where(group_class_series_id: memberships.keys, status: "open", **with_coach).where("starts_at > ?", @now)
-                          .where.not(id: GroupClassPlace.where(learner_id: @learner.id).select(:group_class_id))
+                          .where.not(id: had_place.select(:group_class_id))
                           .includes(:group_class_series, :places, coach_profile: :user)
                           .select { freed?(_1.starts_at, _1.ends_at) }
                           .map { ClassWeek.new(group_class: _1, member: member_of(_1)) }
         (given_up + never).sort_by { _1.group_class.starts_at }.each { _1.why = _1.place&.late? ? "charged" : class_why_not(_1.group_class) }
       end
     end
+
+    # A place they have, or gave up. A parent's try that never went through (a declined card) isn't one.
+    def had_place = GroupClassPlace.where(learner_id: @learner.id).merge(GroupClassPlace.confirmed.or(GroupClassPlace.where.not(cancelled_at: nil)))
 
     def class_why_not(group_class)
       if soon?(group_class.starts_at) then "soon"

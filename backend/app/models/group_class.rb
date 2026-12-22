@@ -148,7 +148,7 @@ class GroupClass < ApplicationRecord
   def canceller
     case cancelled_reason
     when "coach", "weather", "holiday" then coach_profile.user
-    when "starter" then places.find_by(learner_id: started_by_id)&.payer
+    when "starter" then places.where(learner_id: started_by_id).where.not(cancelled_at: nil).order(:cancelled_at).last&.payer
     end
   end
 

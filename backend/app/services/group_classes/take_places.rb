@@ -51,8 +51,9 @@ module GroupClasses
 
     def self.take(group_class, learner, payer, free_until)
       place = group_class.place_for(learner, payer)
-      # A week the other parent has them in stays with that parent, whose card is held for it.
-      return if place.status == "confirmed" && place.payer_id && place.payer_id != payer.id
+      # A week the other parent has them in stays with that parent, whose card is held for it. Saved all the same:
+      # a month just paid may cover it (GroupClassPlace#monthly), and ClassPaymentsJob then lets that hold go.
+      return place.save! if place.status == "confirmed" && place.payer_id && place.payer_id != payer.id
       return unless (place.persisted? && place.status == "confirmed") || group_class.joined < group_class.capacity
 
       place.update!(payer: payer, status: "confirmed", free_until: free_until)

@@ -542,4 +542,85 @@ class GroupClasses::OtherParentTest < ActiveSupport::TestCase
       assert told[@tom].end_with?("Lisa pays monthly, so nothing comes back for it."), told[@tom]
     end
   end
+
+  test "a month Lisa was still paying for goes through while Tom has that week: his hold goes, and the coach earns once" do
+    with_payments do |fake|
+      travel_to(now) { CoachLock.with(coach) { GroupClasses::TakePlaces.call([ chloe ], payer: @tom, classes: [ @first ], now: now) } }
+      run_job(now + 5.minutes)
+      assert_equal [ [ "Tom", "16 Dec" ] ], holds
+      travel_to(now + 6.minutes) do
+        month = give_month(@series, learner: chloe, payer: lisa, now: now + 6.minutes, status: "starting")
+        fake.approve(GroupClasses::PayMonth.new(month, now: Time.current).start[:intent_id])
+        GroupClasses::PayMonth.settle(month.reload, now: Time.current)
+      end
+      assert @first.places.confirmed.find_by!(learner: chloe).monthly
+      run_job(now + 10.minutes)
+      assert_empty holds.select { _2 == "16 Dec" }
+      run_job(t("2026-12-16 09:05"))
+      assert_empty CardPayment.for_classes.where(status: "charged")
+      assert_equal 1, CoachEarning.where(group_class_place: @first.places).count
+    end
+  end
+
+  test "a week the holiday gave up and Tom then added and cancelled comes back as Lisa's" do
+    with_payments do
+      add_chloe(lisa)
+      holiday = take_holiday("2026-12-16", at: now + 1.hour)
+      add_chloe(@tom, at: now + 2.hours)
+      give_up(@tom, at: now + 3.hours)
+      run_job(now + 4.hours)
+      remove_holiday(holiday, at: now + 5.hours)
+      run_job(now + 6.hours)
+      assert_equal "Lisa", payers["16 Dec"]
+      assert_equal [ [ "Lisa", "16 Dec" ] ], holds
+    end
+  end
+
+  test "Tom's declined try at a week made during the holiday doesn't lose it for Lisa" do
+    with_payments do |fake|
+      add_chloe(lisa)
+      holiday = take_holiday("2027-01-13", at: now + 1.hour)
+      travel_to(t("2026-12-20 03:23")) { ExtendWeeklyClassesJob.perform_now }
+      assert_nil payers["13 Jan"]
+      fake.decline_with = "issuer_declined"
+      assert_raises(Requests::Refused) { add_chloe(@tom, to: week("2027-01-13"), at: t("2027-01-09 09:00")) }
+      fake.decline_with = nil
+      remove_holiday(holiday, at: t("2027-01-10 09:00"))
+      assert_equal "Lisa", payers["13 Jan"]
+    end
+  end
+
+  test "the history of a class Chloe started names the parent who cancelled it, not the one who had her place before" do
+    with_payments do
+      [ @first, @series ].each { _1.update!(started_by: chloe) }
+      add_chloe(lisa)
+      # Lisa's card lost her the place.
+      @first.places.find_by!(learner: chloe).update!(status: "cancelled", cancelled_at: now + 5.minutes, cancelled_reason: "card")
+      add_chloe(@tom, at: now + 1.hour)
+      give_up(@tom, at: now + 2.hours)
+      assert_equal [ "cancelled", "starter" ], @first.reload.values_at(:status, :cancelled_reason)
+      assert_equal @tom, @first.events.find_by!(kind: "cancelled").user
+    end
+  end
+
+  test "weather stops a week Tom pays for: Lisa's page says Tom pays, and Tom's says he does" do
+    with_payments do
+      add_chloe(lisa)
+      give_up(lisa)
+      add_chloe(@tom, at: now + 1.minute)
+      at = t("2026-12-16 08:30")
+      travel_to(at) { GroupClasses::WeatherStop.new(@first.reload, now: at).report(stopped_at: at) }
+      line = ->(user) { GroupClasses::Page.new(@first.reload, user, now: at).weather_line }
+      assert_equal "Weather stopped the class at 8:30 am. 30 min counts as played, so Tom pays S$30.", line.call(lisa)
+      assert_equal "Weather stopped the class at 8:30 am. 30 min counts as played, so you pay S$30.", line.call(@tom)
+    end
+  end
+
+  def take_holiday(day, at:)
+    date = Date.iso8601(day)
+    travel_to(at) { StudentHolidays::Set.new(lisa, learners: [ chloe ], starts_on: date, ends_on: date, now: at).call }
+    StudentHoliday.where(learner: chloe).sole
+  end
+
+  def remove_holiday(holiday, at:) = travel_to(at) { StudentHolidays::Change.new(holiday, by: lisa, now: at).call }
 end

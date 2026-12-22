@@ -24,10 +24,14 @@ module GroupClasses
 
     # The same for an account with these places in it: "... so you pay S$25.", or in a week a paid month covers
     # "Weather stopped the class at 8:20 am. You pay monthly, so nothing comes back for it.", naming the other
-    # parent when that is who paid the month.
+    # parent when that is who pays.
     def self.student_line(group_class, places, user)
-      each = places.reject(&:monthly).size
-      return said(group_class, each > 1 ? "for each place you pay" : "you pay", "you aren't charged") if each.positive?
+      each = places.reject(&:monthly)
+      mine = each.count { _1.payer_id == user.id }
+      return said(group_class, mine > 1 ? "for each place you pay" : "you pay", "you aren't charged") if mine.positive?
+
+      other = Copy.first_name(each.first.payer.name) if each.any?
+      return said(group_class, "#{other} pays", "#{other} isn't charged") if other
 
       return unless group_class.weather_stopped_at
 
