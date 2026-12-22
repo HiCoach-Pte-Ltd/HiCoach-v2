@@ -12,6 +12,7 @@ import '../../core/auth/session_controller.dart';
 import '../../core/widgets/hicoach_logo.dart';
 import '../../core/widgets/ink_band.dart';
 import '../../core/widgets/pressable.dart';
+import '../../core/widgets/sign_out_button.dart';
 
 /// Someone new is asked once how they will use HiCoach (design/student,
 /// Welcome). The router moves on when the answer is saved.
@@ -137,6 +138,8 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                               'You can start coaching later, from Account.',
                               style: HiCoachText.label.copyWith(color: c.grey),
                             ),
+                          const SizedBox(height: HiCoachShape.space16),
+                          SignOutButton(enabled: !_saving),
                         ],
                       ),
                     ),

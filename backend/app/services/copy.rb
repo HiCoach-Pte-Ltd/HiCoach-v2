@@ -371,7 +371,8 @@ module Copy
   # The refusal for a time an active series holds (held_by_series), named by the learner and the
   # series' weekday: "Ravi Nair's Monday series holds this time. Move or cancel that week's lesson first."
   def self.held_by_series(series)
-    "#{series.learner.name}'s #{WEEKDAY_NAMES.fetch(series.weekday - 1)} series holds this time. " \
+    weekday = Series::Occurrences.new(series).lasting_start.to_date.cwday
+    "#{series.learner.name}'s #{WEEKDAY_NAMES.fetch(weekday - 1)} series holds this time. " \
       "Move or cancel that week's lesson first."
   end
 

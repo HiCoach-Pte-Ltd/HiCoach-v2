@@ -116,7 +116,10 @@ module Student
       "Show #{ActionController::Base.helpers.pluralize(more, 'more class', plural: 'more classes')}" if more.positive?
     end
 
-    def own_line = "This is your booking page. Students pick a time here; you answer in the coach app."
+    def own_line
+      closed = ::Coach::SetupProgress.new(@coach).to_book
+      "This is your booking page. #{closed ? closed[:line] : 'Students pick a time here; you answer in the coach app.'}"
+    end
     def closed_line = "#{coach_first_name} isn't taking bookings here yet. Message #{coach_first_name} to set up a lesson."
     def stopped_line = Copy.refusal("account_stopped")
     def owes_line = "A lesson you've had isn't paid for yet. Pay for it on Your card, then book."
