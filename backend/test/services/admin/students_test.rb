@@ -57,6 +57,11 @@ class AdminStudentsTest < ActiveSupport::TestCase
                         amount_cents: 6000, reason: "PRODUCT_NOT_RECEIVED", respond_by: t("2026-04-20 10:00"),
                         opened_at: t("2026-04-10 08:45"))
 
+    # Money Airwallex took for a package payment that never became a purchase, and that went back: in neither sum.
+    PackagePurchase.create!(package: package, coach_profile: coach_profiles(:daniel), sport: sports(:tennis), payer: @hana,
+                            hours: 10, price_cents: 75_000, expiry_weeks: 52, payout: "per_lesson", status: "failed", intent_id: "int_failed")
+                   .card_refunds.create!(amount_cents: 75_000)
+
     assert_equal 8000 + 6000 + 75_000 - 6000, page.spent_cents
   end
 
