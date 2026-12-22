@@ -2679,6 +2679,7 @@ Details of the lesson history (Confirmed by Joshua, 11 Dec 2026; were Claude's c
 - A lesson moves there as soon as it ends, so Lisa can open it and press Report within the 48 hours. A cancellation that is charged is listed at once, because she can disagree straight away. A free one is listed once the lesson's time has passed, so that ending a weekly lesson doesn't fill the top of the list with weeks to come.
 - The payment line says what really happened, never the price: "Not charged yet" until the charge goes through (normally within 5 minutes of the end, or once the coach has answered a report), "S$80 not paid yet" for an unpaid lesson, and "S$80 paid to Daniel" or "S$80 paid to HiCoach" when staff marked it paid outside the app. Credit given back for the lesson is added ("30 min of credit came back").
 - A lesson opens its own page, which leads back to the history. A group class doesn't open anything: its link is for joining, and a weekly class's link shows the next class.
+  - Changed, now that a class's page says it has ended and what was paid (Recommended: Claude's choice, 23 Dec 2026): a group class the family was in opens its page from the history, on hicoach.app and in the app, and leads back to it. A weekly class opens the week that was tapped. A place given up, and a week that was cancelled, still open nothing.
 
 ### Student screens in the phone app, 11 Dec 2026
 
