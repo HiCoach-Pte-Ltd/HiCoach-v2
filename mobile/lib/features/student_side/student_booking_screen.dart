@@ -387,8 +387,9 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
     weekly,
   ) => showLessonSheet<bool>(context, (sheet) {
     final c = sheet.colors;
+    final picked = form.picked;
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(
           HiCoachShape.space20,
           HiCoachShape.space12,
@@ -409,14 +410,23 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
               ),
             ),
             // The times first, then how to cancel (design/student,
-            // Book-weekly).
-            for (final (i, line) in weekly.lines.indexed)
+            // Book-weekly). The times name the price without the distance
+            // charge of the place picked, so it comes between them.
+            for (final (i, line) in weekly.lines.indexed) ...[
+              if (i == weekly.lines.length - 1)
+                if (picked?.chargeLine case final charge?
+                    when picked!.chargeCents > 0)
+                  Text(
+                    charge,
+                    style: HiCoachText.bodyText.copyWith(color: c.ink),
+                  ),
               Text(
                 line,
                 style: i == weekly.lines.length - 1 && i > 0
                     ? HiCoachText.label.copyWith(color: c.grey)
                     : HiCoachText.bodyText.copyWith(color: c.ink),
               ),
+            ],
             const SizedBox(height: HiCoachShape.space8),
             FilledButton(
               onPressed: () => Navigator.of(sheet).pop(true),
