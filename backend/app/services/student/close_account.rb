@@ -18,6 +18,7 @@ module Student
     Item = Identity::CloseAccount::Item
     # Before where each thing is dealt with, for a login that also has coach screens.
     SCREENS = "Student screens".freeze
+    LESSONS = "/my/lessons".freeze
     HOURS = Disagreements::HOURS
 
     # A person who closed their account holds unused credit: it reached them after closing. They
@@ -150,19 +151,19 @@ module Student
       return if batches.empty?
 
       Item.new("my_credit", "You still have #{self.class.with_coaches(batches)}.",
-               "Use it first, or write to #{Emails::HELP}. Closing gives nothing up and pays nothing back.")
+               "Use it first, or write to #{Emails::HELP}. Closing gives nothing up and pays nothing back.", "/my/home")
     end
 
     def lessons
       count = theirs(Lesson).where(status: "confirmed").where("ends_at > ?", @now).count
-      Item.new("my_lessons", "#{some(count, 'lesson')} you booked #{count == 1 ? 'is' : 'are'} still to come.", "Lessons. Take or cancel each one first.") if count.positive?
+      Item.new("my_lessons", "#{some(count, 'lesson')} you booked #{count == 1 ? 'is' : 'are'} still to come.", "Lessons. Take or cancel each one first.", LESSONS) if count.positive?
     end
 
     def weekly
       count = theirs(RecurringSeries).where(status: "active").count
       return unless count.positive?
 
-      Item.new("my_weekly", "#{some(count, 'weekly lesson')} you booked #{count == 1 ? 'is' : 'are'} still running.", "Lessons. End each weekly lesson first.")
+      Item.new("my_weekly", "#{some(count, 'weekly lesson')} you booked #{count == 1 ? 'is' : 'are'} still running.", "Lessons. End each weekly lesson first.", LESSONS)
     end
 
     # A place in a class still to come, a weekly class they are in, a month of one not paid yet, and a
@@ -173,7 +174,7 @@ module Student
                     theirs(GroupClassMember).confirmed.exists? || theirs(ClassMonth).open.exists? ||
                     to_come.exists?(started_by_id: own_learners) || GroupClassSeries.exists?(status: "active", started_by_id: own_learners)
 
-      Item.new("my_classes", "You have a place in a group class still to come, or in a weekly class.", "Lessons. Give up each place first.")
+      Item.new("my_classes", "You have a place in a group class still to come, or in a weekly class.", "Lessons. Give up each place first.", LESSONS)
     end
 
     # A place given up late in a class still to come: it is charged when the class ends, from an account
@@ -223,7 +224,7 @@ module Student
     # An unpaid lesson or class place, and credit used from a package whose payment the bank took back.
     def owed
       cents = UnpaidCharge.owing.where(payer_id: @user.id).sum(:amount_cents)
-      Item.new("my_owed", "You still owe #{Copy.money(cents)}.", "Account, Your card. It says what the money is for and how to pay it.") if cents.positive?
+      Item.new("my_owed", "You still owe #{Copy.money(cents)}.", "Account, Your card. It says what the money is for and how to pay it.", "/my/account/card") if cents.positive?
     end
 
     # A payment they disputed with their bank, until the bank has decided. If the bank takes the money

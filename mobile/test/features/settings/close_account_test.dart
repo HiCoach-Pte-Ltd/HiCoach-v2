@@ -7,6 +7,7 @@ import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/app/theme/hicoach_colors.dart';
 import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:hi_coach/features/settings/close_account_models.dart';
+import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart'
     show FilledButton, Text, TextField, ValueKey;
 
@@ -93,11 +94,17 @@ void main() {
     expect(waiting.outstanding!.items.map((i) => i.code), [
       'credit',
       'lessons',
+      'deciding',
     ]);
     expect(
-      waiting.outstanding!.items.last.where,
+      waiting.outstanding!.items[1].where,
       'Schedule. Teach or cancel each one first.',
     );
+    expect(waiting.outstanding!.items.map((i) => i.address), [
+      Routes.students,
+      Routes.schedule,
+      null,
+    ]);
 
     final ready = AccountClosure.fromJson(_ready());
     expect(ready.outstanding, isNull);
@@ -170,6 +177,57 @@ void main() {
     expect(_word, findsNothing);
     expect(find.text("Closing can't be undone."), findsNothing);
     expect(app.requestsTo('POST', _path), isEmpty);
+  });
+
+  testPhone('a row opens the screen where it is finished, and Back reads the '
+      'list again', (t) async {
+    var done = false;
+    final app = _app(
+      screen: () => jsonReply(200, done ? _ready() : _outstanding()),
+    );
+    await _open(t, app);
+    String at() => '${app.container.read(routerProvider).state.uri}';
+
+    await t.tap(find.byKey(const ValueKey('close-account-credit')));
+    await t.pumpAndSettle();
+    expect(at(), Routes.students);
+    app.container.read(routerProvider).pop();
+    await t.pumpAndSettle();
+    expect(at(), Routes.settingsCloseAccount);
+
+    await t.tap(find.byKey(const ValueKey('close-account-lessons')));
+    await t.pumpAndSettle();
+    expect(at(), Routes.schedule);
+    done = true;
+    app.container.read(routerProvider).pop();
+    await t.pumpAndSettle();
+    expect(at(), Routes.settingsCloseAccount);
+    expect(find.text('Finish these first'), findsNothing);
+    expect(find.text('Type CLOSE to confirm'), findsOneWidget);
+  });
+
+  testPhone('a row with nowhere to go is plain text; one that opens a screen '
+      'is a button', (t) async {
+    final h = t.ensureSemantics();
+    await _open(t, _app(screen: () => jsonReply(200, _outstanding())));
+    final wait = find.byKey(const ValueKey('close-account-deciding'));
+    final lessons = find.byKey(const ValueKey('close-account-lessons'));
+    final chevron = find.byIcon(Symbols.chevron_right_rounded);
+    expect(find.descendant(of: wait, matching: chevron), findsNothing);
+    expect(find.descendant(of: lessons, matching: chevron), findsOneWidget);
+    expect(
+      t.getSemantics(find.text('HiCoach is still deciding about 1 lesson.')),
+      isSemantics(isButton: false, hasTapAction: false),
+    );
+    expect(
+      t.getSemantics(find.text('You have 3 lessons still to come.')),
+      isSemantics(isButton: true, hasTapAction: true),
+    );
+
+    await t.tap(wait);
+    await t.pumpAndSettle();
+    expect(find.text('Finish these first'), findsOneWidget);
+    h.dispose();
   });
 
   testPhone('with nothing outstanding the coach types the word and closes: '
@@ -374,6 +432,58 @@ void main() {
       );
     });
 
+    testPhone('a row opens the screen where it is finished, and Back returns '
+        'to the list', (t) async {
+      final app = _studentApp(
+        screen: () => jsonReply(200, _example('student_account_closure')),
+      );
+      await _openAsStudent(t, app);
+      for (final (code, screen) in [
+        ('my_credit', Routes.studentHome),
+        ('my_lessons', Routes.studentLessons),
+        ('my_weekly', Routes.studentLessons),
+      ]) {
+        await t.tap(find.byKey(ValueKey('close-account-$code')));
+        await t.pumpAndSettle();
+        expect(
+          app.container.read(routerProvider).state.uri.path,
+          screen,
+          reason: code,
+        );
+        app.container.read(routerProvider).pop();
+        await t.pumpAndSettle();
+        expect(
+          app.container.read(routerProvider).state.uri.path,
+          Routes.studentCloseAccount,
+        );
+      }
+      // Read when it opened, and again after each Back.
+      expect(app.requestsTo('GET', _studentPath), hasLength(4));
+    });
+
+    testPhone("a coach's row, for someone who is both, opens on the coach "
+        'screens', (t) async {
+      final app = _studentApp(
+        sides: ['coach', 'student'],
+        screen: () => jsonReply(200, _outstanding()),
+      );
+      await app.pump(t);
+      app.container
+          .read(sessionControllerProvider.notifier)
+          .useSide(Side.student);
+      await t.pumpAndSettle();
+      app.container.read(routerProvider).go(Routes.studentCloseAccount);
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('close-account-lessons')));
+      await t.pumpAndSettle();
+      expect(
+        app.container.read(routerProvider).state.uri.path,
+        Routes.schedule,
+      );
+      final session = app.container.read(sessionControllerProvider);
+      expect((session as SignedIn).side, Side.coach);
+    });
+
     testPhone('with nothing outstanding the student types the word and '
         'closes: the app is signed out to Sign in, which says so', (t) async {
       final app = _studentApp(
@@ -453,13 +563,12 @@ TestApp _studentApp({
   required ResponseBody Function() screen,
   FutureOr<ResponseBody> Function(RequestOptions)? post,
   ResponseBody Function()? account,
+  List<String> sides = const ['student'],
 }) => TestApp(
   token: 'tok',
   now: DateTime.utc(2026, 12, 12, 0, 45),
   reply: (o) => switch ((o.method, o.path)) {
-    ('GET', '/api/v1/me') => jsonReply(200, {
-      'user': userJson(sides: ['student']),
-    }),
+    ('GET', '/api/v1/me') => jsonReply(200, {'user': userJson(sides: sides)}),
     ('GET', '/api/v1/student/home') => jsonReply(
       200,
       readExample('student_home'),

@@ -144,6 +144,41 @@ class WebBookingDetailsTest < ActionDispatch::IntegrationTest
     assert_select "#book-promo", count: 0
   end
 
+  test "a request that uses up a package says it renews, and the card then pays that once the coach accepts" do
+    with_payments do |airwallex|
+      package = Package.create!(coach_profile: coach, sport: sports(:tennis), hours: 2, price_cents: 16_000)
+      at_sample_time do
+        sign_in_as_lisa
+        give_card(lisa)
+        Packages::Buy.new(PackageLink.create!(coach_profile: coach, package: package), lisa, now: Time.current, auto_renew: true).call
+      end
+      airwallex.captured.clear
+      bought = package.package_purchases.sole
+      bought.credit_batch.update!(minutes: 60)
+      renews = "This uses the last of your package's credit, so it renews once Daniel accepts: S$160 is then taken from your card."
+      assert_equal "Paid with your credit. #{FREE} #{renews}", line(times: [ SUNDAY ])
+      assert_equal "#{with_credit(60)} #{held(4000)} #{renews}", line(times: [ WEDNESDAY ], length: "90"), "credit covers a part"
+
+      bought.update!(auto_renew: false)
+      assert_equal "Paid with your credit. #{FREE}", line(times: [ SUNDAY ]), "not set to renew"
+      bought.update!(auto_renew: true)
+      package.update!(price_cents: 17_000)
+      assert_equal "Paid with your credit. #{FREE}", line(times: [ SUNDAY ]), "a raised price is asked about first"
+      package.update!(price_cents: 16_000)
+      other = give_credit(lisa, 60, expires_on: Date.new(2027, 1, 1))
+      assert_equal "Paid with your credit. #{FREE}", line(times: [ SUNDAY ]), "other credit that expires first pays"
+      other.destroy!
+
+      at_sample_time do
+        perform_enqueued_jobs(only: RenewPackageJob) { post "#{PAGE}/book", params: { times: [ SUNDAY ] } }
+        assert_empty airwallex.captured, "nothing until he accepts"
+        lesson = Lesson.find_by!(payer: lisa, status: "waiting_for_coach")
+        perform_enqueued_jobs(only: RenewPackageJob) { post "/api/v1/coach/bookings/#{lesson.id}/accept", headers: auth(:daniel) }
+      end
+      assert_equal [ 16_000 ], airwallex.captured.map(&:last)
+    end
+  end
+
   test "credit pays first, the earliest lesson first, as booking takes it" do
     with_payments do
       at_sample_time do
