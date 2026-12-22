@@ -221,6 +221,9 @@ void main() {
       findsNothing,
     );
     expect(find.text('Weather stop at 9:20 am'), findsNothing);
+    // Nothing was stopped: the title is the button that opened it.
+    expect(find.text('When did weather stop play?'), findsNothing);
+    expect(find.text('Weather cancellation'), findsWidgets);
     await t.tap(find.text('Cancel for weather'));
     await t.pumpAndSettle();
     expect(find.text('Why are you cancelling?'), findsOneWidget);
