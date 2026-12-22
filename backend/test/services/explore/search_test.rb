@@ -16,7 +16,7 @@ class Explore::SearchTest < ActiveSupport::TestCase
     coach = make_coach("Ada Low", rates: { "Tennis" => 8000, "Pickleball" => 6000 }, tags: %w[kid_friendly balls_provided], verified: true)
     card = search.cards.sole
 
-    assert_equal [ coach.id, "ada-low", "Ada Low", true ], card.to_h.values_at(:coach_id, :slug, :name, :verified)
+    assert_equal [ coach.id, "ada-low", "Ada Low", true ], card.to_h.values_at(:coach_id, :slug, :name, :badge).then { |id, slug, name, badge| [ id, slug, name, badge.seal ] }
     assert_equal [ { key: "pickleball", name: "Pickleball", rate_cents: 6000 }, { key: "tennis", name: "Tennis", rate_cents: 8000 } ], card.sports
     assert_equal [ { key: "balls_provided", label: "Balls Provided" }, { key: "kid_friendly", label: "Kid-Friendly" } ], card.tags,
                  "tags come in the order of CoachProfile::TAGS"
@@ -124,7 +124,7 @@ class Explore::SearchTest < ActiveSupport::TestCase
   test "without an area verified coaches come first, then the rest, in an order that holds for the day" do
     coaches = (1..8).map { |n| make_coach("Coach #{n}", verified: n.even?) }
     first_day = names
-    assert_equal [ true ] * 4 + [ false ] * 4, search.cards.map(&:verified)
+    assert_equal [ true ] * 4 + [ false ] * 4, search.cards.map { _1.badge.present? }
     assert_equal coaches.size, first_day.size
 
     travel_to(t("2026-12-14 00:00")) { assert_equal first_day, Explore::Search.call(now: Time.current).cards.map(&:name) }

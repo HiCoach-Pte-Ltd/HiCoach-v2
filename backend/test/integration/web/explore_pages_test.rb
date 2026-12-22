@@ -30,6 +30,7 @@ class WebExplorePagesTest < ActionDispatch::IntegrationTest
     assert_select ada, "a.web-explore-link[href='/ada-low']", "Ada Low"
     assert_select ada, ".web-explore-verified span[aria-hidden=true]", "Verified Coach"
     assert_select ada, ".web-explore-verified .web-sr", "Verified coach"
+    assert_select ada, ".web-explore-seal.is-outline", 0
     assert_equal [ "Pickleball, S$60 an hour", "Tennis, S$80 an hour" ], css_select(ada, ".web-explore-line").map(&:text)
     assert_equal [ "Balls Provided", "Kid-Friendly" ], css_select(ada, ".web-explore-tags li").map(&:text)
     assert_select ada, ".web-explore-distance", 0

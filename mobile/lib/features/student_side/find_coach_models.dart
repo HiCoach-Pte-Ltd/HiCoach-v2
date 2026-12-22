@@ -1,4 +1,5 @@
 import '../../core/models/json_fields.dart';
+import 'booking_models.dart';
 import 'review_models.dart';
 
 // What GET /api/v1/student/explore answers (docs/api/README.md, "Find a
@@ -275,6 +276,7 @@ class CoachCard {
         final b? => (
           label: jsonString(b, 'label'),
           spoken: jsonString(b, 'spoken'),
+          seal: badgeSeal(b),
         ),
         null => null,
       },
@@ -292,9 +294,9 @@ class CoachCard {
   final String name;
   final String? photoUrl;
 
-  /// "Verified Coach", and "Verified coach" for a screen reader; null unless
-  /// verified.
-  final ({String label, String spoken})? badge;
+  /// "Verified Coach" with the filled seal, or "ID checked" with its outline,
+  /// and the words for a screen reader; null unless HiCoach has checked them.
+  final ({String label, String spoken, bool seal})? badge;
   final CoachRating rating;
 
   /// "Tennis, S$80 an hour".

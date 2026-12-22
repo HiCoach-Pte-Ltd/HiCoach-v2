@@ -110,13 +110,13 @@ module SampleWorld
   # Apple id, no phone number. Their addresses end in @example.sg, and Emails.sample? stops any sign-in code
   # or email to them.
   # name, email, hourly rates by sport (cents), tags, what to search Google Maps for to place where their
-  # trips start (nil: no place, so no distance), verified, penalty points.
+  # trips start (nil: no place, so no distance), verified (an ID and a certificate checked), id_checked (the ID alone), penalty points.
   EXPLORE_COACHES = [
     { name: "Nadia Rahim", email: "nadia.rahim@example.sg", rates: { "Tennis" => 7000 }, tags: %w[balls_provided kid_friendly],
       near: "Tampines" },
     { name: "Ethan Goh", email: "ethan.goh@example.sg", rates: { "Tennis" => 9000, "Pickleball" => 6000 },
       tags: %w[kid_friendly group_lessons court_provided], near: "Bishan", verified: true },
-    { name: "Siti Aminah", email: "siti.aminah@example.sg", rates: { "Tennis" => 6500 }, tags: %w[trial_class], near: nil },
+    { name: "Siti Aminah", email: "siti.aminah@example.sg", rates: { "Tennis" => 6500 }, tags: %w[trial_class], near: nil, id_checked: true },
     { name: "Raymond Teo", email: "raymond.teo@example.sg", rates: { "Tennis" => 8500 }, tags: %w[court_booking_required],
       near: "Jurong East", points: 5 }
   ].freeze
@@ -147,7 +147,8 @@ module SampleWorld
   def self.make_explore_coach!(spec, now)
     ActiveRecord::Base.transaction do
       user = User.create!(name: spec[:name], email: spec[:email], roles: %w[coach])
-      coach = CoachProfile.create!(user: user, tags: spec[:tags], verified_at: (now if spec[:verified]))
+      coach = CoachProfile.create!(user: user, tags: spec[:tags], verified_at: (now if spec[:verified]),
+                                    id_checked_at: (now if spec[:verified] || spec[:id_checked]))
       spec[:rates].each do |name, cents|
         sport = Sport.find_by("lower(name) = ?", name.downcase) || Sport.create!(name: name)
         CoachSport.create!(coach_profile: coach, sport: sport, hourly_rate_cents: cents)

@@ -98,17 +98,10 @@ module Student
     # "Tennis · S$80 an hour" for each sport the coach has a rate for.
     def price_lines = sports.map { |_, label| label }
 
-    # The verified badge's words, from the Find a coach card (Explore::Search), and the line that tapping,
-    # hovering or a screen reader gives (plan, gap choice 9; Recommended, its wording for Joshua to confirm).
-    Badge = Data.define(:label, :spoken, :line)
-    BADGE_LINE = "HiCoach has checked this coach.".freeze
-
     def verified? = @coach.verified?
 
-    # nil unless HiCoach staff gave the coach the badge.
-    def badge
-      Badge.new(label: Explore::Search::VERIFIED, spoken: Explore::Search::VERIFIED_SPOKEN, line: BADGE_LINE) if verified?
-    end
+    # nil unless HiCoach staff gave the coach one.
+    def badge = Coach::Badge.for(@coach)
 
     # The coach's rating (Reviews::Rating) under the heading, and the newest reviews that show at the foot of
     # the page, with "Show all reviews" opening hicoach.app/daniel-reyes/reviews when there are more.

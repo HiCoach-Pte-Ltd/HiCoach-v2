@@ -86,7 +86,7 @@ class BookingScreen {
   /// a server older than slice 11's piece 3.
   final ({String url, String label})? coachVideo;
 
-  /// Null unless the coach is verified.
+  /// Null unless HiCoach has checked the coach.
   final CoachBadge? coachBadge;
 
   /// The coach's tags in their fixed order ("Balls Provided").
@@ -234,18 +234,26 @@ class BookingReviews {
   bool get more => allCount > newest.length;
 }
 
-/// The verified badge: "Verified Coach", "Verified coach" for a screen
-/// reader, and the line a tap shows ("HiCoach has checked this coach.").
+/// The badge: "Verified Coach" or "ID checked", its words for a screen
+/// reader, and the line a tap shows ("HiCoach has checked this coach's ID.").
 class CoachBadge {
   CoachBadge.fromJson(Map<String, dynamic> j)
     : label = jsonString(j, 'label'),
       spoken = jsonString(j, 'spoken'),
-      line = jsonString(j, 'line');
+      line = jsonString(j, 'line'),
+      seal = badgeSeal(j);
 
   final String label;
   final String spoken;
   final String line;
+
+  /// The filled seal of a verified coach; false draws its outline.
+  final bool seal;
 }
+
+/// A server from before "ID checked" sends no `seal`, and only verified
+/// coaches have a badge there.
+bool badgeSeal(Map<String, dynamic> badge) => badge['seal'] != false;
 
 class BookingDay {
   BookingDay.fromJson(Map<String, dynamic> j)

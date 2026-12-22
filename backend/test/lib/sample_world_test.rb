@@ -168,7 +168,7 @@ class SampleWorldTest < ActiveSupport::TestCase
     travel_to(t("2026-12-14 10:00")) do
       listed = Explore::Search.call(now: Time.current).cards
       assert_equal [ "Ethan Goh", "Nadia Rahim", "Siti Aminah" ], listed.map(&:name).sort
-      assert_equal [ "Ethan Goh" ], listed.select(&:verified).map(&:name)
+      assert_equal({ "Ethan Goh" => "Verified Coach", "Siti Aminah" => "ID checked" }, listed.select(&:badge).to_h { [ _1.name, _1.badge.label ] })
       ethan = listed.find { _1.name == "Ethan Goh" }
       assert_equal %w[pickleball tennis], ethan.sports.map { _1[:key] }
       assert_equal [ "tennis", "pickleball" ], Explore::Sports.call(now: Time.current).map(&:key)

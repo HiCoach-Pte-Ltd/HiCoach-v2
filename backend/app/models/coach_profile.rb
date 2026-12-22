@@ -91,8 +91,10 @@ class CoachProfile < ApplicationRecord
     list.one? && sport_id.blank? ? list.first : list.find { _1.id == sport_id.to_s }
   end
 
-  # The verified badge, given by HiCoach staff (spec, Decided 9 Dec 2026).
+  # What HiCoach staff have checked (Admin::Verification): the ID and a coaching certificate, or the ID.
+  # Coach::Badge says it to students.
   def verified? = verified_at.present?
+  def id_checked? = id_checked_at.present?
 
   # The penalty points that count now (PenaltyPoint.count_now).
   def penalty_points_now(now = Time.current) = PenaltyPoint.count_now(penalty_points.to_a, now)

@@ -1,18 +1,19 @@
 module Admin
-  # Giving and taking away a coach's verified badge, with a note (Admin::Verification).
+  # Giving and taking away a coach's badge, with a note (Admin::Verification).
   class CoachVerificationsController < BaseController
-    # POST /coaches/:coach_id/verification {note}
+    # POST /coaches/:coach_id/verification {note, id, certificate}: "1" for what staff ticked.
     def create
-      act { Verification.new(coach, by: current_staff).give!(text_param(:note)) && "#{coach.user.name} is verified." }
+      act { verification.give!(text_param(:note), id: params[:id] == "1", certificate: params[:certificate] == "1") }
     end
 
     # DELETE /coaches/:coach_id/verification {note}
     def destroy
-      act { Verification.new(coach, by: current_staff).take_away!(text_param(:note)) && "#{coach.user.name} is no longer verified." }
+      act { verification.take_away!(text_param(:note)) }
     end
 
     private
 
+    def verification = Verification.new(coach, by: current_staff)
     def coach = @coach ||= CoachProfile.includes(:user).find(params[:coach_id])
 
     def act
