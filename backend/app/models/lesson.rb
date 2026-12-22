@@ -115,6 +115,10 @@ class Lesson < ApplicationRecord
   # told (free_cancel_until), when that is later (spec, "Lessons the coach confirms").
   def cancellation_window_closes_at = [ cancellation_window_closes_before(starts_at), free_cancel_until ].compact.max
 
+  # The same as people read it: a lesson moved sooner can start inside those 24 hours, and nobody cancels one that
+  # has started.
+  def free_to_cancel_until = [ cancellation_window_closes_at, starts_at ].min
+
   # When the coach must have answered a booking (spec, "Booking a lesson"): 1 hour before the
   # start, or by the start for a booking made less than 1 hour before it.
   def answer_by

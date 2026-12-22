@@ -671,6 +671,9 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   said "Couldn't load this lesson." with "Try again", which could never work. The app now says why ("That lesson isn't
   in your schedule.", "That coach's page isn't open.", "That link isn't right. Check it was copied in full, or ask your
   coach to send it again.") with a button to your lessons, or to the schedule for a coach.
+- **S54. "Free to cancel until" on a lesson moved sooner.** You book a lesson as confirmed, the student has 24 hours
+  to cancel free, and you both move the lesson to a time inside those 24 hours. The page, the cancel page and the
+  reminder gave a time after the lesson had started. They now stop at the lesson's start. Who is charged is unchanged.
 - **S55. What was reported, on a lesson's admin page.** Weather reports, no-shows and disagreements were only on the
   Disagreements page and a dispute's evidence. A lesson's page now has a "Reports" card with the same list. Two lines
   of the evidence page were wrong and are fixed: a report the coach never answered said "the coach agreed", and a
