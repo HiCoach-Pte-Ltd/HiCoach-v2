@@ -1,0 +1,69 @@
+require "test_helper"
+require "support/v1_database"
+
+# Given the made-up v1 reviews, favourites and coach tags (test/support/v1/about_coaches.rb), what v2 holds after the import.
+class Import::V1::AboutCoachesTest < ActiveSupport::TestCase
+  include V1Database::Connected
+
+  # Monday 1 Mar 2027, noon in Singapore.
+  NOW = Time.utc(2027, 3, 1, 4)
+
+  def import(**options) = travel_to(NOW) { Import::V1::Run.call(write: true, **options) }
+
+  def why(v1_table, name) = V1Import.find_by!(v1_table:, v1_id: V1Database.id(name)).skip_reason
+
+  test "students see a moved coach's reviews with v1's stars, words and day, and nobody is told" do
+    assert_no_difference -> { Notification.count } do
+      import
+    end
+
+    shown = Reviews::Shown.list(moved(:daniel).coach_profile, now: NOW, limit: 5)
+    assert_equal [ [ 5, "Patient with my kids." ], [ 4, "#{('Good drills. ' * 46).strip}…" ] ], shown.map { [ _1.stars, _1.words ] }
+    assert_equal Time.utc(2026, 9, 1), Review.find_by!(author: moved(:lisa), coach_profile: moved(:daniel).coach_profile).updated_at
+    assert_nil Review.find_by!(author: moved(:lisa), coach_profile: moved(:maya).coach_profile).words
+  end
+
+  test "one author's two reviews of a coach become the last one, which they can change" do
+    import
+
+    ids = %w[review-lisa_first review-lisa_again].map { V1Import.find_by!(v1_table: "reviews", v1_id: V1Database.id(_1)).v2_id }
+    assert_equal 1, ids.uniq.size
+    assert Review.find(ids.first).update(stars: 4)
+  end
+
+  test "a review with no stars, of oneself, by a closed account or of a coach who is gone is left out" do
+    import
+
+    assert_equal %w[no_stars about_themselves person_not_moved coach_not_moved],
+                 %w[review-no_stars review-own review-closed review-gone_coach].map { why("reviews", _1) }
+  end
+
+  test "a person keeps each favourite coach once" do
+    report = import
+
+    assert_equal [ moved(:daniel), moved(:maya) ].map(&:coach_profile).to_set, Favourite.where(user: moved(:lisa)).map(&:coach_profile).to_set
+    assert_equal({ "same_person_and_coach" => 1 }, report.tables["favorites"].joined)
+    assert_equal({ "coach_not_moved" => 1, "person_not_moved" => 1 }, report.tables["favorites"].skipped)
+  end
+
+  test "a coach keeps the tags v2 has, and the trial class tag is left out" do
+    report = import
+
+    daniel = moved(:daniel).coach_profile
+    assert_equal %w[balls_provided kid_friendly], daniel.tags
+    assert daniel.valid?, daniel.errors.full_messages.to_sentence
+    assert_empty moved(:maya).coach_profile.tags
+    assert_equal({ "coach_not_moved" => 1, "not_a_v2_tag" => 2 }, report.tables["categorizations"].skipped)
+  end
+
+  test "a table that isn't as the findings describe it is left out and counted, and the rest is imported" do
+    columns = Import::V1::AboutCoaches::COLUMNS
+    changed = columns.merge("reviews" => columns["reviews"].merge(person: %w[written_by]), "categories" => { tag: %w[label] })
+    report = import(steps: [ Import::V1::People.new, Import::V1::Coaches.new, Import::V1::AboutCoaches.new(columns: changed) ])
+
+    assert_equal({ "v1_columns_not_as_expected" => 8 }, report.tables["reviews"].skipped)
+    assert_equal({ "v1_columns_not_as_expected" => 6 }, report.tables["categorizations"].skipped)
+    assert_equal 0, Review.where(coach_profile: moved(:daniel).coach_profile).count
+    assert_equal 2, report.tables["favorites"].written
+  end
+end
