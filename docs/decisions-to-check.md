@@ -687,6 +687,9 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S58. A coach who says no to a weather report, then stops the lesson for weather.** The student's page kept
   "Daniel said no to the weather report, so the lesson is charged in full" and never said that credit came back. It
   now says what stopped the lesson and how much credit comes back. The credit itself was always right.
+- **S59. Unused credit on a student's admin page.** A package that was paid back, or taken by a bank dispute, is no
+  longer listed as "0 min" with a form to extend it. The Students list now gives the year a credit expires, "expires
+  21 Dec 2027", because "expires Tue 21 Dec" read as already gone.
 
 ## Design findings waiting for your pick
 

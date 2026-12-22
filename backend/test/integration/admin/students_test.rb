@@ -38,7 +38,7 @@ class AdminStudentsPagesTest < ActionDispatch::IntegrationTest
     page = CGI.unescapeHTML(response.body)
     assert_includes page, admin_student_path(lisa)
     assert_includes page, "Chloe"
-    assert_includes page, "3 h of tennis with Daniel Reyes, expires Sun 31 Jan"
+    assert_includes page, "3 h of tennis with Daniel Reyes, expires 31 Jan 2027"
     assert_includes page, "S$80"
     assert_not_includes page, admin_student_path(users(:daniel))
     assert_not_includes page, admin_student_path(staff)

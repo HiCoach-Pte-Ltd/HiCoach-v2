@@ -37,10 +37,10 @@ module Admin
     end
     private_class_method :search
 
-    # Credit that can still be booked with today and has minutes left.
+    # Credit that can still be booked with today and has minutes left (CreditBatch#left_minutes, in SQL).
     def self.with_credit(today)
       CreditBatch.bookable(today).where(<<~SQL.squish)
-        credit_batches.minutes > COALESCE((SELECT SUM(credit_uses.minutes) FROM credit_uses
+        credit_batches.minutes - credit_batches.paid_back_minutes > COALESCE((SELECT SUM(credit_uses.minutes) FROM credit_uses
           WHERE credit_uses.credit_batch_id = credit_batches.id AND credit_uses.status <> 'returned'), 0)
       SQL
     end
@@ -61,12 +61,12 @@ module Admin
       end
     end
 
-    # "3 h of tennis with Daniel Reyes, expires Thu 1 Oct": the minutes left with one coach for one
+    # "3 h of tennis with Daniel Reyes, expires 1 Oct 2027": the minutes left with one coach for one
     # sport, and the soonest expiry among them.
     def self.credit_lines(batches)
       batches.group_by { [ _1.coach_profile, _1.sport ] }.map do |(coach, sport), group|
         "#{Copy.duration(group.sum(&:left_minutes))} of #{sport.name.downcase} with #{coach.user.name}, " \
-          "expires #{Copy.day(group.map(&:expires_on).min)}"
+          "expires #{Copy.day_year(group.map(&:expires_on).min)}"
       end
     end
 

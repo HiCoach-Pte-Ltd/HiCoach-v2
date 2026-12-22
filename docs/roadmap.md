@@ -602,6 +602,12 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
 
 ### Questions for Joshua
 
+- HiCoach's own WhatsApp number (found 23 Dec 2026). Two messages tell a student to write to HiCoach on WhatsApp, and
+  no screen or page gives the number: "Your account can't book right now. Message HiCoach on WhatsApp." (your words,
+  9 Dec 2026) and "You owe S$60 for the credit you used, and can't book until it is paid. Message HiCoach on WhatsApp
+  to pay it." A student who never had the number is stuck there. Reply with the number, and each of those places gets a
+  "Message HiCoach" button that opens the WhatsApp chat. Or reply "email" to send them to hello@hicoach.app instead,
+  which the website and every email already give. Recommended: the number.
 - Small gaps found when the spec was read against the code (22 Dec 2026). Nothing is built for these until you
   answer.
   1. A group class where the coach doesn't turn up. A student can report this for a lesson, but not for a class. The
