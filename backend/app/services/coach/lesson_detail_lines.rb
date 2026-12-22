@@ -70,6 +70,9 @@ module Coach
     end
     private_class_method :paid_line
 
+    # For a lesson that isn't cancelled for its card (Payments::CardGrace.paid_at_once).
+    GOES_AHEAD = "The lesson goes ahead, and you're paid once the money arrives.".freeze
+
     # The sentence under the payment line while payments are on, when there is more to say than the
     # line does (LessonCardMoney's note). at: the day the hold is placed, or the time it must be
     # placed by. cents: the amount a dispute or a refund is about.
@@ -100,6 +103,10 @@ module Coach
         "The card isn't held yet. HiCoach keeps trying, and if it still isn't held by #{Copy.day_time(at)}, the lesson is cancelled."
       when :needs_approval
         "#{payer}'s bank wants #{payer} to approve the payment. If it isn't approved by #{Copy.day_time(at)}, the lesson is cancelled."
+      when :goes_ahead_no_card then "#{payer} has no card saved yet. #{GOES_AHEAD}"
+      when :goes_ahead_declined then "#{payer}'s card was declined. #{GOES_AHEAD}"
+      when :goes_ahead_approval then "#{payer}'s bank wants #{payer} to approve the payment. #{GOES_AHEAD}"
+      when :goes_ahead_unheld then "The card isn't held yet. HiCoach keeps trying. #{GOES_AHEAD}"
       when :hold_lost then "#{payer}'s card can't be held for this lesson any more."
       when :teaching_unheld
         "#{payer}'s card isn't held. It's tried again when the lesson ends, and you're paid once the money arrives."

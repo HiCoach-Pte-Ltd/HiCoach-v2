@@ -44,7 +44,7 @@ module Payments
     #   30 days: it was cancelled in the minutes after it was booked or moved closer, before the holds check ran.
     #   A card saved only later is not charged for it, nor are the cancellations moved from the old app;
     # - the hold was lost close to the lesson's time (LostHold);
-    # - it never had one, and its payer was asked to pay for it just after the move from the old app (CardGrace).
+    # - it never had one, because it came from the old app less than a day before its start (CardGrace.paid_at_once).
     # So a charge that was cut short is always taken up again. One recorded as unpaid is left out: its
     # card is never tried again by itself (Payments::Unpaid).
     # shortcut: one that credit paid in full is in this list too, and each run
@@ -60,7 +60,7 @@ module Payments
                                .where(lessons: { payer_id: PaymentCard.active.select(:user_id) })
       owed = Lesson.where(id: payments.where(status: CardPayment::OPEN_STATUSES).select(:lesson_id))
                    .or(Lesson.where(id: let_go.select(:lesson_id))).or(Lesson.where(id: LostHold.select(:lesson_id)))
-                   .or(Lesson.where(id: CardGrace.asked_to_pay.select(:lesson_id)))
+                   .or(Lesson.where(id: CardGrace.paid_at_once.select(:id)))
                    .or(Lesson.where(id: never_held.select(:lesson_id)))
       Lesson.where(status: "cancelled").where.missing(:unpaid_charge)
             .where(id: Cancellations::Rules.chargeable.select(:lesson_id))

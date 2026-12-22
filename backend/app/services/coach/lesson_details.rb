@@ -12,10 +12,11 @@ module Coach
     end
 
     def call
+      card_missing = Payments::CardGrace.missing_ids([ @lesson ], now: @now).include?(@lesson.id)
       {
         lesson: LessonCard.call(@lesson, previous_note: previous_notes.private_note,
-                                         rain: Rain::Cards.for([ @lesson ], now: @now)[@lesson.id],
-                                         card_missing: Payments::CardGrace.missing_ids([ @lesson ], now: @now).include?(@lesson.id)),
+                                         rain: Rain::Cards.for([ @lesson ], now: @now)[@lesson.id], card_missing: card_missing),
+        card_missing_line: (Payments::CardGrace.coach_line(@lesson) if card_missing),
         title: LessonDetailLines.title(@lesson),
         sport_name: @lesson.sport.name,
         court_booker: @lesson.court_booker,
