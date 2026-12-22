@@ -10,8 +10,8 @@ module Packages
 
     # Needs a package that can still renew (Renew.switchable?) and a saved card. A package already used up
     # renews now (RenewPackageJob). One already on stays as it is, so a second tap asks for no second renewal.
-    # Not while the coach's account is shut: nothing renews then, and it would charge the card by itself if the
-    # account were switched on again. Raises Requests::Refused.
+    # Not while the coach's account is shut: nothing renews then, and SwitchedOff.sweep would turn it off again
+    # within a minute. Raises Requests::Refused.
     def self.on(purchase, user, now:)
       return if purchase.auto_renew
       Identity::Access.check_coach!(purchase.coach_profile)
