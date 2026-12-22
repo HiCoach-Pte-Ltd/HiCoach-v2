@@ -754,6 +754,8 @@ void main() {
     await t.tap(find.byKey(const ValueKey('menu-block')));
     await t.pumpAndSettle();
     expect(find.text('Block Lisa?'), findsOneWidget);
+    // Paper on Danger: Ink on it is only 3.5:1.
+    await expectLater(t, meetsGuideline(textContrastGuideline));
 
     // "Go back" blocks nobody.
     await t.tap(find.text('Go back'));
