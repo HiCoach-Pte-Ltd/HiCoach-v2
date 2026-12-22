@@ -16,7 +16,25 @@ module Coach
       steps = STEPS.map { step(_1) }
       done = steps.count { _1[:done] }
       { done_count: done, total: STEPS.size, label: "#{done} of #{STEPS.size} done", complete: done == STEPS.size,
-        next_step: steps.find { !_1[:done] }&.fetch(:key), steps: steps }
+        next_step: steps.find { !_1[:done] }&.fetch(:key), steps: steps, to_book: to_book }
+    end
+
+    TO_BOOK = {
+      "sport" => [ "Add your sport so students can book", "your sport" ],
+      "rate" => [ "Set your rate so students can book", "your rate" ],
+      "hours" => [ "Set your hours so students can book", "your weekly hours" ]
+    }.freeze
+
+    # What is still missing before students can book on the coach's page (Requests::Book.open?); nil when they
+    # can. step: the one to do now, the weekly hours before the others, as Home has always asked on day one.
+    def to_book
+      missing = [ ("sport" if sports.empty?), ("rate" if sports.none?(&:hourly_rate_cents)),
+                  ("hours" unless @coach.weekly_availabilities.exists?) ].compact
+      return if missing.empty?
+
+      step = missing.include?("hours") ? "hours" : missing.first
+      { step: step, title: TO_BOOK.fetch(step).first,
+        line: "Students can't book on this page yet. Still to add: #{missing.map { TO_BOOK.fetch(_1).last }.to_sentence}." }
     end
 
     # The coach shared their booking page from the Invite step.

@@ -15,6 +15,7 @@ import '../../core/sharing/sharing.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import '../setup/setup_controller.dart';
+import '../setup/setup_steps_card.dart' show setupStepAction, setupStepRoute;
 import 'link_models.dart';
 
 /// The Invite list as the API last said. Dropped when the screen is left.
@@ -410,6 +411,24 @@ class _BookingPageCard extends ConsumerWidget {
             page.shown,
             style: HiCoachText.bodyStrong.copyWith(color: c.ink),
           ),
+          // Before the coach shares a page nobody can book on.
+          if (page.toBook case final toBook?) ...[
+            Text(
+              toBook.line,
+              style: HiCoachText.bodyText.copyWith(color: c.ink),
+            ),
+            if (setupStepRoute(toBook.step) case final route?)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton(
+                  onPressed: () async {
+                    await context.push(Routes.fromSettings(route));
+                    ref.invalidate(inviteListProvider);
+                  },
+                  child: Text(setupStepAction(toBook.step)),
+                ),
+              ),
+          ],
           Wrap(
             spacing: HiCoachShape.space8,
             children: [
