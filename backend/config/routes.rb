@@ -495,6 +495,7 @@ Rails.application.routes.draw do
     # A package the coach sent: the page, buying with the saved card, and the bank's approval form.
     get "p/:code", to: "package_links#show", as: :package_link_page
     post "p/:code/promo", to: "package_links#promo"
+    post "p/:code/card", to: "package_links#card"
     post "p/:code/buy", to: "package_links#buy"
     post "p/:code/setup", to: "package_links#setup"
     post "p/:code/paynow", to: "package_links#paynow"

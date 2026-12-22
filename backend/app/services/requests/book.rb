@@ -222,6 +222,21 @@ module Requests
       false
     end
 
+    # credit_minutes: the credit the lessons asked for would use; card_cents: what the card pays for the rest of them.
+    Split = Data.define(:credit_minutes, :card_cents)
+
+    # For the money line, when credit pays for a part and the card for the rest; nil otherwise, also for a weekly
+    # request (as credit_pays?) and with payments off, when no card pays.
+    def split
+      return if @repeat || !Payments.on?
+
+      lessons = planned
+      split = Split.new(credit_minutes: lessons.sum(&:reserved_credit_minutes), card_cents: lessons.sum { Lessons::Payment.new(_1, now: @now).card_cents })
+      split if split.credit_minutes.positive? && split.card_cents.positive?
+    rescue Refused
+      nil
+    end
+
     # How many of the lessons asked for (a weekly lesson: its first ones) are already past their free cancelling, so
     # they are paid for once the coach accepts, for the money line. 0 when none of those would cost anything, and
     # while the request would be refused.

@@ -64,12 +64,12 @@ module Web
 
     private
 
-    def this_page = card_page_path(return_to: safe_return_path(params[:return_to]))
+    def this_page = card_page_path({ return_to: safe_return_path(params[:return_to]) }.compact)
 
     # The page after what was owed was tried (Student::CardPage::Paid), and what it says.
     def after_paying(paid)
       # The bank wants to approve the payment with the student: that happens on its own page.
-      return approval_path(paid.approve, return_to: "/account/card") if paid.approve
+      return approval_path(paid.approve, return_to: this_page) if paid.approve
 
       flash[:card_paid] = paid.notice if paid.notice
       flash[:card_error] = Copy.refusal(paid.refusal) if paid.refusal

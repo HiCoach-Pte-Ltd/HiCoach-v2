@@ -22,8 +22,9 @@ module Student
     # One of the student's coaches: where to book and to message them, and the credit the student
     # has with them ("3 h of credit until 1 Oct"; Agenda#credit_lines).
     # closed_line: said in place of "Book" and "Message" for a coach who can't be booked now.
+    # not_renewed: the packages of theirs that didn't renew lately (NotRenewed).
     # review: "Rate Daniel" or "Change your review" (ReviewPage.link), once a lesson has been taught; or nil.
-    CoachCard = Data.define(:name, :first_name, :photo_url, :booking_path, :chat_path, :credit_lines, :renewals, :closed_line, :review)
+    CoachCard = Data.define(:name, :first_name, :photo_url, :booking_path, :chat_path, :credit_lines, :renewals, :not_renewed, :closed_line, :review)
     # A package of theirs and whether it renews by itself: the button turns that off or on (a form
     # posted to path), or, with no saved card, takes them to add one (a link). id: the purchase's; renews: whether it
     # renews by itself now. now_cents: what turning it on takes from the card at once, because that buys the next
@@ -36,6 +37,14 @@ module Student
       # "Turn on and pay S$955" when it is paid now.
       def button_line = now_cents ? "#{button} and pay #{Copy.money(now_cents)}" : button
     end
+
+    # A package that didn't renew: why, in the words of the notice the app has, and the page where it is bought again,
+    # with that page's button; no button when there is nothing to buy.
+    NotRenewed = Data.define(:line, :button, :path)
+    # The app and its notices aren't on the website, so Home says it for this long, or until the package is bought again.
+    NOT_RENEWED_SHOWN = 4.weeks
+    NOT_RENEWED_KINDS = { "package_renewal_stopped" => "See the package", "package_renewal_declined" => "Buy it again",
+                          "package_renewal_needs_approval" => "Approve the payment" }.freeze
 
     def initialize(user, now:)
       @user = user
@@ -96,7 +105,7 @@ module Student
         name = coach.user.name
         CoachCard.new(name: name, first_name: Copy.first_name(name), photo_url: coach.photo_link,
                       booking_path: "/#{coach.slug}", chat_path: "/chat/#{coach.slug}", credit_lines: @agenda.credit_lines(coach),
-                      renewals: renewals(coach), closed_line: (Copy.refusal("coach_off") unless Identity::Access.bookable?(coach)),
+                      renewals: renewals(coach), not_renewed: not_renewed(coach), closed_line: (Copy.refusal("coach_off") unless Identity::Access.bookable?(coach)),
                       # shortcut: three small queries a coach card; batch them if a family ever has many coaches.
                       review: ReviewPage.link(@user, coach, now: @now))
       end
@@ -125,7 +134,27 @@ module Student
       end
     end
 
+    # Their packages with this coach whose renewal didn't go through in the last 4 weeks, unless the same package was
+    # bought again since (Recommended: Claude's choice, 22 Dec 2026).
+    def not_renewed(coach)
+      not_renewed_notices.select { |_, purchase| purchase.coach_profile_id == coach.id }.map do |notice, purchase|
+        link = purchase.package.package_links.find_by_code(notice.data["link_url"].to_s.split("/").last) if notice.data["link_url"]
+        open = link && PackageLinks::Page.open?(link)
+        NotRenewed.new(line: Push::Words.for(notice).body, button: (NOT_RENEWED_KINDS.fetch(notice.kind) if open), path: ("/p/#{link.display_code}" if open))
+      end
+    end
+
     private
+
+    # [the notice, the purchase that didn't renew], the oldest first.
+    def not_renewed_notices
+      @not_renewed_notices ||= begin
+        notices = Notification.where(user_id: @user.id, kind: NOT_RENEWED_KINDS.keys, created_at: (@now - NOT_RENEWED_SHOWN)..).order(:created_at).to_a
+        bought = PackagePurchase.paid.where(payer_id: @user.id, id: notices.map { _1.data["purchase_id"] }).includes(:package).index_by(&:id)
+        notices.filter_map { |notice| (purchase = bought[notice.data["purchase_id"]]) && [ notice, purchase ] }
+               .reject { |notice, purchase| PackagePurchase.paid.exists?(payer_id: @user.id, package_id: purchase.package_id, paid_at: notice.created_at..) }
+      end
+    end
 
     # The app's cards, each with the page it opens on hicoach.app.
     def cards = @cards ||= App::Cards.new(@user, now: @now, web: true)
@@ -133,7 +162,7 @@ module Student
     def renewal(purchase, title)
       path = "/account/packages/#{purchase.id}/auto_renew"
       if purchase.auto_renew
-        Renewal.new(id: purchase.id, renews: true, line: "Your #{title} renews automatically.", button: "Turn off", path: "#{path}_off", post: true)
+        Renewal.new(id: purchase.id, renews: true, line: renews_line(purchase, title), button: "Turn off", path: "#{path}_off", post: true)
       elsif @user.usable_card(Credits.today(@now))
         # shortcut: one more read for each package that is off; a login has a handful at most.
         Renewal.new(id: purchase.id, renews: false, line: "Your #{title} doesn't renew automatically.", button: "Turn on", path: "#{path}_on", post: true,
@@ -142,6 +171,22 @@ module Student
         Renewal.new(id: purchase.id, renews: false, line: "Your #{title} doesn't renew automatically.", button: "Add a card to turn it on",
                     path: "/account/card", post: false)
       end
+    end
+
+    # "Your 10 hours of tennis renews automatically.", with what else someone without the app's notices has to know:
+    # the last time it did, and what is about to be taken from the card or what stops it (Recommended: Claude's
+    # choice, 22 Dec 2026).
+    def renews_line(purchase, title)
+      renew = Packages::Renew.new(purchase, now: @now)
+      soon = renew.price_soon_cents
+      coach = Copy.first_name(purchase.coach_profile.user.name)
+      [ "Your #{title} renews automatically.",
+        ("It last renewed on #{Copy.day(purchase.paid_at)}#{" for #{Copy.money(purchase.charged_cents)}" if purchase.charged_cents.positive?}." if purchase.renewed_from_id),
+        ("It is down to its last hour: once that is booked, #{Copy.money(soon)} is taken from your card." if soon),
+        case renew.why_not
+        when "price_changed" then "#{coach} has changed it since, so you are asked before anything is bought."
+        when "no_card" then "It needs a saved card to renew."
+        end ].compact.join(" ")
     end
   end
 end

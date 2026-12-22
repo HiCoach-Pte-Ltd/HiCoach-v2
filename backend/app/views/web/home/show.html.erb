@@ -120,6 +120,14 @@
                 <% end %>
               </div>
             <% end %>
+            <% coach.not_renewed.each do |stopped| %>
+              <div class="web-renewal">
+                <p class="web-person-line"><%= stopped.line %></p>
+                <% if stopped.button %>
+                  <a class="web-change-link" href="<%= stopped.path %>"><%= stopped.button %></a>
+                <% end %>
+              </div>
+            <% end %>
             <% if coach.closed_line %>
               <p class="web-person-line"><%= coach.closed_line %></p>
             <% else %>

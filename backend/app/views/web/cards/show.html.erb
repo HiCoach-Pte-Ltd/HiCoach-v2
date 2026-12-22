@@ -17,7 +17,13 @@
     </div>
   <% else %>
     <% if flash[:card_error] %><p class="web-error" role="alert"><%= flash[:card_error] %></p><% end %>
-    <% if flash[:card_paid] %><p class="web-notice" role="status"><%= flash[:card_paid] %></p><% end %>
+    <% if flash[:card_paid] %>
+      <p class="web-notice" role="status"><%= flash[:card_paid] %></p>
+      <%# What was owed kept them from what they came to do: it is paid, so the way on is the page's one main button. %>
+      <% if @return_to && @page.owed.none? %>
+        <a class="web-button" href="<%= @return_to %>"><%= Student::CardPage.back_label(@return_to) %></a>
+      <% end %>
+    <% end %>
     <%# Every sentence is Student::CardPage's, which the app's screen reads too. %>
     <% if @page.owed.any? %>
       <section class="web-ask" aria-labelledby="card-owed">
@@ -25,7 +31,7 @@
         <% @page.owed.each do |charge| %>
           <p><%= @page.line(charge) %>
             <% if @page.approve?(charge) %>
-              <a href="<%= approval_path(charge.subject, return_to: "/account/card") %>"><%= Student::CardPage::APPROVE %></a>
+              <a href="<%= approval_path(charge.subject, return_to: card_page_path({ return_to: @return_to }.compact)) %>"><%= Student::CardPage::APPROVE %></a>
             <% end %></p>
         <% end %>
         <p class="web-hint"><%= @page.owed_hint %></p>
@@ -70,7 +76,7 @@
         <p class="web-error" role="alert"><%= @page.expired_line %></p>
       <% end %>
     <% else %>
-      <p><%= @page.none_line %></p>
+      <p><%= @page.none_line(package: Student::CardPage.package?(@return_to)) %></p>
     <% end %>
 
     <p class="web-error" id="card-error" role="alert" hidden></p>

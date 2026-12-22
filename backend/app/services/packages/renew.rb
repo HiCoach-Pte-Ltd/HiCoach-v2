@@ -66,6 +66,25 @@ module Packages
       end
     end
 
+    # Why it wouldn't renew now, or nil: Home says it before the last hour is booked (Student::Home).
+    def why_not
+      return "package_#{package.status}" unless package.active?
+      # HiCoach's fee changed and now passes the package's price: nobody can buy it until the coach sets one.
+      return "package_under_fee" if package.under_its_fee?
+      return "price_changed" if package.hours != @purchase.hours || package.price_cents > @purchase.price_cents
+      return "account_stopped" if BookingStop.stopped?(payer)
+      return unless Payments.on?
+
+      "no_card" unless payer.usable_card(Credits.today(@now)) && payer.airwallex_customer_id
+    end
+
+    # What booking the last of its credit will take from the card, in cents, once it is down to its last hour (as
+    # the student is told then, tell_soon); nil before that, or when it wouldn't renew.
+    def price_soon_cents
+      batch = @purchase.credit_batch
+      package.price_cents if Payments.on? && renewable?(batch) && batch.left_minutes <= NOTICE_MINUTES && why_not.nil?
+    end
+
     # What turning auto-renew on would take from the card at once, in cents: the package's price when its
     # credit is used up (no request waiting for the coach holds the last of it) and it would renew as it is
     # (renewable?, why_not), with payments on; else nil, also once it has been renewed. The student is told before they turn it on (Student::App::PackagesScreen).
@@ -117,17 +136,6 @@ module Packages
 
       reason = why_not
       reason ? stop(reason) : charge
-    end
-
-    def why_not
-      return "package_#{package.status}" unless package.active?
-      # HiCoach's fee changed and now passes the package's price: nobody can buy it until the coach sets one.
-      return "package_under_fee" if package.under_its_fee?
-      return "price_changed" if package.hours != @purchase.hours || package.price_cents > @purchase.price_cents
-      return "account_stopped" if BookingStop.stopped?(payer)
-      return unless Payments.on?
-
-      "no_card" unless payer.usable_card(Credits.today(@now)) && payer.airwallex_customer_id
     end
 
     def stop(reason)
