@@ -15,6 +15,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
+import '../../support/slow_answer.dart';
 import '../links/links_test.dart' show FakeSharing;
 
 // "Google Calendar" in the app (piece A9, 5), on the API's example answers
@@ -640,6 +641,23 @@ void main() {
       await t.pumpAndSettle();
       expect(_at(app), '${Routes.studentCalendar}?calendar=connected');
       expect(find.text(_results['connected']!), findsOneWidget);
+    });
+  });
+
+  group('leaving before the answer', () {
+    testPhone('Disconnect refused is told', (t) async {
+      final app = _app(
+        reply: (o) => o.method == 'DELETE' ? errorReply(422, 'refused') : null,
+      );
+      await _onCalendar(t, app);
+      await _tap(t, _disconnect);
+      await answeredAfter(
+        t,
+        app,
+        _sure,
+        () => goTo(t, app, Routes.studentHome),
+      );
+      expect(find.text('test message for refused'), findsOneWidget);
     });
   });
 }

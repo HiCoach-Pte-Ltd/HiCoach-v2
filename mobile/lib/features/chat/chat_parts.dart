@@ -5,10 +5,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
-import '../../core/api/api_error.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/left_early.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/pressable.dart';
@@ -705,18 +705,17 @@ class _ChatReportSheetState extends State<ChatReportSheet> {
       _sending = true;
       _error = null;
     });
+    final messenger = ScaffoldMessenger.of(context);
     try {
       final notice = await widget.onSend(reason);
-      if (mounted) Navigator.of(context).pop(notice);
-    } on ApiError catch (e) {
-      if (mounted) setState(() => _error = e.message);
-    } on FormatException {
-      if (mounted) {
-        setState(
-          () =>
-              _error = 'The server sent something the app does not understand.',
-        );
+      if (mounted && stillOpen(this)) {
+        Navigator.of(context).pop(notice);
+      } else {
+        messenger.showSnackBar(SnackBar(content: Text(notice)));
       }
+    } on Object catch (e) {
+      if (saidOnceClosed(this, messenger, e)) return;
+      setState(() => _error = refusalMessage(e));
     } finally {
       if (mounted) setState(() => _sending = false);
     }

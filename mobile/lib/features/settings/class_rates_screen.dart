@@ -6,7 +6,7 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
-import '../../core/api/api_error.dart';
+import '../../core/widgets/left_early.dart';
 import '../../core/widgets/refusal.dart';
 import '../links/class_rate_boxes.dart';
 import '../links/group_class_models.dart';
@@ -105,21 +105,16 @@ class _ClassRatesScreenState extends ConsumerState<ClassRatesScreen> {
       _sending = true;
       _error = null;
     });
+    final messenger = ScaffoldMessenger.of(context);
     try {
       await ref
           .read(sportsProvider.notifier)
           .setClassRates(widget.sportId, rates);
-      if (!mounted) return;
+      if (!mounted || !stillOpen(this)) return;
       context.canPop() ? context.pop() : context.go(Routes.settingsRates);
-    } on ApiError catch (e) {
-      if (mounted) setState(() => _error = e.message);
-    } on FormatException {
-      if (mounted) {
-        setState(
-          () =>
-              _error = 'The server sent something the app does not understand.',
-        );
-      }
+    } on Object catch (e) {
+      if (saidOnceClosed(this, messenger, e)) return;
+      setState(() => _error = refusalMessage(e));
     } finally {
       if (mounted) setState(() => _sending = false);
     }

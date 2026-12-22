@@ -7,10 +7,12 @@ import 'package:hi_coach/app/providers.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/features/chat/chat_models.dart';
-import 'package:material_ui/material_ui.dart' show TextField, ValueKey;
+import 'package:material_ui/material_ui.dart'
+    show FilledButton, TextField, ValueKey;
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
+import '../../support/slow_answer.dart';
 import '../links/links_test.dart'
     show FakeSharing, checkJson, field, tapText, typeIn;
 
@@ -1151,5 +1153,114 @@ void main() {
     router.go('/messages/chat/$marcus');
     await t.pumpAndSettle();
     expect(t.widget<TextField>(box).controller!.text, isEmpty);
+  });
+
+  group('leaving before the answer', () {
+    Future<void> home(WidgetTester t, TestApp app) => goTo(t, app, Routes.home);
+
+    testPhone('a message refused is told', (t) async {
+      final app = chatApp(
+        replies: {
+          ('POST', '$_chats/$_lisa/messages'): (_) =>
+              errorReply(409, 'chat_blocked'),
+        },
+      );
+      await openLisa(t, app);
+      await t.enterText(find.byType(TextField), 'See you at 11.');
+      await t.pump();
+      await answeredAfter(t, app, find.byTooltip('Send'), () => home(t, app));
+      expect(find.text('test message for chat_blocked'), findsOneWidget);
+    });
+
+    testPhone('Block refused is told', (t) async {
+      final app = chatApp(
+        replies: {
+          ('POST', '$_chats/$_lisa/block'): (_) =>
+              errorReply(409, 'chat_blocked'),
+        },
+      );
+      await openLisa(t, app);
+      await t.tap(find.byKey(const ValueKey('chat-menu')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('menu-block')));
+      await t.pumpAndSettle();
+      await answeredAfter(
+        t,
+        app,
+        find.widgetWithText(FilledButton, 'Block Lisa'),
+        () => home(t, app),
+      );
+      expect(find.text('test message for chat_blocked'), findsOneWidget);
+    });
+
+    for (final refuses in [false, true]) {
+      testPhone('a report ${refuses ? 'refused' : 'sent'} is told', (t) async {
+        final app = chatApp(
+          replies: {
+            ('POST', '$_chats/$_lisa/report'): (_) => refuses
+                ? errorReply(422, 'invalid_report')
+                : jsonReply(201, {'reported': true}),
+          },
+        );
+        await openLisa(t, app);
+        await t.tap(find.byKey(const ValueKey('chat-menu')));
+        await t.pumpAndSettle();
+        await t.tap(find.byKey(const ValueKey('menu-report')));
+        await t.pumpAndSettle();
+        await t.enterText(field('What happened?'), 'Rude messages.');
+        await answeredAfter(
+          t,
+          app,
+          find.text('Send to HiCoach'),
+          () => startClosingSheet(t),
+        );
+        expect(
+          find.text(
+            refuses
+                ? 'test message for invalid_report'
+                : "Sent to HiCoach. We'll look at this chat.",
+          ),
+          findsOneWidget,
+        );
+        // Only the sheet closed.
+        expect(find.text('Great, see you at 11.'), findsOneWidget);
+      });
+    }
+
+    testPhone('a lesson sent as Back is tapped: the chat stays', (t) async {
+      final app = chatApp(
+        replies: {
+          ('GET', '/api/v1/coach/students'): (_) => jsonReply(200, {
+            'students': [
+              {
+                'learner_id': 'l-chloe',
+                'payer_id': _lisaPerson,
+                'name': 'Lisa Moh',
+                'learner_name': 'Chloe',
+                'line': 'Parent of Chloe',
+                'for_child': true,
+              },
+            ],
+          }),
+          ('GET', '/api/v1/coach/lesson_links/check'): (_) =>
+              jsonReply(200, checkJson()),
+          ('POST', '$_chats/$_lisa/lesson_card'): (_) =>
+              jsonReply(201, {'message': _cardMessages()[1]}),
+        },
+      );
+      await openLisa(t, app);
+      await t.tap(find.byKey(const ValueKey('chat-add')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('add-lesson')));
+      await t.pumpAndSettle();
+      await typeIn(t, 'Place', 'Condo court, East Coast');
+      await answeredAfter(t, app, find.text('Send in chat'), () async {
+        await t.tap(find.byTooltip('Back').last);
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 50));
+      });
+      expect(find.text('Great, see you at 11.'), findsOneWidget);
+      expect(find.text("Chloe's serve"), findsOneWidget);
+    });
   });
 }

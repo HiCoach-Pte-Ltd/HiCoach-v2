@@ -10,6 +10,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../support/fake_api.dart';
 import '../../support/fake_push.dart';
 import '../../support/parse_example.dart';
+import '../../support/slow_answer.dart';
 import '../lesson/lesson_support.dart' show deepCopy;
 import 'settings_screen_test.dart' show settingsWith;
 
@@ -376,5 +377,21 @@ void main() {
     expect(find.text('Send report'), findsOneWidget);
     expect(t.takeException(), isNull);
     semantics.dispose();
+  });
+
+  group('leaving before the answer', () {
+    for (final refuses in [false, true]) {
+      testPhone('a report ${refuses ? 'refused' : 'sent'} is told', (t) async {
+        final app = _app(report: refuses ? _failed : null);
+        await _open(t, app);
+        await _openSheet(t);
+        await answeredAfter(t, app, _send, () => startClosingSheet(t));
+        expect(
+          find.text(refuses ? 'Something went wrong.' : _thanks),
+          findsOneWidget,
+        );
+        expect(_at(app), Routes.settingsReviews);
+      });
+    }
   });
 }
