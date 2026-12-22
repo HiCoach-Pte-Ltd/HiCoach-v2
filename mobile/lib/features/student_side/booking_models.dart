@@ -26,6 +26,9 @@ class BookingScreen {
       messageLabel = jsonMap(j, 'coach').containsKey('message_label')
           ? jsonString(jsonMap(j, 'coach'), 'message_label')
           : null,
+      replyLine = jsonMap(j, 'coach').containsKey('reply_line')
+          ? jsonOptString(jsonMap(j, 'coach'), 'reply_line')
+          : null,
       reviews = BookingReviews.of(j),
       priceLines = jsonStrings(j, 'price_lines'),
       classes = _classes(j),
@@ -135,6 +138,10 @@ class BookingScreen {
   /// "Message Daniel", which opens the chat with the coach; null from a
   /// server older than 23 Dec 2026.
   final String? messageLabel;
+
+  /// "Usually replies within 1 hour"; null until the coach has answered
+  /// enough messages to say, and from a server older than 23 Dec 2026.
+  final String? replyLine;
 
   /// The coach's rating and newest reviews; null from a server older than
   /// slice 11's piece 6a.
