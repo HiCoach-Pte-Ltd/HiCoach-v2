@@ -143,10 +143,14 @@ module LessonLinks
       end
     end
 
-    # What the student pays for a lesson, the distance charge included.
+    # What the student pays for a lesson, the distance charge included. A booked lesson that uses credit says so, as
+    # its own page does: "1 h of credit", or "30 min of credit, S$40".
     def price_line
       price = Copy.money(@lesson.price_cents + @lesson.surcharge_cents)
-      @link.recurring_series ? "#{price} a lesson" : price
+      return "#{price} a lesson" if @link.recurring_series
+      return price unless state == :confirmed && payment.credit_minutes.positive?
+
+      [ Copy.credits(payment.credit_minutes), (Copy.money(payment.card_cents) if payment.card_cents.positive?) ].compact.join(", ")
     end
 
     # Under the rows, when the price includes a distance charge (spec, "Distance surcharges": the
