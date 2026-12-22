@@ -1,0 +1,11 @@
+<%# What staff changed about a lesson, newest first, with who and why. changes: LessonChange records %>
+<section class="admin-card" id="staff-changes">
+  <h2 class="admin-subtitle">Changed by staff</h2>
+  <ul class="admin-list">
+    <% changes.each do |change| %>
+      <li>By <%= change.staff.name %>, <%= sg_time(change.created_at) %><%= ", this and later lessons" if change.scope == "all_later" %>:
+        <%= lesson_change_words(change) %>.
+        <span class="admin-text"><%= change.reason %></span></li>
+    <% end %>
+  </ul>
+</section>

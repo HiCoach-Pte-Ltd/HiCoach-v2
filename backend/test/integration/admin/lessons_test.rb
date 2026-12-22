@@ -28,6 +28,15 @@ class AdminLessonsPagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "45 min"
   end
 
+  test "a booked lesson that hasn't started links to changing it, and a past one doesn't" do
+    sign_in_staff
+    lesson = lessons(:chloe_dec_19)
+    travel_to(t("2026-12-12 08:45")) { get admin_lesson_path(lesson) }
+    assert_select "a[href='#{new_admin_lesson_change_path(lesson)}']", text: "Change the day, length or place"
+    travel_to(t("2026-12-19 11:30")) { get admin_lesson_path(lesson) }
+    assert_select "a[href='#{new_admin_lesson_change_path(lesson)}']", 0
+  end
+
   def money_lesson(**attributes)
     create_confirmed(learner: :chloe, payer: users(:lisa), status: "completed",
                      starts_at: t("2026-12-10 10:00"), ends_at: t("2026-12-10 11:00"), **attributes)
