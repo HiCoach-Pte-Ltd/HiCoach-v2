@@ -3,6 +3,7 @@ import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/app/theme/hicoach_colors.dart';
+import 'package:hi_coach/app/theme/hicoach_theme.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/core/widgets/ink_band.dart';
 import 'package:hi_coach/features/student_side/agenda_card.dart';
@@ -104,6 +105,32 @@ Color? _blockOf(WidgetTester t, Finder card) => t
 double _top(WidgetTester t, Finder f) => t.getTopLeft(f).dy;
 
 void main() {
+  testPhone('a card with few words keeps the length under the time', (t) async {
+    final card = AgendaCard.fromJson({
+      'kind': 'lesson',
+      'id': 'l1',
+      'state': 'booked',
+      'day': 'Wed 23 Dec',
+      'time': '6:00 pm',
+      'length': '1 h',
+      'title': 'Tennis with Daniel',
+      'who': null,
+      'place': null,
+      'line': null,
+      'status': null,
+    });
+    await t.pumpWidget(
+      MaterialApp(
+        theme: buildHiCoachTheme(),
+        home: Align(alignment: Alignment.topLeft, child: AgendaCardView(card)),
+      ),
+    );
+    final time = t.getBottomLeft(find.text('6:00 pm'));
+    final length = t.getTopLeft(find.text('1 h'));
+    expect(length.dx, time.dx);
+    expect(length.dy, greaterThanOrEqualTo(time.dy));
+  });
+
   group('Home', () {
     testPhone('shows the next lesson, what waits, and the coach', (t) async {
       final app = _app();
