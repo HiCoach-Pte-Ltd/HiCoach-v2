@@ -1741,6 +1741,7 @@ Paying for a class, the waiting list, finding a class and subscriptions (Joshua'
   - Built 11 Dec 2026, with these details (Recommended):
     - The coach can change the choice later, on the class's screen, until the class starts. For a weekly class it counts for every week. A new class always starts on "Only people with the link", whatever the last class had.
     - "Group classes" is above the free lesson times on the booking page, soonest first. A weekly class is listed once. Three classes show, and "Show 2 more classes" opens the rest.
+    - The app's booking screen shows the same list in the same place, over the length and the times, and each class opens in the app. It shows one class, then "Show 2 more classes", so the times stay on a phone's first screen (Recommended: Claude's choice, 23 Dec 2026; the app left it out before).
     - A full class stays on the list and says "Full. You can join the waiting list.". A class the student is in says "Your place is booked".
     - With up to four class sizes the price is said for each: "Each student pays S$90 with 2 in the class, S$75 with 3 or S$82.50 with 4.". With more sizes it is the lowest and the highest.
     - The coach sees the list on their own booking page too.
