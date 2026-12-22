@@ -23,7 +23,10 @@
     }
 
     function update() {
-      var ticked = boxes.filter(function (box) { return box.checked; });
+      // A suggested start is on its day too: one lesson, listed and counted once.
+      var ticked = boxes.filter(function (box, i) {
+        return box.checked && !boxes.slice(0, i).some(function (other) { return other.checked && other.value === box.value; });
+      });
       boxes.forEach(function (box) {
         if (box.checked) { box.disabled = false; return; }
         box.disabled = ticked.length >= max || ticked.some(function (other) { return overlaps(box, other); });
@@ -38,7 +41,12 @@
       picked.hidden = ticked.length === 0;
     }
 
-    form.addEventListener("change", function (event) { if (event.target.hasAttribute("data-from")) update(); });
+    form.addEventListener("change", function (event) {
+      var changed = event.target;
+      if (!changed.hasAttribute("data-from")) return;
+      boxes.forEach(function (box) { if (box.value === changed.value) box.checked = changed.checked; });
+      update();
+    });
     update();
   })();
 </script>

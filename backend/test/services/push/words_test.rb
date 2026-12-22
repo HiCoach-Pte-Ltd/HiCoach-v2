@@ -107,30 +107,31 @@ class Push::WordsTest < ActiveSupport::TestCase
     lesson = chloe_lesson
     asked = create_request(learner: :marcus, starts_at: t("2026-12-19 09:00"), ends_at: t("2026-12-19 10:00"))
     sarah = users(:sarah_koh)
-    book = "/my/coaches/daniel-reyes/book"
+    # The booking page suggests times near the one asked for (Student::BookingPage.wanted_query).
+    book = ->(day) { "/my/coaches/daniel-reyes/book?length=60&wanted=2026-12-#{day}%3A00%3A00%2B08%3A00" }
 
     assert_equal [ "Chloe's lesson is booked", "Daniel accepted Chloe's lesson on Sat 19 Dec, 9:00 am.", "/my/lessons/#{lesson.id}", false ],
                  said(words(lisa, "booking_accepted", lesson: lesson))
     assert_equal [ "Your lesson is booked", "Daniel accepted your lesson on Sat 12 Dec, 9:00 am.", "/my/lessons/#{today.id}", false ],
                  said(words(marcus, "booking_accepted", lesson: today))
-    assert_equal [ "Lesson not booked", "Daniel couldn't take your lesson on Sat 19 Dec, 9:00 am. Pick another time on Daniel's booking page.", book, false ],
+    assert_equal [ "Lesson not booked", "Daniel couldn't take your lesson on Sat 19 Dec, 9:00 am. Pick another time on Daniel's booking page.", book.("19T09"), false ],
                  said(words(marcus, "booking_declined", lesson: asked))
     assert_equal [ "This time has been taken", "Someone else booked Sun 20 Dec, 10:00 am with Daniel first, so Chloe's lesson stays on Sat 19 Dec, 9:00 am.",
                    "/my/lessons/#{lesson.id}", false ], said(words(lisa, "time_taken", lesson: lesson, data: { starts_at: "2026-12-20T10:00:00+08:00" }))
     assert_equal [ "This time has been taken", "Someone else booked Wed 16 Dec, 7:00 pm with Daniel before it was confirmed. " \
-                                               "Pick a new time on Daniel's booking page.", book, false ],
+                                               "Pick a new time on Daniel's booking page.", book.("16T19"), false ],
                  said(words(sarah, "time_taken", series: wednesdays, data: { starts_at: "2026-12-16T19:00:00+08:00" }))
     assert_equal [ "Lesson not booked", "Daniel didn't answer in time, so your lesson on Sat 19 Dec, 9:00 am isn't booked. Nothing is charged. " \
-                                        "Pick another time on Daniel's booking page.", book, false ],
+                                        "Pick another time on Daniel's booking page.", book.("19T09"), false ],
                  said(words(marcus, "request_expired", lesson: asked, data: { starts_at: "2026-12-19T09:00:00+08:00" }))
     assert_equal [ "Weekly lessons not booked", "Daniel didn't answer in time, so your weekly lessons from Wed 16 Dec aren't booked. " \
-                                                "Nothing is charged. Pick another time on Daniel's booking page.", book, false ],
+                                                "Nothing is charged. Pick another time on Daniel's booking page.", book.("16T19"), false ],
                  said(words(sarah, "request_expired", series: wednesdays, data: { starts_at: "2026-12-16T19:00:00+08:00" }))
     assert_equal [ "Chloe's weekly lesson is booked", "Daniel accepted Chloe's weekly lesson, Saturdays at 11:00 am, from Sat 12 Dec. Skipped: Sat 26 Dec.",
                    "/my/lessons/#{lessons(:chloe_today).id}", false ],
                  said(words(lisa, "series_accepted", series: saturdays, data: { starts_at: "2026-12-12T11:00:00+08:00", skipped_dates: [ "2026-12-26" ] }))
     assert_equal [ "Weekly lessons not booked", "Daniel couldn't take your weekly lessons, Wednesdays at 7:00 pm. Pick another time on Daniel's booking page.",
-                   book, false ], said(words(sarah, "series_declined", series: wednesdays, data: { starts_at: "2026-12-16T19:00:00+08:00" }))
+                   book.("16T19"), false ], said(words(sarah, "series_declined", series: wednesdays, data: { starts_at: "2026-12-16T19:00:00+08:00" }))
     assert_equal [ "No lesson for Chloe on Sat 26 Dec", "Daniel is away. Pick another time by Sat 23 Jan.", "/my/weeks/#{series_weeks(:chloe_dec_26_holiday).id}", false ],
                  said(words(lisa, "week_skipped", series: saturdays, data: { date: "2026-12-26", usual_date: "2026-12-26", reason: "holiday" }))
     assert_nil words(lisa, "week_skipped", series: saturdays, data: { date: "2026-12-05", usual_date: "2026-12-05" }), "no skipped week, nothing to push"

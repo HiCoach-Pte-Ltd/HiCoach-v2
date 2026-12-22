@@ -183,6 +183,11 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen>
                 ),
               for (final line in lesson.lines)
                 Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+              if (lesson.otherTimes case (:final label, :final address)?)
+                FilledButton(
+                  onPressed: () => context.push(address),
+                  child: Text(label),
+                ),
               // Under the line that says the report waits for the coach.
               if (lesson.takeBackNoShow case final label?)
                 Column(
