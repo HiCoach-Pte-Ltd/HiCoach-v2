@@ -247,6 +247,14 @@ class StudentNoShowApiTest < ActionDispatch::IntegrationTest
     assert_equal 1, Notification.where(user: users(:lisa), kind: "no_show_declined").count
     report
     assert_equal NOT_REPORTABLE, [ response.status, *error ]
+
+    # What HiCoach gives back on a disagreement is said by the decision, not beside "charged in full".
+    decided = { lesson: lesson, side: "student", opened_by: users(:lisa), opened_at: Time.current, reason: "He came late.",
+                decided_at: Time.current, decided_by: users(:marcus), decision: "He was late." }
+    log = Disagreement.create!(**decided, outcome: "unchanged")
+    assert_includes lesson_screen["lines"], "Daniel says the lesson went ahead, so it is charged in full."
+    log.update!(outcome: "refunded", refunded_minutes: 30, refunded_credit_minutes: 30)
+    assert_not_includes lesson_screen["lines"].join(" "), "charged in full"
   end
 
   test "Tom, Chloe's father, can report and take it back too, and Lisa's lesson says it was Tom" do

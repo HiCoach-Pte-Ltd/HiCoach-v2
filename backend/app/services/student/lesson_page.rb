@@ -246,8 +246,9 @@ module Student
       report = @lesson.student_weather_report
       return waiting_weather_line(report) if report&.answerable?
       # A lesson cancelled after the coach's no (a no-show, say) is charged as its cancellation says, not in full.
+      # One HiCoach gave something back for says so under Disagreement.
       if report&.status == "declined"
-        return @lesson.status == "cancelled" ? nil : "#{coach_first_name} said no to the weather report, so #{declined_outcome}."
+        return @lesson.status == "cancelled" || @lesson.refunded_by_hicoach? ? nil : "#{coach_first_name} said no to the weather report, so #{declined_outcome}."
       end
 
       stopped_line(@lesson.weather_report) if @lesson.weather_report
@@ -264,14 +265,14 @@ module Student
     end
 
     # A report that the coach didn't show up: waiting for the coach, or the coach's no; else nil. One
-    # that was accepted is said by intro.
+    # that was accepted is said by intro, and a no is dropped once HiCoach gave something back for the lesson.
     def no_show_line
       report = @lesson.no_show_report
       if report&.answerable?
         who = report.reported_by_id == @user.id ? "You" : Copy.first_name(report.reported_by.name)
         "#{who} reported that #{coach_first_name} didn't show up. #{coach_first_name} can answer until #{report.answer_by_words}. " \
           "If #{coach_first_name} doesn't, the lesson is cancelled and nothing is charged."
-      elsif report&.status == "declined"
+      elsif report&.status == "declined" && !@lesson.refunded_by_hicoach?
         charge = Cancellations::Rules.free?(@lesson) ? "" : ", so it is charged in full"
         "#{coach_first_name} says the lesson went ahead#{charge}."
       end
