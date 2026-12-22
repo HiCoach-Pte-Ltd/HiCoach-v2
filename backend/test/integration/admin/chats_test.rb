@@ -54,7 +54,7 @@ class AdminChatsTest < ActionDispatch::IntegrationTest
 
     at_sample_time { get "/admin/chats" }
     assert_response :ok
-    links = css_select("section[aria-labelledby=requests-waiting] tbody a").map { _1["href"] }
+    links = css_select("section[aria-labelledby=requests-waiting] tbody a[href^='/admin/lessons/']").map { _1["href"] }
     assert_equal [ first_week, one_off ].map { "/admin/lessons/#{_1.id}" }, links, "longest wait first"
     assert_select ".admin-tabs a.is-current .admin-count", "2"
 

@@ -325,7 +325,9 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
       sign_in_staff
       get admin_unpaid_lessons_path
       assert_response :ok
-      assert_includes shown, "Wed 16 Dec 2026, 8:00 am (class)"
+      assert_select "tbody td", text: /\AWed 16 Dec 2026, 8:00 am\s+\(class\)/ do
+        assert_select "a[href=?]", admin_group_class_path(@class), "Wed 16 Dec 2026, 8:00 am"
+      end
       assert_includes shown, "Chloe"
       get admin_student_path(lisa)
       assert_includes shown, "S$60 for the class on"
