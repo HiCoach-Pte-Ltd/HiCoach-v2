@@ -933,8 +933,8 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
   `docs/decisions-to-check.md` as M56 to M59:
   1. A press whose price changed since the page was drawn charges nothing and shows the new price, whether
      the price went up or down.
-  2. An earlier try that turns out paid is the purchase, at the amount it was pressed for, even if the
-     price has changed since.
+  2. An earlier try whose money was already taken is the purchase, at the amount it was pressed for, even if
+     the price has changed since. Money only held is let go when the price has changed.
   3. When Airwallex can't say what became of an earlier try, the new press is refused and nothing is charged.
   4. Money taken for a try that is not a purchase goes back to the card in full and gives no credit.
 - Money decisions to check before launch: a coach's code on a package (22 Dec 2026; slice 11, piece 15). 28

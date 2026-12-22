@@ -76,13 +76,13 @@ module Packages
         first = PackagePurchase.find_by!(intent_id: buy.start[:intent_id])
         fake.approve(first.intent_id)
 
-        assert_equal first, buy.call
+        assert_equal first, buy(shown_cents: 95_500).call
         assert_bought_once(fake, first)
         assert_equal [ [ "paid", nil ] ], states
         assert_empty fake.released
         # The message, late, and another press: nothing more.
         message_about(first)
-        assert_equal first, buy.call
+        assert_equal first, buy(shown_cents: 95_500).call
         assert_equal({ done: true }, buy.start)
         assert_bought_once(fake, first)
       end
@@ -169,7 +169,7 @@ module Packages
         assert_equal [ [ first.intent_id, 95_500 ] ], fake.held
         lost = false
 
-        assert_equal first, buy.call
+        assert_equal first, buy(shown_cents: 95_500).call
         assert_bought_once(fake, first)
       end
     end
@@ -205,6 +205,42 @@ module Packages
         held_unheard(fake, shown_cents: 95_500)
         assert_bought_once(fake, buy("SUMMER", shown_cents: 91_500).call, cents: 91_500)
         assert_equal 1, uses
+      end
+    end
+
+    test "an app that sends no price, after a hold nobody heard of: the hold is let go and today's price is taken" do
+      with_payments do |fake|
+        first = held_unheard(fake, shown_cents: 95_500)
+        @package.update!(price_cents: 90_000)
+        assert_bought_once(fake, buy.call, cents: 90_000)
+        assert_equal [ first.intent_id ], fake.released
+      end
+    end
+
+    test "how long the credit lasts changed after a hold nobody heard of: the next press buys what its page showed" do
+      @package.update!(expiry_weeks: 4)
+      with_payments do |fake|
+        held_unheard(fake, shown_cents: 95_500)
+        @package.update!(expiry_weeks: 52)
+
+        assert_bought_once(fake, buy(shown_cents: 95_500).call)
+        assert_equal Credits.today(now) + 52.weeks, credit.sole.expires_on
+      end
+    end
+
+    test "the new price couldn't be asked for because the old hold couldn't be let go: the hourly check lets it go, and takes nothing" do
+      with_payments do |fake|
+        first = held_unheard(fake, shown_cents: 95_500)
+        @package.update!(price_cents: 90_000)
+        cancel = fake.method(:release)
+        fake.define_singleton_method(:release) { |_id| raise Payments::Unavailable, "timed out" }
+        refused("card_hold_unavailable") { buy(shown_cents: 90_000).call }
+        fake.define_singleton_method(:release) { |id| cancel.call(id) }
+
+        Buy.sweep(now: now + 1.hour)
+        assert_equal [ [], [], [ %w[failed replaced] ] ], [ fake.captured, fake.held, states ]
+        assert_bought_once(fake, buy(shown_cents: 90_000).call, cents: 90_000)
+        assert_equal [ first.intent_id ], fake.released
       end
     end
 
@@ -250,6 +286,25 @@ module Packages
         gone.update!(intent_id: "int_unknown")
         assert_bought_once(fake, buy.call)
         assert_equal [ "failed", "replaced" ], gone.reload.values_at(:status, :failure_code)
+      end
+    end
+
+    test "a 404 that isn't Airwallex's word that there is no such payment, or that answers the taking: the try is kept and nothing more is charged" do
+      with_payments do |fake|
+        first = held_unheard(fake, shown_cents: 95_500)
+        ask = fake.method(:intent)
+        fake.define_singleton_method(:intent) { |_id| raise Payments::Unavailable.new("no page", status: 404) }
+        refused("card_hold_unavailable") { buy(shown_cents: 95_500).call }
+        fake.define_singleton_method(:intent) { |id| ask.call(id) }
+
+        take = fake.method(:capture)
+        fake.define_singleton_method(:capture) { |*_| raise Payments::Unavailable.new("gone", code: "resource_not_found", status: 404) }
+        refused("card_hold_unavailable") { buy(shown_cents: 95_500).call }
+        assert_equal [ "starting" ], tries.pluck(:status)
+        fake.define_singleton_method(:capture) { |*args| take.call(*args) }
+
+        assert_equal first, buy(shown_cents: 95_500).call
+        assert_bought_once(fake, first)
       end
     end
 
@@ -512,7 +567,7 @@ module Packages
         assert_equal [ 1, form ], [ uses, @code.uses.counted.sole.package_purchase ]
         fake.approve(form.intent_id)
 
-        assert_equal form, buy("SUMMER").call
+        assert_equal form, buy("SUMMER", shown_cents: 91_500).call
         assert_bought_once(fake, form, cents: 91_500)
         assert_equal [ %w[failed needs_approval], [ "paid", nil ] ], states
         assert_equal [ 1, form ], [ uses, @code.uses.counted.sole.package_purchase ]
