@@ -342,6 +342,11 @@ module Copy
   # "Add another parent" (ParentLinks).
   def self.parent_limit(name) = "#{name} already has #{ParentLinks::MAX_PARENTS} parents, the most a child can have."
 
+  # For a parent another parent removed, who still has the child on their list (Children.parent!).
+  def self.not_parent(name)
+    "You're no longer #{name}'s parent on HiCoach. To book for #{name} or change anything of #{name}'s, ask another of #{name}'s parents for a link."
+  end
+
   # A child's age for the coach: "9 this year" for a learner with a birth year, else nil (an adult,
   # or a child added before the birth year was asked).
   def self.learner_age(learner, now = Time.current)

@@ -155,6 +155,20 @@ class AdminCoachesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a point moved from the old app shows its note with nobody's name, and can be removed" do
+    at_sample_time do
+      point = PenaltyPoint.new(coach_profile: coach, reason: "added_by_staff", note: "From the old app.", given_at: Time.current)
+      point.save!(validate: false)
+
+      get "/admin/coaches/#{coach.id}"
+      assert_includes response.body, "From the old app."
+      assert_not_includes response.body, "Added by"
+
+      delete "/admin/coaches/#{coach.id}/penalty_points/#{point.id}", params: { note: "Agreed with the coach" }
+      assert_equal "Point removed. Daniel Reyes has 0 points now.", flash[:notice]
+    end
+  end
+
   test "a point is added or removed only with a reason" do
     post "/admin/coaches/#{coach.id}/penalty_points", params: { note: "" }
     assert_equal "Write why the point is added.", flash[:alert]
@@ -164,6 +178,15 @@ class AdminCoachesTest < ActionDispatch::IntegrationTest
     delete "/admin/coaches/#{coach.id}/penalty_points/#{point.id}", params: { note: "" }
     assert_equal "Write why the point is removed.", flash[:alert]
     assert_nil point.reload.removed_at
+  end
+
+  test "a point two staff remove keeps the first one's name and reason" do
+    point = coach.penalty_points.create!(reason: "added_by_staff", added_by: @sam, note: "Late", given_at: t(NOW))
+    seen_before = PenaltyPoint.find(point.id)
+    Admin::PenaltyPoints.new(coach, by: @sam).remove!(point, "Added by mistake")
+    refused = assert_raises(Admin::Refused) { Admin::PenaltyPoints.new(coach, by: users(:lisa)).remove!(seen_before, "Mine") }
+    assert_equal "That point was already removed.", refused.message
+    assert_equal [ @sam.id, "Added by mistake" ], point.reload.values_at(:removed_by_id, :removed_note)
   end
 
   test "removing a coach's photo or video takes it down and deletes the file" do
