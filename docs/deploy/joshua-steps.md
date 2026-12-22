@@ -87,11 +87,10 @@ Unblocks: trying refunds, disputes and payouts on the test site. Steps: `docs/de
 (five clicks in the sandbox, one Cloud Shell paste, then the GitHub variable `STAGING_AIRWALLEX_WEBHOOK` =
 `1`).
 
-### D2. Apple Pay on the test site (2 minutes, then a try on an iPhone)
+### D2. Try Apple Pay on the test site (10 minutes, on an iPhone)
 
-PayNow is on in the sandbox, and Joshua sent Airwallex's domain file (both 22 Dec 2026). Next, once Claude says
-the file is up, add the test site's address, and later try it on an iPhone: `docs/deploy/staging.md`, step 13,
-items 3 and 5. Claude can't sign in to Airwallex to do it.
+PayNow is on in the sandbox, and Joshua registered the test site's address for Apple Pay (both 22 Dec 2026). What
+is left is a try on an iPhone: `docs/deploy/staging.md`, step 13, item 5. Claude has no iPhone to do it with.
 
 ### E. Google Calendar (20 minutes, then Google's review)
 
