@@ -272,12 +272,15 @@ module StudentHolidays
     end
 
     # The learner's places that were given up since the holiday was set, in open classes in the
-    # freed days that are still to start.
+    # freed days that are still to start. A class they are in again isn't one of them, and one that both
+    # parents gave up, one after the other, is there once: the place one of them pays for, else the last given up.
     def given_up_places
       @given_up_places ||= GroupClassPlace.where(learner_id: @learner.id, status: "cancelled", cancelled_reason: nil).joins(:group_class)
                                           .where(group_classes: { status: "open", **with_coach }).where("group_classes.starts_at > ?", @now)
                                           .where("group_class_places.cancelled_at >= ?", @holiday.created_at)
                                           .includes(group_class: [ :group_class_series, :places, { coach_profile: :user } ])
+                                          .where.not(group_class_id: GroupClassPlace.confirmed.where(learner_id: @learner.id).select(:group_class_id))
+                                          .order(Arel.sql("group_class_places.late_charge_cents IS NULL, group_class_places.cancelled_at DESC")).to_a.uniq(&:group_class_id)
                                           .select { freed?(_1.group_class.starts_at, _1.group_class.ends_at) }
                                           .sort_by { _1.group_class.starts_at }
     end
@@ -352,6 +355,7 @@ module StudentHolidays
       else
         item.group_class.places.create!(learner_id: @learner.id, payer_id: item.member.payer_id, status: "confirmed")
       end
+      GroupClasses::TakePlaces.end_tries(item.group_class, @learner)
     end
 
     # One notification for each coach something changes with, and for a parent who pays when

@@ -13,6 +13,11 @@
 # - late_charge_cents: what it costs, for the whole class. nil when it was given up in time.
 # - still_counts: whether the coach chose that the student still counts towards the class size, which
 #   sets what the others pay. nil until the coach chooses; the student counts meanwhile.
+# It stays so while the place is asked for again (paying, giving), and ends only when the student is in the class.
+#
+# A student can have more than one row in a class, though never more than one confirmed: when a child's other parent
+# asks for a place that was cancelled late, the try has a row of its own, because the late one is still
+# its payer's to pay (GroupClass#place_for).
 #
 # monthly: a month the student paid before monthly payments were taken out covers it
 # (GroupClasses::Monthly). It is never held or charged for, and giving it up never costs more. A
@@ -36,12 +41,12 @@ class GroupClassPlace < ApplicationRecord
 
   validates :status, inclusion: { in: STATUSES }
   validates :cancelled_reason, inclusion: { in: CANCEL_REASONS }, allow_nil: true
-  validates :learner_id, uniqueness: { scope: :group_class_id }
+  validates :learner_id, uniqueness: { scope: :group_class_id, conditions: -> { confirmed } }, if: -> { status == "confirmed" }
 
   scope :confirmed, -> { where(status: "confirmed") }
   scope :paying, -> { where(status: "paying") }
   scope :giving, -> { where(status: "giving") }
-  scope :late, -> { where(status: "cancelled").where.not(late_charge_cents: nil) }
+  scope :late, -> { where.not(status: "confirmed").where.not(late_charge_cents: nil) }
   # The places that are paid for, and those that set the class size (GroupClasses::Price).
   scope :paid_for, -> { confirmed.or(late) }
   scope :counted, -> { confirmed.or(late.where(still_counts: [ true, nil ])) }
@@ -60,7 +65,7 @@ class GroupClassPlace < ApplicationRecord
     group_class.status == "open" && (status == "confirmed" || late?)
   end
 
-  def late? = status == "cancelled" && !late_charge_cents.nil?
+  def late? = status != "confirmed" && !late_charge_cents.nil?
   def counts? = status == "confirmed" || (late? && still_counts != false)
 
   # The class's history (LessonEvent): a student joined, or left.

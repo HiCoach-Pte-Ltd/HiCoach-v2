@@ -98,10 +98,16 @@ module Student
 
     def lessons = self.class.past_lessons(Family.lessons(@user), @now)
 
-    # A place asked for and never had has no cancelled_at.
+    # A place asked for and never had has no cancelled_at. A child both parents had in the class, one after the
+    # other, is in it once: the place they were in with, else the one given up late that is paid for,
+    # else the last one given up.
     def places
       Family.places(@user).joins(:group_class).where(group_classes: { status: %w[open cancelled], ends_at: ..@now })
             .where("group_class_places.status = 'confirmed' OR (group_class_places.status = 'cancelled' AND group_class_places.cancelled_at IS NOT NULL)")
+            .where("NOT EXISTS (SELECT 1 FROM group_class_places other WHERE other.group_class_id = group_class_places.group_class_id " \
+                   "AND other.learner_id = group_class_places.learner_id AND other.id <> group_class_places.id " \
+                   "AND (other.status = 'confirmed' OR (group_class_places.status = 'cancelled' AND group_class_places.late_charge_cents IS NULL " \
+                   "AND (other.late_charge_cents IS NOT NULL OR other.cancelled_at > group_class_places.cancelled_at))))")
     end
 
     def item(record)

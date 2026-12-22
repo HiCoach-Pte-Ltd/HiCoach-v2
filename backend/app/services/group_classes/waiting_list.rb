@@ -72,8 +72,8 @@ module GroupClasses
 
       ids = line.map(&:learner_id)
       away = StudentHolidays.away_ids(ids, group_class.coach_profile, group_class.starts_at.in_time_zone.to_date)
-      places = group_class.places.where(learner_id: ids).index_by(&:learner_id)
-      line.select { |wait| !away.include?(wait.learner_id) && wants?(places[wait.learner_id], wait) }
+      places = group_class.places.where(learner_id: ids).group_by(&:learner_id)
+      line.select { |wait| !away.include?(wait.learner_id) && places.fetch(wait.learner_id, []).all? { |place| wants?(place, wait) } }
     end
 
     # Who is given the next place in this class, or nil: the first who picked "Join automatically".
@@ -110,10 +110,10 @@ module GroupClasses
     end
 
     # Whether someone in line would take a place in a class: not when they have it, or gave up this
-    # very class since they joined the list. place: theirs in that class, or nil.
+    # very class since they joined the list. place: one of theirs in that class.
     def self.wants?(place, wait)
-      case place&.status
-      when nil, "giving" then true
+      case place.status
+      when "giving" then true
       when "cancelled" then place.cancelled_at.nil? || place.cancelled_at <= wait.created_at
       else false
       end

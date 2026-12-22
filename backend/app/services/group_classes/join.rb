@@ -96,11 +96,12 @@ module GroupClasses
       raise
     end
 
+    # A place they cancelled late and still pay for keeps its hold.
     def let_go
       ids = paying.ids
       # In one statement, so a place that has just been joined is never taken back.
       GroupClassPlace.paying.where(id: ids).update_all(status: "cancelled", updated_at: @now)
-      CardPayment.open.joins(:group_class_place).where(group_class_places: { id: ids, status: "cancelled" }).find_each do |payment|
+      CardPayment.open.joins(:group_class_place).where(group_class_places: { id: ids, status: "cancelled", late_charge_cents: nil }).find_each do |payment|
         Payments::ReleaseHold.new(payment, now: @now).call
       rescue Payments::Unavailable
         # ClassPaymentsJob lets it go.
@@ -131,7 +132,7 @@ module GroupClasses
 
       # Someone in an earlier try that wasn't finished, and not in this one.
       paying.where.not(learner: fresh).update_all(status: "cancelled", updated_at: @now)
-      fresh.each { @class.places.find_or_initialize_by(learner: _1).update!(payer: @user, status: "paying", updated_at: @now) }
+      fresh.each { @class.place_for(_1, @user).update!(payer: @user, status: "paying", updated_at: @now) }
       Result.new(status: :paying)
     end
 

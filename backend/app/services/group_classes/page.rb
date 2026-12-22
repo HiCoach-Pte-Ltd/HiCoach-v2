@@ -612,7 +612,7 @@ module GroupClasses
     # "Priya, who started the class, cancelled it. You pay nothing.", or for the one who did: "You cancelled
     # this class on Tue 15 Dec. You pay S$50 for your place, because it was late."
     def starter_cancelled_intro
-      place = @user && Family.places(@user).find_by(group_class: @group_class, learner_id: @group_class.started_by_id)
+      place = @user && Family.places(@user).where(group_class: @group_class, learner_id: @group_class.started_by_id).max_by { _1.cancelled_at || _1.created_at }
       return "#{Copy.first_name(@group_class.started_by.name)}, who started the class, cancelled it. You pay nothing." unless place
 
       "You cancelled this class on #{Copy.day(@group_class.cancelled_at)}. " +

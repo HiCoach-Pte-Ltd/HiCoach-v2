@@ -31,7 +31,8 @@ module Payments
     def what_for = { group_class_place: @lesson, amount_cents: @amount_cents }
     def name = "class"
 
-    # A child's other parent took the place before and gave it up: their hold is let go.
+    # A child's other parent had the place before and nothing is owed for it (GroupClass#place_for): their hold
+    # is let go.
     def open_payment
       payment = super
       return payment if payment.nil? || payment.payer_id == @payer.id

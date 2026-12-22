@@ -84,7 +84,8 @@ module Push
       end
 
       def class_place_taken
-        [ "Class place taken", "Someone else took #{named(@data.fetch('learner_name'))} place in #{class_title} on " \
+        who = @data["back_by"] ? "#{Copy.first_name(@data['back_by'])} took back" : "Someone else took"
+        [ "Class place taken", "#{who} #{named(@data.fetch('learner_name'))} place in #{class_title} on " \
                                "#{Copy.day_time(class_starts)}, so you pay nothing for it.", "/my/home" ]
       end
 

@@ -15,6 +15,7 @@ module GroupClasses
         member = join_series(series, learner, payer, monthly) if series
         there = classes.select { member.nil? || member.there_on?(_1.starts_at.in_time_zone.to_date) }
         there.each { take(_1, learner, payer, free_until) }
+        end_tries(there, learner)
         CoachStudent.find_or_create_by!(coach_profile: coach, payer: payer, learner: learner) { _1.joined_on = now.in_time_zone.to_date }
         payer.update!(roles: payer.roles | [ learner.user_id == payer.id ? "student" : "parent" ])
       end
@@ -27,6 +28,15 @@ module GroupClasses
       empty.each { Requests::DeclineCompeting.call(coach, starts_at: _1.starts_at, ends_at: _1.ends_at, except: [], now: now) }
     end
 
+    # A learner who is in the class now, whose other parent was asking for the same place (paying, giving): that
+    # try is over, so it can't take the place later, and ClassPaymentsJob lets its hold go. Run it inside the
+    # coach's lock.
+    def self.end_tries(classes, learner)
+      mine = GroupClassPlace.where(group_class: classes, learner: learner)
+      mine.where(status: %w[paying giving], group_class_id: mine.confirmed.select(:group_class_id))
+          .update_all(status: "cancelled", updated_at: Time.current)
+    end
+
     def self.join_series(series, learner, payer, monthly)
       member = series.members.find_or_initialize_by(learner: learner)
       member.assign_attributes(pays_monthly: false, leaves_on: nil) unless member.persisted? && member.status == "confirmed"
@@ -36,7 +46,7 @@ module GroupClasses
     end
 
     def self.take(group_class, learner, payer, free_until)
-      place = group_class.places.find_or_initialize_by(learner: learner)
+      place = group_class.place_for(learner, payer)
       return unless (place.persisted? && place.status == "confirmed") || group_class.joined < group_class.capacity
 
       place.update!(payer: payer, status: "confirmed", free_until: free_until)
