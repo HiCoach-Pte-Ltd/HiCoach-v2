@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show ProviderOrFamily;
 
 import '../core/auth/session_controller.dart';
 import '../core/calendar/phone_calendar_sync.dart';
@@ -9,6 +10,7 @@ import '../core/push/push_phone.dart';
 import '../features/chat/chat_controller.dart';
 import '../features/home/home_controller.dart';
 import '../features/lesson/lesson_controller.dart';
+import '../features/links/group_class_controller.dart' as coach_class;
 import '../features/notices/notices.dart';
 import '../features/schedule/schedule_controller.dart';
 import '../features/student_side/student_chat_controller.dart';
@@ -46,6 +48,32 @@ PushFamily familyOf(PushNotice notice) => switch (notice) {
 bool _studentNotice(PushNotice notice) =>
     notice.address.startsWith(Routes.studentSide) ||
     (Uri.tryParse(notice.address)?.isScheme('https') ?? false);
+
+/// Reads one side's Home, lessons and classes again where they are open: after
+/// a push about one, and when the app comes back from the background, as
+/// someone may have answered meanwhile. A screen keeps what it shows until the
+/// answer is there, also when it can't be read.
+void readLessonsAgain(
+  void Function(ProviderOrFamily) invalidate, {
+  required bool student,
+}) {
+  final List<ProviderOrFamily> open = student
+      ? [
+          studentHomeProvider,
+          comingUpProvider,
+          studentLessonProvider,
+          studentWeeklyRequestProvider,
+          groupClassProvider,
+        ]
+      : [
+          homeControllerProvider,
+          scheduleProvider,
+          requestsProvider,
+          lessonDetailsProvider,
+          coach_class.groupClassProvider,
+        ];
+  open.forEach(invalidate);
+}
 
 /// Pushes while the app runs (slice 8, piece 4). In front, the phone shows
 /// no notice and the app loads again at once what the push is about, instead
@@ -249,18 +277,11 @@ class PushOpening {
           ..invalidate(chatListProvider)
           ..invalidate(studentChatListProvider);
       case PushFamily.lessons when student:
-        _ref
-          ..invalidate(studentHomeProvider)
-          ..invalidate(comingUpProvider)
-          ..invalidate(pastLessonsProvider)
-          ..invalidate(studentLessonProvider);
+        readLessonsAgain(_ref.invalidate, student: true);
+        _ref.invalidate(pastLessonsProvider);
       case PushFamily.lessons:
-        _ref
-          ..invalidate(homeControllerProvider)
-          ..invalidate(scheduleProvider)
-          ..invalidate(requestsProvider)
-          ..invalidate(lessonListProvider)
-          ..invalidate(lessonDetailsProvider);
+        readLessonsAgain(_ref.invalidate, student: false);
+        _ref.invalidate(lessonListProvider);
     }
   }
 

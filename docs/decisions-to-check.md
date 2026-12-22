@@ -569,6 +569,9 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S28. What a weekly request says it earns.** A single request says "You earn S$76.12" and a weekly one said nothing.
   It now says "You earn S$76.12 per lesson paid by card", since a package may pay for some of the weeks. The
   student's page of a weekly request now has the distance charge on its own row, as a single lesson's page has.
+- **S29. Coming back to the app reads the lessons again.** If Daniel accepted while Lisa's app was in the background,
+  her lesson page still said "Waiting for Daniel" until she pulled down or opened it again. It is now read again when
+  she comes back. Lists of past lessons are left as they are, so she keeps her place in them.
 
 ## Design findings waiting for your pick
 
