@@ -81,7 +81,21 @@ module Lessons
       why = why_not(coach, asked, now: now)
       return { allowed: false, line: why.last } if why
 
-      asked.repeats ? weekly_words(asked, credit(coach, asked, now)) : words(asked)
+      offer = asked.repeats ? weekly_words(asked, credit(coach, asked, now)) : words(asked)
+      declines = Copy.declines(asking(coach, form, now), "lesson", "Booking it")
+      offer.merge(lines: [ *offer[:lines], declines ].compact)
+    end
+
+    # Whose requests booking it would decline (call): a weekly lesson takes its time every week, up to
+    # the coach's weekly class when it stops for one.
+    def self.asking(coach, form, now)
+      return Requests::DeclineCompeting.asking(coach, starts_at: form.starts_at, ends_at: form.ends_at) unless form.repeats
+
+      local = form.starts_at.in_time_zone
+      series = RecurringSeries.new(coach_profile: coach, weekday: local.to_date.cwday, start_minute: local.hour * 60 + local.min,
+                                   duration_minutes: form.duration_minutes, starts_on: local.to_date,
+                                   ends_on: LessonLinks::Check.new(form).ends_on)
+      Requests::DeclineCompeting.asking_for_series(coach, series, now: now)
     end
 
     def self.words(asked)
@@ -114,7 +128,7 @@ module Lessons
                  "that lesson goes to #{name} as a lesson link to accept and pay, and you are told.",
                  "#{name} is told now and can cancel free for #{FREE_FOR.in_hours.to_i} hours. After that, your usual cancellation rules apply." ] }
     end
-    private_class_method :words, :weekly_words
+    private_class_method :asking, :words, :weekly_words
 
     # Why the lesson can't be booked as confirmed, [code, sentence], or nil when it can. The time
     # itself is TimeCheck's. A weekly lesson is asked about its first lesson.

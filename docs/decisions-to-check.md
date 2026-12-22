@@ -565,6 +565,7 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S27. A weekly class that turns requests away** (22 Dec 2026). Making a weekly class declines the students who asked
   for its first weeks. The form now names them first. The coach can still go ahead without a second question. The other
   choice is a question to confirm, as when accepting one of two students who asked for the same time.
+  "Book as confirmed" declines other requests for its time too, and the question it already asks now names them.
 
 ## Design findings waiting for your pick
 

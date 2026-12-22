@@ -589,6 +589,17 @@ module Lessons
       assert_equal [ 60, 60, 60 ], reserved
     end
 
+    test "the offer names everyone whose request the weekly lesson declines, whichever week they asked for" do
+      credit(120)
+      create_request(learner: :marcus, starts_at: t("2027-02-10 08:30"), ends_at: t("2027-02-10 09:30"))   # its ninth week
+      create_request(learner: :priya, starts_at: t("2027-02-11 08:30"), ends_at: t("2027-02-11 09:30"))    # another day
+      lines = offer[:lines]
+      assert_equal "Marcus Tan asked for a time this lesson takes. Booking it declines that request and says the time is taken.", lines.last
+      before = Notification.ids
+      book
+      assert_equal [ "Marcus Tan" ], Notification.where.not(id: before).where(kind: "time_taken").includes(:user).map { _1.user.name }
+    end
+
     test "the offer: the words for a weekly lesson, and why it goes out as a lesson link" do
       credit(300)
       assert_equal({ allowed: true, button: "Book as confirmed",

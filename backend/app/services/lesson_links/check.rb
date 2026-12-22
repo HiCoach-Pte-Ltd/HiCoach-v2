@@ -119,10 +119,7 @@ module LessonLinks
     # (GroupClasses::HoldWeeks): the coach reads whose before making it. [] when there are none.
     def declines_line
       names = GroupClasses::HoldWeeks.asking(@coach, free_weeks, @form.duration_minutes.minutes, now: @form.now)
-      return [] if names.empty?
-
-      [ "#{names.to_sentence(last_word_connector: ' and ')} asked for a time this class takes. Creating the class " \
-        "declines #{names.one? ? 'that request' : 'those requests'} and says the time is taken." ]
+      [ Copy.declines(names, "class", "Creating the class") ].compact
     end
 
     # "This weekly lesson runs from Wed 16 Dec to Wed 24 Feb, 11 lessons. It stops there because
