@@ -1365,4 +1365,40 @@ void main() {
       expect(t.getSize(approve).height, greaterThanOrEqualTo(48));
     });
   });
+
+  testPhone('Pay whose answer was lost is read again: bought, not asked for '
+      'once more', (t) async {
+    var paid = false;
+    final app = await _open(
+      t,
+      _app(
+        reply: (o) {
+          if (o.method == 'POST' && o.path == _buyPath) {
+            paid = true;
+            return offline(o);
+          }
+          return paid ? _page(_bought)(o) : null;
+        },
+      ),
+    );
+    final home = app.requestsTo('GET', _packagesPath).length;
+    await _tap(t, _pay);
+    expect(find.text('Your package is bought'), findsOneWidget);
+    expect(_pay, findsNothing);
+    expect(find.textContaining('Could not reach HiCoach'), findsNothing);
+    app.container.read(routerProvider).pop();
+    await t.pumpAndSettle();
+    expect(app.requestsTo('GET', _packagesPath).length, greaterThan(home));
+  });
+
+  testPhone('Pay with no connection at all says so, and can be pressed again', (
+    t,
+  ) async {
+    var down = false;
+    await _open(t, _app(reply: (o) => down ? offline(o) : null));
+    down = true;
+    await _tap(t, _pay);
+    expect(find.textContaining('Could not reach HiCoach'), findsOneWidget);
+    expect(t.widget<FilledButton>(_pay).onPressed, isNotNull);
+  });
 }

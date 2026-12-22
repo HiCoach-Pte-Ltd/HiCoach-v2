@@ -3,6 +3,7 @@
   "until_on": null,
   "title": "Move Sat 19 Dec, 11:00 am",
   "keep_label": "Keep the lesson as it is",
+  "coach_slug": "daniel-reyes",
   "scope_choices": [],
   "until_hint": null,
   "until_label": null,
@@ -50,6 +51,11 @@
       ]
     }
   ],
+  "fold": {
+    "first_days": 3,
+    "more_label": "Show 14 more days",
+    "fewer_label": "Show fewer days"
+  },
   "none_line": null,
   "message_label": null,
   "note_label": "Note for Daniel (optional)",

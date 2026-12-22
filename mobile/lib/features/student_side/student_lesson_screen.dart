@@ -59,8 +59,9 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen>
       : Routes.studentLesson(widget.id);
 
   /// A change is on its way: every button that writes is off until it lands,
-  /// so a double tap sends once.
-  bool _sending = false;
+  /// so a double tap sends once. The button that was pressed ([_send]'s
+  /// `button`), which shows it.
+  String? _sending;
 
   ({String message, _At at})? _refusal;
 
@@ -69,10 +70,17 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen>
       ? studentWeeklyRequestProvider(widget.id)
       : studentLessonProvider(widget.id);
 
-  Future<void> _send(String path, _At at, {Map<String, dynamic>? body}) async {
-    if (_sending) return;
+  /// [button] is the one pressed, where [path] alone doesn't say (a request's
+  /// times).
+  Future<void> _send(
+    String path,
+    _At at, {
+    Map<String, dynamic>? body,
+    String? button,
+  }) async {
+    if (_sending != null) return;
     setState(() {
-      _sending = true;
+      _sending = button ?? path;
       _refusal = null;
     });
     try {
@@ -83,22 +91,42 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen>
         leaveGoneLesson(context, e.message);
         return;
       }
+      // The lesson may have changed meanwhile: answered on another phone, or by
+      // this very tap, whose answer was lost. Then its buttons are gone and
+      // the page says how it stands.
+      final now = await ref.read(_provider.notifier).readAgain();
+      if (!mounted) return;
+      if (answerLost(e) && now != null && !_offered(now).contains(at)) return;
       setState(() => _refusal = (message: refusalMessage(e), at: at));
-      // The lesson may have changed meanwhile (answered on another phone).
-      if (e is ApiError && e.status >= 400) ref.invalidate(_provider);
     } finally {
-      if (mounted) setState(() => _sending = false);
+      if (mounted) setState(() => _sending = null);
     }
   }
 
-  Future<void> _cancel() async {
-    setState(() => _refusal = null);
-    await showStudentCancelSheet(context, widget.id);
-  }
+  /// Where the lesson has buttons a refusal can be said beside.
+  static Set<_At> _offered(StudentLesson? lesson) => {
+    if (lesson?.coachRequest != null) _At.coachRequest,
+    if (lesson?.ownRequest != null) _At.ownRequest,
+    if (lesson?.buttons.takeBack != null) _At.takeBack,
+    if (lesson?.takeBackNoShow != null) _At.takeBackNoShow,
+  };
 
-  void _move() {
+  Future<void> _cancel() =>
+      _change(() => showStudentCancelSheet(context, widget.id));
+
+  Future<void> _move() =>
+      _change(() => context.push(Routes.studentMove(widget.id)));
+
+  /// Opens the cancel sheet or the move screen. Left with the lesson as it was,
+  /// it is read once more: the change may have been made and its answer, and
+  /// the read after it, lost.
+  Future<void> _change(Future<void> Function() open) async {
     setState(() => _refusal = null);
-    context.push(Routes.studentMove(widget.id));
+    final before = ref.read(_provider).value;
+    await open();
+    if (mounted && identical(ref.read(_provider).value, before)) {
+      ref.invalidate(_provider);
+    }
   }
 
   void _reportWeather() {
@@ -137,12 +165,7 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen>
         ? StudentRefusal(refusal.message)
         : null;
     // Said at the top when the buttons it belongs to are gone.
-    final shownAt = {
-      if (lesson?.coachRequest != null) _At.coachRequest,
-      if (lesson?.ownRequest != null) _At.ownRequest,
-      if (lesson?.buttons.takeBack != null) _At.takeBack,
-      if (lesson?.takeBackNoShow != null) _At.takeBackNoShow,
-    };
+    final shownAt = _offered(lesson);
     final buttons = lesson?.buttons;
     return StudentBandPage(
       onRefresh: () {
@@ -197,11 +220,14 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen>
                   spacing: HiCoachShape.space8,
                   children: [
                     OutlinedButton(
-                      onPressed: _sending
+                      onPressed: _sending != null
                           ? null
                           : () =>
                                 _send('no_show/take_back', _At.takeBackNoShow),
-                      child: Text(label),
+                      child: _words(
+                        label,
+                        sending: _sending == 'no_show/take_back',
+                      ),
                     ),
                     ?refusalAt(_At.takeBackNoShow),
                   ],
@@ -234,17 +260,25 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen>
                     'requests/${request.id}/accept',
                     _At.coachRequest,
                     body: {'starts_at': startsAt},
+                    button: startsAt,
                   ),
-                  onDecline: () =>
-                      _send('requests/${request.id}/decline', _At.coachRequest),
+                  onDecline: () => _send(
+                    'requests/${request.id}/decline',
+                    _At.coachRequest,
+                    button: _decline,
+                  ),
                 ),
               if (lesson.ownRequest case final own?)
                 _OwnRequestBox(
                   own,
-                  sending: _sending,
+                  sending: _sending == 'requests/${own.id}/take_back',
                   refusal: refusalAt(_At.ownRequest),
-                  onTakeBack: () =>
-                      _send('requests/${own.id}/take_back', _At.ownRequest),
+                  onTakeBack: _sending != null
+                      ? null
+                      : () => _send(
+                          'requests/${own.id}/take_back',
+                          _At.ownRequest,
+                        ),
                 ),
               if (buttons != null)
                 HcLessonActionBar(
@@ -307,10 +341,10 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen>
                   spacing: HiCoachShape.space8,
                   children: [
                     OutlinedButton(
-                      onPressed: _sending
+                      onPressed: _sending != null
                           ? null
                           : () => _send('take_back', _At.takeBack),
-                      child: Text(label),
+                      child: _words(label, sending: _sending == 'take_back'),
                     ),
                     ?refusalAt(_At.takeBack),
                   ],
@@ -331,6 +365,14 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen>
     );
   }
 }
+
+/// The Decline button's name in what is being sent.
+const _decline = 'decline';
+
+/// A button's words, with the spinner while it is the one that was pressed.
+Widget _words(String label, {required bool sending}) => sending
+    ? StudentSending(label: label)
+    : Text(label, textAlign: TextAlign.center);
 
 /// What the API said about the change just made (also the rate screen's).
 class StudentNotice extends StatelessWidget {
@@ -387,7 +429,10 @@ class _CoachRequestBox extends StatelessWidget {
   });
 
   final CoachRequest request;
-  final bool sending;
+
+  /// What is on its way: a time's `starts_at`, or [_decline]; or another of the
+  /// page's buttons. Null when nothing is.
+  final String? sending;
   final Widget? refusal;
   final ValueChanged<String> onAccept;
   final VoidCallback onDecline;
@@ -399,14 +444,14 @@ class _CoachRequestBox extends StatelessWidget {
       for (final choice in request.choices)
         if (choice.free)
           FilledButton(
-            onPressed: sending ? null : () => onAccept(choice.startsAt),
-            child: Text(choice.label, textAlign: TextAlign.center),
+            onPressed: sending != null ? null : () => onAccept(choice.startsAt),
+            child: _words(choice.label, sending: sending == choice.startsAt),
           ),
     ];
     final decline = OutlinedButton(
-      onPressed: sending ? null : onDecline,
+      onPressed: sending != null ? null : onDecline,
       style: OutlinedButton.styleFrom(backgroundColor: c.paper),
-      child: Text(request.declineLabel, textAlign: TextAlign.center),
+      child: _words(request.declineLabel, sending: sending == _decline),
     );
     final paired = free.length == 1 && request.choices.length == 1;
     return Semantics(
@@ -469,7 +514,7 @@ class _OwnRequestBox extends StatelessWidget {
   final OwnRequest request;
   final bool sending;
   final Widget? refusal;
-  final VoidCallback onTakeBack;
+  final VoidCallback? onTakeBack;
 
   @override
   Widget build(BuildContext context) {
@@ -497,8 +542,8 @@ class _OwnRequestBox extends StatelessWidget {
             for (final line in request.lines)
               Text(line, style: HiCoachText.label.copyWith(color: c.grey)),
             OutlinedButton(
-              onPressed: sending ? null : onTakeBack,
-              child: Text(request.takeBackLabel),
+              onPressed: onTakeBack,
+              child: _words(request.takeBackLabel, sending: sending),
             ),
             ?refusal,
           ],

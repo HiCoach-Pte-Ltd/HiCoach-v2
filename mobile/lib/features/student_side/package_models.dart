@@ -41,6 +41,7 @@ class PackageEntry {
       button = jsonString(j, 'button'),
       autoRenew = jsonBool(j, 'auto_renew'),
       renewNowLine = jsonOptString(j, 'renew_now_line'),
+      shownCents = jsonOptInt(j, 'shown_cents'),
       apiPath = jsonOptString(j, 'api_path'),
       webUrl = jsonOptString(j, 'web_url');
 
@@ -49,13 +50,18 @@ class PackageEntry {
   /// "Your 10 hours of tennis renews automatically."
   final String line;
 
-  /// "Turn off", "Turn on" or "Add a card to turn it on".
+  /// "Turn off", "Turn on", "Turn on and pay S$955" or "Add a card to turn it
+  /// on".
   final String button;
   final bool autoRenew;
 
   /// "Turning this on buys the next package now: S$955 from your card.",
   /// when turning it on charges the card at once; it is asked first.
   final String? renewNowLine;
+
+  /// The price [renewNowLine] and [button] name, sent back with the tap: the
+  /// API buys nothing once it isn't the price.
+  final int? shownCents;
 
   /// Posted to switch it; null while a card is needed first.
   final String? apiPath;

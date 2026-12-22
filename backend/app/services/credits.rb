@@ -49,6 +49,15 @@ module Credits
     "#{Copy.duration(balance.minutes)} of #{"#{sport_name.downcase} " if sport_name}credit#{part} until #{expiry_day(balance.expires_on, now)}"
   end
 
+  # The minutes a lesson cancelled free gives back to be booked with: what it reserved (or, once it is cancelled,
+  # what was returned) from credit that hadn't expired by `on`. Not from a package whose payment the payer's bank
+  # has taken back, which takes it as it comes free (Packages::Chargeback).
+  def self.back_minutes(lesson, on:)
+    CreditUse.where(lesson_id: lesson.id, status: %w[reserved returned]).includes(credit_batch: { package_purchase: :card_disputes })
+             .reject { |use| use.credit_batch.expires_on < on || use.credit_batch.package_purchase&.card_disputes&.any?(&:money_taken?) }
+             .sum(&:minutes)
+  end
+
   # "1 Oct", or "8 Dec 2027" in another year than today's.
   def self.expiry_day(date, now)
     date.strftime(date.year == today(now).year ? "%-d %b" : "%-d %b %Y")

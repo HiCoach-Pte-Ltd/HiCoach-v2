@@ -80,11 +80,17 @@ module Student
 
     def charged?(lesson) = decision(lesson).charged
 
-    # "Nothing is charged." or "It's less than 24 hours before the lesson, so you pay S$80 and get no credit."
+    # "Nothing is charged.", with "1 h of credit goes back to your credits." for a lesson paid with credit, in the
+    # words the coach's cancel sheet has (Cancellations::OutcomeLines); or "It's less than 24 hours before the lesson, so you pay S$80 and get no credit."
     def cost_line(lesson)
-      return "Nothing is charged." unless charged?(lesson)
+      return [ "Nothing is charged.", credit_back(lesson) ].compact.join(" ") unless charged?(lesson)
 
       "#{late_clause(lesson)}, so #{pay_clause(lesson)}."
+    end
+
+    def credit_back(lesson)
+      minutes = Credits.back_minutes(lesson, on: Credits.today(@now))
+      "#{Copy.credits(minutes)} goes back to #{@payer_name ? "#{@payer_name}'s" : 'your'} credits." if minutes.positive?
     end
 
     def late_clause(lesson)

@@ -33,6 +33,8 @@ module Student
 
       # Said before it is turned on (Recommended: Claude's choice, 16 Dec 2026).
       def now_line = ("Turning this on buys the next package now: #{Copy.money(now_cents)} from your card." if now_cents)
+      # "Turn on and pay S$955" when it is paid now.
+      def button_line = now_cents ? "#{button} and pay #{Copy.money(now_cents)}" : button
     end
 
     def initialize(user, now:)

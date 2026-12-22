@@ -95,6 +95,18 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
       if (e is ApiError && e.status == 404) {
         return leaveGoneLesson(context, e.message);
       }
+      // A lost answer may have been a yes, and a second tap is then refused:
+      // the lesson's page shows the request.
+      if (answerLost(e) || (e is ApiError && e.status == 409)) {
+        final now = await ref
+            .read(studentLessonProvider(widget.id).notifier)
+            .readAgain();
+        if (!mounted) return;
+        if (now != null && now.buttons.move == null) {
+          if (now.ownRequest == null) sayRefusal(context, e);
+          return _leave();
+        }
+      }
       setState(() {
         _sending = false;
         _refusal = refusalMessage(e);
@@ -168,11 +180,15 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
           if (sheet != null)
             MoveFooter(
               keepLabel: sheet.keepLabel,
-              button: sheet.button,
+              button: sheet.button ?? sheet.messageLabel,
+              sending: _sending,
+              chosen: chosenTimes(sheet.days, _picked),
               onKeep: _sending ? null : _leave,
-              onSend: picking && _picked.isNotEmpty && !_sending
-                  ? () => _send(sheet)
-                  : null,
+              onSend: _sending
+                  ? null
+                  : picking
+                  ? (_picked.isEmpty ? null : () => _send(sheet))
+                  : () => context.push(Routes.studentChat(sheet.coachSlug)),
             ),
         ],
       ),
@@ -231,9 +247,10 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
         Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
       if (sheet.noneLine case final none?)
         Text(none, style: HiCoachText.bodyStrong.copyWith(color: c.ink)),
-      for (final day in sheet.days)
-        MoveTimesDay(
-          day: day,
+      if (sheet.days.isNotEmpty)
+        MoveDays(
+          days: sheet.days,
+          fold: sheet.fold,
           picked: _picked,
           onPick: _sending ? null : (value) => _pick(sheet, value),
         ),
@@ -291,6 +308,89 @@ class _Band extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// The times picked in words, earliest first ("Sun 13 Dec, 9:00 am; Wed 16 Dec,
+/// 7:00 am"), for beside the button: the times themselves can be scrolled or
+/// folded away. A [suggested] time's label has its day in it already. Null with
+/// none picked.
+String? chosenTimes(
+  List<MoveDay> days,
+  List<String> picked, {
+  MoveDay? suggested,
+}) {
+  final words = {
+    for (final slot in [...?suggested?.slots]) slot.value: slot.label,
+    for (final day in days)
+      for (final slot in day.slots) slot.value: '${day.label}, ${slot.label}',
+  };
+  final said = [
+    for (final value in [...picked]..sort()) ?words[value],
+  ];
+  return said.isEmpty ? null : said.join('; ');
+}
+
+/// The coach's days with their free times. A long list shows its first days
+/// and one button that opens the rest in place, as on hicoach.app, so the note
+/// under them stays near. Also a skipped week's.
+class MoveDays extends StatefulWidget {
+  const MoveDays({
+    super.key,
+    required this.days,
+    required this.fold,
+    required this.picked,
+    required this.onPick,
+    this.full = false,
+  });
+
+  final List<MoveDay> days;
+  final DayFold? fold;
+  final List<String> picked;
+  final ValueChanged<String>? onPick;
+  final bool full;
+
+  @override
+  State<MoveDays> createState() => _MoveDaysState();
+}
+
+class _MoveDaysState extends State<MoveDays> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final fold = widget.fold;
+    Widget day(MoveDay day) => MoveTimesDay(
+      day: day,
+      picked: widget.picked,
+      full: widget.full,
+      onPick: widget.onPick,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: HiCoachShape.space20,
+      children: [
+        for (final d in widget.days.take(fold?.firstDays ?? widget.days.length))
+          day(d),
+        if (fold != null) ...[
+          Semantics(
+            expanded: _open,
+            child: OutlinedButton.icon(
+              onPressed: () => setState(() => _open = !_open),
+              icon: Icon(
+                _open
+                    ? Symbols.keyboard_arrow_up_rounded
+                    : Symbols.keyboard_arrow_down_rounded,
+              ),
+              iconAlignment: IconAlignment.end,
+              label: Text(_open ? fold.fewer : fold.more),
+            ),
+          ),
+          if (_open)
+            for (final d in widget.days.skip(fold.firstDays)) day(d),
+        ],
+      ],
     );
   }
 }
@@ -368,8 +468,8 @@ class MoveTimesDay extends StatelessWidget {
   }
 }
 
-/// The API's button, and the way out without asking. Also a skipped week's,
-/// with a [refusal] that belongs to no field above the button.
+/// The [chosen] times, the API's button, and the way out without asking. Also a
+/// skipped week's, with a [refusal] that belongs to no field above the button.
 class MoveFooter extends StatelessWidget {
   const MoveFooter({
     super.key,
@@ -377,6 +477,8 @@ class MoveFooter extends StatelessWidget {
     required this.button,
     required this.onKeep,
     required this.onSend,
+    this.sending = false,
+    this.chosen,
     this.refusal,
   });
 
@@ -384,6 +486,10 @@ class MoveFooter extends StatelessWidget {
   final String? button;
   final VoidCallback? onKeep;
   final VoidCallback? onSend;
+
+  /// The button's request is on its way.
+  final bool sending;
+  final String? chosen;
   final String? refusal;
 
   @override
@@ -407,24 +513,39 @@ class MoveFooter extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: HiCoachShape.space4,
             children: [
-              if (refusal case final refusal?)
-                // A long sentence at large text scrolls inside this much, so
-                // it never crowds the times out.
+              if (chosen != null || refusal != null)
+                // Long lines at large text scroll inside this much, so they
+                // never crowd the times out.
                 ConstrainedBox(
                   constraints: BoxConstraints(
                     maxHeight: MediaQuery.sizeOf(context).height * 0.15,
                   ),
                   child: SingleChildScrollView(
-                    child: Padding(
-                      padding: const EdgeInsets.only(
-                        bottom: HiCoachShape.space4,
-                      ),
-                      child: StudentRefusal(refusal),
+                    padding: const EdgeInsets.only(bottom: HiCoachShape.space4),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: HiCoachShape.space4,
+                      children: [
+                        if (chosen case final chosen?)
+                          Text(
+                            chosen,
+                            style: HiCoachText.labelStrong.copyWith(
+                              color: c.ink,
+                            ),
+                          ),
+                        if (refusal case final refusal?)
+                          StudentRefusal(refusal),
+                      ],
                     ),
                   ),
                 ),
               if (button case final button?)
-                FilledButton(onPressed: onSend, child: Text(button)),
+                FilledButton(
+                  onPressed: onSend,
+                  child: sending
+                      ? StudentSending(label: button)
+                      : Text(button, textAlign: TextAlign.center),
+                ),
               TextButton(
                 onPressed: onKeep,
                 style: TextButton.styleFrom(foregroundColor: c.ink),

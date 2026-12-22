@@ -239,9 +239,13 @@ void main() {
       t,
     ) async {
       var up = false;
+      var down = false;
       final app = _app(
-        reply: (o) =>
-            o.path == _homePath && !up ? errorReply(503, 'server_error') : null,
+        reply: (o) => switch (o.path) {
+          _homePath when down => offline(o),
+          _homePath when !up => errorReply(503, 'server_error'),
+          _ => null,
+        },
       );
       await app.pump(t);
       expect(find.text('Hi Mei'), findsOneWidget);
@@ -256,6 +260,20 @@ void main() {
       await t.pumpAndSettle();
       expect(app.requestsTo('GET', _homePath), hasLength(3));
       expect(find.text('Daniel Reyes'), findsOneWidget);
+      // What stays looks current, so the failure is said.
+      expect(
+        find.text("Couldn't refresh this page. Try again in a minute."),
+        findsOneWidget,
+      );
+      down = true;
+      await t.fling(find.text('Next lesson'), const Offset(0, 500), 1500);
+      await t.pumpAndSettle();
+      expect(
+        find.text(
+          "Couldn't refresh this page. Check your connection and try again.",
+        ),
+        findsOneWidget,
+      );
     });
 
     testPhone('keeps the clock readable once the dark band has scrolled away', (

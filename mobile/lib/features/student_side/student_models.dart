@@ -1088,6 +1088,7 @@ class MoveSheet {
       untilOn = jsonOptString(j, 'until_on'),
       title = jsonString(j, 'title'),
       keepLabel = jsonString(j, 'keep_label'),
+      coachSlug = jsonString(j, 'coach_slug'),
       scopeChoices = jsonList(
         j,
         'scope_choices',
@@ -1107,7 +1108,9 @@ class MoveSheet {
       introLines = jsonStrings(j, 'intro_lines'),
       oneTime = jsonBool(j, 'one_time'),
       days = jsonList(j, 'days', moveDay),
+      fold = dayFold(j),
       noneLine = jsonOptString(j, 'none_line'),
+      messageLabel = jsonOptString(j, 'message_label'),
       noteLabel = jsonOptString(j, 'note_label'),
       noteMax = jsonInt(j, 'note_max'),
       button = jsonOptString(j, 'button');
@@ -1120,6 +1123,7 @@ class MoveSheet {
   /// "Move Sat 19 Dec, 11:00 am", or the question being asked.
   final String title;
   final String keepLabel;
+  final String coachSlug;
   final List<({String scope, String label, String? hint})> scopeChoices;
   final String? untilHint;
   final String? untilLabel;
@@ -1129,9 +1133,12 @@ class MoveSheet {
   /// Only one time can be picked; else several, up to the coach's limit.
   final bool oneTime;
   final List<MoveDay> days;
+  final DayFold? fold;
 
-  /// No free time: said instead of the days.
+  /// No free time: said instead of the days, with [messageLabel] to open the
+  /// chat with the coach.
   final String? noneLine;
+  final String? messageLabel;
   final String? noteLabel;
   final int noteMax;
   final String? button;
@@ -1157,6 +1164,19 @@ MoveDay moveDay(Map<String, dynamic> d) => (
   ),
 );
 
+/// A long list of days: only the first [firstDays] show, and [more] ("Show 18
+/// more days") opens the rest. Null when they all show.
+typedef DayFold = ({int firstDays, String more, String fewer});
+
+DayFold? dayFold(Map<String, dynamic> j) => switch (jsonOptMap(j, 'fold')) {
+  final f? => (
+    firstDays: jsonInt(f, 'first_days'),
+    more: jsonString(f, 'more_label'),
+    fewer: jsonString(f, 'fewer_label'),
+  ),
+  null => null,
+};
+
 /// GET /api/v1/student/skipped_weeks/:id: another time for a week of a
 /// weekly lesson that has no lesson. The times have the move sheet's shape.
 class SkippedWeekScreen {
@@ -1175,6 +1195,7 @@ class SkippedWeekScreen {
         null => null,
       },
       days = jsonList(j, 'days', moveDay),
+      fold = dayFold(j),
       noneLine = jsonOptString(j, 'none_line'),
       messageLabel = jsonOptString(j, 'message_label'),
       noteLabel = jsonOptString(j, 'note_label'),
@@ -1202,6 +1223,7 @@ class SkippedWeekScreen {
   /// "Suggested": shown first. Its times may be on their own day as well.
   final MoveDay? suggested;
   final List<MoveDay> days;
+  final DayFold? fold;
 
   /// No free time: said instead of the days, with [messageLabel] to open the
   /// chat with the coach.
