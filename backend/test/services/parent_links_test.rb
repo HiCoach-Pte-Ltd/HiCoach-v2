@@ -124,4 +124,69 @@ class ParentLinksTest < ActiveSupport::TestCase
     ParentLinks.remove(lisa, chloe, tom.id)
     assert_equal [ chloe ], Children.of(tom)
   end
+
+  # Tom has paid Daniel for a lesson of Chloe's, so she stays on his list after Lisa removes him.
+  def remove_tom_who_paid
+    join
+    CoachStudent.create!(coach_profile: coach_profiles(:daniel), payer: tom, learner: chloe, joined_on: Date.new(2026, 12, 12))
+    ParentLinks.remove(lisa, chloe, tom.id)
+  end
+
+  NO_LONGER = "You're no longer Chloe's parent on HiCoach. To book for Chloe or change anything of Chloe's, ask another of Chloe's parents for a link."
+
+  test "a removed parent who paid for a lesson can't make himself Chloe's parent again" do
+    remove_tom_who_paid
+    assert_no_difference([ "GuardianLink.count", "ParentInvite.count", "Learner.count" ]) do
+      error = refusal { ParentLinks.create(tom, chloe, now: now) }
+      assert_equal [ "not_parent", NO_LONGER ], [ error.code, error.message ]
+      assert_equal "not_parent", refusal { Children.find_or_add(tom, name: "chloe", birth_year: "2017", now: now) }.code
+    end
+    assert_empty Family.lessons(tom)
+  end
+
+  test "a removed parent who paid for a lesson can't book for Chloe, change her or set her a holiday" do
+    remove_tom_who_paid
+    CoachSport.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), hourly_rate_cents: 8000)
+    assert_equal "not_parent", refusal { Children.change(tom, chloe, name: "Zoe", birth_year: "2017", now: now) }.code
+    assert_equal "Chloe", chloe.reload.name
+    assert_not_includes StudentHolidays.people(tom), chloe
+    starts_at = Requests::Book.starts(coach_profiles(:daniel), Date.new(2026, 12, 14), length: 60, now: now,
+                                      diary: Coach::FreeSlots::Diary.new(coach_profiles(:daniel), from: now.to_date, to: Requests::Book.last_date(now))).find(&:last).first
+    book = lambda do |user|
+      Requests::Book.new(user, coach_profiles(:daniel), times: [ starts_at ], now: now, learner_id: chloe.id, location_name: "Kallang").call
+    end
+    assert_no_difference("Lesson.count") { assert_equal "book_who", refusal { book.(tom) }.code }
+    assert_difference("Lesson.count", 1) { book.(lisa) }
+
+    page = Student::ChildrenPage.new(tom, now: now).children.sole
+    assert_equal [ nil, NO_LONGER, [] ], [ page.invite_path, page.full_line, page.parents ]
+    assert_not_includes Student::BookingPage.new(coach_profiles(:daniel), tom, now: now).people.map(&:last), "Chloe"
+  end
+
+  test "a removed parent can't remove a parent who joined through his link" do
+    join
+    GuardianLink.create!(parent: users(:marcus), learner: chloe, invited_by: tom)
+    ParentLinks.remove(lisa, chloe, tom.id)
+    assert_equal "not_parent", refusal { ParentLinks.remove(tom, chloe, users(:marcus).id) }.code
+    assert_equal [ lisa, users(:marcus) ], ParentLinks.parents(chloe)
+  end
+
+  test "a link a parent made is closed once they are no longer the child's parent" do
+    join
+    toms = ParentLinks.create(tom, chloe, now: now)
+    assert_equal :open, ParentLinks.state(toms, users(:marcus), now: now)
+    ParentLinks.remove(lisa, chloe, tom.id)
+
+    assert_equal [ :closed, :closed, :closed ], [ users(:marcus), nil, tom ].map { ParentLinks.state(toms, _1, now: now) }
+    error = refusal { ParentLinks.accept(toms, users(:marcus), now: now) }
+    assert_equal [ "parent_link_closed", "This link has ended. Ask Tom for a new one." ], [ error.code, error.message ]
+    assert_equal [ lisa ], ParentLinks.parents(chloe)
+  end
+
+  test "a parent who pays for a child nobody is linked to yet still books, changes and sends a link" do
+    GuardianLink.where(learner: chloe).delete_all
+    assert_includes StudentHolidays.people(lisa), chloe
+    assert_equal "Chloe", Children.change(lisa, chloe, name: "Chloe", birth_year: "2017", now: now).name
+    assert_equal lisa, ParentLinks.create(lisa, chloe, now: now).invited_by
+  end
 end
