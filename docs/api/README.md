@@ -119,6 +119,7 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 422 | `child_twice` | "Your children": the login already has a child of that name |
 | 409 | `child_in_use` | "Your children": removing a child who has had a lesson or class booked, or, with another parent, one the login pays for |
 | 409 | `parent_limit` | "Add another parent": the child already has 4 parents |
+| 409 | `not_parent` | Booking for a child by name, changing the child, or adding or removing a parent: another parent removed this login as the child's parent |
 | 409 | `parent_remove` | "Your children": removing a parent the login didn't add |
 | 422 | `invalid_number` | Setting the WhatsApp number: not 8 digits, and not a `+` with a country code and 8 to 15 digits in all |
 | 422 | `invalid_rate` | Setting a rate: not whole cents from the lowest card payment to 100000 (S$1,000). The lowest card payment follows HiCoach's fee, which staff can change (spec, "Changing the fee"): it is 104 (S$1.04) with the fee HiCoach started with, and every figure in this file that comes from the fee (S$1.04, 571, "3.6% + S$1") is an example at that fee. The app checks only that a rate is over 0 and at most S$1,000, and shows the server's sentence for the rest |
@@ -590,7 +591,7 @@ Both `POST`s answer `503 card_hold_unavailable` when Airwallex can't be reached,
 - `DELETE /api/v1/student/children/:id`: takes the child off the login's list. An only parent's child is deleted; with another parent, the child stays theirs. `200` `{"notice": "Ethan is removed.", "screen": {...}}`.
 - `POST /api/v1/student/children/:id/parent_link`: "Add another parent". Makes the link, or gives the one still open. `200` `{"link": {as invite above}, "screen": {...}}`. The link works once and for 7 days; the other parent opens it on hicoach.app and joins there.
 - `DELETE /api/v1/student/children/:id/parents/:parent_id`: removes a parent who joined through the login's link, who is told (`parent_removed`). `200` `{"notice": "Tom Lee is no longer a parent of Chloe.", "screen": {...}}`.
-- Refusals, changing nothing, with hicoach.app's sentence: `422 child_name` (no name, or over 80 characters), `422 child_birth_year` ("Choose Ethan's birth year.": none, or not one of the years offered), `422 child_twice` ("You already have a child called Chloe."), `409 child_in_use` (a child who has had a lesson or class booked, or, with another parent, one this login pays for), `409 parent_limit` (the child has 4 parents), `409 parent_remove` (a parent this login didn't add).
+- Refusals, changing nothing, with hicoach.app's sentence: `422 child_name` (no name, or over 80 characters), `422 child_birth_year` ("Choose Ethan's birth year.": none, or not one of the years offered), `422 child_twice` ("You already have a child called Chloe."), `409 child_in_use` (a child who has had a lesson or class booked, or, with another parent, one this login pays for), `409 parent_limit` (the child has 4 parents), `409 parent_remove` (a parent this login didn't add), `409 not_parent` (another parent removed this login; the child is on the list only because it paid for a lesson, with `add_parent` and `parents_line` `null` and `full_line` saying why).
 
 ### Holidays: /api/v1/student/holidays
 
