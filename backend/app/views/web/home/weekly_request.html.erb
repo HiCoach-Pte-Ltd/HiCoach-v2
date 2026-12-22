@@ -20,7 +20,7 @@
   <% end %>
   <% if @page.take_back_path %>
     <%= form_with url: @page.take_back_path, method: :post do %>
-      <button type="submit" class="web-button web-button-secondary"><%= Student::LessonPage::TAKE_BACK_LABEL %></button>
+      <button type="submit" class="web-button web-button-secondary" data-busy="Taking it back…"><%= Student::LessonPage::TAKE_BACK_LABEL %></button>
     <% end %>
   <% end %>
 

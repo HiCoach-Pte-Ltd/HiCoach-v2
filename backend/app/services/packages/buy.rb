@@ -324,7 +324,9 @@ module Packages
         Notify.record(user: payer, kind: "package_renewed",
                       data: { purchase_id: purchase.id, coach_name: purchase.coach_profile.user.name, hours: purchase.hours,
                               sport_name: purchase.sport.name, price_cents: purchase.charged_cents, paid_lessons: paid,
-                              minutes_left: purchase.credit_batch.reload.left_minutes })
+                              # Everything they have with the coach in the sport, not only what this package gave.
+                              minutes_left: Credits.balance(payer_id: payer.id, coach_profile_id: purchase.coach_profile_id,
+                                                            sport_id: purchase.sport_id, now: now).minutes })
       end
       purchase
     end

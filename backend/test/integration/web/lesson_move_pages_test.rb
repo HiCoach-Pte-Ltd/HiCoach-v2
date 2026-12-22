@@ -121,17 +121,88 @@ class WebLessonMovePagesTest < ActionDispatch::IntegrationTest
       assert_includes response.body, "Your request is taken back. The lesson stays at Sat 19 Dec, 11:00 am."
       assert_includes response.body, "Move lesson"
 
+      # A second tap: the same answer, and no red box.
       post "#{page}/requests/#{request.id}/take_back"
       follow_redirect!
-      assert_includes response.body, "That request isn&#39;t waiting for an answer any more."
+      assert_includes response.body, "Your request is taken back."
+      assert_select ".web-error", 0
     end
   end
 
-  test "no time ticked, or a time that isn't free, goes back to the move page with the reason" do
+  test "sending the same request twice: one request, Daniel told once, and the same answer" do
     at_sample_time do
       sign_in_as_lisa
-      post "#{page}/move"
-      assert_redirected_to "#{page}/move"
+      2.times { post "#{page}/move", params: { times: [ "2026-12-13T09:00:00+08:00" ] } }
+      follow_redirect!
+      assert_includes response.body, "Daniel has your request."
+      assert_select ".web-error", 0
+      assert_equal 1, RescheduleRequest.where(lesson: lesson).count
+      assert_equal 1, Notification.where(kind: "reschedule_requested", lesson: lesson).count
+
+      post "#{page}/move", params: { times: [ "2026-12-16T07:00:00+08:00" ] }
+      follow_redirect!
+      assert_select ".web-error", "A reschedule is already waiting for an answer on this lesson."
+    end
+  end
+
+  test "the free times near the lesson come first: suggestions, then the days around it, with the rest behind buttons" do
+    lesson.update!(starts_at: t("2027-01-08 10:00"), ends_at: t("2027-01-08 11:00"))
+    at_sample_time do
+      sign_in_as_lisa
+      get "#{page}/move", params: { scope: "this_lesson" }
+      assert_select "form > fieldset.web-day:first-of-type legend", "Suggested"
+      suggested = css_select("form > fieldset.web-day input").map { _1["value"] }
+      offered = css_select(".web-days input").map { _1["value"] }
+      assert_operator suggested.size, :>=, 4
+      assert_empty suggested - offered, "every suggestion can be picked on its day too"
+      assert_equal "2027-01-09T10:00:00+08:00", suggested.first, "the same time a day later"
+      open_days = css_select("form > .web-days > fieldset.web-day legend").map(&:text)
+      assert_equal [ "Thu 7 Jan", "Sat 9 Jan", "Sun 10 Jan" ], open_days, "Daniel doesn't teach on Fridays"
+      assert_select "details .web-more-shut", /\AShow \d+ earlier days\z/
+    end
+  end
+
+  test "a change to the weekly lesson has no suggestions" do
+    at_sample_time do
+      sign_in_as_lisa
+      get "#{page}/move", params: { scope: "all_later" }
+      assert_select "legend", text: "Suggested", count: 0
+    end
+  end
+
+  test "no time picked says so and keeps the note; when one time has gone the others stay picked" do
+    at_sample_time do
+      sign_in_as_lisa
+      post "#{page}/move", params: { scope: "this_lesson", note: "Any day after camp" }
+      assert_redirected_to "#{page}/move?scope=this_lesson"
+      follow_redirect!
+      assert_select ".web-error", "Pick a time first."
+      assert_select "textarea[name=note]", "Any day after camp"
+
+      # Priya has Sun 13 Dec, 8:00 am. The other day is behind the button, which is then open.
+      far = css_select("details.web-more-days input").last["value"]
+      post "#{page}/move", params: { scope: "this_lesson", note: "Any day after camp", times: [ "2026-12-13T08:00:00+08:00", far ] }
+      follow_redirect!
+      assert_select ".web-error", "That time isn't free any more. Pick another time."
+      assert_equal [ far ], css_select("input[checked]").map { _1["value"] }
+      assert_select "details[open] input[checked]", 1
+      assert_select "textarea[name=note]", "Any day after camp"
+      assert_equal 0, RescheduleRequest.where(lesson: lesson).count
+    end
+  end
+
+  test "a time ticked among the suggestions and on its day is one time" do
+    at_sample_time do
+      sign_in_as_lisa
+      post "#{page}/move", params: { times: [ "2026-12-13T09:00:00+08:00", "2026-12-13T09:00:00+08:00" ] }
+      assert_redirected_to page
+      assert_equal 1, RescheduleRequest.find_by!(lesson: lesson).times.size
+    end
+  end
+
+  test "a time that isn't free, or can't be read, goes back to the move page with the reason" do
+    at_sample_time do
+      sign_in_as_lisa
       post "#{page}/move", params: { times: [ "2026-12-13T08:00:00+08:00" ] }
       assert_redirected_to "#{page}/move"
       follow_redirect!
@@ -213,7 +284,7 @@ class WebLessonMovePagesTest < ActionDispatch::IntegrationTest
       assert_equal [ "all_later", "waiting", t("2026-12-20 09:00") ], [ request.scope, request.status, request.new_starts_at ]
       assert_includes request.reschedule_request_weeks.map { [ _1.usual_starts_at, _1.choice ] }, [ t("2027-01-02 11:00"), "skip" ]
       assert_includes response.body, "You asked to change the weekly lesson"
-      assert_includes response.body, "From Sat 19 Dec, every Sun at 9:00 am."
+      assert_includes response.body, "From Sun 20 Dec, every Sun at 9:00 am."
       assert_includes response.body, "No lesson in the week of Sat 2 Jan: Daniel isn&#39;t free at the new time."
       assert_includes response.body, "Take back request"
     end
@@ -231,7 +302,7 @@ class WebLessonMovePagesTest < ActionDispatch::IntegrationTest
       follow_redirect!
       request = RescheduleRequest.find_by!(lesson: lesson, requested_by: users(:lisa))
       assert_equal [ "until", Date.new(2027, 1, 2) ], [ request.scope, request.until_on ]
-      assert_includes response.body, "From Sat 19 Dec until Sat 2 Jan. After that, back to Saturdays at 11:00 am. The first new time is Sun 20 Dec, 9:00 am."
+      assert_includes response.body, "From Sun 20 Dec until Sun 3 Jan, every Sun at 9:00 am. After that, back to Saturdays at 11:00 am."
 
       Reschedules::Answer.new(request, by: users(:daniel), accept: true, now: Time.current).call
       assert_equal [ t("2026-12-20 09:00"), t("2027-01-03 09:00") ], [ lesson.reload.starts_at, lessons(:chloe_jan_2).reload.starts_at ]
@@ -254,7 +325,7 @@ class WebLessonMovePagesTest < ActionDispatch::IntegrationTest
   test "not found: someone else's lesson or request; signed out goes home" do
     other = lessons(:alex_next_sunday)
     get "#{page}/move"
-    assert_redirected_to "/home"
+    assert_redirected_to student_home_page_path(return_to: request.path)
     post "#{page}/move"
     assert_redirected_to "/home"
     at_sample_time do

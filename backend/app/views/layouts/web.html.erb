@@ -8,6 +8,14 @@
     <% else %>
       <meta name="robots" content="noindex, nofollow">
     <% end %>
+    <%# What WhatsApp and others show for a link sent to someone. A page says more with :preview_title and
+        :preview_line only where anyone may read it; else no name, day or place (spec, "Link addresses"). %>
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="HiCoach">
+    <meta property="og:title" content="<%= content_for(:preview_title) || "HiCoach" %>">
+    <meta property="og:description" content="<%= content_for(:preview_line) || "Open the link to see it on HiCoach." %>">
+    <meta property="og:image" content="<%= content_for(:preview_image) || WebAddress.url("icon.png") %>">
+    <meta name="twitter:card" content="summary">
     <meta name="referrer" content="strict-origin">
     <meta name="theme-color" content="#F6FAF8">
     <%= csrf_meta_tags %>
@@ -60,5 +68,6 @@
       </nav>
       <p>HiCoach. Coach more. Chase less.</p>
     </footer>
+    <%= render "web/shared/busy_script" %>
   </body>
 </html>

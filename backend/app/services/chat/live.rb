@@ -21,8 +21,8 @@ module Chat
 
     def self.verifier = Rails.application.message_verifier("chat_live")
 
-    # Closes every live connection a login has open, when its account is switched off. The app is told
-    # not to connect again by itself: a new ticket would be refused.
+    # Closes every live connection a login has open, when its account is switched off or its password is
+    # reset. The app is told not to connect again by itself: a new ticket would be refused.
     def self.cut(user) = ActionCable.server.remote_connections.where(current_user: user).disconnect(reconnect: false)
 
     # Its coach, or the person the coach chats with.

@@ -39,8 +39,12 @@ module Student
           scope_choices: asking ? page.scope_choices.map { |scope, label| { scope: scope, label: label } } : [],
           question: (page.question unless asking), intro_lines: asking ? [] : page.intro_lines,
           lines: page.lines.map { { when: _1.when_line, cost: _1.cost_line, charged: _1.charged } },
-          note_label: (page.note_label unless asking), note_max: page.note_max, button: (page.button unless asking) }
+          note_label: (page.note_label unless asking), note_max: page.note_max, button: (page.button unless asking),
+          shown_cost: (page.shown_cost unless asking) }
       end
+
+      def self.day(day) = { label: day.label, slots: day.slots.map { { label: _1.label, value: _1.value, note: _1.note } } }
+      private_class_method :day
 
       # The move sheet: what to move (a lesson of a weekly lesson), then until when (scope until), then the
       # coach's free times. Raises Requests::Refused when a change to the weekly lesson can't be asked for now.
@@ -53,7 +57,7 @@ module Student
           until_choices: page.ask_until? ? page.until_choices.map { |value, label| { value: value, label: label } } : [],
           continue_label: (page.continue_label if page.ask_until?),
           intro_lines: picking && days.any? ? page.intro_lines : [], one_time: page.one_time?,
-          days: days.map { |day| { label: day.label, slots: day.slots.map { { label: _1.label, value: _1.value, note: _1.note } } } },
+          suggested: (day(page.suggested) if picking && page.suggested), days: days.map { day(_1) },
           none_line: (page.none_line if picking && days.empty?), message_label: (page.message_label if picking && days.empty?),
           note_label: (page.note_label if picking && days.any?), note_max: page.note_max, button: (page.button if picking && days.any?) }
       end

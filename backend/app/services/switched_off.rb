@@ -379,7 +379,9 @@ module SwitchedOff
       Notify.record(user: coach, kind: "class_left",
                     data: { group_class_id: group_class.id, title: group_class.shown_title, starts_at: group_class.starts_at.in_time_zone.iso8601,
                             learner_name: place.learner.name, payer_name: place.payer.name, every_week: group_class.weekly?,
-                            joined: group_class.joined, capacity: group_class.capacity, account_switched_off: true })
+                            joined: group_class.joined, capacity: group_class.capacity, account_switched_off: true,
+                            # The class goes with the student who started it (close_classes).
+                            for_everyone: (true if off?(group_class)) })
     end
 
     # GroupClasses::Close tells each student with a place once for a class, or for a weekly class, and

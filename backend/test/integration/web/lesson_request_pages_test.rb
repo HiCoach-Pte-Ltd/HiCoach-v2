@@ -59,6 +59,33 @@ class WebLessonRequestPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "tapping Accept or Decline twice gets the first one's answer, and Daniel is told once" do
+    { "accept" => "The lesson is now Sun 13 Dec, 9:00 am.", "decline" => "The lesson stays at Sun 13 Dec, 9:00 am." }.each do |answer, line|
+      at_sample_time do
+        request = daniel_proposes(answer == "accept" ? t("2026-12-13 09:00") : t("2026-12-16 07:00"))
+        sign_in_as_lisa
+        2.times { post "#{page}/requests/#{request.id}/#{answer}" }
+        follow_redirect!
+        assert_includes response.body, line
+        assert_select ".web-error", 0
+      end
+      assert_equal 1, Notification.where(kind: "reschedule_#{answer == 'accept' ? 'accepted' : 'declined'}", lesson: today).count
+    end
+  end
+
+  test "the buttons that send an answer say what they are doing once pressed" do
+    at_sample_time do
+      daniel_proposes(t("2026-12-13 09:00"))
+      sign_in_as_lisa
+      get page
+      assert_select "button[data-busy='Accepting…']", "Accept"
+      assert_select "button[data-busy='Declining…']", "Decline"
+      assert_select "script", /data-busy/
+      get "#{page}/cancel", params: { scope: "this_lesson" }
+      assert_select "button[data-busy='Cancelling…']", 1
+    end
+  end
+
   test "several times: Lisa picks one, and one that is taken can't be picked" do
     at_sample_time do
       request = daniel_proposes(t("2026-12-13 09:00"), t("2026-12-16 07:00"), t("2026-12-16 08:00"))
@@ -90,7 +117,7 @@ class WebLessonRequestPagesTest < ActionDispatch::IntegrationTest
       sign_in_as_lisa
       get page
       assert_includes response.body, "Daniel asks to change the weekly lesson"
-      assert_includes response.body, "From Sat 12 Dec, every Sun at 9:00 am."
+      assert_includes response.body, "From Sun 13 Dec, every Sun at 9:00 am."
 
       post "#{page}/requests/#{request.id}/accept", params: { starts_at: "2026-12-13T09:00:00+08:00" }
       follow_redirect!

@@ -119,6 +119,12 @@ class WebCoachReviewsPagesTest < ActionDispatch::IntegrationTest
     assert_equal [ "Ben O." ], authors
   end
 
+  test "an address the coach used before opens the reviews under the current one" do
+    CoachProfileOldSlug.create!(coach_profile: coach_profiles(:daniel), slug: "coach-daniel")
+    get "/coach-daniel/reviews"
+    assert_redirected_to "/daniel-reyes/reviews"
+  end
+
   test "a switched-off coach, or a coach that isn't there, is not found" do
     users(:daniel).update_columns(switched_off_at: NOW)
     get REVIEWS

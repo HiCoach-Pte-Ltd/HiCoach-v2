@@ -40,9 +40,9 @@ module Series
 
       def holder(starts_at, ends_at) = @series.find { weeks_held(_1, starts_at, ends_at).any? }&.first
 
-      # [starts_at, ends_at] of every week held that shares a minute with the time.
-      def times(starts_at, ends_at)
-        @series.flat_map { weeks_held(_1, starts_at, ends_at) }.map { [ _1.starts_at, _1.ends_at ] }
+      # [series, starts_at, ends_at] of every week held that shares a minute with the time, the oldest series first.
+      def holds(starts_at, ends_at)
+        @series.flat_map { |entry| weeks_held(entry, starts_at, ends_at).map { [ entry.first, _1.starts_at, _1.ends_at ] } }
       end
 
       private
@@ -61,6 +61,8 @@ module Series
     # The series' weeks, not skipped and from the day after lessons_created_until, sharing a minute with the time.
     def self.held_weeks(series, occurrences, starts_at, ends_at)
       held_from = series.lessons_created_until && (series.lessons_created_until + 1).in_time_zone
+      return [] if held_from && held_from >= ends_at
+
       occurrences.between(starts_at - 1.day, ends_at).select do |o|
         o.status != "skipped" && (held_from.nil? || o.starts_at >= held_from) &&
           Overlap.overlaps?(o.starts_at, o.ends_at, starts_at, ends_at)

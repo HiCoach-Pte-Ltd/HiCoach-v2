@@ -35,7 +35,7 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "10 hours of tennis with Daniel Reyes"
     assert_includes response.body, "S$955 · S$95.50 an hour"
     assert_includes response.body, "11 Dec 2027"
-    assert_includes response.body, "It pays for your tennis lessons with Daniel, of any length, until it is used up."
+    assert_includes response.body, "It pays for your tennis lessons with Daniel, of any length, until it is used up. It can&#39;t be used for group classes."
     assert_includes response.body, "Sign in to buy"
     assert_not_includes response.body, "Lisa"
     assert_equal "noindex, nofollow", response.headers["X-Robots-Tag"]
@@ -173,7 +173,7 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
         sign_in
         get path
         assert_select "input[type=checkbox][name=auto_renew][checked]"
-        assert_includes response.body, "We tell you when you have 1 hour left. You can turn this off on your home page."
+        assert_includes response.body, "Your home page says when you have 1 hour left, and you can turn this off there."
 
         post "#{path}/buy", params: { auto_renew: "0" }
         assert_not purchases.sole.auto_renew
@@ -208,6 +208,10 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
         post "#{path}/buy", params: { auto_renew: "0" }
         get path
         assert_select "#pay-start[data-auto-renew='0']"
+        assert_select "#pay-not-now[href='#{path}?auto_renew=0']", text: "Not now"
+        # The step is the first thing under the coach's name, so she sees it without scrolling.
+        assert_equal "Approve with your bank", css_select(".web-detail > *").first["aria-label"]
+        assert_select "#buy", count: 0
         post "#{path}/setup", params: { auto_renew: "0" }, as: :json
         assert_not PackagePurchase.find_by!(intent_id: response.parsed_body["intent_id"]).auto_renew
       end
@@ -484,6 +488,7 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
       get path
       assert_includes response.body, "This package has been bought"
       assert_not_includes response.body, "Sarah"
+      assert_select ".web-detail form[action='/auth'] button", "Sign out", "the way to the account that bought it"
       post "#{path}/buy"
       assert_equal Copy.refusal("package_link_closed"), flash[:buy_error]
     end

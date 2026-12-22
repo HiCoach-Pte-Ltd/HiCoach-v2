@@ -140,6 +140,15 @@ class _RateStepScreenState extends ConsumerState<RateStepScreen> {
                     decimal: true,
                   ),
                   errorText: _errors[s.id],
+                  // The coach is putting it right: what Save said no longer
+                  // holds.
+                  onChanged: (_) {
+                    if (_error == null && _errors[s.id] == null) return;
+                    setState(() {
+                      _error = null;
+                      _errors.remove(s.id);
+                    });
+                  },
                 ),
                 RateAdvice(controller: _box(s), enabled: !_sending),
                 const SizedBox(height: HiCoachShape.space16),
@@ -158,8 +167,7 @@ class _RateStepScreenState extends ConsumerState<RateStepScreen> {
                 const SizedBox(height: HiCoachShape.space8),
                 Text(
                   'To change a rate later, open Sports and rates in Settings. '
-                  'It asks whether the new rate reaches your recurring '
-                  'classes.',
+                  'It asks whether the new rate reaches your weekly lessons.',
                   style: HiCoachText.label.copyWith(color: c.grey),
                 ),
               ],

@@ -14,6 +14,7 @@ import '../../core/widgets/section_label.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/refusal.dart';
+import '../../core/widgets/sign_out_button.dart';
 import '../auth/whatsapp_number_screen.dart' show whatsappNumberLabel;
 import '../calendar/calendar_controller.dart';
 import '../payments/bank_account_controller.dart';
@@ -232,12 +233,9 @@ class SettingsScreen extends ConsumerWidget {
                     ],
                   ),
                   const SizedBox(height: HiCoachShape.space12),
-                  OutlinedButton.icon(
-                    key: const ValueKey('settings-sign-out'),
-                    onPressed: () =>
-                        ref.read(sessionControllerProvider.notifier).signOut(),
-                    icon: const Icon(Symbols.logout_rounded, size: 18),
-                    label: const Text('Sign out'),
+                  const SignOutButton(
+                    key: ValueKey('settings-sign-out'),
+                    icon: true,
                   ),
                 ],
               ),
@@ -317,6 +315,17 @@ class _Rules extends ConsumerWidget {
                       if (s.tripsStartPlaceId == null)
                         'Not charged until you pick where your trips start',
                     ].join('. '),
+              onTap: () => showSurchargeSheet(context),
+            ),
+            // The same sheet as the row above. Its own row because Earnings and
+            // New lesson send the coach here to pick it.
+            HcListRow(
+              key: const ValueKey('rule-trips-start'),
+              icon: Symbols.trip_origin_rounded,
+              title: 'Where your trips start',
+              sub: s.tripsStartPlaceId == null
+                  ? 'Not picked yet'
+                  : s.tripsStartFrom ?? '',
               onTap: () => showSurchargeSheet(context),
             ),
             _CustomTimes(settings: s),

@@ -12,7 +12,7 @@
   <% if flash[:notice].present? %>
     <p class="web-notice" role="status"><%= flash[:notice] %></p>
   <% end %>
-  <%= render "web/shared/sign_in", heading: "Sign in", return_to: "/home" %>
+  <%= render "web/shared/sign_in", heading: "Sign in", return_to: return_path_or_home %>
 <% else %>
   <% content_for :main_class, "web-main-home" %>
   <%# The one dark area (docs/brand.md, "The app's look"): the greeting and the next lesson. %>
@@ -117,6 +117,14 @@
                   <% end %>
                 <% else %>
                   <a class="web-change-link" href="<%= renewal.path %>"><%= renewal.button %></a>
+                <% end %>
+              </div>
+            <% end %>
+            <% coach.not_renewed.each do |stopped| %>
+              <div class="web-renewal">
+                <p class="web-person-line"><%= stopped.line %></p>
+                <% if stopped.button %>
+                  <a class="web-change-link" href="<%= stopped.path %>"><%= stopped.button %></a>
                 <% end %>
               </div>
             <% end %>

@@ -30,7 +30,12 @@ module Web
       redirect_to lesson_path
     rescue Requests::Refused => e
       flash[:error] = e.message
-      redirect_to(e.code == "slot_not_offered" ? picker_path : lesson_path)
+      return redirect_to(lesson_path) unless e.code == "slot_not_offered"
+
+      # The picker again, with the note and the times that can still be had as they were.
+      flash[:note] = text_param(:note).to_s.first(::Reschedules::Ask::NOTE_MAX_LENGTH).presence
+      flash[:times] = times_param.compact.first(KEPT_TIMES).map { _1.in_time_zone.iso8601 }.presence
+      redirect_to picker_path
     end
 
     # POST /home/lessons/:id/requests/:request_id/take_back
@@ -49,19 +54,24 @@ module Web
     private
 
     def find_lesson
-      return redirect_to("/home") unless current_user
+      return go_sign_in unless current_user
 
       @lesson = ::Student::LessonPage.find(current_user, params[:id])
       not_found unless @lesson
     end
 
-    # The times ticked: a Time for each, nil for one that can't be read.
+    # As many as the cookie the picks travel in has room for.
+    KEPT_TIMES = 20
+    private_constant :KEPT_TIMES
+
+    # The times ticked: a Time for each, nil for one that can't be read. One ticked both among the suggestions and
+    # on its day is one time.
     def times_param
       Array(params[:times]).first(50).map do |value|
         Time.zone.iso8601(value) if value.is_a?(String)
       rescue ArgumentError
         nil
-      end
+      end.uniq
     end
 
     # The date a change for a period ends on, or nil when none was sent or it can't be read.

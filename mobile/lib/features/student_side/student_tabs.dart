@@ -12,6 +12,7 @@ import '../../core/calendar/phone_calendar.dart' show phoneCalendarProvider;
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/pressable.dart';
+import '../../core/widgets/sign_out_button.dart';
 import '../../core/widgets/tab_bar.dart';
 import '../chat/chat_parts.dart' show ChatRow;
 import '../settings/close_account_screen.dart' show CloseAccountScreen;
@@ -271,11 +272,9 @@ class StudentAccountScreen extends ConsumerWidget {
                   ],
                 ),
                 const SizedBox(height: HiCoachShape.space24),
-                OutlinedButton.icon(
+                SignOutButton(
                   key: const ValueKey('account-sign-out'),
-                  onPressed: control.signOut,
-                  icon: const Icon(Symbols.logout_rounded, size: 18),
-                  label: const Text('Sign out'),
+                  icon: true,
                   style: OutlinedButton.styleFrom(backgroundColor: c.paper),
                 ),
               ],
