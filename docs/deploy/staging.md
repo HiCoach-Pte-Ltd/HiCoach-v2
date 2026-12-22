@@ -672,8 +672,8 @@ certificate in Apple's developer account) and isn't part of this.
 6. **Joshua: try it, on an iPhone with a Singapore card in its Wallet.** Airwallex tests Apple Pay with a real card
    and HiCoach's test keys; it doesn't support Apple's own test cards
    ([Airwallex's page](https://www.airwallex.com/docs/payments/test-and-go-live/test-card-numbers)). The test keys
-   can't move real money, and Airwallex swaps the card for a test card. This is the one exception to step 7's "Never type a real card on the test site": the card
-   is picked in Apple Pay and never typed.
+   can't move real money, and Airwallex swaps the card for a test card. This and Google Pay (step 14) are the only
+   exceptions to step 7's "Never type a real card on the test site": the card is picked in Apple Pay and never typed.
    1. In Safari, open `https://hicoach-backend-staging-139369729295.asia-southeast1.run.app/account/card` and sign
       in as lisa.moh@example.sg.
    2. Press **Add a card** (**Use a different card** if Lisa has one). Press the Apple Pay button above the card
@@ -685,6 +685,55 @@ certificate in Apple's developer account) and isn't part of this.
 
 The live site needs steps 1 to 5 again for `hicoach.app`, in the real Airwallex account, whose file may be a
 different one. Airwallex's page also says the address must be in the business information it holds for HiCoach.
+
+### 14. Google Pay (on the student pages in a browser)
+
+The code is built and switched off. Airwallex shows Google Pay only once it is switched on in the account the site uses
+and the site's address is added there
+([Airwallex's page](https://www.airwallex.com/docs/payments/payment-methods/global/google-paytm/web-checkout)). There is
+no file to put up, unlike Apple Pay. The Android app is not part of this.
+
+Airwallex's pages say what to switch on but show no pictures, and Claude can't sign in there, so a button may be named a
+little differently from the names below. If one isn't there, send Claude a screenshot of the page.
+
+1. **Joshua: switch Google Pay on in Airwallex's test system (5 minutes, on a computer).**
+   1. Open `https://www.sandbox.airwallex.com` and sign in.
+   2. Click the up and down arrows beside the company name, top left, and choose **HICOACH PTE. LTD.**, the account the
+      test site uses. The lower part of the left menu must show that name, not Joshua Tan (step 13, item 5, says why).
+   3. In that lower part, open **Payments → Payment methods** (Airwallex's own page calls it **Payments → Settings**).
+   4. Find **Google Pay** and press **Activate** or **Enable**. If Airwallex shows Google's terms, read them and accept
+      them.
+   5. If Google Pay has a list of web domains, press **Add domain**, type
+      `hicoach-backend-staging-139369729295.asia-southeast1.run.app` and press **Add**. If there is no list, skip this.
+   6. Tell Claude "Google Pay is on in the sandbox", with a screenshot of the Google Pay row.
+2. **Joshua: nothing in Google's own console.** Airwallex registers with Google for HiCoach, and its page says the
+   Google Pay Business Console "is optional for web"
+   ([Airwallex's page](https://www.airwallex.com/docs/payments/integration-options/web-checkout/save-and-reuse-payment-details)).
+   Only if Airwallex asks for it, or Google's sheet says the merchant isn't registered on the live site:
+   1. Open `https://pay.google.com/business/console` with the HiCoach Google account and fill in the business profile.
+   2. Open **Google Pay API**, find **Integrate with your website** and press **Add website**.
+   3. Type `hicoach.app`, choose **Gateway** as the integration type, and add the screenshots it lists (Claude makes
+      them from the test site).
+   4. Press **Save**, then **Submit for approval**. Google answers by email.
+3. **Claude: switch it on.** Set `AIRWALLEX_GOOGLE_PAY` to `"1"` in `.github/workflows/staging.yml` and merge.
+4. **Joshua: try it, in Chrome on a computer or an Android phone, with a Singapore card in your Google account.** As in
+   step 13, you pick a real card and never type one. The test keys can't move real money, and Airwallex swaps the card for
+   a test card
+   ([Airwallex's page](https://www.airwallex.com/docs/payments/test-and-go-live/test-card-numbers)).
+   1. Open `https://hicoach-backend-staging-139369729295.asia-southeast1.run.app/account/card` and sign in as
+      lisa.moh@example.sg.
+   2. Press **Add a card** (**Use a different card** if Lisa has one). The button above the card boxes must read "Pay
+      with Google Pay". Press it, choose the card and approve it. The page then shows "Google Pay (Visa ending ...)",
+      or the card's own brand.
+   3. If your Google account also has a card from a bank outside Singapore and the United States, look at it in Google's
+      list before you choose: it should be greyed out. If it isn't, tell Claude: the site still refuses it afterwards.
+   4. Open `/daniel-reyes` on the same address. Choose **30 min** and a time less than 6 days away, and send the
+      request. S$40 is held at once.
+   5. In the Airwallex sandbox, open **Payments → Payment activity** and the newest payment, for S$40. It must be
+      waiting to be captured (held), not paid.
+
+The live site needs step 1 again for `hicoach.app`, in the real Airwallex account at `https://www.airwallex.com/app`, and
+`AIRWALLEX_GOOGLE_PAY=1` on the live backend after it.
 
 ## Afterwards
 

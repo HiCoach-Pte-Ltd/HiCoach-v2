@@ -134,6 +134,24 @@ class WebPaymentPagesTest < ActionDispatch::IntegrationTest
     ENV.delete("AIRWALLEX_APPLE_PAY")
   end
 
+  test "with Google Pay on, the approval offers it too, and still only holds the amount" do
+    give_card(sarah)
+    lesson = sarahs_lesson
+    ENV["AIRWALLEX_GOOGLE_PAY"] = "1"
+    with_payments do |fake|
+      fake.needs_action = true
+      at_sample_time do
+        CardHoldsJob.perform_now
+        sign_in_sarah
+        get pay_path(lesson)
+      end
+    end
+    assert_includes response.body, 'methods: ["googlepay", "card"]'
+    assert_includes response.body, '"totalPriceStatus":"FINAL","buttonType":"pay"}, autoCapture: false'
+  ensure
+    ENV.delete("AIRWALLEX_GOOGLE_PAY")
+  end
+
   # Airwallex's form lets a student type any card. Only one issued in Singapore is taken.
   test "approving with a card issued outside Singapore is refused, and the money is let go at once" do
     give_card(sarah)
