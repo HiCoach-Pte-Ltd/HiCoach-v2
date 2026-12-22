@@ -2341,6 +2341,7 @@ Details of cancelling (Confirmed by Joshua, 11 Dec 2026; were Claude's choices):
 - Before anything is cancelled, a page says what it costs, in the wording of the plan review: "Cancel Sat 19 Dec, 10:00 am? Nothing is charged." or "It's less than 24 hours before the lesson, so you pay S$80 and get no credit." For "this and all future lessons" each lesson is listed with its own line, because one already inside the cancellation window is still charged (see "Series cancellations and holidays").
 - The coach is told, with the note. A student who ends a series is told too, as "Recurring lessons" says.
 - A cancelled lesson's page says who cancelled it and whether it was charged.
+  - Also when no person cancelled that one lesson (Recommended: Claude's choice, 23 Dec 2026): "This lesson was cancelled for Daniel's holiday, Fri 18 – Sun 20 Dec. Nothing is charged.", "Daniel skipped this week. Nothing is charged.", "This lesson was cancelled because the payment for it couldn't be held. Nothing is charged.", "This lesson was cancelled because the weekly lessons stopped: the payment couldn't be held 3 times. Nothing is charged.", "Someone else was confirmed for this time first. Nothing is charged." and, for a lesson link, "Nobody accepted this lesson before it ended. Nothing is charged."
 - A request the student sent that the coach hasn't answered (a booking) is taken back with piece 3b: see "Holding the card at booking, and taking a booking back".
 
 Details of answering the coach's request (Confirmed by Joshua, 11 Dec 2026; were Claude's choices):
