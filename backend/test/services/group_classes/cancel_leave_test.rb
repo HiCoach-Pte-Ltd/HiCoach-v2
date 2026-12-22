@@ -473,7 +473,7 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
     leave(first, :marcus, marcus)
     away = page(first, :marcus)
     assert_equal :joined, away.state
-    assert_equal "Daniel has been told. Marcus Tan is in Beginners' clinic every Wednesday, 8:00 am. " \
+    assert_equal "Daniel has been told. You're in Beginners' clinic every Wednesday, 8:00 am. " \
                  "Marcus Tan has cancelled Wed 16 Dec and keeps the weeks after it.", away.intro
     assert_equal [ "Cancel the entire series?", "You have already cancelled Wed 16 Dec.", [ [ "every_week", "Yes, cancel the entire series" ] ] ],
                  away.my_learners.sole.then { [ _1.question, _1.note, _1.choices ] }

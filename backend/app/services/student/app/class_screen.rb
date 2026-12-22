@@ -139,9 +139,8 @@ module Student
       # has a place already, by the rule of the service the form is sent to (Join or JoinWaitingList), so the app doesn't
       # send them again.
       def who(label, myself, service)
-        placed = service.in_ids(@class)
         { label: label, myself: { label: "Me, #{@user.name}", ticked: myself, in: @page.myself_in?(service) },
-          children: Children.of(@user).map { { name: _1.name, in: placed.include?(_1.id) } },
+          children: @page.children(service),
           new_child: { button: GroupClasses::Page::CHILD_BUTTON, name_label: "A child's name", birth_year_label: "That child's birth year",
                        birth_year_hint: "Needed for a child you haven't added before.", years: @page.birth_years,
                        max_length: GroupClasses::Join::NAME_MAX },
