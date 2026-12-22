@@ -172,6 +172,9 @@ module LessonLinks
       [ credit_sentence, card_sentence ].compact.join(" ")
     end
 
+    # What payment_line says the card pays, in cents: sent back on accepting (Confirm).
+    def shown_cents = payment.card_cents
+
     # While payments are on, a lesson with a part to pay by card needs a saved card to confirm.
     def card_needed? = self.class.card_needed?(@lesson, @now, @user)
 

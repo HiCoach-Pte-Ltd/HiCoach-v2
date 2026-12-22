@@ -28,14 +28,15 @@ module Web
       redirect_to page_path
     end
 
-    # POST /l/:code/confirm {learner_name, birth_year, location_name, location_detail}
+    # POST /l/:code/confirm {learner_name, birth_year, location_name, location_detail, shown_cents}
     def confirm
       return redirect_to(page_path) unless current_user
 
       result = LessonLinks::Confirm.new(@link, current_user, now: Time.current,
                                         learner_name: text_param(:learner_name), birth_year: params[:birth_year],
                                         location_name: text_param(:location_name),
-                                        location_detail: text_param(:location_detail)).call
+                                        location_detail: text_param(:location_detail),
+                                        shown_cents: params[:shown_cents]).call
       if result.status == :confirmed
         current_user.update!(roles: current_user.roles | [ @link.for_child ? "parent" : "student" ])
       end
