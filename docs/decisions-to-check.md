@@ -649,6 +649,9 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   the holiday starts in, where before it always opened this month.
 - **S48. A class cancelled for a holiday the coach later removed.** The class stays cancelled (S45), and its page
   still told students "James is away then.", which was no longer true. It now says "James had planned to be away."
+- **S50. "Make this a weekly lesson?" with a promo code typed.** The question named the full price of every lesson
+  and left the code out. It now adds what the page says once "Repeat every week" is on: "The first lesson is S$63 (S$7
+  off with FIRST10). After that, S$70 a lesson." What a code takes off has not changed.
 
 ## Design findings waiting for your pick
 
