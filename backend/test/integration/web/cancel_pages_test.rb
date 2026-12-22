@@ -202,7 +202,7 @@ class WebCancelPagesTest < ActionDispatch::IntegrationTest
   test "someone else's lesson isn't found, and signed out goes to the home" do
     other = lessons(:alex_next_sunday)
     get "/home/lessons/#{other.id}/cancel"
-    assert_redirected_to "/home"
+    assert_redirected_to student_home_page_path(return_to: request.path)
     post "/home/lessons/#{other.id}/cancel"
     assert_redirected_to "/home"
     at_sample_time do

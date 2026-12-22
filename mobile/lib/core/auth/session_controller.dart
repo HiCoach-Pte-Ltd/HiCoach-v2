@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
@@ -156,7 +158,10 @@ class SessionController extends Notifier<SessionState> {
 
   /// Checks a saved token. 200 signs in, 401 clears it, anything else
   /// (no connection, server trouble, an answer the app cannot read) keeps it
-  /// and waits for a retry.
+  /// and waits for a retry. With no connection a coach still gets in, as the
+  /// login last loaded: their Home and Schedule are kept on the phone
+  /// (docs/requirements.md, "No signal"). A sign-in the server has ended
+  /// closes at the first answer.
   Future<void> restore() async {
     state = const Restoring();
     _expiry = null;
@@ -181,12 +186,15 @@ class SessionController extends Notifier<SessionState> {
     }
     try {
       final body = await ref.read(apiClientProvider).get('/api/v1/me');
-      final user = User.fromJson(body['user'] as Map<String, dynamic>);
+      final user = await _keepLogin(body);
       state = SignedIn(user, last: await _lastSide());
     } on ApiError catch (e) {
+      final kept = e.status == 0 ? await _keptCoach() : null;
       if (e.status == 401) {
         // The API client has already reported this 401; wait for that.
         await (_expiry ?? expire(token));
+      } else if (kept != null) {
+        state = kept;
       } else {
         state = const RestoreFailed();
       }
@@ -312,8 +320,9 @@ class SessionController extends Notifier<SessionState> {
     final answer = await ref.read(apiClientProvider).post(path, body: body);
     // Read the whole answer before saving anything.
     final token = answer['token'] as String;
-    final user = User.fromJson(answer['user'] as Map<String, dynamic>);
+    final user = _userIn(answer);
     await ref.read(tokenStoreProvider).write(token);
+    await _keepLogin(answer);
     state = SignedIn(user, last: await _lastSide());
   }
 
@@ -354,16 +363,43 @@ class SessionController extends Notifier<SessionState> {
       _become(Side.student, '/api/v1/student/profile');
 
   Future<void> _become(Side side, String path) async {
-    final user = _userIn(await ref.read(apiClientProvider).post(path));
+    final user = await _keepLogin(await ref.read(apiClientProvider).post(path));
     if (state is SignedIn) _open(user, side);
   }
 
   User _userIn(Map<String, dynamic> answer) {
-    final user = answer['user'];
-    if (user is! Map<String, dynamic>) {
+    final json = answer['user'];
+    if (json is! Map<String, dynamic>) {
       throw const FormatException('"user" must be an object');
     }
-    return User.fromJson(user);
+    return User.fromJson(json);
+  }
+
+  /// The login in an answer, kept on the phone for the next start with no
+  /// signal. One write at a time: in a browser, two at once on a first
+  /// sign-in would each make their own key, and one couldn't be read again.
+  Future<User> _keepLogin(Map<String, dynamic> answer) async {
+    final user = _userIn(answer);
+    try {
+      await ref.read(lastLoginStoreProvider).write(jsonEncode(answer['user']));
+    } on Object {
+      // Not keeping it only means the app needs a connection to open.
+    }
+    return user;
+  }
+
+  /// The login kept from before, when it opens on the coach's side; else null
+  /// (none, unreadable, or the student's side, which keeps no screens).
+  Future<SignedIn?> _keptCoach() async {
+    try {
+      final raw = await ref.read(lastLoginStoreProvider).read();
+      if (raw == null) return null;
+      final user = User.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+      final kept = SignedIn(user, last: await _lastSide());
+      return kept.side == Side.coach ? kept : null;
+    } on Object {
+      return null;
+    }
   }
 
   /// Saves the WhatsApp number as [typed] ("9123 4567" or with a country
@@ -373,7 +409,7 @@ class SessionController extends Notifier<SessionState> {
     final answer = await ref
         .read(apiClientProvider)
         .patch('/api/v1/me', body: {'whatsapp_number': typed.trim()});
-    final user = _userIn(answer);
+    final user = await _keepLogin(answer);
     final now = state;
     if (now is SignedIn) state = SignedIn(user, last: now.side);
   }
@@ -383,7 +419,7 @@ class SessionController extends Notifier<SessionState> {
     final answer = await ref
         .read(apiClientProvider)
         .patch('/api/v1/me', body: {'name': typed.trim()});
-    final user = _userIn(answer);
+    final user = await _keepLogin(answer);
     final now = state;
     if (now is SignedIn) state = SignedIn(user, last: now.side);
   }
@@ -406,10 +442,11 @@ class SessionController extends Notifier<SessionState> {
     }
   }
 
-  /// Deletes the screens kept for no signal, so the next person on this phone
+  /// Deletes the login and screens kept for no signal, so the next person on this phone
   /// never sees them.
   Future<void> _forgetKeptScreens() async {
     for (final store in [
+      ref.read(lastLoginStoreProvider),
       ref.read(lastHomeStoreProvider),
       ref.read(lastScheduleStoreProvider),
     ]) {
