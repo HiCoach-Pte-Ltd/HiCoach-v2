@@ -257,6 +257,17 @@ module Requests
       nil
     end
 
+    # Why the card pays more than a lesson asked for costs (spec, "Telling people about the minimum charge");
+    # nil when it doesn't, or when promo_line says it.
+    def least_line
+      return unless Payments.on?
+
+      raised = planned.map { Lessons::Payment.new(_1, now: @now) }.find { _1.raised? && (@repeat || _1.promo_off_cents.zero?) } or return
+      "#{Copy.least_payment(raised.fee)}, so a lesson that costs less takes #{Copy.money(raised.card_cents)} from your card."
+    rescue Refused
+      nil
+    end
+
     def weekly? = @repeat
     def class? = !@class_size.nil?
 
