@@ -565,6 +565,13 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
 
 ### Questions for Joshua
 
+- "Verified" on coaches who move from the old app. The old app marks some coaches "verified", and the import
+  gives them the badge. Your rule of 21 Dec says "Verified" needs an ID and a coaching certificate checked. Did
+  HiCoach check both for them? Reply "keep" if so, "ID only" if only the ID was checked, or "take away" to have
+  them start without a badge until staff have checked. Until you answer they keep it, with the older line
+  "HiCoach has checked this coach.", and their admin page asks staff to check. Recommended: take away, because
+  the badge is a public promise. A coach without it can't offer "Paid upfront" packages until staff check them or
+  a student has used every hour of a package.
 - A coach closing their own account (built 22 Dec 2026). Each is built on the cautious side, which moves no
   money and deletes nothing extra, until you answer:
   1. The wallet. "Paid on the next Sunday as usual" is built as HiCoach asking for the withdrawal in the

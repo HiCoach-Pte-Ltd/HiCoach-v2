@@ -25,7 +25,7 @@
 <% else %>
   <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Coaches">
   <table class="admin-table">
-    <thead><tr><th>Coach</th><th>Sports</th><th>Points now</th><th>Verified</th><th>Joined</th></tr></thead>
+    <thead><tr><th>Coach</th><th>Sports</th><th>Points now</th><th>Badge</th><th>Joined</th></tr></thead>
     <tbody>
       <% @coaches.each do |coach| %>
         <% points = coach.penalty_points_now(@now) %>
@@ -33,7 +33,7 @@
           <td><%= link_to admin_coach_path(coach), class: "admin-row-link" do %><strong><%= coach.user.name %></strong> <span class="admin-muted"><%= coach.user.email %></span><% end %></td>
           <td><%= coach.coach_sports.map { _1.sport.name }.sort.join(", ").presence || "None yet" %></td>
           <td><%= points %><% if points >= PenaltyPoint::HIDDEN_AT %> <span class="admin-pill admin-pill-danger">Hidden</span><% end %></td>
-          <td><% if coach.verified? %><span class="admin-pill">Verified</span><% end %></td>
+          <td><% if coach.verified? %><span class="admin-pill">Verified</span><% elsif coach.id_checked? %><span class="admin-pill">ID checked</span><% end %></td>
           <td><%= sg_time(coach.created_at) %></td>
         </tr>
       <% end %>

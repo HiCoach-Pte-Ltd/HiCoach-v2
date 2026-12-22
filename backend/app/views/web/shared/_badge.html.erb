@@ -1,0 +1,3 @@
+<%# The badge's seal and words (Coach::Badge): the filled seal for a verified coach, its outline for one whose
+    ID alone was checked. badge: a Coach::Badge. %>
+<span class="web-explore-seal<%= " is-outline" unless badge.seal %>"><%= icon(:check) %></span><span aria-hidden="true"><%= badge.label %></span><span class="web-sr"><%= badge.spoken %></span>

@@ -325,6 +325,10 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   6. A refusal is a red box on the web and small red text under the field in the app.
   7. "Apply" is the site's pale-edged second button, whose edge is faint against the box.
   8. The address keeps the code as it was typed ("promo_code=summer") while the page shows it in capitals.
+- **S11. "Verified Coach" and "ID checked"** (5 choices; "Decisions of 21 Dec 2026", "The badge"). Staff tick what
+  they checked. "ID checked" has the outline of the seal. An ID alone doesn't open "Paid upfront" packages and
+  doesn't put the coach first in Find a coach. A coach verified before this rule keeps the badge with the older,
+  vaguer line until staff check both.
 
 ## Design findings waiting for your pick
 

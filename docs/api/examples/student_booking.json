@@ -8,7 +8,7 @@
     "video_url": "https://storage.googleapis.com/hicoach-media/coaches/00000000-0000-4000-8000-000000000020/video/2f1c.mp4?X-Goog-Expires=21600&X-Goog-Signature=...",
     "video_label": "Watch Daniel's video",
     "verified": true,
-    "badge": { "label": "Verified Coach", "spoken": "Verified coach", "line": "HiCoach has checked this coach." },
+    "badge": { "label": "Verified Coach", "spoken": "Verified coach", "line": "HiCoach has checked this coach's ID and coaching certificate.", "seal": true },
     "tags": ["Balls Provided", "Kid-Friendly"],
     "favourite": false,
     "heart_label": "Add Daniel Reyes to your favourites",

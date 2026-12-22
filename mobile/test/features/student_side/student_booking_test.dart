@@ -8,6 +8,7 @@ import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:hi_coach/core/calendar/phone_calendar.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/core/widgets/day_strip.dart';
+import 'package:hi_coach/features/student_side/booking_coach.dart';
 import 'package:hi_coach/features/student_side/booking_models.dart';
 import 'package:hi_coach/features/student_side/calendar_offer_card.dart';
 import 'package:hi_coach/features/student_side/coach_video_screen.dart';
@@ -1534,7 +1535,8 @@ void main() {
 
   group("The coach's badge, tags and video", () {
     const badge = 'Verified Coach';
-    const line = 'HiCoach has checked this coach.';
+    const line =
+        "HiCoach has checked this coach's ID and coaching certificate.";
     const watch = "Watch Daniel's video";
 
     Map<String, dynamic> coach(Map<String, dynamic> changes) {
@@ -1609,6 +1611,33 @@ void main() {
       expect(t.getSize(video).height, greaterThanOrEqualTo(48));
       expect(t.getSemantics(video).getSemanticsData().label, contains(watch));
       semantics.dispose();
+    });
+
+    testPhone('an ID alone reads "ID checked", with the outline', (t) async {
+      final idOnly = {
+        ...without,
+        'badge': {
+          'label': 'ID checked',
+          'spoken': 'ID checked',
+          'line': "HiCoach has checked this coach's ID.",
+          'seal': false,
+        },
+      };
+      await _book(t, _app(screen: coach(idOnly)));
+      expect(find.text('ID checked'), findsOneWidget);
+      expect(t.widget<BadgeSeal>(find.byType(BadgeSeal)).filled, isFalse);
+      await _tapText(t, 'ID checked');
+      expect(find.text("HiCoach has checked this coach's ID."), findsOneWidget);
+      expect(find.text(badge), findsNothing);
+    });
+
+    test('a badge from a server without "seal" is a verified one', () {
+      final old = CoachBadge.fromJson({
+        'label': badge,
+        'spoken': 'Verified coach',
+        'line': line,
+      });
+      expect(old.seal, isTrue);
     });
 
     testPhone('a coach without them shows none of them', (t) async {
