@@ -65,6 +65,8 @@ module Coach
       credits = @payment.credit_minutes.positive?
       card = @payment.card_cents.positive?
       if @payment.nothing_to_pay? then "#{@payer} isn't charged."
+      elsif card && @payment.no_card?
+        "#{"The lesson's credit is used. " if credits}#{@payer} owes #{Copy.money(@payment.card_cents)} (no card saved)."
       elsif credits && card then "The lesson's credit is used and #{@payer}'s card is charged in full."
       elsif credits then "The lesson's credit is used."
       else "#{@payer}'s card is charged in full."

@@ -243,10 +243,17 @@ module Requests
       return if @repeat
 
       minutes = planned.sum(&:reserved_credit_minutes)
-      return unless minutes.positive?
+      Packages::Renew.cents_after(credit_batches, minutes, now: @now) if minutes.positive?
+    rescue Refused
+      nil
+    end
 
-      Packages::Renew.cents_after(Credits.open_batches(payer_id: @user.id, coach_profile_id: @coach.id, sport_id: coach_sport!.sport_id, now: @now),
-                                  minutes, now: @now)
+    # The same for a weekly request, whose weeks use up all the credit there is: the price of the first package that
+    # then renews.
+    def weekly_renewal_cents
+      return if planned.sum(&:reserved_credit_minutes).zero?
+
+      Packages::Renew.next_cents(credit_batches, now: @now)
     rescue Refused
       nil
     end
@@ -330,6 +337,11 @@ module Requests
     end
 
     private
+
+    # The credit the request would take, in the order it is taken.
+    def credit_batches
+      Credits.open_batches(payer_id: @user.id, coach_profile_id: @coach.id, sport_id: coach_sport!.sport_id, now: @now)
+    end
 
     # The lessons this request would make, unsaved, each with the credit it would reserve (Credits::Settle:
     # the payer's credit with the coach for the sport, the earliest lesson first) and the promo code on the
