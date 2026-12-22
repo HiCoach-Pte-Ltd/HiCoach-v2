@@ -453,6 +453,7 @@ const _beforeHome = {
   Routes.signInForgot,
   Routes.signInGooglePassword,
   Routes.signInCode,
+  Routes.yourName,
   Routes.yourNumber,
   Routes.welcome,
 };
