@@ -43,7 +43,7 @@ body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: va
 .admin-card .admin-subtitle, .admin-note .admin-subtitle { margin-top: 0; }
 .admin-hint { color: var(--grey); margin: 0 0 var(--space-5); max-width: 70ch; }
 .admin-muted { color: var(--grey); font-size: 13px; }
-.admin-with { color: var(--grey-2); margin: 0 var(--space-1); }
+.admin-with { color: var(--grey); margin: 0 var(--space-1); }
 .admin-back { margin: 0 0 var(--space-3); }
 .admin-back a, .admin-hint a { color: var(--emerald-700); font-weight: 600; }
 .admin-empty { color: var(--grey); padding: var(--space-6); background: var(--paper); border: 1px dashed var(--line); border-radius: var(--radius-md); }
@@ -121,7 +121,7 @@ body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: va
 /* A file picker is wider than 320px; on a phone it stays inside the page. */
 .admin-field { max-width: 100%; }
 .admin-field input[type="file"] { min-width: 0; max-width: 100%; }
-.admin-field textarea { width: 100%; resize: vertical; }
+.admin-field textarea { width: 100%; min-width: 0; resize: vertical; }
 .admin-field input:focus, .admin-field textarea:focus { outline: 2px solid var(--emerald-500); outline-offset: 1px; }
 /* Inside a card on a phone there is less than 320px: the box takes the card's width. */
 @media (max-width: 640px) {
@@ -145,7 +145,7 @@ body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: va
   background: var(--paper); border: 1px solid var(--line);
 }
 .admin-message header { display: flex; gap: var(--space-2); align-items: baseline; flex-wrap: wrap; font-size: 13px; margin-bottom: var(--space-1); }
-.admin-message time { color: var(--grey-2); margin-left: auto; }
+.admin-message time { color: var(--grey); margin-left: auto; }
 .admin-message p { margin: 0; }
 .admin-message-coach { align-self: flex-start; }
 .admin-message-student { align-self: flex-end; background: var(--emerald-50); border-color: var(--emerald-100); }
@@ -188,7 +188,6 @@ body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: va
 /* A long list or a text box stays inside the card on a phone. */
 .admin-stack-form > .admin-field { max-width: 100%; }
 .admin-stack-form > .admin-field:has(textarea) { width: min(100%, 560px); }
-.admin-stack-form > .admin-field textarea { min-width: 0; }
 .admin-field input[type="date"], .admin-field input[type="time"] { min-width: 0; }
 .admin-field input[type="radio"], .admin-field input[type="checkbox"] { min-width: 0; min-height: 0; margin: 0 var(--space-2) 0 0; accent-color: var(--emerald-700); }
 .admin-field select {
