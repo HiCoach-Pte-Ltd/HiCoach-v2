@@ -410,16 +410,7 @@ class _HomeBody extends StatelessWidget {
               ),
               if (neverEarned) ...[
                 const SizedBox(height: HiCoachShape.space20),
-                _Section(
-                  title: 'Money coming in',
-                  child: HcEmptyStateCard(
-                    row: true,
-                    title: 'Invite a student',
-                    text: 'Money from lessons shows here.',
-                    actionLabel: 'Invite',
-                    onAction: () => context.go(Routes.inviteFrom(0)),
-                  ),
-                ),
+                _FirstMoney(summary: s),
               ],
               if (s.students != null) ...[
                 const SizedBox(height: HiCoachShape.space24),
@@ -519,16 +510,7 @@ class _WideHome extends StatelessWidget {
                   ),
                   if (s.earnedCents == null) ...[
                     const SizedBox(height: HiCoachShape.space24),
-                    _Section(
-                      title: 'Money coming in',
-                      child: HcEmptyStateCard(
-                        row: true,
-                        title: 'Invite a student',
-                        text: 'Money from lessons shows here.',
-                        actionLabel: 'Invite',
-                        onAction: () => context.go(Routes.inviteFrom(0)),
-                      ),
-                    ),
+                    _FirstMoney(summary: s),
                   ],
                 ],
               ),
@@ -1083,6 +1065,37 @@ class _StudentBar extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// "Money coming in", until the coach has earned something: what this month's
+/// booked lessons would pay, or "Invite a student" while there is none.
+class _FirstMoney extends StatelessWidget {
+  const _FirstMoney({required this.summary});
+
+  final HomeSummary summary;
+
+  @override
+  Widget build(BuildContext context) {
+    final booked = summary.bookedCents;
+    return _Section(
+      title: 'Money coming in',
+      child: booked > 0
+          ? HcEmptyStateCard(
+              row: true,
+              title: '${SgFormat.money(booked)} expected',
+              text: 'From booked lessons in ${summary.monthName}.',
+              actionLabel: 'Earnings',
+              onAction: () => context.go(Routes.earnings),
+            )
+          : HcEmptyStateCard(
+              row: true,
+              title: 'Invite a student',
+              text: 'Money from lessons shows here.',
+              actionLabel: 'Invite',
+              onAction: () => context.go(Routes.inviteFrom(0)),
+            ),
     );
   }
 }
