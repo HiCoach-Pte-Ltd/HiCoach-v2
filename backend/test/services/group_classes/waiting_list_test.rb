@@ -343,14 +343,16 @@ class GroupClasses::WaitingListTest < ActiveSupport::TestCase
     end
   end
 
-  test "joining the list needs one of the two ways, and a saved card for either" do
+  test "joining the list needs one of the two ways, and a saved card only to join automatically" do
     with_payments do
       group_class = full_class
       assert_equal "class_way", refusal { queue_up(group_class, :lisa, at: now, way: "") }
       assert_equal "class_way", refusal { queue_up(group_class, :lisa, at: now, way: "first") }
       users(:lisa).payment_cards.update_all(status: "disabled")
-      assert_equal %w[card_needed card_needed], %w[automatic tell].map { |way| refusal { queue_up(group_class, :lisa, at: now, way: way) } }
+      assert_equal "card_needed", refusal { queue_up(group_class, :lisa, at: now, way: "automatic") }
       assert_not GroupClassWait.exists?(payer: users(:lisa))
+      queue_up(group_class, :lisa, at: now, way: "tell")
+      assert_equal "tell", wait_of(:lisa).way
     end
   end
 

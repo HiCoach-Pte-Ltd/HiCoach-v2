@@ -71,6 +71,7 @@ module Holidays
       dates_ok = [ first, last ].all?(Date) && last >= first && last >= today
       refuse("invalid_date", "holiday_started") if dates_ok && started? && first != @holiday.starts_on
       refuse("invalid_date", "holiday_date") unless dates_ok && (started? || first >= today)
+      refuse("invalid_date", "holiday_too_long") if Holidays.too_long?(first, last)
       others = CoachHoliday.where(coach_profile: @coach).where.not(id: @holiday.id).where("starts_on <= ? AND ends_on >= ?", last, first)
       refuse("holiday_overlaps") if others.exists?
     end

@@ -40,6 +40,14 @@ class ReminderMailerTest < ActionMailer::TestCase
     assert_equal marcus, Emails.user_for(stop.split("/").last)
   end
 
+  test "every email says where to write for help" do
+    help = "Need help? Write to hello@hicoach.app."
+    [ email_for("lesson_unpaid", amount_cents: 8000), CodeMailer.password_changed(marcus) ].each do |mail|
+      assert_includes words(mail), help
+      assert_includes mail.html_part.body.to_s, help
+    end
+  end
+
   test "a lesson that isn't paid for: how much, and that booking waits for it" do
     mail = email_for("lesson_unpaid", amount_cents: 8000)
     assert_equal "Your lesson on Sat 12 Dec isn't paid for yet", mail.subject

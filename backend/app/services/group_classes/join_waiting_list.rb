@@ -2,8 +2,9 @@ module GroupClasses
   # A student joins the waiting list of a full class on its page (spec, "The waiting list: two
   # choices", Joshua, 11 Dec 2026), named as when joining the class (Join): themself, children, or
   # both, each with a place in line of their own. way is GroupClassWait's: "automatic" or "tell".
-  # Either needs a saved card while payments are on, as joining the class does, and nothing is held
-  # until someone who picked "automatic" has a place. GivePlaces then gives what is open already, so
+  # "automatic" needs a saved card while payments are on, as joining the class does; "tell" doesn't, because the
+  # person joins the class themself later (Joshua, 21 Dec 2026). Nothing is held until someone who picked
+  # "automatic" has a place. GivePlaces then gives what is open already, so
   # someone who joins the list as a place opens has it at once, or is told of it.
   class JoinWaitingList < Join
     def initialize(group_class, user, way:, **)
@@ -31,5 +32,9 @@ module GroupClasses
         fresh.each { GroupClassWait.create!(group_class: @class, learner: _1, payer: @user, way: @way) }
       end
     end
+
+    private
+
+    def check_card = (refuse("card_needed", "class_wait_card_needed") if @way == "automatic")
   end
 end

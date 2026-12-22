@@ -68,17 +68,20 @@ module Emails
     # The stop link is read again, as it may have been pressed meanwhile.
     def self.after_push(notification)
       return unless Emails.reminds?(notification.user)
-      return deliver(notification) unless Push.reached?(notification)
+      return deliver(notification) if BOTH.include?(notification.kind) || !Push.reached?(notification)
 
       Notification.where(id: notification.id, emailed_at: nil, email_skipped_at: nil).update_all(email_skipped_at: Time.current)
     end
 
-    # Queues the email unless it is already sent or skipped: one at most, however often this runs. A
-    # crash between the claim and the queue (the job queue is another database) loses the email, as
-    # before this piece; the reverse order would send it twice.
+    # Queues the email unless it is already sent or skipped. The email first and the note that it went after it,
+    # so a crash between the two (the job queue is another database) sends it twice and never loses it (Joshua,
+    # 21 Dec 2026). One that couldn't be queued at all is sent by Missed.
     def self.deliver(notification)
-      claimed = Notification.where(id: notification.id, emailed_at: nil, email_skipped_at: nil).update_all(emailed_at: Time.current)
-      ReminderMailer.urgent(notification).deliver_later if claimed == 1
+      waiting = Notification.where(id: notification.id, emailed_at: nil, email_skipped_at: nil)
+      return unless waiting.exists?
+
+      ReminderMailer.urgent(notification).deliver_later
+      waiting.update_all(emailed_at: Time.current)
     end
     private_class_method :queue, :deliver
 

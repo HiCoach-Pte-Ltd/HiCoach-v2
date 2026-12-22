@@ -355,21 +355,21 @@ void main() {
       'sport': 'pickleball',
       'tags[]': ['kid_friendly'],
     });
-    await _tap(t, _tag('trial_class'));
+    await _tap(t, _tag('court_provided'));
     expect(_asked(app), {
       'sport': 'pickleball',
-      'tags[]': ['kid_friendly', 'trial_class'],
+      'tags[]': ['kid_friendly', 'court_provided'],
     });
     await _tap(t, _tag('kid_friendly'));
     expect(_asked(app), {
       'sport': 'pickleball',
-      'tags[]': ['trial_class'],
+      'tags[]': ['court_provided'],
     });
 
     await _pickArea(t, 'Ang Mo Kio');
     expect(_asked(app), {
       'sport': 'pickleball',
-      'tags[]': ['trial_class'],
+      'tags[]': ['court_provided'],
       'area': 'ang-mo-kio',
     });
 

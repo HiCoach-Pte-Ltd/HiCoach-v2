@@ -149,6 +149,7 @@ module StudentHolidays
       dates_ok = [ first, last ].all?(Date) && last >= first && last >= today
       refuse("invalid_date", Copy.refusal("holiday_started")) if dates_ok && started? && first != was[0]
       refuse("invalid_date", Copy.refusal("holiday_date")) unless dates_ok && (started? || first >= today)
+      refuse("invalid_date", Copy.refusal("holiday_too_long")) if Holidays.too_long?(first, last)
       others = Plan.covering(StudentHoliday.where(learner_id: @learner.id), @coach).where.not(id: @holiday.id)
                    .where("starts_on <= ? AND ends_on >= ?", last, first)
       return unless others.exists?

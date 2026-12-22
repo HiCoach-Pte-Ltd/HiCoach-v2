@@ -118,6 +118,7 @@ module StudentHolidays
     test "dates that can't be a holiday, nobody ticked and a second holiday over the same days are refused" do
       assert_equal "invalid_date", refusal(from: "2026-12-11", to: "2026-12-20").code
       assert_equal "invalid_date", refusal(from: "2026-12-20", to: "2026-12-19").code
+      assert_equal "A holiday can last up to 1 year. Pick an earlier last day.", refusal(from: "2026-12-20", to: "2027-12-21").message
       assert_equal "invalid_date", assert_raises(::Requests::Refused) { Set.new(lisa, learners: [ chloe ], starts_on: nil, ends_on: day("2026-12-20"), now: now).call }.code
       error = refusal(lisa, [])
       assert_equal [ "holiday_nobody", "Tick who is away." ], [ error.code, error.message ]

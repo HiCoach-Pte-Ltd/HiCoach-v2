@@ -173,10 +173,12 @@ module GroupClasses
       refuse("coach_off") unless Identity::Access.bookable?(@class.coach_profile)
       refuse("account_stopped") if BookingStop.stopped?(@user)
       refuse("payment_owed", "class_payment_owed") if Payments.on? && UnpaidCharge.owing_by?(@user)
-      refuse("card_needed", "class_card_needed") if Payments.on? && !@user.usable_card(@now.in_time_zone.to_date)
+      check_card if Payments.on? && !@user.usable_card(@now.in_time_zone.to_date)
       refuse("class_who") unless @myself || @child_names.any?
       refuse("class_name") if @child_names.any? { _1.length > NAME_MAX }
     end
+
+    def check_card = refuse("card_needed", "class_card_needed")
 
     # The places this account is paying for in this class.
     def paying = @class.places.paying.where(payer: @user)

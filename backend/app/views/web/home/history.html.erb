@@ -24,9 +24,8 @@
                 <span class="web-past-when"><%= item.when_line %></span>
                 <span class="web-past-title"><%= item.title %></span>
                 <% if item.who %><span class="web-past-line"><%= item.who %></span><% end %>
-                <% if item.payment %><span class="web-past-line"><%= item.payment %></span><% end %>
               </span>
-              <% if item.state %><span class="web-chip web-chip-cancelled"><%= icon(:close) %><%= item.state %></span><% end %>
+              <% if item.cost %><span class="web-past-cost"><%= item.cost %></span><% end %>
             <% end %>
           </li>
         <% end %>

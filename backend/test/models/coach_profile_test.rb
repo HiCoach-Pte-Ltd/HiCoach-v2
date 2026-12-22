@@ -33,7 +33,7 @@ class CoachProfileTest < ActiveSupport::TestCase
     end
     assert c.tap { _1.assign_attributes(cancellation_window_hours: 2, cancellation_night_before_minute: 22 * 60, minimum_notice_hours: 24,
                                         travel_minutes: 30, weather_step_minutes: 60, reschedule_times_limit: 0,
-                                        tags: %w[kid_friendly trial_class]) }.valid?
+                                        tags: %w[kid_friendly court_provided]) }.valid?
   end
 
   test "surcharge tiers: up to 5, whole km and whole dollars, nearest first" do

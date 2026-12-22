@@ -29,8 +29,8 @@ module Reminders
     def soonest_at = lesson_at || stop_at
   end
 
-  # When reminders are due (spec): every 4 hours from the request, between 8 am and 10 pm; 24 hours and
-  # 3 hours before the lesson; every 30 minutes in the last 3 hours, at any hour; a weather report every
+  # When reminders are due (spec): every 4 hours from the request for 3 days and once a day after that, between
+  # 8 am and 10 pm; 24 hours and 3 hours before the lesson; every 30 minutes in the last 3 hours, at any hour; a weather report every
   # 10 minutes until the lesson ends. A moment that falls between 10 pm and 8 am waits until 8 am (or the
   # last 3 hours, if they start sooner). No two moments reminded about one thing are within 30 minutes
   # of each other (10 for a weather report), the first notice included. A moment missed while the server
@@ -40,6 +40,9 @@ module Reminders
   # 30 minutes after it went.
   module Schedule
     EVERY = 4.hours
+    # Then once a day (Joshua, 21 Dec 2026).
+    OFTEN_FOR = 3.days
+    THEN_EVERY = 1.day
     BEFORE = 24.hours
     LAST_HOURS = 3.hours
     LAST_EVERY = 30.minutes
@@ -76,7 +79,8 @@ module Reminders
     def self.moments(thing, from, to)
       return every(thing.made_at, WEATHER_EVERY, from, to).select { _1 < thing.stop_at } if thing.weather?
 
-      found = every(thing.made_at, EVERY, from, to)
+      slower = thing.made_at + OFTEN_FOR
+      found = every(thing.made_at, EVERY, from, [ to, slower ].min) + every(slower, THEN_EVERY, from, to)
       if (lesson = thing.lesson_at)
         last_hours = lesson - LAST_HOURS
         found = found.select { _1 < last_hours } + [ lesson - BEFORE ] + (0...6).map { last_hours + LAST_EVERY * _1 }

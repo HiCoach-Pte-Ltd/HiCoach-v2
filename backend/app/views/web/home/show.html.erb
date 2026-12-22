@@ -21,13 +21,10 @@
       <h1 class="web-band-title" id="home-hi">Hi <%= @home.first_name %></h1>
       <span class="web-band-soft"><%= @home.today %></span>
     </div>
-    <%# A card's lines, as on the Lessons tab: whose it is, then what the time block can't say, then what is
-        asked or waited for, or else the place. %>
-    <% lines = ->(item) { [ [ :person, item.who ], [ nil, item.when_line ], item.detail ? [ nil, item.detail ] : [ :place, item.place ] ] } %>
-    <% if (item = @home.next_lesson) %>
+    <% if (card = @home.next_lesson) %>
       <section class="web-band-next" aria-labelledby="home-next">
         <h2 class="web-band-label" id="home-next">Next lesson</h2>
-        <%= render "web/home/agenda", path: item.path, tone: :next, **item.block.to_h, title: item.title, lines: lines.(item) %>
+        <%= render "web/home/agenda", card: card, tone: :next %>
       </section>
     <% elsif !@home.empty? %>
       <p class="web-band-soft"><%= @home.nothing_soon_line %></p>
@@ -54,12 +51,13 @@
       <%# What needs their answer is amber; what is booked later is Emerald 50; the rest waits, in Paper 2. %>
       <% [ [ "Waiting for you", @home.waiting_for_you, :ask ], [ "Waiting for your coach", @home.waiting_for_coach, nil ],
            [ "Waiting lists", @home.waiting_lists, nil ], [ "Skipped weeks", @home.skipped_weeks, nil ],
-           [ "Coming up", @home.later_lessons, :booked ] ].each_with_index do |(heading, items, tone), index| %>
-        <% next if items.empty? %>
+           [ "Coming up", @home.later_lessons, :booked ] ].each_with_index do |(heading, cards, tone), index| %>
+        <% next if cards.empty? %>
         <section class="web-section" aria-labelledby="home-list-<%= index %>">
           <h2 class="web-section-label" id="home-list-<%= index %>"><%= heading %></h2>
-          <% items.each do |item| %>
-            <%= render "web/home/agenda", path: item.path, tone: tone, **item.block.to_h, title: item.title, lines: lines.(item) %>
+          <%# The heading says who they wait for, so the cards have no "Waiting for Daniel" label here. %>
+          <% cards.each do |card| %>
+            <%= render "web/home/agenda", card: card, tone: tone %>
           <% end %>
         </section>
       <% end %>
@@ -81,10 +79,11 @@
             </div>
             <% coach.renewals.each do |renewal| %>
               <div class="web-renewal">
-                <p class="web-person-line"><%= renewal.line %></p>
+                <p class="web-person-line"><%= [ renewal.line, renewal.now_line ].compact.join(" ") %></p>
                 <% if renewal.post %>
                   <%= form_with url: renewal.path, method: :post do %>
-                    <button type="submit" class="web-link-button"><%= renewal.button %></button>
+                    <%= hidden_field_tag :shown_cents, renewal.now_cents, id: nil if renewal.now_cents %>
+                    <button type="submit" class="web-link-button"><%= renewal.now_cents ? "#{renewal.button} and pay #{Copy.money(renewal.now_cents)}" : renewal.button %></button>
                   <% end %>
                 <% else %>
                   <a class="web-change-link" href="<%= renewal.path %>"><%= renewal.button %></a>

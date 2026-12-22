@@ -44,11 +44,11 @@
     <% end %>
     <p class="admin-hint">Credit that comes back later, from a lesson that couldn't be cancelled at once, is paid back by itself
       within a few minutes.
-      <% if closed %><%= user.name %> closed this account, so it can't be switched on again.
+      <% if closed %><%= user.name %>'s account is closed, so it can't be switched on again.
       <% else %>"Switch on again" above brings <%= user.name %> back as a coach; what was paid back stays paid back.<% end %></p>
   <% else %>
     <% if closed %>
-      <p class="admin-note" id="closed-with-credit"><%= user.name %> closed this account, and a student has had credit with them since:
+      <p class="admin-note" id="closed-with-credit"><%= user.name %>'s account is closed, and a student has had credit with them since:
         a package paid for as the account closed, or credit given back after a disagreement. The student can't use it. Nothing
         from the wallet is paid out while package credit is unused.</p>
     <% end %>

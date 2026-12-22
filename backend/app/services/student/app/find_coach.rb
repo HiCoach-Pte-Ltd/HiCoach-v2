@@ -46,7 +46,7 @@ module Student
         end
       end
 
-      # The six tags once a sport is picked, each with whether it is ticked; [] before.
+      # The tags once a sport is picked, each with whether it is ticked; [] before.
       def tags
         return [] unless @sport
 
@@ -78,7 +78,7 @@ module Student
         rating = card.rating
         on = @favourite_ids.include?(card.coach_id) unless card.coach_id == @own_coach_id
         { slug: card.slug, name: card.name, photo_url: card.photo_link,
-          badge: ({ label: Explore::Search::VERIFIED, spoken: Explore::Search::VERIFIED_SPOKEN } if card.verified),
+          badge: card.badge&.to_h&.slice(:label, :spoken, :seal),
           rating: { line: rating.line, spoken: rating.spoken, average: rating.average_text, count: rating.count },
           sport_lines: card.sport_lines, distance_line: card.distance_line, tags: card.tags.map { _1[:label] },
           favourite: on, heart_label: (Favourites.heart_label(card.name, on) unless on.nil?) }

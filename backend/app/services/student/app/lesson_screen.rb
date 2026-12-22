@@ -18,7 +18,7 @@ module Student
           alerts: [ approve_line, lost_hold_line, booking_line ].compact,
           approve: approve(lost_hold_line, approve_line || (booking_line unless @page.other_payer)),
           lines: [ @page.intro, @page.weather_line, @page.no_show_line, @page.make_up_line ].compact,
-          rows: rows.map { |label, value, maps_url| { label: label, value: value, maps_url: maps_url } },
+          rows: @page.rows.map { |label, value| { label: label, value: value, maps_url: (@page.maps_url if label == "Place") } },
           notes: notes, buttons: Changes.buttons(@page), coach_request: Changes.coach_request(@page.request_card),
           own_request: Changes.own_request(@page.own_request_card), report_weather: report_weather,
           report_no_show: report_no_show, take_back_no_show: take_back_no_show,
@@ -29,7 +29,6 @@ module Student
       private
 
       def coach = @page.coach
-      def offers_several? = @page.offers_several?
 
       # The button under the alerts, as hicoach.app's lesson page has one under each, with the approval screen it
       # opens (the payments API): "Fix the payment" for a hold lost close to the lesson, else "Approve the payment".
@@ -73,34 +72,6 @@ module Student
       # it opens the same screen. Else nil.
       def add_disagreement_files
         { label: Disagreements::Page::FILES_LABEL, api_path: DisagreementScreen.api_path(@lesson) } if @page.add_files_path
-      end
-
-      # [label, value, the address that opens the map].
-      def rows
-        [
-          ([ "Times", @lesson.times.map { Copy.day_time(_1.starts_at) }.join("; ") ] if offers_several?),
-          ([ "Repeats", @page.repeats_line ] if @page.weekly?),
-          [ "Place", @lesson.location_name || "Agree with #{@page.coach_first_name}", Places.maps_url(@lesson) ],
-          ([ "Court", court ] if court),
-          ([ "Paid by", @page.other_payer.name ] if @page.other_payer),
-          *price_rows,
-          ([ "Payment", @page.payment_line ] if @page.payment_line)
-        ].compact
-      end
-
-      def court
-        case @lesson.court_booker
-        when "student" then "You book it"
-        when "coach" then "#{@page.coach_first_name} books it"
-        end
-      end
-
-      # A booking that asks for a group class has the price for each number of students instead.
-      def price_rows
-        return GroupClasses::AskedFor.student_rows(@lesson, @page.coach_first_name) if @lesson.for_class? && @lesson.status == "waiting_for_coach"
-
-        price = @page.price_line
-        [ ([ "Distance charge", Copy.money(@lesson.surcharge_cents) ] if price && @lesson.surcharge_cents.positive?), ([ "Price", price ] if price) ]
       end
 
       def notes = @page.notes.map { |label, text| { label: label, text: text } }

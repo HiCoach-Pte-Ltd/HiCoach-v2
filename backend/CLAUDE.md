@@ -50,7 +50,8 @@ Read the root `CLAUDE.md` first; its rules apply here too.
   token or link that acts for a person, must ask it too. "Closed" (`users.closed_at`, a person who
   closed their own account with nothing outstanding) is the second name in its
   `SHUT_BY` list, so every check that refuses a switched-off account refuses a closed one.
-  `Identity::CloseAccount` is the one place that closes an account, for the whole login; it asks
+  `Identity::CloseAccount` is the one place that closes an account, for the whole login, also for one nobody
+  has used for 3 years (`Identity::Inactive`, daily); it asks
   `Coach::CloseAccount` and `Student::CloseAccount` what is outstanding on each side, what closing
   does to it and what it holds outside the database. A new thing a coach or a student can be left
   holding must be counted in that side's `outstanding`, or closed in its `settle`. A refusal

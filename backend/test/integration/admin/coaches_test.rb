@@ -1,7 +1,7 @@
 require "test_helper"
 require_relative "admin_test_helper"
 
-# Coaches in the admin panel (spec, Decided by Joshua 9 Dec 2026): the verified badge with a note,
+# Coaches in the admin panel (spec, Decided by Joshua 9 Dec 2026): the badge (an ID and a certificate, or the ID alone) with a note,
 # penalty points staff add and remove, removing a photo or video, and moving a coach's listing.
 class AdminCoachesTest < ActionDispatch::IntegrationTest
   include AdminTestHelper
@@ -23,6 +23,14 @@ class AdminCoachesTest < ActionDispatch::IntegrationTest
     assert_match(/Available to withdraw\s*S\$76\.12/, section)
     assert_includes section, "Lesson with Chloe"
     assert_includes section, "S$76.12"
+  end
+
+  test "a coach who took themselves out of Find a coach says so on their page" do
+    at_sample_time { get "/admin/coaches/#{coach.id}" }
+    assert_select ".admin-pill", text: "Took themselves out of Find a coach", count: 0
+    coach.update!(in_find_a_coach: false)
+    at_sample_time { get "/admin/coaches/#{coach.id}" }
+    assert_select ".admin-pill", text: "Took themselves out of Find a coach", count: 1
   end
 
   test "a coach with no earnings says so" do
@@ -54,30 +62,73 @@ class AdminCoachesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Penalty points: 0 now"
   end
 
-  test "verifying a coach records who, when and what they checked; taking it away needs a reason" do
-    at_sample_time { post "/admin/coaches/#{coach.id}/verification", params: { note: "Saw ID and coaching certificate" } }
+  def check(**ticked) = post("/admin/coaches/#{coach.id}/verification", params: ticked)
+  def badge = Coach::Badge.for(coach.reload)&.label
+
+  test "an ID and a coaching certificate make a coach verified: who, when and what is recorded; taking it away needs a reason" do
+    at_sample_time { check(id: "1", certificate: "1", note: "Saw passport and STA certificate") }
     assert_redirected_to "/admin/coaches/#{coach.id}#badge"
     assert_equal "Daniel Reyes is verified.", flash[:notice]
-    assert_equal t(NOW), coach.reload.verified_at
+    assert_equal [ t(NOW), t(NOW), "Verified Coach" ], [ coach.reload.verified_at, coach.id_checked_at, badge ]
     given = coach.verifications.sole
-    assert_equal [ "given", @sam, "Saw ID and coaching certificate" ], [ given.action, given.staff, given.note ]
+    assert_equal [ "given", @sam, "Saw passport and STA certificate" ], [ given.action, given.staff, given.note ]
+    check(id: "1", certificate: "1", note: "Again")
+    assert_equal "Daniel Reyes is already verified.", flash[:alert]
 
     delete "/admin/coaches/#{coach.id}/verification", params: { note: " " }
     assert_equal "Write why the badge is taken away.", flash[:alert]
     assert coach.reload.verified?
 
     travel_to(t("2026-12-13 09:00")) { delete "/admin/coaches/#{coach.id}/verification", params: { note: "Certificate was not genuine" } }
-    assert_not coach.reload.verified?
+    assert_equal "Daniel Reyes's badge is taken away.", flash[:notice]
+    assert_equal [ nil, false, false ], [ badge, coach.verified?, coach.id_checked? ]
     assert_equal %w[given taken_away], coach.verifications.order(:created_at).pluck(:action)
 
     get "/admin/coaches/#{coach.id}"
     assert_includes response.body, "Certificate was not genuine"
   end
 
-  test "verifying without saying what was checked is refused" do
-    post "/admin/coaches/#{coach.id}/verification", params: { note: "" }
+  test "an ID alone reads \"ID checked\" and opens nothing; the certificate later makes the coach verified" do
+    at_sample_time { check(id: "1", note: "Saw passport") }
+    assert_equal "Daniel Reyes's ID is checked.", flash[:notice]
+    assert_equal [ "ID checked", false ], [ badge, coach.verified? ]
+    get "/admin/coaches/#{coach.id}"
+    assert_select "#badge input[name=id]", 0
+    assert_select "#badge input[name=certificate]", 1
+    get "/admin/coaches"
+    assert_select "tr", text: /Daniel Reyes.*ID checked/m
+    get "/admin/coaches", params: { view: "verified" }
+    assert_not_includes response.body, "/admin/coaches/#{coach.id}"
+
+    check(id: "1", note: "Saw passport again")
+    assert_equal "Tick \"Coaching certificate\" too. Daniel Reyes's ID is already checked.", flash[:alert]
+    travel_to(t("2026-12-14 09:00")) { check(certificate: "1", note: "Saw STA certificate") }
+    assert_equal [ "Verified Coach", t(NOW), t("2026-12-14 09:00") ], [ badge, coach.id_checked_at, coach.verified_at ]
+    assert_equal %w[id_checked given], coach.verifications.order(:created_at).pluck(:action)
+  end
+
+  test "nothing is given without a note, or for a certificate alone" do
+    check(id: "1", certificate: "1", note: "")
     assert_match "Write what you checked", flash[:alert]
-    assert_not coach.reload.verified?
+    check(certificate: "1", note: "Saw STA certificate")
+    assert_equal "Tick \"ID\". A certificate alone gives no badge.", flash[:alert]
+    check(note: "Had a call")
+    assert_match "Tick \"ID\"", flash[:alert]
+    assert_equal [ nil, 0 ], [ badge, coach.verifications.count ]
+    delete "/admin/coaches/#{coach.id}/verification", params: { note: "No reason" }
+    assert_equal "Daniel Reyes has no badge.", flash[:alert]
+  end
+
+  test "a coach verified under the old rule keeps the badge, says less to students, and staff are asked to check both" do
+    coach.update!(verified_at: t("2026-11-01 09:00"))
+    assert_equal "HiCoach has checked this coach.", Coach::Badge.for(coach).line
+    get "/admin/coaches/#{coach.id}"
+    assert_select "#badge", /no record that an ID and a coaching certificate were both checked/
+    check(id: "1", note: "Saw passport")
+    assert_equal "Tick \"Coaching certificate\" too. Daniel Reyes's badge needs both.", flash[:alert]
+    at_sample_time { check(id: "1", certificate: "1", note: "Saw both") }
+    assert_equal [ t("2026-11-01 09:00"), t(NOW) ], coach.reload.values_at(:verified_at, :id_checked_at)
+    assert_equal "HiCoach has checked this coach's ID and coaching certificate.", Coach::Badge.for(coach).line
   end
 
   test "staff add points up to 5, the coach is hidden; removing one shows them again" do

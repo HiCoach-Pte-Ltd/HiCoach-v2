@@ -16,7 +16,7 @@ class Explore::SearchTest < ActiveSupport::TestCase
     coach = make_coach("Ada Low", rates: { "Tennis" => 8000, "Pickleball" => 6000 }, tags: %w[kid_friendly balls_provided], verified: true)
     card = search.cards.sole
 
-    assert_equal [ coach.id, "ada-low", "Ada Low", true ], card.to_h.values_at(:coach_id, :slug, :name, :verified)
+    assert_equal [ coach.id, "ada-low", "Ada Low", true ], card.to_h.values_at(:coach_id, :slug, :name, :badge).then { |id, slug, name, badge| [ id, slug, name, badge.seal ] }
     assert_equal [ { key: "pickleball", name: "Pickleball", rate_cents: 6000 }, { key: "tennis", name: "Tennis", rate_cents: 8000 } ], card.sports
     assert_equal [ { key: "balls_provided", label: "Balls Provided" }, { key: "kid_friendly", label: "Kid-Friendly" } ], card.tags,
                  "tags come in the order of CoachProfile::TAGS"
@@ -80,9 +80,32 @@ class Explore::SearchTest < ActiveSupport::TestCase
 
     assert_equal [ "Kid And Balls", "Kid Only" ], names(tags: %w[kid_friendly]).sort
     assert_equal [ "Kid And Balls" ], names(tags: %w[kid_friendly balls_provided])
-    assert_empty names(tags: %w[kid_friendly trial_class])
+    assert_empty names(tags: %w[kid_friendly court_provided])
     assert_empty names(tags: %w[no_such_tag])
     assert_equal 3, names(tags: []).size
+  end
+
+  test "Group Lessons also finds a coach with an open class to come, and their card shows the tag" do
+    make_coach("Ticked It", tags: %w[group_lessons])
+    make_class(make_coach("Has A Class", tags: %w[kid_friendly]), "Clinic")
+    make_class(make_coach("Link Only"), "Private clinic", listed: false)
+
+    assert_equal [ "Has A Class", "Ticked It" ], names(tags: %w[group_lessons]).sort
+    assert_equal [ "Has A Class" ], names(tags: %w[kid_friendly group_lessons])
+    card = Explore::Search.call.cards.find { _1.name == "Has A Class" }
+    assert_equal [ "Kid-Friendly", "Group Lessons" ], card.tags.map { _1[:label] }
+    assert_equal [ "Ticked It" ], names(tags: %w[group_lessons], now: NOW + 3.days), "once the class is over only the ticked tag counts"
+  end
+
+  test "a coach who took themselves out is in no list, and neither are their classes or sports" do
+    coach = make_coach("Gone Quiet", rates: { "Padel" => 9000 })
+    make_class(coach, "Clinic", sport: "Padel")
+    assert_equal [ 1, 1 ], [ Explore::Classes.call(nil).size, Explore::Sports.call.size ]
+
+    coach.update!(in_find_a_coach: false)
+    assert_empty names
+    assert_empty Explore::Classes.call(nil)
+    assert_empty Explore::Sports.call
   end
 
   test "with an area the nearest comes first, with the distance, and a coach with no position last" do
@@ -124,7 +147,7 @@ class Explore::SearchTest < ActiveSupport::TestCase
   test "without an area verified coaches come first, then the rest, in an order that holds for the day" do
     coaches = (1..8).map { |n| make_coach("Coach #{n}", verified: n.even?) }
     first_day = names
-    assert_equal [ true ] * 4 + [ false ] * 4, search.cards.map(&:verified)
+    assert_equal [ true ] * 4 + [ false ] * 4, search.cards.map { _1.badge.present? }
     assert_equal coaches.size, first_day.size
 
     travel_to(t("2026-12-14 00:00")) { assert_equal first_day, Explore::Search.call(now: Time.current).cards.map(&:name) }

@@ -11,16 +11,13 @@ module Explore
   #   page:  from 1, 20 coaches a page.
   #
   # The order: with an area, the nearest first (straight line to where the trips start; a coach with no
-  # position comes after those with one). Without one, verified coaches first. Inside each, an order that is
+  # position comes after those with one). Without one, verified coaches first (a coach whose ID alone was checked comes with the rest). Inside each, an order that is
   # the same for everyone for the whole Singapore day and changes the next day. Ratings don't set the order.
   #
   # A card never says where the trips start: only the distance in whole km, from the area's centre.
   class Search
     PER_PAGE = 20
     ZONE = "Asia/Singapore".freeze
-    # The badge's words (docs/brand.md, Decided 5 Dec 2026), and what a screen reader says for it.
-    VERIFIED = "Verified Coach".freeze
-    VERIFIED_SPOKEN = "Verified coach".freeze
     # A card names this many sports when no sport is picked, then "and 1 more".
     SPORTS_SHOWN = 2
 
@@ -28,7 +25,7 @@ module Explore
     # S$80 an hour"): only the sport picked, or the first two and "and 1 more"; tags: [{ key:, label: }] in
     # CoachProfile::TAGS order; distance_km is a whole number (0 is under 1 km), nil without an area or a
     # position. rating: the coach's Reviews::Rating, read for the whole page at once.
-    Card = Data.define(:coach_id, :slug, :name, :photo_link, :sports, :sport_lines, :tags, :verified, :distance_km, :distance_line, :rating)
+    Card = Data.define(:coach_id, :slug, :name, :photo_link, :sports, :sport_lines, :tags, :badge, :distance_km, :distance_line, :rating)
     Result = Data.define(:cards, :page, :more)
     MAX_PAGE = 10_000
 
@@ -71,12 +68,18 @@ module Explore
     Row = Data.define(:coach, :sports, :km)
 
     def row(coach)
-      return unless (@tags - coach.tags).empty?
+      return unless (@tags - tags_of(coach)).empty?
 
       sports = Requests::Book.coach_sports(coach)
       return if @sport && sports.none? { Sports.key(_1.sport) == @sport }
 
       Row.new(coach: coach, sports: sports, km: kilometres(coach))
+    end
+
+    # The tags the coach ticked, and "Group Lessons" while they have an open class to come (Joshua, 21 Dec 2026).
+    def tags_of(coach)
+      @with_classes ||= Classes.with_classes(@now)
+      @with_classes.include?(coach.id) ? coach.tags | %w[group_lessons] : coach.tags
     end
 
     def kilometres(coach)
@@ -99,8 +102,8 @@ module Explore
       Card.new(coach_id: coach.id, slug: coach.slug, name: coach.user.name, photo_link: coach.photo_link,
                sports: row.sports.map { { key: Sports.key(_1.sport), name: _1.sport.name, rate_cents: _1.hourly_rate_cents } },
                sport_lines: sport_lines(row.sports),
-               tags: CoachProfile::TAGS.filter_map { |key, label| { key: key, label: label } if coach.tags.include?(key) },
-               verified: coach.verified?, distance_km: km, distance_line: km && Areas.distance_line(km, @area), rating: rating)
+               tags: CoachProfile::TAGS.filter_map { |key, label| { key: key, label: label } if tags_of(coach).include?(key) },
+               badge: Coach::Badge.for(coach), distance_km: km, distance_line: km && Areas.distance_line(km, @area), rating: rating)
     end
 
     def sport_lines(sports)

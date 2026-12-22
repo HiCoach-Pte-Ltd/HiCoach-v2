@@ -241,6 +241,17 @@ module Coach
       "Answer by #{report.answer_by_words}. If you don't, the lesson is cancelled#{paid}."
     end
 
+    # "Chloe didn't show up. You recorded it on Sat 12 Dec, 11:20 am."
+    def self.student_no_show(lesson)
+      Copy.sentences("#{Copy.first_name(lesson.learner.name)} didn't show up. You recorded it on #{Copy.day_time(lesson.student_no_show_at)}.")
+    end
+
+    # Who knows of it, and that the money stays as it was (spec, "A student who does not turn up is
+    # charged in full").
+    def self.student_no_show_note(payer:)
+      Copy.sentences("#{payer} isn't told, and the payment doesn't change. HiCoach can see it if the lesson is disputed.")
+    end
+
     # A lesson whose hold was lost close to it (LostHold): what each answer does. "Lisa's card can't be
     # held for this lesson any more (S$80). If you teach it, the card is tried again at the end, and
     # you're paid once the money arrives. If you call it off, Lisa isn't charged and you get no

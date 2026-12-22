@@ -7,14 +7,15 @@
     <%# Closed by its own person (Identity::CloseAccount): no button here switches it on or off. A login
         closes once, so one that is a coach and a student or parent reads what closing did to both sides. %>
     <% closed_on = Copy.day_year(user.closed_at.in_time_zone("Asia/Singapore").to_date) %>
+    <% inactive = Identity::Inactive.closed?(user) %>
     <% if user.coach_profile %>
-      <p id="account-closed">Closed by the coach on <%= closed_on %>.
+      <p id="account-closed">Closed <%= inactive ? "by HiCoach" : "by the coach" %> on <%= closed_on %><%= ", because nobody had signed in for 3 years" if inactive %>.
         <%= user.name %> can't sign in, is signed out everywhere, and can't be found or booked.</p>
       <p class="admin-hint">The coach had nothing outstanding: no unused credit with students, no lessons to come and no money
         owed. Students can still read their chats and nobody can write in them. Money in the wallet is paid with the Sunday
         payouts as usual. The photo, showcase video, password and calendar connection were deleted.</p>
     <% else %>
-      <p id="account-closed">Closed by <%= user.name %> on <%= closed_on %>.
+      <p id="account-closed">Closed by <%= inactive ? "HiCoach" : user.name %> on <%= closed_on %><%= ", because nobody had signed in for 3 years" if inactive %>.
         They can't sign in, are signed out everywhere, and can't book or be sent a lesson or a package.</p>
     <% end %>
     <% if user.coach_profile.nil? || Identity::Sides.student?(user) %>

@@ -221,7 +221,7 @@ module GroupClasses
     def wait_ways
       paid = Payments.on?
       [ [ "automatic", WAY_LABELS.fetch("automatic"),
-          "You're in the class as soon as a place opens and you're first in line#{", and it's charged to your card like any class" if paid}." ],
+          "You're in the class as soon as a place opens and you're first in line#{", and it's charged to your card like any class" if paid}.#{' You need a saved card.' if card_missing?}" ],
         [ "tell", WAY_LABELS.fetch("tell"), "We tell you and everyone else who asked. #{'Nothing is held. ' if paid}The first to join the class gets the place." ] ]
     end
 

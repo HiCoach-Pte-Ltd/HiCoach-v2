@@ -601,11 +601,11 @@ div.web-row-link { padding-right: var(--space-4); }
 .web-account-signout .web-button:hover { background: var(--paper-2); }
 .web-account-signout .web-button .web-icon { width: 20px; height: 20px; }
 
-/* Lesson history's rows, as the app has them: when, what, whose, how it was paid; a cancelled one says so
-   in a chip at the right. */
+/* Lesson history's rows, as the app has them: when, what and whose, with what it cost at the right ("S$80",
+   "Cancelled, S$80"). */
 .web-past-row { flex-direction: row; align-items: flex-start; justify-content: space-between; gap: var(--space-3); }
 .web-past-words { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.web-past-row .web-chip { flex: none; margin-top: 2px; }
+.web-past-cost { flex: 0 1 auto; max-width: 128px; font-size: 14px; line-height: 20px; text-align: right; }
 
 /* =============================================================================
    A lesson's page and the pages under it (design/student, Lesson; the app's lesson screen, cancel sheet
@@ -1247,6 +1247,9 @@ a.web-explore-banner:focus-visible { outline: 2px solid var(--emerald-700); outl
 .web-explore-verified { display: inline-flex; align-items: center; gap: 6px; margin: 0; color: var(--emerald-700); font: 600 14px/20px var(--font-body); }
 .web-explore-seal { display: inline-grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 50%; background: var(--emerald-500); color: var(--ink); }
 .web-explore-seal .web-icon { width: 14px; height: 14px; }
+/* "ID checked": the seal's outline, in the words' colour, so it never reads as the verified seal. */
+.web-explore-seal.is-outline { border: 2px solid currentColor; background: none; color: inherit; }
+.web-explore-seal.is-outline .web-icon { width: 12px; height: 12px; }
 /* The price in Sora, as the brand's coach card has it. */
 .web-explore-line { margin: 0; font: 600 15px/22px var(--font-display); letter-spacing: -0.01em; }
 .web-explore-distance { display: flex; align-items: flex-start; gap: 6px; margin: 0; color: var(--grey); font: 500 14px/20px var(--font-body); }

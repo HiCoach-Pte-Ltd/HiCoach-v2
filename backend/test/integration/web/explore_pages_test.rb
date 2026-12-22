@@ -13,6 +13,45 @@ class WebExplorePagesTest < ActionDispatch::IntegrationTest
   def cards = css_select("li.web-explore-card")
   def names = css_select("li.web-explore-card .web-explore-link").map(&:text)
 
+  def closed_to_search?
+    [ response.headers["X-Robots-Tag"], css_select("meta[name=robots]").map { _1["content"] } ] == [ "noindex, nofollow", [ "noindex, nofollow" ] ]
+  end
+
+  # Joshua, 21 Dec 2026: search engines may list Find a coach and the booking pages.
+  test "search engines may list Find a coach and the booking page of a coach who is in it, and no other page" do
+    ada = make_coach("Ada Low", rates: { "Tennis" => 8000 })
+    { "/explore" => "https://hicoach.app/explore", "/explore?sport=tennis" => "https://hicoach.app/explore",
+      "/ada-low" => "https://hicoach.app/ada-low", "/ada-low?length=90" => "https://hicoach.app/ada-low" }.each do |path, plain|
+      get path
+      assert_response :ok
+      assert_nil response.headers["X-Robots-Tag"], path
+      assert_select "meta[name=robots]", 0
+      assert_select "link[rel=canonical][href=?]", plain
+    end
+    %w[/ada-low/reviews /ada-low/packages].each do |path|
+      get path
+      assert closed_to_search?, path
+    end
+
+    ada.update!(in_find_a_coach: false)
+    get "/ada-low"
+    assert closed_to_search?, "a coach who took themselves out of Find a coach"
+    ada.update!(in_find_a_coach: true)
+    ada.user.update!(switched_off_at: Time.current)
+    get "/ada-low"
+    assert closed_to_search?, "a switched-off coach"
+  end
+
+  test "the test site, with its made-up coaches, stays out of search engines" do
+    make_coach("Ada Low", rates: { "Tennis" => 8000 })
+    WebAddress.stub(:base, "https://test.example") do
+      %w[/explore /ada-low].each do |path|
+        get path
+        assert closed_to_search?, path
+      end
+    end
+  end
+
   test "signed out, the page lists the coaches who can be booked, each card opening the booking page" do
     make_coach("Ada Low", rates: { "Tennis" => 8000, "Pickleball" => 6000 }, tags: %w[kid_friendly balls_provided], verified: true)
     make_coach("Ben Ong", rates: { "Tennis" => 7000 })
@@ -23,13 +62,12 @@ class WebExplorePagesTest < ActionDispatch::IntegrationTest
     assert_select "title", "Find a coach · HiCoach"
     assert_select "main h1", "Find a coach"
     assert_equal [ "Ada Low", "Ben Ong" ], names, "the verified coach first, and no coach who can't be booked"
-    assert_equal "noindex, nofollow", response.headers["X-Robots-Tag"]
-    assert_select "meta[name=robots][content='noindex, nofollow']"
 
     ada = cards.first
     assert_select ada, "a.web-explore-link[href='/ada-low']", "Ada Low"
     assert_select ada, ".web-explore-verified span[aria-hidden=true]", "Verified Coach"
     assert_select ada, ".web-explore-verified .web-sr", "Verified coach"
+    assert_select ada, ".web-explore-seal.is-outline", 0
     assert_equal [ "Pickleball, S$60 an hour", "Tennis, S$80 an hour" ], css_select(ada, ".web-explore-line").map(&:text)
     assert_equal [ "Balls Provided", "Kid-Friendly" ], css_select(ada, ".web-explore-tags li").map(&:text)
     assert_select ada, ".web-explore-distance", 0
@@ -57,13 +95,13 @@ class WebExplorePagesTest < ActionDispatch::IntegrationTest
     assert_select "input[name=sport][value=''][checked]"
     assert_equal [ "Tennis", "Pickleball" ], css_select("input[name=sport]:not([value=''])").map { _1.parent.at_css("span").text },
                  "the sports with most coaches first"
-    assert_select "fieldset[hidden][disabled] input[name=tags]", 6
+    assert_select "fieldset[hidden][disabled] input[name=tags]", 5
 
     get "/explore?sport=pickleball"
     assert_equal [ "Ada Low" ], names
     assert_equal [ "Pickleball, S$60 an hour" ], css_select(".web-explore-line").map(&:text)
     assert_select "input[name=sport][value=pickleball][checked]"
-    assert_select "fieldset:not([hidden]) input[name=tags]", 6
+    assert_select "fieldset:not([hidden]) input[name=tags]", 5
   end
 
   test "the tags in the address keep the coaches with every one of them" do
@@ -77,7 +115,7 @@ class WebExplorePagesTest < ActionDispatch::IntegrationTest
     assert_equal [ "Kid And Balls" ], names
     assert_select "input[name=tags][value=kid_friendly][checked]"
     assert_select "input[name=tags][value=balls_provided][checked]"
-    assert_select "input[name=tags][value=trial_class]:not([checked])"
+    assert_select "input[name=tags][value=court_provided]:not([checked])"
   end
 
   test "the area in the address puts the nearest first, and only then do cards give a distance" do
@@ -99,7 +137,7 @@ class WebExplorePagesTest < ActionDispatch::IntegrationTest
     make_coach("Ada Low", tags: %w[kid_friendly])
     make_coach("Ben Ong")
 
-    [ "/explore?sport=squash&tags=no_such_tag&area=atlantis&page=junk", "/explore?tags=trial_class",
+    [ "/explore?sport=squash&tags=no_such_tag&area=atlantis&page=junk", "/explore?tags=court_provided",
       "/explore?sport%5B%5D=tennis&area%5B%5D=bedok&page%5B%5D=2", "/explore?sport=&area=&tags=",
       "/explore?sport=tennis&#{'a=1&' * 5000}" ].each do |path|
       get path
@@ -165,7 +203,7 @@ class WebExplorePagesTest < ActionDispatch::IntegrationTest
   test "with nothing found, the page says so and its button clears the tags, keeping the sport and the area" do
     make_coach("Ada Low", tags: %w[kid_friendly])
 
-    get "/explore?sport=tennis&tags=kid_friendly&tags=trial_class&area=tampines"
+    get "/explore?sport=tennis&tags=kid_friendly&tags=court_provided&area=tampines"
     assert_response :ok
     assert_empty cards
     assert_select ".web-explore-none p", "No coaches match. Try fewer tags or another area."

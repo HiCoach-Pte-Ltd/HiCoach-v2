@@ -110,6 +110,8 @@ module Holidays
       assert_refused("holiday_over") { change(now: t("2026-12-28 09:00")).preview }
       assert_refused("invalid_date") { change(starts_on: "2026-12-11", ends_on: "2026-12-27").preview }
       assert_refused("invalid_date") { change(starts_on: "2026-12-27", ends_on: "2026-12-24").preview }
+      error = assert_refused("invalid_date") { change(starts_on: "2026-12-24", ends_on: "9999-12-31").preview }
+      assert_equal "A holiday can last up to 1 year. Pick an earlier last day.", error.message
       started = set("2026-12-12", "2026-12-14")
       error = assert_raises(::Requests::Refused) { change(started, now: t("2026-12-13 09:00"), starts_on: "2026-12-13", ends_on: "2026-12-14").preview }
       assert_equal [ "invalid_date", Copy.refusal("holiday_started") ], [ error.code, error.message ]
@@ -119,6 +121,7 @@ module Holidays
     def assert_refused(code)
       error = assert_raises(::Requests::Refused) { yield }
       assert_equal code, error.code
+      error
     end
   end
 end
