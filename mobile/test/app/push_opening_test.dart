@@ -448,6 +448,37 @@ void main() {
       expect(_at(app), Routes.studentPackageLink('K7QM4-XP2RD'));
     });
 
+    testPhone("the card and a payment's approval open the app's own screens, "
+        "from hicoach.app's address or the test site's", (t) async {
+      final sharing = FakeSharing();
+      final phone = FakePushPhone(asked: true);
+      final app = _app(phone, sides: const ['student'], sharing: sharing);
+      await app.pump(t);
+
+      for (final (address, screen) in [
+        ('https://hicoach.app/account/card', Routes.studentCard),
+        (
+          'https://hicoach.app/account/pay/$_lesson',
+          Routes.studentLessonPayment(_lesson),
+        ),
+        (
+          'https://hicoach.app/account/pay/class/$_lesson',
+          Routes.studentClassPlacePayment(_lesson),
+        ),
+        // The test site's own address, before cutover.
+        ('https://$_testSite/account/card', Routes.studentCard),
+        (
+          'https://$_testSite/home/lessons/$_lesson',
+          Routes.studentLesson(_lesson),
+        ),
+      ]) {
+        phone.tap(_notice(address));
+        await t.pumpAndSettle();
+        expect(_at(app), screen, reason: address);
+      }
+      expect(sharing.opened, isEmpty);
+    });
+
     testPhone('a page the app does not show opens in the browser, and the '
         'app stays where it was', (t) async {
       final sharing = FakeSharing();
@@ -455,13 +486,13 @@ void main() {
       final app = _app(phone, sides: const ['student'], sharing: sharing);
       await app.pump(t);
 
-      phone.tap(_notice('https://hicoach.app/account/card'));
+      phone.tap(_notice('https://hicoach.app/terms'));
       // The test site's own address, before cutover.
-      phone.tap(_notice('https://$_testSite/account/card'));
+      phone.tap(_notice('https://$_testSite/terms'));
       await t.pumpAndSettle();
       expect(sharing.opened, [
-        Uri.parse('https://hicoach.app/account/card'),
-        Uri.parse('https://$_testSite/account/card'),
+        Uri.parse('https://hicoach.app/terms'),
+        Uri.parse('https://$_testSite/terms'),
       ]);
       expect(_at(app), Routes.studentHome);
     });
@@ -481,9 +512,9 @@ void main() {
       );
       await app.pump(t);
 
-      phone.tap(_notice('https://hicoach.app/account/pay/$_lesson'));
+      phone.tap(_notice('https://hicoach.app/terms'));
       await t.pumpAndSettle();
-      expect(shown, [Uri.parse('https://hicoach.app/account/pay/$_lesson')]);
+      expect(shown, [Uri.parse('https://hicoach.app/terms')]);
       expect(sharing.opened, isEmpty);
     });
 
