@@ -166,6 +166,9 @@ module Student
     def more_reviews? = rating.count > Reviews::Shown::NEWEST
     def reviews_path = "#{path}/reviews"
 
+    # What this visitor can report here: a review, or the coach's profile.
+    def reports = @reports ||= Reports.new(@coach, @user)
+
     # The coach's tags in CoachProfile::TAGS order ("Balls Provided", "Kid-Friendly"); [] without any.
     def tag_labels = CoachProfile::TAGS.filter_map { |key, label| label if @coach.tags.include?(key) }
 
@@ -465,7 +468,7 @@ module Student
     def request_money_line(book)
       late = book.late_to_cancel
       free = cancel_line(late, all: late.positive? && !book.weekly? && late == book.asked.runs.size, noun: book.class? ? "class" : "lesson")
-      money_line(book.held_cents, credit: book.credit_pays?, split: book.split, free: free)
+      [ money_line(book.held_cents, credit: book.credit_pays?, split: book.split, free: free), book.least_line ].compact.join(" ")
     end
 
     # "S$80 a lesson." in front of hicoach.app's money line while the request is weekly, as nothing is held yet to

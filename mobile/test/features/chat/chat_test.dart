@@ -853,6 +853,18 @@ void main() {
     expect(find.byKey(const ValueKey('menu-block')), findsNothing);
   });
 
+  testPhone('an empty chat nobody can write in asks for no hello', (t) async {
+    final empty = _thread(blocked: 'by_them')
+      ..['messages'] = <Object>[]
+      ..['earlier'] = null;
+    final app = chatApp(
+      replies: {('GET', '$_chats/$_lisa'): (_) => jsonReply(200, empty)},
+    );
+    await openLisa(t, app);
+    expect(find.text('No messages yet.'), findsOneWidget);
+    expect(find.textContaining('Say hello'), findsNothing);
+  });
+
   testPhone('New message finds a person and opens their chat', (t) async {
     final alex = {
       'id': 'p-alex',

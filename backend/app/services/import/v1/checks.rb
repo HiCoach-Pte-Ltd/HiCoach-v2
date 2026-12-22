@@ -151,6 +151,19 @@ module Import
         by_hand.sort.each { |reason, count| @lines << "note  left out for a person to settle, #{reason}: #{count}" }
         aside = V1Import.where(v1_table: "recurring_lessons", v2_table: nil).group(:skip_reason).count
         aside.sort.each { |reason, count| @lines << "note  weekly lessons not moved, #{reason}: #{count}" }
+        start_jobs_by
+      end
+
+      # The lessons, not safe as Payments::CardGrace.paid_at_once is, that must have their hold within a day of the
+      # import, and whose payer has a card to add. The first run of the holds job cancels each whose time for it is
+      # past by then, with nobody asked, so the jobs must run well before the first of them is.
+      def start_jobs_by
+        lessons = Lesson.where(status: "confirmed", starts_at: @now..).where.not(id: Payments::CardGrace.paid_at_once).includes(:payer)
+                        .select { Payments::PlaceHold.card_for(_1.payer).nil? && Lessons::Payment.new(_1, now: @now).card_cents.positive? }
+        due = lessons.map { Payments::PlaceHold.deadline(_1) }.select { _1 <= V1Import.minimum(:created_at) + 24.hours }
+        past, coming = due.partition { _1 <= @now }
+        @lines << "note  lessons with no card that are cancelled with nobody asked: #{past.size} at the first run of the jobs, and #{coming.size} more " \
+                  "in the day after the import if the jobs aren't running#{" well before #{Copy.day_time(coming.min)}" if coming.any?}"
       end
 
       def moved_series

@@ -242,17 +242,22 @@ class _HolidayChangeReviewScreenState
                 child: removing
                     ? OutlinedButton(
                         onPressed: value == null || _sending ? null : _send,
-                        style: OutlinedButton.styleFrom(
-                          backgroundColor: c.paper,
-                          foregroundColor: c.danger,
-                          disabledForegroundColor: c.grey,
-                          side: BorderSide(
-                            color: value == null || _sending
-                                ? c.line
-                                : c.danger,
-                            width: 1.5,
-                          ),
-                        ),
+                        style:
+                            OutlinedButton.styleFrom(
+                              backgroundColor: c.paper,
+                              foregroundColor: c.danger,
+                              disabledForegroundColor: c.grey,
+                            ).copyWith(
+                              side: hcButtonSide(
+                                c,
+                                rest: BorderSide(
+                                  color: value == null || _sending
+                                      ? c.line
+                                      : c.danger,
+                                  width: 1.5,
+                                ),
+                              ),
+                            ),
                         child: const Text('Remove holiday'),
                       )
                     : FilledButton(

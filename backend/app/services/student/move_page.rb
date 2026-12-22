@@ -19,6 +19,13 @@ module Student
     # (SkippedWeekPage), or the ones around the lesson (this page). Every time stays in the form.
     FIRST_DAYS = 3
 
+    # What folds a long list of days, for the app; nil when they all show.
+    def self.fold(days)
+      return if days.size <= FIRST_DAYS
+
+      { first_days: FIRST_DAYS, more_label: more_days_label(days.size - FIRST_DAYS), fewer_label: FEWER_DAYS_LABEL }
+    end
+
     # "Show 1 more day", "Show 18 more days".
     def self.more_days_label(count) = "Show #{count} more #{'day'.pluralize(count)}"
     def self.earlier_days_label(count) = "Show #{count} earlier #{'day'.pluralize(count)}"

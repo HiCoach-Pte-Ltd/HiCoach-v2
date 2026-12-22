@@ -315,6 +315,7 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
         shown = css_select("form[action='#{turn_on}'] input[name=shown_cents]").sole["value"]
         assert_enqueued_with(job: RenewPackageJob, args: [ purchase.id ]) { post turn_on, params: { shown_cents: shown } }
         assert purchase.reload.auto_renew
+        assert_equal "Your 10 hours of tennis renews automatically. The next package is being bought now for S$955.", flash[:notice]
         assert_no_enqueued_jobs(only: RenewPackageJob) { post turn_on, params: { shown_cents: shown } }
       end
     end

@@ -51,14 +51,18 @@ class HcAvatar extends StatelessWidget {
                 fit: StackFit.expand,
                 children: [
                   fallback,
-                  Image.network(
-                    photoUrl!,
-                    fit: BoxFit.cover,
-                    // In a browser, a photo from another site that doesn't
-                    // allow its bytes to be read is still shown, as a plain
-                    // picture.
-                    webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
-                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                  // A plain picture in a browser (below) takes a press of Tab
+                  // that shows nothing.
+                  ExcludeFocus(
+                    child: Image.network(
+                      photoUrl!,
+                      fit: BoxFit.cover,
+                      // In a browser, a photo from another site that doesn't
+                      // allow its bytes to be read is still shown, as a plain
+                      // picture.
+                      webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
+                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                    ),
                   ),
                 ],
               ),

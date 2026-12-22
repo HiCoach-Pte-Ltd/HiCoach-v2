@@ -12,6 +12,7 @@ import '../../core/widgets/avatar.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/ink_band.dart';
 import '../lesson/series_scope_sheet.dart' show showLessonSheet;
+import 'report_widgets.dart';
 import 'review_models.dart';
 import 'review_widgets.dart';
 import 'student_lesson_screen.dart' show StudentNotice;
@@ -374,7 +375,8 @@ class _ReviewsState extends ConsumerState<StudentReviewsScreen> {
             ]
           : [
               RatingLine(page.rating),
-              for (final review in page.reviews) ReviewCard(review),
+              for (final review in page.reviews)
+                ReportableReview(review, slug: widget.slug, words: page.report),
               if (_moreFailed case final failed?) StudentRefusal(failed),
               if (page.nextPage != null)
                 OutlinedButton(

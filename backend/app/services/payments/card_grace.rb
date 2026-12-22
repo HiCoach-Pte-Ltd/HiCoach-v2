@@ -14,8 +14,8 @@ module Payments
   # deadline, isn't cancelled (Joshua, 21 Dec 2026: "get the student to pay for it at that point in time for that
   # lesson"; paid_at_once). Its payer is asked to pay at once (ask). A missing card, a declined one, an approval the
   # bank wants or Airwallex being down never cancels it, and what isn't paid when it ends, or when it is cancelled
-  # late, is owed (Payments::Unpaid). It is read from what the import wrote, never from who was told. A lesson
-  # moved to another time in v2, a week v2 made and a request accepted later keep the rule above.
+  # late, is owed (Payments::Unpaid). It is read from what the import wrote, never from who was told. One moved in
+  # v2 to later than those 24 hours, a week v2 made and a request accepted later keep the rule above.
   #
   # The 2 weeks count from the first row the import wrote (V1Import.minimum(:created_at)); with no
   # import there is no grace. A lesson already reminded in the 2 weeks keeps its daily reminders after
@@ -38,11 +38,11 @@ module Payments
 
     def self.no_card?(payer) = payer.moved_from_v1? && PlaceHold.card_for(payer).nil?
 
-    # The lessons that came over as booked, starting within 24 hours of the import, and still have that start.
+    # The lessons that came over as booked, starting within 24 hours of the import, and still start within them.
     def self.paid_at_once
       Lesson.where("EXISTS (SELECT 1 FROM v1_imports WHERE v1_imports.v2_table = 'lessons' AND v1_imports.v2_id = lessons.id " \
-                   "AND v1_imports.booked_for = lessons.starts_at " \
-                   "AND v1_imports.booked_for BETWEEN v1_imports.created_at AND v1_imports.created_at + INTERVAL '24 hours')")
+                   "AND v1_imports.booked_for BETWEEN v1_imports.created_at AND v1_imports.created_at + INTERVAL '24 hours' " \
+                   "AND lessons.starts_at <= v1_imports.created_at + INTERVAL '24 hours')")
     end
 
     def self.paid_at_once?(lesson) = paid_at_once.exists?(lesson.id)

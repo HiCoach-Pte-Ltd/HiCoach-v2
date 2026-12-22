@@ -12,7 +12,9 @@ class AdminListKeptTest < ActionDispatch::IntegrationTest
 
   test "changing tab keeps the search" do
     get admin_coaches_path(q: "daniel")
-    assert_equal [ admin_coaches_path(q: "daniel"), admin_coaches_path(q: "daniel", view: "hidden"), admin_coaches_path(q: "daniel", view: "verified") ],
+    # Reported is a list of its own, with no search to keep.
+    assert_equal [ admin_coaches_path(q: "daniel"), admin_coaches_path(q: "daniel", view: "hidden"), admin_coaches_path(q: "daniel", view: "verified"),
+                   admin_profile_reports_path ],
                  css_select(".admin-tabs a").map { _1["href"] }
     get admin_students_path(q: "lisa", view: "owes")
     assert_equal [ admin_students_path(q: "lisa"), admin_students_path(q: "lisa", view: "credit"), admin_students_path(q: "lisa", view: "owes") ],

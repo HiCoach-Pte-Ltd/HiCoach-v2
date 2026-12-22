@@ -12,6 +12,7 @@ class User < ApplicationRecord
   has_many :guardian_links, foreign_key: :parent_id, inverse_of: :parent, dependent: :destroy
   has_many :learners, dependent: :nullify
   has_many :calendar_connections, dependent: :destroy
+  has_many :apple_links, dependent: :destroy
   has_many :calendar_busy_blocks, dependent: :destroy
   has_many :notifications, dependent: :delete_all
   has_many :payment_cards, dependent: :destroy

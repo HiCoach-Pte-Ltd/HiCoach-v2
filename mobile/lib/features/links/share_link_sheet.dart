@@ -6,6 +6,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/sharing/sharing.dart';
+import '../../core/widgets/focus_ring.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import 'link_models.dart';
 
@@ -190,30 +191,35 @@ class _ShareTarget extends StatelessWidget {
         label: label,
         excludeSemantics: true,
         onTap: onTap,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: HiCoachShape.space8),
-            child: Column(
-              spacing: HiCoachShape.space4,
-              children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: c.emerald50,
-                    shape: BoxShape.circle,
+        child: HcFocusRing(
+          radius: BorderRadius.circular(HiCoachShape.radiusMd),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(
+                vertical: HiCoachShape.space8,
+              ),
+              child: Column(
+                spacing: HiCoachShape.space4,
+                children: [
+                  Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: c.emerald50,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(icon, color: c.emerald800),
                   ),
-                  child: Icon(icon, color: c.emerald800),
-                ),
-                Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: HiCoachText.caption.copyWith(color: c.ink),
-                ),
-              ],
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: HiCoachText.caption.copyWith(color: c.ink),
+                  ),
+                ],
+              ),
             ),
           ),
         ),

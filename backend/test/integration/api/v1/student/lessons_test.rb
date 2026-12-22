@@ -177,6 +177,38 @@ class StudentLessonsApiTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, "tell the guard", "Daniel's private note"
   end
 
+  test "a lesson shows the coach's note from the previous lesson until it has its own, and never the private note" do
+    today.update!(coach_private_note: "Only for Daniel.")
+    notes = ->(user = :lisa) { ask("lessons/#{dec_19.id}", user)["notes"].map { _1.values_at("label", "text") } }
+    before = [ [ "From Daniel · previous lesson, Sat 12 Dec", "Two-handed backhand today. Bring water." ] ]
+    assert_equal before, notes.call
+    assert_not_includes response.body, "Only for Daniel."
+    # The private note alone was written on the lesson before: there is nothing for the student from it.
+    today.update!(coach_note_for_student: nil)
+    assert_empty notes.call
+
+    today.update!(coach_note_for_student: "Two-handed backhand today. Bring water.")
+    dec_19.update!(coach_note_for_student: "Serve today.")
+    assert_equal [ [ "From Daniel", "Serve today." ] ], notes.call
+    # Emptied by the coach, it stays empty.
+    dec_19.update!(coach_note_for_student: "")
+    assert_empty notes.call
+  end
+
+  test "the previous lesson's note is only for someone who can open that lesson" do
+    before = "From Daniel · previous lesson, Sat 12 Dec"
+    label = ->(headers) { get "/api/v1/student/lessons/#{dec_19.id}", headers: headers; response.parsed_body["notes"].map { _1["label"] } }
+    ParentLinks.accept(ParentLinks.create(users(:lisa), learners(:chloe), now: Time.current), users(:alex), now: Time.current)
+    assert_equal [ before ], label.call(auth(:alex)), "Chloe's other parent opens both lessons"
+
+    # Alex pays for this lesson and is no longer her parent: the lesson before is Lisa's.
+    GuardianLink.where(parent: users(:alex)).delete_all
+    dec_19.update_columns(payer_id: users(:alex).id)
+    assert_empty label.call(auth(:alex))
+    assert_not_includes response.body, "Two-handed backhand"
+    assert_equal [ before ], label.call(auth(:lisa))
+  end
+
   test "the price is what credit doesn't cover, and a place picked on the map opens it" do
     place = Place.create!(google_place_id: "kallang-1", address: "52 Stadium Road, Singapore")
     lesson = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-15 10:00"), ends_at: t("2026-12-15 11:00"),
