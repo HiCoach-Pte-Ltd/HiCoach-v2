@@ -17,6 +17,7 @@ import '../places/open_in_maps.dart';
 import '../rain/rain.dart';
 import 'cancel_class_sheet.dart';
 import 'class_weather_sheet.dart';
+import 'class_words_sheet.dart';
 import 'group_class_controller.dart';
 import 'group_class_models.dart';
 import 'late_cancel.dart';
@@ -310,6 +311,14 @@ class _Body extends StatelessWidget {
                         ? 'Add to calendar'
                         : 'Add just this class to calendar',
                     onTap: onAddToCalendar!,
+                  ),
+                if (details.editChoices.isNotEmpty)
+                  TextButton.icon(
+                    onPressed: () => showClassWordsSheet(context, details),
+                    // In line with the rows above it.
+                    style: TextButton.styleFrom(padding: EdgeInsets.zero),
+                    icon: const Icon(Symbols.edit_rounded, size: 18),
+                    label: const Text('Edit title and description'),
                   ),
               ],
             ),
