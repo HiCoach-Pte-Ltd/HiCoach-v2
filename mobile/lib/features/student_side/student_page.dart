@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -92,17 +93,57 @@ ButtonStyle dangerButtonStyle(HiCoachColors c, {required bool ready}) =>
       ),
     );
 
-/// A refusal, said where the person acted; read out as it appears.
-class StudentRefusal extends StatelessWidget {
+/// A refusal, said where the person acted; read out as it appears, and
+/// scrolled to when it is off the screen: a page says it at the top when the
+/// button pressed was at the bottom.
+class StudentRefusal extends StatefulWidget {
   const StudentRefusal(this.message, {super.key});
 
   final String message;
 
   @override
+  State<StudentRefusal> createState() => _StudentRefusalState();
+}
+
+class _StudentRefusalState extends State<StudentRefusal> {
+  @override
+  void initState() {
+    super.initState();
+    _show();
+  }
+
+  @override
+  void didUpdateWidget(StudentRefusal old) {
+    super.didUpdateWidget(old);
+    if (old.message != widget.message) _show();
+  }
+
+  /// At once with reduced motion.
+  void _show() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!mounted) return;
+    final position = Scrollable.maybeOf(context)?.position;
+    final box = context.findRenderObject();
+    final view = RenderAbstractViewport.maybeOf(box);
+    if (position == null || box == null || view == null) return;
+    final at = position.pixels;
+    final inView =
+        view.getOffsetToReveal(box, 0).offset >= at &&
+        view.getOffsetToReveal(box, 1).offset <= at;
+    if (inView) return;
+    Scrollable.ensureVisible(
+      context,
+      alignment: 0.3,
+      duration: MediaQuery.disableAnimationsOf(context)
+          ? Duration.zero
+          : const Duration(milliseconds: 250),
+    );
+  });
+
+  @override
   Widget build(BuildContext context) => Semantics(
     liveRegion: true,
     child: Text(
-      message,
+      widget.message,
       style: HiCoachText.labelStrong.copyWith(color: context.colors.danger),
     ),
   );

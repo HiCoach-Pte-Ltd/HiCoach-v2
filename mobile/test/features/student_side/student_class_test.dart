@@ -1040,6 +1040,22 @@ void main() {
       expect(find.text('This class is full'), findsOneWidget);
     });
 
+    testPhone('a refusal is on the screen though the button was far down', (
+      t,
+    ) async {
+      final app = _app(
+        reply: answering(joinPath, () => errorReply(409, 'class_full')),
+      );
+      t.view.physicalSize = const Size(390, 700);
+      await _open(t, app);
+      final lines = find.textContaining('Daniel has been told.');
+      await openSheet(t);
+      expect(lines.hitTestable(), findsNothing);
+      await _tap(t, send);
+      final said = find.text('test message for class_full');
+      expect(said.hitTestable(), findsOneWidget);
+    });
+
     testPhone('a refusal of what was ticked or typed stays in the sheet, '
         'which keeps it', (t) async {
       final app = await _open(

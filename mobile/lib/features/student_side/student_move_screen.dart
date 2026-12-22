@@ -45,9 +45,6 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
   bool _sending = false;
   String? _refusal;
 
-  /// The refusal said in the list, scrolled into view when it shows.
-  final _refusalKey = GlobalKey();
-
   ({String id, String? scope, String? untilOn}) get _key =>
       (id: widget.id, scope: _scope, untilOn: _untilOn);
 
@@ -107,22 +104,7 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
           ref.invalidate(moveSheetProvider(_key));
         }
       });
-      _showRefusal();
     }
-  }
-
-  /// Brings the refusal into view, at once with reduced motion.
-  void _showRefusal() {
-    final still = MediaQuery.disableAnimationsOf(context);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final target = _refusalKey.currentContext;
-      if (target == null || !target.mounted) return;
-      Scrollable.ensureVisible(
-        target,
-        alignment: 0.3,
-        duration: still ? Duration.zero : const Duration(milliseconds: 250),
-      );
-    });
   }
 
   @override
@@ -265,8 +247,7 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
           keyboardType: TextInputType.multiline,
           textCapitalization: TextCapitalization.sentences,
         ),
-      if (_refusal case final refusal?)
-        KeyedSubtree(key: _refusalKey, child: StudentRefusal(refusal)),
+      if (_refusal case final refusal?) StudentRefusal(refusal),
     ];
   }
 }

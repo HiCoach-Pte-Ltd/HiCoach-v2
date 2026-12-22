@@ -32,9 +32,6 @@ class _StudentWeatherScreenState extends ConsumerState<StudentWeatherScreen> {
   bool _sending = false;
   String? _refusal;
 
-  /// The refusal under the times, scrolled into view when it shows.
-  final _refusalKey = GlobalKey();
-
   void _leave() => leaveReport(context, widget.id);
 
   /// The picked time, if the screen still offers it after a re-read.
@@ -75,22 +72,7 @@ class _StudentWeatherScreenState extends ConsumerState<StudentWeatherScreen> {
       if (code == 'invalid_time') {
         ref.invalidate(weatherScreenProvider(widget.id));
       }
-      _showRefusal();
     }
-  }
-
-  /// Brings the refusal into view, at once with reduced motion.
-  void _showRefusal() {
-    final still = MediaQuery.disableAnimationsOf(context);
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final target = _refusalKey.currentContext;
-      if (target == null || !target.mounted) return;
-      Scrollable.ensureVisible(
-        target,
-        alignment: 0.3,
-        duration: still ? Duration.zero : const Duration(milliseconds: 250),
-      );
-    });
   }
 
   @override
@@ -130,8 +112,7 @@ class _StudentWeatherScreenState extends ConsumerState<StudentWeatherScreen> {
               ),
           ],
         ),
-      if (_refusal case final refusal?)
-        KeyedSubtree(key: _refusalKey, child: StudentRefusal(refusal)),
+      if (_refusal case final refusal?) StudentRefusal(refusal),
     ];
   }
 }
