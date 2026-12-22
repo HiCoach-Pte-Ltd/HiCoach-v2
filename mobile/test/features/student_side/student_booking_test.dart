@@ -656,9 +656,7 @@ void main() {
       expect(find.text("Couldn't load the price."), findsOneWidget);
       expect(
         t
-            .widget<FilledButton>(
-              find.widgetWithText(FilledButton, 'Book now'),
-            )
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Book now'))
             .onPressed,
         isNull,
       );
@@ -778,9 +776,7 @@ void main() {
 
     bool canAsk(WidgetTester t) =>
         t
-            .widget<FilledButton>(
-              find.widgetWithText(FilledButton, 'Book now'),
-            )
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Book now'))
             .onPressed !=
         null;
 
