@@ -229,6 +229,7 @@ TestApp _app({
   Future<void>? Function(RequestOptions)? wait,
   PhoneCalendar? iphone,
   bool web = false,
+  int placeChargeCents = 2000,
   VideoPlayerController Function(Uri)? video,
 }) => TestApp(
   token: 'tok',
@@ -260,7 +261,7 @@ TestApp _app({
           ('POST', '$_booking/place') => jsonReply(200, {
             'name': 'Kallang Tennis Centre',
             'address': '52 Stadium Rd, Singapore',
-            'charge_cents': 2000,
+            'charge_cents': placeChargeCents,
             'charge_line': 'Daniel adds S\$20 for the trip to this place.',
           }),
           ('POST', _booking) => jsonReply(200, _sent()),
@@ -945,6 +946,34 @@ void main() {
       expect(_lastBody(app)['repeat'], true);
       await _noticeGone(t);
     });
+
+    // The times say "at S$80 a lesson", which leaves the distance charge out.
+    for (final (name, cents) in [('names', 2000), ("doesn't name", 0)]) {
+      testPhone('$name a distance charge of $cents cents', (t) async {
+        await _book(
+          t,
+          _app(details: _details(weekly: true), placeChargeCents: cents),
+        );
+        await _toDetails(t);
+        await _tapText(t, 'Place');
+        await typeIn(t, 'Where?', 'kall');
+        await pause(t);
+        await _tapText(t, 'Kallang Tennis Centre');
+        await _ask(t);
+        expect(find.text('Make this a weekly lesson?'), findsOneWidget);
+        expect(
+          find.descendant(
+            of: find.byType(BottomSheet),
+            matching: find.text(
+              'Daniel adds S\$20 for the trip to this place.',
+            ),
+          ),
+          cents > 0 ? findsOneWidget : findsNothing,
+        );
+        await _tap(t, find.widgetWithText(OutlinedButton, 'Just this lesson'));
+        await _noticeGone(t);
+      });
+    }
 
     testPhone('is not asked when the API has none to ask', (t) async {
       final app = await _book(t, _app(details: _details()));

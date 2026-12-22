@@ -576,6 +576,8 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   final", whatever was picked. It now asks "Give back 30 min: S$40 to Lisa's card? This is final, and both sides are
   told." Merging two sports names both sports too. The coach's lesson page now says when money is going back to the
   student's card, as the student's page does.
+- **S31. "Make this a weekly lesson?" names the distance charge.** It said "at S$80 a lesson" and left out the charge for
+  the place the student had just picked. The charge's own sentence now follows the price.
 
 ## Design findings waiting for your pick
 
