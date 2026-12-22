@@ -919,14 +919,14 @@ void main() {
       testPhone('a parent already removed, who then goes from the card', (
         t,
       ) async {
-        const said = "You can only remove a parent you added.";
+        const said = 'You can only remove a parent you added.';
         var kids = _kids;
         await _onChildren(
           t,
           _app(
             reply: (o) => switch ((o.method, o.path)) {
               ('GET', _childrenPath) => jsonReply(200, _screenWith(kids)),
-              ('DELETE', _) => _refused(422, 'parent_remove', said),
+              ('DELETE', _) => _refused(409, 'parent_remove', said),
               _ => null,
             },
           ),
@@ -970,7 +970,7 @@ void main() {
           t,
           _app(
             reply: (o) => o.method == 'DELETE'
-                ? _refused(422, 'parent_remove', said)
+                ? _refused(409, 'parent_remove', said)
                 : null,
           ),
         );
