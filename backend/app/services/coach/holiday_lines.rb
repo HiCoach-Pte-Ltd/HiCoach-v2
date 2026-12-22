@@ -96,6 +96,17 @@ module Coach
       "#{lessons.size == 1 ? '1 lesson stays' : "#{lessons.size} lessons stay"} cancelled: #{named_days(lessons)}."
     end
 
+    # "2 classes stay cancelled: Weekly rally on Wed 23 Dec and Wed 30 Dec. To run them, make them again."; nil for none.
+    # classes: [[title, starts_at]], earliest first.
+    def self.classes_staying(classes)
+      return if classes.empty?
+
+      named = classes.group_by(&:first).map { |title, group| "#{title} on #{group.map { Copy.day(_1[1]) }.uniq.to_sentence}" }.to_sentence
+      return "1 class stays cancelled: #{named}. To run it, make it again." if classes.one?
+
+      "#{classes.size} classes stay cancelled: #{named}. To run them, make them again."
+    end
+
     # A told student's line on the review: "Back on Thu 24 Dec.", "Cancelled Thu 31 Dec.", or both.
     def self.changed(back:, cancelled:)
       [ ("Back on #{back.map { Copy.day(_1) }.uniq.to_sentence}." if back.any?),
