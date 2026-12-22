@@ -110,6 +110,9 @@ module Student
 
     def classes = @classes ||= GroupClasses::Listed.call(@coach, @user, now: @now)
 
+    # Closes them again.
+    FEWER_CLASSES_LABEL = "Show fewer classes".freeze
+
     # "Show 2 more classes", or nil when they all show.
     def more_classes_label(shown = CLASSES_SHOWN)
       more = classes.size - shown

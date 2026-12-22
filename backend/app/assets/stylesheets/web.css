@@ -437,9 +437,6 @@ p.web-said { margin: 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: a
 
 /* The coach's classes anyone can join, on their booking page, above the free times. */
 .web-classes { margin: var(--space-6) 0; }
-.web-classes .web-more { margin-top: 0; }
-.web-more { margin-top: var(--space-5); }
-.web-more summary { cursor: pointer; padding: var(--space-3) 0; font-weight: 600; color: var(--emerald-700); }
 
 /* =============================================================================
    Shared parts every student page uses (Joshua, 12 Dec 2026: "everything looks messy"): one button
@@ -1016,14 +1013,7 @@ button.web-head-back { background: none; border: 0; }
 .web-head .web-book-video video { background: var(--ink-2); }
 
 .web-book .web-classes { margin: 0; }
-.web-book .web-more { margin: var(--space-2) 0 0; }
-.web-book .web-more > summary {
-  display: flex; align-items: center; justify-content: center; min-height: 48px; padding: 0; list-style: none;
-  border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--paper); font-size: 14px;
-}
-.web-book .web-more > summary::-webkit-details-marker { display: none; }
-.web-book .web-more > summary:hover { border-color: var(--grey); }
-.web-book .web-more[open] > summary { margin-bottom: var(--space-2); }
+.web-classes .web-more-days[open] > summary { margin-bottom: var(--space-2); }
 .web-book-class { gap: 2px; }
 .web-book-heading { margin: 0 0 calc(-1 * var(--space-1)); scroll-margin-top: var(--space-4); }
 .web-book .web-box, .web-book .web-error { margin: 0; }
