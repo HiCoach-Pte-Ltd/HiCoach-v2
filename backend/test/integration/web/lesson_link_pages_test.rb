@@ -209,7 +209,8 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
       fake.decline_with = nil
       at_sample_time { post "#{path}/confirm" }
       assert_equal "confirmed", @link.lesson.reload.status
-      assert_equal %w[failed held], @link.lesson.card_payments.order(:created_at).map(&:status)
+      # The clock stands still here, so the two have no order of their own.
+      assert_equal %w[failed held], @link.lesson.card_payments.map(&:status).sort
     end
   end
 
