@@ -702,6 +702,9 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S63. A distance charge that isn't charged yet.** A coach can save "+S$30 at 5 km" without picking where their trips
   start. HiCoach then has no distance to measure and charges nothing, but the settings row read as if it did. The row now
   ends "Not charged until you pick where your trips start". No price changes.
+- **S64. HiCoach's WhatsApp number, +65 9737 5966 (yours, 23 Dec 2026).** A student who is stopped from booking, or who
+  owes HiCoach for credit they used, now reads the number in the message. "Message HiCoach" under it opens the chat. The
+  number shows only in those two messages, not on the website or in emails, which keep hello@hicoach.app.
 
 ## Design findings waiting for your pick
 

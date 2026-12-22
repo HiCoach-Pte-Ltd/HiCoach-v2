@@ -9,6 +9,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/models/json_fields.dart';
+import '../../core/sharing/sharing.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
 import 'package_models.dart';
 import 'student_lesson_screen.dart' show StudentFact, StudentPageBand;
@@ -106,6 +107,17 @@ class _StudentCoachPackagesScreenState
                   offer: offer,
                   picking: _picking == offer.id,
                   onPick: _picking == null ? () => _pick(offer) : null,
+                ),
+              if (page.help case final help?)
+                FilledButton(
+                  // Not openPage: it would read the number in the address as
+                  // a coach's page.
+                  onPressed: () => openFix(
+                    GoRouter.of(context),
+                    ref.read(sharingProvider),
+                    help.url,
+                  ),
+                  child: Text(help.label, textAlign: TextAlign.center),
                 ),
               if (page.bookButton case final label?)
                 FilledButton(

@@ -174,6 +174,7 @@ class _StudentCardScreenState extends ConsumerState<StudentCardScreen> {
               paying: _busy == _At.pay,
               onPay: _busy == null ? _pay : null,
               onApprove: _busy == null ? _approve : null,
+              onHelp: (url) => _openWeb(ref, url),
               refusal: refusalAt(_At.pay),
             ),
           if (screen.card case final card?)
@@ -218,13 +219,14 @@ class _StudentCardScreenState extends ConsumerState<StudentCardScreen> {
 
 /// "S$80 to pay": amber, as anything that needs the person's answer. Each
 /// line with "Approve it with your bank" where the bank wanted to, the hint,
-/// and "Pay S$80 now".
+/// "Pay S$80 now", and "Message HiCoach" for what only HiCoach can take.
 class _OwedBox extends StatelessWidget {
   const _OwedBox({
     required this.owed,
     required this.paying,
     required this.onPay,
     required this.onApprove,
+    required this.onHelp,
     required this.refusal,
   });
 
@@ -234,6 +236,7 @@ class _OwedBox extends StatelessWidget {
   /// Null while a request is on its way.
   final VoidCallback? onPay;
   final void Function(ApproveLink)? onApprove;
+  final void Function(String url) onHelp;
   final Widget? refusal;
 
   @override
@@ -280,6 +283,12 @@ class _OwedBox extends StatelessWidget {
               FilledButton(
                 onPressed: onPay,
                 child: _ButtonWords(label, spinning: paying),
+              ),
+            if (owed.help case final help?)
+              OutlinedButton(
+                onPressed: () => onHelp(help.url),
+                style: OutlinedButton.styleFrom(backgroundColor: c.paper),
+                child: Text(help.label, textAlign: TextAlign.center),
               ),
             ?refusal,
           ],

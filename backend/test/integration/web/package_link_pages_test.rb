@@ -583,7 +583,8 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
     at_sample_time do
       sign_in
       get path
-      assert_includes response.body, "Your account can&#39;t book right now. Message HiCoach on WhatsApp."
+      assert_includes response.body, "Your account can&#39;t book right now. Message HiCoach on WhatsApp at +65 9737 5966."
+      assert_select %(a.web-button[href="https://wa.me/6597375966"]), text: "Message HiCoach"
       assert_not_includes response.body, "Get this package"
 
       post "#{path}/buy"

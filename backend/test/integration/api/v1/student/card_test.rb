@@ -255,7 +255,7 @@ class StudentCardApiTest < ActionDispatch::IntegrationTest
                      "lines" => [ { "line" => "S$80 for your lesson on Thu 10 Dec, 10:00 am isn't paid: your card was declined.", "approve" => nil } ],
                      "hint" => "You can't book another lesson until this is paid. Pay now with your card, or use a different card: " \
                                "it is taken from the card you add.",
-                     "pay_button" => "Pay S$80 now" }, body["owed"])
+                     "pay_button" => "Pay S$80 now", "help" => nil }, body["owed"])
       assert_equal SAFE, body["facts_line"], "with something owed, it no longer says nothing is taken"
 
       post "#{CARD}/pay", headers: headers

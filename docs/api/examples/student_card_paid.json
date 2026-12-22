@@ -34,7 +34,8 @@
         }
       ],
       "hint": "You can't book another lesson until this is paid. Pay now with your card, or use a different card: it is taken from the card you add.",
-      "pay_button": "Pay S$80 now"
+      "pay_button": "Pay S$80 now",
+      "help": null
     },
     "add_button": "Use a different card",
     "opening_label": "Opening the card form",

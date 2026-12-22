@@ -1,5 +1,6 @@
 import '../../core/models/json_fields.dart';
 import 'booking_models.dart' show PromoRow;
+import 'card_models.dart' show helpLink;
 import 'student_models.dart' show LessonFact;
 
 /// "Your packages" (`GET /api/v1/student/packages`): the login's credit and
@@ -126,7 +127,8 @@ class CoachPackages {
       coachName = jsonString(jsonMap(j, 'coach'), 'name'),
       coachPhotoUrl = jsonOptString(jsonMap(j, 'coach'), 'photo_url'),
       offers = jsonList(j, 'packages', PackageOffer.fromJson),
-      bookButton = jsonOptString(j, 'book_button');
+      bookButton = jsonOptString(j, 'book_button'),
+      help = helpLink(j);
 
   /// "Buy a package".
   final String title;
@@ -143,6 +145,10 @@ class CoachPackages {
 
   /// "Book a lesson with Daniel", only with nothing on offer.
   final String? bookButton;
+
+  /// "Message HiCoach", its WhatsApp chat: only for a login HiCoach stopped
+  /// from booking.
+  final ({String label, String url})? help;
 }
 
 /// One package on offer, with its button.

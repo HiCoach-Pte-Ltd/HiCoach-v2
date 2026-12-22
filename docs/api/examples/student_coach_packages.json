@@ -37,5 +37,6 @@
       "api_path": "/api/v1/student/coaches/daniel-reyes/packages/00000000-0000-4000-8000-000000000501/pick"
     }
   ],
-  "book_button": null
+  "book_button": null,
+  "help": null
 }

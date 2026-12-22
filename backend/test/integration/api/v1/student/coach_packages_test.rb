@@ -109,6 +109,7 @@ class StudentCoachPackagesTest < ActionDispatch::IntegrationTest
     stop(lisa)
     get LIST, headers: @headers
     assert_equal [ "stopped", Copy.refusal("account_stopped"), [], nil ], body.values_at("state", "line", "packages", "book_button")
+    assert_equal({ "label" => "Message HiCoach", "url" => "https://wa.me/6597375966" }, body["help"])
     BookingStop.where(user: lisa).update_all(lifted_at: Time.current)
 
     Package.update_all(status: "paused")

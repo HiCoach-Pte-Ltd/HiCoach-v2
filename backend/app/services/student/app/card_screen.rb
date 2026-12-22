@@ -64,7 +64,8 @@ module Student
         return if page.owed.empty?
 
         { title: page.owed_title, lines: page.owed.map { { line: page.line(_1), approve: (self.class.approve(_1.subject) if page.approve?(_1)) } },
-          hint: page.owed_hint, pay_button: page.pay_button }
+          hint: page.owed_hint, pay_button: page.pay_button,
+          help: ({ label: WhatsappNumber::MESSAGE_HICOACH, url: WhatsappNumber.hicoach_url } if page.message_hicoach?) }
       end
     end
   end

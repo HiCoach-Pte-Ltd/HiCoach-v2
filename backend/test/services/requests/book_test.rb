@@ -245,7 +245,7 @@ module Requests
     test "a login HiCoach stopped from booking can't book; once lifted it can" do
       stop = BookingStop.create!(user: users(:marcus), stopped_by: users(:lisa), reason: "Card disputes", stopped_at: now - 1.day)
       error = refusal(t("2026-12-13 09:00"))
-      assert_equal [ "account_stopped", "Your account can't book right now. Message HiCoach on WhatsApp." ], [ error.code, error.message ]
+      assert_equal [ "account_stopped", "Your account can't book right now. Message HiCoach on WhatsApp at +65 9737 5966." ], [ error.code, error.message ]
 
       stop.update!(lifted_at: now, lifted_by: users(:lisa))
       assert_equal 1, book(t("2026-12-13 09:00")).lessons.size

@@ -98,12 +98,15 @@ module Student
 
     # "S$80 for your lesson on Thu 10 Dec, 10:00 am isn't paid: your card was declined." For a package whose
     # payment the bank took back: "S$366.04 for the credit you used with Daniel isn't paid: your bank took back
-    # the payment for the package. Message HiCoach on WhatsApp to pay it."
+    # the payment for the package. Message HiCoach on WhatsApp at +65 9737 5966 to pay it."
     def line(charge)
       return package_line(charge) if charge.for_package?
 
       "#{Copy.money(charge.amount_cents)} for your #{charge.noun} on #{Copy.day_time(charge.occasion.starts_at)} isn't paid: #{charge.why}."
     end
+
+    # Whether "Message HiCoach" shows: a package's debt is paid by writing to HiCoach (package_line).
+    def message_hicoach? = owed.any?(&:for_package?)
 
     # Whether the bank wants to approve this one's payment with the person (APPROVE).
     def approve?(charge) = charge.reason == "needs_approval"
@@ -116,7 +119,8 @@ module Student
 
     def package_line(charge)
       coach = Copy.first_name(charge.coach_profile.user.name)
-      "#{Copy.money(charge.amount_cents)} for the credit you used with #{coach} isn't paid: #{charge.why}. Message HiCoach on WhatsApp to pay it."
+      "#{Copy.money(charge.amount_cents)} for the credit you used with #{coach} isn't paid: #{charge.why}. " \
+        "Message HiCoach on WhatsApp at #{WhatsappNumber.hicoach} to pay it."
     end
   end
 end

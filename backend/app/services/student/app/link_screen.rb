@@ -78,9 +78,11 @@ module Student
           detail_max_length: Places::Choice::DETAIL_MAX, place_path: "/api/v1/student/lesson_links/#{@link.display_code}/place" }
       end
 
-      # What stops this login accepting for now, with the hicoach.app page that fixes it; nil when nothing does.
+      # What stops this login accepting for now, with the page that fixes it (hicoach.app's, or HiCoach's
+      # WhatsApp chat); nil when nothing does.
       def blocked
-        if @page.stopped? then { line: Copy.refusal("account_stopped"), button: nil, web_url: nil }
+        if @page.stopped?
+          { line: Copy.refusal("account_stopped"), button: WhatsappNumber::MESSAGE_HICOACH, web_url: WhatsappNumber.hicoach_url }
         elsif @page.owes? then { line: OWES_LINE, button: "Pay for it", web_url: card_url }
         elsif @page.card_missing? then { line: CARD_LINE, button: @page.add_card_button, web_url: card_url }
         end

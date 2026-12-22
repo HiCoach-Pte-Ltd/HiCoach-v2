@@ -181,18 +181,20 @@ class PackageDisputePagesTest < ActionDispatch::IntegrationTest
     give_card(sarah)
     sarah.update!(password: "correct-horse")
     line = "S$366.04 for the credit you used with Daniel isn't paid: your bank took back the payment for the package. " \
-           "Message HiCoach on WhatsApp to pay it."
+           "Message HiCoach on WhatsApp at +65 9737 5966 to pay it."
 
     get "/api/v1/student/card", headers: auth(:sarah_koh)
     assert_response :ok
     assert_equal({ "title" => "S$366.04 to pay", "lines" => [ { "line" => line, "approve" => nil } ],
-                   "hint" => "You can't book another lesson until this is paid.", "pay_button" => nil }, response.parsed_body["owed"])
+                   "hint" => "You can't book another lesson until this is paid.", "pay_button" => nil,
+                   "help" => { "label" => "Message HiCoach", "url" => "https://wa.me/6597375966" } }, response.parsed_body["owed"])
 
     post "/auth/password", params: { email: sarah.email, password: "correct-horse", return_to: "/account/card" }
     get "/account/card"
     assert_response :ok
     assert_select "section.web-ask h2", text: "S$366.04 to pay"
     assert_select "section.web-ask p", text: /#{Regexp.escape(line)}/
+    assert_select %(section.web-ask a.web-button[href="https://wa.me/6597375966"]), text: "Message HiCoach"
     assert_select "form[action='/account/card/pay']", count: 0
   end
 end
