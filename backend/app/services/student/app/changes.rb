@@ -43,8 +43,10 @@ module Student
           shown_cost: (page.shown_cost unless asking) }
       end
 
-      def self.day(day) = { label: day.label, slots: day.slots.map { { label: _1.label, value: _1.value, note: _1.note } } }
-      private_class_method :day
+      # Also a skipped week's (SkippedWeekScreen). busy_label: "Busy for you", or nil.
+      def self.day(label, slots)
+        { label: label, slots: slots.map { { label: _1.label, value: _1.value, note: _1.note, busy_label: (BusyTimes::WORDS if _1.busy) } } }
+      end
 
       # The move sheet: what to move (a lesson of a weekly lesson), then until when (scope until), then the
       # coach's free times. Raises Requests::Refused when a change to the weekly lesson can't be asked for now.
@@ -58,7 +60,8 @@ module Student
           until_choices: page.ask_until? ? page.until_choices.map { |value, label| { value: value, label: label } } : [],
           continue_label: (page.continue_label if page.ask_until?),
           intro_lines: picking && days.any? ? page.intro_lines : [], one_time: page.one_time?,
-          suggested: (day(page.suggested) if picking && page.suggested), days: days.map { day(_1) }, fold: MovePage.fold(days),
+          busy_line: (page.busy_line if picking), suggested: (day(page.suggested.label, page.suggested.slots) if picking && page.suggested),
+          days: days.map { day(_1.label, _1.slots) }, fold: MovePage.fold(days),
           none_line: (page.none_line if picking && days.empty?), message_label: (page.message_label if picking && days.empty?),
           note_label: (page.note_label if picking && days.any?), note_max: page.note_max, button: (page.button if picking && days.any?) }
       end

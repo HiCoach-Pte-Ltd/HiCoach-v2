@@ -126,6 +126,42 @@ class WebCalendarPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "moving a lesson and picking another time for a skipped week mark them too, in the app and here; not for a calendar HiCoach can't read" do
+    connection = calendar_connections(:lisa)
+    connection.update!(access_token: "acc", refresh_token: "ref", token_expires_at: t("2027-12-31 00:00"))
+    CalendarBusyBlock.create!(calendar_connection: connection, starts_at: t("2026-12-16 07:45"), ends_at: t("2026-12-16 08:00"))
+    line = "Busy for you: your Google Calendar has something then. You can still book it."
+    # Wed 16 Dec, 7:00 am and 7:30 am: an hour from either runs into it. 8:00 am starts as it ends.
+    marked = [ [ "7:00 am", "Busy for you" ], [ "7:30 am", "Busy for you" ], [ "8:00 am", nil ] ]
+    at_sample_time do
+      sign_in_as(lisa)
+      dec_19 = lessons(:chloe_dec_19)
+      week = SkippedWeeks.for_user(lisa, now: Time.current).first
+      pages = { "/home/lessons/#{dec_19.id}/move?scope=this_lesson" => "/api/v1/student/lessons/#{dec_19.id}/move?scope=this_lesson",
+                "/home/weeks/#{week.id}" => "/api/v1/student/skipped_weeks/#{week.id}" }
+      pages.each do |web, api|
+        get web
+        assert_select ".web-hint", text: line, count: 1
+        assert_equal %w[2026-12-16T07:00:00+08:00 2026-12-16T07:30:00+08:00],
+                     css_select(".web-time-busy input[name='times[]']").map { _1["value"] }.uniq, web
+        get api, headers: auth(:lisa)
+        sheet = response.parsed_body
+        assert_equal line, sheet["busy_line"]
+        assert_equal marked, sheet["days"].find { _1["label"] == "Wed 16 Dec" }["slots"].first(3).map { _1.values_at("label", "busy_label") }, api
+      end
+
+      # Google stopped HiCoach's access: the times show without it, as on the booking page.
+      connection.update!(access_token: nil, refresh_token: nil)
+      pages.each do |web, api|
+        get web
+        assert_select ".web-time-busy", count: 0
+        assert_not_includes response.body, "Busy for you"
+        get api, headers: auth(:lisa)
+        assert_nil response.parsed_body["busy_line"]
+      end
+    end
+  end
+
   test "after a first booking, connecting is offered; not after a later one" do
     with_google_calendar do
       at_sample_time do

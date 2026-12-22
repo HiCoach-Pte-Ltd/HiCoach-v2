@@ -13,7 +13,7 @@ module Web
     def show
       return redirect_to(lesson_path) unless ::Reschedules::Ask.open?(@lesson, now: Time.current)
 
-      @move = ::Student::MovePage.new(@lesson, scope: params[:scope], until_on: until_on_param, now: Time.current)
+      @move = ::Student::MovePage.new(@lesson, current_user, scope: params[:scope], until_on: until_on_param, now: Time.current)
       @move.days unless @move.ask_scope? || @move.ask_until?
     rescue Requests::Refused => e
       # A change to the weekly lesson that can't be asked for now (one is already waiting).

@@ -191,7 +191,7 @@ module Push
       def link_taken
         return unless @lesson
 
-        [ "Lesson link closed", "Your lesson link for #{@data.fetch('learner_name')} on #{Copy.day_time(at('starts_at'))} has closed: " \
+        [ "Lesson link closed", "Your lesson link for #{Copy.first_name(@data.fetch('learner_name'))} on #{Copy.day_time(at('starts_at'))} has closed: " \
                                 "someone else booked that time.", "/lessons/#{@lesson.id}" ]
       end
 

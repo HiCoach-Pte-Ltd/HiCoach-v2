@@ -156,6 +156,21 @@ void main() {
     expect(path(app), Routes.chat('chat-lisa'));
   });
 
+  testPhone(
+    'a student who has left keeps only Message, and the card says why',
+    (t) async {
+      final json = overviewJson();
+      ((json['students'] as List)[1] as Map)['shut_line'] =
+          'Lisa is no longer on HiCoach.';
+      await openStudents(t, json: json);
+      expect(find.text('Lisa is no longer on HiCoach.'), findsOneWidget);
+      expect(button('Message Lisa'), findsOneWidget);
+      expect(button('New lesson for Chloe'), findsNothing);
+      expect(button('Send Lisa a package'), findsNothing);
+      expect(button('New lesson for James Wong'), findsOneWidget);
+    },
+  );
+
   testPhone('New lesson and Package open with the student chosen', (t) async {
     final app = await openStudents(t);
     const learner = '5b0c9d0e-6f1a-4b2c-8d3e-4f5a6b7c8d02';

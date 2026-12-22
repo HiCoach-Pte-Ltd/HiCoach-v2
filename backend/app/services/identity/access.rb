@@ -101,6 +101,9 @@ module Identity
     # The same for one of the coach's students: the learner and the person who pays.
     def self.check_student!(pair) = check_people!(pair.payer, pair.learner.user)
 
+    # Whether check_student! would refuse them.
+    def self.student_shut?(pair) = [ pair.payer, pair.learner.user ].compact.any? { refused?(_1) }
+
     # For a student about to do something new with a coach: Requests::Refused while the coach's
     # account is shut.
     def self.check_coach!(coach_profile)
