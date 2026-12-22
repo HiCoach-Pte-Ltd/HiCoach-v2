@@ -198,6 +198,10 @@ class StudentCardState extends ConsumerState<StudentCard> {
                 style: HiCoachText.label.copyWith(color: c.grey),
               ),
             for (final credit in s.credit) _Credit(credit: credit),
+            if (s.shutLine case final line?) ...[
+              const SizedBox(height: HiCoachShape.space12),
+              Text(line, style: HiCoachText.label.copyWith(color: c.grey)),
+            ],
             const SizedBox(height: HiCoachShape.space16),
             // One height for all three, the tallest one's when large text
             // wraps a word. With very large text they go one under another,
@@ -216,18 +220,20 @@ class StudentCardState extends ConsumerState<StudentCard> {
                     semanticsLabel: 'Message ${s.payerFirstName}',
                     onTap: _message,
                   ),
-                  _Action(
-                    icon: Symbols.add_rounded,
-                    label: 'New lesson',
-                    semanticsLabel: 'New lesson for ${s.name}',
-                    onTap: _newLesson,
-                  ),
-                  _Action(
-                    icon: Symbols.confirmation_number_rounded,
-                    label: 'Package',
-                    semanticsLabel: 'Send ${s.payerFirstName} a package',
-                    onTap: _package,
-                  ),
+                  if (s.shutLine == null) ...[
+                    _Action(
+                      icon: Symbols.add_rounded,
+                      label: 'New lesson',
+                      semanticsLabel: 'New lesson for ${s.name}',
+                      onTap: _newLesson,
+                    ),
+                    _Action(
+                      icon: Symbols.confirmation_number_rounded,
+                      label: 'Package',
+                      semanticsLabel: 'Send ${s.payerFirstName} a package',
+                      onTap: _package,
+                    ),
+                  ],
                 ],
               ),
             ),

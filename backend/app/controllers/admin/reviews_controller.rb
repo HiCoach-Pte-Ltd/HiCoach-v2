@@ -1,6 +1,6 @@
 module Admin
-  # Reviews in the admin panel (spec, "Find a coach, 14 Dec 2026"; slice 11, piece 5b): the reviews coaches
-  # reported, oldest first, and those dealt with; hiding a review with a reason, showing it again, and
+  # Reviews in the admin panel (spec, "Find a coach, 14 Dec 2026"; slice 11, piece 5b): the reported
+  # reviews, oldest first, and those dealt with; hiding a review with a reason, showing it again, and
   # leaving a report. Every change goes through Reviews::Hide, Reviews::Show and Reviews::Leave, which do
   # nothing more when the same form comes twice. Any staff member can, as with chat reports. Nobody is
   # told: only staff see that a review is hidden. A coach's reviews are on the coach's page (CoachesController).
@@ -17,7 +17,7 @@ module Admin
     def index
       @view = VIEWS.include?(params[:view]) ? params[:view] : "reported"
       @reported_count = ReviewReport.open.count
-      reports = ReviewReport.includes(:reporter, :handled_by, review: [ { author: :coach_profile }, { coach_profile: :user } ])
+      reports = ReviewReport.includes(:handled_by, reporter: :coach_profile, review: [ { author: :coach_profile }, { coach_profile: :user } ])
       reports = @view == "reported" ? reports.open.order(:created_at, :id) : reports.where.not(handled_at: nil).order(handled_at: :desc, id: :desc)
       @reports = reports.limit(LIST_SIZE)
     end

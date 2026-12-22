@@ -145,6 +145,7 @@ module Copy
     "message_empty" => "Type a message.",
     "message_too_long" => "Keep a message to 2,000 characters.",
     "chat_not_found" => "That chat isn't one of yours.",
+    "review_not_found" => "That review isn't there any more.",
     "coach_not_found" => "That coach's page isn't open.",
     "link_not_found" => "That link isn't right. Check it was copied in full, or ask your coach to send it again.",
     "child_not_found" => "That child isn't on your list.",

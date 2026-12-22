@@ -166,6 +166,9 @@ module Student
     def more_reviews? = rating.count > Reviews::Shown::NEWEST
     def reviews_path = "#{path}/reviews"
 
+    # What this visitor can report here: a review, or the coach's profile.
+    def reports = @reports ||= Reports.new(@coach, @user)
+
     # The coach's tags in CoachProfile::TAGS order ("Balls Provided", "Kid-Friendly"); [] without any.
     def tag_labels = CoachProfile::TAGS.filter_map { |key, label| label if @coach.tags.include?(key) }
 

@@ -154,6 +154,31 @@ class Coach::StudentsOverviewTest < ActiveSupport::TestCase
     assert_equal row(ethan), Coach::StudentsOverview.new(coach, now: now).row_for(ethan.id)
   end
 
+  # Requirements, "A student or parent who leaves", point 11: the coach isn't offered what would be refused.
+  test "someone whose account is closed or switched off says so, and isn't in New lesson's list" do
+    student(learners(:priya), users(:priya))
+    student(ethan, users(:lisa))
+    assert_nil row(learners(:priya))[:shut_line]
+    listed = -> { Coach::StudentSearch.new(coach, query: "", now: now).call[:students].map { _1[:learner_name] } }
+    assert_equal %w[Ethan Priya], listed.call.map { _1.split.first }.sort
+
+    users(:priya).update_columns(closed_at: now)
+    assert_equal "Priya is no longer on HiCoach.", row(learners(:priya))[:shut_line]
+    assert_equal [ "Ethan" ], listed.call
+
+    users(:lisa).update_columns(switched_off_at: now)
+    assert_equal "Lisa's account is switched off.", row(ethan)[:shut_line]
+    assert_empty listed.call
+  end
+
+  test "a child whose other parent is still here is that parent's to write to and book for" do
+    student(ethan, users(:lisa))
+    student(ethan, users(:marcus), joined_on: Date.new(2026, 8, 1))
+    lesson(ethan, "2026-12-08 10:00")
+    users(:lisa).update_columns(closed_at: now)
+    assert_equal [ users(:marcus).id, "Marcus", nil ], row(ethan).values_at(:payer_id, :payer_first_name, :shut_line)
+  end
+
   test "row_for is nil for someone who is not the coach's student" do
     CoachStudent.create!(coach_profile: coach_profiles(:mei), payer: users(:nina), learner: learners(:nina), joined_on: Date.new(2026, 9, 1))
     assert_nil Coach::StudentsOverview.new(coach, now: now).row_for(learners(:nina).id)

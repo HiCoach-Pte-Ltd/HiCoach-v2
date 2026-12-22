@@ -93,6 +93,12 @@ The sandbox has two accounts. Apple Pay was set up on **Joshua Tan**, but the te
 its button doesn't show (22 Dec 2026). Add the address there too, then try it: `docs/deploy/staging.md`, step 13, items
 5 and 6. Claude can't sign in to Airwallex, and has no iPhone.
 
+### D3. Switch on Google Pay in the sandbox (5 minutes, on a computer)
+
+Unblocks: trying the Google Pay button on the test site. Steps: `docs/deploy/staging.md`, step 14, item 1. Then tell
+Claude, who switches the button on, and you try it (item 4). PayNow is on the same Airwallex page (C above), so do both
+at once.
+
 ### E. Google Calendar (20 minutes, then Google's review)
 
 1. `docs/deploy/staging.md`, step 11: items 2 to 4 in the Google Cloud console, its Cloud Shell paste, then
@@ -420,7 +426,7 @@ their answers for these forms. Copy theirs as well.
 | --- | --- |
 | Chat between people | Yes: a student or parent with a coach, one to one, text only. HiCoach staff can read it |
 | Things people write that others see | Yes: coaches' profiles, photos and videos, and reviews of coaches |
-| Reporting and blocking | A chat can be reported and the other person blocked, by a coach or a student. A coach can report a review. A student can't report a review or a coach's profile in the app |
+| Reporting and blocking | A chat can be reported and the other person blocked, by a coach or a student. A coach, a student or a parent can report a review. A student or a parent can report a coach's profile |
 | A filter that stops bad words | None |
 | Sharing where you are | No live location. A lesson's place is shown to the coach and the student |
 | Ads | None from other companies. HiCoach's own banner can show at the top of Find a coach |
