@@ -202,7 +202,7 @@ class EmailsUrgentAfterPushTest < ActiveSupport::TestCase
     end
   end
 
-  test "a fault before the claim is tried again, and the next try sends the email" do
+  test "a fault before the email is queued is tried again, and the next try sends the email" do
     give_phone(marcus)
     with_push do
       notice = unpaid
@@ -216,16 +216,49 @@ class EmailsUrgentAfterPushTest < ActiveSupport::TestCase
     end
   end
 
-  test "a fault after the claim is tried again, and the next try sends nothing more" do
+  test "an email that couldn't be queued isn't marked sent, so the next try sends it, once" do
     give_phone(marcus)
     with_push do
       notice = unpaid
       ReminderMailer.stub(:urgent, ->(*) { raise ActiveJob::EnqueueError }) do
         assert_enqueued_with(job: UrgentEmailJob, args: [ notice.id ]) { UrgentEmailJob.perform_now(notice.id) }
       end
-      assert notice.reload.emailed_at
+      assert_nil notice.reload.emailed_at
 
-      assert_no_enqueued_emails { perform_enqueued_jobs(only: UrgentEmailJob) }
+      assert_enqueued_emails(1) { perform_enqueued_jobs(only: UrgentEmailJob) }
+      assert notice.reload.emailed_at
+      assert_no_enqueued_emails { UrgentEmailJob.perform_now(notice.id) }
+    end
+  end
+
+  def missed_run = Emails::Missed.new(now: Time.current).call
+
+  test "an email the queue refused at once is sent by the next runs, 15 minutes on and only once" do
+    notice = ReminderMailer.stub(:urgent, ->(*) { raise ActiveJob::EnqueueError }) { unpaid }
+    assert_nil notice.reload.emailed_at
+
+    travel Emails::Missed::AFTER - 1.minute
+    assert_no_enqueued_emails { missed_run }
+    travel 1.minute
+    assert_enqueued_emails(1) { missed_run }
+    assert_equal Time.current, notice.reload.emailed_at
+    assert_no_enqueued_emails { missed_run }
+  end
+
+  test "the runs leave old news, a notice whose push reached the phone, and one of a kind that isn't emailed" do
+    old = ReminderMailer.stub(:urgent, ->(*) { raise ActiveJob::EnqueueError }) { unpaid }
+    travel Emails::Missed::UNTIL + 1.minute
+    assert_no_enqueued_emails { missed_run }
+    assert_nil old.reload.emailed_at
+
+    give_phone(marcus)
+    with_push do
+      reached = unpaid
+      Notify.record(user: marcus, kind: "booking_accepted", lesson: lessons(:marcus_today))
+      perform_enqueued_jobs(only: PushJob)
+      travel Emails::Missed::AFTER
+      assert_no_enqueued_emails { missed_run }
+      assert_equal Time.current, reached.reload.email_skipped_at
     end
   end
 

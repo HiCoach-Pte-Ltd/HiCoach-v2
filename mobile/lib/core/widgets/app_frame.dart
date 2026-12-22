@@ -215,6 +215,10 @@ class _WideShell extends ConsumerWidget {
     final c = context.colors;
     final media = MediaQuery.of(context);
     final current = menuIndexFor(uri);
+    // New lesson and Invite have buttons of their own in the menu, so no item
+    // is lit while one is open (Joshua, 21 Dec 2026).
+    final ownButton =
+        uri.path == Routes.lessonLink || uri.path == Routes.invite;
     // The tabs, and the one calendar that has two columns of its own.
     final fills =
         _tabPaths.contains(uri.path) || uri.path == Routes.studentsAway;
@@ -228,7 +232,7 @@ class _WideShell extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           HcSideMenu(
-            currentIndex: current,
+            currentIndex: ownButton ? null : current,
             requestsWaiting: ref.watch(requestsWaitingProvider),
             unreadMessages: ref.watch(unreadMessagesProvider),
             onSelected: (i) => onGo(Routes.forTab(i)),

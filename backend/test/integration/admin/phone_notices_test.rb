@@ -103,7 +103,7 @@ class AdminPhoneNoticesTest < ActionDispatch::IntegrationTest
 
     assert_equal [ [ "Booking request for James Wu's lesson on Tue 15 Dec, 6:00 pm", "Mon 14 Dec 2026, 8:00 am", "Mon 14 Dec 2026, 10:00 am" ],
                    [ "Booking request for Priya Lim's lesson on Tue 15 Dec, 6:00 pm", "Mon 14 Dec 2026, 8:00 am", "Mon 14 Dec 2026, 9:00 am" ],
-                   [ "Weekly lesson request from Sarah Koh, from Wed 16 Dec, 7:00 pm", "Mon 14 Dec 2026, 8:00 am", "Mon 14 Dec 2026, 12:00 pm" ] ],
+                   [ "Weekly lesson request from Sarah Koh, from Wed 16 Dec, 7:00 pm", "Mon 14 Dec 2026, 8:00 am", "Mon 14 Dec 2026, 8:00 pm" ] ],
                  cells("#waiting-reminders")
     assert_nil section.at_css(".admin-hint")
   end

@@ -77,12 +77,14 @@ module Coach
       assert_equal "Marcus's lessons carry on Wed 30 Dec.", p[:students].find { _1[:name] == "Marcus Tan" }[:line]
     end
 
-    test "a holiday longer than one month says its length, in case the dates were a slip; there is no maximum" do
+    test "a holiday longer than one month says its length, in case the dates were a slip, and one of over 1 year is refused" do
       assert_nil preview("2027-03-01", "2027-03-31")[:warning], "exactly one month"
       assert_equal "This holiday is more than 1 month long (32 days). Is that right?", preview("2027-03-01", "2027-04-01")[:warning]
       assert_equal "This holiday is 3 months long. Is that right?", preview("2027-03-01", "2027-05-31")[:warning]
       assert_equal "This holiday is more than 2 months long (75 days). Is that right?", preview("2027-03-01", "2027-05-14")[:warning]
-      assert_equal "This holiday is more than 12 months long (381 days). Is that right?", preview("2027-03-01", "2028-03-15")[:warning]
+      assert_equal "This holiday is more than 12 months long (367 days). Is that right?", preview("2027-03-01", "2028-03-01")[:warning]
+    refused = assert_raises(::Requests::Refused) { preview("2027-03-01", "2028-03-02") }
+    assert_equal [ "invalid_date", "A holiday can last up to 1 year. Pick an earlier last day." ], [ refused.code, refused.message ]
     end
 
     test "a lesson that overlaps the dates from the night before is listed; one that ends as they start is not" do

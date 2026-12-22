@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/widgets/app_frame.dart';
+import 'package:hi_coach/core/widgets/side_menu.dart';
 import 'package:material_ui/material_ui.dart'
     show FilledButton, FloatingActionButton, OutlinedButton, Size, ValueKey;
 
@@ -89,6 +90,27 @@ void main() {
     await t.pumpAndSettle();
     expect(t.getSize(find.byKey(const ValueKey('wide-main'))).width, 560);
     expect(find.byKey(const ValueKey('side-menu-0')), findsOneWidget);
+  });
+
+  testWidgets('no menu item is lit while New lesson or Invite is open', (
+    t,
+  ) async {
+    await window(t, 1280);
+    await appWith(home()).pump(t);
+    int? lit() => t.widget<HcSideMenu>(find.byType(HcSideMenu)).currentIndex;
+    expect(lit(), 0);
+
+    await t.tap(find.text('New lesson'));
+    await t.pumpAndSettle();
+    expect(lit(), isNull);
+
+    await t.tap(find.text('Invite students'));
+    await t.pumpAndSettle();
+    expect(lit(), isNull);
+
+    await t.tap(find.byKey(const ValueKey('side-menu-1')));
+    await t.pumpAndSettle();
+    expect(lit(), 1);
   });
 
   testWidgets('sign-in has no menu, even on a computer', (t) async {

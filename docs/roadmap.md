@@ -298,8 +298,8 @@ Smaller, found while building:
   "Couldn't load this class." instead, so nobody reads it today. Found 12 Dec.
   Fixed 16 Dec: the API now answers "That class isn't in your schedule." for a missing group class.
 - A holiday's dates have no limit, so one ending in a far year (9999) makes setting, previewing or changing it
-  walk every week and day and can stall the server, on hicoach.app and in the app's API. Needs Joshua's ruling
-  (a cap such as the last day within 1 year), since the spec says a holiday has no maximum. Found 12 Dec.
+  walk every week and day and can stall the server, on hicoach.app and in the app's API. Found 12 Dec.
+  Fixed 22 Dec: a holiday's last day is no more than 1 year after its first (small choice 4 of 21 Dec).
 - Fixed 16 Dec: a lesson Tom books for Chloe is held on his own card, so he already got the payer's line; the gap was another time for a
   skipped week, held on Lisa's card. Tom now reads "Lisa's bank wants Lisa to approve the payment for this lesson. Ask Lisa to approve it now, so the
   lesson can go ahead when Daniel accepts.", and the app shows it with no approval page to open.

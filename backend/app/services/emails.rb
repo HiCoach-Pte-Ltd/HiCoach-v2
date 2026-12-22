@@ -8,6 +8,8 @@
 # (config/environments/production.rb; docs/deploy/staging.md, "Email"). Until then nothing is sent.
 module Emails
   FROM = "HiCoach <no-reply@hicoach.app>".freeze
+  # Where a person writes for help, at the foot of every email (Joshua, 21 Dec 2026): no-reply isn't read.
+  HELP = "hello@hicoach.app".freeze
   STOP_PURPOSE = :reminder_emails
 
   def self.on? = Rails.env.test? || ENV["SMTP_ADDRESS"].present?

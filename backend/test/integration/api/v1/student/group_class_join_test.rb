@@ -337,18 +337,21 @@ class StudentGroupClassJoinTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "the waiting list with no card sends Lisa to hicoach.app's card page" do
+  test "joining automatically with no card sends Lisa to hicoach.app's card page; asking to be told needs none" do
     group_class = make_class(capacity: 2)
     join_chloe(group_class)
     GroupClasses::Join.new(group_class, users(:marcus), now: Time.current, myself: true).call
     with_payments do
-      %w[automatic tell].each do |way|
-        send_wait(group_class, way: way)
-        assert_response :conflict
-        assert_equal [ "card_needed", "https://hicoach.app/account/card?return_to=%2Fg%2F#{group_class.display_code}" ], error.values_at("code", "web_url")
-      end
+      send_wait(group_class, way: "automatic")
+      assert_response :conflict
+      assert_equal [ "card_needed", "Add a card to join automatically, or pick \"Tell me when there's a place\".",
+                     "https://hicoach.app/account/card?return_to=%2Fg%2F#{group_class.display_code}" ], error.values_at("code", "message", "web_url")
+      assert_empty GroupClassWait.all
+
+      send_wait(group_class, way: "tell")
+      assert_response :ok
     end
-    assert_empty GroupClassWait.all
+    assert_equal "tell", GroupClassWait.sole.way
   end
 
   test "tell me: sent twice Lisa is in line once; a place that opens is told with nothing held, and she joins like anyone else" do
