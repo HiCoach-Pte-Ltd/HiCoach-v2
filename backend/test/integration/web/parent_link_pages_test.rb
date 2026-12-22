@@ -26,7 +26,7 @@ class WebParentLinkPagesTest < ActionDispatch::IntegrationTest
   def lisa_makes_the_link
     sign_in(lisa, CHILDREN)
     post "#{CHILDREN}/#{chloe.id}/parent_link"
-    assert_redirected_to CHILDREN
+    assert_redirected_to "#{CHILDREN}#row-#{chloe.id}"
     "/parent/#{ParentInvite.sole.display_code}"
   end
 

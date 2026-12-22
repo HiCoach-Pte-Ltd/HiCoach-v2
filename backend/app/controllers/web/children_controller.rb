@@ -29,7 +29,8 @@ module Web
       flash[:add_error_field] = ::Student::ChildrenPage.field(e.code)
       flash[:add_name] = text_param(:name).to_s.first(::Children::NAME_MAX)
       flash[:add_year] = params[:birth_year].to_s.first(4)
-      redirect_to PATH
+      # The form is under the list: back to it, or a phone shows only the top of the page.
+      redirect_to "#{PATH}#add-child"
     end
 
     # POST /account/children/:id {name, birth_year}
@@ -56,7 +57,7 @@ module Web
       ::ParentLinks.create(current_user, @child, now: Time.current)
       # The child's row opens on the link.
       flash[:child_open] = @child.id
-      redirect_to PATH
+      redirect_to "#{PATH}#row-#{@child.id}"
     rescue Requests::Refused => e
       refused(e)
     end
@@ -83,7 +84,7 @@ module Web
         flash[:child_name] = text_param(:name).to_s.first(::Children::NAME_MAX)
         flash[:child_year] = params[:birth_year].to_s.first(4)
       end
-      redirect_to PATH
+      redirect_to "#{PATH}#row-#{@child.id}"
     end
 
     def find_child

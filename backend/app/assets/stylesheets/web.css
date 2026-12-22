@@ -69,6 +69,8 @@ body.web { margin: 0; min-height: 100vh; display: flex; flex-direction: column; 
 @media (max-width: 719px) {
   html:has(.web-tabbed) { scroll-padding-bottom: calc(69px + var(--space-4) + env(safe-area-inset-bottom)); }
 }
+/* A form or row a refusal comes back to, clear of the top edge. */
+:target { scroll-margin-top: var(--space-4); }
 
 /* From 720px the tabs fit beside the logo: the bar at the bottom goes, and the current tab gets an
    Emerald 50 fill and a bar along the header's lower edge. */
