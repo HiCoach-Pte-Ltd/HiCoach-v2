@@ -70,7 +70,10 @@ module Web
     def sign_in(user, way:)
       ::Identity::Access.check!(user)
       SecurityEvent.signed_in(user, way: way, place: "web")
+      find_from = session[:find_from]
       reset_session
+      # The way back to Find a coach from a coach's page (BookingPagesController), found before signing in.
+      session[:find_from] = find_from if find_from
       session[:user_id] = user.id
       session[:password_stamp] = user.authenticatable_salt
       session[:access_stamp] = ::Identity::Access.stamp(user)

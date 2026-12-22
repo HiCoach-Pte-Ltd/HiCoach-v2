@@ -69,14 +69,18 @@ class CalendarController extends AsyncNotifier<CalendarPage> {
   }
 
   /// Google's page where the coach allows HiCoach. The phone app says so, to
-  /// be opened again afterwards. Throws ApiError (`503 calendar_off`) when
+  /// be opened again afterwards. `finishes`: this app takes the last step
+  /// itself (FinishGoogleScreen). Throws ApiError (`503 calendar_off`) when
   /// Google Calendar isn't set up on the server.
   Future<Uri> connectUrl() async {
     final json = await ref
         .read(apiClientProvider)
         .post(
           '/api/v1/coach/calendar/connect',
-          body: {'from': ref.read(isWebProvider) ? 'web' : 'phone'},
+          body: {
+            'from': ref.read(isWebProvider) ? 'web' : 'phone',
+            'finishes': true,
+          },
         );
     return Uri.parse(json['url'] as String);
   }
