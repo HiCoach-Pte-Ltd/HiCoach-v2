@@ -19,14 +19,15 @@ module Requests
 
     test "one time: a 1-hour lesson waiting for the coach, at the coach's rate and settings" do
       coach.update!(cancellation_window_hours: 12)
-      result = book(t("2026-12-13 09:00"), location_name: "  Condo  court ", court_booker: "student", note: " First lesson ")
+      result = book(t("2026-12-13 09:00"), location_name: "  Condo  court ", court_booker: "student", title: "  Match   play ", note: " First lesson ")
       assert_empty result.series
       lesson = result.lessons.sole
       assert_equal [ "waiting_for_coach", "student_booking", 8000, 12 ],
                    [ lesson.status, lesson.created_via, lesson.rate_cents, lesson.cancellation_window_hours ]
       assert_equal [ t("2026-12-13 09:00"), t("2026-12-13 10:00") ], [ lesson.starts_at, lesson.ends_at ]
       assert_equal [ learners(:marcus), users(:marcus), sports(:tennis) ], [ lesson.learner, lesson.payer, lesson.sport ]
-      assert_equal [ "Condo court", "student", "First lesson" ], [ lesson.location_name, lesson.court_booker, lesson.student_note_for_coach ]
+      assert_equal [ "Condo court", "student", "Match play", "First lesson" ],
+                   [ lesson.location_name, lesson.court_booker, lesson.title, lesson.student_note_for_coach ]
       assert_equal now, lesson.created_at
       assert_includes Coach::Requests.waiting_bookings(coach), lesson
 
@@ -91,7 +92,7 @@ module Requests
     end
 
     test "repeat every week: a weekly request with no lesson yet, which the coach accepts once" do
-      result = book(t("2026-12-16 07:00"), length: 120, repeat: "1", note: "Every week please")
+      result = book(t("2026-12-16 07:00"), length: 120, repeat: "1", title: "Match play", note: "Every week please")
       assert_empty result.lessons
       series = result.series.sole
       assert_equal [ "waiting_for_coach", 3, 420, 120, Date.new(2026, 12, 16), 8000 ],
@@ -106,6 +107,7 @@ module Requests
       accepted = AcceptSeries.new(coach, series, now: now + 1.hour).call
       assert_equal "active", series.reload.status
       assert_equal [ t("2026-12-16 07:00"), t("2026-12-16 09:00") ], [ accepted.lessons.first.starts_at, accepted.lessons.first.ends_at ]
+      assert_equal [ "Match play" ], accepted.lessons.map(&:title).uniq
     end
 
     test "repeat with times on two days makes two weekly requests" do
@@ -236,6 +238,7 @@ module Requests
     test "what is typed is checked" do
       assert_equal "book_court", refusal(t("2026-12-13 09:00"), court_booker: "nobody").code
       assert_equal "text_too_long", refusal(t("2026-12-13 09:00"), note: "a" * 301).code
+      assert_equal "text_too_long", refusal(t("2026-12-13 09:00"), title: "a" * 61).code
       assert_equal "text_too_long", refusal(t("2026-12-13 09:00"), location_name: "a" * 121).code
     end
 

@@ -325,6 +325,8 @@ Every change to a confirmed lesson updates both the coach's and the student's Go
 
 Class title and notes (Decided): students and coaches can both give a class a custom title in place of the default, and the title shows in calendar events. Each class has three notes: the coach's private note, a coach note the student can see, and a student note the coach can see. A lesson with no coach note of its own yet shows the note from the student's previous lesson, labelled as a previous note (Decided, 8 Dec 2026; see Coach Home, lesson cards and earnings data, 8 Dec 2026).
 
+A student gives the title when they ask for the lesson (built 22 Dec 2026, on hicoach.app and in the app; the details are Recommended: Claude's choice, 22 Dec 2026). The "Note" row is now "Title and note", with "Lesson title (optional)" above the note, up to 60 characters. A weekly lesson gives its title to every week, and a group class the student starts gets it too. The coach can change it afterwards on the lesson's screen. The student can't yet.
+
 A lesson's title or note sent to the server as a list or an object, not as text (no screen sends one), leaves that title or note as it was, as if it had not been sent (Recommended: Claude's choice, 16 Dec 2026).
 
 Unanswered and short-notice bookings:
@@ -900,7 +902,7 @@ Answers to the slice 2 plan's questions (`docs/superpowers/plans/2026-12-06-slic
   15. Nothing caps what HiCoach pays for one use. It grows with the coach's price. For Joshua to decide (roadmap, "Questions for Joshua").
 
 - The code field in the student app's booking screen, built 22 Dec 2026 (slice 11, piece 14, the app). The server decides whether the row shows and writes every word; the app checks no code and works out no money. Each line is Recommended: Claude's choice, 22 Dec 2026, and stands until Joshua changes it.
-  1. The "Promo code" row is the last row of the details step, after "Note", as on hicoach.app, and only while a code can be used with this coach, the coach's own or HiCoach's. It is there for a custom time too. It reads "Add" until a code is typed, then the code.
+  1. The "Promo code" row is the last row of the details step, after "Title and note", as on hicoach.app, and only while a code can be used with this coach, the coach's own or HiCoach's. It is there for a custom time too. It reads "Add" until a code is typed, then the code.
   2. The code shows in capitals as it is typed. Spaces before and after it aren't sent. The server still reads a code typed any way.
   3. The app asks the server about the code 0.4 seconds after the typing stops. Until the answer comes, the "Ask Daniel" button waits.
   4. What the code takes off, or why it can't be used, shows in front of the money line, in the same paragraph and the same grey, as on hicoach.app.
@@ -2680,7 +2682,7 @@ How it was built where the points above are silent (Recommended: Claude's choice
 Joshua: "I feel like the screens are too messy and crowded. Too much words". The booking screens were redrawn with fewer words (Decided, Joshua, 11 Dec 2026, after seeing them):
 
 - Choosing a time: "Length", the days, then "Morning" and "Evening". A start inside the coach's hours that is taken is shown crossed out, so the student sees that it exists and can't be had. The sentences about picking several times and about cancelling are gone from this screen; several times can still be picked.
-- The details: "Place", "Court booking" and "Note" are three short rows that show what is set ("Agree with Daniel", "Not sure yet", "Add") and open when tapped. One line says what happens to the money: "S$80 is held on your card, not taken. Free to cancel until 24 hours before."
+- The details: "Place", "Court booking" and "Title and note" are three short rows that show what is set ("Agree with Daniel", "Not sure yet", "Add") and open when tapped. One line says what happens to the money: "S$80 is held on your card, not taken. Free to cancel until 24 hours before."
 
 Details (Confirmed by Joshua, 11 Dec 2026; were Claude's choices):
 
@@ -2695,7 +2697,7 @@ On hicoach.app (built 12 Dec 2026; Recommended: Claude's choice, 12 Dec 2026, fo
 - The starts are under "Morning" (before 12 pm), "Afternoon" (12 to 5 pm) and "Evening" (from 5 pm), the parts "Lost to weather, by time of day" uses. The drawing has only Morning and Evening because Daniel's sample hours have no afternoon.
 - The starts picked are listed in a "Picked" box just above the money line ("Wed 16 Dec, 7:30 to 8:30 pm"); until 12 Dec 2026 they were under the starts.
 - The cancellation rule moved from above the times to just above "Ask Daniel". The sentence about picking several times is gone.
-- The details step (built 12 Dec 2026): "Place", "Court booking" and "Note" are three rows in one box, each showing what is set (the place or note typed, who books the court) and opening when tapped, with the keyboard too and without JavaScript. Their fields are the ones the form always had. The one money line sits above "Ask Daniel" and changes as starts are picked; the server works it out from what the booking itself would hold. The green box with the cancellation rule, the sentences about the hold and "Your lesson is booked once Daniel accepts" are gone from the form, as in the drawing. The new child's name and birth year show only once "A new child" is picked.
+- The details step (built 12 Dec 2026): "Place", "Court booking" and "Title and note" are three rows in one box, each showing what is set (the place or note typed, who books the court) and opening when tapped, with the keyboard too and without JavaScript. Their fields are the ones the form always had. The one money line sits above "Ask Daniel" and changes as starts are picked; the server works it out from what the booking itself would hold. The green box with the cancellation rule, the sentences about the hold and "Your lesson is booked once Daniel accepts" are gone from the form, as in the drawing. The new child's name and birth year show only once "A new child" is picked.
 
 The money line where the points above are silent (Recommended: Claude's choice, 12 Dec 2026, for Joshua to change):
 

@@ -487,6 +487,11 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S18. "Pick another time"** (your rule of 6 Dec 2026, 22 Dec). When a coach declines a request, or doesn't answer in
   time, the lesson's page has this button. It opens the coach's booking page with "Suggested" at the top: up to 3
   free times that day, then up to 6 other days at the same time. A coach who takes no bookings has no button.
+- **S19. A lesson's own title, from the student** (22 Dec 2026). On the booking page the "Note" row is now "Title and
+  note", with room for a title such as "Match play". It shows in place of "Tennis lesson" to both of them and in
+  calendars. The coach can change it later. The student can't yet.
+- **S20. A lesson the student still owes for** (22 Dec 2026). The coach reads "S$80 not paid yet" on the lesson's card,
+  and in the wallet "S$80 for a lesson isn't paid yet. Your share is added once the student pays." No figure changes.
 
 ## Design findings waiting for your pick
 

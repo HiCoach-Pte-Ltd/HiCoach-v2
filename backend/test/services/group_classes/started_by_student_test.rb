@@ -91,7 +91,8 @@ class GroupClasses::StartedByStudentTest < ActiveSupport::TestCase
   end
 
   test "Daniel accepts: the class is made with Marcus in it, for people with the link only, and a friend joins" do
-    made = start_class
+    made = start_class(title: "Match play")
+    assert_equal "Match play", made.title
     assert_equal [ "open", 4, 1, t("2026-12-16 07:00"), t("2026-12-16 08:00"), "Kallang Tennis Centre", marcus, 3000, false ],
                  [ made.status, made.capacity, made.min_students, made.starts_at, made.ends_at, made.location_name, made.started_by,
                    made.surcharge_cents, made.listed? ]
