@@ -51,6 +51,10 @@ module Student
     # The family's own (the login's, or the other parent's), which the coach hasn't answered.
     def own_moves = moves.last
 
+    # Whether somebody asked to move this lesson (one of upcoming) and waits for an answer: a list then shows it
+    # once, with what was asked. A class place has no such request.
+    def moving?(record) = moves.flatten.any? { _1.lesson_id == record.id }
+
     # The bookings the coach hasn't answered. A weekly request is one, not one for each of its weeks.
     def requests
       waiting = lessons.where(status: "waiting_for_coach").where("starts_at > ?", @now).order(:starts_at)

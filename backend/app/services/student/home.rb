@@ -43,10 +43,11 @@ module Student
     def nothing_soon_line = "Nothing booked in the next #{Agenda::WEEKS_AHEAD} weeks."
 
     # The next confirmed lesson or class that hasn't ended, or nil.
-    def next_lesson = upcoming.first
+    def next_lesson = @agenda.upcoming.first&.then { cards.booked(_1) }
 
-    # The confirmed lessons and group classes after the next one, up to 4 weeks from now.
-    def later_lessons = upcoming.drop(1)
+    # The confirmed lessons and group classes after the next one, up to 4 weeks from now. One that somebody asked
+    # to move is under what waits, and not here again.
+    def later_lessons = @agenda.upcoming.drop(1).reject { @agenda.moving?(_1) }.map { cards.booked(_1) }
 
     # The coach's disagreements about a lesson, lesson links to confirm and the coach's reschedule
     # requests to answer.
@@ -82,7 +83,7 @@ module Student
 
     # Nothing booked, nothing waiting and no coach yet.
     def empty?
-      waiting_lists.empty? && upcoming.empty? && waiting_for_you.empty? && waiting_for_coach.empty? && skipped_weeks.empty? && coaches.empty?
+      waiting_lists.empty? && @agenda.upcoming.empty? && waiting_for_you.empty? && waiting_for_coach.empty? && skipped_weeks.empty? && coaches.empty?
     end
 
     # Their packages with this coach that can still renew (Packages::Renew), with the switch for it.
@@ -99,8 +100,6 @@ module Student
     end
 
     private
-
-    def upcoming = @upcoming ||= @agenda.upcoming.map { cards.booked(_1) }
 
     # The app's cards, each with the page it opens on hicoach.app.
     def cards = @cards ||= App::Cards.new(@user, now: @now, web: true)

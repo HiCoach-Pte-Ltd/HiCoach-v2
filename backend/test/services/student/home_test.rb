@@ -56,6 +56,9 @@ module Student
       assert_equal "Move to Sun 20 Dec, 9:00 am?", item[:line]
       assert_equal "/home/lessons/#{lessons(:chloe_dec_19).id}", item[:path]
       assert_empty home(:lisa).waiting_for_coach
+      # Listed once: not again among the lessons that are coming up.
+      assert_not_includes home(:lisa).later_lessons.map { _1[:path] }, item[:path]
+      assert_includes home(:lisa).later_lessons.map { _1[:day] }, "Sat 2 Jan"
     end
 
     test "Alex's own request to move a lesson waits for Daniel" do
