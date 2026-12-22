@@ -163,6 +163,14 @@ class StudentWeatherApiTest < ActionDispatch::IntegrationTest
     assert_response :ok
     assert_includes lesson_screen["lines"], "Daniel said no to the weather report, so the lesson is charged in full."
     assert_nil body["report_weather"]
+
+    # What HiCoach gives back on a disagreement is said by the decision, not beside "charged in full".
+    decided = { lesson: lesson, side: "student", opened_by: users(:lisa), opened_at: Time.current, reason: "He came late.",
+                decided_at: Time.current, decided_by: users(:marcus), decision: "He was late." }
+    log = Disagreement.create!(**decided, outcome: "unchanged")
+    assert_includes lesson_screen["lines"], "Daniel said no to the weather report, so the lesson is charged in full."
+    log.update!(outcome: "refunded", refunded_minutes: 30, refunded_credit_minutes: 30)
+    assert_not_includes lesson_screen["lines"].join(" "), "charged in full"
   end
 
   test "Daniel saying no before the lesson starts says on Lisa's lesson that it goes ahead as booked" do

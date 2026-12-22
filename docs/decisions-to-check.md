@@ -678,6 +678,9 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   Disagreements page and a dispute's evidence. A lesson's page now has a "Reports" card with the same list. Two lines
   of the evidence page were wrong and are fixed: a report the coach never answered said "the coach agreed", and a
   weather stop taken from the student's report was called the coach's.
+- **S56. A lesson HiCoach gave something back for.** When the coach had said no to a no-show or weather report, the
+  student's lesson page went on saying it "is charged in full", above HiCoach's decision to give part of it back. That
+  line now goes once HiCoach gives something back. If you leave the lesson as it is, the line stays.
 
 ## Design findings waiting for your pick
 
