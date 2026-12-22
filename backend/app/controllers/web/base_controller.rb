@@ -103,8 +103,9 @@ module Web
       render "web/shared/slow_down", status: :too_many_requests
     end
 
-    def not_found
-      render "web/shared/not_found", status: :not_found
+    # words: other words than a coach's link's (web/shared/not_found).
+    def not_found(**words)
+      render "web/shared/not_found", status: :not_found, locals: words
     end
 
     # The Google web client id (one of GOOGLE_CLIENT_IDS) and the Apple Services ID (one of

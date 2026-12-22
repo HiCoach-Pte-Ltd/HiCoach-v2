@@ -125,6 +125,8 @@ class WebChildrenPagesTest < ActionDispatch::IntegrationTest
 
       post "#{PAGE}/#{learners(:marcus).id}", params: { name: "Mine", birth_year: "2016" }
       assert_response :not_found
+      assert_select "h1", "This child isn't on your list"
+      assert_select "main a.web-button[href='#{PAGE}']", "Your children"
       assert_no_difference("Learner.count") { post "#{PAGE}/#{learners(:marcus).id}/remove" }
       assert_response :not_found
     end
