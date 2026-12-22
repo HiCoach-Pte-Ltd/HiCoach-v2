@@ -79,6 +79,7 @@ Smaller, found while building:
      amount it showed. The link's own price can't change once sent, but the card's part can: credit used by
      another booking between the page being opened and the press makes the hold bigger than the page said.
      It is a hold, the lesson's page then shows it, and the same check as for a package would close it.
+     Fixed 22 Dec (#579): the page sends the amount it showed, and a different one is refused and shown again.
   2. A month of a weekly class marks a failed payment as failed before it lets the hold go, and carries on
      when Airwallex doesn't answer (`GroupClasses::PayMonth`). Money that turns up later is sent back, so
      nothing is kept, but the card can be taken and refunded where a package now waits. No new month is
@@ -90,6 +91,7 @@ Smaller, found while building:
      lesson would be refused with "try again in a minute" each time, because the waiting payment can't be
      cancelled. Nothing is charged twice, but how the student then pays was not traced, and the stand-in
      should refuse what Airwallex refuses so tests show it.
+     The stand-in now refuses it (#557). How the student then pays still waits.
 - The student pages' design audit (`docs/reviews/2026-12-09-student-pages-design-audit.md`): Joshua picked
   6 of its 23 findings and they are fixed. The other 17 wait for him to pick; some may have been fixed
   since by other work.

@@ -43,6 +43,11 @@ class AgendaCardView extends StatelessWidget {
     };
     final radius = BorderRadius.circular(HiCoachShape.radiusLg);
     final large = HcLayout.largeTextOf(context);
+    final when = [
+      Text(card.day, style: HiCoachText.labelStrong.copyWith(color: ink)),
+      Text(card.time, style: HiCoachText.startTime.copyWith(color: ink)),
+      Text(card.length, style: HiCoachText.caption.copyWith(color: soft)),
+    ];
     final VoidCallback? open = card.opensPage
         ? () => context.push(
             card.isWeeklyRequest
@@ -101,27 +106,19 @@ class AgendaCardView extends StatelessWidget {
                     vertical: HiCoachShape.space16,
                   ),
                   color: fill,
-                  child: Wrap(
-                    direction: large ? Axis.horizontal : Axis.vertical,
-                    spacing: large ? HiCoachShape.space8 : 2,
-                    crossAxisAlignment: large
-                        ? WrapCrossAlignment.center
-                        : WrapCrossAlignment.start,
-                    children: [
-                      Text(
-                        card.day,
-                        style: HiCoachText.labelStrong.copyWith(color: ink),
-                      ),
-                      Text(
-                        card.time,
-                        style: HiCoachText.startTime.copyWith(color: ink),
-                      ),
-                      Text(
-                        card.length,
-                        style: HiCoachText.caption.copyWith(color: soft),
-                      ),
-                    ],
-                  ),
+                  // A Column beside the lesson: a vertical Wrap leaves its gaps out of the
+                  // height it asks for, so on a card with no place "1 h" went beside the day.
+                  child: large
+                      ? Wrap(
+                          spacing: HiCoachShape.space8,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: when,
+                        )
+                      : Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: 2,
+                          children: when,
+                        ),
                 ),
                 // Flex 0 when stacked: under the time it takes its own height.
                 Expanded(
