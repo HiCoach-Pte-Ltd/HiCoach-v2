@@ -1,19 +1,29 @@
 <%# Who is joining, or going on the waiting list: the login itself as the app's switch (a tick box underneath,
-    so it works without JavaScript), and children by name in a part that opens, open already when the login
-    isn't ticked (they are in the class, so this adds someone else) or joining was refused. %>
+    so it works without JavaScript), or "Has a place" with nothing to switch once it is in the class, and children
+    by name in a part that opens, open already when the login isn't ticked (this adds someone else) or joining
+    was refused. A refused form comes back as it was sent. %>
+<% sent = flash[:who_sent] || {} %>
+<% myself = sent.fetch("myself", myself) %>
 <fieldset class="web-who">
   <legend class="web-label"><%= label %></legend>
-  <label class="web-toggle">
-    <span>Me, <%= current_user.name %></span>
-    <input type="checkbox" name="myself" value="1" <%= "checked" if myself %>>
-  </label>
+  <% if placed %>
+    <div class="web-toggle">
+      <span>Me, <%= current_user.name %></span>
+      <span class="web-hint">Has a place</span>
+    </div>
+  <% else %>
+    <label class="web-toggle">
+      <span>Me, <%= current_user.name %></span>
+      <input type="checkbox" name="myself" value="1" <%= "checked" if myself %>>
+    </label>
+  <% end %>
   <details class="web-who-children" <%= "open" if !myself || flash[:join_error] %>>
     <summary><span><%= GroupClasses::Page::CHILD_BUTTON %></span><%= icon(:expand) %></summary>
     <div class="web-who-fields">
       <% @page.child_fields.times do |i| %>
         <label class="web-field">
           <span class="web-label"><%= i.zero? ? "A child's name" : "Another child's name" %></span>
-          <input type="text" name="child_names[]" maxlength="80" autocomplete="off">
+          <input type="text" name="child_names[]" value="<%= sent.dig("names", i) %>" maxlength="80" autocomplete="off">
           <% if i.zero? %>
             <span class="web-hint">Leave empty unless you are joining for a child. Each child takes one place.</span>
           <% end %>
@@ -23,7 +33,7 @@
           <select name="child_birth_years[]">
             <option value="">Choose a year</option>
             <% @page.birth_years.each do |year| %>
-              <option value="<%= year %>"><%= year %></option>
+              <option value="<%= year %>" <%= "selected" if sent.dig("years", i) == year.to_s %>><%= year %></option>
             <% end %>
           </select>
           <% if i.zero? %>

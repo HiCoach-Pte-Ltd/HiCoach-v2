@@ -108,6 +108,9 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Lisa Moh and Chloe are in Beginners&#39; clinic on Wed 16 Dec, 8:00 am."
     assert_includes response.body, "2 of 4 taken"
     assert_includes response.body, "Add to the class"
+    # She has a place, so only someone else can be added.
+    assert_select "form.web-box .web-toggle", text: /Me, Lisa Moh\s+Has a place/
+    assert_select "input[name=myself]", false
 
     places = @class.places.confirmed.includes(:learner)
     assert_equal [ users(:lisa).id ], places.map(&:payer_id).uniq
@@ -393,7 +396,7 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
       post "#{path}/join", params: { child_names: [ " " ] }
       follow_redirect!
     end
-    assert_includes response.body, "Tick yourself, or type a child&#39;s name."
+    assert_includes response.body, "Choose who is joining, or type a child&#39;s name."
 
     travel_to(t("2026-12-16 08:00")) do
       post "#{path}/join", params: { myself: "1" }
@@ -549,8 +552,23 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
       post "#{path}/join", params: { child_names: [ " " ] }
       follow_redirect!
     end
-    assert_select ".web-detail > p.web-error[role=alert]:first-child", text: "Tick yourself, or type a child's name."
+    assert_select ".web-detail > p.web-error[role=alert]:first-child", text: "Choose who is joining, or type a child's name."
     assert_select "details.web-who-children[open]"
+  end
+
+  test "a refused join comes back as it was sent, so a parent who joins only for a child isn't ticked again" do
+    at_sample_time do
+      sign_in_on_the_page(:lisa)
+      post "#{path}/join", params: { child_names: [ "Mira", "Noah", "" ], child_birth_years: [ "", "2017", "" ] }
+      follow_redirect!
+      assert_select "p.web-error", text: "Choose Mira's birth year."
+      assert_select "input[name=myself]:not([checked])"
+      assert_equal [ "Mira", "Noah", nil ], css_select("input[name='child_names[]']").map { _1["value"].presence }
+      assert_equal [ "2017" ], css_select("select[name='child_birth_years[]'] option[selected]").map { _1["value"] }
+
+      get path
+      assert_select "input[name=myself][checked]"
+    end
   end
 
   test "with a place, the band says Booked, and cancelling it is a Danger tile whose pop-up asks first" do

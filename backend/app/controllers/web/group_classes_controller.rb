@@ -31,6 +31,7 @@ module Web
                                                                   one_week: params[:one_week], one_week_class: params[:one_week_class]).call
       joined(result)
     rescue Requests::Refused => e
+      keep_who
       flash[:join_error] = e.message
       redirect_to page_path
     end
@@ -62,6 +63,7 @@ module Web
       GroupClasses::GivePlaces.new(@group_class, now: now).call
       redirect_to page_path
     rescue Requests::Refused => e
+      keep_who
       flash[:join_error] = e.message
       redirect_to page_path
     end
@@ -94,6 +96,16 @@ module Web
     end
 
     private
+
+    # Who a refused form was for, so the page shows it as it was sent: most of all that the login wasn't
+    # ticked, or sending it again would book them a place too. Cut to what the form has room for: it is
+    # kept in the session's cookie.
+    def keep_who
+      names, years = [ params[:child_names], params[:child_birth_years] ].map do |sent|
+        Array(sent).first(GroupClasses::Page::CHILD_FIELDS).map { _1.to_s.first(GroupClasses::Join::NAME_MAX) }
+      end
+      flash[:who_sent] = { "myself" => params[:myself].present?, "names" => names, "years" => years }
+    end
 
     # The bank wants to approve the payment with the student: that page, which then finishes joining.
     def joined(result)
