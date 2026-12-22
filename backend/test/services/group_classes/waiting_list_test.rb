@@ -524,6 +524,7 @@ class GroupClasses::WaitingListTest < ActiveSupport::TestCase
     page = GroupClasses::Page.new(first.reload, users(:priya), now: now)
     assert page.can_join?
     assert_equal "There's no place every week just now. Only you can be added, for Wed 16 Dec.", page.weekly_line
+    assert_nil page.invite, "a friend was offered a class nobody new fits in"
 
     add = ->(**who) { GroupClasses::Join.new(first, users(:priya), now: now, **who).call }
     travel_to(now) do

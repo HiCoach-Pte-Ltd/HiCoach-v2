@@ -620,7 +620,8 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   23 Dec, so her parent can add her back. The form still said "Joining gives you a place in the class every week.", and
   adding another child was refused with "There aren't enough places left for everyone you added." although the page
   showed a free place. The form now says "There's no place every week just now. Only Mira can be added, for Wed 23 Dec."
-  The refusal now says "There aren't enough places every week for everyone you added." Who can join has not changed.
+  The refusal now says "There aren't enough places every week for everyone you added." "Bring a friend" is hidden then, as a friend
+  couldn't join either. Who can join has not changed.
 
 ## Design findings waiting for your pick
 
