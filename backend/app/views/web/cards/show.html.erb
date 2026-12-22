@@ -42,6 +42,7 @@
     <% end %>
 
     <% if @asking %>
+      <%= render "web/shared/booking_steps", steps: @asking[:steps], at: 1 %>
       <p><%= @asking[:line] %></p>
       <div class="web-box web-book-picked">
         <ul>

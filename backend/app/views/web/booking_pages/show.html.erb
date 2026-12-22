@@ -55,7 +55,11 @@
     <p class="web-error" role="alert"><%= @page.owes_line %></p>
     <a class="web-button" href="<%= @page.card_page %>">Your card</a>
   <% else %>
+    <div class="web-booking">
     <h2 class="web-section-label web-book-heading" id="book"><%= state == :signed_out ? "Free times" : "Book a lesson" %></h2>
+    <% if state == :open && (@custom || @page.any_free?) %>
+      <%= render "web/shared/booking_steps", steps: @page.steps, at: @custom ? 1 : 0 %>
+    <% end %>
     <%= render "length", page: @page unless @custom %>
 
     <% if !@custom && !@page.any_free? %>
@@ -340,6 +344,7 @@
     <% if !@custom && @page.any_free? %>
       <%= render "starts_script" %>
     <% end %>
+    </div>
   <% end %>
 
   <%# The newest reviews that show, after the times so they don't push booking down; the rating at the top

@@ -6,6 +6,7 @@
       tone: @page.status_tone, word: @page.status_word, page: @page %>
 
 <div class="web-detail">
+  <% if flash[:sent] %><%= render "web/shared/request_sent", sent: flash[:sent] %><% end %>
   <% if flash[:notice] %>
     <p class="web-notice" role="status"><%= flash[:notice] %></p>
   <% end %>

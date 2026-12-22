@@ -111,13 +111,20 @@ module Student
     def card_line = ("You add a card next. Nothing is taken when you add it." if card_needed?)
 
     # "Your card" for a request that waits for one: what goes out once it is saved. asked: Requests::Book#asked.
-    def asking_line = "Add a card and your request goes to #{coach_first_name}."
+    def asking_line = "Add a card and your booking goes to #{coach_first_name}."
 
     def asking_times(asked, weekly:)
       asked.runs.map { |starts_at, ends_at| "#{'Every week from ' if weekly}#{Copy.day(starts_at)}, #{Copy.times(starts_at, ends_at)}" }
     end
 
-    def asking_sending = "Sending your request"
+    def asking_sending = "Sending your booking"
+
+    # The steps of a booking, which the page, "Your card" and the page after sending show with how far it has got
+    # (Joshua, 23 Dec 2026). card: whether one of them is adding a card.
+    STEPS = [ "Pick a time", "Add a card", "Book" ].freeze
+    def self.steps(card:) = card ? STEPS : STEPS - [ "Add a card" ]
+    def steps = self.class.steps(card: card_needed?)
+
     def card_page = "/account/card?return_to=#{path}"
 
     # "Tennis · S$80 an hour" for each sport the coach has a rate for.
@@ -390,7 +397,7 @@ module Student
     def title_max = LessonLinks::Form::TITLE_MAX
     def note_label = "Note for #{coach_first_name}"
     def note_max = Requests::Book::NOTE_MAX
-    def button = "Ask #{coach_first_name}"
+    def button = "Book now"
 
     # The one line above the button about the money and cancelling (spec, "Simpler booking screens",
     # 11 Dec 2026). held_cents: what asking holds on the card at once (Requests::Book#held_cents),
@@ -417,6 +424,17 @@ module Student
       else weekly ? "your weekly request" : "your request"
       end
       "#{coach} has #{what}. You'll be told when #{coach} answers."
+    end
+
+    # The green tick on the page a booking opens (web/shared/_request_sent), which also says the coach must still
+    # accept, as the button reads "Book now". card: a card was added on the way.
+    def self.sent(coach_profile, made, weekly:, card:)
+      coach = Copy.first_name(coach_profile.user.name)
+      what = weekly ? "weekly booking" : "booking"
+      lesson = made.many? ? "each lesson" : "the lesson"
+      { "title" => made.many? ? "#{made.size} #{what}s sent" : "#{what.capitalize} sent",
+        "line" => "#{coach} has to accept before #{lesson} is confirmed. You'll be told when #{coach} answers.",
+        "steps" => steps(card: card) }
     end
 
     # "24 hours before" or "8 pm the night before".

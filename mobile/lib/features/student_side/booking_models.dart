@@ -234,7 +234,7 @@ class BookingScreen {
   /// card, or while payments are off.
   final String? cardLine;
 
-  /// "Ask Daniel".
+  /// "Book now".
   final String button;
 }
 
