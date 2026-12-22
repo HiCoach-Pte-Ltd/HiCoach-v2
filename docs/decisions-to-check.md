@@ -624,6 +624,11 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   showed a free place. The form now says "There's no place every week just now. Only Mira can be added, for Wed 23 Dec."
   The refusal now says "There aren't enough places every week for everyone you added." "Bring a friend" is hidden then, as a friend
   couldn't join either. Who can join has not changed.
+- **S43. A coach's holiday when only group classes fall in it.** The page where the dates are picked said "No lessons
+  fall in these dates", and so did the review, just above the two classes it was about to cancel. They now count the
+  classes ("2 classes fall in these dates", "2 lessons and 1 class fall in these dates"). The review writes the day
+  above each lesson and class, as only the time was shown. A class that gives a penalty point is marked "Within 24
+  hours", as a lesson is. What a holiday cancels has not changed.
 
 ## Design findings waiting for your pick
 
