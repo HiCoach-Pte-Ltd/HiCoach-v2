@@ -188,11 +188,21 @@ module Emails
 
     # Payments::CardGrace: a card that didn't move from the old app.
     def card_missing
+      return pay_now if @data["pay_now"]
+
       by = Time.zone.parse(@data.fetch("add_by"))
       Message.new(subject: "Add your card to keep #{whose} lesson on #{day}",
                   lines: [ "Your card didn't move over from the old HiCoach app, so the payment for #{whose} lesson " \
                            "with #{coach} on #{day_time} can't be held yet.",
                            "Add your card by #{Copy.day_time(by)}, or the lesson is cancelled." ],
+                  button: "Add your card", url: WebAddress.url("account/card"))
+    end
+
+    # The same, for a lesson too close to the move to be cancelled for want of a card.
+    def pay_now
+      Message.new(subject: "Add your card to pay for #{whose} lesson on #{day}",
+                  lines: [ "Your card didn't move over from the old HiCoach app, so #{whose} lesson with #{coach} on #{day_time} isn't paid for yet.",
+                           "The lesson goes ahead. Add your card now, and #{Copy.money(@data.fetch('amount_cents'))} is taken when it ends." ],
                   button: "Add your card", url: WebAddress.url("account/card"))
     end
   end

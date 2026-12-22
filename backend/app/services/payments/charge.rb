@@ -39,7 +39,8 @@ module Payments
     #   Airwallex, and the fresh one was never finished or never begun;
     # - its payer once had a hold that was let go before it was cancelled, with no new one yet (an old hold
     #   being replaced, say), and it was cancelled in the last 30 days: nobody expects a charge months later;
-    # - the hold was lost close to the lesson's time (LostHold).
+    # - the hold was lost close to the lesson's time (LostHold);
+    # - it never had one, and its payer was asked to pay for it just after the move from the old app (CardGrace).
     # So a charge that was cut short is always taken up again. One recorded as unpaid is left out: its
     # card is never tried again by itself (Payments::Unpaid).
     # shortcut: one whose hold was let go because credit paid it in full is in this list too, and each run
@@ -52,6 +53,7 @@ module Payments
                               "AND card_payments.payer_id = lessons.payer_id AND cancellations.cancelled_at > ?)", LATE_CHARGE_FOR.ago)
       owed = Lesson.where(id: payments.where(status: CardPayment::OPEN_STATUSES).select(:lesson_id))
                    .or(Lesson.where(id: let_go.select(:lesson_id))).or(Lesson.where(id: LostHold.select(:lesson_id)))
+                   .or(Lesson.where(id: CardGrace.asked_to_pay.select(:lesson_id)))
       Lesson.where(status: "cancelled").where.missing(:unpaid_charge)
             .where(id: Cancellations::Rules.chargeable.select(:lesson_id))
             .where(id: owed.select(:id))

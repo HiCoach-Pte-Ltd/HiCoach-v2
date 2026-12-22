@@ -102,4 +102,62 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
     assert_empty reminders
     assert_equal "held", booked.card_payments.sole.status
   end
+
+  # Moved from the old app less than a day before it starts, past its hold's deadline already.
+  def soon = @booked ||= create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-13 07:00"), ends_at: t("2026-12-13 08:00"))
+  def moved_soon
+    moved
+    V1Import.create!(v1_table: "bookings", v1_id: SecureRandom.uuid, v2_table: "lessons", v2_id: soon.id, created_at: now)
+  end
+
+  test "a moved lesson already past its deadline isn't cancelled: its payer is asked to pay for it at once" do
+    moved_soon
+    with_payments { run_at(now) }
+    assert_equal "confirmed", soon.reload.status
+    assert card_missing?(now)
+    notice = reminders.sole
+    price = Copy.money(Lessons::Payment.new(soon, now: now).card_cents)
+    assert_equal "Add your card to pay for your lesson on Sun 13 Dec", notice.title
+    assert_equal "Your card didn't move over from the old HiCoach app, so your lesson with Daniel on Sun 13 Dec, 7:00 am isn't paid for yet. " \
+                 "The lesson goes ahead. Add your card now, and #{price} is taken when it ends.", notice.body
+  end
+
+  test "with no card by its end it is owed" do
+    moved_soon
+    with_payments do
+      run_at(now)
+      travel_to(t("2026-12-13 08:05")) { CardChargesJob.perform_now }
+    end
+    assert_equal UnpaidCharge::NO_CARD, soon.reload.unpaid_charge.reason
+    assert_equal "completed", soon.status
+  end
+
+  test "a card added after being asked is held at the next run" do
+    moved_soon
+    with_payments do
+      run_at(now)
+      give_card(sarah)
+      run_at(t("2026-12-12 09:00"))
+    end
+    assert_equal "held", CardPayment.find_by!(lesson: soon).status
+    assert_equal 1, reminders.count
+  end
+
+  test "one cancelled late after being asked is owed too" do
+    moved_soon
+    with_payments do
+      run_at(now)
+      travel_to(t("2026-12-12 20:00")) { Lessons::CancelByStudent.new(sarah, soon.reload, scope: "this_lesson", now: t("2026-12-12 20:00")).call }
+      travel_to(t("2026-12-12 20:05")) { CardChargesJob.perform_now }
+    end
+    assert soon.reload.cancellation.charged?
+    assert_equal UnpaidCharge::NO_CARD, soon.unpaid_charge.reason
+  end
+
+  test "a lesson booked in v2 is cancelled at its deadline as before" do
+    moved
+    soon
+    with_payments { run_at(now) }
+    assert_equal "failed_hold", soon.reload.cancellation.reason
+  end
 end

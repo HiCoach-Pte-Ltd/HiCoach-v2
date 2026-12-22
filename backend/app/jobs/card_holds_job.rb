@@ -15,7 +15,8 @@
 #   the old app with no Airwallex customer isn't left alone: they have no card, like a moved payer
 #   whose card didn't move, and the lesson is cancelled at its deadline (Joshua, 21 Dec 2026; spec,
 #   "Cards that don't transfer"). For 2 weeks after the move such a payer is told to add a card, at
-#   once and then daily at 10 am, and the coach sees "card missing" (Payments::CardGrace).
+#   once and then daily at 10 am, and the coach sees "card missing" (Payments::CardGrace). A moved lesson
+#   already past its deadline when it could first be told isn't cancelled: the payer is asked to pay for it now.
 # - A week of a weekly lesson the coach booked as confirmed, whose payer has no saved card, isn't
 #   cancelled: it is sent to them as a lesson link to accept and pay (Series::WeekAsLink).
 # - A lesson whose payer's account is switched off gets no hold (Identity::Access.check_payer!) and
@@ -99,6 +100,8 @@ class CardHoldsJob < ApplicationJob
 
       if lost
         Payments::AskCoach.new(lesson, lost).call
+      elsif payment.nil? && Payments::CardGrace.pay_now?(lesson, now)
+        Payments::CardGrace.remind(lesson, now)
       elsif payment&.status == "failed" || now >= Payments::PlaceHold.deadline(lesson)
         Payments::HoldFailed.new(lesson, now: now).call
       elsif payment&.status == "needs_action"

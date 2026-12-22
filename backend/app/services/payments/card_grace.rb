@@ -10,6 +10,11 @@ module Payments
   #   urgent kind, pushed and emailed both; Emails::Urgent).
   # - The coach sees "card missing" on the lesson (missing_ids).
   #
+  # A moved lesson whose deadline had passed before anyone could be told (it starts within a day or so of
+  # the move) isn't cancelled (Joshua, 21 Dec 2026: "get the student to pay for it at that point in time for
+  # that lesson"): the person paying is asked to pay for it at once (pay_now?), the lesson goes ahead, and
+  # what no card has paid at its end is owed, as for any lesson that is still unpaid (Payments::Unpaid).
+  #
   # The 2 weeks count from the first row the import wrote (V1Import.minimum(:created_at)); with no
   # import there is no grace. A lesson already reminded in the 2 weeks keeps its daily reminders after
   # them, until it is held or cancelled. Adding a card stops both the next run: the hold is placed
@@ -31,6 +36,20 @@ module Payments
 
     def self.no_card?(payer) = payer.moved_from_v1? && PlaceHold.card_for(payer).nil?
 
+    # Whether this lesson, past its deadline with no card to hold, goes ahead and is paid for at its end.
+    def self.pay_now?(lesson, now)
+      return false unless no_card?(lesson.payer) && now >= PlaceHold.deadline(lesson)
+      return true if asked_to_pay.exists?(lesson_id: lesson.id)
+
+      on?(now) && moved?(lesson) && !Notification.exists?(lesson: lesson, kind: KIND)
+    end
+
+    # The notices that asked for the money of a lesson past its deadline.
+    def self.asked_to_pay = Notification.where(kind: KIND).where("data ->> 'pay_now' = 'true'")
+
+    # The lesson, or the weekly lesson it is a week of, came from the old app.
+    def self.moved?(lesson) = V1Import.exists?(v2_table: %w[lessons recurring_series], v2_id: [ lesson.id, lesson.recurring_series_id ].compact)
+
     # For a confirmed lesson whose hold is due and wasn't placed (CardHoldsJob). The notice, or nil.
     def self.remind(lesson, now)
       payer = lesson.payer
@@ -45,9 +64,15 @@ module Payments
 
       Notify.record(user: payer, kind: KIND, lesson: lesson,
                     data: { starts_at: lesson.starts_at.in_time_zone.iso8601, ends_at: lesson.ends_at.in_time_zone.iso8601,
-                            coach_name: lesson.coach_profile.user.name,
-                            add_by: PlaceHold.deadline(lesson).in_time_zone.iso8601 })
+                            coach_name: lesson.coach_profile.user.name, **what_to_do(lesson, now) })
     end
+
+    def self.what_to_do(lesson, now)
+      return { add_by: PlaceHold.deadline(lesson).in_time_zone.iso8601 } unless pay_now?(lesson, now)
+
+      { pay_now: true, amount_cents: Lessons::Payment.new(lesson, now: now).card_cents }
+    end
+    private_class_method :what_to_do
 
     # The ids among these lessons the coach sees "card missing" on: confirmed and not started, reminded,
     # and the payer still has no card. One query for the reminders; the payers' cards are read per payer.

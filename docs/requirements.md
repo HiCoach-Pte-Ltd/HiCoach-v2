@@ -3097,6 +3097,11 @@ Cards that don't transfer (Decided): a recurring student whose card didn't trans
 - After the 2 weeks, the normal rule applies: a failed hold cancels the lesson.
 - A moved student with no Airwallex customer at all (no card was ever saved for them in v2) follows the same rules as one whose card didn't move (Decided, Joshua, 21 Dec 2026).
 - A moved lesson that starts within 24 hours of the import, already past its hold deadline, isn't cancelled: the student is asked to pay for that lesson at once (Decided, Joshua, 21 Dec 2026: "get the student to pay for it at that point in time for that lesson").
+  - How it is built (23 Dec 2026). Recommended: Claude's choice, 23 Dec 2026, for the details the rule leaves open:
+    - It is for a lesson that came from the old app (or a week of a weekly lesson that did), in the 2 weeks, whose hold deadline passed before its payer could be sent a reminder. That includes a moved request the coach accepts inside its last 24 hours.
+    - The payer is told at once, then each later day at 10 am, by push and by email: "Add your card to pay for your lesson on Sun 13 Dec", then "Your card didn't move over from the old HiCoach app, so your lesson with Daniel on Sun 13 Dec, 7:00 am isn't paid for yet. The lesson goes ahead. Add your card now, and S$80 is taken when it ends."
+    - A card added is held at the next run and charged as normal. A card the bank declines, or wants approved, cancels the lesson as it does for any lesson past its deadline.
+    - With no card by the end of the lesson, or after a late cancellation, the money is owed as for any unpaid lesson: the student can't book again until it is paid, and the coach is paid when it is.
 - How it is built (21 Dec 2026). Recommended: Claude's choice, 21 Dec 2026, for the details the rule leaves open:
   - The 2 weeks count from the moment the import ran (its first record), so the rehearsal site has its own 2 weeks.
   - The first reminder goes when the lesson's hold falls due (6 days before it) and can't be placed because there is no card; then one on each later day at 10 am, never two on one day. The reminder is per lesson: a student with two such lessons gets two.
