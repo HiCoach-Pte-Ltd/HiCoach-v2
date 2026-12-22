@@ -134,6 +134,7 @@ module Copy
     "edit_scope" => "That isn't one of the ways to change this lesson.",
     # Changing the booking page address
     "address_format" => "Use 3 to 30 lowercase letters, numbers and single hyphens, starting and ending with a letter or number.",
+    "address_ours" => "HiCoach uses that address itself. Try another.",
     "address_taken" => "That address is taken. Try another.",
     # Chat
     "message_empty" => "Type a message.",
