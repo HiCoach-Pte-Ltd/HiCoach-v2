@@ -115,6 +115,7 @@ module Student
         { api_path: "#{api_path}/wait", who: who("Who is joining the waiting list?", @page.myself_waits?, GroupClasses::JoinWaitingList), lines: @page.wait_lines,
           ways: { label: GroupClasses::Page::WAY_QUESTION,
                   options: @page.wait_ways.map { |way, label, line| { way: way, label: label, line: line } } },
+          one_week: [], one_week_class: nil, # only joining the class has these, but the app reads both steps alike
           button: GroupClasses::Page::WAIT_BUTTON, blocked: (blocked(nil) if @page.owes?) }
       end
 
