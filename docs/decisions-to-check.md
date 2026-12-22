@@ -593,6 +593,9 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S36. The two staff buttons that send money to coaches ask first.** "Approve and send" and "Send again now" acted on
   one tap. Each now asks with the amount, for example "Send S$1,171.20 again, to Daniel Reyes's DBS / POSB account
   ending 6789?" If the amount or the account changed after the page was opened, nothing is sent.
+- **S37. A coach's wallet says at the top when a payout failed.** The box said "S$1,171.20 is waiting to be paid" though
+  the bank had turned it away. It now says "S$1,171.20 couldn't be paid: check your bank account." Once the coach saves
+  another account, it stops asking and says HiCoach will send the money to the new one.
 
 ## Design findings waiting for your pick
 
