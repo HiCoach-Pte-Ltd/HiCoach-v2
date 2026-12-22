@@ -653,7 +653,7 @@ The Messages tab (spec, "Chat, 8 Dec 2026"): the coach's chats, the latest first
 
 ### GET /api/v1/coach/conversations/people
 
-Who the coach can start a chat with: the people who book and pay and have a lesson, a lesson link or a class place with the coach. Query: `query`, matched against their name or a child's. `200` `{"people": [{"id": "<user id>", "name": "Lisa Moh", "line": "Parent of Chloe", "conversation_id": null}]}`, sorted by name, at most 50; `conversation_id` is the chat the coach already has with them.
+Who the coach can start a chat with: the people who book and pay and have a lesson, a lesson link, a class place or credit with the coach. Query: `query`, matched against their name or a child's. `200` `{"people": [{"id": "<user id>", "name": "Lisa Moh", "line": "Parent of Chloe", "conversation_id": null}]}`, sorted by name, at most 50; `conversation_id` is the chat the coach already has with them.
 
 ### POST /api/v1/coach/conversations
 

@@ -216,6 +216,17 @@ class CoachConversationsApiTest < ActionDispatch::IntegrationTest
     assert_nil get_at("/api/v1/coach/conversations/people", query: "priya").dig("people", 0, "conversation_id")
   end
 
+  test "someone who bought a package and hasn't booked yet can be written to, and doesn't see the coach's number" do
+    buyer = User.create!(email: "wei@example.sg", name: "Wei Ling", roles: %w[student])
+    daniel.user.update!(whatsapp_number: "+6591234567")
+    give_credit(buyer, 600)
+    assert_equal [ "Wei Ling" ], get_at("/api/v1/coach/conversations/people", query: "wei")["people"].map { _1["name"] }
+    assert_nil Chat::StudentView.new(daniel, buyer).whatsapp_url
+    post_at("/api/v1/coach/conversations", person_id: buyer.id)
+    assert_response :created
+    assert_equal "https://wa.me/6591234567", Chat::StudentView.new(daniel, buyer).whatsapp_url
+  end
+
   test "people with a lesson link or a class place with the coach can be written to as well" do
     stranger = User.create!(email: "wei@example.sg", name: "Wei Ling", roles: %w[student])
     assert_not Chat::People.new(daniel).include?(stranger)

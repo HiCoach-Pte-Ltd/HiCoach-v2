@@ -1,14 +1,19 @@
 module Chat
   # Who a coach may start a chat with (spec, "Chat, 8 Dec 2026"): the people who book and pay, with a
-  # lesson, a lesson link or a class place with this coach. (Credits join the list when packages are
-  # built, slice 5.) Every one of them has signed in: a login is only made by signing in.
+  # lesson, a lesson link, a class place or credit with this coach. Every one of them has signed in: a login is only made by signing in.
   class People
     def initialize(coach_profile)
       @coach = coach_profile
     end
 
     def ids
-      @ids ||= (
+      @ids ||= (booked_ids + CreditBatch.where(coach_profile: @coach).distinct.pluck(:payer_id)).uniq - [ @coach.user_id ]
+    end
+
+    # Without those who only have credit: the people who see the coach's own WhatsApp number (spec, "Who sees a
+    # coach's number").
+    def booked_ids
+      @booked_ids ||= (
         @coach.coach_students.pluck(:payer_id) +
         Lesson.where(coach_profile: @coach).where.not(payer_id: nil).distinct.pluck(:payer_id) +
         @coach.lesson_links.where.not(claimed_by_id: nil).pluck(:claimed_by_id) +
@@ -17,6 +22,7 @@ module Chat
     end
 
     def include?(user) = ids.include?(user.id)
+    def booked?(user) = booked_ids.include?(user.id)
 
     # The first names of the children this person pays for with the coach; empty for someone who only
     # has lessons themselves.
