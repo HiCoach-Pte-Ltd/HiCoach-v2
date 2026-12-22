@@ -27,10 +27,17 @@ module Student
         removable = row.others.index_by(&:id)
         { id: row.id, name: row.name, birth_year: row.birth_year, age_line: row.age_line, years: row.years,
           removable: row.removable, remove_label: (@page.remove_label(row) if row.removable),
+          remove_line: (@page.remove_lines(row).join(" ") if row.removable),
           kept_line: (@page.kept_line(row) unless row.removable), parents_line: row.parents_line,
-          parents: row.parents.map { { id: _1.id, name: _1.name, removable: removable.key?(_1.id), remove_label: removable[_1.id]&.label } },
+          parents: row.parents.map { parent(_1, row, removable[_1.id]) },
           add_parent: ({ label: @page.add_parent_label, hint: @page.add_parent_hint(row) } if row.invite_path && !row.invite),
           full_line: (row.full_line unless row.invite), invite: invite(row.invite) }
+      end
+
+      # `other` is set for a parent this login may remove.
+      def parent(parent, row, other)
+        { id: parent.id, name: parent.name, removable: !other.nil?, remove_label: other&.label,
+          remove_line: (@page.remove_parent_lines(parent, row).join(" ") if other) }
       end
 
       def invite(invite)

@@ -92,13 +92,16 @@ class _StudentChildrenScreenState extends ConsumerState<StudentChildrenScreen> {
   );
 
   /// Asks before a change that can't be undone: "[label]?", with [label] as
-  /// the button.
-  Future<bool> _sure(String label) async =>
-      await showLessonSheet<bool>(context, (_) => SureSheet(label: label)) ??
+  /// the button and [line] saying what it does.
+  Future<bool> _sure(String label, String? line) async =>
+      await showLessonSheet<bool>(
+        context,
+        (_) => SureSheet(label: label, line: line),
+      ) ??
       false;
 
   Future<void> _remove(ChildEntry child, String label) async {
-    if (_sending || !await _sure(label) || !mounted) return;
+    if (_sending || !await _sure(label, child.removeLine) || !mounted) return;
     await _send(child.id, (children) => children.remove(child.id));
   }
 
@@ -106,8 +109,9 @@ class _StudentChildrenScreenState extends ConsumerState<StudentChildrenScreen> {
     ChildEntry child,
     String parentId,
     String label,
+    String? line,
   ) async {
-    if (_sending || !await _sure(label) || !mounted) return;
+    if (_sending || !await _sure(label, line) || !mounted) return;
     await _send(
       child.id,
       (children) => children.removeParent(child.id, parentId),
@@ -167,8 +171,8 @@ class _StudentChildrenScreenState extends ConsumerState<StudentChildrenScreen> {
                     (children) => children.change(child.id, name, year),
                   ),
                   onRemove: (label) => _remove(child, label),
-                  onRemoveParent: (id, label) =>
-                      _removeParent(child, id, label),
+                  onRemoveParent: (id, label, line) =>
+                      _removeParent(child, id, label, line),
                   onAddParent: () => _send(child.id, (children) async {
                     await children.addParent(child.id);
                     return '';
@@ -231,7 +235,8 @@ class _ChildCard extends StatefulWidget {
   final String? refusal;
   final void Function(String name, int? year) onSave;
   final ValueChanged<String> onRemove;
-  final void Function(String parentId, String label) onRemoveParent;
+  final void Function(String parentId, String label, String? line)
+  onRemoveParent;
   final VoidCallback onAddParent;
   final ValueChanged<String> onWhatsapp;
 
@@ -343,7 +348,11 @@ class _ChildCardState extends State<_ChildCard> {
             if (parent.removeLabel case final label?)
               TextButton(
                 onPressed: on
-                    ? () => widget.onRemoveParent(parent.id, label)
+                    ? () => widget.onRemoveParent(
+                        parent.id,
+                        label,
+                        parent.removeLine,
+                      )
                     : null,
                 style: danger,
                 child: Text(label),

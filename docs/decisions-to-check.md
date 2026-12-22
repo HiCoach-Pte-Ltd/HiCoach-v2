@@ -696,6 +696,9 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   say "on WhatsApp" are unchanged, and wait for your number.
 - **S61. A new coach who opens "Your rate" before adding a sport.** The step said "Add the sport you teach first" and
   gave no way to. Its main button now says "Add your sport", and saving the sport comes back to the rate.
+- **S63. A distance charge that isn't charged yet.** A coach can save "+S$30 at 5 km" without picking where their trips
+  start. HiCoach then has no distance to measure and charges nothing, but the settings row read as if it did. The row now
+  ends "Not charged until you pick where your trips start". No price changes.
 
 ## Design findings waiting for your pick
 

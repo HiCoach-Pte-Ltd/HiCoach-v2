@@ -211,6 +211,10 @@ class ChildrenWords {
   final String add;
 }
 
+/// Read only when sent, so an answer from before it existed loads.
+String? _removeLine(Map<String, dynamic> j) =>
+    j.containsKey('remove_line') ? jsonOptString(j, 'remove_line') : null;
+
 /// One child, with what this login may do with them.
 class ChildEntry {
   ChildEntry.fromJson(Map<String, dynamic> j)
@@ -222,6 +226,7 @@ class ChildEntry {
       removeLabel = jsonBool(j, 'removable')
           ? jsonString(j, 'remove_label')
           : null,
+      removeLine = _removeLine(j),
       keptLine = jsonOptString(j, 'kept_line'),
       parentsLine = jsonOptString(j, 'parents_line'),
       parents = jsonList(
@@ -233,6 +238,7 @@ class ChildEntry {
           removeLabel: jsonBool(p, 'removable')
               ? jsonString(p, 'remove_label')
               : null,
+          removeLine: _removeLine(p),
         ),
       ),
       addParent = switch (jsonOptMap(j, 'add_parent')) {
@@ -263,14 +269,21 @@ class ChildEntry {
   /// "Remove Chloe"; null when the child can't be removed.
   final String? removeLabel;
 
+  /// What removing the child does, for the question before it.
+  final String? removeLine;
+
   /// Why the child stays on the list; null when it can be removed.
   final String? keptLine;
 
   /// "Parents: you and Tom Lee."
   final String? parentsLine;
 
-  /// The other parents; [removeLabel] is set for one this login may remove.
-  final List<({String id, String name, String? removeLabel})> parents;
+  /// The other parents; [removeLabel] and [removeLine] are set for one this
+  /// login may remove.
+  final List<
+    ({String id, String name, String? removeLabel, String? removeLine})
+  >
+  parents;
 
   /// "Add another parent", with what it does; null while a link is open or
   /// once the child has 4 parents.
