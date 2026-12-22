@@ -70,14 +70,17 @@ module Coach
     end
 
     # {rows: [{label, line}], note}: how quickly requests were answered (Admin::ResponseTimes), and the
-    # lessons of the period that were cancelled or that weather stopped.
+    # lessons of the period that were cancelled, that weather stopped, or that the student missed. The last
+    # shows only when the coach recorded one: a 0 would say that nobody missed a lesson.
     def lessons
       answers = Admin::ResponseTimes.bookings_of(@coach, range: @period.range, now: @now)
       counts = LostLessons.new(@coach, range: @period.range).counts
+      missed = StudentNoShows.recorded.where(coach_profile: @coach, starts_at: @period.range).count
       rows = [ ([ "You usually answer requests in", Admin::ResponseClock.words(answers.typical) ] if answers.typical),
                ([ "Requests not answered in time", answers.missed.to_s ] if answers.missed.positive?),
                [ "Cancelled by students", counts["student"].to_s ], [ "Cancelled by you", counts["coach"].to_s ],
-               [ "Stopped by weather", counts["weather"].to_s ] ]
+               [ "Stopped by weather", counts["weather"].to_s ],
+               ([ "Student didn't show up", missed.to_s ] if missed.positive?) ]
       { rows: rows.compact.map { |label, line| { label: label, line: line } },
         note: ("10 pm to 10 am doesn't count in your answer time, unless you answer at night." if answers.typical) }
     end

@@ -30,6 +30,10 @@ enum LessonAction {
   waive('waive'),
   skipWeek('skip_week'),
 
+  /// The student didn't show up: recording it, and taking it back.
+  studentNoShow('student_no_show'),
+  undoStudentNoShow('undo_student_no_show'),
+
   /// A holiday for this student, for lessons with this coach.
   studentHoliday('student_holiday');
 
@@ -744,6 +748,7 @@ class LessonDetails {
     required this.cancellation,
     required this.weather,
     this.studentReport,
+    this.studentNoShow,
     this.disagreement,
     this.disagree,
     this.refund,
@@ -781,6 +786,11 @@ class LessonDetails {
   /// A student's report the coach hasn't answered (only one waits at a time);
   /// null otherwise.
   final StudentReportInfo? studentReport;
+
+  /// What the coach recorded about the student not showing up, and who knows
+  /// of it, both written by the API; null with nothing recorded, and from a
+  /// backend that sends none.
+  final ({String line, String note})? studentNoShow;
 
   /// What each side wrote when one disagrees about the lesson; null when
   /// nobody does.
@@ -832,6 +842,10 @@ class LessonDetails {
         : null;
     final noShow = json.containsKey('no_show')
         ? jsonOptMap(json, 'no_show')
+        : null;
+    // Newer than the rest: a backend from before it sends none.
+    final studentNoShow = json.containsKey('student_no_show')
+        ? jsonOptMap(json, 'student_no_show')
         : null;
     // Newer than the rest: a backend from before it sends none.
     final lostHold = json.containsKey('lost_hold')
@@ -892,6 +906,12 @@ class LessonDetails {
               studentWeather,
             )
           : null,
+      studentNoShow: studentNoShow == null
+          ? null
+          : (
+              line: jsonString(studentNoShow, 'line'),
+              note: jsonString(studentNoShow, 'note'),
+            ),
       disagreement: disagreement == null
           ? null
           : DisagreementInfo.fromJson(disagreement),

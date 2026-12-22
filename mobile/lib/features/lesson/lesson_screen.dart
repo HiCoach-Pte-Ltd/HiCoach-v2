@@ -36,6 +36,7 @@ import 'reschedule_options.dart' show isoDate, sgWire;
 import '../student_holiday/student_holiday_controller.dart';
 import 'series_scope_sheet.dart';
 import 'skip_week_sheet.dart';
+import 'student_no_show.dart';
 import 'student_report.dart';
 import 'until_picker_sheet.dart';
 import 'weather_sheet.dart';
@@ -392,6 +393,14 @@ class _Body extends ConsumerWidget {
       LessonAction.cancel => (Symbols.cancel_rounded, 'Cancel'),
       LessonAction.waive => (Symbols.undo_rounded, 'Give credit back'),
       LessonAction.skipWeek => (Symbols.event_busy_rounded, 'Skip a week'),
+      LessonAction.studentNoShow => (
+        Symbols.person_off_rounded,
+        "Student didn't show up",
+      ),
+      LessonAction.undoStudentNoShow => (
+        Symbols.person_check_rounded,
+        'Undo no-show',
+      ),
       LessonAction.studentHoliday => (Symbols.beach_access_rounded, 'Holiday'),
     };
     return HcLessonAction(
@@ -411,6 +420,13 @@ class _Body extends ConsumerWidget {
           Routes.chatFromLesson(details.card.id),
         ),
         LessonAction.waive => () => _changeWaiver(context, student),
+        LessonAction.studentNoShow ||
+        LessonAction.undoStudentNoShow => () => changeStudentNoShow(
+          context,
+          lessonId: details.card.id,
+          student: student,
+          undo: a == LessonAction.undoStudentNoShow,
+        ),
         LessonAction.studentHoliday => () => _studentHoliday(context),
       },
     );
@@ -985,6 +1001,14 @@ class _Facts extends StatelessWidget {
             icon: Symbols.cloud_rounded,
             caption: 'Weather',
             title: weather.line,
+          ),
+        if (details.studentNoShow case final noShow?)
+          HcListRow(
+            key: const ValueKey('student-no-show'),
+            icon: Symbols.person_off_rounded,
+            caption: 'No-show',
+            title: noShow.line,
+            sub: noShow.note,
           ),
         if (payment != null)
           HcListRow(

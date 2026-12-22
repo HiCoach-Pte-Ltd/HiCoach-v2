@@ -109,6 +109,12 @@ module Admin
       end
     end
 
+    test "a coach's record that the student didn't show up is said beside its lesson" do
+      buy("upfront")
+      StudentNoShows.record(@taught, now: t("2026-12-02 13:20"))
+      assert_equal "Taught; the coach recorded that the student didn't show up", lessons(bank_says("RFI", "REQUIRES_RESPONSE")).first.last
+    end
+
     test "a student's report that the coach didn't show up is said beside its lesson, and a booking Daniel hasn't answered reads as waiting" do
       buy("upfront")
       NoShowReport.create!(lesson: @taught, reported_by: sarah, reported_at: t("2026-12-02 13:20"), status: "declined",

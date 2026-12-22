@@ -438,6 +438,10 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   link. After 3 days a reminder comes at the hour the request was made, or at 8 am when that is at night. An urgent
   email that couldn't be sent is tried again for 3 hours. Someone who owes for a lesson still can't join a waiting
   list either way.
+- **S14. "Student didn't show up"** (11 choices; small choice 3 of 21 Dec 2026). One tap records it, from the lesson's
+  start until 48 hours after its end, and "Undo no-show" takes it back. No money moves. The student is never told by
+  HiCoach, but the record is on the page of evidence that staff can send to a bank in a card dispute, so a student
+  could read it there. Group classes have no such button. A missed lesson still counts in "Hours taught".
 
 ## Design findings waiting for your pick
 
