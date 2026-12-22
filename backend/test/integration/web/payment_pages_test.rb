@@ -80,6 +80,8 @@ class WebPaymentPagesTest < ActionDispatch::IntegrationTest
 
         get pay_path(lesson)
         assert_response :ok
+        assert_select "noscript", text: "To approve this payment, turn on JavaScript in your browser."
+        assert_select "#pay-start[hidden]", 1
         [ "Approve your payment", "Daniel Reyes", "Tue 15 Dec, 10:00 am", "S$80", "held on your card, not taken",
           "Approve it by", "Approve with your bank", "Only cards issued in Singapore are taken.",
           "This test site only takes test", %(data-busy="Opening the payment form") ].each do |text|
@@ -101,6 +103,11 @@ class WebPaymentPagesTest < ActionDispatch::IntegrationTest
         assert_equal true, response.parsed_body["done"]
         held = lesson.card_payments.find_by!(intent_id: setup["intent_id"])
         assert_equal [ "held", 8000, sarah ], [ held.status, held.amount_cents, held.payer ]
+        # "Check again", when that answer never reached the page: the same payment, held once.
+        assert_no_difference -> { lesson.card_payments.count } do
+          post pay_path(lesson), params: { intent_id: setup["intent_id"] }, as: :json
+        end
+        assert_response :ok
 
         get "/home/lessons/#{lesson.id}"
         assert_not_includes response.body, "Your bank wants to approve"
@@ -406,6 +413,10 @@ class WebPaymentPagesTest < ActionDispatch::IntegrationTest
           assert_select "##{id}-start[data-done=?]", done
           assert_select "##{id}-status[role=status]"
           assert_includes response.body, "This is taking too long to open. Check your connection, then try again."
+          # No answer from HiCoach is said in HiCoach's words, and the finished form's check can be sent again.
+          assert_select "script", text: /couldn\\'t be reached\. Check your connection, then try again/
+          assert_select "script", text: /The form is finished, but HiCoach couldn\\'t be reached to check it/
+          assert_select "script", text: /Check again/
         end
       end
     end

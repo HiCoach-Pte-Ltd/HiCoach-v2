@@ -42,7 +42,7 @@
         <a class="web-button" href="<%= @page.card_page %>"><%= PackageLinks::Page::PAY_OWED_BUTTON %></a>
       </div>
     <% elsif @approve %>
-      <%# The bank's approval step: Airwallex's own form draws here and runs it (the script below is unchanged). %>
+      <%# The bank's approval step: Airwallex's own form draws here and runs it. %>
       <section class="web-box" aria-label="Approve with your bank">
         <%# The code the student pressed Pay with is kept for this step. One that can't be used all the same (the
             page was opened with it some other way, or two days went by) is never dropped without a word. %>
@@ -52,45 +52,32 @@
         <p class="web-box-lead"><%= @page.approve_line %></p>
         <p class="web-error" id="pay-error" role="alert" hidden></p>
         <div id="pay-form" class="web-card-form" hidden></div>
-        <button type="button" class="web-button" id="pay-start" data-busy="<%= Payments::PageBand::OPENING %>" data-path="<%= @page.path %>" data-auto-renew="<%= @auto_renew ? 1 : 0 %>" data-promo-code="<%= @page.promo_code %>" data-shown-cents="<%= @page.shown_cents %>"><%= PackageLinks::Page::APPROVE_BUTTON %></button>
+        <noscript><p class="web-hint"><%= Payments::PageBand::NO_SCRIPT %></p></noscript>
+        <button type="button" class="web-button" id="pay-start" hidden data-busy="<%= Payments::PageBand::OPENING %>" data-done="<%= Payments::PageBand::CHECKING %>" data-path="<%= @page.path %>" data-auto-renew="<%= @auto_renew ? 1 : 0 %>" data-promo-code="<%= @page.promo_code %>" data-shown-cents="<%= @page.shown_cents %>"><%= PackageLinks::Page::APPROVE_BUTTON %></button>
         <p class="web-hint"><%= Payments::PageBand.safe_line %></p>
         <a class="web-keep" href="<%= @page.path %>"><%= Payments::PageBand::NOT_NOW %></a>
       </section>
 
+      <%= render "web/shared/send_script" %>
       <script>
         (function () {
           var button = document.getElementById("pay-start");
           var box = document.getElementById("pay-form");
           var error = document.getElementById("pay-error");
           if (!button || !window.fetch || !window.Promise) return;
-          var token = document.querySelector('meta[name="csrf-token"]');
           var path = button.getAttribute("data-path");
           var sorry = "<%= script_text Copy.refusal("card_hold_unavailable") %>";
-          var setup = null, finished = false;
+          var setup = null, finished = false, unchecked = false;
+          button.hidden = false;
 
           function say(text) { error.textContent = text || ""; error.hidden = !text; }
 
           // While the payment form loads the button is switched off and says what it is opening.
           var label = button.textContent;
-          function busy(on) {
-            button.disabled = on;
-            button.textContent = on ? button.getAttribute("data-busy") : label;
-            if (on) button.setAttribute("aria-busy", "true"); else button.removeAttribute("aria-busy");
-          }
-
-          function send(to, body) {
-            return fetch(to, { method: "POST", credentials: "same-origin",
-                               headers: { "X-CSRF-Token": token ? token.content : "", "Accept": "application/json",
-                                          "Content-Type": "application/json" },
-                               body: JSON.stringify(body || {}) })
-              .then(function (r) {
-                return r.json().then(function (j) {
-                  // The price changed since this step was drawn: the page opens again with the new one and says why.
-                  if (!r.ok && j.reload) { window.location.assign(path); return new Promise(function () {}); }
-                  if (!r.ok) throw new Error(j.error || sorry);
-                  return j;
-                }, function () { throw new Error(sorry); });
-              });
+          function busy(text) {
+            button.disabled = !!text;
+            button.textContent = text || label;
+            if (text) button.setAttribute("aria-busy", "true"); else button.removeAttribute("aria-busy");
           }
 
           // Airwallex's own script draws the form and runs the bank's step.
@@ -105,13 +92,25 @@
             });
           }
 
-          // The form says the bank approved; HiCoach checks with Airwallex before believing it.
+          // The form says the bank approved; HiCoach checks with Airwallex before believing it. When HiCoach can't be
+          // reached or can't ask Airwallex just now, the button sends the same check again.
           function done() {
             if (finished) return;
             finished = true;
-            send(path + "/pay", { intent_id: setup.intent_id })
+            unchecked = false;
+            say("");
+            box.hidden = true;
+            button.hidden = false;
+            busy(button.getAttribute("data-done"));
+            hicoachSend(path + "/pay", { intent_id: setup.intent_id }, sorry, path)
               .then(function () { window.location.assign(path); })
-              .catch(function (e) { finished = false; say(e.message); });
+              .catch(function (e) {
+                finished = false;
+                unchecked = e.unanswered;
+                busy();
+                if (unchecked) button.textContent = "<%= script_text Payments::PageBand::CHECK_AGAIN %>";
+                say(e.lost ? "<%= script_text Payments::PageBand::UNCHECKED %>" : e.message);
+              });
           }
 
           function failed(event) {
@@ -120,10 +119,12 @@
           }
 
           button.addEventListener("click", function () {
-            busy(true);
+            if (unchecked) { done(); return; }
+            busy(button.getAttribute("data-busy"));
             say("");
-            send(path + "/setup", { auto_renew: button.getAttribute("data-auto-renew"), promo_code: button.getAttribute("data-promo-code"),
-                                    shown_cents: button.getAttribute("data-shown-cents") })
+            box.innerHTML = ""; // a form the bank's answer was refused for
+            hicoachSend(path + "/setup", { auto_renew: button.getAttribute("data-auto-renew"), promo_code: button.getAttribute("data-promo-code"),
+                                           shown_cents: button.getAttribute("data-shown-cents") }, sorry, path)
               .then(function (j) {
                 // Nothing for the bank to approve (a promo code took the whole price, or the package is bought
                 // already): the page opens again as bought.
@@ -147,7 +148,7 @@
                 form.on("success", done);
                 form.on("error", function (event) { button.hidden = true; failed(event); });
               })
-              .catch(function (e) { busy(false); say((e && e.message) || sorry); });
+              .catch(function (e) { busy(); say((e && e.message) || sorry); });
           });
         })();
       </script>

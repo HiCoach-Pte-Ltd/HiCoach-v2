@@ -15,6 +15,8 @@ module Student
     FORM_FAILED = "That card couldn't be saved. Check the details and try again.".freeze
     # The button once the form is finished, until the next page opens.
     SAVING = "Saving your card".freeze
+    # In place of the add button on hicoach.app without JavaScript, which Airwallex's form needs.
+    NO_SCRIPT = "To add a card, turn on JavaScript in your browser.".freeze
     # The app opened in a browser can't show Airwallex's card screen (it is for iPhone and Android only), so
     # there it says this, with a link to this page on hicoach.app (WEB_PATH).
     BROWSER = "The app can't open the card form in a browser. Add or change your card on hicoach.app.".freeze

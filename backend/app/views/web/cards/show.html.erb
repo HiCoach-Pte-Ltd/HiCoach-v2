@@ -75,7 +75,8 @@
 
     <p class="web-error" id="card-error" role="alert" hidden></p>
     <div id="card-form" class="web-card-form" hidden></div>
-    <button type="button" class="web-button<%= " web-button-secondary" if @page.usable? %>" id="card-start"
+    <noscript><p class="web-hint"><%= Student::CardPage::NO_SCRIPT %></p></noscript>
+    <button type="button" class="web-button<%= " web-button-secondary" if @page.usable? %>" id="card-start" hidden
             data-busy="<%= Student::CardPage::OPENING %>" data-done="<%= Student::CardPage::SAVING %>"
             data-path="/account/card" data-return="<%= @return_to %>"><%= @page.add_button %></button>
     <p class="web-hint"><%= @page.facts_line %></p>

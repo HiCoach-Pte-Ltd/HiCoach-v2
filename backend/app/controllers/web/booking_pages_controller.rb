@@ -152,8 +152,12 @@ module Web
       redirect_to booking_page_path(@coach.slug, length: params[:length].presence_in(::Requests::Book::LENGTHS.map(&:to_s)), wanted: wanted)
     end
 
-    # GET /:slug/book: a browser that opens the card step's address again (create, with no card yet) without the form.
-    def book = redirect_to("/#{@coach.slug}")
+    # GET /:slug/book: a browser that opens the card step's address again (create, with no card yet) without the form,
+    # or that step opened again by its script as it was out of date: the booking page says so.
+    def book
+      flash.keep
+      redirect_to "/#{@coach.slug}"
+    end
 
     private
 

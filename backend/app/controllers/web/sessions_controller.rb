@@ -47,10 +47,10 @@ module Web
 
     def return_path = return_path_or_home
 
-    # The sign-in of a page opened before they signed in in another tab: they are signed in, so the page only needs
-    # opening again. Otherwise the sign-in box says it.
+    # A page opened before they signed in, or out, in another tab: that is done already, so the page only needs
+    # opening again. Otherwise it says so, a sign-in's in the sign-in box.
     def out_of_date
-      return super if action_name == "destroy"
+      return (super if current_user) if action_name == "destroy"
 
       flash[:sign_in_error] = "This page was out of date. Sign in again." unless current_user
     end

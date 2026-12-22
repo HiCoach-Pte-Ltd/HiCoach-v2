@@ -10,6 +10,7 @@
   <button type="button" class="web-button" id="paynow-start" data-busy="<%= Payments::PageBand::OPENING %>" data-again="<%= PackageLinks::Page::PAYNOW_AGAIN %>"><%= page.paynow_button %></button>
   <a class="web-keep" id="paynow-not-now" href="<%= page.path %>" hidden><%= Payments::PageBand::NOT_NOW %></a>
 </div>
+<%= render "web/shared/send_script" %>
 <script>
   (function () {
     var root = document.getElementById("paynow");
@@ -17,10 +18,9 @@
     var button = document.getElementById("paynow-start"), box = document.getElementById("paynow-form");
     var error = document.getElementById("paynow-error"), step = document.getElementById("paynow-step");
     var notNow = document.getElementById("paynow-not-now");
-    var token = document.querySelector('meta[name="csrf-token"]');
     var path = root.getAttribute("data-path"), label = button.textContent;
     var sorry = "<%= script_text Copy.refusal("paynow_unavailable") %>";
-    var form = null, asking = false;
+    var form = null, asking = false, unchecked = null; // the paid code HiCoach hasn't been able to check
     root.hidden = false;
 
     function say(text) { error.textContent = text || ""; error.hidden = !text; }
@@ -29,21 +29,6 @@
       button.disabled = on;
       button.textContent = on ? button.getAttribute("data-busy") : label;
       if (on) button.setAttribute("aria-busy", "true"); else button.removeAttribute("aria-busy");
-    }
-
-    function send(to, body) {
-      return fetch(to, { method: "POST", credentials: "same-origin",
-                         headers: { "X-CSRF-Token": token ? token.content : "", "Accept": "application/json",
-                                    "Content-Type": "application/json" },
-                         body: JSON.stringify(body) })
-        .then(function (r) {
-          return r.json().then(function (j) {
-            // The price changed since the page was drawn: it opens again with the new one and says why.
-            if (!r.ok && j.reload) { window.location.assign(path); return new Promise(function () {}); }
-            if (!r.ok) throw new Error(j.error || sorry);
-            return j;
-          }, function () { throw new Error(sorry); });
-        });
     }
 
     function loadForm() {
@@ -57,13 +42,24 @@
       });
     }
 
-    // Airwallex's form says the money came; HiCoach checks with Airwallex before believing it.
+    // Airwallex's form says the money came; HiCoach checks with Airwallex before believing it. When HiCoach can't be
+    // reached or can't ask Airwallex just now, the button sends the same check again.
     function paid(intent) {
       if (asking) return;
       asking = true;
-      send(path + "/pay", { intent_id: intent })
+      unchecked = null;
+      say("");
+      hicoachSend(path + "/pay", { intent_id: intent }, sorry, path)
         .then(function () { window.location.assign(path); })
-        .catch(function (e) { asking = false; say(e.message); });
+        .catch(function (e) {
+          asking = false;
+          say(e.lost ? "<%= script_text Payments::PageBand::UNCHECKED %>" : e.message);
+          if (!e.unanswered) return;
+          unchecked = intent;
+          busy(false);
+          button.textContent = "<%= script_text Payments::PageBand::CHECK_AGAIN %>";
+          button.hidden = false;
+        });
     }
 
     // A code that ran out, or a form that failed: the button makes a fresh one, and HiCoach first asks Airwallex
@@ -75,11 +71,12 @@
     }
 
     button.addEventListener("click", function () {
+      if (unchecked) { paid(unchecked); return; }
       var renew = root.parentNode.querySelector('input[type="checkbox"][name="auto_renew"]');
       var setup = null;
       busy(true);
       say("");
-      send(path + "/paynow", { auto_renew: renew && renew.checked ? "1" : "0", shown_cents: root.getAttribute("data-shown-cents") })
+      hicoachSend(path + "/paynow", { auto_renew: renew && renew.checked ? "1" : "0", shown_cents: root.getAttribute("data-shown-cents") }, sorry, path)
         .then(function (j) {
           // The last code turned out paid: the page opens again as bought.
           if (j.done) { window.location.assign(path); return new Promise(function () {}); }

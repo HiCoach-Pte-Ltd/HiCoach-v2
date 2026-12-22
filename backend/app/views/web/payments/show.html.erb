@@ -30,7 +30,8 @@
         <p class="web-box-lead"><%= @approval.money_line %></p>
         <p class="web-error" id="pay-error" role="alert" hidden></p>
         <div id="pay-form" class="web-card-form" hidden></div>
-        <button type="button" class="web-button" id="pay-start" data-busy="<%= Payments::PageBand::OPENING %>"
+        <noscript><p class="web-hint"><%= Payments::PageBand::NO_SCRIPT %></p></noscript>
+        <button type="button" class="web-button" id="pay-start" hidden data-busy="<%= Payments::PageBand::OPENING %>"
                 data-done="<%= Payments::PageBand::CHECKING %>" data-path="<%= request.path %>" data-return="<%= @return_to %>"><%= @approval.button_label %></button>
         <p class="web-hint"><%= @approval.safe_line %></p>
         <a class="web-keep" href="<%= @return_to %>"><%= Payments::PageBand::NOT_NOW %></a>

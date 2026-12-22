@@ -29,6 +29,20 @@ class WebPageFrameTest < ActionDispatch::IntegrationTest
     ENV["WEB_BASE_URL"] = before
   end
 
+  test "every page has the script that sends a form once, says so on its button and undoes it on the way back" do
+    get "/home"
+    assert_select "#web-sending[role=status]", 1
+    assert_select "script", text: /addEventListener\("submit".*if \(sent\) \{ event\.preventDefault\(\); return; \}.*One moment.*addEventListener\("pageshow"/m
+  end
+
+  test "the sign-in pop-up is a dialog that takes the keyboard as it opens" do
+    CoachSport.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), hourly_rate_cents: 8000)
+    get "/daniel-reyes"
+    assert_select "#sign-in[popover][role=dialog][aria-label], #sign-in[popover][role=dialog][aria-labelledby]", 1
+    assert_select "#sign-in[tabindex='-1']", 1
+    assert_select "script", text: /showPopover\(\{ source: link \}\);\s*pop\.focus\(\)/
+  end
+
   test "Google's own button lies over ours: screen readers get Google's, and it goes if Google's script can't load" do
     with_google { get "/home" }
     assert_response :ok
