@@ -1,0 +1,33 @@
+<%# A refusal goes back to the page the form is on, with why at the top (data-refused, in the layout). What was
+    typed is kept in this browser tab until that page opens, and put back, so nobody types a message twice. %>
+<script>
+  (function () {
+    var KEPT = "admin-typed";
+    function called(form) {
+      var method = form.querySelector("input[name=_method]");
+      return form.getAttribute("action") + " " + (method ? method.value : "");
+    }
+    function boxes(form) {
+      return Array.from(form.elements).filter(function (box) { return box.name && !/^(hidden|file|submit|button)$/.test(box.type); });
+    }
+    document.addEventListener("submit", function (event) {
+      if (event.defaultPrevented || event.target.method !== "post") return;
+      var typed = boxes(event.target).map(function (box) { return [box.name, box.value, box.checked]; });
+      if (typed.length) sessionStorage.setItem(KEPT, JSON.stringify({ form: called(event.target), typed: typed }));
+    });
+    document.addEventListener("DOMContentLoaded", function () {
+      var kept = JSON.parse(sessionStorage.getItem(KEPT));
+      sessionStorage.removeItem(KEPT);
+      if (!kept || !document.querySelector("[data-refused]")) return;
+
+      var form = Array.from(document.forms).find(function (form) { return called(form) === kept.form; });
+      if (!form) return;
+      boxes(form).forEach(function (box, i) {
+        var was = kept.typed[i];
+        if (!was || was[0] !== box.name) return;
+        box.value = was[1];
+        if ("checked" in box) box.checked = was[2];
+      });
+    });
+  })();
+</script>

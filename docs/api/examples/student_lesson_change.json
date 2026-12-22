@@ -50,6 +50,7 @@
       }
     ],
     "buttons": {
+      "message": "Message",
       "move": null,
       "cancel": "Cancel lesson",
       "take_back": null,

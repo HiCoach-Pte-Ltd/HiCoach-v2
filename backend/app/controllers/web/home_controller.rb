@@ -35,7 +35,7 @@ module Web
 
     # GET /home/lessons/:id
     def lesson
-      return redirect_to("/home") unless current_user
+      return go_sign_in unless current_user
 
       lesson = ::Student::LessonPage.find(current_user, params[:id])
       return not_found unless lesson
@@ -86,7 +86,7 @@ module Web
 
     # GET /home/requests/:id: a weekly request, which has no lesson until the coach accepts.
     def weekly_request
-      return redirect_to("/home") unless current_user
+      return go_sign_in unless current_user
 
       series = ::Student::WeeklyRequestPage.find(current_user, params[:id])
       return not_found unless series
@@ -97,7 +97,7 @@ module Web
 
     # POST /home/requests/:id/take_back
     def take_back_weekly
-      return redirect_to("/home") unless current_user
+      return go_sign_in unless current_user
 
       series = ::Student::WeeklyRequestPage.find(current_user, params[:id])
       return not_found unless series
@@ -121,7 +121,7 @@ module Web
     # The lesson, if the signed-in login pays for it; else the home (signed out) or "not found".
     def find_lesson
       unless current_user
-        redirect_to("/home")
+        go_sign_in
         return
       end
 

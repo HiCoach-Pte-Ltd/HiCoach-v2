@@ -103,6 +103,17 @@ module Coach
                    average[:rows].map { _1.values_at(:label, :values) }
     end
 
+    test "what a coach earned in the old app isn't known: the page says so and leaves those months out of the average" do
+      V1Import.create!(v1_table: "coaches", v1_id: SecureRandom.uuid, v2_table: "coach_profiles", v2_id: coach.id, created_at: t("2026-10-10 01:00"))
+      lesson("2026-10-06 17:00", paid_in_old_app: true)
+      taught("2026-11-24 17:00")
+      lesson("2026-12-20 17:00", status: "confirmed")
+      assert_equal [ [ "Earned", [ "S$76" ] ], [ "Hours taught", [ "1" ] ], [ "Lessons", [ "1" ] ] ], money[:average][:rows].map { _1.values_at(:label, :values) }
+      assert_equal "S$76.12 more expected", money[:headline][:more_line]
+      assert_equal "S$76.12 more expected this month. What you earned in the old app isn't counted here.", money("3m")[:headline][:more_line]
+      assert_equal "What you earned in the old app isn't counted here.", money("2026-10")[:headline][:more_line]
+    end
+
     test "what was lost, by reason, with the lessons behind it" do
       taught("2026-11-10 17:00")
       cancelled("2026-12-01 17:00", "weather")
@@ -127,6 +138,18 @@ module Coach
                        by_reason: { "weather" => 9_515, "student" => LESSON, "coach" => LESSON, "card" => LESSON, "waived" => 3_806 } } ], lost[:months]
       assert_equal 6, lost[:lessons].size
       assert_equal({ lesson_id: stopped.id, when: "Tue 8 Dec, 5:00 pm", learner_name: "Marcus Tan", reason: "Weather", line: "S$19.03" }, lost[:lessons].first)
+    end
+
+    test "a lesson cancelled in the old app isn't lost, and one moved while still to come is" do
+      taught("2026-12-01 17:00")
+      moved = ->(lesson) { V1Import.create!(v1_table: "bookings", v1_id: SecureRandom.uuid, v2_table: "lessons", v2_id: lesson.id, created_at: t("2026-12-05 01:00")) }
+      in_v1 = cancelled("2026-12-20 17:00", "student")
+      in_v1.cancellation.update!(cancelled_at: t("2026-12-04 17:00"))
+      moved[in_v1]
+      assert_equal "Nothing lost this month", money[:lost][:title]
+
+      moved[cancelled("2026-12-21 17:00", "student")]
+      assert_equal "Lost this month: S$76.12", money[:lost][:title]
     end
 
     test "a link the coach took back was never booked" do
@@ -179,6 +202,14 @@ module Coach
       cancelled("2026-12-08 17:00", "request_withdrawn")
       (1..4).each { taught("2026-12-0#{_1} 19:00", learner: :priya) }
       assert_equal [ { name: "Marcus Tan", line: "2 of 7, 1 late", percent: 29 } ], money[:top_students][:cancelled][:rows]
+
+      # The lessons of 1 and 2 Dec, and the one cancelled for 6 Dec, were over in the old app: 5 are left.
+      cancelled("2026-12-09 17:00", "student")
+      Lesson.where(coach_profile: coach, learner: learners(:marcus), starts_at: [ t("2026-12-01 17:00"), t("2026-12-02 17:00"), t("2026-12-06 17:00") ]).each do |lesson|
+        lesson.cancellation&.update!(cancelled_at: t("2026-12-05 12:00"))
+        V1Import.create!(v1_table: "bookings", v1_id: SecureRandom.uuid, v2_table: "lessons", v2_id: lesson.id, created_at: t("2026-12-06 01:00"))
+      end
+      assert_equal [ { name: "Marcus Tan", line: "2 of 5, 1 late", percent: 40 } ], money[:top_students][:cancelled][:rows]
     end
 
     test "how long packages last, and how far the ones still going are" do

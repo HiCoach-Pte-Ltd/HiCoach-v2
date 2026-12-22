@@ -82,7 +82,7 @@ module GroupClasses
     # The tile under the page that opens the chat with the coach, as on a lesson's page.
     def booking_page_button = "Go to #{coach_first_name}'s booking page"
     def message_label = "Message #{coach_first_name}"
-    def chat_path = "/chat/#{@coach.slug}"
+    def chat_path = Chat::StudentChat.path(@coach, @user)
 
     # The fields for children in the join and waiting list forms open from this.
     CHILD_BUTTON = "Add a child".freeze
@@ -777,7 +777,7 @@ module GroupClasses
 
       [ [ "When", "Every #{@series.weekday_name}, #{Copy.time(@group_class.starts_at)}" ],
         [ @one_week ? "This class" : "Next class", Copy.day(@group_class.starts_at) ],
-        ([ "Until", "#{Copy.day(@series.ends_on)} #{@series.ends_on.year}" ] if @series.ends_on) ].compact
+        ([ "Until", @series.until_words ] if @series.ends_on) ].compact
     end
 
     # "You're in Beginners' clinic on Wed 16 Dec, 8:00 am.", "You and Chloe are in ..."; for a weekly class,

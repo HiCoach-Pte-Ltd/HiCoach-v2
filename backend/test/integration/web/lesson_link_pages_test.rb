@@ -28,6 +28,23 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
     assert_equal "strict-origin", response.headers["Referrer-Policy"]
   end
 
+  test "a booked link opened from another account says so, with a way to sign in as the one that booked it" do
+    @link.first_lesson.update!(status: "confirmed")
+    @link.update!(claimed_by: users(:lisa), claimed_at: t("2026-12-12 08:30"))
+    at_sample_time do
+      users(:alex).update!(password: "correct-horse")
+      post "/auth/password", params: { email: users(:alex).email, password: "correct-horse", return_to: path }
+      get path
+      assert_select "h1", "This lesson is booked"
+      assert_not_includes response.body, "Chloe"
+      assert_select ".web-detail form[action='/auth'] button", "Sign out"
+
+      delete "/auth", params: { return_to: path }
+      follow_redirect!
+      assert_select "form[action='/auth/password'] input[name=return_to][value=?]", path
+    end
+  end
+
   test "the coach's photo comes with their initial to show if it can't load; with no photo the initial shows" do
     at_sample_time { get path }
     assert_select "img.web-avatar[src=?][onerror]", coach.photo_url
@@ -497,6 +514,13 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
     assert_equal 1, Notification.where(kind: "link_declined").count
   end
 
+  test "a coach whose account is switched off has no Message here: their chat is not found" do
+    users(:daniel).update_columns(switched_off_at: Time.current)
+    at_sample_time { get path }
+    assert_response :ok
+    assert_select "a[href^='/chat/']", count: 0
+  end
+
   # The look of the app's link screen (piece 6a): the Ink band, the facts, the answer box.
   test "while it waits, the band shows the time with Daniel and the lesson, and signed out there is no way back" do
     at_sample_time { get path }
@@ -508,7 +532,7 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
     assert_select ".web-ask h2", text: "Accept this lesson?"
     assert_select ".web-ask a.web-button[href='#sign-in']", text: "Sign in to accept"
     # The button opens the sign-in as a pop-up over the page.
-    assert_select "#sign-in[popover] h2", text: "Sign in to accept"
+    assert_select "#sign-in[popover][role=dialog] h2", text: "Sign in to accept"
     assert_select ".web-actions a.web-action[href=?]", "/chat/daniel-reyes", text: "Message Daniel"
 
     at_sample_time do

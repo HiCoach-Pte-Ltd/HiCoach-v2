@@ -1,0 +1,5 @@
+<%# A coach's own pages are public, so a shared link shows their name, their sports and their photo. %>
+<% sports = Requests::Book.coach_sports(@coach).map { _1.sport.name.downcase } %>
+<% content_for :preview_title, "#{title} · HiCoach" %>
+<% content_for :preview_line, sports.any? ? "#{sports.to_sentence.upcase_first} lessons with #{Copy.first_name(@coach.user.name)}. See free times and prices." : "See this coach on HiCoach." %>
+<% content_for :preview_image, @coach.photo_link if @coach.photo_link %>
