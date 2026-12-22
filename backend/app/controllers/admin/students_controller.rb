@@ -3,6 +3,8 @@ module Admin
   # 9 Dec 2026): the list and one student's page (Admin::Students). Read only for now. Opening a
   # student's page isn't logged; opening one of their chats is, as everywhere.
   class StudentsController < BaseController
+    before_action :keep_list, only: :index
+
     # GET /students?view=all|credit|owes&q=
     def index
       @view = Students::VIEWS.include?(params[:view]) ? params[:view] : "all"

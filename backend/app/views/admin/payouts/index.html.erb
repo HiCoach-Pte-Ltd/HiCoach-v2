@@ -144,7 +144,7 @@
             <td><%= Copy.money(payout.amount_cents) %></td>
             <td><%= payout.bank_line %></td>
             <td><%= payout.staff.name %>, <%= sg_time(payout.created_at) %></td>
-            <td><%= payout.standing %><% if payout.airwallex_status.present? %> <span class="admin-muted">(<%= payout.airwallex_status.downcase.tr("_", " ") %>)</span><% end %></td>
+            <td><%= payout.standing %><% if payout.airwallex_status.present? %> <span class="admin-muted">(Airwallex says: <%= payout.airwallex_status.downcase.tr("_", " ") %>)</span><% end %></td>
             <td><%= payout.airwallex_id %></td>
           </tr>
         <% end %>

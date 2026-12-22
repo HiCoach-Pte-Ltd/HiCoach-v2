@@ -33,6 +33,8 @@ class UnpaidCharge < ApplicationRecord
   CREDIT = "credit".freeze
   PACKAGE_DISPUTED = "package_disputed".freeze
   NO_CARD = "no_card".freeze
+  # What #why says of a card that was refused, whatever Airwallex's word for it.
+  DECLINED = "your card was declined".freeze
 
   belongs_to :payer, class_name: "User"
   belongs_to :package_purchase, optional: true
@@ -72,7 +74,7 @@ class UnpaidCharge < ApplicationRecord
     # Not charged while the account was switched off (SwitchedOff.cover). It doesn't say so: the payer
     # was told by staff, and the card wasn't refused.
     when SwitchedOff::REASON then "it wasn't charged at the time"
-    else "your card was declined"
+    else DECLINED
     end
   end
 

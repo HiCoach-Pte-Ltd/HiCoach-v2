@@ -52,15 +52,15 @@ module Admin
       case data["status"]
       when "waiting_for_coach" then "Booking asked for"
       when "waiting_for_student" then "Lesson link sent"
-      else "Lesson made (#{data['created_via'].to_s.tr('_', ' ')})"
+      else "Lesson made (#{Reasons::MADE[data['created_via']]})"
       end
     end
 
     def cancelled_words(data)
       return SwitchedOff::SENTENCE if data["reason"] == SwitchedOff::REASON
 
-      why = [ data["reason"].to_s.tr("_", " "), (data["detail"].to_s.tr("_", " ") if data["detail"]) ].compact.join(": ")
-      "Cancelled (#{why})"
+      why = Reasons.cancelled(data["reason"], data["detail"])
+      why.empty? ? "Cancelled" : "Cancelled (#{why})"
     end
 
     def who(event)

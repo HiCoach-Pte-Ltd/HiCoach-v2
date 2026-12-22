@@ -63,7 +63,7 @@ module Admin
     end
 
     def status
-      return @lesson.status.tr("_", " ").capitalize if @lesson
+      return Reasons.state(@lesson) if @lesson
 
       [ "Class #{group_class.status == 'taken' ? 'held' : group_class.status}", PLACE_STATUSES.fetch(@place.status, @place.status).downcase_first ].join(", ")
     end
@@ -134,7 +134,7 @@ module Admin
       return "Cancelled late" if lesson.cancellation&.late?
       return "Cancelled for weather" if lesson.cancellation&.reason == "weather"
 
-      lesson.status.tr("_", " ").capitalize
+      Reasons.state(lesson)
     end
   end
 end
