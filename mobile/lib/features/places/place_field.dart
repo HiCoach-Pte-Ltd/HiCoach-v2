@@ -195,7 +195,12 @@ class _HcPlaceFieldState extends ConsumerState<HcPlaceField> {
     try {
       final json = await ref
           .read(apiClientProvider)
-          .get('/api/v1/places', query: {'q': typed, 'session': _session});
+          // In the body, out of the address, which servers log: it can be a
+          // home address.
+          .post(
+            '/api/v1/places/search',
+            body: {'q': typed, 'session': _session},
+          );
       final found = PlaceSearch.fromJson(json);
       if (!mounted || asked != _asked || _place.name != typed) return;
       setState(() {

@@ -55,6 +55,7 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
         sign_in_lisa
         get path
         assert_includes shown, "This class has ended"
+        assert_select "a.web-head-back[href='/home/history']", "Lesson history"
         assert_includes shown, "S$60 charged to your card."
         assert_select ".web-chip", text: "Booked", count: 0
       end

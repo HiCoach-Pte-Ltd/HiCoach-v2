@@ -263,6 +263,41 @@ void main() {
       expect(_at(app), Routes.studentLink('K7QM4-XP2RD'));
     });
 
+    testPhone('back from the lesson a card opened, the card no longer asks '
+        'for an answer already given', (t) async {
+      final answered = [
+        for (final m in _example('chat')['messages'] as List)
+          if ((m as Map)['card'] case {'status': 'open'} && final Map card)
+            {
+              ...m,
+              'card': {
+                ...card,
+                'status': 'confirmed',
+                'status_line': 'Confirmed',
+              },
+            }
+          else
+            m,
+      ];
+      var confirmed = false;
+      final app = _app(
+        replies: {
+          ('GET', _daniel): (_) => jsonReply(
+            200,
+            confirmed ? _chat({'messages': answered}) : _chat({}),
+          ),
+        },
+      );
+      await _openDaniel(t, app);
+      await t.tap(find.widgetWithText(FilledButton, 'Confirm'));
+      await t.pumpAndSettle();
+      confirmed = true;
+      app.container.read(routerProvider).pop();
+      await t.pumpAndSettle();
+      expect(find.widgetWithText(FilledButton, 'Confirm'), findsNothing);
+      expect(find.text('Confirmed'), findsOneWidget);
+    });
+
     testPhone('a confirmed lesson offers See the lesson; one without a code '
         'opens hicoach.app', (t) async {
       final sharing = FakeSharing();

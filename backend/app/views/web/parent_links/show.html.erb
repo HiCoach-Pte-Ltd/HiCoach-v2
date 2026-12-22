@@ -12,7 +12,7 @@
     <% end %>
   </div>
 
-  <% if @page.state == :already %>
+  <% if @page.to_children? %>
     <a class="web-button" href="<%= @page.children_path %>">Your children</a>
   <% elsif @page.open? && @page.signed_in? %>
     <%= form_with url: @page.join_path, method: :post, class: "web-sheet" do %>

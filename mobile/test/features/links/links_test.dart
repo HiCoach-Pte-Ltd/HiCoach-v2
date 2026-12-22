@@ -217,7 +217,11 @@ TestApp linksApp({
       if (own != null) return own;
       return switch ((o.method, o.path)) {
         ('GET', '/api/v1/coach/sports') => jsonReply(200, sportsJson()),
-        ('GET', '/api/v1/coach/students') => jsonReply(200, studentsJson),
+        ('GET', '/api/v1/coach/students') ||
+        (
+          'POST',
+          '/api/v1/coach/students/search',
+        ) => jsonReply(200, studentsJson),
         ('GET', '/api/v1/coach/lesson_links/check') => jsonReply(
           200,
           checkJson(),
@@ -730,7 +734,8 @@ void main() {
         t,
         linksApp(
           reply: (o) => switch ((o.method, o.path)) {
-            ('GET', '/api/v1/places') => jsonReply(200, readExample('places')),
+            ('GET', '/api/v1/places') || ('POST', '/api/v1/places/search') =>
+              jsonReply(200, readExample('places')),
             ('POST', '/api/v1/places') => jsonReply(200, {
               'place': {
                 'id': 'place-1',
@@ -1027,10 +1032,12 @@ void main() {
       await t.enterText(find.byType(TextField).first, 'chl');
       await t.pump(const Duration(milliseconds: 400));
       await t.pumpAndSettle();
-      expect(
-        app.requestsTo('GET', '/api/v1/coach/students').last.queryParameters,
-        {'query': 'chl'},
-      );
+      // In the body: a name stays out of the address.
+      final asked = app
+          .requestsTo('POST', '/api/v1/coach/students/search')
+          .single;
+      expect(asked.data, {'query': 'chl'});
+      expect(asked.queryParameters, isEmpty);
     });
   });
 

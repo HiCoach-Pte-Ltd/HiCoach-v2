@@ -12,7 +12,7 @@
          over the lock screen otherwise. -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
     <application
-        android:label="hi_coach"
+        android:label="HiCoach"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity
@@ -119,6 +119,14 @@
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
             android:value="other" />
+        <!-- The small icon of a push the phone shows itself, and its colour.
+             Without them Android draws the launcher icon as a plain square. -->
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_icon"
+            android:resource="@drawable/ic_notice" />
+        <meta-data
+            android:name="com.google.firebase.messaging.default_notification_color"
+            android:resource="@color/notice" />
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

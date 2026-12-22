@@ -310,18 +310,22 @@ class Push::WordsTest < ActiveSupport::TestCase
                  said(Words.for(Notification.find_by!(kind: "class_joined")))
     assert_equal "Marcus got a place in Beginners' clinic on Wed 16 Dec, 8:00 am from the waiting list. 2 of 4 places taken.",
                  words(daniel, "class_joined", data: about.merge(learner_names: [ "Marcus Tan" ], waiting_list: true, joined: 2, capacity: 4)).body
+    assert_equal "Marcus joined Beginners' clinic every week from Wed 16 Dec, 8:00 am. 2 of 4 places taken.",
+                 words(daniel, "class_joined", data: about.merge(learner_names: [ "Marcus Tan" ], every_week: true, joined: 2, capacity: 4)).body
     assert_equal "Chloe and Marcus joined Beginners' clinic, paying monthly, from Wed 16 Dec. 2 of 4 places taken.",
                  words(daniel, "class_joined", data: about.merge(learner_names: [ "Chloe", "Marcus Tan" ], pays_monthly: true, joined: 2, capacity: 4)).body
     assert_equal [ "Class closed", "Someone booked Wed 16 Dec, 8:00 am with you before anyone joined Beginners' clinic, so the class is closed.", coach_side, false ],
                  said(words(daniel, "class_taken", data: about))
 
-    left = about.merge(learner_name: "Chloe", payer_name: "Lisa Moh")
-    assert_equal [ "Class place cancelled", "Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am is cancelled. Chloe cancelled late, and Lisa pays S$50.",
+    left = about.merge(learner_name: "Chloe", payer_name: "Lisa Moh", joined: 1, capacity: 4)
+    assert_equal [ "Class place cancelled", "Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am is cancelled. Chloe cancelled late, and Lisa pays S$50. " \
+                                            "1 of 4 places taken.",
                    coach_side, false ], said(words(daniel, "class_left", data: left.merge(late_charge_cents: 5000)))
-    assert_equal "Chloe's place in Beginners' clinic is cancelled from Wed 16 Dec on.", words(daniel, "class_left", data: left.merge(every_week: true)).body
+    assert_equal "Chloe's place in Beginners' clinic is cancelled from Wed 16 Dec on. 1 of 4 places taken.",
+                 words(daniel, "class_left", data: left.merge(every_week: true)).body
     assert_equal "Chloe has cancelled the entire series of Beginners' clinic. Chloe's place is kept until Thu 31 Dec, which is paid for.",
                  words(daniel, "class_left", data: left.merge(every_week: true, last_day: "2026-12-31")).body
-    assert_equal "HiCoach cancelled Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am. Nothing is charged.",
+    assert_equal "HiCoach cancelled Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am. Nothing is charged. 1 of 4 places taken.",
                  words(daniel, "class_left", data: left.merge(account_switched_off: true)).body
     assert_equal [ "Class cancelled", "Beginners' clinic on Wed 16 Dec, 8:00 am is cancelled: fewer than 2 students had joined by 8 pm the night before. " \
                                       "Nobody was charged.", coach_side, false ],
@@ -441,6 +445,14 @@ class Push::WordsTest < ActiveSupport::TestCase
     assert_equal "Daniel set a holiday for Chloe, Mon 21 – Sun 27 Dec. Cancelled Sat 26 Dec. Each late cancellation comes back as credit to book with Daniel again.",
                  words(lisa, "student_holiday_set", data: set.merge(set_by_name: "Daniel Reyes", waived: true,
                                                                    lessons: [ set[:lessons].first.merge(charged: true) ])).body
+    late = set.merge(lessons: [ set[:lessons].first.merge(charged: true), { starts_at: "2026-12-27T09:00:00+08:00", learner_name: "Chloe", charged: false } ])
+    assert_equal "Tom set a holiday for Chloe, Mon 21 – Sun 27 Dec. Cancelled Sat 26 Dec and Sun 27 Dec. " \
+                 "The lesson on Sat 26 Dec is a late cancellation, so it is charged.",
+                 words(lisa, "student_holiday_set", data: late.merge(set_by_name: "Tom Moh")).body
+    both = late.merge(lessons: late[:lessons].map { _1.merge(charged: true) }, to_coach: true)
+    assert_equal "Lisa set a holiday for Chloe, Mon 21 – Sun 27 Dec. Cancelled Sat 26 Dec and Sun 27 Dec. " \
+                 "The lessons on Sat 26 Dec and Sun 27 Dec are late cancellations, so they are charged.",
+                 words(daniel, "student_holiday_set", data: both).body
     assert_equal "Marcus set a holiday, Mon 21 – Sun 27 Dec. Cancelled Sat 26 Dec.",
                  words(daniel, "student_holiday_set", data: set.merge(set_by_name: "Marcus Tan", learner_names: [ "Marcus Tan" ], to_coach: true)).body
 

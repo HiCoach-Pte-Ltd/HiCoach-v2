@@ -46,6 +46,8 @@ module Student
     def ends_label = "Ends"
     # This page with the time, where the booking page sends a time that can't be asked for.
     def time_path = "#{path}?#{@time.params.to_query}"
+    # The booking page with the time in place of the starts, which "Next" opens.
+    def form_path = "#{booking_path}?#{@time.params.to_query}"
 
     # "Tennis with Daniel, S$80 an hour"; "With Daniel" when the coach teaches several sports.
     def with_line

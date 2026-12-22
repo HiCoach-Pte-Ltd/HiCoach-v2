@@ -212,15 +212,15 @@ module Student
       assert_equal "Free", cost
     end
 
-    def make_class
+    def make_class(**more)
       CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
       params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 4,
                  min_students: 2, title: "Beginners' clinic",
-                 rates: [ { students: 2, hourly_rate_cents: 6000 }, { students: 3, hourly_rate_cents: 5000 }, { students: 4, hourly_rate_cents: 5500 } ] }
+                 rates: [ { students: 2, hourly_rate_cents: 6000 }, { students: 3, hourly_rate_cents: 5000 }, { students: 4, hourly_rate_cents: 5500 } ] }.merge(more)
       GroupClasses::Create.new(daniel, ActionController::Parameters.new(params), now: Time.current).call
     end
 
-    test "a group class is listed with the price charged, and no link, since its link is for joining" do
+    test "a group class is listed with the price charged and opens its page; a place given up opens nothing" do
       with_payments do
         group_class = make_class
         %i[sarah_koh marcus priya].each do |who|
@@ -233,10 +233,22 @@ module Student
         assert_equal "Not charged yet", items.first.cost
         ClassPaymentsJob.perform_now
         shown = items.first
-        assert_equal [ "Beginners' clinic with Daniel", "Wed 16 Dec, 8:00 am", "S$60", nil ],
-                     [ shown.title, shown.when_line, shown.cost, shown.path ]
-        assert_equal "Cancelled", items(users(:priya)).first.cost
+        assert_equal [ "Beginners' clinic with Daniel", "Wed 16 Dec, 8:00 am", "S$60", nil, group_class.id, "/g/#{group_class.shared_code}" ],
+                     [ shown.title, shown.when_line, shown.cost, shown.id, shown.class_id, shown.path ]
+        gone = items(users(:priya)).first
+        assert_equal [ "Cancelled", nil, nil ], [ gone.cost, gone.class_id, gone.path ]
       end
+    end
+
+    test "a weekly class opens the week that was tapped, and a cancelled week opens nothing" do
+      first = make_class(repeats: true)
+      %i[sarah_koh marcus].each { GroupClasses::Join.new(first, users(_1), now: Time.current, myself: true).call }
+      second = first.group_class_series.group_classes.find_by!(starts_at: t("2026-12-23 08:00"))
+      second.update_columns(status: "cancelled", cancelled_reason: "coach")
+      travel_to t("2026-12-24 09:00")
+      assert_equal [ [ "Wed 23 Dec, 8:00 am", nil, nil ],
+                     [ "Wed 16 Dec, 8:00 am", first.id, "/g/#{first.shared_code}?week=2026-12-16" ] ],
+                   items.select { _1.title.include?("clinic") }.map { [ _1.when_line, _1.class_id, _1.path ] }
     end
 
     test "someone new has nothing yet" do

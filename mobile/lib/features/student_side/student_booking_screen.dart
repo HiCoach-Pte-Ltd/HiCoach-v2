@@ -18,6 +18,7 @@ import '../../core/sharing/sharing.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/day_strip.dart';
 import '../../core/widgets/ink_band.dart';
+import '../../core/widgets/section_label.dart';
 import '../../core/widgets/segmented_control.dart';
 import '../../core/widgets/slot_chip.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
@@ -29,6 +30,7 @@ import 'booking_models.dart';
 import 'booking_steps.dart';
 import 'calendar_offer_card.dart';
 import 'card_models.dart' show AskingCard;
+import 'class_row.dart';
 import 'coach_video_screen.dart';
 import 'review_widgets.dart';
 import 'student_page.dart';
@@ -101,6 +103,9 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
   bool _customLoading = false;
   Object? _customError;
   int _customAsked = 0;
+
+  /// "Show 2 more classes" was tapped.
+  bool _allClasses = false;
 
   /// The details are for the custom time, not the starts picked.
   bool _byCustom = false;
@@ -649,7 +654,11 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
                                   ),
                                 ]
                               : !screen.open
-                              ? [..._shut(screen), ..._reviews(screen)]
+                              ? [
+                                  ..._shut(screen),
+                                  ..._classes(screen),
+                                  ..._reviews(screen),
+                                ]
                               : _step == _Step.custom
                               ? _customStep()
                               : _step == _Step.details
@@ -684,7 +693,11 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
                                       ),
                                     ),
                                 ]
-                              : [..._times(screen), ..._reviews(screen)],
+                              : [
+                                  ..._classes(screen),
+                                  ..._times(screen),
+                                  ..._reviews(screen),
+                                ],
                         ],
                       ),
                     ),
@@ -749,6 +762,31 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
     if ((screen.webLabel, screen.webUrl) case (final label?, final url?))
       FilledButton(onPressed: () => _open(url), child: Text(label)),
   ];
+
+  /// The coach's group classes over the times, as on hicoach.app: the first
+  /// few, and the rest once "Show 2 more classes" is tapped.
+  List<Widget> _classes(BookingScreen screen) {
+    final classes = screen.classes;
+    if (classes == null) return const [];
+    final more = _allClasses ? null : classes.moreLabel;
+    return [
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: HiCoachShape.space8,
+        children: [
+          HcSectionLabel(classes.heading),
+          for (final row
+              in more == null ? classes.rows : classes.rows.take(classes.shown))
+            ClassRowView(row),
+          if (more != null)
+            TextButton(
+              onPressed: () => setState(() => _allClasses = true),
+              child: Text(more),
+            ),
+        ],
+      ),
+    ];
+  }
 
   /// The newest reviews after the times, so they don't push booking down,
   /// with "Show all reviews" while more show in all. With none there is no

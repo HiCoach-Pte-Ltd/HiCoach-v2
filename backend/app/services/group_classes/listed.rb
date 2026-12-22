@@ -9,7 +9,11 @@ module GroupClasses
     #                in it "Your place is booked"
     #   price_line   "Each student pays S$90 with 2 in the class, S$75 with 3 or S$82.50 with 4."
     #   first_line   "What you need first: Can hit 10 rallies in a row", or nil
-    Item = Data.define(:title, :when_line, :location_name, :places_line, :price_line, :first_line, :path)
+    Item = Data.define(:title, :when_line, :location_name, :places_line, :price_line, :first_line, :path) do
+      # As the app's rows read it (Find a coach and the booking screen). web_url is the class's hicoach.app
+      # page, which the app opens as its own class screen.
+      def row = to_h.except(:path).merge(web_url: WebAddress.url(path.delete_prefix("/")))
+    end
 
     def self.call(coach_profile, user, now:)
       classes(coach_profile, user, now: now).map { item(Page.new(_1, user, now: now)) }

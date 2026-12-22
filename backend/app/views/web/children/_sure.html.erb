@@ -2,7 +2,7 @@
     pop-up (the HTML popover attribute: no script, Escape closes it) with what removing does, the Danger
     button and the way back. Locals: id, label (the button's words), question, lines, path. %>
 <button type="button" class="web-link-button web-danger-link" popovertarget="<%= id %>"><%= label %></button>
-<div id="<%= id %>" popover class="web-popover web-sure" aria-labelledby="<%= id %>-title">
+<div id="<%= id %>" popover role="dialog" tabindex="-1" autofocus class="web-popover web-sure" aria-labelledby="<%= id %>-title">
   <h2 class="web-popover-title" id="<%= id %>-title"><%= question %></h2>
   <% lines.each do |line| %>
     <p><%= line %></p>

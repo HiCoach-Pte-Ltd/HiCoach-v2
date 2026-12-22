@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The app icon's mark, from web/favicon.svg. The phone shows the middle 72 of
+     108, and the mark's box is 54% of that (docs/brand.md, Logo). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.39"
+        android:scaleY="0.39"
+        android:translateX="34.5"
+        android:translateY="34.5">
+        <path android:fillColor="#FFFFFF" android:pathData="M26.5,30h6.5a4.5,4.5 0 0 1 4.5,4.5v41a4.5,4.5 0 0 1 -4.5,4.5h-6.5a4.5,4.5 0 0 1 -4.5,-4.5v-41a4.5,4.5 0 0 1 4.5,-4.5z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M67,20h6.5a4.5,4.5 0 0 1 4.5,4.5v51a4.5,4.5 0 0 1 -4.5,4.5h-6.5a4.5,4.5 0 0 1 -4.5,-4.5v-51a4.5,4.5 0 0 1 4.5,-4.5z" />
+        <path android:fillColor="#FFFFFF" android:pathData="M22,60L78,49L78,60.5L22,71.5Z" />
+    </group>
+</vector>
