@@ -643,7 +643,7 @@ Current app, for reference: credits are deducted at booking. Cards are authorise
 - A package can be bought through a payment link (Decided).
 - Buying a package is a money transaction, so the fee applies (Decided).
 - When the coach receives package money: see Payouts and earnings.
-- Auto-renew (Decided, Joshua, 11 Dec 2026): a package renews by itself unless the student unchecks it. The box is checked when they buy, and they can turn it off at any time afterwards.
+- Auto-renew (Decided, Joshua, 11 Dec 2026): a package renews by itself unless the student unchecks it. The box is checked when they buy, and they can turn it off at any time afterwards. The words under the box say where: "on your home page" on hicoach.app, and "in Your packages" in the app, where the button is (Recommended: Claude's choice, 22 Dec 2026).
   - When: as soon as the student's last credit from the package is reserved for a lesson, so the next lesson already has credits and a weekly series goes on without a gap.
   - A lesson request waiting for the coach doesn't renew the package until the coach accepts it. If the coach declines, the credit comes back and nothing is bought (Decided, Joshua, 11 Dec 2026). Until the coach answers, the student has no credit left with that coach for another lesson.
   - What: the same package at its current price, charged to the student's saved card. A renewal is a purchase, so the fee applies. Only a student with a saved card gets auto-renew; a student who paid by PayNow and has no saved card doesn't. If the coach has raised the price since the last purchase, the student is asked first instead of being charged.

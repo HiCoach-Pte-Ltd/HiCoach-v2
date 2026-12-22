@@ -275,6 +275,22 @@ void main() {
     expect(parsePackagePriceCents('2000.01', 2), isNull);
   });
 
+  testPhone('the form opened by its own address goes to the list once saved', (
+    t,
+  ) async {
+    final app = packagesApp();
+    await app.pump(t);
+    app.container.read(routerProvider).go(Routes.packageNew);
+    await t.pumpAndSettle();
+    await tapKey(t, 'package-hours-10');
+    await t.enterText(box('package-price'), '750');
+    await tapText(t, 'Continue');
+    await tapText(t, 'Add package');
+    expect(app.requestsTo('POST', '/api/v1/coach/packages'), hasLength(1));
+    expect(find.text('Add package'), findsNothing);
+    expect(find.text('Add a package'), findsOneWidget);
+  });
+
   testPhone('Packages lists each package with its lines', (t) async {
     final app = packagesApp();
     await openPackages(t, app);
