@@ -116,6 +116,8 @@ class HcList extends StatelessWidget {
         borderRadius: radius,
       ),
       child: Column(
+        // A row of short words starts at the left edge like the others.
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           for (var i = 0; i < children.length; i++) ...[
             if (i > 0) Divider(color: c.line),

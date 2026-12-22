@@ -1017,14 +1017,6 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
      value it at the fee HiCoach started with.
   These eleven, and the smaller money choices beside them, are in `docs/decisions-to-check.md` under
   "Changing the fee" (M70 to M83).
-- The retention policy (`docs/data-retention.md`, approved text) needs three rows changed after your 21 Dec
-  answers: chat blocks and reports kept until 2 years after an account closes, how long a reset code for an
-  unknown address is kept, and calendar busy times. It is open as pull request 532 for you to read and merge.
-- The move from v1: two weekly lessons whose coach never accepted the first booking, with no later week booked.
-  The import leaves them out (the findings, 9.8, Claude's choice of 12 Dec). On 18 Dec you said the weekly
-  lessons with nothing booked for 3 weeks move "like the other 7", which reads as all 10 of the live ones, and
-  these two are among the 10. Recommended: leave them out, because the coach never said yes and nothing was
-  taught; the student can ask again in v2. The other choice: move them, waiting for the coach's answer.
 - Airwallex's card screen took money that HiCoach only meant to hold for a lesson still ahead. Should HiCoach
   send it back at once, as it already does for money taken after a class payment was given up
   (`GroupClasses::PayMonth.after_failing`)? Recommended: yes, send it back and hold the card again. Until then,

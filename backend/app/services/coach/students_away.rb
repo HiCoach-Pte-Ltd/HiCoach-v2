@@ -2,7 +2,8 @@ module Coach
   # "Students away", the holiday outlook (docs/requirements.md, "Holiday outlook"): a month of days and
   # weeks with the lessons students' holidays take out, and what each would have paid the coach after
   # HiCoach's fee. A day counts only the students who miss a lesson that day (Joshua, 11 Dec 2026).
-  # Group classes a student leaves for a holiday aren't counted. The app works nothing out.
+  # A group class place given up for a holiday isn't counted in the money or the lessons; the notes say how many
+  # there are. The app works nothing out.
   class StudentsAway
     MONTH = InsightsPeriod::MONTH
     MONTHS_AHEAD = 12
@@ -51,7 +52,8 @@ module Coach
       list = missed_in(@month, @month.end_of_month)
       { label: "Lost to holidays in #{@month.strftime('%B')}", tone: list.empty? ? "none" : "lost",
         line: list.empty? ? "Nothing lost" : minus(cents(list)),
-        note: list.empty? ? "No student is missing a lesson." : "#{count(list.size, 'lesson')}, #{count(learners(list), 'student')}" }
+        note: [ list.empty? ? "No student is missing a lesson." : "#{count(list.size, 'lesson')}, #{count(learners(list), 'student')}",
+                classes_note(@month, @month.end_of_month) ].compact.join(list.empty? ? " " : ". ") }
     end
 
     # The Monday of the week that loses the most, of those that aren't over; nil when none loses any.
@@ -80,7 +82,7 @@ module Coach
       day = from == to
       { title: day ? from.strftime("%A %-d %B") : dates(from, to),
         line: list.empty? ? "Nothing lost" : "#{Copy.money(cents(list))} less than usual",
-        note: holiday_note(from, to), students: students(list),
+        note: [ classes_note(from, to), holiday_note(from, to) ].compact.join(" ").presence, students: students(list),
         still_on: (still_on(from, to) unless day), take_off: take_off(from, to) }
     end
 
@@ -123,6 +125,12 @@ module Coach
       from == to || days == 7 ? "You're on holiday." : "You're on holiday for #{count(days, 'of these days', 'of these days')}."
     end
 
+    # Places in group classes: what one earns depends on who else comes, so it has no amount here.
+    def classes_note(from, to)
+      places = given_up.count { (from..to).cover?(_1) }
+      "#{count(places, 'group class place')} given up for a holiday, not counted here." if places.positive?
+    end
+
     def tone(list, from, to)
       return "lost" if list.any?
 
@@ -143,6 +151,22 @@ module Coach
     def missed
       @missed ||= LostLessons.new(@coach, range: range).call.select { _1.reason == "holiday" }.map { Missed.new(learner: _1.learner, date: _1.starts_at.to_date, cents: _1.cents) } +
                   ahead.away.reject(&:recorded).map { Missed.new(learner: _1.learner, date: _1.starts_at.to_date, cents: _1.cents) }
+    end
+
+    # The date of each place in a class that is on, given up since a holiday over it was set.
+    def given_up
+      @given_up ||= begin
+        places = GroupClassPlace.where(status: "cancelled", cancelled_reason: nil).where.not(cancelled_at: nil).joins(:group_class).includes(:group_class)
+                                .where(group_classes: { coach_profile_id: @coach.id, status: "open", starts_at: range }).to_a
+        there = GroupClassPlace.confirmed.where(group_class_id: places.map(&:group_class_id)).pluck(:group_class_id, :learner_id).to_set
+        holidays = StudentHoliday.where(learner_id: places.map(&:learner_id), coach_profile_id: [ nil, @coach.id ]).group_by(&:learner_id)
+        gone = places.select do |place|
+          !there.include?([ place.group_class_id, place.learner_id ]) && holidays[place.learner_id]&.any? do |holiday|
+            (holiday.starts_on..holiday.ends_on).cover?(place.group_class.starts_at.to_date) && place.cancelled_at >= holiday.created_at
+          end
+        end
+        gone.uniq { [ _1.group_class_id, _1.learner_id ] }.map { _1.group_class.starts_at.to_date }
+      end
     end
 
     def planned

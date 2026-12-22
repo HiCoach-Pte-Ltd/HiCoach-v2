@@ -134,11 +134,13 @@ module Import
         end
       end
 
-      # Ties a week to its moved series, as piece 7 does, leaving alone the weeks that step already placed.
+      # Ties a week to its moved series, as piece 7 does, leaving alone the weeks that step already placed. A
+      # series still waiting for the coach has no past week: tied to its first date to come, an old cancelled
+      # booking would make v2 skip that week once the coach accepts (WeeklyLessons, ASKED_AGAIN_DAYS).
       # shortcut: a past weekly booking with no v1 record of its week (fault 4) comes in alone, upgrade if a History groups by series.
       def attach_weeks(lessons)
         series_of = V1Import.where(v1_table: "recurring_lessons", v2_table: "recurring_series").pluck(:v1_id, :v2_id).to_h
-        series = RecurringSeries.where(id: series_of.values).index_by(&:id)
+        series = RecurringSeries.where(id: series_of.values).where.not(status: "waiting_for_coach").index_by(&:id)
         claimed = Lesson.where.not(recurring_series_id: nil).pluck(:recurring_series_id, :series_usual_starts_at).to_set
         items = Source.rows(UpcomingLessons::ITEMS).each { _1["created_at"] = utc(_1["created_at"]) }.group_by { _1["recurring_lesson_id"] }
         weeks = items.flat_map do |v1_series, list|

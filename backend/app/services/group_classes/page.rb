@@ -688,7 +688,7 @@ module GroupClasses
       case @group_class.cancelled_reason
       when "too_few"
         "#{too_few_intro}, so it was cancelled. Nobody is charged. #{ask}"
-      when "holiday" then "#{coach_first_name} is away then. Nobody is charged. #{ask}"
+      when "holiday" then "#{coach_first_name} #{coach_away_still? ? 'is away then' : 'had planned to be away'}. Nobody is charged. #{ask}"
       when "weather" then "It was cancelled for the weather. Nobody is charged. #{ask}"
       when SwitchedOff::REASON then "#{month_back_line}Nobody is charged."
       else
@@ -696,6 +696,9 @@ module GroupClasses
         "#{why}Nobody is charged. #{ask}"
       end
     end
+
+    # A class stays cancelled when the coach removes the holiday that cancelled it, or moves its dates.
+    def coach_away_still? = CoachHoliday.overlapping(@group_class.coach_profile_id, @group_class.starts_at, @group_class.ends_at).present?
 
     # "The class is back on Wed 6 Jan, 9:00 am.", for a cancelled week of a weekly class that goes on.
     # shortcut: weeks are made 4 weeks ahead, so a longer holiday finds none, work the date out if coaches take those.

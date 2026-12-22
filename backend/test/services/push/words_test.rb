@@ -432,7 +432,7 @@ class Push::WordsTest < ActiveSupport::TestCase
 
     set = { starts_on: "2026-12-21", ends_on: "2026-12-27", set_by_name: "Lisa Moh", learner_names: [ "Chloe" ],
             lessons: [ { starts_at: "2026-12-26T11:00:00+08:00", learner_name: "Chloe", charged: false } ], skipped_dates: [], classes: [] }
-    assert_equal [ "Holiday set", "Lisa set a holiday for Chloe, Mon 21 – Sun 27 Dec. Cancelled Sat 26 Dec.", "/holiday/students-away", false ],
+    assert_equal [ "Holiday set", "Lisa set a holiday for Chloe, Mon 21 – Sun 27 Dec. Cancelled Sat 26 Dec.", "/holiday/students-away?period=2026-12", false ],
                  said(words(daniel, "student_holiday_set", data: set.merge(to_coach: true)))
     assert_equal [ "Holiday set", "Tom set a holiday for Chloe, Mon 21 – Sun 27 Dec. Cancelled Sat 26 Dec.", "/my/account/holidays", false ],
                  said(words(lisa, "student_holiday_set", data: set.merge(set_by_name: "Tom Moh")))
@@ -445,12 +445,12 @@ class Push::WordsTest < ActiveSupport::TestCase
     changed = { was_starts_on: "2026-12-21", was_ends_on: "2026-12-27", starts_on: "2026-12-21", ends_on: "2027-01-03", changed_by_name: "Lisa Moh",
                 learner_names: [ "Chloe" ], back_dates: [], back_classes: [], skipped_dates: [], classes: [],
                 lessons: [ { starts_at: "2027-01-02T11:00:00+08:00", learner_name: "Chloe", charged: false } ] }
-    assert_equal [ "Holiday dates changed", "Lisa changed Chloe's holiday to Mon 21 Dec – Sun 3 Jan. Cancelled Sat 2 Jan.", "/holiday/students-away", false ],
+    assert_equal [ "Holiday dates changed", "Lisa changed Chloe's holiday to Mon 21 Dec – Sun 3 Jan. Cancelled Sat 2 Jan.", "/holiday/students-away?period=2026-12", false ],
                  said(words(daniel, "student_holiday_changed", data: changed.merge(to_coach: true)))
     assert_equal [ "Holiday dates changed", "Daniel changed Chloe's holiday to Mon 21 Dec – Sun 3 Jan. Cancelled Sat 2 Jan.", "/my/account/holidays", false ],
                  said(words(lisa, "student_holiday_changed", data: changed.merge(changed_by_name: "Daniel Reyes")))
     removed = changed.merge(starts_on: nil, ends_on: nil, back_dates: [ "2026-12-26" ], lessons: [])
-    assert_equal [ "Holiday removed", "Lisa removed Chloe's holiday, Mon 21 – Sun 27 Dec. Back on Sat 26 Dec.", "/holiday/students-away", false ],
+    assert_equal [ "Holiday removed", "Lisa removed Chloe's holiday, Mon 21 – Sun 27 Dec. Back on Sat 26 Dec.", "/holiday/students-away?period=2026-12", false ],
                  said(words(daniel, "student_holiday_removed", data: removed.merge(to_coach: true)))
     assert_equal [ "Holiday removed", "Tom removed Chloe's holiday, Mon 21 – Sun 27 Dec. Back on Sat 26 Dec.", "/my/account/holidays", false ],
                  said(words(lisa, "student_holiday_removed", data: removed.merge(changed_by_name: "Tom Moh")))

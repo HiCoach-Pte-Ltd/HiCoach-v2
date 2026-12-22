@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:dio/dio.dart' show RequestOptions, ResponseBody;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -69,6 +70,21 @@ void main() {
     );
     expect(find.text('8 digits.'), findsOneWidget);
     expect(find.text('8 characters or more.'), findsOneWidget);
+  });
+
+  testWidgets('opened by its own address, Back goes to the email sign-in and '
+      'then to Sign in', (t) async {
+    final app = TestApp(reply: _ok);
+    await app.pump(t);
+    final router = app.container.read(routerProvider);
+    router.go(Routes.signInForgot);
+    await t.pumpAndSettle();
+    await t.tap(find.byType(BackButton));
+    await t.pumpAndSettle();
+    expect(router.state.uri.toString(), Routes.signInEmail);
+    await t.tap(find.byType(BackButton));
+    await t.pumpAndSettle();
+    expect(router.state.uri.toString(), Routes.signIn);
   });
 
   testWidgets('nothing is sent without an email, and the button waits while '

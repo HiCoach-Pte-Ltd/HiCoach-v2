@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
@@ -93,7 +94,9 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   // shortcut: the phone's own back gesture leaves the whole screen from the
   // second step, upgrade to a PopScope if people lose their place.
   void _back() {
-    if (_asked == null) return context.pop();
+    if (_asked == null) {
+      return context.canPop() ? context.pop() : context.go(Routes.signInEmail);
+    }
     setState(() {
       _asked = null;
       _error = null;

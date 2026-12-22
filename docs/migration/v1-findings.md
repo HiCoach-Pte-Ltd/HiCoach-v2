@@ -1553,7 +1553,9 @@ keeps the weekly lesson running and books later weeks anyway.
 Recommendation: where later weeks were booked and taught, treat it as running and import it. Where no
 later week was ever booked, do not import it as a weekly lesson. The count comes from 8.15.
 Recommended: Claude's choice, 12 Dec 2026: as recommended. Moved if later weeks were taught, otherwise
-not.
+not. Changed by the next line.
+Decided (Joshua, 22 Dec 2026): "Move both to v2", about the 2 the first rehearsal left out. A weekly lesson
+with only a first booking that came to nothing moves too, waiting for the coach's answer.
 
 **9.9 Which start time is "the" time of a weekly lesson?** v1 stores the full slot (10:00 to 11:00). A
 coach's buffer can make a given week start later (10:10 to 11:00) and cost less.

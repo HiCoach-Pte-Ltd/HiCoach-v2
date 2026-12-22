@@ -32,6 +32,21 @@ module StudentHolidays
     def places = GroupClassPlace.where(learner: chloe).joins(:group_class).order("group_classes.starts_at")
     def week(text) = @weekly.group_classes.find_by!(starts_at: t(text))
 
+    test "the review says a place given up costs nothing, and when her weekly class starts again" do
+      review = ->(plan_coach) do
+        plan = Plan.new(lisa, learners: [ chloe ], starts_on: day("2026-12-21"), ends_on: day("2027-01-01"), now: set_at, coach: plan_coach)
+        plan_coach ? Coach::StudentHolidayReview.new(plan, now: set_at) : Student::HolidayReview.new(plan, lisa, now: set_at)
+      end
+      details = review.(nil).lines.select { _1.title.start_with?("Beginners' clinic") }.map(&:detail)
+      assert_equal [ "Chloe's place is given up. Nothing is charged." ] * 2, details
+      assert_includes review.(nil).resume_lines, "Chloe's weekly class with Daniel starts again on Wed 6 Jan."
+      assert_includes review.(coach).resume_lines, "Chloe's weekly class starts again on Wed 6 Jan."
+
+      # The last week made is in the holiday: no later week is booked yet, so nothing is promised.
+      long = Plan.new(lisa, learners: [ chloe ], starts_on: day("2026-12-21"), ends_on: day("2027-01-08"), now: set_at)
+      assert_empty long.class_resumes
+    end
+
     test "the weeks of her weekly class come back, and Daniel is told" do
       holiday = set("2026-12-21", "2027-01-01")
       assert_equal %w[confirmed cancelled cancelled confirmed], places.map(&:status)

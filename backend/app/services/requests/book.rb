@@ -215,8 +215,7 @@ module Requests
 
       runs = runs!
       code = promo_code!(coach_sport, runs)
-      price = self.class.price_cents(coach_sport, ((runs.first.last - runs.first.first) / 60).round)
-      return Copy.promo_weekly(code, price) if @repeat
+      return weekly_promo(code, coach_sport, runs) if @repeat
 
       on = takes_code(planned) || (return Copy.refusal("promo_no_card"))
       PromoCodes::Find.check_time!(code, on.starts_at)
@@ -225,6 +224,18 @@ module Requests
       e.message
     rescue Refused => e
       e.message if e.code.start_with?("promo_")
+    end
+
+    # What the code would do if the lessons asked for were weekly, for the question asked before sending; nil with no
+    # code, or one that can't be used so.
+    def promo_line_if_weekly
+      return if @promo.nil? || @class_size.present?
+
+      coach_sport = coach_sport!
+      runs = runs!
+      weekly_promo(promo_code!(coach_sport, runs, time: true), coach_sport, runs)
+    rescue Refused
+      nil
     end
 
     # What this request asks for, for the app's details step: the coach's sport and [[starts_at,
@@ -267,13 +278,17 @@ module Requests
     # about the first time asked for. One of HiCoach's codes can be for some lesson days and times only, and a
     # code comes off the earliest lesson a card pays for, so a request for lessons is asked about that lesson's
     # start once it is known (use_code!, planned, promo_line).
-    def promo_code!(coach_sport, runs)
+    def promo_code!(coach_sport, runs, time: @repeat)
       return unless @promo
 
       PromoCodes::Find.call(typed: @promo, coach: @coach, sport: coach_sport.sport, payer: @user, starts_at: runs.first.first,
-                            time: @repeat, now: @now)
+                            time: time, now: @now)
     rescue PromoCodes::Refused => e
       raise Refused.new("promo_code", e.message)
+    end
+
+    def weekly_promo(code, coach_sport, runs)
+      Copy.promo_weekly(code, self.class.price_cents(coach_sport, ((runs.first.last - runs.first.first) / 60).round))
     end
 
     # Counts the use and puts the code on the record that takes it.

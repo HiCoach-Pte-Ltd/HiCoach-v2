@@ -366,8 +366,12 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
 
       details = ask("/details", params: { times: [ WEDNESDAY ], promo_code: "summer 10" })
       assert_equal [ "This lesson is S$40 (S$40 off with SUMMER10).", "S$40 is held on your card, not taken. #{FREE}" ], details.values_at("promo_line", "money_line")
+      assert_equal [ "Every Wednesday, 7:00 to 8:00 am, with Daniel, at S$80 a lesson.",
+                     "The first lesson is S$40 (S$40 off with SUMMER10). After that, S$80 a lesson.",
+                     "Each lesson is free to cancel until 24 hours before." ], details.dig("weekly", "lines")
       wrong = ask("/details", params: { times: [ WEDNESDAY ], promo_code: "nosuch" })
       assert_equal [ "NOSUCH isn't a code we know. Check the spelling.", "S$80 is held on your card, not taken. #{FREE}" ], wrong.values_at("promo_line", "money_line")
+      assert_equal 2, wrong.dig("weekly", "lines").size, "a code that can't be used isn't in the question"
 
       send_it(times: [ WEDNESDAY ], learner_id: learners(:chloe).id, promo_code: "nosuch")
       assert_response :unprocessable_entity

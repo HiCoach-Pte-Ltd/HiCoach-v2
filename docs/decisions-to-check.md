@@ -435,8 +435,8 @@ Nothing is waiting here now.
   policy has no row for; the saved card's own record and the customer record at Airwallex, which are kept;
   whether a closed student leaves their coaches' Students lists, as the policy's "other people's lists" may
   mean; and the name, email, WhatsApp number and Google or Apple id, kept as for a coach (P1).
-- **P3. The retention policy** needs three rows changed after your 21 and 22 Dec answers: pull request 532, yours to
-  merge. The "Close your account" screen gets one new sentence, Claude's words: "Reports and blocks in your chats are deleted 2
+- **P3. The retention policy** had three rows changed after your 21 and 22 Dec answers, in pull request 532, which
+  you merge. The "Close your account" screen gets one new sentence, Claude's words: "Reports and blocks in your chats are deleted 2
   years after your account closes."
 - **P4. Crash reports and Firebase Analytics** need your accounts and a line in the privacy policy.
 - **P5. The terms and the privacy policy.**
@@ -455,6 +455,10 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 
 - **A1. How a card saved with Apple Pay reads.** "Apple Pay (Visa ending 4242)", since the digits Apple gives the
   phone can differ from the ones printed on the card. Apple Pay shows above the card boxes in the form.
+- **V1. The 2 weekly lessons moved from v1 as new requests** (you said "Move both to v2", 22 Dec 2026). The coach
+  sees each as asked on the day of the move, with its first lesson on the first of its weekdays at least 7 days
+  later. If the coach doesn't answer in time it lapses and the student is told, as for any request. The rate is
+  the coach's rate on that day.
 - **S1. The promo code field in the student app's booking screen** (8 choices; "The code field in the student
   app's booking screen").
 - **S2. The admin panel's "App versions" page** (6 choices; "Update required"). Any staff member sets the
@@ -640,6 +644,23 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   classes don't. That rule is not new, but the app never said it: the page only said the coach's hours are open again.
   It now says "2 classes stay cancelled: Weekly rally on Wed 23 Dec and Wed 30 Dec. To run them, make them again.",
   before and after, and that penalty points stay.
+- **S46. A student's holiday over a group class.** The page that asks before setting it said "Mira's place is given up."
+  and not what that costs, while a lesson's line says "Nothing is charged." It now says "Mira's place is given up.
+  Nothing is charged." when it's free, and what is paid when it's late, as before. It also says "Mira's weekly class
+  with James starts again on Wed 13 Jan.", as it does for a weekly lesson. The coach's page for one student's holiday
+  says the same. What a holiday costs has not changed.
+- **S47. "Students away" and group classes.** A class place given up for a holiday isn't counted there, which
+  was an earlier recommended detail. The page then said only "Nothing lost", right after a notice that Mira is away. It now adds "1 group class
+  place given up for a holiday, not counted here." for the month, the week and the day. The notice also opens the month
+  the holiday starts in, where before it always opened this month.
+- **S48. A class cancelled for a holiday the coach later removed.** The class stays cancelled (S45), and its page
+  still told students "James is away then.", which was no longer true. It now says "James had planned to be away."
+- **S49. Where a student turns off a package's renewal.** Before paying, the app said "You can turn this off on your
+  home page." In the app that button is in Your packages, which Home links to. The app now says "You can turn this off
+  in Your packages." The website keeps its words, because the button is on its home page.
+- **S50. "Make this a weekly lesson?" with a promo code typed.** The question named the full price of every lesson
+  and left the code out. It now adds what the page says once "Repeat every week" is on: "The first lesson is S$63 (S$7
+  off with FIRST10). After that, S$70 a lesson." What a code takes off has not changed.
 
 ## Design findings waiting for your pick
 

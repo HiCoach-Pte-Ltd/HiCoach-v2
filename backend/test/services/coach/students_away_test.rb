@@ -25,6 +25,16 @@ module Coach
       StudentHoliday.create!(learner: learners(learner), starts_on: from, ends_on: to, set_by: users(learner))
     end
 
+    # Thu 17 Dec, 6 pm.
+    def make_class
+      GroupClass.create!(coach_profile: coach, sport: sports(:tennis), title: "Rally", location_name: "Kallang Tennis Centre", capacity: 4,
+                         rates: { "1" => 9000, "2" => 6000 }, starts_at: t("2026-12-17 18:00"), ends_at: t("2026-12-17 19:00"))
+    end
+
+    def place_in(group_class, learner, cancelled_at:, status: "cancelled")
+      GroupClassPlace.create!(group_class: group_class, learner: learners(learner), payer: users(learner), status: status, cancelled_at: cancelled_at)
+    end
+
     # Marcus, Wednesdays at 5 pm.
     def weekly
       RecurringSeries.create!(coach_profile: coach, sport: sports(:tennis), learner: learners(:marcus), payer: users(:marcus), weekday: 3,
@@ -96,6 +106,28 @@ module Coach
       assert_equal({ label: "Take time off", from: "2026-12-14", to: "2026-12-14" }, day(page, "2026-12-14")[:detail][:take_off])
       assert_nil day(page, "2026-12-11")[:detail][:take_off]
       assert_nil week(page, "2026-11-30")[:detail][:take_off]
+    end
+
+    test "a class place given up for a holiday is said, and not counted" do
+      group_class = make_class
+      holiday(:marcus, "2026-12-16", "2026-12-20").update!(created_at: now - 1.hour)
+      place = place_in(group_class, :marcus, cancelled_at: now)
+      place_in(group_class, :priya, cancelled_at: now) # not away
+      note = "1 group class place given up for a holiday, not counted here."
+      page = away
+      assert_equal [ "none", "Nothing lost", "No student is missing a lesson. #{note}" ], page[:summary].values_at(:tone, :line, :note)
+      assert_equal [ "none", "Nothing lost", note ], [ day(page, "2026-12-17")[:tone], *day(page, "2026-12-17")[:detail].values_at(:line, :note) ]
+      assert_equal note, week(page, "2026-12-14")[:detail][:note]
+      assert_nil day(page, "2026-12-16")[:detail][:note]
+
+      missed("2026-12-17 19:00")
+      assert_equal "1 lesson, 1 student. #{note}", away[:summary][:note]
+
+      place.update!(cancelled_at: now - 2.hours)
+      assert_equal "1 lesson, 1 student", away[:summary][:note], "given up before the holiday was set"
+      place.update!(cancelled_at: now)
+      place_in(group_class, :marcus, status: "confirmed", cancelled_at: nil)
+      assert_equal "1 lesson, 1 student", away[:summary][:note], "back in the class"
     end
 
     test "the coach's own holiday" do

@@ -69,7 +69,10 @@ class _EmailSignInScreenState extends ConsumerState<EmailSignInScreen> {
     final c = context.colors;
     return Scaffold(
       appBar: AppBar(
-        leading: BackButton(onPressed: () => context.pop()),
+        leading: BackButton(
+          onPressed: () =>
+              context.canPop() ? context.pop() : context.go(Routes.signIn),
+        ),
         title: const Text('Sign in with email'),
       ),
       body: SafeArea(
