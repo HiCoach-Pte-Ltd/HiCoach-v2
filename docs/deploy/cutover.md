@@ -29,8 +29,7 @@ and `v1:check` fails while v1 still owes a refund.
    student.
 5. **Transfers still pending for coaches with no Stripe account.**
 6. **Weekly lessons the import sets aside** (the report's reasons `next_time_in_the_past`,
-   `crosses_8am_singapore`, `slots_not_back_to_back`, `first_booking_never_accepted`,
-   `latest_booking_off_pattern`): check each with its coach. They do not move; the coach books them
+   `crosses_8am_singapore`, `slots_not_back_to_back`, `latest_booking_off_pattern`): check each with its coach. They do not move; the coach books them
    again in v2.
 
 A dry run of the import on a fresh copy (`docs/deploy/rehearsal.md`) prints all of these counts.
@@ -145,6 +144,9 @@ the rehearsal site had on 21 Dec.
   lessons whose next time has passed are only this: the same test on the same copy found none on 18 Dec
   (query 8.57), 2 on 21 Dec and 3 on 22 Dec. On the night the copy is fresh, so expect them to move. Run a
   rehearsal within a day of taking its copy.
+- The 2 never accepted move from now on, waiting for their coach's answer (Joshua, 22 Dec 2026). A coach has
+  at least a week from the import to answer; after that the request lapses and the student is told. Tell
+  those coaches once v2 is live.
 - No wallet lacked an expiry date, and no upcoming credit lesson lacked a usable wallet.
 
 ## After the night

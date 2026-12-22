@@ -39,12 +39,13 @@ module V1Database
     weekly.call(:chloe_waiting, :daniel, :chloe_one, Time.utc(2027, 3, 4, 10, 30), [ slot.("10:30", "11:30") ], Time.utc(2027, 3, 11, 10, 30)),
     # Moved, though no week was booked since October (Joshua, 18 Dec 2026).
     weekly.call(:daniel_priya, :daniel, :priya, Time.utc(2026, 10, 3, 1), [ slot.("01:00", "02:00") ], Time.utc(2027, 3, 13, 1)),
+    # Moved as a new request: its only booking was cancelled (Joshua, 22 Dec 2026).
+    weekly.call(:declined, :daniel, :lisa, Time.utc(2027, 2, 26, 2), [ slot.("02:00", "03:00") ], Time.utc(2027, 3, 5, 2)),
     # Set aside for a person to check.
     weekly.call(:stopped, :daniel, :lisa, Time.utc(2026, 11, 2, 2), [ slot.("02:00", "03:00") ], Time.utc(2027, 2, 1, 2)),
     # 7am to 8am in Singapore is 23:00 to "00:00" in UTC.
     weekly.call(:early, :daniel, :lisa, Time.utc(2027, 1, 4, 23), [ slot.("23:00", "00:00") ], Time.utc(2027, 3, 1, 23)),
     weekly.call(:gap, :daniel, :lisa, Time.utc(2027, 1, 6, 2), [ slot.("02:00", "03:00"), slot.("04:00", "05:00") ], Time.utc(2027, 3, 3, 2)),
-    weekly.call(:declined, :daniel, :lisa, Time.utc(2027, 2, 26, 2), [ slot.("02:00", "03:00") ], Time.utc(2027, 3, 5, 2)),
     weekly.call(:moved_day, :daniel, :lisa, Time.utc(2027, 1, 5, 6), [ slot.("06:00", "07:00") ], Time.utc(2027, 3, 2, 6)),
     # Left out.
     weekly.call(:cancelled, :daniel, :lisa, Time.utc(2027, 1, 7, 2), [ slot.("02:00", "03:00") ], Time.utc(2027, 3, 4, 2), status: "cancelled"),
