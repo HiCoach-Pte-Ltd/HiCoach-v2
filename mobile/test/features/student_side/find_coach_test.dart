@@ -370,7 +370,7 @@ void main() {
   testPhone('with none to show, the API\'s line, and Clear the tags', (
     t,
   ) async {
-    const line = 'No coaches match. Try fewer tags or another area.';
+    const line = 'No coaches match. Try fewer tags.';
     final app = _app(
       reply: (o) => o.path == _explore
           ? jsonReply(200, {
