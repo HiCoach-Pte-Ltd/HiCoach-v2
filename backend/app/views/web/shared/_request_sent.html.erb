@@ -1,0 +1,9 @@
+<%# The end of a booking (Joshua, 23 Dec 2026: "the ending page has no positive feedback like a confirmation or
+    green tick"), shown once, on the page the request opens. It says sent, never booked: the coach hasn't answered.
+    Locals: sent, Student::BookingPage.sent as flash keeps it. %>
+<section class="web-sent" role="status">
+  <%= render "web/shared/booking_steps", steps: sent["steps"], at: sent["steps"].size %>
+  <span class="web-sent-tick"><%= icon(:check) %></span>
+  <h2 class="web-sent-title"><%= sent["title"] %></h2>
+  <p><%= sent["line"] %></p>
+</section>

@@ -107,7 +107,7 @@ class CardScreen {
 }
 
 /// A request to a coach that only waits for a card (the `asking` of a
-/// `card_needed` refusal): "Add a card and your request goes to Daniel.",
+/// `card_needed` refusal): "Add a card and your booking goes to Daniel.",
 /// the times asked for and what is held. "Your card" opened with one closes
 /// with true once a card is saved, and the request is sent again.
 class AskingCard {

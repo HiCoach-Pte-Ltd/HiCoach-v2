@@ -17,6 +17,9 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     assert_redirected_to PAGE
   end
 
+  # The booking steps on the page: those done, and the one to do.
+  def steps = [ ".web-step-done", ".web-step[aria-current=step]" ].map { |kind| css_select("#{kind} .web-step-name").map { _1.children.find(&:text?)&.text.to_s } }
+
   test "anyone sees the price, the cancellation rule and the free times; booking asks to sign in" do
     at_sample_time { get PAGE }
     assert_response :ok
@@ -142,14 +145,14 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
   end
 
   # Joshua, 23 Dec 2026: tap a day, then see that day's times.
-  test "the next 4 weeks are days to tap, each opening its own times; a day with none can't be tapped" do
+  test "the days with free times in the next 4 weeks are there to tap, each opening its own times; a day with none is left out" do
     at_sample_time { get PAGE }
     row = css_select("[data-day-row] button")
-    assert_equal 29, row.size, "Sat 12 Dec to Sat 9 Jan"
     assert_equal [ "Sat 12 Dec", "Sat", "12" ], [ row.first["aria-label"], *row.first.css("span").map(&:text) ]
-    free, none = row.partition { _1["disabled"].nil? }
-    assert_equal css_select("fieldset[data-book-day][id]").map { _1["id"] }, free.map { _1["data-day"] }
-    assert_includes none.map { _1["aria-label"] }, "Fri 25 Dec, no times"
+    assert_equal css_select("fieldset[data-book-day][id]").map { _1["id"] }, row.map { _1["data-day"] }
+    names = row.map { _1["aria-label"] }
+    assert_includes names, "Wed 23 Dec"
+    assert_not_includes names, "Fri 25 Dec"
   end
 
   test "the part that stays on screen has the times picked, who they are for, the money line and the button" do
@@ -157,7 +160,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     assert_select ".web-book-ask" do
       assert_select "[data-book-picked][hidden] .web-label", "Picked"
       assert_select "[data-book-money-line]"
-      assert_select "button[type=submit]", "Ask Daniel"
+      assert_select "button[type=submit]", "Book now"
     end
     assert_equal [ "me", "Chloe", "a new child" ], css_select("input[name=learner_id]").map { _1["data-for"] }
   end
@@ -204,7 +207,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, %(<select name="child_birth_year">)
     assert_includes response.body, %(<option value="2009">2009</option>)
     assert_includes response.body, "Daniel books the court"
-    assert_includes response.body, "Ask Daniel"
+    assert_includes response.body, "Book now"
     assert_not_includes response.body, "Sign in to book"
     assert_not_includes response.body, "Sport</legend>"
   end
@@ -303,8 +306,14 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
                    [ lesson.learner, lesson.starts_at, lesson.ends_at, lesson.created_via, lesson.student_note_for_coach ]
       follow_redirect!
       assert_response :ok
-      assert_includes response.body, "Daniel has your request. You&#39;ll be told when Daniel answers."
+      assert_select ".web-sent" do
+        assert_select "h2", "Booking sent"
+        assert_select "p", "Daniel has to accept before the lesson is confirmed. You'll be told when Daniel answers."
+      end
+      assert_equal [ [ "Pick a time", "Book" ], [] ], steps
       assert_includes response.body, "Match play with Daniel"
+      get "/home/lessons/#{lesson.id}"
+      assert_select ".web-sent", false, "the tick is shown once"
 
       get "/home"
       assert_includes response.body, "Waiting for your coach"
@@ -343,7 +352,8 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
                    lessons.map { [ _1.starts_at, _1.duration_minutes, _1.price_cents ] }
       assert_equal [ "Lisa Moh" ], lessons.map { _1.learner.name }.uniq
       follow_redirect!
-      assert_includes response.body, "Daniel has your 2 requests. You&#39;ll be told when Daniel answers."
+      assert_select ".web-sent h2", "2 bookings sent"
+      assert_select ".web-sent p", "Daniel has to accept before each lesson is confirmed. You'll be told when Daniel answers."
     end
   end
 
@@ -388,7 +398,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       series = RecurringSeries.find_by!(payer: lisa, status: "waiting_for_coach")
       assert_equal [ 3, 450, 90, learners(:chloe) ], [ series.weekday, series.start_minute, series.duration_minutes, series.learner ]
       follow_redirect!
-      assert_includes response.body, "Daniel has your weekly request. You&#39;ll be told when Daniel answers."
+      assert_select ".web-sent h2", "Weekly booking sent"
       assert_includes response.body, "<span>Every Wednesday.</span>"
       assert_includes response.body, %(<span class="web-agenda-title">Tennis with Daniel</span>)
       assert_includes response.body, "<span>Chloe</span>"
@@ -556,11 +566,13 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
         sign_in_as_lisa
         get PAGE
         assert_select ".web-book-ask .web-hint", "You add a card next. Nothing is taken when you add it."
+        assert_equal [ [], [ "Pick a time" ] ], steps
         note = "Backhand, please. " * 12
         post "#{PAGE}/book", params: { length: "30", times: [ "2026-12-13T09:00:00+08:00", "2026-12-16T09:00:00+08:00" ],
                                        learner_id: "new", child_name: "Maya", child_birth_year: "2015", note: note, extra: "x" }
         assert_response :ok
         assert_select "h1", "Your card"
+        assert_equal [ [ "Pick a time" ], [ "Add a card" ] ], steps
         assert_equal [ "Sun 13 Dec, 9:00 to 9:30 am", "Wed 16 Dec, 9:00 to 9:30 am" ], css_select(".web-book-picked li").map(&:text)
         assert_select ".web-book-money", "S$80 is held on your card, not taken. Free to cancel until 24 hours before."
         assert_empty Lesson.where(payer: lisa, status: "waiting_for_coach", created_via: "student_booking")
@@ -573,12 +585,14 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
         get PAGE
         post "#{PAGE}/book", params: { length: "30", times: [ "2026-12-13T09:00:00+08:00" ], note: note }
         fields = css_select("form#card-ask input[type=hidden]").map { [ _1["name"], _1["value"] ] }.reject { |name, _| name == "authenticity_token" }
-        assert_equal [ [ "length", "30" ], [ "note", note ], [ "times[]", "2026-12-13T09:00:00+08:00" ] ], fields.sort
+        assert_equal [ [ "card_added", "1" ], [ "length", "30" ], [ "note", note ], [ "times[]", "2026-12-13T09:00:00+08:00" ] ], fields.sort
         post "/account/card", params: { intent_id: intent }, as: :json
         assert_response :ok
         post "#{PAGE}/book", params: URI.encode_www_form(fields)
         assert_match %r{/home/lessons/}, response.location
         assert_equal [ note.strip ], Lesson.where(payer: lisa, status: "waiting_for_coach", created_via: "student_booking").map(&:student_note_for_coach)
+        follow_redirect!
+        assert_equal [ [ "Pick a time", "Add a card", "Book" ], [] ], steps
       end
     end
   end
@@ -675,8 +689,10 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
         assert_response :ok
         assert_includes response.body, "Approve your payment"
         assert_includes response.body, "Your bank wants to approve this payment with you."
+        post "/account/pay/#{lesson.id}/setup", as: :json
 
         get "/home/lessons/#{lesson.id}"
+        assert_select ".web-sent h2", "Booking sent"
         assert_includes response.body, "Your bank wants to approve the payment for this lesson. Approve it now, so the lesson can go ahead when Daniel accepts."
         assert_includes response.body, "Approve the payment"
 

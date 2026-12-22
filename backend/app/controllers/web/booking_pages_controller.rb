@@ -77,7 +77,7 @@ module Web
     end
 
     # GET /:slug/money?times[]=&length=&sport_id=&repeat=&class_size=&place_ticket=&place_charge_cents=&promo_code=
-    # (or day, starts and minutes for a custom time): the line above "Ask Daniel" about the money and
+    # (or day, starts and minutes for a custom time): the line above "Book now" about the money and
     # cancelling, from what Requests::Book would hold for that request, after what a promo code typed would
     # take off or why it can't be used. The page puts it in place as the form changes. Nothing is saved.
     def money
@@ -125,14 +125,14 @@ module Web
                                                           location_detail: text_param(:location_detail),
                                                           class_size: params[:class_size], promo_code: text_param(:promo_code))
       result = book.call
-      # The bank wants to approve a hold with them: that page first, then the lesson's own page.
+      made = result.lessons + result.series
+      flash[:sent] = ::Student::BookingPage.sent(@coach, made, weekly: result.series.any?, card: params[:card_added].present?)
+      flash[:calendar_offer] = true if ::Student::CalendarPage.offer?(current_user, made)
+      # The bank wants to approve a hold with them: that page first (which keeps the flash), then the lesson's own page.
       if result.approve
         return redirect_to(payment_page_path(result.approve.id, return_to: "/home/lessons/#{result.approve.id}"))
       end
 
-      made = result.lessons + result.series
-      flash[:notice] = ::Student::BookingPage.sent_notice(@coach, made, weekly: result.series.any?)
-      flash[:calendar_offer] = true if ::Student::CalendarPage.offer?(current_user, made)
       redirect_to(result.lessons.one? ? "/home/lessons/#{result.lessons.first.id}" : "/home")
     rescue Requests::Refused => e
       return ask_for_card(book) if e.code == "card_needed"
@@ -158,10 +158,10 @@ module Web
       page = ::Student::BookingPage.new(@coach, current_user, now: Time.current, length: params[:length])
       @page = ::Student::CardPage.new(current_user, now: Time.current)
       @return_to = custom_param ? custom_page.time_path : "#{page.path}?length=#{page.length}"
-      @asking = { path: page.book_path, line: page.asking_line, sending: page.asking_sending,
+      @asking = { path: page.book_path, line: page.asking_line, sending: page.asking_sending, steps: page.steps,
                   times: page.asking_times(book.asked, weekly: params[:repeat].present?),
                   money: [ book.promo_line, page.money_line(book.held_cents, credit: book.credit_pays?) ].compact.join(" "),
-                  fields: params.permit(*KEPT, :length, :day, :starts, :minutes, times: []).to_h }
+                  fields: params.permit(*KEPT, :length, :day, :starts, :minutes, times: []).to_h.merge("card_added" => "1") }
       # Going back by the page's own link finds the picks as they were.
       flash[:book_kept] = keep_picks unless custom_param
       render "web/cards/show"

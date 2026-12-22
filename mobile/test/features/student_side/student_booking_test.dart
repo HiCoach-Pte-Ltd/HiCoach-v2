@@ -318,7 +318,7 @@ Future<void> _toDetails(
 }
 
 Future<void> _ask(WidgetTester t) =>
-    _tap(t, find.widgetWithText(FilledButton, 'Ask Daniel'));
+    _tap(t, find.widgetWithText(FilledButton, 'Book now'));
 
 List<RequestOptions> _requests(TestApp app, String method, String path) =>
     app.requestsTo(method, path).toList();
@@ -656,9 +656,7 @@ void main() {
       expect(find.text("Couldn't load the price."), findsOneWidget);
       expect(
         t
-            .widget<FilledButton>(
-              find.widgetWithText(FilledButton, 'Ask Daniel'),
-            )
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Book now'))
             .onPressed,
         isNull,
       );
@@ -778,9 +776,7 @@ void main() {
 
     bool canAsk(WidgetTester t) =>
         t
-            .widget<FilledButton>(
-              find.widgetWithText(FilledButton, 'Ask Daniel'),
-            )
+            .widget<FilledButton>(find.widgetWithText(FilledButton, 'Book now'))
             .onPressed !=
         null;
 
@@ -1286,7 +1282,7 @@ void main() {
     // Joshua, 22 Dec 2026: "Pick time first".
     group('no card yet:', () {
       const next = 'You add a card next. Nothing is taken when you add it.';
-      const asking = 'Add a card and your request goes to Daniel.';
+      const asking = 'Add a card and your booking goes to Daniel.';
       const time = 'Sun 13 Dec, 7:00 to 8:00 am';
 
       /// Lisa with no card: sending is refused until the card is saved.

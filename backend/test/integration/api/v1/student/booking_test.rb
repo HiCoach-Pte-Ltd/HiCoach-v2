@@ -91,7 +91,7 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     assert_equal [ true, "Sun 13 Dec, 9:00 to 10:00 am", "2026-12-13T10:00:00+08:00" ], nine.values_at("free", "span", "ends_at")
     assert_equal "Daniel isn't free 8:00 to 9:00 am.", starts.find { _1["starts_at"] == "2026-12-13T08:00:00+08:00" }["taken_line"], "Priya's lesson"
     assert_equal [ [ "", "Me" ], [ learners(:chloe).id, "Chloe" ], [ "new", "A new child" ] ], screen["people"].map { _1.values_at("id", "name") }
-    assert_equal [ "Custom time", "Repeat every week", FREE, "Ask Daniel", 12, 300 ],
+    assert_equal [ "Custom time", "Repeat every week", FREE, "Book now", 12, 300 ],
                  [ screen["custom_label"], screen["repeat_label"], screen["money_line"], screen["button"], screen["max_times"], screen.dig("note", "max") ]
     assert_equal({ "place" => "Place", "court" => "Court booking", "note" => "Title and note" }, screen["rows"])
 
@@ -293,7 +293,7 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
       send_it(times: [ SUNDAY ])
       assert_refused :conflict, "card_needed"
       assert_equal "https://hicoach.app/account/card?return_to=/daniel-reyes", response.parsed_body.dig("error", "web_url")
-      assert_equal({ "line" => "Add a card and your request goes to Daniel.", "times" => [ "Sun 13 Dec, 9:00 to 10:00 am" ],
+      assert_equal({ "line" => "Add a card and your booking goes to Daniel.", "times" => [ "Sun 13 Dec, 9:00 to 10:00 am" ],
                      "money_line" => "S$80 is held on your card, not taken. Free to cancel until 24 hours before." },
                    response.parsed_body.dig("error", "asking"))
       give_card(lisa)

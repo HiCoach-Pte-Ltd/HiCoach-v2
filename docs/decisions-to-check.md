@@ -710,9 +710,12 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   ends "Not charged until you pick where your trips start". No price changes.
 - **S64. Booking on hicoach.app: pick a day, and ask without scrolling** (23 Dec 2026). You asked for both. The choices
   made for you: on a phone the days are one row to swipe; the page opens on the first day with a free time; a day with
-  none is dashed; and the bar that stays at the bottom says who the lesson is for ("Picked for Chloe"), so nobody asks
+  none is left out; and the bar that stays at the bottom says who the lesson is for ("Picked for Chloe"), so nobody asks
   for the wrong person. "Ask Daniel" in that bar sends the request at once, with the place left to agree with Daniel
   unless one was picked. The pages for moving a lesson and for a skipped week still list the days.
+- **S68. Booking steps, "Book now" and the green tick** (23 Dec 2026). You asked for the three. The choices made for you:
+  the steps are "Pick a time", "Add a card" (left out for someone who has one) and "Book"; the finish says "Booking sent"
+  and that Daniel has to accept, never "booked"; and moving a lesson or a skipped week still says "Ask Daniel".
 - **S65. Pick a time first, then add a card** (23 Dec 2026). You chose this. The choices made for you: the card page names
   the time and what is held before the card is added, opens the card form by itself, and sends the request as soon as
   the card is saved, with no second "Ask Daniel". In the app you press "Add a card"

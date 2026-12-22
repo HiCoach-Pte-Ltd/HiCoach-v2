@@ -31,6 +31,7 @@
     <% end %>
   </section>
 
+  <% if flash[:sent] %><%= render "web/shared/request_sent", sent: flash[:sent] %><% end %>
   <% if flash[:notice].present? %>
     <p class="web-notice" role="status"><%= flash[:notice] %></p>
   <% end %>
