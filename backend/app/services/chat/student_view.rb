@@ -46,7 +46,12 @@ module Chat
       end
     end
 
-    def empty_line = "No messages yet. Ask #{coach_first_name} a question, or message about a lesson."
+    # Nothing to ask for in a chat nobody can write in.
+    def empty_line
+      return "No messages yet." if blocked
+
+      "No messages yet. Ask #{coach_first_name} a question, or message about a lesson."
+    end
 
     # Who wrote a message, for a screen reader: the bubbles' side and colour say it to the eye.
     def said_by(row) = row.mine ? "You" : (row.from || coach_first_name)
