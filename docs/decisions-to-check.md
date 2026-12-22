@@ -652,6 +652,9 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S49. Where a student turns off a package's renewal.** Before paying, the app said "You can turn this off on your
   home page." In the app that button is in Your packages, which Home links to. The app now says "You can turn this off
   in Your packages." The website keeps its words, because the button is on its home page.
+- **S50. "Make this a weekly lesson?" with a promo code typed.** The question named the full price of every lesson
+  and left the code out. It now adds what the page says once "Repeat every week" is on: "The first lesson is S$63 (S$7
+  off with FIRST10). After that, S$70 a lesson." What a code takes off has not changed.
 
 ## Design findings waiting for your pick
 
