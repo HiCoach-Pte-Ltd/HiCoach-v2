@@ -35,6 +35,7 @@ module Coach
       @taught = taught_by_learner(pairs.keys)
       @latest_payer = latest_payer_by_learner(pairs.keys)
       @next = next_by_learner(pairs.keys)
+      @credit = open_batches(pairs.values.flatten.map(&:payer_id).uniq)
       @sports = Sport.where(id: CreditBatch.where(coach_profile_id: @coach.id).distinct.select(:sport_id)).pluck(:id, :name).to_h
       pairs
     end
@@ -80,21 +81,25 @@ module Coach
             .where("starts_at > ?", @now).group(:learner_id).minimum(:starts_at)
     end
 
+    # { [payer id, sport id] => their batches with something left, as Credits.open_batches }, read once.
+    def open_batches(payer_ids)
+      CreditBatch.where(coach_profile_id: @coach.id, payer_id: payer_ids).bookable(Credits.today(@now)).includes(:credit_uses)
+                 .select { _1.left_minutes.positive? }.group_by { [ _1.payer_id, _1.sport_id ] }
+    end
+
     # One line for each sport the payer has credit left in with the coach.
     def credit_lines(payer)
       @sports.filter_map do |sport_id, sport_name|
-        balance = Credits.balance(payer_id: payer.id, coach_profile_id: @coach.id, sport_id: sport_id, now: @now)
-        line = Credits.line(balance, sport_name: sport_name, now: @now, owner: Copy.first_name(payer.name))
-        next unless line
-        { line: line, package_used: package_used(payer, sport_id) }
+        batches = @credit.fetch([ payer.id, sport_id ], [])
+        line = Credits.line(Credits.balance_of(batches), sport_name: sport_name, now: @now, owner: Copy.first_name(payer.name))
+        { line: line, package_used: package_used(batches.first) } if line
       end
     end
 
-    # How much of the package behind the soonest-expiring credit is booked or used; nil when that
-    # credit didn't come from a package.
-    def package_used(payer, sport_id)
-      batch = Credits.open_batches(payer_id: payer.id, coach_profile_id: @coach.id, sport_id: sport_id, now: @now).first
-      return nil unless batch&.package_purchase_id && batch.minutes.positive?
+    # How much of the package behind the soonest-expiring credit (batch) is booked or used; nil when
+    # that credit didn't come from a package.
+    def package_used(batch)
+      return nil unless batch.package_purchase_id && batch.minutes.positive?
       (batch.taken_minutes.to_f / batch.minutes).round(2)
     end
 

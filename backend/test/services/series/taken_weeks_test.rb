@@ -33,6 +33,14 @@ module Series
       assert_equal [ Date.new(2026, 12, 19), Date.new(2027, 1, 2) ], taken
     end
 
+    test "a busy time that began days before, and a lesson that runs past midnight, take the week" do
+      CalendarBusyBlock.create!(calendar_connection: calendar_connections(:daniel), starts_at: t("2026-12-17 08:30"), ends_at: t("2026-12-21 09:15"))
+      create_confirmed(learner: :marcus, starts_at: t("2027-01-02 23:30"), ends_at: t("2027-01-03 00:30"))
+      assert_equal [ Date.new(2026, 12, 19) ], taken
+      assert_equal [ Date.new(2026, 12, 19), Date.new(2027, 1, 2) ], taken(offset_minutes: 12 * 60 + 30)   # Saturdays 11:30 pm
+      assert_equal [ Date.new(2026, 12, 19), Date.new(2027, 1, 2) ], taken(offset_minutes: 13 * 60)        # Sundays, midnight
+    end
+
     test "a group class with a student in it takes the week; an empty one-off class doesn't" do
       group_class = GroupClass.create!(coach_profile: coach, sport: sports(:tennis), starts_at: t("2026-12-20 09:00"),
                                        ends_at: t("2026-12-20 10:00"), location_name: "Kallang Tennis Centre", capacity: 4,
