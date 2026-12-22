@@ -45,6 +45,20 @@ class AdminReviewsTest < ActionDispatch::IntegrationTest
     assert_select "nav.admin-nav a[href='/admin/reviews']", "Reviews (2)"
   end
 
+  test "staff see who wrote an anonymous review, marked, in the reported list and on the coach's page" do
+    anonymous = make_review(daniel, name: "Ana Lim")
+    anonymous.update!(anonymous: true)
+    named = make_review(daniel, name: "Ben Ong")
+    report(anonymous)
+    report(named)
+    [ "/admin/reviews", "/admin/coaches/#{daniel.id}" ].each do |path|
+      get path
+      heads = css_select(".admin-review-head").map { _1.text.squish }
+      assert_equal [ true ], heads.grep(/Ana Lim/).map { _1.include?("Anonymous: only staff see the name") }
+      assert_equal [ false ], heads.grep(/Ben Ong/).map { _1.include?("Anonymous") }
+    end
+  end
+
   test "hiding from the list needs a reason; the review is hidden, its report closes and moves to Dealt with" do
     review = make_review(daniel, words: "Rude.")
     open = report(review)

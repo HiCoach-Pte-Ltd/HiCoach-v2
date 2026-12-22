@@ -43,6 +43,16 @@
         <textarea name="words" rows="5" maxlength="<%= @page.words_max %>" aria-describedby="review-words-hint"><%= words %></textarea>
         <span class="web-hint" id="review-words-hint"><%= Student::ReviewPage::WORDS_HINT %></span>
       </label>
+      <%# The hidden "0" says no when the box is empty: with nothing sent, the review would keep what it had. %>
+      <% anonymous = @error ? @anonymous : review&.anonymous? %>
+      <div>
+        <%= hidden_field_tag :anonymous, "0", id: nil %>
+        <label class="web-check">
+          <input type="checkbox" name="anonymous" value="1"<%= " checked" if anonymous %> aria-describedby="review-anonymous-hint">
+          <span class="web-label"><%= Student::ReviewPage::ANONYMOUS_LABEL %></span>
+        </label>
+        <p class="web-hint" id="review-anonymous-hint"><%= @page.anonymous_hint %></p>
+      </div>
       <button type="submit" class="web-button"><%= Student::ReviewPage::SAVE_LABEL %></button>
     <% end %>
     <% if review %>

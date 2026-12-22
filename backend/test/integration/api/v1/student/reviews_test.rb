@@ -75,7 +75,7 @@ class StudentReviewsApiTest < ActionDispatch::IntegrationTest
     saved = put_review({ stars: 5, words: "Patient with Chloe." })
     assert_response :ok
     assert_equal "Thanks. Your review of Daniel is saved.", saved["notice"]
-    assert_equal({ "stars" => 5, "words" => "Patient with Chloe.", "written_line" => "You rated Daniel 5 stars. Last changed Sat 12 Dec." },
+    assert_equal({ "stars" => 5, "words" => "Patient with Chloe.", "anonymous" => false, "written_line" => "You rated Daniel 5 stars. Last changed Sat 12 Dec." },
                  saved.dig("screen", "review"))
     assert_matches_example "student_review_saved.json", saved
 
@@ -83,7 +83,7 @@ class StudentReviewsApiTest < ActionDispatch::IntegrationTest
       changed = put_review({ stars: 3, words: "" })
       assert_response :ok
       assert_equal "Your review is changed.", changed["notice"]
-      assert_equal({ "stars" => 3, "words" => nil, "written_line" => "You rated Daniel 3 stars. Last changed Sat 12 Dec." },
+      assert_equal({ "stars" => 3, "words" => nil, "anonymous" => false, "written_line" => "You rated Daniel 3 stars. Last changed Sat 12 Dec." },
                    changed.dig("screen", "review"))
     end
     assert_equal [ 1, 3, nil ], [ Review.count, lisas_review.stars, lisas_review.words ]
@@ -97,6 +97,30 @@ class StudentReviewsApiTest < ActionDispatch::IntegrationTest
       assert_equal true, response.parsed_body.dig("screen", "allowed")
     end
     assert_nil lisas_review
+  end
+
+  test "Lisa posts anonymously: only her own rate screen says so, everyone reads A student" do
+    hint = "Daniel and everyone else see \"A student\" in place of your name. HiCoach staff can still see who wrote it."
+    assert_equal [ "Post anonymously", hint ], ask.values_at("anonymous_label", "anonymous_hint")
+    put_review({ stars: 4, words: "Clear drills." })
+    assert_equal "#{hint} Daniel may already have seen your name on this review.", ask["anonymous_hint"]
+
+    saved = put_review({ stars: 4, words: "Clear drills.", anonymous: true })
+    assert_equal [ true, hint ], [ saved.dig("screen", "review", "anonymous"), saved.dig("screen", "anonymous_hint") ]
+    kept = put_review({ stars: 3, words: "Clear drills." })
+    assert_equal true, kept.dig("screen", "review", "anonymous"), "an older app doesn't send the choice"
+
+    [ [ REVIEWS, :lisa ], [ "/api/v1/student/coaches/daniel-reyes/booking", :lisa ], [ "/api/v1/coach/reviews", :daniel ] ].each do |path, who|
+      get path, headers: auth(who)
+      assert_response :ok
+      review = response.parsed_body["reviews"].sole
+      assert_equal [ "A student", 3 ], review.values_at("author", "stars")
+      assert_empty review.keys - %w[id author stars stars_spoken words changed report]
+      assert_no_match(/Lisa|Moh|#{users(:lisa).id}/, review.to_json)
+    end
+
+    assert_equal false, put_review({ stars: 3, anonymous: false }).dig("screen", "review", "anonymous")
+    assert_equal "Lisa M.", ask(REVIEWS)["reviews"].sole["author"]
   end
 
   test "refused stars and words come back in the server's words, and nothing is saved" do
