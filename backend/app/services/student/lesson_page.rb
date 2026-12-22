@@ -107,8 +107,7 @@ module Student
           [ "#{coach_first_name} picks one of the times offered, or declines. A time someone else is confirmed for " \
             "first can't be picked.", held_line ].compact.join(" ")
         else
-          [ "#{coach_first_name} hasn't confirmed yet. If someone else is confirmed for this time first, " \
-            "you'll be told and can pick another time.", held_line ].compact.join(" ")
+          [ "If someone else is confirmed for this time first, you'll be told and can pick another time.", held_line ].compact.join(" ")
         end
       when "declined" then "#{coach_first_name} couldn't take this time."
       when "cancelled" then cancelled_line
