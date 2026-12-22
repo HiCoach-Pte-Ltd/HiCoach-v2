@@ -133,8 +133,9 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen> {
                     Text(
                       _query.isEmpty
                           ? 'You can write to a student once they have a '
-                                'lesson or a lesson link with you.'
-                          : 'Nobody with that name has a lesson with you.',
+                                'lesson, a lesson link or a package with you.'
+                          : 'Nobody with that name has a lesson or a package '
+                                'with you.',
                       style: HiCoachText.bodyText.copyWith(color: c.grey),
                     )
                   else
