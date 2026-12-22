@@ -185,7 +185,7 @@ module Admin
       def theirs = Lesson.where(payer: user).or(Lesson.where(learner_id: user.learners.select(:id)))
 
       def lessons
-        theirs.includes(:learner, :sport, :cancellation, :card_payments, :unpaid_charge, coach_profile: :user)
+        theirs.includes(:learner, :sport, :cancellation, :unpaid_charge, card_payments: :card_refunds, coach_profile: :user)
       end
     end
   end

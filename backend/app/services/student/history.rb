@@ -18,6 +18,16 @@ module Student
     Item = Data.define(:id, :when_line, :title, :who, :cost, :path)
     Month = Data.define(:name, :items)
 
+    # Cancelled while it still waited for an answer: a lesson link the coach took back, or a request
+    # inside a holiday. A lesson from before 9 Dec 2026 has no events and counts as booked. Asked of each
+    # lesson found, so only its own events are read and not everybody's.
+    NEVER_ACCEPTED = <<~SQL.squish.freeze
+      lessons.status = 'cancelled'
+      AND EXISTS (SELECT 1 FROM lesson_events WHERE lesson_events.lesson_id = lessons.id AND lesson_events.kind = 'made'
+                  AND lesson_events.data ->> 'status' LIKE 'waiting%')
+      AND NOT EXISTS (SELECT 1 FROM lesson_events WHERE lesson_events.lesson_id = lessons.id AND lesson_events.kind = 'accepted')
+    SQL
+
     # Whether a lesson's own page leads back here: it has ended, or it was cancelled with a charge.
     def self.lists?(lesson, now:) = past_lessons(Lesson.where(id: lesson.id), now).exists?
 
@@ -27,17 +37,8 @@ module Student
                     now: now, late: Admin::Students::BY_STUDENT)
              .where("lessons.status IN ('completed', 'confirmed') OR (lessons.status = 'cancelled' AND cancellations.reason NOT IN (:never))",
                     never: Admin::Students::NEVER_BOOKED)
-             .where.not(id: never_accepted)
+             .where.not(NEVER_ACCEPTED)
     end
-
-    # Cancelled while it still waited for an answer: a lesson link the coach took back, or a request
-    # inside a holiday. A lesson from before 9 Dec 2026 has no events and counts as booked.
-    def self.never_accepted
-      waited = LessonEvent.where(kind: "made").where("lesson_events.data ->> 'status' LIKE 'waiting%'").where.not(lesson_id: nil)
-      accepted = LessonEvent.where(kind: "accepted").where.not(lesson_id: nil)
-      Lesson.where(status: "cancelled", id: waited.select(:lesson_id)).where.not(id: accepted.select(:lesson_id)).select(:id)
-    end
-    private_class_method :never_accepted
 
     def initialize(user, now:, page: 1)
       @user = user

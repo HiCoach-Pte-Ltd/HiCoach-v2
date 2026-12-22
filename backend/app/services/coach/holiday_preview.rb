@@ -41,6 +41,7 @@ module Coach
 
     def call
       validate!
+      read_holds
       { starts_on: @starts_on.iso8601, ends_on: @ends_on.iso8601, days: (@ends_on - @starts_on).to_i + 1,
         set_at: @now.in_time_zone.iso8601,
         warning: HolidayLines.long_warning(@starts_on, @ends_on),
@@ -178,12 +179,13 @@ module Coach
     # The weeks of every active series that fall in the dates and have no lesson (made, moved away or
     # cancelled); a week already skipped is not one.
     def week_items
-      RecurringSeries.where(coach_profile: @coach, status: "active").includes(:learner, :payer, :series_periods, :series_weeks).flat_map do |series|
-        occurrences = Series::Occurrences.new(series)
-        weeks = occurrences.between(from, day_end).select { _1.ends_at > day_start }
+      weeks_of = RecurringSeries.where(coach_profile: @coach, status: "active").includes(:learner, :payer, :series_periods, :series_weeks).index_with do |series|
+        Series::Occurrences.new(series).between(from, day_end).select { _1.ends_at > day_start }
                            .reject { _1.status == "skipped" || _1.starts_at <= @now }
-        made = occurrences.lessons_for(weeks)
-        weeks.reject { made.key?(_1.usual_starts_at) }.map do |week|
+      end
+      made = Series::Occurrences.lessons_for_all(weeks_of)
+      weeks_of.flat_map do |series, weeks|
+        weeks.reject { made.key?([ series.id, _1.usual_starts_at ]) }.map do |week|
           Item.new(series: series, learner: series.learner, payer: series.payer, starts_at: week.starts_at, ends_at: week.ends_at,
                    usual_starts_at: week.usual_starts_at)
         end
@@ -217,6 +219,12 @@ module Coach
 
     def made = items.select(&:lesson)
 
+    # Every hold the lines ask about, read at once (Lessons::Payment#hold_placed? reads one lesson's).
+    def read_holds
+      by_card = made.select { _1.payment.card_cents.positive? }.map(&:lesson)
+      ActiveRecord::Associations::Preloader.new(records: by_card, associations: :card_payments).call
+    end
+
     # Lessons on both sides of the 24-hour line.
     def mixed_notice?
       made.any? { _1.decision.within_24_hours } && made.any? { !_1.decision.within_24_hours }
@@ -224,7 +232,9 @@ module Coach
 
     def what_happens
       penalty = HolidayLines::ALL_FAR if made.any? && made.none? { _1.decision.within_24_hours } && late_classes.empty?
-      payers = made.map(&:payer).uniq.select { _1.calendar_connections.exists? }
+      payers = made.map(&:payer).uniq
+      connected = CalendarConnection.where(user: payers).distinct.pluck(:user_id)
+      payers = payers.select { connected.include?(_1.id) }
       calendar = Copy.calendar_line(coach_connected: @coach.user.calendar_connections.exists?, plural: true,
                                     students: payers.map(&:name), google: CalendarConnection.all_google?([ @coach.user, *payers ]))
       [ penalty, (calendar if made.any?), HolidayLines.blocked(@starts_on, @ends_on) ].compact
@@ -248,9 +258,14 @@ module Coach
         date = series.filter_map { first_week_after(_1) }.min
         return { kind: :resume, date: date } if date
       end
-      lesson = Lesson.where(coach_profile: @coach, learner: learner, status: %w[confirmed waiting_for_student])
-                     .where("starts_at >= ?", day_end).order(:starts_at).first
-      lesson ? { kind: :carry_on, date: lesson.starts_at.in_time_zone.to_date } : { kind: nil, date: nil }
+      starts_at = next_lessons[learner.id]
+      starts_at ? { kind: :carry_on, date: starts_at.in_time_zone.to_date } : { kind: nil, date: nil }
+    end
+
+    # { learner id => the start of their first lesson after the holiday }
+    def next_lessons
+      @next_lessons ||= Lesson.where(coach_profile: @coach, learner: items.map(&:learner).uniq, status: %w[confirmed waiting_for_student])
+                              .where("starts_at >= ?", day_end).group(:learner_id).minimum(:starts_at)
     end
 
     def first_week_after(series)

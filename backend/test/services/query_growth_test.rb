@@ -1,0 +1,121 @@
+require "test_helper"
+
+# Screens that list many people or lessons read them at once: they make as many database queries for
+# four of them as for one. Sat 12 Dec 2026, 8:45 am.
+class QueryGrowthTest < ActiveSupport::TestCase
+  def now = t("2026-12-12 08:45")
+  def coach = coach_profiles(:new_coach)
+
+  setup { travel_to now }
+
+  # Queries the block asks the database, as in one request: the same query again is answered from memory.
+  def queries(&block)
+    ActiveRecord::Base.connection.clear_query_cache
+    count = 0
+    counter = ->(*, payload) { count += 1 unless %w[SCHEMA TRANSACTION].include?(payload[:name]) || payload[:cached] }
+    ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { ActiveRecord::Base.cache(&block) }
+    count
+  end
+
+  # Makes one of whatever the block makes, then three more, and asks for the screen after each.
+  def assert_no_growth(screen, &make)
+    make.call(1)
+    screen.call   # what is read once for the process is read here
+    one = queries(&screen)
+    (2..4).each(&make)
+    assert_equal one, queries(&screen)
+  end
+
+  # The nth student of the coach: a child whose parent pays.
+  def student(n)
+    parent = User.create!(email: "parent#{n}@example.sg", name: "Parent #{n}", roles: [ "student" ])
+    learner = Learner.create!(name: "Child #{n}", birth_year: 2016)
+    GuardianLink.create!(parent: parent, learner: learner)
+    CoachStudent.create!(coach_profile: coach, payer: parent, learner: learner, joined_on: Date.new(2026, 9, 1))
+    [ parent, learner ]
+  end
+
+  def lesson(parent, learner, starts_at, **attributes)
+    Lesson.create!({ coach_profile: coach, sport: sports(:tennis), learner: learner, payer: parent, starts_at: starts_at, ends_at: starts_at + 1.hour,
+                     status: "confirmed", created_via: "student_booking", rate_cents: 8000, cancellation_window_hours: 24 }.merge(attributes))
+  end
+
+  # A weekly lesson of the student's on Wednesdays from 16 Dec, one after the other in the evening.
+  def weekly(parent, learner, n)
+    RecurringSeries.create!(coach_profile: coach, sport: sports(:tennis), learner: learner, payer: parent, weekday: 3, start_minute: (15 + n) * 60,
+                            duration_minutes: 60, starts_on: "2026-12-16", status: "active", rate_cents: 8000)
+  end
+
+  def held(lesson, status: "held", **attributes)
+    card = PaymentCard.find_by(user: lesson.payer) || give_card(lesson.payer)
+    CardPayment.create!(lesson: lesson, payer: lesson.payer, payment_card: card, status: status, amount_cents: 8000, held_at: now, **attributes)
+  end
+
+  test "the Students tab, with each payer's credit" do
+    overview = -> { Coach::StudentsOverview.new(coach, now: now).call }
+    assert_no_growth(overview) do |n|
+      parent, learner = student(n)
+      lesson(parent, learner, now + n.days)
+      CreditBatch.create!(payer: parent, coach_profile: coach, sport: sports(:tennis), source: "package", minutes: 60 * n,
+                          added_at: now, expires_on: Date.new(2027, 6, 1))
+    end
+    assert_equal [ 1, 2, 3, 4 ].map { "Parent has #{_1} h of tennis credit left, expires 1 Jun 2027" },
+                 overview.call[:students].sort_by { _1[:name] }.flat_map { |row| row[:credit].map { _1[:line] } }
+  end
+
+  test "hiding a group class from students" do
+    group_class = GroupClass.create!(coach_profile: coach, sport: sports(:tennis), location_name: "Kallang Tennis Centre", capacity: 6,
+                                     rates: { "1" => 9000, "2" => 6000 }, starts_at: t("2026-12-17 18:00"), ends_at: t("2026-12-17 19:00"))
+    screen = -> { GroupClasses::Hiding.new(group_class, now: now).students }
+    assert_no_growth(screen) do |n|
+      parent, learner = student(n)
+      GroupClassPlace.create!(group_class: group_class, learner: learner, payer: parent, status: "confirmed") if n.even?
+      # A brother of the one with a place, with the same parent.
+      GuardianLink.create!(parent: User.find_by!(name: "Parent 2"), learner: learner) if n == 3
+    end
+    assert_equal [ nil, "Has a place in it", "Someone in the family has a place in it", "Has a place in it" ], screen.call.map { _1[:why_not] }
+  end
+
+  test "the holiday review, with one-off lessons on a card, weekly lessons and calendars" do
+    review = -> { Coach::HolidayPreview.new(coach, starts_on: Date.new(2026, 12, 14), ends_on: Date.new(2026, 12, 20), now: now).call }
+    with_payments do
+      assert_no_growth(review) do |n|
+        parent, learner = student(n)
+        held(lesson(parent, learner, t("2026-12-14 08:00") + n.hours))
+        lesson(parent, learner, t("2027-01-04 08:00") + n.days)
+        weekly(*student(n + 10), n)
+      end
+      page = review.call
+      assert_equal 8, page[:lessons].size
+      assert_equal [ "Parent isn't charged. The S$80 hold on the card is released." ] * 4, page[:lessons].first(4).map { _1[:outcome].first }
+      assert_equal (1..4).map { "Child's lessons carry on #{Copy.day(Date.new(2027, 1, 4) + _1)}." }, page[:students].first(4).map { _1[:line] }
+      assert_equal [ "Lessons resume Wed 23 Dec." ], page[:students].last(4).map { _1[:line].sub(/\A.* lessons resume/, "Lessons resume") }.uniq
+    end
+  end
+
+  test "the weeks of weekly lessons ahead, with some made and some cancelled for a student's holiday" do
+    ahead = -> { Coach::WeeksAhead.new(coach, range: now..t("2027-01-10 00:00")).then { [ _1.to_come, _1.away ] } }
+    assert_no_growth(ahead) do |n|
+      parent, learner = student(n)
+      series = weekly(parent, learner, n)
+      [ 0, 7 ].each do |days|
+        starts_at = Date.new(2026, 12, 16 + days).in_time_zone + series.start_minute.minutes
+        made = lesson(parent, learner, starts_at, recurring_series: series, series_usual_starts_at: starts_at, status: days.zero? ? "confirmed" : "cancelled")
+        Cancellation.create!(lesson: made, reason: "student_holiday", inside_window: false, cancelled_by: parent, cancelled_at: now) unless days.zero?
+      end
+    end
+    to_come, away = ahead.call
+    assert_equal [ 8, 4 ], [ to_come.size, away.size ]
+    assert_equal [ Date.new(2026, 12, 23) ], away.map { _1.starts_at.to_date }.uniq
+  end
+
+  test "a student's page in the admin panel, with money given back" do
+    parent, learner = student(1)
+    lines = -> { Admin::Students::Page.new(parent, now: now).then { |page| page.past.map { page.paid_line(_1) } } }
+    assert_no_growth(lines) do |n|
+      payment = held(lesson(parent, learner, now - n.days, status: "completed"), status: "charged", charged_cents: 8000, settled_at: now)
+      CardRefund.create!(card_payment: payment, amount_cents: n * 1000, status: "sent")
+    end
+    assert_equal (1..4).map { "S$80 charged, S$#{_1 * 10} given back" }, lines.call
+  end
+end
