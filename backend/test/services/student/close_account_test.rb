@@ -22,6 +22,8 @@ module Student
     def items(user = sarah) = screen(user)[:outstanding]&.fetch(:items) || []
     def codes(user = sarah) = items(user).map { _1[:code] }
     def item(code, user = sarah) = items(user).find { _1[:code] == code }&.values_at(:line, :where)
+    # The app's screen the row opens, or nil for a row that is plain text.
+    def address(code) = items.find { _1[:code] == code }.fetch(:address)
     def close(user = sarah, word = "CLOSE") = closing(user).close!(word)
 
     def assert_not_closed(user = sarah)
@@ -95,6 +97,7 @@ module Student
       give_credit(sarah, 60, coach_profile: mei)
       assert_equal [ "You still have 3 h of credit with Daniel Reyes and 1 h of credit with Mei Tan.",
                      "Use it first, or write to hello@hicoach.app. Closing gives nothing up and pays nothing back." ], item("my_credit")
+      assert_equal "/my/home", address("my_credit")
       assert_equal %w[my_credit], codes
       assert_not_closed
       assert_equal [ 60, 180 ], CreditBatch.where(payer: sarah).map(&:left_minutes).sort, "nothing is given up or paid back"
@@ -116,6 +119,7 @@ module Student
       lesson("2026-12-14 10:00")
       lesson("2026-12-12 08:00")
       assert_equal [ "2 lessons you booked are still to come.", "Lessons. Take or cancel each one first." ], item("my_lessons")
+      assert_equal "/my/lessons", address("my_lessons")
       assert_equal %w[my_lessons], codes
       assert_not_closed
     end
@@ -139,6 +143,7 @@ module Student
       RecurringSeries.create!(coach_profile: daniel, sport: tennis, learner: learners(:sarah_koh), payer: sarah, weekday: 2,
                               start_minute: 1140, duration_minutes: 60, starts_on: Date.new(2026, 12, 15), status: "active", rate_cents: 8000)
       assert_equal [ "1 weekly lesson you booked is still running.", "Lessons. End each weekly lesson first." ], item("my_weekly")
+      assert_equal "/my/lessons", address("my_weekly")
       assert_equal %w[my_weekly], codes
       assert_not_closed
     end
@@ -146,6 +151,7 @@ module Student
     test "a place in a group class still to come stops closing" do
       GroupClasses::Join.new(make_class, sarah, now: Time.current, myself: true).call
       assert_equal [ "You have a place in a group class still to come, or in a weekly class.", "Lessons. Give up each place first." ], item("my_classes")
+      assert_equal "/my/lessons", address("my_classes")
       assert_equal %w[my_classes], codes
       assert_not_closed
     end
@@ -158,6 +164,7 @@ module Student
       with_payments do
         assert_equal [ "A lesson or class you booked that ended, or was cancelled late, is still being charged.",
                        "Nothing to do. This takes a few minutes, or longer while a report about the lesson waits. Then try again." ], item("my_settling")
+        assert_nil address("my_settling")
         assert_equal %w[my_settling], codes
         assert_not_closed
       end
@@ -177,6 +184,7 @@ module Student
         assert_equal 6000, group_class.places.sole.late_charge_cents
         assert_equal [ "You gave up a place in a group class late, so it is charged when the class ends.",
                        "Nothing to do. You can close your account after the class on Sat 12 Dec, 7:00 pm has been charged." ], item("my_late_places")
+        assert_nil address("my_late_places")
         assert_not_closed
 
         travel_to t("2026-12-12 19:01")
@@ -216,6 +224,7 @@ module Student
       rained = lesson("2026-12-09 07:00")
       StudentWeatherReport.create!(lesson: rained, reported_by: sarah, reported_at: t("2026-12-09 07:20"), status: "waiting")
       assert_equal [ "A report you sent about a lesson is waiting for the coach's answer.", "You can close once it has been answered." ], item("my_reports")
+      assert_nil address("my_reports")
       assert_not_closed
     end
 
@@ -223,6 +232,7 @@ module Student
       taught = lesson("2026-12-01 10:00", status: "completed")
       Disagreement.create!(lesson: taught, opened_by: sarah, side: "student", opened_at: now, reason: "The coach left early")
       assert_equal [ "HiCoach is still deciding about 1 lesson you booked.", "You can close once HiCoach has decided." ], item("my_deciding")
+      assert_nil address("my_deciding")
       assert_equal %w[my_deciding], codes
       assert_not_closed
     end
@@ -231,6 +241,7 @@ module Student
       unpaid = lesson("2026-12-01 10:00", status: "completed")
       UnpaidCharge.create!(lesson: unpaid, payer: sarah, amount_cents: 8000, reason: "issuer_declined")
       assert_equal [ "You still owe S$80.", "Account, Your card. It says what the money is for and how to pay it." ], item("my_owed")
+      assert_equal "/my/account/card", address("my_owed")
       assert_equal %w[my_owed], codes
       assert_not_closed
     end
@@ -242,6 +253,7 @@ module Student
       dispute = CardDispute.create!(card_payment: payment, airwallex_id: "dst_1", stage: "CHARGEBACK", status: "REQUIRES_RESPONSE",
                                     amount_cents: 8000, reason: "PRODUCT_NOT_RECEIVED", opened_at: now)
       assert_equal [ "Your bank is still looking at a payment you disputed.", "You can close once the bank has decided." ], item("my_disputes")
+      assert_nil address("my_disputes")
       assert_equal %w[my_disputes], codes
       assert_not_closed
 
@@ -255,6 +267,7 @@ module Student
       assert_equal [ "A lesson or class you booked ended less than 48 hours ago.",
                      "You have 48 hours after a lesson to report a problem with it. You can close your account after Mon 14 Dec, 8:00 am." ],
                    item("my_pending")
+      assert_nil address("my_pending")
       assert_equal %w[my_pending], codes
       assert_not_closed
 
