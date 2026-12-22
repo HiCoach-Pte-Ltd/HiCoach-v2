@@ -1612,7 +1612,8 @@ Leaving and cancelling a class (8 Dec 2026):
   - A class nobody is in is taken back with no reason and no penalty point, like a lesson link nobody has accepted (Recommended). It asks only "Cancel this class?".
   - Until payments for classes are built, nobody is charged whatever the reason. A weather cancellation stays free then too (Decided, Joshua, 11 Dec 2026, below).
 - The coach's holiday (Decided, Joshua, 8 Dec 2026: "The holiday trumps the classes"). Setting a holiday cancels every group class in its dates that hasn't started, one-off or a week of a weekly class. The students are told and nobody is charged. The review lists the classes before the coach confirms ("Classes to cancel"), and the button counts them ("Set holiday and cancel 2 lessons and 1 class"). A weekly class carries on after the holiday.
-  - Removing the holiday later, or changing its dates, doesn't bring a cancelled class back; the coach makes it again if they want it (Recommended).
+  - The page where the dates are picked counts the classes too ("2 lessons and 1 class fall in these dates"), and the review writes the day above each lesson and each class, with "Within 24 hours" on a class that gives a penalty point (Recommended: Claude's choice, 22 Dec 2026).
+  - Removing the holiday later, or changing its dates, doesn't bring a cancelled class back; the coach makes it again if they want it (Recommended). The page that asks before removing or changing it says so, and so does the page after: "2 classes stay cancelled: Weekly rally on Wed 23 Dec and Wed 30 Dec. To run them, make them again." (Recommended: Claude's choice, 22 Dec 2026).
   - A holiday set less than 24 hours before a class that has a student in it gives the coach 1 penalty point for that class, as for a lesson (Decided, Joshua, 8 Dec 2026). The review says so on that class and shows the short-notice warning. A class nobody is in gives none (Recommended).
 - The checks for too few students (Decided, Joshua, 8 Dec 2026). A class with fewer students than it needs is cancelled: its students are told, the coach is told, and nobody is charged. A week of a weekly class is cancelled for that week only. There are two checks:
   - The 8 pm check. At 8 pm every evening, Singapore time, each class that starts the next day is checked.
@@ -1623,7 +1624,7 @@ Leaving and cancelling a class (8 Dec 2026):
   - A class nobody is in at a check is cancelled too, even when it needs only 1 student (Recommended).
   - A class made after a check has passed isn't given that check (Recommended).
   - The class's screen and its link page say when a second check comes ("It is checked again 2 hours before it starts.").
-- A cancelled class's page says why: the coach cancelled it (with the why, as "Daniel's reason: Sick", when the coach picked one, or "for the weather"), the coach is away then, or fewer students than it needed were in it at one of the checks. For a weekly class the page moves on to the next week's class.
+- A cancelled class's page says why: the coach cancelled it (with the why, as "Daniel's reason: Sick", when the coach picked one, or "for the weather"), the coach is away then, or fewer students than it needed were in it at one of the checks. For a weekly class the page moves on to the next week's class. The page of a cancelled week, which the notice opens, and the notice itself say when the class is back: "The class is back on Wed 6 Jan, 9:00 am." (Recommended: Claude's choice, 22 Dec 2026).
 
 Classes in Schedule and Home (Decided, Joshua, 8 Dec 2026):
 

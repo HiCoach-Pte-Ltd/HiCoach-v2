@@ -270,7 +270,37 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
     assert_equal [ "holiday", "holiday" ], [ series.group_classes.find_by!(starts_at: t("2026-12-30 08:00")), empty.reload ].map(&:cancelled_reason)
     told = Notification.where(user: users(:marcus), kind: "class_cancelled").sole.data
     assert_equal [ "holiday", [ "2026-12-30T08:00:00+08:00" ] ], told.values_at("reason", "starts_at")
-    assert_includes page(empty, nil).intro, "Daniel is away then."
+    assert_equal "Daniel is away then. Nobody is charged. Ask Daniel if another class is coming up.", page(empty, nil).intro
+    week = series.group_classes.find_by!(starts_at: t("2026-12-30 08:00"))
+    assert_equal "Daniel is away then. Nobody is charged. The class is back on Wed 6 Jan, 8:00 am.", page(week, :marcus).intro
+    # The weekly class has ended since: nothing comes after that week.
+    series.group_classes.where("starts_at > ?", week.starts_at).update_all(status: "cancelled", cancelled_reason: "coach")
+    assert_equal "Daniel is away then. Nobody is charged. Ask Daniel if another class is coming up.", page(week, :marcus).intro
+  end
+
+  test "removing the holiday leaves its classes cancelled, and the review and the end say which" do
+    series = make_class(repeats: true).group_class_series                      # Wed 16, 23 and 30 Dec and 6 Jan, 8:00 am
+    make_class(starts_at: "2026-12-31T08:00:00+08:00", title: "Year-end clinic")
+    dates = { starts_on: Date.new(2026, 12, 22), ends_on: Date.new(2026, 12, 23) }
+    set = ->(first, last) { Holidays::Set.new(coach, starts_on: first, ends_on: last, now: now).call && CoachHoliday.find_by!(coach_profile: coach, starts_on: first) }
+    CoachHoliday.where(coach_profile: coach).destroy_all
+
+    holiday = set.(Date.new(2026, 12, 22), Date.new(2026, 12, 31))
+    stay = "3 classes stay cancelled: Beginners' clinic on Wed 23 Dec and Wed 30 Dec and Year-end clinic on Thu 31 Dec. To run them, make them again."
+    lines = Holidays::Change.new(holiday, now: now).preview[:what_happens]
+    assert_equal [ stay, Coach::HolidayLines::POINTS_STAY ], lines.last(2)
+    # Shorter, only the days the new dates leave out count.
+    assert_includes Holidays::Change.new(holiday, now: now, **dates).preview[:what_happens],
+                    "2 classes stay cancelled: Beginners' clinic on Wed 30 Dec and Year-end clinic on Thu 31 Dec. To run them, make them again."
+    assert_includes Holidays::Change.new(holiday, now: now).call[:done][:lines], stay
+    assert_equal %w[open cancelled cancelled open], statuses(series)
+
+    # Made again and cancelled by a second holiday, the class is said once; one that has started isn't said.
+    make_class(starts_at: "2026-12-23T08:00:00+08:00", title: "Beginners' clinic")
+    again = set.(Date.new(2026, 12, 23), Date.new(2026, 12, 23))
+    assert_includes Holidays::Change.new(again, now: now).preview[:what_happens],
+                    "1 class stays cancelled: Beginners' clinic on Wed 23 Dec. To run it, make it again."
+    assert_not(Holidays::Change.new(again, now: t("2026-12-23 09:00")).preview[:what_happens].any? { _1.include?("cancelled:") })
   end
 
   test "a holiday set less than 24 hours before a class with a student in it gets one point for it" do

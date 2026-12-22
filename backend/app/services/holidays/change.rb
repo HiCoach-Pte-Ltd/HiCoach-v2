@@ -9,8 +9,8 @@ module Holidays
   # (its cancelled lesson is booked again; a week with no lesson yet is made by Series::Extend as
   # usual), unless the learner is on their own holiday then. A week less than 24 hours away and every
   # one-off lesson the holiday cancelled stay cancelled. Points the holiday gave stay, and requests it
-  # declined stay declined. Days already past are left as they were: a holiday that has started ends
-  # the day before (today is free again); one that starts today or later is removed whole.
+  # declined stay declined. Every group class it cancelled stays cancelled too. Days already past are
+  # left as they were: a holiday that has started ends the day before (today is free again); one that starts today or later is removed whole.
   #
   # Days added (the new dates the holiday did not have) are set as Holidays::Set sets a holiday, the
   # 24-hour rule counting from now. A holiday that has started keeps its first day.
@@ -177,6 +177,13 @@ module Holidays
       end
     end
 
+    # The group classes to come that a holiday cancelled in the freed days: none comes back. One made again and cancelled by
+    # a second holiday counts once.
+    def staying_classes
+      @staying_classes ||= GroupClass.where(coach_profile: @coach, status: "cancelled", cancelled_reason: "holiday").where("starts_at > ?", @now)
+                                     .order(:starts_at).select { freed?(_1.starts_at, _1.ends_at) }.map { [ _1.shown_title, _1.starts_at ] }.uniq
+    end
+
     # A lesson that stays cancelled, with who and what it was, so the app can open a lesson link for the
     # same student and sport. payer_id is nil for a link nobody has claimed yet; the app then offers no button.
     def staying_card(lesson)
@@ -210,7 +217,8 @@ module Holidays
       lines << Coach::HolidayLines::PAST_DAYS_STAY if removing? && started?
       lines += added_ranges.map { Coach::HolidayLines.blocked(_1.first, _1.last) }
       lines << Coach::HolidayLines::NOTICE_STAYS if @staying.any? { _1.starts_at > @now && _1.starts_at <= @now + NOTICE }
-      lines << Coach::HolidayLines::POINTS_STAY if @staying.any? || @back.any?
+      lines << Coach::HolidayLines.classes_staying(staying_classes) if staying_classes.any?
+      lines << Coach::HolidayLines::POINTS_STAY if @staying.any? || @back.any? || staying_classes.any?
       lines
     end
 
@@ -264,7 +272,7 @@ module Holidays
 
     def done
       { title: removing? ? "Holiday removed" : "Holiday dates changed",
-        lines: [ @review[:back_line], @review[:staying_line], *cancelled_done[:lines] ].compact,
+        lines: [ @review[:back_line], @review[:staying_line], Coach::HolidayLines.classes_staying(staying_classes), *cancelled_done[:lines] ].compact,
         told: (names = told_rows.map { _1[:payer].name }.uniq).empty? ? nil : "#{names.to_sentence} #{names.size == 1 ? 'has' : 'have'} been told" }
     end
 

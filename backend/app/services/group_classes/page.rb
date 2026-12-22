@@ -670,16 +670,21 @@ module GroupClasses
     # this class on Tue 15 Dec. You pay S$50 for your place, because it was late."
     def starter_cancelled_intro
       place = @user && Family.places(@user).where(group_class: @group_class, learner_id: @group_class.started_by_id).max_by { _1.cancelled_at || _1.created_at }
-      return "#{Copy.first_name(@group_class.started_by.name)}, who started the class, cancelled it. You pay nothing." unless place
-
-      "You cancelled this class on #{Copy.day(@group_class.cancelled_at)}. " +
-        (place.late? ? "It was late, so #{Copy.money(place.late_charge_cents)} is paid for the place. Nobody else pays." : "Nobody is charged.")
+      said = if place.nil?
+        "#{Copy.first_name(@group_class.started_by.name)}, who started the class, cancelled it. You pay nothing."
+      elsif place.late?
+        "You cancelled this class on #{Copy.day(@group_class.cancelled_at)}. It was late, so #{Copy.money(place.late_charge_cents)} is paid " \
+          "for the place. Nobody else pays."
+      else
+        "You cancelled this class on #{Copy.day(@group_class.cancelled_at)}. Nobody is charged."
+      end
+      [ said, next_week_line ].compact.join(" ")
     end
 
     def cancelled_intro
       return starter_cancelled_intro if @group_class.cancelled_reason == "starter"
 
-      ask = "#{month_back_line}Ask #{coach_first_name} if another class is coming up."
+      ask = "#{month_back_line}#{next_week_line || "Ask #{coach_first_name} if another class is coming up."}"
       case @group_class.cancelled_reason
       when "too_few"
         "#{too_few_intro}, so it was cancelled. Nobody is charged. #{ask}"
@@ -690,6 +695,15 @@ module GroupClasses
         why = "#{coach_first_name}'s reason: #{@group_class.cancelled_why}. " if @group_class.cancelled_why
         "#{why}Nobody is charged. #{ask}"
       end
+    end
+
+    # "The class is back on Wed 6 Jan, 9:00 am.", for a cancelled week of a weekly class that goes on.
+    # shortcut: weeks are made 4 weeks ahead, so a longer holiday finds none, work the date out if coaches take those.
+    def next_week_line
+      return unless @series
+
+      later = @series.group_classes.where(status: "open").where("starts_at > ?", [ @now, @group_class.starts_at ].max).minimum(:starts_at)
+      "The class is back on #{Copy.day_time(later)}." if later
     end
 
     # For someone whose paid month covered a cancelled class: "S$45 of the month you paid goes back to your
