@@ -236,7 +236,9 @@ App scale (proposed, logical px):
 | labelStrong | Plus Jakarta Sans | 14 / 20 | 600 | 0 | Section and status labels, in sentence case (replaced the uppercase eyebrow on 9 Dec 2026; see "Design rules") |
 | caption | Plus Jakarta Sans | 12 / 16 | 500 | +0.01em | Timestamps, helper text |
 
-Support system text scaling; don't clamp text, let containers grow.
+Support system text scaling; don't clamp text, let containers grow. On the student pages the sizes are written
+in px as above and sent as rem, so they follow the browser's text size. The one exception is the four tabs on a
+phone, whose words grow only as far as all four fit (Recommended: Claude's choice, 23 Dec 2026).
 
 ## Shape, spacing, elevation, icons
 
