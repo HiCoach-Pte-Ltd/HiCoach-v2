@@ -197,6 +197,26 @@ module Packages
       end
     end
 
+    test "her card declines or her bank wants to approve it, and Airwallex then can't cancel the payment: she is told all the same" do
+      with_payments do |fake|
+        first = buy(fake)
+        fake.decline_with = "insufficient_funds"
+        cancel = fake.method(:release)
+        fake.define_singleton_method(:release) { |_id| raise Payments::Unavailable, "timed out" }
+        book(3, 3, 3, 1)
+        assert_emails(1) { perform_enqueued_jobs }
+        assert_equal 1, told("package_renewal_declined").count
+        assert_not first.reload.auto_renew
+        assert_equal "starting", first.renewal.status
+
+        # The payment is given up by the hourly check once Airwallex answers, and takes nothing.
+        fake.define_singleton_method(:release) { |id| cancel.call(id) }
+        Buy.sweep(now: Time.current + 3.days)
+        assert_equal [ "failed", [] ], [ first.renewal.reload.status, fake.captured ]
+        assert_equal 1, told("package_renewal_declined").count
+      end
+    end
+
     test "when Airwallex can't be reached nothing is bought, and the hourly job tries again" do
       with_payments do |fake|
         first = buy(fake)

@@ -72,7 +72,7 @@ module Payments
     # (Packages::Buy.send_back), so if the bank gives it back too the student has it twice. Staff must answer
     # it at Airwallex.
     def unknown(found)
-      return unless (purchase = PackagePurchase.find_by(intent_id: found.intent_id))
+      return unless (purchase = PackagePurchase.find_by(intent_id: found.intent_id, status: "failed"))
 
       Rails.logger.error("Dispute #{@airwallex_id} is of package purchase #{purchase.id}, which failed (#{purchase.failure_code}): " \
                          "any money taken for it was sent back to the card. Staff must answer it at Airwallex.")
