@@ -464,8 +464,14 @@ class StudentGroupClassJoinTest < ActionDispatch::IntegrationTest
       assert_equal "card_needed", error["code"]
 
       give_card(tom)
+      get path(group_class), headers: headers
+      assert_includes body.dig("join", "lines").first,
+                      "Adding Chloe back is for Wed 16 Dec only: you pay for that class, and Lisa still pays for the other weeks."
       send_join(group_class, { child_names: [ "Chloe" ] }, headers: headers)
       assert_response :ok
+      series = group_class.group_class_series
+      later = GroupClassPlace.confirmed.where(learner: chloe, group_class: series.group_classes.where.not(id: group_class.id))
+      assert_equal [ lisa.id, [ lisa.id ], 3 ], [ series.members.confirmed.sole.payer_id, later.pluck(:payer_id).uniq, later.count ]
       place = group_class.places.confirmed.find_by!(learner: chloe)
       assert_equal [ tom.id, tom.id ], [ place.payer_id, place.card_payments.open.sole.payer_id ]
       assert_equal [ place.card_payments.open.sole.intent_id ], fake.held.map(&:first)

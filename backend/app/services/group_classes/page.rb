@@ -296,9 +296,20 @@ module GroupClasses
         "before, it is cancelled and nobody is charged.#{again}"
     end
 
-    # Under the join button of a weekly class, or nil.
+    # Under the join button of a weekly class, or nil. For a child the other parent booked every week, who has
+    # given up this one, it adds what adding them back means: "Adding Chloe back is for Wed 16 Dec only: you pay
+    # for that class, and Lisa still pays for the other weeks." Not when a paid month covers this one already.
     def weekly_line
-      "Joining gives you a place in the class every week." if @series
+      return unless @series
+
+      other_parents = my_members.reject { _1.payer_id == @user.id }
+      not_for_them = my_places.map(&:learner_id)
+      not_for_them += ClassMonthShare.of_paid_months.where(group_class: @group_class).pluck("class_months.learner_id") if other_parents.any?
+      back = other_parents.reject { not_for_them.include?(_1.learner_id) }.group_by(&:payer).map do |payer, members|
+        "Adding #{members.map { |m| Copy.first_name(m.learner.name) }.to_sentence} back is for #{Copy.day(@group_class.starts_at)} only: " \
+          "you pay for that class, and #{Copy.first_name(payer.name)} still pays for the other weeks."
+      end
+      [ "Joining gives you a place in the class every week.", *back ].join(" ")
     end
 
     def description = @group_class.description.presence
@@ -706,7 +717,7 @@ module GroupClasses
     def my_members
       return [] unless @user && @series
 
-      @my_members ||= @series.members.confirmed.where(id: Family.members(@user).select(:id)).includes(:learner)
+      @my_members ||= @series.members.confirmed.where(id: Family.members(@user).select(:id)).includes(:learner, :payer)
                              .sort_by { [ _1.learner.user_id == @user.id ? 0 : 1, _1.learner.name ] }
     end
 

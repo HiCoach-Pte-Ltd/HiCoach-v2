@@ -124,6 +124,122 @@ class GroupClasses::MonthlyTest < ActiveSupport::TestCase
     end
   end
 
+  # Joshua's small choice 17: a notice before the first hold for a class no paid month covers. 6 Jan is
+  # held on Thu 31 Dec at 8:00 am, so it is told from Mon 28 Dec at 8:00 am.
+  test "the payer is told once, 3 days before the first hold for a class the month doesn't cover" do
+    with_payments do |fake|
+      paid_december
+      run_job(t("2026-12-28 07:55"))
+      assert_empty told(:marcus, "class_month_ending")
+      3.times { |i| run_job(t("2026-12-28 08:00") + (i * 5).minutes) }
+      note = told(:marcus, "class_month_ending").sole
+      assert_empty fake.held, "told before anything is held"
+      assert_equal [ week("2027-01-06").id, 6000, "2026-12-31", @series.id, marcus.id ],
+                   note.data.values_at("group_class_id", "amount_cents", "hold_on", "group_class_series_id", "learner_id")
+      assert_equal [ "You pay for each class from Wed 6 Jan", "student" ], [ note.title, note.side ]
+      assert_includes note.body, "We hold S$60 on your card on Thu 31 Dec."
+      assert_not Emails::Urgent::KINDS.include?(note.kind) || Emails::UrgentClass::KINDS.include?(note.kind), "it isn't emailed"
+
+      run_job(t("2026-12-31 08:00"))
+      assert_equal [ 6000 ], fake.held.map(&:last), "what the notice said, on the day it said"
+      start_january
+      run_job(t("2027-01-06 09:05"))
+      run_job(t("2027-01-07 08:05"))
+      assert_equal 1, told(:marcus, "class_month_ending").count, "the later classes are held with nothing more said"
+      assert_equal 1, fake.held.size
+    end
+  end
+
+  test "a late job tells first and holds after, in the same run, and says the hold is now" do
+    with_payments do |fake|
+      paid_december
+      run_job(t("2026-12-14 08:00"))
+      told_when_held = nil
+      fake.define_singleton_method(:confirm_hold) do |*args, **options|
+        told_when_held = Notification.where(kind: "class_month_ending").count
+        super(*args, **options)
+      end
+      run_job(t("2027-01-02 09:00"))
+      assert_equal [ 6000 ], fake.held.map(&:last)
+      assert_equal 1, told_when_held
+      note = told(:marcus, "class_month_ending").sole
+      assert_nil note.data["hold_on"]
+      assert_includes note.body, "We hold S$60 on your card now."
+      run_job(t("2027-01-02 09:05"))
+      assert_equal 1, told(:marcus, "class_month_ending").count
+    end
+  end
+
+  test "each student of one payer has a notice of their own; someone who never paid a month has none" do
+    give_card(users(:priya))
+    give_card(users(:lisa))
+    with_payments do
+      paid_december
+      [ learners(:chloe), Learner.create!(name: "Ethan") ].each do |child|
+        travel_to(now) { give_month(@series, learner: child, payer: users(:lisa), now: now) }
+      end
+      join(:priya)
+      2.times { run_job(t("2026-12-28 09:00")) }
+      assert_equal %w[Chloe Ethan], told(:lisa, "class_month_ending").map { _1.data["learner_name"] }.sort
+      assert_equal 1, told(:marcus, "class_month_ending").count
+      assert_empty told(:priya, "class_month_ending")
+    end
+  end
+
+  test "nobody whose account is switched off or closed is told, and one switched on again is" do
+    with_payments do |fake|
+      paid_december
+      %i[switched_off_at closed_at].each do |column|
+        users(:marcus).update_columns(column => t("2026-12-27 10:00"))
+        run_job(t("2026-12-28 09:00"))
+        users(:marcus).update_columns(column => nil)
+        assert_empty told(:marcus, "class_month_ending"), column.to_s
+      end
+      assert_empty fake.held
+      run_job(t("2026-12-29 09:00"))
+      assert_equal 1, told(:marcus, "class_month_ending").count
+    end
+  end
+
+  test "someone who cancels the entire series isn't told: nothing more is held" do
+    with_payments do
+      paid_december
+      stop
+      run_job(t("2026-12-28 09:00"))
+      assert_empty told(:marcus, "class_month_ending")
+      # Back in January as anyone who joins: the page said what is held, and the month is long done with.
+      run_job(t("2027-01-01 00:05"))
+      @class = travel_to(t("2027-01-02 09:00")) { GroupClasses::ExtendWeekly.new(@series, now: Time.current).call && week("2027-01-13") }
+      join(at: t("2027-01-02 09:00"))
+      run_job(t("2027-01-04 09:00"))
+      assert_equal "confirmed", member.status
+      assert_empty told(:marcus, "class_month_ending")
+    end
+  end
+
+  test "a week the other parent added isn't the payer's first: Lisa is told of hers, Tom of nothing" do
+    tom = User.create!(email: "tom@example.sg", name: "Tom Lee", roles: [], password: "correct-horse")
+    chloe = learners(:chloe)
+    [ tom, users(:lisa) ].each { give_card(_1) }
+    with_payments do
+      travel_to(now) do
+        ParentLinks.accept(ParentLinks.create(users(:lisa), chloe, now: now), tom, now: now)
+        give_month(@series, learner: chloe, payer: users(:lisa), now: now)
+      end
+      january = week("2027-01-06")
+      travel_to(t("2026-12-20 09:00")) do
+        GroupClasses::ExtendWeekly.new(@series, now: Time.current).call
+        GroupClasses::Leave.new(january, users(:lisa), learner_id: chloe.id, scope: "this_class", now: Time.current).call
+        GroupClasses::Join.new(january, tom, now: Time.current, child_names: [ "Chloe" ]).call
+      end
+      run_job(t("2026-12-28 09:00"))
+      assert_empty Notification.where(kind: "class_month_ending")
+      run_job(t("2027-01-04 09:00"))
+      note = Notification.where(kind: "class_month_ending").sole
+      assert_equal [ users(:lisa), week("2027-01-13").id, "2027-01-07" ], [ note.user, *note.data.values_at("group_class_id", "hold_on") ]
+    end
+  end
+
   test "a week of the paid month given up isn't refunded and costs nothing more, and the coach still gets its part" do
     with_payments do |fake|
       paid_december

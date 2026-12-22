@@ -963,9 +963,16 @@ Small choices Joshua left to Claude on the same day ("I agree you decide whats b
 12. A new chat message is a push only, with no email.
 13. The review page's words stay as written.
 14. At 200% text, a word or figure wider than the screen shrinks; it is never split.
-15. When Tom adds Chloe back for one week of a class Lisa booked, only that week is Tom's.
+15. When Tom adds Chloe back for one week of a class Lisa booked, only that week is Tom's. Built 22 Dec 2026, on hicoach.app and in the app:
+    - Tom's card is held and charged for that week only. Lisa goes on paying for every other week, those made later too, and her holds for them are left alone. The same holds the other way round, when Tom booked the weekly class and Lisa adds a week. With nobody booked for every week, whoever joins pays for all of it, as before.
+    - Another week Lisa gave up stays given up when Tom adds one. When Lisa joins again herself, every week she gave up comes back, as before, but a week Tom added stays his. Recommended: Claude's choice, 22 Dec 2026.
+    - A card of Tom's that is declined for a week he added loses that week only. It doesn't count towards the 3 after which a student leaves the weekly class. Recommended: Claude's choice, 22 Dec 2026.
+    - Under the join button Tom reads: "Adding Chloe back is for Wed 16 Dec only: you pay for that class, and Lisa still pays for the other weeks." Recommended: Claude's choice, 22 Dec 2026.
 16. "Tell me when there's a place" needs no saved card.
-17. When a paid month of a group class ends, the student keeps the place, and gets a notice before the first hold for a single class.
+17. When a paid month of a group class ends, the student keeps the place, and gets a notice before the first hold for a single class. Built 22 Dec 2026, with these details (Recommended: Claude's choice, 22 Dec 2026):
+    - Whoever pays for the weekly class is told once for each student in it, 3 days before that first hold (9 days before the class), so there is time to give the class up before anything is held. If the job is late, the notice still goes before the hold.
+    - It is in the app and a push, with no email: "You pay for each class from Wed 6 Jan". "The month paid for doesn't cover Beginners' clinic on Wed 6 Jan, 8:00 am. Chloe keeps the place, and each class from then on is paid for on its own. We hold S$60 on your card on Thu 31 Dec. When the class ends you pay the price for the number of students in it, and the rest goes back to your card." When the hold is due already it says "We hold S$60 on your card now."
+    - An account that is switched off or closed is told nothing. Neither is someone who left the weekly class after that month and joined it again: they join as anyone does, and the class page says what is held.
 18. Removing a coach: free credit (weather, waived, given back) isn't paid back; a wallet above zero is paid 14 days later, once open disputes are settled; the students also get an email.
 19. Busy times from Google or Apple Calendar get their row in the retention policy (with choice 1's pull request).
 
@@ -1433,7 +1440,7 @@ Group lessons are bookable, not only a tag on a coach's profile, and v2 has them
     - The month they paid runs to its end, on the terms they paid under. Its classes are theirs and are not held or charged again. The coach receives each class's share 48 hours after it ends. A class the coach cancels goes back to the student's card, since there is no next month for it to come off. A class weather cancels is not refunded.
     - No new month is taken on the 1st. A month that was waiting to be paid is dropped, with nothing taken and its payment let go.
     - From then on the student keeps the place and pays for each class, like everyone else in it: the most a place could cost is held 6 days before each class and the class's price is charged when it ends. A class the paid month doesn't cover is paid this way from the start, so a class early in the next month gets its hold in the last days of the paid month.
-    - The class page tells them: "December is paid for. From 1 January you pay for each class." Cancelling "The entire series" keeps the place to the end of the month paid for and takes nothing more for it; a class after the month that is given up late costs what any late cancel costs. No notice is sent about the change; that waits for Joshua.
+    - The class page tells them: "December is paid for. From 1 January you pay for each class." Cancelling "The entire series" keeps the place to the end of the month paid for and takes nothing more for it; a class after the month that is given up late costs what any late cancel costs. The payer is told once before the first hold ("Small choices Joshua left to Claude", 17).
     - A payment that the student's bank was approving at the moment of the change is still taken if the bank approves it, and that month runs to its end in the same way.
     - The tables and columns of monthly payments stay until no paid month has a class left, then go with Joshua's say.
 
@@ -1559,7 +1566,7 @@ Paying for a class, the waiting list, finding a class and subscriptions (Joshua'
     - If the bank wants to approve the payment, the student does that on the spot and is in the class once it is approved. The place isn't kept for them meanwhile: if the class fills up first, the money is let go and they are told it is full. A student who doesn't finish within 15 minutes is let go too.
     - For a class further ahead, a place still without its hold at the deadline is given up, as a lesson is cancelled: 24 hours before the class, when free cancellation ends, or 7 pm the night before, whichever is first. 7 pm is an hour before the check for too few students, so that check counts only places that are paid for.
     - A hold the bank drops after the deadline is tried again, and if it can't be held the place is given up. The coach isn't asked, unlike for a lesson, because the class goes on either way.
-    - In a weekly class a declined card gives up that week's place only, and the student keeps the later weeks. The third time, they leave the weekly class, as a weekly lesson stops after 3.
+    - In a weekly class a declined card gives up that week's place only, and the student keeps the later weeks. The third time, they leave the weekly class, as a weekly lesson stops after 3. A week the other parent added doesn't count (22 Dec 2026).
     - The student is told in the app and by email when the bank needs them, when the place is given up, and when a class isn't paid for. The coach is told when a place is given up.
     - When fewer come than the smallest size with a rate, they pay that size's rate, so nobody pays more than was held.
     - The coach's money for a class shows in the wallet under the class's name and the student's, and can be withdrawn 48 hours after the class ends, as for a lesson.
@@ -1675,7 +1682,7 @@ Joining a class and its waiting list in the app's API, built 16 Dec 2026 (Recomm
 - Joined, the answer carries no sentence of its own, as hicoach.app shows none: the class as it now reads says who is in it. Recommended: Claude's choice, 16 Dec 2026.
 - When the bank wants to approve the hold, the app is told "Your bank wants to approve this payment with you." (a package's sentence) with hicoach.app's approval page for the place, which finishes joining. Recommended: Claude's choice, 16 Dec 2026.
 - Joining the waiting list sent again for the same people already in line, or given their place from it, answers as the first time did; someone named who joined the class another way is still refused. Recommended: Claude's choice, 16 Dec 2026.
-- Tom, Chloe's other parent, adding Chloe pays with his own card, as hicoach.app has him do: the one who joins pays. Recommended: Claude's choice, 16 Dec 2026.
+- Tom, Chloe's other parent, adding Chloe pays with his own card, as hicoach.app has him do: the one who joins pays. Recommended: Claude's choice, 16 Dec 2026. For a week of a weekly class Lisa booked, he pays for that week only ("Small choices Joshua left to Claude", 15).
 
 The app's join sheet, built 16 Dec 2026 (Recommended: Claude's choice, 16 Dec 2026, where the rules above are silent):
 

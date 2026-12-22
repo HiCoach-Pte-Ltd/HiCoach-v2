@@ -18,6 +18,9 @@ module GroupClasses
   #   still to start (ExtendWeekly gives members their places in the weeks made later). So there must
   #   be space every week, not only in the next class. Its time is held already, so it never closes
   #   as taken.
+  # - A member who gave up a week and joins again only comes back to it (weeks_back): the parent who
+  #   booked the weekly class goes on paying for it. When the other parent adds them back, only that
+  #   one week is theirs to pay for.
   #
   # While payments are on (spec, "Paying per class, the hold"), joining needs a saved card, and an
   # account that owes for something it had can't join. For a class within 6 days each learner's place
@@ -185,9 +188,13 @@ module GroupClasses
       raise
     end
 
-    # Inside the coach's lock: these learners take their places.
+    # Inside the coach's lock: these learners take their places. For someone in the weekly class already
+    # that is never joining it anew, which would make this account the payer of every week.
     def join(learners)
-      TakePlaces.call(learners, payer: @user, classes: classes_joined, now: @now, every_week: @series.present?) if learners.any?
+      back = @series ? @series.members.confirmed.where(learner: learners).includes(:learner).to_a : []
+      back.each { TakePlaces.call([ _1.learner ], payer: @user, classes: weeks_back(_1), now: @now) }
+      new_here = learners - back.map(&:learner)
+      TakePlaces.call(new_here, payer: @user, classes: classes_joined, now: @now, every_week: @series.present?) if new_here.any?
       tell_coach(learners, @class.joined) if learners.any?
       Result.new(status: :joined, learners: learners)
     end
@@ -209,6 +216,15 @@ module GroupClasses
     def wanted_learners
       own = Learner.find_by(user: @user) || Learner.create!(user: @user, name: @user.name) if @myself
       [ own, *@children.map { |name, year| Children.find_or_add(@user, name: name, birth_year: year, now: @now) } ].compact
+    end
+
+    # The weeks a member of the weekly class gets back: this one, and for the parent who pays for the
+    # weekly class every other one given up too. A week they have a place in stays with whoever pays for it.
+    def weeks_back(member)
+      return [ @class ] unless member.payer_id == @user.id
+
+      there = GroupClassPlace.confirmed.where(group_class: classes_joined, learner_id: member.learner_id).pluck(:group_class_id)
+      [ @class ] | classes_joined.select { !there.include?(_1.id) && member.there_on?(_1.starts_at.in_time_zone.to_date) }
     end
 
     # The class itself, or every week of a weekly class that is open and still to start.

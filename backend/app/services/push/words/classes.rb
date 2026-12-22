@@ -1,8 +1,9 @@
 module Push
   class Words
     # Group classes: the coach told who joined or left and when a class can't go ahead; the family told a
-    # class is cancelled, what a place cancelled late costs, weather, and a waiting list that ended. The
-    # words are the class page's (GroupClasses::Page, Details, LateCancel, WeatherStop) where it has them.
+    # class is cancelled, what a place cancelled late costs, weather, a waiting list that ended, and a paid
+    # month that is ending. The words are the class page's (GroupClasses::Page, Details, LateCancel,
+    # WeatherStop) where it has them.
     module Classes
       private
 
@@ -93,6 +94,19 @@ module Push
         line = GroupClasses::WeatherStop.student_line(place.group_class, [ place ]) or return
         [ "Weather stopped #{named(place.learner.name)} class", "#{class_title} on #{Copy.day(class_starts)}: #{line}",
           "/my/classes/#{place.group_class_id}" ]
+      end
+
+      # Before the first hold after a month paid for a weekly class (GroupClasses::Subscriptions). The last
+      # sentence is the class page's (GroupClasses::Page#payment_line).
+      def class_month_ending
+        name = @data.fetch("learner_name")
+        stays = name == user.name ? "You keep your place" : "#{Copy.first_name(name)} keeps the place"
+        held = @data["hold_on"] ? "on #{Copy.day(on('hold_on'))}" : "now"
+        [ "You pay for each class from #{Copy.day(class_starts)}",
+          "The month paid for doesn't cover #{class_title} on #{Copy.day_time(class_starts)}. #{stays}, and each class from then on is paid for " \
+          "on its own. We hold #{Copy.money(@data.fetch('amount_cents'))} on your card #{held}. When the class ends you pay the price for the " \
+          "number of students in it, and the rest goes back to your card.",
+          "/my/classes/#{@data.fetch('group_class_id')}" ]
       end
 
       def class_wait_ended
