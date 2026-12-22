@@ -763,6 +763,24 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S107. Someone who closed their account and tries to sign in** reads "Email or password is not right.", and "Forgot
   password?" sends nothing. The spec says they should read "This account has been closed." The other choice is an email
   to that address saying so. Saying it on the page would let anyone find out who had an account.
+- **S108. Reviews: deleting asks first** (#709), as it can't be undone. A coach page's back link goes to where the person
+  came from.
+- **S109. A new phone asks for a new sign-in** (#729). The Android app no longer copies the sign-in to Google's backup, so
+  nobody else can get it from there.
+- **S110. What Apple is told the app collects** (#729): the list is in the app's privacy file and in the table in
+  `docs/deploy/joshua-steps.md`, section O. It was written from the code. Please read it before the store forms.
+- **S111. Reporting a review or a coach's profile.** Being built: students can report both, as they can a chat, because
+  Apple asks for it. Staff decide what happens.
+
+### For the app stores: your answers
+
+- **Q1. Offensive words.** Apple asks apps where people write to each other for a filter on what they post. HiCoach has
+  none and relies on reports and staff. Shall we block a list of offensive words in chats, reviews and profiles? Yes: it
+  is built and you approve the list. No: it is a risk when Apple reviews the app.
+- **Q2. The youngest age for having your own sign-in.** The terms and the app name none. Google's form is expected to ask.
+- **Q3. Encryption.** Apple asks for each build. If HiCoach uses only standard encryption, as you answered for the old
+  app, that answer can go in the app once and Apple stops asking.
+
 - **S60. Where to write to HiCoach.** Five messages said "write to HiCoach" and gave no address: an account that is
   switched off, one that is closed, unused credit that stops a student or a coach closing their account, and a wallet
   below zero. They now say "write to hello@hicoach.app", the address you gave for the emails on 21 Dec. The messages that
