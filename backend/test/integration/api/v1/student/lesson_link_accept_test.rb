@@ -199,14 +199,13 @@ class StudentLessonLinkAcceptTest < ActionDispatch::IntegrationTest
     assert_equal "waiting_for_student", lesson.status
   end
 
-  test "a declined card books nothing and says so" do
+  test "a declined card books nothing, says so and gives the card page to change it" do
     give_card(users(:lisa))
     with_payments do |fake|
       fake.decline_with = "issuer_declined"
       post path("accept"), headers: auth(:lisa)
       assert_response :conflict
-      assert_equal "card_declined", error["code"]
-      assert_nil error["web_url"]
+      assert_equal [ "card_declined", "https://hicoach.app/account/card?return_to=%2Fl%2F#{@link.display_code}" ], error.values_at("code", "web_url")
     end
     assert_equal "waiting_for_student", lesson.status
   end
@@ -422,7 +421,7 @@ class StudentLessonLinkAcceptTest < ActionDispatch::IntegrationTest
     2.times do
       post path("accept"), params: { learner_name: "Lisa Moh" }, headers: auth(:lisa)
       assert_response :ok
-      assert_equal [ "confirmed", "Your weekly lesson is booked", true, "Daniel has been told. Your lessons are every Thursdays at 9:00 am, from Thu 17 Dec." ],
+      assert_equal [ "confirmed", "Your weekly lesson is booked", true, "Daniel has been told. Your lessons are on Thursdays at 9:00 am, from Thu 17 Dec." ],
                    response.parsed_body.then { [ _1.dig("lesson_link", "state"), _1.dig("lesson_link", "title"), _1.dig("lesson_link", "weekly"), _1["notice"] ] }
     end
     assert_equal "active", @link.recurring_series.reload.status

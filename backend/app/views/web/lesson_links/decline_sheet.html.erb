@@ -15,7 +15,7 @@
 
   <% if current_user %>
     <%= form_with url: @page.decline_path, method: :post, class: "web-sheet" do %>
-      <button type="submit" class="web-button web-button-danger"><%= LessonLinks::Page::DECLINE_BUTTON %></button>
+      <button type="submit" class="web-button web-button-danger" data-busy="Declining…"><%= LessonLinks::Page::DECLINE_BUTTON %></button>
     <% end %>
   <% else %>
     <div class="web-sign-in-box">

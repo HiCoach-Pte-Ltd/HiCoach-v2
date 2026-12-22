@@ -6,6 +6,7 @@ import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/core/widgets/hc_text_field.dart';
 import 'package:hi_coach/features/student_side/agenda_card.dart';
+import 'package:hi_coach/features/student_side/card_form.dart';
 import 'package:hi_coach/features/student_side/student_page.dart'
     show openOnTheWebsite;
 import 'package:material_ui/material_ui.dart';
@@ -14,6 +15,7 @@ import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
 import '../links/links_test.dart' show FakeSharing, tapText, typeIn;
 import '../places/place_field_test.dart' show pause, placesReply;
+import 'student_card_test.dart' show FakeCardForm;
 
 // A lesson the coach sent (piece A7), on the API's example answer
 // (docs/api/examples/student_lesson_link.json): Daniel sent Lisa a lesson for
@@ -142,9 +144,13 @@ Map<String, dynamic> get _card => (_example('home')['waiting_for_you'] as List)
 TestApp _app({
   ResponseBody? Function(RequestOptions)? reply,
   Sharing? sharing,
+  CardForm? cardForm,
 }) => TestApp(
   token: 'tok',
-  overrides: [if (sharing != null) sharingProvider.overrideWithValue(sharing)],
+  overrides: [
+    if (sharing != null) sharingProvider.overrideWithValue(sharing),
+    if (cardForm != null) cardFormProvider.overrideWithValue(cardForm),
+  ],
   reply: (o) =>
       reply?.call(o) ??
       switch (o.path) {
@@ -199,6 +205,59 @@ Future<void> _askToDecline(WidgetTester t) async {
 Future<void> _confirmDecline(WidgetTester t) async {
   await t.tap(_decline.last);
   await t.pump();
+}
+
+/// The page with Lisa's card screen behind it: a declined Accept, or with
+/// [blockedUntilSaved] no Accept, until a card is saved there.
+Future<TestApp> _openWithCard(
+  WidgetTester t, {
+  bool blockedUntilSaved = false,
+}) {
+  var saved = false;
+  final card = {..._example('card'), 'owed': null};
+  return _open(
+    t,
+    _app(
+      cardForm: FakeCardForm(),
+      reply: (o) {
+        switch ((o.method, o.path)) {
+          case ('GET', '/api/v1/student/card'):
+            return jsonReply(200, card);
+          case ('POST', '/api/v1/student/card/setup'):
+            return jsonReply(200, _example('card_setup'));
+          case ('POST', '/api/v1/student/card'):
+            saved = true;
+            return jsonReply(200, card);
+          case ('GET', _path) when blockedUntilSaved && !saved:
+            return jsonReply(
+              200,
+              _link({
+                'accept': {
+                  ..._acceptNone,
+                  'blocked': {
+                    'line': _cardLine,
+                    'button': 'Add a card to accept',
+                    'web_url': _cardUrl,
+                  },
+                },
+              }),
+            );
+          case ('POST', '$_path/accept'):
+            return saved
+                ? jsonReply(200, {'notice': _accepted, 'lesson_link': _booked})
+                : jsonReply(409, {
+                    'error': {
+                      'code': 'card_declined',
+                      'message': 'Your card was declined.',
+                      'web_url': _cardUrl,
+                    },
+                  });
+          default:
+            return null;
+        }
+      },
+    ),
+  );
 }
 
 void main() {
@@ -263,6 +322,7 @@ void main() {
         ),
       );
       app.adapter.hold = gate.future;
+      final size = t.getSize(_accept);
       await t.tap(_accept);
       await t.pump();
       // On its way: a second tap sends nothing, and Decline waits too.
@@ -270,6 +330,9 @@ void main() {
       await t.pump();
       expect(t.widget<FilledButton>(_accept).onPressed, isNull);
       expect(t.widget<OutlinedButton>(_decline).onPressed, isNull);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      // The spinner doesn't push the word onto a second line.
+      expect(t.getSize(_accept), size);
       app.adapter.hold = null;
       gate.complete();
       await t.pumpAndSettle();
@@ -411,6 +474,57 @@ void main() {
       expect(app.adapter.requests.where((r) => r.method == 'POST'), isEmpty);
     });
 
+    testPhone('a card added to accept comes straight back to the lesson, with '
+        'Accept left to tap', (t) async {
+      final app = await _openWithCard(t, blockedUntilSaved: true);
+      await t.tap(find.widgetWithText(FilledButton, 'Add a card to accept'));
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.studentCard);
+      await t.tap(find.text('Use a different card'));
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.studentLink(_code));
+      expect(_accept, findsOneWidget);
+      expect(app.requestsTo('POST', '$_path/accept'), isEmpty);
+    });
+
+    testPhone('a declined card has a button to change it, which comes back to '
+        'Accept', (t) async {
+      final app = await _openWithCard(t);
+      await t.tap(_accept);
+      await t.pumpAndSettle();
+      expect(find.text('Your card was declined.'), findsOneWidget);
+      await t.tap(find.widgetWithText(OutlinedButton, 'Change your card'));
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.studentCard);
+      await t.tap(find.text('Use a different card'));
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.studentLink(_code));
+      expect(find.text('Your card was declined.'), findsNothing);
+      await t.tap(_accept);
+      await t.pumpAndSettle();
+      expect(find.text('Your lesson is booked'), findsOneWidget);
+    });
+
+    testPhone('what the card pays is said in the box, right above Accept', (
+      t,
+    ) async {
+      const line =
+          'S\$80 is held on your card when you accept. It is charged when the '
+          'lesson ends.';
+      await _open(
+        t,
+        _app(
+          reply: (o) => o.path == _path
+              ? jsonReply(200, {..._asking(), 'payment_line': line})
+              : null,
+        ),
+      );
+      final said = t.getRect(find.text(line));
+      final detail = t.getRect(find.text('Court or meeting point (optional)'));
+      expect(said.top, greaterThan(detail.bottom));
+      expect(said.bottom, lessThan(t.getRect(_accept).top));
+    });
+
     testPhone('blocked with no way to fix it here: the line and Decline', (
       t,
     ) async {
@@ -464,7 +578,7 @@ void main() {
       // The question stays, to accept again once approved.
       expect(find.text('Accept this lesson?'), findsOneWidget);
       expect(app.requestsTo('GET', _path), hasLength(1));
-      await t.tap(find.widgetWithText(FilledButton, 'Approve the payment'));
+      await t.tap(find.widgetWithText(OutlinedButton, 'Approve the payment'));
       await t.pumpAndSettle();
       expect(_at(app), Routes.studentLessonPayment(_firstLesson));
       expect(sharing.opened, isEmpty);
@@ -492,7 +606,7 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('test message for child_birth_year'), findsOneWidget);
       expect(find.widgetWithText(TextField, 'Chloe'), findsOneWidget);
-      expect(find.widgetWithText(FilledButton, openOnTheWebsite), findsNothing);
+      expect(find.text(openOnTheWebsite), findsNothing);
       expect(t.widget<FilledButton>(_accept).onPressed, isNotNull);
       expect(app.requestsTo('GET', _path), hasLength(1));
     });
@@ -583,7 +697,7 @@ void main() {
 
     testPhone('a weekly lesson is accepted as a whole', (t) async {
       const notice =
-          'Daniel has been told. Your lessons are every Tuesdays at '
+          'Daniel has been told. Your lessons are on Tuesdays at '
           '6:00 pm, from Tue 22 Dec.';
       final app = await _open(
         t,

@@ -59,16 +59,21 @@ module Web
       @cancel = ::Student::CancelPage.new(lesson, scope: scope, now: Time.current, user: current_user)
     end
 
-    # POST /home/lessons/:id/cancel {scope, note}
+    # POST /home/lessons/:id/cancel {scope, note, shown_cost}
     def cancel_lesson
       return unless (lesson = find_lesson)
 
-      lessons = ::Lessons::CancelByStudent.new(current_user, lesson, scope: params[:scope], note: text_param(:note), now: Time.current).call
+      lessons = ::Lessons::CancelByStudent.new(current_user, lesson, scope: params[:scope], note: text_param(:note),
+                                                                     shown_cost: text_param(:shown_cost), now: Time.current).call
       flash[:notice] = ::Student::CancelPage.done_notice(lessons, Copy.first_name(lesson.coach_profile.user.name))
       redirect_to lesson_path(lesson)
     rescue Requests::Refused => e
       flash[:error] = e.message
-      redirect_to lesson_path(lesson)
+      return redirect_to(lesson_path(lesson)) unless e.code == "cancel_cost_changed"
+
+      # The same page again, with what it costs now and the note they typed.
+      flash[:note] = text_param(:note).to_s.first(::Lessons::CancelByStudent::NOTE_MAX_LENGTH).presence
+      redirect_to "#{lesson_path(lesson)}/cancel?#{{ scope: params[:scope] }.to_query}"
     end
 
     # POST /home/lessons/:id/take_back: takes back a booking the coach hasn't answered (for the

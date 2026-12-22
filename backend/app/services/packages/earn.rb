@@ -37,10 +37,14 @@ module Packages
     def self.expired(now:)
       CreditBatch.where.not(package_purchase_id: nil).where(expires_on: ...Credits.today(now))
                  .where(package_purchase_id: PackagePurchase.paid.where(settled_at: nil).select(:id))
-                 .includes(:package_purchase, :credit_uses).find_each do |batch|
-        purchase = batch.package_purchase
-        minutes = batch.left_minutes - purchase.expired_minutes
-        pay(purchase, minutes, source: "package_credit_expired", lesson: nil, now: now, expired: true) if minutes.positive?
+                 .includes(:package_purchase).find_each do |batch|
+        # Counted under the purchase's lock: of two runs at once, the second finds what the first paid for.
+        # Else it would pay again, out of the money for credit a booked lesson still holds.
+        batch.package_purchase.with_lock do
+          purchase = batch.reload.package_purchase
+          minutes = batch.left_minutes - purchase.expired_minutes
+          pay(purchase, minutes, source: "package_credit_expired", lesson: nil, now: now, expired: true) if minutes.positive?
+        end
       end
     end
 

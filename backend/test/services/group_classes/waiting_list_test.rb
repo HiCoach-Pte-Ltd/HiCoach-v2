@@ -476,6 +476,7 @@ class GroupClasses::WaitingListTest < ActiveSupport::TestCase
       assert_equal "You're in the class on Wed 16 Dec", message.subject
       assert_equal "A place opened, so you're in Beginners' clinic with Daniel on Wed 16 Dec, 8:00 am.", message.lines.first
       assert_equal "https://hicoach.app/g/#{first.shared_code}?week=2026-12-16", message.url
+      assert_equal "/my/classes/#{first.id}", Push::Words.for(note).address
       assert_equal "class_full", refusal { join(first, :priya, at: now + 1.hour) }
 
       # Marcus leaves the weekly class: Lisa has her week and no more, and the place every week is nobody's.

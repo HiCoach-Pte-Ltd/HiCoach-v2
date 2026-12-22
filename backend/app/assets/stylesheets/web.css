@@ -98,6 +98,8 @@ body.web { margin: 0; font-size: 16px; min-height: 100vh; display: flex; flex-di
 }
 @media (min-width: 960px) { .web-signed-in { display: inline; } }
 
+/* Said over the page a form came back to because the page it was sent from was out of date (layouts/web). */
+.web-error.web-out-of-date { width: min(600px, calc(100% - 2 * var(--gutter))); margin: var(--space-4) auto; }
 .web-main { flex: 1; width: 100%; max-width: 560px; margin: 0 auto; padding: var(--space-6) var(--gutter) var(--space-10); }
 /* The four tabs' pages: wide enough on a computer that the column doesn't look lost. */
 .web-main-tab { max-width: 760px; }
@@ -161,7 +163,9 @@ p.web-label { margin: 0; }
 .web-form .web-button { margin-top: 0; }
 .web-button:active { background: var(--emerald-600); }
 /* Switched off while it works (the card and payment forms): it says what it is opening. */
-.web-button:disabled { background: var(--paper-2); border: 1px solid var(--line); color: var(--grey); cursor: not-allowed; }
+.web-button:disabled, .web-button[aria-busy] { background: var(--paper-2); border: 1px solid var(--line); color: var(--grey); cursor: not-allowed; }
+/* A heart or a link in a sentence whose form is on its way (web/shared/_busy_script). */
+button[aria-busy]:not(.web-button) { opacity: 0.5; }
 .web-button-secondary { background: var(--paper-2); border: 1px solid var(--line); }
 .web-button-secondary:active { background: var(--line); }
 
@@ -258,8 +262,10 @@ p.web-label { margin: 0; }
 /* The student's home (hicoach.app/home): the next lesson, lists of lessons, the coach cards. */
 /* A small text link ("Change") is tapped on a 44px area around the words, so the words stay where they are
    (docs/brand.md, tapTarget). */
-.web-pay-card a, .web-lines p a, .web-ask p a, .web-child-link a { position: relative; }
-.web-pay-card a::after, .web-lines p a::after, .web-ask p a::after, .web-child-link a::after {
+.web-pay-card a, .web-pay-card button, .web-lines p a, .web-ask p a, .web-child-link a { position: relative; }
+/* "Change" on the package page sends the form, so the card page can come back to it as it was; it looks as the link. */
+.web-pay-card button { min-height: 0; padding: 0; font: inherit; text-decoration: underline; }
+.web-pay-card a::after, .web-pay-card button::after, .web-lines p a::after, .web-ask p a::after, .web-child-link a::after {
   content: ""; position: absolute; top: 50%; left: calc(-1 * var(--space-2)); right: calc(-1 * var(--space-2));
   height: 44px; transform: translateY(-50%);
 }
@@ -450,7 +456,7 @@ p.web-said { margin: 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: a
 .web-button { min-height: 48px; margin-top: var(--space-6); }
 .web-button:hover { background: var(--emerald-600); }
 .web-button-secondary:hover, .web-button-danger:hover { background: var(--paper-2); border-color: var(--grey); }
-.web-button:disabled:hover { background: var(--paper-2); border-color: var(--line); }
+.web-button:disabled:hover, .web-button[aria-busy]:hover { background: var(--paper-2); border-color: var(--line); }
 .web-msg-card .web-button { min-height: 48px; }
 .web-field { gap: var(--space-2); }
 .web-label { font-weight: 600; }
@@ -776,6 +782,18 @@ button.web-head-back { background: none; border: 0; }
 .web-time-words { display: flex; flex-direction: column; min-width: 0; text-wrap: balance; }
 .web-times-noted .web-time { justify-content: flex-start; text-align: left; padding: var(--space-3) var(--space-4); }
 .web-time-note { color: var(--grey); font: 500 12px/16px var(--font-body); }
+/* Moving a lesson: with a time picked, Ask Daniel is a bar at the foot of the screen, above the tabs on a phone, as
+   on the booking page (.web-book-ask); on a short screen it stays at the end of the form. */
+.web-sheet:has(.web-time input:checked) > .web-move-ask {
+  margin: 0 calc(-1 * var(--gutter)); padding: var(--space-3) var(--gutter); background: var(--paper); border-block: 1px solid var(--line);
+}
+@media (min-height: 520px) {
+  .web-sheet:has(.web-time input:checked) > .web-move-ask { position: sticky; z-index: 5; bottom: calc(69px + env(safe-area-inset-bottom)); }
+  html:has(.web-move-ask):has(.web-time input:checked) { scroll-padding-bottom: calc(69px + 96px + env(safe-area-inset-bottom)); }
+}
+@media (min-width: 720px) and (min-height: 520px) {
+  .web-sheet:has(.web-time input:checked) > .web-move-ask { bottom: 0; }
+}
 /* The booking page's days to tap, those with a free time: the picked one Emerald.
    On a phone one row to swipe, edge to edge, so the times stay right under it; the day cut off at the edge
    shows there are more. From 720px rows of seven, with nothing to swipe. */
@@ -787,7 +805,7 @@ button.web-head-back { background: none; border: 0; }
   .web-day-row { grid-auto-flow: row; grid-template-columns: repeat(7, minmax(0, 1fr)); overflow: visible; }
 }
 .web-day-row[hidden], .web-book-day[hidden] { display: none; }
-:not(.web-sheet) > .web-day-row + [data-day-times] { margin-top: var(--space-5); }
+:not(.web-sheet) > .web-length-part > .web-day-row + [data-day-times] { margin-top: var(--space-5); }
 .web-day-pick {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 56px; padding: 6px 0;
   background: var(--paper); border: 1px solid var(--grey); border-radius: var(--radius-md); color: var(--ink); cursor: pointer;
@@ -1022,8 +1040,13 @@ button.web-head-back { background: none; border: 0; }
 .web-lengths { margin-top: 0; }
 .web-lengths .web-switch-item { min-width: 0; padding: var(--space-1); text-align: center; }
 .web-lengths .web-switch-item[aria-current] { color: var(--ink); }
-/* A length was tapped and its page is opening: the old length's price and times can't be picked. */
-.web-lengths[aria-busy] ~ .web-book-price, .web-field:has(> .web-lengths[aria-busy]) ~ * { opacity: 0.5; pointer-events: none; }
+/* What a change of length puts in place: its contents are laid out as if they were the box's own. */
+.web-length-part { display: contents; }
+.web-length-price { display: flex; flex-direction: column; gap: var(--space-2); }
+.web-booking > .web-length-part > * { margin-top: 0; margin-bottom: 0; }
+/* A length was tapped and its times aren't here yet: the old length's price and times can't be picked. */
+.web-lengths[aria-busy] ~ .web-length-price, .web-field:has(> .web-lengths[aria-busy]) ~ *,
+.web-field:has(> .web-lengths[aria-busy]) ~ .web-length-part > * { opacity: 0.5; pointer-events: none; }
 
 .web-book-form { gap: var(--space-5); }
 /* A field the page opens at, or the browser says is missing: its name shows too, under the steps. */
@@ -1102,6 +1125,7 @@ a.web-time { text-decoration: none; }
    screen while the booking form scrolls, so the way to the end is always in sight. */
 .web-booking { display: flex; flex-direction: column; gap: var(--space-4); }
 .web-booking > * { margin-top: 0; margin-bottom: 0; }
+.web-booking > .web-steps[hidden], .web-booking > .web-book-form[hidden] { display: none; }
 .web-steps { display: flex; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
 .web-step { flex: 1; min-width: 0; padding-top: var(--space-2); border-top: 4px solid var(--line); color: var(--grey); font: 500 14px/20px var(--font-body); }
 .web-step[aria-current] { border-color: var(--emerald-500); color: var(--ink); font-weight: 600; }
@@ -1276,7 +1300,7 @@ button.web-action { cursor: pointer; }
 .web-fact dd { margin-left: auto; overflow-wrap: break-word; }
 .web-card-page .web-card-form, .web-box .web-card-form { margin: 0; }
 /* Once Airwallex's form is drawn the page's script hides the button that opened it. */
-.web-detail .web-button[hidden] { display: none; }
+.web-detail .web-button[hidden], .web-detail .web-keep[hidden] { display: none; }
 /* PayNow in the package's buy box (web/package_links/_paynow): a line under it sets it apart from paying by
    card. Once its code is open the rest of the box is put away. */
 .web-paynow { display: flex; flex-direction: column; gap: var(--space-3); padding-bottom: var(--space-4); border-bottom: 1px solid var(--line); }

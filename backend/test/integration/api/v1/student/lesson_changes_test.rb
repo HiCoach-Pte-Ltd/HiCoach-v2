@@ -114,7 +114,7 @@ class StudentLessonChangesApiTest < ActionDispatch::IntegrationTest
 
     sheet = ask(dec_19, "cancel", params: { scope: "this_lesson" })
     assert_matches_example "student_cancel.json", sheet
-    assert_equal [ "Cancel Sat 19 Dec, 11:00 am?", [ "Nothing is charged.", "Free to cancel until Fri 18 Dec, 11:00 am." ],
+    assert_equal [ "Cancel Sat 19 Dec, 11:00 am?", [ "Nothing is charged. Your 1 h of credit comes back.", "Free to cancel until Fri 18 Dec, 11:00 am." ],
                    "Tell Daniel why (optional)", "Cancel lesson", "Keep the lesson" ],
                  sheet.values_at("question", "intro_lines", "note_label", "button", "keep_label")
 
@@ -124,7 +124,18 @@ class StudentLessonChangesApiTest < ActionDispatch::IntegrationTest
 
     all = ask(dec_19, "cancel", params: { scope: "all_later" })
     assert_equal "Cancel every lesson from Sat 19 Dec?", all["question"]
-    assert_equal [ "Sat 19 Dec, 11:00 am", "Nothing is charged.", false ], all["lines"].first.values_at("when", "cost", "charged")
+    assert_equal [ "Sat 19 Dec, 11:00 am", "Nothing is charged. Your 1 h of credit comes back.", false ], all["lines"].first.values_at("when", "cost", "charged")
+  end
+
+  test "a cancel that costs something else than the sheet said is refused, and the sheet read again says the new cost" do
+    assert_equal "0-0-0", ask(dec_19, "cancel", params: { scope: "this_lesson" })["shown_cost"]
+    send_it(today, "cancel", params: { scope: "this_lesson", shown_cost: "0-0-0" })
+    assert_refused :conflict, "cancel_cost_changed"
+    assert_equal "confirmed", today.reload.status
+
+    shown = ask(today, "cancel", params: { scope: "this_lesson" })["shown_cost"]
+    send_it(today, "cancel", params: { scope: "this_lesson", shown_cost: shown })
+    assert_response :ok
   end
 
   test "cancelling says it is done and shows the cancelled lesson; sending it again changes nothing" do
@@ -134,8 +145,7 @@ class StudentLessonChangesApiTest < ActionDispatch::IntegrationTest
     assert_equal "Cancelled", body.dig("lesson", "status")
     assert_equal 1, Cancellation.where(lesson: dec_19).count
 
-    send_it(dec_19, "cancel", params: { scope: "this_lesson" })
-    assert_refused :conflict, "not_cancellable"
+    assert_equal body["notice"], send_it(dec_19, "cancel", params: { scope: "this_lesson" })["notice"]
     assert_equal 1, Cancellation.where(lesson: dec_19).count
     ask(dec_19, "cancel")
     assert_refused :conflict, "not_cancellable"
@@ -193,7 +203,10 @@ class StudentLessonChangesApiTest < ActionDispatch::IntegrationTest
     assert_equal [ request.id, "You asked to move this lesson", "Take back request" ], own.values_at("id", "title", "take_back_label")
     assert_nil body.dig("lesson", "buttons", "move")
 
-    send_it(dec_19, "move", params: { scope: "this_lesson", times: [ "2026-12-13T09:00:00+08:00" ] })
+    # The same request again (a double tap) answers as the first; another one is refused.
+    again = send_it(dec_19, "move", params: { scope: "this_lesson", times: [ "2026-12-13T09:00:00+08:00" ], note: "School concert" })
+    assert_equal body["notice"], again["notice"]
+    send_it(dec_19, "move", params: { scope: "this_lesson", times: [ "2026-12-16T07:00:00+08:00" ] })
     assert_refused :conflict, "reschedule_waiting"
     assert_equal 1, RescheduleRequest.where(lesson: dec_19).count
     ask(dec_19, "move")
@@ -203,8 +216,7 @@ class StudentLessonChangesApiTest < ActionDispatch::IntegrationTest
     assert_response :ok
     assert_equal "Your request is taken back. The lesson stays at Sat 19 Dec, 11:00 am.", body["notice"]
     assert_equal "withdrawn", request.reload.status
-    send_it(dec_19, "requests/#{request.id}/take_back")
-    assert_refused :conflict, "not_waiting"
+    assert_equal body["notice"], send_it(dec_19, "requests/#{request.id}/take_back")["notice"], "a second tap answers as the first"
   end
 
   test "a time that isn't offered, and a coach who takes no requests, are refused" do
@@ -226,8 +238,8 @@ class StudentLessonChangesApiTest < ActionDispatch::IntegrationTest
     assert_equal "You took your request back. Nothing is charged.", body["notice"]
     assert_equal "cancelled", asked.reload.status
 
-    send_it(asked, "take_back")
-    assert_refused :conflict, "not_waiting"
+    assert_equal body["notice"], send_it(asked, "take_back")["notice"], "a second tap answers as the first"
+    assert_equal 1, Cancellation.where(lesson: asked).count
   end
 
   test "Daniel's request isn't Lisa's to take back, and her own isn't hers to accept" do

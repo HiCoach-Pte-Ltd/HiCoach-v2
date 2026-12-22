@@ -122,25 +122,32 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
       _saving = true;
       _error = null;
     });
+    // Kept apart from this sheet's `ref`: it may be closed while the call is on
+    // its way, and the answer still belongs on the lesson.
+    final container = ProviderScope.containerOf(context);
+    final messenger = ScaffoldMessenger.of(context);
+    void failed(String message) => mounted
+        ? setState(() => _error = message)
+        : (messenger
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(content: Text(message))));
     try {
-      final json = await ref
+      final json = await container
           .read(apiClientProvider)
           .patch('/api/v1/coach/lessons/${d.card.id}', body: body);
       final updated = LessonDetails.fromJson(json);
-      ref.read(lessonDetailsProvider(d.card.id).notifier).replace(updated);
-      ref
+      container
+          .read(lessonDetailsProvider(d.card.id).notifier)
+          .replace(updated);
+      container
         ..invalidate(scheduleProvider)
         ..invalidate(homeControllerProvider);
-      if (mounted) Navigator.of(context).pop();
+      if (mounted) closeLessonSheet<void>(context);
     } on ApiError catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      if (e.status == 401) return;
+      failed(e.message);
     } on FormatException {
-      if (mounted) {
-        setState(
-          () =>
-              _error = 'The server sent something the app does not understand.',
-        );
-      }
+      failed('The server sent something the app does not understand.');
     } finally {
       if (mounted) setState(() => _saving = false);
     }

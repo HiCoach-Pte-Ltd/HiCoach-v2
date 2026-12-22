@@ -19,17 +19,18 @@ module Coach
     private
 
     def weeks
-      @weeks ||= all_series.flat_map { weeks_of(_1) }.group_by(&:first).transform_values { |list| list.map(&:last) }
+      @weeks ||= begin
+        shown = all_series.index_with { Series::Occurrences.new(_1).between(@range.begin, @range.end) }
+        made = Series::Occurrences.lessons_for_all(shown)
+        shown.flat_map { |series, weeks| weeks_of(series, weeks, made) }.group_by(&:first).transform_values { |list| list.map(&:last) }
+      end
     end
 
     # [[whether it happens, week]]
-    def weeks_of(series)
-      occurrences = Series::Occurrences.new(series)
-      shown = occurrences.between(@range.begin, @range.end)
-      made = occurrences.lessons_for(shown)
+    def weeks_of(series, weeks, made)
       reasons = series.series_weeks.to_h { [ _1.usual_starts_at, _1.reason ] }
-      shown.filter_map do |one|
-        lesson = made[one.usual_starts_at]
+      weeks.filter_map do |one|
+        lesson = made[[ series.id, one.usual_starts_at ]]
         happens = happens?(one, lesson, reasons[one.usual_starts_at], series)
         next if happens.nil?
 

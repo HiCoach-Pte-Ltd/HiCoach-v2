@@ -16,6 +16,7 @@ import '../../core/widgets/not_loaded.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/tab_bar.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber;
+import 'card_models.dart' show closeOnceSaved;
 
 /// The button under a refusal that hicoach.app fixes (a package's bank
 /// approval), whose answer names no button.
@@ -23,25 +24,28 @@ const openOnTheWebsite = 'Open hicoach.app';
 
 /// The button under a refusal whose page (`web_url`) is the card or a
 /// payment's approval, which the app shows itself (piece A5); else
-/// [openOnTheWebsite].
-String fixButtonFor(String url) =>
+/// [openOnTheWebsite]. [code] is the refusal's: a declined card's sentence
+/// says "Change your card", and so does its button.
+String fixButtonFor(String url, {String? code}) =>
     switch (cardScreenFor(Uri.tryParse(url) ?? Uri())) {
-      Routes.studentCard => 'Your card',
+      Routes.studentCard =>
+        code == 'card_declined' ? 'Change your card' : 'Your card',
       _? => 'Approve the payment',
       null => openOnTheWebsite,
     };
 
 /// Opens the page a refusal names (`web_url`): the app's own "Your card" or
 /// "Approve your payment" (web_links.dart's [cardScreenFor]), finishing when
-/// it closes, or else hicoach.app. The caller then reads its page again.
-Future<void> openFix(GoRouter router, Sharing sharing, String url) async {
+/// it closes, or else hicoach.app. "Your card" closes by itself once a card
+/// is saved, which is true here. The caller then reads its page again.
+Future<bool> openFix(GoRouter router, Sharing sharing, String url) async {
   final uri = Uri.tryParse(url);
-  if (uri == null) return;
+  if (uri == null) return false;
   if (cardScreenFor(uri) case final route?) {
-    await router.push(route);
-  } else {
-    await sharing.open(uri);
+    return await router.push<bool>(route, extra: closeOnceSaved) ?? false;
   }
+  await sharing.open(uri);
+  return false;
 }
 
 /// Opens the API's address of a page: the app's screen for it over this one

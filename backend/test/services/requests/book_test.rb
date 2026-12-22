@@ -364,6 +364,17 @@ module Requests
       end
     end
 
+    test "the same request sent again is answered as before, but another court or meeting point isn't the same request" do
+      with_google do
+        asked = { place_ticket: ticket, location_detail: "Court 3", again: true }
+        first = book(t("2026-12-13 09:00"), **asked).lessons
+        assert_equal first, book(t("2026-12-13 09:00"), **asked).lessons
+        assert_equal "book_asked_already", refusal(t("2026-12-13 09:00"), **asked, location_detail: "Court 5").code
+        namesake = Places::Ticket.for(Places::Suggestion.new(google_place_id: "ChIJfarrer02", name: "Kallang Tennis Centre", address: nil))
+        assert_equal "book_asked_already", refusal(t("2026-12-13 09:00"), **asked, place_ticket: namesake).code
+      end
+    end
+
     test "a weekly request keeps the place and the charge, and so do its lessons once the coach accepts" do
       charge_for_far_places
       with_google do

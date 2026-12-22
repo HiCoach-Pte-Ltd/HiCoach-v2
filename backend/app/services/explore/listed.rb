@@ -5,11 +5,11 @@ module Explore
   # They can take themselves out ("Show me in Find a coach" in Settings; Joshua, 21 Dec 2026). The cards, the sports list and the daily position job
   # all ask here, so they never disagree; the group classes too (Classes).
   module Listed
-    # shortcut: the rule runs one coach at a time (a few queries each), fine for the 58 coaches of v1;
-    # move it into one query once there are thousands.
+    # shortcut: every coach is read, with a fixed number of queries, and the rule runs on each in memory; move it
+    # into the query once there are thousands.
     def self.coaches(now: Time.current)
       CoachProfile.where(in_find_a_coach: true).where.not(user_id: Identity::Access.shut.select(:id))
-                  .includes(:user, :penalty_points, :trips_start_place)
+                  .includes(:user, :penalty_points, :trips_start_place, *Requests::Book::PRELOAD)
                   .select { listed?(_1, now) }
     end
 

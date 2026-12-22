@@ -108,11 +108,19 @@ class AdminDisputeEvidenceTest < ActionDispatch::IntegrationTest
     assert_response :ok
     assert_select "h1", "Evidence for a disputed group class"
     assert_select "a[href=?]", admin_group_class_path(group_class), "Beginners' clinic"
-    [ "Thu 10 Dec 2026, 8:00 am to 9:00 am", "Kallang Tennis Centre", "Chloe", "Lisa", "Class open, left the class",
+    [ "Thu 10 Dec 2026, 8:00 am to 9:00 am", "Kallang Tennis Centre", "Chloe", "Lisa", "Class not cancelled, left the class",
       "Wed 9 Dec 2026, 8:00 pm", "Late cancellation charge", "Class made", "Chloe can&#39;t come on Thursday" ].each do |text|
       assert_includes response.body, text
     end
     assert_select "h2", { text: "Reports", count: 0 }
     assert_equal [ chat.id ], ChatOpening.pluck(:conversation_id)
+
+    group_class.update_columns(status: "taken")
+    get evidence_admin_dispute_path(class_dispute)
+    assert_includes css_select("dd").map { _1.text.strip }, "Another booking took the class's time, left the class"
+  end
+
+  test "every state of a class has its words on the evidence" do
+    assert_equal GroupClass::STATUSES.sort, Admin::DisputeEvidence::CLASS_STATUSES.keys.sort
   end
 end
