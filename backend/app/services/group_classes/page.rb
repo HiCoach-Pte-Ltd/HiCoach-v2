@@ -151,11 +151,11 @@ module GroupClasses
     # a place from the waiting list is free to cancel for an hour even then (wait_lines).
     def cancel_line
       return unless Payments.on? && self.class.open?(@group_class, @now)
+      closes_at = @group_class.cancellation_window_closes_at
       if @series
-        return "You can cancel a week for free until #{window_line} its class. After that you pay for that week's place."
+        return "You can cancel a week for free until #{window_line} its class. After that you pay for that week's place.#{late_week_line if @now > closes_at}"
       end
 
-      closes_at = @group_class.cancellation_window_closes_at
       return "Free to cancel until #{Copy.day_time(closes_at)}. After that you pay for your place." if @now <= closes_at
       # Someone in the class: whoever booked the place pays, and a place from the waiting list can still be free
       # to cancel (given_lines says so).
@@ -164,6 +164,15 @@ module GroupClasses
 
       "#{LateCancel.why(@group_class)}, so if you join and then cancel, you pay for your place."
     end
+
+    # Added to that once this week's class is late to cancel.
+    def late_week_line
+      why = " #{LateCancel.why(@group_class)} on #{Copy.day(@group_class.starts_at)}, so"
+      return "#{why} a place cancelled now is still paid for." if my_places.any? && given_lines.empty?
+
+      "#{why} if you join and then cancel that one, you pay for it." if can_join?
+    end
+    private :late_week_line
 
     # What this account pays for places cancelled late: "You cancelled after free cancellation ended,
     # so you pay S$50 for your place. If someone else takes it, you pay nothing." ("Lisa pays ..."
@@ -343,9 +352,12 @@ module GroupClasses
       return "Payment comes in a later update: on this test site you join without paying." unless Payments.on?
 
       most = Copy.money(Price.most_cents(@group_class))
-      held = Payments::ClassHold.due?(@group_class, @now) ? "we hold #{most} on your card for each student now" : "nothing is taken now. We hold #{most} on your card for each student 6 days before #{@series ? 'each' : 'the'} class"
+      due = Payments::ClassHold.due?(@group_class, @now)
+      # Not for someone added back for this week only (weekly_line).
+      later = " For each week after this one, we hold it 6 days before the class." if due && @series && members_away.empty?
+      held = due ? "we hold #{most} on your card for each student now" : "nothing is taken now. We hold #{most} on your card for each student 6 days before #{@series ? 'each' : 'the'} class"
       free = covered_line
-      "#{free ? "#{free} For anyone else you add, #{held}" : held.upcase_first}. When the class ends you pay the price above for the number of students in it, and the rest goes back to your card."
+      "#{free ? "#{free} For anyone else you add, #{held}" : held.upcase_first}. When the class ends you pay the price above for the number of students in it, and the rest goes back to your card.#{later}"
     end
 
     # How each of this account's learners with a month paid before monthly payments were taken out stands:

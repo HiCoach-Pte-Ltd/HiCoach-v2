@@ -700,6 +700,10 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   main button, though nobody can join it. It now says "This class has ended. Each student pays S$50." and the button is
   gone. A weekly class keeps the button, because its link opens the weeks to come. The student's page for it said "Your
   place is booked". It now says "This class has ended" and what they paid, for example "S$50 charged to your card."
+- **S69. A weekly class, before a student joins (23 Dec 2026).** Two rules that already applied were not said. When this
+  week's class is too near to cancel free, the page now adds "It's less than 24 hours before the class on Wed 16 Dec, so
+  if you join and then cancel that one, you pay for it." The join form adds "For each week after this one, we hold it 6
+  days before the class." No charge changed.
 - **S60. Where to write to HiCoach.** Five messages said "write to HiCoach" and gave no address: an account that is
   switched off, one that is closed, unused credit that stops a student or a coach closing their account, and a wallet
   below zero. They now say "write to hello@hicoach.app", the address you gave for the emails on 21 Dec. The messages that

@@ -1640,6 +1640,7 @@ Paying for a class, the waiting list, finding a class and subscriptions (Joshua'
 - Paying per class, the hold. The price is only known when the class starts, so the most a place could cost is held, and the real price is charged: S$60 is held, three students come, and each pays S$50.
   - The most it could cost is the highest price among the class sizes it can run at, from "Needs at least N students" to its capacity (Recommended).
   - The rest follows lessons (Recommended): a student needs a saved card to join; the hold is placed 6 days before the class, or at joining when it is nearer; the charge is taken when the class ends; a student who owes for an unpaid lesson can't join. A card that is declined loses that student their place, not the whole class.
+  - A weekly class says two more things before someone joins (Recommended: Claude's choice, 23 Dec 2026). Once its next class is too near to cancel free: "It's less than 24 hours before the class on Wed 16 Dec, so if you join and then cancel that one, you pay for it." ("so a place cancelled now is still paid for" for someone in it). When this week's hold is placed at once: "For each week after this one, we hold it 6 days before the class."
   - A student who doesn't turn up pays in full, as for a lesson.
   - HiCoach's fee is taken on each student's payment: 3.6% + S$1. From S$50 the coach receives S$47.20.
   - Built 11 Dec 2026, with these details (Recommended):
