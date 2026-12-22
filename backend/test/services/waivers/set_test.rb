@@ -121,9 +121,30 @@ module Waivers
       waive(:alex_sun, 60)
       assert_equal 60, lessons(:alex_next_sunday).reload.reserved_credit_minutes
 
-      waive(:alex_sun, 10)
+      refused = assert_raises(::Requests::Refused) { waive(:alex_sun, 10) }
+      assert_equal [ "invalid_amount", "Alex's lessons already use 1 h of it, so you can't give back less." ], [ refused.code, refused.message ]
+      assert_equal 60, CreditRefund.find_by!(lesson: lessons(:alex_sun)).waived_minutes, "what the lesson says is what Alex has"
       assert_equal [ 60 ], CreditBatch.where(lesson: lessons(:alex_sun), source: "refund").pluck(:minutes)
       assert_equal 60, lessons(:alex_next_sunday).reload.reserved_credit_minutes
+      assert_equal 1, Notification.where(kind: "lesson_credit_given").count, "Alex isn't told of a change that wasn't made"
+    end
+
+    test "the amounts offered stop at what Alex's lessons use, and the lowest says why" do
+      options = -> { ::Coach::LessonDetails.new(coach, lessons(:alex_sun).reload, now: now).call.dig(:refund, :waiver, :options) }
+      assert_equal 5, options.call.first[:minutes]
+      assert_not_includes options.call.first[:lines].join, "already use"
+
+      waive(:alex_sun, 30)
+      assert_equal (30..60).step(5).to_a, options.call.map { _1[:minutes] }
+      assert_equal "Alex's lessons already use 30 min of it, so you can't give back less.", options.call.first[:lines].last
+      assert_not_includes options.call.second[:lines].join, "already use"
+
+      waive(:alex_sun, 60)
+      assert_equal [ 60 ], options.call.map { _1[:minutes] }
+
+      # Once the lesson that used it is gone, all of the amounts are back.
+      lessons(:alex_next_sunday).update!(status: "declined")
+      assert_equal 5, options.call.first[:minutes]
     end
 
     test "a taught lesson can be given back from its end until 2 weeks after it" do
