@@ -56,6 +56,30 @@ class RetentionTest < ActiveSupport::TestCase
     assert_equal 2, cleared.messages
   end
 
+  test "a chat's reports and blocks go 2 years after the coach's or the student's account closed, not before" do
+    with_daniel, with_mei = %i[daniel mei].map do |coach|
+      Conversation.where(coach_profile: coach_profiles(coach), person: users(:priya)).first_or_create!(last_message_at: now)
+    end
+    reports = [ with_daniel, with_mei ].map do |conversation|
+      conversation.update!(blocked_by_coach_at: now - 3.years, blocked_by_person_at: now - 3.years)
+      ChatReport.create!(conversation:, reporter: users(:priya), reported_by: "student", reason: "Rude replies")
+    end
+    left = -> { [ ChatReport.where(id: reports).order(:created_at).pluck(:conversation_id), [ with_daniel, with_mei ].map { _1.reload.blocked? } ] }
+
+    daniel.update_columns(closed_at: now - 2.years + 1.day)
+    Retention.clear_old!(now:)
+    assert_equal [ [ with_daniel.id, with_mei.id ], [ true, true ] ], left.call
+
+    daniel.update_columns(closed_at: now - 2.years - 1.day)
+    cleared = Retention.clear_old!(now:)
+    assert_equal [ [ with_mei.id ], [ false, true ] ], left.call
+    assert_equal [ 1, 1 ], [ cleared.chat_reports, cleared.chat_blocks ]
+
+    users(:priya).update_columns(closed_at: now - 2.years - 1.day)
+    Retention.clear_old!(now:)
+    assert_equal [ [], [ false, false ] ], left.call
+  end
+
   test "the security log goes after 1 year" do
     old, kept = [ 1.year + 1.day, 1.year - 1.day ].map do |ago|
       SecurityEvent.create!(user: daniel, kind: "sign_in", way: "google", place: "app", created_at: now - ago)
@@ -71,7 +95,7 @@ class RetentionTest < ActiveSupport::TestCase
     logger = Rails.logger
     Rails.logger = ActiveSupport::Logger.new(StringIO.new).tap { |l| l.formatter = ->(_, _, _, msg) { lines << msg } }
     ClearOldRecordsJob.perform_now
-    assert_equal [ "Retention: deleted 1 notices, 0 pushes, 0 messages, 0 sign_ins",
+    assert_equal [ "Retention: deleted 1 notices, 0 pushes, 0 messages, 0 chat_reports, 0 chat_blocks, 0 sign_ins",
                    "Retention: emailed 0 inactive accounts and closed 0" ], lines.grep(/Retention/)
   ensure
     Rails.logger = logger

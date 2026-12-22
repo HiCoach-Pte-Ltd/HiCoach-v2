@@ -435,7 +435,9 @@ Nothing is waiting here now.
   policy has no row for; the saved card's own record and the customer record at Airwallex, which are kept;
   whether a closed student leaves their coaches' Students lists, as the policy's "other people's lists" may
   mean; and the name, email, WhatsApp number and Google or Apple id, kept as for a coach (P1).
-- **P3. The retention policy** needs three rows changed after your 21 Dec answers.
+- **P3. The retention policy** needs three rows changed after your 21 and 22 Dec answers: pull request 532, yours to
+  merge. The "Close your account" screen gets one new sentence, Claude's words: "Reports and blocks in your chats are deleted 2
+  years after your account closes."
 - **P4. Crash reports and Firebase Analytics** need your accounts and a line in the privacy policy.
 - **P5. The terms and the privacy policy.**
 - **P6. The fee in the terms and on the website.** The coach terms (`website/public/terms.html`) say "less

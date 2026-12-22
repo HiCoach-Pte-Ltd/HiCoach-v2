@@ -66,7 +66,8 @@ module Coach
           kept: { title: "What HiCoach keeps",
                   lines: [ "Your name and email stay on your lessons and money records for 7 years, because the law requires it. " \
                            "They are used for nothing else.",
-                           "Chat messages are deleted 2 years after they were sent." ] },
+                           "Chat messages are deleted 2 years after they were sent.",
+                           "Reports and blocks in your chats are deleted 2 years after your account closes." ] },
           outstanding: nil,
           confirm: { word: "CLOSE", label: "Type CLOSE to confirm", button: "Close my account", line: "Closing can't be undone." } },
         screen

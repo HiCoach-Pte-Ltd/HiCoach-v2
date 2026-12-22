@@ -41,7 +41,7 @@ reading history (Home's summary is to move to SQL totals before v1 data arrives;
 | Monthly totals per coach (best month, insights) | As long as the coach's account exists | Deleted with the account | Small; replace reading history |
 | Active accounts: profile, WhatsApp number, coach profile, weekly hours, students, settings | While the account is open | See "Closed accounts" | Needed to run the service |
 | Chat messages (text) | 2 years from the message | Deleted daily (`ClearOldRecordsJob`, built 20 Dec 2026) | Covers disputes and contests; card disputes can be raised for up to about 18 months |
-| Chat reports and blocks | Until the account of either person in the chat closes (Joshua left this to Claude, 21 Dec 2026; it was 2 years from the chat's last message) | Deleted when that account closes | Taking a block away would let the blocked person write again. A report is what staff judge a later report against. Neither holds the chat's text, which still goes after 2 years |
+| Chat reports and blocks | 2 years after the account of either person in the chat closes (Joshua, 22 Dec 2026; it was 2 years from the chat's last message) | Deleted daily (`ClearOldRecordsJob`) | Not deleted at the closing itself: a person who was reported could then close their account to erase the report. While both accounts are open, a block stops the blocked person writing again, and a report is what staff judge a later one against. Neither holds the chat's messages, which still go after 2 years |
 | Chat photos and videos | None. v2 chat stores none (spec, Chat, 8 Dec 2026), and v1's are not carried over (decision 20, 11 Dec 2026) | Nothing to delete | The largest growing cost, so none is kept |
 | Coach profile picture and showcase video | While the account is open; a replaced file is deleted at once | Deleted | Only the current one is shown |
 | Notifications (in-app list, push and email records: `notifications`, `push_messages`) | 90 days | Deleted daily (`ClearOldRecordsJob`, with every push record, a chat message's too; built 20 Dec 2026) | Only recent ones are shown: the app's list of notices shows the last 90 days |
@@ -89,6 +89,7 @@ When someone closes their account (a coach can't while a student still holds pac
 2. **Kept, then anonymised:** the name and email on money records and the lessons they explain stay until
    those records' 7 years end, because the law needs them. They are not used for anything else.
 3. **Chat text**, and the **photos and PDFs sent with a disagreement**, follow their own 2-year rule.
+4. **Chat reports and blocks** are deleted 2 years after the closing.
 
 **Inactive accounts:** an account with no sign-in for 3 years, no money in its wallet and no unexpired
 credits is sent an email; if there is still no sign-in 30 days later, it is closed as above. (Built 22 Dec

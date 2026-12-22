@@ -1018,12 +1018,8 @@ The admin panel's steps run only on a computer with Google's sign-in stood in fo
   These eleven, and the smaller money choices beside them, are in `docs/decisions-to-check.md` under
   "Changing the fee" (M70 to M83).
 - The retention policy (`docs/data-retention.md`, approved text) needs three rows changed after your 21 Dec
-  answers: chat blocks and reports kept until the account closes, how long a reset code for an unknown address
-  is kept, and calendar busy times. It is open as pull request 532 for you to read and merge. Answer this
-  first: when an account closes, its chat reports would go at once, so a person who was reported could close
-  their account to erase the report. Closing an account (built 22 Dec 2026) deletes no report or block today.
-  Reply "keep 2 years" (recommended: reports and blocks go 2 years after the account closes) or "delete at
-  closing". Claude then changes the policy's row and builds the deletion in the same pull request.
+  answers: chat blocks and reports kept until 2 years after an account closes, how long a reset code for an
+  unknown address is kept, and calendar busy times. It is open as pull request 532 for you to read and merge.
 - The move from v1: two weekly lessons whose coach never accepted the first booking, with no later week booked.
   The import leaves them out (the findings, 9.8, Claude's choice of 12 Dec). On 18 Dec you said the weekly
   lessons with nothing booked for 3 weeks move "like the other 7", which reads as all 10 of the live ones, and
