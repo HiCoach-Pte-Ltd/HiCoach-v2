@@ -13,7 +13,7 @@ module GroupClasses
     # with a place in it always does, to see what they pay and to cancel: a parent linked to a child
     # after the class was hidden from them, say.
     def self.hidden_from?(group_class, user, now:)
-      return false unless user && from(user, group_class.coach_profile).for_class(group_class).exists?
+      return false unless user && hidden_ids(user, [ group_class.coach_profile ]).include?(group_class.group_class_series_id || group_class.id)
 
       places(group_class, now).and(GroupClassPlace.where(id: Family.places(user).select(:id))).none? &&
         members(group_class).where(id: Family.members(user).select(:id)).none?
@@ -31,10 +31,14 @@ module GroupClasses
       GroupClassMember.confirmed.where(group_class_series_id: group_class.group_class_series_id)
     end
 
-    # What hides this coach's classes from a login.
-    def self.from(user, coach_profile)
+    # The classes of these coaches hidden from a login: the ids of one-off classes and of weekly ones. Someone it
+    # pays one coach for counts for that coach's classes only.
+    def self.hidden_ids(user, coaches)
       own = Learner.where(user_id: user.id).ids + Family.child_ids(user)
-      GroupClassHiding.where(learner_id: own + CoachStudent.where(coach_profile: coach_profile, payer_id: user.id).pluck(:learner_id))
+      paid_for = CoachStudent.where(coach_profile: coaches, payer_id: user.id).pluck(:coach_profile_id, :learner_id)
+      hidings = GroupClassHiding.where(learner_id: own + paid_for.map(&:last)).includes(:group_class, :group_class_series)
+      hidings.select { own.include?(_1.learner_id) || paid_for.include?([ (_1.group_class || _1.group_class_series).coach_profile_id, _1.learner_id ]) }
+             .to_set { _1.group_class_series_id || _1.group_class_id }
     end
 
     # The students it is hidden from, by name.

@@ -236,10 +236,7 @@ class _Pie extends StatelessWidget {
                           Container(
                             width: 10,
                             height: 10,
-                            decoration: BoxDecoration(
-                              color: _colors(c, i).$1,
-                              borderRadius: BorderRadius.circular(3),
-                            ),
+                            decoration: chartFill(c, _colors(c, i).$1),
                           ),
                           const SizedBox(width: 6),
                           Expanded(
@@ -286,6 +283,26 @@ class _PiePainter extends CustomPainter {
       final sweep = row.size / total * 2 * math.pi;
       final (fill, text) = _Pie._colors(colors, i);
       canvas.drawArc(circle, from, sweep, true, Paint()..color = fill);
+      if (chartFill(colors, fill).border != null) {
+        // The same edge as in the list, inside the slice and clear of the gap.
+        final slice = Path()..addArc(circle, from, sweep);
+        if (rows.length > 1) {
+          slice
+            ..lineTo(centre.dx, centre.dy)
+            ..close();
+        }
+        canvas
+          ..save()
+          ..clipPath(slice)
+          ..drawPath(
+            slice,
+            Paint()
+              ..color = colors.emerald700
+              ..style = PaintingStyle.stroke
+              ..strokeWidth = 4,
+          )
+          ..restore();
+      }
       if (rows.length > 1) canvas.drawArc(circle, from, sweep, true, gap);
       // Too thin a slice has no room for a letter; the list names it.
       if (i < 5 && sweep > 0.35) {

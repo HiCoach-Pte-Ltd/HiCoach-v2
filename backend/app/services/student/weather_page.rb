@@ -70,20 +70,21 @@ module Student
 
     def coach_first_name = Copy.first_name(@lesson.coach_profile.user.name)
     def free? = Cancellations::Rules.free?(@lesson)
+    def nothing_to_pay? = Lessons::Payment.new(@lesson, now: @now).nothing_to_pay?
     def whole_lesson? = Weather.step_minutes_for(@lesson) == WeatherReport::WHOLE_LESSON
 
     def credit_back(unplayed_minutes) = free? ? 0 : unplayed_minutes
 
     def what_happens
       if before_start?
-        back = free? ? "Nothing is charged." : "It is still charged, and the whole #{Copy.duration(@lesson.duration_minutes)} " \
+        back = free? ? "Nothing is charged." : "#{nothing_to_pay? ? 'Nothing is' : 'It is still'} charged, and the whole #{Copy.duration(@lesson.duration_minutes)} " \
                                                "comes back as credit to book with #{coach_first_name} again."
         "If #{coach_first_name} agrees, the lesson is cancelled for the weather. #{back}"
       elsif free? then "This lesson is free, so no credit comes back."
       elsif whole_lesson?
         "#{coach_first_name} counts the whole lesson as played when weather stops it, so no credit comes back."
       else
-        "The lesson is still charged, and the time not played comes back as credit to book with #{coach_first_name} again."
+        "#{nothing_to_pay? ? 'Nothing is' : 'The lesson is still'} charged, and the time not played comes back as credit to book with #{coach_first_name} again."
       end
     end
 

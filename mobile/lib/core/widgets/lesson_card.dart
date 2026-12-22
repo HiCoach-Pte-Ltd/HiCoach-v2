@@ -13,7 +13,8 @@ import 'status_chip.dart';
 import 'time_block.dart';
 
 /// The series mark: a repeat icon plus the rule in words ("Every Sat").
-/// Emerald 700 on light. Shown on every lesson that is part of a series.
+/// Grey on light: it can't be tapped, and Emerald words read as a link.
+/// Shown on every lesson that is part of a series.
 class HcSeriesMark extends StatelessWidget {
   const HcSeriesMark({super.key, required this.weekday});
 
@@ -21,7 +22,7 @@ class HcSeriesMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = context.colors.emerald700;
+    final color = context.colors.grey;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [

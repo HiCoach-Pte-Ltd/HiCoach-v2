@@ -39,6 +39,9 @@ module Lessons
       fee.charge_cents(card_lesson_cents + surcharge_cents)
     end
 
+    # A free lesson, or one a promo code pays for in full: no card and no credit is used for it.
+    def nothing_to_pay? = credit_minutes.zero? && card_cents.zero?
+
     # The card pays more than its part of the lesson costs, because that part is under the lowest card
     # payment: whoever pays is told why (Copy.least_payment).
     def raised? = !lesson.for_class? && card_cents > card_lesson_cents + surcharge_cents
