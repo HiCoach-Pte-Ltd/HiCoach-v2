@@ -629,6 +629,10 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   classes ("2 classes fall in these dates", "2 lessons and 1 class fall in these dates"). The review writes the day
   above each lesson and class, as only the time was shown. A class that gives a penalty point is marked "Within 24
   hours", as a lesson is. What a holiday cancels has not changed.
+- **S45. Removing a holiday that cancelled group classes.** Lessons come back when a coach removes a holiday, and
+  classes don't. That rule is not new, but the app never said it: the page only said the coach's hours are open again.
+  It now says "2 classes stay cancelled: Weekly rally on Wed 23 Dec and Wed 30 Dec. To run them, make them again.",
+  before and after, and that penalty points stay.
 
 ## Design findings waiting for your pick
 
