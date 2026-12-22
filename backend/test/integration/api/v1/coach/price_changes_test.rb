@@ -37,7 +37,7 @@ class CoachPriceChangesApiTest < ActionDispatch::IntegrationTest
     assert_equal [ [ "Ravi", "Mondays at 7:00 pm", "rise" ], [ "Sarah", "Thursdays at 6:00 pm", "rise" ], [ "Chloe", "Saturdays at 11:00 am", "rise" ] ],
                  body["series"].map { _1.values_at("student", "when", "change") }
     assert_equal "Goes up to S$90 an hour from Sun 27 Dec.", body["series"].first["line"]
-    assert_equal "Students in a recurring class you pick are told today. A rise reaches their class from Sun 27 Dec, and they can cancel the series free.",
+    assert_equal "Students in a weekly lesson you pick are told today. A rise reaches their lessons from Sun 27 Dec, and they can cancel the weekly lesson free.",
                  body["lines"].first
     assert_equal "Lesson links already sent keep their price.", body["lines"].last
 
@@ -55,7 +55,7 @@ class CoachPriceChangesApiTest < ActionDispatch::IntegrationTest
     assert_matches_example "coach_sport_rate.json", body
     assert_equal 9000, body["sports"].sole["hourly_rate_cents"]
     assert_equal [ "Tennis is now S$90 an hour for new bookings.",
-                   "3 recurring classes go up to S$90 an hour from Sun 27 Dec. Their students have been told." ], body["lines"].first(2)
+                   "3 weekly lessons go up to S$90 an hour from Sun 27 Dec. Their students have been told." ], body["lines"].first(2)
 
     # Lessons before Sun 27 Dec keep S$80; the ones from then take S$90. One-off lessons keep their price.
     assert_equal [ 8000, 8000, 9000 ], rates(:ravi_nair_dec_14, :ravi_nair_dec_21, :ravi_nair_dec_28)
@@ -87,7 +87,7 @@ class CoachPriceChangesApiTest < ActionDispatch::IntegrationTest
       change_rate(9000, applies_to: "some_series", series_ids: [ recurring_series(:ravi_mondays).id ], starts_on: "2027-01-01")
     end
     assert_response :ok
-    assert_equal "1 recurring class goes up to S$90 an hour from Fri 1 Jan. Their students have been told.", body["lines"].second
+    assert_equal "1 weekly lesson goes up to S$90 an hour from Fri 1 Jan. Their students have been told.", body["lines"].second
     assert_equal [ 8000, 8000, 8000 ], rates(:ravi_nair_dec_14, :ravi_nair_dec_21, :ravi_nair_dec_28)
     assert_equal [ 8000, 8000 ], rates(:sarah_chen_dec_17, :sarah_chen_dec_31)
     assert_equal t("2027-01-01 00:00"), recurring_series(:ravi_mondays).reload.next_rate_from
@@ -119,7 +119,7 @@ class CoachPriceChangesApiTest < ActionDispatch::IntegrationTest
     at_sample_time { change_rate(7000, applies_to: "all_series") }
     assert_response :ok
     assert_equal [ "Tennis is now S$70 an hour for new bookings.",
-                   "3 recurring classes go down to S$70 an hour from the next lesson. Their students have been told." ], body["lines"].first(2)
+                   "3 weekly lessons go down to S$70 an hour from the next lesson. Their students have been told." ], body["lines"].first(2)
     assert_equal [ 7000, 7000, 7000 ], rates(:chloe_today, :ravi_nair_dec_14, :sarah_chen_dec_31)
     assert_equal 7000, recurring_series(:ravi_mondays).reload.rate_cents
     assert_equal 8000, lessons(:alex_next_sunday).reload.rate_cents

@@ -182,7 +182,7 @@ class SwitchedOffTest < ActiveJob::TestCase
       place = group_class.places.find_by!(learner: learners(:sarah_koh))
       assert_equal [ "cancelled", nil ], [ place.status, place.late_charge_cents ]
       left = told(daniel, "class_left").sole
-      assert_equal [ "Sarah Koh", true ], left.data.values_at("learner_name", "account_switched_off")
+      assert_equal [ "Sarah Koh", true, nil ], left.data.values_at("learner_name", "account_switched_off", "for_everyone")
       assert_empty Notification.where(kind: %w[class_place_lost class_late_charge])
 
       run_jobs
@@ -867,9 +867,11 @@ class SwitchedOffTest < ActiveJob::TestCase
   test "a group class the student started is cancelled when their account is switched off" do
     group_class = make_class
     group_class.update_columns(started_by_id: learners(:sarah_koh).id)
+    %i[sarah_koh james_wu].each { join(group_class, _1) }
 
     switch_off(sarah)
     assert_equal [ "cancelled", "account_switched_off" ], [ group_class.reload.status, group_class.cancelled_reason ]
+    assert_equal true, told(daniel, "class_left").sole.data["for_everyone"], "the coach is told there is no class"
   end
 
   test "someone only on a coach's waiting list is taken off it" do

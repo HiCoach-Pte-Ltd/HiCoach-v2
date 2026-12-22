@@ -24,7 +24,7 @@ and `CORS_ORIGINS=http://localhost:8080` on the backend.
 Pass these with `--dart-define=NAME=value`. In Codemagic, set them as environment
 variables (group `hicoach_app_config`) and add each to the build command
 (`--dart-define=NAME=$NAME`); `codemagic.yaml` already does this for those below,
-unless one says it doesn't, and stops the build if `API_BASE_URL` is empty.
+and stops the build if `API_BASE_URL` is empty.
 
 | Name | Used for | If missing |
 |---|---|---|
@@ -33,7 +33,7 @@ unless one says it doesn't, and stops the build if `API_BASE_URL` is empty.
 | `APPLE_SERVICE_ID` | Apple sign-in. The Services ID from Apple Developer (used by Android's web sign-in; iOS needs it set too). The backend's `APPLE_CLIENT_IDS` must list both audiences Apple signs for: the bundle id `com.app.hiCoach` (iOS) and this Services ID (Android) | iOS: the Apple button says "Apple sign-in isn't set up in this build yet." Android: no Apple button |
 | `APPLE_REDIRECT_URI` | Android only. The backend callback registered as the Services ID's return URL: `https://<api host>/api/v1/sessions/apple/callback` | Android: no Apple button |
 | `FIREBASE_PROJECT_ID`, `FIREBASE_SENDER_ID`, `FIREBASE_ANDROID_API_KEY`, `FIREBASE_ANDROID_APP_ID`, `FIREBASE_IOS_API_KEY`, `FIREBASE_IOS_APP_ID` | Push notifications on the phone (slice 8). From the Firebase console of the live app's project (where to find each is in the header of `codemagic.yaml`). The app builds its Firebase options from them, so `google-services.json` and `GoogleService-Info.plist` are never in the repo. The browser build never gets them | Any one missing: the app never starts Firebase, asks nothing about notifications and sends no phone to the server |
-| `SENTRY_DSN` | Crash reports (`lib/core/crash_reports.dart`): Sentry's address for the project `hicoach-app` (`docs/deploy/joshua-steps.md`, section N). `codemagic.yaml` doesn't pass it yet | Nothing is reported and nothing of Sentry's starts |
+| `SENTRY_DSN` | Crash reports (`lib/core/crash_reports.dart`): Sentry's address for the project `hicoach-app` (`docs/deploy/joshua-steps.md`, section N, says when to set it) | Nothing is reported and nothing of Sentry's starts |
 
 ### iOS build settings for Google sign-in (Info.plist placeholders)
 

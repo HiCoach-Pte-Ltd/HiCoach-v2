@@ -137,6 +137,7 @@ module Copy
     "edit_scope" => "That isn't one of the ways to change this lesson.",
     # Changing the booking page address
     "address_format" => "Use 3 to 30 lowercase letters, numbers and single hyphens, starting and ending with a letter or number.",
+    "address_ours" => "HiCoach uses that address itself. Try another.",
     "address_taken" => "That address is taken. Try another.",
     # Chat
     "message_empty" => "Type a message.",
@@ -172,6 +173,7 @@ module Copy
     "bank_account_unavailable" => "Your bank account couldn't be saved just now. Try again in a minute.",
     # Google Calendar (slice 9)
     "calendar_off" => "Google Calendar can't be connected here yet.",
+    "calendar_update" => "Update HiCoach to connect Google Calendar. In a browser, refresh the page.",
     "calendar_not_connected" => "Connect your Google Calendar first.",
     "calendar_pick" => "Pick calendars from your list.",
     "card_needed" => "Add a card before you confirm.",
@@ -227,7 +229,7 @@ module Copy
     "places_slow_down" => "That's a lot of searching. Wait a minute, then try again.",
     "places_sign_in" => "Sign in again to search for a place.",
     "price_applies_to" => "Pick who the new price is for.",
-    "price_series" => "Pick the recurring classes the new price is for.",
+    "price_series" => "Pick the weekly lessons the new price is for.",
     "not_planned" => "That rise has already started or been called off.",
     # Packages (slice 5)
     "package_sport" => "Pick one of the sports you teach.",

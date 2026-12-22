@@ -16,7 +16,8 @@ module Student
           star_choices: page.star_choices.map { |value, spoken| { value: value, spoken: spoken } },
           words_label: ReviewPage::WORDS_LABEL, words_hint: ReviewPage::WORDS_HINT, words_max: page.words_max,
           anonymous_label: ReviewPage::ANONYMOUS_LABEL, anonymous_hint: page.anonymous_hint,
-          save_label: ReviewPage::SAVE_LABEL, delete_label: ReviewPage::DELETE_LABEL }
+          save_label: ReviewPage::SAVE_LABEL, delete_label: ReviewPage::DELETE_LABEL,
+          delete_question: ReviewPage::DELETE_QUESTION, delete_line: ReviewPage::DELETE_LINE }
       end
 
       # One page of the coach's reviews: the rating and the reviews as the booking screen has them
