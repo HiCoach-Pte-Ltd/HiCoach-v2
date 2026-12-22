@@ -249,7 +249,51 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
     assert_equal "failed_hold", soon.reload.cancellation.reason
   end
 
-  test "moved to another time in v2 it keeps the usual rule, before it was asked for and after" do
+  test "moved in v2 to another time within the 24 hours, the last included, it still goes ahead" do
+    [ t("2026-12-13 08:00"), now + 24.hours ].each do |time|
+      soon
+      with_payments do
+        run_at(now)
+        travel_to(now + 1.hour) { soon.move_to!(time, time + 1.hour) }
+        2.times { run_at(now + 65.minutes) }
+        assert_equal "confirmed", soon.reload.status
+        assert_equal "Sarah has no card saved yet. #{goes_ahead}", note(now + 65.minutes).dig(:payment, :note)
+        charge_at(time + 65.minutes)
+      end
+      assert_equal UnpaidCharge::NO_CARD, soon.reload.unpaid_charge.reason
+      @booked = nil
+      V1Import.delete_all
+      Lesson.where(learner: learners(:sarah_koh)).destroy_all
+    end
+  end
+
+  test "moved in v2 to a minute past the 24 hours it keeps the usual rule" do
+    soon
+    with_payments do
+      travel_to(now) { soon.move_to!(now + 24.hours + 1.minute, now + 25.hours) }
+      run_at(now + 2.minutes)
+    end
+    assert_equal "failed_hold", soon.reload.cancellation.reason
+  end
+
+  test "an approval left open, and a new card added during the lesson: the new card is charged and nothing is owed" do
+    give_card(sarah)
+    soon
+    with_payments do |fake|
+      fake.needs_action = true
+      run_at(now)
+      fake.needs_action = false
+      PaymentCard.where(user: sarah).update_all(status: "replaced")
+      travel_to(t("2026-12-13 07:30")) { give_card(sarah) }
+      2.times { charge_at(t("2026-12-13 08:05")) }
+      assert_equal 1, fake.captured.size
+    end
+    assert_equal %w[released charged], soon.reload.card_payments.order(:created_at).pluck(:status)
+    assert_nil soon.unpaid_charge
+    assert_equal 1, CoachEarning.where(lesson: soon).count
+  end
+
+  test "moved in v2 to a later day it keeps the usual rule, before it was asked for and after" do
     soon
     with_payments do
       run_at(now)

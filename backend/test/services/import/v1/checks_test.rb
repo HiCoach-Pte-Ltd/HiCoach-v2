@@ -36,6 +36,20 @@ class Import::V1::ChecksTest < ActiveSupport::TestCase
     assert_match "NO-GO: 1 check failed.", result.to_s
   end
 
+  test "it says how many lessons are cancelled with nobody asked if the jobs start late, and by when they must run" do
+    assert_match "note  lessons with no card yet, starting 24 to 48 hours after the import: ", line(check, "lessons with no card yet")
+
+    Lesson.where(status: "confirmed").update_all(status: "declined")
+    assert_match(/after the import: 0\z/, line(check, "lessons with no card yet"))
+
+    id = V1Import.where(v2_table: "lessons").where.not(booked_for: nil).pick(:v2_id)
+    lesson = Lesson.find(id)
+    lesson.credit_uses.destroy_all
+    lesson.update_columns(status: "confirmed", starts_at: NOW + 27.hours, ends_at: NOW + 28.hours, reserved_credit_minutes: 0)
+    assert_match(/after the import: 1\. Start the jobs well before Mon 1 Mar, 3:00 pm, or the first is cancelled with nobody asked\z/,
+                 line(check, "lessons with no card yet"))
+  end
+
   test "it writes nothing and names nobody" do
     before = [ Lesson.count, V1Import.count, SeriesWeek.count, Notification.count ]
     text = check.to_s
