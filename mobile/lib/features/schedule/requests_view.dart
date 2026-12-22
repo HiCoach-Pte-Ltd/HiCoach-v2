@@ -93,6 +93,10 @@ class _RequestCardListState extends ConsumerState<RequestCardList> {
   /// so a double tap sends once.
   bool _sending = false;
 
+  /// The answer on its way, once nothing is left to ask the coach: its button
+  /// says so.
+  ({String request, bool accept})? _onItsWay;
+
   /// The time picked on each request that offers several, by request id.
   final Map<String, OfferedTime> _picked = {};
 
@@ -110,6 +114,7 @@ class _RequestCardListState extends ConsumerState<RequestCardList> {
     // Accepting one of several requests for a time declines the others, so
     // the coach is asked first unless they said not to (spec, Joshua, 11 Dec
     // 2026).
+    var stopAsking = false;
     if (accept &&
         request.sameTime?.confirm == true &&
         request.alsoRequestedBy.isNotEmpty) {
@@ -118,7 +123,11 @@ class _RequestCardListState extends ConsumerState<RequestCardList> {
         if (mounted) setState(() => _sending = false);
         return;
       }
-      if (answer.dontAskAgain) await _stopAsking();
+      stopAsking = answer.dontAskAgain;
+    }
+    setState(() => _onItsWay = (request: request.id, accept: accept));
+    if (stopAsking) {
+      await _stopAsking();
       if (!mounted) return;
     }
     final result = await ref
@@ -127,6 +136,7 @@ class _RequestCardListState extends ConsumerState<RequestCardList> {
     if (mounted) {
       setState(() {
         _sending = false;
+        _onItsWay = null;
         _picked.remove(request.id);
       });
     }
@@ -175,6 +185,7 @@ class _RequestCardListState extends ConsumerState<RequestCardList> {
       inStack: inStack,
       onLesson: widget.onLesson,
       sending: _sending,
+      onItsWay: _onItsWay?.request == request.id ? _onItsWay?.accept : null,
       opens: widget.openLessons && !widget.onLesson,
       picked: _picked[request.id],
       onPick: (t) => setState(() => _picked[request.id] = t),
@@ -245,6 +256,7 @@ class _RequestCard extends StatelessWidget {
     required this.request,
     required this.nameOf,
     required this.sending,
+    required this.onItsWay,
     required this.opens,
     required this.picked,
     required this.onPick,
@@ -258,6 +270,10 @@ class _RequestCard extends StatelessWidget {
   /// How a student is named here: in short over the lock screen.
   final String Function(String name) nameOf;
   final bool sending;
+
+  /// This request's answer on its way: true for Accept, false for Decline,
+  /// null when none is.
+  final bool? onItsWay;
 
   /// See [RequestCardList.onLesson].
   final bool onLesson;
@@ -526,7 +542,9 @@ class _RequestCard extends StatelessWidget {
                     Expanded(
                       flex: large ? 0 : 10,
                       child: _AnswerButton(
-                        label: report?.kind.declineLabel ?? 'Decline',
+                        label: onItsWay == false
+                            ? 'Sending…'
+                            : report?.kind.declineLabel ?? 'Decline',
                         accept: false,
                         sending: sending,
                         onPressed: () => onAnswer(false),
@@ -540,7 +558,9 @@ class _RequestCard extends StatelessWidget {
                         onPressed: request.times != null && picked == null
                             ? null
                             : () => onAnswer(true),
-                        label: report != null
+                        label: onItsWay == true
+                            ? 'Sending…'
+                            : report != null
                             ? report.kind.agreeLabel
                             : series == null
                             ? 'Accept'

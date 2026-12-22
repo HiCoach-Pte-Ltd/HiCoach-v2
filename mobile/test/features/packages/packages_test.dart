@@ -843,6 +843,54 @@ void main() {
     expect(find.text('Message'), findsOneWidget);
   });
 
+  testPhone('leaving while the link is made: the coach is told where it is', (
+    t,
+  ) async {
+    final answer = Completer<ResponseBody>();
+    final app = packagesApp(
+      sharing: _FakeSharing(),
+      replies: {('POST', '/api/v1/coach/package_links'): (_) => answer.future},
+    );
+    await openPackages(t, app);
+    await tapKey(t, 'packages-send');
+    await tapKey(t, 'send-student-l1');
+    await t.tap(find.byKey(const ValueKey('send-package')));
+    await t.pump();
+    await t.tap(find.byTooltip('Back'));
+    await t.pumpAndSettle();
+    expect(find.text('Send a package'), findsNothing);
+    answer.complete(jsonReply(201, readExample('coach_package_link')));
+    await t.pumpAndSettle();
+    expect(
+      find.text(
+        'Your package link is ready. Open it under Links sent, in Packages, '
+        'to share it.',
+      ),
+      findsOneWidget,
+    );
+    expect(t.takeException(), isNull);
+  });
+
+  testPhone('leaving while the link is made: a refusal is still said', (
+    t,
+  ) async {
+    final answer = Completer<ResponseBody>();
+    final app = packagesApp(
+      sharing: _FakeSharing(),
+      replies: {('POST', '/api/v1/coach/package_links'): (_) => answer.future},
+    );
+    await openPackages(t, app);
+    await tapKey(t, 'packages-send');
+    await tapKey(t, 'send-student-l1');
+    await t.tap(find.byKey(const ValueKey('send-package')));
+    await t.pump();
+    await t.tap(find.byTooltip('Back'));
+    await t.pumpAndSettle();
+    answer.complete(errorReply(409, 'package_paused'));
+    await t.pumpAndSettle();
+    expect(find.text('test message for package_paused'), findsOneWidget);
+  });
+
   testPhone(
     'with several packages the coach picks one; paused ones are left out',
     (t) async {

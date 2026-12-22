@@ -82,8 +82,8 @@ module Student
 
     def remove_parent_lines(parent, child)
       first = Copy.first_name(parent.name)
-      [ "#{parent.name} can no longer book for #{child.name} or see #{child.name}'s lessons.",
-        "Lessons #{first} booked stay on #{first}'s card. #{first} is told." ]
+      [ "#{parent.name} can no longer book for #{child.name} or see the lessons others book for #{child.name}.",
+        "Lessons #{first} booked stay with #{first}, who still sees them and pays for them. #{first} is told." ]
     end
 
     # Under "Add another parent".

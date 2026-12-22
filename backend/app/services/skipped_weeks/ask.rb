@@ -60,6 +60,8 @@ module SkippedWeeks
       refuse("payment_owed", Copy.refusal("book_payment_owed")) if Payments.on? && UnpaidCharge.owing_by?(payer)
       refuse("card_needed", Copy.refusal("book_card_needed")) if Payments.on? && payer.usable_card(@now.in_time_zone.to_date).nil?
 
+      # Before the coach's lock, as a booking does (Requests::Book).
+      GoogleCalendar::BusyNow.read(@coach.user, now: @now)
       lesson = CoachLock.with(@coach) do
         record = @week.record.reload
         open = SkippedWeeks.week(record, @now)
