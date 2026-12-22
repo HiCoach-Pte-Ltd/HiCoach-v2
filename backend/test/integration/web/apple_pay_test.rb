@@ -32,6 +32,10 @@ class WebApplePayTest < ActionDispatch::IntegrationTest
     assert_not_includes body, "applepay"
   end
 
+  test "the card form opens empty, not on the card already saved" do
+    assert_includes card_page, 'savedPaymentMethod: { displayMode: "never" }'
+  end
+
   test "switched on, the card form offers Apple Pay first, for cards from Singapore, with nothing taken yet" do
     body = with_apple_pay { card_page }
     assert_includes body, 'methods: ["applepay", "card"], applePayRequestOptions: {"countryCode":"SG","supportedCountries":["SG"],' \

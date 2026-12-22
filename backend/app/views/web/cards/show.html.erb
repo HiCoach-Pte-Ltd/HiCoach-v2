@@ -124,15 +124,18 @@
               return window.AirwallexComponentsSDK.createElement("dropIn", {
                 intent_id: setup.intent_id, client_secret: setup.client_secret, currency: setup.currency,
                 <%= pay_form_methods(saving: true) %>,
+                // The person asked for another card: without this the form opens on the one already saved.
+                savedPaymentMethod: { displayMode: "never" },
                 payment_consent: { next_triggered_by: "merchant", merchant_trigger_reason: "unscheduled" }
               });
             })
             .then(function (form) {
+              // The form takes some seconds to draw: the button says it is opening until it is there.
               box.hidden = false;
-              button.hidden = true;
-              form.mount("card-form");
+              form.mount("card-form"); // before the listeners: Airwallex's form only tells those added after it
+              form.on("ready", function () { button.hidden = true; });
               form.on("success", done);
-              form.on("error", failed);
+              form.on("error", function (event) { button.hidden = true; failed(event); });
             })
             .catch(function (e) { busy(false); say((e && e.message) || sorry); });
         });
