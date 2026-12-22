@@ -89,9 +89,9 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
               child: ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: EdgeInsets.fromLTRB(
-                  wide ? HiCoachShape.space32 : HiCoachShape.space16,
+                  wide ? HiCoachShape.space32 : HiCoachShape.margin,
                   wide ? HiCoachShape.space32 : HiCoachShape.space20,
-                  wide ? HiCoachShape.space32 : HiCoachShape.space16,
+                  wide ? HiCoachShape.space32 : HiCoachShape.margin,
                   HiCoachShape.space24,
                 ),
                 children: [
