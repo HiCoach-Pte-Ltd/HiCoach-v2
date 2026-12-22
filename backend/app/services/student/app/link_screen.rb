@@ -32,7 +32,7 @@ module Student
       def waiting? = @page.state == :waiting
 
       def lines
-        [ @page.intro, (@page.confirmed_line if @page.state == :confirmed), *([ @page.ends_line, @page.surcharge_line ] if details?),
+        [ @page.intro, (@page.confirmed_line if @page.state == :confirmed), *([ *@page.weeks_off.map(&:line), @page.ends_line, @page.surcharge_line ] if details?),
           (@page.hold_line if waiting?) ].compact
       end
 

@@ -372,7 +372,9 @@ module Student
     def other_payer = Family.payer_for(@user, @lesson)
 
     def weekly? = @lesson.recurring_series && %w[active waiting_for_coach].include?(@lesson.recurring_series.status)
-    def repeats_line = "Every #{Copy.weekday_plural(@lesson.recurring_series.weekday).delete_suffix('s')}"
+
+    # The day this week has in the weekly pattern, which a change can have moved off the series' own weekday.
+    def repeats_line = "Every #{Copy::WEEKDAY_NAMES.fetch(Coach::RescheduleLines.pattern_start(@lesson).to_date.cwday - 1)}"
 
     private
 

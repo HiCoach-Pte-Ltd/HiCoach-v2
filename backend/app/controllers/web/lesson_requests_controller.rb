@@ -15,6 +15,8 @@ module Web
       flash[:notice] = ::Student::RequestCard.accepted_notice(@request, @lesson.reload)
       redirect_to lesson_path
     rescue Requests::Refused => e
+      return redirect_to(lesson_path, notice: ::Student::RequestCard.accepted_notice(@request, @lesson.reload)) if answered?(e, "accepted")
+
       refused(e)
     end
 
@@ -24,10 +26,17 @@ module Web
       flash[:notice] = ::Student::RequestCard.declined_notice(@lesson.reload)
       redirect_to lesson_path
     rescue Requests::Refused => e
+      return redirect_to(lesson_path, notice: ::Student::RequestCard.declined_notice(@lesson.reload)) if answered?(e, "declined")
+
       refused(e)
     end
 
     private
+
+    # Sent again by the one who gave this same answer (a double tap): it is answered as the first time.
+    def answered?(error, status)
+      error.code == "not_waiting" && @request.reload.status == status && @request.answered_by_id == current_user.id
+    end
 
     def refused(error)
       flash[:error] = error.message

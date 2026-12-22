@@ -1058,7 +1058,8 @@ class CancelSheet {
       ),
       noteLabel = jsonOptString(j, 'note_label'),
       noteMax = jsonInt(j, 'note_max'),
-      button = jsonOptString(j, 'button');
+      button = jsonOptString(j, 'button'),
+      shownCost = jsonOptString(j, 'shown_cost');
 
   final String? scope;
   final String keepLabel;
@@ -1076,6 +1077,10 @@ class CancelSheet {
   final String? noteLabel;
   final int noteMax;
   final String? button;
+
+  /// What the sheet said it costs, to send back as it is: when that has
+  /// changed since, nothing is cancelled (`cancel_cost_changed`).
+  final String? shownCost;
 
   bool get asksScope => scopeChoices.isNotEmpty;
 }
@@ -1106,6 +1111,10 @@ class MoveSheet {
       ),
       introLines = jsonStrings(j, 'intro_lines'),
       oneTime = jsonBool(j, 'one_time'),
+      suggested = switch (jsonOptMap(j, 'suggested')) {
+        final day? => moveDay(day),
+        null => null,
+      },
       days = jsonList(j, 'days', moveDay),
       noneLine = jsonOptString(j, 'none_line'),
       noteLabel = jsonOptString(j, 'note_label'),
@@ -1128,6 +1137,10 @@ class MoveSheet {
 
   /// Only one time can be picked; else several, up to the coach's limit.
   final bool oneTime;
+
+  /// "Suggested", the times near the lesson: shown first. They are on their
+  /// own day as well.
+  final MoveDay? suggested;
   final List<MoveDay> days;
 
   /// No free time: said instead of the days.
@@ -1135,6 +1148,12 @@ class MoveSheet {
   final String? noteLabel;
   final int noteMax;
   final String? button;
+
+  /// Every time offered, once.
+  Set<String> get offered => {
+    for (final day in days)
+      for (final slot in day.slots) slot.value,
+  };
 }
 
 /// A day of the move sheet: "Sun 13 Dec", and its free times. A time's

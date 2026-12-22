@@ -76,7 +76,8 @@ module Student
                                               .map { Slot.new(label: Copy.day_time(_1.starts_at), value: _1.starts_at.in_time_zone.iso8601, note: nil) }
     end
 
-    def suggestions_label = "Suggested"
+    SUGGESTED_LABEL = "Suggested".freeze
+    def suggestions_label = SUGGESTED_LABEL
 
     # Every day with a free time, earliest first.
     def days
