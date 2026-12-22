@@ -212,8 +212,18 @@ class PushOpening {
     } else if (!isOwnPage(uri, serverHost: _ref.read(serverHostProvider))) {
       router.go(Routes.home);
     } else {
-      final screen = cardScreenFor(uri) ?? appScreenFor(uri);
-      if (screen != null) {
+      final card = cardScreenFor(uri);
+      final screen = card ?? appScreenFor(uri);
+      // The card page of a class's notice says where to go after it
+      // (`?return_to=/g/<code>`): the class opens under the card, for Back.
+      final after = Uri.tryParse(uri.queryParameters['return_to'] ?? '');
+      final under = card == null || after == null || after.path.isEmpty
+          ? null
+          : appScreenFor(after);
+      if (under != null && session.user.sides.contains(Side.student)) {
+        _openScreen(under, session, overList: overList);
+        router.push(card!);
+      } else if (screen != null) {
         _openScreen(screen, session, overList: overList);
       } else {
         // A page the app doesn't show.

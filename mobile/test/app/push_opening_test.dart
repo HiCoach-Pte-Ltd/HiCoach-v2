@@ -477,6 +477,16 @@ void main() {
         expect(_at(app), screen, reason: address);
       }
       expect(sharing.opened, isEmpty);
+
+      // A place in a class given up: the class is under the card, for Back.
+      phone.tap(
+        _notice('https://hicoach.app/account/card?return_to=/g/K7QM4-XP2RD'),
+      );
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.studentCard);
+      app.container.read(routerProvider).pop();
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.studentClassLink('K7QM4-XP2RD'));
     });
 
     testPhone('a page the app does not show opens in the browser, and the '
