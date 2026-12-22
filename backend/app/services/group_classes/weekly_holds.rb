@@ -59,8 +59,11 @@ module GroupClasses
 
       def holder(starts_at, ends_at) = @series.find { held(_1, starts_at, ends_at).any? }
 
-      # [starts_at, ends_at] of every hold on a week not made yet that shares a minute with the time.
-      def times(starts_at, ends_at) = @series.flat_map { held(_1, starts_at, ends_at) }
+      # [weekly class, starts_at, ends_at] of every hold on a week not made yet that shares a minute with the
+      # time, the oldest weekly class first.
+      def holds(starts_at, ends_at)
+        @series.flat_map { |series| held(series, starts_at, ends_at).map { [ series, *_1 ] } }
+      end
 
       private
 

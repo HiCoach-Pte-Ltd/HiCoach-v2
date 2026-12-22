@@ -79,14 +79,18 @@ module Requests
     # The earliest start that can be asked for: the coach's minimum notice from now.
     def self.earliest(coach_profile, now) = now + coach_profile.minimum_notice_hours.hours
 
+    # What a list of coaches loads first, so that open? and coach_sports read nothing more for each coach.
+    PRELOAD = [ :weekly_availabilities, { coach_sports: :sport } ].freeze
+
     # The coach's sports that have a rate, by name.
     def self.coach_sports(coach_profile)
-      coach_profile.coach_sports.includes(:sport).select(&:hourly_rate_cents).sort_by { _1.sport.name }
+      listed = coach_profile.coach_sports
+      (listed.loaded? ? listed : listed.includes(:sport)).select(&:hourly_rate_cents).sort_by { _1.sport.name }
     end
 
     # Whether the coach takes bookings on the page: a sport with a rate, and weekly hours.
     def self.open?(coach_profile)
-      coach_sports(coach_profile).any? && coach_profile.weekly_availabilities.exists?
+      coach_sports(coach_profile).any? && coach_profile.weekly_availabilities.any?
     end
 
     # The class sizes a student can ask for in one of the coach's sports: those with a usual rate.

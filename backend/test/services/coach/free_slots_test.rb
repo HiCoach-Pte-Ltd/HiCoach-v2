@@ -123,6 +123,28 @@ module Coach
       assert_raises(ArgumentError) { FreeSlots.new(coach, date: Date.new(2026, 12, 20), length_minutes: 60, now: now, diary: diary).call }
     end
 
+    # A coach with a dozen weekly students had them worked out again for each of the 4 weeks' hundreds of starts.
+    test "a weekly lesson's dates are worked out once, however many starts are checked" do
+      worked_out = lambda do |last|
+        calls = 0
+        first = Date.new(2027, 1, 4)
+        TracePoint.new(:call) { |call| calls += 1 if call.method_id == :between && call.defined_class == Series::Occurrences }.enable do
+          diary = FreeSlots::Diary.new(coach, from: first, to: last)
+          (first..last).each { |date| FreeSlots.new(coach, date: date, length_minutes: 60, now: now, diary: diary).starts_to_book }
+        end
+        calls
+      end
+      assert_equal RecurringSeries.where(coach_profile: coach, status: "active").count, worked_out.call(Date.new(2027, 1, 31))
+    end
+
+    test "the travel gap reaches a weekly class just after midnight, past the diary's last date" do
+      friday_hours(1320, 1440)
+      GroupClassSeries.create!(coach_profile: coach, sport: sports(:tennis), title: "Late", weekday: 6, start_minute: 0, duration_minutes: 60,
+                               starts_on: Date.new(2026, 12, 19), capacity: 4, location_name: "Kallang")
+      assert_equal %w[22:00 22:30 x23:00], starts_to_book(FRIDAY, length: 60, travel: 15)
+      assert_equal %w[22:00 22:30 23:00], starts_to_book(FRIDAY, length: 60)
+    end
+
     # What a student sees that day for a lesson of that length (spec, "The length of a booked lesson, 11
     # Dec 2026"): the starts as "14:15", the taken ones as "x14:00", and every lesson as long as picked.
     def starts_to_book(date, length:, travel: 0)
