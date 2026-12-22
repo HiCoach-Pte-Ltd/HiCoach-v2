@@ -33,6 +33,11 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
     end
     assert_equal 2, reminders.count
     assert_equal "failed_hold", booked.reload.cancellation.reason
+    told = Notification.where(lesson: booked, kind: "lesson_hold_failed").index_by(&:user)
+    assert_equal "You have no card saved, so your lesson with Daniel on Tue 15 Dec, 10:00 am is cancelled. Nothing was charged. " \
+                 "Add a card, then book again.", told[sarah].body
+    assert_equal "Sarah has no card saved, so the lesson with Sarah Koh on Tue 15 Dec, 10:00 am is cancelled. Nothing was charged.",
+                 told[users(:daniel)].body
   end
 
   test "the notice says what to do and by when, on the phone and by email, even with a phone the push reaches" do

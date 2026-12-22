@@ -2,7 +2,8 @@ module Payments
   # Takes the money for a lesson from the hold on the payer's card, and records what the coach
   # earned (spec, "Charging and credits", 6, and "What happens to the held amount"): at the lesson's
   # end, or for a cancellation that is charged (weather, or the student cancelling inside the
-  # coach's window). The amount is the part credits don't cover, never more than was held.
+  # coach's window). The amount is the part credits don't cover. Airwallex never takes more than was held, so a hold
+  # that is for less (the place changed once the lesson had started, say) is let go for one that covers it.
   #
   # The coach's earning is the charge less HiCoach's fee (Fees), recorded with the charge: a
   # lesson_charge, or a cancellation_charge for a cancelled lesson. It is pending in the wallet
@@ -39,11 +40,14 @@ module Payments
     #   Airwallex, and the fresh one was never finished or never begun;
     # - its payer once had a hold that was let go before it was cancelled, with no new one yet (an old hold
     #   being replaced, say), and it was cancelled in the last 30 days: nobody expects a charge months later;
+    # - its payer had saved a card by the time it was cancelled and has one now, and it was cancelled in the last
+    #   30 days: it was cancelled in the minutes after it was booked or moved closer, before the holds check ran.
+    #   A card saved only later is not charged for it, nor are the cancellations moved from the old app;
     # - the hold was lost close to the lesson's time (LostHold);
     # - it never had one, and its payer was asked to pay for it just after the move from the old app (CardGrace).
     # So a charge that was cut short is always taken up again. One recorded as unpaid is left out: its
     # card is never tried again by itself (Payments::Unpaid).
-    # shortcut: one whose hold was let go because credit paid it in full is in this list too, and each run
+    # shortcut: one that credit paid in full is in this list too, and each run
     # finds nothing to take for it (a few small queries). Mark them settled if they become many. Whoever asks
     # whether money is still to be taken asks still_to_charge.
     def self.cancellations_owed
@@ -51,9 +55,13 @@ module Payments
       let_go = payments.where(status: "released").joins(lesson: :cancellation)
                        .where("card_payments.settled_at >= cancellations.cancelled_at OR (card_payments.held_at IS NOT NULL " \
                               "AND card_payments.payer_id = lessons.payer_id AND cancellations.cancelled_at > ?)", LATE_CHARGE_FOR.ago)
+      never_held = Cancellation.joins(lesson: { payer: :payment_cards }).where(cancelled_at: LATE_CHARGE_FOR.ago..)
+                               .where("payment_cards.created_at <= cancellations.cancelled_at")
+                               .where(lessons: { payer_id: PaymentCard.active.select(:user_id) })
       owed = Lesson.where(id: payments.where(status: CardPayment::OPEN_STATUSES).select(:lesson_id))
                    .or(Lesson.where(id: let_go.select(:lesson_id))).or(Lesson.where(id: LostHold.select(:lesson_id)))
                    .or(Lesson.where(id: CardGrace.asked_to_pay.select(:lesson_id)))
+                   .or(Lesson.where(id: never_held.select(:lesson_id)))
       Lesson.where(status: "cancelled").where.missing(:unpaid_charge)
             .where(id: Cancellations::Rules.chargeable.select(:lesson_id))
             .where(id: owed.select(:id))
@@ -88,6 +96,8 @@ module Payments
     # cancelled lesson whose hold Airwallex's own message had already recorded as let go (dropped):
     # the outcome is the same whoever noticed first.
     #
+    # A hold for less than there is to take is let go the same way, and the saved card is asked for all of it.
+    #
     # Two calls for the same lesson at once (Pay now tapped twice, or tapped as CardChargesJob runs) take
     # the money once: the one that finds the other's charge lets its own hold go and answers with that
     # charge (take).
@@ -101,11 +111,22 @@ module Payments
       return nil unless amount.positive? && !@lesson.card_payments.exists?(status: "charged")
 
       lost = @lesson.card_payments.find_by(status: "held")
-      return @taken || lost if lost && take(lost)
+      return @taken || lost if lost && covers?(lost) && take(lost)
 
       payment = hold_now || lost || dropped
       take(payment) if payment&.held?
       @taken || payment
+    end
+
+    # Whether an earlier try took the money though its answer never arrived: the hold is still on record as held, with
+    # what was asked of it (charged_cents, saved before asking), and Airwallex says it was taken. Asked before credit
+    # that came since is used for the lesson (CardChargesJob), so it isn't paid for twice. Raises Unavailable when
+    # Airwallex can't be reached.
+    def taken_before?
+      return @taken_before if defined?(@taken_before)
+
+      tried = @lesson.card_payments.where(status: "held").where.not(charged_cents: nil).first
+      @taken_before = !tried.nil? && Payments.gateway.intent(tried.intent_id).status == "SUCCEEDED"
     end
 
     private
@@ -120,6 +141,16 @@ module Payments
       at && @lesson.card_payments.where(status: "released", settled_at: at..).order(:settled_at).last
     end
 
+    # False when the hold is for less than there is to take: it is let go first, as the holds check does before the
+    # lesson starts (CardHoldsJob), so the price is never blocked twice.
+    def covers?(payment)
+      return true if payment.amount_cents >= amount || taken_before?
+
+      Identity::Access.check_payer!(payment.payer)
+      ReleaseHold.new(payment, now: @now).call
+      false
+    end
+
     # False when Airwallex no longer has the hold: nothing was taken and it is recorded as let go.
     def take(payment)
       Identity::Access.check_payer!(payment.payer)
@@ -128,6 +159,9 @@ module Payments
         return true
       end
 
+      # Saved before Airwallex is asked, so a try whose answer never arrives is known to have been made (taken_before?).
+      cents = taken_before? ? payment.charged_cents : [ amount, payment.amount_cents ].min
+      CardPayment.where(id: payment.id, status: "held").update_all(charged_cents: cents)
       payment.with_lock do
         next unless payment.held?
 
@@ -137,7 +171,6 @@ module Payments
         @taken = @lesson.card_payments.where.not(id: payment.id).find_by(status: "charged")
         next ReleaseHold.new(payment, now: @now).call if @taken
 
-        cents = [ amount, payment.amount_cents ].min
         Payments.gateway.capture(payment.intent_id, cents)
         payment.update!(status: "charged", charged_cents: cents, settled_at: @now)
         # What is owed for the lesson is locked once the money is taken (never while Airwallex is asked), in
