@@ -114,6 +114,7 @@ module Copy
     "class_weather_all_later" => "Weather cancels one class, not every week. Pick another reason, or cancel this class only.",
     "class_weather_too_early" => "A class can be cancelled for weather from 2 hours before it starts.",
     "class_full" => "There aren't enough places left for everyone you added.",
+    "class_full_weekly" => "There aren't enough places every week for everyone you added.",
     "class_list_closed" => "The waiting list has closed: it can be joined until 3 hours before the class.",
     "class_way" => "Choose \"Join automatically\" or \"Tell me when there's a place\".",
     "class_in_line" => "Everyone you added is in the class or on its waiting list already.",

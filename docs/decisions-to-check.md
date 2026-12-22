@@ -616,6 +616,11 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   it's your turn, and it's charged like any class." For a child it says "Chloe is in the class as soon as a place opens
   and it's their turn". In the last 3 hours, when nobody joins automatically any more, it still says "You're told when a
   place opens." How places are given and charged has not changed.
+- **S42. Adding someone to a full weekly class when only one week has a gap.** Mira comes every week and gave up Wed
+  23 Dec, so her parent can add her back. The form still said "Joining gives you a place in the class every week.", and
+  adding another child was refused with "There aren't enough places left for everyone you added." although the page
+  showed a free place. The form now says "There's no place every week just now. Only Mira can be added, for Wed 23 Dec."
+  The refusal now says "There aren't enough places every week for everyone you added." Who can join has not changed.
 
 ## Design findings waiting for your pick
 

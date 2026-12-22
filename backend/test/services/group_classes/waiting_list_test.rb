@@ -518,6 +518,22 @@ class GroupClasses::WaitingListTest < ActiveSupport::TestCase
     assert_equal 2, first.joined
   end
 
+  test "a weekly class with a gap this week only: whoever gave it up can have it back, and a new child is told why they can't" do
+    first = full_weekly
+    leave(first, :priya, at: now)
+    page = GroupClasses::Page.new(first.reload, users(:priya), now: now)
+    assert page.can_join?
+    assert_equal "There's no place every week just now. Only you can be added, for Wed 16 Dec.", page.weekly_line
+
+    add = ->(**who) { GroupClasses::Join.new(first, users(:priya), now: now, **who).call }
+    travel_to(now) do
+      refused = assert_raises(Requests::Refused) { add.(child_names: [ "Mia" ], child_birth_years: [ "2018" ]) }
+      assert_equal [ "class_full", "There aren't enough places every week for everyone you added." ], [ refused.code, refused.message ]
+      assert_equal :joined, add.(myself: true).status
+    end
+    assert in_class?(first, :priya)
+  end
+
   test "the coach cancelling the class ends its list, and those in line are told" do
     group_class = full_class
     queue_up(group_class, :lisa, at: now + 1.minute)
