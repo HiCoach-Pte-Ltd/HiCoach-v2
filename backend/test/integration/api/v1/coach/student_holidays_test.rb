@@ -23,14 +23,15 @@ class CoachStudentHolidaysApiTest < ActionDispatch::IntegrationTest
     assert_response :ok
     assert_equal [ "Chloe's holiday, Sat 19 Dec – Sat 9 Jan", "Lisa is told.", nil, "Set holiday" ],
                  body.values_at("title", "told_line", "waive", "button")
-    assert_equal [ [ "Sat 19 Dec, 11:00 am", "Cancelled. Nothing is charged." ], [ "Sat 2 Jan, 11:00 am", "Cancelled. Nothing is charged." ],
+    assert_equal [ [ "Sat 19 Dec, 11:00 am", "Cancelled. Nothing is charged. 1 h of credit goes back to Lisa's credits." ],
+                   [ "Sat 2 Jan, 11:00 am", "Cancelled. Nothing is charged. 1 h of credit goes back to Lisa's credits." ],
                    [ "Sat 9 Jan, 11:00 am", "No lesson that week." ] ], body["lines"].map { _1.values_at("title", "detail") }
     assert_equal [ "Chloe's weekly lesson starts again on Sat 16 Jan." ], body["resume_lines"]
   end
 
   test "a late lesson shows its charge and the switch" do
     as_coach(:get, "#{PATH}/preview", dates.merge(starts_on: "2026-12-12", ends_on: "2026-12-12"))
-    assert_equal [ "Cancelled. It's inside your cancellation window, so Lisa is charged.", true ],
+    assert_equal [ "Cancelled. It's inside your cancellation window, so Lisa's 1 h of credit for the lesson is used.", true ],
                  body["lines"].sole.values_at("detail", "charged")
     assert_equal({ "label" => "Waive the late charges", "detail" => "Lisa is still charged and gets each lesson back as credit with you." },
                  body["waive"])

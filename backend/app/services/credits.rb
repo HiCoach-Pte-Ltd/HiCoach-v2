@@ -39,9 +39,13 @@ module Credits
   # day expired_on, which can't be booked with any more. Credit of a package whose payment the payer's bank took back
   # is taken as it comes free (Packages::Chargeback), so it is in neither.
   Freed = Data.define(:back, :expired_minutes, :expired_on)
+  # What it reads of a lesson's credit uses, for a list of lessons to load at once.
+  FREED_READS = { credit_batch: { package_purchase: :card_disputes } }.freeze
 
   def self.freed_by_cancelling(lesson, now:)
-    uses = lesson.credit_uses.includes(credit_batch: { package_purchase: :card_disputes }).select(&:reserved?)
+    uses = lesson.credit_uses
+    uses = uses.includes(FREED_READS) unless uses.loaded?
+    uses = uses.select(&:reserved?)
     # Sample data has the minutes on the lesson and no uses (Settle).
     return Freed.new(back: Balance.new(lesson.reserved_credit_minutes, nil, 0), expired_minutes: 0, expired_on: nil) if uses.empty?
 
@@ -50,6 +54,14 @@ module Credits
     first_day = open.map { _1.credit_batch.expires_on }.min
     Freed.new(back: Balance.new(open.sum(&:minutes), first_day, open.select { _1.credit_batch.expires_on == first_day }.sum(&:minutes)),
               expired_minutes: expired.sum(&:minutes), expired_on: expired.map { _1.credit_batch.expires_on }.max)
+  end
+
+  # The same for the coach's screens, as clauses: "1 h of credit goes back to Lisa's credits", "Lisa's 1 h of credit for
+  # the lesson doesn't go back, because it has expired", or both for part of it. Nothing when no credit was reserved.
+  def self.back_clauses(back_minutes, expired_minutes, payer, to: "credits")
+    back = "#{Copy.credits(back_minutes)} goes back to #{payer}'s #{to}" if back_minutes.positive?
+    left = back ? "the other #{Copy.duration(expired_minutes)}" : "#{payer}'s #{Copy.credits(expired_minutes)}"
+    [ back, ("#{left} doesn't go back, because it has expired" if expired_minutes.positive?) ].compact
   end
 
   # "3 h of tennis credit, expires 1 Oct"; "3 h of tennis credit, 1 h expires 1 Oct" when only part

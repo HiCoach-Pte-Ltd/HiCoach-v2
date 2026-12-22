@@ -1458,6 +1458,7 @@ Slice 2's open questions (Decided, 7 Dec 2026; numbers as in the slice 2 handove
 - Question 4, a reschedule request nobody answers in time: the lesson stays as booked, and the side that asked is told so.
 - Question 5, a coach cancels a lesson link the student has not accepted: nothing follows from it, because the lesson was never confirmed. There is no reason to pick, no charge and no penalty point. The link shows that it was cancelled.
 - Question 6, "package" or "credits" on the cancel sheet: "credits", for one lesson and for all later lessons alike ("1 h of credit goes back to Lisa's credits").
+  - Credit that has passed its last day by the time a lesson is cancelled free can't be booked with again, so the coach's cancel sheet and holiday review say so: "Lisa's 1 h of credit for the lesson doesn't go back, because it has expired.", or for part of it "30 min of credit goes back to Lisa's credits. The other 30 min doesn't go back, because it has expired." The student's page already said it. (Recommended: Claude's choice, 23 Dec 2026)
 - Question 7, weather and "This and all future lessons": weather cancels one lesson, never a series. "This and all future lessons" offers only "The student asked" and "Other".
 - When a coach can cancel for weather: only for a lesson that starts within the next 2 hours, or is under way (Decided: confirmed by Joshua, 7 Dec 2026).
 - A coach who picks "Other" must type the reason. The student sees it, and so does HiCoach in the admin panel.
@@ -2650,6 +2651,7 @@ A coach's holiday for one student (Joshua's answers of 9 Dec 2026, before piece 
 - Changing and removing (Decided): the coach, the student, and either parent of a child can change its dates or remove it, by the same rules as a student's own holiday (weekly lessons more than 24 hours away come back if the time is still free).
 - Who is told (Decided): both parents of a child (Lisa and Tom), or the student when they have their own login, with the dates and each lesson cancelled and what it costs.
 - Late charges (Decided): the review has a "Waive the late charges" switch. Turned on, each lesson inside the coach's cancellation window is waived as the Waive button does: Lisa is still charged and gets the whole lesson back as credit with Daniel.
+  - The review's lines say what a late lesson takes and what a lesson in time gives back, as the cancel sheet does: "It's inside your cancellation window, so Lisa is charged S$80.", "so Lisa's 1 h of credit for the lesson is used.", "Nothing is charged. 1 h of credit goes back to Lisa's credits." (Recommended: Claude's choice, 23 Dec 2026)
 
 Details of a coach's holiday for one student (Confirmed by Joshua, 11 Dec 2026; were Claude's choices; built in piece 5d):
 
