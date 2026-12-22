@@ -133,7 +133,7 @@ class StudentExploreApiTest < ActionDispatch::IntegrationTest
     make_coach("Bare")
     get PATH, params: { sport: "tennis", tags: %w[court_provided] }, headers: headers
     assert_equal [], body["coaches"]
-    assert_equal({ "line" => "No coaches match. Try fewer tags or another area.", "clear_tags_label" => "Clear the tags" }, body["empty"])
+    assert_equal({ "line" => "No coaches match. Try fewer tags.", "clear_tags_label" => "Clear the tags" }, body["empty"])
   end
 
   test "a coach signed in sees the list, as on hicoach.app, with no heart on their own card" do

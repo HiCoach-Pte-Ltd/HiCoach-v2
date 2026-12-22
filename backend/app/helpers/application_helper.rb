@@ -4,17 +4,28 @@ module ApplicationHelper
   # escape_javascript already makes the text safe in a script (quotes, new lines and "</" escaped).
   def script_text(text) = escape_javascript(text).html_safe
 
-  # The ways to pay in Airwallex's form, for the scripts that open it: a card, and Apple Pay above it once it
-  # is on (Payments.apple_pay?). Airwallex's form shows Apple Pay only on a device that has it. Apple's sheet is
-  # told the countries HiCoach takes cards from; the server checks the card again either way.
+  # The ways to pay in Airwallex's form, for the scripts that open it: a card, and above it Apple Pay and Google
+  # Pay once each is on (Payments.apple_pay?, google_pay?). Airwallex's form shows each only on a device that has
+  # it. Their sheets are told the countries HiCoach takes cards from; the server checks the card again either way.
   # buttonType: left out, the button reads "Subscribe with Apple Pay" when a card is saved for later lessons, and
-  # nobody subscribes to anything (Joshua, 23 Dec 2026: "pay with apple pay").
+  # nobody subscribes to anything (Joshua, 23 Dec 2026: "pay with apple pay"). Google Pay's says the same.
   # saving: nothing is taken now, so the sheet shows the amount as pending and not as S$0.
   def pay_form_methods(saving: false)
-    return 'methods: ["card"]'.html_safe unless Payments.apple_pay?
-
-    sheet = { countryCode: Payments::DOMESTIC, supportedCountries: Payments.card_countries, totalPriceLabel: "HiCoach",
-              totalPriceType: saving ? "pending" : "final", buttonType: "pay" }
-    "methods: [\"applepay\", \"card\"], applePayRequestOptions: #{json_escape(sheet.to_json)}".html_safe
+    methods = [ "card" ]
+    sheets = {}
+    if Payments.google_pay?
+      methods.unshift("googlepay")
+      # allowedIssuerCountryCodes is Google's own name for the rule. Airwallex's list of these options leaves it out
+      # (https://www.airwallex.com/docs/js/payments/dropin/), so only the server's check is sure to hold.
+      sheets[:googlePayRequestOptions] = { countryCode: Payments::DOMESTIC, allowedIssuerCountryCodes: Payments.card_countries,
+                                           merchantInfo: { merchantName: "HiCoach" },
+                                           totalPriceStatus: saving ? "NOT_CURRENTLY_KNOWN" : "FINAL", buttonType: "pay" }
+    end
+    if Payments.apple_pay?
+      methods.unshift("applepay")
+      sheets[:applePayRequestOptions] = { countryCode: Payments::DOMESTIC, supportedCountries: Payments.card_countries,
+                                          totalPriceLabel: "HiCoach", totalPriceType: saving ? "pending" : "final", buttonType: "pay" }
+    end
+    [ "methods: #{methods.inspect}", *sheets.map { |name, sheet| "#{name}: #{json_escape(sheet.to_json)}" } ].join(", ").html_safe
   end
 end

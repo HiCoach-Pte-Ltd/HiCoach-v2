@@ -19,6 +19,12 @@ class AdminNavTest < ActionDispatch::IntegrationTest
     assert_select "header form button", "Sign out"
   end
 
+  test "every page signed in switches a form's buttons off while it is on its way, so a double click sends it once" do
+    sign_in_staff
+    get admin_staff_index_path
+    assert_select "script", text: /addEventListener\("submit".*disabled = true/m, count: 1
+  end
+
   test "signed out, the sign-in page has no nav" do
     get admin_sign_in_path
     assert_select "nav", count: 0

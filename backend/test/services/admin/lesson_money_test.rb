@@ -90,6 +90,14 @@ module Admin
       end
     end
 
+    test "a lesson moved from the old app says whether the old app was paid for it" do
+      book
+      lesson.update!(paid_in_old_app: true)
+      assert_equal [ "Payment: Paid in the old app" ], lines
+      lesson.update!(paid_in_old_app: false)
+      assert_equal [ "Payment: Not paid in the old app" ], lines
+    end
+
     test "a card that said no: what is owed, then HiCoach paying the coach meanwhile" do
       with_payments do |fake|
         fake.decline_with = "insufficient_funds"

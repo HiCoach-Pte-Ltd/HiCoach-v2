@@ -50,7 +50,9 @@ export default class extends Controller {
     event.preventDefault()
     const query = new URLSearchParams()
     new FormData(this.element).forEach((value, name) => { if (value !== "") query.append(name, value) })
-    const text = query.toString()
-    window.location.assign(text === "" ? this.element.action : `${this.element.action}?${text}`)
+    // The form's address ends in #explore-coaches, which stays after the filters.
+    const address = new URL(this.element.action)
+    address.search = query
+    window.location.assign(address)
   }
 }

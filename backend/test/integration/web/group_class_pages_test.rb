@@ -20,7 +20,7 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
                prerequisite: "Bring a racket.",
                rates: [ { students: 1, hourly_rate_cents: 10_000 }, { students: 2, hourly_rate_cents: 6000 },
                         { students: 3, hourly_rate_cents: 5000 }, { students: 4, hourly_rate_cents: 5500 } ] }.merge(overrides)
-    GroupClasses::Create.new(coach, ActionController::Parameters.new(params), now: now).call
+    travel_to(now) { GroupClasses::Create.new(coach, ActionController::Parameters.new(params), now: now).call }
   end
 
   def sign_in_on_the_page(user)
@@ -105,7 +105,7 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
       get path
     end
     assert_includes response.body, "Your places are booked"
-    assert_includes response.body, "Lisa Moh and Chloe are in Beginners&#39; clinic on Wed 16 Dec, 8:00 am."
+    assert_includes response.body, "You and Chloe are in Beginners&#39; clinic on Wed 16 Dec, 8:00 am."
     assert_includes response.body, "2 of 4 taken"
     assert_includes response.body, "Add to the class"
     # She has a place, so only someone else can be added.
@@ -380,7 +380,7 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
       week_path = "#{weekly_path}?week=2026-12-30"
       get week_path
       shown = CGI.unescapeHTML(response.body)
-      [ "has a place in Beginners' clinic on Wed 30 Dec, 8:00 am, for that week only.", "Cancel your place on Wed 30 Dec?" ].each { assert_includes shown, _1 }
+      [ "You have a place in Beginners' clinic on Wed 30 Dec, 8:00 am, for that week only.", "Cancel your place on Wed 30 Dec?" ].each { assert_includes shown, _1 }
       assert_not_includes shown, "The entire series"
 
       post "#{weekly_path}/leave", params: { learner_id: Learner.find_by!(user: users(:lisa)).id, scope: "this_class", week: "2026-12-30" }
@@ -522,6 +522,13 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, "Invite a friend"
   end
 
+  test "a coach whose account is switched off has no Message here: their chat is not found" do
+    users(:daniel).update_columns(switched_off_at: Time.current)
+    at_sample_time { get path }
+    assert_response :ok
+    assert_select "a[href^='/chat/']", count: 0
+  end
+
   # The look of a lesson link's page (the student pages' look, piece 6b).
   test "signed out, the band heads the page with the class and Daniel, with no way back, and the sign-in box asks to join" do
     at_sample_time { get path }
@@ -568,6 +575,38 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
 
       get path
       assert_select "input[name=myself][checked]"
+    end
+  end
+
+  test "a parent ticks the children they have, one who is in the class has a place, and a refused form keeps the ticks" do
+    at_sample_time do
+      sign_in_on_the_page(:lisa)
+      ethan = Children.add(users(:lisa), name: "Ethan", birth_year: 2019, now: now)
+      get path
+      assert_equal %w[Chloe Ethan], css_select("input[type=checkbox][name='children[]']:not([checked])").map { _1["value"] }
+
+      post "#{path}/join", params: { children: [ "Ethan" ], child_names: [ "Mira" ], child_birth_years: [ "" ] }
+      follow_redirect!
+      assert_select "p.web-error", text: "Choose Mira's birth year."
+      assert_equal %w[Ethan], css_select("input[name='children[]'][checked]").map { _1["value"] }
+
+      post "#{path}/join", params: { children: [ "Ethan" ], child_names: [ "", "Noah" ], child_birth_years: [ "", "2017" ] }
+      assert_equal [ [ "Ethan", 2019 ], [ "Noah", 2017 ] ], @class.places.confirmed.map { [ _1.learner.name, _1.learner.birth_year ] }.sort
+      assert_includes @class.places.confirmed.map(&:learner), ethan
+
+      get path
+      assert_equal %w[Chloe], css_select("form[action$='/join'] input[name='children[]']").map { _1["value"] }
+      assert_select "form[action$='/join'] div.web-toggle", text: /Ethan\s*Has a place/
+    end
+  end
+
+  test "a parent ticks a child on the waiting list form too" do
+    small = make_class(starts_at: "2026-12-17T08:00:00+08:00", capacity: 2)
+    %i[marcus priya].each { |who| travel_to(now) { GroupClasses::Join.new(small, users(who), now: now, myself: true).call } }
+    at_sample_time do
+      sign_in_on_the_page(:lisa)
+      post "/g/#{small.display_code}/wait", params: { way: "tell", children: [ "Chloe" ] }
+      assert_equal [ learners(:chloe) ], GroupClassWait.where(group_class: small).map(&:learner)
     end
   end
 
