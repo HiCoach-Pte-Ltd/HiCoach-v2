@@ -66,6 +66,7 @@ class _HolidayReviewScreenState extends ConsumerState<HolidayReviewScreen> {
       // Also here, in case the controller was dropped meanwhile.
       container
         ..invalidate(scheduleProvider)
+        ..invalidate(requestsProvider)
         ..invalidate(homeControllerProvider)
         ..invalidate(coachHolidaysProvider);
       router.push(Routes.holidayDone);

@@ -16,7 +16,7 @@ module LessonLinks
       def new? = learner.nil?
     end
 
-    attr_reader :coach, :sport, :rate_cents, :starts_at, :duration_minutes, :repeats, :student, :place_chosen_by,
+    attr_reader :now, :coach, :sport, :rate_cents, :starts_at, :duration_minutes, :repeats, :student, :place_chosen_by,
                 :location_name, :place, :location_detail, :court_booker, :title, :note_for_student, :private_note
 
     # time_only: read only what checking a time needs (Check).

@@ -1,7 +1,10 @@
 import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart' show ProviderScope;
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/features/schedule/schedule_controller.dart';
+import 'package:material_ui/material_ui.dart' show Scaffold;
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart' show readExample;
@@ -162,3 +165,12 @@ Future<TestApp> pumpLesson(
 
 Map<String, dynamic> _example(String name) =>
     deepCopy(readExample(name)) as Map<String, dynamic>;
+
+/// Keeps the coach's requests loaded, as the requests pop-up does all day, and
+/// answers how often they have been read so far.
+Future<int Function()> holdRequests(WidgetTester t, TestApp app) async {
+  ProviderScope.containerOf(t.element(find.byType(Scaffold).first))
+      .listen(requestsProvider, (_, _) {});
+  await t.pumpAndSettle();
+  return () => app.requestsTo('GET', '/api/v1/coach/requests').length;
+}

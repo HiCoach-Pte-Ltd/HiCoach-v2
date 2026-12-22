@@ -107,6 +107,7 @@ class _SkipWeekSheetState extends State<_SkipWeekSheet> {
       // change with it.
       container
         ..invalidate(scheduleProvider)
+        ..invalidate(requestsProvider)
         ..invalidate(homeControllerProvider);
       container.invalidate(lessonDetailsProvider(widget.lessonId));
       messenger

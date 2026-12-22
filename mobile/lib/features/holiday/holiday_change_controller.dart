@@ -190,6 +190,7 @@ class HolidayChangeController extends Notifier<HolidayChangeDraft> {
       // Lessons come back to, or leave, Schedule and Home.
       ref
         ..invalidate(scheduleProvider)
+        ..invalidate(requestsProvider)
         ..invalidate(homeControllerProvider)
         ..invalidate(coachHolidaysProvider);
     }

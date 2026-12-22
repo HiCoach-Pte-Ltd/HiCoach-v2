@@ -166,6 +166,21 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
     assert_equal "class_ends_on", error_code
   end
 
+  test "checking a weekly class says whose requests it would decline; a one-off class declines none" do
+    create_request(learner: :marcus, starts_at: t("2026-12-23 08:00"), ends_at: t("2026-12-23 09:00"))
+    weekly = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 90, repeats: true }
+    at_sample_time { get "/api/v1/coach/group_classes/check", params: weekly, headers: auth(:daniel) }
+    assert_equal [ "Marcus Tan asked for a time this class takes. Creating the class declines that request and says the time is taken." ],
+                 response.parsed_body["warnings"]
+
+    create_request(learner: :priya, starts_at: t("2026-12-16 08:00"), ends_at: t("2026-12-16 09:00"))
+    at_sample_time { get "/api/v1/coach/group_classes/check", params: weekly, headers: auth(:daniel) }
+    assert_match(/ and .* asked for .* declines those requests/, response.parsed_body["warnings"].sole)
+
+    at_sample_time { get "/api/v1/coach/group_classes/check", params: weekly.merge(repeats: false), headers: auth(:daniel) }
+    assert_empty response.parsed_body["warnings"]
+  end
+
   test "left unsaid: the title is the sport's, one student is enough, and the class takes the largest size with a rate" do
     create_class(title: nil, min_students: nil, capacity: nil,
                  rates: [ { students: 1, hourly_rate_cents: 8000 }, { students: 2, hourly_rate_cents: 5000 }, { students: 3, hourly_rate_cents: 4500 } ])

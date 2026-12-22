@@ -507,6 +507,8 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       }
       ref
         ..invalidate(scheduleProvider)
+        // Other requests for this time are now declined.
+        ..invalidate(requestsProvider)
         ..invalidate(homeControllerProvider);
       if (!mounted) return;
       context.go(Routes.lesson(lessonId));

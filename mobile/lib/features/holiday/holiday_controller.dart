@@ -142,6 +142,7 @@ class HolidayController extends Notifier<HolidayDraft> {
       // "Your holidays".
       ref
         ..invalidate(scheduleProvider)
+        ..invalidate(requestsProvider)
         ..invalidate(homeControllerProvider)
         ..invalidate(coachHolidaysProvider);
     }

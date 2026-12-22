@@ -56,8 +56,6 @@ class GroupClassController extends AsyncNotifier<GroupClassDetails> {
       counts: counts,
     );
     _show(json);
-    // It waited in the requests too.
-    ref.invalidate(requestsProvider);
   }
 
   /// Lets anyone find the class, or only people with the link. For a weekly
@@ -98,6 +96,7 @@ class GroupClassController extends AsyncNotifier<GroupClassDetails> {
     state = AsyncData(GroupClassDetails.fromJson(json));
     ref
       ..invalidate(scheduleProvider)
+      ..invalidate(requestsProvider)
       ..invalidate(homeControllerProvider);
   }
 }

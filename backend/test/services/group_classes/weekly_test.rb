@@ -128,6 +128,34 @@ class GroupClasses::WeeklyTest < ActiveSupport::TestCase
     assert_equal "waiting_for_coach", elsewhere.reload.status
   end
 
+  # The people the form names before a weekly class is made are the ones told their time is taken after.
+  test "the form names everyone whose request the class then declines, and nobody else" do
+    [ { starts_at: "2026-12-30T08:00:00+08:00", duration_minutes: 90 },   # Marcus asked for 30 Dec
+      { starts_at: "2026-12-16T19:00:00+08:00", duration_minutes: 60 },   # Sarah Koh asked for Wednesdays
+      { starts_at: "2027-01-06T19:00:00+08:00", duration_minutes: 60 },   # Sarah has weeks before it
+      { starts_at: "2026-12-30T08:00:00+08:00", duration_minutes: 90, ends_on: "2026-12-30" },
+      { starts_at: "2026-12-20T09:00:00+08:00", duration_minutes: 60 },   # Lisa asked to move a lesson to 20 Dec
+      { starts_at: "2026-12-30T10:00:00+08:00", duration_minutes: 60 } ].each do |time|
+      GroupClass.transaction do
+        create_request(learner: :marcus, starts_at: t("2026-12-30 08:00"), ends_at: t("2026-12-30 09:00"))
+        create_request(learner: :priya, starts_at: t("2027-01-13 08:00"), ends_at: t("2027-01-13 09:00"))   # past the 4 weeks made
+        RescheduleRequest.create!(lesson: lessons(:chloe_dec_19), requested_by: users(:lisa), scope: "this_lesson",
+                                  new_starts_at: t("2026-12-20 09:00"), new_ends_at: t("2026-12-20 10:00"), created_at: now)
+        params = ActionController::Parameters.new(time.merge(repeats: true))
+        form = GroupClasses::Form.time(coach, params, now: now)
+        warned = LessonLinks::Check.new(form, until_date: GroupClasses::Form.ends_on(params, form), noun: "class").call[:warnings].grep(/asked for/)
+        before = Notification.ids
+        make_weekly(**time)
+        told = Notification.where.not(id: before).where(kind: "time_taken").includes(:user).map { _1.user.name }.uniq
+
+        assert_equal told.any? ? 1 : 0, warned.size, time.inspect
+        told.each { |name| assert_includes warned.first, name }
+        assert_not_includes warned.first.to_s, users(:priya).name
+        raise ActiveRecord::Rollback
+      end
+    end
+  end
+
   test "a first class far ahead is made at once, and the weeks after it are held" do
     first = make_weekly(starts_at: "2027-03-10T08:00:00+08:00")
     series = first.group_class_series
