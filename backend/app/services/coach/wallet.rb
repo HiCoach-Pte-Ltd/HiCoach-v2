@@ -30,6 +30,7 @@ module Coach
     # Shown where payments are off (no Airwallex keys): a withdrawal is recorded and nothing is paid.
     NOTICE = "Bank accounts come in a later update: on this test site no money is sent.".freeze
     BANK_NEEDED = "Add your bank account to withdraw.".freeze
+    BANK_FAILED = "Couldn't be paid: check your bank account, and HiCoach will send it again".freeze
 
     # True when the coach must add a bank account before withdrawing.
     def self.bank_account_needed?(coach)
@@ -161,19 +162,33 @@ module Coach
       "You owe #{Copy.money(-available)} for a payment that went back to a student. It comes off your next earnings, and you can withdraw again once it's cleared."
     end
 
-    # Withdrawals asked for and not paid yet, as one amount; nil when there are none.
+    # Withdrawals asked for and not paid yet, as one amount; nil when there are none. What the bank turned away is
+    # said first, while the coach has something to put right.
     def on_the_way
-      waiting = @coach.withdrawals.unpaid.to_a
+      waiting = @coach.withdrawals.unpaid.includes(:payouts).to_a
       return nil if waiting.empty?
 
-      cents = waiting.sum(&:amount_cents)
+      failed, rest = waiting.partition { _1.status == "failed" && !new_account?(_1) }
+      lines = []
+      lines << "#{Copy.money(failed.sum(&:amount_cents))} couldn't be paid: check your bank account." if failed.any?
+      lines << waiting_line(rest) if rest.any?
+      { amount_cents: waiting.sum(&:amount_cents), paid_on: waiting.map(&:paid_on).max.iso8601, line: lines.join(" ") }
+    end
+
+    def waiting_line(waiting)
+      money = Copy.money(waiting.sum(&:amount_cents))
       paid_on = waiting.map(&:paid_on).max
-      line = if waiting.all? { _1.status == "sending" } then "#{Copy.money(cents)} is on its way to your bank."
-      elsif waiting.all? { _1.status == "requested" } && paid_on >= @now.to_date
-        "#{Copy.money(cents)} is to be paid on #{Copy.day(paid_on)}."
-      else "#{Copy.money(cents)} is waiting to be paid."
+      if waiting.all? { _1.status == "sending" } then "#{money} is on its way to your bank."
+      elsif waiting.all? { _1.status == "requested" } && paid_on >= @now.to_date then "#{money} is to be paid on #{Copy.day(paid_on)}."
+      else "#{money} is waiting to be paid."
       end
-      { amount_cents: cents, paid_on: paid_on.iso8601, line: line }
+    end
+
+    # Whether the coach's bank account is another than the one a failed withdrawal was sent to.
+    def new_account?(withdrawal)
+      account = @coach.bank_accounts.current.first
+      last = withdrawal.latest_payout
+      !account.nil? && !last.nil? && account.recipient_id != last.recipient_id
     end
 
     def withdrawals
@@ -189,7 +204,8 @@ module Coach
       case withdrawal.status
       when "paid" then "Paid on #{Copy.day(withdrawal.paid_on)}"
       when "sending" then "On its way to your bank"
-      when "failed" then "Couldn't be paid: check your bank account, and HiCoach will send it again"
+      when "failed"
+        new_account?(withdrawal) ? "Couldn't be paid. HiCoach will send it again, to your new bank account" : BANK_FAILED
       else withdrawal.held? ? "On hold while HiCoach checks it" : "To be paid on #{Copy.day(withdrawal.paid_on)}"
       end
     end

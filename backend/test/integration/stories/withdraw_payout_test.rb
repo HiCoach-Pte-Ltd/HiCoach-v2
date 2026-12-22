@@ -368,7 +368,7 @@ class WithdrawPayoutStoryTest < ActionDispatch::IntegrationTest
           body = wallet(daniel_headers)
           assert_equal [ "failed", "Couldn't be paid: check your bank account, and HiCoach will send it again" ],
                        body["withdrawals"].find { _1["id"] == id }.values_at("status", "line")
-          assert_equal "#{money} is waiting to be paid.", body.dig("on_the_way", "line")
+          assert_equal "#{money} couldn't be paid: check your bank account.", body.dig("on_the_way", "line")
           assert_equal 0, body["available_cents"], "the money of a payout the bank refused went back into the wallet"
           withdraw(daniel_headers)
           assert_response :conflict
@@ -388,6 +388,10 @@ class WithdrawPayoutStoryTest < ActionDispatch::IntegrationTest
           put "/api/v1/coach/bank_account", headers: daniel_headers, as: :json,
                                             params: { bank: "uob", account_number: "1234567890", account_name: "Daniel Reyes" }
           assert_response :ok, "Daniel couldn't replace his bank account: #{response.body}"
+          body = wallet(daniel_headers)
+          assert_equal "Couldn't be paid. HiCoach will send it again, to your new bank account",
+                       body["withdrawals"].find { _1["id"] == id }["line"]
+          assert_equal "#{money} is waiting to be paid.", body.dig("on_the_way", "line")
 
           staff_open_payouts
           assert_includes daniel_row("approve"), "UOB account ending 7890"
