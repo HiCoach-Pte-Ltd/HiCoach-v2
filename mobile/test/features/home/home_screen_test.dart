@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hi_coach/app/providers.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/app/app.dart';
@@ -14,12 +15,13 @@ import 'package:hi_coach/features/schedule/requests_view.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart'
     show
-        Size,
         CircularProgressIndicator,
         CustomPaint,
         FilledButton,
         FractionallySizedBox,
         OutlinedButton,
+        Scaffold,
+        Size,
         Text,
         TextButton,
         ValueKey;
@@ -455,9 +457,27 @@ void main() {
     expect(find.text('December to date'), findsNothing);
     expect(find.text('On your way'), findsNothing);
     expect(find.text('S\$1,399.56'), findsOneWidget); // the wallet stays
-    expect(find.text('Invite a student'), findsOneWidget);
-    expect(find.text('Money from lessons shows here.'), findsOneWidget);
   });
+
+  for (final (name, width) in [('a phone', 390.0), ('a computer', 1280.0)]) {
+    testPhone('on $name, booked lessons show as money coming in before the '
+        'first earning', (t) async {
+      t.view.physicalSize = Size(width, 1600);
+      await appWith(
+        home({'month.earned_cents': null, 'month.best_month_cents': null}),
+      ).pump(t);
+      expect(find.text('Money coming in'), findsOneWidget);
+      expect(find.text('S\$380.60 expected'), findsOneWidget);
+      expect(find.text('From booked lessons in December.'), findsOneWidget);
+      expect(find.text('Invite a student'), findsNothing);
+      await t.tap(find.widgetWithText(TextButton, 'Earnings'));
+      await t.pumpAndSettle();
+      expect(
+        GoRouter.of(t.element(find.byType(Scaffold).last)).state.uri,
+        Uri.parse(Routes.earnings),
+      );
+    });
+  }
 
   testPhone('the expected caption is hidden when nothing is booked', (t) async {
     await appWith(home({'month.booked_cents': 0})).pump(t);
@@ -495,8 +515,13 @@ void main() {
 
   testPhone('Invite on the day-one money card opens Invite', (t) async {
     await appWith(
-      home({'month.earned_cents': null, 'month.best_month_cents': null}),
+      home({
+        'month.earned_cents': null,
+        'month.best_month_cents': null,
+        'month.booked_cents': 0,
+      }),
     ).pump(t);
+    expect(find.text('Money from lessons shows here.'), findsOneWidget);
     await t.tap(find.widgetWithText(TextButton, 'Invite'));
     await t.pumpAndSettle();
     expect(find.text('Your booking page'), findsOneWidget); // Invite
