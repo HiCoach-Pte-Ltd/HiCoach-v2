@@ -285,7 +285,7 @@ module Student
         Part.new(name: name, starts: here.map { start(*_1) }) if here.any?
       end
       Day.new(id: "day-#{date.iso8601}", label: Copy.day(date), name: date.strftime("%a"), number: date.day.to_s,
-              parts: parts, free: starts.any?(&:last))
+              parts: parts, free: parts.flat_map(&:starts).any?(&:free))
     end
     private :day
 

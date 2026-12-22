@@ -482,6 +482,21 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     %w[2026-12-16 2026-12-23].each { |day| assert_select "#day-#{day} button[data-taken] .web-time-note", "You asked for this" }
   end
 
+  test "a day whose every free time Lisa has asked for is left out, as any day with nothing to pick" do
+    at_sample_time do
+      sign_in_as_lisa
+      post "#{PAGE}/book", params: { times: [ "2026-12-16T18:00:00+08:00" ] }
+      get PAGE
+      left = css_select("#day-2026-12-16 input").map { _1["value"] }
+      assert left.any?
+      left.each { |time| post "#{PAGE}/book", params: { times: [ time ] } } # one that now overlaps another is refused
+      get PAGE
+    end
+    assert_select "#day-2026-12-16", { count: 0 }, "asking again would be refused"
+    assert_select "[data-day='day-2026-12-16']", count: 0
+    assert_select "#day-2026-12-23"
+  end
+
   test "with no free times at all, the page says what to do: a custom time, or a message" do
     CoachHoliday.create!(coach_profile: coach, starts_on: Date.new(2026, 12, 12), ends_on: Date.new(2027, 1, 9), set_at: t("2026-12-12 08:00"))
     at_sample_time do
