@@ -54,11 +54,17 @@
     var shown = lengths.querySelector("[aria-current]"); // the length whose starts are on the page
     var wanted = shown; // the length tapped last, until its parts are here
     var fetched = {};
+    var asking = {};
 
     function minutes(address) { return new URLSearchParams(address).get("length"); }
 
-    // The length's parts from the server, kept for the next tap.
+    // The length's parts from the server, kept for the next tap. A tap while they are on their way waits for those.
     function get(link) {
+      if (!asking[link.search]) asking[link.search] = ask(link).finally(function () { delete asking[link.search]; });
+      return asking[link.search];
+    }
+
+    function ask(link) {
       return fetch(link.pathname + "/times" + link.search, { credentials: "same-origin", headers: { "Accept": "text/html" } })
         .then(function (response) {
           if (!response.ok) throw new Error(String(response.status));
