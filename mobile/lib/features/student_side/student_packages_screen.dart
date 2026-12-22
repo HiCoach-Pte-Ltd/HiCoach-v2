@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -33,11 +35,23 @@ class StudentPackagesScreen extends ConsumerStatefulWidget {
 }
 
 class _StudentPackagesScreenState extends ConsumerState<StudentPackagesScreen> {
-  bool _sending = false;
+  bool _busy = false;
+
+  /// The package whose switch is on its way; its button shows it.
+  String? _sending;
+
+  /// Reads the screen again once a package bought by turning it on is there.
+  Timer? _bought;
 
   /// The refusal, the package it was for, and the page that fixes it when
   /// there is one.
   ({String id, String message, String? webUrl})? _refusal;
+
+  @override
+  void dispose() {
+    _bought?.cancel();
+    super.dispose();
+  }
 
   /// The card in the app, then the packages read again; anything else on
   /// hicoach.app.
@@ -49,9 +63,9 @@ class _StudentPackagesScreenState extends ConsumerState<StudentPackagesScreen> {
 
   Future<void> _switch(PackageEntry package) async {
     final path = package.apiPath;
-    if (_sending || path == null) return;
+    if (_busy || path == null) return;
     setState(() {
-      _sending = true;
+      _busy = true;
       _refusal = null;
     });
     // Asked first when turning it on buys the next package now, in the
@@ -60,26 +74,38 @@ class _StudentPackagesScreenState extends ConsumerState<StudentPackagesScreen> {
       final sure =
           await showLessonSheet<bool>(
             context,
-            (_) => SureSheet(label: package.button, line: line, danger: false),
+            (_) => SureSheet(
+              label: package.button,
+              line: line,
+              danger: false,
+              keepLabel: 'Not now',
+            ),
           ) ??
           false;
       if (!mounted) return;
-      if (!sure) return setState(() => _sending = false);
+      if (!sure) return setState(() => _busy = false);
     }
+    setState(() => _sending = package.id);
     final messenger = ScaffoldMessenger.of(context);
     try {
       final notice = await ref
           .read(studentPackagesProvider.notifier)
-          .send(path);
+          .send(path, shownCents: package.shownCents);
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(notice)));
+      if (package.shownCents != null && mounted) _readOnceBought();
     } on Object catch (e) {
       // A 401 is a sign-out the session is already acting on.
       if (!mounted || (e is ApiError && e.status == 401)) return;
       final webUrl = e is ApiError ? e.details['web_url'] as String? : null;
-      // Can't renew any more, or gone: the screen says how it stands now.
-      if (e is ApiError &&
+      // Can't renew any more, gone, or the price wasn't the one shown: the
+      // screen says how it stands now. A lost answer may have been a yes: then
+      // the screen has it, and nothing was refused.
+      if (answerLost(e)) {
+        if (await _switched(package)) return;
+        if (!mounted) return;
+      } else if (e is ApiError &&
           (e.status == 404 || e.status == 409) &&
           webUrl == null) {
         ref.invalidate(studentPackagesProvider);
@@ -92,8 +118,43 @@ class _StudentPackagesScreenState extends ConsumerState<StudentPackagesScreen> {
         ),
       );
     } finally {
-      if (mounted) setState(() => _sending = false);
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _sending = null;
+        });
+      }
     }
+  }
+
+  /// Whether [package] was switched, or renewed, although its answer was lost:
+  /// the packages read again.
+  Future<bool> _switched(PackageEntry package) async {
+    try {
+      final now = await ref.refresh(studentPackagesProvider.future);
+      final same = now.coaches
+          .expand((coach) => coach.packages)
+          .any((p) => p.id == package.id && p.autoRenew == package.autoRenew);
+      if (same || !mounted) return false;
+      ref.invalidate(studentHomeProvider);
+      if (package.shownCents != null) _readOnceBought();
+      return true;
+    } on Object {
+      return false;
+    }
+  }
+
+  /// The next package is bought just after the answer, so its credit is read a
+  /// little later.
+  // shortcut: one read after 5 seconds; a slower purchase shows at the next
+  // visit or pull. Have the answer wait for the purchase if that is ever seen.
+  void _readOnceBought() {
+    _bought?.cancel();
+    _bought = Timer(const Duration(seconds: 5), () {
+      ref
+        ..invalidate(studentPackagesProvider)
+        ..invalidate(studentHomeProvider);
+    });
   }
 
   Widget _refusalBox(({String id, String message, String? webUrl}) refusal) =>
@@ -147,6 +208,7 @@ class _StudentPackagesScreenState extends ConsumerState<StudentPackagesScreen> {
               for (final coach in screen.coaches)
                 _CoachPackages(
                   coach: coach,
+                  busy: _busy,
                   sending: _sending,
                   refusalFor: (id) => refusal != null && refusal.id == id
                       ? _refusalBox(refusal)
@@ -163,6 +225,7 @@ class _StudentPackagesScreenState extends ConsumerState<StudentPackagesScreen> {
 class _CoachPackages extends StatelessWidget {
   const _CoachPackages({
     required this.coach,
+    required this.busy,
     required this.sending,
     required this.refusalFor,
     required this.onSwitch,
@@ -170,7 +233,10 @@ class _CoachPackages extends StatelessWidget {
   });
 
   final PackageCoach coach;
-  final bool sending;
+  final bool busy;
+
+  /// The package whose switch is on its way.
+  final String? sending;
   final Widget? Function(String id) refusalFor;
   final void Function(PackageEntry) onSwitch;
   final void Function(String url) onOpen;
@@ -244,11 +310,13 @@ class _CoachPackages extends StatelessWidget {
   /// (off while payments are off and it has none).
   Widget _button(PackageEntry package) {
     // Read with its package, as a coach can have several.
-    final label = Text(
-      package.button,
-      textAlign: TextAlign.center,
-      semanticsLabel: '${package.button}: ${package.line}',
-    );
+    final label = sending == package.id
+        ? StudentSending(label: package.button)
+        : Text(
+            package.button,
+            textAlign: TextAlign.center,
+            semanticsLabel: '${package.button}: ${package.line}',
+          );
     if (package.apiPath == null) {
       final url = package.webUrl;
       return OutlinedButton(
@@ -256,7 +324,7 @@ class _CoachPackages extends StatelessWidget {
         child: label,
       );
     }
-    final onPressed = sending ? null : () => onSwitch(package);
+    final onPressed = busy ? null : () => onSwitch(package);
     return package.autoRenew
         ? OutlinedButton(onPressed: onPressed, child: label)
         : FilledButton(onPressed: onPressed, child: label);

@@ -67,6 +67,22 @@ class GroupClassController extends AsyncNotifier<GroupClassDetails> {
     _show(json);
   }
 
+  /// Changes what the class is called and what it covers. [scope] is one of its
+  /// `editChoices`; an empty text clears it.
+  Future<void> editWords({
+    required String scope,
+    required String title,
+    required String description,
+  }) async {
+    final json = await ref
+        .read(apiClientProvider)
+        .patch(
+          '/api/v1/coach/group_classes/$id/words',
+          body: {'scope': scope, 'title': title, 'description': description},
+        );
+    _show(json);
+  }
+
   /// Hides the class from these students (learner ids) and nobody else.
   Future<void> hideFrom(List<String> learnerIds) async {
     final json = await ref

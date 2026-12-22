@@ -45,6 +45,7 @@ module Identity
       files = CoachProfile.where.not(photo_key: nil).or(CoachProfile.where.not(video_key: nil))
       closed.where(id: CalendarConnection.select(:user_id)).or(closed.where(id: PaymentCard.permitted.select(:user_id)))
             .or(closed.where(id: files.select(:user_id)))
+            .or(closed.where(id: AppleLinks.on? ? AppleLink.select(:user_id) : AppleLink.none.select(:user_id)))
     end
 
     # One part of what closing deletes outside the database, tried on its own: a failure is reported
@@ -100,14 +101,15 @@ module Identity
 
     # What closing deletes outside the database (docs/data-retention.md, "Closed accounts", point 1),
     # once the closing is saved and with no lock held: the account is closed whatever happens here,
-    # and sweep tries again what failed. HiCoach's access to the person's Google Calendar, then each
-    # side's own (a coach's photo and video, a student's saved card). The calendar's tokens are not
+    # and sweep tries again what failed. HiCoach's access to the person's Google Calendar, their Sign in
+    # with Apple (AppleLinks; nothing while it is off), then each side's own (a coach's photo and video, a student's saved card). The calendar's tokens are not
     # kept for another try: GoogleCalendar::Disconnect forgets them whatever Google answers, as the
     # policy's "at once" asks.
     def delete_outside
       self.class.attempt(@user, calendar: "Google") { GoogleCalendar::Disconnect.new(@user).call(now: @now) }
       # Whatever Google said, no calendar token is kept.
       self.class.attempt(@user, calendar: "tokens") { @user.calendar_connections.destroy_all }
+      self.class.attempt(@user, sign_in: "Apple") { AppleLinks.end_all(@user) }
       sides.each(&:delete_outside)
     end
 

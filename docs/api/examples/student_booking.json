@@ -13,7 +13,8 @@
     "favourite": false,
     "heart_label": "Add Daniel Reyes to your favourites",
     "heart": true,
-    "message_label": "Message Daniel"
+    "message_label": "Message Daniel",
+    "reply_line": "Usually replies within 1 hour"
   },
   "rating": { "line": "4.8 (12 reviews)", "spoken": "Rated 4.8 out of 5 from 12 reviews", "average": "4.8", "count": 12 },
   "reviews": [

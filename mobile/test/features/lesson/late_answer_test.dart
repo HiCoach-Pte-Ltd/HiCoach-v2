@@ -13,6 +13,7 @@ import 'cancel_sheet_test.dart' show openCancelSheet;
 import 'lesson_screen_test.dart' show waiting;
 import 'lesson_support.dart';
 import 'refund_test.dart' show taught;
+import 'weather_sheet_test.dart' show openWeatherSheet;
 
 const studentsPath = '/api/v1/coach/students/overview';
 
@@ -91,6 +92,40 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('It is skipped.'), findsOneWidget);
     expect(find.text('Skip a week'), findsOneWidget);
+  });
+
+  testPhone('weather: the lesson page stays and shows the report', (t) async {
+    final app = await openWeatherSheet(t);
+    await t.tap(find.text('9:20 am'));
+    await t.pumpAndSettle();
+    final answer = slow(app);
+    await t.tap(find.text('Weather stop at 9:20 am'));
+    await t.pump();
+    await closeSheet(t);
+    answer();
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull);
+    expect(find.text('Weather reported. Marcus is told.'), findsOneWidget);
+    expect(find.textContaining('Weather stopped play'), findsOneWidget);
+    expect(find.text('Morning, Daniel'), findsNothing);
+  });
+
+  testPhone('weather: a refusal is told on the lesson page', (t) async {
+    final app = await openWeatherSheet(
+      t,
+      reportReply: (_) => errorReply(409, 'not_reportable'),
+    );
+    await t.tap(find.text('9:20 am'));
+    await t.pumpAndSettle();
+    final answer = slow(app);
+    await t.tap(find.text('Weather stop at 9:20 am'));
+    await t.pump();
+    await closeSheet(t);
+    answer();
+    await t.pumpAndSettle();
+    expect(find.text('test message for not_reportable'), findsOneWidget);
+    expect(find.text('Marcus Tan'), findsOneWidget);
+    expect(find.text('Morning, Daniel'), findsNothing);
   });
 
   testPhone('giving credit back: the lesson page stays', (t) async {

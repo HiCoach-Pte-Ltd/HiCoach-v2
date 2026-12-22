@@ -33,6 +33,10 @@ module Lessons
       fee.charge_cents(card_lesson_cents + surcharge_cents)
     end
 
+    # The card pays more than its part of the lesson costs, because that part is under the lowest card
+    # payment: whoever pays is told why (Copy.least_payment).
+    def raised? = !lesson.for_class? && card_cents > card_lesson_cents + surcharge_cents
+
     # HiCoach's fee on the lesson's money: the one in force when the lesson was made (HasFee), whenever
     # the card is held or charged.
     def fee = lesson.fee

@@ -111,6 +111,7 @@ module Copy
     "class_hide_student" => "Pick from your own students.",
     "class_hide_place" => "Someone you picked has a place in this class, or their family does, so it can't be hidden from them.",
     "class_started" => "This class has started or been cancelled, so it can't be changed now.",
+    "class_over" => "This class is over or was cancelled, so it can't be changed now.",
     "class_no_place" => "You don't have a place in this class.",
     "class_scope" => "Choose just this class, or every week.",
     # invalid_reason, for a group class the coach cancels
@@ -494,11 +495,23 @@ module Copy
   def self.promo_price_of(payment)
     return unless payment.promo_off_cents.positive?
 
-    least = money(payment.fee.minimum_charge_cents)
-    raised = payment.card_cents > payment.card_lesson_cents + payment.surcharge_cents
-    promo_price(payment.card_lesson_cents, payment.promo_off_cents, payment.promo_code.code) +
-      (raised ? ". HiCoach doesn't allow a payment below #{least}, so your card pays #{least}" : "")
+    promo_price(payment.card_lesson_cents, payment.promo_off_cents, payment.promo_code.code) + raised_words(payment)
   end
+
+  # What the card pays for a lesson, for the one who pays: "S$40 (S$40 off with SUMMER10)", or "S$80"; and why,
+  # when it is raised to the lowest card payment.
+  def self.card_price_of(payment) = promo_price_of(payment) || money(payment.lesson_part_cents) + raised_words(payment)
+
+  def self.raised_words(payment)
+    return "" unless payment.raised?
+
+    ". #{least_payment(payment.fee)}, so your card pays #{money(payment.card_cents)}"
+  end
+  private_class_method :raised_words
+
+  # Why a card pays more than a lesson's price: the lowest card payment (spec, "Telling people about the
+  # minimum charge"). fee: the lesson's own, or Fees.now for one still to be made.
+  def self.least_payment(fee) = "HiCoach doesn't allow a payment below #{money(fee.minimum_charge_cents)}"
 
   # What a code would do to the lesson it comes off, on the booking page before asking.
   def self.promo_lesson(payment, first_of_several:)

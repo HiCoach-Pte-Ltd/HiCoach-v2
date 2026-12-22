@@ -24,6 +24,10 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
     at_sample_time { post "/api/v1/coach/group_classes", params: class_body(**overrides), headers: auth(:daniel), as: :json }
   end
 
+  def edit_words(id, at: t("2026-12-12 08:45"), as: :daniel, **words)
+    travel_to(at) { patch "/api/v1/coach/group_classes/#{id}/words", params: words, headers: auth(as), as: :json }
+  end
+
   test "creating a class answers 201 with its details, each size's price and what to share" do
     create_class
     assert_response :created
@@ -71,6 +75,65 @@ class CoachGroupClassesApiTest < ActionDispatch::IntegrationTest
     assert_response :not_found
     travel_to(later.starts_at + 1.minute) { patch "/api/v1/coach/group_classes/#{later.id}", params: { listed: false }, headers: auth(:daniel), as: :json }
     assert_equal "class_started", error_code
+  end
+
+  test "the coach changes a class's title and description until it is over, and nobody is told" do
+    create_class
+    id = response.parsed_body.dig("group_class", "id")
+    before = GroupClass.find(id)
+    before.places.create!(learner: learners(:chloe), payer: users(:lisa), status: "confirmed")
+
+    assert_no_difference -> { Notification.count } do
+      edit_words(id, title: " Serve clinic ", description: "")
+    end
+    assert_response :ok
+    body = response.parsed_body["group_class"]
+    assert_equal [ "Serve clinic", nil, "Bring a racket." ], body.values_at("title", "description", "prerequisite")
+    assert_equal [ { "scope" => "this_class", "label" => "This class" } ], body["edit_choices"]
+    assert_equal before.attributes.except("title", "description", "updated_at"), before.reload.attributes.except("title", "description", "updated_at")
+
+    edit_words(id, title: nil)
+    assert_equal "Tennis group class", response.parsed_body.dig("group_class", "title")
+    edit_words(id, title: "a" * 61)
+    assert_equal [ 422, "class_text" ], [ response.status, error_code ]
+    edit_words(id, description: "a" * 601)
+    assert_equal "class_text", error_code
+    edit_words(id, scope: "all_later", title: "Every week")
+    assert_equal [ 422, "class_scope" ], [ response.status, error_code ]
+    edit_words(id, as: :other_coach, title: "Mine")
+    assert_response :not_found
+
+    edit_words(id, at: before.ends_at - 1.minute, title: "Still on")
+    assert_response :ok
+    edit_words(id, at: before.ends_at, title: "Over")
+    assert_equal [ 409, "class_over" ], [ response.status, error_code ]
+    travel_to(before.ends_at) { get "/api/v1/coach/group_classes/#{id}", headers: auth(:daniel) }
+    assert_equal [ "Still on", [] ], response.parsed_body["group_class"].values_at("title", "edit_choices")
+  end
+
+  test "a weekly class's new title is for that week, or for it and every later week, those not made yet included" do
+    create_class(repeats: true, starts_at: "2026-12-17T08:00:00+08:00")
+    series = GroupClass.find(response.parsed_body.dig("group_class", "id")).group_class_series
+    titles = -> { series.group_classes.order(:starts_at).pluck(:title) }
+    _, second, third = series.group_classes.order(:starts_at).to_a
+    old = "Beginners' clinic"
+    assert_equal [ old ] * 3, titles.call
+
+    edit_words(third.id, title: "Christmas special")
+    assert_equal [ "Just this class (Thu 7 Jan)", "This and all future classes" ],
+                 response.parsed_body.dig("group_class", "edit_choices").pluck("label")
+    assert_equal [ [ old, old, "Christmas special" ], old ], [ titles.call, series.reload.title ]
+
+    edit_words(second.id, scope: "all_later", title: "Serve clinic")
+    assert_response :ok
+    assert_equal [ old, "Serve clinic", "Serve clinic" ], titles.call
+    GroupClasses::ExtendWeekly.new(series.reload, now: t("2026-12-20 09:00")).call
+    made = series.group_classes.order(:starts_at).last
+    assert_equal [ "2027-01-14", "Serve clinic", "Grips, rallying and serving." ], [ made.starts_at.in_time_zone.to_date.iso8601, made.title, made.description ]
+
+    series.reload.update!(status: "cancelled")
+    edit_words(second.id, scope: "all_later", title: "Late")
+    assert_equal "class_scope", error_code
   end
 
   test "the coach hides a class from their own students" do

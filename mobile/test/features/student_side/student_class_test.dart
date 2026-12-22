@@ -296,6 +296,40 @@ void main() {
     expect(app.requestsTo('GET', _path), hasLength(1));
   });
 
+  testPhone('the class stays when its sheet was closed before a slow answer', (
+    t,
+  ) async {
+    final gate = Completer<void>();
+    final app = await _open(
+      t,
+      _app(
+        reply: (o) => o.method == 'POST' && o.path == '$_path/leave'
+            ? jsonReply(200, {
+                'notice': _cancelled,
+                'group_class': _class({
+                  'title': 'Chloe cancelled her place',
+                  'learners': <Object>[],
+                }),
+              })
+            : null,
+      ),
+    );
+    await _askToCancel(t);
+    app.adapter.hold = gate.future;
+    await t.tap(_yes);
+    await t.pump();
+    // The sheet closed by hand while the answer is on its way.
+    await t.tapAt(const Offset(195, 20));
+    await t.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    app.adapter.hold = null;
+    gate.complete();
+    await t.pumpAndSettle();
+    expect(_at(app), Routes.studentClass(_id));
+    expect(find.text(_cancelled), findsOneWidget);
+    expect(find.text('Chloe cancelled her place'), findsOneWidget);
+  });
+
   testPhone('a weekly class asks which, and sends the one picked', (t) async {
     final app = await _open(
       t,

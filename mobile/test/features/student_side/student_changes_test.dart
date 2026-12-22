@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/features/student_side/student_page.dart'
+    show StudentSending;
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
@@ -114,6 +116,11 @@ Iterable<RequestOptions> _posts(TestApp app, String path) =>
     app.requestsTo('POST', '$_lessonPath/$path');
 
 Finder _button<T extends Widget>(String label) => find.widgetWithText(T, label);
+
+/// The spinner beside the words of the button that was pressed.
+Finder _sending([String? label]) => find.byWidgetPredicate(
+  (w) => w is StudentSending && (label == null || w.label == label),
+);
 
 void main() {
   group("A lesson's page offers", () {
@@ -282,6 +289,9 @@ void main() {
         t.widget<OutlinedButton>(_button<OutlinedButton>('Decline')).onPressed,
         isNull,
       );
+      // The wait shows on the button that was pressed, and only there.
+      expect(_sending(), findsOneWidget);
+      expect(_sending('Accept Sun 13 Dec, 9:00 am'), findsOneWidget);
       app.adapter.hold = null;
       gate.complete();
       await t.pumpAndSettle();
@@ -290,6 +300,30 @@ void main() {
   });
 
   group('Taking a request back', () {
+    testPhone('one whose answer was lost is gone once it is read again', (
+      t,
+    ) async {
+      final own = _example('lesson_change')['lesson']['own_request'];
+      var taken = false;
+      await _openLesson(
+        t,
+        _app(
+          reply: (o) {
+            if (o.method == 'POST') {
+              taken = true;
+              return offline(o);
+            }
+            return !taken && o.path == _lessonPath
+                ? jsonReply(200, _lesson({'own_request': own}))
+                : null;
+          },
+        ),
+      );
+      await _tap(t, find.text('Take back request'));
+      expect(find.text('You asked to move this lesson'), findsNothing);
+      expect(find.textContaining('Could not reach HiCoach'), findsNothing);
+    });
+
     testPhone('takes back the request to move it', (t) async {
       final own = _example('lesson_change')['lesson']['own_request'];
       final app = await _openLesson(
@@ -540,6 +574,102 @@ void main() {
       expect(find.textContaining('3 lessons are cancelled'), findsOneWidget);
     });
 
+    testPhone('a cancel whose answer was lost, and the second tap, show the '
+        'lesson as it stands', (t) async {
+      // 0: up; 1: cancelled, no signal; 2: signal again.
+      var step = 0;
+      final app = await _openLesson(
+        t,
+        _app(
+          reply: (o) {
+            if (step == 1) return offline(o);
+            if (o.method == 'POST' && o.path == '$_lessonPath/cancel') {
+              if (step == 2) return errorReply(409, 'not_cancellable');
+              step = 1;
+              return offline(o);
+            }
+            return step == 2 && o.path == _lessonPath
+                ? jsonReply(
+                    200,
+                    _lesson({
+                      'status': 'Cancelled',
+                      'booked': false,
+                      'buttons': _noButtons,
+                    }),
+                  )
+                : null;
+          },
+        ),
+      );
+      await _tap(t, find.text('Cancel lesson'));
+      final send = _button<OutlinedButton>('Cancel lesson');
+      await _tap(t, send);
+      expect(find.textContaining('Could not reach HiCoach'), findsOneWidget);
+      step = 2;
+      final lists = app.requestsTo('GET', _homePath).length;
+      await _tap(t, send);
+      expect(find.text('Cancel Sat 19 Dec, 11:00 am?'), findsNothing);
+      expect(find.text('Cancelled'), findsOneWidget);
+      expect(find.text('test message for not_cancellable'), findsNothing);
+      await _tap(t, find.byTooltip('Back'));
+      expect(app.requestsTo('GET', _homePath).length, greaterThan(lists));
+    });
+
+    testPhone('kept after a lost answer, the lesson is read again', (t) async {
+      var step = 0;
+      await _openLesson(
+        t,
+        _app(
+          reply: (o) {
+            if (step == 1) return offline(o);
+            if (o.method == 'POST') {
+              step = 1;
+              return offline(o);
+            }
+            return step == 2 && o.path == _lessonPath
+                ? jsonReply(
+                    200,
+                    _lesson({
+                      'status': 'Cancelled',
+                      'booked': false,
+                      'buttons': _noButtons,
+                    }),
+                  )
+                : null;
+          },
+        ),
+      );
+      await _tap(t, find.text('Cancel lesson'));
+      await _tap(t, _button<OutlinedButton>('Cancel lesson'));
+      step = 2;
+      await _tap(t, find.text('Keep the lesson'));
+      expect(find.text('Cancelled'), findsOneWidget);
+    });
+
+    testPhone('a lesson that has started meanwhile says so over its page', (
+      t,
+    ) async {
+      var late = false;
+      await _openLesson(
+        t,
+        _app(
+          reply: (o) {
+            if (o.method == 'POST' && o.path == '$_lessonPath/cancel') {
+              late = true;
+              return errorReply(409, 'not_cancellable');
+            }
+            return late && o.path == _lessonPath
+                ? jsonReply(200, _lesson({'buttons': _noButtons}))
+                : null;
+          },
+        ),
+      );
+      await _tap(t, find.text('Cancel lesson'));
+      await _tap(t, _button<OutlinedButton>('Cancel lesson'));
+      expect(find.text('Cancel Sat 19 Dec, 11:00 am?'), findsNothing);
+      expect(find.text('test message for not_cancellable'), findsOneWidget);
+    });
+
     testPhone('says a refusal in the sheet, which stays usable', (t) async {
       final app = await _openLesson(
         t,
@@ -578,6 +708,7 @@ void main() {
       await t.tap(send, warnIfMissed: false);
       await t.pump();
       expect(t.widget<OutlinedButton>(send).onPressed, isNull);
+      expect(_sending('Cancel lesson'), findsOneWidget);
       app.adapter.hold = null;
       gate.complete();
       await t.pumpAndSettle();
@@ -737,7 +868,17 @@ void main() {
       await _tap(t, find.text('Until a date'));
       expect(find.text('Until when?'), findsOneWidget);
       expect(find.text('Last lesson to move'), findsOneWidget);
+      // Back, on the screen or the phone's own, goes one step at a time.
       await _tap(t, find.text('Sat 2 Jan'));
+      await _tap(t, find.text('9:00 am'));
+      await _tap(t, find.byTooltip('Back'));
+      expect(find.text('Until when?'), findsOneWidget);
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(find.text('What do you want to move?'), findsOneWidget);
+      await _tap(t, find.text('Until a date'));
+      await _tap(t, find.text('Sat 2 Jan'));
+      expect(find.text('Chosen'), findsNothing);
       expect(app.requestsTo('GET', '$_lessonPath/move').last.queryParameters, {
         'scope': 'until',
         'until_on': '2027-01-02',
@@ -757,7 +898,7 @@ void main() {
     });
 
     testPhone('says when the coach has no free time', (t) async {
-      await _openLesson(
+      final app = await _openLesson(
         t,
         _app(
           reply: (o) => o.path == '$_lessonPath/move'
@@ -778,9 +919,91 @@ void main() {
       );
       await _tap(t, find.text('Move lesson'));
       expect(find.textContaining('Daniel has no free times'), findsOneWidget);
-      expect(find.byType(FilledButton), findsNothing);
+      // The words tell her to message him: the button opens the chat.
+      await _tap(t, _button<FilledButton>('Message Daniel'));
+      final router = app.container.read(routerProvider);
+      expect(router.state.uri.path, Routes.studentChat('daniel-reyes'));
+      router.pop();
+      await t.pumpAndSettle();
       await _tap(t, find.text('Keep the lesson as it is'));
       expect(find.text('Move lesson'), findsOneWidget);
+    });
+
+    testPhone('a long list of days opens from its first 3, and the times '
+        'picked are said by the button', (t) async {
+      await _openLesson(
+        t,
+        _app(
+          reply: (o) => o.path == '$_lessonPath/move'
+              ? jsonReply(200, {
+                  ..._example('move'),
+                  'days': [
+                    for (var d = 13; d < 18; d++)
+                      {
+                        'label': 'Day $d',
+                        'slots': [
+                          {
+                            'label': '$d:00',
+                            'value': '2026-12-${d}T09:00:00+08:00',
+                            'note': null,
+                          },
+                        ],
+                      },
+                  ],
+                  'fold': {
+                    'first_days': 3,
+                    'more_label': 'Show 2 more days',
+                    'fewer_label': 'Show fewer days',
+                  },
+                })
+              : null,
+        ),
+      );
+      await _tap(t, find.text('Move lesson'));
+      expect(find.text('Day 15'), findsOneWidget);
+      expect(find.text('Day 16'), findsNothing);
+      // A screen reader hears on the button itself that it opens something.
+      final heard = t.ensureSemantics();
+      expect(
+        t.getSemantics(find.text('Show 2 more days')),
+        isSemantics(isButton: true, hasExpandedState: true, isExpanded: false),
+      );
+      await _tap(t, find.text('Show 2 more days'));
+      expect(
+        t.getSemantics(find.text('Show fewer days')),
+        isSemantics(isButton: true, isExpanded: true),
+      );
+      heard.dispose();
+      expect(find.text('Day 17'), findsOneWidget);
+      await _tap(t, find.text('17:00'));
+      await _tap(t, find.text('13:00'));
+      await _tap(t, find.text('Show fewer days'));
+      expect(find.text('Day 17'), findsNothing);
+      expect(find.text('Day 13, 13:00; Day 17, 17:00'), findsOneWidget);
+    });
+
+    testPhone('a request whose answer was lost shows on the lesson, not as '
+        'one more refusal', (t) async {
+      var asked = false;
+      await _openLesson(
+        t,
+        _app(
+          reply: (o) {
+            if (o.method == 'POST' && o.path == '$_lessonPath/move') {
+              asked = true;
+              return offline(o);
+            }
+            return asked && o.path == _lessonPath
+                ? jsonReply(200, _example('lesson_change')['lesson'])
+                : null;
+          },
+        ),
+      );
+      await _tap(t, find.text('Move lesson'));
+      await _tap(t, find.text('9:00 am'));
+      await _tap(t, find.text('Ask Daniel'));
+      expect(find.text('You asked to move this lesson'), findsOneWidget);
+      expect(find.textContaining('Could not reach HiCoach'), findsNothing);
     });
 
     testPhone('the suggested times come first, and are picked once', (t) async {

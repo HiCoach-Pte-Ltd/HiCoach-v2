@@ -370,7 +370,7 @@ module Student
 
       payment = Lessons::Payment.new(@lesson, now: @now, confirming: @user)
       credit = payment.credit_minutes
-      card = Copy.promo_price_of(payment) || Copy.money(payment.lesson_part_cents)
+      card = Copy.card_price_of(payment)
       return card if credit.zero?
 
       [ Copy.credits(credit), (card if payment.lesson_part_cents.positive?) ].compact.join(", ")
@@ -459,12 +459,21 @@ module Student
     end
 
     # "It was a late cancellation, so the lesson is charged." and, when the coach gave credit back
-    # afterwards (Waivers::Set), "Daniel gave back 1 h 30 min of credit."; or "Nothing is charged."
+    # afterwards (Waivers::Set), "Daniel gave back 1 h 30 min of credit."; or "Nothing is charged." and, for a
+    # lesson paid with credit, "1 h of credit went back to your credits."
     def late_charge(cancellation)
-      return "Nothing is charged." unless cancellation.charged?
+      return [ "Nothing is charged.", credit_back(cancellation) ].compact.join(" ") unless cancellation.charged?
 
       gave = " #{coach_first_name} gave back #{Copy.credits(cancellation.waived_minutes)}." if cancellation.waived_minutes.to_i.positive?
       "It was a late cancellation, so the lesson is charged.#{gave}"
+    end
+
+    def credit_back(cancellation)
+      minutes = Credits.back_minutes(@lesson, on: Credits.today(cancellation.cancelled_at))
+      return unless minutes.positive?
+
+      payer = Family.payer_for(@user, @lesson)
+      "#{Copy.credits(minutes)} went back to #{payer ? "#{Copy.first_name(payer.name)}'s" : 'your'} credits."
     end
 
     def this_lesson(on) = @named || "this lesson on #{on}"
