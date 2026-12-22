@@ -9,6 +9,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/radio_row.dart';
+import '../../core/widgets/refusal.dart';
 import '../../core/widgets/segmented_control.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import '../places/place_field.dart';
@@ -166,8 +167,7 @@ class _RuleSheetState extends ConsumerState<_RuleSheet> {
               key: const ValueKey('rule-line'),
               style: HiCoachText.label.copyWith(color: c.grey),
             ),
-            if (_error != null)
-              Text(_error!, style: HiCoachText.label.copyWith(color: c.danger)),
+            if (_error != null) HcRefusal(_error!),
             FilledButton(
               onPressed: () => Navigator.of(context).pop(),
               child: const Text('Done'),
@@ -427,8 +427,7 @@ class _SurchargeSheetState extends ConsumerState<_SurchargeSheet> {
                 style: HiCoachText.caption.copyWith(color: c.grey),
               ),
             ),
-            if (_error != null)
-              Text(_error!, style: HiCoachText.label.copyWith(color: c.danger)),
+            if (_error != null) HcRefusal(_error!),
             FilledButton(
               onPressed: _sending ? null : _save,
               child: const Text('Save'),

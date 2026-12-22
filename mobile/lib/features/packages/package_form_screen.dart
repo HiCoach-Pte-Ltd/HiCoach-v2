@@ -14,6 +14,7 @@ import '../../core/widgets/section_label.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/price_advice.dart';
 import '../../core/widgets/radio_row.dart';
+import '../../core/widgets/refusal.dart';
 import '../settings/rates_screen.dart' show SettingsPage;
 import '../setup/setup_scaffold.dart' show SetupLoading;
 import 'package_controller.dart';
@@ -463,7 +464,7 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
         ],
         if (_error != null) ...[
           const SizedBox(height: HiCoachShape.space12),
-          Text(_error!, style: HiCoachText.label.copyWith(color: c.danger)),
+          HcRefusal(_error!),
         ],
         if (package != null) ...[
           const SizedBox(height: HiCoachShape.space32),

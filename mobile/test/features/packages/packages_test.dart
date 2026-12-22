@@ -7,7 +7,8 @@ import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/features/packages/package_form_screen.dart'
     show packageLiveDelay, packageWorkingOut;
 import 'package:hi_coach/features/packages/package_models.dart';
-import 'package:material_ui/material_ui.dart' show Size, TextField, ValueKey;
+import 'package:material_ui/material_ui.dart'
+    show Scrollable, Size, TextField, ValueKey;
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
@@ -615,6 +616,26 @@ void main() {
     await tapText(t, 'Continue');
     expect(find.text('test message for package_price'), findsOneWidget);
     expect(find.text('Add package'), findsNothing);
+  });
+
+  testPhone('a refusal far down the form comes into view', (t) async {
+    final app = packagesApp(
+      replies: {
+        ('GET', '/api/v1/coach/packages/preview'): (_) =>
+            errorReply(422, 'package_price'),
+      },
+    );
+    t.view.physicalSize = const Size(390, 600);
+    await openNew(t, app);
+    await tapKey(t, 'package-hours-10');
+    await t.enterText(box('package-price'), '750');
+    // Back at the top of the form, with Continue under it.
+    await t.drag(find.byType(Scrollable).first, const Offset(0, 2000));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Continue'));
+    await t.pumpAndSettle();
+    final said = find.text('test message for package_price');
+    expect(said.hitTestable(), findsOneWidget);
   });
 
   testPhone('changing a package sends its price, weeks and payout', (t) async {

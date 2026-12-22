@@ -1,4 +1,3 @@
-import 'package:flutter/rendering.dart' show RenderAbstractViewport;
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -13,6 +12,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/ink_band.dart';
+import '../../core/widgets/refusal.dart';
 import '../../core/widgets/tab_bar.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber;
 
@@ -93,61 +93,8 @@ ButtonStyle dangerButtonStyle(HiCoachColors c, {required bool ready}) =>
       ),
     );
 
-/// A refusal, said where the person acted; read out as it appears, and
-/// scrolled to when it is off the screen: a page says it at the top when the
-/// button pressed was at the bottom.
-class StudentRefusal extends StatefulWidget {
-  const StudentRefusal(this.message, {super.key});
-
-  final String message;
-
-  @override
-  State<StudentRefusal> createState() => _StudentRefusalState();
-}
-
-class _StudentRefusalState extends State<StudentRefusal> {
-  @override
-  void initState() {
-    super.initState();
-    _show();
-  }
-
-  @override
-  void didUpdateWidget(StudentRefusal old) {
-    super.didUpdateWidget(old);
-    if (old.message != widget.message) _show();
-  }
-
-  /// At once with reduced motion.
-  void _show() => WidgetsBinding.instance.addPostFrameCallback((_) {
-    if (!mounted) return;
-    final position = Scrollable.maybeOf(context)?.position;
-    final box = context.findRenderObject();
-    final view = RenderAbstractViewport.maybeOf(box);
-    if (position == null || box == null || view == null) return;
-    final at = position.pixels;
-    final inView =
-        view.getOffsetToReveal(box, 0).offset >= at &&
-        view.getOffsetToReveal(box, 1).offset <= at;
-    if (inView) return;
-    Scrollable.ensureVisible(
-      context,
-      alignment: 0.3,
-      duration: MediaQuery.disableAnimationsOf(context)
-          ? Duration.zero
-          : const Duration(milliseconds: 250),
-    );
-  });
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    liveRegion: true,
-    child: Text(
-      widget.message,
-      style: HiCoachText.labelStrong.copyWith(color: context.colors.danger),
-    ),
-  );
-}
+/// A refusal on the student side, the same as the coach's.
+typedef StudentRefusal = HcRefusal;
 
 /// Asked once before a change that can't be undone: "[label]?" (or [title]),
 /// [line] under it when there is one, [label] as the Danger button, and

@@ -11,6 +11,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/refusal.dart';
 import '../home/home_controller.dart';
 import '../places/place_field.dart';
 import '../schedule/schedule_controller.dart';
@@ -343,8 +344,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
         LinkSection(title: 'Class size', children: _size(context)),
         LinkSection(title: 'Rates', children: _rateBoxes(context)),
         LinkSection(title: 'About the class', children: _about(context)),
-        if (_error != null)
-          Text(_error!, style: HiCoachText.label.copyWith(color: c.danger)),
+        if (_error != null) HcRefusal(_error!),
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: HiCoachShape.space8,

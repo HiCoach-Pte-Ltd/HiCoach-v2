@@ -13,6 +13,7 @@ import '../../core/calendar/phone_calendar.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
+import '../../core/widgets/refusal.dart';
 import '../auth/whatsapp_number_screen.dart' show whatsappNumberLabel;
 import '../calendar/calendar_controller.dart';
 import '../payments/bank_account_controller.dart';
@@ -614,7 +615,7 @@ class _TagsState extends ConsumerState<_Tags> {
         ),
         if (_error != null) ...[
           const SizedBox(height: HiCoachShape.space8),
-          Text(_error!, style: HiCoachText.label.copyWith(color: c.danger)),
+          HcRefusal(_error!),
         ],
       ],
     );

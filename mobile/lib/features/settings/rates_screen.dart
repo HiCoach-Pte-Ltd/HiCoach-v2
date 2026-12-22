@@ -12,6 +12,7 @@ import '../../core/format/sg_format.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
+import '../../core/widgets/refusal.dart';
 import '../links/group_class_models.dart' show studentsLabel;
 import '../setup/setup_controller.dart';
 import '../setup/setup_models.dart';
@@ -189,7 +190,7 @@ class _SportRates extends StatelessWidget {
         ),
         if (refusal != null) ...[
           const SizedBox(height: HiCoachShape.space8),
-          Text(refusal, style: HiCoachText.label.copyWith(color: c.danger)),
+          HcRefusal(refusal),
         ],
       ],
     );
@@ -431,31 +432,34 @@ class SettingsPage extends StatelessWidget {
               ),
             ),
             Expanded(
-              child: ListView(
+              child: SingleChildScrollView(
                 padding: const EdgeInsets.fromLTRB(
                   HiCoachShape.space20,
                   HiCoachShape.space8,
                   HiCoachShape.space20,
                   HiCoachShape.space32,
                 ),
-                children: [
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      title,
-                      style: HiCoachText.title1.copyWith(color: c.ink),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: Text(
+                        title,
+                        style: HiCoachText.title1.copyWith(color: c.ink),
+                      ),
                     ),
-                  ),
-                  if (line != null) ...[
-                    const SizedBox(height: HiCoachShape.space8),
-                    Text(
-                      line!,
-                      style: HiCoachText.bodyText.copyWith(color: c.grey),
-                    ),
+                    if (line != null) ...[
+                      const SizedBox(height: HiCoachShape.space8),
+                      Text(
+                        line!,
+                        style: HiCoachText.bodyText.copyWith(color: c.grey),
+                      ),
+                    ],
+                    const SizedBox(height: HiCoachShape.space20),
+                    ...children,
                   ],
-                  const SizedBox(height: HiCoachShape.space20),
-                  ...children,
-                ],
+                ),
               ),
             ),
             if (action != null)
