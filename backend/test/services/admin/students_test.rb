@@ -75,7 +75,7 @@ class AdminStudentsTest < ActiveSupport::TestCase
     CreditUse.create!(credit_batch: first, lesson: lesson("2026-12-05"), minutes: 30, status: "used")
 
     rows = Admin::Students.rows([ @hana ], today: Date.new(2026, 12, 12))
-    assert_equal [ "3 h of tennis with Daniel Reyes, expires Sun 31 Jan" ], rows.sole.credit
+    assert_equal [ "3 h of tennis with Daniel Reyes, expires 31 Jan 2027" ], rows.sole.credit
     assert_equal [ @hana.id ], Admin::Students.with_credit(Date.new(2026, 12, 12)).pluck(:payer_id).uniq
   end
 

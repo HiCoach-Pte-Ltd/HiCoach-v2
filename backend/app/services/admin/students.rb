@@ -61,12 +61,12 @@ module Admin
       end
     end
 
-    # "3 h of tennis with Daniel Reyes, expires Thu 1 Oct": the minutes left with one coach for one
+    # "3 h of tennis with Daniel Reyes, expires 1 Oct 2027": the minutes left with one coach for one
     # sport, and the soonest expiry among them.
     def self.credit_lines(batches)
       batches.group_by { [ _1.coach_profile, _1.sport ] }.map do |(coach, sport), group|
         "#{Copy.duration(group.sum(&:left_minutes))} of #{sport.name.downcase} with #{coach.user.name}, " \
-          "expires #{Copy.day(group.map(&:expires_on).min)}"
+          "expires #{Copy.day_year(group.map(&:expires_on).min)}"
       end
     end
 
