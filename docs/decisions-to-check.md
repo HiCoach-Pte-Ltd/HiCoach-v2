@@ -420,6 +420,11 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   link. A closed student's review reads "A former student". The admin panel's student page shows "Closed",
   and the Payouts page's "Closed accounts that need you" also lists closed students who hold credit or whose
   card isn't removed yet.
+- **S10. Accounts nobody has signed in to for 3 years** (5 choices; "Accounts nobody signs in to"). The rule is
+  your retention policy's: an email, then closed 30 days later. Chosen: anything outstanding leaves the account
+  alone, not only money and credit; an account moved from the old app counts from the day it was moved; accounts
+  that are switched off or on the staff list are left alone; the email's words. The first
+  can't go out until 3 years after launch.
 
 ## Design findings waiting for your pick
 

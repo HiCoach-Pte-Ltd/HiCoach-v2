@@ -44,7 +44,7 @@ class AdminClosedAccountsTest < ActionDispatch::IntegrationTest
     assert_select "section#account form", count: 0
 
     post admin_account_switch_path(sarah), params: { reason: "By mistake" }
-    assert_equal "Sarah Koh closed this account, so it can't be switched off or on.", flash[:alert]
+    assert_equal "Sarah Koh's account is closed, so it can't be switched off or on.", flash[:alert]
     assert_nil sarah.reload.switched_off_at
   end
 
@@ -83,6 +83,15 @@ class AdminClosedAccountsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "an account HiCoach closed because nobody signed in for 3 years says so" do
+    sarah = users(:sarah_koh)
+    sarah.update_columns(last_seen_at: t("2023-11-01 09:00"), inactive_told_at: t("2026-11-10 09:00"))
+    travel_to(t("2026-12-12 08:45")) { assert Identity::CloseAccount.new(sarah).close_inactive! }
+    sign_in_staff
+    get admin_student_path(sarah)
+    assert_select "p#account-closed", /\AClosed by HiCoach on 12 Dec 2026, because nobody had signed in for 3 years\./
+  end
+
   test "a login that was a coach and a student reads what closing did to both sides, on the coach's page" do
     sign_in_staff
     get admin_coach_path(coach)
@@ -96,7 +105,7 @@ class AdminClosedAccountsTest < ActionDispatch::IntegrationTest
 
   test "switching a closed account on or off is refused and changes nothing" do
     sign_in_staff
-    refusal = "Ben Ong closed this account, so it can't be switched off or on."
+    refusal = "Ben Ong's account is closed, so it can't be switched off or on."
 
     delete admin_account_switch_path(ben)
     assert_equal refusal, flash[:alert]
@@ -111,7 +120,7 @@ class AdminClosedAccountsTest < ActionDispatch::IntegrationTest
   test "removing a closed coach is refused: there is no credit to pay back and nobody to remove" do
     sign_in_approver
     post admin_coach_removal_path(coach), params: { reason: "Asked to leave", confirm: "Ben Ong" }
-    assert_equal "Ben Ong closed this account and no student has unused credit, so there is nobody to remove.", flash[:alert]
+    assert_equal "Ben Ong's account is closed and no student has unused credit, so there is nobody to remove.", flash[:alert]
     assert_nil coach.reload.removed_at
     assert_empty AccountSwitch.where(user: ben)
   end
@@ -124,7 +133,7 @@ class AdminClosedAccountsTest < ActionDispatch::IntegrationTest
 
     get admin_coach_path(coach)
     assert_select "section#removal h2", "Remove this coach"
-    assert_select "p#closed-with-credit", /\ABen Ong closed this account, and a student has had credit with them since/
+    assert_select "p#closed-with-credit", /\ABen Ong's account is closed, and a student has had credit with them since/
     assert_includes page, "Removing Ben Ong\n      leaves the account closed"
     assert_select "ul#not-paid-back li", "Sarah Koh: 2 h of tennis credit, weather credit."
     assert_select "section#removal form button", "Remove coach and pay students back"
@@ -137,7 +146,7 @@ class AdminClosedAccountsTest < ActionDispatch::IntegrationTest
 
     get admin_coach_path(coach)
     assert_select "section#removal h2", "Removed"
-    assert_includes page, "Ben Ong closed this account, so it can't be switched on again."
+    assert_includes page, "Ben Ong's account is closed, so it can't be switched on again."
     assert_not_includes page, "brings Ben Ong back as a coach"
   end
 end
