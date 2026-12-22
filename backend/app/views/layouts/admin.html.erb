@@ -61,5 +61,20 @@
       <% if alert %><p class="admin-flash admin-flash-error" role="alert" data-refused><%= alert %></p><% end %>
       <%= yield %>
     </main>
+
+    <% if current_staff %>
+      <script>
+        // A form is sent once: a second press on its way would add a second point or send a message twice.
+        // It runs after a form's own question (onsubmit), so "Cancel" leaves the button as it was.
+        document.addEventListener("submit", function (event) {
+          if (event.defaultPrevented) return;
+          event.target.querySelectorAll("button[type=submit]").forEach(function (button) { button.disabled = true; });
+        });
+        // Coming back to the page with the browser's Back button undoes it.
+        window.addEventListener("pageshow", function () {
+          document.querySelectorAll("button[type=submit]").forEach(function (button) { button.disabled = false; });
+        });
+      </script>
+    <% end %>
   </body>
 </html>
