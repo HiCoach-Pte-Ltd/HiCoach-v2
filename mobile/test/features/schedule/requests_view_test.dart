@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/app/providers.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:hi_coach/features/schedule/requests_view.dart';
@@ -522,6 +523,38 @@ void main() {
     for (final b in t.widgetList<OutlinedButton>(find.byType(OutlinedButton))) {
       expect(b.onPressed, isNotNull);
     }
+  });
+
+  testPhone('a request the student took back leaves the list, both counts and '
+      'the schedule', (t) async {
+    final body = example('coach_requests');
+    final schedule = example('coach_schedule');
+    final app = scheduleApp(
+      requests: body,
+      schedule: schedule,
+      answerReply: (_) {
+        // James took it back before the coach answered.
+        (body['requests'] as List).removeAt(0);
+        schedule['requests_waiting'] = 3;
+        return errorReply(409, 'not_waiting');
+      },
+    );
+    await openRequests(t, app);
+    expect(app.container.read(requestsWaitingProvider), 4);
+    final schedules = app.requestsTo('GET', '/api/v1/coach/schedule').length;
+    await t.tap(find.widgetWithText(OutlinedButton, 'Accept').first);
+    await confirmAccept(t);
+    expect(find.text('test message for not_waiting'), findsOneWidget);
+    expect(find.text('James Wu'), findsNothing);
+    expect(app.container.read(requestsWaitingProvider), 3);
+    expect(
+      find.bySemanticsLabel(RegExp('Schedule, 3 requests waiting')),
+      findsOneWidget,
+    );
+    expect(
+      app.requestsTo('GET', '/api/v1/coach/schedule').length,
+      greaterThan(schedules),
+    );
   });
 
   testPhone('no connection shows the message and the buttons come back', (

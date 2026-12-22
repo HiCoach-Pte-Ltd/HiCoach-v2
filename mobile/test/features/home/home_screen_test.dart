@@ -53,6 +53,10 @@ Object? deepCopy(Object? v) => switch (v) {
   _ => v,
 };
 
+/// The 4 requests [home] counts.
+Map<String, dynamic> requestsExample() =>
+    deepCopy(readExample('coach_requests')) as Map<String, dynamic>;
+
 /// Home with rain on Marcus's card: what the API sends after rain, or [dry].
 Map<String, dynamic> homeWithRain({bool dry = false}) {
   final body = home();
@@ -201,6 +205,7 @@ void main() {
         loads++;
         return jsonReply(200, homeWithRain());
       },
+      requests: requestsExample(),
     );
     await app.pump(t);
     await t.pump(const Duration(minutes: 29));
@@ -315,13 +320,17 @@ void main() {
     t,
   ) async {
     final handle = t.ensureSemantics();
-    await appWith(home()).pump(t);
+    await appWith(home(), requests: requestsExample()).pump(t);
     expect(
       find.bySemanticsLabel('Schedule, 4 requests waiting'),
       findsOneWidget,
     );
-    expect(find.text('4'), findsOneWidget);
-    expect(find.byKey(const ValueKey('hc-tab-badge')), findsOneWidget);
+    final badge = find.byKey(const ValueKey('hc-tab-badge'));
+    expect(badge, findsOneWidget);
+    expect(
+      find.descendant(of: badge, matching: find.text('4')),
+      findsOneWidget,
+    );
     expect(find.bySemanticsLabel('Messages'), findsOneWidget);
     handle.dispose();
   });

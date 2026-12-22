@@ -73,14 +73,17 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
     if (ref.mounted) {
       ref.read(requestsSnoozeProvider.notifier).set(snoozed);
       ref.read(rainNoticesProvider.notifier).set(rain);
+      // The badges and Home's row count this list, so one taken back or
+      // arriving between two reads of Home or Schedule changes them too.
+      ref.read(requestsWaitingProvider.notifier).set(requests.length);
     }
     return requests;
   }
 
   /// Accepts or declines [request]. On success the list is replaced with the
   /// answer's, the Schedule tab badge takes the answer's count, and the
-  /// schedule and Home are read again (an accepted lesson appears in them). On an error
-  /// the list is read again.
+  /// schedule and Home are read again (an accepted lesson appears in them). When
+  /// it is refused all three are read again: the student may have taken it back.
   /// [startsAt]: the time picked, for a reschedule request offering several.
   Future<AnswerResult> answer(
     CoachRequest request, {
@@ -125,6 +128,8 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
       if (ref.mounted) {
         ref
           ..invalidateSelf()
+          ..invalidate(scheduleProvider)
+          ..invalidate(homeControllerProvider)
           ..invalidate(lessonDetailsProvider(request.lesson.id));
       }
       return AnswerResult.failed(e.message);
