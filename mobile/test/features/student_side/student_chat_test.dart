@@ -263,6 +263,41 @@ void main() {
       expect(_at(app), Routes.studentLink('K7QM4-XP2RD'));
     });
 
+    testPhone('back from the lesson a card opened, the card no longer asks '
+        'for an answer already given', (t) async {
+      final answered = [
+        for (final m in _example('chat')['messages'] as List)
+          if ((m as Map)['card'] case {'status': 'open'} && final Map card)
+            {
+              ...m,
+              'card': {
+                ...card,
+                'status': 'confirmed',
+                'status_line': 'Confirmed',
+              },
+            }
+          else
+            m,
+      ];
+      var confirmed = false;
+      final app = _app(
+        replies: {
+          ('GET', _daniel): (_) => jsonReply(
+            200,
+            confirmed ? _chat({'messages': answered}) : _chat({}),
+          ),
+        },
+      );
+      await _openDaniel(t, app);
+      await t.tap(find.widgetWithText(FilledButton, 'Confirm'));
+      await t.pumpAndSettle();
+      confirmed = true;
+      app.container.read(routerProvider).pop();
+      await t.pumpAndSettle();
+      expect(find.widgetWithText(FilledButton, 'Confirm'), findsNothing);
+      expect(find.text('Confirmed'), findsOneWidget);
+    });
+
     testPhone('a confirmed lesson offers See the lesson; one without a code '
         'opens hicoach.app', (t) async {
       final sharing = FakeSharing();
@@ -672,6 +707,34 @@ void main() {
         findsOneWidget,
       );
       expect(find.widgetWithText(OutlinedButton, 'Message'), findsNothing);
+    });
+
+    testPhone("not from a lesson whose coach's chat can't be opened", (
+      t,
+    ) async {
+      final lesson = _example('lesson');
+      final buttons = lesson['buttons'] as Map<String, dynamic>;
+      final app = _app(
+        replies: {
+          ('GET', '/api/v1/student/lessons/l1'): (_) => jsonReply(200, {
+            ...lesson,
+            'buttons': {...buttons, 'message': null},
+          }),
+          ('GET', '/api/v1/student/lessons/l2'): (_) => jsonReply(200, {
+            ...lesson,
+            // A server from before it was sent.
+            'buttons': {...buttons}..remove('message'),
+          }),
+        },
+      );
+      await app.pump(t);
+      app.container.read(routerProvider).go(Routes.studentLesson('l1'));
+      await t.pumpAndSettle();
+      expect(find.text('Move lesson'), findsOneWidget);
+      expect(find.text('Message'), findsNothing);
+      app.container.read(routerProvider).go(Routes.studentLesson('l2'));
+      await t.pumpAndSettle();
+      expect(find.text('Message'), findsOneWidget);
     });
 
     testPhone("from a lesson's page", (t) async {

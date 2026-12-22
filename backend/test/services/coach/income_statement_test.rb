@@ -98,6 +98,17 @@ module Coach
       assert_includes IncomeStatementPdf.new(statement).render, "(1 January 2026 to"
     end
 
+    test "for the year a coach was moved from the old app it says what isn't included, on the screen and in the PDF" do
+      assert_equal "Every month of 2026 so far, for your tax filing.", statement.call[:note]
+      earn(7_612, "2027-01-05 17:00")
+      V1Import.create!(v1_table: "coaches", v1_id: SecureRandom.uuid, v2_table: "coach_profiles", v2_id: coach.id, created_at: t("2026-11-10 01:00"))
+      paid_lesson("2026-12-01 17:00")
+      assert_equal "Every month of 2026 so far, for your tax filing. What you earned in the old app, before 10 November 2026, isn't included.",
+                   statement.call[:note]
+      assert_includes IncomeStatementPdf.new(statement).render, "What you earned in the old app, before 10 November 2026, isn't included."
+      assert_equal "Every month of 2027 so far, for your tax filing.", statement(2027, at: t("2027-02-01 10:00")).call[:note]
+    end
+
     test "every letter that is lined up on the right has a width" do
       words = IncomeStatementPdf::HEADINGS.join + "HiCoach"
       assert_empty words.chars.uniq - IncomeStatementPdf::WIDTHS.keys

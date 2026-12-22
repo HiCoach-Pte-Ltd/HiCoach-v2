@@ -13,6 +13,9 @@
 # - A cancelled lesson whose cancellation is charged (weather, or the student cancelling inside the
 #   coach's window) is charged from its hold. It is taken up every run until it is charged or
 #   recorded as unpaid, also when the hold turned out to be gone (Payments::Charge.cancellations_owed).
+# - A late cancellation made before the lesson ever had its hold (minutes after it was booked or moved closer) has
+#   the saved card charged then, and is recorded as unpaid if the card says no.
+# - A lesson or cancellation that came to cost more than its hold is charged from a new one for all of it.
 # - A hold that turns out to be gone at Airwallex (a lesson that waited on a no-show report, or on
 #   an account that was switched off) is recorded as let go and the saved card is tried afresh
 #   (Payments::Charge). If the card says no, or no card is left, the lesson or the late cancellation
@@ -40,10 +43,12 @@ class CardChargesJob < ApplicationJob
   def finish_lessons(now)
     ended = Lesson.where(status: "confirmed", ends_at: ..now)
     ended.where.not(id: NoShowReport.waiting.select(:lesson_id)).find_each do |lesson|
+      charge = Payments::Charge.new(lesson, now: now)
       # Under the coach's lock, as credit that arrives is given to booked lessons under it
       # (Credits::TopUp): the lesson's credit is settled by one or the other, never both at once.
-      CoachLock.with(lesson.coach_profile) { Credits::Settle.new(lesson, now: now).call }
-      payment = Payments::Charge.new(lesson, now: now).call
+      # Not when the card has paid already and only the answer was lost: credit that came since stays the payer's.
+      CoachLock.with(lesson.coach_profile) { Credits::Settle.new(lesson, now: now).call } unless charge.taken_before?
+      payment = charge.call
       Lesson.transaction do
         lesson.update!(status: "completed")
         owe(lesson, payment, now)

@@ -25,17 +25,9 @@ module Admin
       scope = all
       scope = scope.where(id: with_credit(today).select(:payer_id)) if view == "credit"
       scope = scope.where(id: UnpaidCharge.owing.select(:payer_id)) if view == "owes"
-      scope = search(scope, query) if query.present?
+      scope = People.search(query, scope: scope) if query.present?
       scope.order(created_at: :desc).limit(LIST_SIZE)
     end
-
-    def self.search(scope, query)
-      like = "%#{User.sanitize_sql_like(query)}%"
-      digits = query.gsub(/\D/, "")
-      matches = scope.where("users.name ILIKE :q OR users.email ILIKE :q", q: like)
-      digits.length >= 3 ? matches.or(scope.where("users.whatsapp_number LIKE ?", "%#{digits}%")) : matches
-    end
-    private_class_method :search
 
     # Credit that can still be booked with today and has minutes left (CreditBatch#left_minutes, in SQL).
     def self.with_credit(today)

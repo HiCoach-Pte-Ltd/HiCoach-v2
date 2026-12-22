@@ -164,6 +164,22 @@ void main() {
 
     testOn(
       TargetPlatform.iOS,
+      'after too many tries it says to wait, in the API\'s words',
+      (t) async {
+        final app = TestApp(reply: (_) => errorReply(429, 'too_many_tries'));
+        await app.pump(t);
+        await _openEmail(t);
+        await _fillEmail(t, 'mei@example.com', 'secret-pw');
+        await t.tap(find.text('Sign in'));
+        await t.pumpAndSettle();
+
+        expect(find.text('test message for too_many_tries'), findsOneWidget);
+        expect(await app.tokens.read(), isNull);
+      },
+    );
+
+    testOn(
+      TargetPlatform.iOS,
       'Sign in is disabled until both fields are filled',
       (t) async {
         final app = TestApp(reply: (_) => errorReply(401, 'invalid_login'));
@@ -507,6 +523,23 @@ void main() {
         expect(continueButton(t).onPressed, isNotNull);
         expect(await app.tokens.read(), isNull);
         expect(app.container.read(sessionControllerProvider), isA<SignedOut>());
+      },
+    );
+
+    testOn(
+      TargetPlatform.iOS,
+      'after too many passwords it says to wait, in the API\'s words',
+      (t) async {
+        final app = TestApp(
+          reply: googleReply(() => errorReply(429, 'too_many_tries')),
+        );
+        await openPasswordScreen(t, app);
+        await enterPassword(t, 'nope');
+        await t.tap(find.text('Continue'));
+        await t.pumpAndSettle();
+
+        expect(find.text('test message for too_many_tries'), findsOneWidget);
+        expect(await app.tokens.read(), isNull);
       },
     );
 

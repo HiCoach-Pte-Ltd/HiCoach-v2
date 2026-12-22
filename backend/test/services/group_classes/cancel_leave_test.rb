@@ -424,6 +424,39 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
     assert_equal "open", steady.reload.status, "a class is given its window check once"
   end
 
+  test "a class made after its last check says it runs with however many join, until it has enough" do
+    evening = t("2026-12-15 20:30")
+    late = travel_to(evening) { make_class }
+    join(late, :marcus, at: evening)
+    line = "This class runs with however many join. With fewer than 2 students, each pays S$90."
+    said = -> { [ details(late, at: evening)[:lines], GroupClasses::Page.new(late.reload, nil, now: evening).minimum_line ] }
+    assert_equal [ [ line ], line ], said.call
+    assert_equal 9000, GroupClasses::Price.final_cents(late), "what one student pays"
+
+    travel_to(t("2026-12-15 20:35")) { assert_empty GroupClasses::MinimumCheck.call(now: Time.current) }
+    join(late, :priya, at: evening)
+    assert_equal [ [], nil ], said.call
+  end
+
+  test "a class made between its two checks names the second one, and says it runs once that has passed" do
+    coach.update!(cancellation_window_hours: 2)
+    evening = t("2026-12-15 20:30")
+    late = travel_to(evening) { make_class }
+    second = "It is checked 2 hours before it starts: if fewer are in it then, it is cancelled and nobody is charged."
+    assert_equal "Needs at least 2 students. #{second}", details(late, at: evening)[:lines].last
+    assert_equal "This class needs at least 2 students. #{second}", GroupClasses::Page.new(late, nil, now: evening).minimum_line
+  end
+
+  test "a weekly class made too late for its first week's check says so for that week only" do
+    evening = t("2026-12-15 20:30")
+    first = travel_to(evening) { make_class(repeats: true) }
+    line = "The class on Wed 16 Dec runs with however many join. With fewer than 2 students, each pays S$90."
+    assert_equal line, details(first, at: evening)[:lines].last
+    assert GroupClasses::Page.new(first, nil, now: evening).minimum_line.end_with?("nobody is charged for it. #{line}")
+    later = first.group_class_series.group_classes.order(:starts_at).second
+    assert_not_includes GroupClasses::Page.new(later, nil, now: evening).minimum_line, "however many"
+  end
+
   test "which classes have the second check, and a weekly class keeps the window it was made with" do
     morning = { starts_at: t("2026-12-16 08:00"), ends_at: t("2026-12-16 09:30") }
     check = ->(**window) { GroupClasses::Details.second_check(GroupClass.new(**morning, **window)) }
@@ -473,7 +506,7 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
     leave(first, :marcus, marcus)
     away = page(first, :marcus)
     assert_equal :joined, away.state
-    assert_equal "Daniel has been told. Marcus Tan is in Beginners' clinic every Wednesday, 8:00 am. " \
+    assert_equal "Daniel has been told. You're in Beginners' clinic every Wednesday, 8:00 am. " \
                  "Marcus Tan has cancelled Wed 16 Dec and keeps the weeks after it.", away.intro
     assert_equal [ "Cancel the entire series?", "You have already cancelled Wed 16 Dec.", [ [ "every_week", "Yes, cancel the entire series" ] ] ],
                  away.my_learners.sole.then { [ _1.question, _1.note, _1.choices ] }

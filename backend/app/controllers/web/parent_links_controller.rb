@@ -29,7 +29,7 @@ module Web
 
     def find_invite
       @invite = ParentInvite.includes(:learner, :invited_by).find_by_code(params[:code])
-      not_found unless @invite
+      not_found(line: "Check it was copied in full, or ask the other parent to send it again.") unless @invite
     end
 
     def page_path = "/parent/#{@invite.display_code}"

@@ -260,7 +260,13 @@ module Copy
     "package_card_declined" => "Your card was declined, so nothing was bought. Change your card and try again.",
     "package_needs_approval" => "Your bank wants to approve this payment with you.",
     "link_price_changed" => "What your card pays for this lesson changed. Check it and try again.",
-    "package_price_changed" => "The price changed. Check the new price and try again."
+    "package_price_changed" => "The price changed. Check the new price and try again.",
+    "paynow_unavailable" => "PayNow couldn't be opened right now. Try again in a minute, or pay by card.",
+    "paynow_promo_code" => "PayNow can't be used with a promo code. Pay by card, or take the code out.",
+    "paynow_still_open" => "Your last PayNow code is still open. If you've paid it, your package shows here in a few minutes. " \
+                           "If you haven't, try again in 10 minutes.",
+    "paynow_not_in" => "Your payment hasn't reached us yet. If you've paid, don't pay again: refresh this page in a few minutes to see your package.",
+    "paynow_sent_back" => "This package can't be bought through this link any more. Your money is going back to the bank account you paid from."
   }.freeze
 
   # The lowest rate a coach can set is the lowest card payment of the fee in force now (CoachSport.rate_range).
@@ -411,6 +417,13 @@ module Copy
     when :no_route then "Google Maps finds no route to this place, so no distance charge is added."
     else "The distance couldn't be measured just now, so no distance charge is added. Try again in a minute to include it."
     end
+  end
+
+  # Why a lesson that credit pays for can't move to a place with a distance charge (Lessons::EditDetails).
+  def self.distance_needs_card(lesson, cents)
+    payer = first_name(lesson.payer.name)
+    "This place has a #{money(cents)} distance charge, which is always paid by card, and #{payer} has no saved card. " \
+      "Ask #{payer} to add a card in HiCoach, then change the place."
   end
 
   # Under the place picked on the coach's booking page: "Daniel adds a S$30 distance charge to each

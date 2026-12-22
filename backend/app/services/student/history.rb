@@ -13,9 +13,10 @@ module Student
     LAST_PAGE = 1000
 
     # title and who: the app's words ("Tennis with Daniel", "Chloe"; App::Words), as on Home and Lessons.
-    # id and path: the lesson and its own page; nil for a class, whose link shows the class still to come.
+    # id and path: the lesson and its own page. class_id and path: a class and the page that says it has ended and
+    # what was paid; nil for one with no page to show (class_page).
     # cost: "S$80", "1 h of credit" or "Cancelled" (PaymentLine#short), or nil. The lesson's page has the whole line.
-    Item = Data.define(:id, :when_line, :title, :who, :cost, :path)
+    Item = Data.define(:id, :class_id, :when_line, :title, :who, :cost, :path)
     Month = Data.define(:name, :items)
 
     # Cancelled while it still waited for an answer: a lesson link the coach took back, or a request
@@ -99,7 +100,7 @@ module Student
       people = { coach_profile: :user }
       lessons = Lesson.where(id: ids[Lesson]).includes(:sport, :learner, people, *PaymentLine::LESSON_RECORDS)
       places = GroupClassPlace.where(id: ids[GroupClassPlace])
-                              .includes(:learner, { group_class: [ :sport, people ] }, *PaymentLine::PLACE_RECORDS)
+                              .includes(:learner, { group_class: [ :sport, :group_class_series, people ] }, *PaymentLine::PLACE_RECORDS)
       (lessons.to_a + places.to_a).index_by(&:id)
     end
 
@@ -120,11 +121,21 @@ module Student
     def item(record)
       lesson = record.is_a?(Lesson)
       event = lesson ? record : record.group_class
-      Item.new(id: (record.id if lesson), when_line: Copy.day_time(event.starts_at),
+      path = lesson ? "/home/lessons/#{record.id}" : class_page(record)
+      Item.new(id: (record.id if lesson), class_id: (event.id if path && !lesson), when_line: Copy.day_time(event.starts_at),
                title: lesson ? App::Words.lesson(record) : App::Words.group_class(event),
                who: App::Words.who(record.learner, @user),
                cost: PaymentLine.new(record, @user).short,
-               path: ("/home/lessons/#{record.id}" if lesson))
+               path: path)
+    end
+
+    # A weekly class's page for one week (GroupClasses::Linked) is only there for a week that ran. A place given up
+    # has none: the page would say it is too late to join.
+    def class_page(place)
+      group_class = place.group_class
+      return unless place.status == "confirmed" && (!group_class.weekly? || group_class.status == "open")
+
+      ::Student::Home.class_path(group_class, false)
     end
   end
 end

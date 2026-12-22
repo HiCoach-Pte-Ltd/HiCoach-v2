@@ -3,5 +3,5 @@
   <% purchase = charge.package_purchase %>
   Credit used from <%= Copy.package_title(purchase.hours, purchase.sport.name) %>, bought <%= sg_time(purchase.paid_at) %>
 <% else %>
-  <%= sg_time(charge.occasion.starts_at) %><%= " (class)" if charge.noun == "class" %>
+  <%= link_to sg_time(charge.occasion.starts_at), charge.lesson ? admin_lesson_path(charge.lesson) : admin_group_class_path(charge.occasion) %><%= " (class)" if charge.noun == "class" %>
 <% end %>

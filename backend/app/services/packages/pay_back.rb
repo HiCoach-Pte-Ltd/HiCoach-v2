@@ -11,9 +11,10 @@ module Packages
   #   zero, package_paid_back). A wallet with less goes below zero, as after a chargeback: withdrawals
   #   not yet sent are made smaller first (Payments::Chargeback.recover), HiCoach pays the rest, and
   #   the coach owes it.
-  # - The money goes back to the card the package was paid with (a CardRefund on the purchase's
-  #   payment; CardRefundsJob sends it and tries again while Airwallex can't be reached), and the
-  #   credit can't be booked with any more (CreditBatch#paid_back_minutes).
+  # - The money goes back to the card, or for PayNow the bank account, the package was paid with (a
+  #   CardRefund on the purchase's payment; CardRefundsJob sends it and tries again while Airwallex can't
+  #   be reached), and the credit can't be booked with any more (CreditBatch#paid_back_minutes). Airwallex
+  #   sends PayNow money back for 90 days only: after that the refund fails, and staff see it.
   # - The payer is told (package_paid_back), unless their own account is switched off: the money goes
   #   back all the same. They also get one email with all of their packages in it (PaidBackMailer).
   #
@@ -147,7 +148,7 @@ module Packages
 
       Notify.record(user: row.payer, kind: "package_paid_back",
                     data: { coach_name: row.batch.coach_profile.user.name, sport_name: row.batch.sport.name,
-                            minutes: row.minutes, amount_cents: row.cents })
+                            minutes: row.minutes, amount_cents: row.cents, paynow: row.purchase.paynow? || nil }.compact)
     end
 
     # Queued first and marked after, so a notice never says an email went that didn't. A fault never stops the

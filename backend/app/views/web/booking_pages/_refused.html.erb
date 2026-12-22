@@ -1,0 +1,11 @@
+<%# Why the booking just asked for wasn't made. A declined card has the way to change it beside it, which comes back
+    here (Web::BookingPagesController#create). Coming back, it says the card is saved. %>
+<% if flash[:card_paid] %>
+  <p class="web-notice" role="status"><%= flash[:card_paid] %></p>
+<% end %>
+<% if flash[:book_error] %>
+  <p class="web-error" role="alert"><%= flash[:book_error] %></p>
+  <% if flash[:book_card_declined] %>
+    <a class="web-button web-button-secondary" href="<%= card_page_path(return_to: request.fullpath) %>">Change your card</a>
+  <% end %>
+<% end %>
