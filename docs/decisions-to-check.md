@@ -1115,7 +1115,7 @@ read.
 
 Still open from earlier:
 
-- The student app's findings 3 to 6 (`docs/reviews/2026-12-20-student-app-design-audit.md`).
+- The student app's findings 4 to 6 (`docs/reviews/2026-12-20-student-app-design-audit.md`).
 - Whether hicoach.app's home page swaps its mockup screens for photos of the built app.
 - The admin panel's "Fee" page, five matters of taste. The first four are how every admin page is built, not
   this page alone, so nothing was changed:
