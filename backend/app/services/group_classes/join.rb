@@ -137,7 +137,8 @@ module GroupClasses
       # Someone asked for one week, who has it already, has nothing more to join.
       there = self.class.in_ids(@class) | (@one_week & in_class)
       wanted = wanted_learners.reject { there.include?(_1.id) }
-      refuse("class_full") unless room?(wanted.map(&:id), behind_the_line: true)
+      ids = wanted.map(&:id)
+      refuse("class_full", room_this_week?(ids) && !room_every_week?(ids) ? "class_full_weekly" : "class_full") unless room?(ids, behind_the_line: true)
 
       # Back for a week they had given up, of a month paid before monthly payments were taken out:
       # that payment covers it.
@@ -158,12 +159,13 @@ module GroupClasses
     def room?(learner_ids, behind_the_line: false)
       return true if learner_ids.empty?
 
-      new_here = learner_ids - @class.places.confirmed.pluck(:learner_id)
-      new_ones = learner_ids - members - (@one_week & learner_ids)
-      return false if new_here.size > WaitingList.spaces(@class) || (@series && new_ones.size > WaitingList.spaces_every_week(@series))
+      return false unless room_this_week?(learner_ids) && room_every_week?(learner_ids)
 
       !(behind_the_line && WaitingList.ahead?(@class, @now))
     end
+
+    def room_this_week?(learner_ids) = (learner_ids - @class.places.confirmed.pluck(:learner_id)).size <= WaitingList.spaces(@class)
+    def room_every_week?(learner_ids) = @series.nil? || (learner_ids - members - @one_week).size <= WaitingList.spaces_every_week(@series)
 
     # Who has a place every week; nobody in a one-off class.
     def members = @series ? @series.members.confirmed.pluck(:learner_id) : []

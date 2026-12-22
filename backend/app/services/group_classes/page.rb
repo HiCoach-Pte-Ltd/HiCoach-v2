@@ -310,7 +310,7 @@ module GroupClasses
         "Adding #{members.map { |m| Copy.first_name(m.learner.name) }.to_sentence} back is for #{Copy.day(@group_class.starts_at)} only: " \
           "you pay for that class, and #{Copy.first_name(payer.name)} still pays for the other weeks."
       end
-      [ "Joining gives you a place in the class every week.", *back ].join(" ")
+      [ every_week_line, *back ].join(" ")
     end
 
     # The learners that line says this week only for. The join form sends them (Join's one_week), so the line
@@ -389,12 +389,11 @@ module GroupClasses
     end
 
     # In this class; for a weekly class in every week too, unless one of theirs only wants this week back.
-    def spaces_left
-      here = @group_class.capacity - @joined
-      return here if @series.nil? || back_for_this_week?
+    def spaces_left = back_for_this_week? ? spaces_here : spaces_for_new
 
-      [ here, WaitingList.spaces_every_week(@series) ].min
-    end
+    def spaces_here = @group_class.capacity - @joined
+    # For someone who isn't in it yet, who joins a weekly class every week.
+    def spaces_for_new = @series ? [ spaces_here, WaitingList.spaces_every_week(@series) ].min : spaces_here
 
     # Ticked to start with, unless the account's own learner is already in.
     def myself_ticked? = (my_places + my_members).none? { _1.learner.user_id == @user&.id }
@@ -427,10 +426,10 @@ module GroupClasses
     Invite = Data.define(:line, :heading, :summary, :url, :shown, :message, :whatsapp_url)
 
     def invite
-      return unless state == :joined && can_join?
+      return unless state == :joined && can_join? && spaces_for_new.positive?
 
       shown = WebAddress.shown(@group_class.url)
-      left = spaces_left == 1 ? "1 place is left" : "#{spaces_left} places are left"
+      left = spaces_for_new == 1 ? "1 place is left" : "#{spaces_for_new} places are left"
       message = "I've booked a place in #{coach_first_name}'s #{Share.what(@group_class)}: " \
                 "#{Share.time_of(@group_class)} at #{@group_class.location_name}. #{left}. See the details and join here: #{shown}"
       Invite.new(line: "#{left}. Send your friends the link and they can join the class themselves.",
@@ -503,6 +502,14 @@ module GroupClasses
 
     # A weekly class: one of theirs comes every week, but not to this one.
     def back_for_this_week? = members_away.any?
+
+    # The form can show when nobody new fits every week: one of theirs gave up this class and can have it back.
+    def every_week_line
+      return "Joining gives you a place in the class every week." if members_away.empty? || WaitingList.spaces_every_week(@series).positive?
+
+      names = members_away.map { own?(_1) ? "you" : Copy.first_name(_1.learner.name) }
+      "There's no place every week just now. Only #{names.to_sentence} can be added, for #{Copy.day(@group_class.starts_at)}."
+    end
 
     # The account's members of a weekly class who come every week, but gave up this one. Not one who cancelled
     # the entire series and keeps their place until a day before it: they join as anyone does.
