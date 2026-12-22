@@ -14,8 +14,12 @@ Rails.application.config.filter_parameters += [
   :ticket,
   # A coach's bank account (it goes to Airwallex and is kept nowhere in HiCoach).
   :account_number, :account_name,
-  # What someone typed to search for a place: it can be a home address.
-  /\Aq\z/,
+  # What someone typed to search for a place, which can be a home address, or for a person.
+  /\Aq\z/, /\Aquery\z/,
+  # Who a person or a child is, how to reach them, and where a lesson or a coach's trip is.
+  /name/, /birth_year/, /whatsapp/, /mobile/, /location/, /\Atrips_start_from\z/,
+  # What people write: chat messages, notes (a coach's private one too), reviews, and why they cancel or report.
+  /\Atext\z/, /note/, /\Awords\z/, /\Areason\z/, /\Adetail\z/,
   # The times an iPhone says its person is busy (PhoneCalendars): only times are taken, and none is logged.
   /\Aspans\z/,
   # The events of an iPhone's HiCoach calendar (PhoneCalendars.sync): their titles, places and notes.
