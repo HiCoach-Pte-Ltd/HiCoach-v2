@@ -19,7 +19,8 @@ module Payments
     def nothing_line = "There is nothing to approve for this #{noun}."
 
     # Under the button: SAFE, and on the test site that only test cards work.
-    def safe_line = "#{SAFE}#{' This test site only takes test cards.' if Payments.gateway.env == 'sandbox'}"
+    def self.safe_line = "#{SAFE}#{' This test site only takes test cards.' if Payments.gateway.env == 'sandbox'}"
+    def safe_line = PageBand.safe_line
 
     def coach_name = occasion.coach_profile.user.name
     def coach_photo_url = occasion.coach_profile.photo_link

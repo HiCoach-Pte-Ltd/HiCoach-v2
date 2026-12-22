@@ -164,6 +164,7 @@ class StudentPackageLinkBuyTest < ActionDispatch::IntegrationTest
       fake.needs_action = true
       send_buy({ auto_renew: false })
       assert_response :conflict
+      assert_matches_example "student_package_needs_approval.json", body
       assert_equal [ "card_needs_approval", "Your bank wants to approve this payment with you.",
                      "https://hicoach.app/p/#{@link.display_code}?approve=1&auto_renew=0" ], error
       assert_empty fake.captured
@@ -177,6 +178,210 @@ class StudentPackageLinkBuyTest < ActionDispatch::IntegrationTest
       assert_select "#pay-start[data-auto-renew='0']", text: "Approve with your bank"
       get "/p/#{@link.display_code}"
       assert_select "#pay-start", count: 0
+    end
+  end
+
+  # The bank's approval inside the app: Airwallex's screen is given the same payment hicoach.app's form gets.
+  def approval = body.dig("error", "approve")
+
+  def refused_by_the_bank(fake, params = {})
+    fake.needs_action = true
+    send_buy(params)
+    assert_equal "card_needs_approval", error.first
+    approval
+  end
+
+  def send_setup(params = {}, headers: auth(:lisa)) = post(path("setup"), params: params, headers: headers, as: :json)
+  def send_pay(intent_id, headers: auth(:lisa)) = post(path("pay"), params: { intent_id: intent_id }, headers: headers, as: :json)
+
+  test "Lisa approves with her bank in the app: the price is held, then taken once, and the credit is hers" do
+    give_card(lisa)
+    with_payments do |fake|
+      step = refused_by_the_bank(fake, { auto_renew: false, shown_cents: 95_500 })
+      assert_equal [ "Your bank wants to approve this payment with you. S$955 is taken from your card once it has.",
+                     "Approve with your bank", path("setup"), path("pay") ], step.values_at("line", "button", "setup_path", "pay_path")
+
+      send_setup({ auto_renew: false, shown_cents: 95_500 })
+      assert_response :ok
+      assert_matches_example "student_payment_setup.json", body
+      session = body["session"]
+      assert_equal [ "payment", 95_500, 955.0, false, lisa.reload.airwallex_customer_id ],
+                   session.values_at("kind", "amount_cents", "amount", "auto_capture", "customer_id")
+
+      # Airwallex's screen closing is not believed: until the bank has approved, nothing is taken or given.
+      send_pay(session["intent_id"])
+      assert_response :conflict
+      assert_equal [ "payment_not_approved", Copy.refusal("payment_not_approved"), nil ], error
+      assert_empty fake.captured
+      assert_empty credit
+
+      fake.approve(session["intent_id"])
+      2.times do
+        send_pay(session["intent_id"])
+        assert_response :ok
+        assert_equal [ "Daniel has been told. You now have 10 h of tennis credit, expires 11 Dec 2027.", "bought" ],
+                     [ body["notice"], screen["state"] ]
+      end
+      assert_equal [ [ session["intent_id"], 95_500 ] ], fake.captured
+      assert_empty fake.held
+      assert_equal 600, credit.sole.minutes
+      assert_not @link.reload.purchase.auto_renew
+    end
+  end
+
+  test "the approval opened twice asks for one payment: the first is let go" do
+    give_card(lisa)
+    with_payments do |fake|
+      refused_by_the_bank(fake)
+      send_setup
+      first = body.dig("session", "intent_id")
+      send_setup
+      second = body.dig("session", "intent_id")
+      assert_includes fake.released, first
+      fake.approve(second)
+      send_pay(second)
+      assert_response :ok
+      assert_equal [ [ second, 95_500 ] ], fake.captured
+    end
+  end
+
+  test "approved on hicoach.app meanwhile, the app's step answers with the package bought and asks for no payment" do
+    give_card(lisa)
+    with_payments do |fake|
+      refused_by_the_bank(fake)
+      send_setup
+      intent_id = body.dig("session", "intent_id")
+      fake.approve(intent_id)
+      Packages::Buy.new(@link, lisa, now: Time.current).finish(intent_id)
+      send_setup
+      assert_response :ok
+      assert_equal [ "bought", nil ], [ screen["state"], body["session"] ]
+      assert_equal [ [ intent_id, 95_500 ] ], fake.captured
+    end
+  end
+
+  test "a price that changed since is refused before the bank is asked, and nothing is started" do
+    give_card(lisa)
+    with_payments do |fake|
+      refused_by_the_bank(fake, { shown_cents: 95_500 })
+      @package.update!(price_cents: 99_000)
+      assert_no_difference -> { purchases.count } do
+        send_setup({ shown_cents: 95_500 })
+      end
+      assert_response :conflict
+      assert_equal "package_price_changed", error.first
+      assert_empty fake.held
+      assert_empty fake.captured
+    end
+  end
+
+  test "a promo code sent with the approval takes its amount off the payment the bank is asked for" do
+    give_card(lisa)
+    PromoCode.create!(code: "SUMMER", coach_profile: coach, amount_off_cents: 4000, packages: true, weekly_weeks: 1)
+    with_payments do |fake|
+      step = refused_by_the_bank(fake, { promo_code: "summer", shown_cents: 91_500 })
+      assert_match(/S\$915 is taken from your card once it has/, step["line"])
+      send_setup({ promo_code: "summer", shown_cents: 91_500 })
+      session = body["session"]
+      assert_equal 91_500, session["amount_cents"]
+      fake.approve(session["intent_id"])
+      send_pay(session["intent_id"])
+      assert_response :ok
+      assert_equal [ [ session["intent_id"], 91_500 ] ], fake.captured
+    end
+  end
+
+  test "a card from outside Singapore typed into Airwallex's screen is let go and buys nothing" do
+    give_card(lisa)
+    with_payments do |fake|
+      refused_by_the_bank(fake)
+      send_setup
+      intent_id = body.dig("session", "intent_id")
+      fake.approve(intent_id, issuer_country: "US")
+      send_pay(intent_id)
+      assert_response :conflict
+      assert_equal [ "card_not_singapore", Copy.refusal("card_not_singapore"), nil ], error
+      assert_includes fake.released, intent_id
+      assert_empty fake.captured
+      assert_empty credit
+    end
+  end
+
+  test "Airwallex not answering says so, and Lisa's payment is still hers to finish" do
+    give_card(lisa)
+    with_payments do |fake|
+      refused_by_the_bank(fake)
+      send_setup
+      intent_id = body.dig("session", "intent_id")
+      fake.approve(intent_id)
+      fake.down = true
+      send_pay(intent_id)
+      assert_response :service_unavailable
+      assert_equal "card_hold_unavailable", error.first
+      fake.down = false
+      send_pay(intent_id)
+      assert_response :ok
+      assert_equal 1, fake.captured.size
+    end
+  end
+
+  test "nobody else can start or finish Lisa's approval" do
+    give_card(lisa)
+    with_payments do |fake|
+      refused_by_the_bank(fake)
+      send_setup
+      intent_id = body.dig("session", "intent_id")
+      fake.approve(intent_id)
+      [ auth(:marcus), auth(:daniel), tom_headers ].each do |headers|
+        send_setup({}, headers: headers)
+        assert_response :not_found
+        send_pay(intent_id, headers: headers)
+        assert_response :not_found
+      end
+      assert_empty fake.captured
+      # A link anyone may buy: Marcus can open it, and still can't finish a payment that is Lisa's.
+      @link.update!(payer: nil, learner: nil)
+      send_pay(intent_id, headers: auth(:marcus))
+      assert_equal [ 409, "payment_not_approved" ], [ response.status, error.first ]
+      assert_empty fake.captured
+    end
+  end
+
+  test "someone else buying first, after Lisa's bank approved, lets her hold go at once and takes nothing from her" do
+    @link.update!(payer: nil, learner: nil)
+    give_card(lisa)
+    give_card(users(:marcus))
+    with_payments do |fake|
+      refused_by_the_bank(fake)
+      send_setup
+      intent_id = body.dig("session", "intent_id")
+      fake.approve(intent_id)
+      fake.needs_action = false
+      send_buy({}, headers: auth(:marcus))
+      assert_response :ok
+
+      send_pay(intent_id)
+      assert_equal [ 409, "package_link_closed" ], [ response.status, error.first ]
+      assert_includes fake.released, intent_id
+      assert_not_includes fake.captured.map(&:first), intent_id
+      assert_empty credit
+      # Any other payment is still not found: the link isn't hers.
+      send_pay("int_unknown")
+      assert_response :not_found
+    end
+  end
+
+  test "the bank's approval is limited to 10 tries a minute for each login" do
+    give_card(lisa)
+    lisas = auth(:lisa)
+    store = ActiveSupport::Cache::MemoryStore.new
+    with_payments do
+      ActionController::Base.cache_store.stub(:increment, ->(*args, **options) { store.increment(*args, **options) }) do
+        10.times { send_pay("int_unknown", headers: lisas) }
+        assert_equal "payment_not_approved", error.first
+        send_pay("int_unknown", headers: lisas)
+        assert_equal [ 429, "slow_down", Copy.refusal("slow_down") ], [ response.status, *error.first(2) ]
+      end
     end
   end
 

@@ -392,7 +392,7 @@ Smaller, found while building:
   adding or changing a card and the bank's approval in Airwallex's own card screen, the browser build's line to
   hicoach.app; widget tests only, waiting on the card trial on a real phone; 17 Dec: every card, owed-lesson and
   bank-approval button in booking, a skipped week, a lesson link, a class, a package link and "Your packages" opens
-  these screens, except a package's bank approval, which stays on hicoach.app); A6 booking; A7 what the coach sends (a group class's page and its screen in the app are built, 12 Dec;
+  these screens, and since 22 Dec a package's bank approval is in the app too); A6 booking; A7 what the coach sends (a group class's page and its screen in the app are built, 12 Dec;
   joining a class is built, server and screen, 16 Dec; buying a package is built, server and screen, 16 Dec; accepting in the app is built, server and screen, 16 Dec,
   with the card and the bank's approval in the app's A5 screens); A8 messages (the server is
   built and tried on the test site, 12 Dec; the screens are built and tried on the test site in the published
