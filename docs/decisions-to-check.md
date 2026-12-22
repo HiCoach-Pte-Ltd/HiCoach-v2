@@ -684,6 +684,9 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S57. Booking a lesson that credit pays for.** The last step showed "1 h of tennis with Daniel, S$80" and nothing
   about the credit. The line above the button now starts "Paid with your credit." when credit covers every lesson
   picked. A weekly request doesn't say it, because the card may pay for later weeks.
+- **S58. A coach who says no to a weather report, then stops the lesson for weather.** The student's page kept
+  "Daniel said no to the weather report, so the lesson is charged in full" and never said that credit came back. It
+  now says what stopped the lesson and how much credit comes back. The credit itself was always right.
 
 ## Design findings waiting for your pick
 
