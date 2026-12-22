@@ -26,7 +26,7 @@
                       class: ("is-current" if controller_name == "reviews")) %>
           <%= link_to "Coaches", admin_coaches_path, class: ("is-current" if controller_name.in?(%w[coaches coach_verifications penalty_points coach_media coach_sports])) %>
           <%= link_to "Students", admin_students_path, class: ("is-current" if controller_name == "students") %>
-          <%= link_to "Lessons", admin_lessons_path, class: ("is-current" if controller_name.in?(%w[lessons group_classes])) %>
+          <%= link_to "Lessons", admin_lessons_path, class: ("is-current" if controller_name.in?(%w[lessons lesson_changes group_classes])) %>
           <%= link_to "Response times", admin_response_times_path, class: ("is-current" if controller_name == "response_times") %>
           <%= link_to "Sports", admin_sports_path, class: ("is-current" if controller_name == "sports") %>
           <%= link_to "Banners", admin_banners_path, class: ("is-current" if controller_name == "banners") %>

@@ -56,10 +56,27 @@ class AdminCoachesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "/admin/coaches/#{coach.id}"
     assert_not_includes response.body, "/admin/coaches/#{coach_profiles(:mei).id}"
 
+    # A WhatsApp number finds the coach too, here and on Lessons and All chats.
+    number = coach.user.whatsapp_number.delete_prefix("+65").insert(4, " ")
+    get "/admin/coaches", params: { q: number }
+    assert_select "tbody tr", 1
+    assert_select "a[href=?]", "/admin/coaches/#{coach.id}"
+
     get "/admin/coaches/#{coach.id}"
     assert_response :ok
+    assert_select "a[href=?]", "/admin/lessons?q=#{CGI.escape(coach.user.email)}", "Their lessons"
     assert_includes response.body, "Daniel Reyes"
     assert_includes response.body, "Penalty points: 0 now"
+  end
+
+  test "past the newest 100 coaches, the list says so" do
+    count = Admin::CoachesController::LIST_SIZE - CoachProfile.count
+    count.times { |i| CoachProfile.create!(user: User.create!(name: "Coach #{i}", email: "coach#{i}@example.sg", google_uid: "g#{i}", roles: %w[coach])) }
+    get "/admin/coaches"
+    assert_select "tbody tr", Admin::CoachesController::LIST_SIZE
+    assert_select ".admin-hint", "The newest 100 are shown. Search to find someone else."
+    get "/admin/coaches", params: { q: "daniel" }
+    assert_select ".admin-hint", text: /are shown/, count: 0
   end
 
   def check(**ticked) = post("/admin/coaches/#{coach.id}/verification", params: ticked)

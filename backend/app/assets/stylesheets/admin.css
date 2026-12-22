@@ -101,6 +101,11 @@ body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: va
 .admin-table-scroll { overflow-x: auto; }
 /* What people wrote keeps a readable width in there: squeezed further, its words break in the middle. */
 .admin-table-scroll .admin-text { min-width: 14rem; }
+/* On a phone a date or a name keeps 2 or 3 lines, not one word a line: the table scrolls sideways instead. */
+@media (max-width: 640px) {
+  .admin-table-scroll td { min-width: 7.5rem; }
+  .admin-table-scroll .admin-link-button { white-space: nowrap; }
+}
 /* The scroll box that keeps a list's table inside a phone-width screen takes the table's top margin, so a computer sees no change. */
 .admin-card .admin-table-scroll[role="region"] { margin-top: var(--space-3); }
 .admin-card .admin-table-scroll[role="region"] .admin-table { margin-top: 0; }
