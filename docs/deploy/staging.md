@@ -716,21 +716,27 @@ little differently from the names below. If one isn't there, send Claude a scree
       them from the test site).
    4. Press **Save**, then **Submit for approval**. Google answers by email.
 3. **Claude: switch it on.** Set `AIRWALLEX_GOOGLE_PAY` to `"1"` in `.github/workflows/staging.yml` and merge.
-4. **Joshua: try it, in Chrome on a computer or an Android phone, with a Singapore card in your Google account.** As in
-   step 13, you pick a real card and never type one. The test keys can't move real money, and Airwallex swaps the card for
-   a test card
+4. **Joshua: try it, in Chrome on a computer or an Android phone, with a Google account that has a card in Google Pay.**
+   You pick a card in Google's sheet and never type one. The test keys can't move real money, and Airwallex swaps the
+   card for a test card
    ([Airwallex's page](https://www.airwallex.com/docs/payments/test-and-go-live/test-card-numbers)).
-   1. Open `https://hicoach-backend-staging-139369729295.asia-southeast1.run.app/account/card` and sign in as
+   1. First, once: open `https://groups.google.com/g/googlepay-test-mode-stub-data`, signed in to the same Google account,
+      and press **Join group**. Airwallex asks for this before any test and says many tries without it can block the
+      account
+      ([Airwallex's page](https://www.airwallex.com/docs/payments/payment-methods/global/google-paytm/web-checkout)).
+   2. Open `https://hicoach-backend-staging-139369729295.asia-southeast1.run.app/account/card` and sign in as
       lisa.moh@example.sg.
-   2. Press **Add a card** (**Use a different card** if Lisa has one). The button above the card boxes must read "Pay
-      with Google Pay". Press it, choose the card and approve it. The page then shows "Google Pay (Visa ending ...)",
-      or the card's own brand.
-   3. If your Google account also has a card from a bank outside Singapore and the United States, look at it in Google's
-      list before you choose: it should be greyed out. If it isn't, tell Claude, and don't choose it: Airwallex swaps
-      it for an American test card, which the test site takes. The live site checks the card's own country and refuses it.
-   4. Open `/daniel-reyes` on the same address. Choose **30 min** and a time less than 6 days away, and send the
+   3. Press **Add a card** (**Use a different card** if Lisa has one). The button above the card boxes must read "Pay
+      with Google Pay". Press it, choose a Visa and approve it. In test mode Google's sheet can list Google's sample
+      cards in place of your own: a sample Visa is fine. The page then shows "Google Pay (Visa ending ...)". If it says
+      HiCoach only takes cards issued in Singapore, send Claude a screenshot.
+   4. Only if the sheet lists your own cards, and one is from a bank outside Singapore and the United States: it should be
+      greyed out. If it isn't, tell Claude, and don't choose it: Airwallex swaps it for an American test card, which the
+      test site takes. The live site checks the card's own country and refuses it. With sample cards this can't be
+      checked here.
+   5. Open `/daniel-reyes` on the same address. Choose **30 min** and a time less than 6 days away, and send the
       request. S$40 is held at once.
-   5. In the Airwallex sandbox, open **Payments → Payment activity** and the newest payment, for S$40. It must be
+   6. In the Airwallex sandbox, open **Payments → Payment activity** and the newest payment, for S$40. It must be
       waiting to be captured (held), not paid.
 
 The live site needs step 1 again for `hicoach.app`, in the real Airwallex account at `https://www.airwallex.com/app`, and
