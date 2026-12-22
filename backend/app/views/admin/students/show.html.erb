@@ -112,7 +112,11 @@
             <td><%= Copy.duration(batch.left_minutes) %></td>
             <td><%= batch.expires_on.strftime("%a %-d %b %Y") %></td>
             <td>
-              <%= form_with url: admin_credit_batch_extension_path(batch), method: :post, class: "admin-row-form" do %>
+              <% extend_to = [ j("Make #{user.name}'s #{batch.sport.name.downcase} credit with #{batch.coach_profile.user.name} last until "),
+                               j("? #{user.name} is told, and it can't be made shorter again.") ] %>
+              <%= form_with url: admin_credit_batch_extension_path(batch), method: :post, class: "admin-row-form",
+                            html: { onsubmit: "return confirm('#{extend_to.first}' + this.expires_on.valueAsDate.toLocaleDateString('en-GB', " \
+                                              "{ timeZone: 'UTC', day: 'numeric', month: 'short', year: 'numeric' }) + '#{extend_to.last}')" } do %>
                 <label class="admin-field">
                   <span class="admin-label">New last day</span>
                   <input type="date" name="expires_on" required min="<%= (batch.expires_on + 1).iso8601 %>" max="<%= @page.extend_until.iso8601 %>">
