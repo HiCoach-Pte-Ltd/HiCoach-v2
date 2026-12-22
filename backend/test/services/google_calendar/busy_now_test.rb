@@ -52,4 +52,17 @@ class GoogleCalendarBusyNowTest < ActiveSupport::TestCase
     end
     assert_nil GoogleCalendar.seconds_left
   end
+
+  test "asking to move a lesson, and another time for a skipped week, are refused for it too" do
+    move = -> { Reschedules::Ask.new(users(:lisa), lessons(:chloe_dec_19), times: [ t("2026-12-13 09:00") ], now: now).call }
+    week = SkippedWeeks.for_user(users(:lisa), now: now).find { _1.starts_at == t("2026-12-26 11:00") }
+    again = -> { SkippedWeeks::Ask.new(users(:lisa), week, times: [ t("2026-12-13 09:00") ], now: now).call }
+    with_appointment do
+      [ move, again ].each do |ask|
+        connection.reload.update!(busy_read_at: nil)
+        users(:daniel).calendar_busy_blocks.delete_all
+        assert_equal "slot_not_offered", assert_raises(Requests::Refused, &ask).code
+      end
+    end
+  end
 end

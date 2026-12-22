@@ -86,6 +86,8 @@ module Reschedules
       refuse("slot_not_offered", Copy.refusal("pick_a_time_first")) if @times.empty?
       Identity::Access.check_coach!(@coach)
 
+      # Before the coach's lock, as a booking does (Requests::Book).
+      GoogleCalendar::BusyNow.read(@coach.user, now: @now)
       CoachLock.with(@coach) do
         @lesson.reload
         sent = sent_already
