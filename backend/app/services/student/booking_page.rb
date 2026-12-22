@@ -148,6 +148,9 @@ module Student
     # "Tennis · S$80 an hour" for each sport the coach has a rate for.
     def price_lines = sports.map { |_, label| label }
 
+    # What the signed-in login has left to book with, under the rate: "10 h of credit until 22 Dec 2027", as Home says it.
+    def credit_lines = @user && state != :own ? Agenda.new(@user, now: @now).credit_lines(@coach) : []
+
     def verified? = @coach.verified?
 
     # nil unless HiCoach staff gave the coach one.
@@ -440,20 +443,30 @@ module Student
     # or nil while that isn't known (nothing picked yet, or no JavaScript to ask): then the line
     # says when a price is held. "S$80 is held on your card, not taken. Free to cancel until 24
     # hours before." only when something is held at booking; else only the cancelling. credit: credit pays for
-    # all of it (Requests::Book#credit_pays?). free: what it says about cancelling (cancel_line).
-    def money_line(held_cents = nil, credit: false, free: cancel_line)
+    # all of it (Requests::Book#credit_pays?). split: it pays for a part and the card for the rest (Requests::Book#split).
+    # free: what it says about cancelling (cancel_line).
+    def money_line(held_cents = nil, credit: false, split: nil, free: cancel_line)
       return "Paid with your credit. #{free}" if credit
+      return "#{Copy.duration(split.credit_minutes)} of your credit is used. #{rest_line(split.card_cents, held_cents)} #{free}" if split
       return free if held_cents&.zero? || !Payments.on?
       return "#{Copy.money(held_cents)} is held on your card, not taken. #{free}" if held_cents
 
       "The price of a lesson in the next #{Lessons::Payment::HOLD_DAYS_BEFORE} days is held on your card, not taken. #{free}"
     end
 
+    # What the card pays beside the credit: held now, held later (more than 6 days ahead), or some of each.
+    private def rest_line(card_cents, held_cents)
+      return "#{Copy.money(card_cents)} is held on your card, not taken." if held_cents == card_cents
+      return "#{Copy.money(card_cents)} is paid by card." if held_cents.zero?
+
+      "#{Copy.money(card_cents)} is paid by card: #{Copy.money(held_cents)} of it is held now, not taken."
+    end
+
     # The money line for a request (a Requests::Book) as it stands.
     def request_money_line(book)
       late = book.late_to_cancel
       free = cancel_line(late, all: late.positive? && !book.weekly? && late == book.asked.runs.size, noun: book.class? ? "class" : "lesson")
-      money_line(book.held_cents, credit: book.credit_pays?, free: free)
+      money_line(book.held_cents, credit: book.credit_pays?, split: book.split, free: free)
     end
 
     # "S$80 a lesson." in front of hicoach.app's money line while the request is weekly, as nothing is held yet to

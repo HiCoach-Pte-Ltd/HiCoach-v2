@@ -70,6 +70,13 @@
       button.hidden = false;
     }
 
+    // While the card is being paid with, a PayNow code can't be opened beside it. Back on the page, it can again.
+    var card = root.closest("form");
+    if (card) {
+      card.addEventListener("submit", function () { button.disabled = true; });
+      window.addEventListener("pageshow", function (event) { if (event.persisted) button.disabled = false; });
+    }
+
     button.addEventListener("click", function () {
       if (unchecked) { paid(unchecked); return; }
       var renew = root.parentNode.querySelector('input[type="checkbox"][name="auto_renew"]');

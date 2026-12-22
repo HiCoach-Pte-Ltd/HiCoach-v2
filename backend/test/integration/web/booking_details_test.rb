@@ -31,6 +31,7 @@ class WebBookingDetailsTest < ActionDispatch::IntegrationTest
     css_select("[data-book-money-line]").sole.text
   end
 
+  def with_credit(minutes) = "#{Copy.duration(minutes)} of your credit is used."
   def held(cents) = "#{Copy.money(cents)} is held on your card, not taken. #{FREE}"
 
   test "the details are three rows that say what is set, with the fields they always had" do
@@ -154,12 +155,28 @@ class WebBookingDetailsTest < ActionDispatch::IntegrationTest
       assert_equal "Paid with your credit. #{FREE}", line(times: [ NEXT_WEDNESDAY ]), "also when no hold would be due yet"
       assert_equal "S$80 a lesson. #{FREE}", line(times: [ SUNDAY ], repeat: "1"), "the card may pay for later weeks"
       assert_equal "NOSUCH isn't a code we know. Check the spelling. #{FREE}", line(times: [ SUNDAY ], promo_code: "NOSUCH")
-      assert_equal held(500), line(times: [ SUNDAY ], place_ticket: "x", place_charge_cents: 500), "a distance charge is always the card's"
-      assert_equal held(4000), line(times: [ WEDNESDAY ], length: "90"), "credit covers 1 h of 1 h 30 min"
-      assert_equal held(8000), line(times: [ WEDNESDAY, SUNDAY ])
+      assert_equal "#{with_credit(60)} #{held(500)}", line(times: [ SUNDAY ], place_ticket: "x", place_charge_cents: 500), "a distance charge is always the card's"
+      assert_equal "#{with_credit(60)} #{held(4000)}", line(times: [ WEDNESDAY ], length: "90"), "credit covers 1 h of 1 h 30 min"
+      assert_equal "#{with_credit(60)} S$40 is paid by card. #{FREE}", line(times: [ NEXT_WEDNESDAY ], length: "90"), "held later, 6 days before"
+      assert_equal "#{with_credit(60)} #{held(8000)}", line(times: [ WEDNESDAY, SUNDAY ])
+      assert_equal "#{with_credit(60)} S$160 is paid by card: S$80 of it is held now, not taken. #{FREE}",
+                   line(times: [ WEDNESDAY, SUNDAY, NEXT_WEDNESDAY ]), "one covered, one held now, one held later"
 
       at_sample_time { post "#{PAGE}/book", params: { times: [ WEDNESDAY, SUNDAY ] } }
       assert_equal [ [ t("2026-12-16 07:00"), 8000 ] ], CardPayment.where(payer: lisa).map { [ _1.lesson.starts_at, _1.amount_cents ] }
+    end
+  end
+
+  test "the credit left with the coach shows under the rate, only to the one who has it" do
+    at_sample_time do
+      get PAGE
+      assert_select ".web-book-coach", text: /of credit until/, count: 0
+      sign_in_as_lisa
+      get PAGE
+      assert_select ".web-book-coach", text: /of credit until/, count: 0
+      give_credit(lisa, 90, expires_on: Date.new(2027, 10, 1))
+      get PAGE
+      assert_select ".web-book-coach .web-book-coach-line", text: "1 h 30 min of credit until 1 Oct 2027"
     end
   end
 
@@ -207,6 +224,7 @@ class WebBookingDetailsTest < ActionDispatch::IntegrationTest
 
       give_credit(lisa, 60)
       assert_equal "Paid with your credit. #{one}", line(times: [ later ]), "credit used for it doesn't come back"
+      assert_equal "#{with_credit(60)} S$80 is held on your card, not taken. #{first}", line(times: [ later, SUNDAY ]), "credit for the late one, the card for the next"
     end
   end
 
