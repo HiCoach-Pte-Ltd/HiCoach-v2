@@ -549,18 +549,68 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     assert_equal [ padel, 9000 ], Lesson.find_by!(payer: lisa, status: "waiting_for_coach").then { [ _1.sport, _1.rate_cents ] }
   end
 
-  test "while payments are on, the page asks for a card first, and for what is owed" do
-    with_payments do
+  # Joshua, 22 Dec 2026: "Pick time first".
+  test "with no card yet the times show, and asking leads to the card page, which sends the same request once the card is saved" do
+    with_payments do |fake|
       at_sample_time do
         sign_in_as_lisa
         get PAGE
-        assert_includes response.body, "Add a card to book"
-        assert_includes response.body, %(href="/account/card?return_to=/daniel-reyes")
-        assert_not_includes response.body, %(name="times[]")
+        assert_select ".web-book-ask .web-hint", "You add a card next. Nothing is taken when you add it."
+        note = "Backhand, please. " * 12
+        post "#{PAGE}/book", params: { length: "30", times: [ "2026-12-13T09:00:00+08:00", "2026-12-16T09:00:00+08:00" ],
+                                       learner_id: "new", child_name: "Maya", child_birth_year: "2015", note: note, extra: "x" }
+        assert_response :ok
+        assert_select "h1", "Your card"
+        assert_equal [ "Sun 13 Dec, 9:00 to 9:30 am", "Wed 16 Dec, 9:00 to 9:30 am" ], css_select(".web-book-picked li").map(&:text)
+        assert_select ".web-book-money", "S$80 is held on your card, not taken. Free to cancel until 24 hours before."
+        assert_empty Lesson.where(payer: lisa, status: "waiting_for_coach", created_via: "student_booking")
+        assert_empty Learner.where(name: "Maya"), "nothing is saved until the request goes out"
 
-        give_card(lisa)
+        post "/account/card/setup", as: :json
+        intent = response.parsed_body.fetch("intent_id")
+        fake.complete_setup(intent)
+        # What the page has in its form is sent, as its script does.
         get PAGE
-        assert_includes response.body, %(name="times[]")
+        post "#{PAGE}/book", params: { length: "30", times: [ "2026-12-13T09:00:00+08:00" ], note: note }
+        fields = css_select("form#card-ask input[type=hidden]").map { [ _1["name"], _1["value"] ] }.reject { |name, _| name == "authenticity_token" }
+        assert_equal [ [ "length", "30" ], [ "note", note ], [ "times[]", "2026-12-13T09:00:00+08:00" ] ], fields.sort
+        post "/account/card", params: { intent_id: intent }, as: :json
+        assert_response :ok
+        post "#{PAGE}/book", params: URI.encode_www_form(fields)
+        assert_match %r{/home/lessons/}, response.location
+        assert_equal [ note.strip ], Lesson.where(payer: lisa, status: "waiting_for_coach", created_via: "student_booking").map(&:student_note_for_coach)
+      end
+    end
+  end
+
+  test "a request that can't go out is refused before a card is asked for; the card step opened again without its form is the booking page" do
+    with_payments do
+      at_sample_time do
+        sign_in_as_lisa
+        post "#{PAGE}/book", params: { times: [ "2026-12-13T08:00:00+08:00" ] }
+        follow_redirect!
+        assert_select ".web-error", Copy.refusal("slot_not_offered")
+        get "#{PAGE}/book"
+        assert_redirected_to PAGE
+      end
+    end
+  end
+
+  test "a custom time with no card yet leads to the card page too" do
+    with_payments do
+      at_sample_time do
+        sign_in_as_lisa
+        post "#{PAGE}/book", params: { day: "2026-12-16", starts: "07:15", minutes: "75" }
+        assert_select ".web-book-picked li", "Wed 16 Dec, 7:15 to 8:30 am"
+        assert_equal %w[2026-12-16 07:15 75], %w[day starts minutes].map { |name| css_select("form#card-ask input[name=#{name}]").sole["value"] }
+      end
+    end
+  end
+
+  test "while payments are on, the page asks for what is owed first" do
+    with_payments do
+      at_sample_time do
+        sign_in_as_lisa
 
         UnpaidCharge.create!(lesson: lessons(:chloe_today), payer: lisa, amount_cents: 8000, reason: "issuer_declined")
         get PAGE

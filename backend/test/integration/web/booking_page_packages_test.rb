@@ -98,7 +98,7 @@ class WebBookingPagePackagesTest < ActionDispatch::IntegrationTest
     # With payments on Lisa has no card: the package's own page asks for one, as for a link Daniel sent.
     with_payments do
       at_sample_time { get PAGE }
-      assert_includes response.body, "Add a card to book"
+      assert_includes response.body, "You add a card next."
       assert_equal 1, button.size
     end
   end

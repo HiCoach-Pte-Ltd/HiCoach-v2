@@ -690,6 +690,9 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S59. Unused credit on a student's admin page.** A package that was paid back, or taken by a bank dispute, is no
   longer listed as "0 min" with a form to extend it. The Students list now gives the year a credit expires, "expires
   21 Dec 2027", because "expires Tue 21 Dec" read as already gone.
+- **S66. HiCoach's WhatsApp number, +65 9737 5966 (yours, 23 Dec 2026).** A student who is stopped from booking, or who
+  owes HiCoach for credit they used, now reads the number in the message. "Message HiCoach" under it opens the chat. The
+  number shows only in those two messages, not on the website or in emails, which keep hello@hicoach.app.
 - **S60. Where to write to HiCoach.** Five messages said "write to HiCoach" and gave no address: an account that is
   switched off, one that is closed, unused credit that stops a student or a coach closing their account, and a wallet
   below zero. They now say "write to hello@hicoach.app", the address you gave for the emails on 21 Dec. The messages that
@@ -702,14 +705,15 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S63. A distance charge that isn't charged yet.** A coach can save "+S$30 at 5 km" without picking where their trips
   start. HiCoach then has no distance to measure and charges nothing, but the settings row read as if it did. The row now
   ends "Not charged until you pick where your trips start". No price changes.
-- **S65. HiCoach's WhatsApp number, +65 9737 5966 (yours, 23 Dec 2026).** A student who is stopped from booking, or who
-  owes HiCoach for credit they used, now reads the number in the message. "Message HiCoach" under it opens the chat. The
-  number shows only in those two messages, not on the website or in emails, which keep hello@hicoach.app.
 - **S64. Booking on hicoach.app: pick a day, and ask without scrolling** (23 Dec 2026). You asked for both. The choices
   made for you: on a phone the days are one row to swipe; the page opens on the first day with a free time; a day with
   none is dashed; and the bar that stays at the bottom says who the lesson is for ("Picked for Chloe"), so nobody asks
   for the wrong person. "Ask Daniel" in that bar sends the request at once, with the place left to agree with Daniel
   unless one was picked. The pages for moving a lesson and for a skipped week still list the days.
+- **S65. Pick a time first, then add a card** (23 Dec 2026). You chose this. The choices made for you: the card page names
+  the time and what is held before the card is added, opens the card form by itself, and sends the request as soon as
+  the card is saved, with no second "Ask Daniel". A request that can't go out is refused before a card is asked for. No
+  price, hold or fee changes.
 
 ## Design findings waiting for your pick
 

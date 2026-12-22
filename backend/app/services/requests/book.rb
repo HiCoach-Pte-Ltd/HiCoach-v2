@@ -157,7 +157,6 @@ module Requests
       refuse("book_court") unless @court_booker.nil? || COURT_BOOKERS.include?(@court_booker)
       refuse("account_stopped") if BookingStop.stopped?(@user)
       refuse("payment_owed", "book_payment_owed") if Payments.on? && UnpaidCharge.owing_by?(@user)
-      refuse("card_needed", "book_card_needed") if Payments.on? && @user.usable_card(@now.in_time_zone("Asia/Singapore").to_date).nil?
       @class_rates = class_rates!(coach_sport)
       refuse("promo_class") if @promo && @class_size
       # Before the coach's lock: reading the place can mean asking Google.
@@ -175,6 +174,8 @@ module Requests
         next waiting if waiting
 
         code = promo_code!(coach_sport, runs)
+        # Last, so whoever is sent to add a card has a request that can go out once it is saved.
+        refuse("card_needed", "book_card_needed") if Payments.on? && @user.usable_card(@now.in_time_zone("Asia/Singapore").to_date).nil?
         records = runs.map { |starts_at, ends_at| @repeat ? make_series(coach_sport, learner, starts_at, ends_at) : make_lesson(coach_sport, learner, starts_at, ends_at) }
         use_code!(code, records) if code
         records

@@ -54,11 +54,6 @@
   <% elsif state == :owes %>
     <p class="web-error" role="alert"><%= @page.owes_line %></p>
     <a class="web-button" href="<%= @page.card_page %>">Your card</a>
-  <% elsif state == :card %>
-    <div class="web-box">
-      <p><%= @page.card_line %></p>
-      <a class="web-button" href="<%= @page.card_page %>">Add a card to book</a>
-    </div>
   <% else %>
     <h2 class="web-section-label web-book-heading" id="book"><%= state == :signed_out ? "Free times" : "Book a lesson" %></h2>
     <%= render "length", page: @page unless @custom %>
@@ -246,6 +241,7 @@
             </div>
           <% end %>
           <%= render "money", line: @page.money_line %>
+          <% if @page.card_line %><p class="web-hint"><%= @page.card_line %></p><% end %>
           <button type="submit" class="web-button"><%= @page.button %></button>
         </div>
       <% end %>

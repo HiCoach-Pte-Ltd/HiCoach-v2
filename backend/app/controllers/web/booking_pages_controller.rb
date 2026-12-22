@@ -113,7 +113,7 @@ module Web
     def create
       return redirect_to("/#{@coach.slug}") unless current_user
 
-      result = ::Requests::Book.new(current_user, @coach, times: times_param, length: params[:length], now: Time.current,
+      book = ::Requests::Book.new(current_user, @coach, times: times_param, length: params[:length], now: Time.current,
                                                           custom: custom_param,
                                                           sport_id: params[:sport_id],
                                                           repeat: params[:repeat], learner_id: params[:learner_id],
@@ -123,7 +123,8 @@ module Web
                                                           place_charge_cents: params[:place_charge_cents],
                                                           place_session: params[:place_session],
                                                           location_detail: text_param(:location_detail),
-                                                          class_size: params[:class_size], promo_code: text_param(:promo_code)).call
+                                                          class_size: params[:class_size], promo_code: text_param(:promo_code))
+      result = book.call
       # The bank wants to approve a hold with them: that page first, then the lesson's own page.
       if result.approve
         return redirect_to(payment_page_path(result.approve.id, return_to: "/home/lessons/#{result.approve.id}"))
@@ -134,6 +135,8 @@ module Web
       flash[:calendar_offer] = true if ::Student::CalendarPage.offer?(current_user, made)
       redirect_to(result.lessons.one? ? "/home/lessons/#{result.lessons.first.id}" : "/home")
     rescue Requests::Refused => e
+      return ask_for_card(book) if e.code == "card_needed"
+
       flash[:book_error] = e.message
       # Back to the custom time (which keeps the time), or to the length they picked with what they picked.
       return redirect_to(custom_page.time_path) if custom_param
@@ -144,7 +147,25 @@ module Web
       redirect_to booking_page_path(@coach.slug, length: params[:length].presence_in(::Requests::Book::LENGTHS.map(&:to_s)), wanted: wanted)
     end
 
+    # GET /:slug/book: a browser that opens the card step's address again (create, with no card yet) without the form.
+    def book = redirect_to("/#{@coach.slug}")
+
     private
+
+    # The times are picked and only a card is missing: "Your card", which sends this same form again once the card
+    # is saved. Nothing is kept on the server, and the request is checked afresh when it goes out.
+    def ask_for_card(book)
+      page = ::Student::BookingPage.new(@coach, current_user, now: Time.current, length: params[:length])
+      @page = ::Student::CardPage.new(current_user, now: Time.current)
+      @return_to = custom_param ? custom_page.time_path : "#{page.path}?length=#{page.length}"
+      @asking = { path: page.book_path, line: page.asking_line, sending: page.asking_sending,
+                  times: page.asking_times(book.asked, weekly: params[:repeat].present?),
+                  money: [ book.promo_line, page.money_line(book.held_cents, credit: book.credit_pays?) ].compact.join(" "),
+                  fields: params.permit(*KEPT, :length, :day, :starts, :minutes, times: []).to_h }
+      # Going back by the page's own link finds the picks as they were.
+      flash[:book_kept] = keep_picks unless custom_param
+      render "web/cards/show"
+    end
 
     # What the form sent that the page puts back after a refusal: the starts ticked, who it is for, the
     # switch, the place, the court and the note.

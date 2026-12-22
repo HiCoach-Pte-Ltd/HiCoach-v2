@@ -3,7 +3,9 @@
 
 <%# design/student, Card, Card-none and Card-owed: the Ink band with the way back (to the booking that sent the
     person here, else Account), then what is owed in the amber box with Pay now, the card as a fact row, and
-    the button that opens Airwallex's card form (the script below is unchanged). %>
+    the button that opens Airwallex's card form. @asking (Web::BookingPagesController#ask_for_card): a request
+    for lessons that waits for a card. The page says what it asks for and what it holds, opens the card form by
+    itself, and sends the request once the card is saved. %>
 <%= render "web/shared/head", title: Student::CardPage::TITLE, sheet: false,
       **(current_user ? { back_path: @return_to || "/account", back_label: @return_to ? "Back to your booking" : "Account" } : {}) %>
 
@@ -37,6 +39,23 @@
           <%= render "web/shared/message_hicoach" %>
         <% end %>
       </section>
+    <% end %>
+
+    <% if @asking %>
+      <p><%= @asking[:line] %></p>
+      <div class="web-box web-book-picked">
+        <ul>
+          <% @asking[:times].each do |time| %><li><%= time %></li><% end %>
+        </ul>
+        <p class="web-book-money"><%= @asking[:money] %></p>
+      </div>
+      <%= form_with url: @asking[:path], method: :post, id: "card-ask", data: { sending: @asking[:sending] } do %>
+        <% @asking[:fields].each do |name, value| %>
+          <% Array(value).each do |one| %>
+            <%= hidden_field_tag(value.is_a?(Array) ? "#{name}[]" : name, one, id: nil) %>
+          <% end %>
+        <% end %>
+      <% end %>
     <% end %>
 
     <% if @page.card %>
@@ -103,12 +122,23 @@
           });
         }
 
+        // A request that waits for the card goes out now; otherwise back to where the person came from.
+        var ask = document.getElementById("card-ask");
+        function next() {
+          if (!ask) { window.location.assign(back); return; }
+          box.hidden = true;
+          button.hidden = false;
+          button.disabled = true;
+          button.textContent = ask.getAttribute("data-sending");
+          ask.submit();
+        }
+
         // The form says the card is saved; HiCoach checks with Airwallex before believing it.
         function done() {
           if (finished) return;
           finished = true;
           send("/account/card", { intent_id: setup.intent_id })
-            .then(function () { window.location.assign(back); })
+            .then(next)
             .catch(function (e) { finished = false; say(e.message); });
         }
 
@@ -142,6 +172,7 @@
             })
             .catch(function (e) { busy(false); say((e && e.message) || sorry); });
         });
+        if (ask) button.click();
       })();
     </script>
   <% end %>
