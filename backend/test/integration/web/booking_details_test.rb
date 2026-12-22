@@ -68,7 +68,7 @@ class WebBookingDetailsTest < ActionDispatch::IntegrationTest
       assert_equal held(12_000), line(times: [ WEDNESDAY ], length: "90")
       assert_equal FREE, line(times: [ NEXT_WEDNESDAY ]), "after the 6 days nothing is held at booking"
       assert_equal held(16_000), line(times: [ SUNDAY, WEDNESDAY, NEXT_WEDNESDAY ]), "only the lessons held now, added up"
-      assert_equal FREE, line(times: [ SUNDAY ], repeat: "1"), "a weekly request is held once Daniel accepts"
+      assert_equal "S$80 a lesson. #{FREE}", line(times: [ SUNDAY ], repeat: "1"), "a weekly request is held once Daniel accepts"
       assert_equal held(9500), line(times: [ SUNDAY ], place_ticket: "picked", place_charge_cents: "1500"), "with the distance charge shown"
 
       at_sample_time { post "#{PAGE}/book", params: { times: [ SUNDAY, WEDNESDAY, NEXT_WEDNESDAY ] } }
@@ -109,14 +109,19 @@ class WebBookingDetailsTest < ActionDispatch::IntegrationTest
       assert_equal "Your first lesson is S$40 (S$40 off with SUMMER10). A code comes off one lesson. #{held(12_000)}",
                    line(times: [ SUNDAY, WEDNESDAY ], promo_code: "SUMMER10")
       assert_equal "NOPE isn't a code we know. Check the spelling. #{held(8000)}", line(times: [ SUNDAY ], promo_code: "nope")
+      assert_equal "The first lesson is S$40 (S$40 off with SUMMER10). After that, S$80 a lesson. #{FREE}",
+                   line(times: [ SUNDAY ], repeat: "1", promo_code: "SUMMER10"), "the price is said once"
       assert_equal held(8000), line(times: [ SUNDAY ], promo_code: " "), "no code typed"
       assert_equal 0, PromoCodeUse.count, "asking about the money counts nothing"
 
       at_sample_time { post "#{PAGE}/book", params: { times: [ SUNDAY ], promo_code: "nope" } }
-      assert_redirected_to PAGE
+      assert_redirected_to "#{PAGE}#book-promo"
       assert_equal "NOPE isn't a code we know. Check the spelling.", flash[:book_error]
       assert_equal "nope", flash[:book_kept]["promo_code"], "the page puts the code back to fix"
       assert_equal 0, Lesson.where(payer: lisa, status: "waiting_for_coach").count
+      at_sample_time { follow_redirect! }
+      assert_equal "NOPE isn't a code we know. Check the spelling.", css_select("details.web-pick[open] #book-error").sole.text
+      assert_equal %w[true book-error], css_select("#book-promo").sole.then { [ _1["aria-invalid"], _1["aria-describedby"] ] }
 
       at_sample_time { post "#{PAGE}/book", params: { times: [ SUNDAY ], promo_code: "summer10" } }
       lesson = Lesson.find_by!(payer: lisa, status: "waiting_for_coach")
@@ -144,7 +149,7 @@ class WebBookingDetailsTest < ActionDispatch::IntegrationTest
       give_credit(lisa, 60)
       assert_equal "Paid with your credit. #{FREE}", line(times: [ SUNDAY ]), "credit covers it"
       assert_equal "Paid with your credit. #{FREE}", line(times: [ NEXT_WEDNESDAY ]), "also when no hold would be due yet"
-      assert_equal FREE, line(times: [ SUNDAY ], repeat: "1"), "the card may pay for later weeks"
+      assert_equal "S$80 a lesson. #{FREE}", line(times: [ SUNDAY ], repeat: "1"), "the card may pay for later weeks"
       assert_equal "NOSUCH isn't a code we know. Check the spelling. #{FREE}", line(times: [ SUNDAY ], promo_code: "NOSUCH")
       assert_equal held(500), line(times: [ SUNDAY ], place_ticket: "x", place_charge_cents: 500), "a distance charge is always the card's"
       assert_equal held(4000), line(times: [ WEDNESDAY ], length: "90"), "credit covers 1 h of 1 h 30 min"
@@ -169,10 +174,54 @@ class WebBookingDetailsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # Sat 12 Dec, 5:00 pm and 6:00 pm are less than 24 hours away, Sun 13 Dec 9:00 am isn't.
+  test "a lesson past its free cancelling says it is paid for even if cancelled, before it is asked for" do
+    tonight, later = %w[2026-12-12T17:00:00+08:00 2026-12-12T18:00:00+08:00]
+    one = "This lesson is less than 24 hours away: once Daniel accepts, you pay for it even if you cancel."
+    with_payments do
+      at_sample_time do
+        sign_in_as_lisa
+        give_card(lisa)
+      end
+      assert_equal "S$80 is held on your card, not taken. #{one}", line(times: [ tonight ])
+      assert_equal "S$160 is held on your card, not taken. These lessons are less than 24 hours away: once Daniel accepts, " \
+                   "you pay for them even if you cancel.", line(times: [ tonight, later ])
+      first = "The first lesson is less than 24 hours away: once Daniel accepts, you pay for it even if you cancel. Later ones are f#{FREE.delete_prefix('F')}"
+      assert_equal "S$160 is held on your card, not taken. #{first}", line(times: [ tonight, SUNDAY ])
+      assert_equal "S$80 a lesson. #{first}", line(times: [ tonight ], repeat: "1")
+      assert_equal "S$80 is held on your card, not taken. #{one}", line(day: "2026-12-12", starts: "17:15", minutes: "60")
+
+      # It is what cancelling the lesson then costs.
+      at_sample_time do
+        post "#{PAGE}/book", params: { times: [ tonight ] }
+        lesson = Lesson.find_by!(payer: lisa, status: "waiting_for_coach")
+        lesson.update!(status: "confirmed")
+        assert_equal "It's less than 24 hours before the lesson, so you pay S$80 and get no credit.",
+                     Student::CancelPage.new(lesson, scope: nil, now: Time.current).intro_lines.first
+      end
+
+      give_credit(lisa, 60)
+      assert_equal "Paid with your credit. #{one}", line(times: [ later ]), "credit used for it doesn't come back"
+    end
+  end
+
+  test "a lesson that costs nothing is never said to be paid for" do
+    PromoCode.create!(code: "ALLOFF", coach_profile: coach, percent_off: 100)
+    with_payments do
+      at_sample_time do
+        sign_in_as_lisa
+        give_card(lisa)
+      end
+      assert_match(/ #{FREE}\z/, line(times: [ "2026-12-12T17:00:00+08:00" ], promo_code: "ALLOFF"))
+    end
+  end
+
   test "the line says the coach's own cancellation window" do
     coach.update!(cancellation_night_before_minute: 20 * 60)
     at_sample_time { sign_in_as_lisa }
     assert_equal "Free to cancel until 8 pm the night before.", line(times: [ SUNDAY ])
+    assert_equal "This lesson is past free cancelling, 8 pm the night before: once Daniel accepts, you pay for it even if you cancel.",
+                 line(times: [ "2026-12-12T17:00:00+08:00" ])
   end
 
   test "only someone who can book here now gets the line" do

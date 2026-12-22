@@ -7,7 +7,7 @@ module Web
     # The custom time asks the server each time the day, start or end changes: its own count, so
     # trying times never stops the booking itself.
     rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down },
-               only: %i[custom check], name: "custom"
+               only: %i[custom check keep], name: "custom"
     # The money line is asked for again as starts are picked: its own count too.
     rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down },
                only: :money, name: "money"
@@ -25,7 +25,10 @@ module Web
     def show
       if params.key?(:day)
         @custom = custom_page
-        return redirect_to(@custom.time_path) unless @custom.open? && @custom.picked? && @custom.free?
+        unless @custom.open? && @custom.picked? && @custom.free?
+          flash.keep
+          return redirect_to(@custom.time_path)
+        end
       end
       @page = ::Student::BookingPage.new(@coach, current_user, now: Time.current, length: params[:length],
                                                                   wanted: read_times(params[:wanted]).compact)
@@ -61,10 +64,21 @@ module Web
 
     # GET /:slug/custom?day=&starts=&minutes= (spec, "A custom time, 11 Dec 2026"): the day, the start
     # and the end, and whether the coach is free then. Only for someone who can book here now, while
-    # the coach takes custom times.
+    # the coach takes custom times. What was filled in on the booking form waits for "Next" (keep, create).
     def custom
       @custom = custom_page
-      redirect_to("/#{@coach.slug}") unless @custom.open?
+      return flash.keep(:book_kept) if @custom.open?
+
+      flash.keep
+      redirect_to("/#{@coach.slug}")
+    end
+
+    # POST /:slug/custom?day=&minutes= (starts too, for "Change the time"): "Custom time" pressed on the booking
+    # form, so who the lesson is for, the note and the rest are there again after "Next". The starts ticked are not:
+    # a custom time is asked for in place of them.
+    def keep
+      flash[:book_kept] = keep_picks.except("times")
+      redirect_to custom_page.time_path
     end
 
     # GET /:slug/custom/check?day=&starts=&minutes=: the same page's form part for that time, which
@@ -89,7 +103,7 @@ module Web
                                                         sport_id: params[:sport_id], repeat: params[:repeat], class_size: params[:class_size],
                                                         place_ticket: params[:place_ticket], place_charge_cents: params[:place_charge_cents],
                                                         promo_code: text_param(:promo_code))
-      render partial: "money", locals: { line: page.money_line(book.held_cents, credit: book.credit_pays?), promo: book.promo_line }
+      render partial: "money", locals: { line: money_words(page, book) }
     end
 
     # POST /:slug/place {ticket, session}: the place picked in the booking form, before asking. Answers
@@ -138,13 +152,17 @@ module Web
       return ask_for_card(book) if e.code == "card_needed"
 
       flash[:book_error] = e.message
-      # Back to the custom time (which keeps the time), or to the length they picked with what they picked.
-      return redirect_to(custom_page.time_path) if custom_param
-
       flash[:book_kept] = keep_picks
+      # A custom time that can't be had: back to picking it.
+      return redirect_to(custom_page.time_path) if custom_param && CUSTOM_TIME_REFUSED.include?(e.code)
+
+      # Else to the form as it was sent, at the field the reason is about.
+      flash[:book_error_at] = field = ::Student::BookingPage::REFUSED_FIELDS[e.code]
+      return redirect_to([ custom_page.form_path, field ].compact.join("#")) if custom_param
+
       # A start gone meanwhile: the page suggests others near it.
       wanted = times_param.compact.first(::Requests::Book::MAX_TIMES).map(&:iso8601) if e.code == "slot_not_offered"
-      redirect_to booking_page_path(@coach.slug, length: params[:length].presence_in(::Requests::Book::LENGTHS.map(&:to_s)), wanted: wanted)
+      redirect_to booking_page_path(@coach.slug, length: params[:length].presence_in(::Requests::Book::LENGTHS.map(&:to_s)), wanted: wanted, anchor: field)
     end
 
     # GET /:slug/book: a browser that opens the card step's address again (create, with no card yet) without the form.
@@ -152,18 +170,24 @@ module Web
 
     private
 
+    # The refusals of a custom time that are about the time itself.
+    CUSTOM_TIME_REFUSED = %w[slot_not_offered book_custom_off book_custom_time book_asked_already].freeze
+
+    # What the promo code typed takes off, what a weekly lesson costs and the money line, for the request as it stands.
+    def money_words(page, book) = [ book.promo_line, page.weekly_price_line(book), page.request_money_line(book) ].compact.join(" ")
+
     # The times are picked and only a card is missing: "Your card", which sends this same form again once the card
     # is saved. Nothing is kept on the server, and the request is checked afresh when it goes out.
     def ask_for_card(book)
       page = ::Student::BookingPage.new(@coach, current_user, now: Time.current, length: params[:length])
       @page = ::Student::CardPage.new(current_user, now: Time.current)
-      @return_to = custom_param ? custom_page.time_path : "#{page.path}?length=#{page.length}"
+      @return_to = custom_param ? custom_page.form_path : "#{page.path}?length=#{page.length}"
       @asking = { path: page.book_path, line: page.asking_line, sending: page.asking_sending, steps: page.steps,
                   times: page.asking_times(book.asked, weekly: params[:repeat].present?),
-                  money: [ book.promo_line, page.money_line(book.held_cents, credit: book.credit_pays?) ].compact.join(" "),
+                  money: money_words(page, book),
                   fields: params.permit(*KEPT, :length, :day, :starts, :minutes, times: []).to_h.merge("card_added" => "1") }
       # Going back by the page's own link finds the picks as they were.
-      flash[:book_kept] = keep_picks unless custom_param
+      flash[:book_kept] = keep_picks
       render "web/cards/show"
     end
 

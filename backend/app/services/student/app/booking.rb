@@ -72,7 +72,7 @@ module Student
       # why it can't be used (null with no code, or no time picked).
       def self.details(page, book, repeat:, custom:, class_size:)
         asked = book.asked
-        money_line = page.money_line(book.held_cents, credit: book.credit_pays?)
+        money_line = page.request_money_line(book)
         return { money_line: money_line, promo_line: book.promo_line, title: nil, line: nil, weekly: nil } unless asked
 
         runs = asked.runs
@@ -83,7 +83,7 @@ module Student
         { money_line: money_line, promo_line: book.promo_line,
           title: runs.one? ? Copy.day_time(runs.first.first) : "#{runs.size} lessons",
           line: "#{what}, #{size ? "a group class of up to #{size}" : "#{price}#{' each' unless runs.one?}"}",
-          weekly: (weekly(page, runs, price, book.promo_line_if_weekly) unless repeat || custom) }
+          weekly: (weekly(page, runs, price, book.promo_line_if_weekly, book.late_to_cancel) unless repeat || custom) }
       end
 
       # What the app shows once the request is sent: the website's green tick (sent; its steps are the screen's) and
@@ -107,7 +107,7 @@ module Student
       # What "Your card" says for a request that only waits for a card: the app sends it again once one is saved.
       def self.asking(page, book, weekly:)
         { steps: page.steps, line: page.asking_line, times: page.asking_times(book.asked, weekly: weekly),
-          money_line: [ book.promo_line, page.money_line(book.held_cents, credit: book.credit_pays?) ].compact.join(" ") }
+          money_line: [ book.promo_line, page.request_money_line(book) ].compact.join(" ") }
       end
 
       def self.approve(held, user, now:)
@@ -185,12 +185,13 @@ module Student
 
       # "Make this a weekly lesson?", naming each time and how to cancel (spec, "Student screens in the
       # phone app": asked about a weekly lesson). price: what each lesson costs; nil for a group class.
-      # promo: what the promo code typed takes off a weekly lesson.
-      def self.weekly(page, runs, price, promo)
+      # promo: what the promo code typed takes off a weekly lesson. late: how many of the first lessons can't be
+      # cancelled free any more.
+      def self.weekly(page, runs, price, promo, late)
         one = runs.one?
         { question: one ? "Make this a weekly lesson?" : "Make these weekly lessons?",
           lines: [ *runs.map { |from, to| "Every #{from.strftime('%A')}, #{Copy.times(from, to)}, with #{page.coach_first_name}#{", at #{price} a lesson" if price}." }, promo,
-                   "Each lesson is free to cancel until #{page.window_line}." ].compact,
+                   late.zero? ? "Each lesson is free to cancel until #{page.window_line}." : page.cancel_line(late) ].compact,
           yes_label: REPEAT_LABEL, no_label: one ? "Just this lesson" : "Just these lessons" }
       end
       private_class_method :coach, :state, :promo, :day, :start, :weekly

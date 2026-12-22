@@ -1021,6 +1021,8 @@ button.web-head-back { background: none; border: 0; }
 .web-lengths[aria-busy] ~ .web-book-price, .web-field:has(> .web-lengths[aria-busy]) ~ * { opacity: 0.5; pointer-events: none; }
 
 .web-book-form { gap: var(--space-5); }
+/* A field the page opens at, or the browser says is missing: its name shows too, under the steps. */
+.web-book-form .web-field :is(input, select) { scroll-margin-top: var(--space-8); }
 /* A day: its name, then its starts under Morning, Afternoon and Evening. */
 .web-day legend.web-book-day-name { margin-bottom: var(--space-1); padding: 0; font: 600 16px/24px var(--font-display); letter-spacing: -0.01em; color: var(--ink); }
 .web-book-part { margin: var(--space-2) 0; color: var(--grey); font: 600 14px/20px var(--font-body); }
@@ -1034,9 +1036,8 @@ button.web-head-back { background: none; border: 0; }
 /* A start that clashes with the student's own Google Calendar: still bookable, marked in words too. */
 .web-time-busy { border-style: dashed; }
 .web-time-busy .web-time-words { align-items: center; }
-/* Signed out, a start is a word on a quiet tile: it can't be picked yet, so it has no control's edge. */
-.web-time-shown { border-color: var(--line); font-weight: 500; cursor: default; }
-.web-time-shown:hover { background: var(--paper); }
+/* Signed out, a start opens the sign-in. */
+a.web-time { text-decoration: none; }
 .web-book-said { margin-top: var(--space-2); }
 .web-book-said:empty { margin: 0; }
 .web-book-form .web-book-custom { margin-top: calc(-1 * var(--space-1)); background: var(--paper); border-color: var(--grey); }

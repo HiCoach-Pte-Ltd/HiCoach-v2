@@ -170,7 +170,10 @@ module Requests
         runs = runs!
         learner = learner!
         waiting = asked_before(coach_sport, learner, runs) if @again
-        refuse("book_asked_already") if waiting.nil? && runs.any? { asked_already?(_1, _2) }
+        if waiting.nil?
+          asked = Waiting.new(@coach, @user)
+          refuse("book_asked_already") if runs.any? { asked.overlaps?(_1, _2) }
+        end
         next waiting if waiting
 
         code = promo_code!(coach_sport, runs)
@@ -214,6 +217,19 @@ module Requests
     rescue Refused
       false
     end
+
+    # How many of the lessons asked for (a weekly lesson: its first ones) are already past their free cancelling, so
+    # they are paid for once the coach accepts, for the money line. 0 when none of those would cost anything, and
+    # while the request would be refused.
+    def late_to_cancel
+      late = planned.select { _1.cancellation_window_closes_at < @now }
+      late.any? { _1.reserved_credit_minutes.positive? || Lessons::Payment.new(_1, now: @now).no_trip_card_cents.positive? } ? late.size : 0
+    rescue Refused
+      0
+    end
+
+    def weekly? = @repeat
+    def class? = !@class_size.nil?
 
     # What the promo code typed would do, for the booking page, before anything is sent: a sentence with the
     # price after it, "S$40 (S$40 off with SUMMER10)", or why it can't be used. nil with no code typed, or
@@ -427,16 +443,6 @@ module Requests
       return Children.find_or_add(@user, name: @child_name, birth_year: @child_birth_year, now: @now) if @learner_id == NEW_CHILD
 
       Children.of(@user).find { _1.id == @learner_id } || refuse("book_who")
-    end
-
-    # Whether a request of this login already waits for a time that overlaps this one with the coach.
-    def asked_already?(starts_at, ends_at)
-      return true if Lesson.where(coach_profile: @coach, payer: @user, status: "waiting_for_coach")
-                           .where("starts_at < ? AND ends_at > ?", ends_at, starts_at).exists?
-
-      minute = minute_of_day(starts_at)
-      RecurringSeries.where(coach_profile: @coach, payer: @user, status: "waiting_for_coach", weekday: starts_at.to_date.cwday)
-                     .any? { _1.start_minute < minute + ((ends_at - starts_at) / 60) && _1.start_minute + _1.duration_minutes > minute }
     end
 
     def minute_of_day(time) = time.hour * 60 + time.min
