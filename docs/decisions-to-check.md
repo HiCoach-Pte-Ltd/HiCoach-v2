@@ -807,6 +807,10 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   have a place in this class any more." What a class costs has not changed.
 - **S114. Messages** (#681, #714, #721). "Message" shows only where the chat can be opened. A lesson card in a chat changes
   once it is answered. Staff see the oldest reported chat first, where it was the newest.
+- **S115. The app's Home warns about payments** (#746), as hicoach.app's does: "Your card has expired", and each payment the
+  bank wants approved. The app's booking screen also says how fast the coach replies (#756), as you decided.
+- **S116. The parent who pays is told when the other parent gives up a class place.** Being built. You decided it for
+  lessons; classes had been left out.
 - **S60. Where to write to HiCoach.** Five messages said "write to HiCoach" and gave no address: an account that is
   switched off, one that is closed, unused credit that stops a student or a coach closing their account, and a wallet
   below zero. They now say "write to hello@hicoach.app", the address you gave for the emails on 21 Dec. The messages that
