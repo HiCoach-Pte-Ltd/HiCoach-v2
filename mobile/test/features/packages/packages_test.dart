@@ -779,32 +779,6 @@ void main() {
     expect(find.text('Add a package'), findsOneWidget);
   });
 
-  testPhone('a package for a new student, and what the API refuses', (t) async {
-    var refuse = true;
-    final app = packagesApp(
-      sharing: _FakeSharing(),
-      replies: {
-        ('POST', '/api/v1/coach/package_links'): (_) => refuse
-            ? errorReply(409, 'package_paused')
-            : jsonReply(201, readExample('coach_package_link')),
-      },
-    );
-    await openPackages(t, app);
-    await tapKey(t, 'packages-send');
-    await tapKey(t, 'send-student-new');
-    expect(find.textContaining('Whoever opens the link first'), findsOneWidget);
-    await tapKey(t, 'send-package');
-    expect(find.text('test message for package_paused'), findsOneWidget);
-
-    refuse = false;
-    await tapKey(t, 'send-package');
-    expect(app.requestsTo('POST', '/api/v1/coach/package_links').last.data, {
-      'package_id': _package,
-      'student': {'new': true},
-    });
-    expect(find.text('Message'), findsOneWidget);
-  });
-
   testPhone('Send a package says when nobody matches, and when more match '
       'than are shown', (t) async {
     final app = packagesApp(
@@ -841,6 +815,32 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Student 9'), findsOneWidget);
     expect(find.textContaining('Showing the first'), findsNothing);
+  });
+
+  testPhone('a package for a new student, and what the API refuses', (t) async {
+    var refuse = true;
+    final app = packagesApp(
+      sharing: _FakeSharing(),
+      replies: {
+        ('POST', '/api/v1/coach/package_links'): (_) => refuse
+            ? errorReply(409, 'package_paused')
+            : jsonReply(201, readExample('coach_package_link')),
+      },
+    );
+    await openPackages(t, app);
+    await tapKey(t, 'packages-send');
+    await tapKey(t, 'send-student-new');
+    expect(find.textContaining('Whoever opens the link first'), findsOneWidget);
+    await tapKey(t, 'send-package');
+    expect(find.text('test message for package_paused'), findsOneWidget);
+
+    refuse = false;
+    await tapKey(t, 'send-package');
+    expect(app.requestsTo('POST', '/api/v1/coach/package_links').last.data, {
+      'package_id': _package,
+      'student': {'new': true},
+    });
+    expect(find.text('Message'), findsOneWidget);
   });
 
   testPhone(
