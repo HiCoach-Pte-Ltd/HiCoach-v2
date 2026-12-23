@@ -195,18 +195,16 @@ class _RequestsAlarmState extends ConsumerState<RequestsAlarm>
     return Stack(
       fit: StackFit.expand,
       children: [
-        // Under the alarm the app can't be tapped, tabbed to or read out.
+        // Under the alarm the app can't be tapped, tabbed to or read out. Taps
+        // and the screen reader are kept off it by the alarm's own route.
         ExcludeFocus(
           excluding: show,
-          child: ExcludeSemantics(
-            excluding: show,
-            child: NotificationListener<NavigationNotification>(
-              onNotification: (n) {
-                _appHandlesBack = n.canHandlePop;
-                return _shown;
-              },
-              child: widget.child,
-            ),
+          child: NotificationListener<NavigationNotification>(
+            onNotification: (n) {
+              _appHandlesBack = n.canHandlePop;
+              return _shown;
+            },
+            child: widget.child,
           ),
         ),
         if (show) _AlarmOverlay(_alarm),
