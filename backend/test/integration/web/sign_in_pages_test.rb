@@ -124,7 +124,7 @@ class WebSignInPagesTest < ActionDispatch::IntegrationTest
     refute User.exists?(email: "new@gmail.com")
 
     google(someone, adult: true)
-    assert_equal({ "ok" => true }, response.parsed_body)
+    assert_equal({ "ok" => true, "asks" => true }, response.parsed_body, "their number is asked before the page they came for")
     assert User.exists?(email: "new@gmail.com")
   end
 end
