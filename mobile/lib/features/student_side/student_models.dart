@@ -1,3 +1,4 @@
+import '../../core/format/sg_format.dart';
 import '../../core/models/json_fields.dart';
 import '../../core/widgets/status_chip.dart' show StatusChipKind;
 import '../lesson/lesson_details.dart' show DisagreeForm, DisagreementInfo;
@@ -27,11 +28,18 @@ enum CardState {
 
 /// A lesson, a request, a skipped week or a group class, on Home and Lessons.
 class AgendaCard {
-  AgendaCard.fromJson(Map<String, dynamic> j)
+  /// [anotherDay]: the card is from a copy kept on another day, whose "Today"
+  /// is no longer today: it says the date.
+  AgendaCard.fromJson(Map<String, dynamic> j, {bool anotherDay = false})
     : kind = jsonString(j, 'kind'),
       id = jsonString(j, 'id'),
       state = CardState.fromWire(jsonString(j, 'state')),
-      day = jsonString(j, 'day'),
+      day = switch (jsonString(j, 'day')) {
+        'Today' when anotherDay => SgFormat.day(
+          SgFormat.toSingapore(DateTime.parse(jsonString(j, 'starts_at'))),
+        ),
+        final day => day,
+      },
       time = jsonString(j, 'time'),
       length = jsonString(j, 'length'),
       title = jsonString(j, 'title'),
@@ -87,7 +95,7 @@ class AgendaCard {
 }
 
 class StudentHome {
-  StudentHome.fromJson(Map<String, dynamic> j)
+  StudentHome.fromJson(Map<String, dynamic> j, {bool anotherDay = false})
     : today = jsonString(j, 'today'),
       // A copy kept from before 22 Dec 2026 doesn't have it.
       toPay = switch (j.containsKey('to_pay')
@@ -128,11 +136,19 @@ class StudentHome {
         null => null,
       },
       nextLesson = switch (jsonOptMap(j, 'next_lesson')) {
-        final card? => AgendaCard.fromJson(card),
+        final card? => AgendaCard.fromJson(card, anotherDay: anotherDay),
         null => null,
       },
-      waitingForYou = jsonList(j, 'waiting_for_you', AgendaCard.fromJson),
-      waitingForCoach = jsonList(j, 'waiting_for_coach', AgendaCard.fromJson),
+      waitingForYou = jsonList(
+        j,
+        'waiting_for_you',
+        (c) => AgendaCard.fromJson(c, anotherDay: anotherDay),
+      ),
+      waitingForCoach = jsonList(
+        j,
+        'waiting_for_coach',
+        (c) => AgendaCard.fromJson(c, anotherDay: anotherDay),
+      ),
       coaches = jsonList(j, 'coaches', StudentCoach.fromJson),
       unreadMessages = jsonInt(j, 'unread_messages'),
       findCoach = switch (jsonOptMap(j, 'find_coach')) {

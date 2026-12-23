@@ -176,7 +176,9 @@ class Coach::RequestsTest < ActiveSupport::TestCase
 
   test "a student's disagreement waits for Daniel's side, and is counted until he sends it" do
     lesson = lessons(:chloe_today)
-    write = ->(side, user, text) { Disagreements::Write.new(lesson, user: user, side: side, text: text, now: t("2026-12-12 12:30")).call }
+    write = lambda do |side, user, text|
+      travel_to(t("2026-12-12 12:30")) { Disagreements::Write.new(lesson, user: user, side: side, text: text, now: Time.current).call }
+    end
     disagreement = write.("student", users(:lisa), "Daniel left at 11:30.")
     entry = Coach::Requests.new(coach).call(now: t("2026-12-12 12:40"))[:disagreements].sole
     assert_equal [ disagreement.id, lesson.id ], [ entry[:id], entry[:lesson][:id] ]

@@ -120,7 +120,8 @@ class CardHoldsJob < ApplicationJob
         else needs_card[lesson] = Payments::CardGrace.pay_now(lesson, now)
         end
       elsif payment&.status == "failed" || now >= Payments::PlaceHold.deadline(lesson)
-        Payments::HoldFailed.new(lesson, now: now, out_of_reach: @out_of_reach).call
+        Payments::HoldFailed.new(lesson, now: now, out_of_reach: @out_of_reach || @asked.out_of_reach?(lesson),
+                                         unsure: @asked.unsure?(lesson)).call
       elsif payment&.status == "needs_action"
         ask_to_approve(lesson, payment)
       elsif payment.nil?
