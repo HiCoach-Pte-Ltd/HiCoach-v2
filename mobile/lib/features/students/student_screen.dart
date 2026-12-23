@@ -189,7 +189,9 @@ class _NoteBoxState extends ConsumerState<_NoteBox>
   /// The words on their way to the server, or null when none are.
   String? _saving;
 
-  String get _saved => widget.note?.text ?? '';
+  /// Without spaces at its ends, as [_changed] compares it: a note may have
+  /// come from the old app with some.
+  String get _saved => (widget.note?.text ?? '').trim();
   bool get _changed => _text.text.trim() != _saved;
 
   @override
@@ -197,7 +199,7 @@ class _NoteBoxState extends ConsumerState<_NoteBox>
     super.didUpdateWidget(old);
     // A note read again (pull to refresh, or just saved) replaces the box's
     // text, unless the coach has typed something of their own since.
-    final before = old.note?.text ?? '';
+    final before = (old.note?.text ?? '').trim();
     if (_saved != before && _text.text.trim() == before) {
       _text.text = _saved;
     }

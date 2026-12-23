@@ -1,0 +1,160 @@
+module Payments
+  # Four things HiCoach counts on when an answer from Airwallex is lost, tried on Airwallex's test site with money that
+  # isn't real: a payment is taken once, and asking twice for the same payment, refund or payout moves nothing more. They
+  # need Airwallex's own answers, which no test of ours has (Payments::Fake is only what we think it does).
+  # Run by lib/tasks/airwallex.rake on the test server (docs/deploy/joshua-steps.md, C2). It uses a test card somebody
+  # saved there, changes nothing in HiCoach's database, and prints no key, no card and nothing about a person.
+  class SandboxChecks
+    HOST = URI(Airwallex::SANDBOX).host.freeze
+    PAID = 1000
+    BACK = 400
+    # What Airwallex answers to something it did already. Each page lists the code under "Errors", read 23 Dec 2026:
+    # https://www.airwallex.com/docs/api/payments/payment_intents/capture
+    CAPTURED_ALREADY = "invalid_status_for_operation".freeze
+    # https://www.airwallex.com/docs/api/payments/refunds/create
+    REFUNDED_ALREADY = "duplicate_request".freeze
+    # https://www.airwallex.com/docs/api/payouts/transfers/create
+    SENT_ALREADY = "request_id_duplicate".freeze
+    # https://www.airwallex.com/docs/payments/test-and-go-live/test-card-numbers
+    ADD_A_CARD = "On the test site, sign in as a student and save Airwallex's test card 4035 5010 0000 0008 (Account, Your card). " \
+                 "Then run this again.".freeze
+
+    class Refused < StandardError; end
+
+    # http: what sends a request and returns the response (tests pass their own).
+    def initialize(env: ENV, out: $stdout, http: nil)
+      raise Refused, "AIRWALLEX_LIVE is set, and this never runs where payments can be real." if env["AIRWALLEX_LIVE"].present?
+      raise Refused, "This only runs on the test server (HICOACH_STAGING=1)." unless env["HICOACH_STAGING"] == "1"
+
+      keys = { client_id: env["AIRWALLEX_CLIENT_ID"].presence, api_key: env["AIRWALLEX_API_KEY"].presence }
+      raise Refused, "Airwallex's test keys aren't set." unless keys.values.all?
+
+      @out = out
+      @http = http || Airwallex.new(**keys).method(:send_request)
+      @gateway = Airwallex.new(**keys, http: method(:ask))
+    end
+
+    # Prints each check, and returns whether all four came out right.
+    def call
+      results = [
+        check("A lesson's price is held on a card, then taken", "S$10 is taken, once") { charge },
+        check("The same payment is taken a second time", "Airwallex says no (#{CAPTURED_ALREADY}), and S$10 is still all it took") { charge_again },
+        check("S$4 is sent back to the card, and asked for twice", "one refund, and no to the second (#{REFUNDED_ALREADY})") { refund_twice },
+        check("S$10 is paid out to a bank account, and asked for twice", "one payout, and no to the second (#{SENT_ALREADY})") { pay_out_twice }
+      ]
+      wrong = results.each_index.reject { results[_1] }.map { _1 + 1 }
+      @out.puts wrong.empty? ? "All 4 are right. Nothing more to do." : "Not right yet: #{wrong.join(', ')}. Send Claude everything above."
+      wrong.empty?
+    end
+
+    private
+
+    # A check that can't be finished: what is in the way, and the one step that helps.
+    class NotTried < StandardError; end
+
+    def check(title, should)
+      @number = @number.to_i + 1
+      @refusal = nil
+      @out.puts "#{@number}. #{title}", "   Should come out: #{should}."
+      came, right = yield
+      @out.puts "   Came out: #{came}.", (right ? "   right" : "   tell Claude"), ""
+      right
+    rescue NotTried => e
+      @out.puts "   Not tried. #{e.message}", ""
+      false
+    rescue StandardError => e
+      # Never the message: it can repeat what was sent.
+      @out.puts "   Came out: it stopped (#{[ e.class.name, (e.status if e.is_a?(Unavailable)), @refusal ].compact.join(', ')}).", "   tell Claude", ""
+      false
+    end
+
+    def charge
+      @intent_id = held_payment
+      @gateway.capture(@intent_id, PAID)
+      @paid = true
+      [ "#{status} and #{sgd(taken)} taken", status == "SUCCEEDED" && taken == PAID ]
+    end
+
+    # A payment held on the first saved test card that says yes without its bank's approval. The newest first, and no more
+    # than five. One saved through Apple Pay or Google Pay is left out: a real card can be behind it.
+    def held_payment
+      cards = PaymentCard.active.where(wallet: nil).joins(:user).where.not(users: { airwallex_customer_id: nil }).order(created_at: :desc).limit(5)
+      cards.each do |card|
+        customer = card.user.airwallex_customer_id
+        intent = @gateway.create_payment(customer_id: customer, amount_cents: PAID, order_id: "check-#{SecureRandom.uuid}")
+        return intent if @gateway.confirm_hold(intent, customer_id: customer, consent_id: card.consent_id).status == "held"
+
+        @gateway.release(intent)
+      end
+      raise NotTried, "No saved test card said yes. #{ADD_A_CARD}"
+    end
+
+    def charge_again
+      raise NotTried, "It needs number 1." unless @paid
+
+      refused = refusal { @gateway.capture(@intent_id, PAID) }
+      [ "#{said(refused)}, and #{sgd(taken)} taken in all", refused == CAPTURED_ALREADY && taken == PAID ]
+    end
+
+    def refund_twice
+      raise NotTried, "It needs number 1." unless @paid
+
+      request_id = SecureRandom.uuid
+      first = @gateway.create_refund(@intent_id, amount_cents: BACK, request_id: request_id)
+      refused = refusal { @gateway.create_refund(@intent_id, amount_cents: BACK, request_id: request_id) }
+      found = @gateway.find_refund(@intent_id, request_id)
+      made = @answer["items"].size
+      [ "#{said(refused)}, #{made} #{'refund'.pluralize(made)} made, and #{found&.id == first.id ? 'HiCoach finds it' : "HiCoach doesn't find it"}",
+        refused == REFUNDED_ALREADY && made == 1 && found&.id == first.id ]
+    end
+
+    # To a made-up account, saved for this and removed after it.
+    def pay_out_twice
+      raise NotTried, "The test account holds less than S$10 to pay out from. Tell Claude." if @gateway.balance_cents < PAID
+
+      recipient = @gateway.create_recipient(swift_code: "DBSSSGSG", account_number: "0012345678", account_name: "Coach Sample")
+      pay = -> { @gateway.send_payout(recipient_id: recipient, amount_cents: PAID, request_id: @payout ||= SecureRandom.uuid, reference: "HiCoach check") }
+      first = pay.call
+      refused = refusal(&pay)
+      found = @gateway.find_payout(@payout)
+      made = @answer["items"].count { _1["request_id"] == @payout }
+      [ "#{said(refused)}, #{made} #{'payout'.pluralize(made)} made, and #{found&.id == first.id ? 'HiCoach finds it' : "HiCoach doesn't find it"}",
+        refused == SENT_ALREADY && made == 1 && found&.id == first.id ]
+    ensure
+      @gateway.delete_recipient(recipient) rescue nil if recipient
+    end
+
+    # Airwallex's code for the no it gave in the block; nil when it said yes.
+    def refusal
+      @refusal = nil
+      begin
+        yield
+      rescue Unavailable, RefundRefused, PayoutRefused
+        raise if @refusal.nil?
+      end
+      @refusal
+    end
+
+    def said(code) = code ? "Airwallex said no (#{code})" : "Airwallex said yes again"
+
+    def sgd(cents) = format("S$%.2f", cents / 100.0)
+
+    # As Airwallex has the payment now.
+    def status = @gateway.intent(@intent_id).status
+
+    def taken
+      @gateway.intent(@intent_id)
+      (BigDecimal(@answer["captured_amount"].to_s.presence || "0") * 100).to_i
+    end
+
+    # Every request goes through here, and none to anywhere but the test site.
+    def ask(request)
+      raise Refused, "a request to #{request.uri.host}" unless request.uri.host == HOST
+
+      response = @http.call(request)
+      @answer = JSON.parse(response.body.presence || "{}") rescue {}
+      @refusal = @answer["code"].to_s[/\A\w{1,60}\z/] || "no code" unless response.is_a?(Net::HTTPSuccess)
+      response
+    end
+  end
+end
