@@ -1384,6 +1384,15 @@ class _MoneyBand extends StatelessWidget {
                           alignEnd: !large,
                         ),
                       ),
+                      if (summary.oldAppLine case final line?) ...[
+                        const SizedBox(height: HiCoachShape.space8),
+                        Text(
+                          line,
+                          style: HiCoachText.caption.copyWith(
+                            color: c.greyOnDark,
+                          ),
+                        ),
+                      ],
                       if (showMonth) ...[
                         const SizedBox(height: HiCoachShape.space16),
                         _MonthBar(

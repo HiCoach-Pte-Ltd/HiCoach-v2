@@ -47,6 +47,20 @@ Future<void> _fill(WidgetTester t, String code, String password) async {
 }
 
 void main() {
+  for (final (web, says) in [
+    (false, 'Go back and continue with Google or Apple.'),
+    (true, 'Sign in with it in the HiCoach app on a phone.'),
+  ]) {
+    testWidgets('a Google or Apple login is sent to where its button is '
+        '(${web ? 'browser' : 'app'})', (t) async {
+      final app = TestApp(reply: _ok, web: web);
+      await app.pump(t);
+      await _open(t, email: 'mei@example.com');
+      await _askForCode(t);
+      expect(find.textContaining(says), findsOneWidget);
+    });
+  }
+
   testWidgets('the email typed at sign-in is carried over and asked about', (
     t,
   ) async {

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/providers.dart';
 import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
@@ -161,8 +162,12 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       ),
       const SizedBox(height: HiCoachShape.space8),
       Text(
-        'Signed up with Google or Apple? There is no password to set. Go '
-        'back and continue with Google or Apple.',
+        // The browser has no Google or Apple button to go back to.
+        ref.watch(isWebProvider)
+            ? 'Signed up with Google or Apple? There is no password to set. '
+                  'Sign in with it in the HiCoach app on a phone.'
+            : 'Signed up with Google or Apple? There is no password to set. '
+                  'Go back and continue with Google or Apple.',
         style: HiCoachText.label.copyWith(color: c.grey),
       ),
       const SizedBox(height: HiCoachShape.space24),

@@ -803,8 +803,8 @@ void main() {
     expect(find.text('Continue with Apple'), findsNothing);
     expect(
       find.text(
-        'Use the email and password you use for HiCoach. Google and Apple '
-        'sign-in are coming to the browser.',
+        'Use the email and password you use for HiCoach. Signing in with '
+        'Google or Apple works in the HiCoach app on a phone.',
       ),
       findsOneWidget,
     );

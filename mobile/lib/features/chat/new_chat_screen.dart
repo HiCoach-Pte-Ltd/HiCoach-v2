@@ -15,6 +15,7 @@ import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/page_band.dart';
+import '../links/link_models.dart' show noStudentFound;
 import 'chat_controller.dart';
 import 'chat_models.dart';
 
@@ -112,7 +113,7 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen> {
             _query.isEmpty
                 ? 'You can write to a student once they have a lesson, a '
                       'lesson link or a package with you.'
-                : 'Nobody with that name has a lesson or a package with you.',
+                : noStudentFound,
             style: HiCoachText.bodyText.copyWith(color: c.grey),
           )
         else

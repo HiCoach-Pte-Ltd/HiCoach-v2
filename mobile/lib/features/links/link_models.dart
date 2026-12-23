@@ -73,12 +73,16 @@ Future<Map<String, dynamic>> findStudents(
 /// How many of the coach's students a form lists before they search.
 const studentsShown = 8;
 
+/// Under a search for one of the coach's people that finds nobody. Every such
+/// search looks at the students' names and at those of the parents who pay.
+const noStudentFound = 'No student or parent with that name.';
+
 /// What the list of students leaves unsaid: that nobody matches the [name]
 /// typed, or that only the first [studentsShown] of the [found] are on show.
 /// Null when the list speaks for itself. No total: the API sends 50 at most.
 String? studentListLine({required int found, required String name}) {
   final searched = name.trim().isNotEmpty;
-  if (found == 0) return searched ? 'No student with that name.' : null;
+  if (found == 0) return searched ? noStudentFound : null;
   if (found <= studentsShown) return null;
   return searched
       ? 'Showing the first $studentsShown. Type more of the name to find the '

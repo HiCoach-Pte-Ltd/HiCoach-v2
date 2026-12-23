@@ -259,8 +259,8 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       Text('Sign in', style: HiCoachText.title2.copyWith(color: c.paper)),
       const SizedBox(height: HiCoachShape.space4),
       Text(
-        'Use the email and password you use for HiCoach. Google and Apple '
-        'sign-in are coming to the browser.',
+        'Use the email and password you use for HiCoach. Signing in with '
+        'Google or Apple works in the HiCoach app on a phone.',
         style: HiCoachText.label.copyWith(color: c.greyOnDark),
       ),
       const SizedBox(height: HiCoachShape.space16),
