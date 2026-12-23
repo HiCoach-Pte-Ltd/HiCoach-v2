@@ -147,7 +147,7 @@ module Push
       def no_show_declined
         return class_no_show_declined unless @lesson
 
-        charge = ", so it is charged in full" unless Cancellations::Rules.free?(@lesson)
+        charge = ", so #{Copy.full_charge(@lesson, now: Time.current)}" unless Cancellations::Rules.free?(@lesson)
         [ "No-show report declined", "#{coach_first} says #{whose} lesson on #{Copy.day_time(@lesson.starts_at)} went ahead#{charge}. " \
                                      "#{Disagreements::Page.later_line}",
           "/my/lessons/#{@lesson.id}" ]

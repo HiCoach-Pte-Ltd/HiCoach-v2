@@ -1,6 +1,11 @@
 # HiCoach mobile (Flutter)
 
 Run and test from this folder: `flutter run`, `flutter test`.
+
+The pull request check runs the same tests several files to a process, which is faster:
+`flutter test --concurrency=4 $(dart tool/bundle_tests.dart)`. If a test fails there and passes with
+`flutter test`, a file before it left something behind: undo it in that file's `tearDown`, or, when it can't
+be undone (a loaded font), add it to the list of files that run alone in `tool/bundle_tests.dart`.
 Project rules are in `CLAUDE.md`.
 
 ## The coach app in a browser (built first)

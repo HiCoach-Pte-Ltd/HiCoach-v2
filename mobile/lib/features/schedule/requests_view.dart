@@ -462,8 +462,15 @@ class _RequestCard extends StatelessWidget {
                   _Line(icon: Symbols.groups_rounded, text: line)
                 else
                   Text(line, style: HiCoachText.label.copyWith(color: c.grey)),
+              if (request.sportLine case final line? when !onLesson)
+                _Line(icon: Symbols.sports_rounded, text: line),
               if (place != null && !onLesson)
                 _Line(icon: Symbols.location_on_rounded, text: place),
+              if (request.placeLine case final line? when !onLesson)
+                if (place == null)
+                  _Line(icon: Symbols.location_on_rounded, text: line)
+                else
+                  Text(line, style: HiCoachText.label.copyWith(color: c.grey)),
               if (report != null) ...[
                 _Line(icon: report.kind.icon, text: report.line),
                 _Line(

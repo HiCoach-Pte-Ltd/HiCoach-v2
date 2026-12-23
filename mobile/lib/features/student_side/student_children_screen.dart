@@ -155,7 +155,7 @@ class _StudentChildrenScreenState extends ConsumerState<StudentChildrenScreen> {
         return ref.refresh(childrenProvider.future);
       },
       band: StudentPageBand(
-        when: screen?.title,
+        when: screen?.title ?? 'Your children',
         about: screen?.intro,
         back: Routes.studentAccount,
       ),

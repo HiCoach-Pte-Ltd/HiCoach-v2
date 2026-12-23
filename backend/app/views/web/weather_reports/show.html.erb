@@ -14,7 +14,7 @@
   </div>
   <%= form_with url: @page.path, method: :post, class: "web-sheet" do %>
     <% unless @page.before_start? %>
-      <div class="web-times">
+      <div class="web-times" role="radiogroup" aria-label="<%= @page.title %>">
         <% @page.choices.each_with_index do |choice, i| %>
           <label class="web-time">
             <input type="radio" name="stopped_at" value="<%= choice.value %>" <%= "required" if i.zero? %>>

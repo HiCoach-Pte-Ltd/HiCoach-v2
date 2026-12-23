@@ -48,7 +48,7 @@ module GroupClasses
 
     def self.tell(payer, places, classes, reason:, every_week:, note:, detail:, back_cents:)
       mine = classes.select { |c| places.any? { _1.group_class_id == c.id } }
-      data = { group_class_id: mine.first.id, title: mine.first.shown_title, reason: reason, every_week: every_week,
+      data = { group_class_id: mine.first.id, title: every_week ? mine.first.every_week_title : mine.first.shown_title, reason: reason, every_week: every_week,
                starts_at: mine.map { _1.starts_at.in_time_zone.iso8601 },
                learner_names: places.map { _1.learner.name }.uniq }
       data[:note] = note if note
