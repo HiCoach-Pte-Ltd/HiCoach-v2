@@ -110,6 +110,23 @@ module Student
       credit.map { |sport_name, balance| Credits.short_line(balance, sport_name: (sport_name if credit.many?), now: @now) }
     end
 
+    # The lines on a coach's card: the credit left, or else where the credit went.
+    def coach_credit_lines(coach) = credit_lines(coach).presence || [ booked_credit_line(coach) ].compact
+
+    # "Another 3 h is kept for your coming lessons.", under the credit left to book with, as the page after buying says
+    # it (PackageLinks::Page); nil with none left or none kept.
+    def kept_credit_line(coach)
+      minutes = booked_credit.fetch(coach.id, 0)
+      "Another #{Copy.duration(minutes)} is kept for your coming lessons." if minutes.positive? && credit(coach).any?
+    end
+
+    # "Your 6 h of credit is on lessons you've booked.", for someone with none left to book with who would think it is
+    # gone; nil with some left, or with none on a lesson to come.
+    def booked_credit_line(coach)
+      minutes = booked_credit.fetch(coach.id, 0)
+      "Your #{Copy.credits(minutes)} is on lessons you've booked." if minutes.positive? && credit(coach).empty?
+    end
+
     private
 
     # { coach id => their credit }, read once for every coach: Home has a card for each.
@@ -122,6 +139,13 @@ module Student
           sports.filter_map { |sport| [ sport.name, Credits.balance_of(by_sport[sport.id]) ] if by_sport[sport.id] }
         end
       end
+    end
+
+    # { coach id => the minutes of their credit that lessons to come hold }, read once for every coach.
+    def booked_credit
+      @booked_credit ||= CreditUse.where(status: "reserved").joins(:credit_batch, :lesson)
+                                  .where(credit_batches: { payer_id: @user.id }, lessons: { status: Credits::Settle::BOOKED, ends_at: @now.. })
+                                  .group("credit_batches.coach_profile_id").sum(:minutes)
     end
 
     def horizon = @now + WEEKS_AHEAD.weeks
