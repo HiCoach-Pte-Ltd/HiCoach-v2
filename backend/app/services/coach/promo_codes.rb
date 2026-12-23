@@ -6,6 +6,8 @@ module Coach
     # The most codes a coach can have running.
     LIMIT = 20
     AMOUNT_CENTS = (100..100_000)
+    # The order of the list: what students can type comes first, and what is over last.
+    STATES = %w[running used_up ended stopped].freeze
     DAY = /\A\d{4}-\d{2}-\d{2}\z/
 
     TITLE = "Promo codes".freeze
@@ -40,12 +42,13 @@ module Coach
       codes = @coach.promo_codes.order(created_at: :desc).to_a
       used = PromoCodeUse.counted.where(promo_code_id: codes.map(&:id)).group(:promo_code_id).count
       { title: TITLE, intro_line: INTRO, empty_line: EMPTY_LINE, add_label: FORM[:title],
-        codes: codes.map { shown(_1, used.fetch(_1.id, 0)) }, form: FORM, stop: STOP }
+        codes: codes.map { shown(_1, used.fetch(_1.id, 0)) }.sort_by.with_index { |code, i| [ STATES.index(code[:state]), i ] },
+        form: FORM, stop: STOP }
     end
 
     # What a discount would bring, as the coach types it: {discount_line, receive_line}. Nothing is written.
     def preview(params)
-      code = PromoCode.new(**discount(params))
+      code = PromoCode.new(coach_profile: @coach, **discount(params))
       { discount_line: code.discount_words, receive_line: receive_line(code) }
     end
 
@@ -77,11 +80,15 @@ module Coach
 
     def shown(code, used)
       ended = code.ends_on && code.ends_on < today
-      state = code.stopped? ? "stopped" : (ended ? "ended" : "running")
+      state = if code.stopped? then "stopped"
+      elsif ended then "ended"
+      elsif code.max_uses && used >= code.max_uses then "used_up"
+      else "running"
+      end
       { id: code.id, code: code.code, discount_line: code.discount_words,
         covers_line: code.packages ? "Lessons and packages" : "Lessons only",
-        lines: lines(code), used_line: used_line(code, used), receive_line: receive_line(code),
-        state: state, state_line: state_line(code, state), can_stop: state == "running" }
+        lines: lines(code), used_line: used_line(code, used), receive_line: (receive_line(code) if state == "running"),
+        state: state, state_line: state_line(code, state), can_stop: %w[running used_up].include?(state) }
     end
 
     def lines(code)
@@ -104,6 +111,7 @@ module Coach
       case state
       when "stopped" then "Stopped on #{day(code.stopped_at)}"
       when "ended" then "Ended on #{day(code.ends_on)}"
+      when "used_up" then "Used up"
       else code.ends_on ? "Can be typed until #{day(code.ends_on)}" : "Running"
       end
     end

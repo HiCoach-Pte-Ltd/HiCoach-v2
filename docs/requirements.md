@@ -930,8 +930,8 @@ Answers to the slice 2 plan's questions (`docs/superpowers/plans/2026-12-06-slic
 
 - A coach's own codes in the app, built 22 Dec 2026 (slice 11, piece 12b). The server words the screen and works out every figure; the app shows them. Each line is Recommended: Claude's choice, 22 Dec 2026, and stands until Joshua changes it.
   1. "Promo codes" is a row in "Your profile and settings", under "Packages". Its line reads "A discount for students who type your code".
-  2. Each code is a card, the newest first. The word and what it takes off are at the top, then its state, what it works on, the weekly lesson line, how often it was used and what a lesson then brings.
-  3. A running code's card is light, and its state is in green. A stopped or ended code's card is grey with grey words and has no "Stop code" button. Its state line says "Stopped on ..." or "Ended on ...".
+  2. Each code is a card, the ones students can type first, then used up, ended and stopped, each newest first. The word and what it takes off are at the top, then its state, what it works on, the weekly lesson line, how often it was used and what a lesson then brings.
+  3. A running code's card is light, and its state is in green. A stopped or ended code's card is grey with grey words and has no "Stop code" button. Its state line says "Stopped on ..." or "Ended on ...". A code whose uses are all taken is grey too and says "Used up", but can still be stopped, as a use can be given back. Only a code students can type now says what a lesson brings with it. (The order, "Used up" and this: Recommended: Claude's choice, 23 Dec 2026.)
   4. "Stop code" asks first in a box headed with the code's word, with "Keep it" and "Stop code".
   5. "New code" is one page in this order: the code, the discount, "Works on", "On a weekly lesson", "New students only", the most uses and the last day. It opens with "A percentage off", "Lessons only" and "The first lesson only" picked. These are the server's first choices and the smallest discount.
   6. The code shows in capitals as the coach types it.
