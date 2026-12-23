@@ -11,7 +11,7 @@ module Admin
       "request_expired" => "Lesson not booked",
       "lesson_booked_by_coach" => "Lesson booked by the coach",
       "week_sent_as_link" => "Lesson sent as a lesson link",
-      "series_requested" => "Series request",
+      "series_requested" => "Weekly lesson request",
       "series_accepted" => "Weekly lessons booked",
       "series_declined" => "Weekly lessons not booked",
       "week_skipped" => "No lesson this week",
