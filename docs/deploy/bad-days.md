@@ -41,6 +41,7 @@ any money, so it can stop anywhere and carry on without doing it twice. The dang
 
 - **What you see.** The `/up` alert if the site is down. **If only the database is gone, `/up` stays green**: you get the "Error report:" email and
   the `/up/jobs` alert instead. People read "Something went wrong at HiCoach. Try again in a minute. If you were booking or paying, look at your lessons first: it may have gone through."
+  If the database is there but frozen, that page comes after 35 to 45 seconds, and the app says so itself after 15.
 - **What HiCoach does.** When the database is back, pages work at once and the jobs start again within seconds. A booking cut off in the middle
   lapses, and the student is told.
 - **What you do.** If it began with a release, go back a version. If not, look at Google Cloud's status page, then send Claude the lines.
