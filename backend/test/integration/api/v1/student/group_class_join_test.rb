@@ -164,11 +164,11 @@ class StudentGroupClassJoinTest < ActionDispatch::IntegrationTest
     UnpaidCharge.create!(lesson: lessons(:marcus_today), payer: lisa, amount_cents: 8000, reason: "issuer_declined")
     with_payments do
       get path(group_class), headers: auth(:lisa)
-      assert_equal [ "A lesson you've had isn't paid for yet. Pay for it before you join.", "Pay for it" ],
+      assert_equal [ "You still have something to pay. Pay it before you join.", "See what's owed" ],
                    body.dig("join", "blocked").values_at("line", "button")
       send_join(group_class)
       assert_response :conflict
-      assert_equal [ "payment_owed", "A lesson you've had isn't paid for yet. Pay for it on Your card, then join." ], error.values_at("code", "message")
+      assert_equal [ "payment_owed", "You still have something to pay. Pay it on Your card, then join." ], error.values_at("code", "message")
       assert_includes error["web_url"], "https://hicoach.app/account/card?return_to="
     end
   end

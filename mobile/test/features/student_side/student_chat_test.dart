@@ -505,6 +505,10 @@ void main() {
     testPhone("Book at the top opens the app's booking screen", (t) async {
       final app = _app();
       await _openDaniel(t, app);
+      expect(
+        find.bySemanticsLabel('Book a lesson with Daniel Reyes'),
+        findsOneWidget,
+      );
       await t.tap(find.text('Book'));
       await t.pumpAndSettle();
       expect(_at(app), Routes.studentBook('daniel-reyes'));

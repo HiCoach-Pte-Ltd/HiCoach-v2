@@ -12,7 +12,7 @@ class StudentNoShowApiTest < ActionDispatch::IntegrationTest
   def path(of = lesson) = "/api/v1/student/lessons/#{of.id}/no_show"
   def take_back_path(of = lesson) = "#{path(of)}/take_back"
 
-  NOT_REPORTABLE = [ 409, "not_reportable", "You can report that your coach didn't show up once, from 10 minutes into the lesson until it ends." ].freeze
+  NOT_REPORTABLE = [ 409, "not_reportable", "You can report once that your coach didn't show up, from 10 minutes into the lesson until it ends." ].freeze
   NOT_WAITING = [ 409, "not_waiting", "That report has already been answered, or it was taken back." ].freeze
   WAITING_LINE = "reported that Daniel didn't show up. Daniel can answer until midnight. If Daniel doesn't, the lesson is cancelled " \
                  "and nothing is charged.".freeze

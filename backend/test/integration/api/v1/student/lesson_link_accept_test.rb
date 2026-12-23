@@ -337,7 +337,7 @@ class StudentLessonLinkAcceptTest < ActionDispatch::IntegrationTest
     give_card(users(:lisa))
     with_payments do
       UnpaidCharge.stub(:owing_by?, true) do
-        assert_equal [ "A lesson you've had isn't paid for yet. Pay for it before you book another.", "Pay for it" ],
+        assert_equal [ "You still have something to pay. Pay it before you book another lesson.", "See what's owed" ],
                      accept_screen.dig("accept", "blocked").values_at("line", "button")
         post path("accept"), headers: auth(:lisa)
       end

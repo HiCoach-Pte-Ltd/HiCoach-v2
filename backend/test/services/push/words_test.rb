@@ -364,6 +364,16 @@ class Push::WordsTest < ActiveSupport::TestCase
                  said(words(marcus, "class_cancelled", data: about.merge(starts_at: [ "2026-12-16T08:00:00+08:00" ], every_week: false)))
     assert_equal "Beginners' clinic is cancelled from Wed 16 Dec on.",
                  words(marcus, "class_cancelled", data: about.merge(starts_at: [ "2026-12-16T08:00:00+08:00", "2026-12-23T08:00:00+08:00" ], every_week: true)).body
+    # A parent reads whose class it is.
+    cancelled = about.merge(starts_at: [ "2026-12-16T08:00:00+08:00" ], every_week: false)
+    assert_equal "Chloe's class, Beginners' clinic, is cancelled on Wed 16 Dec, 8:00 am.",
+                 words(lisa, "class_cancelled", data: cancelled.merge(learner_names: [ "Chloe" ])).body
+    assert_equal "Your and Chloe's class, Beginners' clinic, is cancelled on Wed 16 Dec, 8:00 am.",
+                 words(lisa, "class_cancelled", data: cancelled.merge(learner_names: [ "Lisa Moh", "Chloe" ])).body
+    assert_equal "Beginners' clinic is cancelled on Wed 16 Dec, 8:00 am.",
+                 words(marcus, "class_cancelled", data: cancelled.merge(learner_names: [ "Marcus Tan" ])).body
+    assert_equal "Beginners' clinic is cancelled, so its waiting list has ended.",
+                 words(marcus, "class_wait_ended", data: about.merge(every_week: true, learner_names: [ "Marcus Tan" ])).body
     assert_equal [ "Class place cancelled late", "Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am was cancelled after free cancellation ended, " \
                                                  "so you pay S$50 for it. If someone else takes it, you pay nothing.", family, false ],
                  said(words(lisa, "class_late_charge", data: about.merge(place_id: place.id, learner_name: "Chloe", amount_cents: 5000)))
@@ -384,7 +394,7 @@ class Push::WordsTest < ActiveSupport::TestCase
                  said(words(lisa, "class_place_taken", data: about.merge(place_id: place.id, learner_name: "Chloe")))
     assert_equal "Tom took back Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am, so you pay nothing for it.",
                  words(lisa, "class_place_taken", data: about.merge(place_id: place.id, learner_name: "Chloe", back_by: "Tom Lee")).body
-    assert_equal [ "Waiting list closed", "Beginners' clinic on Wed 16 Dec, 8:00 am is cancelled, so its waiting list has ended.", "/my/home", false ],
+    assert_equal [ "Waiting list closed", "Beginners' clinic on Wed 16 Dec, 8:00 am is cancelled, so its waiting list has ended for Chloe.", "/my/home", false ],
                  said(words(lisa, "class_wait_ended", data: about.merge(every_week: false, learner_names: [ "Chloe" ])))
 
     ending = about.merge(starts_at: "2027-01-06T08:00:00+08:00", learner_name: "Chloe", amount_cents: 6000, hold_on: "2026-12-31")
@@ -479,6 +489,17 @@ class Push::WordsTest < ActiveSupport::TestCase
     assert_equal [ "Daniel's holiday dates changed", "Daniel is now away Thu 24 – Thu 31 Dec. Cancelled Sat 2 Jan.", "/my/lessons", false ],
                  said(words(lisa, "coach_holiday_changed", holiday: christmas, data: { coach_name: "Daniel Reyes", starts_on: "2026-12-24", ends_on: "2026-12-31",
                                                                                       back_dates: [], cancelled_dates: [ "2027-01-02" ] }))
+    # A parent reads whose lessons they are, and when each child's resume.
+    two = [ { name: "Chloe", cancelled: [ "2026-12-26" ], resume_on: "2027-01-02" },
+            { name: "Max", cancelled: [ "2026-12-24", "2026-12-26" ], resume_on: "2026-12-31" }, { name: "Lisa Moh", cancelled: [ "2026-12-27" ], resume_on: nil } ]
+    assert_equal "Daniel is away Thu 24 – Sun 27 Dec. Chloe's lesson on Sat 26 Dec is cancelled. Max's lessons on Thu 24 Dec and Sat 26 Dec are cancelled. " \
+                 "Your lesson on Sun 27 Dec is cancelled. Nothing is charged. Chloe's lessons resume Sat 2 Jan. Max's lessons resume Thu 31 Dec.",
+                 words(lisa, "coach_holiday", holiday: christmas, data: { starts_on: "2026-12-24", ends_on: "2026-12-27", resume_on: "2026-12-31",
+                                                                          skipped_dates: %w[2026-12-24 2026-12-26 2026-12-27], learners: two }).body
+    assert_equal "Daniel is now away Thu 24 – Thu 31 Dec. Chloe's lesson on Sat 26 Dec is back on. Chloe's lesson on Sat 2 Jan is cancelled.",
+                 words(lisa, "coach_holiday_changed", holiday: christmas,
+                       data: { coach_name: "Daniel Reyes", starts_on: "2026-12-24", ends_on: "2026-12-31", back_dates: [ "2026-12-26" ], cancelled_dates: [ "2027-01-02" ],
+                               learners: [ { name: "Chloe", back: [ "2026-12-26" ], cancelled: [ "2027-01-02" ] } ] }).body
 
     set = { starts_on: "2026-12-21", ends_on: "2026-12-27", set_by_name: "Lisa Moh", learner_names: [ "Chloe" ],
             lessons: [ { starts_at: "2026-12-26T11:00:00+08:00", learner_name: "Chloe", charged: false } ], skipped_dates: [], classes: [] }

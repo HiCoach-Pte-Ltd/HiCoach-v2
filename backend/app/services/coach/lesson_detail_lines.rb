@@ -18,7 +18,7 @@ module Coach
     end
 
     # How the lesson is paid, by its state (nil when nothing is paid):
-    # - open:        "1 h of credit reserved from Lisa's package", "S$80 on James's card",
+    # - open:        "1 h of Lisa's credit reserved", "S$80 on James's card",
     #                "1 h of credit reserved, S$40 on Ravi's card"
     # - charged:     "1 credit used, 9 left", "S$80 charged to James's card",
     #                "1 credit used, 0 left, S$40 charged to Ravi's card"
@@ -48,8 +48,8 @@ module Coach
 
       case state
       when :waiting then [ ("#{credits} once #{payer} confirms" if credits), ("#{card} on #{payer}'s card" if card) ].compact.join(", ")
-      when :open then reserved_line(credits, "#{card} on #{payer}'s card", card, payer)
-      when :held then reserved_line(credits, "#{card} held on #{payer}'s card", card, payer)
+      when :open then reserved_line(credits, "#{card} on #{payer}'s card", card, payer, payment.credit_minutes)
+      when :held then reserved_line(credits, "#{card} held on #{payer}'s card", card, payer, payment.credit_minutes)
       when :charging then paid_line(used, ("#{card} held on #{payer}'s card" if card), given)
       when :unpaid then paid_line(used, ("#{card} not paid yet" if card), given)
       when :paid_to_hicoach then paid_line(used, ("#{card} paid to HiCoach" if card), given)
@@ -86,9 +86,9 @@ module Coach
     def self.paid_line(used, card_part, given) = [ used, card_part, given ].compact.join(", ")
     private_class_method :paid_line
 
-    def self.reserved_line(credits, card_part, card, payer)
+    def self.reserved_line(credits, card_part, card, payer, minutes)
       if credits && card then "#{credits} reserved, #{card_part}"
-      elsif credits then "#{credits} reserved from #{payer}'s package"
+      elsif credits then "#{Copy.duration(minutes)} of #{payer}'s credit reserved"
       else card_part
       end
     end
