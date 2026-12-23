@@ -1,7 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hi_coach/app/providers.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/features/schedule/schedule_controller.dart';
 import 'package:material_ui/material_ui.dart';
@@ -38,7 +37,7 @@ TestApp alarmApp({
   token: 'tok',
   web: web,
   alarm: true,
-  overrides: [clockProvider.overrideWithValue(clock ?? () => saturdayMorning)],
+  clock: clock ?? () => saturdayMorning,
   reply: (o) => switch (o.path) {
     '/api/v1/me' => jsonReply(200, {'user': userJson()}),
     '/api/v1/coach/home' => jsonReply(200, home ?? example('coach_home')),
