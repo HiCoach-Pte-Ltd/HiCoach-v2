@@ -1180,7 +1180,7 @@ New students (Decided, 2 Dec 2026): when choosing which student a link is for, t
 
 Lesson links and Invite: answers of 7 Dec 2026 (Joshua; slice 3):
 
-- The Invite list. The names and mobile numbers a coach types to send their booking page are kept on HiCoach's server, so "Sent" shows on any device the coach uses. Each one is deleted when that student joins, or 90 days after it was added if they never do (Decided).
+- The Invite list. The names and mobile numbers a coach types to send their booking page are kept on HiCoach's server, so "Sent" shows on any device the coach uses. Each one is deleted when that student joins, or 90 days after it was added if they never do (Decided). A student has joined when they, or their parent, are on that coach's Students list, and is known by the mobile number on their account (Recommended: Claude's choice, 23 Dec 2026).
 - "Add from contacts" shows only where the browser can read the phone's contacts (Chrome on Android). Everywhere else the coach types the name and number (Decided).
 - While a lesson link waits, other students can still book its time (as designed). If someone else books it first, the link says the time has been taken and shows the coach's booking page, so the student can pick a new time; the link then closes, and the coach is told (Decided).
 - A coach may send a lesson link for a time outside their weekly hours; the form says "Outside your weekly hours". A clash with the coach's Google Calendar warns but doesn't stop the link. A confirmed lesson, or a week a series holds, stops it, as already decided (Decided).
