@@ -473,6 +473,24 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a lesson paid another way while the bank's screen was open, then taken again: it says so, not that it wasn't approved" do
+    give_card(lisa)
+    lesson = chloes_lesson(status: "completed", starts_at: t("2026-12-10 10:00"), ends_at: t("2026-12-10 11:00"))
+    owed = UnpaidCharge.create!(lesson: lesson, payer: lisa, amount_cents: 8000, reason: "needs_approval")
+    with_payments do |fake|
+      headers = auth(:lisa)
+      intent = start(path(lesson), headers)["intent_id"]
+      owed.update!(paid_at: Time.current)
+      fake.intent_becomes(intent, "SUCCEEDED")
+
+      finish(path(lesson), headers, intent)
+      taken = "S$80 was taken from your card for this lesson. HiCoach is sorting it out, so there is nothing to approve here."
+      assert_equal [ "money_taken", taken ], error
+      get path(lesson), headers: headers
+      assert_equal taken, body["nothing_line"]
+    end
+  end
+
   test "a class paid another way while the bank's screen was open, then taken again: the page doesn't say it was only to be held" do
     give_card(lisa)
     CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
@@ -489,6 +507,14 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
 
       finish(place_path(place), headers, intent)
       assert_equal [ "money_taken", "S$60 was taken from your card for this class. HiCoach is sorting it out, so there is nothing to approve here." ], error
+
+      # Still owed: asked for once staff have settled the money taken, not before.
+      owed.update!(paid_at: nil)
+      get place_path(place), headers: headers
+      assert_nil body["money_line"]
+      LeftOverPayment.sole.update!(settled_at: Time.current)
+      get place_path(place), headers: headers
+      assert_equal [ nil, "S$60 is taken from your card." ], [ body["nothing_line"], body["money_line"].to_s[/S\$60 is taken.*/] ]
     end
   end
 

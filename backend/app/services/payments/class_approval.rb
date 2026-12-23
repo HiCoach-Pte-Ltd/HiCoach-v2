@@ -31,9 +31,6 @@ module Payments
       ClassHold.deadline(occasion) if reason == :hold && @lesson.card_payments.exists?(status: "needs_action")
     end
 
-    # In place of the payment. Its money can have been taken though it was only to be held (LeftOverPayment.of_place).
-    def nothing_line = taken_line || super
-
     # Joins the class when this was the last payment joining waited for. Refused as joining is
     # (class_full, class_closed) when the class filled up or closed meanwhile.
     def finish(intent_id)
@@ -49,24 +46,14 @@ module Payments
 
     def paid_for = { group_class_place: @lesson }
 
-    def taken_line
-      taken = LeftOverPayment.open.of_place(@lesson) or return
-
-      # A class still owed for was to be paid, and had been paid another way by then.
-      [ "#{Copy.money(taken.amount_cents)} was taken from your card for this class.", ("It was only meant to be held." unless @lesson.unpaid_charge),
-        "HiCoach is sorting it out, so there is nothing to approve here." ].compact.join(" ")
-    end
-
-    def not_waiting(code)
-      line = taken_line or return super
-
-      raise ::Requests::Refused.new("money_taken", line)
-    end
-
     def find_reason
       return nil unless Payments.on? && allowed?
-      return nil if @lesson.card_payments.exists?(status: %w[held charged]) || LeftOverPayment.of_place(@lesson)
+      return nil if @lesson.card_payments.exists?(status: %w[held charged])
+
+      taken = LeftOverPayment.taken_for(@lesson)
+      return nil if taken && !taken.settled?
       return :unpaid if @lesson.unpaid_charge && !@lesson.unpaid_charge.paid?
+      return nil if taken
       return nil unless ClassHold.due?(occasion, @now) && occasion.status == "open" && !@lesson.monthly
 
       { "paying" => :join, "confirmed" => :hold }[@lesson.status]
