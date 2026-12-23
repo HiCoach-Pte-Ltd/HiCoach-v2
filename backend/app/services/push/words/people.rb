@@ -102,6 +102,13 @@ module Push
         [ title, line, coach? ? "/settings/calendar" : "/my/account/calendar" ]
       end
 
+      # The coach's iPhone has sent nothing for 3 days (PhoneCalendars.tell_quiet). Tapped on it, the notice itself brings the
+      # times up to date; the screen it opens says so when calendar access was taken away.
+      def calendar_quiet
+        [ "Open HiCoach on your iPhone", "Your iPhone last sent your busy times on #{Copy.day(on('sent_on'))}. Times you've added " \
+                                         "to its calendar since can still be booked. Opening HiCoach there sends them.", "/settings/calendar" ]
+      end
+
       # A student's holiday, set by the student, a parent or the coach. The coach's address is Students
       # away (the holiday outlook), in the month the holiday starts; the family's is their Holidays.
 
