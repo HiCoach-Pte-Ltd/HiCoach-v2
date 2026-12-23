@@ -20,7 +20,7 @@ module Web
     before_action :keep_private
     before_action :refuse_while_closed
     helper_method :current_user, :return_path_or_home, :google_client_id, :apple_client_id, :apple_return_url, :approval_path, :current_tab,
-                  :unread_messages
+                  :unread_messages, :told_on_phone?
 
     # A sign-in to a switched-off account, by any way in, once the person has shown it is theirs:
     # back to the page they came from, which says so beside its sign-in buttons.
@@ -81,6 +81,9 @@ module Web
 
     # The chat messages the signed-in person hasn't read, for the number on Messages, as the app shows it.
     def unread_messages = @unread_messages ||= ::Chat::Unread.total_for_person(current_user)
+
+    # Whether a notice to the signed-in person reaches a phone. With none, what is only pushed never reaches them.
+    def told_on_phone? = ::Push.phones(current_user).exists?
 
     def current_user
       return @current_user if defined?(@current_user)

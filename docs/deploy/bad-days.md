@@ -29,8 +29,8 @@ and something serious is wrong".
 - **What you do.** Look at Airwallex's status page. If it is up, its key may have been refused: send Claude the email's line. The day
   after, open Payouts and Unpaid. Both should look like any other day.
 - **The one unfair part.** A lesson whose card must be held by a deadline is cancelled at that deadline, even when it was Airwallex's
-  fault. The student reads "We couldn't hold the payment. Check your card, then book again." Tell those students it wasn't
-  their card, and to book again.
+  fault. The student and the coach are told that HiCoach couldn't reach the bank, that nothing was charged and that nothing is
+  wrong with the card. The student can book again once Airwallex is back.
 
 ## The jobs stop
 
