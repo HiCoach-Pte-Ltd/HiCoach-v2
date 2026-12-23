@@ -177,7 +177,7 @@ module Student
     # What this visitor can report here: a review, or the coach's profile.
     def reports = @reports ||= Reports.new(@coach, @user)
 
-    # The coach's tags in CoachProfile::TAGS order ("Balls Provided", "Kid-Friendly"); [] without any.
+    # The coach's tags in CoachProfile::TAGS order ("Balls provided", "Kid-friendly"); [] without any.
     def tag_labels = CoachProfile::TAGS.filter_map { |key, label| label if @coach.tags.include?(key) }
 
     # The showcase video (spec, "Photo and showcase video"): a signed link that runs out after

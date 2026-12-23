@@ -57,7 +57,7 @@ class CoachSetupApiTest < ActionDispatch::IntegrationTest
                    "9 pm the night before", "10 pm the night before" ], body.dig("choices", "cancellation").map { _1["label"] }
     assert_equal [ "No limit", "No reschedules", "1 time", "2 times", "3 times", "5 times" ], body.dig("choices", "reschedule_times").map { _1["label"] }
     assert_equal [ "15 minutes", "20 minutes", "30 minutes", "1 hour", "Whole lesson" ], body.dig("choices", "weather_step").map { _1["label"] }
-    assert_equal [ "Balls Provided", "Kid-Friendly", "Group Lessons", "Court Provided", "Court Booking Required" ],
+    assert_equal [ "Balls provided", "Kid-friendly", "Group lessons", "Court provided", "Court booking required" ],
                  body.dig("choices", "tags").map { _1["label"] }
     assert_equal "Students can cancel free until 24 hours before a lesson. Lessons already booked keep the window they were booked with.",
                  body.dig("lines", "cancellation")

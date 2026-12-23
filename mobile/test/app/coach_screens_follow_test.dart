@@ -263,15 +263,21 @@ void main() {
     /// from before it) and [unread] notices.
     late String mark;
     late int unread;
+    late bool offline;
     setUp(() {
       mark = 'one';
       unread = 0;
+      offline = false;
     });
 
     TestApp server({FakePushPhone? phone, bool requestsWait = false}) => _app(
       alarm: true,
       phone: phone,
       reply: (o) => switch (o.path) {
+        _ when offline => throw DioException.connectionError(
+          requestOptions: o,
+          reason: 'no connection',
+        ),
         '$_api/requests' => jsonReply(
           200,
           {
@@ -280,7 +286,10 @@ void main() {
             'news_mark': mark,
           }..removeWhere((_, v) => v == ''),
         ),
-        '/api/v1/notifications/unread' => jsonReply(200, {'unread': unread}),
+        '/api/v1/notifications/unread' => jsonReply(200, {
+          'unread': unread,
+          if (mark != '') 'news_mark': mark,
+        }),
         _ => null,
       },
     );
@@ -357,6 +366,24 @@ void main() {
       final before = _asked(app, '$_api/schedule');
       await aMinute(t);
       expect(_asked(app, '$_api/schedule'), before);
+    });
+
+    _testPhone('coming back with no connection reads the news once there is '
+        'one', (t) async {
+      final app = server();
+      await _open(t, app, Routes.lesson(_lesson));
+      offline = true;
+      await _awayAndBack(t);
+      // Longer than a failed read tries again by itself.
+      await aMinute(t);
+      await aMinute(t);
+      mark = 'two';
+      offline = false;
+      final before = _asked(app, '$_api/lessons/$_lesson');
+      await aMinute(t);
+      expect(_asked(app, '$_api/lessons/$_lesson'), before + 1);
+      await aMinute(t);
+      expect(_asked(app, '$_api/lessons/$_lesson'), before + 1);
     });
 
     _testPhone('Requests read on its own leaves the others to the next check', (
