@@ -28,6 +28,20 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     assert_nil details(:marcus_today).dig(:payment, :credit_left)
   end
 
+  test "a lesson paid with credit from the old app says why the wallet doesn't grow" do
+    note = -> { details(@lesson.reload).dig(:payment, :note) }
+    batch = give_credit(users(:sarah_koh), 60, source: "refund")
+    @lesson = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-15 10:00"), ends_at: t("2026-12-15 11:00"))
+    Credits::TopUp.call(batch)
+    assert_equal [ 60, nil ], [ @lesson.reload.reserved_credit_minutes, note.call ]
+
+    batch.update!(source: "moved")
+    assert_equal "Credit from the old app adds nothing to your wallet.", note.call
+
+    Lessons::CancelByStudent.new(users(:sarah_koh), @lesson, scope: "this_lesson", now: now).call
+    assert_nil note.call, "it went back to the student"
+  end
+
   test "Chloe's lesson: sport, court, notes, series line and payment figures" do
     d = details(:chloe_today)
     assert_equal [ "Tennis", "student" ], [ d[:sport_name], d[:court_booker] ]

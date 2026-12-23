@@ -24,6 +24,13 @@ module Student
       assert_equal "#{lesson.location_name} · Court 3", place.call
     end
 
+    test "a lesson under way at the move that the old app was paid for says so, not a price" do
+      price = -> { LessonPage.new(lesson.reload, users(:lisa), now: now).rows.to_h["Price"] }
+      assert_equal "S$80", price.call
+      lesson.update!(paid_in_old_app: true)
+      assert_equal "Paid in the old app", price.call
+    end
+
     test "every reason a lesson can be cancelled for is said, with what it costs" do
       Cancellation::REASONS.each do |reason|
         Cancellation.transaction(requires_new: true) do

@@ -91,9 +91,17 @@ module Coach
                                                     given_minutes: @lesson.credit_batches.sum(&:minutes), left: @lesson.credit_left_minutes),
           note: Copy.sentences([ LessonDetailLines.payment_note(money&.note, payer: @payment.payer_first_name, at: money&.at,
                                                                                cents: money&.note_cents),
-                                 LessonDetailLines.promo_note(@payment) ].compact.join(" ").presence),
+                                 LessonDetailLines.promo_note(@payment), moved_credit_note ].compact.join(" ").presence),
           credit_left: credit_left }
       end
+    end
+
+    # Credit from the old app pays the coach nothing here (Credits::Settle pays for package credit alone), so say why
+    # the wallet doesn't grow. Nil when it went back to the student.
+    def moved_credit_note
+      return if back_minutes || @lesson.credit_uses.none? { _1.credit_batch.source == "moved" }
+
+      "Credit from the old app adds nothing to your wallet."
     end
 
     # Of the credit a lesson that didn't go ahead had, what can be booked with again; nil for a lesson that used it.

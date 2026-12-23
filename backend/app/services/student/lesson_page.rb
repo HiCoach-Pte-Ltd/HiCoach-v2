@@ -214,11 +214,18 @@ module Student
         (by ? "Approve it by #{Copy.day_time(by)}, or the lesson is cancelled." : "Approve it now, so it's paid for when it ends. The lesson goes ahead.")
     end
 
-    # A lesson from the old app that is never cancelled for its card (Payments::CardGrace.paid_at_once) and has no
-    # card that can pay: what to do. nil for the other parent.
+    # A lesson of someone moved from the old app that has no card that can pay: what to do, and what happens without one
+    # (Payments::CardGrace). nil for the other parent.
     def add_card_line
       return if other_payer || !Payments.on? || @lesson.status != "confirmed" || !Payments::PlaceHold.due?(@lesson, @now)
-      return if @lesson.card_payments.any?(&:held?) || !Payments::CardGrace.paid_at_once?(@lesson)
+      return if @lesson.card_payments.any?(&:held?)
+
+      unless Payments::CardGrace.paid_at_once?(@lesson)
+        return unless Payments::CardGrace.missing_ids([ @lesson ], now: @now).any?
+
+        return "Your card didn't move over from the old HiCoach app. Add it in Account, Your card, by " \
+               "#{Copy.day_time(Payments::PlaceHold.deadline(@lesson))}, or this lesson is cancelled."
+      end
 
       declined = Payments::CardGrace.declined_payment(@lesson)
       return unless declined || Payments::PlaceHold.card_for(@lesson.payer).nil?
@@ -374,6 +381,7 @@ module Student
     # isn't happening has neither.
     def price_line
       return if payment_line || %w[cancelled declined].include?(@lesson.status)
+      return Copy.old_app_paid(@lesson) if @lesson.paid_in_old_app
 
       payment = Lessons::Payment.new(@lesson, now: @now, confirming: @user)
       credit = payment.credit_minutes
