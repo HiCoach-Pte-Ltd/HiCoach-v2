@@ -437,7 +437,7 @@ Done, 23 Dec 2026: Google Pay and PayNow are on, and Joshua tried Google Pay (`d
 5. Press **Publish** at the top right. It is the busy times the iPhone app sends HiCoach from Apple
    Calendar (slice 9).
 
-This is one row of what Apple has to be told. The whole list is "The data table" in section O: do them together.
+This is one row of what Apple has to be told. The whole list is in `docs/deploy/store/privacy-forms.md`: do them together.
 
 ### G. Google Play: the full-screen notice form (5 minutes, only if Play asks)
 
@@ -447,7 +447,7 @@ app uses any full-screen intent permissions":
 1. Play Console → HiCoach → **Policy → App content** (or **App content → Needs attention**).
 2. Open **Full-screen intent** → **Start** (or **Manage**).
 3. Answer that the app uses it, for the coach's new lesson request alarm, and that HiCoach is **not** a
-   calling or alarm-clock app. **Save**, then **Submit**.
+   calling or alarm-clock app. The words are at the end of `docs/deploy/store/reviewer-notes.md`. **Save**, then **Submit**.
 
 ### H. A new copy of v1 for the rehearsal (10 minutes, when Claude asks)
 
@@ -641,6 +641,14 @@ What has to be true first. Each is Claude's to build or yours to decide, not a f
 - The two sign-ins for the reviewers are on the live server (item 3).
 - A, "A test build on your phones", went well, with the new app icon and name showing.
 
+**What to paste is ready**, as drafts to read and change first, in the folder `docs/deploy/store/`. Each step below names
+its file. `guidelines.md` there compares the app with both stores' rules. Two things could get the app refused at once,
+and both are yours, so settle them before step 9:
+
+- **The list of offensive words** has to be on the live server (`docs/deploy/live.md`, `live-blocked-words`). Until then
+  the filter Apple asks for checks nothing.
+- **The privacy policy** has to say how long data is kept and how to ask for it to be deleted. It says neither today.
+
 **The order**
 
 1. Codemagic: start a build (A, steps 1 to 3).
@@ -663,43 +671,32 @@ What has to be true first. Each is Claude's to build or yours to decide, not a f
      the move on cutover night, because the move starts from an empty v2 (`docs/deploy/cutover.md`, step 9).
    - It stops and changes nothing if a real card or payment, or another person, is on either sign-in.
    Then type them into the two store pages:
-   - App Store Connect → HiCoach → the 2.0.0 version → **App Review Information**: tick **Sign-in required**,
-     type the student's email and password, and put the coach's in **Notes**.
-   - Play Console → HiCoach → **Policy → App content → App access**: "All or some functionality is restricted",
-     then add both sign-ins.
-   Text for the notes, if you agree with it: "HiCoach is for tennis lessons in Singapore, given in person on a
-   court. Students pay by card for these lessons, which take place outside the app. Use the first sign-in for the
-   student side and the second for the coach side. Booking a new lesson asks for a card first; the student already has
-   lessons to look at. An account with lessons or credit still open can't be closed until they are used or cancelled:
-   to try closing one, make a new account with Sign in with Apple or Google."
-4. **App Privacy** (App Store Connect → HiCoach → **App Privacy → Data Types → Edit**): make the ticks match "The
-   data table" below. The answers there today are v1's.
-5. **Data safety** (Play Console → **Policy → App content → Data safety → Manage**): the same table. It also asks:
-   - Is data encrypted while it is sent? The app only talks to the server over https.
-   - Can people ask for their data to be deleted? Yes, by closing the account.
-   - A web address where people can delete their account: `https://hicoach.app/account/close` once v2 is live on
-     hicoach.app. Signed out, it opens the Account page with the sign-in buttons. Before v2 is live the address
-     doesn't work, so don't save it earlier.
-   In the app it is at the bottom of **Settings** (coach) and of **Account** (student): "Close your account".
+   - App Store Connect → HiCoach → the 2.0.0 version → **App Review Information**: paste each field from
+     `store/reviewer-notes.md`, "Apple". Type the two passwords there yourself.
+   - Play Console → HiCoach → **Policy → App content → App access**: the same file, "Google: App access".
+4. **App Privacy** (App Store Connect → HiCoach → **App Privacy → Data Types → Edit**): tick what
+   `store/privacy-forms.md`, "Apple", says, group by group. Read its "Questions for Joshua and the lawyer" first. The answers
+   there today are v1's.
+5. **Data safety** (Play Console → **Policy → App content → Data safety → Manage**): the same file, "Google". The web
+   address for deleting an account, `https://hicoach.app/account/close`, works only once v2 is live on hicoach.app, so don't
+   save it earlier.
 6. **Age rating**: App Store Connect → HiCoach → **App Information → Age Rating → Edit**, and Play Console →
-   **Policy → App content → Content ratings** and **Target audience and content**. Use "Facts for the age forms"
-   below.
+   **Policy → App content → Content ratings** and **Target audience and content**. Answer from `store/age-forms.md`.
 7. **Encryption** (App Store Connect may show "Missing compliance" beside a build, in **TestFlight**): press
    **Manage** and answer. It is a declaration to Apple, so it is yours. The facts: HiCoach has no encryption of its
    own making. It uses https, and the phone's own locked storage for the sign-in. The card screens are
    Airwallex's. If you answered this for v1 the same facts applied. Tell Claude the answer and it can go into the
    app, so Apple stops asking for each build.
-8. **Pictures and words.** The store pictures are still v1's, and they have to show v2. Claude made new ones from the
-   app itself with made-up people (23 Dec 2026, `mobile/tool/store_pictures.py`): 6 of the student side and 4 of the
-   coach side, in each size below, and Google's wide banner. Ask Claude for the files, and for new ones after a
-   change to a screen they show.
-   - App Store Connect → the 2.0.0 version → **Previews and Screenshots**: `iphone-6.3-inch`, `iphone-6.9-inch` and
-     `ipad-13-inch`. Apple takes up to 10 of each. From April 2027 it also asks for iPhone Duo pictures with apps
-     built with its newest tools.
-   - Play Console → **Grow → Store presence → Main store listing**: `android-phone` and `google-feature-graphic.png`.
-     Google takes 8 phone pictures at most, so leave two out. Suggested: the student's "Keep all your lessons in
-     one list" and the coach's "Send a student a lesson link".
-   - The words: "Suggested words for the store pages" below.
+8. **Pictures and words.** The store pictures are still v1's, and they have to show v2. The new ones are in
+   `store/pictures/`, a folder for each size, made from the app in a browser with made-up people. Compare them with your
+   phone before you send them. Ask Claude for new ones after a change to a screen they show.
+   - App Store Connect → the 2.0.0 version → **Previews and Screenshots**: the folders `iphone-6.3-inch`,
+     `iphone-6.9-inch` and `ipad-13-inch`. From April 2027 Apple also asks for iPhone Duo pictures with apps built with its
+     newest tools.
+   - Play Console → **Grow → Store presence → Main store listing**: `android-phone`, `android-tablet` (in both the 7-inch and
+     the 10-inch box), `google-feature-graphic.png` and `google-icon.png`. Google takes 8 pictures in each box at most, so
+     leave out `student-4` and `coach-4`.
+   - The words, field by field: `store/texts.md`. Read "Before you paste" at its top.
 9. **Send both, and hold the release.**
    - App Store Connect → HiCoach: press **+** beside **iOS App** and type `2.0.0` (if it isn't there from item 3).
      Under **Build**, choose the build from item 1. Under **App Store Version Release**, choose **Manually release
@@ -712,103 +709,6 @@ What has to be true first. Each is Claude's to build or yours to decide, not a f
     **Release This Version**; Play Console → **Publishing overview → Publish changes**. A release can take some
     hours to reach every phone.
 11. Then section 7 below: the advertising ID and location answers.
-
-**The data table**
-
-What the app sends to HiCoach, read from the code on 23 Dec 2026. These are facts, not legal text. For every row:
-it is linked to the person, it is used to make the app work, it isn't used for tracking or advertising, and it is
-kept on the server. The Google names are from memory: pick the nearest on the page.
-
-| What, in HiCoach | Apple's name | Google's name |
-| --- | --- | --- |
-| Name on the account; a child's name | Name | Name |
-| Email | Email Address | Email address |
-| WhatsApp number | Phone Number | Phone number |
-| The place of a lesson and where a coach's trips start, picked by name or address | Physical Address | Address |
-| HiCoach's number for the account; Google's or Apple's sign-in ID | User ID | User IDs |
-| A coach's bank account: the number goes through HiCoach to Airwallex, and HiCoach keeps the bank and the last 4 digits. A card: typed into Airwallex's screen, and HiCoach keeps its kind, last 4 digits and expiry | Payment Info | User payment info |
-| Lessons, packages, payments and refunds | Purchase History | Purchase history |
-| Chat messages between a student and a coach | Emails or Text Messages | Other in-app messages |
-| A coach's profile photo and showcase video; a photo sent with a disagreement | Photos or Videos | Photos, Videos |
-| A PDF sent with a disagreement | Other User Content | Files and docs |
-| Reviews, notes, reports, a coach's profile | Other User Content | Other user-generated content |
-| Busy times from Apple Calendar: start and end only, iPhone only | Other Data Types | (the Android app doesn't read the calendar) |
-| A child's year of birth | Other Data Types | Other info |
-| When the person last used HiCoach | Product Interaction | App interactions |
-| The phone's address for notices (Firebase's token), its kind and the app's version | Device ID | Device or other IDs |
-| Crash reports, only once N item 7 is done; not linked to the person | Crash Data | Crash logs |
-
-Not collected: the phone's location (the app never asks for it), contacts, sound recordings, what calendar events
-are called, web browsing, an advertising ID. The app has no ads and no analytics library.
-
-Who else gets some of it: Airwallex (cards, bank accounts, payments), Google (notices through Firebase, looking up
-places and travel distance, Google Calendar for people who connect it, storage), Apple (notices). A coach's
-profile and reviews can be seen by anyone, and a student's name and WhatsApp number by the coaches they have a
-lesson or a chat with. Google's form asks what is "shared" and leaves out companies that only work for you;
-whether each of these counts is yours to answer.
-
-Not checked: what Airwallex's and Google's own parts of the app collect for themselves. Both publish a page with
-their answers for these forms. Copy theirs as well.
-
-**Facts for the age forms**
-
-| Asked about | In HiCoach |
-| --- | --- |
-| Chat between people | Yes: a student or parent with a coach, one to one, text only. HiCoach staff can read it |
-| Things people write that others see | Yes: coaches' profiles, photos and videos, and reviews of coaches |
-| Reporting and blocking | A chat can be reported and the other person blocked, by a coach or a student. A coach, a student or a parent can report a review. A student or a parent can report a coach's profile |
-| A filter that stops bad words | None |
-| Sharing where you are | No live location. A lesson's place is shown to the coach and the student |
-| Ads | None from other companies. HiCoach's own banner can show at the top of Find a coach |
-| Open web browsing | No |
-| Gambling, contests, loot boxes, violence, sex, drugs, medical advice | None made by HiCoach |
-| Parental controls, checking a person's age | None. A parent books and pays for a child, and gives the child's year of birth |
-
-The youngest age for having your own sign-in is 18 (you decided this on 23 Dec 2026). A child takes lessons through a
-parent's account. Google's form asks which ages the app is for. The terms don't say the age yet, and the app doesn't
-ask it.
-
-**Suggested words for the store pages**
-
-These are Claude's suggestions (23 Dec 2026), for you to change or refuse. Nothing here is on a store page yet. The
-number is the most the store takes.
-
-| Field | Suggestion |
-| --- | --- |
-| Name (30, both stores) | HiCoach |
-| Subtitle (30, Apple) | Book lessons with a coach |
-| Short description (80, Google) | Find a coach in Singapore, book lessons, and run your coaching in one app. |
-| Keywords (100, Apple) | tennis,pickleball,padel,badminton,lesson,booking,court,student,schedule,singapore |
-
-Description (4,000, both stores):
-
-> HiCoach is for sports lessons in Singapore, for students, parents and coaches.
->
-> Students and parents
-> - Find a coach by sport and area, and see their rate before you book.
-> - Pick from the times your coach has open, for yourself or your child.
-> - Pay by card, or buy a package of hours and use it lesson by lesson.
-> - See your coming lessons, and ask to move one or cancel it.
-> - Message your coach.
->
-> Coaches
-> - See your lessons, requests and earnings on one screen.
-> - Set your weekly hours, and let students book the times you have open.
-> - Send a student a link for a lesson, a group class or a package.
-> - Connect Google Calendar, so your busy times can't be booked.
-> - Mark a holiday, and see which lessons it changes before you set it.
-> - Withdraw your earnings to your bank account.
->
-> Lessons take place in person, in Singapore. Cancelling late can cost the price of the lesson; the app shows your
-> coach's rule before you book. Prices are in Singapore dollars.
-
-What's new in 2.0.0 (both stores; keep it under 500 characters):
-
-> HiCoach is rebuilt from the start. Coaches get a new schedule, earnings and packages. Students and parents can
-> find a coach, book open times, buy packages and message their coach. Your account and lessons come with you.
-
-Check before you use them: keep a sport in the keywords only if a coach teaches it on the day, and "Your account and
-lessons come with you" is true only once the move on cutover night has gone well.
 
 ### P. Ending Sign in with Apple when an account closes: Apple's key (15 minutes, before the store release)
 
