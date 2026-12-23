@@ -311,9 +311,7 @@ its button doesn't show (22 Dec 2026). Add the address there too, then try it: `
 
 ### D3. Switch on Google Pay in the sandbox (5 minutes, on a computer)
 
-Unblocks: trying the Google Pay button on the test site. Steps: `docs/deploy/staging.md`, step 14, item 1. Then tell
-Claude, who switches the button on, and you try it (item 4). PayNow is on the same Airwallex page (C above), so do both
-at once.
+Done, 23 Dec 2026: Google Pay and PayNow are on, and Joshua tried Google Pay (`docs/deploy/staging.md`, step 14).
 
 ### E. Google Calendar (20 minutes, then Google's review)
 

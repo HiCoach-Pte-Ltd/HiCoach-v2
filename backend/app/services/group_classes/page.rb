@@ -85,6 +85,9 @@ module GroupClasses
     def booking_page_button = "Go to #{coach_first_name}'s booking page"
     def message_label = "Message #{coach_first_name}"
     def chat_path = Chat::StudentChat.path(@coach, @user)
+    # Left out once the time is taken: the page's own button goes there (booking_page_button).
+    def coach_page_path = (Student::BookingPage.open_path(@coach) unless state == :taken)
+    def coach_page_label = Student::BookingPage.link_label(@coach)
 
     # The fields for children in the join and waiting list forms open from this.
     CHILD_BUTTON = "Add a child".freeze

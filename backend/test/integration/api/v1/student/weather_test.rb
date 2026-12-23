@@ -60,7 +60,7 @@ class StudentWeatherApiTest < ActionDispatch::IntegrationTest
 
     travel_to t("2026-12-12 09:30")
     assert_equal({ "label" => "Report weather", "api_path" => path }, lesson_screen["report_weather"])
-    assert_equal({ "message" => "Message", "move" => "Move lesson", "cancel" => "Cancel lesson", "take_back" => nil, "no_moves_line" => nil }, body["buttons"])
+    assert_equal({ "message" => "Message", "coach_page" => "Daniel's page", "move" => "Move lesson", "cancel" => "Cancel lesson", "take_back" => nil, "no_moves_line" => nil }, body["buttons"])
 
     travel_to t("2026-12-12 11:55")
     assert_equal path, lesson_screen.dig("report_weather", "api_path")
