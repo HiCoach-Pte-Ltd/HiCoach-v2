@@ -90,6 +90,16 @@ class CoachCalendarApiTest < ActionDispatch::IntegrationTest
         assert_response :unprocessable_entity
         assert_equal "calendar_pick", page.dig("error", "code")
 
+        # A phone that still shows both as unticked ticks one: the other stays as it is now.
+        patch "/api/v1/coach/calendar", params: { blocking_ids: [ MAIN ] }, headers: auth(:daniel), as: :json
+        patch "/api/v1/coach/calendar", params: { blocking_ids: [ FAMILY ], changed: [ FAMILY ] }, headers: auth(:daniel), as: :json
+        assert_equal [ true, true ], page["calendars"].map { _1["blocks"] }
+        patch "/api/v1/coach/calendar", params: { blocking_ids: [], changed: [ MAIN ] }, headers: auth(:daniel), as: :json
+        assert_equal [ false, true ], page["calendars"].map { _1["blocks"] }
+        patch "/api/v1/coach/calendar", params: { blocking_ids: [ "someone-else@example" ], changed: [ "someone-else@example" ] },
+                                        headers: auth(:daniel), as: :json
+        assert_equal "calendar_pick", page.dig("error", "code")
+
         patch "/api/v1/coach/calendar", params: { blocking_ids: [] }, headers: auth(:daniel), as: :json
         assert_response :ok
         assert_empty busy
