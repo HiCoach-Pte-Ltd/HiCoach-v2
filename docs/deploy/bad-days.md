@@ -17,26 +17,28 @@ any money, so it can stop anywhere and carry on without doing it twice. The dang
 
 ## Airwallex is down
 
-- **What you see.** An "Error report:" email that says "Airwallex can't be reached", within about 70 minutes. Students who pay
-  read "Your card couldn't be checked right now. Try again in a minute." Staff decisions that move money say nothing is decided yet.
+- **What you see.** An "Error report:" email that says "Airwallex can't be reached", within about 70 minutes: one, and one more each
+  day it lasts. Students who pay read "Your card couldn't be checked right now. Try again in a minute." Staff decisions that move money say nothing is decided yet.
 - **What HiCoach does.** Holds, charges, refunds and Sunday's payouts wait, and are tried again every 5 to 10 minutes. When Airwallex is
   back they all happen, once. A package that was renewing is asked about again within the hour.
 - **What you do.** Look at Airwallex's status page. If it is up, its key may have been refused: send Claude the email's line. The day
   after, open Payouts and Unpaid. Both should look like any other day.
 - **The one unfair part.** A lesson whose card must be held by a deadline is cancelled at that deadline, even when it was Airwallex's
-  fault. The student reads "We couldn't hold the payment. Check your card, then book again." Tell those students it wasn't
-  their card, and to book again.
+  fault. The student and the coach are told that HiCoach couldn't reach the bank, that nothing was charged and that nothing is
+  wrong with the card. The student can book again once Airwallex is back.
 
 ## The jobs stop
 
 - **What you see.** The `/up/jobs` alert, within about 10 minutes. On every admin page, after half an hour: "Card holds last checked 40 min ago: lessons may go
   unheld." The site itself works, so nobody else notices.
-- **What HiCoach does.** Nothing until they run again: no charge, no hold, no reminder, no payout. Then it catches up in some minutes. A
+- **What HiCoach does.** Nothing until they run again: no charge, no reminder, no payout, and no hold for lessons booked earlier. A booking made now for a lesson
+  within 6 days is still held on the card at once: the site does that itself. Then it catches up in some minutes. A
   job cut off in the middle runs again within about 20 minutes. "Your lesson is tomorrow" isn't sent once it is wrong, nor is "approve by 8:00 am" after 8:00.
-- **What you do.** Run the live workflow again with the jobs `on` (`live.md`, step 8). If they stop again, go back a version.
+- **What you do.** Run the live workflow again with the jobs `on` (`live.md`, step 6). If they stop again, go back a version.
 - **What to expect.** Other notices that waited go out all at once when the jobs start. Start them at 3 am and most wait until 8 am: only one about
   something in the next 12 hours rings in the night. So start them at once, at any hour.
-- **Not longer than a day.** After about 25 hours a lesson can be taught with nobody paying, and HiCoach doesn't say so (`cutover.md`, "The jobs off for longer").
+- **Not longer than 20 hours,** and back on before the first class of the day. After that a lesson can be taught with nobody paying, or a class
+  charged that should have been cancelled, and HiCoach doesn't say so (`cutover.md`, "The jobs off for longer").
 
 ## The site or the database is down
 
@@ -79,16 +81,17 @@ shows an error, and pressing again doesn't pay twice. Open pages and chats go on
 
 ## One of the smaller services is down
 
-You do nothing for these, unless it lasts a day.
+You do nothing for these, unless it lasts a day. Where the table says that you hear, it is one "Error report:", which says what doesn't work, and another each day while it lasts.
 
 | Down | What people notice | What HiCoach does |
 |---|---|---|
-| Email | A code for a password doesn't come | Tries an email for about 4 hours, a code for a quarter of an hour, then sends you an "Error report:" |
-| Push (Firebase) | Phones stay quiet. The notices are in the app | Tries 4 times, then an "Error report:". What a student could lose a lesson over is emailed after 5 minutes |
-| Google Calendar | A lesson shows late in the coach's calendar, or a busy hour is missed | Tries every 15 minutes. **A coach can be booked over something in their own calendar meanwhile** |
+| Email | A code for a password doesn't come | Tries an email for about 11 hours, at least every hour, so it comes late and once. A code is tried for a quarter of an hour; after that the person asks for another. You hear after a quarter of an hour |
+| Sign-in with Google or Apple | "Google sign-in isn't available right now. Try again in a minute." Whoever is signed in stays signed in, and an email and password still work | Works again within seconds of Google or Apple answering. You hear after 10 minutes. **You can't sign in to the admin panel while Google is down** |
+| Push (Firebase) | Phones stay quiet. The notices are in the app | Tries each 4 times, then leaves it: it doesn't come later. You hear at the first one given up. What a student could lose a lesson over is emailed after 5 minutes |
+| Google Calendar | A lesson shows late in the coach's calendar, or a busy hour is missed | Tries every 15 minutes. You hear after an hour. **A coach can be booked over something in their own calendar meanwhile** |
 | Place search (Google Maps) | "Place search isn't working right now. Type the place instead." | A typed place works for a booking, with no distance charge if the distance can't be measured. Changing a lesson's place can have to wait |
 | Weather | No rain notice | Tries every 5 minutes. Coaches can still report rain |
-| Photos and files | "Uploads aren't working right now. Try again soon." | Everything else works |
+| Photos and files | "Uploads aren't working right now. Try again soon." A coach's photo can be missing | Everything else works. You hear after 10 minutes |
 
 ## How this was checked
 
@@ -100,5 +103,8 @@ worker was killed and the database taken away for real. In the end nobody was ch
 A release was acted out as well (23 Dec 2026): ten steps with money, each killed before every question it asks the database, 549 places and two ways each. Nothing
 was paid twice or lost. A job cut off by the stop ran again on the new worker a second later. The version before each of the last twelve changes to the
 database (#723 to #1204) ran its own tests on the changed one: about 5,400 to 6,400 each. Four failed, and none of them means that the older version stops working.
+
+Each of the smaller services was failed in tests as well (23 Dec 2026): a morning without email from 7 am to 1 pm, one without Google
+Calendar, and Google's and Apple's sign-in keys, Firebase and the photo storage not answering.
 
 Not tried: the live server, Google's own alerts, a real phone, and Airwallex itself.

@@ -15,6 +15,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../app/web_links.dart' show webHost;
 import '../../core/api/api_error.dart';
 import '../../core/auth/session_controller.dart';
+import '../../core/auth/social_sign_in.dart' show SignInNotLoaded;
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/hicoach_logo.dart';
 import '../../core/widgets/ink_band.dart';
@@ -44,7 +45,28 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     _ => false,
   };
 
-  Future<void> _continueWith(_Provider provider) async {
+  @override
+  void initState() {
+    super.initState();
+    if (ref.read(isWebProvider)) {
+      ref.read(socialSignInProvider).prepareBrowser();
+    }
+  }
+
+  /// Google's own button in the browser has answered; null when the answer
+  /// can't be used.
+  void _googleAnswered(String? idToken) {
+    // Google's button is Google's to draw, so it can't be switched off while a
+    // sign-in is being checked.
+    if (!mounted || _busy) return;
+    if (idToken == null) {
+      setState(() => _message = "Google sign-in didn't work. Try again.");
+    } else {
+      _continueWith(_Provider.google, googleAnswer: idToken);
+    }
+  }
+
+  Future<void> _continueWith(_Provider provider, {String? googleAnswer}) async {
     final social = ref.read(socialSignInProvider);
     final name = provider == _Provider.google ? 'Google' : 'Apple';
     final configured = provider == _Provider.google
@@ -66,7 +88,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     EmailCodeNeeded? codeNeeded;
     try {
       if (provider == _Provider.google) {
-        await session.signInWithGoogle();
+        await session.signInWithGoogle(answer: googleAnswer);
       } else {
         await session.signInWithApple();
       }
@@ -82,6 +104,10 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
         // The server's own sentence, also for a refusal added after this app was built.
         _ => e.message,
       };
+    } on SignInNotLoaded catch (e) {
+      message = e.blocked
+          ? SignInNotLoaded.sentence(name)
+          : "$name's sign-in is still loading. Try again in a moment.";
     } on Object {
       // The plugin failed before reaching the API (no Google account on the
       // phone, the system sheet was unavailable, ...).
@@ -131,8 +157,6 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    // In the browser, Google and Apple sign-in are not set up yet: existing
-    // coaches sign in with email until they are.
     final web = ref.watch(isWebProvider);
     // Why the last session ended, when the API said so (the account has been
     // closed or switched off), until a sign-in here fails.
@@ -219,12 +243,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                                     onPressed: _busy
                                         ? null
                                         : () => _continueWith(_Provider.apple),
-                                    style: OutlinedButton.styleFrom(
-                                      backgroundColor: c.ink2,
-                                      foregroundColor: c.paper,
-                                      disabledForegroundColor: c.greyOnDark,
-                                      side: BorderSide(color: c.lineDark),
-                                    ),
+                                    style: _onInk(c),
                                     child: const Text('Continue with Apple'),
                                   ),
                                 ],
@@ -264,29 +283,97 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     );
   }
 
+  /// In the browser, Google and Apple each show only once this build has their
+  /// id. Someone who joined with one that isn't there has no password to use,
+  /// so they are told who to write to.
   List<Widget> _webOptions(BuildContext context, Widget? message) {
     final c = context.colors;
+    final social = ref.watch(socialSignInProvider);
+    final google = social.googleConfigured;
+    final apple = social.appleConfigured;
+    final here = [if (google) 'Google', if (apple) 'Apple'].join(' or ');
+    final missing = [if (!google) 'Google', if (!apple) 'Apple'].join(' or ');
+    final any = google || apple;
+    final quiet = HiCoachText.label.copyWith(color: c.greyOnDark);
+    // Google draws its button at most 400 wide; Apple's matches it.
+    final width = math.min(
+      400.0,
+      MediaQuery.sizeOf(context).width - 2 * HiCoachShape.space20,
+    );
     return [
-      Text('Sign in', style: HiCoachText.title2.copyWith(color: c.paper)),
-      const SizedBox(height: HiCoachShape.space4),
       Text(
-        'Use the email and password you use for HiCoach. Google and Apple '
-        'sign-in are coming to the browser.',
-        style: HiCoachText.label.copyWith(color: c.greyOnDark),
+        any ? 'Sign in or create an account' : 'Sign in',
+        style: HiCoachText.title2.copyWith(color: c.paper),
       ),
+      const SizedBox(height: HiCoachShape.space4),
+      if (any)
+        Text('New student or coach? Start with $here.', style: quiet)
+      else
+        Text('Use the email and password you use for HiCoach.', style: quiet),
+      if (missing.isNotEmpty) ...[
+        const SizedBox(height: HiCoachShape.space4),
+        Text(
+          'Joined with $missing? Write to hello@hicoach.app to sign in here.',
+          style: quiet,
+        ),
+      ],
       const SizedBox(height: HiCoachShape.space16),
-      FilledButton(
-        onPressed: () => context.push(Routes.signInEmail),
-        child: const Text('Sign in with email'),
-      ),
-      if (message != null) ...[
-        const SizedBox(height: HiCoachShape.space12),
-        message,
+      if (google)
+        Center(
+          child: social.googleBrowserButton(
+            width: width,
+            onAnswer: _googleAnswered,
+          ),
+        ),
+      if (google && apple) const SizedBox(height: HiCoachShape.space12),
+      if (apple)
+        Center(
+          child: SizedBox(
+            width: width,
+            child: OutlinedButton(
+              onPressed: _busy ? null : () => _continueWith(_Provider.apple),
+              style: _onInk(c),
+              child: const Text('Continue with Apple'),
+            ),
+          ),
+        ),
+      if (any) ...[
+        if (message != null) ...[
+          const SizedBox(height: HiCoachShape.space12),
+          message,
+        ],
+        const SizedBox(height: HiCoachShape.space16),
+        Text(
+          'Already use an email and password?',
+          textAlign: TextAlign.center,
+          style: quiet,
+        ),
+        TextButton(
+          onPressed: _busy ? null : () => context.push(Routes.signInEmail),
+          style: TextButton.styleFrom(foregroundColor: c.emerald400),
+          child: const Text('Sign in with email'),
+        ),
+      ] else ...[
+        FilledButton(
+          onPressed: () => context.push(Routes.signInEmail),
+          child: const Text('Sign in with email'),
+        ),
+        if (message != null) ...[
+          const SizedBox(height: HiCoachShape.space12),
+          message,
+        ],
       ],
       const SizedBox(height: HiCoachShape.space8),
       _Terms(onOpen: _openPage),
     ];
   }
+
+  ButtonStyle _onInk(HiCoachColors c) => OutlinedButton.styleFrom(
+    backgroundColor: c.ink2,
+    foregroundColor: c.paper,
+    disabledForegroundColor: c.greyOnDark,
+    side: BorderSide(color: c.lineDark),
+  );
 }
 
 /// What went wrong, in Danger, or why the last session ended, in Ink. On
@@ -467,28 +554,35 @@ class _Hero extends StatelessWidget {
                 const SizedBox(height: HiCoachShape.space40),
                 Semantics(
                   header: true,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Your lessons.',
-                        style: HiCoachText.displayLarge.copyWith(
-                          color: c.paper,
+                  // Three whole lines of one size: with very large text on a
+                  // small phone they are drawn smaller, never broken inside
+                  // a word ("Your bu / siness.").
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Your lessons.',
+                          style: HiCoachText.displayLarge.copyWith(
+                            color: c.paper,
+                          ),
                         ),
-                      ),
-                      Text(
-                        'Your business.',
-                        style: HiCoachText.displayLarge.copyWith(
-                          color: c.paper,
+                        Text(
+                          'Your business.',
+                          style: HiCoachText.displayLarge.copyWith(
+                            color: c.paper,
+                          ),
                         ),
-                      ),
-                      Text(
-                        'Full control.',
-                        style: HiCoachText.displayLarge.copyWith(
-                          color: c.emerald400,
+                        Text(
+                          'Full control.',
+                          style: HiCoachText.displayLarge.copyWith(
+                            color: c.emerald400,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
                 const SizedBox(height: HiCoachShape.space12),

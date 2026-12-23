@@ -17,7 +17,7 @@ module Packages
     end
 
     def buy(fake, auto_renew: true)
-      give_card(sarah)
+      give_card(sarah) unless PaymentCard.active.exists?(user: sarah)
       purchase = Buy.new(PackageLink.create!(coach_profile: daniel, package: @package), sarah, now: now, auto_renew: auto_renew).call
       fake.captured.clear
       purchase
@@ -36,6 +36,24 @@ module Packages
 
     def told(kind) = Notification.where(user: sarah, kind: kind)
     def credit = CreditBatch.where(payer: sarah, coach_profile: daniel, source: "package")
+
+    test "a package that fails is reported and left for the next run; the next one renews, and nothing is bought twice" do
+      other = Package.create!(coach_profile: coach_profiles(:mei), sport: sports(:tennis), hours: 10, price_cents: 80_000)
+      with_payments do |fake|
+        purchases = [ buy(fake), Buy.new(PackageLink.create!(coach_profile: other.coach_profile, package: other), sarah, now: now, auto_renew: true).call ]
+        fake.captured.clear
+        CreditBatch.where(package_purchase: purchases).update_all(paid_back_minutes: 600)
+        bad, good = purchases.sort_by(&:id)
+        real = Renew.method(:new)
+        failing = ->(purchase, **with) { purchase == bad ? raise(KeyError) : real.call(purchase, **with) }
+        reports = Renew.stub(:new, failing) { capture_error_reports(KeyError) { Renew.sweep(now: now) } }
+        assert_equal [ bad.id ], reports.map { _1.context[:package_not_renewed] }
+        assert_equal [ nil, "paid" ], [ bad, good ].map { _1.reload.renewal&.status }
+
+        2.times { Renew.sweep(now: now) }
+        assert_equal [ "paid", 2 ], [ bad.reload.renewal.status, fake.captured.size ]
+      end
+    end
 
     test "with 1 hour left she is told once, and booking the last hour buys the package again with her card" do
       with_payments do |fake|
@@ -287,6 +305,32 @@ module Packages
         travel 1.hour
         Renew.sweep(now: Time.current)
         assert_equal "paid", first.reload.renewal.status
+      end
+    end
+
+    # The hourly job opens only the packages in their last hour. Whatever it leaves alone has nothing to tell or to buy.
+    test "the hourly job finds every package in its last hour of credit, and leaves out none that has something to do" do
+      with_payments do |fake|
+        today = Date.new(2026, 12, 12)
+        taught = (1..6).map { |n| create_confirmed(learner: :sarah_koh, starts_at: now - n.days, ends_at: now - n.days + 1.hour, status: "completed") }
+        left = { full: {}, over: { minutes: 61 }, last: { minutes: 60 }, today: { minutes: 45, expires_on: today },
+                 expired: { minutes: 45, expires_on: today - 1 }, paid_back: { minutes: 600, paid_back_minutes: 540 },
+                 used: { minutes: 180 }, came_back: { minutes: 180 }, used_up: { minutes: 120 } }
+        bought = left.transform_values { buy(fake) }
+        left.each { |name, credit| bought[name].credit_batch.update!(credit) }
+        { used: %w[used reserved], came_back: %w[used returned], used_up: %w[used used] }.each do |name, statuses|
+          statuses.each { CreditUse.create!(credit_batch: bought[name].credit_batch, lesson: taught.shift, minutes: 60, status: _1) }
+        end
+
+        Renew.sweep(now: now)
+        assert_equal bought.values_at(:last, :today, :paid_back, :used).map(&:id).sort, told("package_renews_soon").map { _1.data["purchase_id"] }.sort
+        assert_equal bought[:used_up], PackagePurchase.where.not(renewed_from_id: nil).sole.renewed_from
+        assert_equal [ 95_500 ], fake.captured.map(&:last)
+
+        # As the job did before: every package that renews, one by one.
+        assert_no_difference [ -> { Notification.count }, -> { PackagePurchase.count }, -> { fake.captured.size } ] do
+          PackagePurchase.paid.where(auto_renew: true, renewed_at: nil).find_each { Renew.new(_1, now: now).call }
+        end
       end
     end
 

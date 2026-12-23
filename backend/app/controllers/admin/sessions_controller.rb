@@ -19,8 +19,10 @@ module Admin
       render json: { ok: true }
     rescue StaffSignIn::Refused => e
       refused e.message
-    rescue Identity::InvalidToken, Identity::ProviderUnavailable
+    rescue Identity::InvalidToken
       refused "That sign-in didn't work. Try again."
+    rescue Identity::ProviderUnavailable
+      refused Copy.provider_unavailable("google")
     end
 
     # DELETE /admin/sign_in

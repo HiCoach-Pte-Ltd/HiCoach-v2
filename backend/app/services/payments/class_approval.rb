@@ -31,6 +31,8 @@ module Payments
       ClassHold.deadline(occasion) if reason == :hold && @lesson.card_payments.exists?(status: "needs_action")
     end
 
+    def gone_line = ("#{Copy.first_name(learner_name)} has no place in this class any more." if @lesson.status == "cancelled")
+
     # Joins the class when this was the last payment joining waited for. Refused as joining is
     # (class_full, class_closed) when the class filled up or closed meanwhile.
     def finish(intent_id)
@@ -44,6 +46,7 @@ module Payments
 
     private
 
+    def called_off? = occasion.reload.status == "cancelled" && !@lesson.to_pay?
     def paid_for = { group_class_place: @lesson }
 
     def find_reason

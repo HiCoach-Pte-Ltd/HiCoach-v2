@@ -9,6 +9,6 @@
       <a class="web-button web-button-secondary" href="<%= offer.app_store_url %>" target="_blank" rel="noopener"><%= Student::AppOffer::APP_STORE_LABEL %></a>
       <a class="web-button web-button-secondary" href="<%= offer.play_url %>" target="_blank" rel="noopener"><%= Student::AppOffer::PLAY_LABEL %></a>
     </div>
-    <p class="web-hint"><%= offer.again_line %></p>
+    <% if offer.again_line %><p class="web-hint"><%= offer.again_line %></p><% end %>
   </div>
 </section>

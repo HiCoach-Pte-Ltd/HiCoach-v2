@@ -14,6 +14,7 @@ import '../../core/widgets/avatar.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/ink_band.dart';
 import '../../core/widgets/page_list.dart';
+import '../../core/widgets/phone_back.dart';
 import 'student_models.dart';
 import 'student_move_screen.dart'
     show MoveDays, MoveFooter, MoveTimesDay, chosenTimes;
@@ -340,10 +341,13 @@ class _Band extends StatelessWidget {
         children: [
           Transform.translate(
             offset: const Offset(-HiCoachShape.space12, 0),
-            child: IconButton(
-              tooltip: 'Back',
-              onPressed: onBack,
-              icon: Icon(Symbols.chevron_left_rounded, color: c.paper),
+            child: HcPhoneBack(
+              onBack: onBack,
+              builder: (back) => IconButton(
+                tooltip: 'Back',
+                onPressed: back,
+                icon: Icon(Symbols.chevron_left_rounded, color: c.paper),
+              ),
             ),
           ),
           if (screen != null) ...[
