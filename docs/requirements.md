@@ -3244,7 +3244,7 @@ What the current database holds (from the code's schema):
 | Data | Tables | Moves as-is? |
 | --- | --- | --- |
 | Accounts and login | users, students, coaches, roles, allowlisted\_jwts | Yes. Password hashes and Apple/Google sign-in IDs sit in the users table |
-| Coach availability | schedules, weekly\_availabilities, daily\_availabilities, specific\_date\_availabilities, lesson\_sessions | Yes: weekly hours and blocked dates do. A coach's special hours on one date: Decided: moves. Not built: v2 has no place for them and the import leaves them behind; question to Joshua of 23 Dec 2026 |
+| Coach availability | schedules, weekly\_availabilities, daily\_availabilities, specific\_date\_availabilities, lesson\_sessions | Yes: weekly hours and blocked dates do. A coach's special hours on one date: Decided: moves. Not built: v2 has no place for them and the import leaves them behind (the go or no-go check lists each such date still to come, so that the coach is asked to put it right); question to Joshua of 23 Dec 2026 |
 | Bookings | bookings, booking\_items, cancellation\_requests, cancellation\_reasons | Yes |
 | Recurring lessons | recurring\_lessons, recurring\_lesson\_items | Yes. Must carry over (Decided) |
 | Packages and credits | lesson\_packages, wallets | Yes. Credit balances and expiry dates per student per coach. A package's own name, description and picture: Decided: moves. Not built: v2's packages have none of these and the import leaves them behind; question to Joshua of 23 Dec 2026 |
