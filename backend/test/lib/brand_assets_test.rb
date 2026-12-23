@@ -49,6 +49,13 @@ class BrandAssetsTest < ActiveSupport::TestCase
     assert_equal [ ".web-popover:focus-visible", ".web-explore-link:focus-visible" ], without
   end
 
+  # The booking page's sign-in pop-up stuck to the top edge: the page's column takes its parts' margins away.
+  test "a pop-up opens in the middle of the screen, whatever column it stands in" do
+    rules = Rails.root.join("app/assets/stylesheets/web.css").read.scan(/([^{}]*)\{([^{}]*)\}/)
+    centred = rules.select { |_, body| body.include?("margin: auto;") }.map { |selector, _| selector.lines.last.strip }
+    assert_includes centred, ".web-popover[popover]", "it has to win over a rule like .web-booking > *"
+  end
+
   # A name of 80 letters without a space would otherwise make the page wider than the phone.
   test "text with no space to break at goes on to the next line, on the student pages and in the admin panel" do
     { "web.css" => "body.web", "admin.css" => "body.admin" }.each do |file, body|
