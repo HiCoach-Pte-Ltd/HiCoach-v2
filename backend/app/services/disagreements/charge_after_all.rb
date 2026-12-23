@@ -76,7 +76,8 @@ module Disagreements
     def coach_name = Copy.first_name(@lesson.coach_profile.user.name)
     def where = "open #{payer_name}'s page, under Account."
 
-    # The lesson as it would be paid: booked again, with the credit there is now (Credits::Settle).
+    # The lesson as it would be paid: booked again, with the credit there is now and what it was booked with
+    # (Credits::Settle).
     # shortcut: two small questions to the database for each such lesson on the Disagreements page; load them for the page when hundreds wait.
     def as_charged
       @as_charged ||= Lessons::Payment.new(@lesson, now: @now, credit: Credits::Settle.would_hold(@lesson, now: @now))

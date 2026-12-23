@@ -57,7 +57,9 @@
     </tbody>
   </table>
   </div>
-  <% if @over_count > @over.size %>
+  <% if params[:over] == "all" %>
+    <%= page_links(@over) { |page| admin_disputes_path(over: "all", page: page, anchor: "over") } %>
+  <% elsif @over_count > @over.size %>
     <p class="admin-hint">The last <%= @over.size %> are shown. <%= link_to "All #{@over_count} over", admin_disputes_path(over: "all", anchor: "over") %></p>
   <% end %>
 <% end %>

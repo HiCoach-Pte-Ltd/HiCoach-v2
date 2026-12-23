@@ -97,7 +97,8 @@
     "earned_cents": 159852,
     "booked_cents": 38060,
     "best_month_cents": 468336,
-    "best_since_moving": false
+    "best_since_moving": false,
+    "old_app_line": null
   },
   "students": {
     "heading": "Top by earnings in December",

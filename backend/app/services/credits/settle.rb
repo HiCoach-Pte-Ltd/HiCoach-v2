@@ -52,13 +52,23 @@ module Credits
 
       free = Credits.open_batches(payer_id: lesson.payer_id, coach_profile_id: lesson.coach_profile_id, sport_id: lesson.sport_id, now: now)
                     .reject { _1.lesson_id == lesson.id }.sum(&:left_minutes)
-      [ wanted_minutes(lesson), uses.reject(&:returned?).sum(&:minutes) + free ].min
+      [ wanted_minutes(lesson), (uses.reject(&:returned?) + still_booked(uses, now: now)).sum(&:minutes) + free ].min
     end
 
     # Whether the credit the lesson held went back to its batches: cancelled free, or declined. The lesson keeps its
     # number (reserved_credit_minutes), so a page that says what it was paid with asks this first.
     def self.gone_back?(lesson)
       lesson.status == "declined" || (lesson.status == "cancelled" && !lesson.cancellation&.charged?)
+    end
+
+    # The credit past its last day that the lesson was booked with in time and gets back when it is booked again: a
+    # holiday that cancelled it was removed. Not what is no longer in its batch. A dispute at the payer's bank takes no
+    # credit past its last day, so it doesn't matter here: once used, the hour is owed (Packages::Chargeback).
+    def self.still_booked(uses, now:)
+      uses.select do |use|
+        batch = use.credit_batch
+        use.returned? && batch.expires_on < Credits.today(now) && batch.left_minutes >= use.minutes
+      end
     end
 
     # What the payer can still book with right after the lesson's credit was used or given back, kept with the lesson
@@ -132,6 +142,7 @@ module Credits
       return if uses.empty? && @lesson.reserved_credit_minutes.positive?
 
       # Credit that went back while the lesson was cancelled is reserved afresh, if it is still there.
+      self.class.still_booked(uses, now: @now).each { _1.update!(status: "reserved") }
       uses.select(&:returned?).each(&:destroy!)
       uses.reject!(&:destroyed?)
       wanted = self.class.wanted_minutes(@lesson)
@@ -176,7 +187,7 @@ module Credits
     # Gives `minutes` back, to the batch that expires last first. Returns the minutes given back.
     def let_go(minutes)
       back = 0
-      uses.sort_by { [ _1.credit_batch.expires_on, _1.credit_batch.added_at ] }.reverse_each do |use|
+      uses.sort_by { [ _1.credit_batch.expires_on, _1.credit_batch.added_at, _1.credit_batch_id ] }.reverse_each do |use|
         part = [ use.minutes, minutes - back ].min
         part == use.minutes ? use.destroy! : use.update!(minutes: use.minutes - part)
         @freed = true

@@ -24,8 +24,11 @@ module Web
     end
 
     # Read before the action too, for the limit on password tries.
-    rescue_from Identity::InvalidToken, Identity::ProviderUnavailable do
+    rescue_from Identity::InvalidToken do
       refused "That sign-in didn't work. Try again."
+    end
+    rescue_from Identity::ProviderUnavailable do
+      refused Copy.provider_unavailable(action_name)
     end
 
     # POST /auth/password {email, password, return_to}

@@ -207,8 +207,12 @@ module Student
     end
 
     # The three facts under the button (spec, "Student screens in the phone app"): nothing is taken, unless
-    # something is owed; HiCoach never sees the number; only Singapore cards.
-    def facts_line = "#{'Nothing is taken when you add a card. ' if @by_card.empty?}#{Payments::PageBand::SAFE}"
+    # something is owed; HiCoach never sees the number; only Singapore cards. With a card, how it is taken off
+    # (Recommended: Claude's choice, 23 Dec 2026): it can't be alone, so a booked lesson always has a card behind it.
+    def facts_line
+      [ ("Nothing is taken when you add a card." if @by_card.empty?), Payments::PageBand::SAFE,
+        ("To take this card off, add another in its place or close your account." if @card) ].compact.join(" ")
+    end
 
     private
 
