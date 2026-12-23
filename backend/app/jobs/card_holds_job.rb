@@ -124,7 +124,8 @@ class CardHoldsJob < ApplicationJob
         end
       elsif now >= Payments::PlaceHold.deadline(lesson) || (payment&.status == "failed" && !Payments::CardGrace.moved_card_failed?(lesson))
         # Not out of reach when the card they have was declined before: then it is the card.
-        Payments::HoldFailed.new(lesson, now: now, out_of_reach: @out_of_reach && !Payments::CardGrace.declined_payment(lesson)).call
+        unreached = (@out_of_reach && !Payments::CardGrace.declined_payment(lesson)) || @asked.out_of_reach?(lesson)
+        Payments::HoldFailed.new(lesson, now: now, out_of_reach: unreached, unsure: @asked.unsure?(lesson)).call
       elsif payment&.status == "needs_action"
         ask_to_approve(lesson, payment)
       elsif payment.nil? || payment.status == "failed"
