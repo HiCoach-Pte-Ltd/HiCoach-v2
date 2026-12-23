@@ -28,6 +28,31 @@ class WebPaymentPagesTest < ActionDispatch::IntegrationTest
     response.parsed_body.fetch("intent_id")
   end
 
+  test "the email's link opened after the lesson was cancelled says that it is, not only that nothing waits" do
+    lesson = sarahs_lesson
+    give_card(sarah)
+    with_payments do
+      at_sample_time do
+        sign_in_sarah
+        lesson.update_columns(status: "cancelled")
+        get pay_path(lesson)
+        assert_select "main p", "This lesson is cancelled. There is nothing to approve for this lesson."
+
+        place = make_place(sarah)
+        get "/account/pay/class/#{place.id}"
+        assert_select "main p", "Sarah has no place in this class any more. There is nothing to approve for this class."
+      end
+    end
+  end
+
+  # A place that was given up, in a class of Daniel's.
+  def make_place(user)
+    group_class = GroupClass.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), capacity: 4, min_students: 1,
+                                     starts_at: t("2026-12-16 08:00"), ends_at: t("2026-12-16 09:00"), location_name: "Kallang Tennis Centre",
+                                     title: "Beginners' clinic", cancellation_window_hours: 24, rates: { "1" => 6000 })
+    group_class.places.create!(learner: Learner.find_by!(user: user), payer: user, status: "cancelled")
+  end
+
   test "there is no page while payments are off, signed out it asks to sign in, and someone else's lesson isn't there" do
     lesson = sarahs_lesson
     get pay_path(lesson)
@@ -40,7 +65,7 @@ class WebPaymentPagesTest < ActionDispatch::IntegrationTest
       at_sample_time do
         get pay_path(lesson)
         assert_response :ok
-        assert_includes response.body, "Sign in to approve a payment"
+        assert_includes response.body, "Sign in to see this payment"
         assert_not_includes response.body, "Daniel Reyes"
         assert_equal "noindex, nofollow", response.headers["X-Robots-Tag"]
         post "#{pay_path(lesson)}/setup", as: :json
