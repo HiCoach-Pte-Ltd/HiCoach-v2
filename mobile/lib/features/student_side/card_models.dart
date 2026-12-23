@@ -1,7 +1,9 @@
 import 'package:airwallex_payment_flutter/types/environment.dart';
 
+import '../../app/router.dart' show Routes;
 import '../../core/models/json_fields.dart';
 import 'student_models.dart' show LessonFact;
+import 'student_providers.dart' show cardPath;
 
 // What /api/v1/student/card and /api/v1/student/payments/... answer
 // (docs/api/README.md, "Your card" and "Approving a payment with the bank",
@@ -9,7 +11,8 @@ import 'student_models.dart' show LessonFact;
 
 /// A button that opens the app's approval screen: "Approve it with your
 /// bank" on a line of what is owed, or "Approve the payment" under a
-/// lesson's alert, with the screen's address in the API.
+/// lesson's alert, with the screen's address in the API. Under a lesson still
+/// owed for it is "See what's owed", which opens "Your card".
 class ApproveLink {
   ApproveLink.fromJson(Map<String, dynamic> j)
     : label = jsonString(j, 'label'),
@@ -17,12 +20,14 @@ class ApproveLink {
 
   final String label;
 
-  /// `/api/v1/student/payments/lessons/<id>` or `.../class_places/<id>`.
+  /// `/api/v1/student/payments/lessons/<id>` or `.../class_places/<id>`, or
+  /// `/api/v1/student/card`.
   final String apiPath;
 
-  /// The app's screen for [apiPath], `/my/payments/lessons/<id>`; null for
-  /// an address of any other shape, which then opens nothing.
-  String? get route => paymentRouteFor(apiPath);
+  /// The app's screen for [apiPath], `/my/payments/lessons/<id>` or "Your
+  /// card"; null for an address of any other shape, which then opens nothing.
+  String? get route =>
+      apiPath == cardPath ? Routes.studentCard : paymentRouteFor(apiPath);
 }
 
 /// Where the approvals are in the API.
