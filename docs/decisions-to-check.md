@@ -2297,7 +2297,7 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   own, and the Google button always says "Continue with Google". Google's own version showed the name and email of the
   account signed in to the browser; people now see that only after they press it.
 
-The next ones (S200 to S417) come from 23 and 24 Dec 2026, when many agents worked at once. Some numbers in between are left out.
+The next ones (S200 to S419) come from 23 and 24 Dec 2026, when many agents worked at once. Some numbers in between are left out.
 
 - **S200. Crash reports** (#683, #688). Built and switched off: nothing is sent until you fill in Sentry's address
   (`docs/deploy/joshua-steps.md`, section N). A report says where in the code it broke. It never holds the error's own
@@ -2534,6 +2534,11 @@ The next ones (S200 to S417) come from 23 and 24 Dec 2026, when many agents work
   two lessons late at once; it now names each lesson. Notices sent before still say "charged".
 - **S417. A waived late cancellation in staff's history** (#1411): "Coach waived the late cancellation: 35 min of the 1 h given back as
   credit", with who and when. If the coach changes the amount, only the latest shows.
+- **S418. All that is held, and the part that is charged** (#1418). When Sarah cancels late and Daniel's S$10 travel charge isn't due, his page says
+  "S$90 held on Sarah's card", and under it "S$80 of it is charged within a few minutes. The rest goes back to Sarah's card." It said only
+  "S$80 held" before.
+- **S419. Whose card pays, for a child's other parent** (#1418). Tom reads "so Lisa's card pays S$1.04" on a lesson that Lisa pays for. It said
+  "your card" before.
 
 ## Design findings
 
