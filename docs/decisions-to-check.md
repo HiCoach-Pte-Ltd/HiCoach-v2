@@ -24,13 +24,13 @@ for him.
 **The easiest way to answer: tap.** The same questions, each with its answers and an example, are on the page "HiCoach decisions explained", among
 your artifacts in Claude. Tap an answer to each, press "Copy my answers" and paste that into the chat. Only you can open it.
 
-**162 answers are needed, and 27 of them hold something up.** Those come first. Then come money, the move from the old app,
+**164 answers are needed, and 27 of them hold something up.** Those come first. Then come money, the move from the old app,
 people's details, and small things. The rest of this file can wait.
 
-**One message, "all as recommended", settles 149 of the 162.** Twelve of the others need something of your own. And Q58 needs its own yes, because it
+**One message, "all as recommended", settles 151 of the 164.** Twelve of the others need something of your own. And Q58 needs its own yes, because it
 also changes a sentence on the privacy page.
 
-**65 of the 162 are built already and wait only for your yes.** Each is a finished pull request, "Waits for Joshua": M116 (#1199),
+**75 of the 164 are built already and wait only for your yes.** Each is a finished pull request, "Waits for Joshua": M116 (#1199),
 M122 (#1197), M124 (#1258), M126 (#1135), M127 (#1158), M128 (#1257), M129 (#979), M130 (#1118),
 M133 (#1198), M135 with M4 (#1126), M141 (#1134), M145 (#1115), M147 (#1159), M155 (#1442), M157 part 1 (#1129), M158 parts 1 and
 2 (#1217, #1237), M159 (#1292), M163 with M164 (#1303), M166 (#1356), M168 (#1488), M170 (#1429), M171 (#1430), M172 (#1319), M179
@@ -38,11 +38,12 @@ M133 (#1198), M135 with M4 (#1126), M141 (#1134), M145 (#1115), M147 (#1159), M1
 (#1041), P25 (#1045), P26 (#1048), P29 (#1053), P30 (#1216), P34 (#1173), P37 (#1270), Q16 (#964), Q17 (#959), Q18 (#1063), Q21
 (#1065), Q22 (#1067), Q24 (#1066), Q26 (#1130), Q27 (#1139), Q28 with P28 (#1165), Q29 (#1148) and Q37 (#1201), and since
 23:00 UTC on 23 Dec M140 (#1547), M148 (#1546), M153 (#1536), M216 (#1539), M221 (#1534), P45 (#1544), P47 (#1540), Q13 (#1529), Q15 (#1538),
-Q49 (#1530), Q51 (#1528), Q58 (#1537), Q59 (#1527).
+Q49 (#1530), Q51 (#1528), Q58 (#1537), Q59 (#1527), M175 (#1561), M178 (#1555), M181 (#1560), M212 (#1566), M219 (#1553), P53 (#1565), Q20 (#1558), Q40 (#1559),
+Q54 (#1554), Q66 (#1568). P54 (#1550) is begun, and one piece is missing.
 
 - One group at a time works too, for example "group 1 as recommended". So does "all as recommended, but P22 any staff".
 - The twelve that need something of your own: Q33, Q3, M146 and Live 4 have no recommendation. Live 5 needs a name, P38 a time that you
-  can keep, Q20 which figures you want, Q15 three rules for your staff, Q45 who looks each
+  can keep, Q20 which figures you want, Q15 what HiCoach may pay for students in a month, Q45 who looks each
   day, P53 and P54 which proof staff ask for, and P41 a look in Play Console.
 - New, and best read first: #1362, P41, P48, M170, Q53, M227 and Q66.
 - One change went in before you answered. The title of #1245 said that you would merge it, and it is in since 23 Dec. The hourly renewal
@@ -230,6 +231,7 @@ charged in full."
 | Q60 | A coach closes the account: delete the totals of hours that came from their own calendar? The closing screen doesn't name them | Yes |
 | Q61 | Say on the privacy page that a total of hours for each past day stays from a coach's calendar? | Yes, one sentence for you to read |
 | M223 | Only if HiCoach's data ever has to be set back by some hours: the payments of those hours are given back and taken once more. Airwallex's fee is then lost, about S$13.70 on S$400: who pays it? | HiCoach |
+| Q70 | On the same very bad day a lesson that was booked and given in the lost hours is gone, and the student gets the S$80 back: who pays the coach? | HiCoach |
 | M222 | A coach wants another price or place for a weekly class. Today that means ending it and starting a new one that everybody has to join again: let the coach change it, as for weekly lessons? | Yes: told 14 days before, and free to leave |
 | P53 | Two parents separate, and nobody can take one of them off a child: may that parent leave, and may staff remove a parent? | Yes to both |
 | P54 | Somebody loses the Google account they sign in with, and with it their lessons and credit: may staff change the email? | Yes, after proof |
@@ -259,6 +261,7 @@ charged in full."
 | Q22 | A class closes because too few people joined, or its starter left: email a student whom no notice reached? | Yes |
 | Q27 | A request is accepted, declined or runs out: email a student whom no notice reached? | Yes |
 | Q67 | A lesson gets another place or time, or the coach asks for another time, and no notice reaches the student: email them? | Yes, only then |
+| Q69 | Monthly payments for classes were dropped, but parts of them are still in the code, where nobody sees them: take them out? | Yes, after the opening |
 | Q65 | A lesson is cancelled because the student has no card, and no notice reaches the coach's phone: email the coach? | Yes, only when no notice reached them |
 | Q13 | Hold messages about a missing card from 10 pm until 8 am? | Yes |
 | Q20 | A page for each month's figures, with a file for your bookkeeper? | Yes, once you say which figures |
@@ -612,14 +615,17 @@ questions are in `docs/roadmap.md`.
   student leaves the weekly class.
 - **M96. After Lisa's last paid day.** Built: once she has cancelled the series and her paid month is over, a class
   is joined as anyone joins, by her or by Tom.
+  Nobody can have a paid month in the new app, so there is nothing to decide.
 - **M97. A week covered by Lisa's paid month.** Built: adding Chloe back costs Tom nothing. If the coach cancels
   that week, or weather stops it, whoever paid for the month is told too.
+  Nobody can have a paid month in the new app, so there is nothing to decide.
 - **M98. A holiday that gave up Tom's week and is then removed.** Built: the week comes back as Tom's, on his card.
 - **M99. The notice when a paid month ends** (your small choice 17). Built: once for each student, to whoever pays for
   the weekly class, 3 days before the first hold for a single class, which is 9 days before that class. In the
   app and as a push, with no email. Not sent to an account that is off, to someone who joined afresh, or to
   someone already held or charged for single classes. No month can be bought any more, so it only reaches
   families who paid for one before.
+  Nobody can have a paid month in the new app, so there is nothing to decide.
 - **M100. A class with a waiting list.** If the free hour passes with the place given up, neither parent pays. That
   was so before and hasn't changed.
 
@@ -698,6 +704,7 @@ on for the test site only, so nothing under M108 touches real money yet.
   Recommended: no point while Daniel still has to choose. Once he has pressed "Teach it" he promised to come, so the point stays then.
   - A smaller change: keep the point, and let the cancel sheet say that "Call it off" costs none.
   - A holiday that Daniel sets over such a lesson gives the point too, and would follow the same answer.
+  It is built and waits for your yes (#1560). It covers the holiday too.
 
 ### Two that stop a surprise charge (23 Dec)
 
@@ -948,10 +955,10 @@ M149, M150 and M156 are not merged yet. The others are.
   1. Only the student who reported it pays S$25. The others pay S$50.
   2. The coach's "yes" stops the class for everyone, as when the coach reports the rain. Everyone pays S$25.
   3. Only coaches report rain in a class, as now.
-  Recommended: 2, because the rain was the same for everyone. Not built until you choose.
-  When Daniel doesn't answer: Lisa reports rain before the class, and he says nothing until an hour after it. The class was played in full. As built,
-  his silence counts as a yes, so 3 students pay S$0 in place of S$150, and he gets S$0 in place of S$141.60. Recommended: his silence goes to
-  your staff, who ask him, in place of free for everybody. Built is the first (#1118), so say which you want.
+  Recommended: 2, because the rain was the same for everyone. It is built and waits for your yes (#1118).
+  When Daniel doesn't answer: Lisa reports rain before the class, and he says nothing until an hour after it. The class was played in full. If
+  his silence counted as a yes, 3 students would pay S$0 in place of S$150, and he would get S$0 in place of S$141.60. So, as built, your staff ask
+  him, and nobody is charged until they mark what he says. For a report made during the class his silence does count as a yes, one hour after the class.
 - **M129. The coach didn't come to a class.** Three students pay S$50 each. Lisa reports it and Daniel, the coach, agrees that he
   missed it. As built (#907), Lisa pays nothing, the other two still pay S$50 each, and Daniel gets S$47.20 for
   each of them. A student who had cancelled late still pays too. The choices:
@@ -1131,7 +1138,7 @@ M149, M150 and M156 are not merged yet. The others are.
 - **M159. Booking with credit and no card.** Ravi has 2 hours of credit with Daniel. He picks a one-hour lesson, and HiCoach asks him to add a
   card before it sends the request. If Daniel sends him a lesson link for the same hour, no card is asked for. It matters most for people
   from the old app whose card doesn't move. Recommended: no card when credit covers the whole lesson. A card is still asked for when credit
-  covers only a part, when there is a distance charge, and for a weekly lesson. It is built and waits for your yes (#1292). It goes in after M179. The
+  covers only a part, when there is a distance charge, for a weekly lesson, for a class and with a promo code. It is built and waits for your yes (#1292). It goes in after M179. The
   notes for Apple's and Google's reviewers then say that a booking needs no card while credit covers it.
   A yes leaves one case open: asking for another time for a skipped week still asks for a card, also when credit covers it. Shall that go too?
   Recommended: yes. What happens when staff make such a lesson longer is M179.
@@ -1213,10 +1220,13 @@ M149, M150 and M156 are not merged yet. The others are.
   the coach itself. Recommended: a warning. It is built that way (#1435).
 - **M175. An hour back with a coach who has left.** Staff decide for the student, and the hour comes back as credit. But the coach was removed or
   switched off, so nobody can use it.
-  - As money: the S$80 goes back to the card.
+  - As money: what the coach got for the hour goes back to the card and comes off his wallet. For one hour of a package of 3 hours for S$419.26 that is
+    S$134.05. HiCoach keeps its fee, S$5.70 for the hour.
   - As credit, as today: it can't be used.
   Recommended: as money. Until you answer, staff are told before they choose, and
   the student reads that this coach isn't taking bookings, and where to write (#1435).
+  It is built and waits for your yes (#1561). If the coach was only switched off and comes back later, the money stays with the student. Credit that nobody paid for,
+  such as an hour given back for rain, stays credit.
 - **M177. A refund made by hand at Airwallex.** Somebody sends S$40 of an S$80 lesson back there, and not in HiCoach. Does it come off the coach?
   - Yes: the coach gives back S$40, as when HiCoach decides it.
   - No: HiCoach bears it.
@@ -1225,6 +1235,8 @@ M149, M150 and M156 are not merged yet. The others are.
   back S$40 if Airwallex uses the same number for it, and S$80 if it uses a new one. Recommended: always S$40. HiCoach gets the other S$40 back
   from Airwallex, or bears it. It is rare.
   When the bank had only asked a question, it is S$40 today. It can be S$80 once #1320 is in.
+  It is built and waits for your yes (#1555). It goes in after #1320. If the bank asked about all S$80, HiCoach refunded S$40 and the bank then takes the other
+  S$40, the coach gives back S$80, and none of it twice.
 - **M179. A lesson made longer than its credit.** Credit pays for Ravi's one-hour lesson in full, and he has no card. Staff make it two hours. More
   than a day ahead he is asked for a card, and without one the lesson is cancelled at its deadline, as any lesson is. At short notice:
   - Taught, and the rest is owed: he owes S$80.
@@ -1254,6 +1266,8 @@ M149, M150 and M156 are not merged yet. The others are.
   - b: an email at once. To which address?
   - c: as now.
   Recommended: a.
+  It is built and waits for your yes (#1566). It is a, for this one list: "Waiting too long" and closed accounts don't count in the number. The coach gets a notice. With
+  nothing in the wallet it goes to minus S$1,319.56. A withdrawal that isn't sent yet makes it up first, and then the next lessons do.
 - **M213. "Not paid yet" in a class.** A student's card is refused for a class and S$60 is owed. The coach's wallet says "S$60 for a place in a class isn't
   paid yet", without a name. For a lesson the coach does read who, and why.
   - Yes: the class shows "Not paid yet" beside that student's name, without the reason.
@@ -1285,8 +1299,9 @@ M149, M150 and M156 are not merged yet. The others are.
   The student presses on another link for the same package and pays S$955 again.
   - HiCoach refuses a second one for some minutes: somebody who wants two then has to wait. How many minutes?
   - As today: it is charged.
-  Recommended: refuse it for 10 minutes. Not built. Since #1390 it is rarer: only somebody who presses the other link after HiCoach has answered, when that
+  Recommended: refuse it for 10 minutes. It is built and waits for your yes (#1553). Since #1390 it is rarer: only somebody who presses the other link after HiCoach has answered, when that
   answer got lost on its way.
+  It counts for each sign-in: a parent who wants the same package twice, for two children, waits 10 minutes too.
 - **M220. A parent and a child each buy the same package.** Both have a login of their own, and each pays. That makes two payments and two packages of 10
   hours. Recommended: right so, because two people each decided. Nothing is changed.
 - **M221. One payment, taken back by the bank in two parts.** Sarah bought a package of S$90 and has 1 hour of it left, worth S$80. Her bank takes S$50 back,
@@ -1310,6 +1325,12 @@ M149, M150 and M156 are not merged yet. The others are.
   - The coach pays: S$13.70 less for a fault that wasn't theirs.
   - The student pays: S$413.70 for a package of S$400.
   Recommended: HiCoach.
+- **Q70. A lesson that is lost when HiCoach's data is set back.** The same very bad day as in M223. In the 3 hours that are lost, Lisa booked a lesson for S$80 and
+  Daniel gave it. HiCoach no longer knows it. Lisa gets her S$80 back, because nothing shows that she owes it, and Daniel gets nothing.
+  - HiCoach: you pay Daniel S$76.12 by hand, once he says that he gave the lesson.
+  - Nobody: Daniel worked for an hour and gets S$0.
+  - The student: Lisa isn't paid back, or is asked for S$80 again, for a lesson that HiCoach doesn't show her.
+  Recommended: HiCoach, because the fault is HiCoach's, as in M223. It should be very rare.
 - **M224. The place gets nearer after the money is held.** Tom's lesson costs S$80 and S$30 for distance, so S$110 is held. Then it moves to a court near
   the coach and costs S$80. Two places in the spec disagree.
   - Keep the S$110 held: only S$80 is taken at the end, and the other S$30 is let go. That is how it is built.
@@ -1376,7 +1397,7 @@ M149, M150 and M156 are not merged yet. The others are.
 - **P23. Changing your own name.** The spec doesn't say. No screen offers it: a person gives their name once, at sign-up.
   The server would already accept a new one from anyone signed in. Recommended: yes, a "Your name" row in the student's
   Account and the coach's Settings, up to 80 characters. A coach's booking link stays as it
-  is. As built in the draft, lessons in the past show the new name too, and a coach who was "ID checked" stays so. If no, Claude makes the server refuse it too. Reply "P23: yes" or "P23: no". Staff can't correct a name either. Recommended:
+  is. As built in the draft, lessons in the past show the new name too, the person isn't told when staff change it, and a coach who was "ID checked" stays so. If no, Claude makes the server refuse it too. Reply "P23: yes" or "P23: no". Staff can't correct a name either. Recommended:
   yes, with a reason and a record of who did it. An email address stays as it is, because people sign in with it.
 - **P24. The terms on hicoach.app's sign-in box.** The app says "By continuing you agree to our terms and privacy
   policy." under its sign-in buttons. hicoach.app's sign-in box says nothing. Recommended: the same sentence there, with
@@ -1459,9 +1480,10 @@ M149, M150 and M156 are not merged yet. The others are.
   - After 3 years: it is then closed like an account nobody uses. Until then staff can still switch it on again.
   - Another time: tell Claude which.
   - Never: the retention list then has to say so, with a reason.
-  Recommended: 3 years. Nothing is built.
+  Recommended: 3 years.
   It is built and waits for your yes (#1336). Nobody gets an email first, because they can't sign in to keep the account, and no money moves. An
   account that came from the old app switched off counts from the day of the move.
+  Anyone with unused credit, something still unpaid or money in the wallet is left alone.
 - **P41. Is HiCoach registered with Google for Android phones?** Since 30 September 2026 an Android phone in Singapore installs and updates an app from Google
   Play only if Google has registered the app to a developer it has checked. Google says that it did this by itself for 99% of apps. Nobody
   has looked whether HiCoach is one of them. It matters for today's app too. The way there is in `docs/deploy/joshua-steps.md`,
@@ -1513,15 +1535,20 @@ M149, M150 and M156 are not merged yet. The others are.
 - **P51. A Home that leads nowhere.** Somebody came by a coach's link and the coach said no, or never answered. Home then says "No lessons yet" and offers
   nothing. You decided on 4 December that invited students aren't shown other coaches. May this one see "Find a coach"? Recommended: yes,
   but only while no coach has said yes to them. It is built and waits for your yes (#1391).
+  As built, the button also stays away while a request of theirs waits, and for somebody who has a lesson or package link from a coach, credit, or a place in a class.
 - **P53. Parents who separate.** Tom added both children. After the separation he can't leave one of them, because he paid for one of her
   lessons. Lisa can't remove him,
   because he added her to the child. Staff have no button for it. So he goes on seeing that child's lessons.
   - A parent may leave a child as soon as they pay for nothing still to come.
   - Staff may remove a parent, with a reason and a record.
   Recommended: both. Which proof staff ask for before they remove a parent is yours to say.
+  It is built and waits for your yes (#1565). A child always keeps at least one parent, and the parent who is removed is told. Lessons they booked stay theirs, and so does
+  credit they paid for. Any of your staff can do it, with a reason.
 - **P54. A lost Google account.** Somebody signs in only with Google and loses that account. Nobody can change the email of the HiCoach account, so the lessons
   and the paid credit can't be reached. Recommended: staff may change it after proof, with a record and an email to the old address. Which
   proof is yours to say.
+  It is begun (#1550), and only staff who approve payouts can do it. So far it changes only the address. Somebody who lost their Google account still can't come in
+  with a new one, so one more piece is needed first.
 - **P55. The bank account in the Wallet.** It says "Paid to your DBS / POSB account ending 6789." also when nothing was paid yet, and a new coach thought the
   money had gone. These are your words of 9 December, so nothing is changed. New words: "Withdrawals go to your DBS / POSB account ending
   6789." Recommended: yes.
@@ -1659,7 +1686,9 @@ M149, M150 and M156 are not merged yet. The others are.
     bank sets the date. Missed, that money is lost, for example S$80.
   - One for each, at once: nothing waits, but there are many emails.
   - No: somebody has to open the panel every day.
-  Recommended: the first, to hello@hicoach.app. You can name another address. It was point 6 of the "Small gaps" in `docs/roadmap.md`. Not built.
+  Recommended: the first, to hello@hicoach.app. You can name another address. It was point 6 of the "Small gaps" in `docs/roadmap.md`. It is built and waits for your yes (#1559).
+  As built, the morning email comes at 8:39. A new disagreement is emailed at once too, and then isn't in the morning email. An unpaid lesson can wait for weeks, and
+  then an email comes every morning until it is settled.
 - **Q41. Files on a disagreement.** They aren't checked for viruses. HiCoach takes only photos and PDFs there, and only the two sides and your staff can
   open them. A check needs a paid service. Recommended: fine for the launch. It was point 7 of the "Small gaps".
 - **Q42. Apple Pay and Google Pay inside the apps.** You decided on 4 December that students can use them wherever they pay. They work on hicoach.app. In
@@ -1718,10 +1747,11 @@ M149, M150 and M156 are not merged yet. The others are.
 - **Q54. Coming back after closing.** Two small ones.
   1. Priya closes her account and comes back a year later with the same email. Today she never can: Google sign-in tells her that the account is closed.
      With another email and the same mobile number she gets a new, empty account. May she come back with the same email, and start empty?
-     Recommended: yes. Not built.
+     Recommended: yes. It is built and waits for your yes (#1554).
   2. She was her child's only parent. After coming back she adds the child again, and the child's old lessons don't come back. Recommended: right
      so, because closing means that it is over.
   Without a yes to the first, she can only come back with another email address.
+  A promo code that works once for each person works again after coming back, as it does today for somebody who uses another email.
 - **Q55. Waiting for one week of a class.** Tom waits for a place on Saturday 9 January and gets none. Nobody tells him when that Saturday has passed. In March a place for
   every week comes free, and he doesn't hear of that either. Tell him in both cases?
   Yes: he gets one notice each time. No: he has to look at the class's page himself, and the coach's place stays empty longer. Recommended: yes.
@@ -1746,7 +1776,7 @@ M149, M150 and M156 are not merged yet. The others are.
   - As today, different on each.
   Recommended: the first.
   It is built and waits for your yes (#1537). A yes also changes one sentence on hicoach.app's privacy page, in the same hour, so please
-  say yes to that too. Today: "Events marked as free, all-day events, and events you declined or that were cancelled don't count." Proposed: "Events
+  say yes to that too. That sentence isn't in #1537: the website is changed at the same time. Today: "Events marked as free, all-day events, and events you declined or that were cancelled don't count." Proposed: "Events
   marked as free, and events you declined or that were cancelled, don't count. An all-day event marked as busy counts for the whole day."
 - **Q59. An iPhone that has stopped sending.** Daniel's iPhone tells HiCoach when he is busy. If he doesn't open the app, takes the permission away or gets a new
   iPhone, that stops, and Lisa can book over his dentist.
@@ -1787,12 +1817,17 @@ M149, M150 and M156 are not merged yet. The others are.
 - **Q66. A changed bank account.** Daniel's bank account in HiCoach is replaced. A changed password is emailed to him, and this isn't.
   - Yes: he gets an email with the last 4 digits only, and what to do if it wasn't him.
   - No: he sees it only in the app.
-  Recommended: yes, because it protects his money. Not built.
+  Recommended: yes, because it protects his money. It is built and waits for your yes (#1568).
+  A first bank account replaces nothing, so it sends no email.
 - **Q67. A new place or time that nobody hears of.** Priya uses only hicoach.app. Daniel moves her S$80 lesson to another court, your staff move it, or he asks for
   another time, and nothing tells her.
   - Yes: she gets an email when no notice reached a phone. It is the exception you made on 23 Dec for a coach who cancels.
   - No: she may stand at the wrong court, and still pay.
   Recommended: yes. Q21, Q22 and Q27 ask the same for other cases. Not built.
+- **Q69. What is left of monthly payments for classes.** You dropped them on 11 December, and nobody can have one. Parts of them are still in the code.
+  - Yes, after the opening: there is less to look after. Done now, it would hold up finished changes to the same files.
+  - No: nothing changes for anybody.
+  Recommended: yes, after the opening.
 - **Q68. Money news in the app.** Today a coach isn't told that a lesson is unpaid or was paid later, that your staff hold back a payout, that a withdrawal is
   smaller because of a bank dispute, or that a refund failed. A student isn't told that a second try for a refund worked. Students aren't told that packages
   stop renewing because their coach is switched off.
@@ -1852,6 +1887,8 @@ M149, M150 and M156 are not merged yet. The others are.
   fees HiCoach earned, what Airwallex cost, payouts to coaches, the coaches' money and the unused credit still held, refunds
   and disputes with what HiCoach bore, and what its promo codes cost. Shall Claude build a "Month" page with a file to
   download? Ask your bookkeeper whether these are the right figures. Recommended: yes.
+  It is built and waits for your yes (#1558). It has those figures and moves no money, and only staff who approve payouts see it. For one
+  lesson of S$80 it shows S$3.88 in fees, S$3.14 to Airwallex and S$0.74 left for HiCoach. Your bookkeeper can still change the list.
 - **Q19. Seven library updates.** GitHub's helper opened #772 to #778: newer versions of parts that HiCoach is built from. Claude tried
   all seven together, and every test passed (5,604 of the server and 2,755 of the app). None closes a known security hole.
   Claude merges only its own pull requests unless you say otherwise. #776 and #778 (messages to phones) go together, and
@@ -1891,6 +1928,8 @@ M149, M150 and M156 are not merged yet. The others are.
   above it suggests: 3 days; HiCoach pays by PayNow, only to the number on the person's page and only when the bank shows their name; and nothing
   is told until there are two proofs. Left for you: how much HiCoach may pay for students in a month, and whether half goes back when nothing
   shows who is right.
+  The proposal has five rules, and a yes brings in all five: the first three from above, and two more, for a refund that can't go back to a card and for somebody who
+  can't sign in and asks about a child's lesson. If you don't want one of those two, say so. The copy of an identity card isn't in it.
 - **Q14. Coaches' earnings from the old app.** They don't move, so on the first day a coach's Earnings page starts at nothing.
   The plan doesn't say where coaches can see the old figures after the old app is switched off. The choices: send each
   coach one statement of everything they earned in the old app, before the move; have them ask HiCoach when they need
@@ -2322,6 +2361,7 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S161. Reports on a class** (#907). A share of a month that is already paid goes back to the card. Each brother or
   sister is reported separately. A place that was given up can't be reported. After "I was there", a student can open a
   disagreement, as for a lesson.
+  Nobody can have a paid month in the new app, so that part concerns nobody.
 - **S162. A package renewal that was cut short** (#924). HiCoach finishes it or gives it up within the hour, and tells the student. A
   package bought by hand still has 2 days, because the student may be approving it with their bank.
 - **S163. When the cancellation email goes out** (#911). A notice reached the student if Google took it, the phone allows notices and is
@@ -2333,6 +2373,7 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   class's share goes back to the parent who paid the month, or is charged to them. Part of a place is rounded to the
   nearest cent. The distance charge goes back only with the whole place. "Charge it after all" with no saved card becomes
   money owed, as for a lesson.
+  Nobody can have a paid month in the new app, so that part concerns nobody.
 - **S166. The look of the coach app after D1 to D11** (#947, #952, #953). Invite is a quiet button beside New lesson. The status
   sits to the right of Back. A student's name, age and payer are in the dark top, and so is the switch on the link forms.
   Reschedule closes with a cross. The top of a student's chat is dark too. The middle days of a holiday are pale green. A
@@ -2532,6 +2573,7 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S373. Afternoon is from 12 to 5 pm** (#1208), in both charts and on the booking page.
 - **S374. What staff look at each morning** (#1439, the handbook): reports of people first, then Disputes, because they have a last day, then Payouts, Disagreements and Unpaid.
   A lost dispute of a paid month stays under "Over" with no button (M123).
+  Nobody can have a paid month in the new app, so that part concerns nobody.
 - **S375. An update of the browser version waits** (#1449) while somebody comes back in the middle of a payment, or has typed something. When the app can't
   read an answer, the line on top says to look for an update.
 - **S376. "Every hour of the package is booked"** on Stats, and "1 package about to finish" on Home (#1453), leave out students whose package has just
@@ -2597,6 +2639,8 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S453. Not told, and left so.** The coach isn't told that a student turned "Renew automatically" off. The student isn't told that the coach chose "Teach it" after a lost
   hold. The others in a class aren't told that a price changed because the coach let somebody off, or who books the court, or a new title or note. Penalty points,
   a badge, a removed photo and a listing under another sport are only seen in the app.
+- **S454. A place given up late in a class that is then cancelled** (#1557, not merged yet). Staff no longer read that S$60 is still to be charged for it. When the student who
+  started the class cancels it late, their own place is charged, and until then staff read "S$60, not taken yet".
 - **S60. Where to write to HiCoach.** Five messages said "write to HiCoach" and gave no address: an account that is
   switched off, one that is closed, unused credit that stops a student or a coach closing their account, and a wallet
   below zero. They now say "write to hello@hicoach.app", the address you gave for the emails on 21 Dec. The messages that
