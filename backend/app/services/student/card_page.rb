@@ -71,6 +71,21 @@ module Student
       Saved.new(card: card, paid: Paid.new(approve: nil, notice: nil, refusal: "card_hold_unavailable"))
     end
 
+    # Before "Your card" is shown with none saved, and before a form opens: a card Airwallex approved whose answer
+    # HiCoach never got is taken over, so nobody adds it twice (Payments::LostPermissions). It pays nothing by
+    # itself: what is owed shows with Pay now. Returns the card found, or nil, also when Airwallex can't be asked.
+    def self.find_lost(user, now:)
+      Payments::LostPermissions.new(user, now: now).find_card
+    rescue Payments::Unavailable => e
+      Rails.logger.warn("Card page: #{e.message}")
+      nil
+    end
+
+    # The same as the page opens: only for someone with no card.
+    def self.find_lost_on_opening(user, now:)
+      find_lost(user, now: now) if Payments.on? && !user.payment_cards.active.exists?
+    end
+
     # Pay now: tries what the login still owes on its saved card (Payments::Unpaid.pay). Sent again, nothing is
     # owed any more and nothing is tried. Nor is it when what is owed isn't shown_cents any more (refusal
     # amount_changed). Raises Payments::Unavailable; what was paid before that stays paid.

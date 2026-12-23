@@ -575,4 +575,28 @@ class StudentCardApiTest < ActionDispatch::IntegrationTest
       end
     end
   end
+
+  test "a card whose answer was lost: the screen shows it when opened, and it pays nothing by itself" do
+    owed_lesson
+    with_payments do |fake|
+      headers = auth(:lisa)
+      fake.complete_setup(start(headers)["intent_id"])
+      get CARD, headers: headers
+      assert_equal [ "Visa ending 4242", "Pay S$80 now" ], [ body.dig("card", "label"), body.dig("owed", "pay_button") ]
+      assert_equal 0, CardPayment.count
+      assert_empty fake.held
+    end
+  end
+
+  test "a card whose answer was lost: Add a card finds it, with the screen in place of a session" do
+    with_payments do |fake|
+      headers = auth(:lisa)
+      fake.complete_setup(start(headers)["intent_id"])
+      post "#{CARD}/setup", headers: headers
+      assert_response :ok
+      assert_nil body.fetch("session")
+      assert_equal "Visa ending 4242", body.dig("screen", "card", "label")
+      assert_equal 1, lisa.payment_cards.count
+    end
+  end
 end

@@ -152,13 +152,20 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     }
     final shown = overview.students.where((s) => s.matches(_query)).toList();
     return [
-      TextField(
-        controller: _search,
-        onChanged: (v) => setState(() => _query = v),
-        textInputAction: TextInputAction.search,
-        decoration: const InputDecoration(
-          hintText: 'Search by name',
-          prefixIcon: Icon(Symbols.search_rounded),
+      // The box's name for a screen reader once something is typed: the
+      // example text, read until then, is gone.
+      Semantics(
+        label: _query.isEmpty ? null : 'Search by name',
+        child: TextField(
+          controller: _search,
+          onChanged: (v) => setState(() => _query = v),
+          textInputAction: TextInputAction.search,
+          decoration: const InputDecoration(
+            hintText: 'Search by name',
+            // Whole with large text, on a second line.
+            hintMaxLines: 2,
+            prefixIcon: Icon(Symbols.search_rounded),
+          ),
         ),
       ),
       const SizedBox(height: HiCoachShape.space16),

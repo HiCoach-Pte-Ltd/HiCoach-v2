@@ -106,6 +106,22 @@ void main() {
     expect(find.text('Your WhatsApp number'), findsOneWidget);
   });
 
+  testPhone('no answer says to try again: there is nowhere to check yet', (
+    t,
+  ) async {
+    final app = numberApp(patch: noAnswer);
+    await app.pump(t);
+    await t.enterText(find.byType(TextField), '9123 4567');
+    await t.tap(find.text('Continue'));
+    await t.pumpAndSettle();
+    expect(
+      find.text(
+        'Could not reach HiCoach. Check your connection and try again.',
+      ),
+      findsOneWidget,
+    );
+  });
+
   testPhone('Settings shows the number and changes it', (t) async {
     final app = numberApp(number: '+6591234567');
     await app.pump(t);

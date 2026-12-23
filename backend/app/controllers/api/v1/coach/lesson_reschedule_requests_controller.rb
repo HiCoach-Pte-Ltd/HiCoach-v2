@@ -11,8 +11,8 @@ module Api
           return render_error(:not_found, "not_found", Copy.refusal("not_found")) unless lesson
 
           now = Time.current
-          ::Reschedules::Propose.new(coach_profile, lesson, starts_at: (starts_at_param unless times_sent?), times: times_param,
-                                                            scope: params[:scope].to_s, until_on: until_on_param, weeks: weeks_param, now: now).call
+          asked = { times: times_sent? ? times_param : [ starts_at_param ], scope: params[:scope].to_s, until_on: until_on_param, weeks: weeks_param }
+          once(done: -> { sent_again.proposal?(lesson, **asked) }) { ::Reschedules::Propose.new(coach_profile, lesson, **asked, now: now).call }
           render json: ::Coach::LessonDetails.new(coach_profile, lesson.reload, now: now).call, status: :created
         rescue ::Requests::Refused => e
           render_error e.http_status, e.code, e.message

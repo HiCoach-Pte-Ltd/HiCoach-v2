@@ -739,6 +739,23 @@ void main() {
       expect(form.sessions, hasLength(2));
     });
 
+    testPhone('a card added before whose answer was lost: it shows, and no '
+        'form opens', (t) async {
+      final form = FakeCardForm();
+      final app = _app(
+        card: _none,
+        form: form,
+        reply: (o) => o.path == '$_card/setup'
+            ? jsonReply(200, {'session': null, 'screen': _saved})
+            : null,
+      );
+      await _open(t, app);
+      await _tap(t, _filled('Add a card'));
+      expect(form.sessions, isEmpty);
+      expect(_count(app, 'POST', _card), 0);
+      expect(find.text('Visa ending 4242'), findsOneWidget);
+    });
+
     testPhone('a card the server turned down is not sent again: the next tap '
         'opens the form', (t) async {
       final form = FakeCardForm();
