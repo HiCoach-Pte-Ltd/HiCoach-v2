@@ -378,6 +378,19 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     assert_empty @class.places
   end
 
+  test "a weekly class stopped for good says so, and an old week's link doesn't point to a week that is off too" do
+    first = make_class(repeats: true)
+    travel_to(now) { GroupClasses::Join.new(first, users(:lisa), now: now, child_names: [ "Chloe" ]).call }
+    at_sample_time do
+      sign_in_on_the_page(:lisa)
+      GroupClasses::Cancel.new(first.coach_profile, first, scope: "all_later", reason: "other", now: Time.current).call
+      get "/g/#{first.shared_code}?week=2026-12-23"
+      assert_select "h1", text: "Daniel cancelled this class"
+      assert_not_includes CGI.unescapeHTML(response.body), "so this page shows"
+      assert_includes CGI.unescapeHTML(response.body), "The weeks after it are cancelled too. Ask Daniel if another class is coming up."
+    end
+  end
+
   test "one week's place in a weekly class has its own page, where it can be cancelled" do
     first = make_class(repeats: true, capacity: 2)
     series = first.group_class_series

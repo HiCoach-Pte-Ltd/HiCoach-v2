@@ -114,7 +114,7 @@ module GroupClasses
     def attended? = state == :joined && (@group_class.ends_at <= @now || missed?)
 
     # Theirs come every week, but none of them to this one, which is still to come: given up, away, or lost to a card.
-    def away? = state == :joined && my_places.empty? && !started?
+    def away? = state == :joined && my_places.empty? && @group_class.starts_at > @now
 
     # Someone of theirs is in this class, so whoever joins now is someone else.
     def in_it? = state == :joined && !away?
@@ -464,7 +464,38 @@ module GroupClasses
     # it is, and by when. path: the page where they approve it.
     Waiting = Data.define(:path, :line, :button)
 
-    def waiting_for_bank = Payments.on? ? places_to_approve : []
+    def waiting_for_bank = Payments.on? ? places_to_approve + [ card_ask ].compact : []
+
+    # No card can pay for the account's next place whose money isn't held yet: what is lost, and when. An expired card
+    # is still tried when the hold is due, and a bank that says no then gives up the place (PlaceLost); with no card
+    # at all it is kept until the deadline (ClassHold).
+    def card_ask
+      return unless card_missing? && @user.airwallex_customer_id
+
+      expired = @user.payment_cards.active.exists?
+      place, by = places_not_held.filter_map do |mine|
+        by = expired ? mine.group_class.starts_at - Lessons::Payment::HOLD_DAYS_BEFORE.days : Payments::ClassHold.deadline(mine.group_class)
+        [ mine, by ] if by > @now
+      end.first
+      return unless place
+
+      whose = own?(place) ? "your" : "#{Copy.first_name(place.learner.name)}'s"
+      what = "#{whose} place on #{Copy.day(place.group_class.starts_at)}"
+      line = if expired
+        "Your card has expired. Change it by #{Copy.day_time(by)}, or #{what} is given up if your bank says no."
+      else
+        "You have no card saved. Add one by #{Copy.day_time(by)}, or #{what} is given up."
+      end
+      Waiting.new(path: "/account/card", button: expired ? "Change your card" : "Add a card",
+                  line: "#{line}#{' The weeks after it need a card too.' if @series}")
+    end
+
+    def places_not_held
+      classes = @series ? @series.group_classes : GroupClass.where(id: @group_class.id)
+      GroupClassPlace.confirmed.where(payer: @user, monthly: false, group_class: classes.where(status: "open").where("starts_at > ?", @now))
+                     .where.not(id: CardPayment.where(status: %w[held charged]).for_classes.select(:group_class_place_id))
+                     .includes(:learner, :group_class).sort_by { _1.group_class.starts_at }
+    end
 
     def places_to_approve
       my_places.filter_map do |place|
@@ -855,7 +886,7 @@ module GroupClasses
     def cancelled_intro
       return starter_cancelled_intro if @group_class.cancelled_reason == "starter"
 
-      ask = "#{month_back_line}#{next_week_line || "Ask #{coach_first_name} if another class is coming up."}"
+      ask = "#{month_back_line}#{next_week_line || "#{all_over_line}Ask #{coach_first_name} if another class is coming up."}"
       case @group_class.cancelled_reason
       when "too_few"
         "#{too_few_intro}, so it was cancelled. Nobody is charged. #{ask}"
@@ -879,6 +910,9 @@ module GroupClasses
       later = @series.group_classes.where(status: "open").where("starts_at > ?", [ @now, @group_class.starts_at ].max).minimum(:starts_at)
       "The class is back on #{Copy.day_time(later)}." if later
     end
+
+    # For a weekly class that was stopped: its page is about one week, and nothing else there says the rest is off.
+    def all_over_line = ("The weeks after it are cancelled too. " if @series&.status == "cancelled")
 
     # For someone whose paid month covered a cancelled class: "S$45 of the month you paid goes back to your
     # card. ", "S$45 of the month you paid can't go back to your card while your bank looks at your dispute. ", or for weather "The month you paid isn't refunded for weather. "
