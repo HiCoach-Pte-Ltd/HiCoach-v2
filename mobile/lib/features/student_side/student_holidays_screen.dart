@@ -648,7 +648,6 @@ class HolidayReviewSheet extends ConsumerWidget {
             const SizedBox(height: HiCoachShape.space8),
             TextButton(
               onPressed: () => close(false),
-              style: TextButton.styleFrom(foregroundColor: c.ink),
               child: Text(review.keepLabel),
             ),
           ],

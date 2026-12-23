@@ -211,6 +211,7 @@ class Push::FcmTest < ActiveSupport::TestCase
     with_push do
       Push.current = @fcm
       assert_enqueued_with(job: PushJob) { PushJob.perform_now(notification.id, @phone.id) }
+      travel 1.minute # so the two tries have an order
       perform_enqueued_jobs(only: PushJob)
     end
 
