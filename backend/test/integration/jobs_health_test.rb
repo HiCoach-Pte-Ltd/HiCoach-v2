@@ -4,9 +4,10 @@ class JobsHealthTest < ActionDispatch::IntegrationTest
   # The jobs' tables are in a database of their own, which the tests don't have. They are made here, inside the
   # test's transaction, and are gone after it.
   setup do
-    travel_to t("2026-12-23 10:00")
     ActiveRecord::Schema.verbose = false
+    # Before the clock is set: loading refuses when a migration is dated a day or more after "now".
     load Rails.root.join("db/queue_schema.rb")
+    travel_to t("2026-12-23 10:00")
     SolidQueue::Process.reset_column_information
     SolidQueue::ReadyExecution.reset_column_information
     SolidQueue::RecurringExecution.reset_column_information
