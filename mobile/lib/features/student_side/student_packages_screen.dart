@@ -88,61 +88,65 @@ class _StudentPackagesScreenState extends ConsumerState<StudentPackagesScreen> {
     }
     setState(() => _sending = package.id);
     final messenger = ScaffoldMessenger.of(context);
-    try {
-      final notice = await ref
-          .read(studentPackagesProvider.notifier)
-          .send(path, shownCents: package.shownCents);
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(notice)));
-      if (package.shownCents != null && mounted) _readOnceBought();
-    } on Object catch (e) {
-      // A 401 is a sign-out the session is already acting on.
-      if (!mounted || (e is ApiError && e.status == 401)) return;
-      final webUrl = e is ApiError ? e.details['web_url'] as String? : null;
-      // Can't renew any more, gone, or the price wasn't the one shown: the
-      // screen says how it stands now. A lost answer may have been a yes: then
-      // the screen has it, and nothing was refused.
-      if (answerLost(e)) {
-        if (await _switched(package)) return;
-        if (!mounted) return;
-      } else if (e is ApiError &&
-          (e.status == 404 || e.status == 409) &&
-          webUrl == null) {
-        ref.invalidate(studentPackagesProvider);
+    final control = ref.read(studentPackagesProvider.notifier);
+    await keepUntilDone(context, studentPackagesProvider, () async {
+      try {
+        final notice = await control.send(path, shownCents: package.shownCents);
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(notice)));
+        if (package.shownCents != null && mounted) _readOnceBought();
+      } on Object catch (e) {
+        // A 401 is a sign-out the session is already acting on.
+        if (e is ApiError && e.status == 401) return;
+        final webUrl = e is ApiError ? e.details['web_url'] as String? : null;
+        // Can't renew any more, gone, or the price wasn't the one shown: the
+        // screen says how it stands now. A lost answer may have been a yes: then
+        // the screen has it, and nothing was refused.
+        if (answerLost(e)) {
+          final now = await _switched(package, control);
+          if (now != null) {
+            if (saidOnceClosed(this, messenger, now.line)) return;
+            if (package.shownCents != null) _readOnceBought();
+            return;
+          }
+        }
+        if (saidOnceClosed(this, messenger, e)) return;
+        if (e is ApiError &&
+            !answerLost(e) &&
+            (e.status == 404 || e.status == 409) &&
+            webUrl == null) {
+          ref.invalidate(studentPackagesProvider);
+        }
+        setState(
+          () => _refusal = (
+            id: package.id,
+            message: refusalMessage(e),
+            webUrl: webUrl,
+          ),
+        );
+      } finally {
+        if (mounted) {
+          setState(() {
+            _busy = false;
+            _sending = null;
+          });
+        }
       }
-      setState(
-        () => _refusal = (
-          id: package.id,
-          message: refusalMessage(e),
-          webUrl: webUrl,
-        ),
-      );
-    } finally {
-      if (mounted) {
-        setState(() {
-          _busy = false;
-          _sending = null;
-        });
-      }
-    }
+    });
   }
 
-  /// Whether [package] was switched, or renewed, although its answer was lost:
-  /// the packages read again.
-  Future<bool> _switched(PackageEntry package) async {
-    try {
-      final now = await ref.refresh(studentPackagesProvider.future);
-      final same = now.coaches
-          .expand((coach) => coach.packages)
-          .any((p) => p.id == package.id && p.autoRenew == package.autoRenew);
-      if (same || !mounted) return false;
-      ref.invalidate(studentHomeProvider);
-      if (package.shownCents != null) _readOnceBought();
-      return true;
-    } on Object {
-      return false;
-    }
+  /// [package] as it reads now, when it was switched, or renewed, although its
+  /// answer was lost; else null.
+  Future<PackageEntry?> _switched(
+    PackageEntry package,
+    StudentPackagesController control,
+  ) async {
+    final now = await control.readAgain();
+    return now?.coaches
+        .expand((coach) => coach.packages)
+        .where((p) => p.id == package.id && p.autoRenew != package.autoRenew)
+        .firstOrNull;
   }
 
   /// The next package is bought just after the answer, so its credit is read a

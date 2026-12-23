@@ -97,18 +97,16 @@ class _StudentCardScreenState extends ConsumerState<StudentCardScreen> {
       _busy = at;
       _clear();
     });
+    final messenger = ScaffoldMessenger.of(context);
+    final failedLine = ref.read(cardScreenProvider).value?.formFailedLine;
     try {
-      await action();
+      await keepUntilDone(context, cardScreenProvider, action);
     } on Object catch (e) {
       // A 401 is a sign-out the session is already acting on.
-      if (!mounted || (e is ApiError && e.status == 401)) return;
-      final screen = ref.read(cardScreenProvider).value;
-      setState(
-        () => _refusal = (
-          at: at,
-          message: cardFailure(e, screen?.formFailedLine),
-        ),
-      );
+      if (e is ApiError && e.status == 401) return;
+      final message = cardFailure(e, failedLine);
+      if (saidOnceClosed(this, messenger, message)) return;
+      setState(() => _refusal = (at: at, message: message));
       // Some of it may have been paid, or payments were switched off: the
       // screen is read again.
       if (e is ApiError &&
@@ -132,7 +130,7 @@ class _StudentCardScreenState extends ConsumerState<StudentCardScreen> {
     if (_unanswered == null) {
       final session = await control.setup();
       // Left while it was opening: no form over another screen.
-      if (!mounted) return;
+      if (!stillOpen(this)) return;
       if (await form.open(session) == CardFormEnd.closed) return;
       _unanswered = session.intentId;
     }
@@ -144,7 +142,7 @@ class _StudentCardScreenState extends ConsumerState<StudentCardScreen> {
       if (_turnedDown(e)) _unanswered = null;
       rethrow;
     }
-    if (!mounted || !widget.closes) return;
+    if (!mounted || !stillOpen(this) || !widget.closes) return;
     if (ref.read(cardScreenProvider).value?.owed == null) context.pop(true);
   });
 
@@ -157,10 +155,18 @@ class _StudentCardScreenState extends ConsumerState<StudentCardScreen> {
   }
 
   /// "Pay S$80 now". A payment the bank wants to approve opens its screen
-  /// at once.
+  /// at once. Left meanwhile, what came of it is said over the page they are on.
   void _pay() => _run(_At.pay, () async {
+    final messenger = ScaffoldMessenger.of(context);
     final answer = await ref.read(cardScreenProvider.notifier).pay();
-    if (!mounted) return;
+    final said =
+        answer.notice ??
+        answer.screen.owed?.lines
+            .where((line) => line.approve != null)
+            .firstOrNull
+            ?.line;
+    if (said != null && saidOnceClosed(this, messenger, said)) return;
+    if (!mounted || !stillOpen(this)) return;
     setState(() => _notice = answer.notice);
     if (answer.approve?.route case final route?) await context.push(route);
   });
@@ -532,26 +538,15 @@ class _StudentPaymentScreenState extends ConsumerState<StudentPaymentScreen> {
       _busy = true;
       _refusal = null;
     });
+    final messenger = ScaffoldMessenger.of(context);
     try {
-      final control = ref.read(_provider.notifier);
-      if (_unanswered == null) {
-        final session = await control.setup();
-        // Left while it was opening: no form over another screen.
-        if (!mounted) return;
-        if (await form.open(session) == CardFormEnd.closed) return;
-        _unanswered = session.intentId;
-      }
-      if (mounted) setState(() => _finishing = true);
-      final next = await control.finish(_unanswered!);
-      _unanswered = null;
-      // Another place joined with this one: its approval first, then back
-      // from both.
-      if (next != null && mounted) await context.push(next);
-      if (mounted) _back();
+      await keepUntilDone(context, _provider, () => _askBank(form));
     } on Object catch (e) {
       if (e is ApiError && _turnedDown(e)) _unanswered = null;
-      if (!mounted || (e is ApiError && e.status == 401)) return;
-      setState(() => _refusal = cardFailure(e, screen.failedLine));
+      if (e is ApiError && e.status == 401) return;
+      final message = cardFailure(e, screen.failedLine);
+      if (saidOnceClosed(this, messenger, message)) return;
+      setState(() => _refusal = message);
       if (e is ApiError && _approvalGone.contains(e.code)) {
         ref.invalidate(_provider);
       }
@@ -563,6 +558,24 @@ class _StudentPaymentScreenState extends ConsumerState<StudentPaymentScreen> {
         });
       }
     }
+  }
+
+  Future<void> _askBank(CardForm form) async {
+    final control = ref.read(_provider.notifier);
+    if (_unanswered == null) {
+      final session = await control.setup();
+      // Left while it was opening: no form over another screen.
+      if (!stillOpen(this)) return;
+      if (await form.open(session) == CardFormEnd.closed) return;
+      _unanswered = session.intentId;
+    }
+    if (mounted) setState(() => _finishing = true);
+    final next = await control.finish(_unanswered!);
+    _unanswered = null;
+    // Another place joined with this one: its approval first, then back from
+    // both.
+    if (next != null && mounted && stillOpen(this)) await context.push(next);
+    if (stillOpen(this)) _back();
   }
 
   @override
