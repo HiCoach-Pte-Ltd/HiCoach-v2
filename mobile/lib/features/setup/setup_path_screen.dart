@@ -92,11 +92,13 @@ class SetupPathScreen extends ConsumerWidget {
                         style: HiCoachText.title1.copyWith(color: c.ink),
                       ),
                     ),
-                    const SizedBox(height: HiCoachShape.space4),
-                    Text(
-                      'Skip any step and come back to it later.',
-                      style: HiCoachText.bodyText.copyWith(color: c.grey),
-                    ),
+                    if (!(progress?.complete ?? false)) ...[
+                      const SizedBox(height: HiCoachShape.space4),
+                      Text(
+                        'Skip any step and come back to it later.',
+                        style: HiCoachText.bodyText.copyWith(color: c.grey),
+                      ),
+                    ],
                     const SizedBox(height: HiCoachShape.space20),
                     if (progress != null)
                       SetupStepsCard(progress: progress)

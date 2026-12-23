@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart'
         DecorationPosition,
         FilledButton,
         Size,
+        SnackBar,
         TextButton,
         TextField,
         ValueKey;
@@ -323,7 +324,8 @@ void main() {
       await open(t, app, Routes.setupSport);
       await t.tap(find.text('Save and continue'));
       await t.pumpAndSettle();
-      expect(find.text('Sports saved'), findsOneWidget);
+      // The path says the step is done; a bar would cover its button.
+      expect(find.byType(SnackBar), findsNothing);
       expect(find.text('2 of 6 done'), findsOneWidget);
     });
   });
@@ -353,7 +355,6 @@ void main() {
         {'hourly_rate_cents': 7000, 'applies_to': 'new_bookings'},
       );
       expect(app.requestsTo('PATCH', '/api/v1/coach/sports/$_tennis'), isEmpty);
-      expect(find.text('Rate saved'), findsOneWidget);
       expect(find.text('2 of 6 done'), findsOneWidget);
     });
 
@@ -497,7 +498,7 @@ void main() {
           {'starts': '17:00', 'ends': '21:00'},
         ],
       });
-      expect(find.text('Weekly hours saved'), findsOneWidget);
+      expect(find.text('Get set up'), findsOneWidget);
     });
 
     testPhone('a day works from the keyboard and with a screen reader', (

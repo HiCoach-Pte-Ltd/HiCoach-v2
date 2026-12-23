@@ -1365,6 +1365,48 @@ void main() {
       );
     });
 
+    testPhone('the first student added finishes the step on the set-up path', (
+      t,
+    ) async {
+      var invited = false;
+      final setup =
+          deepCopy(readExample('coach_setup')) as Map<String, dynamic>;
+      final app = linksApp(
+        reply: (o) => switch ((o.method, o.path)) {
+          ('GET', '/api/v1/coach/setup') => jsonReply(200, {
+            ...setup,
+            if (invited) ...{
+              'label': '6 of 6 done',
+              'done_count': 6,
+              'complete': true,
+              'next_step': null,
+            },
+          }),
+          ('GET', '/api/v1/coach/invited_students') when !invited => jsonReply(
+            200,
+            {...inviteJson(), 'students': <Object?>[]},
+          ),
+          ('POST', '/api/v1/coach/invited_students') => () {
+            invited = true;
+            return jsonReply(201, inviteJson());
+          }(),
+          _ => null,
+        },
+      );
+      await open(t, app, Routes.setup);
+      await tapText(t, 'Invite your students');
+      await typeIn(t, 'Name', 'Marcus Tan');
+      await typeIn(t, 'Mobile', '9123 4567');
+      await tapText(t, 'Add student');
+      await tapText(t, 'Done');
+      expect(find.text('6 of 6 done'), findsOneWidget);
+      expect(find.text('Go to Home'), findsOneWidget);
+      expect(
+        find.text('Skip any step and come back to it later.'),
+        findsNothing,
+      );
+    });
+
     testPhone('adding a student, and a wrong number', (t) async {
       var calls = 0;
       final app = await open(
