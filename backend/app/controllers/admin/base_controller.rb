@@ -15,7 +15,11 @@ module Admin
     # What someone else removed, merged or sent while this page was open.
     GONE = "Nothing was done: this isn't there to change any more. Someone may have dealt with it already.".freeze
 
+    # A form of a page whose sign-in is gone (the browser was closed since, or somebody signed out in another tab).
+    OUT_OF_DATE = "This page was out of date, so nothing was sent.".freeze
+
     rescue_from ActiveRecord::RecordNotFound, with: :gone
+    rescue_from ActionController::InvalidAuthenticityToken, with: :out_of_date
 
     before_action :keep_private
     before_action :require_staff
@@ -43,7 +47,24 @@ module Admin
       return if current_staff
 
       session.delete(:staff_user_id)
-      redirect_to admin_sign_in_path
+      return redirect_to(admin_sign_in_path) if request.get? || request.head?
+
+      sign_in_again
+    end
+
+    # The page again, or the sign-in first; what was typed is put back once the form is there (admin/shared/_keep_typed).
+    def out_of_date(error)
+      raise error unless request.format.html?
+      return sign_in_again unless current_staff
+
+      redirect_back_or_to admin_root_path, allow_other_host: false, alert: "#{OUT_OF_DATE} Check it, then send it again."
+    end
+
+    # SessionsController opens the page they were on.
+    def sign_in_again
+      from = url_from(request.referer)
+      session[:staff_back_to] = URI(from).request_uri if from
+      redirect_to admin_sign_in_path, alert: "#{OUT_OF_DATE} Sign in, then send it again."
     end
 
     # Not a sign-in from before the account was switched off and on again: that one ended for good.

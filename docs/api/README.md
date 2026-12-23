@@ -1390,7 +1390,7 @@ Query: `page` (2 and on). `200` `{"lessons", "next_page"}`, as `history` above. 
 
 ### PUT /api/v1/coach/students/:id/note
 
-Body: `{"text": "Backhand is getting stronger."}`. Saves the coach's private note about the learner, at most 2,000 characters after trimming; blank text removes it. `200` `{"note": {"text", "saved_on"}}`, or `{"note": null}` when removed. Errors: `400 bad_request` without a `text` (the note is kept), `404 not_found` as above, `422 note_too_long`.
+Body: `{"text": "Backhand is getting stronger."}`. Saves the coach's private note about the learner, at most 2,000 characters after trimming; blank text removes it. `200` `{"note": {"text", "saved_on"}}`, or `{"note": null}` when removed. Send `"shown"` too, the note as the screen showed it (`""` for none): when it was changed since on another phone, nothing is saved and the answer is `409 note_changed` with the note there is now in `error.note` (`{"text", "saved_on"}` or `null`), to show beside what was typed. Without `shown` (an older app) the save always goes through. Errors: `400 bad_request` without a `text` (the note is kept), `404 not_found` as above, `422 note_too_long`.
 
 ### GET /api/v1/coach/lesson_links/next_free
 
