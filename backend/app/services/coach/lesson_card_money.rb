@@ -45,11 +45,16 @@ module Coach
     def charged_money(charged)
       dispute = charged.card_disputes.max_by(&:opened_at)
       note = if dispute.nil? then nil
+      elsif dispute.money_taken? && dispute.taken_cents.zero? then :dispute_no_more
       elsif dispute.money_taken? then dispute.over? ? :dispute_lost : :dispute_taken
       elsif dispute.coach_earnings.any? then :dispute_returned
       elsif !dispute.over? then :dispute_asked
       end
-      return Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: dispute.amount_cents) if note
+      if note
+        returned = dispute.coach_earnings.select { _1.source == "chargeback_returned" }.max_by(&:earned_at)
+        cents = note == :dispute_returned ? returned.amount_cents : dispute.taken_cents
+        return Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: cents)
+      end
 
       refunds = charged.card_refunds.to_a
       note = refunds.all? { _1.status == "done" } ? :went_back : :going_back if refunds.any?
