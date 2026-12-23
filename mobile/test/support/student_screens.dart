@@ -57,6 +57,7 @@ String? _exampleFor(String path) {
   const prefix = '/api/v1/student/';
   if (!path.startsWith(prefix)) return null;
   return switch (path.substring(prefix.length).split('/')) {
+    ['lessons', 'history'] => 'student_history',
     ['lessons', _] => 'student_lesson',
     ['lessons', _, final page] => 'student_$page',
     ['weekly_requests', _] => 'student_weekly_request',
@@ -93,11 +94,13 @@ TestApp studentApp() => TestApp(
   },
 );
 
-/// Opens [route] in [app] and waits for it.
+/// Opens [route] in [app] and waits for it, with what it asks for answered.
 Future<void> openStudent(WidgetTester t, TestApp app, String route) async {
   await app.pump(t);
   app.container.read(routerProvider).go(route);
   await t.pumpAndSettle();
+  expect(find.text('Try again'), findsNothing);
+  expect(find.textContaining('test message for'), findsNothing);
 }
 
 /// One stop of a screen reader: its words, and whether it is a heading.

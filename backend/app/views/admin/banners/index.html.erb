@@ -28,10 +28,10 @@
   <button type="submit" class="admin-button">Put up</button>
 <% end %>
 
-<% [ [ "Showing or to come", @current, "None. Find a coach shows no banner." ], [ "Past", @past, "None yet." ] ].each do |heading, banners, none| %>
+<% [ [ "Showing or to come", @current, "No banner is up. Find a coach shows none." ], [ "Past", @past, "No past banners yet." ] ].each do |heading, banners, none| %>
   <h2 class="admin-subtitle"><%= heading %></h2>
   <% if banners.empty? %>
-    <p class="admin-hint"><%= none %></p>
+    <p class="admin-empty"><%= none %></p>
   <% else %>
     <div class="admin-table-scroll" role="region" tabindex="0" aria-label="<%= heading %>">
     <table class="admin-table">

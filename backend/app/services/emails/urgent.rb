@@ -192,6 +192,7 @@ module Emails
 
     # Payments::CardGrace: a card that didn't move from the old app.
     def card_missing
+      return cards_missing if @data["lessons"]
       return pay_now if @data["pay_now"]
 
       by = Time.zone.parse(@data.fetch("add_by"))
@@ -200,6 +201,25 @@ module Emails
                            "with #{coach} on #{day_time} can't be held yet.",
                            "Add your card by #{Copy.day_time(by)}, or the lesson is cancelled." ],
                   button: "Add your card", url: WebAddress.url("account/card"))
+    end
+
+    # The same for several lessons at once: each with the time it needs the card by, or what is taken for it.
+    def cards_missing
+      lessons = Lesson.where(id: @data["lessons"].pluck("id")).includes(:learner, coach_profile: :user).index_by(&:id)
+      why, card, button = @data["declined"] ? [ "Your card was declined", "another card", "Add a new card" ] :
+                                              [ "Your card didn't move over from the old HiCoach app", "your card", "Add your card" ]
+      Message.new(subject: "Add #{card} for #{@data['lessons'].size} lessons",
+                  lines: [ "#{why}. These lessons need #{@data['declined'] ? 'another one' : 'one'}:",
+                           *@data["lessons"].filter_map { |ask| (lesson = lessons[ask["id"]]) && lesson_needs_card(lesson, ask) } ],
+                  button: button, url: WebAddress.url("account/card"))
+    end
+
+    def lesson_needs_card(lesson, ask)
+      whose = Emails.whose(lesson.learner, @notification.user).upcase_first
+      name = "#{whose} lesson with #{Copy.first_name(lesson.coach_profile.user.name)} on #{Copy.day_time(lesson.starts_at)}"
+      return "#{name} goes ahead, and #{Copy.money(ask.fetch('amount_cents'))} is taken when it ends." if ask["pay_now"]
+
+      "#{name} is cancelled if there is no card by #{Copy.day_time(Time.zone.parse(ask.fetch('add_by')))}."
     end
 
     # The same, for a lesson too close to the move to be cancelled for its card (Payments::CardGrace.paid_at_once).

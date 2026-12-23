@@ -21,3 +21,10 @@ List<String> splitWords(WidgetTester t) {
   }
   return found.toList();
 }
+
+/// The splits that count: a word broken at its own hyphen ("no-show") reads
+/// as one, and an address too long for the line has nowhere else to go.
+List<String> brokenWords(WidgetTester t) => [
+  for (final split in splitWords(t))
+    if (!RegExp(r'^"[^"]*(\w-\w|@|/)').hasMatch(split)) split,
+];
