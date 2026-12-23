@@ -30,12 +30,12 @@ module Packages
   class Renew
     NOTICE_MINUTES = 60
 
-    # Whether auto-renew can be switched on or off for it: not renewed yet, still on offer, and its
-    # credit still bookable.
+    # Whether auto-renew can be switched on or off for it: not renewed yet, still on offer, its credit
+    # still bookable, and its payment not back with the payer's bank (nothing renews then).
     def self.switchable?(purchase, now:)
       batch = purchase.credit_batch
       purchase.paid? && purchase.renewed_at.nil? && purchase.package.on_sale? && batch.present? &&
-        batch.expires_on >= Credits.today(now)
+        batch.expires_on >= Credits.today(now) && purchase.card_disputes.none?(&:money_taken?)
     end
 
     def self.sweep(now:)

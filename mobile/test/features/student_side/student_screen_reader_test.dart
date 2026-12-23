@@ -1,7 +1,9 @@
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:material_ui/material_ui.dart' show Size;
 
+import '../../support/focus_ring.dart';
 import '../../support/student_screens.dart';
 import '../home/large_text_test.dart' show testAt;
 import '../students/students_screen_test.dart' show loadAppFonts;
@@ -88,5 +90,27 @@ void main() {
       ['Your card', 'S\$80 to pay'],
     );
     h.dispose();
+  });
+
+  testAt('a pop-up takes the keyboard and gives it back', _tall, 1, (t) async {
+    await openStudent(t, studentApp(), Routes.studentLink('K7QM4-XP2RD'));
+    while (focusedWords() != 'Decline') {
+      await pressTab(t);
+    }
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    await t.pumpAndSettle();
+    expect(find.text('Decline this lesson?'), findsOneWidget);
+    // Round and round, only what is on the pop-up.
+    final reached = <String>{};
+    for (var i = 0; i < 6; i++) {
+      await pressTab(t);
+      reached.add(focusedWords());
+    }
+    expect(reached, containsAll(['Decline', 'Keep it']));
+    expect(reached, isNot(contains('Accept')));
+    await t.sendKeyEvent(LogicalKeyboardKey.escape);
+    await t.pumpAndSettle();
+    expect(find.text('Decline this lesson?'), findsNothing);
+    expect(focusedWords(), 'Decline');
   });
 }

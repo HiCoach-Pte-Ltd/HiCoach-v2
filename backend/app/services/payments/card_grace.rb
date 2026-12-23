@@ -7,7 +7,8 @@ module Payments
   #   is no card, and cancels it then (24 hours before, or when free cancellation ends if earlier).
   # - The person paying is told at once, then each later day at 10 am, until a card is added or the
   #   lesson is cancelled: "Add your card to keep your lesson on Sat 26 Dec" (lesson_card_missing, an
-  #   urgent kind, pushed and emailed both; Emails::Urgent).
+  #   urgent kind, pushed and emailed both; Emails::Urgent). One notice a day for each person, which lists
+  #   every lesson of theirs that needs the card (remind).
   # - The coach sees "card missing" on the lesson (missing_ids).
   #
   # A lesson that came over as booked and starts within 24 hours of the import, so already past its hold's
@@ -47,17 +48,19 @@ module Payments
 
     def self.paid_at_once?(lesson) = paid_at_once.exists?(lesson.id)
 
-    # Asks the payer of such a lesson for a card: at once, for each card that is declined, and on each later day at 10 am.
-    # Nil when there is nothing they can do: Airwallex can't be reached just now. The bank's approval is asked for
-    # as for any lesson (CardHoldsJob).
-    def self.ask(lesson, now)
+    # What to ask the payer of such a lesson, for remind. Nil when there is nothing they can do: Airwallex can't be
+    # reached just now. The bank's approval is asked for as for any lesson (CardHoldsJob).
+    def self.pay_now(lesson, now)
       declined = declined_payment(lesson)
       return unless declined || PlaceHold.card_for(lesson.payer).nil?
 
-      last = Notification.where(user: lesson.payer, lesson: lesson, kind: KIND).maximum(:created_at)
-      return if last && !(declined && declined.created_at > last) && (last.in_time_zone.to_date >= now.to_date || now.hour < REMIND_HOUR)
+      { pay_now: true, declined: !declined.nil?, amount_cents: Lessons::Payment.new(lesson, now: now).card_cents }
+    end
 
-      tell(lesson, pay_now: true, declined: !declined.nil?, amount_cents: Lessons::Payment.new(lesson, now: now).card_cents)
+    # The same for a confirmed lesson whose hold is due and wasn't placed: by when it needs the card. Nil for a payer
+    # who has one or wasn't moved.
+    def self.add_by(lesson)
+      { add_by: PlaceHold.deadline(lesson).in_time_zone.iso8601 } if no_card?(lesson.payer)
     end
 
     # The try on the card the payer has now that their bank said no to; nil when it wasn't tried yet.
@@ -66,27 +69,46 @@ module Payments
       card && lesson.card_payments.where(status: "failed", payment_card: card).order(:created_at).last
     end
 
-    # For a confirmed lesson whose hold is due and wasn't placed (CardHoldsJob). The notice, or nil.
-    def self.remind(lesson, now)
-      payer = lesson.payer
-      return unless no_card?(payer)
+    # Tells payer about their lessons that need a card (asks: { lesson => pay_now or add_by }), all in one notice: at
+    # once the first time, then on each later day at 10 am. A lesson that comes to need one in between waits for the
+    # next of those, unless it is one to pay now or would be cancelled before then or within a day of it. A card that was
+    # declined since is said at once too.
+    def self.remind(payer, asks, now)
+      told = Notification.where(user: payer, kind: KIND).order(:created_at).to_a
+      last_told = told.each_with_object({}) { |notice, last| lesson_ids(notice).each { last[_1] = notice.created_at } }
+      asks = asks.select { |lesson, ask| ask[:pay_now] || last_told[lesson.id] || on?(now) }
+      return if asks.empty?
 
-      last = Notification.where(user: payer, lesson: lesson, kind: KIND).maximum(:created_at)
-      if last
-        return if last.in_time_zone.to_date >= now.to_date || now.hour < REMIND_HOUR
-      else
-        return unless on?(now)
-      end
-
-      tell(lesson, add_by: PlaceHold.deadline(lesson).in_time_zone.iso8601)
+      tell(payer, asks) if told.empty? || daily?(told.last, now) ||
+                           asks.any? { |lesson, ask| urgent?(lesson, ask, last_told[lesson.id], next_reminder(told.last, now)) }
     end
 
-    def self.tell(lesson, **data)
-      Notify.record(user: lesson.payer, kind: KIND, lesson: lesson,
+    # The lessons a notice asked for a card for.
+    def self.lesson_ids(notice) = notice.data["lessons"]&.pluck("id") || [ notice.lesson_id ]
+
+    def self.daily?(last, now) = now >= next_reminder(last, now)
+
+    # 10 am on the first day after the last notice, or today's when that has gone by.
+    def self.next_reminder(last, now)
+      [ last.created_at.in_time_zone.to_date.tomorrow, now.to_date ].max.in_time_zone.change(hour: REMIND_HOUR)
+    end
+
+    def self.urgent?(lesson, ask, last_told, next_reminder)
+      return last_told.nil? || declined_payment(lesson).created_at > last_told if ask[:declined]
+
+      last_told.nil? && (ask[:pay_now] || Time.zone.parse(ask[:add_by]) <= next_reminder + 1.day)
+    end
+
+    # The notice is kept with the soonest lesson; with several, "lessons" has each one's own ask.
+    def self.tell(payer, asks)
+      asks = asks.sort_by { |lesson, _| lesson.starts_at }
+      lesson, ask = asks.first
+      lessons = asks.map { |each, its| { id: each.id, **its } } if asks.many?
+      Notify.record(user: payer, kind: KIND, lesson: lesson,
                     data: { starts_at: lesson.starts_at.in_time_zone.iso8601, ends_at: lesson.ends_at.in_time_zone.iso8601,
-                            coach_name: lesson.coach_profile.user.name, **data })
+                            coach_name: lesson.coach_profile.user.name, **ask, lessons: lessons }.compact)
     end
-    private_class_method :tell
+    private_class_method :lesson_ids, :daily?, :next_reminder, :urgent?, :tell
 
     # Under "Card missing" on the coach's lesson screen: what to do, and what happens to the lesson.
     def self.coach_line(lesson)
@@ -94,15 +116,19 @@ module Payments
       "Remind #{lesson.payer.name} to add a card. #{after}"
     end
 
-    # The ids among these lessons the coach sees "card missing" on: confirmed and not started, reminded,
-    # and the payer still has no card. One query for the reminders; the payers' cards are read per payer.
+    # The ids among these lessons the coach sees "card missing" on: confirmed and not started, the payer still has no
+    # card and was told about the lesson, or was told about another and will be about this one at the next 10 am.
+    # One query for the reminders; the payers' cards are read per payer.
     def self.missing_ids(lessons, now:)
       upcoming = lessons.select { _1.status == "confirmed" && _1.starts_at > now && _1.payer_id }
       return Set.new if upcoming.empty?
 
-      reminded = Notification.where(kind: KIND, lesson_id: upcoming.map(&:id)).distinct.pluck(:lesson_id).to_set
+      told = Notification.where(kind: KIND, user_id: upcoming.map(&:payer_id).uniq).select(:user_id, :lesson_id, :data).group_by(&:user_id)
       no_card = Hash.new { |known, payer| known[payer] = no_card?(payer) }
-      upcoming.select { |lesson| reminded.include?(lesson.id) && no_card[lesson.payer] }.to_set(&:id)
+      upcoming.select do |lesson|
+        notices = told[lesson.payer_id] or next
+        no_card[lesson.payer] && (notices.any? { lesson_ids(_1).include?(lesson.id) } || (on?(now) && PlaceHold.due?(lesson, now)))
+      end.to_set(&:id)
     end
   end
 end

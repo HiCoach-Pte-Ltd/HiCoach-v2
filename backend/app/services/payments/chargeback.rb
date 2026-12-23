@@ -107,7 +107,7 @@ module Payments
       self.class.recover(coach, @now) if taken
       Notify.record(user: coach.user, kind: taken ? "lesson_charge_disputed" : "lesson_dispute_returned", lesson: payment.lesson,
                     data: { starts_at: payment.occasion.starts_at.in_time_zone.iso8601, ends_at: payment.occasion.ends_at.in_time_zone.iso8601,
-                            amount_cents: change.abs, student_name: payment.learner.name })
+                            amount_cents: change.abs, student_name: payment.learner.name, over: dispute.over? })
     end
   end
 end
