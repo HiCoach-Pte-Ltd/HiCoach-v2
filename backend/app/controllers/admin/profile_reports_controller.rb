@@ -11,7 +11,8 @@ module Admin
       @view = VIEWS.include?(params[:view]) ? params[:view] : "reported"
       @reported_count = ProfileReport.not_dealt_with.count
       reports = @view == "reported" ? ProfileReport.not_dealt_with.order(:created_at, :id) : ProfileReport.dealt_with.order(dealt_with_at: :desc, id: :desc)
-      @reports = reports.includes(:dealt_with_by, reporter: :coach_profile, coach_profile: :user).limit(LIST_SIZE)
+      @reports = reports.includes(:dealt_with_by, reporter: :coach_profile, coach_profile: :user)
+                        .limit(@view == "dealt_with" && params[:all] ? nil : LIST_SIZE)
     end
 
     # POST /profile_reports/:id/dealt_with

@@ -59,6 +59,15 @@ class WebBookingDetailsTest < ActionDispatch::IntegrationTest
     assert_equal FREE, line(times: [ SUNDAY ])
   end
 
+  # Seen in a browser, 23 Dec 2026: someone with 10 h of credit read that the price is held on the card.
+  test "with credit and nothing picked, only what the credit doesn't cover is held" do
+    with_payments do
+      at_sample_time { sign_in_as_lisa }
+      give_credit(users(:lisa), 60)
+      assert_equal "What your credit doesn't cover of a lesson in the next 6 days is held on your card, not taken. #{FREE}", line
+    end
+  end
+
   test "a child who is away, or has a lesson with another coach then, is said first, and Lisa can still book" do
     GuardianLink.create!(parent: lisa, learner: learners(:chloe))
     StudentHoliday.create!(learner: learners(:chloe), set_by: lisa, starts_on: "2026-12-13", ends_on: "2026-12-14")
