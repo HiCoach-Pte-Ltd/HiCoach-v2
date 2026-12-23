@@ -183,6 +183,18 @@ void main() {
     expect(find.text('Note for Lisa'), findsNothing);
   });
 
+  testPhone("a previous note the student's page leaves out says so", (t) async {
+    await pumpLesson(
+      t,
+      change: (j) {
+        (j['notes'] as Map)['for_student_from'] = 'Sat 5 Dec';
+        (j['notes'] as Map)['for_student_hidden'] = true;
+      },
+    );
+    expect(find.text("Sat 5 Dec · Lisa doesn't see this"), findsOneWidget);
+    expect(find.text('Sat 5 Dec · Lisa sees this'), findsNothing);
+  });
+
   testPhone('only the actions the API allows are shown', (t) async {
     await pumpLesson(t, change: (j) => j['actions'] = ['message', 'cancel']);
     expect(find.text('Message'), findsOneWidget);

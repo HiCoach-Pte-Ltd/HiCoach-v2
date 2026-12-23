@@ -68,6 +68,8 @@ module Coach
 
     # The coach's two notes are the lesson's own, or else the notes from the student's previous
     # lesson (PreviousNotes); private_from and for_student_from then say which lesson's ("Sat 5 Dec").
+    # for_student_hidden: whoever pays can't open that lesson, so their page leaves its note out (Student::LessonPage):
+    # someone no longer the child's parent, about a lesson the other parent booked.
     def notes
       private_before = previous_notes.private_note
       for_student_before = previous_notes.note_for_student
@@ -75,7 +77,8 @@ module Coach
         for_student: @lesson.coach_note_for_student.presence || for_student_before&.text,
         from_student: @lesson.student_note_for_coach.presence,
         private_from: private_before && Copy.day(private_before.from),
-        for_student_from: for_student_before && Copy.day(for_student_before.from) }
+        for_student_from: for_student_before && Copy.day(for_student_before.from),
+        for_student_hidden: for_student_before.present? && @lesson.payer.present? && !Family.member?(@lesson.payer, for_student_before.lesson) }
     end
 
     def previous_notes

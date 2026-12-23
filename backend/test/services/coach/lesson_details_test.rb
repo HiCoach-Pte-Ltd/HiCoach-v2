@@ -61,7 +61,7 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     assert_equal({ private: "Unit #12-04, tell the guard it's the tennis coach",
                    for_student: "Two-handed backhand today. Bring water.",
                    from_student: "Chloe has school team trials in January.",
-                   private_from: nil, for_student_from: nil }, d[:notes])
+                   private_from: nil, for_student_from: nil, for_student_hidden: false }, d[:notes])
     assert_equal({ id: recurring_series(:chloe_saturdays).id, weekday: 6, start_time: "11:00",
                    repeats_line: "Chloe's lesson repeats every Sat at 11:00 am. This one is Sat 12 Dec." },
                  d[:series].except(:until_choices, :skip_choices))
@@ -75,6 +75,17 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     assert_equal [ "Unit #12-04, tell the guard it's the tennis coach", "Sat 12 Dec" ], notes.values_at(:private, :private_from)
     assert_equal [ "Two-handed backhand today. Bring water.", "Sat 12 Dec" ], notes.values_at(:for_student, :for_student_from)
     assert_nil notes[:from_student]
+  end
+
+  test "the coach reads that someone who is no longer the child's parent doesn't see the other parent's lesson's note" do
+    ParentLinks.accept(ParentLinks.create(users(:lisa), learners(:chloe), now: Time.current), users(:alex), now: Time.current)
+    lessons(:chloe_dec_19).update_columns(payer_id: users(:alex).id)
+    assert_equal [ "Sat 12 Dec", false ], details(:chloe_dec_19)[:notes].values_at(:for_student_from, :for_student_hidden)
+
+    GuardianLink.where(parent: users(:alex)).delete_all
+    assert_equal [ "Sat 12 Dec", true ], details(:chloe_dec_19)[:notes].values_at(:for_student_from, :for_student_hidden)
+    edit(:chloe_dec_19, note_for_student: "Serve today")
+    assert_equal [ nil, false ], details(:chloe_dec_19)[:notes].values_at(:for_student_from, :for_student_hidden), "the lesson's own note"
   end
 
   test "a note the coach changes is the lesson's own; each note is looked up on its own" do
