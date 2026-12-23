@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/api/api_error.dart';
 import '../core/widgets/ink_band.dart';
 import 'theme/hicoach_colors.dart';
 import 'theme/hicoach_text.dart';
@@ -49,6 +52,37 @@ class AppLine extends Notifier<String?> {
     ?_staffs,
     ?_refusal,
   ].where((words) => !_closed.contains(words)).firstOrNull;
+}
+
+/// The answer came, but not as this app knows it.
+bool _unreadable(Object error) =>
+    error is FormatException || error is TypeError;
+
+/// How a screen that failed to load is tried again by itself: as Riverpod
+/// does, but not for an answer the app can't read, which would come again.
+Duration? retryLoading(int count, Object error) =>
+    _unreadable(error) ? null : ProviderContainer.defaultRetry(count, error);
+
+/// Says so on top when a screen can't read what the server answered: most
+/// screens say only that they couldn't load, and "Try again" never helps an
+/// app that is older than the server.
+final class UnreadableAnswers extends ProviderObserver {
+  const UnreadableAnswers();
+
+  @override
+  void providerDidFail(
+    ProviderObserverContext context,
+    Object error,
+    StackTrace stackTrace,
+  ) {
+    if (!_unreadable(error)) return;
+    // Not in the middle of a build.
+    scheduleMicrotask(
+      () => context.container
+          .read(appLineProvider.notifier)
+          .refused(unreadableAnswer),
+    );
+  }
 }
 
 /// The app under HiCoach's line, or alone when there is none. The line takes

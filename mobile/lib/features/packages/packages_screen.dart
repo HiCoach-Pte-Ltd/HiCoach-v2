@@ -8,6 +8,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
+import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
@@ -49,7 +50,8 @@ class PackagesScreen extends ConsumerWidget {
     final sure = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Cancel this link?'),
+        scrollable: true,
+        title: const HcDialogTitle('Cancel this link?'),
         content: const Text(
           'It closes for good: no one can buy through it. You can send a '
           'new one at any time.',
@@ -59,10 +61,7 @@ class PackagesScreen extends ConsumerWidget {
             onPressed: () => Navigator.of(context).pop(false),
             child: const Text('Keep it'),
           ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Cancel link'),
-          ),
+          const HcDangerAnswer('Cancel link'),
         ],
       ),
     );
@@ -185,7 +184,7 @@ class _SentLinkSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(
           HiCoachShape.space20,
           HiCoachShape.space8,

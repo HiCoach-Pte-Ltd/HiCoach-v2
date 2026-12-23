@@ -43,7 +43,7 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
       assert_equal "The lesson was cancelled because Sarah had no saved card.", note.call
       give_card(sarah)
       CardPayment.create!(payer: sarah, lesson: booked, payment_card: sarah.payment_cards.sole, amount_cents: 8000, status: "failed")
-      assert_equal "The lesson was cancelled because Sarah's card couldn't be held.", note.call
+      assert_equal "The lesson was cancelled because Sarah's payment couldn't be held.", note.call
     end
   end
 
@@ -59,6 +59,38 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
       assert_equal without, note.call(now)
       give_card(sarah)
       assert_match(/\AThe card isn't held yet\./, note.call(now))
+    end
+  end
+
+  test "their own Home and lesson page say by when the card is needed, before any notice and until nothing is at stake" do
+    page = ->(user = sarah, at: now) { Student::LessonPage.new(booked.reload, user, now: at).add_card_line }
+    home = ->(at: now) { Student::Home.new(sarah.reload, now: at).expired_card }
+    with_payments do
+      booked
+      # Not from the old app: nothing cancels it for a card.
+      assert_nil page.call
+      assert_nil home.call
+
+      moved
+      assert_equal "This lesson is cancelled if there is no card by Mon 14 Dec, 10:00 am. Add your card in Account, Your card.", page.call
+      one = "Your lesson with Daniel on Tue 15 Dec, 10:00 am is cancelled if there is no card by Mon 14 Dec, 10:00 am."
+      assert_equal({ title: "Add your card", line: one, button: "Add a card" }, home.call)
+      later = create_confirmed(learner: :sarah_koh, starts_at: t("2027-01-06 10:00"), ends_at: t("2027-01-06 11:00"))
+      assert_equal "#{one} Later lessons need it too.", home.call[:line]
+      later.destroy!
+
+      # The time has passed: the next run cancels it, and there is nothing left to add a card for.
+      assert_nil page.call(at: t("2026-12-14 10:00"))
+      assert_nil home.call(at: t("2026-12-14 10:00"))
+
+      booked.update!(reserved_credit_minutes: 60)
+      assert_nil page.call
+      assert_nil home.call
+      booked.update!(reserved_credit_minutes: 0)
+
+      give_card(sarah)
+      assert_nil page.call
+      assert_nil home.call
     end
   end
 

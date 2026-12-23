@@ -11,6 +11,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/widgets/refusal.dart';
 import '../../core/widgets/class_card.dart';
 import '../../core/widgets/leave_unsaved.dart';
 import '../../core/widgets/lesson_card.dart';
@@ -195,6 +196,16 @@ class _NoteBoxState extends ConsumerState<_NoteBox>
   String get _saved => (widget.note?.text ?? '').trim();
   bool get _changed => _text.text.trim() != _saved;
 
+  /// The note the box was filled from. With words typed since, another one on
+  /// the page came from another phone: it is shown under them.
+  late String _from;
+
+  @override
+  void initState() {
+    super.initState();
+    _from = _saved;
+  }
+
   @override
   void didUpdateWidget(_NoteBox old) {
     super.didUpdateWidget(old);
@@ -203,6 +214,9 @@ class _NoteBoxState extends ConsumerState<_NoteBox>
     final before = (old.note?.text ?? '').trim();
     if (_saved != before && _text.text.trim() == before) {
       _text.text = _saved;
+      _from = _saved;
+    } else if (!_changed || _saved == _saving) {
+      _from = _saved;
     }
   }
 
@@ -219,11 +233,13 @@ class _NoteBoxState extends ConsumerState<_NoteBox>
     try {
       await ref
           .read(studentPageProvider(widget.learnerId).notifier)
-          .saveNote(text);
+          .saveNote(text, shown: _saved);
       // Anything typed since Save stays, to be saved next.
       if (mounted && _text.text.trim() == text) _text.text = text;
     } on ApiError catch (e) {
-      if (e.status != 401) {
+      // Said under the box, with the note there is now.
+      final said = mounted && e.code == noteChanged;
+      if (e.status != 401 && !said) {
         _notSaved(
           messenger,
           e.message,
@@ -277,18 +293,27 @@ class _NoteBoxState extends ConsumerState<_NoteBox>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          TextField(
-            controller: _text,
-            onChanged: (_) => setState(() {}),
-            minLines: 4,
-            maxLines: 10,
-            maxLength: 2000,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: InputDecoration(
-              hintText: 'Add a note about ${widget.name}. Only you see it.',
-              counterText: '',
+          // The box's name for a screen reader once there are words in it: the
+          // example text, read until then, is gone.
+          Semantics(
+            label: _text.text.isEmpty ? null : 'Your note about ${widget.name}',
+            child: TextField(
+              controller: _text,
+              onChanged: (_) => setState(() {}),
+              minLines: 4,
+              maxLines: 10,
+              maxLength: 2000,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: InputDecoration(
+                hintText: 'Add a note about ${widget.name}. Only you see it.',
+                counterText: '',
+              ),
             ),
           ),
+          if (_changed && _saved != _from) ...[
+            const SizedBox(height: HiCoachShape.space8),
+            HcNoteNow(_saved),
+          ],
           const SizedBox(height: HiCoachShape.space8),
           Row(
             children: [

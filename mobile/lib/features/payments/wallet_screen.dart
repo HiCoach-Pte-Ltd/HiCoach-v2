@@ -10,6 +10,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/layout/wide_layout.dart';
+import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/whole_text.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/list_row.dart';
@@ -242,7 +243,8 @@ class _BalanceState extends ConsumerState<_Balance> {
     final sure = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text('Withdraw $amount?'),
+        scrollable: true,
+        title: HcDialogTitle('Withdraw $amount?'),
         content: Text(
           [
             'To be paid on ${SgFormat.day(w.withdraw.paidOn)}. A '
@@ -524,7 +526,7 @@ class _BankAccountRow extends StatelessWidget {
         icon: Symbols.account_balance_rounded,
         title: 'Bank account',
         sub: bank.line,
-        trailing: TextButton(
+        action: TextButton(
           onPressed: () => context.push(Routes.settingsBankAccount),
           child: Text(bank.needed ? 'Add' : 'Change'),
         ),

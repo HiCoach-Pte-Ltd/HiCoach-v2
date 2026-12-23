@@ -54,7 +54,10 @@ module Api
         def accept
           return unless (request = coach_request)
 
-          ::Reschedules::Answer.new(request, by: current_user, accept: true, now: Time.current, starts_at: time_param(params[:starts_at])).call
+          starts_at = time_param(params[:starts_at])
+          once(done: -> { sent_again.reschedule_answer?(request, accept: true, starts_at: starts_at) }) do
+            ::Reschedules::Answer.new(request, by: current_user, accept: true, now: Time.current, starts_at: starts_at).call
+          end
           done ::Student::RequestCard.accepted_notice(request, @lesson.reload)
         end
 
@@ -62,7 +65,9 @@ module Api
         def decline
           return unless (request = coach_request)
 
-          ::Reschedules::Answer.new(request, by: current_user, accept: false, now: Time.current).call
+          once(done: -> { sent_again.reschedule_answer?(request, accept: false) }) do
+            ::Reschedules::Answer.new(request, by: current_user, accept: false, now: Time.current).call
+          end
           done ::Student::RequestCard.declined_notice(@lesson.reload)
         end
 

@@ -67,6 +67,21 @@ module Student
       Saved.new(card: card, paid: Paid.new(approve: nil, notice: nil, refusal: "card_hold_unavailable"))
     end
 
+    # Before "Your card" is shown with none saved, and before a form opens: a card Airwallex approved whose answer
+    # HiCoach never got is taken over, so nobody adds it twice (Payments::LostPermissions). It pays nothing by
+    # itself: what is owed shows with Pay now. Returns the card found, or nil, also when Airwallex can't be asked.
+    def self.find_lost(user, now:)
+      Payments::LostPermissions.new(user, now: now).find_card
+    rescue Payments::Unavailable => e
+      Rails.logger.warn("Card page: #{e.message}")
+      nil
+    end
+
+    # The same as the page opens: only for someone with no card.
+    def self.find_lost_on_opening(user, now:)
+      find_lost(user, now: now) if Payments.on? && !user.payment_cards.active.exists?
+    end
+
     # Pay now: tries what the login still owes on its saved card (Payments::Unpaid.pay). Sent again, nothing is
     # owed any more and nothing is tried. Nor is it when what is owed isn't shown_cents any more (refusal
     # amount_changed). Raises Payments::Unavailable; what was paid before that stays paid.
@@ -91,6 +106,15 @@ module Student
       { title: new(user, now: now).owed_title, line: BLOCKED, button: OWED_BUTTON }
     end
 
+    # Said in place of "You can buy it again" while something is owed, as nobody can buy a package then (Packages::Buy):
+    # "You have S$366.04 to pay before you can buy a package: see Your card." Else nil. Your card says what each part
+    # is for and how it is paid (line). Recommended: Claude's choice, 24 Dec 2026.
+    def self.owed_before_buying(user)
+      return unless Payments.on? && UnpaidCharge.owing_by?(user)
+
+      "You have #{Copy.money(UnpaidCharge.owing.where(payer: user).sum(:amount_cents))} to pay before you can buy a package: see Your card."
+    end
+
     # What Home says about a card that has expired while something booked is still to be held on it:
     # {title:, line:, button:}; nil otherwise. A hold on an expired card is still tried, and a refused one
     # cancels the lesson (Payments::HoldFailed), so it is said before that day.
@@ -99,6 +123,23 @@ module Student
 
       risk = new(user, now: now).expired_risk
       { title: "Your card has expired", line: "Add a new one, or #{risk}.", button: "Change your card" } if risk
+    end
+
+    # The same for someone moved from the old app who has no card here and a lesson booked that is cancelled without
+    # one: the soonest, and by when (Payments::CardGrace). Their pages said "Booked" and nothing else until the lesson was
+    # gone. Recommended: Claude's choice, 24 Dec 2026.
+    # shortcut: reads their booked lessons one by one until two need a card; a login has a few weeks of them.
+    def self.missing_on_home(user, now:)
+      return unless Payments.on? && Payments::CardGrace.no_card?(user)
+
+      first, later = Lesson.where(payer: user, status: "confirmed").where("starts_at > ?", now).order(:starts_at)
+                           .includes(:payer, :learner, coach_profile: :user).lazy
+                           .select { Payments::CardGrace.needs_card_by(_1, now) }.first(2)
+      return unless first
+
+      line = "#{Emails.whose(first.learner, user).upcase_first} lesson with #{Copy.first_name(first.coach_profile.user.name)} on " \
+             "#{Copy.day_time(first.starts_at)} is cancelled if there is no card by #{Copy.day_time(Payments::CardGrace.needs_card_by(first, now))}."
+      { title: "Add your card", line: [ line, ("Later lessons need it too." if later) ].compact.join(" "), button: "Add a card" }
     end
 
     # The login's saved card, expired or not; nil with none.

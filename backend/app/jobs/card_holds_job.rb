@@ -10,8 +10,9 @@
 #   cancellation ends if that is earlier) is cancelled the same way, whatever the reason: the bank
 #   wants an approval the student hasn't given, Airwallex couldn't be reached, or there is no card.
 #   Until then the hold is tried again every run, and a student whose bank wants to approve it is
-#   told once for each card (lesson_needs_approval). The one lesson left alone is one whose payer was
-#   never set up to pay by card: it was booked before payments were turned on. A payer moved from
+#   told once for each card (lesson_needs_approval), and again when the lesson is moved or gets
+#   dearer meanwhile (tell_new_terms). The one lesson left alone is one whose payer was never set up
+#   to pay by card: it was booked before payments were turned on. A payer moved from
 #   the old app with no Airwallex customer isn't left alone: they have no card, like a moved payer
 #   whose card didn't move, and the lesson is cancelled at its deadline (Joshua, 21 Dec 2026; spec,
 #   "Cards that don't transfer"). For 2 weeks after the move such a payer is told to add a card, at
@@ -128,6 +129,7 @@ class CardHoldsJob < ApplicationJob
         Payments::HoldFailed.new(lesson, now: now, out_of_reach: unreached, unsure: @asked.unsure?(lesson)).call
       elsif payment&.status == "needs_action"
         ask_to_approve(lesson, payment)
+        tell_new_terms(lesson, now)
       elsif payment.nil? || payment.status == "failed"
         needs_card[lesson] = Payments::CardGrace.add_by(lesson)
       end
@@ -150,6 +152,22 @@ class CardHoldsJob < ApplicationJob
                     data: { starts_at: lesson.starts_at.in_time_zone.iso8601, ends_at: lesson.ends_at.in_time_zone.iso8601,
                             amount_cents: payment.amount_cents, coach_name: lesson.coach_profile.user.name,
                             approve_by: (Payments::PlaceHold.deadline(lesson).in_time_zone.iso8601 unless at_once) })
+    end
+  end
+
+  # The lesson was moved, or came to cost more, since they were told of the payment that still waits: they are told again,
+  # once for each change, by when to approve it now and how much. Cheaper needs no notice: the page asks for the new
+  # amount. A class can't be moved, and its price is fixed, so only lessons need this.
+  def tell_new_terms(lesson, now)
+    lesson.with_lock("FOR NO KEY UPDATE") do
+      told = Notification.where(user: lesson.payer, lesson: lesson, kind: "lesson_needs_approval").order(:created_at).last.data
+      by = Payments::PlaceHold.deadline(lesson).in_time_zone.iso8601
+      cents = Lessons::Payment.new(lesson, now: now).card_cents
+      next if told["approve_by"] == by && told["amount_cents"] >= cents
+
+      Notify.record(user: lesson.payer, kind: "lesson_needs_approval", lesson: lesson,
+                    data: told.merge("starts_at" => lesson.starts_at.in_time_zone.iso8601, "ends_at" => lesson.ends_at.in_time_zone.iso8601,
+                                     "amount_cents" => cents, "approve_by" => by))
     end
   end
 

@@ -456,8 +456,7 @@ class StudentLessonLinkAcceptTest < ActionDispatch::IntegrationTest
     assert_equal 1, Notification.where(kind: "link_taken").count
     assert_empty users(:lisa).reload.roles
 
-    post path("accept"), headers: auth(:lisa)
-    assert_equal [ 409, "link_closed" ], [ response.status, error["code"] ]
+    assert_same_when_sent_again
     assert_equal 1, Notification.where(kind: "link_taken").count
   end
 
