@@ -1,4 +1,6 @@
 class StudentHoliday < ApplicationRecord
+  include WholeDays
+
   belongs_to :learner
   belongs_to :set_by, class_name: "User"
   belongs_to :coach_profile, optional: true # present when a coach set the holiday
