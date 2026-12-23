@@ -1,6 +1,6 @@
 module Coach
   # One student's page (docs/superpowers/specs/2026-12-10-student-page-design.md): their card as the
-  # Students tab shows it, the coach's private note, the lessons coming up and the first page of
+  # Students tab shows it, the coach's private note, the lessons and group classes coming up and the first page of
   # history. nil when the learner is not the coach's student.
   class StudentPage
     def initialize(coach_profile, learner_id, now: Time.current)
@@ -17,7 +17,8 @@ module Coach
         packages_on_offer: @coach.packages.where(status: "active").exists?,
         note: self.class.note_json(@coach.student_notes.find_by(learner_id: @learner_id), now: @now),
         coming_up: LessonCard.for_list(coming_up, now: @now),
-        history: StudentHistory.new(@coach, @learner_id).call }
+        coming_up_classes: coming_up_classes,
+        history: StudentHistory.new(@coach, @learner_id, now: @now).call }
     end
 
     # { text, saved_on: "Thu 10 Dec" }, with the year when it isn't this year's ("Wed 10 Dec 2025"),
@@ -30,6 +31,15 @@ module Coach
     end
 
     private
+
+    # The group classes they are in that aren't over, as Home and Schedule list them.
+    def coming_up_classes
+      places = GroupClassPlace.in_class_with(@coach).where(learner_id: @learner_id)
+      classes = GroupClass.where(id: places.select(:group_class_id)).where("ends_at > ?", @now).includes(:sport).order(:starts_at, :id).to_a
+      joined = GroupClasses::Card.joined_counts(classes)
+      rain = Rain::Cards.for(classes, now: @now)
+      classes.map { GroupClasses::Card.call(_1, joined[_1.id], now: @now, rain: rain[_1.id]) }
+    end
 
     # Still to come, and a confirmed lesson under way until it ends.
     def coming_up

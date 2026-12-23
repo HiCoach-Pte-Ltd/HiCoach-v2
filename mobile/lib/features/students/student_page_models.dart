@@ -1,3 +1,4 @@
+import '../../core/models/class_card.dart';
 import '../../core/models/json_fields.dart';
 import '../../core/models/lesson_card.dart';
 import 'students_models.dart';
@@ -11,6 +12,7 @@ class StudentPage {
     required this.packagesOnOffer,
     required this.note,
     required this.comingUp,
+    this.comingUpClasses = const [],
     required this.history,
     required this.nextPage,
   });
@@ -23,7 +25,10 @@ class StudentPage {
 
   final List<LessonCard> comingUp;
 
-  /// Finished lessons, newest first: the pages loaded so far.
+  /// The group classes they are in that aren't over.
+  final List<ClassCard> comingUpClasses;
+
+  /// Finished lessons and group classes, newest first: the pages loaded so far.
   final List<HistoryRow> history;
 
   /// The next page of history to ask for, or null on the last one.
@@ -37,6 +42,7 @@ class StudentPage {
       packagesOnOffer: jsonBool(json, 'packages_on_offer'),
       note: note == null ? null : StudentNote.fromJson(note),
       comingUp: jsonList(json, 'coming_up', LessonCard.fromJson),
+      comingUpClasses: ClassCard.listFromJson(json, 'coming_up_classes'),
       history: history.lessons,
       nextPage: history.nextPage,
     );
@@ -51,6 +57,7 @@ class StudentPage {
     packagesOnOffer: packagesOnOffer,
     note: note == null ? this.note : note(),
     comingUp: comingUp,
+    comingUpClasses: comingUpClasses,
     history: history ?? this.history,
     nextPage: nextPage == null ? this.nextPage : nextPage(),
   );
@@ -84,7 +91,7 @@ class HistoryPage {
   );
 }
 
-/// One finished lesson and what happened: "S$76.28 earned", "Rained off"...
+/// One finished lesson or group class and what happened: "S$76.28 earned", "Rained off"...
 class HistoryRow {
   const HistoryRow({
     required this.id,
@@ -92,9 +99,16 @@ class HistoryRow {
     required this.endsAt,
     required this.locationName,
     required this.outcome,
+    this.groupClassId,
+    this.classTitle,
   });
 
   final String id;
+
+  /// The group class to open and its name; null for a lesson.
+  final String? groupClassId;
+  final String? classTitle;
+
   final DateTime startsAt;
   final DateTime endsAt;
   final String? locationName;
@@ -106,5 +120,12 @@ class HistoryRow {
     endsAt: jsonInstant(json, 'ends_at'),
     locationName: jsonOptString(json, 'location_name'),
     outcome: jsonString(json, 'outcome'),
+    // Not sent by a server from before history had group classes.
+    groupClassId: json.containsKey('group_class_id')
+        ? jsonOptString(json, 'group_class_id')
+        : null,
+    classTitle: json.containsKey('class_title')
+        ? jsonOptString(json, 'class_title')
+        : null,
   );
 }

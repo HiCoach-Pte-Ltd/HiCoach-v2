@@ -13,6 +13,8 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/models/day_item.dart';
+import '../../core/widgets/class_card.dart';
 import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/not_loaded.dart';
 import '../../core/widgets/page_band.dart';
@@ -72,10 +74,10 @@ class StudentScreen extends ConsumerWidget {
   ) {
     final c = context.colors;
     final empty = HiCoachText.label.copyWith(color: c.grey);
-    // The lesson may be changed there (moved, cancelled, its charge waived),
+    // The lesson or class may be changed there (moved, cancelled, its charge waived),
     // so the page is read again on the way back.
-    Future<void> open(String lessonId) async {
-      await context.push(Routes.lesson(lessonId));
+    Future<void> open(String route) async {
+      await context.push(route);
       if (context.mounted) ref.invalidate(studentPageProvider(learnerId));
     }
 
@@ -88,19 +90,32 @@ class StudentScreen extends ConsumerWidget {
       const SizedBox(height: HiCoachShape.space24),
       const HcSectionLabel('Coming up'),
       const SizedBox(height: HiCoachShape.space8),
-      if (page.comingUp.isEmpty) Text('Nothing booked', style: empty),
-      // The lesson card shows the time, not the day, so the day goes above.
-      for (final lesson in page.comingUp) ...[
+      if (page.comingUp.isEmpty && page.comingUpClasses.isEmpty)
+        Text('Nothing booked', style: empty),
+      // The cards show the time, not the day, so the day goes above.
+      for (final item in DayItem.sorted(
+        page.comingUp,
+        page.comingUpClasses,
+      )) ...[
         Padding(
           padding: const EdgeInsets.only(left: 2, bottom: HiCoachShape.space4),
           child: Text(
-            SgFormat.day(SgFormat.toSingapore(lesson.startsAt)),
+            SgFormat.day(SgFormat.toSingapore(item.startsAt)),
             style: HiCoachText.labelStrong.copyWith(color: c.ink),
           ),
         ),
         Padding(
           padding: const EdgeInsets.only(bottom: HiCoachShape.space12),
-          child: HcLessonCard(lesson: lesson, onTap: () => open(lesson.id)),
+          child: switch (item.groupClass) {
+            final groupClass? => HcClassCard(
+              groupClass: groupClass,
+              onTap: () => open(Routes.groupClass(groupClass.id)),
+            ),
+            null => HcLessonCard(
+              lesson: item.lesson!,
+              onTap: () => open(Routes.lesson(item.lesson!.id)),
+            ),
+          },
         ),
       ],
       const SizedBox(height: HiCoachShape.space12),
@@ -197,7 +212,9 @@ class _NoteBoxState extends ConsumerState<_NoteBox>
   /// The words on their way to the server, or null when none are.
   String? _saving;
 
-  String get _saved => widget.note?.text ?? '';
+  /// Without spaces at its ends, as [_changed] compares it: a note may have
+  /// come from the old app with some.
+  String get _saved => (widget.note?.text ?? '').trim();
   bool get _changed => _text.text.trim() != _saved;
 
   @override
@@ -205,7 +222,7 @@ class _NoteBoxState extends ConsumerState<_NoteBox>
     super.didUpdateWidget(old);
     // A note read again (pull to refresh, or just saved) replaces the box's
     // text, unless the coach has typed something of their own since.
-    final before = old.note?.text ?? '';
+    final before = (old.note?.text ?? '').trim();
     if (_saved != before && _text.text.trim() == before) {
       _text.text = _saved;
     }
@@ -305,8 +322,8 @@ class _NoteBoxState extends ConsumerState<_NoteBox>
   }
 }
 
-/// The finished lessons in one card, a row each: when and where on the left,
-/// what happened on the right. Tapping a row opens the lesson.
+/// The finished lessons and group classes in one card, a row each: when and where on the left,
+/// what happened on the right. Tapping a row opens it.
 class _History extends StatelessWidget {
   const _History({
     required this.rows,
@@ -316,7 +333,7 @@ class _History extends StatelessWidget {
 
   final List<HistoryRow> rows;
   final int thisYear;
-  final void Function(String lessonId) onOpen;
+  final void Function(String route) onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -336,7 +353,10 @@ class _History extends StatelessWidget {
             _HistoryRowTile(
               row: row,
               thisYear: thisYear,
-              onTap: () => onOpen(row.id),
+              onTap: () => onOpen(switch (row.groupClassId) {
+                final id? => Routes.groupClass(id),
+                null => Routes.lesson(row.id),
+              }),
             ),
           ],
         ],
@@ -389,6 +409,11 @@ class _HistoryRowTile extends StatelessWidget {
                     SgFormat.times(start, end),
                     style: HiCoachText.caption.copyWith(color: c.grey),
                   ),
+                  if (row.classTitle case final title?)
+                    Text(
+                      title,
+                      style: HiCoachText.caption.copyWith(color: c.grey),
+                    ),
                   if (place != null)
                     Text(
                       place,

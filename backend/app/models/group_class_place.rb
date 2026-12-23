@@ -49,6 +49,8 @@ class GroupClassPlace < ApplicationRecord
   scope :confirmed, -> { where(status: "confirmed") }
   scope :paying, -> { where(status: "paying") }
   scope :giving, -> { where(status: "giving") }
+  # A coach's students in classes that go ahead or went ahead.
+  scope :in_class_with, ->(coach_profile) { confirmed.not_missed.joins(:group_class).where(group_classes: { coach_profile_id: coach_profile.id, status: "open" }) }
   scope :late, -> { where.not(status: "confirmed").where.not(late_charge_cents: nil) }
   # The places that are paid for, and those that set the class size (GroupClasses::Price).
   scope :paid_for, -> { confirmed.or(late) }

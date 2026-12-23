@@ -287,6 +287,51 @@ void main() {
     expect(find.text('Not saved yet'), findsOneWidget);
   });
 
+  testPhone('group classes are coming up and in history, and open', (t) async {
+    final json = pageJson();
+    final history =
+        (json['history'] as Map<String, dynamic>)['lessons'] as List<dynamic>;
+    (history.first as Map<String, dynamic>)
+      ..['group_class_id'] = 'class-1'
+      ..['class_title'] = "Beginners' clinic";
+    json['coming_up'] = <Object?>[];
+    json['coming_up_classes'] = [
+      {
+        'id': 'class-2',
+        'title': 'Match play',
+        'starts_at': '2026-12-16T08:00:00+08:00',
+        'ends_at': '2026-12-16T09:30:00+08:00',
+        'location_name': 'Kallang Tennis Centre',
+        'capacity': 4,
+        'joined': 2,
+        'joined_line': '2 of 4 joined',
+      },
+    ];
+    final app = await openChloe(t, json: json);
+    expect(find.text('Nothing booked'), findsNothing);
+    await t.scrollUntilVisible(
+      find.text("Beginners' clinic"),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Match play'), findsOneWidget);
+    await t.tap(find.text("Beginners' clinic"));
+    await t.pumpAndSettle();
+    expect(path(app), '/classes/class-1');
+  });
+
+  testPhone('a saved note with spaces at its ends counts as saved', (t) async {
+    final app = await openChloe(
+      t,
+      json: pageJson()
+        ..['note'] = {'text': 'Serve is better ', 'saved_on': 'Sat 12 Dec'},
+    );
+    await t.tap(find.byTooltip('Back'));
+    await t.pumpAndSettle();
+    expect(find.text('Leave without saving?'), findsNothing);
+    expect(path(app), '/students');
+  });
+
   group('a note typed and not saved', () {
     const question = 'Leave without saving?';
 

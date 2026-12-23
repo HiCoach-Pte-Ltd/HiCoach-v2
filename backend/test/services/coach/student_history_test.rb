@@ -28,7 +28,7 @@ class Coach::StudentHistoryTest < ActiveSupport::TestCase
     taught = lesson("2026-12-08 16:00")
     earn(taught, 7_628)
     row = history(ethan)[:lessons].first
-    assert_equal({ id: taught.id, starts_at: "2026-12-08T16:00:00+08:00", ends_at: "2026-12-08T17:00:00+08:00",
+    assert_equal({ id: taught.id, group_class_id: nil, class_title: nil, starts_at: "2026-12-08T16:00:00+08:00", ends_at: "2026-12-08T17:00:00+08:00",
                    location_name: "Bishan court 2", outcome: "S$76.28 earned" }, row)
   end
 
@@ -96,5 +96,36 @@ class Coach::StudentHistoryTest < ActiveSupport::TestCase
   test "a cancellation the coach made because the parent asked says who asked" do
     asked = cancel(lesson("2026-12-05 09:00", status: "cancelled"), "student", by: users(:daniel))
     assert_equal "Cancelled by Lisa", outcome(asked)
+  end
+
+  def in_class(starts_at, learner: ethan, cents: nil, place: {}, **attributes)
+    group_class = GroupClass.create!({ coach_profile: coach, sport: sports(:tennis), starts_at: t(starts_at), ends_at: t(starts_at) + 90.minutes,
+                                       location_name: "Kallang Tennis Centre", capacity: 4, min_students: 2, title: "Beginners' clinic",
+                                       rates: { "2" => 6000, "3" => 5000, "4" => 5500 } }.merge(attributes))
+    GroupClassPlace.create!(group_class: group_class, learner: learner, payer: users(:lisa), **place).tap do |taken|
+      CoachEarning.create!(coach_profile: coach, group_class_place: taken, amount_cents: cents, source: "class_charge", earned_at: group_class.ends_at) if cents
+    end
+  end
+
+  test "group classes are among the lessons, each with what happened" do
+    lesson("2026-12-06 09:00")
+    gone = { status: "cancelled", cancelled_at: t("2026-12-01 10:00") }
+    came = in_class("2026-12-07 08:00", cents: 4_800)
+    in_class("2026-12-05 08:00")
+    in_class("2026-12-04 08:00", place: gone)
+    in_class("2026-12-03 08:00", cents: 5_800, place: { **gone, late_charge_cents: 6_000 })
+    in_class("2026-12-02 08:00", status: "cancelled", cancelled_reason: "coach")
+    in_class("2026-12-01 08:00", place: { status: "cancelled" })
+    in_class("2099-12-01 08:00")
+    rows = history(ethan)[:lessons]
+    assert_equal [ "S$48 earned", "Taught", "Taught", "Cancelled by Lisa", "S$58 late cancel", "Class cancelled" ], rows.map { _1[:outcome] }
+    assert_equal({ id: came.id, group_class_id: came.group_class_id, class_title: "Beginners' clinic", starts_at: "2026-12-07T08:00:00+08:00",
+                   ends_at: "2026-12-07T09:30:00+08:00", location_name: "Kallang Tennis Centre", outcome: "S$48 earned" }, rows.first)
+  end
+
+  test "a child who left with one parent and came with the other has one row for the class" do
+    place = in_class("2026-12-05 08:00", place: { status: "cancelled", cancelled_at: t("2026-12-01 10:00") })
+    GroupClassPlace.create!(group_class: place.group_class, learner: ethan, payer: users(:marcus))
+    assert_equal [ "Taught" ], history(ethan)[:lessons].map { _1[:outcome] }
   end
 end
