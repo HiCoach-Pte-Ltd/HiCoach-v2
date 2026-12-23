@@ -29,7 +29,7 @@
   "payment": {
     "credit_minutes": 60,
     "card_cents": 0,
-    "line": "1 h of credit reserved from Lisa's package",
+    "line": "1 h of Lisa's credit reserved",
     "note": null,
     "credit_left": null
   },

@@ -61,7 +61,8 @@ module Coach
       payment = Lessons::Payment.new(item.lesson, now: @now)
       unless item.decision.charged
         back = Credits.back_clauses(payment.back_minutes, payment.expired_minutes, payment.payer_first_name)
-        return [ "Nothing is charged.", *back.map { "#{_1.upcase_first}." } ].join(" ")
+        taken = Payments::TakenEarly.back_clause(item.lesson, now: @now)
+        return [ (taken ? "#{taken.upcase_first} for #{payment.payer_first_name}." : "Nothing is charged."), *back.map { "#{_1.upcase_first}." } ].join(" ")
       end
 
       "It's inside your cancellation window, so #{Cancellations::OutcomeLines.new(item.lesson, item.decision, payment).charge_clause}."

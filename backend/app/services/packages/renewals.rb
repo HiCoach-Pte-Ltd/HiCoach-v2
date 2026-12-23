@@ -52,7 +52,7 @@ module Packages
 
     def read(batch, now)
       purchase = batch.package_purchase
-      Batch.new(left: batch.left_minutes, expires_on: batch.expires_on, minutes: purchase&.minutes, lasts_days: purchase && (purchase.package.expiry_weeks * 7),
+      Batch.new(left: batch.left_minutes, expires_on: batch.expires_on, minutes: purchase&.minutes, lasts_days: purchase&.package && (purchase.package.expiry_weeks * 7),
                 price_cents: purchase && Renew.new(purchase, now: now).price_when_used_up_cents)
     end
 

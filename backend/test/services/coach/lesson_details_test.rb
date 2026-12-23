@@ -9,7 +9,7 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
 
   test "Chloe's lesson, as the Lesson-details board" do
     d = details(:chloe_today)
-    assert_equal [ "Chloe's backhand", "1 h of credit reserved from Lisa's package" ], [ d[:title], d.dig(:payment, :line) ]
+    assert_equal [ "Chloe's backhand", "1 h of Lisa's credit reserved" ], [ d[:title], d.dig(:payment, :line) ]
     assert_equal %w[reschedule message report_weather cancel skip_week student_holiday], d[:actions]
     assert_equal({ id: learners(:chloe).id, name: "Chloe" }, d[:learner])
   end
@@ -31,7 +31,7 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
   test "Chloe's lesson: sport, court, notes, series line and payment figures" do
     d = details(:chloe_today)
     assert_equal [ "Tennis", "student" ], [ d[:sport_name], d[:court_booker] ]
-    assert_equal({ credit_minutes: 60, card_cents: 0, line: "1 h of credit reserved from Lisa's package", note: nil, credit_left: nil },
+    assert_equal({ credit_minutes: 60, card_cents: 0, line: "1 h of Lisa's credit reserved", note: nil, credit_left: nil },
                  d[:payment])
     assert_equal({ private: "Unit #12-04, tell the guard it's the tennis coach",
                    for_student: "Two-handed backhand today. Bring water.",
@@ -381,7 +381,7 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
 
   test "more than an hour of credit reads in hours and minutes while it is reserved, and in credits once it is used or back" do
     two = create_confirmed(learner: :marcus, starts_at: t("2026-12-15 07:00"), ends_at: t("2026-12-15 08:30"), reserved_credit_minutes: 90)
-    assert_equal "1 h 30 min of credit reserved from Marcus's package", payment_line(two)
+    assert_equal "1 h 30 min of Marcus's credit reserved", payment_line(two)
     assert_equal "1.5 credits used", payment_line(two, status: "completed")
     two.update!(status: "declined")
     assert_equal "1.5 credits refunded", payment_line(two)
