@@ -11,7 +11,7 @@ module Coach
   #   classes   every group class in the dates that hasn't started (a one-off class, or a week of a
   #             weekly class that is made), which would be cancelled: the holiday comes first (spec,
   #             "Leaving and cancelling a class", 8 Dec 2026). A weekly class's later weeks in the
-  #             dates are never made. A class follows the lesson rules: one with a student in it
+  #             dates have no class either, and what_happens says so (GroupClasses::ExtendWeekly). A class follows the lesson rules: one with a student in it
   #             that is less than 24 hours away gets the coach a point (within_24_hours)
   #   requests  the waiting bookings in the dates, which are declined (no point); a series request is
   #             not declined: only its weeks in the holiday are skipped, when it is accepted
@@ -240,7 +240,15 @@ module Coach
       payers = payers.select { connected.include?(_1.id) }
       calendar = Copy.calendar_line(coach_connected: @coach.user.calendar_connections.exists?, plural: true,
                                     students: payers.map(&:name), google: CalendarConnection.all_google?([ @coach.user, *payers ]))
-      [ penalty, (calendar if made.any?), HolidayLines.blocked(@starts_on, @ends_on) ].compact
+      [ penalty, (calendar if made.any?), HolidayLines.blocked(@starts_on, @ends_on), *later_class_lines ].compact
+    end
+
+    # The weekly classes with a week in the dates that isn't made yet, so it isn't among the classes.
+    def later_class_lines
+      GroupClassSeries.where(coach_profile: @coach, status: "active").order(:created_at, :id).filter_map do |series|
+        days = ([ @starts_on, series.weeks_created_until&.next_day ].compact.max..@ends_on).select { series.runs_on?(_1) }
+        HolidayLines.later_classes(series.shown_title, days) if days.any?
+      end
     end
 
     def name(row)
