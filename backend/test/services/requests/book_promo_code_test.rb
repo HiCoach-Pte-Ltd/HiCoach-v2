@@ -79,6 +79,67 @@ module Requests
       assert_equal "This lesson is S$40 (S$40 off with HICOACH50).", request(t("2026-12-16 07:00"), by: :priya, promo_code: "HICOACH50").promo_line
     end
 
+    # HiCoach pays at most S$80 for each use (Joshua, 23 Dec 2026). Daniel here asks S$1,000 for the hour.
+    def dear = coach.coach_sports.sole.update!(hourly_rate_cents: 100_000)
+    def most = PromoCodes::HICOACH_MOST_CENTS
+    def full = Fees.now.coach_receives_cents(100_000)
+
+    test "one of HiCoach's codes takes at most S$80: the student reads it before asking and pays the rest, and the coach earns the full price" do
+      dear
+      code = PromoCode.create!(code: "FREE100", percent_off: 100)
+      said = "This lesson is S$920 (S$80 off with FREE100). FREE100 takes at most S$80 off a lesson."
+      asked = { promo_code: "free100" }
+      assert_equal said, request(sunday, **asked).promo_line
+      give_card(marcus)
+      with_payments do |fake|
+        assert_equal 92_000, request(sunday, **asked).held_cents
+        lesson = book(sunday, **asked).lessons.sole
+        assert_equal [ code, most, 92_000 ], [ lesson.promo_code, lesson.promo_most_cents, payment(lesson).card_cents ]
+        AcceptBooking.new(coach, lesson, now: now).call
+        travel_to(lesson.ends_at + 2.minutes) { CardChargesJob.perform_now }
+        assert_equal [ 92_000 ], lesson.card_payments.where(status: "charged").map(&:amount_cents)
+        assert_includes fake.captured.map(&:last), 92_000
+        earned = CoachEarning.where(lesson: lesson).pluck(:source, :amount_cents).to_h
+        assert_equal full, earned.values.sum
+        assert_equal full - Fees.now.coach_receives_cents(92_000), earned["promo_code"]
+        assert_operator earned["promo_code"], :<=, most
+      end
+    end
+
+    test "S$80 comes off each lesson of a weekly one, and an amount code made before the most is held to it too" do
+      dear
+      PromoCode.create!(code: "HALF50", percent_off: 50)
+      PromoCode.create!(code: "BIG500", amount_off_cents: 50_000)
+      asked = { repeat: true }
+      assert_equal "Every lesson is S$920 (S$80 off with HALF50). HALF50 takes at most S$80 off a lesson.", request(t("2026-12-16 07:00"), promo_code: "half50", **asked).promo_line
+      assert_equal "This lesson is S$920 (S$80 off with BIG500). BIG500 takes at most S$80 off a lesson.", request(sunday, promo_code: "big500").promo_line
+      series = book(t("2026-12-16 07:00"), promo_code: "half50", **asked).series.sole
+      AcceptSeries.new(coach, series, now: now + 1.minute).call
+      assert_equal [ 92_000 ], series.lessons.map { payment(_1).card_cents }.uniq
+      assert_operator series.lessons.size, :>, 1
+    end
+
+    test "a coach's own code has no such limit, and neither has a HiCoach code that takes less" do
+      dear
+      assert_equal "This lesson is S$500 (S$500 off with SUMMER10).", request(sunday).promo_line
+      coach.coach_sports.sole.update!(hourly_rate_cents: 8000)
+      PromoCode.create!(code: "FREE100", percent_off: 100)
+      assert_equal "This lesson is S$0 (S$80 off with FREE100).", request(sunday, promo_code: "free100").promo_line
+    end
+
+    test "what was booked with a code before there was a limit keeps what was agreed, the later lessons of a weekly one too" do
+      dear
+      PromoCode.create!(code: "HALF50", percent_off: 50)
+      lesson = book(sunday, promo_code: "half50").lessons.sole
+      lesson.update_columns(promo_most_cents: nil)
+      assert_equal [ 50_000, full - Fees.now.coach_receives_cents(50_000) ], [ payment(lesson).card_cents, payment(lesson).hicoach_pays_cents ]
+
+      series = book(t("2026-12-16 07:00"), by: :priya, promo_code: "half50", repeat: true).series.sole
+      series.update_columns(promo_most_cents: nil)
+      AcceptSeries.new(coach, series.reload, now: now + 1.minute).call
+      assert_equal [ 50_000 ], series.lessons.map { payment(_1).card_cents }.uniq
+    end
+
     test "no code typed books as before" do
       lesson = book(sunday, promo_code: "  ").lessons.sole
       assert_nil lesson.promo_code
