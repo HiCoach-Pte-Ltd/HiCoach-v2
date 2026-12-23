@@ -296,10 +296,15 @@ class _AppFrameState extends ConsumerState<AppFrame>
         _hasMenu(uri.path);
     final signedIn = _hasMenu(uri.path);
     final briefing = uri.path == Routes.briefing;
-    // Home and Schedule say it themselves, with the time of their own copy.
-    final old = uri.path == Routes.home || uri.path == Routes.schedule
-        ? null
-        : ref.watch(screensOldSinceProvider);
+    // The coach's Home and Schedule say it themselves, with the time of their
+    // own copy. The student's Home has one too, and says it here.
+    final screensOld = ref.watch(screensOldSinceProvider);
+    final homeOld = ref.watch(studentHomeOfflineSinceProvider);
+    final old = switch (uri.path) {
+      Routes.home || Routes.schedule => null,
+      Routes.studentHome => homeOld ?? screensOld,
+      _ => screensOld,
+    };
     final screens = UnderLine(
       line: old == null
           ? null
