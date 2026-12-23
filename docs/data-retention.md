@@ -98,7 +98,11 @@ credits is sent an email; if there is still no sign-in 30 days later, it is clos
 ## How it is carried out
 
 - A daily job (Solid Queue) deletes and anonymises what has passed its time, in batches, and writes a line
-  to the security log for each run (what kind, how many). DPTM expects proof that disposal happens.
+  to the security log for each run (what kind, how many). DPTM expects proof that disposal happens. (Built
+  23 Dec 2026: `Disposal`, one line a day for each kind, 0 when nothing was due, kept 1 year like the rest of
+  that log. It counts notices, push records, chat text, chat and other reports, blocks, the sign-in log, ended
+  sign-ins, emailed codes, files of a disagreement, the Invite list and busy times from calendars. No page
+  shows it: a developer reads it out for an audit. Making old records anonymous isn't built.)
 - Cloud Storage lifecycle rules delete chat media after 1 year without any app code.
 - Retention settings on Google Cloud (Cloud SQL backups, Cloud Logging), Firebase and Sentry are set as
   above and noted in the deploy checklist.

@@ -98,7 +98,7 @@ How it was built (12 Dec 2026), where the line above is silent. Each point is Re
 
 Email sending (Decided, 6 Dec 2026): Amazon SES, in the Singapore region (ap-southeast-1), for every email HiCoach sends (password reset codes and the others listed under "Channels" in Notifications, which has no receipts; the 24-hour reminder isn't emailed, decided 9 Dec 2026). Rails sends through SES's SMTP interface. The hicoach.app domain is verified in SES with its DKIM records, and the account is moved out of SES's sandbox before launch. The SES SMTP username and password are kept in Secret Manager, never in the code.
 
-Data retention: see `docs/data-retention.md` (approved by Joshua, 11 Dec 2026; no accountant's or lawyer's review).
+Data retention: see `docs/data-retention.md` (approved by Joshua, 11 Dec 2026; no accountant's or lawyer's review). Each daily clean-up of people's data writes down what kind was deleted and how many (`Disposal`, built 23 Dec 2026), kept for 1 year as proof for an audit.
 
 Linking Google sign-in to an existing account (Decided, 6 Dec 2026): when someone signs in with Google and an email-and-password account already has that email, the Google sign-in joins that account automatically only when Google vouches for the inbox: a gmail.com or googlemail.com address, or a Google Workspace account (Google's `hd` claim). For any other address HiCoach asks for that account's password once, then links Google to it; if that account has no password (it was made with Apple), it is not linked and the person signs in the way they did before. On hicoach.app the email form opens with the email filled in and asks for the password there (Recommended: Claude's choice, 23 Dec 2026).
 
