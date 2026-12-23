@@ -167,6 +167,13 @@ module Coach
       assert_equal "10 pm to 10 am doesn't count in your answer time, unless you answer at night.", page[:lessons][:note]
     end
 
+    test "credit that ends within 30 days is a reason to get in touch, credit that ends later isn't" do
+      travel_to now
+      credit(users(:priya), 60, "2027-01-11")
+      credit(users(:marcus), 60, "2027-01-12")
+      assert_equal [ [ "Priya Lim", "1 h of credit, ends 11 Jan" ] ], stats[:contacts].map { _1.values_at(:name, :line) }
+    end
+
     test "students to get in touch with, the most urgent first and each once" do
       travel_to now
       lesson("2026-11-02 17:00", learner: :priya)
