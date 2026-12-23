@@ -4,7 +4,7 @@ How HiCoach's staff do each job in the admin panel. Find what happened in the li
 section. The people in the examples are made up. This page is public, so never write a real person's name,
 number or email in it, or a password.
 
-What to write back to people is in [the answers to paste](support/answers.md).
+Answering WhatsApp for the day? Start with [a day at the desk](staff-day.md). What to write back to people is in [the answers to paste](support/answers.md).
 
 Written 23 Dec 2026. Each job was pressed through on sample data, with a stand-in for Airwallex, so no real
 bank or card has been part of it yet. If a page says something else than this handbook, the page is right:
