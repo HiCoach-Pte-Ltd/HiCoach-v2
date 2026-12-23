@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_23_200000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_24_010000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -496,6 +496,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_200000) do
     t.string "status", default: "reserved", null: false
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "paid_back_at"
     t.index ["credit_batch_id", "lesson_id"], name: "index_credit_uses_on_batch_and_lesson", unique: true
     t.index ["credit_batch_id"], name: "index_credit_uses_on_credit_batch_id"
     t.index ["lesson_id"], name: "index_credit_uses_on_lesson_id"

@@ -51,14 +51,22 @@ module Admin
       raise Refused, "Write why #{user.name} is removed." if reason.empty?
       raise Refused, "Keep the reason under #{AccountSwitch::NOTE_MAX} characters." if reason.length > AccountSwitch::NOTE_MAX
 
-      AccountSwitches.off(user, reason: reason, by: by, now: now) unless Identity::Access.refused?(user)
-      coach.with_lock do
-        raise Refused, "#{user.name} is already removed." if coach.removed_at
-
-        coach.update_columns(removed_at: now, updated_at: now)
-        AccountSwitch.create!(user: user, staff: by, action: "removed", note: reason, created_at: now)
+      # Marked as removed before the lessons are cancelled: the hourly job (Packages::Earn.expired) could run in between, and
+      # would pay the coach for credit that goes back to the student.
+      if Identity::Access.refused?(user) then mark(coach, reason: reason, by: by, now: now)
+      else AccountSwitches.off(user, reason: reason, by: by, now: now) { mark(coach, reason: reason, by: by, now: now) }
       end
       Packages::PayBack.call(coach, now: now)
     end
+
+    def self.mark(coach, reason:, by:, now:)
+      coach.with_lock do
+        raise Refused, "#{coach.user.name} is already removed." if coach.removed_at
+
+        coach.update_columns(removed_at: now, updated_at: now)
+        AccountSwitch.create!(user: coach.user, staff: by, action: "removed", note: reason, created_at: now)
+      end
+    end
+    private_class_method :mark
   end
 end
