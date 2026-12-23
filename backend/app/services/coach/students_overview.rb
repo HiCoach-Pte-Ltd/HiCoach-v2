@@ -30,7 +30,9 @@ module Coach
 
     # The coach's students in scope, by learner, with everything their rows need read once.
     def read(coach_students)
-      pairs = coach_students.includes(:payer, learner: :user).to_a.group_by(&:learner_id)
+      pairs = coach_students.includes(:payer, learner: :user).to_a
+      @acting = Children.acting(pairs).to_set(&:id)
+      pairs = pairs.group_by(&:learner_id)
       @earned = StudentEarnings.new(@coach).by_learner
       @taught = taught_by_learner(pairs.keys)
       @latest_payer = latest_payer_by_learner(pairs.keys)
@@ -45,7 +47,8 @@ module Coach
       payers = learner_pairs.map(&:payer).uniq.sort_by(&:name)
       # With two parents and one gone, the card is for the one who is still here.
       still_here = learner_pairs.reject { Identity::Access.student_shut?(_1) }.presence
-      candidates = still_here || learner_pairs
+      # And with one removed as the child's parent, for one who can still book for the child.
+      candidates = (still_here || learner_pairs).select { @acting.include?(_1.id) }.presence || still_here || learner_pairs
       payer = candidates.map(&:payer).find { _1.id == @latest_payer[learner_id] } || candidates.max_by(&:joined_on).payer
       taught = @taught[learner_id]
       count = taught&.first.to_i

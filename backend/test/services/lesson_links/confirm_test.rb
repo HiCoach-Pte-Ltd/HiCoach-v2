@@ -148,6 +148,25 @@ module LessonLinks
       assert_equal [ "waiting_for_student", nil ], [ link.lesson.reload.status, link.reload.claimed_by ]
     end
 
+    test "a removed parent can't be sent a lesson for the child, nor accept one sent before" do
+      ParentLinks.accept(ParentLinks.create(users(:lisa), learners(:chloe), now: now), tom, now: now)
+      CoachStudent.create!(coach_profile: coach_profiles(:daniel), payer: tom, learner: learners(:chloe), joined_on: Date.new(2026, 12, 1))
+      his = { learner_id: learners(:chloe).id, payer_id: tom.id }
+      link = make_link(student: his)
+      ParentLinks.remove(users(:lisa), learners(:chloe), tom.id, now: now)
+
+      error = assert_raises(Requests::Refused) { confirm(link, tom) }
+      assert_equal [ "not_parent", Copy.not_parent("Chloe") ], [ error.code, error.message ]
+      assert_equal "waiting_for_student", link.lesson.reload.status
+      error = assert_raises(Requests::Refused) { make_link(starts_at: "2026-12-18T08:00:00+08:00", student: his) }
+      assert_equal [ "not_parent", "Tom can't book for Chloe any more. Choose another of Chloe's parents." ], [ error.code, error.message ]
+
+      # New lesson lists Lisa for Chloe and not him; the package form still lists him.
+      listed = ->(**given) { Coach::StudentSearch.new(coach_profiles(:daniel), query: "chloe", now: now, **given).call[:students].map { _1[:name] } }
+      assert_equal [ "Lisa Moh" ], listed.(for_lesson: true)
+      assert_equal [ "Lisa Moh", "Tom Lee" ], listed.()
+    end
+
     test "a link that leaves the place to the student needs it" do
       link = make_link(place_chosen_by: "student", location_name: "")
       assert page(link, users(:lisa)).needs_place?
