@@ -72,7 +72,7 @@ class EmailsMovedTest < ActiveSupport::TestCase
     mail = emails { ask }.sole
     assert_equal "Daniel asked to move a lesson", mail.subject
     stays = Student::RequestCard.for(lesson, ravi, now: Time.current).stays_line
-    assert_match(/\AIf you don't answer by .+, the lesson stays at Mon 14 Dec, 7:00 pm\.\z/, stays)
+    assert_match(/\AIf you don't answer by Mon 14 Dec, 7:00 pm, the lesson stays at Mon 14 Dec, 7:00 pm\.\z/, stays)
     assert_includes words(mail), "Daniel asked to move your lesson on Mon 14 Dec, 7:00 pm to Wed 16 Dec, 7:00 am. #{stays} #{button}"
   end
 

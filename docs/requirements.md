@@ -428,7 +428,7 @@ Notifications (Decided): only at critical times.
     - "I no longer want to receive reminders" doesn't stop it, and it has no such button. The page behind that button says it still comes.
   - A lesson that gets another place or time, by the same rule: when no notice reached the student's phone (question Q67; Recommended: Claude's choice, 24 Dec 2026). Someone who only uses hicoach.app could otherwise turn up at the old place or time.
     - What counts: the coach changes the place, court or meeting point of a booked lesson, also when that changes the distance charge; HiCoach's staff change its time, length or place; and the coach asks to move it. A change to all later lessons is one email.
-    - It says what the notice in the app says, with "See the lesson". The coach's request adds what the lesson's page says: "If you don't answer by Sun 13 Dec, 8:45 am, the lesson stays at Mon 14 Dec, 7:00 pm."
+    - It says what the notice in the app says, with "See the lesson". The coach's request adds what the lesson's page says: "If you don't answer by Mon 14 Dec, 7:00 pm, the lesson stays at Mon 14 Dec, 7:00 pm."
     - None once the lesson is over or cancelled, or the request is answered or taken back, before the email is due. None to the coach.
     - "I no longer want to receive reminders" doesn't stop it either.
   - A change to HiCoach's fee, sent to every coach, since 22 Dec 2026 (see "Changing the fee, built 22 Dec 2026").
