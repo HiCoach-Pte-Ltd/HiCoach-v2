@@ -180,7 +180,7 @@ people's details, and small things. The rest of this file can wait.
 
 **Built already, and waiting only for your yes.** Each is a pull request called "Waits for Joshua": M116 (#1199), M122 (#1197), M123 (#1170),
 M124 (#1258), M126 (#1135), M127 (#1158), M128 (#1257), M129 (#979), M130 (#1118), M133 (#1198), M135 with M4 (#1126), M141 (#1134, being repaired),
-M145 (#1115), M147 (#1159), M157 part 1 (#1129), M158 part 1 (#1217) and part 2 (#1237), M159 (#1292), P20 (#993), P21 (#1036), P22 (#1027),
+M145 (#1115), M147 (#1159), M157 part 1 (#1129), M158 part 1 (#1217) and part 2 (#1237), M159 (#1292), M163 with M164 (#1303), P20 (#993), P21 (#1036), P22 (#1027),
 P23 (#1151), P24 (#1041), P25 (#1045), P26 (#1048), P29 (#1053), P30 (#1216), P34 (#1173), P37 (#1270), Q16 (#964), Q17 (#959), Q18 (#1063),
 Q21 (#1065), Q22 (#1067), Q24 (#1066), Q26 (#1130), Q27 (#1139), Q28 with P28 (#1165), Q29 (#1148) and Q37 (#1201).
 
@@ -980,13 +980,13 @@ M149, M150 and M156 are not merged yet. The others are.
   - Owed: the S$120 is owed like any unpaid lesson. The student is told and can't book again until it is paid, and the coach then gets S$114.68.
   - As today: the coach has taught for nothing, and nobody hears of it.
   Recommended: owed. It is very rare, because the live server's alert tells you within about 10 minutes that the timed work has stopped.
-  Not built.
+  It is built and waits for your yes (#1303).
 - **M164. A class that nobody checked.** A class needs 2 students and has 1. At 8 pm the evening before, HiCoach cancels such a class. If the timed
   work is stopped from then until the class starts, the class stays open, and afterwards the one student is charged S$60. Nobody knows
   whether the coach held it.
   - Ask first: nobody is charged until staff have asked the coach. If it was held, the student pays S$60. If not, nobody pays.
   - As today: the student pays S$60, and has to complain if there was no class.
-  Recommended: ask first. Not built.
+  Recommended: ask first. It is built and waits for your yes (#1303).
 - **M165. Cancelling a removed parent's lesson.** Tom booked a S$80 lesson for Chloe on his card. Then Lisa removes Tom as Chloe's parent. Lisa can
   still cancel that lesson, also late, and then Tom pays the S$80. The page tells her so before she presses, and Tom is told. While both are
   parents, that is what you decided. The question is whether it still holds once one of them is removed.
