@@ -9,6 +9,7 @@ class V1ImportTaskTest < ActiveSupport::TestCase
   KEYS = %w[V1_DATABASE_URL V1_CARDS_LIST V1_FILES_DIR WRITE V1_TEST_ACCOUNTS HICOACH_REHEARSAL_DATABASE V1_KEEP_EMAILS AIRWALLEX_LIVE HICOACH_STAGING].freeze
 
   setup do
+    travel_to Time.utc(2027, 3, 1, 4)   # the sample copy of v1 has lessons still to come on this day
     Rails.application.load_tasks unless Rake::Task.task_defined?("v1:import")
     %w[v1:import v1:cards v1:cards_lookup v1:files v1:credit_left].each { Rake::Task[_1].reenable }
     @saved = KEYS.to_h { [ _1, ENV[_1] ] }

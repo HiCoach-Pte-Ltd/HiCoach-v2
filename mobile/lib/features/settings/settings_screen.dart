@@ -18,6 +18,7 @@ import '../../core/widgets/page_band.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/sign_out_button.dart';
 import '../../core/widgets/whole_text.dart';
+import '../auth/change_password_screen.dart';
 import '../auth/whatsapp_number_screen.dart' show whatsappNumberLabel;
 import '../calendar/calendar_controller.dart';
 import '../payments/bank_account_controller.dart';
@@ -166,6 +167,14 @@ class SettingsScreen extends ConsumerWidget {
               sub: 'This phone, the alarm and the daily briefing',
               onTap: () => context.push(Routes.settingsNotifications),
             ),
+            if (session case SignedIn(:final user) when user.hasPassword)
+              HcListRow(
+                key: const ValueKey('settings-password'),
+                icon: Symbols.lock_rounded,
+                title: ChangePasswordScreen.title,
+                sub: 'Signs out your other phones and browsers',
+                onTap: () => context.push(Routes.settingsPassword),
+              ),
             if (both)
               HcListRow(
                 key: const ValueKey('settings-student-side'),
