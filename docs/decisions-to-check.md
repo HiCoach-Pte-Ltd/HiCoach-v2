@@ -1322,8 +1322,12 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S163. When the cancellation email goes out** (#911). A notice reached the student if Google took it, the phone allows notices and is
   signed in, and HiCoach was opened there within 7 days. With no such phone the email goes at once, otherwise after 5 minutes.
   A weekly lesson or a holiday is one email.
-- **S164. A lesson paid in the old app whose coach doesn't come** (#939, not merged yet). The student reads that HiCoach gives the
+- **S164. A lesson paid in the old app whose coach doesn't come** (#939). The student reads that HiCoach gives the
   money back. Staff see it on the Unpaid page under "To give back by hand", because the old app holds the payment.
+- **S165. A disagreement about a class** (#937, not merged yet). It works as for a lesson, for one place only. For a month paid ahead, the
+  class's share goes back to the parent who paid the month, or is charged to them. Part of a place is rounded to the
+  nearest cent. The distance charge goes back only with the whole place. "Charge it after all" with no saved card becomes
+  money owed, as for a lesson.
 - **S60. Where to write to HiCoach.** Five messages said "write to HiCoach" and gave no address: an account that is
   switched off, one that is closed, unused credit that stops a student or a coach closing their account, and a wallet
   below zero. They now say "write to hello@hicoach.app", the address you gave for the emails on 21 Dec. The messages that
