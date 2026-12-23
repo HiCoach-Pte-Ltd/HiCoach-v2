@@ -9,6 +9,7 @@
 #   card_setup(customer_id)    -> CardSetup: a zero-amount payment the card form completes to save a card
 #   intent(id)                 -> Intent
 #   consent(id)                -> Consent: a saved card and the permission to charge it later
+#   consents(customer_id)      -> every Consent of a customer
 #   disable_consent(id)
 #   create_payment(customer_id:, amount_cents:, order_id:) -> Airwallex's id for a payment not yet held
 #   start_payment(customer_id:, amount_cents:, order_id:) -> CardSetup: a payment for the student to
@@ -135,8 +136,11 @@ module Payments
   # issuer_country: where the card the payment was last tried on was issued ("SG"), when Airwallex says.
   Intent = Data.define(:id, :status, :customer_id, :consent_id, :amount_cents, :issuer_country)
   # wallet: "apple_pay" or "google_pay" for a card saved through one of them, nil for one typed in.
+  # first_intent_id: the payment it was first approved with.
   Consent = Data.define(:id, :status, :customer_id, :next_triggered_by, :payment_method_id, :brand, :last4,
-                        :expiry_month, :expiry_year, :issuer_country, :wallet)
+                        :expiry_month, :expiry_year, :issuer_country, :wallet, :first_intent_id, :created_at) do
+    def initialize(first_intent_id: nil, created_at: nil, **) = super
+  end
   # stage and status are Airwallex's words (CardDispute); reason is its type of reason, such as
   # "FRAUDULENT"; respond_by is when it needs HiCoach's answer.
   Dispute = Data.define(:id, :intent_id, :stage, :status, :amount_cents, :currency, :reason, :respond_by)

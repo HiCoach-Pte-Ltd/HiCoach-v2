@@ -29,7 +29,7 @@ namespace :v1 do
     abort error.message
   end
 
-  # Before the import on the live server: deletes everything in v2 and builds its empty tables again. It refuses, and
+  # Before the import on the live server: deletes everything in v2, and leaves its tables there, empty. It refuses, and
   # changes nothing, when anything is there that the night doesn't expect (Import::V1::Emptying): the jobs running, a
   # person who joined v2 themselves, or real money. What it named is let go by giving it back, once each was looked at:
   #   bin/rails v1:empty
@@ -40,10 +40,7 @@ namespace :v1 do
       Integer(ENV.fetch(name, "0"), 10, exception: false) || abort("#{name} is a number. Nothing was deleted.")
     end
     Import::V1::Emptying.new(money_rows: rows, people: people, settled: ENV.fetch("SETTLED", "").split(",")).check!
-
-    # Rails refuses to load a schema over a production database unless told to. It is told here, after the check.
-    ENV["DISABLE_DATABASE_ENVIRONMENT_CHECK"] = "1"
-    Rake::Task["db:schema:load"].invoke
+    Import::V1::Emptying.empty!
     puts "v2 is empty. Put the staff list back next (bin/rails admin:payout_approver EMAIL=...)."
   rescue Import::V1::Emptying::Refused => error
     abort error.message
@@ -56,7 +53,7 @@ namespace :v1 do
   desc "Book v1's moved weekly lessons 4 weeks ahead: a dry run unless WRITE=1"
   task fill_forward: :environment do
     puts Import::V1::FillForward.call(write: ENV["WRITE"] == "1")
-  rescue Import::V1::FillForward::NothingImported, Import::V1::Quiet::Reached => error
+  rescue Import::V1::FillForward::NothingImported, Import::V1::Run::Stopped, Import::V1::Quiet::Reached => error
     abort error.message
   end
 
