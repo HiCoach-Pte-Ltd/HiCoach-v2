@@ -20,10 +20,10 @@ leaves out the waiting. Rows 1 to 5 can all start today, in any order.
 | 4 | A test build on your phones, and the tries | A | 15 minutes, then 30 for the tries | Codemagic, about 45 minutes |
 | 5 | The test site: Airwallex's messages, Apple Pay, Google Calendar | D, D2, E | 40 minutes | Google's approval, usually within 10 days |
 | **Weeks before the night** | | | | |
-| 6 | Make the live server, with its jobs off | `live.md`, steps 1 to 6 | About 2 hours | Row 1, and Airwallex's approval of the real account |
+| 6 | Make the live server, with its jobs off | `live.md`, steps 1 to 4 | About 50 minutes | Row 1, and Airwallex's approval of the real account |
 | 7 | Crash reports, and Apple's key for closed accounts | N, P | 35 minutes | Row 6, and your sentence in the privacy policy for N |
 | 8 | Rehearse the night on the live server while it is empty, then empty it. The old app keeps running, and v2's jobs stay off the whole time | H, then `cutover.md`, "The night on one page" | An evening | Row 6, and Claude beside you |
-| 9 | hicoach.app moves, jobs on, the reviewers' sign-ins, watching | `live.md`, steps 7 to 10 | About 1 hour 15 minutes | Row 8 |
+| 9 | hicoach.app moves, jobs on, the reviewers' sign-ins, watching | `live.md`, steps 5 to 8 | About 45 minutes | Row 8 |
 | 10 | Send the app to both stores, and hold the release | O (F is part of it) | About 1 hour | Rows 4, 7 and 9, then the stores |
 | 11 | Put Airwallex's list of cards in, and look each card up | Q, step 5 | 15 minutes | Rows 2 and 6 |
 | 12 | Copy the coaches' photos and videos | R | 20 minutes | Row 6 |
@@ -100,7 +100,7 @@ working days left on it when it gets it: send it on as soon as you have it.
    - Keep it on your computer. **Don't send the list to Claude and don't put it in the code.** Open it and send Claude
      only its first line, the headings, and how many rows it has.
    - Claude checks that HiCoach can read those headings.
-   - Then put it in the live Google project, once that is made (`docs/deploy/live.md`, steps 1, 2 and 6) and has
+   - Then put it in the live Google project, once that is made (`docs/deploy/live.md`, steps 1 to 4) and has
      Airwallex's real keys. Open Google's Cloud Shell (as in B, step 1), press the three dots → **Upload** and choose the
      file. Get the script (`docs/deploy/live.md`, "Get the script") and run these, with the file's own name:
 
@@ -627,7 +627,7 @@ Codemagic variable and make a new build.
 
 ### O. The store release of v2 (about 1 hour of forms, then the stores' reviews)
 
-Do this once the live v2 server is up (`docs/deploy/live.md`, steps 1 to 10), before cutover night: the plan is to send v2 to both stores early and
+Do this once the live v2 server is up (`docs/deploy/live.md`, steps 1 to 8), before cutover night: the plan is to send v2 to both stores early and
 hold its release until that night (`docs/requirements.md`, "Cutover plan"). Apple's rules were read on Apple's
 own site on 23 Dec 2026. App Store Connect and Play Console need a sign-in, and Google's help pages are blocked
 from Claude's machine, so **no button or page name in this section was checked on the screen**. If one isn't
@@ -639,6 +639,7 @@ What has to be true first. Each is Claude's to build or yours to decide, not a f
   the live address, not the test site's. The Google, Apple and Firebase values there must be the live ones too.
 - The live server stays on during the review. Apple's reviewer signs in to it.
 - The two sign-ins for the reviewers are on the live server (item 3).
+- The list of offensive words is on the live server, and at least one real coach shows in Find a coach (`docs/deploy/live.md`, step 6).
 - A, "A test build on your phones", went well, with the new app icon and name showing.
 
 **The order**
@@ -651,11 +652,8 @@ What has to be true first. Each is Claude's to build or yours to decide, not a f
    app without signing in, and new people can only join with Google or Apple. One is a coach with a few lessons
    and a package on sale; the other is a student with those lessons and a chat with that coach. A command makes
    both (`bin/rails reviewers:reset`, built 23 Dec 2026). It has run only on Claude's own machine, never on a server.
-   - Think of two different passwords, 8 characters or more, used nowhere else, and keep them where you keep
-     HiCoach's other passwords. Never put them in a chat or in the code.
-   - Tell Claude when the live server is up. The command reads the passwords from Google Cloud's Secret Manager
-     (`REVIEW_COACH_PASSWORD` and `REVIEW_STUDENT_PASSWORD`), and the names there depend on how the live server is
-     set up: the paste is in `docs/deploy/live.md`, step 8.
+   - `bash live.sh reviewers` makes them (`docs/deploy/live.md`, step 6). Their two passwords were made with the live server, and
+     nobody has seen them: the command says where to read them. Never put them in a chat or in the code.
    - The sign-ins it makes are `coach@app-review.example` (Coach Sample) and `student@app-review.example` (Student
      Sample). Nobody can own an address that ends in `.example`, and HiCoach never emails these two. The coach isn't
      in Find a coach; someone who has the address of the coach's page can still open it.

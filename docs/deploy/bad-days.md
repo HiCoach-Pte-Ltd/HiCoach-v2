@@ -30,9 +30,10 @@ any money, so it can stop anywhere and carry on without doing it twice. The dang
 
 - **What you see.** The `/up/jobs` alert, within about 10 minutes. On every admin page, after half an hour: "Card holds last checked 40 min ago: lessons may go
   unheld." The site itself works, so nobody else notices.
-- **What HiCoach does.** Nothing until they run again: no charge, no hold, no reminder, no payout. Then it catches up in some minutes. A
+- **What HiCoach does.** Nothing until they run again: no charge, no reminder, no payout, and no hold for lessons booked earlier. A booking made now for a lesson
+  within 6 days is still held on the card at once: the site does that itself. Then it catches up in some minutes. A
   job cut off in the middle runs again within about 15 minutes. "Your lesson is tomorrow" isn't sent once it is wrong, nor is "approve by 8:00 am" after 8:00.
-- **What you do.** Run the live workflow again with the jobs `on` (`live.md`, step 8). If they stop again, go back a version.
+- **What you do.** Run the live workflow again with the jobs `on` (`live.md`, step 6). If they stop again, go back a version.
 - **What to expect.** Other notices that waited go out all at once when the jobs start, at whatever hour. If you start them at 3 am, phones ring at 3 am.
   Start them all the same: a lesson not charged is worse.
 

@@ -1,0 +1,301 @@
+require "test_helper"
+require "open3"
+require "tmpdir"
+
+# deploy/live/setup.sh makes the live server, and Joshua runs it once, on Google Cloud, where nobody can try it first.
+# Here it runs against a stand-in for Google Cloud (test/support/fake_cloud) that refuses to make a thing twice.
+class LiveSetupTest < ActiveSupport::TestCase
+  ROOT = Rails.root.join("..")
+  SCRIPT = ROOT.join("deploy/live/setup.sh")
+  WORKFLOW = ROOT.join("docs/deploy/live-workflow.yml")
+  PAGE = ROOT.join("docs/deploy/live.md")
+  TYPED = %w[CLIENTID12345 APIKEY1234567890123456789 whsec_1234567890abcdef AKIA1234567890123456 SmtpPass1234567890123456/+=].freeze
+  YES = ([ "yes" ] + TYPED).join("\n").freeze
+  DOOR = "203.0.113.9"
+
+  setup do
+    @fake = Dir.mktmpdir
+    @home = Dir.mktmpdir
+  end
+  teardown { [ @fake, @home ].each { FileUtils.rm_rf(_1) } }
+
+  # Runs the script and returns what it said and whether it went well.
+  def run_it(*words, typed: "", **env)
+    path = "#{Rails.root.join('test/support/fake_cloud')}:#{ENV['PATH']}"
+    said, status = Open3.capture2e({ "PATH" => path, "FAKE" => @fake, "PAUSE" => "0", "HOME" => @home }.merge(env.transform_keys(&:to_s)),
+                                   "bash", SCRIPT.to_s, *words, stdin_data: "#{typed}\n")
+    [ said, status.success? ]
+  end
+
+  # A live server as "make" leaves it. Made once, then copied: the stand-in takes some seconds.
+  def made!
+    @@made ||= run_it("make", typed: YES).then { |said, well| well ? Dir.mktmpdir.tap { FileUtils.cp_r("#{@fake}/.", _1) } : flunk(said) }
+    FileUtils.cp_r("#{@@made}/.", @fake)
+  end
+  Minitest.after_run { FileUtils.rm_rf(@@made) if defined?(@@made) }
+
+  def kept(name) = File.join(@fake, name).then { File.exist?(_1) ? File.read(_1) : "" }
+  def write(name, text) = File.write(File.join(@fake, name), text)
+  # The commands given, without the backslashes that printf %q puts before commas and the like.
+  def calls = kept("calls").delete("\\")
+  def made = Dir.children(File.join(@fake, "things")).sort
+  def values = Dir[File.join(@fake, "values/*")].to_h { [ File.basename(_1), File.read(_1) ] }
+
+  # GoDaddy's records are in, and the first release is done with the jobs off.
+  def release!(**changes)
+    records = %w[hicoach.app www.hicoach.app api.hicoach.app admin.hicoach.app].map { "_acme-challenge.#{_1} CNAME #{_1}.authorize.certificatemanager.goog." }
+    write("dns", (records + [ "api.hicoach.app A #{DOOR}", "admin.hicoach.app A #{DOOR}" ]).join("\n") + "\n")
+    settings = { AIRWALLEX_LIVE: "1", WEB_BASE_URL: "https://hicoach.app", ADMIN_HOST: "admin.hicoach.app", LOAD_BALANCER_IPS: DOOR }.merge(changes)
+    write("web.json", { metadata: { annotations: { "run.googleapis.com/ingress": "internal-and-cloud-load-balancing" } },
+                        spec: { template: { spec: { containers: [ { env: settings.map { |name, value| { name:, value: } } } ] } } } }.to_json)
+  end
+
+  test "one command makes everything, and ends with a list that has nothing red" do
+    said, well = run_it("make", typed: YES)
+
+    assert well, said
+    assert_match(/ right, 0 red, /, said)
+    assert_match(/^A +api +#{DOOR}$/, said)
+    assert_match(/^CNAME +_acme-challenge\.www +www\.hicoach\.app\.authorize\.certificatemanager\.goog$/, said)
+    assert_includes made, "sql_instances--hicoach-live"
+    assert_includes made, "compute_forwarding-rules--hicoach-live-https"
+    # One machine, with the backups and the protection of the page.
+    assert_match(/sql instances create hicoach-live .*--availability-type=zonal .*--database-flags=max_connections=200,log_error_verbosity=terse,log_min_error_statement=panic .*--retained-backups-count=14 .*--retained-transaction-log-days=7 .*--deletion-protection/, calls)
+    # The bill's email is there before the first part that costs money.
+    assert_operator calls.index("budgets create"), :<, calls.index("sql instances create")
+  end
+
+  test "it releases nothing and switches no job on" do
+    made!
+
+    assert_no_match(/run (deploy|jobs|worker-pools (deploy|update))/, calls)
+  end
+
+  test "nothing is made without a yes" do
+    said, well = run_it("make", typed: "no")
+
+    assert_not well
+    assert_match(/Nothing was made/, said)
+    assert_equal [ "projects--hicoach-app" ], made
+  end
+
+  # Each command that makes something fails the first time: before Google did it, or after, with the answer lost. The
+  # same command is pasted until it finishes. FAKE_CLOUD_STEPS=1 stops at every step in turn (a minute or two); the
+  # suite's own run stops at every twelfth, in two
+  # different places.
+  test "stopped at a step, the same command goes on from there and makes nothing twice" do
+    every = Integer(ENV.fetch("FAKE_CLOUD_STEPS", 12))
+    2.times do |shift|
+      FileUtils.rm_rf(Dir.children(@fake).map { File.join(@fake, _1) })
+      keys = nil
+      stops = 0
+      loop do
+        said, well = run_it("make", typed: YES, FAIL_EVERY: every.to_s, FAIL_SHIFT: shift.to_s)
+        break assert_match(/ right, 0 red, /, said) if well
+
+        stops += 1
+        assert_operator stops, :<, 150, said
+        assert_match(/STOPPED/, said)
+        assert_empty keys.to_a - values.to_a, "a key was replaced"
+        keys = values
+      end
+      assert_operator stops, :>=, 50 / every
+      assert_empty kept("twice")
+      # Half of a pair that was typed or copied is asked for again. A key made here is never given a second value.
+      assert_empty kept("replaced").split - %w[live-airwallex-client-id live-smtp-address live-smtp-username]
+    end
+  end
+
+  test "an answer from Google that isn't a clear no never makes a thing or replaces a key" do
+    made!
+    before = values
+    said, well = run_it("make", typed: YES, FAIL_ALL: "versions describe latest --secret=live-ar-primary-key")
+
+    assert_not well
+    assert_match(/didn't say whether something is there/, said)
+    assert_equal before, values
+  end
+
+  test "no key is ever shown, or typed on a command line" do
+    said, = run_it("make", typed: YES)
+    again, well = run_it("make", typed: "yes")
+    assert well, again
+    checked, = run_it("check")
+
+    everything = [ said, again, checked, kept("calls-curl") ].join
+    values.except("live-smtp-address").each { |name, value| assert_not_includes everything, value, name }
+    # The database's password is the one exception on a command line, and gcloud's own log of it is off.
+    values.except("live-smtp-address", "live-database-password").each { |name, value| assert_not_includes calls, value, name }
+    assert_match(/^export CLOUDSDK_CORE_DISABLE_FILE_LOGGING=1/, SCRIPT.read)
+    assert_equal TYPED.sort, values.slice("live-airwallex-client-id", "live-airwallex-api-key", "live-airwallex-webhook-secret",
+                                          "live-smtp-username", "live-smtp-password").values.sort
+  end
+
+  test "keys can wait, and what waits is said" do
+    said, well = run_it("make", typed: "yes\n\n\n")
+
+    assert well, said
+    assert_match(/later +No keys for Airwallex/, said)
+    assert_match(/later +The webhook's key is only a stand-in/, said)
+    assert_match(/\A\h{64}\z/, values["live-airwallex-webhook-secret"])
+    assert_not values.key?("live-airwallex-api-key")
+
+    said, well = run_it("keys", typed: TYPED.join("\n"))
+    assert well, said
+    assert_equal "APIKEY1234567890123456789", values["live-airwallex-api-key"]
+    assert_equal "whsec_1234567890abcdef", values["live-airwallex-webhook-secret"]
+    assert_match(/OK +The webhook's key is there/, run_it("check").first)
+  end
+
+  test "the sandbox's keys are refused and not kept" do
+    said, = run_it("make", typed: "yes\nsandboxid123\nsandboxkey1234567890123\n\n\n\n")
+
+    assert_match(/Airwallex refused these two/, said)
+    assert_not values.key?("live-airwallex-client-id")
+    assert_not values.key?("live-airwallex-api-key")
+  end
+
+  test "the email login is the test site's, when it has one" do
+    FileUtils.mkdir_p(File.join(@fake, "values"))
+    %w[address username password].each { File.write(File.join(@fake, "values/hicoach-app,staging-smtp-#{_1}"), "made-up-#{_1}") }
+    said, well = run_it("make", typed: ([ "yes" ] + TYPED.first(3)).join("\n"))
+
+    assert well, said
+    assert_equal "made-up-password", values["live-smtp-password"]
+  end
+
+  test "the web server may read its own keys and not the ones for v1's copy" do
+    made!
+    run_it("keys")
+    FileUtils.touch(File.join(@fake, "things/secrets--live-copy-private-key"))
+    run_it("keys", typed: "\n\n\n")
+
+    assert_match(/^secrets live-secret-key-base serviceAccount:hicoach-live-run@/, kept("iam"))
+    assert_no_match(/live-copy-private-key/, kept("iam"))
+  end
+
+  test "the list is green after a good release, and red for each thing that would hurt" do
+    made!
+    release!
+    said, well = run_it("check")
+    assert well, said
+    assert_match(/OK +The jobs are OFF/, said)
+    assert_match(/OK +The server sees each visitor's own address/, said)
+
+    { { SEEN: DOOR } => /RED +The server takes every visitor for the front door/,
+      { DATABASE_IS: "RUNNABLE False True True ZONAL" } => /RED +The database runs, but its backups/ }.each do |env, line|
+      said, well = run_it("check", **env)
+      assert_not well
+      assert_match line, said
+    end
+
+    release!(HICOACH_STAGING: "1", AIRWALLEX_LIVE: "0")
+    said, = run_it("check")
+    assert_match(/RED +The web server's settings: HICOACH_STAGING is set and must not be; AIRWALLEX_LIVE is not 1/, said)
+
+    release!
+    write("pages", "https://hicoach.app/about 404\n")
+    said, = run_it("check")
+    assert_match(%r{RED +Through the front door: /about answers 404; Don't move hicoach.app yet}.source.then { Regexp.new(_1.sub("404;", "404;\\.?")) }, said)
+  end
+
+  test "the sixth alert waits for the jobs, and a second run adds a person to all" do
+    made!
+    release!
+    said, well = run_it("watch", typed: "one@example.sg\n")
+    assert well, said
+    assert_match(/Five of the six/, said)
+
+    FileUtils.touch(File.join(@fake, "jobs-on"))
+    said, well = run_it("watch", typed: "one@example.sg\ntwo@example.sg")
+    assert well, said
+    assert_equal 6, made.count { _1.start_with?("monitoring_policies--HiCoach") }
+    assert_empty kept("twice")
+    assert_match(/policies update .*one@example.sg,.*two@example.sg/, calls)
+  end
+
+  test "taking it away asks first, and refuses once hicoach.app is served from it" do
+    made!
+    said, = run_it("take-away", typed: "yes")
+    assert_match(/Nothing was deleted/, said)
+
+    write("dns", "hicoach.app A #{DOOR}\n")
+    said, well = run_it("take-away", typed: "DELETE HICOACH LIVE")
+    assert_not well
+    assert_match(/would take HiCoach off the internet/, said)
+    assert_includes made, "sql_instances--hicoach-live"
+
+    write("dns", "hicoach.app A 198.51.100.1\n")
+    said, well = run_it("take-away", typed: "DELETE HICOACH LIVE")
+    assert well, said
+    assert_not_includes made, "projects--hicoach-live"
+    assert_equal 4, kept("iam-removed").lines.size
+  end
+
+  test "the test copy of the database is the only thing restore-done deletes" do
+    made!
+    said, well = run_it("restore-test")
+    assert well, said
+    assert_match(/RED +The test copy of the database is still there/, run_it("check").first)
+    run_it("restore-done")
+
+    assert_not_includes made, "sql_instances--hicoach-restore-test"
+    assert_includes made, "sql_instances--hicoach-live"
+  end
+
+  test "every page and folder of the website is on the front door's list" do
+    list = SCRIPT.read[/^WEBSITE_PATHS=\((.*?)\)/m, 1].scan(/"([^"]+)"/).flatten
+    site = ROOT.join("website/public")
+    pages = Dir[site.join("*")].select { File.file?(_1) }.map { "/#{File.basename(_1)}" } - [ "/404.html" ]
+    pages += pages.grep(/\.html\z/).map { _1.delete_suffix(".html").sub(/\A\/index\z/, "/") }
+    folders = Dir[site.join("assets/*")].map { "/assets/#{File.basename(_1)}/*" }
+
+    assert_operator pages.size, :>=, 15
+    assert_empty (pages + folders) - list
+  end
+
+  # A setting the page doesn't name is one nobody gives the live server.
+  test "every setting the code reads is named on the live server's page" do
+    code = %w[app config lib db bin].flat_map { Dir[Rails.root.join(_1, "**/*")] }.select { File.file?(_1) && _1.match?(/\.(rb|rake|yml|erb)\z|\/bin\//) }
+    code -= %w[test development].map { Rails.root.join("config/environments/#{_1}.rb").to_s }
+    read = []
+    elsewhere = []
+    code.each do |file|
+      File.readlines(file).each do |line|
+        line = line.sub(/(^|\s)#(?!\{).*/, "")
+        read += line.scan(/\bENV(?:\[|\.fetch\(|\.values_at\(|\.key\?\()\s*((?:"[A-Z0-9_]+"(?:,\s*)?)+)/).flatten.flat_map { _1.scan(/[A-Z][A-Z0-9_]+/) }
+        elsewhere << File.basename(file) if line.match?(/\bENV\b(?!\[\s*"|\.(fetch|values_at|key\?)\(\s*")/)
+      end
+    end
+    # These read a setting by a name they are given. The names, by hand:
+    assert_equal %w[client_ids.rb contact_scrub.rb files.rb server_settings.rb v1_import.rake], elsewhere.uniq.sort
+    read += %w[GOOGLE_CLIENT_IDS APPLE_CLIENT_IDS HICOACH_REHEARSAL_DATABASE V1_KEEP_EMAILS] + ServerSettings::EVERYWHERE + ServerSettings::LIVE
+
+    assert_operator read.uniq.size, :>=, 50
+    page = PAGE.read
+    assert_empty read.uniq.reject { page.include?("`#{_1}`") }, "docs/deploy/live.md, \"Every setting and key\", has to say what the live server gets for each"
+  end
+
+  # The server refuses to start without these, and every one of them has to come from the release.
+  test "the release draft gives the server every setting it won't start without" do
+    draft = WORKFLOW.read
+    given = draft.scan(/[|^]([A-Z][A-Z0-9_]+)=/).flatten + draft.scan(/^ +must ([A-Z0-9_]+) /).flatten
+
+    assert_empty (ServerSettings::EVERYWHERE + ServerSettings::LIVE + [ "AIRWALLEX_LIVE" ]) - given
+    assert_empty ServerSettings::NOT_LIVE & given
+  end
+
+  # The sum of the connections (test/config/connections_test.rb) counts on both.
+  test "the live database allows 200 connections and there are at most 4 web servers" do
+    assert_equal "200", SCRIPT.read[/^CONNECTIONS=(\d+)/, 1]
+    assert_equal "4", WORKFLOW.read[/--max-instances (\d+)/, 1]
+  end
+
+  test "the release draft reads the keys the script lets the server read, and nothing of the test site's" do
+    draft = WORKFLOW.read
+    reads = SCRIPT.read[/^READS=\((.*?)\)/m, 1].split
+    assert_equal reads.sort, draft.scan(/\blive-[a-z0-9-]+/).uniq.select { |name| reads.include?(name) || name.match?(/-(key|secret|password|id|words|salt|base|address|username)\z/) }.sort
+    assert_no_match(/HICOACH_STAGING|SAMPLE_COACH_PASSWORD|SOLID_QUEUE_IN_PUMA|HICOACH_REHEARSAL|V1_KEEP_EMAILS|TEST_CARD/, draft)
+    assert_not_includes YAML.load(draft)[true].keys, "push"
+  end
+end
