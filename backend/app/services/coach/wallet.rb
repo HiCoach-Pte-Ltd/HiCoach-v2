@@ -15,6 +15,7 @@ module Coach
   #   was "Paid upfront" (Packages::Chargeback).
   # - Money HiCoach gave back to the student after a disagreement is an earning below zero too, and
   #   counts from the same time as the lesson's own pay.
+  # - So is HiCoach's part for its promo code, when a renewed package's credit pays the lesson after all.
   # - So is what the unused credit of a "Paid upfront" package was worth when HiCoach removed the
   #   coach (Packages::PayBack): it counts at once.
   #
@@ -278,6 +279,7 @@ module Coach
       when "chargeback_returned" then name ? "Disputed payment returned, #{name}" : "Disputed payment returned"
       when "refund" then name ? "Given back, #{name}" : "Given back"
       when "promo_code" then [ "HiCoach paid for #{earning.lesson&.promo_code&.code || 'a promo code'}", name ].compact.join(", ")
+      when "promo_code_returned" then [ "Taken back for #{earning.lesson&.promo_code&.code || 'a promo code'}, credit paid the lesson", name ].compact.join(", ")
       when "package_credit_expired" then buyer(earning, "Package credit that expired unused")
       when "package_paid_back" then buyer(earning, "Unused package credit paid back")
       else buyer(earning, "Package paid upfront")

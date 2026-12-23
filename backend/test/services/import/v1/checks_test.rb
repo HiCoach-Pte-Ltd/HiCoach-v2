@@ -42,7 +42,7 @@ class Import::V1::ChecksTest < ActiveSupport::TestCase
     assert_match "asked: 0 at the first run of the jobs, and 0 more in the day after the import if the jobs aren't running", line(check, words)
 
     # Starting 27 hours after the import; 49 hours after it; and 40 hours after it with v1's free cancellation of 48 hours.
-    ids = V1Import.where(v2_table: "lessons").where.not(booked_for: nil).limit(3).pluck(:v2_id)
+    ids = V1Import.where(v2_table: "lessons").where.not(booked_for: nil).where(v2_id: Lesson.where(paid_in_old_app: nil)).limit(3).pluck(:v2_id)
     assert_equal 3, ids.size
     CreditUse.where(lesson_id: ids).delete_all
     { 27 => 24, 49 => 24, 40 => 48 }.zip(ids).each do |(hours, window), id|
