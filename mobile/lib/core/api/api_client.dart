@@ -17,6 +17,8 @@ class ApiClient {
     required String baseUrl,
     required this.tokens,
     this.onUnauthorized,
+    this.app,
+    this.onRefusedPage,
     Dio? dio,
   }) : _dio = (dio ?? Dio())..options.baseUrl = baseUrl;
 
@@ -27,6 +29,21 @@ class ApiClient {
   /// answer to an old request cannot sign out a newer session, and with what
   /// the API said.
   final void Function(String? sentToken, ApiError error)? onUnauthorized;
+
+  /// Which app asks, "ios 2.0.0 (41)": with it the server can refuse one call
+  /// for one broken version, in words the person can act on. Null in a
+  /// browser, which always has the newest app.
+  final String? app;
+
+  Map<String, String> _headers(String? token) => {
+    'Authorization': ?(token == null ? null : 'Bearer $token'),
+    'X-HiCoach-App': ?app,
+  };
+
+  /// Called with the API's sentence when it refuses to load a page and marks
+  /// the sentence as meant for people (`"on_top": true`), as when a part of
+  /// HiCoach is switched off. Most screens say only that they couldn't load.
+  final void Function(String words)? onRefusedPage;
 
   final Dio _dio;
 
@@ -68,7 +85,7 @@ class ApiClient {
         options: Options(
           method: 'GET',
           responseType: ResponseType.bytes,
-          headers: {if (token != null) 'Authorization': 'Bearer $token'},
+          headers: _headers(token),
         ),
       );
       return Uint8List.fromList(response.data ?? const []);
@@ -93,7 +110,7 @@ class ApiClient {
         options: Options(
           method: method,
           responseType: ResponseType.json,
-          headers: {if (token != null) 'Authorization': 'Bearer $token'},
+          headers: _headers(token),
         ),
       );
       final data = response.data;
@@ -101,7 +118,7 @@ class ApiClient {
       if (data is Map<String, dynamic>) return data;
       throw ApiError(
         'unexpected_response',
-        'The server sent something the app does not understand.',
+        unreadableAnswer,
         response.statusCode ?? 0,
       );
     } on DioException catch (e) {
@@ -113,6 +130,9 @@ class ApiClient {
     final error = _toApiError(e, changes: changes);
     if (error.status == 401 && !_signInFailures.contains(error.code)) {
       onUnauthorized?.call(token, error);
+    }
+    if (!changes && error.details['on_top'] == true) {
+      onRefusedPage?.call(error.message);
     }
     return error;
   }
@@ -176,7 +196,7 @@ class ApiClient {
       // never says that nothing happened.
       status >= 500
           ? 'Something went wrong at HiCoach. Try again in a minute.'
-          : 'The server sent something the app does not understand.',
+          : unreadableAnswer,
       status,
     );
   }

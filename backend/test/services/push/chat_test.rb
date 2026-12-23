@@ -35,6 +35,18 @@ class Push::ChatTest < ActiveSupport::TestCase
       message = fake.sent.first.last
       assert_equal [ "chat_message", "Lisa Moh", "Can we start at 9:30 instead?", "/messages/chat/#{@chat.id}", false, "messages", @chat.id ],
                    [ message.kind, message.title, message.body, message.address, message.alarm, message.channel, message.chat ]
+      assert_equal t(NOW) + 24.hours, message.expires_at
+    end
+  end
+
+  test "a message a day old by the time its push goes isn't sent, and the push log says so" do
+    phone = give_phone(@daniel)
+    with_push do |fake|
+      say("student")
+      travel_to(t(NOW) + 24.hours) { perform_enqueued_jobs(only: ChatPushJob) }
+
+      assert_empty fake.sent
+      assert_equal [ [ "chat_message", "expired", phone.id ] ], PushMessage.pluck(:kind, :outcome, :push_device_id)
     end
   end
 
