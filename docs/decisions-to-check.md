@@ -2501,7 +2501,7 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   own, and the Google button always says "Continue with Google". Google's own version showed the name and email of the
   account signed in to the browser; people now see that only after they press it.
 
-The next ones (S200 to S438) come from 23 and 24 Dec 2026, when many agents worked at once. Some numbers in between are left out.
+The next ones (S200 to S444) come from 23 and 24 Dec 2026, when many agents worked at once. Some numbers in between are left out.
 
 - **S200. Crash reports** (#683, #688). Built and switched off: nothing is sent until you fill in Sentry's address
   (`docs/deploy/joshua-steps.md`, section N). A report says where in the code it broke. It never holds the error's own
@@ -2774,6 +2774,15 @@ The next ones (S200 to S438) come from 23 and 24 Dec 2026, when many agents work
 - **S436. "Withdraw" pressed again** (#1479), with nothing left and a withdrawal on its way, says so: "S$304 is to be paid on Sun 13 Dec." Before, it said
   "There is nothing to withdraw yet." No amount or date changes.
 - **S437. A student's holiday saved again with the same dates** (#1479) tells nobody again.
+- **S439. A student or parent who presses again after a lost answer** (#1543) sees what the first press did, in the app and on hicoach.app. Only the
+  same login does. The other parent reads what they read before, so a second press never tells one parent what the other did. No amount changes.
+- **S440. A chat message sent twice from hicoach.app** (#1543) by a second press is one message. It was two.
+- **S441. A report about the weather, or that the coach didn't come,** (#1543) sent again says it is sent only until the coach has answered.
+- **S442. A holiday set again on hicoach.app or in the app** (#1543) says that it is set, but not again that the coach has been told.
+- **S443. Removing a child or a holiday that isn't there any more** (#1543) goes back to the list on hicoach.app and says so, in place of the "not found"
+  page.
+- **S444. The same child added again** (#1543), or the same weekly request taken back again, counts as the same press for one day. After that it is
+  refused, as before.
 
 ## Design findings
 
