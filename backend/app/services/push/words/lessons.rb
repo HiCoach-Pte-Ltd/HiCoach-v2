@@ -16,6 +16,7 @@ module Push
         title = later.positive? ? "#{whose.upcase_first} lessons from #{day} are cancelled" : "#{whose.upcase_first} lesson on #{day} is cancelled"
         line = page_intro || "#{coach_first} cancelled #{whose} lesson on #{Copy.day_time(@lesson.starts_at)}. Nothing is charged."
         line += " The #{later} later #{later == 1 ? 'lesson is' : 'lessons are'} cancelled too." if later.positive?
+        line = [ line, credit_gone(cancelled_with - [ @lesson ]) ].compact.join(" ") if later.positive?
         [ title, line, "/my/lessons/#{@lesson.id}" ]
       end
 
@@ -32,7 +33,22 @@ module Push
         address = if @lesson then lesson_screen
         else coach? ? "/schedule" : "/my/lessons"
         end
-        [ weekly ? "Weekly lessons cancelled" : "Lesson cancelled", "HiCoach cancelled #{what} #{when_line}. Nothing is charged.", address ]
+        line = "HiCoach cancelled #{what} #{when_line}. Nothing is charged."
+        gone = credit_gone(weekly ? switched_off_with : [ @lesson ].compact) unless coach?
+        [ weekly ? "Weekly lessons cancelled" : "Lesson cancelled", [ line, gone ].compact.join(" "), address ]
+      end
+
+      # The notices of a cancellation go to the one who pays.
+      def credit_gone(lessons) = Credits.gone_line(lessons, now: Time.current)
+
+      # The lessons of the weekly lesson that this cancellation ended.
+      def cancelled_with
+        ended = @lesson.cancellation or return []
+        @lesson.recurring_series.lessons.joins(:cancellation).where(cancellations: { cancelled_at: ended.cancelled_at }).to_a
+      end
+
+      def switched_off_with
+        series&.lessons.to_a.select { _1.payer_id == user.id && _1.cancellation&.reason == SwitchedOff::REASON }
       end
 
       # The coach's words for whose cancellation it is (Coach::LessonDetails): "Counts as Lisa's late

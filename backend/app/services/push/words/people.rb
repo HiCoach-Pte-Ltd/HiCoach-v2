@@ -14,7 +14,15 @@ module Push
         [ "#{coach_first} is away",
           [ "#{coach_first} is away #{Coach::HolidayLines.range(on('starts_on'), on('ends_on'))}.",
             ("#{holiday_dates_line(cancelled: 'skipped_dates')} Nothing is charged." if @data["skipped_dates"].present?),
-            *resume_lines ].join(" ").then { holiday_money(_1) }, "/my/lessons" ]
+            holiday_credit_gone(dates("skipped_dates")),
+            *resume_lines ].compact.join(" ").then { holiday_money(_1) }, "/my/lessons" ]
+      end
+
+      # Credit past its last day for the lessons the holiday cancelled on these days.
+      def holiday_credit_gone(days)
+        holiday = @notification.coach_holiday_id or return # removed since
+        lessons = Lesson.where(payer: user, id: Cancellation.where(coach_holiday_id: holiday).select(:lesson_id))
+        Credits.gone_line(lessons.select { days.include?(_1.starts_at.in_time_zone.to_date) }, now: Time.current)
       end
 
       # Money already taken from their card for a lesson the holiday cancelled came back as credit: said in place of
@@ -36,7 +44,8 @@ module Push
       def coach_holiday_changed
         coach = holiday_coach or return
         [ "#{coach}'s holiday dates changed",
-          [ "#{coach} is now away #{Coach::HolidayLines.range(on('starts_on'), on('ends_on'))}.", holiday_dates_line ].compact_blank.join(" "),
+          [ "#{coach} is now away #{Coach::HolidayLines.range(on('starts_on'), on('ends_on'))}.", holiday_dates_line,
+            holiday_credit_gone(dates("cancelled_dates")) ].compact_blank.join(" "),
           "/my/lessons" ]
       end
 
