@@ -523,6 +523,8 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
     first = make_class(repeats: true)
     off = -> { page(first, :marcus).rows.to_h["No class on"] }
     assert_nil off.call
+    started = GroupClasses::Page.new(first, users(:marcus), now: first.starts_at)
+    assert_equal [ nil, "Wed 16 Dec" ], started.rows.to_h.values_at("Next class", "This class")
     weeks = first.group_class_series.group_classes.order(:starts_at).to_a
     cancel(weeks[1])
     assert_equal "Wed 23 Dec", off.call
