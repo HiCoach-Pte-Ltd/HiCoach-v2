@@ -98,6 +98,16 @@ module Student
       { title: "Your card has expired", line: "Add a new one, or #{risk}.", button: "Change your card" } if risk
     end
 
+    # The same for someone moved from the old app, whose card doesn't move (Payments::CardGrace), while a lesson is
+    # still to be held on one: the first lesson that is cancelled without a card, and by when, else the first of those
+    # that go ahead unpaid. nil otherwise.
+    def self.missing_on_home(user, now:)
+      return unless Payments.on? && Payments::CardGrace.no_card?(user)
+
+      line = new(user, now: now).missing_risk
+      { title: "Your card didn't move over", line: line, button: "Add your card" } if line
+    end
+
     # The login's saved card, expired or not; nil with none.
     attr_reader :card
     # The login's UnpaidCharges still owing, oldest first.
@@ -129,8 +139,19 @@ module Student
       return @expired_risk if defined?(@expired_risk)
 
       @expired_risk = if !@expired then nil
-      elsif lessons_to_hold? then "your booked lessons may be cancelled"
+      elsif lessons_to_hold.any? then "your booked lessons may be cancelled"
       elsif class_places_to_hold? then "your places in group classes may be given up"
+      end
+    end
+
+    # What a card that didn't move over can cost, for missing_on_home.
+    def missing_risk
+      ahead, held_first = lessons_to_hold.partition { Payments::CardGrace.paid_at_once?(_1) }
+      lost = held_first.find { Payments::PlaceHold.deadline(_1) > @now && !Series::WeekAsLink.for?(_1) }
+      if lost
+        "Add your card by #{Copy.day_time(Payments::PlaceHold.deadline(lost))}, or the lesson on #{Copy.day(lost.starts_at)} is cancelled."
+      elsif ahead.any?
+        "The lesson on #{Copy.day(ahead.first.starts_at)} isn't paid for yet. It goes ahead."
       end
     end
 
@@ -178,10 +199,10 @@ module Student
     private
 
     # Lessons they pay for by card, and places in classes, still to come and with no hold yet.
-    def lessons_to_hold?
+    def lessons_to_hold
       Lesson.where(payer: @user, status: "confirmed").where("starts_at > ?", @now)
-            .where.not(id: CardPayment.for_lessons.where(status: "held").select(:lesson_id))
-            .any? { Lessons::Payment.new(_1, now: @now).card_cents.positive? }
+            .where.not(id: CardPayment.for_lessons.where(status: "held").select(:lesson_id)).order(:starts_at)
+            .select { Lessons::Payment.new(_1, now: @now).card_cents.positive? }
     end
 
     def class_places_to_hold?

@@ -39,7 +39,14 @@
     <p class="web-error web-notice-error" role="alert"><%= flash[:error] %></p>
   <% end %>
 
-  <% if @home.empty? %>
+  <% if @home.empty? && current_user.coach_profile %>
+    <section class="web-empty">
+      <h2 class="web-empty-title"><%= Student::Home::COACH_TITLE %></h2>
+      <p class="web-empty-text"><%= Student::Home::COACH_LINE %></p>
+      <a class="web-button" href="<%= Student::Home.coach_url %>"><%= Student::Home::COACH_BUTTON %></a>
+      <a class="web-button web-button-secondary" href="/explore"><%= Explore::Words::TITLE %></a>
+    </section>
+  <% elsif @home.empty? %>
     <section class="web-empty">
       <h2 class="web-empty-title"><%= Student::Home::NEW_TITLE %></h2>
       <%# With no coach at all, the way to find one, as in the app (Student::Home.find_coach?). %>

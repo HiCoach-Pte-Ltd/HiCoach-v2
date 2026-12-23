@@ -204,11 +204,12 @@ module Student
         (by ? "Approve it by #{Copy.day_time(by)}, or the lesson is cancelled." : "Approve it now, so it's paid for when it ends. The lesson goes ahead.")
     end
 
-    # A lesson from the old app that is never cancelled for its card (Payments::CardGrace.paid_at_once) and has no
-    # card that can pay: what to do. nil for the other parent.
+    # Someone moved from the old app with no card that can pay for this lesson, once its hold is due: what to do, and
+    # by when, or that it goes ahead whatever happens (Payments::CardGrace.paid_at_once). nil for the other parent.
     def add_card_line
       return if other_payer || !Payments.on? || @lesson.status != "confirmed" || !Payments::PlaceHold.due?(@lesson, @now)
-      return if @lesson.card_payments.any?(&:held?) || !Payments::CardGrace.paid_at_once?(@lesson)
+      return if @lesson.card_payments.any?(&:held?)
+      return card_missing_line unless Payments::CardGrace.paid_at_once?(@lesson)
 
       declined = Payments::CardGrace.declined_payment(@lesson)
       return unless declined || Payments::PlaceHold.card_for(@lesson.payer).nil?
@@ -216,6 +217,15 @@ module Student
       money = Copy.money(Lessons::Payment.new(@lesson, now: @now).card_cents)
       "#{declined ? 'Your card was declined, so this' : 'This'} lesson isn't paid for yet. It goes ahead. " \
         "Add #{declined ? 'another' : 'your'} card in Account, Your card, and #{money} is taken when it ends."
+    end
+
+    # "Add your card to keep your lesson" (Payments::CardGrace.remind), on the lesson's own page.
+    def card_missing_line
+      by = Payments::PlaceHold.deadline(@lesson)
+      return if by <= @now || !Payments::CardGrace.no_card?(@lesson.payer) || Series::WeekAsLink.for?(@lesson)
+
+      "Your card didn't move over from the old HiCoach app, so the payment for this lesson can't be held yet. " \
+        "Add your card in Account, Your card, by #{Copy.day_time(by)}, or the lesson is cancelled."
     end
 
     # A booking whose hold the bank wants to approve with the person: the line above "Approve the

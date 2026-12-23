@@ -12,6 +12,12 @@ module Student
     # Find a coach (Recommended: Claude's choice, 14 Dec 2026).
     FIND_LINE = "Find a coach, or open your coach's link.".freeze
 
+    # The same empty home for a coach, whose lessons aren't here (Recommended: Claude's choice, 23 Dec 2026).
+    COACH_TITLE = "You coach on HiCoach".freeze
+    COACH_LINE = "Your lessons, students and wallet are in the HiCoach app, and at coach.hicoach.app in a browser.".freeze
+    COACH_BUTTON = "Go to the coach app".freeze
+    def self.coach_url = GoogleCalendar.app_link("home")
+
     # Whether Home offers "Find a coach": only to someone who has no coach yet (HasCoach).
     def self.find_coach?(user) = !HasCoach.call(user)
 
@@ -72,8 +78,9 @@ module Student
 
     def to_approve_title = "#{to_approve.size} #{'payment'.pluralize(to_approve.size)} to approve"
 
-    # A card that has expired with lessons still to be held on it (CardPage.expired_on_home); or nil.
-    def expired_card = @expired_card ||= CardPage.expired_on_home(@user, now: @now)
+    # A card that has expired with lessons still to be held on it (CardPage.expired_on_home), or one that didn't move
+    # over from the old app (missing_on_home); or nil.
+    def expired_card = @expired_card ||= CardPage.expired_on_home(@user, now: @now) || CardPage.missing_on_home(@user, now: @now)
 
     def nothing_soon_line = "Nothing booked in the next #{Agenda::WEEKS_AHEAD} weeks."
 

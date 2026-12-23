@@ -108,6 +108,43 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
     assert_equal "held", booked.card_payments.sole.status
   end
 
+  # What the person reads when they open HiCoach before the email.
+  def home_card(at) = Student::Home.new(sarah, now: at).expired_card
+  def page_line(at) = Student::LessonPage.new(booked.reload, sarah, now: at).add_card_line
+
+  test "Home and the lesson's page say by when to add the card, until it is added or the time has passed" do
+    moved
+    booked
+    with_payments do
+      # Home from the first day; the page once the lesson's hold is due.
+      early = t("2026-12-08 09:00")
+      card = { title: "Your card didn't move over", button: "Add your card",
+               line: "Add your card by Mon 14 Dec, 10:00 am, or the lesson on Tue 15 Dec is cancelled." }
+      assert_equal [ card, nil ], [ home_card(early), page_line(early) ]
+      assert_equal card, home_card(now)
+      assert_equal "Your card didn't move over from the old HiCoach app, so the payment for this lesson can't be held yet. " \
+                   "Add your card in Account, Your card, by Mon 14 Dec, 10:00 am, or the lesson is cancelled.", page_line(now)
+      assert_equal [ nil, nil ], [ home_card(t("2026-12-14 10:00")), page_line(t("2026-12-14 10:00")) ]
+
+      give_card(sarah)
+      assert_equal [ nil, nil ], [ home_card(now), page_line(now) ]
+    end
+  end
+
+  test "Home and the lesson's page say nothing about a card to someone who wasn't moved" do
+    booked
+    with_payments { assert_equal [ nil, nil ], [ home_card(now), page_line(now) ] }
+  end
+
+  test "Home says a lesson that goes ahead isn't paid for, and the one that can be lost first" do
+    soon
+    with_payments do
+      assert_equal "The lesson on Sun 13 Dec isn't paid for yet. It goes ahead.", home_card(now)[:line]
+      create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-15 10:00"), ends_at: t("2026-12-15 11:00"))
+      assert_equal "Add your card by Mon 14 Dec, 10:00 am, or the lesson on Tue 15 Dec is cancelled.", home_card(now)[:line]
+    end
+  end
+
   # A lesson that came over as booked, starting less than a day after the import: past its hold's deadline already.
   def soon(starts_at = t("2026-12-13 07:00"))
     @booked ||= create_confirmed(learner: :sarah_koh, starts_at: starts_at, ends_at: starts_at + 1.hour).tap do |lesson|
