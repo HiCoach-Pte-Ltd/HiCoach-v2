@@ -436,7 +436,7 @@ a payout and a card that began to say no.
    repaired yet.
 3. **A class with too few students isn't cancelled** when the jobs were off from 8 pm the evening before until it started. The one student in it
    was charged. Ask the coach whether the class was held.
-4. **Whoever needs a code by email gets it when the jobs are back**: three days late, and useless.
+4. **Whoever asks for a code by email gets none** while the jobs are off, so they can't set a new password. They ask again when the jobs are back.
 
 So **don't leave the jobs off for more than a day.** If you must, write to everybody with a lesson in that time, and afterwards send Claude the dates: it
 lists the lessons under 2 and 3.
