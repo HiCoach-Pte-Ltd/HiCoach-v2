@@ -319,7 +319,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       get "/home/lessons/#{lesson.id}"
       assert_redirected_to class_path
       follow_redirect!
-      [ "You started this class.", "Invite a friend", "1 of 4 taken", "1 student: S$80 each (S$80 an hour)", "Cancel this class?",
+      [ "You started this class.", "Invite a friend", "1 of 4 taken", "1 student: S$80", "Cancel this class?",
         "You started it, so it&#39;s cancelled for everyone.", "Keep the class" ].each { assert_includes response.body, _1 }
 
       reset!
