@@ -454,6 +454,11 @@ class Push::WordsTest < ActiveSupport::TestCase
                  said(words(daniel, "package_bought", data: { payer_name: "Lisa Moh", hours: 10, sport_name: "Tennis", price_cents: 76_000, payout: 70_000 }))
     assert_equal [ "Your package renews soon", "Your 10 hours of tennis with Daniel renews automatically for S$760 when its last hour is booked.", "/my/packages", false ],
                  said(words(lisa, "package_renews_soon", data: package.merge(price_cents: 76_000)))
+    assert_equal [ "Your package is nearly used up", "Your 10 hours of tennis with Daniel is down to its last hour. Daniel has changed it since you bought it, " \
+                                                     "so you are asked before anything is bought.", "/my/packages", false ],
+                 said(words(lisa, "package_renews_soon", data: package.merge(price_cents: 76_000, reason: "price_changed")))
+    assert_equal "Your 10 hours of tennis with Daniel is down to its last hour. It needs a saved card to renew.",
+                 words(lisa, "package_renews_soon", data: package.merge(price_cents: 76_000, reason: "no_card")).body
     assert_equal [ "Package renewed", "Your 10 hours of tennis with Daniel renewed: S$760 was charged to your card. It paid for 1 lesson you owed. " \
                                       "9 h of credit is left to book with Daniel.", "/my/packages", false ],
                  said(words(lisa, "package_renewed", data: package.merge(price_cents: 76_000, paid_lessons: [ {} ], minutes_left: 540)))

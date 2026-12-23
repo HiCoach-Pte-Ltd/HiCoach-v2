@@ -3,7 +3,7 @@ module Packages
   # checked renews by itself:
   #
   # - With 1 hour of its credit left, the student is told it will renew and for how much
-  #   (package_renews_soon), once.
+  #   (package_renews_soon), once; or that they are asked first, or need a card, when it wouldn't.
   # - As soon as the last of its credit is reserved for a lesson, the same package is bought again at
   #   its current price with the student's saved card, as a new purchase with no link (renewed_from
   #   says which one it follows). A lesson request waiting for the coach doesn't count until the coach
@@ -44,6 +44,9 @@ module Packages
     WAITING_KIND = "package_renewal_waiting".freeze
     # What says a renewal didn't go ahead: one of these for each package, never two.
     NOT_RENEWED = %w[package_renewal_stopped package_renewal_declined package_renewal_needs_approval].freeze
+
+    # What the student hears with an hour left: that it renews (nil), or one of these that stops it.
+    SAID_BEFORE = [ nil, "price_changed", "no_card" ].freeze
 
     # Whether auto-renew can be switched on or off for it: not renewed yet, still on offer, its credit
     # still bookable, and its payment not back with the payer's bank (nothing renews then).
@@ -254,12 +257,13 @@ module Packages
     end
 
     def tell_soon
-      return unless package.on_sale?
+      reason = why_not
+      return unless package.on_sale? && SAID_BEFORE.include?(reason)
       # Each lesson that takes some of the last hours starts a job that comes here, so two can come at once: the
       # one that writes the time is the one that tells.
       return if PackagePurchase.where(id: @purchase.id, renew_notice_at: nil).update_all(renew_notice_at: @now, updated_at: @now).zero?
 
-      tell("package_renews_soon", price_cents: package.price_cents)
+      tell("package_renews_soon", price_cents: package.price_cents, reason: reason)
     end
 
     # The new purchase is made in the same lock, so under_way? never misses it.

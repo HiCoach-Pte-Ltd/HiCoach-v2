@@ -283,6 +283,9 @@ module LessonLinks
     # A lesson the coach sent doesn't hold its time (Decided, 5 Dec 2026).
     def hold_line = "Others can still book this time until you accept."
 
+    # What else the student has on then: "Chloe is away 14 to 15 Jan."
+    def other_plans_line = Student::OtherPlans.new(@user, @lesson.learner, @coach, [ [ @lesson.starts_at, @lesson.ends_at ] ]).line
+
     # Above Accept and Decline in the app (spec: the page is "Accept this lesson?").
     def accept_question = "Accept this #{noun}?"
 

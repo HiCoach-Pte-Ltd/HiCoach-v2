@@ -62,6 +62,17 @@ class AdminLessonChangesTest < ActionDispatch::IntegrationTest
     assert_includes page, "A new place alone closes nothing."
   end
 
+  test "the form says a longer lesson can be lost when the card says no" do
+    sign_in_staff
+    words = "If the card says no, the lesson is cancelled."
+    give_card(lisa)
+    with_payments { at_sample_time { get new_admin_lesson_change_path(lesson) } }
+    assert_not_includes page, words, "credit pays for all of it"
+    lesson.update!(reserved_credit_minutes: 0)
+    with_payments { at_sample_time { get new_admin_lesson_change_path(lesson) } }
+    assert_select "#lesson-change .admin-hint", text: /A longer lesson needs a bigger hold on Lisa Moh's card. #{words}/
+  end
+
   test "a refusal says why and keeps what was typed, and nothing changes" do
     sign_in_staff
     at_sample_time do
