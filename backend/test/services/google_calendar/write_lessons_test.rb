@@ -1,4 +1,5 @@
 require "test_helper"
+require "minitest/mock"
 
 # Lessons and group classes in the coach's "HiCoach" calendar at Google (spec, "Google Calendar
 # sync", 9 Dec 2026). Daniel's fixture lessons to come: Marcus at 9:00 today, Chloe's backhand at
@@ -138,6 +139,20 @@ class GoogleCalendarWriteLessonsTest < ActiveSupport::TestCase
       assert_not_equal first, calendar
       assert_equal count, fake.titles(calendar).size
       assert_empty notices
+    end
+  end
+
+  test "Google makes the calendar and then fails: the next run shows and uses that one, and makes no second" do
+    google do |fake|
+      fake.stub(:show_calendar, ->(*) { raise GoogleCalendar::Unavailable, "Google answered 503" }) do
+        2.times { assert_raises(GoogleCalendar::Unavailable) { write } }
+      end
+      assert_empty fake.shown
+      write
+
+      assert_equal [ calendar ], fake.made.keys
+      assert_equal [ calendar ], fake.shown
+      assert_includes fake.titles(calendar), "[HiCoach] Tennis Lesson with Marcus"
     end
   end
 
