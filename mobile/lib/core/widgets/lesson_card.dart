@@ -119,6 +119,12 @@ class HcLessonCard extends StatelessWidget {
             border: Border.all(color: pressed ? c.emerald600 : c.line),
             borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
           ),
+          // Drawn again over the time block, whose square corners would hide
+          // the border's round ones.
+          foregroundDecoration: BoxDecoration(
+            border: Border.all(color: pressed ? c.emerald600 : c.line),
+            borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
+          ),
           // With large text the time goes above the lesson, not beside it:
           // beside, on a phone, the big time leaves the rest a column too
           // narrow for a word (coach screens audit, finding 1).
