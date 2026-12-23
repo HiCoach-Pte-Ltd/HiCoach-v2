@@ -140,6 +140,56 @@ module Student
       assert_equal [ "3 h of credit until 1 Oct 2027" ], home(:lisa).coaches.sole.credit_lines
     end
 
+    # The website has no notices, so Home says what became of a request.
+    test "a request that wasn't booked says why for a week, or until something newer is asked for" do
+      # Fixtures are made at the real time of the test, after its own.
+      Lesson.update_all(created_at: now - 1.day)
+      RecurringSeries.update_all(created_at: now - 1.day)
+      at = t("2026-12-16 08:00")
+      asked = 3.times.map { |n| create_request(learner: :marcus, starts_at: at + n.hours, ends_at: at + (n + 1).hours) }
+      told = [ "booking_declined", "time_taken", "request_expired" ].zip(asked, %w[declined declined cancelled])
+      told.each do |kind, lesson, status|
+        lesson.update!(status: status)
+        Notification.create!(user: users(:marcus), kind: kind, lesson: lesson, created_at: now, data: { starts_at: lesson.starts_at.iso8601 })
+      end
+      cards = home(:marcus).not_booked
+      assert_equal [ "Daniel couldn't take this time.", "Someone else was confirmed for this time first.", "Daniel didn't answer in time." ],
+                   cards.map { _1[:line] }
+      assert_equal asked.map { "/home/lessons/#{_1.id}" }, cards.map { _1[:path] }
+      assert_empty Home.new(users(:marcus), now: now + 8.days).not_booked
+
+      create_request(learner: :marcus, starts_at: at + 5.hours, ends_at: at + 6.hours, created_at: now + 1.minute)
+      assert_empty home(:marcus).not_booked
+    end
+
+    test "a weekly request that wasn't booked opens its own page, and a new student's Home isn't empty" do
+      series = recurring_series(:sarah_koh_wednesdays)
+      RecurringSeries.update_all(created_at: now - 1.day)
+      Requests::DeclineSeries.new(coach, series, now: now).call
+      Notification.where(kind: "series_declined").update_all(created_at: now)
+      page = Home.new(series.payer, now: now)
+      assert_equal [ [ "weekly_request", "/home/requests/#{series.id}", "Daniel couldn't take this time." ] ],
+                   page.not_booked.map { _1.values_at(:kind, :path, :line) }
+      assert_not page.empty?
+    end
+
+    test "a weekly request's page says who had the time, or that the coach didn't answer, with the way to another time" do
+      series = recurring_series(:sarah_koh_wednesdays)
+      { "time_taken" => [ "declined", LessonPage::TAKEN_LINE ],
+        "request_expired" => [ "cancelled", "Daniel didn't answer in time. Nothing is charged." ] }.each do |kind, (status, line)|
+        series.update!(status: status)
+        notice = Notification.create!(user: series.payer, kind: kind, recurring_series: series, data: { starts_at: series.first_starts_at.iso8601 })
+        page = WeeklyRequestPage.new(series, series.payer)
+        assert_equal line, page.intro
+        assert page.other_times_query
+        notice.destroy!
+      end
+      # Taken back: nobody was told, and there is nothing to pick again.
+      page = WeeklyRequestPage.new(series, series.payer)
+      assert_equal "This request is no longer waiting.", page.intro
+      assert_nil page.other_times_query
+    end
+
     # Someone with only the website gets no notice of a renewal, so the coach's card says it.
     def renewing_package(left_minutes:, **attributes)
       package = Package.create!(coach_profile: coach, sport: sports(:tennis), hours: 10, price_cents: 95_500)

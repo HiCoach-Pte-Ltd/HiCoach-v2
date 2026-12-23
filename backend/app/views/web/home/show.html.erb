@@ -70,7 +70,7 @@
         </section>
       <% end %>
       <%# What needs their answer is amber; what is booked later is Emerald 50; the rest waits, in Paper 2. %>
-      <% [ [ "Waiting for you", @home.waiting_for_you, :ask ], [ "Waiting for your coach", @home.waiting_for_coach, nil ],
+      <% [ [ "Waiting for you", @home.waiting_for_you, :ask ], [ "Not booked", @home.not_booked, nil ], [ "Waiting for your coach", @home.waiting_for_coach, nil ],
            [ "Waiting lists", @home.waiting_lists, nil ], [ "Skipped weeks", @home.skipped_weeks, nil ],
            [ "Coming up", @home.later_lessons, :booked ] ].each_with_index do |(heading, cards, tone), index| %>
         <% next if cards.empty? %>
