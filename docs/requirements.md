@@ -1707,7 +1707,7 @@ Joshua's answers of 8 Dec 2026 (Decided unless marked):
     - The class needs one student, so it always goes ahead, and only people with the link can find it.
     - While the coach decides, the most a place can cost is held on the student's card, as for any place in a class. Lesson credit isn't used, because classes are paid by card.
     - Each student's part of the distance charge is rounded up to the cent. It counts as part of the price, so weather that stops a class partway lowers it with the rest.
-    - The student who started the class and cancels it late pays for their place by how many were in it, without their part of the distance charge, because nobody travels. With "Charge it even when no trip happens" on, their part is included.
+    - The student who started the class and cancels it late pays for their place by how many were in it, without their part of the distance charge, because nobody travels. With "Charge it when no trip happens" on, their part is included.
     - That late charge is taken at once, because nobody can take the place in a cancelled class. A friend who had cancelled late before then pays nothing after all.
     - A holiday of the student who started it cancels the classes in it for everyone, as if they had cancelled each one, and a weekly class makes no new week in their holiday.
     - If their card is declined, only their own place is lost, and the class goes on for the others.
@@ -2074,7 +2074,7 @@ Earnings dashboard:
   - Paid by card: what the coach would have received for it, after the fee.
   - Paid with package credit: the package's price minus the fee, divided by the hours in the package, for each hour of the lesson. This is the same value per credit as in Package money: a S$1,000 package of 10 hours is worth S$95.85 an hour, so a lost 2-hour lesson counts as S$191.70.
   - Paid with credit given back for an earlier card-paid lesson (Recommended): the hourly amount the coach received for that earlier lesson.
-- The reasons in the breakdown (Recommended): weather (a weather cancellation, or the time not played when weather stops a lesson); the student cancelled in time; a student's holiday; the coach cancelled, including the coach's own holiday; the card hold failed; and a late cancellation the coach waived. A late cancellation or a no-show that is charged is not a loss.
+- The reasons in the breakdown (Recommended): weather (a weather cancellation, or the time not played when weather stops a lesson); the student cancelled in time; a student's holiday; the coach cancelled, including the coach's own holiday; the card hold failed (the later lessons of a weekly lesson that ended because its card kept failing count here too); and a late cancellation the coach waived. A late cancellation or a no-show that is charged is not a loss.
 - Weather counts as a loss even though the coach is paid for a card-paid lesson that weather cancels (Recommended): the student gets the time back as credit, so the coach teaches that time again for no new money.
 - Each lost lesson counts once, at its own value, even when someone else later books the freed time (Recommended).
 - The graph (Recommended): one bar for each of the last 12 months, split by reason in colour, with the month's total. Tapping a month lists its lost lessons: the date, the student, the reason and the amount.
