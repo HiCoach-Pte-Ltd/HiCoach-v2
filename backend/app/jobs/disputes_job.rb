@@ -14,6 +14,9 @@ class DisputesJob < ApplicationJob
       Payments::Chargeback.new(id, now: Time.current).call
     rescue Payments::Unavailable => e
       Rails.logger.warn("DisputesJob: dispute #{id} left for the next run: #{e.message}")
+    rescue StandardError => e
+      # An answer that can't be read: the disputes after it are still asked about.
+      Rails.error.report(e, handled: true, context: { dispute_not_asked_after: id })
     end
   end
 end

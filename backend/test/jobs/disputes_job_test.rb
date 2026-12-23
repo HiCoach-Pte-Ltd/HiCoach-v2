@@ -36,6 +36,17 @@ class DisputesJobTest < ActiveSupport::TestCase
     assert_equal [ "WON", 0 ], [ @dispute.reload.status, off_the_wallet ]
   end
 
+  test "an answer that can't be read is reported, and the disputes after it are still asked about" do
+    CardDispute.create!(airwallex_id: "dst_0", card_payment: @payment, stage: "RFI", status: "REQUIRES_RESPONSE", amount_cents: 100,
+                        opened_at: 1.day.ago)
+    at_the_bank("dst_0", "", "")
+    at_the_bank("dst_1", "CHARGEBACK", "REQUIRES_RESPONSE")
+    CardDispute.stub(:not_over, CardDispute.order(:airwallex_id)) do
+      assert_error_reported(ActiveRecord::RecordInvalid) { DisputesJob.perform_now }
+    end
+    assert_equal(-8000, off_the_wallet)
+  end
+
   test "one Airwallex doesn't answer for is left for the next run, and with payments off nothing is asked" do
     at_the_bank("dst_1", "CHARGEBACK", "REQUIRES_RESPONSE")
     @bank.down = true
