@@ -191,15 +191,15 @@ class AdminChatsTest < ActionDispatch::IntegrationTest
   end
 
   test "all chats can be searched by a coach's or student's name, email or WhatsApp number" do
-    users(:lisa).update_columns(whatsapp_number: "+6591230001")
+    users(:lisa).update_columns(whatsapp_number: "+6598765432")
     lisa = chat_with(:lisa, [ "student", "Hello", "2026-12-10 09:00" ])
     priya = chat_with(:priya, [ "student", "Hi", "2026-12-10 10:00" ])
 
-    get "/admin/chats", params: { view: "all", q: "9123 0001" }
+    get "/admin/chats", params: { view: "all", q: "9876 5432" }
     assert_includes response.body, "/admin/chats/#{lisa.id}"
     assert_not_includes response.body, "/admin/chats/#{priya.id}"
     # Too few digits to be a number, and a sign the database reads as "anything".
-    [ "91", "%" ].each do |words|
+    [ "98", "%" ].each do |words|
       get "/admin/chats", params: { view: "all", q: words }
       assert_not_includes response.body, "/admin/chats/#{lisa.id}", words
     end

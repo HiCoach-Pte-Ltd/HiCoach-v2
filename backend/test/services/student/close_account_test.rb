@@ -669,6 +669,18 @@ module Student
       end
     end
 
+    test "a place in a class that ended and nothing charges any more is on staff's list too" do
+      give_card(sarah)
+      with_payments do
+        group_class = make_class
+        GroupClasses::Join.new(group_class, sarah, now: Time.current, myself: true).call
+        travel_to group_class.ends_at + 1.minute
+        sarah.update_columns(closed_at: Time.current)
+        assert_includes CloseAccount.for_staff(now: Time.current).map(&:line),
+                        "S$60 for a lesson or class isn't charged, and won't be. HiCoach can pay the coach: open their page, under Account."
+      end
+    end
+
     test "credit that reaches a closed student later is not passed over: the hourly run reports it and staff read it on their list" do
       close
       travel_to now + 1.hour
