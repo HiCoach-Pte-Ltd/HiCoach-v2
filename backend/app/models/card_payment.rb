@@ -45,6 +45,13 @@ class CardPayment < ApplicationRecord
             .where(created_at: payments.where.not(held_at: nil).maximum(:created_at)..).minimum(:created_at)
   end
 
+  # Whether the bank had asked the payer of this lesson or place to approve its payment before now, and it still waits for
+  # them. One the bank asks about only now is nobody's fault: they weren't told yet.
+  def self.waited_for_approval?(subject, now:)
+    last = subject.card_payments.where(payer_id: subject.payer_id).order(:created_at).last
+    last.present? && last.status == "needs_action" && last.created_at < now
+  end
+
   # The one the money of a lesson or a place was taken with, of its payments as they are loaded: at the end, or early.
   def self.taken(subject) = subject.card_payments.find { _1.status == "charged" } || Payments::TakenEarly.payment(subject)
 
