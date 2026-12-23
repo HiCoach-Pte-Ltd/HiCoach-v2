@@ -631,6 +631,7 @@ In `https://console.cloud.google.com`, project `hicoach-live`. The button names 
 | The site is down | The `/up` check | 2 to 5 minutes |
 | The jobs stop: no charges, no notices | The `/up/jobs` check | 10 minutes |
 | Something fails while the site carries on | The error alert. Copy the line to Claude (`joshua-steps.md`, L, with the project `hicoach-live`) | A minute, then hourly |
+| Airwallex moved other money than HiCoach has, also one cent | The error alert ("Airwallex and HiCoach differ"), at most one a day | Two mornings later, 9:43 am |
 | The app or a page crashes | Sentry, once it is on (`joshua-steps.md`, N) | A minute |
 
 What to do then, and what never to do: `bad-days.md`.
