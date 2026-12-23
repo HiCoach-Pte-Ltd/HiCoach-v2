@@ -3,8 +3,8 @@ module Reviews
   # once a lesson it paid for with that coach, its own or a child's, has been taught, or a place in a
   # group class of that coach it paid for has ended. "Who pays" is the lesson's or the place's payer, as
   # everywhere (Family): the second parent of a child doesn't rate through a lesson the first booked.
-  # "Taught" is as the coach's own numbers count it (Coach::TaughtTime): a lesson that is over and
-  # wasn't cancelled or declined. A switched-off login never may (Identity::Access), nor anyone while the
+  # "Taught": a lesson that is over, wasn't cancelled or declined, and that weather didn't stop before anything was
+  # played. A switched-off login never may (Identity::Access), nor anyone while the
   # coach's own account is switched off, nor a coach about themself.
   module Allowed
     TAUGHT = %w[confirmed completed].freeze
@@ -23,11 +23,14 @@ module Reviews
       rest.empty? ? taught : taught + places(author, rest, now).distinct.pluck("group_classes.coach_profile_id")
     end
 
-    # This lesson has been taught: over, and not cancelled or declined.
-    def self.taught?(lesson, now) = TAUGHT.include?(lesson.status) && lesson.ends_at <= now
+    # This lesson has been taught: over, not cancelled or declined, and some of it played.
+    def self.taught?(lesson, now)
+      TAUGHT.include?(lesson.status) && lesson.ends_at <= now && !lesson.weather_report&.played_minutes&.zero?
+    end
 
     def self.lessons(author, coach_ids, now)
       Lesson.where(payer_id: author.id, coach_profile_id: coach_ids, status: TAUGHT).where(ends_at: ..now)
+            .where.not(id: WeatherReport.where(played_minutes: 0).select(:lesson_id))
     end
 
     # A place the author had when the class ended: confirmed, in a class that ran (not cancelled) and the coach came to.

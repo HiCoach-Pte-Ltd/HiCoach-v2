@@ -26,6 +26,19 @@ class Reviews::AllowedTest < ActiveSupport::TestCase
     end
   end
 
+  test "a lesson weather stopped before anything was played was never taught; one played in part was" do
+    report = WeatherReport.create!(lesson: chloe_today, reported_by: daniel.user, stopped_at: chloe_today.starts_at, reported_at: chloe_today.starts_at,
+                                   step_minutes: 15, played_minutes: 0, unplayed_minutes: 60)
+    page = -> { Student::LessonPage.new(Lesson.find(chloe_today.id), lisa, now: t("2026-12-12 12:30")).review_link }
+    refute allowed?
+    assert_nil page.call
+    refused = assert_raises(Requests::Refused) { Reviews::Write.call(author: lisa, coach: daniel, stars: 5, words: nil, now: t("2026-12-12 12:30")) }
+    assert_equal "review_not_allowed", refused.code
+    report.update_columns(played_minutes: 15, unplayed_minutes: 45)
+    assert allowed?
+    assert_equal "Rate Daniel", page.call.label
+  end
+
   test "a lesson someone else paid for doesn't count: another parent of the child, or another coach's lesson" do
     tom = User.create!(name: "Tom Moh", email: "tom.moh@example.sg", roles: %w[parent])
     GuardianLink.create!(parent: tom, learner: learners(:chloe))
