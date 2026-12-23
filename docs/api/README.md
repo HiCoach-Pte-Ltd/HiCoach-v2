@@ -230,7 +230,7 @@ Accounts moved from v1 (spec, "Google and Apple for accounts moved from v1"). Fo
 
 Body: `{"identity_token": "<Apple identity token>", "name": "optional", "authorization_code": "optional", "redirect_uri": "optional"}`
 
-`authorization_code` is Apple's one-time code from the same sign-in, and `redirect_uri` the return address it was asked for with (Android's web sign-in only; leave it out on an iPhone). HiCoach uses them only to end the sign-in at Apple when the account closes (`Identity::AppleLinks`), after the answer is sent: a wrong or missing code never changes the answer.
+`authorization_code` is Apple's one-time code from the same sign-in, and `redirect_uri` the return address it was asked for with (Android's web sign-in and the browser version of the app; leave it out on an iPhone). HiCoach uses them only to end the sign-in at Apple when the account closes (`Identity::AppleLinks`), after the answer is sent: a wrong or missing code never changes the answer.
 
 Same as Google, the answers for accounts moved from v1 included (`email_code_needed`, `sign_in_another_way`). Apple only gives the app the person's name and email on the first sign-in, so send `name` then. A first sign-in without an email is refused (`401 invalid_token`), unless a moved account holds that Apple id: then it is `email_code_needed` as above.
 
@@ -1893,6 +1893,7 @@ The journeys record who is to be told what as `Notification` rows (`kind`, the p
 | `lesson_disagreement_answered` | The side that disagreed | The other side sends its reply |
 | `lesson_disagreement_files_added` | The other side | One side adds photos or PDFs to what it has sent |
 | `lesson_disagreement_decided` | Both sides | HiCoach decides |
+| `refund_failed` | Who paid by card | Money HiCoach gave back in a disagreement couldn't be sent to the card (24 Dec 2026), with `refund_id`; once for each refund. The push reads "Refund didn't go through" and "Chloe's lesson on Sat 5 Dec, 9:00 am: S$80 couldn't be sent back to your card.", and opens the disagreement |
 | `review_left` | The coach | A student wrote their first review of the coach (`Reviews::Write`), with `review_id`, `stars` and the writer's `author_id` and `author_name`; the push reads "New review" and "Lisa rated you 5 stars.", or "A student rated you 5 stars." for an anonymous review, whose notice has `writer_mark` (a code that says nothing of the writer) in place of the id and name. A review that turns anonymous changes the earlier notice the same way. The push opens `/settings/reviews`, the coach's Reviews screen (from piece 6b; `/home` before). Changing a review sends nothing, and nothing is recorded while the coach's `review_notices` is off |
 
 A reschedule request that lapses at its deadline tells the side that asked (`reschedule_lapsed`, decided 7 Dec 2026). One that lapses because its lesson was cancelled tells nobody on its own: the cancellation's notification covers it.
@@ -1913,7 +1914,7 @@ Sign in as `daniel@example.sg` (the coach) or `lisa.moh@example.sg` (a parent, f
 |---|---|
 | `DEVISE_JWT_SECRET_KEY` | Signs the tokens. Secret Manager in production |
 | `GOOGLE_CLIENT_IDS` | Comma-separated Google OAuth client ids a Google token may be issued for |
-| `APPLE_CLIENT_IDS` | Comma-separated Apple client ids. It must hold both the app bundle id `com.app.hiCoach` (the audience of iOS tokens) and the Services ID (the audience of Android's web sign-in tokens) |
+| `APPLE_CLIENT_IDS` | Comma-separated Apple client ids. It must hold both the app bundle id `com.app.hiCoach` (the audience of iOS tokens) and the Services ID (the audience of the tokens from Android's web sign-in and from the browser version of the app) |
 | `GOOGLE_WEB_CLIENT_ID` | The Google web client id the student pages' "Continue with Google" button uses (also in `GOOGLE_CLIENT_IDS`). Unset: no Google button |
 | `APPLE_TEAM_ID`, `APPLE_SIGN_IN_KEY_ID`, `APPLE_SIGN_IN_KEY` | Apple's team id, and the id and text of a Sign in with Apple key (.p8; Secret Manager in production). They end a person's Sign in with Apple when their account closes (`docs/deploy/joshua-steps.md`, P). Any unset: nothing is asked of Apple and nothing is kept |
 | `APPLE_WEB_CLIENT_ID` | The Apple Services ID the student pages' "Continue with Apple" button uses (also in `APPLE_CLIENT_IDS`); its return URL is `WEB_BASE_URL/auth/apple`. Unset: no Apple button |
