@@ -77,7 +77,7 @@ module Explore
       Row.new(coach: coach, sports: sports, km: kilometres(coach))
     end
 
-    # The tags the coach ticked, and "Group Lessons" while they have an open class to come (Joshua, 21 Dec 2026).
+    # The tags the coach ticked, and "Group lessons" while they have an open class to come (Joshua, 21 Dec 2026).
     def tags_of(coach)
       @with_classes ||= Classes.with_classes(@now)
       @with_classes.include?(coach.id) ? coach.tags | %w[group_lessons] : coach.tags

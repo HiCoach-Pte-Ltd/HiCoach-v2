@@ -293,7 +293,11 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     // An answer to words since typed over is dropped, a failed one too.
     bool stale() => !mounted || _query.text.trim() != query;
     try {
-      final json = await findStudents(ref.read(apiClientProvider), query);
+      final json = await findStudents(
+        ref.read(apiClientProvider),
+        query,
+        forLesson: true,
+      );
       if (stale()) return;
       setState(() => _students = AsyncData(StudentOption.listFromJson(json)));
     } on ApiError catch (e, s) {
@@ -310,7 +314,10 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     try {
       final json = await ref
           .read(apiClientProvider)
-          .get('/api/v1/coach/students', query: {'payer_id': payerId});
+          .get(
+            '/api/v1/coach/students',
+            query: {'payer_id': payerId, 'for_lesson': 'true'},
+          );
       if (!mounted) return;
       final all = StudentOption.listFromJson(json);
       final match = all
@@ -336,7 +343,10 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
     try {
       final json = await ref
           .read(apiClientProvider)
-          .get('/api/v1/coach/students', query: {'payer_id': person});
+          .get(
+            '/api/v1/coach/students',
+            query: {'payer_id': person, 'for_lesson': 'true'},
+          );
       if (!mounted) return;
       final all = StudentOption.listFromJson(json);
       final theirs = [

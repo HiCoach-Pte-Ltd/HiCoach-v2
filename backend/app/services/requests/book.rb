@@ -38,6 +38,10 @@ module Requests
   # (GroupClasses::FromRequest). It needs a place, so friends know where to go. The distance charge is
   # split among the students, and the hold is for the most a place can cost.
   #
+  # The page and the app send back what they said the card pays (shown_cents, from the method of that name). When
+  # that has changed since, because the coach's rate changed or credit was used or ran out, nothing is made or held
+  # (book_price_changed) and the page shows it as it is now.
+  #
   # A promo code (promo_code; spec, "Promo codes", the rules of 21 Dec 2026): one of the coach's own, typed on
   # the page. A login uses a code once, so it comes off one lesson: the earliest lesson asked for that a card
   # pays anything for (rule 3), or the first weekly lesson asked for, whose lessons then take it for as long
@@ -57,7 +61,8 @@ module Requests
   # book_asked_already (a request of theirs already waits for that time; with again, unless it is
   # this same request),
   # card_declined, card_hold_unavailable (Airwallex couldn't be reached; nothing is booked),
-  # place_pick, detail_needs_place, place_not_found, places_unavailable, link_distance_unmeasured, book_charge_changed.
+  # place_pick, detail_needs_place, place_not_found, places_unavailable, link_distance_unmeasured, book_charge_changed,
+  # book_price_changed.
   class Book
     HORIZON_DAYS = 28
     # The lengths a student picks from, in minutes (Joshua, 11 Dec 2026); the page opens on 1 h.
@@ -123,11 +128,12 @@ module Requests
     # minutes:}, CustomTime.read), in place of times and length; nil for none. again: the same request can
     # arrive twice (a second press, a bad connection): when every lesson or weekly request it asks for
     # already waits for the coach exactly as asked, call answers with those and makes, holds and tells
-    # nothing new.
+    # nothing new. shown_cents: what the page said the card pays, as it was sent; nil from an app build that doesn't
+    # send it, and while the page had no amount to show, and then nothing is compared.
     def initialize(user, coach_profile, times:, now:, length: nil, sport_id: nil, repeat: false, learner_id: nil,
                    child_name: nil, child_birth_year: nil, location_name: nil, court_booker: nil, title: nil, note: nil,
                    place_ticket: nil, place_charge_cents: nil, place_session: nil, location_detail: nil, class_size: nil,
-                   custom: nil, again: false, promo_code: nil)
+                   custom: nil, again: false, promo_code: nil, shown_cents: nil)
       @user = user
       @coach = coach_profile
       # A suggested start is on its day too, so the page can send it twice.
@@ -151,6 +157,7 @@ module Requests
       @class_size = class_size.to_s.presence
       @again = again
       @promo = promo_code.to_s.strip.presence
+      @shown = shown_cents.to_s.strip.presence
     end
 
     def call
@@ -180,9 +187,13 @@ module Requests
         end
         next waiting if waiting
 
+        # Read again under the lock, so the price kept on the lessons is the one compared below.
+        coach_sport = coach_sport!
+        @class_rates = class_rates!(coach_sport)
         code = promo_code!(coach_sport, runs)
         # Last, so whoever is sent to add a card has a request that can go out once it is saved.
         refuse("card_needed", "book_card_needed") if Payments.on? && @user.usable_card(@now.in_time_zone("Asia/Singapore").to_date).nil?
+        refuse("book_price_changed") if Payments.on? && @shown && @shown != shown_cents.to_s
         records = runs.map { |starts_at, ends_at| @repeat ? make_series(coach_sport, learner, starts_at, ends_at) : make_lesson(coach_sport, learner, starts_at, ends_at) }
         use_code!(code, records) if code
         records
@@ -193,6 +204,17 @@ module Requests
       approve = @repeat ? nil : hold(made)
       made.each { tell_coach(_1) }
       @repeat ? Result.new(lessons: [], series: made, approve: nil) : Result.new(lessons: made, series: [], approve: approve)
+    end
+
+    # What the card pays for what is asked for, in cents: all the lessons together, held now or later, after credit
+    # and the promo code and with the distance charge shown; for a weekly request weekly_lesson_cents, as each of its
+    # lessons is paid on its own. The page sends it back with the request. nil while the request would be refused.
+    def shown_cents
+      return weekly_lesson_cents if @repeat
+
+      planned.sum { Lessons::Payment.new(_1, now: @now).card_cents }
+    rescue Refused
+      nil
     end
 
     # What asking holds on the card at once, in cents, for the booking page's money line (spec,

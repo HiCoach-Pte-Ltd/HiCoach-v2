@@ -131,7 +131,7 @@ void main() {
             'Cancellation window',
             'Tags',
             'Students can narrow',
-            'Balls Provided',
+            'Balls provided',
             'Chat replies',
             'Students see how fast',
           ],

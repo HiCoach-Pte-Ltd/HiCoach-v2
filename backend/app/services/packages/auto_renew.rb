@@ -4,7 +4,7 @@ module Packages
   # before auto-renew was built). Only the student who bought it can (find).
   module AutoRenew
     # The paid purchase, if this login bought it; else nil.
-    def self.find(user, id) = PackagePurchase.paid.find_by(id: id.to_s, payer_id: user.id)
+    def self.find(user, id) = PackagePurchase.packages.paid.find_by(id: id.to_s, payer_id: user.id)
 
     def self.off(purchase) = purchase.update!(auto_renew: false)
 

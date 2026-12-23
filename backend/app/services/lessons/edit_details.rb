@@ -13,7 +13,8 @@ module Lessons
   # while it can't, the place isn't changed (distance_unmeasured). A place that is cleared, or only
   # typed while place search is down, has no charge. The card always pays the charge, so a lesson that credit pays for
   # can't move to a place that has one while whoever pays has no saved card (distance_needs_card): nobody would be
-  # asked for it, and the coach would be shown money that never comes.
+  # asked for it, and the coach would be shown money that never comes. A lesson whose money Airwallex has taken already
+  # keeps the charge it was paid with (Payments::TakenEarly).
   class EditDetails
     FIELDS = { title: [ :title, LessonLinks::Form::TITLE_MAX ], note_for_student: [ :coach_note_for_student, LessonLinks::Form::TEXT_MAX ],
                private_note: [ :coach_private_note, LessonLinks::Form::TEXT_MAX ],
@@ -116,6 +117,8 @@ module Lessons
     # The distance charge for the place the lesson moves to, when the place changes.
     def surcharge_changes(record, changes)
       return {} unless changes.key?(:place_id)
+      # Paid for already (Payments::TakenEarly): what was agreed then stays.
+      return {} if record.is_a?(Lesson) && Payments::TakenEarly.waiting(record)
 
       @new_place ||= changes[:place_id] && Place.find(changes[:place_id])
       (@quotes ||= {})[record.surcharge_tiers] ||= Surcharges.quote(@coach, @new_place, tiers: record.surcharge_tiers, strict: true)

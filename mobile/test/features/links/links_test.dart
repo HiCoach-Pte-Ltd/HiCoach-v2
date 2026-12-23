@@ -1019,7 +1019,7 @@ void main() {
       expect(find.text('Change'), findsOneWidget);
       expect(
         app.requestsTo('GET', '/api/v1/coach/students').first.queryParameters,
-        {'payer_id': 'p1'},
+        {'payer_id': 'p1', 'for_lesson': 'true'},
       );
     });
 
@@ -1068,7 +1068,7 @@ void main() {
       final asked = app
           .requestsTo('POST', '/api/v1/coach/students/search')
           .single;
-      expect(asked.data, {'query': 'chl'});
+      expect(asked.data, {'query': 'chl', 'for_lesson': true});
       expect(asked.queryParameters, isEmpty);
     });
 

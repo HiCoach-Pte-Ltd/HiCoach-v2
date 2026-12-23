@@ -146,6 +146,8 @@ module Coach
       when :unpaid_covered then "#{payer} hasn't paid for this lesson yet. HiCoach has paid you for it."
       when :hold_failed then "The lesson was cancelled because #{payer}'s card couldn't be held."
       when :no_card then "#{payer} hasn't saved a card with HiCoach, so HiCoach won't take this payment."
+      when :taken_early then "It was taken before the lesson, and pays for it."
+      when :taken_early_back then "It was taken before the lesson, so it came back to #{payer} as credit with you."
       when :going_back then "#{Copy.money(cents)} is going back to #{payer}'s card."
       when :went_back then "#{Copy.money(cents)} went back to #{payer}'s card."
       when :dispute_asked then "#{payer}'s bank is asking about this payment. HiCoach is answering, and nothing has come off your wallet."
@@ -208,10 +210,11 @@ module Coach
           "#{Copy.first_name(lesson.learner.name)}'s lessons stay on #{Copy.weekday_plural(pattern.to_date.cwday)} " \
             "at #{Copy.time(pattern)} until #{payer} answers."
         end
+      card = Payments::TakenEarly.payment(lesson) ? "card payment" : "card hold"
       moves =
-        if payment.credit_minutes.positive? && payment.hold_placed? then "the reserved credit and the card hold move with it"
+        if payment.credit_minutes.positive? && payment.hold_placed? then "the reserved credit and the #{card} move with it"
         elsif payment.credit_minutes.positive? then "the reserved credit moves with it"
-        elsif payment.hold_placed? then "the card hold moves with it"
+        elsif payment.hold_placed? then "the #{card} moves with it"
         end
       either = "If #{payer} declines or doesn't answer in time, the lesson goes ahead as booked."
       [ stands, moves ? "#{either} If #{payer} accepts, #{moves}." : either ].map { Copy.sentences(_1) }
@@ -281,14 +284,16 @@ module Coach
     # "Lisa reported at 11:12 am that you didn't show up. If you agree, the lesson is cancelled and
     # Lisa isn't charged. You get no penalty point."
     def self.no_show(report, payer:)
-      charge = Cancellations::Rules.free?(report.lesson) ? "" : " and #{payer} isn't charged"
+      charge = if report.lesson.paid_in_old_app then " and HiCoach gives #{payer} back what was paid for it in the old app"
+      elsif !Cancellations::Rules.free?(report.lesson) then " and #{payer} isn't charged"
+      end
       "#{Copy.first_name(report.reported_by.name)} reported at #{Copy.time(report.reported_at)} that you didn't show up. " \
         "If you agree, the lesson is cancelled#{charge}. You get no penalty point."
     end
 
     # "Answer by midnight. If you don't, the lesson is cancelled and you aren't paid."
     def self.no_show_answer_by(report)
-      paid = Cancellations::Rules.free?(report.lesson) ? "" : " and you aren't paid"
+      paid = " and you aren't paid" unless Cancellations::Rules.free?(report.lesson) || report.lesson.paid_in_old_app
       "Answer by #{report.answer_by_words}. If you don't, the lesson is cancelled#{paid}."
     end
 

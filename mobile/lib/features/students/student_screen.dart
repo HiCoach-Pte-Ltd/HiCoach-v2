@@ -14,6 +14,7 @@ import '../../core/api/api_error.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/lesson_card.dart';
+import '../../core/widgets/not_loaded.dart';
 import '../../core/widgets/page_band.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/section_label.dart';
@@ -45,20 +46,15 @@ class StudentScreen extends ConsumerWidget {
       fill: page != null
           ? null
           : state.hasError
-          ? Column(
-              mainAxisSize: MainAxisSize.min,
-              spacing: HiCoachShape.space16,
-              children: [
-                Text(
-                  "Couldn't load this student.",
-                  textAlign: TextAlign.center,
-                  style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-                ),
-                OutlinedButton(
-                  onPressed: () => ref.invalidate(provider),
-                  child: const Text('Try again'),
-                ),
-              ],
+          ? Padding(
+              padding: const EdgeInsets.all(HiCoachShape.margin),
+              child: HcNotLoaded(
+                error: state.error,
+                failed: "Couldn't load this student.",
+                onRetry: () => ref.invalidate(provider),
+                wayOnLabel: 'Go to your students',
+                wayOn: Routes.students,
+              ),
             )
           : CircularProgressIndicator(color: c.emerald700),
       children: [

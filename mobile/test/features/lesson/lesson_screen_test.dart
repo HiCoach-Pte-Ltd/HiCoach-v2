@@ -438,6 +438,28 @@ void main() {
       expect(find.text('Reschedule'), findsOneWidget);
     });
 
+    testPhone("says the student's note once: on the request while it waits, "
+        'under Notes when the request is not shown', (t) async {
+      void noted(Map<String, dynamic> j) {
+        asked(j);
+        (j['notes'] as Map)['from_student'] = 'First lesson, please.';
+      }
+
+      await pumpLesson(
+        t,
+        change: noted,
+        requestsReply: (_) => jsonReply(200, list([booking()])),
+      );
+      expect(find.text('First lesson, please.'), findsOneWidget);
+
+      await pumpLesson(
+        t,
+        change: noted,
+        requestsReply: (_) => errorReply(500, 'server_error'),
+      );
+      expect(find.text('First lesson, please.'), findsOneWidget);
+    });
+
     testPhone('Decline sends it', (t) async {
       final app = await pumpLesson(
         t,

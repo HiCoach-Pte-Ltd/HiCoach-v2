@@ -44,8 +44,9 @@ module Payments
       "#{Copy.money(amount_cents)} for #{what} is taken from your card."
     end
 
-    def start
+    def start(shown_cents: nil)
       refuse("nothing_to_approve") unless reason
+      check_shown!(shown_cents)
       refuse("card_needed") unless @user.airwallex_customer_id
 
       GroupClasses::PayMonth.new(@month, now: @now).start

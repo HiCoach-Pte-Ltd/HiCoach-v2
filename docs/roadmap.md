@@ -48,9 +48,9 @@ that nobody builds it twice. Take a row out when it merges.
 | Piece | Branch |
 | --- | --- |
 | Money taken early is kept as the lesson's payment (M42) | `claude/money-taken-early` |
-| "1 credit used, 9 left" on a lesson and in the credit history | `claude/credit-used-words` |
 | A list of offensive words (Q1) | Built and off. Waits for Joshua to approve the list |
-| A student reports that the coach didn't come to a class, or that it rained | `claude/class-reports` |
+| After "I was there", a student in a class can open a disagreement | `claude/class-disagreements` |
+| A student reports rain in a class | Waits for M130 |
 | Design changes D1 to D8 and D11 | `claude/design-d7-d8-d11`, then `claude/design-d1-to-d6` |
 | A lesson that ends at midnight counts in the month of the lesson (M200) | `claude/midnight-month` |
 | 18 as the youngest age for having your own sign-in (Q2) | Waits: how to ask for the age, and the old app's students under 18 |
@@ -218,7 +218,9 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   8. P25 (privacy): the court or meeting point in the message a coach shares? Recommended: yes for a lesson link, no for a
      class.
   9. P28: when HiCoach's staff change a child's lesson, tell the other parent too? Recommended: yes.
-  10. Answered: all six. D1 to D6: six design changes that are a matter of taste.
+  10. P30 (privacy): hide a child's name and place on a lesson link from someone signed in to another account?
+     Recommended: yes.
+  11. Answered: all six. D1 to D6: six design changes that are a matter of taste.
 - The booking and payment sweep (22 Dec 2026). Each is built on the cautious side or left as it was.
   1. Answered: owed. A late cancellation whose card says no. Lisa cancels a S$80 lesson 3 hours before it, nothing was
      held, and her
