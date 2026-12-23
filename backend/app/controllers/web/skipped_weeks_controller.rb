@@ -10,6 +10,7 @@ module Web
 
     before_action -> { ask_for_number(week_path) }
     before_action :find_week
+    rescue_from ::Requests::Refused, with: :refused
 
     # GET /home/weeks/:id
     def show
@@ -20,20 +21,23 @@ module Web
     def create
       note = text_param(:note)
       sent(::SkippedWeeks::Ask.new(current_user, @week, times: times, note: note, shown_cents: params[:shown_cents], now: Time.current).call)
-    rescue Requests::Refused => e
+    rescue ::Requests::Refused => e
       # The first of two presses was still being saved when this one looked for the week.
-      return if e.code == "week_not_open" && pressed_again
-
-      flash[:error] = e.message
-      return redirect_to("/home") if e.code == "week_not_open"
-
-      # The page again, with the note and the times that can still be had as they were.
-      flash[:note] = note.to_s.first(::SkippedWeeks::Ask::NOTE_MAX).presence
-      flash[:times] = times.compact.first(::SkippedWeeks::Ask::MAX_TIMES).map { _1.in_time_zone.iso8601 }.presence
-      redirect_to week_path
+      raise unless e.code == "week_not_open" && pressed_again
     end
 
     private
+
+    # Also a second press, when the first one's card stopped it (SkippedWeeks::Ask.made_before).
+    def refused(error)
+      flash[:error] = error.message
+      return redirect_to("/home") if error.code == "week_not_open"
+
+      # The page again, with the note and the times that can still be had as they were.
+      flash[:note] = text_param(:note).to_s.first(::SkippedWeeks::Ask::NOTE_MAX).presence
+      flash[:times] = times.compact.first(::SkippedWeeks::Ask::MAX_TIMES).map { _1.in_time_zone.iso8601 }.presence
+      redirect_to week_path
+    end
 
     def find_week
       return go_sign_in unless current_user

@@ -215,6 +215,8 @@ module Copy
     "child_name" => "Type your child's name, up to 80 characters.",
     "parent_remove" => "You can only remove a parent you added.",
     "book_card_declined" => "Your card was declined, so nothing is booked. Change your card, then book again.",
+    # To a second press that waited for the first, whose card is what stopped it (Requests::BookingHolds.wait_for).
+    "book_card_not_held" => "Your card was declined or couldn't be checked, so nothing is booked. Check your card, then try again.",
     "account_stopped" => "Your account can't book right now. Message HiCoach on WhatsApp at #{WhatsappNumber.hicoach}.",
     # The coach's account is switched off (Identity::Access). The student is told no more than this.
     "coach_off" => "This coach isn't taking bookings on HiCoach right now.",

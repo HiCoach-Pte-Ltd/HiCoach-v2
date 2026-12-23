@@ -660,6 +660,38 @@ void main() {
     expect(app.requestsTo('GET', _lessons).length, greaterThan(lessonsRead));
   });
 
+  testPhone('the answer is lost and Ask Daniel is pressed again: the request '
+      'the first made opens, with its notice', (t) async {
+    var tries = 0;
+    final app = await _open(
+      t,
+      _app(
+        reply: (o) => o.method == 'POST' && o.path == _week && tries++ == 0
+            ? offline(o)
+            : null,
+      ),
+    );
+    await _tap(t, _time('Sun 13 Dec, 9:00 am'));
+    await t.enterText(find.byType(TextField), 'Mornings are best');
+    await _tap(t, _ask);
+    expect(_path(app), Routes.studentSkippedWeek(_cardId));
+    expect(
+      find.text(
+        'Could not reach HiCoach. Check your connection and try again.',
+      ),
+      findsOneWidget,
+    );
+    await _tap(t, _ask);
+    final sent = _posts(app).map((o) => o.data).toList();
+    expect(sent, hasLength(2));
+    expect(sent.last, sent.first);
+    expect(_path(app), Routes.studentLesson(_lessonId));
+    expect(
+      find.text(_example('skipped_week_sent')['notice'] as String),
+      findsOneWidget,
+    );
+  });
+
   testPhone('opening a week that is no longer open says so too', (t) async {
     final app = await _open(
       t,
