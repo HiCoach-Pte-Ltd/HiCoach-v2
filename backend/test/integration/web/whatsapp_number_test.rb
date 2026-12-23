@@ -65,6 +65,17 @@ class WebWhatsappNumberTest < ActionDispatch::IntegrationTest
     assert_nil users(:lisa).reload.whatsapp_number
   end
 
+  test "a coach who signs in here reads that students see the number too, a student that coaches do" do
+    { daniel: "Only people you have", lisa: "Only coaches you have" }.each do |person, who|
+      users(person).update!(whatsapp_number: nil)
+      open_session do |browser|
+        browser.post "/auth/password", params: { email: users(person).email, password: "correct-horse", return_to: "/home" }
+        browser.get "/home"
+        browser.assert_select "#whatsapp-number-who", /\A#{who} a lesson or a chat with, and HiCoach, can see it\.\z/
+      end
+    end
+  end
+
   test "the page that asks for the number has a way to sign out" do
     at_sample_time do
       sign_in_on_the_page
