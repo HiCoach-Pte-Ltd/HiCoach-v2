@@ -56,7 +56,9 @@ module Coach
         booked_cents: booked_cents,
         best_month_cents: best_month_cents,
         # Their months in the old app aren't in it, and the app says so.
-        best_since_moving: !@coach.moved_on.nil?
+        best_since_moving: !moved_on.nil?,
+        # In the month of the move: "Month to date" is only what they earned since.
+        old_app_line: (MoneyPage::OLD_APP_LINE if moved_on && month_start.to_date < moved_on)
       }
     end
 
@@ -77,6 +79,8 @@ module Coach
             .group(Arel.sql("date_trunc('month', #{CoachEarning::COUNTS_AT_LOCAL})"))
             .sum(:amount_cents).values.max
     end
+
+    def moved_on = defined?(@moved_on) ? @moved_on : @moved_on = @coach.moved_on
 
     def month_start
       @now.beginning_of_month
