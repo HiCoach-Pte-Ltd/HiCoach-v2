@@ -547,13 +547,12 @@ class SessionController extends Notifier<SessionState> {
   /// signed out on all phones: the API has ended every sign-in, so this phone
   /// forgets its token and the sign-in screen says the API's [notice].
   Future<void> closed(String notice) async {
-    String? token;
     try {
-      token = await ref.read(tokenStoreProvider).read();
+      await ref.read(tokenStoreProvider).clear();
     } on Object {
-      // Storage trouble: expire leaves the session all the same.
+      // Storage trouble: still leave the session; the token is refused anyway.
     }
-    await expire(token, notice: notice);
+    await _leave(notice: notice);
   }
 
   /// Forgets the saved token and goes to Sign in, with no error screen, but
@@ -571,8 +570,15 @@ class SessionController extends Notifier<SessionState> {
     } on Object {
       // Storage trouble: still leave the session; the token is refused anyway.
     }
+    await _leave(notice: notice, ranOut: ranOut);
+  }
+
+  Future<void> _leave({String? notice, bool ranOut = false}) async {
     await _forgetKeptScreens();
     final was = state;
+    // Another request refused in the same moment, with no reason to tell: the
+    // sign-in screen keeps the one it already says.
+    if (was is SignedOut && notice == null) return;
     state = SignedOut(
       notice: notice,
       ranOut: ranOut && was is SignedIn ? was.user.id : null,
