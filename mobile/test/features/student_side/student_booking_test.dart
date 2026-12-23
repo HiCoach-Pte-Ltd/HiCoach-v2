@@ -1239,6 +1239,7 @@ void main() {
       await typeIn(t, 'Where?', 'kall');
       await pause(t);
       await _tapText(t, 'Kallang Tennis Centre');
+      expect(find.text(needs), findsNothing);
       await _ask(t);
       expect(
         find.text(_example('booking_details')['weekly']['question']),
