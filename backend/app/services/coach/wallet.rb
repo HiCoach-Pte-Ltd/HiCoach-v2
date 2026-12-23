@@ -236,7 +236,7 @@ module Coach
 
     # Money taken when a lesson or class ends: its row shows that lesson's day (Singapore), not the
     # charge's, which can be after midnight (issue #254).
-    AT_LESSON_END = %w[lesson_charge class_charge package_credit_used].freeze
+    AT_LESSON_END = %w[lesson_charge class_charge class_month package_credit_used].freeze
 
     # The day a row shows. Everything else (a cancellation charge, a chargeback, a refund, package
     # money) shows the day it happened, so the dates follow the list's order.

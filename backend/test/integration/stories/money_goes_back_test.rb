@@ -391,6 +391,30 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # M200: the card is charged just after midnight, and the money is December's wherever a month or a year is shown.
+  test "a lesson from 11:00 pm to midnight on 31 December counts in December everywhere, and what goes back in January in January" do
+    story do
+      give_card(sarah)
+      @lesson = teach_another(t("2026-12-31 23:00"))
+      assert_equal 2027, CoachEarning.sole.earned_at.in_time_zone.year
+      wallet = books_agree(t("2027-01-01 09:00"))
+      assert_equal [ fee_taken, "2026-12-31" ], [ wallet["pending_cents"], wallet["earnings"].sole["dated_on"] ]
+      home = coach_reads("home")["month"]
+      assert_equal [ 0, fee_taken ], home.values_at("earned_cents", "best_month_cents")
+      assert_equal [ [ [ PRICE, fee, fee_taken ], [ 0, 0, 0 ] ], fee_taken ],
+                   [ [ 2026, 2027 ].map { statement(_1).then { |s| [ s.paid, s.fee, s.received ] } }, statement(2026).months.last.received ]
+      december, january = %w[2026-12 2027-01].map { Coach::MoneyPage.new(coach, period: _1, now: Time.current).call }
+      assert_equal [ Copy.money(fee_taken), "S$0" ], [ december, january ].map { _1[:headline][:line] }
+      assert_equal [ [ fee_taken ], [] ], [ december, january ].map { |month| month[:top_students][:earnings][:rows].map { _1[:cents] } }
+
+      travel_to t("2027-01-02 10:00")
+      dispute(LOST)
+      books_agree(t("2027-01-02 11:00"))
+      assert_equal [ fee_taken, -PRICE ], [ 2026, 2027 ].map { statement(_1).received }
+      assert_equal fee, hicoach_keeps(@airwallex)
+    end
+  end
+
   test "a December lesson that goes back in January: each year's statement keeps what happened in it" do
     story do
       give_card(sarah)
@@ -435,6 +459,7 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
     travel_to starts_at - 1.day
     another = create_confirmed(learner: :sarah_koh, starts_at: starts_at, ends_at: starts_at + 1.hour)
     settle(another.ends_at)
+    another
   end
 
   # The card's hold is lost on the way and the card is declined when the lesson ends.
