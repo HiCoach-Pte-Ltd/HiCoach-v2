@@ -6,6 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
+import 'package:hi_coach/features/student_side/student_lesson_screen.dart'
+    show StudentPageBand;
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
@@ -399,6 +401,8 @@ void main() {
       );
       await _tap(t, _row('WhatsApp'));
       expect(_at(app), Routes.studentNumber);
+      // The Ink band of every Account page.
+      expect(find.byType(StudentPageBand), findsOneWidget);
       expect(find.textContaining('Your coach uses it'), findsOneWidget);
       await t.enterText(find.byType(TextField), '8000 0001');
       await _tap(t, find.text('Save'));

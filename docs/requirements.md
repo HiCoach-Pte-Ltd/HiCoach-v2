@@ -2486,6 +2486,7 @@ Their screens in the app, built 12 Dec 2026 (piece A9, 2; Recommended: Claude's 
 - The open link shows its address with "Copy" (which says "Link copied") and "Send on WhatsApp", as the coach's share sheet does.
 - The WhatsApp row opens the app's "Your WhatsApp number" screen, the one Settings uses, with the student's sentence about who sees the number. Saved, it says "WhatsApp number saved" and goes back to Account, which reads its rows again. With no number the row says "Add your number" (the API gives no line then); in practice the app asks for a number before anything else.
 - While the rows load or can't be read, the Account tab still shows the coach row and "Sign out", so a person can always sign out.
+- Every screen opened from the student's Account has the same Ink band, with the way back and the screen's name: "Your WhatsApp number", "Notifications" and "Close your account" too, which on the coach's side keep the plain header of the coach's settings (Recommended: Claude's choice, 23 Dec 2026).
 - Coming back from hicoach.app's holidays or calendar page doesn't read the Account tab again; pulling it down does.
 
 Student holidays and skipped weeks (Joshua's answers of 9 Dec 2026, before piece 5 was built; the rules themselves are in "Recurring lessons": "Holiday periods" and "A skipped week"):
