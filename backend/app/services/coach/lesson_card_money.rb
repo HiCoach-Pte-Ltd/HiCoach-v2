@@ -23,7 +23,7 @@ module Coach
     def call
       return unless Payments.on? && @payment.card_cents.positive?
 
-      charged = records.find { _1.status == "charged" }
+      charged = CardPayment.taken(records)
       return charged_money(charged) if charged
 
       case @lesson.status
@@ -50,6 +50,13 @@ module Coach
       elsif !dispute.over? then :dispute_asked
       end
       return Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: dispute.amount_cents) if note
+      # Taken before the lesson, where it was only to be held (Payments::TakenEarly).
+      if charged.taken_early_at && charged.card_refunds.none?
+        note = if charged.held? then :taken_early
+        elsif Credits::Settle.gone_back?(@lesson) then :taken_early_back
+        end
+        return Money.new(state: :charged, cents: charged.charged_cents, note: note)
+      end
 
       refunds = charged.card_refunds.to_a
       note = refunds.all? { _1.status == "done" } ? :went_back : :going_back if refunds.any?

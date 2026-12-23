@@ -64,7 +64,8 @@ module Admin
 
     # Where a batch of credit came from: "10 h package", "Weather credit" ...
     ORIGINS = { "weather" => "Weather credit", "waiver" => "Waived by the coach", "refund" => "Given back by the coach",
-                "decision" => "Given back by HiCoach", "moved" => "Moved from the old app" }.freeze
+                "decision" => "Given back by HiCoach", "moved" => "Moved from the old app",
+                "taken_early" => "Paid before a cancelled lesson" }.freeze
 
     def self.origin(batch)
       batch.source == "package" ? "#{Copy.duration(batch.minutes)} package" : ORIGINS.fetch(batch.source, batch.source)
@@ -142,7 +143,8 @@ module Admin
       # never a purchase is in neither (Packages::Buy.send_back).
       def spent_cents
         range = @now.in_time_zone.beginning_of_year..@now
-        charges = CardPayment.where(payer: user, status: "charged", settled_at: range).sum(:charged_cents)
+        charges = CardPayment.where(payer: user, status: "charged", settled_at: range)
+                             .or(CardPayment.where(payer: user, status: %w[held credited], taken_early_at: range)).sum(:charged_cents)
         packages = PackagePurchase.where(payer: user, status: "paid", paid_at: range).sum(:charged_cents)
         taken = CardDispute.left_joins(:card_payment, :package_purchase, :class_month).where(opened_at: range)
                            .where("card_payments.payer_id = :id OR package_purchases.payer_id = :id OR class_months.payer_id = :id", id: user.id)
@@ -159,7 +161,7 @@ module Admin
       def paid_line(lesson)
         parts = []
         parts << "#{Copy.duration(lesson.reserved_credit_minutes)} of credit" if lesson.reserved_credit_minutes.positive? && !Credits::Settle.gone_back?(lesson)
-        charged = lesson.card_payments.find { _1.status == "charged" }
+        charged = CardPayment.taken(lesson.card_payments)
         parts << "#{Copy.money(charged.charged_cents)} charged" if charged
         parts << "#{Copy.money(charged.refunded_cents)} given back" if charged&.refunded_cents&.positive?
         unpaid = lesson.unpaid_charge

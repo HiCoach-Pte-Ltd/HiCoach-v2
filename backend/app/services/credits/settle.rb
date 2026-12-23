@@ -19,6 +19,8 @@ module Credits
   #   what lessons have already taken from it.
   # - A lesson that was taught gives what the coach chose to give back (CreditRefund), as a batch
   #   of its own that follows the amount in the same way.
+  # - A lesson whose money Airwallex took early (Payments::TakenEarly) reserves no more than the credit it had beside
+  #   that money. Cancelled free, or declined, it gives the minutes the money paid for as new credit.
   # - When HiCoach decides a disagreement for the student, the credit that goes back is a batch of its
   #   own, and all of the above is taken back, down to what lessons have taken (Disagreements::GiveBack).
   #
@@ -35,7 +37,13 @@ module Credits
 
     # What a booked lesson reserves from the payer's credit: its length, or nothing for a free lesson
     # or a booking that asks for a group class (classes are paid by card).
-    def self.wanted_minutes(lesson) = Cancellations::Rules.free?(lesson) || lesson.for_class? ? 0 : lesson.duration_minutes
+    # One whose money has been taken already: what that money doesn't pay for.
+    def self.wanted_minutes(lesson)
+      return 0 if Cancellations::Rules.free?(lesson) || lesson.for_class?
+
+      taken = Payments::TakenEarly.waiting(lesson) if lesson.persisted?
+      taken ? Payments::TakenEarly.credit_beside(lesson, taken.charged_cents, now: Time.current) : lesson.duration_minutes
+    end
 
     # Whether the credit the lesson held went back to its batches: cancelled free, or declined. The lesson keeps its
     # number (reserved_credit_minutes), so a page that says what it was paid with asks this first.
@@ -49,6 +57,10 @@ module Credits
     end
 
     def call
+      # First, and for a lesson link nobody confirmed too: the money is its own payer's.
+      taken = Payments::TakenEarly.waiting(@lesson) if state == :back
+      Payments::TakenEarly.to_credit(taken, now: @now) if taken
+      Payments::TakenEarly.take_back(@lesson) if state == :booked
       return if @lesson.payer_id.nil?
 
       CreditBatch.transaction do

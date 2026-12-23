@@ -10,10 +10,14 @@
 # - released: the hold was let go and nothing was taken.
 # - charged: the money was taken, charged_cents of it. On one still held, charged_cents is what a charge asked for
 #   without hearing back (Payments::Charge#taken_before?).
+# - credited: the money was taken early, for a lesson that didn't go ahead, and became the payer's credit.
+#
+# taken_early_at: when Airwallex took the money, where it was only to hold it. Held then means that the money waits for
+# the lesson, not on the card, and charged_cents is what was taken (Payments::TakenEarly).
 class CardPayment < ApplicationRecord
   include ForLessonOrClass
 
-  STATUSES = %w[starting held needs_action failed released charged].freeze
+  STATUSES = %w[starting held needs_action failed released charged credited].freeze
   OPEN_STATUSES = %w[starting held needs_action].freeze
 
   belongs_to :payer, class_name: "User"
@@ -28,6 +32,9 @@ class CardPayment < ApplicationRecord
   scope :open, -> { where(status: OPEN_STATUSES) }
 
   def held? = status == "held"
+
+  # The one the money of a lesson or a place was taken with, of its payments as they are loaded: at the end, or early.
+  def self.taken(payments) = payments.find { _1.status == "charged" } || payments.find(&:taken_early_at)
 
   # What HiCoach sent back to the card after a disagreement. One that failed hasn't gone back: it is still to be sent again.
   def refunded_cents = card_refunds.reject(&:failed?).sum(&:amount_cents)

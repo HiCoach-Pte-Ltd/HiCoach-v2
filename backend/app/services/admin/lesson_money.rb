@@ -57,12 +57,15 @@ module Admin
 
     def held
       payment = @lesson.card_payments.find(&:held?)
-      Line.new("Held on the card", Copy.money(payment.amount_cents)) if payment
+      return unless payment
+      return Line.new("Taken from the card before the lesson", Copy.money(payment.charged_cents)) if payment.taken_early_at
+
+      Line.new("Held on the card", Copy.money(payment.amount_cents))
     end
 
     def charged
-      payment = @lesson.card_payments.find { _1.status == "charged" }
-      Line.new("Charged to the card", Copy.money(payment.charged_cents)) if payment
+      payment = @lesson.card_payments.find { %w[charged credited].include?(_1.status) }
+      Line.new(payment.taken_early_at ? "Taken from the card before the lesson" : "Charged to the card", Copy.money(payment.charged_cents)) if payment
     end
 
     # Held while the lesson is booked; used once it has been taught or cancelled late; back with the student once it

@@ -335,26 +335,27 @@ class PaymentsUnpaidTest < ActiveSupport::TestCase
     end
   end
 
-  test "money Airwallex's screen took on a card from abroad, or for a lesson paid meanwhile, isn't recorded, and the log says why" do
+  # Cards from abroad are refused before their money is taken. Once it is taken it is kept: sending it back can cost a fee
+  # (Joshua, 23 Dec 2026).
+  test "money Airwallex's screen took for an unpaid lesson on a card from abroad is kept, and the lesson is paid" do
     with_payments do |fake|
       charge = owed(fake)
-      logged = []
-      sync = ->(payment) { Rails.logger.stub(:error, ->(line) { logged << line }) { Payments::Sync.new(payment, now: later).call } }
-
       intent = Payments::Approval.new(charge.lesson, sarah, now: later).start.fetch(:intent_id)
       fake.approve(intent, issuer_country: "MY")
       fake.intent_becomes(intent, "SUCCEEDED")
-      sync.call(charge.lesson.card_payments.find_by!(intent_id: intent))
-      assert_equal 1, logged.grep(/took 8000 cents.*the card isn't one HiCoach takes/).size
-      # Airwallex won't cancel a payment it has taken, so the card is asked for nothing more, by the student or by
-      # staff, until the money is dealt with there (docs/decisions-to-check.md, M42).
-      assert_raises(Payments::Unavailable) { Payments::Approval.new(charge.lesson, sarah, now: later).start }
-      assert_raises(Payments::Unavailable) { Payments::Unpaid.mark_paid(charge, to: "hicoach", by: approver, now: later) }
-      assert_not charge.reload.paid?
-      assert_empty earnings(charge.lesson)
+      Payments::Sync.new(charge.lesson.card_payments.find_by!(intent_id: intent), now: later).call
+      assert charge.reload.paid?
+      assert_equal [ [ 7612, "lesson_charge" ] ], earnings(charge.lesson)
+    end
+  end
+
+  test "money Airwallex's screen took for a lesson paid meanwhile isn't recorded, and the log says why" do
+    with_payments do |fake|
+      logged = []
+      sync = ->(payment) { Rails.logger.stub(:error, ->(line) { logged << line }) { Payments::Sync.new(payment, now: later).call } }
 
       # HiCoach decided a disagreement for the student while the screen was open: nothing is owed any more.
-      charge = owed(fake, create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-15 12:00"), ends_at: t("2026-12-15 13:00")))
+      charge = owed(fake)
       payment = taken_by_the_screen(fake, charge)
       charge.update!(paid_at: later, paid_to: UnpaidCharge::NOBODY)
       sync.call(payment)

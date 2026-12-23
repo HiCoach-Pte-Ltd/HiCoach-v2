@@ -108,6 +108,8 @@ module Payments
     #
     # A hold for less than there is to take is let go the same way, and the saved card is asked for all of it.
     #
+    # Money Airwallex took early (TakenEarly) is what pays, and nothing more is asked of the card (keep).
+    #
     # Two calls for the same lesson at once (Pay now tapped twice, or tapped as CardChargesJob runs) take
     # the money once: the one that finds the other's charge lets its own hold go and answers with that
     # charge (take).
@@ -118,12 +120,16 @@ module Payments
     # what is owed under its lock: they leave a lesson alone whose money is held, and this one takes nothing
     # for a lesson they settled (still_owed?). So the lesson is paid for one way, never two.
     def call
+      early = TakenEarly.waiting(@lesson)
+      return keep(early) if early
       return nil unless amount.positive? && !@lesson.card_payments.exists?(status: "charged")
 
       lost = @lesson.card_payments.find_by(status: "held")
       return @taken || lost if lost && covers?(lost) && take(lost)
 
       payment = hold_now || lost || dropped
+      return keep(payment) if payment&.held? && payment.taken_early_at
+
       take(payment) if payment&.held?
       @taken || payment
     end
@@ -136,10 +142,22 @@ module Payments
       return @taken_before if defined?(@taken_before)
 
       tried = @lesson.card_payments.where(status: "held").where.not(charged_cents: nil).first
-      @taken_before = !tried.nil? && Payments.gateway.intent(tried.intent_id).status == "SUCCEEDED"
+      @taken_before = !tried.nil? && (tried.taken_early_at? || Payments.gateway.intent(tried.intent_id).status == "SUCCEEDED")
     end
 
     private
+
+    # The money taken early pays for the lesson. The coach earns what a hold would have brought: for a late
+    # cancellation that is less than was taken when no trip means no distance charge.
+    def keep(payment)
+      payment.with_lock do
+        next unless payment.held?
+
+        payment.update!(status: "charged", settled_at: @now)
+        earn([ amount, payment.charged_cents ].min)
+      end
+      payment
+    end
 
     def amount = @amount ||= Lessons::Payment.new(@lesson, now: @now).card_cents
     def hold_now = PlaceHold.new(@lesson, now: @now).call
@@ -183,21 +201,7 @@ module Payments
 
         Payments.gateway.capture(payment.intent_id, cents)
         payment.update!(status: "charged", charged_cents: cents, settled_at: @now)
-        # What is owed for the lesson is locked once the money is taken (never while Airwallex is asked), in
-        # the order Sync takes the two: the payment, then what is owed. So staff covering the coach in the
-        # same instant (Unpaid.cover, under that lock) and this charge can't both pay the coach, and what
-        # was owed is marked paid with the charge, not in a later step that might never run.
-        #
-        # Staff covering a lesson of an account switched off a moment ago (SwitchedOff.cover) record what is
-        # owed under the lesson's lock, so it may not be there to read yet. The lesson's row is locked first,
-        # with the lock the earning's own insert takes on it (its foreign key): that waits for the cover to
-        # end, and what is owed is read after, covered or not.
-        @lesson.class.where(id: @lesson.id).lock("FOR KEY SHARE").pick(:id)
-        owed = @lesson.reload_unpaid_charge
-        owed&.lock!
-        # HiCoach has already paid the coach for an unpaid lesson it covered: this money is HiCoach's.
-        self.class.earn(@lesson, cents, now: @now) unless owed&.covered?
-        owed.update!(paid_at: @now) if owed && !owed.paid?
+        earn(cents)
       end
       true
     rescue AccountOff
@@ -206,6 +210,25 @@ module Payments
       raise if Sync.new(payment, now: @now).call.held?
 
       false
+    end
+
+    # Once the money is taken: the coach's earning, and what was owed marked paid.
+    def earn(cents)
+      # What is owed for the lesson is locked once the money is taken (never while Airwallex is asked), in
+      # the order Sync takes the two: the payment, then what is owed. So staff covering the coach in the
+      # same instant (Unpaid.cover, under that lock) and this charge can't both pay the coach, and what
+      # was owed is marked paid with the charge, not in a later step that might never run.
+      #
+      # Staff covering a lesson of an account switched off a moment ago (SwitchedOff.cover) record what is
+      # owed under the lesson's lock, so it may not be there to read yet. The lesson's row is locked first,
+      # with the lock the earning's own insert takes on it (its foreign key): that waits for the cover to
+      # end, and what is owed is read after, covered or not.
+      @lesson.class.where(id: @lesson.id).lock("FOR KEY SHARE").pick(:id)
+      owed = @lesson.reload_unpaid_charge
+      owed&.lock!
+      # HiCoach has already paid the coach for an unpaid lesson it covered: this money is HiCoach's.
+      self.class.earn(@lesson, cents, now: @now) unless owed&.covered?
+      owed.update!(paid_at: @now) if owed && !owed.paid?
     end
 
     # False when what was owed for the lesson has been settled another way since this charge began, or

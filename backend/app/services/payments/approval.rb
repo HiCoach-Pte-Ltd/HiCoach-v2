@@ -107,7 +107,9 @@ module Payments
     def paid_cents(payment) = (payment.reload.charged_cents if @lesson.unpaid_charge&.reload&.paid?)
 
     # After the bank approved a hold: "Payment for Sun 27 Dec, 9:00 am approved. S$80 is held on your card, not taken."
+    # Taken where it was only to be held, it says that.
     def approved_line(payment)
+      return "Payment for #{when_line} approved. #{TakenEarly.paid_line(@lesson.reload)}" if payment.reload.taken_early_at && payment.held?
       "Payment for #{when_line} approved. #{Copy.money(payment.amount_cents)} is held on your card, not taken."
     end
 

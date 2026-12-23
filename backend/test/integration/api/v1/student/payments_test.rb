@@ -402,7 +402,7 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "money Airwallex's screen took for a lesson that only needed a hold is not recorded as paid, and staff are told" do
+  test "money Airwallex's screen took for a lesson that only needed a hold pays for the lesson, and the app says so" do
     give_card(lisa)
     lesson = chloes_lesson
     with_payments do |fake|
@@ -410,14 +410,13 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
       intent = start(path(lesson), headers)["intent_id"]
       fake.approve(intent)
       fake.intent_becomes(intent, "SUCCEEDED")
-      logged = []
 
-      Rails.logger.stub(:error, ->(line) { logged << line }) { finish(path(lesson), headers, intent) }
-      assert_response :conflict
-      assert_equal "payment_not_approved", error.first
-      assert_equal %w[needs_action], lesson.card_payments.pluck(:status)
+      finish(path(lesson), headers, intent)
+      assert_response :ok
+      assert_equal [ [ "held", 8000 ] ], lesson.card_payments.pluck(:status, :charged_cents)
       assert_equal 0, CoachEarning.where(lesson: lesson).count
-      assert_equal 1, logged.grep(/#{lesson.id}.*took 8000 cents.*only to be held/).size
+      get "/api/v1/student/lessons/#{lesson.id}", headers: headers
+      assert_includes response.body, "S$80 was already taken from your card. It pays for this lesson, and nothing more is taken."
     end
   end
 

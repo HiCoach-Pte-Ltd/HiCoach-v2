@@ -47,7 +47,7 @@ module Payments
       # moment Airwallex has held the money leaves a payment the next call finds. In one step the id was lost with
       # the rest, and the card was held a second time (23 Dec 2026).
       payment.with_lock { make(payment) if payment.status == "starting" && payment.intent_id.nil? }
-      payment.with_lock { finish(payment, ask(payment)) if payment.status == "starting" }
+      payment.with_lock { (hold = ask(payment)) && finish(payment, hold) if payment.status == "starting" }
       payment
     rescue AccountOff
       raise
@@ -84,9 +84,15 @@ module Payments
     end
 
     # Asks for the hold, unless Airwallex already has it: an earlier call may have asked and never heard the answer,
-    # or stopped, or be the one that got in between the two steps above.
+    # or stopped, or be the one that got in between the two steps above. Nil when Airwallex took the money in place of
+    # holding it: the lesson keeps it, and nothing is asked for.
     def ask(payment)
-      return Hold.new(status: "held", failure_code: nil) if gateway.intent(payment.intent_id).status == "REQUIRES_CAPTURE"
+      intent = gateway.intent(payment.intent_id)
+      return Hold.new(status: "held", failure_code: nil) if intent.status == "REQUIRES_CAPTURE"
+      if intent.status == "SUCCEEDED" && TakenEarly.for?(@lesson)
+        TakenEarly.record(payment, intent.amount_cents, now: @now)
+        return
+      end
 
       gateway.confirm_hold(payment.intent_id, customer_id: payment.payer.airwallex_customer_id, consent_id: payment.payment_card.consent_id)
     end
