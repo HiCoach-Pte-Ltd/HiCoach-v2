@@ -14,12 +14,15 @@ class SlowHelpersTest < ActiveSupport::TestCase
   # runs once a night (the ones that ask Google Maps or delete photos, minutes apart between 3 and 4 am).
   NO_LIMIT = %w[BooksJob CancelSmallClassesJob CardChargesJob CardHoldsJob CardRefundsJob ClassPaymentsJob ClearDisagreementFilesJob
                 ClearInvitedStudentsJob ClearOldRecordsJob ClearPlacePositionsJob DayHoursJob ExtendSeriesJob ExtendWeeklyClassesJob
-                FeeNoticeJob GiveClassPlacesJob LapseRequestsJob LostJobsJob MoneyWatchJob PackageCreditsJob PayoutsJob RenewPackageJob
+                FeeNoticeJob GiveClassPlacesJob LapseRequestsJob LostJobsJob MoneyWatchJob PackageCreditsJob RenewPackageJob
                 ReportAlertJob SendPayoutJob StaffWorkJob StuckMoneyJob TopUpCreditJob TripStartPositionsJob UrgentEmailJob].freeze
+
+  # Moves money itself: its limit only keeps two of its own runs apart, so it takes one of the places kept free for money.
+  MONEY = [ PayoutsJob ].freeze
 
   test "whatever helper is silent, two job places stay free for charges, holds and payouts" do
     jobs = Rails.root.glob("app/jobs/*_job.rb").map { _1.basename(".rb").to_s.camelize.constantize } - [ ApplicationJob ]
-    limited, free = jobs.partition(&:concurrency_limit)
+    limited, free = (jobs - MONEY).partition(&:concurrency_limit)
     assert_equal NO_LIMIT, free.map(&:name).sort,
                  "A job that waits for an outside service needs one of ApplicationJob's limits. Any other goes in NO_LIMIT."
 
