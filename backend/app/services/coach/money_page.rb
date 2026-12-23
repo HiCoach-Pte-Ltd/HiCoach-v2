@@ -44,7 +44,7 @@ module Coach
       count = @taught.count(@period.range)
       [ ({ value: "#{percent}%", label: "of open hours taken" } if percent),
         { value: TaughtTime.hours(minutes), label: minutes == 60 ? "hour taught" : "hours taught" },
-        { value: count.to_s, label: count == 1 ? "lesson given" : "lessons given" } ].compact
+        { value: count.to_fs(:delimited), label: count == 1 ? "lesson given" : "lessons given" } ].compact
     end
 
     # The average month: {columns: ["Last 3", "Last 12"], rows: [{label, values}]}, whatever period is
@@ -58,7 +58,7 @@ module Coach
       { columns: spans.map { |span| span == months ? all_of(span) : "Last #{span.size}" },
         rows: [ average_row("Earned", spans, ->(range) { earned(range) }) { Copy.signed_money((_1 / 100.0).round * 100) },
                 average_row("Hours taught", spans, ->(range) { @taught.minutes(range) }) { TaughtTime.hours(_1) },
-                average_row("Lessons", spans, ->(range) { @taught.count(range) }) { _1.round.to_s } ] }
+                average_row("Lessons", spans, ->(range) { @taught.count(range) }) { _1.round.to_fs(:delimited) } ] }
     end
 
     def all_of(months) = months.one? ? months.first.strftime("%B") : "All #{months.size}"

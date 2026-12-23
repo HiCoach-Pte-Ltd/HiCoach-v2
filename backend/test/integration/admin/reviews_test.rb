@@ -222,6 +222,19 @@ class AdminReviewsTest < ActionDispatch::IntegrationTest
     assert_equal %w[hidden shown], review.moderations.pluck(:action).sort
   end
 
+  test "on an older page, a review a colleague already hid or showed again says who did, and keeps their reason" do
+    review = make_review(daniel)
+    ana = User.create!(email: "ana@hicoach.app", name: "Ana Ong", password: "correct-horse")
+    ::Reviews::Hide.call(review: review, staff: ana, reason: "Names another student", now: NOW)
+    post "/admin/reviews/#{review.id}/hide", params: { reason: "Spam." }
+    assert_equal "Already hidden by Ana Ong on Mon 14 Dec 2026, 10:00 am: Names another student. The reason you typed wasn't kept.", flash[:alert]
+    assert_equal "Names another student", review.reload.hidden_reason
+
+    ::Reviews::Show.call(review: review, staff: ana, now: NOW)
+    post "/admin/reviews/#{review.id}/show_again"
+    assert_equal "Already shown again by Ana Ong on Mon 14 Dec 2026, 10:00 am.", flash[:notice]
+  end
+
   test "the coach's page shows the newest 20 reviews, with a link to all of them" do
     (1..21).each { |n| make_review(daniel, name: "Ana#{n} Tan", at: NOW - n.hours) }
 

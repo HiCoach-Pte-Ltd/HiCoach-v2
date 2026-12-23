@@ -574,7 +574,8 @@ module Requests
       return custom_run! if @custom
 
       length = LENGTHS.find { _1.to_s == @length } || refuse("book_length")
-      refuse("book_times") if @times.empty? || @times.size > MAX_TIMES || @times.any?(&:nil?)
+      refuse("book_times", "book_times_most") if @times.size > MAX_TIMES
+      refuse("book_times") if @times.empty? || @times.any?(&:nil?)
 
       runs = @times.map(&:in_time_zone).uniq.sort.map { [ _1, _1 + length.minutes ] }
       refuse("book_overlap") if runs.each_cons(2).any? { |(_, ends_at), (next_at, _)| next_at < ends_at }

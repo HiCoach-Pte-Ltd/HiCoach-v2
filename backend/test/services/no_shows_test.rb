@@ -34,8 +34,8 @@ class NoShowsTest < ActiveSupport::TestCase
 
   test "a lesson that ends near midnight leaves an hour to answer" do
     late = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-12 22:45"), ends_at: t("2026-12-12 23:45"))
-    r = NoShowReport.new(lesson: late)
-    assert_equal [ t("2026-12-13 00:45"), "12:45 am" ], [ r.answer_by, r.answer_by_words ]
+    r = NoShowReport.new(lesson: late, reported_at: t("2026-12-12 23:00"))
+    assert_equal [ t("2026-12-13 00:45"), "Sun 13 Dec, 12:45 am" ], [ r.answer_by, r.answer_by_words ]
     assert_equal [ t("2026-12-13 00:00"), "midnight" ], [ NoShowReport.new(lesson: lesson).answer_by, NoShowReport.new(lesson: lesson).answer_by_words ]
   end
 

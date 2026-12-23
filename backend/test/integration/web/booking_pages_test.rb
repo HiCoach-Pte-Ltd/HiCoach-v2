@@ -582,7 +582,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       post "#{PAGE}/book", params: { times: [ "not a time" ] }
       assert_redirected_to "#{PAGE}#book-times"
       follow_redirect!
-      assert_select "form #book-times [role=alert]", "Pick at least one time, and no more than 12."
+      assert_select "form #book-times [role=alert]", "Pick at least one time."
       assert_select "[role=alert]", 1
       post "#{PAGE}/book"
       assert_redirected_to "#{PAGE}#book-times"
@@ -1230,6 +1230,8 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
                     text: "Google Play"
       assert_select "p", text: "On an iPhone, tap the link again once the app is installed, and this page opens in it."
     end
+    at_sample_time { get PAGE, headers: { "User-Agent" => "Mozilla/5.0 (Linux; Android 16; Pixel 10) Mobile" } }
+    assert_select "section.web-app-offer p", { text: /iPhone/, count: 0 }, "an Android phone isn't told what an iPhone does"
 
     sign_in_as_lisa
     at_sample_time { get PAGE }

@@ -406,6 +406,26 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
      Recommended: yes, 4 weeks at most for illness or a coach who was away; longer only Joshua.
   82. Q58: an all-day event marked "Busy" blocks the day at Google and never on the iPhone: make both the same?
      Recommended: yes, it blocks the day.
+  83. M224 (money): the place gets nearer after S$110 was held, and the lesson costs S$80: keep the larger hold?
+     Recommended: yes, only S$80 is taken.
+  84. M225 (money): a coach sets a holiday for one student over a class place that is too late to cancel free: charge
+     it, as when the student sets it? Recommended: yes, unless the coach waives it.
+  85. M226 (money): S$80 taken for a class that cost S$50, approved after the class: does the S$30 go back by itself?
+     Recommended: yes.
+  86. Q59: a coach's iPhone has sent no busy times for 3 days: tell the coach once? Recommended: yes.
+  87. Q60 (privacy): a coach closes the account: delete the totals from their own calendar? Recommended: yes.
+  88. Q61 (privacy): name those totals on the privacy page? Recommended: yes.
+  89. Q62: somebody from the old app lost inbox and password: which proof, and who changes the email? Recommended:
+     two things, and Joshua changes it.
+  90. Q63: join two old accounts of one person? Recommended: no, not before the launch.
+  91. Q64: mark one absent student in a group class? Recommended: no.
+  92. Q65: a lesson is cancelled because the student has no card, and no notice reached the coach's phone: email the
+     coach? Recommended: yes, only then.
+  93. Q66: a coach's bank account is changed: email the coach? Recommended: yes, last 4 digits only.
+  94. Q67: a lesson gets another place or time and no notice reaches the student: email them? Recommended: yes.
+  95. Q68: six kinds of money news that nobody is told today: a notice in the app for each? Recommended: yes.
+  96. M227 (money): the coach never came to a class and the student didn't press the button before it ended: may they
+     report it for 48 hours, as for a lesson? Recommended: yes, for their own place, and staff decide.
 - The booking and payment sweep (22 Dec 2026). Each is built on the cautious side or left as it was.
   1. Answered: owed. A late cancellation whose card says no. Lisa cancels a S$80 lesson 3 hours before it, nothing was
      held, and her

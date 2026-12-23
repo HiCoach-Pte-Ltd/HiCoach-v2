@@ -177,10 +177,10 @@ class StudentPackagesApiTest < ActionDispatch::IntegrationTest
     assert_equal 0, @purchase.credit_batch.reload.left_minutes
     get PACKAGES, headers: lisa_headers
     assert_nil packages.sole["renew_now_line"]
-    # On, it still says what the last hour takes: his yes is what books it.
+    # On, it says what his yes takes: nothing is left to book.
     @purchase.update!(auto_renew: true)
     with_payments { get PACKAGES, headers: lisa_headers }
-    assert_match(/once that is booked, S\$955 is taken from your card\.\z/, packages.sole["line"])
+    assert_match(/All of its credit is booked or asked for: once Daniel accepts what you asked for, S\$955 is taken from your card\.\z/, packages.sole["line"])
     @purchase.update!(auto_renew: false)
 
     Lesson.where(status: "waiting_for_coach").update_all(status: "confirmed")
