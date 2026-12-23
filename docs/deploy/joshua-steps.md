@@ -335,7 +335,9 @@ TestFlight and the Android app to Google Play's internal testing. Nothing goes t
 19 Dec, reached Google Play. Nobody wrote down whether its iPhone app arrived in TestFlight, or any try on a phone. Since
 then the icon, the name, the launch screen, one notice icon, Apple's privacy file, one small library and the iPhone's side of
 Apple Calendar (`AppDelegate.swift`) have changed.
-Claude checked those files by reading them. Codemagic, App Store Connect and Play Console need your sign-in, so **the
+**The Android app of 23 Dec builds:** Claude ran Codemagic's own Android step on its machine, with a throwaway key, and the
+app opened to its sign-in page and the email sign-in on a pretend phone (Android 11). The iPhone app can't be built without a
+Mac: Claude read its files. Codemagic, App Store Connect and Play Console need your sign-in, so **the
 names of the buttons there were not checked on the screen**. TestFlight's names are from Apple's help pages, opened on 23 Dec.
 Codemagic's and Google's were compared with extracts of their help pages. If one isn't there, send Claude a screenshot.
 
@@ -349,6 +351,8 @@ Codemagic's and Google's were compared with extracts of their help pages. If one
   there. You need the sample people's password, the one you chose for Daniel. If you don't have it:
   `https://console.cloud.google.com` → project `hicoach-app` → search for **Secret Manager** →
   `staging-sample-coach-password` → the three dots beside the version → **View secret value**. Don't send it to anyone.
+- **Answer P26 first** (`docs/decisions-to-check.md`): a sentence about the camera. Without it Apple may turn the iPhone app
+  away after a build that is green in every step.
 - **Do the tries between 8 am and 10 pm.** At night a new request comes without the alarm, on purpose.
 - **Start when the code is resting.** Open
   `https://github.com/HiCoach-Pte-Ltd/HiCoach-v2/actions/workflows/mobile.yml?query=branch%3Amain`. The top row should have
@@ -364,15 +368,14 @@ Claude can do steps 1 to 3: tell it "start the test build", in a session that ru
 2. Open **HiCoach-v2** and press **Start new build**. Choose the branch **main** and the workflow **Release candidate →
    TestFlight + Play internal testing**, then press **Start new build**.
    - What you should see: a list of steps that turn green one by one. You can close the page. Codemagic emails
-     hicoachpteltd@gmail.com when it ends.
+     the HiCoach Google account when it ends.
 3. Wait about 45 minutes. If a step turns red, find it in "If a step turns red" below.
 4. **The iPhone.**
    1. On the computer, open `https://appstoreconnect.apple.com` → **Apps** → **HiCoach** → **TestFlight**. The new build is
       under **2.0.0** (in the menu on the left, under **Builds**, press **iOS**). "Processing" is normal for up to 30 minutes.
    2. If it says **Missing Compliance**, press **Manage** beside it, or the build's number and then **Provide Export Compliance
-      Information**, and answer Apple's question about encryption. Press **Save**. Until you do, the build can't be installed. It is your declaration to Apple. The facts: HiCoach has no encryption of its own
-      making, it uses https, and it keeps the sign-in in the phone's own locked storage. If you answered this for the old
-      app, the same facts applied. If you aren't sure, send Claude a screenshot of the choices before you answer.
+      Information**. Answer as you did in Q3 (`docs/decisions-to-check.md`), then press **Save**. Until you do, the build
+      can't be installed. If you aren't sure, send Claude a screenshot of the choices before you answer.
    3. In the menu on the left, under **Internal Testing**, open the group. Your Apple Account's email must be in its list. If it
       isn't, press **Invite Testers**, tick yourself and press **Add**. The new build should be in the group's list too. If it
       isn't, press **Add Builds**, choose it, press **Next**, type "Test build" as what to test, and press **Add**.
@@ -419,25 +422,39 @@ HiCoach back first ("Before you start" says how).
 **If a step turns red**
 
 Nothing is broken: the build stopped before it sent anything, unless the red step is **Publishing**. Click the red step to
-see its last lines. Send Claude the step's name and those lines whenever the table doesn't help.
+see its last lines.
 
-| The red step | What it most likely means | What you do |
+| The red step | What it means | What you do |
 |---|---|---|
-| Before the first of our steps, with "signing", "certificate" or "profile" | Codemagic can't find what it signs the iPhone app with | Step 1b, near the end of this page, then start again |
-| Check app settings are present | The test site's address is missing in Codemagic | Codemagic → **Teams → Global variables and secrets** → group `hicoach_app_config`: `API_BASE_URL` must be `https://hicoach-backend-staging-139369729295.asia-southeast1.run.app`. Then start again |
-| Check code, or Run tests | The code changed while it was being worked on, or one test failed by chance. That happened once in December and the next try passed | Look at the GitHub page above. If its top row is green, start again once. If it is red, or the same step fails twice, tell Claude |
+| Any step, with "signing", "certificate", "profile" or "doesn't include" | Codemagic can't sign the iPhone app, or its signing profile is older than what the app asks for | Step 1b, near the end of this page, then start again |
 | Work out the next build number, with "agreement" | Apple wants a new agreement accepted | `https://developer.apple.com/account` and App Store Connect → **Business**: read and accept what waits there. Then start again |
-| Work out the next build number, anything else | Apple's or Google's key in Codemagic was refused | Start again once, then tell Claude |
-| Build Android App Bundle | Something in the Android files. Claude couldn't build them here | Send Claude the last 30 lines |
-| Build iOS app (IPA), with "doesn't include" | The signing profile is older than what the app asks for | Step 1b, then start again |
-| Build iOS app (IPA), with "AppDelegate.swift" | Look for this name first. `mobile/ios/Runner/AppDelegate.swift` is the iPhone's side of Apple Calendar. It changed on 23 Dec, and only this build can check it: Claude can't compile it here | Send Claude the lines with that name in them |
-| Build iOS app (IPA), anything else | Something in the iPhone files | Send Claude the last 30 lines |
-| Publishing | One store said no. The other may still have the app | Look at both stores first (steps 4 and 5). With "full-screen intent": G, then start again. Anything else: send Claude the lines |
+| Publishing, with "full-screen intent" | Google Play wants its form about full-screen notices | G, then start again |
+| Check app settings are present | A value is missing in Codemagic. The line that starts with STOPPED names it | "The step that checks the settings" below, then start again |
+
+**Anything else:** start again once, because a download or a test can fail by chance. If the same step is red again, tell
+Claude the step's name and send its last 30 lines, and every line that names `AppDelegate.swift`: that is the iPhone's side of
+Apple Calendar, which changed on 23 Dec and which only this build can check. If the red step is **Publishing**, look at both stores first (steps 4 and
+5): one may have the app already.
+
+**The step that checks the settings.** It runs in the first minutes, so a missing value doesn't cost you the whole wait. The
+values are in Codemagic → **Teams → Global variables and secrets**.
+
+- `API_BASE_URL`, group `hicoach_app_config`: for a test build,
+  `https://hicoach-backend-staging-139369729295.asia-southeast1.run.app`.
+- `GOOGLE_IOS_CLIENT_ID` or `GOOGLE_REVERSED_CLIENT_ID`, same group. Without them the iPhone would show a Google button that doesn't
+  work. To get them: `https://console.cloud.google.com` → project `hicoach-app` → **APIs & Services → Credentials** → the **iOS** client
+  for the bundle ID `com.app.hiCoach` (none there: **Create credentials → OAuth client ID → iOS**). It shows a **Client ID**, the first
+  value, and an **iOS URL scheme**, the second. They aren't secret: Claude can put them into Codemagic for you. To build before you
+  have them, empty `GOOGLE_CLIENT_ID` too: the app then has no Google sign-in on either phone.
+- Names that start with `CM_`: the Android signing key `hicoach_upload_key`, under **Teams → Code signing identities**.
+- `GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS`, group `google_play`: Google Play's key.
+
+A green step can still have lines that start with "Warning": that build has no Google sign-in, no Apple sign-in or no push.
 
 Two more things can happen after a green build:
 
 - **An email from Apple with "ITMS-" and a number.** Apple found something in the iPhone app, and it won't show in
-  TestFlight. Send Claude the whole email.
+  TestFlight. Send Claude the whole email. With **ITMS-90683** and `NSCameraUsageDescription`, it is P26 above.
 - **A line about "beta review" that failed.** Codemagic also asks Apple to look at the app for testers outside HiCoach. You
   are an internal tester, so you don't need it.
 
@@ -817,7 +834,7 @@ Q18, and the privacy policy doesn't say how long data is kept or how to be delet
    - The sign-ins it makes are `coach@app-review.example` (Coach Sample) and `student@app-review.example` (Student
      Sample). Nobody can own an address that ends in `.example`, and HiCoach never emails these two. The coach isn't
      in Find a coach; someone who has the address of the coach's page can still open it.
-   - Run it again before each review: it puts both back as new, with lessons around that day. It must run again after
+   - Run it again before each review: it puts both back as new, with lessons and requests for about a month from that day. Never save a card on either. It must run again after
      the move on cutover night, because the move starts from an empty v2 (`docs/deploy/cutover.md`, step 9).
    - It stops and changes nothing if a real card or payment, or another person, is on either sign-in.
    Then type them into the two store pages:
@@ -836,7 +853,9 @@ Q18, and the privacy policy doesn't say how long data is kept or how to be delet
    save it earlier.
 6. **Age rating**: App Store Connect → HiCoach → **App Information**, under **Age Ratings** → **Edit** (or **Set Up Age Ratings**), and
    Play Console → **Monitor and improve → Policy and programs → App content → Content ratings** and **Target audience and
-   content**. Answer from `store/age-forms.md`.
+   content**. Answer from `store/age-forms.md`. In Apple's form, don't choose 18+ yourself: Apple then stops everyone in Singapore from
+   downloading HiCoach until it has confirmed that they are adults, and some parents would be turned away
+   ([Apple, 24 Feb 2026](https://developer.apple.com/news/?id=f5zj08ey), read 24 Dec 2026).
 7. **Encryption.** If a build says "Missing Compliance" in **TestFlight**, answer as in A, step 4. It is a declaration to Apple, so it is
    yours. The card screens are Airwallex's. Once you have answered Q3, Claude can put the answer into the app, and Apple stops asking.
 8. **Pictures and words.** The store pictures are still v1's, and they have to show v2. The new ones are in
