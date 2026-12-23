@@ -77,6 +77,8 @@ class Lesson < ApplicationRecord
   # Declined, or cancelled free: the use of its promo code is given back (PromoCodes::Uses).
   after_save -> { PromoCodes::Uses.settle(self) }, if: :saved_change_to_status?
   after_save -> { PromoCodes::HicoachPays.settle(self) }, if: :saved_change_to_status?
+  # Who asked for it, when that isn't the one who pays (SkippedWeeks::Ask); kept in its history.
+  attr_writer :asked_by
   # Its history, for the admin panel (LessonEvent). Cancellations record their own step.
   has_many :events, -> { in_order }, class_name: "LessonEvent", dependent: :delete_all
   after_create do
@@ -192,7 +194,7 @@ class Lesson < ApplicationRecord
   # booked it as confirmed.
   def maker
     case status
-    when "waiting_for_coach" then payer
+    when "waiting_for_coach" then @asked_by || payer
     when "waiting_for_student" then coach_profile.user
     when "confirmed" then (coach_profile.user if created_via == "coach_confirmed")
     end

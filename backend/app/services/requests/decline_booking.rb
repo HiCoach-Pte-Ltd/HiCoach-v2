@@ -23,8 +23,8 @@ module Requests
     # the bookings in its dates this way, whatever their deadline. Run it inside the coach's lock.
     def self.close(lesson)
       lesson.update!(status: "declined")
-      Notify.record(user: lesson.payer, kind: "booking_declined", lesson: lesson,
-                    data: { starts_at: lesson.starts_at.in_time_zone.iso8601, ends_at: lesson.ends_at.in_time_zone.iso8601 })
+      data = { starts_at: lesson.starts_at.in_time_zone.iso8601, ends_at: lesson.ends_at.in_time_zone.iso8601 }
+      Family.told_of_answer(lesson).each { Notify.record(user: _1, kind: "booking_declined", lesson: lesson, data: data) }
       lesson
     end
   end
