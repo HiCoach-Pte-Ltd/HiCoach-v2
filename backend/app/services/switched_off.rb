@@ -36,6 +36,9 @@ module SwitchedOff
   NOTICE = "lesson_cancelled_account_off".freeze
   # Said to staff where a lesson cancelled this way is listed in the admin panel.
   SENTENCE = "Cancelled because the account was switched off. Nothing is charged.".freeze
+  # The same for staff, and for the coach, of a lesson whose money had been taken already and came back as credit (Payments::TakenEarly.came_back?).
+  SENTENCE_ONLY = "Cancelled because the account was switched off.".freeze
+  CANCELLED = "HiCoach cancelled this lesson.".freeze
   # Said to the student and to the coach, in every case (Claude's choice, 12 Dec 2026). It never says
   # whose account: a student who reads "the account" can take it as their own, and nobody is told that
   # someone else's account was switched off.

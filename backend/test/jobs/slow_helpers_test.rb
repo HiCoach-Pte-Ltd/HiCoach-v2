@@ -10,15 +10,28 @@ class SlowHelpersTest < ActiveSupport::TestCase
     assert_operator waiting.map { _1.new.priority }.min, :>, others.map { _1.new.priority.to_i }.max
   end
 
-  test "pushes, emails and codes together leave job places free, whatever they wait for" do
+  # The jobs with no limit of their own. Each moves money or gives up places in time, or is quick, or
+  # runs once a night (the ones that ask Google Maps or delete photos, minutes apart between 3 and 4 am).
+  NO_LIMIT = %w[BooksJob CancelSmallClassesJob CardChargesJob CardHoldsJob CardRefundsJob ClassPaymentsJob ClearDisagreementFilesJob
+                ClearInvitedStudentsJob ClearOldRecordsJob ClearPlacePositionsJob DayHoursJob DisputesJob ExtendSeriesJob
+                ExtendWeeklyClassesJob FeeNoticeJob GiveClassPlacesJob LapseRequestsJob LostJobsJob MoneyWatchJob PackageCreditsJob PayoutsJob RenewPackageJob
+                ReportAlertJob SendPayoutJob StuckMoneyJob TopUpCreditJob TripStartPositionsJob UrgentEmailJob].freeze
+
+  test "whatever helper is silent, two job places stay free for charges, holds and payouts" do
+    jobs = Rails.root.glob("app/jobs/*_job.rb").map { _1.basename(".rb").to_s.camelize.constantize } - [ ApplicationJob ]
+    limited, free = jobs.partition(&:concurrency_limit)
+    assert_equal NO_LIMIT, free.map(&:name).sort,
+                 "A job that waits for an outside service needs one of ApplicationJob's limits. Any other goes in NO_LIMIT."
+
+    taken = limited.uniq { [ _1.concurrency_group, _1.concurrency_key ] }.sum(&:concurrency_limit)
     threads = ActiveSupport::ConfigurationFile.parse(Rails.root.join("config/queue.yml"))["production"]["workers"].sum { _1["threads"] }
-    pushes = [ PushJob.new("n1", "p1"), PushJob.new("n2", "p2"), ChatPushJob.new("m", "r", "p"), ReminderPushJob.new("u", "p", []), ScheduledPushJob.new("u", "p", "k", "r") ]
+    assert_operator threads - taken, :>=, 2
+  end
+
+  test "all emails share one limit, whoever they are to, and so do all pushes" do
     emails = [ CodeMailer.password_changed(users(:marcus)), CodeMailer.password_changed(users(:lisa)) ].map(&:deliver_later)
-    codes = [ PasswordResetCodeJob.new("a@example.sg"), PasswordResetCodeJob.new("b@example.sg"), SignInCodeJob.new("u", "google") ]
-    kinds = [ pushes, emails, codes ]
-    assert_equal [ 1, 1, 1 ], kinds.map { |jobs| jobs.map(&:concurrency_key).uniq.size }, "one limit for each kind"
-    assert_equal 3, kinds.map { _1.first.concurrency_key }.uniq.size
-    assert_operator threads - kinds.sum { _1.first.class.concurrency_limit }, :>=, 2
+    assert_equal 1, [ *emails, PasswordResetCodeJob.new("a@example.sg"), SignInCodeJob.new("u", "google") ].map(&:concurrency_key).uniq.size
+    assert_equal 1, [ PushJob.new("n1", "p1"), PushJob.new("n2", "p2"), ChatPushJob.new("m", "r", "p") ].map(&:concurrency_key).uniq.size
   end
 
   test "calendars are read by one run at a time, and one person's own reading isn't held up by it" do

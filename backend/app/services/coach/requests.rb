@@ -122,11 +122,17 @@ module Coach
       end
     end
 
-    # Oldest first. line says whose; text is what they wrote.
+    # Oldest first, about lessons and about places in classes: read once for both lists.
+    def all_disagreements
+      @all_disagreements ||= self.class.waiting_disagreements(@coach)
+                                 .preload(:opened_by, lesson: [ :learner, :payer, :recurring_series, :cancellation, :weather_report, :reschedule_requests ],
+                                                      group_class_place: [ :learner, :group_class ])
+                                 .sort_by { [ _1.opened_at, _1.id ] }
+    end
+
+    # line says whose; text is what they wrote.
     def disagreements
-      found = self.class.waiting_disagreements(@coach).for_lessons
-                  .includes(:opened_by, lesson: [ :learner, :payer, :recurring_series, :cancellation, :weather_report, :reschedule_requests ])
-      found.sort_by { [ _1.opened_at, _1.id ] }.map do |disagreement|
+      all_disagreements.select(&:lesson_id).map do |disagreement|
         lesson = disagreement.lesson
         { id: disagreement.id, lesson: LessonCard.call(lesson, now: @now), learner_photo_url: lesson.learner.photo_url,
           line: "#{Copy.first_name(disagreement.opened_by.name)} disagrees about this lesson. Send your side, then HiCoach decides.",
@@ -154,8 +160,7 @@ module Coach
 
     # The same about a student's place in a class. id is the place's: it is answered with the class's id.
     def class_disagreements
-      found = self.class.waiting_disagreements(@coach).for_classes.includes(:opened_by, group_class_place: [ :learner, :group_class ])
-      found.sort_by { [ _1.opened_at, _1.id ] }.map do |disagreement|
+      all_disagreements.select(&:group_class_place_id).map do |disagreement|
         learner = disagreement.learner
         whose = "#{Copy.first_name(learner.name)}'s place in " unless learner.user_id == disagreement.opened_by_id
         { id: disagreement.group_class_place_id, group_class: class_ref(disagreement.occasion), learner_name: learner.name, learner_photo_url: learner.photo_url,

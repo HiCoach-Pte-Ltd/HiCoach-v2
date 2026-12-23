@@ -85,7 +85,7 @@
     "one_week_class": "00000000-0000-4000-8000-000000000501",
     "who": {
       "label": "Who is joining?",
-      "myself": { "label": "Me, Lisa Moh", "ticked": true, "in": false },
+      "myself": { "label": "Me, Lisa Moh", "ticked": false, "in": false },
       "children": [ { "name": "Chloe", "in": false } ],
       "new_child": {
         "button": "Add a child",

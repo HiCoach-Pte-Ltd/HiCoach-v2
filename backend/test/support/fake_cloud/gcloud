@@ -116,6 +116,7 @@ case "$kind $verb" in
   "compute_url-maps import") for a in "$@"; do case "$a" in --source=*) cp "${a#*=}" "$FAKE/$name.yaml" ;; esac; done; : > "$thing" ;;
   "services_api-keys get-key-string") need; echo AIzaMadeUpMapsKey ;;
   "sql_users_"*" list") names ;;
+  "sql_backups list") echo "${BACKUP_AT-$(date -u -d '20 hours ago' +%Y-%m-%dT%H:%M:%S.123Z)}" ;;
   "sql_instances list" | "monitoring_channels list" | "monitoring_uptime list-configs" | "monitoring_policies list" | "billing_budgets list") names ;;
   "sql_instances describe")
     need
@@ -133,8 +134,10 @@ case "$kind $verb" in
       *parent*) printf 'organization\t999\n' ;;
     esac
     ;;
-  "compute_addresses describe") need; [ -z "$format" ] || echo 203.0.113.9 ;;
-  "compute_forwarding-rules describe") need; [ -z "$format" ] || echo 203.0.113.9 ;;
+  "compute_addresses describe" | "compute_forwarding-rules describe")
+    need
+    if [ -n "$format" ]; then case "$name" in *-v6) echo 2001:db8:0:9:: ;; *) echo 203.0.113.9 ;; esac; fi
+    ;;
   "compute_backend-services describe") need; [ -z "$format" ] || [ ! -e "$FAKE/things/sends--$name" ] || echo "$name" ;;
   "certificate-manager_dns-authorizations describe")
     need
@@ -156,7 +159,9 @@ case "$kind $verb" in
   "run_revisions describe") [ -e "$FAKE/$name.json" ] || no "Cannot find revision"; cat "$FAKE/$name.json" ;;
   "run_worker-pools list") if [ -e "$FAKE/jobs-on" ]; then echo '[{"metadata": {"name": "hicoach-live-jobs"}}]'; else echo '[]'; fi ;;
   "run_jobs describe") [ -e "$FAKE/web.json" ] || no "NOT_FOUND: Cannot find job" ;;
-  "logging read") echo "[id] Started GET \"/explore?x=1\" for ${SEEN:-198.51.100.7} at 2026-12-24 01:00:00 +0800" ;;
+  "logging read")
+    if [[ "$*" == *" for 2001:db8:0:9:"* ]]; then echo "${SEEN6:-}"; exit 0; fi
+    echo "[id] Started GET \"/explore?x=1\" for ${SEEN:-198.51.100.7} at 2026-12-24 01:00:00 +0800" ;;
   "compute_url-maps describe") need; [ -z "$format" ] || cat "$FAKE/$name.yaml" ;;
   *" describe") need ;;
 esac
