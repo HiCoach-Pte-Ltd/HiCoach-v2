@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_23_200000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_23_203000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -34,6 +34,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_200000) do
     t.datetime "updated_at", null: false
     t.index ["jti"], name: "index_allowlisted_jwts_on_jti", unique: true
     t.index ["user_id"], name: "index_allowlisted_jwts_on_user_id"
+  end
+
+  create_table "app_notices", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "platform", null: false
+    t.string "words", null: false
+    t.string "to_version"
+    t.uuid "written_by_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["platform"], name: "index_app_notices_on_platform", unique: true
+    t.index ["written_by_id"], name: "index_app_notices_on_written_by_id"
+    t.check_constraint "platform::text = ANY (ARRAY['ios'::character varying, 'android'::character varying]::text[])", name: "app_notices_platform"
   end
 
   create_table "apple_links", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1644,6 +1656,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_200000) do
   add_foreign_key "account_switches", "users"
   add_foreign_key "account_switches", "users", column: "staff_id"
   add_foreign_key "allowlisted_jwts", "users", on_delete: :cascade
+  add_foreign_key "app_notices", "users", column: "written_by_id"
   add_foreign_key "apple_links", "users"
   add_foreign_key "banners", "users", column: "created_by_id"
   add_foreign_key "booking_page_views", "coach_profiles"

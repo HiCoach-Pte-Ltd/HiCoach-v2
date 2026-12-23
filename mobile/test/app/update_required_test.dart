@@ -209,6 +209,25 @@ void main() {
     expect(find.text('Continue with Google'), findsOneWidget);
   });
 
+  for (final (name, android, web, says) in [
+    ('an iPhone', false, false, startsWith('ios 2.0.0')),
+    ('an Android phone', true, false, startsWith('android 2.0.0')),
+    ('a browser', false, true, isNull),
+  ]) {
+    testWidgets('each request from $name says which app asks', (t) async {
+      final app = updateApp(
+        (_) => jsonReply(200, {'update_required': false}),
+        token: 'tok',
+        android: android,
+        web: web,
+      );
+      await app.pump(t);
+      final me = app.requestsTo('GET', '/api/v1/me').single;
+      expect(me.headers['X-HiCoach-App'], says);
+      expect(me.headers['Authorization'], 'Bearer tok');
+    });
+  }
+
   testWidgets('back at the front it asks again, and a failed ask changes '
       'nothing', (t) async {
     ResponseBody Function(RequestOptions) answer = (_) =>
