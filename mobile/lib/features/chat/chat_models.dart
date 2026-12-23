@@ -1,4 +1,5 @@
 import '../../core/models/json_fields.dart';
+import '../../core/models/short_name.dart';
 
 /// Whose message it is (docs/requirements.md, "Chat, 8 Dec 2026"). A staff
 /// message is shown as from HiCoach.
@@ -112,7 +113,8 @@ class ChatCard {
   /// booking page card.
   final String? status;
 
-  /// "Waiting for Lisa to confirm", "Confirmed" or "No longer open".
+  /// "Waiting for Lisa to confirm", "Confirmed", "Declined", "Cancelled" or "No
+  /// longer open".
   final String? statusLine;
 
   /// The lesson a lesson card opens; null once it is deleted.
@@ -264,7 +266,7 @@ class ChatThread {
   final int unread;
 
   /// "Lisa", for "Block Lisa" and the like.
-  String get firstName => name.trim().split(' ').first;
+  String get firstName => shortName(name);
   final List<ChatMessage> messages;
 
   /// What to ask for to get the messages before these; null at the start.

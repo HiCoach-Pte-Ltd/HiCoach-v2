@@ -117,7 +117,7 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     nine = starts.find { _1["starts_at"] == SUNDAY }
     assert_equal [ true, "Sun 13 Dec, 9:00 to 10:00 am", "2026-12-13T10:00:00+08:00" ], nine.values_at("free", "span", "ends_at")
     assert_equal "Daniel isn't free 8:00 to 9:00 am.", starts.find { _1["starts_at"] == "2026-12-13T08:00:00+08:00" }["taken_line"], "Priya's lesson"
-    assert_equal [ [ "", "Me" ], [ learners(:chloe).id, "Chloe" ], [ "new", "A new child" ] ], screen["people"].map { _1.values_at("id", "name") }
+    assert_equal [ [ learners(:chloe).id, "Chloe" ], [ "", "Me" ], [ "new", "A new child" ] ], screen["people"].map { _1.values_at("id", "name") }
     assert_equal [ "Set a custom time", "Repeat every week", FREE, "Book now", 12, 300 ],
                  [ screen["custom_label"], screen["repeat_label"], screen["money_line"], screen["button"], screen["max_times"], screen.dig("note", "max") ]
     assert_equal({ "place" => "Place", "court" => "Court booking", "note" => "Title and note" }, screen["rows"])

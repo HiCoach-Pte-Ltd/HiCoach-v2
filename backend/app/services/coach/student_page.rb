@@ -16,8 +16,8 @@ module Coach
       { student: student,
         packages_on_offer: @coach.packages.where(status: "active").exists?,
         note: self.class.note_json(@coach.student_notes.find_by(learner_id: @learner_id), now: @now),
-        coming_up: LessonCard.for_list(coming_up, now: @now),
-        history: StudentHistory.new(@coach, @learner_id).call }
+        coming_up: LessonCard.for_list(coming_up, now: @now), coming_up_classes: coming_up_classes,
+        history: StudentHistory.new(@coach, @learner_id, now: @now).call }
     end
 
     # { text, saved_on: "Thu 10 Dec" }, with the year when it isn't this year's ("Wed 10 Dec 2025"),
@@ -30,6 +30,13 @@ module Coach
     end
 
     private
+
+    # Their group classes still to come, and one under way until it ends, as Schedule's cards.
+    def coming_up_classes
+      classes = GroupClass.where(id: StudentClasses.ahead(@coach, @learner_id, @now).select(:group_class_id)).includes(:sport).order(:starts_at, :id).to_a
+      joined = GroupClasses::Card.joined_counts(classes)
+      classes.map { GroupClasses::Card.call(_1, joined[_1.id], now: @now) }
+    end
 
     # Still to come, and a confirmed lesson under way until it ends.
     def coming_up

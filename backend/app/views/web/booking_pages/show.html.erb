@@ -92,6 +92,9 @@
             <% end %>
           </fieldset>
         <% end %>
+        <% if error_at == "book-times" %>
+          <div id="book-times"><%= render "field_error" %></div>
+        <% end %>
         <% unless @custom %>
           <%= render "length_times", page: @page, pick: true, kept: Array(kept["times"]) %>
           <%= render "length_script" %>

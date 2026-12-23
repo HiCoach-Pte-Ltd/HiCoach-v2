@@ -162,7 +162,7 @@ class Import::V1::CoachesTest < ActiveSupport::TestCase
 
     assert_equal "special_hours_no_place_in_v2", where("specific_date_availabilities", "date-special").skip_reason
     assert_equal "special_hours_no_place_in_v2", where("specific_date_availability_slots", "slot-special").skip_reason
-    assert_equal({ "special_hours_no_place_in_v2" => 1 }, report.tables["specific_date_availability_slots"].skipped)
+    assert_equal({ "special_hours_no_place_in_v2" => 7 }, report.tables["specific_date_availability_slots"].skipped)
   end
 
   test "an imported coach's hours and booking page read as any coach's" do

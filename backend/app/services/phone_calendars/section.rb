@@ -19,6 +19,8 @@ module PhoneCalendars
     TURNED_OFF = "Apple Calendar turned off.".freeze
     COACH_OFF_LINE = "Your coming lessons leave Apple Calendar on this iPhone, and times you're busy stop blocking lesson times.".freeze
     STUDENT_OFF_LINE = "Your coming lessons leave Apple Calendar on this iPhone, and your coach's booking page stops showing when you're busy.".freeze
+    # Said before the HiCoach calendar goes from the iPhone, when it holds events the person added (or it can't be told).
+    OWN_EVENTS_LINE = "Any events you added to the HiCoach calendar yourself are deleted too.".freeze
     GOOGLE_INSTEAD = "Apple Calendar is on. Connecting Google Calendar turns it off, and your coming lessons leave Apple Calendar on your iPhone.".freeze
 
     # sign_in: this request's AllowlistedJwt (nil when it ended meanwhile). student: the student's words.
@@ -32,7 +34,8 @@ module PhoneCalendars
       connection = @user.calendar_connections.iphone.order(:created_at).last
       here = connection.present? && @sign_in.present? && connection.allowlisted_jwt_id == @sign_in.id
       { title: TITLE, line: @student ? STUDENT_LINE : COACH_LINE, changes_line: CHANGES_LINE, use_label: USE_LABEL,
-        row_label: ROW_LABEL, blocks_label: (BLOCKS_LABEL unless @student), on: connection.present?, on_this_iphone: here, busy_read_at: connection&.busy_read_at&.iso8601,
+        row_label: ROW_LABEL, blocks_label: (BLOCKS_LABEL unless @student), own_events_line: OWN_EVENTS_LINE,
+        on: connection.present?, on_this_iphone: here, busy_read_at: connection&.busy_read_at&.iso8601,
         busy_line: (busy_line(connection.busy_read_at) if connection&.busy_read_at),
         other_iphone: ({ line: OTHER_IPHONE, button: "Use this iPhone" } if connection && !here),
         replace_google: { title: "Use Apple Calendar instead?", line: GOOGLE_ON, confirm_label: USE_LABEL, keep_label: "Keep Google Calendar" },

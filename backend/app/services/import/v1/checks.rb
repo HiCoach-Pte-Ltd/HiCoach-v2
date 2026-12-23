@@ -17,7 +17,8 @@ module Import
     #     recorded, and each moved text is in its coach's bio, whole
     #   - v1 owes no refund (wait_refund: settled in v1 before cutover night)
     # Under the bookings, the reasons of those left out. After the lines come notes that fail nothing: what the import left
-    # for a person to settle by hand, and the credit it left behind.
+    # for a person to settle by hand, the coaches with other hours on a date to come (ChangedHours), and the credit it
+    # left behind.
     #
     # The other lines of the go or no-go check (signing in, a test card, a test payout) are done by a
     # person and are not here.
@@ -37,7 +38,6 @@ module Import
         SELECT id, coach_id, start_at FROM bookings
         WHERE lesson_package_id IS NULL AND deleted_at IS NULL AND status IN ('waiting_for_confirmation', 'upcoming', 'cancellation_pending')
       SQL
-      WALLETS = "SELECT id, round(coalesce(available_credits, 0) * 60)::integer AS minutes FROM wallets".freeze
       REFUNDS_OWED = "SELECT count(*) AS n FROM bookings WHERE wait_refund AND deleted_at IS NULL".freeze
       # Left out by the import for a person to settle (findings 9.19; plan, pieces 7 and 8).
       BY_HAND = %w[cancellation_pending_in_v1 hot_slot_open weather_request_open still_open_after_its_end credit_lesson_with_no_usable_wallet].freeze
@@ -141,7 +141,9 @@ module Import
       end
 
       def credit
-        batches = CreditBatch.where(source: "moved")
+        # Only people from v1, as in UpcomingLessons#check_credit: the store reviewers' sample student holds moved credit too.
+        learners = V1Import.where(v1_table: "students", v2_table: "learners").select(:v2_id)
+        batches = CreditBatch.where(source: "moved", payer_id: Learner.where(id: learners).select(:user_id))
         taken = CreditUse.where(credit_batch_id: batches.select(:id)).where.not(status: "returned").group(:credit_batch_id).sum(:minutes)
         over = batches.pluck(:id, :minutes, :coach_profile_id).select { |id, minutes, _| taken.fetch(id, 0) > minutes }
         line over.empty?, "moved credit: #{batches.count} balances, #{batches.sum(:minutes)} minutes, #{taken.values.sum} reserved or used, " \
@@ -171,14 +173,20 @@ module Import
         by_hand.sort.each { |reason, count| @lines << "note  left out for a person to settle, #{reason}: #{count}" }
         aside = V1Import.where(v1_table: "recurring_lessons", v2_table: nil).group(:skip_reason).count
         aside.sort.each { |reason, count| @lines << "note  weekly lessons not moved, #{reason}: #{count}" }
+        changed_hours
         credit_left_behind
         start_jobs_by
       end
 
+      def changed_hours
+        days = ChangedHours.lines(@now.in_time_zone.to_date)
+        @lines << "note  dates to come on which a coach had other hours in v1 than v2 offers: #{days.size}"
+        @lines.concat(days.map { "    #{_1}" })
+      end
+
       # Credit v1 still shows somebody, which v2 doesn't: whoever it is may ask for it.
       def credit_left_behind
-        reasons = V1Import.where(v1_table: "wallets").where.not(skip_reason: [ nil, "no_credit_left" ]).pluck(:v1_id, :skip_reason).to_h
-        Source.rows(WALLETS).select { reasons.key?(_1["id"]) }.group_by { reasons[_1["id"]] }.sort.each do |reason, wallets|
+        CreditLeft.wallets.group_by { _1["reason"] }.sort.each do |reason, wallets|
           @lines << "note  credit in v1 that didn't move, #{reason}: #{wallets.size} #{'balance'.pluralize(wallets.size)}, #{wallets.sum { _1['minutes'].to_i }} minutes"
         end
       end

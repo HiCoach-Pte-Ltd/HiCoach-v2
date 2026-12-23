@@ -349,8 +349,20 @@ Do them in this order. After each one, copy what is printed between the two blan
 
    What you should see: lines starting `ok` or `NO`, then "Every number passes." or "NO-GO". A `NO`
    line is a finding, not a mistake of yours. What each line means: `docs/deploy/cutover.md`.
+   The note "dates to come on which a coach had other hours in v1" has a line for each date, with the v2 coach id. To see
+   who it is, open Coaches in the rehearsal site's admin panel, open any coach, and put that id in the address in place of
+   the one that is there.
 
-6. Who should have a saved card. It writes nothing, and it can be run at any time once a copy of v1 is loaded.
+6. Whose credit in v1 didn't move. It writes nothing. Do it after step 5 when the check has a note "credit in v1 that didn't move".
+
+   ```bash
+   bash rehearsal.sh import credit
+   ```
+
+   What you should see: a line for each balance with the hours, the reason and ids, never a name. What to do with them:
+   `docs/deploy/cutover.md`, "Before the night". Added 23 Dec 2026, not run on Google.
+
+7. Who should have a saved card. It writes nothing, and it can be run at any time once a copy of v1 is loaded.
 
    ```bash
    bash rehearsal.sh import cards
@@ -359,7 +371,7 @@ Do them in this order. After each one, copy what is printed between the two blan
    What you should see: "v1 saved cards. Nothing was written." and a few counts, then the v2 ids of the people who
    have no card in v2. On the rehearsal site that is everyone, because no card has moved. Added 23 Dec 2026, not run.
 
-7. The names of the coaches' photos and videos to copy from v1's storage. It writes nothing. Needs step 2's import.
+8. The names of the coaches' photos and videos to copy from v1's storage. It writes nothing. Needs step 2's import.
 
    ```bash
    bash rehearsal.sh import files | tee ~/v1-files.txt
@@ -368,7 +380,7 @@ Do them in this order. After each one, copy what is printed between the two blan
    What you should see: "Files to copy from v1's storage: " and a number, then a line for each that starts "file: ". What
    to do with them: `docs/deploy/joshua-steps.md`, R. Added 23 Dec 2026, not run.
 
-8. When you are done for the day:
+9. When you are done for the day:
 
    ```bash
    bash rehearsal.sh stop

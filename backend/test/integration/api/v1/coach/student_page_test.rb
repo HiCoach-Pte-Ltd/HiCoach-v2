@@ -129,4 +129,22 @@ class CoachStudentPageApiTest < ActionDispatch::IntegrationTest
     lesson.update_columns(status: "waiting_for_student", ends_at: now + 30.minutes)
     assert_empty page(ethan)["coming_up"]
   end
+
+  test "a group class they are in is coming up until it ends, then in the history, and opens as a class" do
+    ethan = Learner.create!(name: "Ethan", birth_year: 2019)
+    CoachStudent.create!(coach_profile: coach, payer: users(:lisa), learner: ethan, joined_on: Date.new(2026, 9, 1))
+    group_class = GroupClass.create!(coach_profile: coach, sport: sports(:tennis), title: "Beginners' clinic", starts_at: now - 30.minutes, ends_at: now + 30.minutes,
+                                     capacity: 4, min_students: 2, location_name: "Kallang Tennis Centre", cancellation_window_hours: 24,
+                                     rates: [ 2, 3, 4 ].map { { students: _1, hourly_rate_cents: 6000 } })
+    GroupClassPlace.create!(group_class: group_class, learner: ethan, payer: users(:lisa), status: "confirmed")
+    body = page(ethan)
+    assert_equal [ [ group_class.id, "1 of 4 joined" ] ], body["coming_up_classes"].map { _1.values_at("id", "joined_line") }
+    assert_equal [ [], 0 ], [ body["history"]["lessons"], body["student"]["lessons_taught"] ]
+
+    group_class.update_columns(ends_at: now)
+    body = page(ethan)
+    assert_empty body["coming_up_classes"]
+    assert_equal [ [ group_class.id, "Beginners' clinic" ] ], body["history"]["lessons"].map { _1.values_at("id", "class_title") }
+    assert_equal 1, body["student"]["lessons_taught"]
+  end
 end
