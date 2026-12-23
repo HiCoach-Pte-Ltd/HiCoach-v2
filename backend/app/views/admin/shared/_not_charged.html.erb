@@ -42,4 +42,5 @@
       by itself within a few minutes.<% if approver %> HiCoach can pay the coach now instead: <%= user.name %> still owes
       the full amount, and what they pay later is HiCoach's.<% end %></p>
   <% end %>
+  <% unless approver %><p class="admin-hint">Only staff named to approve payouts can have HiCoach pay the coach.<%= ask_an_approver %></p><% end %>
 <% end %>

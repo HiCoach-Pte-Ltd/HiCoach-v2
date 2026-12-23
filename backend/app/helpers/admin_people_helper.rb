@@ -6,6 +6,13 @@ module AdminPeopleHelper
     link_to_if (path = person_path(user)), user.name, path, html
   end
 
+  # " Ask Sam Ong or Wei Ling." after a line that says only staff named to approve payouts can do something. One who
+  # hasn't signed in yet has no name, so their email shows. Nothing while nobody is named.
+  def ask_an_approver
+    who = StaffMember.active.where(approves_payouts: true).includes(:user).map { _1.user&.name || _1.email }.sort
+    " Ask #{who.to_sentence(two_words_connector: " or ", last_word_connector: " or ")}." if who.any?
+  end
+
   private
 
   def person_path(user)

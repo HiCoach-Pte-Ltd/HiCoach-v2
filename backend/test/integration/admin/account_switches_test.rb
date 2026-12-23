@@ -243,6 +243,7 @@ class AdminAccountSwitchesTest < ActionDispatch::IntegrationTest
       assert_select "table#not-charged[aria-labelledby=not-charged-title]", count: 1
       assert_select "table#not-charged tbody tr", count: 1
       assert_select "table#not-charged tbody td", "Lesson taught"
+      assert_select "p", "Only staff named to approve payouts can have HiCoach pay the coach."
       assert_select "table#not-charged tbody td", "S$80"
       assert_select "table#not-charged a[href='#{admin_lesson_path(taught)}']", count: 1
       assert_includes page.squish, "Once it is switched on again, HiCoach charges them by itself within a few minutes."
