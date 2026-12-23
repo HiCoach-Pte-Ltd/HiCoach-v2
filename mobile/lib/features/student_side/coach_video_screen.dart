@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -7,6 +8,7 @@ import '../../app/providers.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/widgets/ink_band.dart' show lightStatusBar;
 import 'booking_coach.dart' show inkFocusRing;
 
 /// Makes the player for a coach's showcase video. Tests replace it, so no
@@ -90,38 +92,41 @@ class _CoachVideoState extends ConsumerState<CoachVideoScreen> {
     final player = _player;
     return Scaffold(
       backgroundColor: c.ink,
-      body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: Padding(
-                padding: const EdgeInsets.all(HiCoachShape.space8),
-                child: IconButton(
-                  tooltip: 'Back',
-                  style: inkFocusRing(c),
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: Icon(Symbols.chevron_left_rounded, color: c.paper),
+      body: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: lightStatusBar,
+        child: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Padding(
+                  padding: const EdgeInsets.all(HiCoachShape.space8),
+                  child: IconButton(
+                    tooltip: 'Back',
+                    style: inkFocusRing(c),
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: Icon(Symbols.chevron_left_rounded, color: c.paper),
+                  ),
                 ),
               ),
-            ),
-            Expanded(
-              child: Center(
-                child: _failed || player == null
-                    ? _failure(c)
-                    : ValueListenableBuilder(
-                        valueListenable: player,
-                        builder: (context, value, _) => value.isInitialized
-                            ? _playing(c, player, value)
-                            : CircularProgressIndicator(
-                                color: c.emerald400,
-                                semanticsLabel: 'Loading',
-                              ),
-                      ),
+              Expanded(
+                child: Center(
+                  child: _failed || player == null
+                      ? _failure(c)
+                      : ValueListenableBuilder(
+                          valueListenable: player,
+                          builder: (context, value, _) => value.isInitialized
+                              ? _playing(c, player, value)
+                              : CircularProgressIndicator(
+                                  color: c.emerald400,
+                                  semanticsLabel: 'Loading',
+                                ),
+                        ),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

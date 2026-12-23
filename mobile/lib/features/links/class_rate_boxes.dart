@@ -56,6 +56,7 @@ class _ClassRateBoxesState extends State<ClassRateBoxes> {
               HcTextField(
                 label: studentsLabel(n),
                 controller: widget.controllerFor(n),
+                enabled: widget.enabled,
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),

@@ -17,6 +17,7 @@ import '../../core/widgets/page_list.dart';
 import '../../core/widgets/phone_back.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/slot_chip.dart';
+import '../../core/widgets/typed_text.dart';
 import 'student_models.dart';
 import 'student_page.dart';
 import 'student_providers.dart';
@@ -65,7 +66,14 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
   bool get _hasStepBack => _scope != null && !_sending;
 
   void _back() {
-    if (!_hasStepBack) return _leave();
+    if (!_hasStepBack) {
+      TypedText.of(context)?.leave(
+        context,
+        _leave,
+        when: !_sending && _note.text.trim().isNotEmpty,
+      );
+      return;
+    }
     setState(() {
       _untilOn == null ? _scope = null : _untilOn = null;
       _picked = const [];
@@ -163,11 +171,18 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
     // can be scrolled to; only the first read and a failed one have none.
     final sheet = state.hasError ? null : state.value;
     final picking = sheet != null && sheet.button != null;
-    return PopScope(
-      canPop: !_hasStepBack && !nothingUnder(context),
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _back();
-      },
+    return ListenableBuilder(
+      listenable: _note,
+      builder: (context, child) => PopScope(
+        canPop:
+            !_hasStepBack &&
+            _note.text.trim().isEmpty &&
+            !nothingUnder(context),
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) _back();
+        },
+        child: child!,
+      ),
       child: Scaffold(
         backgroundColor: c.paper2,
         body: Column(

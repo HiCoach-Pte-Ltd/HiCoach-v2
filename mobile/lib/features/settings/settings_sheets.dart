@@ -367,6 +367,7 @@ class _SurchargeSheetState extends ConsumerState<_SurchargeSheet> {
               key: const ValueKey('surcharge-start'),
               label: 'Where your trips start (an address or postal code)',
               controller: _start,
+              enabled: !_sending,
               withDetail: false,
               withRecent: false,
             ),

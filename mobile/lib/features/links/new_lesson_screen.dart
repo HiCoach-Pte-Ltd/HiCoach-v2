@@ -979,7 +979,8 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         onChanged: (i) =>
             _setTime(() => _studentChoosesPlace = i == 1, picksTime: false),
       ),
-      if (!_studentChoosesPlace) HcPlaceField(controller: _place),
+      if (!_studentChoosesPlace)
+        HcPlaceField(controller: _place, enabled: !_sending),
       Text(
         'Who books the court',
         style: HiCoachText.label.copyWith(color: c.ink),
@@ -1008,6 +1009,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       HcTextField(
         label: 'Title',
         controller: _title,
+        enabled: !_sending,
         maxLength: 60,
         textCapitalization: TextCapitalization.sentences,
       ),
@@ -1018,6 +1020,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       HcTextField(
         label: _chosen == null ? 'Note for the student' : 'Note for $_who',
         controller: _note,
+        enabled: !_sending,
         maxLength: 300,
         textCapitalization: TextCapitalization.sentences,
       ),
@@ -1028,6 +1031,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       HcTextField(
         label: 'Your private note',
         controller: _private,
+        enabled: !_sending,
         maxLength: 300,
         textCapitalization: TextCapitalization.sentences,
       ),
@@ -1051,6 +1055,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
           HcTextField(
             label: r'Hourly rate (S$)',
             controller: _rate,
+            enabled: !_sending,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             errorText: _rateError,
             onChanged: _onRate,

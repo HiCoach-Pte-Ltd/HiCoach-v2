@@ -633,10 +633,9 @@ class StudentPageBand extends StatelessWidget {
                 child: HcPhoneBack(
                   onBack: () =>
                       context.canPop() ? context.pop() : context.go(back),
-                  child: IconButton(
+                  builder: (back) => IconButton(
                     tooltip: 'Back',
-                    onPressed: () =>
-                        context.canPop() ? context.pop() : context.go(back),
+                    onPressed: back,
                     icon: Icon(Symbols.chevron_left_rounded, color: c.paper),
                   ),
                 ),

@@ -505,6 +505,7 @@ class _ChangeAddressSheetState extends ConsumerState<_ChangeAddressSheet> {
             HcTextField(
               label: 'Address: $_base…',
               controller: _slug,
+              enabled: !_saving,
               maxLength: 30,
               errorText: _error,
               onSubmitted: (_) => _save(),

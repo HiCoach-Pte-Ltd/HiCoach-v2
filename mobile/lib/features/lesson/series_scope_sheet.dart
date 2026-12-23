@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/widgets/typed_text.dart';
 import 'lesson_details.dart';
 
 /// Which lessons of a series a change covers.
@@ -56,7 +57,7 @@ Future<T?> showLessonSheet<T>(BuildContext context, WidgetBuilder builder) {
     sheetAnimationStyle: MediaQuery.disableAnimationsOf(context)
         ? AnimationStyle.noAnimation
         : null,
-    builder: builder,
+    builder: (context) => HcTypedSheet(child: Builder(builder: builder)),
   );
 }
 

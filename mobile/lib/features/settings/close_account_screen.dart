@@ -208,6 +208,7 @@ class _CloseAccountScreenState extends ConsumerState<CloseAccountScreen> {
               key: const ValueKey('close-account-word'),
               label: confirm.label,
               controller: _word,
+              search: true,
               enabled: !_busy,
               textCapitalization: TextCapitalization.characters,
               textInputAction: TextInputAction.done,

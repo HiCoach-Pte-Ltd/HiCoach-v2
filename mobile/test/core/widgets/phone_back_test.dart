@@ -45,7 +45,7 @@ void main() {
             children: [
               HcPhoneBack(
                 onBack: busy ? null : () => context.go('/'),
-                child: const Text('Page'),
+                builder: (_) => const Text('Page'),
               ),
               for (var i = 0; i < 40; i++) const SizedBox(height: 200),
             ],

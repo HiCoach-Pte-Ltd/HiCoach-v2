@@ -91,6 +91,7 @@ class _WhoIsAwayScreenState extends ConsumerState<WhoIsAwayScreen> {
         HcTextField(
           label: 'Find a student',
           controller: _query,
+          search: true,
           textInputAction: TextInputAction.search,
           onChanged: (_) => setState(() {}),
         ),

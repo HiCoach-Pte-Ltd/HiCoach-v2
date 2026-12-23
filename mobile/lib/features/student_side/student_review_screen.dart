@@ -217,6 +217,7 @@ class _ReviewState extends ConsumerState<StudentReviewScreen> {
                   HcTextField(
                     label: screen.wordsLabel,
                     controller: _words,
+                    saved: screen.review?.words ?? '',
                     enabled: !_sending,
                     maxLength: screen.wordsMax,
                     maxLines: 6,
@@ -433,11 +434,9 @@ class ReviewBand extends StatelessWidget {
               onBack: () => context.canPop()
                   ? context.pop()
                   : context.go(Routes.studentHome),
-              child: IconButton(
+              builder: (back) => IconButton(
                 tooltip: 'Back',
-                onPressed: () => context.canPop()
-                    ? context.pop()
-                    : context.go(Routes.studentHome),
+                onPressed: back,
                 icon: Icon(Symbols.chevron_left_rounded, color: c.paper),
               ),
             ),

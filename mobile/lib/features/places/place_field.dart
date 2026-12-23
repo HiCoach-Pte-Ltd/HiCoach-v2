@@ -100,10 +100,14 @@ class HcPlaceField extends ConsumerStatefulWidget {
     this.withDetail = true,
     this.withRecent = true,
     this.onPick,
+    this.enabled = true,
   });
 
   final PlaceFieldController controller;
   final String label;
+
+  /// Off while the form it is on is being sent.
+  final bool enabled;
 
   /// Takes the suggestion picked in [session] in place of saving it with
   /// `POST /api/v1/places`, and answers the id the controller keeps for it
@@ -330,6 +334,7 @@ class _HcPlaceFieldState extends ConsumerState<HcPlaceField> {
             child: HcTextField(
               label: widget.label,
               controller: _place.text,
+              enabled: widget.enabled,
               maxLength: 120,
               textCapitalization: TextCapitalization.sentences,
               onChanged: _typed,
@@ -386,6 +391,7 @@ class _HcPlaceFieldState extends ConsumerState<HcPlaceField> {
             HcTextField(
               label: 'Court or meeting point (optional)',
               controller: _place.detail,
+              enabled: widget.enabled,
               maxLength: 60,
               textCapitalization: TextCapitalization.sentences,
             ),
