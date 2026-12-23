@@ -378,6 +378,32 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     assert_empty @class.places
   end
 
+  test "a week's card on Home and Lessons opens that week, where it can be cancelled, and a cancelled week says so" do
+    first = make_class(repeats: true)
+    travel_to(now) { GroupClasses::Join.new(first, users(:lisa), now: now, child_names: [ "Chloe" ]).call }
+    weekly_path = "/g/#{first.shared_code}"
+    at_sample_time do
+      sign_in_on_the_page(:lisa)
+      %w[/home /lessons].each do |list|
+        get list
+        assert_select "a[href=?]", "#{weekly_path}?week=2026-12-23"
+      end
+
+      get "#{weekly_path}?week=2026-12-23"
+      assert_includes CGI.unescapeHTML(response.body), "Just this class is Wed 23 Dec. The entire series is every Wednesday from Wed 16 Dec."
+      post "#{weekly_path}/leave", params: { learner_id: learners(:chloe).id, scope: "this_class", week: "2026-12-23" }
+      assert_equal [ 1, 0, 1, 1 ], first.group_class_series.group_classes.order(:starts_at).map(&:joined)
+
+      get "#{weekly_path}?week=2026-12-16"
+      assert_includes CGI.unescapeHTML(response.body), "Bring a friend", "the next class's page is the link's own"
+
+      week = first.group_class_series.group_classes.order(:starts_at).third
+      GroupClasses::Cancel.new(week.coach_profile, week, scope: "this_class", reason: "other", now: Time.current).call
+      get "#{weekly_path}?week=2026-12-30"
+      assert_includes CGI.unescapeHTML(response.body), "The class on Wed 30 Dec is cancelled, so this page shows the class on Wed 16 Dec."
+    end
+  end
+
   test "one week's place in a weekly class has its own page, where it can be cancelled" do
     first = make_class(repeats: true, capacity: 2)
     series = first.group_class_series
@@ -444,7 +470,7 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
       post "#{weekly_path}/leave", params: { learner_id: chloe.id, scope: "this_class" }
       assert_redirected_to weekly_path
       get weekly_path
-      [ "The place is cancelled. Daniel has been told.", "Chloe has cancelled Wed 16 Dec and keeps the weeks after it.",
+      [ "The place is cancelled. Daniel has been told.", "Chloe has cancelled Wed 16 Dec and keeps the other weeks.",
         "Cancel the entire series?", "Yes, cancel the entire series" ].each { assert_includes response.body, _1 }
       assert_equal 3, GroupClassPlace.confirmed.where(learner: chloe, group_class: series.group_classes).count
 

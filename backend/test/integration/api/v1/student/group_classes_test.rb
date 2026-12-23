@@ -215,7 +215,7 @@ class StudentGroupClassesApiTest < ActionDispatch::IntegrationTest
     assert_equal "The place is cancelled. Daniel has been told.", body["notice"]
     screen = body["group_class"]
     assert_equal "joined", screen["state"]
-    assert_includes screen["lines"].first, "Chloe has cancelled Wed 16 Dec and keeps the weeks after it."
+    assert_includes screen["lines"].first, "Chloe has cancelled Wed 16 Dec and keeps the other weeks."
     assert_equal [ "Cancel the entire series?", [ { "scope" => "every_week", "label" => "Yes, cancel the entire series" } ] ],
                  screen["learners"].first.values_at("question", "choices")
     assert_equal 3, GroupClassPlace.confirmed.where(learner: chloe, group_class: series.group_classes).count
