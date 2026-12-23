@@ -88,6 +88,39 @@ class GroupClasses::WasHeldTest < ActiveSupport::TestCase
     end
   end
 
+  test "HiCoach can't pay the coach for a student whose account is off before the coach has answered" do
+    short_class do |group_class, _|
+      place = group_class.places.sole
+      users(:marcus).update_columns(switched_off_at: ended)
+      cover = -> { travel_to(ended + 10.minutes) { SwitchedOff.cover(place.reload, by: nina, now: Time.current) } }
+      assert_not_includes SwitchedOff.not_charged(users(:marcus), now: ended + 10.minutes).map { _1[:subject] }, place
+      assert_raises(Admin::Refused, &cover)
+
+      answer(group_class, held: true)
+      assert_equal 6000, cover.call.amount_cents
+      assert_equal [ 5684 ], CoachEarning.where(group_class_place: place).pluck(:amount_cents)
+    end
+  end
+
+  # Marcus gave his place up late and the coach said he doesn't count; the other two have left since, free.
+  test "a class with nobody left who counts is asked about too, and the late student isn't charged before the answer" do
+    with_payments do |fake|
+      group_class = make_class
+      %i[marcus priya james_wu].each { join(group_class, _1) }
+      group_class.places.find_by!(payer: users(:marcus)).update!(status: "cancelled", cancelled_at: t("2026-12-15 10:00"), late_charge_cents: 6000, still_counts: false)
+      group_class.places.confirmed.each { _1.update!(status: "cancelled", cancelled_at: t("2026-12-15 11:00")) }
+      run_jobs(ended)
+      assert_empty fake.captured
+      assert_equal [ group_class ], to_ask
+
+      answer(group_class.reload, held: false)
+      run_jobs(ended + 5.minutes)
+      assert_equal "cancelled", group_class.reload.status
+      assert_empty fake.captured
+      assert_empty CoachEarning.where(group_class_place: group_class.places)
+    end
+  end
+
   test "with the jobs back a minute before it starts it is cancelled by itself" do
     with_payments do |fake|
       group_class = make_class
