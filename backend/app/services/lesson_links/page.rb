@@ -178,18 +178,19 @@ module LessonLinks
       @still_booked ||= @link.recurring_series.lessons.where(status: "confirmed").where("ends_at > ?", @now).order(:starts_at).to_a
     end
 
-    # The lesson this login can open from here: the one it accepted, also once it is over or cancelled, or the next of
-    # a weekly lesson. A weekly lesson that was cancelled says what is still booked instead.
+    # The lesson this login can open from here in the app: the one it accepted, also once cancelled, or the next of a weekly lesson.
     def lesson_to_see_id
-      return (@lesson.id if @user && @link.claimed_by_id == @user.id && !@link.recurring_series) if state == :cancelled
-      return unless state == :confirmed
+      return (@lesson.id if lesson_path) unless state == :confirmed
       return @lesson.id unless @link.recurring_series
 
       @link.recurring_series.lessons.where(status: "confirmed").where("ends_at > ?", @now).order(:starts_at).pick(:id) || @lesson.id
     end
 
-    # Its page on hicoach.app, which has the reason it was cancelled and what became of the money.
-    def lesson_path = ("/home/lessons/#{lesson_to_see_id}" if lesson_to_see_id)
+    # The page of a lesson this login accepted here and that is over, or was cancelled since: it has the reason and
+    # what became of the money. A weekly lesson's page says what is still booked instead.
+    def lesson_path
+      "/home/lessons/#{@lesson.id}" if over? || (state == :cancelled && @user && @link.claimed_by_id == @user.id && !@link.recurring_series)
+    end
 
     # Booked through this link for this login, one lesson, and it has ended since.
     def over? = state == :confirmed && !@link.recurring_series && @lesson.ends_at <= @now
