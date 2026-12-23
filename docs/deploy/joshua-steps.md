@@ -14,7 +14,7 @@ build. With Apple's part it takes about 45 minutes, and rows 1 to 3 fit into tha
 
 | | What you do | The clicks | Your time | What it unlocks |
 |---|---|---|---|---|
-| 1 | Answer the open questions. "All as recommended" is an answer. Four have no recommendation: Live 4, Q3, M146, and Q33, which row 2 answers | `docs/decisions-to-check.md`, "Start here". If you only have a few minutes: Live 1 to 8, Q1, Q9 and Q23 | 15 minutes | Live 1 to 8: making the live server. Q1 and Q23: the stores' reviews. Q23 also crash reports (N). Q9: Apple's key (P) |
+| 1 | Answer the open questions. "All as recommended" is an answer. Four have no recommendation: Live 4, Q3, M146, and Q33, which row 2 answers | `docs/decisions-to-check.md`, "Start here". If you only have a few minutes: Live 1 to 8, Q1, Q9, Q23, P1, P38 and P39 | 15 minutes | Live 1 to 8: making the live server. Q1, Q23, P1, P38 and P39: the stores' reviews. Q23 also crash reports (N). Q9: Apple's key (P) |
 | 2 | See whether Airwallex has approved the real account. Once it has, ask Airwallex and Stripe to move the saved cards, at least 5 weeks before the night | Q, step 1, then steps 2 and 3 on one day | 10 minutes, and 30 for the cards | The live server and every real payment. The cards are the longest wait before the night |
 | 3 | Send Airwallex the four emails, number 2 first | J | 15 minutes | The first real payment and the first payout wait for its written yes |
 | 4 | The test build on your phones. **First the try over the old app,** on a phone that still has the old HiCoach: once the test app is on it, you would have to install the old one again. Then the other tries. The test app takes the place of today's HiCoach on that phone | A: "Before you start", then "The try over the old app", which sends you to steps 4 and 5, then step 6. After the build, Apple can need 30 minutes more | 15 minutes for steps 4 and 5, 15 for the try over the old app, then 30 | You find what is wrong on a phone before Apple and Google do |
@@ -79,7 +79,7 @@ leaves out the waiting. Rows 1 to 5 are "Today's order", above.
 |---|---|---|---|---|
 | **Weeks before the night** | | | | |
 | 6 | Make the live server, with its jobs off | `live.md`, steps 1 to 6 | About 2 hours | Row 1, and Airwallex's approval of the real account |
-| 7 | Crash reports, and Apple's key for closed accounts | N, P | 35 minutes | Row 6, and your sentence in the privacy policy for N |
+| 7 | Crash reports, Apple's key for closed accounts, and HiCoach as a sender to Apple's private addresses | N, P, V | 50 minutes | Row 6, and your sentence in the privacy policy for N. V waits only for Amazon (`staging.md`, step 10), and must be done before the night |
 | 8 | Rehearse the night on the live server while it is empty, then empty it. The old app keeps running, and v2's jobs stay off the whole time | H, then `cutover.md`, "The night on one page", and S for what only a trial can answer | An evening | Row 6, and Claude beside you |
 | 9 | hicoach.app moves, jobs on, the reviewers' sign-ins, watching | `live.md`, steps 7 to 10 | About 1 hour 15 minutes | Row 8 |
 | 10 | Send the app to both stores, and hold the release | O (F is part of it) | About 1 hour | Rows 4, 7 and 9, then the stores |
@@ -1057,6 +1057,45 @@ last signed in before that has nothing HiCoach can end; they can take HiCoach of
 place on their iPhone.
 
 To switch it off: delete the GitHub variable and run the Staging workflow again. Accounts then close as today.
+
+### V. Apple's private addresses: let HiCoach's email through (15 minutes, before the night)
+
+Someone who signs in with Apple can hide their email. HiCoach then has an address that ends in `@privaterelay.appleid.com`, and Apple
+passes on only what comes from a sender it knows. Until HiCoach is on Apple's list, none of its email reaches these people. The worst case
+is somebody from the old app who needs an emailed code to get in: it never arrives, and their lessons and credit stay out of reach.
+
+**Needed before:** the night (row 15). From then on moved people sign in, and some are sent a code. It touches nothing in the old app.
+
+**Before you start:** Amazon must show `hicoach.app` as **Verified** (`staging.md`, step 10, part A). Its three records are what
+proves to Apple that an email is really from HiCoach.
+
+Steps 1 to 6 were read on Apple's help page on 23 Dec 2026. The names marked * are from memory. **No screen in this section was opened from here.**
+
+1. Open `https://developer.apple.com/account/resources` and sign in as the Account Holder or an Admin.
+2. Press **Services** on the left, then **Configure** under **Sign in with Apple for Email Communication**.
+3. Look at the table under **Email Sources**. If `hicoach.app` is in it already, go on with step 6. Leave every other line as it is: the old
+   app may use it.
+4. Press the **+** beside **Email Sources**. Type `hicoach.app`, with nothing before or after it, and press **Next**.
+5. Check what it shows and press **Register**.
+6. **What you should see:** `hicoach.app` in the table, and beside it whether it passed the **SPF** check. SPF is a line in the domain's records
+   that names who may send its email.
+   - Passed: go on with step 7.
+   - Not passed: **change nothing in the domain's records**, because HiCoach's own @hicoach.app mail uses them. Send Claude a picture of the
+     table. Apple also accepts the proof from Amazon's three records, so do step 7 all the same: it tells whether email gets through.
+
+**Try it.** Amazon has to have said yes to sending to everyone first (`staging.md`, step 10, part B, 2).
+
+7. On your iPhone, open the test site's student pages,
+   `https://hicoach-backend-staging-139369729295.asia-southeast1.run.app/home`. Press **Continue with Apple** and choose **Hide My Email**\*. If
+   Apple doesn't ask, you have signed in to HiCoach with this Apple Account before: go on with step 8 and see which address it shows.
+8. On the iPhone: **Settings →** your name **→ Sign in with Apple**\* **→ HiCoach**. Copy the address that ends in
+   `@privaterelay.appleid.com`. If there is none, you shared your real email, and this Apple Account can't try it. Tell Claude.
+9. On a computer, open `https://console.aws.amazon.com/ses`, with **Singapore** at the top right. Then **Identities → hicoach.app → Send test
+   email**\*. From: `no-reply`\*. Scenario: **Custom**\*. Recipient: the address from step 8. Any subject and text. Press **Send test email**\*.
+10. **What you should see:** the email in your own inbox within a few minutes, from no-reply@hicoach.app. Look in spam too.
+    Nothing after 15 minutes: send Claude a picture of Apple's table from step 6 and of what Amazon showed after sending.
+
+Tell Claude how it went. The live server sends from the same address, so this is done once for both.
 
 ## 1b. Renew the signing profile Codemagic keeps (5 minutes, only when a build asks for it)
 
