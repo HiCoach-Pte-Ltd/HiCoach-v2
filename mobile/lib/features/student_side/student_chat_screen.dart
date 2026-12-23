@@ -299,6 +299,9 @@ class _StudentChatScreenState extends ConsumerState<StudentChatScreen> {
               photoUrl: chat?.coach.photoUrl,
               line: chat?.replyLine,
               onBack: _back,
+              onBook: chat != null && chat.canBook
+                  ? () => context.push(Routes.studentBook(chat.coach.slug))
+                  : null,
               // Nothing to report or block until there is a chat.
               onMenu: chat?.conversationId == null ? null : () => _menu(chat!),
             ),

@@ -1233,7 +1233,7 @@ Lesson links and Invite: answers of 7 Dec 2026 (Joshua; slice 3):
 
 ### Booking from chat (Decided)
 
-Either the coach or the student can start a booking in chat (Decided). The coach can send an interactive booking card showing their schedule, which the student books from. Or the student can open the coach's interactive booking screen straight from the chat. What is built first, and everything else about chat, is under "Chat, 8 Dec 2026".
+Either the coach or the student can start a booking in chat (Decided). The coach can send an interactive booking card showing their schedule, which the student books from. Or the student can open the coach's interactive booking screen straight from the chat: "Book" at the top of the chat, in the app and on hicoach.app, from before the first message until the coach closes their account (Recommended: Claude's choice, 23 Dec 2026). What is built first, and everything else about chat, is under "Chat, 8 Dec 2026".
 
 ### Google Calendar sync (Decided)
 
