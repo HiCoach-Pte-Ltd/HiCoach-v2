@@ -114,6 +114,16 @@ const _small = <String, Object?>{
   '/api/v1/coach/students': {
     'students': [_chloe],
   },
+  '/api/v1/coach/conversations/people': {
+    'people': [
+      {
+        'id': 'p1',
+        'name': 'Lisa Moh',
+        'line': 'Parent of Chloe',
+        'conversation_id': null,
+      },
+    ],
+  },
   '/api/v1/coach/student_holidays': {'holidays': <Object?>[]},
   '/api/v1/coach/lesson_links/next_free': {
     'starts_at': '2026-12-14T17:00:00+08:00',
@@ -198,5 +208,6 @@ Future<void> openCoach(WidgetTester t, TestApp app, String route) async {
   app.container.read(routerProvider).go(route);
   await t.pumpAndSettle();
   expect(find.text('Try again'), findsNothing);
+  expect(find.textContaining("Couldn't load"), findsNothing);
   expect(find.textContaining('test message for'), findsNothing);
 }
