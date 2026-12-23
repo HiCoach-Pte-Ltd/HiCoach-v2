@@ -31,6 +31,9 @@
   <% if @messages.empty? %>
     <p class="admin-empty">No messages yet.</p>
   <% end %>
+  <% if @count > @messages.size %>
+    <p class="admin-hint">The newest <%= @messages.size %> messages are shown. <%= link_to "Show all #{number_with_delimiter(@count)}", admin_chat_path(@chat, all: 1) %></p>
+  <% end %>
   <% @messages.each do |message| %>
     <article class="admin-message admin-message-<%= message.sent_by %>">
       <header>

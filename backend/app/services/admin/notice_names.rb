@@ -24,6 +24,7 @@ module Admin
       "link_confirmed" => "Lesson link accepted",
       "link_declined" => "Lesson link declined",
       "link_taken" => "Lesson link closed",
+      "link_expired" => "Lesson link not accepted in time",
       "lesson_changed_by_parent" => "Lesson changed by the other parent",
       # A booked lesson.
       "lesson_cancelled_by_coach" => "Lesson cancelled",
@@ -84,6 +85,7 @@ module Admin
       "lesson_dispute_returned" => "Payment back",
       "lesson_dispute_lost" => "Payment not coming back",
       "distance_charge_changed" => "Distance charge changed",
+      "lesson_place_changed" => "Lesson place changed",
       "payout_paid" => "Withdrawal paid",
       "payout_failed" => "Withdrawal not paid",
       "fee_change" => "HiCoach's fee changes",

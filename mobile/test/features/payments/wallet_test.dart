@@ -369,6 +369,21 @@ void main() {
     expect(find.text(line), findsOneWidget);
   });
 
+  testPhone('a first lesson nobody has paid for is said with no earnings yet', (
+    t,
+  ) async {
+    const line =
+        r"S$80 for a lesson isn't paid yet. "
+        'Your share is added once the student pays.';
+    final json = _empty()..['unpaid_line'] = line;
+    await openWallet(
+      t,
+      walletApp(replies: {('GET', _wallet): (_) => jsonReply(200, json)}),
+    );
+    expect(find.text('No earnings yet'), findsOneWidget);
+    expect(find.text(line), findsOneWidget);
+  });
+
   testPhone('credit from the old app is said on the page, not on withdrawing', (
     t,
   ) async {
