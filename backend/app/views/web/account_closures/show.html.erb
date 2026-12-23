@@ -18,7 +18,7 @@
       <%# A row opens the page where it is finished; one with no page here is plain text. %>
       <ul class="web-rows-list">
         <% outstanding[:items].each do |item| %>
-          <% page = Web::AccountClosuresController::PAGES[item[:address]] %>
+          <% page = Web::AccountClosuresController.page_for(item[:address]) %>
           <li>
             <%= content_tag(page ? :a : :div, href: page, class: "web-row-link web-choice-row") do %>
               <span class="web-choice-words">

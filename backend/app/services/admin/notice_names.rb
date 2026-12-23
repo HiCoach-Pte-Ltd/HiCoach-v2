@@ -48,6 +48,7 @@ module Admin
       "lesson_disagreement_files_added" => "Disagreement",
       "lesson_disagreement_decided" => "Disagreement decided",
       "calendar_event_restored" => "Back in the calendar",
+      "calendar_access_lost" => "Google Calendar is disconnected",
       # Group classes.
       "class_joined" => "Class joined",
       "class_taken" => "Class closed",
@@ -81,6 +82,7 @@ module Admin
       "lesson_card_missing" => "Add a card for a lesson",
       "lesson_charge_disputed" => "Payment disputed",
       "lesson_dispute_returned" => "Payment back",
+      "lesson_dispute_lost" => "Payment not coming back",
       "distance_charge_changed" => "Distance charge changed",
       "payout_paid" => "Withdrawal paid",
       "payout_failed" => "Withdrawal not paid",
@@ -96,6 +98,7 @@ module Admin
       "package_paid_back" => "Coach no longer on HiCoach",
       "package_charge_disputed" => "Package payment disputed",
       "package_dispute_returned" => "Package payment back",
+      "package_dispute_lost" => "Package payment not coming back",
       "package_payment_taken_back" => "Package payment taken back",
       "package_payment_given_back" => "Package credit is back",
       "credit_extended" => "Credit extended",

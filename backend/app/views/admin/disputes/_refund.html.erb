@@ -1,0 +1,2 @@
+<%# Where a refund stands, when it was decided, and Airwallex's number for it once Airwallex has it: the bank's receipt. %>
+<%= refund.standing %> (decided <%= sg_time(refund.created_at) %>)<% if refund.airwallex_id %>, Airwallex's number <%= refund.airwallex_id %><% end %>

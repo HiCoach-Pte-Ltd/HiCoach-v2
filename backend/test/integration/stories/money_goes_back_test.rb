@@ -1,0 +1,472 @@
+require "test_helper"
+require "support/words_match_money"
+require "support/books_agree"
+require_relative "../admin/admin_test_helper"
+
+# Money that goes back or is argued about, told as one story each, from Sarah's S$80 lesson with Daniel on Thu 17 Dec
+# 2026 or the S$955 package she bought. At every step the coach app, the student app and the admin panel are read, and
+# the coach's wallet, Home, monthly graph, Earnings, yearly statement and its file, the money from each student and
+# staff's page of the coach agree to the cent (BooksAgree). At the end HiCoach keeps its fee, or the test says what else.
+class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
+  include ActiveJob::TestHelper
+  include AdminTestHelper
+  include WordsMatchMoney
+  include BooksAgree
+
+  PRICE = 8000
+  # Airwallex's stages and statuses.
+  TAKEN = %w[CHARGEBACK REQUIRES_RESPONSE].freeze
+  WON = %w[CHARGEBACK WON].freeze
+  LOST = %w[CHARGEBACK LOST].freeze
+
+  setup do
+    empty_books
+    users(:sarah_koh).update!(password: "correct-horse")
+  end
+
+  # --- A disagreement, decided each way ---
+
+  test "a disagreement: the lesson stays as it is" do
+    story do
+      taught
+      disagreement = disagree
+      assert_equal fee_taken, books_agree(t("2026-12-17 12:30"))["pending_cents"], "nothing moves while HiCoach decides"
+      decide(disagreement, "unchanged")
+      assert_equal fee_taken, books_agree(t("2026-12-17 13:00"))["pending_cents"]
+      assert_equal [ "HiCoach looked into it and the lesson stays as it is." ] * 2, [ coach_lesson, student_lesson ].map { _1.dig("disagreement", "line") }
+      assert_equal fee, hicoach_keeps(@airwallex)
+    end
+  end
+
+  test "a disagreement: part of the lesson goes back to the card and comes off the wallet" do
+    story do
+      taught
+      decide(disagree, "refunded-30")
+      assert_equal fee_taken - 4000, books_agree(t("2026-12-17 13:00"))["pending_cents"]
+      assert_equal "HiCoach looked into it. S$40 goes back to your card. The bank can take some days to show it.", student_lesson.dig("disagreement", "line")
+      assert_equal "HiCoach looked into it. S$40 goes back to Sarah's card and comes off your wallet.", coach_lesson.dig("disagreement", "line")
+      CardRefundsJob.perform_now
+      assert_equal 4000, @airwallex.refunds.values.sum { _1[:amount_cents] }
+      books_agree(t("2026-12-17 14:00"))
+      assert_equal fee, hicoach_keeps(@airwallex)
+    end
+  end
+
+  test "a disagreement: a lesson that wasn't charged is charged after all" do
+    story do
+      book
+      # Sarah reports that Daniel didn't come, he doesn't answer by midnight, so she isn't charged; then he disagrees.
+      travel_to(@lesson.starts_at + 20.minutes) { NoShows::Report.new(sarah, lesson, now: Time.current).call }
+      travel_to(t("2026-12-18 00:00")) { NoShows::AcceptUnanswered.new(now: Time.current).call }
+      disagreement = travel_to(t("2026-12-18 08:00")) { Disagreements::Write.new(lesson, user: users(:daniel), side: "coach", text: "I was there.", now: Time.current).call }
+      assert_equal 0, books_agree(t("2026-12-18 09:00"))["pending_cents"]
+      decide(disagreement, "charged", at: t("2026-12-18 12:45"))
+      assert_match "You're paid once Sarah's payment goes through.", coach_lesson.dig("disagreement", "line")
+      CardChargesJob.perform_now
+      assert_equal fee_taken, books_agree(t("2026-12-18 14:00"))["pending_cents"]
+      assert_equal [ "HiCoach looked into it and decided the lesson went ahead, so it is charged in full." ] * 2,
+                   [ coach_lesson, student_lesson ].map { _1.dig("disagreement", "line") }
+      assert_equal fee, hicoach_keeps(@airwallex)
+    end
+  end
+
+  test "a disagreement about a lesson paid with a package: the hour comes back, and the coach keeps the money for it" do
+    story do
+      package_used_once("per_lesson")
+      before = books_agree(t("2026-12-17 12:30"))["pending_cents"]
+      decide(disagree, "refunded-60")
+      assert_equal before, books_agree(t("2026-12-17 13:00"))["pending_cents"]
+      assert_equal "HiCoach looked into it. 1 h of credit comes back to book with Daniel again.", student_lesson.dig("disagreement", "line")
+      assert_equal "HiCoach looked into it. Sarah gets 1 h of credit back to book with you again. You keep what you were paid for it, " \
+                   "so the new lesson pays nothing more.", coach_lesson.dig("disagreement", "line")
+      teach_another(t("2026-12-22 10:00"))
+      books_agree(t("2026-12-22 12:00"))
+      travel_to(t("2027-12-30 09:00")) { Packages::Earn.expired(now: Time.current) }
+      books_agree(t("2027-12-30 10:00"))
+      purchase = PackagePurchase.last
+      assert_equal purchase.charged_cents - purchase.coach_cents, hicoach_keeps(@airwallex), "the coach is paid for 10 hours, not 11"
+    end
+  end
+
+  # --- A bank dispute ---
+
+  test "a bank dispute of a lesson, won: off the wallet, then back" do
+    story do
+      taught
+      dispute(TAKEN)
+      assert_equal [ -PRICE, fee_taken ], books_agree(t("2026-12-17 13:00")).values_at("available_cents", "pending_cents")
+      assert_equal "Sarah disputed this payment and the bank took it back. S$80 is off your wallet, and goes back if the dispute is won.", coach_lesson.dig("payment", "note")
+      assert_includes notices, coach_lesson.dig("payment", "note")
+      assert_equal "S$80 charged to your card, S$80 taken back by the bank", student_payment
+      dispute(WON)
+      assert_equal [ 0, fee_taken ], books_agree(t("2026-12-18 13:00")).values_at("available_cents", "pending_cents")
+      assert_equal "Sarah disputed this payment and the bank gave it back. S$80 is back in your wallet.", coach_lesson.dig("payment", "note")
+      assert_equal "S$80 charged to your card", student_payment
+      assert_equal fee, hicoach_keeps(@airwallex)
+    end
+  end
+
+  test "a bank dispute of a lesson, lost: the coach is told once that it stays off the wallet" do
+    story do
+      taught
+      dispute(TAKEN)
+      before = books_agree(t("2026-12-17 13:00"))
+      dispute(%w[CHARGEBACK CHALLENGED])
+      said = "The dispute of Sarah's payment wasn't won, so the S$80 already off your wallet stays off. It isn't taken again."
+      assert_not_includes notices, said
+      dispute(LOST)
+      assert_equal before.values_at("available_cents", "pending_cents"), books_agree(t("2026-12-18 13:00")).values_at("available_cents", "pending_cents"), "no money moves"
+      assert_equal said, notices.last
+      # Said again by Airwallex, and lost again after the bank took it further.
+      [ LOST, %w[PRE_ARBITRATION PENDING_DECISION], %w[PRE_ARBITRATION LOST] ].each { dispute(_1) }
+      assert_equal 1, notices.count(said)
+      assert_equal "Sarah disputed this payment and the bank took it back. S$80 is off your wallet.", coach_lesson.dig("payment", "note")
+      assert_equal fee, hicoach_keeps(@airwallex)
+    end
+  end
+
+  # What happens today, not a rule: Joshua hasn't decided who bears a payment that went back twice (question M120).
+  # Change this test when he does.
+  test "today, until Joshua decides (M120): S$40 refunded, then the bank takes all S$80, and the coach's wallet pays both" do
+    story do
+      taught
+      decide(disagree, "refunded-30")
+      CardRefundsJob.perform_now
+      dispute(LOST)
+      assert_equal fee_taken - 4000 - PRICE, books_agree(t("2026-12-17 14:00")).values_at("available_cents", "pending_cents").sum
+      assert_equal fee, hicoach_keeps(@airwallex)
+
+      get "/admin/disputes"
+      said = "S$80 (off the coach's wallet; S$40 of this payment was already refunded to the card, so the student gets S$120 back for the S$80 they paid: look at it by hand)"
+      assert_includes css_select("[aria-label='Disputes that are over'] td").map { _1.text.squish }, said
+      get evidence_admin_dispute_path(CardDispute.sole)
+      assert_equal [ "S$40", "being sent by Airwallex (decided Thu 17 Dec 2026, 12:45 pm), Airwallex's number #{CardRefund.sole.airwallex_id}" ],
+                   css_select("#refunds dt, #refunds dd").map { _1.text.squish }
+    end
+  end
+
+  test "a bank dispute of a lesson that is over when HiCoach hears of it: nobody reads that it may come back" do
+    story do
+      taught
+      dispute(%w[PRE_CHARGEBACK ACCEPTED])
+      books_agree(t("2026-12-17 13:00"))
+      lost = "Sarah disputed this payment and the bank took it back. S$80 is off your wallet."
+      assert_equal lost, coach_lesson.dig("payment", "note")
+      assert_equal [ lost ], notices, "told once, that it is gone"
+      assert_equal fee, hicoach_keeps(@airwallex)
+    end
+  end
+
+  # The coach is paid S$955 at once, or for each hour used. One hour is used, then the bank takes the payment.
+  { "upfront" => [ "S$%s is off your wallet for the 9 h not used, and goes back if the dispute is won.", "S$%s is off your wallet for the 9 h not used." ],
+    "per_lesson" => [ "The 9 h not used can't be booked, and pays you nothing unless the dispute is won.", "The 9 h not used can't be booked, and pays you nothing." ]
+  }.each do |payout, (said_open, said_over)|
+    test "a bank dispute of a package paid #{payout}, won: the credit and the money come back" do
+      story do
+        package_used_once(payout)
+        before = books_agree(t("2026-12-17 12:30")).values_at("available_cents", "pending_cents").sum
+        assert_equal 1, renewals.size
+        dispute(TAKEN)
+        after = books_agree(t("2026-12-17 13:00")).values_at("available_cents", "pending_cents").sum
+        assert_includes notices, "Sarah disputed the payment for 10 hours of tennis and the bank took it back. #{format(said_open, Copy.money(before - after).delete('S$'))}"
+        assert_equal payout == "per_lesson", before == after
+        assert_empty renewals, "nothing renews while the bank has its payment, so nothing says it does"
+        assert_no_match "renews automatically", home_page
+        dispute(WON)
+        assert_equal before, books_agree(t("2026-12-18 13:00")).values_at("available_cents", "pending_cents").sum
+        assert_equal [ true ], renewals.map { _1["auto_renew"] }
+        assert_match "renews automatically", home_page
+        travel_to(t("2027-12-20 09:00")) { Packages::Earn.expired(now: Time.current) }
+        books_agree(t("2027-12-20 10:00"))
+        assert_equal PackagePurchase.last.charged_cents - PackagePurchase.last.coach_cents, hicoach_keeps(@airwallex)
+      end
+    end
+
+    test "a bank dispute of a package paid #{payout}, lost: the coach is told once what it means for the wallet" do
+      story do
+        package_used_once(payout)
+        dispute(TAKEN)
+        before = books_agree(t("2026-12-17 13:00"))
+        2.times { dispute(LOST) }
+        assert_equal before.values_at("available_cents", "pending_cents"), books_agree(t("2026-12-18 13:00")).values_at("available_cents", "pending_cents")
+        what = if payout == "upfront" then "the #{Copy.money(CardDispute.sole.credit_cents)} already off your wallet for the 9 h not used stays off. It isn't taken again."
+        else "the 9 h not used can't be booked and pays you nothing. Nothing comes off your wallet."
+        end
+        assert_equal 1, notices.count("The dispute of Sarah's payment for 10 hours of tennis wasn't won, so #{what}")
+      end
+    end
+
+    test "a bank dispute of a package paid #{payout}, over when HiCoach hears of it, and what was used is then paid by hand" do
+      story do
+        package_used_once(payout)
+        before = books_agree(t("2026-12-17 12:30")).values_at("available_cents", "pending_cents").sum
+        dispute(LOST)
+        after = books_agree(t("2026-12-17 13:00")).values_at("available_cents", "pending_cents").sum
+        assert_includes notices, "Sarah disputed the payment for 10 hours of tennis and the bank took it back. #{format(said_over, Copy.money(before - after).delete('S$'))}"
+        assert_empty renewals
+        owed = UnpaidCharge.owing.sole
+        Payments::Unpaid.mark_paid(owed, to: "hicoach", by: @staff, now: Time.current)
+        assert_equal after, books_agree(t("2026-12-17 14:00")).values_at("available_cents", "pending_cents").sum, "the coach had been paid for it"
+        assert_operator hicoach_keeps(@airwallex, by_hand: owed.amount_cents), :>=, 0
+      end
+    end
+  end
+
+  # --- Paid by hand ---
+
+  { "hicoach" => [ "S$80 paid to HiCoach", "S$80 paid to HiCoach" ], "coach" => [ "S$80 paid to you directly", "S$80 paid to Daniel" ] }.each do |to, (coach_reads_it, student_reads_it)|
+    test "a lesson the card didn't pay for, marked paid to the #{to} by hand" do
+      story do
+        declined
+        assert_equal [ 0, "S$80 for a lesson isn't paid yet. Your share is added once the student pays." ],
+                     books_agree(t("2026-12-17 12:30")).values_at("pending_cents", "unpaid_line")
+        Payments::Unpaid.mark_paid(UnpaidCharge.owing.sole, to: to, by: @staff, now: Time.current)
+        wallet = books_agree(t("2026-12-17 13:00"))
+        assert_equal [ to == "hicoach" ? fee_taken : 0, nil ], wallet.values_at("pending_cents", "unpaid_line")
+        assert_equal [ coach_reads_it, student_reads_it ], [ coach_lesson.dig("payment", "line"), student_payment ]
+        assert_equal to == "hicoach" ? fee : 0, hicoach_keeps(@airwallex, by_hand: to == "hicoach" ? PRICE : 0)
+      end
+    end
+  end
+
+  test "a lesson HiCoach pays the coach for, that the student then pays HiCoach by hand: the coach is paid once" do
+    story do
+      declined
+      Payments::Unpaid.cover(UnpaidCharge.owing.sole, by: @staff, now: Time.current)
+      assert_equal fee_taken, books_agree(t("2026-12-17 13:00"))["pending_cents"]
+      assert_equal "Sarah hasn't paid for this lesson yet. HiCoach has paid you for it.", coach_lesson.dig("payment", "note")
+      assert_equal "S$80 not paid yet", student_payment
+      assert_equal(-fee_taken, hicoach_keeps(@airwallex))
+      Payments::Unpaid.mark_paid(UnpaidCharge.owing.sole, to: "hicoach", by: @staff, now: Time.current)
+      assert_equal fee_taken, books_agree(t("2026-12-17 14:00"))["pending_cents"]
+      assert_equal [ "S$80 paid to HiCoach" ] * 2, [ coach_lesson.dig("payment", "line"), student_payment ]
+      assert_equal fee, hicoach_keeps(@airwallex, by_hand: PRICE)
+    end
+  end
+
+  # --- Below zero, and payouts ---
+
+  test "a wallet below zero can't be withdrawn from, and the next lesson brings it back" do
+    story do
+      taught
+      withdraw_and_send
+      @airwallex.payout_becomes(@airwallex.payouts.keys.sole, "PAID")
+      Payouts::Sync.new(Payout.last, now: Time.current).call
+      dispute(LOST)
+      wallet = books_agree(t("2026-12-20 12:00"))
+      assert_equal [ -PRICE, "You owe S$80 for a payment that went back to a student. It comes off your next earnings, and you can withdraw again once it's cleared." ],
+                   wallet.values_at("available_cents", "owed_line")
+      assert_raises(Requests::Refused) { Coach::Withdraw.new(coach, now: Time.current).call }
+
+      2.times { |i| teach_another(t("2026-12-22 10:00") + i.days) }
+      wallet = books_agree(t("2026-12-26 12:00"))
+      assert_equal [ (2 * fee_taken) - PRICE, nil ], wallet.values_at("available_cents", "owed_line")
+      assert_equal (2 * fee_taken) - PRICE, Coach::Withdraw.new(coach, now: Time.current).call.amount_cents
+      books_agree(t("2026-12-26 12:01"))
+      assert_equal 3 * fee, hicoach_keeps(@airwallex)
+    end
+  end
+
+  test "a payout that fails is sent again, and paid" do
+    story do
+      taught
+      withdraw_and_send
+      fail_payout
+      assert_includes notices, "S$76.12 to your DBS / POSB account ending 4321 couldn't be paid: check your bank account, and HiCoach will send it again."
+      assert_equal [ 0, fee_taken ], books_agree(t("2026-12-20 12:00")).then { [ _1["available_cents"], _1["withdrawals"].sole["amount_cents"] ] }
+      send_payouts(t("2026-12-20 13:00"))
+      @airwallex.payout_becomes(@airwallex.payouts.keys.last, "PAID")
+      Payouts::Sync.new(Payout.order(:created_at).last, now: Time.current).call
+      assert_equal "Paid on Sun 20 Dec", books_agree(t("2026-12-20 14:00"))["withdrawals"].sole["line"]
+      assert_equal [ fee_taken ] * 2, @airwallex.payouts.values.map { _1[:amount_cents] }
+      assert_includes notices, "S$76.12 was paid to your DBS / POSB account ending 4321."
+    end
+  end
+
+  test "a payment goes back while the payout is with the bank, and the payout fails: the coach reads what is sent again" do
+    story do
+      taught
+      withdraw_and_send
+      dispute(TAKEN, 4000)
+      fail_payout
+      assert_includes notices, "S$76.12 to your DBS / POSB account ending 4321 couldn't be paid: check your bank account, and HiCoach will send it again, " \
+                               "less S$40 for a payment that went back."
+      books_agree(t("2026-12-20 12:00"))
+      send_payouts(t("2026-12-20 13:00"))
+      assert_equal fee_taken - 4000, @airwallex.payouts.values.last[:amount_cents]
+    end
+  end
+
+  test "all of a failed payout goes to a payment that went back: the coach reads that it isn't sent again" do
+    story do
+      taught
+      withdraw_and_send
+      dispute(TAKEN)
+      fail_payout
+      assert_includes notices, "S$76.12 to your DBS / POSB account ending 4321 couldn't be paid. It isn't sent again, because it covers a payment that went back to a student."
+      assert_equal [ fee_taken - PRICE, [] ], books_agree(t("2026-12-20 12:00")).values_at("available_cents", "withdrawals")
+      assert_raises(Admin::Refused) { send_payouts(t("2026-12-20 13:00")) }
+      assert_equal 1, @airwallex.payouts.size
+
+      # Staff still read what it was for, that it failed and what took it.
+      get "/admin/payouts"
+      row = css_select("[aria-label='Payouts lately'] tbody tr").sole
+      assert_match(/S\$76\.12.*Failed .*Invalid account\s+Not sent again: it covers money that went back to students\. Since the coach asked for it:\s+S\$80, disputed payment, Sarah Koh \(dispute dispute\)/m, row.text)
+      assert_select row, "a[href=?]", evidence_admin_dispute_path(CardDispute.sole)
+      assert_includes response.body, "Nothing to send."
+    end
+  end
+
+  # --- Credit staff extend, a code HiCoach pays for, and two years ---
+
+  test "credit staff extend pays the coach a year later, once, in that year's statement" do
+    story do
+      package_used_once("per_lesson")
+      batch = PackagePurchase.last.credit_batch
+      staff_read(t("2027-06-01 09:00"))
+      before = books_agree(Time.current).values_at("available_cents", "pending_cents")
+      was = batch.expires_on
+      Admin::ExtendCredit.call(batch, to: was + 60, reason: "Injured.", by: @staff, now: Time.current)
+      assert_equal before, books_agree(t("2027-06-01 10:00")).values_at("available_cents", "pending_cents"), "no money moves"
+      Packages::Earn.expired(now: (was + 1).in_time_zone + 9.hours)
+      assert_equal before, books_agree((was + 1).in_time_zone + 10.hours).values_at("available_cents", "pending_cents"), "it hasn't expired"
+      over = (was + 61).in_time_zone + 9.hours
+      2.times { Packages::Earn.expired(now: over) }
+      books_agree(over + 1.hour)
+      purchase = PackagePurchase.last
+      assert_equal purchase.coach_cents, CoachEarning.where(coach_profile: coach).sum(:amount_cents)
+      assert_equal purchase.charged_cents - purchase.coach_cents, hicoach_keeps(@airwallex)
+    end
+  end
+
+  test "a code HiCoach pays for, then all the student paid goes back: the coach keeps only HiCoach's part" do
+    story do
+      code = PromoCode.create!(code: "SUMMER", percent_off: 50)
+      taught(promo_code: code)
+      both = books_agree(t("2026-12-17 12:30"))["pending_cents"]
+      assert_equal fee_taken, both, "the coach gets the full price less the fee"
+      assert_equal [ "S$40 charged to Sarah's card", "Sarah used HiCoach's code SUMMER: S$40 off. HiCoach paid you S$38.56 for it." ],
+                   coach_lesson["payment"].values_at("line", "note")
+      assert_equal "S$40 charged to your card", student_payment
+      decide(disagree, "refunded-60")
+      CardRefundsJob.perform_now
+      assert_equal both - 4000, books_agree(t("2026-12-17 14:00"))["pending_cents"]
+      assert_equal "S$40 charged to your card, S$40 is going back", student_payment
+      assert_equal fee - 4000, hicoach_keeps(@airwallex), "HiCoach paid its code's S$40"
+    end
+  end
+
+  test "a December lesson that goes back in January: each year's statement keeps what happened in it" do
+    story do
+      give_card(sarah)
+      travel_to t("2026-12-25 08:45")
+      start = t("2026-12-31 10:00")
+      @lesson = create_confirmed(learner: :sarah_koh, starts_at: start, ends_at: start + 1.hour)
+      settle(@lesson.ends_at)
+      books_agree(t("2026-12-31 23:00"))
+      travel_to t("2027-01-05 10:00")
+      dispute(LOST)
+      books_agree(t("2027-01-05 11:00"))
+      assert_equal [ [ PRICE, fee, fee_taken ], [ -PRICE, 0, -PRICE ] ], [ 2026, 2027 ].map { statement(_1).then { |s| [ s.paid, s.fee, s.received ] } }
+      assert_equal fee, hicoach_keeps(@airwallex)
+    end
+  end
+
+  private
+
+  def story
+    with_payments do |airwallex|
+      @airwallex = airwallex
+      @staff = staff_read(t("2026-12-10 09:00"))
+      # As booking with Daniel for the first time makes Sarah his student.
+      CoachStudent.find_or_create_by!(coach_profile: coach, payer: sarah, learner: learners(:sarah_koh)) { _1.joined_on = Date.new(2026, 12, 1) }
+      yield
+    end
+  end
+
+  # What Daniel gets for the S$80 lesson, as recorded, and what HiCoach keeps of it.
+  def fee_taken = Fees.now.coach_receives_cents(PRICE)
+  def fee = PRICE - fee_taken
+
+  def taught(**attributes)
+    give_card(sarah) unless sarah.usable_card(Credits.today(Time.current))
+    travel_to t("2026-12-12 08:45")
+    @lesson = create_confirmed(learner: :sarah_koh, starts_at: t(START), ends_at: t(START) + 1.hour, **attributes)
+    settle(@lesson.ends_at)
+    travel_to t("2026-12-17 12:00")
+  end
+
+  def teach_another(starts_at)
+    travel_to starts_at - 1.day
+    another = create_confirmed(learner: :sarah_koh, starts_at: starts_at, ends_at: starts_at + 1.hour)
+    settle(another.ends_at)
+  end
+
+  # The card's hold is lost on the way and the card is declined when the lesson ends.
+  def declined
+    book
+    CardPayment.where(lesson: @lesson).find_each { @airwallex.intent_becomes(_1.intent_id, "CANCELLED") }
+    @airwallex.decline_with = "insufficient_funds"
+    settle(@lesson.ends_at)
+    travel_to t("2026-12-17 12:00")
+  end
+
+  def package_used_once(payout)
+    travel_to t("2026-12-10 10:00")
+    give_card(sarah)
+    package = Package.create!(coach_profile: coach, sport: sports(:tennis), hours: 10, price_cents: 95_500, payout: payout)
+    Packages::Buy.new(PackageLink.create!(coach_profile: coach, package: package), sarah, now: Time.current, auto_renew: true).call
+    taught
+  end
+
+  def disagree
+    travel_to(t("2026-12-17 12:15")) { Disagreements::Write.new(lesson, user: sarah, side: "student", text: "It rained.", now: Time.current).call }
+  end
+
+  def decide(disagreement, choice, at: t("2026-12-17 12:45"))
+    travel_to at
+    assert_includes Disagreements::Decide.choices(disagreement.reload, now: Time.current).map(&:last), choice
+    Disagreements::Decide.new(disagreement, choice: choice, decision: "Decided.", by: @staff, now: Time.current).call
+  end
+
+  # The bank's word about the first payment: the lesson's, or the package's.
+  def dispute((stage, status), cents = @airwallex.captured.first.last)
+    @airwallex.dispute_becomes("dispute", intent_id: @airwallex.captured.first.first, stage: stage, status: status, amount_cents: cents)
+    Payments::Chargeback.new("dispute", now: Time.current).call
+  end
+
+  def withdraw_and_send
+    travel_to(t("2026-12-19 12:00")) { Coach::Withdraw.new(coach, now: Time.current).call }
+    books_agree(t("2026-12-19 12:01"))
+    send_payouts(t("2026-12-20 09:00"))
+    books_agree(t("2026-12-20 09:05"))
+  end
+
+  def send_payouts(at)
+    staff_read(at)
+    Payouts::Approve.new(staff: @staff, now: at).call
+    perform_enqueued_jobs(only: SendPayoutJob)
+  end
+
+  def fail_payout
+    @airwallex.payout_becomes(@airwallex.payouts.keys.last, "FAILED", failure_reason: "Invalid account")
+    Payouts::Sync.new(Payout.last, now: Time.current).call
+  end
+
+  def statement(year) = Coach::IncomeStatement.new(coach, year: year, now: Time.current)
+  def coach_lesson = coach_reads("lessons/#{@lesson.id}")
+
+  def student_reads(path)
+    get "/api/v1/student/#{path}", headers: auth(:sarah_koh)
+    assert_response :ok
+    response.parsed_body
+  end
+
+  def student_lesson = student_reads("lessons/#{@lesson.id}")
+  def student_payment = student_lesson["rows"].find { _1["label"] == "Payment" }["value"]
+  def renewals = student_reads("packages")["coaches"].flat_map { _1["packages"] }
+  def home_page = Student::Home.new(sarah, now: Time.current).renewals(coach).map(&:line).join(" ")
+
+  # What Daniel's phone was told.
+  def notices = Notification.where(user: users(:daniel)).order(:created_at).filter_map { Push::Words.new(_1).message&.body }
+end

@@ -24,7 +24,8 @@ module Payments
     end
 
     # A wallet below zero is made up from withdrawals not yet paid, the latest first: one that is
-    # used up is removed, and its earnings can be withdrawn again later. One whose transfer is with
+    # used up is removed, or kept for staff once it was sent (Withdrawal, used_up), and its earnings can be
+    # withdrawn again later. One whose transfer is with
     # Airwallex can't be changed any more; one whose transfer failed can (Payouts::Outcome asks for
     # this again when a transfer fails). Call it inside CoachLock.
     def self.recover(coach, now)
@@ -34,13 +35,34 @@ module Payments
 
         take = [ short, withdrawal.amount_cents ].min
         if take == withdrawal.amount_cents
-          withdrawal.destroy!
+          use_up(withdrawal)
         else
           withdrawal.update!(amount_cents: withdrawal.amount_cents - take, reduced_cents: withdrawal.reduced_cents + take)
         end
         short -= take
       end
     end
+
+    # For HiCoach's staff, beside the disputed amount of a lesson or class place: what the dispute has done, and that
+    # the student gets more back than they paid when a refund had gone to the card too. Nil when nothing.
+    def self.note(dispute)
+      return unless dispute.money_taken?
+
+      payment = dispute.card_payment
+      refunded = payment.card_refunds.reject(&:failed?).sum(&:amount_cents)
+      back = refunded + dispute.amount_cents
+      twice = "#{Copy.money(refunded)} of this payment was already refunded to the card, so the student gets #{Copy.money(back)} back " \
+              "for the #{Copy.money(payment.charged_cents)} they paid: look at it by hand"
+      [ "off the coach's wallet", (twice if refunded.positive? && back > payment.charged_cents) ].compact.join("; ")
+    end
+
+    def self.use_up(withdrawal)
+      return withdrawal.destroy! if withdrawal.payouts.none?
+
+      withdrawal.update!(status: "used_up", amount_cents: 0, reduced_cents: withdrawal.reduced_cents + withdrawal.amount_cents)
+      withdrawal.coach_earnings.update_all(withdrawal_id: nil)
+    end
+    private_class_method :use_up
 
     # The CardDispute, or nil. Raises Unavailable when Airwallex can't be asked.
     def call
@@ -55,14 +77,16 @@ module Payments
       CoachLock.with(coach) do
         # Asked again under the lock: the first answer only said whose lock to take. Of two messages
         # about one dispute, whichever writes last then writes what Airwallex said last, not an older answer.
+        told = told_it_may_come_back?
         dispute = record(Payments.gateway.dispute(@airwallex_id), payment || purchase)
         if purchase
           ::Packages::Chargeback.settle(purchase, now: @now)
           dispute.reload
         else
           settle(dispute, payment, coach)
-          dispute
         end
+        tell_lost(dispute, coach) if told && dispute.over? && dispute.money_taken?
+        dispute
       end
     end
 
@@ -95,6 +119,26 @@ module Payments
       found.currency == CURRENCY && found.amount_cents.positive? ? [ found.amount_cents, charged ].min : charged
     end
 
+    # Whether the coach has read of this dispute while it was open, so "goes back if the dispute is won".
+    def told_it_may_come_back?
+      before = CardDispute.find_by(airwallex_id: @airwallex_id)
+      before.present? && !before.over? && before.money_taken? && before.off_coach?
+    end
+
+    # It doesn't come back. Said once for a dispute, also when the bank takes it further and it is lost again.
+    def tell_lost(dispute, coach)
+      kind = dispute.package_purchase ? "package_dispute_lost" : "lesson_dispute_lost"
+      return if Notification.where(user: coach.user, kind: kind).exists?([ "data->>'dispute_id' = ?", dispute.id ])
+
+      data = dispute.package_purchase ? ::Packages::Chargeback.lost_data(dispute) : lesson_data(dispute.card_payment, dispute.amount_cents)
+      Notify.record(user: coach.user, kind: kind, lesson: dispute.lesson, data: data.merge(dispute_id: dispute.id))
+    end
+
+    def lesson_data(payment, cents)
+      { starts_at: payment.occasion.starts_at.in_time_zone.iso8601, ends_at: payment.occasion.ends_at.in_time_zone.iso8601,
+        amount_cents: cents, student_name: payment.learner.name }
+    end
+
     # Makes the wallet's entries for this dispute add up to what it takes now.
     def settle(dispute, payment, coach)
       change = (dispute.money_taken? ? -dispute.amount_cents : 0) - dispute.coach_earnings.sum(:amount_cents)
@@ -106,8 +150,7 @@ module Payments
                            source: taken ? "chargeback" : "chargeback_returned", amount_cents: change)
       self.class.recover(coach, @now) if taken
       Notify.record(user: coach.user, kind: taken ? "lesson_charge_disputed" : "lesson_dispute_returned", lesson: payment.lesson,
-                    data: { starts_at: payment.occasion.starts_at.in_time_zone.iso8601, ends_at: payment.occasion.ends_at.in_time_zone.iso8601,
-                            amount_cents: change.abs, student_name: payment.learner.name })
+                    data: lesson_data(payment, change.abs).merge(over: dispute.over?))
     end
   end
 end

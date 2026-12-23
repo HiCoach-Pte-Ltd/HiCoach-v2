@@ -243,12 +243,30 @@ module Requests
       return if @repeat
 
       minutes = planned.sum(&:reserved_credit_minutes)
-      return unless minutes.positive?
-
-      Packages::Renew.cents_after(Credits.open_batches(payer_id: @user.id, coach_profile_id: @coach.id, sport_id: coach_sport!.sport_id, now: @now),
-                                  minutes, now: @now)
+      Packages::Renew.cents_after(credit_batches, minutes, now: @now) if minutes.positive?
     rescue Refused
       nil
+    end
+
+    # The same for a weekly request, whose weeks use up all the credit there is: the price of the first package that
+    # then renews.
+    def weekly_renewal_cents
+      return if planned.sum(&:reserved_credit_minutes).zero?
+
+      Packages::Renew.next_cents(credit_batches, now: @now)
+    rescue Refused
+      nil
+    end
+
+    # The lessons made first once the coach accepts (Series::Extend::AHEAD_DAYS) take their credit at once, so a small
+    # package can renew more than once for them: [ how many lessons, what the card pays each time in cents ].
+    # shortcut: a series that a weekly class ends before its 4th lesson is counted as 4, when that is ever seen.
+    def first_weeks_renewals
+      lessons = planned
+      weeks = Series::Extend::AHEAD_DAYS / 7
+      [ lessons.size * weeks, Packages::Renew.each_cents(credit_batches, lessons.sum { Credits::Settle.wanted_minutes(_1) } * weeks, now: @now) ]
+    rescue Refused
+      [ 0, [] ]
     end
 
     # How many of the lessons asked for (a weekly lesson: its first ones) are already past their free cancelling, so
@@ -330,6 +348,11 @@ module Requests
     end
 
     private
+
+    # The credit the request would take, in the order it is taken.
+    def credit_batches
+      Credits.open_batches(payer_id: @user.id, coach_profile_id: @coach.id, sport_id: coach_sport!.sport_id, now: @now)
+    end
 
     # The lessons this request would make, unsaved, each with the credit it would reserve (Credits::Settle:
     # the payer's credit with the coach for the sport, the earliest lesson first) and the promo code on the

@@ -34,8 +34,17 @@ module Push
       end
 
       # The lesson's payment note for the coach (Coach::LessonDetailLines.payment_note).
-      def lesson_charge_disputed = dispute(:dispute_taken, "disputed")
+      def lesson_charge_disputed = dispute(@data["over"] ? :dispute_lost : :dispute_taken, "disputed")
       def lesson_dispute_returned = dispute(:dispute_returned, "back")
+
+      # A dispute the coach read of while it was open, over and not won: what it took stays off.
+      def lesson_dispute_lost
+        [ "Payment for #{Copy.day(at('starts_at'))} isn't coming back",
+          "#{not_won(@lesson&.payer&.name || @data.fetch('student_name'), 'payment')} the #{Copy.money(@data.fetch('amount_cents'))} already off your " \
+          "wallet stays off. It isn't taken again.", @lesson ? "/lessons/#{@lesson.id}" : "/wallet" ]
+      end
+
+      def not_won(payer, what) = "The dispute of #{Copy.first_name(payer)}'s #{what} wasn't won, so"
 
       def dispute(note, said)
         payer_name = @lesson&.payer&.name || @data.fetch("student_name")
@@ -50,8 +59,13 @@ module Push
       end
 
       def payout_failed
-        [ "Withdrawal not paid", "#{Copy.money(@data.fetch('amount_cents'))} to your #{@data.fetch('bank_account')} couldn't be paid: " \
-                                 "check your bank account, and HiCoach will send it again.", "/wallet" ]
+        cents = @data.fetch("amount_cents")
+        less = @data["less_cents"].to_i
+        what = if less < cents
+          ": check your bank account, and HiCoach will send it again#{", less #{Copy.money(less)} for a payment that went back" if less.positive?}."
+        else ". It isn't sent again, because it covers a payment that went back to a student."
+        end
+        [ "Withdrawal not paid", "#{Copy.money(cents)} to your #{@data.fetch('bank_account')} couldn't be paid#{what}", "/wallet" ]
       end
 
       # HiCoach's fee changes, or a change is off: the email's words (Fees::Told), told to every coach.
@@ -135,8 +149,10 @@ module Push
       def package_charge_disputed
         credit = Copy.duration(@data.fetch("minutes"))
         cents = @data.fetch("amount_cents")
-        what = if cents.positive? then "#{Copy.money(cents)} is off your wallet for the #{credit} not used, and goes back if the dispute is won."
-        else "The #{credit} not used can't be booked, and pays you nothing unless the dispute is won."
+        # Nothing comes back once the bank has decided, or HiCoach accepted it, before the coach was told.
+        over = @data["over"]
+        what = if cents.positive? then "#{Copy.money(cents)} is off your wallet for the #{credit} not used#{', and goes back if the dispute is won' unless over}."
+        else "The #{credit} not used can't be booked, and pays you nothing#{' unless the dispute is won' unless over}."
         end
         [ "Package payment disputed", "#{package_disputed} and the bank took it back. #{what}", "/wallet" ]
       end
@@ -146,6 +162,15 @@ module Push
         cents = @data.fetch("amount_cents")
         what = cents.positive? ? "#{Copy.money(cents)} is back in your wallet, and #{credit}." : "#{credit.upcase_first}."
         [ "Package payment back", "#{package_disputed} and the bank gave it back. #{what}", "/wallet" ]
+      end
+
+      def package_dispute_lost
+        credit = Copy.duration(@data.fetch("minutes"))
+        cents = @data.fetch("amount_cents")
+        what = if cents.positive? then "the #{Copy.money(cents)} already off your wallet for the #{credit} not used stays off. It isn't taken again."
+        else "the #{credit} not used can't be booked and pays you nothing. Nothing comes off your wallet."
+        end
+        [ "Package payment isn't coming back", "#{not_won(@data.fetch('payer_name'), "payment for #{package_title}")} #{what}", "/wallet" ]
       end
 
       # "Sarah disputed the payment for 10 hours of tennis"

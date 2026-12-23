@@ -211,6 +211,13 @@
               Paid <%= sg_time(payout.paid_at) %>
             <% else %>
               Failed <%= sg_time(payout.failed_at) %>: <span class="admin-text"><%= payout.failure_reason %></span>
+              <% took = @list.took(payout) %>
+              <% if took.any? %>
+                <br>Not sent again: it covers money that went back to students. Since the coach asked for it:
+                <% took.each do |cents, title, dispute| %>
+                  <br><%= Copy.money(cents) %>, <%= title.downcase_first %><% if dispute %> (<%= link_to "dispute #{dispute.airwallex_id}", evidence_admin_dispute_path(dispute) %>)<% end %>
+                <% end %>
+              <% end %>
             <% end %>
           </td>
           <td><%= payout.airwallex_id %></td>

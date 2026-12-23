@@ -72,7 +72,7 @@ class _RatesScreenState extends ConsumerState<RatesScreen> {
       _stopping = sport.id;
       _refusal = null;
     });
-    final refusal = await stopTeaching(ref, sport);
+    final refusal = await stopTeaching(this, sport);
     if (!mounted) return;
     setState(() {
       _refusal = refusal;

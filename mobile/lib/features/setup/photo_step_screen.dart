@@ -5,10 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
-import '../../core/api/api_error.dart';
-import '../../core/media/bucket_upload.dart';
 import '../../core/media/media_picker.dart';
 import '../../core/sharing/sharing.dart';
+import '../../core/widgets/left_early.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/section_label.dart';
 import 'media_controller.dart';
@@ -55,19 +54,12 @@ class _PhotoStepScreenState extends ConsumerState<PhotoStepScreen> {
       _done = 0;
       _error = null;
     });
+    final messenger = ScaffoldMessenger.of(context);
     try {
-      await call();
-    } on ApiError catch (e) {
-      if (mounted) setState(() => _error = e.message);
-    } on UploadFailed catch (e) {
-      if (mounted) setState(() => _error = e.message);
-    } on FormatException {
-      if (mounted) {
-        setState(
-          () =>
-              _error = 'The server sent something the app does not understand.',
-        );
-      }
+      await keepUntilDone(context, mediaProvider, call);
+    } on Object catch (e) {
+      if (saidOnceClosed(this, messenger, e)) return;
+      setState(() => _error = refusalMessage(e));
     } finally {
       if (mounted) {
         setState(() {

@@ -10,6 +10,7 @@ import '../../core/calendar/apple_calendar_part.dart';
 import '../../core/calendar/apple_calendar_widgets.dart';
 import '../../core/calendar/phone_calendar.dart';
 import '../../core/sharing/sharing.dart';
+import '../../core/widgets/left_early.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/section_label.dart';
@@ -31,6 +32,8 @@ class CalendarScreen extends ConsumerStatefulWidget {
   @override
   ConsumerState<CalendarScreen> createState() => _CalendarScreenState();
 }
+
+const _couldNotLoad = "Couldn't load your calendar.";
 
 class _CalendarScreenState extends ConsumerState<CalendarScreen> {
   bool _busy = false;
@@ -71,8 +74,11 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
 
   /// One action at a time: [_busy] is set before anything is awaited, so a
   /// second tap while the first is on its way does nothing. A refusal shows
-  /// the server's words; anything else the failed line.
-  Future<void> _run(Future<void> Function() action) async {
+  /// the server's words; anything else the failed line. A coach who leaves
+  /// meanwhile is told on the page they are on.
+  Future<void> _run(
+    Future<void> Function(ProviderContainer container) action,
+  ) async {
     if (_busy) return;
     setState(() {
       _busy = true;
@@ -80,12 +86,13 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       _done = null;
       _failed = false;
     });
+    final container = ProviderScope.containerOf(context);
+    final messenger = ScaffoldMessenger.of(context);
     try {
-      await action();
-    } on ApiError catch (e) {
-      if (mounted) setState(() => _problem = e.message);
-    } on Object {
-      if (mounted) setState(() => _failed = true);
+      await keepUntilDone(context, calendarProvider, () => action(container));
+    } on Object catch (e) {
+      if (saidOnceClosed(this, messenger, e, other: _couldNotLoad)) return;
+      setState(() => e is ApiError ? _problem = e.message : _failed = true);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -99,7 +106,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       ..invalidate(appleTicksProvider);
   }
 
-  Future<void> _connect(CalendarPage page) => _run(() async {
+  Future<void> _connect(CalendarPage page) => _run((container) async {
     final apple = page.apple;
     if (apple != null &&
         apple.on &&
@@ -107,8 +114,10 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       return;
     }
     if (!mounted) return;
-    final url = await ref.read(calendarProvider.notifier).connectUrl();
-    final opened = await ref.read(openGoogleProvider)(url);
+    final url = await container.read(calendarProvider.notifier).connectUrl();
+    // Google's page doesn't open over the page the coach went to.
+    if (!stillOpen(this)) return;
+    final opened = await container.read(openGoogleProvider)(url);
     if (!opened && mounted) {
       setState(() => _problem = 'Google\'s page couldn\'t be opened.');
     }
@@ -119,7 +128,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     final next = calendar.blocks
         ? ids.where((id) => id != calendar.id).toList()
         : [...ids, calendar.id];
-    return _run(() => ref.read(calendarProvider.notifier).setBlocking(next));
+    return _run((c) => c.read(calendarProvider.notifier).setBlocking(next));
   }
 
   Future<void> _disconnect() async {
@@ -145,15 +154,14 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       ),
     );
     if (sure != true || !mounted) return;
-    await _run(() => ref.read(calendarProvider.notifier).disconnect());
+    await _run((c) => c.read(calendarProvider.notifier).disconnect());
   }
 
   /// "Use Apple Calendar" (or "Use this iPhone", [replace]), as
   /// [useAppleCalendar] does it.
   Future<void> _useApple(CalendarPage page, {bool replace = false}) => _run(
-    () => useAppleCalendar(
+    (container) => useAppleCalendar(
       context,
-      ref,
       apple: page.apple!,
       googleConnected: page.connected,
       replace: replace,
@@ -162,34 +170,40 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       },
       turnOn: ({required replace}) async {
         try {
-          await ref.read(calendarProvider.notifier).useApple(replace: replace);
+          await container
+              .read(calendarProvider.notifier)
+              .useApple(replace: replace);
         } finally {
-          ref.invalidate(appleTicksProvider);
+          container.invalidate(appleTicksProvider);
         }
       },
     ),
   );
 
-  Future<void> _turnOffApple(AppleCalendarPart apple) => _run(() async {
-    if (!await askFirst(context, apple.turnOff, danger: true) || !mounted) {
-      return;
-    }
-    try {
-      await ref.read(calendarProvider.notifier).turnOffApple();
-    } finally {
-      ref.invalidate(appleTicksProvider);
-    }
-    if (mounted) setState(() => _done = apple.doneLine);
-  });
+  Future<void> _turnOffApple(AppleCalendarPart apple) =>
+      _run((container) async {
+        final messenger = ScaffoldMessenger.of(context);
+        if (!await askFirst(context, apple.turnOff, danger: true)) return;
+        try {
+          await container.read(calendarProvider.notifier).turnOffApple();
+        } finally {
+          container.invalidate(appleTicksProvider);
+        }
+        if (stillOpen(this)) {
+          setState(() => _done = apple.doneLine);
+        } else {
+          messenger.showSnackBar(SnackBar(content: Text(apple.doneLine)));
+        }
+      });
 
-  Future<void> _tick(Set<String> ticked, String id) => _run(() async {
+  Future<void> _tick(Set<String> ticked, String id) => _run((container) async {
     final next = ticked.contains(id)
         ? ({...ticked}..remove(id))
         : {...ticked, id};
     try {
-      await ref.read(calendarProvider.notifier).chooseApple(next);
+      await container.read(calendarProvider.notifier).chooseApple(next);
     } finally {
-      ref.invalidate(appleTicksProvider);
+      container.invalidate(appleTicksProvider);
     }
   });
 
@@ -236,7 +250,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
             spacing: HiCoachShape.space8,
             children: [
               Text(
-                'Couldn\'t load your calendar.',
+                _couldNotLoad,
                 style: HiCoachText.bodyStrong.copyWith(color: c.ink),
               ),
               OutlinedButton(

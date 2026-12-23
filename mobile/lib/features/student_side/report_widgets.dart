@@ -4,8 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
-import '../../core/api/api_error.dart';
 import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/left_early.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import 'review_models.dart';
 import 'review_widgets.dart';
@@ -17,7 +17,7 @@ import 'student_providers.dart';
 
 /// A reason, then the button that sends it. It pops with the server's line
 /// ([onSend]'s answer); a refusal stays in the sheet, with what was typed
-/// kept.
+/// kept. Closed by hand before the answer, both are said over the page.
 class ReportSheet extends StatefulWidget {
   const ReportSheet({super.key, required this.words, required this.onSend});
 
@@ -45,17 +45,15 @@ class _ReportSheetState extends State<ReportSheet> {
       _sending = true;
       _error = null;
     });
+    final messenger = ScaffoldMessenger.of(context);
+    const other = "Couldn't send. Check your connection and try again.";
     try {
       final line = await widget.onSend(_reason.text);
-      if (mounted) Navigator.of(context).pop(line);
+      if (saidOnceClosed(this, messenger, line) || !mounted) return;
+      closeLessonSheet(context, line);
     } on Object catch (e) {
-      if (mounted) {
-        setState(
-          () => _error = e is ApiError
-              ? e.message
-              : "Couldn't send. Check your connection and try again.",
-        );
-      }
+      if (saidOnceClosed(this, messenger, e, other: other)) return;
+      setState(() => _error = refusalMessage(e, other: other));
     } finally {
       if (mounted) setState(() => _sending = false);
     }

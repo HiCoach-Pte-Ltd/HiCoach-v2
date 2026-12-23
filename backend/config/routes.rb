@@ -4,6 +4,8 @@ Rails.application.routes.draw do
   # Reveal health status on /up that returns 200 if the app boots with no exceptions, otherwise 500.
   # Can be used by load balancers and uptime monitors to verify that the app is live.
   get "up" => "rails/health#show", as: :rails_health_check
+  # The same for the background jobs, which the check above knows nothing about (JobsHealth).
+  get "up/jobs", to: "jobs_health#show", format: false
 
   # What Apple reads to check that this address is HiCoach's, before Apple Pay works on it.
   get ".well-known/apple-developer-merchantid-domain-association", to: "web/apple_pay#domain_file", format: false
@@ -303,6 +305,7 @@ Rails.application.routes.draw do
         resources :lessons, only: %i[index show create update], format: false do
           resource :reschedule_options, only: :show, format: false
           resource :week_options, only: :show, format: false
+          post :place_charge, on: :member
           resources :reschedule_requests, only: :create, format: false, controller: "lesson_reschedule_requests"
           get :cancellation_preview, to: "cancellations#preview", format: false
           resource :cancellation, only: :create, format: false

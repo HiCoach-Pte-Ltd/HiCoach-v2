@@ -1,14 +1,16 @@
 module GoogleCalendar
   # An access token for a connection that works now: the one held, or a new one from the refresh
   # token when it has run out (Google's last an hour). When Google no longer allows it, the
-  # connection loses its access (CalendarConnection#lose_access!) and AccessLost is raised.
+  # connection loses its access (CalendarConnection#lose_access!), the person is told once
+  # (calendar_access_lost), and AccessLost is raised. tell: false when they are disconnecting it themself.
   class Access
     # A token this close to running out is replaced first.
     MARGIN = 1.minute
 
-    def initialize(connection, now:)
+    def initialize(connection, now:, tell: true)
       @connection = connection
       @now = now
+      @tell = tell
     end
 
     def token
@@ -21,8 +23,16 @@ module GoogleCalendar
                           refresh_token: tokens.refresh_token || @connection.refresh_token)
       tokens.access_token
     rescue AccessLost
-      @connection.lose_access!(@now) unless @connection.access_lost?
+      # Together, so a notice that couldn't be saved is tried again by the next reading.
+      CalendarConnection.transaction { tell if @connection.lose_access!(@now) && @tell }
       raise
+    end
+
+    private
+
+    def tell
+      user = @connection.user
+      Notify.record(user: user, kind: "calendar_access_lost", data: { to_coach: user.coach_profile.present? })
     end
   end
 end

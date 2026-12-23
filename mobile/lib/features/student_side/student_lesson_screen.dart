@@ -8,11 +8,13 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
+import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/ink_band.dart';
 import '../../core/widgets/lesson_action_bar.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/status_chip.dart';
+import '../../core/widgets/whole_text.dart';
 import '../lesson/disagreement.dart' show DisagreementBox, disagreementIcon;
 import '../places/open_in_maps.dart';
 import 'booking_steps.dart';
@@ -124,6 +126,9 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen>
     setState(() => _refusal = null);
     final before = ref.read(_provider).value;
     await open();
+    if (!mounted) return;
+    // Closed by hand with the change on its way: its answer comes first.
+    await ref.read(_provider.notifier).changing;
     if (mounted && identical(ref.read(_provider).value, before)) {
       ref.invalidate(_provider);
     }
@@ -637,7 +642,7 @@ class StudentPageBand extends StatelessWidget {
             const SizedBox(height: HiCoachShape.space8),
             Semantics(
               header: true,
-              child: Text(
+              child: HcWholeWords(
                 heading,
                 style: HiCoachText.title1.copyWith(color: c.paper),
               ),
@@ -710,7 +715,8 @@ class _Alert extends StatelessWidget {
   }
 }
 
-/// A name at the left and what it is at the right; a place opens its map.
+/// A name at the left and what it is at the right, or under it with large
+/// text; a place opens its map.
 class StudentFact extends ConsumerWidget {
   const StudentFact(this.fact, {super.key});
 
@@ -721,6 +727,18 @@ class StudentFact extends ConsumerWidget {
     final c = context.colors;
     final url = fact.mapsUrl;
     final VoidCallback? open = url == null ? null : () => openInMaps(ref, url);
+    final large = HcLayout.largeTextOf(context);
+    final label = Text(
+      fact.label,
+      style: HiCoachText.label.copyWith(color: c.grey),
+    );
+    final words = HiCoachText.label.copyWith(
+      color: url == null ? c.ink : c.emerald700,
+    );
+    final pin = Padding(
+      padding: const EdgeInsets.only(right: HiCoachShape.space4),
+      child: Icon(Symbols.location_on_rounded, size: 16, color: c.emerald700),
+    );
     return HcPressable(
       onTap: open,
       tapInBuilder: true,
@@ -736,46 +754,46 @@ class StudentFact extends ConsumerWidget {
             vertical: HiCoachShape.space12,
           ),
           color: pressed ? c.emerald50 : c.paper,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: HiCoachShape.space16,
-            children: [
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 128),
-                child: Text(
-                  fact.label,
-                  style: HiCoachText.label.copyWith(color: c.grey),
-                ),
-              ),
-              Expanded(
-                child: Text.rich(
-                  TextSpan(
-                    children: [
-                      if (url != null)
-                        WidgetSpan(
-                          alignment: PlaceholderAlignment.middle,
-                          child: Padding(
-                            padding: const EdgeInsets.only(
-                              right: HiCoachShape.space4,
-                            ),
-                            child: Icon(
-                              Symbols.location_on_rounded,
-                              size: 16,
-                              color: c.emerald700,
-                            ),
-                          ),
+          child: large
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 2,
+                  children: [
+                    label,
+                    Row(
+                      children: [
+                        if (url != null) pin,
+                        Expanded(child: Text(fact.value, style: words)),
+                      ],
+                    ),
+                  ],
+                )
+              : Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: HiCoachShape.space16,
+                  children: [
+                    ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 128),
+                      child: label,
+                    ),
+                    Expanded(
+                      child: Text.rich(
+                        TextSpan(
+                          children: [
+                            if (url != null)
+                              WidgetSpan(
+                                alignment: PlaceholderAlignment.middle,
+                                child: pin,
+                              ),
+                            TextSpan(text: fact.value),
+                          ],
                         ),
-                      TextSpan(text: fact.value),
-                    ],
-                  ),
-                  textAlign: TextAlign.end,
-                  style: HiCoachText.label.copyWith(
-                    color: url == null ? c.ink : c.emerald700,
-                  ),
+                        textAlign: TextAlign.end,
+                        style: words,
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-            ],
-          ),
         ),
       ),
     );

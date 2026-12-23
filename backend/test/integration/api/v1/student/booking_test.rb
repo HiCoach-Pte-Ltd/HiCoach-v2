@@ -455,6 +455,38 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # Four weeks take credit as soon as the coach accepts, so a small package renews more than once that day: what the
+  # student read before sending is what the card then pays.
+  { "2 hours, 1 left" => [ 2, 60, [ 16_000 ] * 2, " Booking the first 4 weekly lessons renews it twice: 2 x S$160 is then taken from your card." ],
+    "2 hours, 2 left" => [ 2, 120, [ 16_000 ] * 2, " Booking the first 4 weekly lessons renews it twice: 2 x S$160 is then taken from your card." ],
+    "2 hours, 1 left, for 2-hour lessons" => [ 2, 60, [ 16_000 ] * 4, " Booking the first 4 weekly lessons renews it 4 times: 4 x S$160 is then taken from your card." ],
+    "10 hours, 1 left" => [ 10, 60, [ 16_000 ], ": S$160 is then taken from your card." ],
+    "10 hours, 9 left" => [ 10, 540, [], ": S$160 is then taken from your card." ]
+  }.each do |name, (hours, left, taken, says)|
+    test "the weekly question says how often the package renews, and the card pays that: #{name}" do
+      with_payments do |airwallex|
+        give_card(lisa)
+        package = Package.create!(coach_profile: daniel, sport: sports(:tennis), hours: hours, price_cents: 16_000)
+        travel_to(t("2026-12-12 08:45")) do
+          Packages::Buy.new(PackageLink.create!(coach_profile: daniel, package: package), lisa, now: Time.current, auto_renew: true).call
+        end
+        package.package_purchases.sole.credit_batch.update!(minutes: left)
+        airwallex.captured.clear
+        length = name.end_with?("2-hour lessons") ? "120" : "60"
+        details = ask("/details", params: { times: [ WEDNESDAY ], length: length })
+        assert_equal "Your package renews each time its credit is used up#{'.' unless says.start_with?(':')}#{says}", details.dig("weekly", "lines").second
+        weekly = Requests::Book.new(lisa, daniel, times: [ WEDNESDAY ], length: length, repeat: true, learner_id: learners(:chloe).id, now: t("2026-12-12 08:45"))
+        travel_to(t("2026-12-12 08:45")) do
+          series = weekly.call.series.sole
+          assert_empty airwallex.captured
+          perform_enqueued_jobs(only: RenewPackageJob) { post "/api/v1/coach/series/#{series.id}/accept", headers: auth(:daniel) }
+          assert_response :ok
+        end
+        assert_equal taken, airwallex.captured.map(&:last)
+      end
+    end
+  end
+
   test "a promo code: the details step says what it takes off, the request keeps it, and a wrong one is refused in words" do
     with_payments do
       give_card(lisa)

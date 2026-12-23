@@ -16,6 +16,7 @@ import '../../core/format/sg_format.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/focus_ring.dart';
 import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/left_early.dart';
 import '../../core/widgets/price_advice.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/segmented_control.dart';
@@ -532,7 +533,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
   /// Says what went wrong: over the button, or in a snackbar once the coach
   /// has left this page.
   void _failed(ScaffoldMessengerState messenger, String message) {
-    if (mounted) {
+    if (stillOpen(this)) {
       setState(() => _error = message);
     } else {
       messenger.showSnackBar(SnackBar(content: Text(message)));
@@ -563,7 +564,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         container
           ..invalidate(scheduleProvider)
           ..invalidate(homeControllerProvider);
-        if (mounted) {
+        if (mounted && stillOpen(this)) {
           context.canPop() ? context.pop() : context.go(Routes.chat(chatId));
         }
         return;

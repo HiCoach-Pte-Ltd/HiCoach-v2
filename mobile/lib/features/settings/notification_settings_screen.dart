@@ -7,12 +7,13 @@ import '../../app/providers.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
-import '../../core/api/api_error.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/push/push_devices.dart';
+import '../../core/widgets/left_early.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/section_label.dart';
+import '../../core/widgets/whole_text.dart';
 
 /// The coach's two switches (`GET /api/v1/me/notifications`): the daily
 /// briefing and the notice of a new review.
@@ -162,7 +163,7 @@ class _NotificationSettingsScreenState
                 children: [
                   Semantics(
                     header: true,
-                    child: Text(
+                    child: HcWholeWords(
                       'Notifications',
                       style: HiCoachText.title1.copyWith(color: c.ink),
                     ),
@@ -456,16 +457,13 @@ class _SwitchState extends State<_Switch> {
       _sending = on;
       _error = null;
     });
+    final messenger = ScaffoldMessenger.of(context);
+    const other = "Couldn't save. Check your connection and try again.";
     try {
       await widget.save(on);
-    } on ApiError catch (e) {
-      if (mounted) setState(() => _error = e.message);
-    } on Object {
-      if (mounted) {
-        setState(
-          () => _error = "Couldn't save. Check your connection and try again.",
-        );
-      }
+    } on Object catch (e) {
+      if (saidOnceClosed(this, messenger, e, other: other)) return;
+      setState(() => _error = refusalMessage(e, other: other));
     } finally {
       if (mounted) setState(() => _sending = null);
     }

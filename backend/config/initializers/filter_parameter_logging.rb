@@ -18,8 +18,9 @@ Rails.application.config.filter_parameters += [
   /\Aq\z/, /\Aquery\z/,
   # Who a person or a child is, how to reach them, and where a lesson or a coach's trip is.
   /name/, /birth_year/, /whatsapp/, /mobile/, /location/, /\Atrips_start_from\z/,
-  # What people write: chat messages, notes (a coach's private one too), reviews, and why they cancel or report.
-  /\Atext\z/, /note/, /\Awords\z/, /\Areason\z/, /\Adetail\z/,
+  # What people write: a lesson's title ("Chloe's backhand"), chat messages, notes (a coach's private one too),
+  # reviews, and why they cancel or report.
+  /\Atitle\z/, /\Atext\z/, /note/, /\Awords\z/, /\Areason\z/, /\Adetail\z/,
   # The times an iPhone says its person is busy (PhoneCalendars): only times are taken, and none is logged.
   /\Aspans\z/,
   # The events of an iPhone's HiCoach calendar (PhoneCalendars.sync): their titles, places and notes.

@@ -99,6 +99,24 @@ class CoachLessonPlacesApiTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "the coach asks what a place does to the distance charge before saving it" do
+    lesson = lessons(:chloe_today)
+    ask = ->(id, **body) { at_sample_time { post "/api/v1/coach/lessons/#{id}/place_charge", params: body, headers: auth(:daniel), as: :json } }
+    with_places do
+      place = saved(KALLANG)
+      lesson.update!(surcharge_cents: 3000)
+      ask.(lesson.id, location_name: "Kallang Tennis Centre", place_id: place.id)
+      assert_response :ok
+      assert_matches_example "coach_place_charge.json", response.parsed_body
+      assert_equal "There is no distance charge any more. It was S$30. When you save, Lisa is told.", response.parsed_body["line"]
+      assert_equal 3000, lesson.reload.surcharge_cents
+      ask.(lesson.id, location_name: "Somewhere")
+      assert_equal "place_pick", error_code
+      ask.(SecureRandom.uuid, location_name: "")
+      assert_response :not_found
+    end
+  end
+
   test "the court or meeting point is up to 60 characters" do
     with_places do
       place = saved(KALLANG)

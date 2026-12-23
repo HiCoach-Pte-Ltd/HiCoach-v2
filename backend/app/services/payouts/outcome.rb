@@ -45,7 +45,8 @@ module Payouts
                         failure_reason: (reason.to_s.first(200) if status == "failed"),
                         paid_at: (@payout.paid_at || @now if status == "paid"),
                         failed_at: (@payout.failed_at || @now if status == "failed"))
-        if @payout.id == withdrawal.payouts.order(:created_at, :id).last.id
+        # A late word about one whose money all went back changes only the payout's own record.
+        if !withdrawal.used_up? && @payout.id == withdrawal.payouts.order(:created_at, :id).last.id
           follow(withdrawal, withdrawal_status)
           tell_coach(withdrawal, withdrawal_status) if was != status
         end
@@ -66,8 +67,12 @@ module Payouts
     def tell_coach(withdrawal, status)
       return unless %w[paid failed].include?(status)
 
-      Notify.record(user: withdrawal.coach_profile.user, kind: "payout_#{status}",
-                    data: { amount_cents: @payout.amount_cents, bank_account: @payout.bank_line })
+      data = { amount_cents: @payout.amount_cents, bank_account: @payout.bank_line }
+      # What a payment that went back took off a failed one before it is sent again (recover, in follow): all of it
+      # when nothing is left.
+      less = status == "failed" ? @payout.amount_cents - withdrawal.reload.amount_cents : 0
+      data[:less_cents] = less if less.positive?
+      Notify.record(user: withdrawal.coach_profile.user, kind: "payout_#{status}", data: data)
     end
   end
 end

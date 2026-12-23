@@ -5,10 +5,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
-import '../../core/api/api_error.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/left_early.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/pressable.dart';
@@ -56,6 +56,8 @@ class ChatHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final name = this.name;
+    // Large text gives the name and the line a second row before cutting.
+    final large = HcLayout.largeTextOf(context);
     return Container(
       color: c.paper,
       padding: const EdgeInsets.fromLTRB(
@@ -82,7 +84,7 @@ class ChatHeader extends StatelessWidget {
                     header: true,
                     child: Text(
                       name,
-                      maxLines: 1,
+                      maxLines: large ? 2 : 1,
                       overflow: TextOverflow.ellipsis,
                       style: HiCoachText.bodyStrong.copyWith(color: c.ink),
                     ),
@@ -90,7 +92,7 @@ class ChatHeader extends StatelessWidget {
                   if (line case final line?)
                     Text(
                       line,
-                      maxLines: 1,
+                      maxLines: large ? 2 : 1,
                       overflow: TextOverflow.ellipsis,
                       style: HiCoachText.caption.copyWith(color: c.grey),
                     ),
@@ -142,7 +144,7 @@ class ChatMessageList extends StatelessWidget {
     final c = context.colors;
     if (messages.isEmpty) {
       return Center(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(HiCoachShape.margin),
           child: Text(
             emptyLine,
@@ -674,7 +676,8 @@ class ChatBlockSheet extends StatelessWidget {
 }
 
 /// "Report this chat": what happened, sent to HiCoach with the chat. [onSend]
-/// gives the notice to show once it is sent, and the sheet pops with it.
+/// gives the notice to show once it is sent, and the sheet pops with it, or
+/// says it over the chat when it was closed by hand meanwhile.
 class ChatReportSheet extends StatefulWidget {
   const ChatReportSheet({super.key, required this.onSend});
 
@@ -705,18 +708,14 @@ class _ChatReportSheetState extends State<ChatReportSheet> {
       _sending = true;
       _error = null;
     });
+    final messenger = ScaffoldMessenger.of(context);
     try {
       final notice = await widget.onSend(reason);
-      if (mounted) Navigator.of(context).pop(notice);
-    } on ApiError catch (e) {
-      if (mounted) setState(() => _error = e.message);
-    } on FormatException {
-      if (mounted) {
-        setState(
-          () =>
-              _error = 'The server sent something the app does not understand.',
-        );
-      }
+      if (saidOnceClosed(this, messenger, notice) || !mounted) return;
+      closeLessonSheet(context, notice);
+    } on Object catch (e) {
+      if (saidOnceClosed(this, messenger, e)) return;
+      setState(() => _error = refusalMessage(e));
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -787,9 +786,10 @@ class ChatRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final hasUnread = unread > 0;
+    final large = HcLayout.largeTextOf(context);
     final nameText = Text(
       name,
-      maxLines: 1,
+      maxLines: large ? 2 : 1,
       overflow: TextOverflow.ellipsis,
       style: HiCoachText.bodyStrong.copyWith(color: c.ink),
     );
@@ -823,7 +823,7 @@ class ChatRow extends StatelessWidget {
                   children: [
                     // With large text, when goes under the name, which
                     // no longer leaves it room beside.
-                    if (HcLayout.largeTextOf(context)) ...[
+                    if (large) ...[
                       nameText,
                       whenText,
                     ] else
@@ -837,7 +837,7 @@ class ChatRow extends StatelessWidget {
                     if (line case final line?)
                       Text(
                         line,
-                        maxLines: 1,
+                        maxLines: large ? 2 : 1,
                         overflow: TextOverflow.ellipsis,
                         style: HiCoachText.caption.copyWith(color: c.grey),
                       ),

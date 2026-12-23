@@ -52,9 +52,14 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
       _refusal = null;
     });
     final note = _note.text.trim();
+    // Taken before the call: the sheet may be closed by hand while it is on
+    // its way, and the student must still hear that nothing was cancelled.
+    final messenger = ScaffoldMessenger.of(context);
+    final container = ProviderScope.containerOf(context);
+    final provider = studentLessonProvider(widget.id);
     try {
       await ref
-          .read(studentLessonProvider(widget.id).notifier)
+          .read(provider.notifier)
           .change(
             'cancel',
             body: {
@@ -63,23 +68,29 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
               if (note.isNotEmpty) 'note': note,
             },
           );
-      if (mounted) Navigator.of(context).pop();
+      if (mounted) closeLessonSheet<void>(context);
     } on Object catch (e) {
-      if (!mounted || (e is ApiError && e.status == 401)) return;
-      if (e is ApiError && e.status == 404) return _gone(e.message);
+      if (e is ApiError && e.status == 401) return;
       // A lost answer may have been a yes, and a second tap is then refused:
       // the lesson's page says how it stands.
       if (answerLost(e) || (e is ApiError && e.status == 409)) {
-        final now = await ref
-            .read(studentLessonProvider(widget.id).notifier)
-            .readAgain();
-        if (!mounted) return;
+        final now = await container.read(provider.notifier).readAgain();
         if (now != null && now.buttons.cancel == null) {
           // Still booked, so not cancelled: it has started, say.
-          if (now.booked) sayRefusal(context, e);
-          return Navigator.of(context).pop();
+          if (now.booked) {
+            messenger
+              ..hideCurrentSnackBar()
+              ..showSnackBar(SnackBar(content: Text(refusalMessage(e))));
+          }
+          if (mounted) closeLessonSheet<void>(context);
+          return;
         }
       }
+      if (saidOnceClosed(this, messenger, refusalMessage(e))) {
+        return container.invalidate(provider);
+      }
+      if (!mounted) return;
+      if (e is ApiError && e.status == 404) return _gone(e.message);
       setState(() {
         _sending = false;
         _refusal = refusalMessage(e);
