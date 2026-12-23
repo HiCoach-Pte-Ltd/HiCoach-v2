@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_23_233000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_24_011837) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -1117,6 +1117,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_233000) do
     t.datetime "failed_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "sending_since"
     t.index ["airwallex_id"], name: "index_payouts_on_airwallex_id", unique: true
     t.index ["request_id"], name: "index_payouts_on_request_id", unique: true
     t.index ["staff_id"], name: "index_payouts_on_staff_id"
