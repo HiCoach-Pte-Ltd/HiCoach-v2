@@ -149,6 +149,7 @@ class Api::V1::MovedSignInsTest < ActionDispatch::IntegrationTest
   end
 
   test "asking emails the code to the account's address, and the answer shows that address masked" do
+    travel_to t("2026-12-12 08:45")
     google(uid: "g-tom", email: "tom.lee@newmail.example")
     note = confirmation
     assert_equal 202, ask(note)
@@ -163,7 +164,7 @@ class Api::V1::MovedSignInsTest < ActionDispatch::IntegrationTest
       assert_includes text, "Here is your code to finish signing in to HiCoach with Google."
       assert_includes text, "that Google account opens your HiCoach account every time."
       assert_includes text, emailed_code
-      assert_includes text, "It lasts 15 minutes and works once. HiCoach will never ask you for this code."
+      assert_includes text, "It works once, until 9:00 am. If you asked more than once, only the code from the newest email works. HiCoach will never ask you for this code."
       assert_includes text, "If you didn't ask for this, ignore this email."
       refute_match(%r{https?://|href}, text)
     end
@@ -222,7 +223,7 @@ class Api::V1::MovedSignInsTest < ActionDispatch::IntegrationTest
     note = tom_asks
     finish(note, wrong_code)
     assert_equal [ 422, "invalid_code" ], [ response.status, error_code ]
-    assert_equal "That code is not right or has run out. Ask for a new one.", response.parsed_body.dig("error", "message")
+    assert_equal "That code is not right or has run out. Type the one from the newest email, or ask for a new one.", response.parsed_body.dig("error", "message")
     assert_nil @tom.reload.google_uid
 
     finish(note, emailed_code)
@@ -544,7 +545,7 @@ class Api::V1::MovedSignInsTest < ActionDispatch::IntegrationTest
       note = confirmation
       5.times { assert_equal 202, ask(note) }
       assert_equal [ 429, "too_many_tries" ], [ ask(note), error_code ]
-      assert_equal "That is the most codes for one email in a day. Try again tomorrow.", response.parsed_body.dig("error", "message")
+      assert_equal "That is the most codes for one email in a day. The newest one works for 15 minutes. After that, try again tomorrow.", response.parsed_body.dig("error", "message")
       assert_emails 5
 
       perform_enqueued_jobs { post "/api/v1/password_resets", params: { email: TOM }, as: :json }

@@ -132,7 +132,7 @@ class WebDisagreementPagesTest < ActionDispatch::IntegrationTest
   end
 
   test "when Daniel disagrees her home asks for her side, and she sends it" do
-    Disagreements::Write.new(lesson, user: users(:daniel), side: "coach", text: "We played until 12:30.", now: t("2026-12-12 12:30")).call
+    travel_to(t("2026-12-12 12:30")) { Disagreements::Write.new(lesson, user: users(:daniel), side: "coach", text: "We played until 12:30.", now: Time.current).call }
     as_lisa("2026-12-13 09:00") do
       get "/home"
       assert_includes page_text, "Daniel disagrees. Send your side."

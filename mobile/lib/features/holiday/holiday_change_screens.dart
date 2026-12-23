@@ -138,7 +138,7 @@ class _HolidayChangeReviewScreenState
         controller.send,
       );
       if (mounted && stillOpen(this)) {
-        context.pushReplacement(Routes.holidayChangeDone(widget.id));
+        replacePage(context, Routes.holidayChangeDone(widget.id));
       } else {
         messenger
           ..hideCurrentSnackBar()
