@@ -88,7 +88,6 @@ works, for the ones that have a recommendation.
 | Number | The question | Recommended |
 |---|---|---|
 | Q21 | A coach removes a holiday and a cancelled lesson is back on: email a student whom no notice reached? | Yes |
-| Q22 | A class closes because too few people joined, or its starter left: email a student whom no notice reached? | Yes |
 | Q20 | A page for each month's figures, with a file for your bookkeeper? | Yes, once you say which figures |
 | Q18 | Should the offensive word filter also read class titles and booking notes? | Yes |
 | P29 | After a student blocks a coach, should the coach's WhatsApp button for that student go? | Yes |
@@ -858,6 +857,7 @@ Nothing is waiting here now.
   phone. Two like it aren't covered. Q21: the coach removes a holiday, so a lesson that Lisa was told is cancelled is back on. She may
   not come, and is charged. Q22: a class closes because too few people joined, or because the person who started it left.
   Somebody may go to the court for nothing. Recommended: an email for both, by the same rule.
+  Q22 answered: yes, as recommended. Built.
 - **Q20. HiCoach's own figures for a month.** The admin panel has no monthly total. A bookkeeper would need, for each month: the
   fees HiCoach earned, what Airwallex cost, payouts to coaches, the coaches' money and the unused credit still held, refunds
   and disputes with what HiCoach bore, and what its promo codes cost. Shall Claude build a "Month" page with a file to

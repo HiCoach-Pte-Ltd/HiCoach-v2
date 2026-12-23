@@ -9,13 +9,14 @@ module Emails
   #   week_skipped                weeks of a weekly lesson the coach skipped: a notice for each week
   #   coach_holiday, coach_holiday_changed   the lessons in a holiday, or in the days added to one
   #   class_cancelled             a class, or a weekly class from a day on, that the coach cancelled, also for
-  #                               the weather or a holiday. Not one that closed by itself.
+  #                               the weather or a holiday, or that closed because too few people joined or the
+  #                               student who started it left (question Q22). Not one HiCoach closed with an account.
   #
   # shortcut: only the cancellation is emailed, not a lesson that comes back when the holiday is taken away
   # (coach_holiday_removed), add it once Joshua says so.
   class Cancelled
     KINDS = %w[lesson_cancelled_by_coach week_skipped coach_holiday coach_holiday_changed class_cancelled].freeze
-    CLASS_REASONS = %w[coach weather holiday].freeze
+    CLASS_REASONS = %w[coach weather holiday too_few starter].freeze
     # Firebase takes a push for a phone whose app was deleted for some days before it knows, so a phone that
     # hasn't opened HiCoach this long doesn't count as reached: better an email too many than none.
     PHONE_USED = 7.days
@@ -24,7 +25,7 @@ module Emails
 
     def self.about?(notification) = KINDS.include?(notification.kind)
 
-    # Whether this notice says the coach cancelled something, to someone HiCoach can email.
+    # Whether this notice says something was cancelled, to someone HiCoach can email.
     def self.wanted?(notification)
       about?(notification) && cancels?(notification) && Emails.can_reach?(notification.user)
     end
