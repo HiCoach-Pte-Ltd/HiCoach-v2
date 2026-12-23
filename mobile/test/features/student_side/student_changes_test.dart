@@ -361,7 +361,7 @@ void main() {
               ? jsonReply(
                   200,
                   _changed(
-                    'You took your request back. Nothing is charged.',
+                    'Your request is taken back.',
                     _lesson({
                       'status': 'Cancelled',
                       'tone': 'cancelled',
@@ -376,10 +376,7 @@ void main() {
       expect(find.text('Move lesson'), findsNothing);
       await _tap(t, find.text('Take back request'));
       expect(_posts(app, 'take_back'), hasLength(1));
-      expect(
-        find.text('You took your request back. Nothing is charged.'),
-        findsOneWidget,
-      );
+      expect(find.text('Your request is taken back.'), findsOneWidget);
       expect(find.text('Take back request'), findsNothing);
     });
 

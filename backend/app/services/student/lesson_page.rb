@@ -17,8 +17,10 @@ module Student
     # The button under a payment alert: approving with the bank, or fixing a hold lost close to the lesson.
     APPROVE_LABEL = "Approve the payment".freeze
     FIX_LABEL = "Fix the payment".freeze
-    # What the home says once a booking or weekly request is taken back.
+    # What the home says once a booking or weekly request is taken back; and the app, over the booking's own page,
+    # which says itself that nothing is charged.
     TAKEN_BACK_NOTICE = "You took your request back. Nothing is charged.".freeze
+    TAKEN_BACK_HERE = "Your request is taken back.".freeze
     # A booking or lesson link whose time went to another booking first.
     TAKEN_LINE = "Someone else was confirmed for this time first. Nothing is charged.".freeze
 
