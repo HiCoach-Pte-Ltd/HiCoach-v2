@@ -243,7 +243,7 @@ Future<void> _showHolidayActions(
     final c = sheet.colors;
     final controller = ref.read(studentHolidayProvider.notifier);
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: _pagePadding,
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -251,7 +251,9 @@ Future<void> _showHolidayActions(
           spacing: HiCoachShape.space8,
           children: [
             Text(
-              sentenceCase("${firstNameOf(h.learnerName)}'s holiday, ${h.dates}"),
+              sentenceCase(
+                "${firstNameOf(h.learnerName)}'s holiday, ${h.dates}",
+              ),
               style: HiCoachText.title2.copyWith(color: c.ink),
             ),
             const SizedBox(height: HiCoachShape.space8),
@@ -413,7 +415,8 @@ class _StudentHolidayReviewScreenState
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(e.message)));
-      _load();
+      // Done perhaps, its answer lost: pressing again finds out.
+      if (!answerLost(e)) _load();
     } finally {
       if (mounted) setState(() => _sending = false);
     }

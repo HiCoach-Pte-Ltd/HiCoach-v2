@@ -1,5 +1,20 @@
 # Bad days: what you see, what HiCoach does, what you do
 
+## A wrong amount is charged, lessons are cancelled or wrong messages go out: switch the jobs off now
+
+It is safe: what waits stays in the database. GitHub's own button names are from memory.
+
+1. On GitHub open HiCoach-v2 → **Actions → Live**. **Is a run going, with a yellow dot at the top of the list? Cancel that one first:** open it, press
+   **Cancel workflow**, and wait until the list says it is cancelled. Otherwise your press waits behind it, for up to 45 minutes. Leave it only if it is your own press of `off`.
+2. Press **Run workflow**. Branch `main`. Type `RELEASE LIVE`. **The jobs**: `off`. Leave **Which version** empty: the version that is live stays. Press the green **Run workflow**.
+   The jobs go first of all.
+3. Open `https://api.hicoach.app/up/jobs`. Within 5 minutes it must say "Jobs are not running." A red run is fine if this page says so.
+4. **It doesn't, or GitHub doesn't work?** Open `https://console.cloud.google.com/run/worker-pools?project=hicoach-live`, then **hicoach-live-jobs → Delete** **(the clicks aren't
+   checked)**. Look at the page of step 3 again.
+5. Approve no payout, and tell Claude what you saw. What this doesn't stop, and when the jobs must be back: `cutover.md`, "When v2 is open and something serious is wrong".
+
+## Every other day
+
 For Joshua. How you are told of a problem is in `live.md`, "Watching it". Going back to an older version is in `live.md`,
 "Going back to the version before". This page is what to do in between.
 

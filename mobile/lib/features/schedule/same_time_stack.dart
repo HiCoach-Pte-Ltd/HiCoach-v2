@@ -360,7 +360,7 @@ class _SameTimeConfirmState extends State<_SameTimeConfirm> {
     final c = context.colors;
     final first = firstNameOf(widget.request.learnerName);
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(
           HiCoachShape.space20,
           HiCoachShape.space8,

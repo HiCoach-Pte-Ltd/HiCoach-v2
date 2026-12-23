@@ -4,9 +4,8 @@ import 'short_name.dart';
 /// name yet and is not a name, so it reads "the student" (issue #258; the
 /// server's `Copy.first_name`). A line that starts with it goes through
 /// [sentenceCase].
-String firstNameOf(String name) => name.trim() == 'New student'
-    ? 'the student'
-    : shortName(name);
+String firstNameOf(String name) =>
+    name.trim() == 'New student' ? 'the student' : shortName(name);
 
 /// [text] with a capital first letter.
 String sentenceCase(String text) =>

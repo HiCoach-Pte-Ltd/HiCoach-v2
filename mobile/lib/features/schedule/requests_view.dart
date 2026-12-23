@@ -333,8 +333,7 @@ class _RequestCard extends StatelessWidget {
     // Who wrote the note and offered the times: a child's parent, not the
     // child.
     final asker =
-        request.askedBy ??
-        firstNameOf(lesson.payerName ?? lesson.learnerName);
+        request.askedBy ?? firstNameOf(lesson.payerName ?? lesson.learnerName);
     final start = SgFormat.toSingapore(lesson.startsAt);
     final length = SgFormat.length(lesson.duration);
     final place = lesson.placeLine;
