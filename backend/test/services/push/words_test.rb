@@ -779,6 +779,31 @@ class Push::WordsTest < ActiveSupport::TestCase
                  "If you don't, the lesson is cancelled and you aren't paid.", message.body
   end
 
+  # The hour's credit is Daniel's once it has expired (spec, "Packages"), and the report cancels the lesson after midnight.
+  { "package" => "2026-12-12", "waiver" => "2026-12-11" }.each do |source, last_day|
+    test "a no-show report for a lesson on #{source} credit whose last day is #{last_day} says truly whether the coach is paid" do
+      travel_to now
+      package = Package.create!(coach_profile: daniel.coach_profile, sport: today.sport, hours: 2, price_cents: 16_000, payout: "per_lesson", expiry_weeks: 4)
+      purchase = PackagePurchase.create!(package: package, payer: marcus, coach_profile: daniel.coach_profile, sport: today.sport, hours: 2,
+                                         price_cents: 16_000, charged_cents: 16_000, expiry_weeks: 4, payout: "per_lesson", status: "paid", paid_at: now) if source == "package"
+      CreditUse.where(lesson: today).destroy_all
+      batch = CreditBatch.create!(payer: marcus, coach_profile: daniel.coach_profile, sport: today.sport, source: source, minutes: 60,
+                                  added_at: now, expires_on: Date.parse(last_day), package_purchase: purchase)
+      today.update_columns(reserved_credit_minutes: 60)
+      batch.credit_uses.create!(lesson: today, minutes: 60, status: "reserved")
+      report = NoShowReport.create!(lesson: today, reported_by: marcus, reported_at: t("2026-12-12 09:15"), status: "waiting")
+      unpaid = " and you aren't paid" if source == "waiver"
+      assert_includes words(daniel, "no_show_reported", lesson: today).body, "If you don't, the lesson is cancelled#{unpaid}."
+
+      travel_to report.answer_by + 1.minute
+      NoShows::AcceptUnanswered.new(now: Time.current).call
+      assert_includes Notification.find_by!(user: daniel, kind: "no_show_accepted").body, "is cancelled#{unpaid}."
+      travel 1.hour
+      Packages::Earn.expired(now: Time.current)
+      assert_equal source == "package", CoachEarning.exists?(package_purchase: purchase || 0)
+    end
+  end
+
   test "a hold lost close to the lesson: the coach's alarm asks for an answer, the student gets the urgent email's words" do
     travel_to now
     data = { amount_cents: 8000, coach_name: "Daniel Reyes", learner_name: "Marcus Tan" }

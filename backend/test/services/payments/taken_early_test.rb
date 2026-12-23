@@ -650,6 +650,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     made = link
     @lesson = made.lesson
     taken
+    travel 1.minute
     give_card(users(:marcus))
     LessonLinks::Confirm.new(made.reload, users(:marcus), now: Time.current, learner_name: "Marcus Tan").call
     assert_equal users(:marcus), lesson.reload.payer

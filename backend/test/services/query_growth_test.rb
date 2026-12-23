@@ -172,7 +172,8 @@ class QueryGrowthTest < ActiveSupport::TestCase
   end
 
   # What the minute's and the 5 minutes' jobs ask stays quick however many notices were sent and rows were moved: the
-  # database can find the rows by an index. The tables are nearly empty here, so it is told not to read them whole.
+  # database can find the rows by an index. It chooses by what the tables hold, so they get a thousand old rows each:
+  # on an empty table any index is as good as another, and which one it took was chance.
   test "the checks that run every few minutes have an index to go by" do
     asked = []
     note = ->(*, payload) { asked << [ payload[:sql], payload[:binds] ] if payload[:sql].match?(/FROM "(notifications|v1_imports)"/) }
@@ -183,7 +184,13 @@ class QueryGrowthTest < ActiveSupport::TestCase
     assert_equal 2, asked.size
 
     database = ActiveRecord::Base.connection
-    database.execute("SET LOCAL enable_seqscan = off")
+    database.execute(<<~SQL)
+      INSERT INTO notifications (user_id, kind, created_at, updated_at)
+        SELECT '#{users(:marcus).id}', 'request_lapsed', at, at FROM generate_series(1, 1000) AS n, LATERAL (SELECT timestamp '2026-12-01' - n * interval '1 day' AS at) AS past;
+      INSERT INTO v1_imports (v1_table, v1_id, v2_table, v2_id, created_at)
+        SELECT 'users', gen_random_uuid(), 'users', gen_random_uuid(), timestamp '2026-12-01' FROM generate_series(1, 1000);
+      ANALYZE notifications, v1_imports;
+    SQL
     plans = asked.map { |sql, binds| database.select_values("EXPLAIN #{sql}", "EXPLAIN", binds).join("\n") }
     assert_match "index_notifications_on_created_at", plans.first
     assert_match "index_v1_imports_on_v2_table_and_v2_id", plans.last
