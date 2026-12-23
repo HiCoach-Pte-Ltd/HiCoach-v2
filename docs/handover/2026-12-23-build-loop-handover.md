@@ -24,6 +24,8 @@ Joshua answered most open questions on 23 Dec. What he decided and isn't merged 
 | Finding a coach | "Verified Coach" asks for an ID and a certificate. A coach can take themselves out. Search engines may list the page |
 | Every screen | A second look at large text, screen readers, computer keyboards, slow or lost connections, pressing twice, and two people acting at the same moment |
 | Admin and staff | The panel on a phone, HiCoach's own promo codes, the coaches who don't answer, and `docs/staff-handbook.md` |
+| Joshua's answers of 23 Dec | Built so far: HiCoach bears what a student gets twice after a refund and a dispute (#894), a small class counts in expected earnings once it can't be cancelled (#900), moved credit pays for moved lessons (#904), no calendar reading for a switched-off account (#891), an email when a coach cancels and no notice reached the phone (#911), and a list of offensive words, off until Joshua approves the list (#893) |
+| Holds | A server that stops halfway finds its hold again and doesn't place a second one (#890) |
 | Getting ready | Drafts of the live server, the night, the announcement, the stores' forms and pictures, and moving the saved cards |
 
 ## 3. How it was checked
@@ -35,10 +37,17 @@ Joshua answered most open questions on 23 Dec. What he decided and isn't merged 
   23 Dec with made-up data (`docs/deploy/cutover.md`).
 - Many screens were looked at in a browser at phone width, with made-up people. The pull requests say which.
 
-**The full check on the newest `main`:** *not in yet. To fill in: the date, the commit, how many tests ran and what failed.*
+**The full check on the newest `main`:** *not run yet. To fill in: the date, the commit, how many tests ran and what failed.*
 
-**The walk through the night on the newest `main`:** *not in yet. To fill in: the date, the commit, what was walked and
-what was found.*
+**The walk through the night** (#906, 23 Dec, on Claude's machine with made-up data the size of v1's): every v2 command from
+start to end, a no-go, then two days of the timed jobs.
+
+- It found one trap and fixed it. The old order let go of v1's holds and deleted its planned charges before the go or
+  no-go. After a no-go the old app would have opened again and never charged for the card lessons already booked. Now both
+  happen only after "Go".
+- No job failed, every number passed, and nothing about money was a surprise.
+- In two days 13 emails went to 6 people, out of 771 logins.
+- v1, Google Cloud and Airwallex were not touched. Whether v1 opens again as described can't be tried from here.
 
 ## 4. What only tests cover
 
