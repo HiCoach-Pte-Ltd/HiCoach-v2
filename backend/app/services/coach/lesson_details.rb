@@ -127,7 +127,7 @@ module Coach
       { id: series.id,
         weekday: pattern.to_date.cwday, start_time: pattern.strftime("%H:%M"),
         repeats_line: LessonDetailLines.repeats(@lesson, series),
-        until_choices: until_choices(series),
+        until_choices: until_choices,
         skip_choices: skip_choices(series) }
     end
 
@@ -148,16 +148,15 @@ module Coach
       lessons = occurrences.lessons_for(weeks.map(&:last))
       weeks.select { |_, occurrence| SeriesWeekSkip.skippable?(series, occurrence, lessons[occurrence.usual_starts_at], @now) }
            .first(SKIP_CHOICES)
-           .map { |date, _| { date: date.iso8601, label: Copy.day(date) } }
+           .map { |date, occurrence| { date: date.iso8601, label: Copy.day((lessons[occurrence.usual_starts_at] || occurrence).starts_at) } }
     end
 
     # The dates a change for a period can end on, each with what follows it (the next week's pattern).
-    def until_choices(series)
-      occurrences = Series::Occurrences.new(series)
+    def until_choices
       name = Copy.first_name(@lesson.learner.name)
       SeriesChangeOptions.until_choices(@lesson).map do |date|
-        back = occurrences.pattern_start((date + 7).in_time_zone + series.start_minute.minutes)
-        { date: date.iso8601, label: Copy.day(date), caption: RescheduleLines.until_caption(name, back) }
+        { date: date.iso8601, label: Copy.day(RescheduleLines.week_start(@lesson, date)),
+          caption: RescheduleLines.until_caption(name, RescheduleLines.week_start(@lesson, date + 7)) }
       end
     end
 
@@ -363,7 +362,8 @@ module Coach
     # cancellation it counts as, which decides the charge. "Lisa asked to cancel: Feeling unwell.
     # Counts as Lisa's late cancellation."; "Your reason: Sick. Lisa isn't charged." For one the student
     # cancelled, what they gave: "Lisa's reason: Fever". Nil otherwise.
-    # A week of a weekly lesson the coach skipped: "You skipped this week. Lisa isn't charged."
+    # A week of a weekly lesson the coach skipped: "You skipped this week. Lisa isn't charged."; one whose time was
+    # taken: "This week was skipped, because the time was taken. Lisa isn't charged."
     # For a holiday, whose and when: "For Lisa's holiday, Wed 23 – Tue 29 Dec. Counts as Lisa's late
     # cancellation."; "For your holiday, Sat 26 – Thu 31 Dec. Lisa isn't charged."
     # One HiCoach cancelled because an account was switched off (SwitchedOff): "HiCoach cancelled this
@@ -376,13 +376,20 @@ module Coach
       by = cancelled_by(cancellation)
       return Copy.sentences("#{holiday_words(cancellation)}. #{charge_words(cancellation)}") if %w[student_holiday coach_holiday].include?(cancellation.reason)
       return ("#{Copy.first_name(cancellation.cancelled_by.name)}'s reason: #{why}" if why.present?) if by == "student"
-      return Copy.sentences("You skipped this week. #{charge_words(cancellation)}") if by == "coach" && cancellation.reason == "week_skipped"
+      return Copy.sentences("#{week_skipped_words(by)} #{charge_words(cancellation)}") if cancellation.reason == "week_skipped"
       return unless by == "coach" && %w[student coach].include?(cancellation.reason)
 
       said = if cancellation.reason == "coach" then ("Your reason: #{why}. " if why.present?)
       else why.present? ? "#{payer} asked to cancel: #{why}. " : "#{payer} asked to cancel. "
       end
       Copy.sentences("#{said}#{charge_words(cancellation)}")
+    end
+
+    # Nobody cancelled a week whose time something else took.
+    def week_skipped_words(by)
+      return "You skipped this week." if by == "coach"
+
+      @lesson.series_weeks.any? { _1.status == "skipped" && _1.reason == "taken" } ? "This week was skipped, because the time was taken." : "This week was skipped."
     end
 
     def charge_words(cancellation)

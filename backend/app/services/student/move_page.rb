@@ -84,12 +84,12 @@ module Student
     def until_hint = "The lessons from #{Copy.day(@lesson.starts_at)} to the date you pick move. After it they go back to #{weekly_time}."
 
     # [what the form sends, label] for each date a period can end on.
-    def until_choices = until_dates.map { [ _1.iso8601, Copy.day(_1) ] }
+    def until_choices = until_dates.map { [ _1.iso8601, week_day(_1) ] }
 
     def title
       case @scope
       when "all_later" then "Move every lesson from #{Copy.day(@lesson.starts_at)}"
-      when "until" then @until_on ? "Move the lessons from #{Copy.day(@lesson.starts_at)} to #{Copy.day(@until_on)}" : until_question
+      when "until" then @until_on ? "Move the lessons from #{Copy.day(@lesson.starts_at)} to #{week_day(@until_on)}" : until_question
       when nil then scope_question
       else "Move #{Copy.day_time(@lesson.starts_at)}"
       end
@@ -183,6 +183,9 @@ module Student
       else "Pick one or more times that suit you. #{coach_first_name} accepts one of them, or declines."
       end
     end
+
+    # "Fri 5 Feb": the day the week of a usual date has its lesson.
+    def week_day(usual_on) = Copy.day(Coach::RescheduleLines.week_start(@lesson, usual_on))
 
     # "Saturdays at 11:00 am": where this week sits in the weekly lesson's pattern.
     def weekly_time
