@@ -11,7 +11,7 @@ class DisagreementsTest < ActiveSupport::TestCase
   def coach = coach_profiles(:daniel)
 
   def write(side, text, at: AFTER, on: lesson)
-    Disagreements::Write.new(on, user: side == "coach" ? daniel : lisa, side: side, text: text, now: t(at)).call
+    travel_to(t(at)) { Disagreements::Write.new(on, user: side == "coach" ? daniel : lisa, side: side, text: text, now: t(at)).call }
   end
 
   def open?(side, at, on: lesson) = Disagreements.open?(on.reload, side: side, now: t(at))

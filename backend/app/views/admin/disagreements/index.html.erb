@@ -91,7 +91,7 @@
 
     <% if @approver %>
       <%= form_with url: decide_admin_disagreement_path(disagreement), method: :post, class: "admin-stack-form",
-                    html: { onsubmit: "return confirm(this.choice.selectedOptions[0].text + '? This is final, and both sides are told.')" } do %>
+                    html: { onsubmit: "return confirm(this.choice.selectedOptions[0].text + '? This is final. #{j told_words(lesson)}')" } do %>
         <% back = Disagreements::GiveBack.new(lesson, now: @now, still_to_charge: @still_to_charge.include?(lesson.id)) %>
         <% typed = params[:id] == disagreement.id ? params : {} %>
         <label class="admin-field">
@@ -99,7 +99,9 @@
           <%= select_tag :choice, options_for_select(Disagreements::Decide.choices(disagreement, now: @now, back: back), typed[:choice]),
                          prompt: "Pick one", required: true, id: "choice-#{disagreement.id}" %>
         </label>
-        <% if (note = back.problem || back.credit_note) %><p class="admin-muted"><%= note %></p><% end %>
+        <% [ Disagreements::ChargeAfterAll.new(lesson, now: @now).note, back.problem || back.credit_note, back.no_booking_note ].compact.each do |note| %>
+          <p class="admin-muted"><%= note %></p>
+        <% end %>
         <label class="admin-field">
           <span class="admin-label">Why? Both sides read this.</span>
           <textarea name="decision" rows="3" required maxlength="<%= Disagreement::MAX_LENGTH %>"><%= typed[:decision] %></textarea>
