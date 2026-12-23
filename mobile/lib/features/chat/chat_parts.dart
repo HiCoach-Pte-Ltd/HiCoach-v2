@@ -14,9 +14,11 @@ import '../../core/widgets/left_early.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/page_band.dart';
+import '../../core/widgets/phone_back.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/refusal.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber;
+import 'chat_link.dart';
 import 'chat_models.dart';
 
 // The parts of a chat the coach's app and the student's side share
@@ -67,11 +69,14 @@ class ChatHeader extends StatelessWidget {
     final large = HcLayout.largeTextOf(context);
     final row = Row(
       children: [
-        IconButton(
-          tooltip: 'Back',
-          onPressed: onBack,
-          icon: Icon(Symbols.chevron_left_rounded, color: ink),
-          style: side,
+        HcPhoneBack(
+          onBack: onBack,
+          child: IconButton(
+            tooltip: 'Back',
+            onPressed: onBack,
+            icon: Icon(Symbols.chevron_left_rounded, color: ink),
+            style: side,
+          ),
         ),
         if (name != null) ...[
           HcAvatar(name: name, photoUrl: photoUrl, onDark: dark),
@@ -133,7 +138,8 @@ class ChatHeader extends StatelessWidget {
 /// opens at the latest; the day above the first message of each day, "Seen"
 /// under the person's own last one once it is read, and "Earlier messages"
 /// at the top while there are more. A screen reader hears who wrote each
-/// message, and one from the other person or HiCoach as it arrives.
+/// message, and one from the other person or HiCoach as it arrives. Words can be
+/// copied: a long press, or dragging over them with a mouse.
 class ChatMessageList extends StatefulWidget {
   const ChatMessageList({
     super.key,
@@ -165,7 +171,61 @@ class ChatMessageList extends StatefulWidget {
 }
 
 class _ChatMessageListState extends State<ChatMessageList> {
+  final _scroll = ScrollController();
+
+  /// Finds a message on the screen, by its id.
+  final _bubbles = <String, GlobalKey>{};
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
   String _saidBy(ChatMessage m) => m.mine ? 'You' : m.from ?? widget.other;
+
+  /// How far down the screen a message is, or null when it isn't drawn.
+  double? _top(String id) {
+    final box = _bubbles[id]?.currentContext?.findRenderObject();
+    return box is RenderBox && box.attached
+        ? box.localToGlobal(Offset.zero).dy
+        : null;
+  }
+
+  /// The list is drawn from the bottom, so a new message would push what
+  /// someone further up is reading. It stays where it was. Their own new
+  /// message brings them to the end.
+  void _keepPlace(List<ChatMessage> before, {required bool toEnd}) {
+    if (!_scroll.hasClients || _scroll.offset < _nearEnd) return;
+    String? id;
+    double? top;
+    for (final m in before.reversed) {
+      top = _top(m.id);
+      if (top != null) {
+        id = m.id;
+        break;
+      }
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_scroll.hasClients) return;
+      if (toEnd) return _toEnd();
+      final now = id == null ? null : _top(id);
+      if (now != null && now != top) {
+        _scroll.jumpTo(_scroll.offset + top! - now);
+      }
+    });
+  }
+
+  /// Twice: messages below that were never drawn move the list as it gets there.
+  void _toEnd() {
+    _scroll.jumpTo(0);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _scroll.hasClients) _scroll.jumpTo(0);
+    });
+  }
+
+  /// Someone this close to the end follows the newest message.
+  static const _nearEnd = 80.0;
 
   /// Says what arrived since the last build, once: "Lisa: See you at 8."
   /// Earlier messages are put in front, so they stay silent, as does a chat
@@ -174,11 +234,14 @@ class _ChatMessageListState extends State<ChatMessageList> {
   void didUpdateWidget(ChatMessageList old) {
     super.didUpdateWidget(old);
     final known = {for (final m in old.messages) m.id};
-    final arrived = widget.messages.reversed
+    final added = widget.messages.reversed
         .takeWhile((m) => !known.contains(m.id))
-        .where((m) => !m.mine)
         .toList()
         .reversed;
+    if (added.isNotEmpty && known.isNotEmpty) {
+      _keepPlace(old.messages, toEnd: added.last.mine);
+    }
+    final arrived = added.where((m) => !m.mine);
     if (arrived.isEmpty || !(ModalRoute.isCurrentOf(context) ?? true)) return;
     SemanticsService.sendAnnouncement(
       View.of(context),
@@ -226,6 +289,7 @@ class _ChatMessageListState extends State<ChatMessageList> {
           }
           items.add(
             _Bubble(
+              key: _bubbles[m.id] ??= GlobalKey(),
               message: m,
               saidBy: _saidBy(m),
               seen: m.seen && m.id == lastMine,
@@ -234,13 +298,19 @@ class _ChatMessageListState extends State<ChatMessageList> {
             ),
           );
         }
-        return ListView(
-          reverse: true,
-          padding: const EdgeInsets.symmetric(
-            horizontal: HiCoachShape.space16,
-            vertical: HiCoachShape.space12,
+        return SelectionArea(
+          child: ListView(
+            controller: _scroll,
+            reverse: true,
+            // A message with words selected would be kept once scrolled out of
+            // sight, and the list then fails when a new message moves it along.
+            addAutomaticKeepAlives: false,
+            padding: const EdgeInsets.symmetric(
+              horizontal: HiCoachShape.space16,
+              vertical: HiCoachShape.space12,
+            ),
+            children: items.reversed.toList(),
           ),
-          children: items.reversed.toList(),
         );
       },
     );
@@ -269,6 +339,7 @@ class _DayLabel extends StatelessWidget {
 /// time sits under it, with "Seen" when [seen].
 class _Bubble extends StatelessWidget {
   const _Bubble({
+    super.key,
     required this.message,
     required this.saidBy,
     required this.seen,
@@ -324,15 +395,21 @@ class _Bubble extends StatelessWidget {
                             ),
                           ),
                         ),
-                      Text(
-                        message.text,
-                        // Which side it is on says who wrote it; HiCoach's
-                        // has its name above.
-                        semanticsLabel: message.from == null
-                            ? '$saidBy: ${message.text}'
-                            : null,
-                        style: HiCoachText.bodyText.copyWith(color: c.ink),
-                      ),
+                      if (message.parts.isNotEmpty)
+                        ChatTextWithLinks(
+                          parts: message.parts,
+                          saidBy: message.from == null ? saidBy : null,
+                        )
+                      else
+                        Text(
+                          message.text,
+                          // Which side it is on says who wrote it; HiCoach's
+                          // has its name above.
+                          semanticsLabel: message.from == null
+                              ? '$saidBy: ${message.text}'
+                              : null,
+                          style: HiCoachText.bodyText.copyWith(color: c.ink),
+                        ),
                     ],
                   ),
                 ),

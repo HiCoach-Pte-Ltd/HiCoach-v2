@@ -1,6 +1,7 @@
 module Payments
-  # Four things HiCoach counts on when an answer from Airwallex is lost, tried on Airwallex's test site with money that
-  # isn't real: a payment is taken once, and asking twice for the same payment, refund or payout moves nothing more. They
+  # Six things HiCoach counts on when an answer from Airwallex is lost, tried on Airwallex's test site with money that
+  # isn't real: a payment is taken once, and asking twice for the same payment, refund or payout moves nothing more. In
+  # 5 and 6 a second one couldn't be paid either, and only "asked before" tells HiCoach that the first was made. They
   # need Airwallex's own answers, which no test of ours has (Payments::Fake is only what we think it does).
   # Run by lib/tasks/airwallex.rake on the test server (docs/deploy/joshua-steps.md, C2). It uses a test card somebody
   # saved there, changes nothing in HiCoach's database, and prints no key, no card and nothing about a person.
@@ -34,17 +35,26 @@ module Payments
       @gateway = Airwallex.new(**keys, http: method(:ask))
     end
 
-    # Prints each check, and returns whether all four came out right.
+    # Prints each check, and returns whether all came out right.
     def call
+      @began = Time.current
+      @ours = {}
       results = [
         check("A lesson's price is held on a card, then taken", "S$10 is taken, once") { charge },
         check("The same payment is taken a second time", "Airwallex says no (#{CAPTURED_ALREADY}), and S$10 is still all it took") { charge_again },
         check("S$4 is sent back to the card, and asked for twice", "one refund, and no to the second (#{REFUNDED_ALREADY})") { refund_twice },
-        check("S$10 is paid out to a bank account, and asked for twice", "one payout, and no to the second (#{SENT_ALREADY})") { pay_out_twice }
+        check("S$10 is paid out to a bank account, and asked for twice", "one payout, and no to the second (#{SENT_ALREADY})") { pay_out_twice },
+        check("All S$10 of a new payment is sent back, and asked for twice", "one refund, and no to the second because it was asked before (#{REFUNDED_ALREADY})") { refund_all_twice },
+        check("The payout of number 4 is asked for again, for more than the account holds", "no because it was asked before (#{SENT_ALREADY}). " \
+              "Close to the real case, not the same: there the amount stays and the account has less") { pay_out_too_much }
       ]
+      show_rows
       wrong = results.each_index.reject { results[_1] }.map { _1 + 1 }
-      @out.puts wrong.empty? ? "All 4 are right. Nothing more to do." : "Not right yet: #{wrong.join(', ')}. Send Claude everything above."
+      @out.puts wrong.empty? ? "All #{results.size} are right. Nothing more to do." : "Not right yet: #{wrong.join(', ')}. Send Claude everything above."
       wrong.empty?
+    ensure
+      # The made-up bank account the payouts went to.
+      @gateway.delete_recipient(@recipient) rescue nil if @recipient
     end
 
     private
@@ -72,7 +82,10 @@ module Payments
       @intent_id = held_payment
       @gateway.capture(@intent_id, PAID)
       @paid = true
-      [ "#{status} and #{sgd(taken)} taken", status == "SUCCEEDED" && taken == PAID ]
+      @ours[@intent_id] = "the payment"
+      came = [ "#{status} and #{sgd(taken)} taken", status == "SUCCEEDED" && taken == PAID ]
+      @ours[@answer.dig("latest_payment_attempt", "id")] = "the payment's attempt"
+      came
     end
 
     # A payment held on the first saved test card that says yes without its bank's approval. The newest first, and no more
@@ -99,30 +112,89 @@ module Payments
     def refund_twice
       raise NotTried, "It needs number 1." unless @paid
 
+      ask_twice_for_refund(@intent_id, BACK) { |id, request_id| @ours.merge!(id => "the refund", request_id => "the refund's request number") }
+    end
+
+    # With nothing left to send back, Airwallex could also say "too much" (amount_above_limit).
+    def refund_all_twice
+      raise NotTried, "It needs number 1." unless @paid
+
+      intent_id = held_payment
+      @gateway.capture(intent_id, PAID)
+      ask_twice_for_refund(intent_id, PAID)
+    end
+
+    def ask_twice_for_refund(intent_id, cents)
       request_id = SecureRandom.uuid
-      first = @gateway.create_refund(@intent_id, amount_cents: BACK, request_id: request_id)
-      refused = refusal { @gateway.create_refund(@intent_id, amount_cents: BACK, request_id: request_id) }
-      found = @gateway.find_refund(@intent_id, request_id)
+      first = @gateway.create_refund(intent_id, amount_cents: cents, request_id: request_id)
+      yield first.id, request_id if block_given?
+      refused = refusal { @gateway.create_refund(intent_id, amount_cents: cents, request_id: request_id) }
+      found = @gateway.find_refund(intent_id, request_id)
       made = @answer["items"].size
       [ "#{said(refused)}, #{made} #{'refund'.pluralize(made)} made, and #{found&.id == first.id ? 'HiCoach finds it' : "HiCoach doesn't find it"}",
         refused == REFUNDED_ALREADY && made == 1 && found&.id == first.id ]
     end
 
-    # To a made-up account, saved for this and removed after it.
+    # To a made-up account, saved for this and removed at the end.
     def pay_out_twice
       raise NotTried, "The test account holds less than S$10 to pay out from. Tell Claude." if @gateway.balance_cents < PAID
 
-      recipient = @gateway.create_recipient(swift_code: "DBSSSGSG", account_number: "0012345678", account_name: "Coach Sample")
-      pay = -> { @gateway.send_payout(recipient_id: recipient, amount_cents: PAID, request_id: @payout ||= SecureRandom.uuid, reference: "HiCoach check") }
-      first = pay.call
-      refused = refusal(&pay)
+      @recipient = @gateway.create_recipient(swift_code: "DBSSSGSG", account_number: "0012345678", account_name: "Coach Sample")
+      @payout = SecureRandom.uuid
+      @first = pay_out(PAID)
+      @ours.merge!(@first.id => "the payout", @payout => "the payout's request number")
+      refused = refusal { pay_out(PAID) }
+      payouts_made(refused)
+    end
+
+    # The account can't be emptied for this, as the next run needs its money, so the repeat asks for more than it holds.
+    # Airwallex could then also say "not enough money" (balance_insufficient).
+    def pay_out_too_much
+      raise NotTried, "It needs number 4." unless @first
+
+      too_much = @gateway.balance_cents + PAID
+      payouts_made(refusal { pay_out(too_much) })
+    end
+
+    def pay_out(cents)
+      @gateway.send_payout(recipient_id: @recipient, amount_cents: cents, request_id: @payout, reference: "HiCoach check")
+    end
+
+    def payouts_made(refused)
       found = @gateway.find_payout(@payout)
       made = @answer["items"].count { _1["request_id"] == @payout }
-      [ "#{said(refused)}, #{made} #{'payout'.pluralize(made)} made, and #{found&.id == first.id ? 'HiCoach finds it' : "HiCoach doesn't find it"}",
-        refused == SENT_ALREADY && made == 1 && found&.id == first.id ]
-    ensure
-      @gateway.delete_recipient(recipient) rescue nil if recipient
+      [ "#{said(refused)}, #{made} #{'payout'.pluralize(made)} made, and #{found&.id == @first.id ? 'HiCoach finds it' : "HiCoach doesn't find it"}",
+        refused == SENT_ALREADY && made == 1 && found&.id == @first.id ]
     end
+
+    # Not a check: how Airwallex's list of money movements names what 1, 3 and 4 made, which its page doesn't say
+    # (https://www.airwallex.com/docs/api/business_accounts/financial_transactions). In words, never an id. A row can come
+    # later than this looks, and nothing here makes the run wrong. 5 makes a payment and a refund too: "none of these".
+    def show_rows
+      return if @ours.empty?
+
+      @refusal = nil
+      rows = @gateway.send(:get, "/api/v1/financial_transactions?from_created_at=#{@began.utc.strftime('%Y-%m-%dT%H:%M:%SZ')}&page_size=100")["items"]
+      for_claude("the rows below are neither right nor wrong")
+      rows.first(20).each { for_claude(row_in_words(_1)) }
+      { "payment" => "1", "refund" => "3", "payout" => "4" }.each do |what, number|
+        made = @ours.values.grep(/\Athe #{what}/)
+        for_claude("no row names the #{what} of number #{number} yet") if made.any? && rows.none? { _1["source_id"].present? && made.include?(@ours[_1["source_id"]]) }
+      end
+    rescue StandardError => e
+      for_claude("the rows couldn't be read (#{[ e.class.name, @refusal ].compact.join(', ')})")
+    ensure
+      @out.puts
+    end
+
+    def row_in_words(row)
+      words = row.values_at("source_type", "transaction_type", "status").map { _1.to_s[/\A\w{1,60}\z/] || "nothing" }
+      sums = %w[amount fee net].map { |name| "#{name} #{row[name].is_a?(Numeric) ? row[name] : 'nothing'}" }
+      time = row["created_at"].to_s[/\A[\dTZ:.+ -]{1,40}\z/]&.gsub(/\d/, "0") || "nothing"
+      "#{(words + sums).join(', ')}, time written as #{time}; source_id is #{(row['source_id'].present? && @ours[row['source_id']]) || 'none of these'}"
+    end
+
+    def for_claude(words) = @out.puts("   For Claude: #{words}")
 
     # Airwallex's code for the no it gave in the block; nil when it said yes.
     def refusal

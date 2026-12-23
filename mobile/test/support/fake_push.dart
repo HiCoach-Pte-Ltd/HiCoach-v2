@@ -104,9 +104,13 @@ class FakePushPhone implements PushPhone {
   /// The phone can't say what it allows (a plugin error).
   bool permissionFails = false;
 
+  /// While set, the phone says what it allows only once this completes.
+  Completer<void>? permissionWaits;
+
   @override
   Future<PhonePermission> permission() async {
     if (permissionFails) throw StateError('no answer');
+    await permissionWaits?.future;
     return _allows;
   }
 
