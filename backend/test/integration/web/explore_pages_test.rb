@@ -294,7 +294,7 @@ class WebExplorePagesTest < ActionDispatch::IntegrationTest
   test "too many requests from one address answer with the slow-down page" do
     store = ActiveSupport::Cache::MemoryStore.new
     ActionController::Base.cache_store.stub(:increment, ->(*args, **options) { store.increment(*args, **options) }) do
-      Web::BaseController::REQUESTS_A_MINUTE.times { get "/explore" }
+      120.times { get "/explore" }
       assert_response :ok
       get "/explore"
     end
@@ -310,7 +310,7 @@ class WebExplorePagesTest < ActionDispatch::IntegrationTest
     assert_redirected_to "/home"
     stranger = open_session
     ActionController::Base.cache_store.stub(:increment, ->(*args, **options) { store.increment(*args, **options) }) do
-      (Web::BaseController::REQUESTS_A_MINUTE + 1).times { stranger.get "/explore" }
+      121.times { stranger.get "/explore" }
       assert_equal 429, stranger.response.status
       Web::BaseController::REQUESTS_A_MINUTE.times { get "/explore" }
       assert_response :ok
@@ -319,11 +319,21 @@ class WebExplorePagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "forty people behind one address can open Home, the sign-in, Find a coach and coaches' links in the same minute" do
+    store = ActiveSupport::Cache::MemoryStore.new
+    ActionController::Base.cache_store.stub(:increment, ->(*args, **options) { store.increment(*args, **options) }) do
+      %w[/home /account /explore /l/none /p/none].each do |page|
+        40.times { get page }
+        assert_not_equal 429, response.status, page
+      end
+    end
+  end
+
   test "one home's IPv6 addresses count as one, and the home next door isn't held up" do
     store = ActiveSupport::Cache::MemoryStore.new
     from = ->(address) { get "/explore", env: { "REMOTE_ADDR" => address } }
     ActionController::Base.cache_store.stub(:increment, ->(*args, **options) { store.increment(*args, **options) }) do
-      Web::BaseController::REQUESTS_A_MINUTE.times { from.("2001:db8:1:1::#{(_1 + 1).to_s(16)}") }
+      120.times { from.("2001:db8:1:1::#{(_1 + 1).to_s(16)}") }
       assert_response :ok
       from.("2001:db8:1:1::ffff")
       assert_response :too_many_requests
