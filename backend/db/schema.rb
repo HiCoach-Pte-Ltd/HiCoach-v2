@@ -852,6 +852,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_150700) do
     t.uuid "promo_code_id"
     t.uuid "fee_id", null: false
     t.datetime "student_no_show_at"
+    t.integer "promo_most_cents"
     t.index ["coach_profile_id", "starts_at"], name: "index_lessons_on_coach_profile_id_and_starts_at"
     t.index ["coach_profile_id"], name: "index_lessons_on_coach_profile_id"
     t.index ["learner_id"], name: "index_lessons_on_learner_id"
@@ -1262,6 +1263,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_150700) do
     t.uuid "group_class_series_id"
     t.datetime "coach_confirmed_at"
     t.uuid "promo_code_id"
+    t.integer "promo_most_cents"
     t.index ["coach_profile_id"], name: "index_recurring_series_on_coach_profile_id"
     t.index ["learner_id"], name: "index_recurring_series_on_learner_id"
     t.index ["payer_id"], name: "index_recurring_series_on_payer_id"

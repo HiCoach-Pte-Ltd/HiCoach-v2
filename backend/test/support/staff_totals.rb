@@ -27,12 +27,13 @@ module StaffTotals
   end
 
   # For each lesson with the code: the coach's share of the full price, less their share of what the student pays.
+  # The code takes at most S$80 off.
   def promo_codes_page_agrees
     get "/admin/promo_codes"
     PromoCode.hicoach.each do |code|
       paid = Lesson.where(promo_code: code, status: "completed").sum do |lesson|
         full = Lesson.price_cents_for(lesson.rate_cents, lesson.duration_minutes)
-        lesson.fee.coach_receives_cents(full) - lesson.fee.coach_receives_cents(full - (full * code.percent_off / 100))
+        lesson.fee.coach_receives_cents(full) - lesson.fee.coach_receives_cents(full - [ full * code.percent_off / 100, 80_00 ].min)
       end
       assert_equal paid, column("HiCoach's codes", "Paid to coaches", having: code.code).sole, "paid to coaches for #{code.code}"
     end

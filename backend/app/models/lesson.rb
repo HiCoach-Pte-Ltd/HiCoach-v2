@@ -48,6 +48,8 @@ class Lesson < ApplicationRecord
   # The promo code it was booked with, which stays on it (rule 15), and the payer's use of that code.
   belongs_to :promo_code, optional: true
   has_one :promo_code_use, dependent: :destroy
+  # The most one of HiCoach's codes takes off it. Empty on a lesson booked before there was a most: it has none.
+  attribute :promo_most_cents, default: -> { PromoCodes::HICOACH_MOST_CENTS }
   # The credit the lesson takes, and the credit given back for it (Credits::Settle).
   has_many :credit_uses, dependent: :destroy
   has_many :credit_batches, dependent: :nullify
