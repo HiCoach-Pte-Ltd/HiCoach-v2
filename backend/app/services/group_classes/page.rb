@@ -194,7 +194,7 @@ module GroupClasses
       late.sort_by { _1.learner.name }.map do |place|
         own = place.learner.user_id == @user.id
         pays = place.payer_id == @user.id ? "you pay" : "#{Copy.first_name(place.payer.name)} pays"
-        line = "#{own ? 'You' : Copy.first_name(place.learner.name)} cancelled#{" #{Copy.day(@group_class.starts_at)}" if @series} after free " \
+        line = "#{own ? 'You' : Copy.first_name(place.learner.name)} cancelled#{" #{Copy.past_day(@group_class.starts_at, @now)}" if @series} after free " \
                "cancellation ended, so #{pays} #{Copy.money(Price.place_cents(place))} for #{own ? 'your' : 'the'} place."
         @group_class.to_come?(@now) ? "#{line} If someone else takes it, #{pays} nothing." : line
       end
@@ -499,9 +499,11 @@ module GroupClasses
     # For someone who isn't in it yet, who joins a weekly class every week.
     def spaces_for_new = @series ? [ spaces_here, @series.capacity - @reads.every_week(@series) ].min : spaces_here
 
-    # Ticked to start with, unless the family has a place already, or only its children wait for one: a parent
-    # there for a child would join the class themselves with one press.
-    def myself_ticked? = (my_places + my_members).empty? && (my_waits.empty? || my_waits.any? { own?(_1) })
+    # Ticked to start with, unless the login has children or a place already: a parent there for a child would join
+    # the class themselves with one press. With children it is ticked only while the login itself waits for a place.
+    def myself_ticked?
+      (my_places + my_members).empty? && (my_waits.any? ? my_waits.any? { own?(_1) } : Children.acting_for(@user).empty?)
+    end
 
     # The one child ticked to start with: when another of the family's children has a place or is in line, and only
     # this one hasn't. A place costs money, so with several left the page doesn't guess.
@@ -522,8 +524,8 @@ module GroupClasses
       Children.acting_for(@user).map { { name: _1.name, in: placed.include?(_1.id) } }
     end
 
-    # The same on the waiting list's form: not when anyone in the family is in the class or in line already.
-    def myself_waits? = ((@series ? my_members : my_places) + my_waits).empty?
+    # The same on the waiting list's form: not with children, or anyone in the family in the class or in line already.
+    def myself_waits? = ((@series ? my_members : my_places) + my_waits).empty? && Children.acting_for(@user).empty?
 
     def child_fields = can_join? ? [ spaces_left, CHILD_FIELDS ].min : CHILD_FIELDS
     # Beside each child's name: a new child is added with a birth year (Children).
@@ -854,10 +856,10 @@ module GroupClasses
       said = if place.nil?
         "#{Copy.first_name(@group_class.started_by.name)}, who started the class, cancelled it. You pay nothing."
       elsif place.late?
-        "You cancelled this class on #{Copy.day(@group_class.cancelled_at)}. It was late, so #{Copy.money(place.late_charge_cents)} is paid " \
+        "You cancelled this class on #{Copy.past_day(@group_class.cancelled_at, @now)}. It was late, so #{Copy.money(place.late_charge_cents)} is paid " \
           "for the place. Nobody else pays."
       else
-        "You cancelled this class on #{Copy.day(@group_class.cancelled_at)}. Nobody is charged."
+        "You cancelled this class on #{Copy.past_day(@group_class.cancelled_at, @now)}. Nobody is charged."
       end
       [ said, next_week_line ].compact.join(" ")
     end
@@ -923,10 +925,10 @@ module GroupClasses
     # "When: Wed 16 Dec, 8:00 am"; for a weekly class "When: Every Wednesday, 8:00 am", "Next class:
     # Wed 16 Dec", and "Until: Wed 31 Mar 2027" when it has an end date.
     def when_rows
-      return [ [ "When", Copy.day_time(@group_class.starts_at) ] ] unless @series
+      return [ [ "When", Copy.past_day_time(@group_class.starts_at, @now) ] ] unless @series
 
       [ [ "When", "Every #{@series.weekday_name}, #{Copy.time(@group_class.starts_at)}" ],
-        [ @one_week || @group_class.starts_at <= @now ? "This class" : "Next class", Copy.day(@group_class.starts_at) ],
+        [ @one_week || @group_class.starts_at <= @now ? "This class" : "Next class", Copy.past_day(@group_class.starts_at, @now) ],
         ([ "No class on", days_off.map { Copy.day(_1) }.to_sentence ] if days_off.any?),
         ([ "Until", @series.until_words ] if @series.ends_on) ].compact
     end

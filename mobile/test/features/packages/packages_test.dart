@@ -10,6 +10,7 @@ import 'package:hi_coach/features/packages/package_models.dart';
 import 'package:material_ui/material_ui.dart'
     show Scrollable, Size, TextField, ValueKey;
 
+import '../../support/button_look.dart';
 import '../../support/fake_api.dart';
 import '../../support/focus_ring.dart';
 import '../../support/parse_example.dart';
@@ -225,7 +226,7 @@ void main() {
     expect(links.map((l) => l.id), [_waitingLink, _boughtLink]);
     expect(links.map((l) => l.student), ['New student', 'Lisa Moh, for Chloe']);
     expect(links.map((l) => l.bought), [false, true]);
-    expect(links.first.line, 'Sent Sat 12 Dec · not bought yet');
+    expect(links.first.line, 'Sent Sat 12 Dec, 9:00 am · not bought yet');
     expect(links.first.share!.shown, 'hicoach.app/p/K7QM4-XP2RD');
     expect(links.last.share, isNull);
     final sent = PackageLinkSent.fromJson(
@@ -748,6 +749,16 @@ void main() {
   testPhone('pausing a package', (t) async {
     final app = packagesApp();
     await openSaved(t, app);
+    expect(
+      find.textContaining('and for packages that renew by themselves'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining(
+        'Pausing stops new purchases, and packages that renew',
+      ),
+      findsOneWidget,
+    );
     await tapText(t, 'Pause this package');
     expect(
       app.requestsTo('PATCH', '/api/v1/coach/packages/$_package').single.data,
@@ -761,6 +772,9 @@ void main() {
     await openSaved(t, app);
     await tapText(t, 'Delete this package');
     expect(find.text('Delete this package?'), findsOneWidget);
+    expectWayOut(t, 'Keep it');
+    expectDangerButton(t, 'Delete');
+    expect(find.textContaining('it stops renewing by itself'), findsOneWidget);
     await tapText(t, 'Keep it');
     expect(
       app.requestsTo('DELETE', '/api/v1/coach/packages/$_package'),
@@ -1152,7 +1166,10 @@ void main() {
     await openPackages(t, app);
     expect(find.text('Links sent'), findsOneWidget);
     expect(find.text('New student'), findsOneWidget);
-    expect(find.text('Sent Sat 12 Dec · not bought yet'), findsOneWidget);
+    expect(
+      find.text('Sent Sat 12 Dec, 9:00 am · not bought yet'),
+      findsOneWidget,
+    );
     expect(find.text(r'Bought Sun 13 Dec for S$750'), findsOneWidget);
 
     // A bought link has nothing to open.
@@ -1184,7 +1201,10 @@ void main() {
       app.requestsTo('DELETE', '/api/v1/coach/package_links/$_waitingLink'),
       hasLength(1),
     );
-    expect(find.text('Sent Sat 12 Dec · not bought yet'), findsNothing);
+    expect(
+      find.text('Sent Sat 12 Dec, 9:00 am · not bought yet'),
+      findsNothing,
+    );
     expect(find.text(r'Bought Sun 13 Dec for S$750'), findsOneWidget);
   });
 

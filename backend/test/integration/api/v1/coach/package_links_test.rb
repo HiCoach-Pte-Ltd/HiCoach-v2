@@ -91,12 +91,12 @@ class CoachPackageLinksApiTest < ActionDispatch::IntegrationTest
 
     links = listed
     assert_matches_example "coach_packages.json", body
-    assert_equal [ [ "New student", "waiting", "Sent Sat 12 Dec · not bought yet" ], [ "Lisa Moh, for Chloe", "bought", "Bought Sun 13 Dec for S$750" ] ],
+    assert_equal [ [ "New student", "waiting", "Sent Sat 12 Dec, 9:00 am · not bought yet" ], [ "Lisa Moh, for Chloe", "bought", "Bought Sun 13 Dec for S$750" ] ],
                  links.map { _1.values_at("student", "status", "line") }
     assert_equal [ true, false ], links.map { _1["share"].present? }
 
     @package.update!(status: "paused")
-    assert_equal [ [ "paused", "Sent Sat 12 Dec · closed while the package is paused" ], [ "bought", "Bought Sun 13 Dec for S$750" ] ],
+    assert_equal [ [ "paused", "Sent Sat 12 Dec, 9:00 am · closed while the package is paused" ], [ "bought", "Bought Sun 13 Dec for S$750" ] ],
                  listed.map { _1.values_at("status", "line") }
 
     # Deleting the package takes its unbought links off the list; what was bought stays.
@@ -108,7 +108,7 @@ class CoachPackageLinksApiTest < ActionDispatch::IntegrationTest
     send_link(student: { new: true })
     Fee.create!(percent_hundredths: 500, flat_cents: 200, package_flat_cents: @package.price_cents, package_hour_cents: 75, starts_at: t("2027-01-05 00:00"))
     travel_to t("2027-01-05 09:00")
-    assert_equal [ [ "paused", "Sent Sat 12 Dec 2026 · closed until you raise the package's price" ] ], listed.map { _1.values_at("status", "line") }
+    assert_equal [ [ "paused", "Sent Sat 12 Dec 2026, 8:45 am · closed until you raise the package's price" ] ], listed.map { _1.values_at("status", "line") }
   end
 
   test "cancelling a link closes it for good; one that was bought can't be cancelled" do
@@ -121,8 +121,7 @@ class CoachPackageLinksApiTest < ActionDispatch::IntegrationTest
     assert_equal [ mine.id ], body["links"].map { _1["id"] }
     assert_equal t("2026-12-12 08:45"), open.reload.cancelled_at
     assert_not PackageLinks::Page.open?(open)
-    delete "/api/v1/coach/package_links/#{open.id}", headers: auth(:daniel)
-    assert_equal [ 404, "not_found" ], refusal
+    assert_same_when_sent_again
 
     delete "/api/v1/coach/package_links/#{mine.id}", headers: auth(:other_coach)
     assert_equal [ 404, "not_found" ], refusal

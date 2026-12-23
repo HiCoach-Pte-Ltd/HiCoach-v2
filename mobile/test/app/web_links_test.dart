@@ -520,10 +520,13 @@ void main() {
     });
 
     testPhone('the link asks to sign in, then opens its screen', (t) async {
+      const waits = 'Your link opens once you sign in.';
       final app = _app(signedIn: false);
       await app.pump(t);
+      expect(find.text(waits), findsNothing);
       await _tapLink(t, app, '/daniel-reyes');
       expect(find.text('Continue with Google'), findsOneWidget);
+      expect(find.text(waits), findsOneWidget);
 
       await _signInWithGoogle(t);
       expect(_at(app), '/my/coaches/daniel-reyes/book');

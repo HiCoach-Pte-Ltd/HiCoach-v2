@@ -85,6 +85,23 @@ class StudentCardApiTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "Home asks somebody from the old app whose card didn't move for one, in the app and on hicoach.app" do
+    Lesson.where(payer: lisa).update_all(status: "completed")
+    V1Import.create!(v1_table: "users", v1_id: SecureRandom.uuid, v2_table: "users", v2_id: lisa.id)
+    create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2027-01-06 10:00"), ends_at: t("2027-01-06 11:00"))
+    line = "Chloe's lesson with Daniel on Wed 6 Jan, 10:00 am is cancelled if there is no card by Tue 5 Jan, 10:00 am."
+    with_payments do
+      get "/api/v1/student/home", headers: auth(:lisa)
+      assert_equal({ "title" => "Add your card", "line" => line, "button" => "Add a card" }, body["expired_card"])
+
+      post "/auth/password", params: { email: lisa.email, password: "correct-horse", return_to: "/home" }
+      get "/home"
+      assert_select ".web-ask h2", text: "Add your card"
+      assert_select ".web-ask p", text: line
+      assert_select ".web-ask a[href='/account/card']", text: "Add a card"
+    end
+  end
+
   test "signed out is 401 for the screen and for everything it can do" do
     with_payments do
       get CARD
@@ -517,6 +534,30 @@ class StudentCardApiTest < ActionDispatch::IntegrationTest
         post "#{CARD}/setup", headers: alexs
         assert_response :ok
       end
+    end
+  end
+
+  test "a card whose answer was lost: the screen shows it when opened, and it pays nothing by itself" do
+    owed_lesson
+    with_payments do |fake|
+      headers = auth(:lisa)
+      fake.complete_setup(start(headers)["intent_id"])
+      get CARD, headers: headers
+      assert_equal [ "Visa ending 4242", "Pay S$80 now" ], [ body.dig("card", "label"), body.dig("owed", "pay_button") ]
+      assert_equal 0, CardPayment.count
+      assert_empty fake.held
+    end
+  end
+
+  test "a card whose answer was lost: Add a card finds it, with the screen in place of a session" do
+    with_payments do |fake|
+      headers = auth(:lisa)
+      fake.complete_setup(start(headers)["intent_id"])
+      post "#{CARD}/setup", headers: headers
+      assert_response :ok
+      assert_nil body.fetch("session")
+      assert_equal "Visa ending 4242", body.dig("screen", "card", "label")
+      assert_equal 1, lisa.payment_cards.count
     end
   end
 end

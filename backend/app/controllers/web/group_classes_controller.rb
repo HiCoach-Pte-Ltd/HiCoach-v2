@@ -5,7 +5,7 @@ module Web
   # place in. A full class has a waiting list.
   class GroupClassesController < BaseController
     self.tab = :lessons
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { connection }, with: -> { slow_down }
+    limit_open_pages
 
     before_action :find_class
     before_action -> { ask_for_number(page_path) }
@@ -41,7 +41,8 @@ module Web
       redirect_to page_path
     end
 
-    # POST /g/:code/leave {learner_id, scope}: scope this_class, or every_week for a weekly class.
+    # POST /g/:code/leave {learner_id, scope}: scope this_class, or every_week for a weekly class. This, wait, wait_way
+    # and stop_waiting sent again say what they said the first time, as in the app (Api::V1::Student::GroupClassesController).
     def leave
       return redirect_to(page_path) unless current_user
 
@@ -52,7 +53,8 @@ module Web
       flash[:left_notice] = leave.notice(left)
       redirect_to page_path
     rescue Requests::Refused => e
-      flash[:leave_error] = e.message
+      left = leave.given_up
+      left ? flash[:left_notice] = leave.notice(left) : flash[:leave_error] = e.message
       redirect_to page_path
     end
 
@@ -61,12 +63,15 @@ module Web
       return redirect_to(page_path) unless current_user
 
       now = Time.current
-      GroupClasses::JoinWaitingList.new(@group_class, current_user, way: params[:way].to_s, now: now, myself: params[:myself],
-                                                                    child_names: child_names,
-                                                                    child_birth_years: params[:child_birth_years]).call
+      joining = GroupClasses::JoinWaitingList.new(@group_class, current_user, way: params[:way].to_s, now: now, myself: params[:myself],
+                                                                              child_names: child_names,
+                                                                              child_birth_years: params[:child_birth_years])
+      joining.call
       GroupClasses::GivePlaces.new(@group_class, now: now).call
       redirect_to page_path
     rescue Requests::Refused => e
+      return redirect_to(page_path) if e.code == "class_in_line" && joining.in_line_already?
+
       keep_who
       flash[:join_error] = e.message
       redirect_to page_path
@@ -83,7 +88,8 @@ module Web
       flash[:wait_notice] = GroupClasses::WaitingList::WAY_NOTICES.fetch(params[:way])
       redirect_to page_path
     rescue Requests::Refused => e
-      flash[:join_error] = e.message
+      given = e.code == "class_not_in_line" && params[:way] == "automatic" && GroupClasses::WaitingList.given?(@group_class, current_user, params[:learner_id])
+      given ? flash[:wait_notice] = GroupClasses::WaitingList::WAY_NOTICES.fetch("automatic") : flash[:join_error] = e.message
       redirect_to page_path
     end
 
@@ -91,7 +97,8 @@ module Web
     def stop_waiting
       return redirect_to(page_path) unless current_user
 
-      if GroupClasses::WaitingList.leave(@group_class, current_user, params[:learner_id], now: Time.current)
+      if GroupClasses::WaitingList.leave(@group_class, current_user, params[:learner_id], now: Time.current) ||
+         GroupClasses::WaitingList.left?(@group_class, current_user, params[:learner_id])
         flash[:wait_notice] = GroupClasses::WaitingList::LEFT_NOTICE
       else
         flash[:leave_error] = Copy.refusal("class_not_in_line")
@@ -148,7 +155,8 @@ module Web
 
       week = Date.iso8601(params[:week].to_s)
       shown = @group_class.starts_at.in_time_zone.to_date
-      "You don't have a place on #{Copy.day(week)}, so this page shows the class on #{Copy.day(shown)}." unless week == shown
+      day = ->(date) { Copy.past_day(date, Time.current) }
+      "You don't have a place on #{day.(week)}, so this page shows the class on #{day.(shown)}." unless week == shown
     rescue Date::Error
       nil
     end
