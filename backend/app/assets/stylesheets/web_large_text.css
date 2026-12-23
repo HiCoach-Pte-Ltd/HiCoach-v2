@@ -1,0 +1,34 @@
+/* =============================================================================
+   The student pages (web.css) with large text on a narrow screen: what stands side by side goes one under the
+   other, so no word is cut or split between its letters. layouts/web uses it under 17em, where an em is the text size
+   set in the browser: no phone is that narrow (272px) at the usual 16px, and at twice the size it is 544px. Text
+   a phone enlarges by itself doesn't change the em; web/shared/_text_size_script then turns this on.
+   ============================================================================= */
+/* Less edge, more room for the words. */
+:root { --gutter: 12px; }
+.web-box { padding-inline: var(--space-3); }
+.web-field :is(input, select) { padding-inline: var(--space-2); }
+.web-agenda, .web-pair { flex-direction: column; }
+.web-agenda-time { width: auto; }
+.web-actions { grid-template-columns: 1fr; }
+/* The photo and the heart, or the photo and the name, on one line; the rest gets the full width under them. */
+.web-chat-row, .web-explore-card, .web-book-coach { flex-wrap: wrap; }
+.web-chat-row-side { flex: 1 0 100%; flex-direction: row; justify-content: flex-end; }
+.web-explore-card-words, .web-book-coach .web-person-words { order: 1; flex: 1 0 100%; }
+/* A chat's top: the way back, the photo, Book and the menu, then the coach's name under them. */
+.web-chat-head { flex-wrap: wrap; }
+.web-chat-who { order: 1; flex: 1 0 100%; padding-left: var(--space-3); }
+.web-chat-head .web-avatar { margin-right: auto; }
+/* What is set goes under the row's name, on up to two lines. */
+.web-pick summary { flex-wrap: wrap; }
+.web-pick-name { flex: 1; }
+.web-pick-value {
+  order: 1; flex: 1 0 100%; text-align: left; white-space: normal; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
+}
+/* A switch goes under its words only where the longest of them needs the whole line. */
+.web-toggle { flex-wrap: wrap; overflow-wrap: break-word; }
+.web-toggle > :first-child { flex: 1 1 min-content; }
+.web-toggle > :last-child { margin-left: auto; }
+.web-place-picked { flex-direction: column; align-items: flex-start; }
+.web h1, .web h2 { hyphens: auto; hyphenate-limit-chars: 12 4 4; overflow-wrap: anywhere; }
