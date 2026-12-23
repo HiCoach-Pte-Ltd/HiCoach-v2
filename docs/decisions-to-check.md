@@ -35,6 +35,8 @@ works, for the ones that have a recommendation.
 
 | Number | The question | Recommended |
 |---|---|---|
+| M126 | Money taken too early included a S$10 distance charge that wasn't due: give the S$10 back? | Yes |
+| M127 | Money taken too early for a place in a class, then cancelled: what does the student get? | A refund, as other class places |
 | M124 | May staff give a lesson's money back after the 48 hours, and who pays? | Yes, and HiCoach pays |
 | M123 | A student disputes a month of a weekly class at the bank: the same rule as for a package? | Yes |
 | M122 | A card that came across from the old app fails the first time: give the student until 24 hours before the lesson? | Yes |
@@ -609,6 +611,19 @@ Nothing is waiting here now.
   `docs/requirements.md`, "Money taken early". Not built yet: today nothing is recorded as paid, and only the server's
   log says so. One more case, found 22 Dec 2026: a lesson is unpaid, and the screen takes the money on a card from
   abroad. That money is kept too (Recommended: Claude's choice, 23 Dec 2026).
+- **M125. Money taken too early, then the lesson is cancelled: is the coach paid when the credit is used?** You decided on 23 Dec
+  that Lisa gets credit for the S$80. Your words don't say whether Mei is paid when Lisa uses it. Being built: yes, Mei earns what
+  the cancelled lesson would have earned. Otherwise she would teach an hour for nothing and HiCoach would keep the S$80.
+  Weather credit pays nothing later because the coach was already paid for that lesson.
+- **M126. Money taken too early that had a distance charge in it.** S$90 was taken: S$80 for the lesson and S$10 for the trip. Lisa
+  cancels late, so the S$80 is charged, but nobody travelled. Normally she would pay S$80. Being built: the S$10 stays with
+  HiCoach until you answer, and staff are shown it. The choices: send the S$10 back to her card, which may cost HiCoach a
+  small fee, or keep it. Recommended: send it back, because it isn't owed.
+- **M127. Money taken too early for a place in a class.** You decided credit for a cancelled lesson. A class has no credit
+  to give back. Today that money isn't recorded, and the place is later given up as unpaid. The choices: send the money
+  back to the card if the place is cancelled, which may cost a fee; give credit for a one-to-one lesson with that coach
+  worth the same; or money towards the next class with that coach, which would be new to build. Recommended: send it
+  back. It should be rare, and an hour of lesson isn't worth the same as a place in a class.
 - **M124. Giving a lesson's money back after 48 hours.** A student writes on Friday about Monday's lesson. The 48 hours for
   disagreeing are over, the coach has been paid, and staff have no button to give the money back. Shall staff who
   approve payouts be able to? If so, who pays: HiCoach, or the coach? Recommended: yes, and HiCoach pays, because the coach
