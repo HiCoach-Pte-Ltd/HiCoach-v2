@@ -211,6 +211,18 @@ class Coach::RequestsTest < ActiveSupport::TestCase
                  entry("Chloe")[:change])
   end
 
+  test "a student's series change names the weeks it skips" do
+    lisa_change.reschedule_request_weeks.create!(usual_starts_at: t("2027-01-02 11:00"), choice: "skip")
+    assert_equal "From Sun 20 Dec, every Sun at 9:00 am. Skipped: Sat 2 Jan.", entry("Chloe")[:change][:line]
+  end
+
+  test "a request to move says who asked: either parent, not always the one who pays" do
+    GuardianLink.create!(parent: users(:marcus), learner: learners(:chloe))
+    lisa_change.update!(requested_by: users(:marcus))
+    assert_equal "Marcus", entry("Chloe")[:asked_by]
+    assert_nil entry("James Wu")[:asked_by]   # a booking
+  end
+
   test "a student's series change competes with a series request week by week; with a one-off booking at its first time only" do
     lisa_change
     marcus_sundays_request
@@ -367,6 +379,7 @@ class Coach::RequestsTest < ActiveSupport::TestCase
   end
 
   test "listing requests does not query once per request" do
+    Fees.find(Fees.first.id)   # read once for the process: read here, whichever test runs first
     count = 0
     counter = ->(*, payload) { count += 1 unless payload[:name] == "SCHEMA" || payload[:cached] }
     ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { requests }
@@ -380,7 +393,8 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     # once for the process (Fees.find). 30 with students' no-show reports about group classes: one more.
     # 32 with the times the coach's calendar is busy: the coach's login and those times, read once.
     # 33 with whether the coach teaches several sports, asked once.
-    assert_operator count, :<=, 33
+    # 35 with who asked to move a lesson and the weeks a change skips: one query each for the whole list.
+    assert_operator count, :<=, 35
   end
 
   test "another series request adds no query" do

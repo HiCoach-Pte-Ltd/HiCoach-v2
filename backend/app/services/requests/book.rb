@@ -284,12 +284,16 @@ module Requests
     # all at once when the coach accepts just before the first, so a small package can renew more than once for them:
     # [ how many lessons, what the card pays (Packages::Renewals) ]. Only the weeks accepting would really make a lesson
     # for: not one in a holiday or already taken, nor any after a weekly class ends it, and none of a weekly time the
-    # coach can't accept (AcceptSeries#first_weeks).
+    # coach can't accept (AcceptSeries#first_weeks). They take it at once, whichever day the coach accepts, when even
+    # the last of them would be made today; several weekly times are accepted one by one.
     def first_weeks_renewals
-      weeks = apart_each_week(first_weeks(planned))
+      lessons = planned
+      weeks = apart_each_week(first_weeks(lessons))
       minutes = weeks.sum { |lesson, made| Credits::Settle.wanted_minutes(lesson) * made.size }
       last_first = weeks.map { |lesson, _| lesson.starts_at.in_time_zone.to_date }.max
-      [ weeks.sum { |_, made| made.size }, renewals_for(minutes, taken_until: last_first) ]
+      made_today = (@now.in_time_zone.to_date + Series::Extend::AHEAD_DAYS).in_time_zone
+      at_once = lessons.one? && weeks.flat_map(&:last).all? { _1.starts_at < made_today }
+      [ weeks.sum { |_, made| made.size }, renewals_for(minutes, taken_until: last_first, at_once: at_once) ]
     rescue Refused
       [ 0, renewals_for(0) ]
     end
@@ -399,7 +403,7 @@ module Requests
       end
     end
 
-    def renewals_for(minutes, taken_until: nil) = Packages::Renewals.new(credit_batches, minutes, now: @now, taken_until: taken_until)
+    def renewals_for(minutes, **taken) = Packages::Renewals.new(credit_batches, minutes, now: @now, **taken)
 
     # The credit the request would take, in the order it is taken.
     def credit_batches

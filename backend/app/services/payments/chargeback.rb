@@ -267,9 +267,7 @@ module Payments
         cents = found.select { _1.refund.status == "done" }.sum(&:amount_cents) - others
         raise Admin::Refused, why_not_recorded(found, dispute) unless dispute.refund_to_record? && cents > dispute.refunded_cents
 
-        dispute.update!(refunded_cents: cents)
-        StaffAction.create!(staff: by, coach_profile: dispute.coach_profile,
-                            words: "Recorded that #{Copy.money(cents)} was refunded to #{payment.payer.name} at Airwallex (#{dispute.airwallex_id})")
+        dispute.update!(refunded_cents: cents, refund_recorded_by: by, refund_recorded_at: @now)
         settle_all(dispute, payment, dispute.coach_profile)
       end
       dispute

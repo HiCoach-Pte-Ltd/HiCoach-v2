@@ -147,11 +147,7 @@ class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen>
   Future<String> _pickPlace(PlaceSuggestion suggestion, String session) async {
     final ticket = suggestion.ticket;
     if (ticket == null) {
-      throw const ApiError(
-        'unexpected_response',
-        'The server sent something the app does not understand.',
-        0,
-      );
+      throw const ApiError('unexpected_response', unreadableAnswer, 0);
     }
     await ref.read(_provider.notifier).place(ticket, session);
     return ticket;

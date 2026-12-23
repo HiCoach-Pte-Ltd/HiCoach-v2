@@ -9,7 +9,7 @@
 # - amount_cents: what is disputed, never more than was charged.
 # - respond_by: when Airwallex needs HiCoach's answer.
 # - refunded_cents: what HiCoach refunded in Airwallex's web app for an enquiry (RFI) it accepted, once staff recorded it
-#   (Payments::Chargeback#record_refund). The student keeps it whatever the bank does next.
+#   (refund_recorded_by, refund_recorded_at; Payments::Chargeback#record_refund). The student keeps it whatever the bank does next.
 #
 # It is of a lesson's or class place's card payment, or of a package purchase (spec, "Chargebacks",
 # Joshua, 21 Dec 2026; Packages::Chargeback). While the bank has a package's money the dispute holds
@@ -26,6 +26,7 @@ class CardDispute < ApplicationRecord
   belongs_to :card_payment, optional: true
   belongs_to :package_purchase, optional: true
   belongs_to :class_month, optional: true
+  belongs_to :refund_recorded_by, class_name: "User", optional: true
   has_one :lesson, through: :card_payment
   has_many :coach_earnings, dependent: :nullify
 
@@ -36,6 +37,11 @@ class CardDispute < ApplicationRecord
   # The same as over?, for queries.
   scope :over, -> { where(status: ENDED_STATUSES).or(where(status: "EXPIRED", stage: TAKEN_STAGES)) }
   scope :still_open, -> { where.not(id: over.select(:id)) }
+  # Those whose coach_profile is this coach.
+  scope :of_coach, ->(coach) {
+    left_joins(:package_purchase, card_payment: [ :lesson, { group_class_place: :group_class } ], class_month: :group_class_series)
+      .where("COALESCE(lessons.coach_profile_id, group_classes.coach_profile_id, package_purchases.coach_profile_id, group_class_series.coach_profile_id) = ?", coach.id)
+  }
   scope :needing_answer, -> { where(status: "REQUIRES_RESPONSE") }
 
   # Whether the student's bank has the money now, so it is off the coach's wallet.

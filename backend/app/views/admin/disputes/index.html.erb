@@ -22,8 +22,8 @@
     <tbody>
       <% @open.each do |dispute| %>
         <tr>
-          <td><%= render "what", dispute: dispute %></td>
-          <td><%= render "answer_by", dispute: dispute %></td>
+          <td class="admin-when"><%= render "what", dispute: dispute %></td>
+          <td class="admin-when"><%= render "answer_by", dispute: dispute %></td>
           <td><%= person_link dispute.payer %><br><%= dispute.payer.email %></td>
           <td><%= dispute.learner&.name %></td>
           <td><%= person_link dispute.coach_profile.user %></td>
@@ -47,11 +47,12 @@
     <tbody>
       <% @over.each do |dispute| %>
         <tr>
-          <td><%= render "what", dispute: dispute %></td>
+          <td class="admin-when"><%= render "what", dispute: dispute %></td>
           <td><%= person_link dispute.payer %></td>
           <td><%= person_link dispute.coach_profile.user %></td>
           <td><%= render "disputed", dispute: dispute %></td>
           <td><%= dispute.standing %>
+            <% if dispute.refund_recorded_at %><br><span class="admin-muted">Recorded by <%= dispute.refund_recorded_by.name %>, <%= sg_time(dispute.refund_recorded_at) %></span><% end %>
             <% if @approver && dispute.refund_to_record? %>
               <%= button_to "Record the refund", record_refund_admin_dispute_path(dispute), class: "admin-button admin-button-secondary",
                             form: { onsubmit: "return confirm('#{j "Record what was refunded at Airwallex? HiCoach asks Airwallex how much, and it comes off #{dispute.coach_profile.user.name}'s wallet once."}')" } %>

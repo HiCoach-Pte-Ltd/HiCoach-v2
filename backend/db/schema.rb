@@ -36,6 +36,18 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_214000) do
     t.index ["user_id"], name: "index_allowlisted_jwts_on_user_id"
   end
 
+  create_table "app_notices", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "platform", null: false
+    t.string "words", null: false
+    t.string "to_version"
+    t.uuid "written_by_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["platform"], name: "index_app_notices_on_platform", unique: true
+    t.index ["written_by_id"], name: "index_app_notices_on_written_by_id"
+    t.check_constraint "platform::text = ANY (ARRAY['ios'::character varying, 'android'::character varying]::text[])", name: "app_notices_platform"
+  end
+
   create_table "apple_links", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "user_id", null: false
     t.string "client_id", null: false
@@ -177,10 +189,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_214000) do
     t.integer "credit_cents", default: 0, null: false
     t.uuid "class_month_id"
     t.integer "refunded_cents", default: 0, null: false
+    t.datetime "refund_recorded_at"
+    t.uuid "refund_recorded_by_id"
     t.index ["airwallex_id"], name: "index_card_disputes_on_airwallex_id", unique: true
     t.index ["card_payment_id"], name: "index_card_disputes_on_card_payment_id"
     t.index ["class_month_id"], name: "index_card_disputes_on_class_month_id"
     t.index ["package_purchase_id"], name: "index_card_disputes_on_package_purchase_id"
+    t.index ["refund_recorded_by_id"], name: "index_card_disputes_on_refund_recorded_by_id"
     t.check_constraint "num_nonnulls(card_payment_id, package_purchase_id, class_month_id) = 1", name: "card_disputes_one_payment"
   end
 
@@ -951,6 +966,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_214000) do
     t.string "title"
     t.text "body"
     t.index ["coach_holiday_id"], name: "index_notifications_on_coach_holiday_id"
+    t.index ["created_at"], name: "index_notifications_on_created_at"
     t.index ["lesson_id"], name: "index_notifications_on_lesson_id"
     t.index ["recurring_series_id"], name: "index_notifications_on_recurring_series_id"
     t.index ["user_id", "created_at"], name: "index_notifications_on_user_id_and_created_at"
@@ -1246,7 +1262,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_214000) do
     t.index ["notification_id"], name: "index_push_messages_on_notification_id"
     t.index ["push_device_id"], name: "index_push_messages_on_push_device_id"
     t.index ["user_id", "created_at"], name: "index_push_messages_on_user_id_and_created_at"
-    t.check_constraint "outcome::text = ANY (ARRAY['sent'::character varying, 'recorded_only'::character varying, 'failed'::character varying]::text[])", name: "push_messages_outcome"
+    t.check_constraint "outcome::text = ANY (ARRAY['sent'::character varying, 'recorded_only'::character varying, 'expired'::character varying, 'failed'::character varying]::text[])", name: "push_messages_outcome"
   end
 
   create_table "recurring_series", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1586,6 +1602,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_214000) do
     t.index ["v1_table", "v1_id", "v2_table"], name: "index_v1_imports_on_v1_table_and_v1_id_and_v2_table", unique: true
     t.index ["v1_table", "v1_id"], name: "index_v1_imports_on_v1_table_and_v1_id", unique: true, where: "(v2_table IS NULL)"
     t.index ["v2_id"], name: "index_v1_imports_on_booked_lesson", where: "(booked_for IS NOT NULL)"
+    t.index ["v2_table", "v2_id"], name: "index_v1_imports_on_v2_table_and_v2_id"
     t.check_constraint "(v2_table IS NULL) = (v2_id IS NULL) AND (v2_id IS NULL) <> (skip_reason IS NULL)", name: "v1_imports_written_or_skipped"
   end
 
@@ -1645,6 +1662,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_214000) do
   add_foreign_key "account_switches", "users"
   add_foreign_key "account_switches", "users", column: "staff_id"
   add_foreign_key "allowlisted_jwts", "users", on_delete: :cascade
+  add_foreign_key "app_notices", "users", column: "written_by_id"
   add_foreign_key "apple_links", "users"
   add_foreign_key "banners", "users", column: "created_by_id"
   add_foreign_key "booking_page_views", "coach_profiles"
@@ -1665,6 +1683,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_214000) do
   add_foreign_key "card_disputes", "card_payments"
   add_foreign_key "card_disputes", "class_months"
   add_foreign_key "card_disputes", "package_purchases"
+  add_foreign_key "card_disputes", "users", column: "refund_recorded_by_id"
   add_foreign_key "card_payments", "group_class_places"
   add_foreign_key "card_payments", "lessons"
   add_foreign_key "card_payments", "payment_cards"
