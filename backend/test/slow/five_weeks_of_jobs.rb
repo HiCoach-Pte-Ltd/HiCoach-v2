@@ -22,20 +22,6 @@ class FiveWeeksOfJobs < ActiveSupport::TestCase
   STARTS = "2027-01-04 06:00" # a Monday
   ENDS = "2027-02-08 06:00"
 
-  # Runs a job as soon as it is asked for, and one asked for later when the clock gets there.
-  class ClockQueue
-    def initialize = @later = []
-    def enqueue(job) = ActiveJob::Base.execute(job.serialize)
-    def enqueue_at(job, at) = @later << [ at, job.serialize ]
-    def enqueue_after_transaction_commit? = false
-    def stopping? = false
-
-    def run_due
-      due, @later = @later.partition { |at, _| at <= Time.current.to_f }
-      due.each { |_, job| ActiveJob::Base.execute(job) }
-    end
-  end
-
   setup do
     travel_to t(STARTS)
     # Only the people made here: the sample people have no cards and their lessons no money.
