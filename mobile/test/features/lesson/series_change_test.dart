@@ -141,7 +141,9 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Until which lesson?'), findsOneWidget);
     expect(find.text('Sat 19 Dec'), findsOneWidget);
-    expect(find.text('Sat 26 Dec'), findsOneWidget);
+    // Sat 26 Dec is skipped: no lesson to end on.
+    expect(find.text('Sat 26 Dec'), findsNothing);
+    expect(find.text('Sat 2 Jan'), findsOneWidget);
     expect(
       find.text("After it, Chloe's lessons go back to Saturdays at 11:00 am."),
       findsOneWidget,

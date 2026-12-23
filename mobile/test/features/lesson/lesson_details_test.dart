@@ -37,7 +37,7 @@ void main() {
     expect(s.weekday, 6);
     expect(s.startTime, '11:00');
     expect(s.repeatsLine, contains('repeats every Sat at 11:00 am'));
-    expect(s.untilChoices, hasLength(26));
+    expect(s.untilChoices, hasLength(25));
     expect(s.untilChoices.first.date, DateTime.utc(2026, 12, 19));
     expect(s.untilChoices.first.label, 'Sat 19 Dec');
     expect(s.untilChoices.first.caption, startsWith('After it, Chloe'));

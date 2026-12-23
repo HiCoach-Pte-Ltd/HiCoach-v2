@@ -283,6 +283,22 @@ module Lessons
       assert_equal %w[waiting waiting lapsed], [ one, period, covering ].map { _1.reload.status }
     end
 
+    # Sat 26 Dec is skipped, so "Until when?" doesn't list it (Coach::SeriesChangeOptions.until_offered).
+    test "a change until a skipped week moves the same lessons as one until the week before" do
+      moved = [ Date.new(2026, 12, 19), Date.new(2026, 12, 26) ].map do |until_on|
+        starts = nil
+        Lesson.transaction(requires_new: true) do
+          change = series_change(:chloe_today, scope: "until", until_on: until_on)
+          Reschedules::Answer.new(change, by: users(:daniel), accept: true, now: now).call
+          starts = Lesson.where(recurring_series: recurring_series(:chloe_saturdays), status: "confirmed").order(:starts_at).pluck(:starts_at)
+          raise ActiveRecord::Rollback
+        end
+        starts
+      end
+      assert_equal moved.first, moved.last
+      assert_equal [ t("2026-12-13 09:00"), t("2026-12-20 09:00"), t("2027-01-02 11:00") ], moved.first.first(3)
+    end
+
     test "the details of a lesson left from an ended series show no series" do
       cancel(:chloe_dec_19, "other", scope: "all_later")
       d = Coach::LessonDetails.new(coach, lessons(:chloe_today).reload, now: now).call

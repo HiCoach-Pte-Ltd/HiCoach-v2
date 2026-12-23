@@ -154,7 +154,7 @@ module Coach
     def until_choices(series)
       occurrences = Series::Occurrences.new(series)
       name = Copy.first_name(@lesson.learner.name)
-      SeriesChangeOptions.until_choices(@lesson).map do |date|
+      SeriesChangeOptions.until_offered(@lesson).map do |date|
         back = occurrences.pattern_start((date + 7).in_time_zone + series.start_minute.minutes)
         { date: date.iso8601, label: Copy.day(date), caption: RescheduleLines.until_caption(name, back) }
       end

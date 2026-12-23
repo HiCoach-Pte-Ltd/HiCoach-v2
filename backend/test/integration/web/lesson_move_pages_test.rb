@@ -243,7 +243,8 @@ class WebLessonMovePagesTest < ActionDispatch::IntegrationTest
       get "#{page}/move", params: { scope: "until" }
       assert_includes response.body, "Until when?"
       assert_includes response.body, "The lessons from Sat 19 Dec to the date you pick move. After it they go back to Saturdays at 11:00 am."
-      assert_includes response.body, %(<option value="2026-12-26">Sat 26 Dec</option>)
+      # Daniel's holiday skipped Sat 26 Dec.
+      assert_not_includes response.body, %(<option value="2026-12-26">)
       assert_includes response.body, %(<option value="2027-01-02">Sat 2 Jan</option>)
       # A date that isn't one of the series' weeks asks again.
       get "#{page}/move", params: { scope: "until", until_on: "2027-01-03" }

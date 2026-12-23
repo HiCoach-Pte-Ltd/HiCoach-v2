@@ -83,7 +83,7 @@ module Student
     def until_hint = "The lessons from #{Copy.day(@lesson.starts_at)} to the date you pick move. After it they go back to #{weekly_time}."
 
     # [what the form sends, label] for each date a period can end on.
-    def until_choices = until_dates.map { [ _1.iso8601, Copy.day(_1) ] }
+    def until_choices = (series? ? Coach::SeriesChangeOptions.until_offered(@lesson) : []).map { [ _1.iso8601, Copy.day(_1) ] }
 
     def title
       case @scope
