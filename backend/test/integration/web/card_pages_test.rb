@@ -376,6 +376,17 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "where a package can be paid by PayNow too, the card page doesn't say packages are paid by card" do
+    with_paynow do
+      at_sample_time do
+        sign_in_lisa
+        get "/account/card", params: { return_to: "/p/K7QM4-XP2RD" }
+        assert_not_includes response.body, "Packages are paid by card"
+        assert_includes response.body, "Add your card once and it is used for every lesson you book, and for each package you pay for by card."
+      end
+    end
+  end
+
   test "someone who came from a package reads about the package, and once what they owe is paid goes back to it" do
     owed = owed_lesson
     package = "/p/K7QM4-XP2RD?auto_renew=0"

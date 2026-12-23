@@ -157,9 +157,12 @@ class ConfirmOffer {
   final String? question;
   final List<String> lines;
 
-  /// The form's heading and the note under its price, which then speak of
-  /// sending it and of booking it as confirmed. Sent only when [allowed].
+  /// The form's heading, which then speaks of sending it and of booking it as
+  /// confirmed. Sent only when [allowed].
   final String? heading;
+
+  /// The note under the price: what the credit pays for, both ways when
+  /// [allowed]. Null when the student can't be booked in right now.
   final String? priceNote;
 
   factory ConfirmOffer.fromJson(Map<String, dynamic> j) {
@@ -171,7 +174,9 @@ class ConfirmOffer {
       question: allowed ? jsonString(j, 'question') : null,
       lines: allowed ? jsonStrings(j, 'lines') : const [],
       heading: allowed ? jsonString(j, 'heading') : null,
-      priceNote: allowed ? jsonString(j, 'price_note') : null,
+      priceNote: j.containsKey('price_note')
+          ? jsonString(j, 'price_note')
+          : null,
     );
   }
 }

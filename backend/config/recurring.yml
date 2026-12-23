@@ -77,7 +77,7 @@ development:
   lost_jobs:
     class: LostJobsJob
     queue: default
-    schedule: "4,14,24,44,54 * * * *"
+    schedule: "4-59/10 * * * *"
   money_watch:
     class: MoneyWatchJob
     queue: default
@@ -93,7 +93,7 @@ development:
   day_hours:
     class: DayHoursJob
     queue: default
-    schedule: "34 3 * * * Asia/Singapore"
+    schedule: "32 3 * * * Asia/Singapore"
   clear_email_codes:
     command: "EmailCodes.sweep"
     schedule: "29 3 * * * Asia/Singapore"
@@ -169,7 +169,7 @@ production:
   lost_jobs:
     class: LostJobsJob
     queue: default
-    schedule: "4,14,24,44,54 * * * *"
+    schedule: "4-59/10 * * * *"
   money_watch:
     class: MoneyWatchJob
     queue: default
@@ -185,7 +185,7 @@ production:
   day_hours:
     class: DayHoursJob
     queue: default
-    schedule: "34 3 * * * Asia/Singapore"
+    schedule: "32 3 * * * Asia/Singapore"
   clear_email_codes:
     command: "EmailCodes.sweep"
     schedule: "29 3 * * * Asia/Singapore"

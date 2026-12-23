@@ -1,11 +1,14 @@
 module Admin
   # The staff list: who can sign in to the admin panel (spec, "Admin panel sign-in", 8 Dec 2026).
   class StaffController < BaseController
+    ACTIONS_SHOWN = 50
+
     # GET /admin/staff
     def index
       @staff = StaffMember.active.includes(:user, :added_by).order(:email)
       @approver = StaffMember.approves_payouts?(current_staff)
       @removed = StaffMember.where.not(removed_at: nil).includes(:removed_by).order(removed_at: :desc).limit(50)
+      @actions = StaffAction.includes(:staff, coach_profile: :user).order(created_at: :desc, id: :desc).limit(ACTIONS_SHOWN)
     end
 
     # POST /admin/staff {email}

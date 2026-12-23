@@ -18,9 +18,12 @@ module Admin
       @open = all.undecided.order(:opened_at)
       @decided_count = Disagreement.where.not(decided_at: nil).count
       @decided = all.where.not(decided_at: nil).order(decided_at: :desc).limit(params[:decided] == "all" ? nil : DECIDED_SHOWN)
-      @failed = CardRefund.failed.includes(class_month: [ :payer, { group_class_series: { coach_profile: :user } } ],
-                                           package_purchase: [ :payer, { coach_profile: :user } ],
+      @failed = CardRefund.waiting_for_staff.includes(:left_over_payment, card_payment: { card_disputes: :coach_earnings },
+                                           class_month: [ :payer, :card_disputes, { group_class_series: { coach_profile: :user } } ],
+                                           package_purchase: [ :payer, :card_disputes, { coach_profile: :user } ],
                                            lesson: [ :payer, :disagreement, { coach_profile: :user } ]).order(:created_at)
+      @by_hand = CardRefund.settled_by_hand.includes(:settled_by, card_payment: :payer, class_month: :payer, package_purchase: :payer)
+                           .order(settled_at: :desc).limit(DECIDED_SHOWN)
       @now = Time.current
       @approver = StaffMember.approves_payouts?(current_staff)
       @earned = CoachEarning.where(lesson_id: @open.map(&:lesson_id), card_dispute_id: nil).group(:lesson_id).sum(:amount_cents)
@@ -63,6 +66,15 @@ module Admin
       refund = CardRefund.failed.where.not(class_month_id: nil).find(params[:refund_id])
       Payments::SendRefund.again!(refund, by: current_staff)
       redirect_to admin_disagreements_path, notice: "#{Copy.money(refund.amount_cents)} is being sent back to the card again."
+    rescue Refused => e
+      redirect_to admin_disagreements_path, alert: e.message
+    end
+
+    # POST /disagreements/refunds/:refund_id/by_hand {note}: any of them, settled another way. Moves no money.
+    def by_hand
+      refund = CardRefund.failed.find(params[:refund_id])
+      Payments::SendRefund.by_hand!(refund, note: text_param(:note), by: current_staff, now: Time.current)
+      redirect_to admin_disagreements_path, notice: "#{Copy.money(refund.amount_cents)} is marked as settled by hand. It won't be sent from here."
     rescue Refused => e
       redirect_to admin_disagreements_path, alert: e.message
     end
