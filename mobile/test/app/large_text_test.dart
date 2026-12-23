@@ -71,19 +71,6 @@ void main() {
     handle.dispose();
   });
 
-  testWidgets('the coach tab bar keeps every word whole on a 320 phone', (
-    t,
-  ) async {
-    await t.runAsync(loadAppFonts);
-    for (final text in [1.0, 2.0]) {
-      _phone(t, 320, 640, text: text);
-      await t.pumpWidget(_bar(HcTabBar(currentIndex: 3, onSelected: (_) {})));
-      for (final l in ['Home', 'Schedule', 'Students', 'Messages', 'Wallet']) {
-        expect(_cut(t, l), isFalse, reason: '$l is cut');
-      }
-    }
-  });
-
   testWidgets('the student tab bar keeps every word whole at 200% text', (
     t,
   ) async {

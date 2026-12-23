@@ -202,19 +202,14 @@ class _Tab extends StatelessWidget {
                   // shown and read out.
                   MediaQuery.withClampedTextScaling(
                     maxScaleFactor: 1.2,
-                    // On a 320px phone "Messages" is a letter too wide: a little
-                    // smaller, rather than "Message".
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        style: HiCoachText.caption.copyWith(
-                          color: color,
-                          fontWeight: selected
-                              ? FontWeight.w600
-                              : FontWeight.w500,
-                        ),
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      style: HiCoachText.caption.copyWith(
+                        color: color,
+                        fontWeight: selected
+                            ? FontWeight.w600
+                            : FontWeight.w500,
                       ),
                     ),
                   ),
