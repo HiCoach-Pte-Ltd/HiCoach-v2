@@ -432,14 +432,26 @@ a payout and a card that began to say no.
 
 1. **A hold runs out.** The stand-in let each go after 7 days, as most cards do. So for six lessons and two classes nothing was held any more, and
    the card was asked afresh. Two said no: S$140 is owed, and those two coaches wait for it.
-2. **A lesson with no card isn't cancelled a day before.** It is taught, and HiCoach then says nothing is owed. This needs only about 25 hours off. Not
-   repaired yet.
+2. **A lesson with no card isn't cancelled a day before.** It is taught, and HiCoach then says nothing is owed. This needs only 24 hours off. A repair waits
+   for Joshua's answer (M163).
 3. **A class with too few students isn't cancelled** when the jobs were off from 8 pm the evening before until it started. The one student in it
-   was charged. Ask the coach whether the class was held.
-4. **Whoever needs a code by email gets it when the jobs are back**: three days late, and useless.
+   was charged. Ask the coach whether the class was held. A repair waits for Joshua's answer (M164).
+4. **Whoever asks for a code by email gets none** while the jobs are off, so they can't set a new password. They ask again when the jobs are back.
 
-So **don't leave the jobs off for more than a day.** If you must, write to everybody with a lesson in that time, and afterwards send Claude the dates: it
-lists the lessons under 2 and 3.
+**How long the jobs may be off at most: 20 hours, and never from 8 pm until the first class of the next day starts.** Longer than that, something
+can go wrong that doesn't put itself right:
+
+| The jobs were off | What HiCoach can't put right by itself |
+|---|---|
+| From 8 pm the evening before until a class starts: 11 hours for a class at 7 am | 3, above |
+| From 24 hours before a lesson until it starts | 2, above |
+| For about 23 hours from the end of a lesson | 1, above. The money is held 6 days before the lesson, and most cards let go after 7 |
+
+Back on even a minute before the class or the lesson starts, HiCoach still cancels it, free (tried). The 23 hours are worked out, not tried. Every shorter stop
+puts itself right. On the night of the move, go by the time
+`live import check` gives: by then the jobs must be on.
+
+If it was longer, write to everybody with a lesson in that time, and afterwards send Claude the dates: it lists the lessons under 2 and 3.
 
 Not tried: any of this on Google Cloud.
 
