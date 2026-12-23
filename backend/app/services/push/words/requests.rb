@@ -55,17 +55,17 @@ module Push
                                "Pick another time on #{coach_first}'s booking page.", booking_page(@lesson.starts_at) ]
       end
 
-      # The coach accepted someone else for the time a booking, a weekly request, a lesson link or a request
+      # The coach accepted someone else, or made a class, for the time a booking, a weekly request, a lesson link or a request
       # to move a lesson wanted (the link page's "This time has been taken"). A lesson that was to move stays.
       def time_taken
         wanted = Copy.day_time(at("starts_at"))
         if @lesson&.status == "confirmed"
-          return [ "This time has been taken", "Someone else booked #{wanted} with #{coach_first} first, so #{whose} lesson stays on " \
+          return [ "This time has been taken", "#{wanted} with #{coach_first} was taken first, so #{whose} lesson stays on " \
                                                "#{Copy.day_time(@lesson.starts_at)}.", "/my/lessons/#{@lesson.id}" ]
         end
         return unless coach_profile
 
-        [ "This time has been taken", "Someone else booked #{wanted} with #{coach_first} before it was confirmed. Nothing is charged. " \
+        [ "This time has been taken", "#{wanted} with #{coach_first} was taken before it was confirmed. Nothing is charged. " \
                                       "Pick a new time on #{coach_first}'s booking page.", booking_page(at("starts_at")) ]
       end
 
@@ -202,6 +202,21 @@ module Push
                                 "someone else booked that time.", "/lessons/#{@lesson.id}" ]
       end
 
+      # Nobody accepted the link by the lesson's end (LessonLinks::Expire). The link never held the time, so the words
+      # say it isn't booked, not that the time is free again.
+      def link_expired
+        first = at("starts_at")
+        who = @data["student_name"] ? "#{Copy.first_name(@data['student_name'])} didn't accept" : "Nobody accepted"
+        unless @data["weekly"]
+          return unless @lesson
+
+          return [ "Lesson link not accepted in time", "#{who} the lesson on #{Copy.day_time(first)} in time, so it wasn't booked.", "/lessons/#{@lesson.id}" ]
+        end
+
+        [ "Weekly lesson not accepted in time", "#{who} your weekly lesson, #{Copy.weekday_plural(first.to_date.cwday)} at #{Copy.time(first)}, in time, " \
+                                                "so none of its lessons are booked. Send a new link if you still want it.", "/schedule" ]
+      end
+
       # The other parent changed a lesson or weekly request the parent told pays for (Family::CHANGES).
       def lesson_changed_by_parent
         parent = Copy.first_name(@data.fetch("parent_name"))
@@ -224,7 +239,7 @@ module Push
 
       def parent_cancelled(parent, child, lesson)
         what = @data["scope"] == "all_later" ? "#{child}'s weekly lessons from #{Copy.day(at('starts_at'))} on" : lesson
-        charged = " It was a late cancellation, so the lesson is charged." if Array(@data["lessons"]).any? { _1["charged"] }
+        charged = " #{@data["cost_line"] || "It was a late cancellation, so the lesson is charged."}" if Array(@data["lessons"]).any? { _1["charged"] }
         "#{parent} cancelled #{what}.#{charged}"
       end
     end

@@ -104,6 +104,10 @@ void testPhone(String name, Future<void> Function(WidgetTester t) body) {
   });
 }
 
+final _box = find.byKey(const ValueKey('chat-text'));
+
+String _typed(WidgetTester t) => t.widget<TextField>(_box).controller!.text;
+
 /// From Home to the Messages tab.
 Future<void> openMessages(WidgetTester t, TestApp app) async {
   await app.pump(t);
@@ -209,6 +213,63 @@ void main() {
     // The tab's number is the total the list carries.
     expect(find.bySemanticsLabel('Messages, 3 unread'), findsOneWidget);
     expect(app.container.read(unreadMessagesProvider), 3);
+  });
+
+  // The app in a browser gets no push for a message: the number comes with the
+  // requests, which are asked for once a minute anyway.
+  testPhone('a new message changes the Messages number within a minute, on '
+      'another screen and with the list open', (t) async {
+    var unread = 1;
+    final app = TestApp(
+      token: 'tok',
+      now: _saturdayMorning,
+      alarm: true,
+      reply: (o) => switch ((o.method, o.path)) {
+        (_, '/api/v1/me') => jsonReply(200, {'user': userJson()}),
+        ('GET', '/api/v1/coach/home') => jsonReply(200, {
+          ..._example('coach_home'),
+          'unread_messages': unread,
+        }),
+        ('GET', '/api/v1/coach/requests') => jsonReply(200, {
+          'requests': <Object?>[],
+          'news_mark': 'one',
+          'unread_messages': unread,
+        }),
+        ('GET', _chats) => jsonReply(200, {
+          ..._example('coach_conversations'),
+          'unread': unread,
+        }),
+        _ => errorReply(404, 'not_found'),
+      },
+    );
+    Future<void> aMinute() async {
+      await t.pump(const Duration(minutes: 1));
+      await t.pumpAndSettle();
+    }
+
+    await app.pump(t);
+    expect(find.bySemanticsLabel('Messages, 1 unread'), findsOneWidget);
+    unread = 2;
+    final before = app.adapter.requests.length;
+    await aMinute();
+    expect(find.bySemanticsLabel('Messages, 2 unread'), findsOneWidget);
+    expect(
+      app.adapter.requests.skip(before).map((r) => r.path),
+      everyElement('/api/v1/coach/requests'),
+      reason: 'nothing more is asked for',
+    );
+
+    // The list itself follows, and is read once for it.
+    await t.tap(find.text('Messages'));
+    await t.pumpAndSettle();
+    final lists = app.requestsTo('GET', _chats).length;
+    await aMinute();
+    expect(app.requestsTo('GET', _chats), hasLength(lists));
+    unread = 3;
+    await aMinute();
+    await aMinute();
+    expect(find.bySemanticsLabel('Messages, 3 unread'), findsOneWidget);
+    expect(app.requestsTo('GET', _chats), hasLength(lists + 1));
   });
 
   testPhone('with no chats it says so, and offers New message', (t) async {
@@ -386,6 +447,63 @@ void main() {
           .text,
       'Hello',
     );
+  });
+
+  testPhone('what is typed while a message is on its way stays in the box', (
+    t,
+  ) async {
+    final app = chatApp(
+      replies: {
+        ('POST', '$_chats/$_lisa/messages'): (_) =>
+            jsonReply(201, {'message': _message('m-new', 'On my way.')}),
+      },
+    );
+    await openLisa(t, app);
+    await t.enterText(_box, 'On my way.');
+    await t.pump();
+    final answer = slow(app);
+    await t.tap(find.byKey(const ValueKey('chat-send')));
+    await t.pump();
+    await t.enterText(_box, 'On my way. Bring water');
+    answer();
+    await t.pumpAndSettle();
+    expect(find.text('On my way.'), findsOneWidget);
+    expect(_typed(t), 'Bring water');
+  });
+
+  testPhone('a message that got there though its answer was lost leaves the '
+      'box', (t) async {
+    var taken = false;
+    final app = chatApp(
+      replies: {
+        ('GET', '$_chats/$_lisa'): (_) {
+          final json = _thread();
+          if (taken) {
+            (json['messages'] as List).add(_message('m-new', 'On my way.'));
+          }
+          return jsonReply(200, json);
+        },
+        ('POST', '$_chats/$_lisa/messages'): (_) =>
+            errorReply(500, 'server_error'),
+      },
+    );
+    await openLisa(t, app);
+    await t.enterText(_box, 'On my way.');
+    await t.pump();
+    await t.tap(find.byKey(const ValueKey('chat-send')));
+    await t.pumpAndSettle();
+    // Not known yet: it stays, to send again.
+    app.live.signal(_lisa);
+    await t.pumpAndSettle();
+    expect(_typed(t), 'On my way.');
+    expect(find.text('test message for server_error'), findsOneWidget);
+
+    taken = true;
+    app.live.signal(_lisa);
+    await t.pumpAndSettle();
+    expect(find.text('On my way.'), findsOneWidget);
+    expect(_typed(t), isEmpty);
+    expect(find.text('test message for server_error'), findsNothing);
   });
 
   testPhone('earlier messages load above the ones shown', (t) async {
@@ -961,7 +1079,13 @@ void main() {
     expect(find.text('Parent of Chloe'), findsOneWidget);
 
     // Found by a child's name, which stays out of the address.
-    await t.enterText(find.byType(TextField), 'chl ');
+    // One question once typing pauses, not one for each letter.
+    for (final typed in ['c', 'ch', 'chl', 'chl ']) {
+      await t.enterText(find.byType(TextField), typed);
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    expect(app.requestsTo('POST', '$_chats/people'), isEmpty);
+    await t.pump(const Duration(milliseconds: 300));
     await t.pumpAndSettle();
     final asked = app.requestsTo('POST', '$_chats/people').single;
     expect(asked.data, {'query': 'chl'});
@@ -969,6 +1093,7 @@ void main() {
     expect(find.text('Alex Tan'), findsNothing);
     expect(find.text('Lisa Moh'), findsOneWidget);
     await t.enterText(find.byType(TextField), '');
+    await t.pump(const Duration(milliseconds: 300));
     await t.pumpAndSettle();
 
     await t.tap(find.byKey(const ValueKey('person-p-alex')));

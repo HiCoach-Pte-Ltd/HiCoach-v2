@@ -51,14 +51,14 @@
                 <% end %>
 
                 <% if child.removable %>
-                  <%= render "web/shared/sure", keep: @page.keep_label, id: "remove-#{child.id}", label: @page.remove_label(child),
+                  <%= render "web/shared/sure", keep: @page.keep_label(child.name), id: "remove-#{child.id}", label: @page.remove_label(child),
                         question: @page.question(@page.remove_label(child)), lines: @page.remove_lines(child), path: "#{child.path}/remove" %>
                 <% else %>
                   <p class="web-hint"><%= @page.kept_line(child) %></p>
                 <% end %>
 
                 <% child.others.each do |parent| %>
-                  <%= render "web/shared/sure", keep: @page.keep_label, id: "remove-#{child.id}-#{parent.id}", label: parent.label,
+                  <%= render "web/shared/sure", keep: @page.keep_label(parent.name), id: "remove-#{child.id}-#{parent.id}", label: parent.label,
                         question: @page.question(parent.label), lines: @page.remove_parent_lines(parent, child), path: parent.remove_path %>
                 <% end %>
 
