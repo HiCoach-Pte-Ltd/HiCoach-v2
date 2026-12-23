@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Schedule: requests</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/hicoach/tokens.css">
+<link rel="stylesheet" href="ds/hicoach/components/bundle.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; position: relative; background: var(--paper); font-family: var(--font-body); color: var(--ink)">
+  <div aria-hidden="true" inert style="display: flex; flex-direction: column; flex: 1; min-height: 0">
+  <header style="display: flex; flex-direction: column; gap: var(--space-12); padding: 48px var(--space-20) var(--space-12)">
+    <div style="display: flex; align-items: center; justify-content: space-between; gap: var(--space-12)">
+      <div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+        <h1 class="title1" style="margin: 0">Schedule</h1>
+        <p class="caption" style="display: flex; align-items: center; gap: var(--space-4); margin: 0; color: var(--grey)"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="width: 14px; height: 14px; color: var(--emerald700)"><path d="M8 2v4"></path><path d="M16 2v4"></path><rect width="18" height="18" x="3" y="4" rx="2"></rect><path d="M3 10h18"></path><path d="m9 16 2 2 4-4"></path></svg><span>Google Calendar connected</span></p>
+      </div>
+      <div class="hc-seg" role="tablist" aria-label="View" style="flex: none; width: 144px"><button class="hc-seg__item" role="tab" aria-selected="false" type="button">Day</button><button class="hc-seg__item" role="tab" aria-selected="true" type="button">Week</button></div>
+    </div>
+    <div class="hc-seg" role="tablist" aria-label="Show"><button class="hc-seg__item" role="tab" aria-selected="true" type="button">Requests<span class="hc-seg__count">4</span></button><button class="hc-seg__item" role="tab" aria-selected="false" type="button">Upcoming</button><button class="hc-seg__item" role="tab" aria-selected="false" type="button">Completed</button><button class="hc-seg__item" role="tab" aria-selected="false" type="button">Cancelled</button></div>
+  </header>
+  <main style="display: flex; flex-direction: column; gap: var(--space-12); flex: 1 0 auto; padding: 0 var(--space-20) var(--space-16)">
+    <section data-role="same-time-stack" aria-labelledby="stack-title" style="display: flex; flex-direction: column; gap: var(--space-8)">
+      <h2 class="bodyStrong" id="stack-title" style="margin: 0">2 students asked for this time</h2>
+      <p class="label" style="margin: 0; color: var(--grey)">Swipe or pick a name to see each one. Accepting one declines the others.</p>
+      <div style="display: flex; align-items: center; gap: var(--space-8)">
+        <div role="group" aria-label="Students who asked" style="display: flex; flex-wrap: wrap; gap: var(--space-8); flex: 1; min-width: 0">
+          <button class="labelStrong" type="button" data-role="stack-name" aria-pressed="true" aria-label="Show James Wu" style="min-height: 44px; padding: 0 var(--space-16); background: var(--emerald50); border: 1px solid var(--emerald700); border-radius: var(--radius-pill); color: var(--emerald800); cursor: pointer">James</button>
+          <button class="label" type="button" data-role="stack-name" aria-pressed="false" aria-label="Show Priya Lim" style="min-height: 44px; padding: 0 var(--space-16); background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-pill); color: var(--ink); cursor: pointer">Priya</button>
+        </div>
+        <span class="label" data-role="stack-place" style="flex: none; color: var(--grey)">1 of 2</span>
+      </div>
+      <div style="margin-top: var(--space-4); padding-bottom: var(--space-8)">
+      <div style="position: relative">
+      <div data-role="stack-behind" aria-hidden="true" style="position: absolute; top: 0; right: 0; bottom: 0; left: 0; transform: translateY(8px) scale(0.96); transform-origin: bottom center; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-lg)"></div>
+    <article data-role="request" aria-label="Booking request from James Wu" style="position: relative; display: flex; flex-direction: column; gap: var(--space-8); padding: 14px var(--space-16); background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-lg); box-shadow: var(--shadowCard)">
+      <div style="display: flex; align-items: center; gap: var(--space-12)">
+        <span class="hc-avatar"><img src="img/people/james-wu.webp" alt=""></span>
+        <div style="display: flex; flex-direction: column; align-items: flex-start; gap: 2px; flex: 1; min-width: 0">
+          <h3 class="bodyStrong" style="margin: 0">James Wu</h3>
+          <span class="caption" data-role="history" style="color: var(--grey)">New student</span>
+          <span class="hc-chip hc-chip--requested"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"></polyline><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path></svg>Requested</span>
+        </div>
+      </div>
+      <p class="label" data-role="compare" style="display: flex; align-items: flex-start; gap: var(--space-8); margin: 0; padding: var(--space-8) var(--space-12); background: var(--paper2); border-radius: var(--radius-md); color: var(--ink)"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-top: 1px; color: var(--grey)"><path d="M8 3 4 7l4 4"></path><path d="M4 7h16"></path><path d="m16 21 4-4-4-4"></path><path d="M20 17H4"></path></svg><span>Earns the same as Priya</span></p>
+      <p class="label" style="display: flex; align-items: flex-start; gap: var(--space-8); margin: 0; color: var(--ink)"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-top: 1px; color: var(--grey)"><path d="M8 2v4"></path><path d="M16 2v4"></path><rect width="18" height="18" x="3" y="4" rx="2"></rect><path d="M3 10h18"></path></svg><span>Tue 15 Dec, 6:00 pm · 1 hr</span></p><p class="label" style="display: flex; align-items: flex-start; gap: var(--space-8); margin: 0; color: var(--ink)"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-top: 1px; color: var(--grey)"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"></path><circle cx="12" cy="10" r="3"></circle></svg><span>Kallang Tennis Centre</span></p><p class="label" data-role="earns" style="display: flex; align-items: flex-start; gap: var(--space-8); margin: 0; color: var(--ink)"><svg class="hc-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-top: 1px; color: var(--grey)"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"></path><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"></path></svg><span>You earn S$76.12</span></p>
+      <div style="display: flex; flex-direction: column; gap: 2px; padding: var(--space-8) var(--space-12); background: var(--paper2); border-radius: var(--radius-md)"><span class="caption" style="color: var(--grey)">James's note</span><p class="label" style="margin: 0">First lesson. I'd like to work on my serve.</p></div>
+      <div style="display: grid; grid-template-columns: 1fr 1.6fr; gap: var(--space-8); margin-top: var(--space-4)">
+        <button class="hc-btn hc-btn--secondary hc-btn--sm" type="button">Decline</button>
+        <button class="hc-btn hc-btn--secondary hc-btn--sm" type="button" style="border-color: var(--emerald700); color: var(--emerald800)">Accept</button>
+      </div>
+    </article>
+      </div>
+      </div>
+    </section>
+  </main>
+  </div>
+  <div class="hc-sheet-scrim" style="position: absolute; inset: 0">
+    <section class="hc-sheet" role="dialog" aria-modal="true" aria-labelledby="accept-title">
+      <span class="hc-sheet__handle" aria-hidden="true"></span>
+      <h2 class="hc-sheet__title" id="accept-title">Accept James Wu?</h2>
+      <p class="body" data-role="what-happens" style="margin: 0; padding: var(--space-12); background: var(--paper2); border-radius: var(--radius-md)">Priya Lim also asked for this time. You don't need to do anything else: HiCoach declines Priya's request, tells Priya the time is taken and suggests your other open times.</p>
+      <label class="bodyStrong" style="display: flex; align-items: center; gap: var(--space-12); min-height: 44px; cursor: pointer"><input type="checkbox" id="dont-ask" style="flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--emerald700); cursor: pointer">Don't ask me again</label>
+      <div class="hc-sheet__actions">
+        <button class="hc-btn hc-btn--primary hc-btn--block" type="button">Accept James</button>
+        <button class="hc-btn hc-btn--secondary hc-btn--block" type="button">Cancel</button>
+      </div>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

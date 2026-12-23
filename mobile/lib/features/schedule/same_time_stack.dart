@@ -301,9 +301,9 @@ class _NameChip extends StatelessWidget {
                   widthFactor: 1,
                   child: Text(
                     name,
-                    style: HiCoachText.label.copyWith(
-                      color: selected ? c.emerald800 : c.ink,
-                    ),
+                    style:
+                        (selected ? HiCoachText.labelStrong : HiCoachText.label)
+                            .copyWith(color: selected ? c.emerald800 : c.ink),
                   ),
                 ),
               ),

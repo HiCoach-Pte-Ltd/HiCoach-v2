@@ -26,11 +26,12 @@ JOURNEY_1 = [
 HOME = ["Home.dc.html", "Home-new-coach.dc.html"]
 # Area 1, 1.3 to 1.5 (Task 5): schedule, lesson details and requests, in the row's order.
 SCHEDULE = [
-    "Schedule-week.dc.html", "Schedule-day.dc.html", "Requests.dc.html", "Lesson-details.dc.html",
-    "Series-edit-sheet.dc.html", "Cancel-reason-sheet.dc.html", "Late-cancel-waive.dc.html",
+    "Schedule-week.dc.html", "Schedule-day.dc.html", "Requests.dc.html", "Requests-priya.dc.html",
+    "Requests-accept-sheet.dc.html", "Lesson-details.dc.html", "Series-edit-sheet.dc.html",
+    "Cancel-reason-sheet.dc.html", "Late-cancel-waive.dc.html",
 ]
 # the screens with the coach tab bar on the Schedule tab
-SCHEDULE_TABS = ["Schedule-week.dc.html", "Schedule-day.dc.html", "Requests.dc.html"]
+SCHEDULE_TABS = ["Schedule-week.dc.html", "Schedule-day.dc.html", "Requests.dc.html", "Requests-priya.dc.html"]
 # James Wu and Priya Lim (one stack, both want Tue 15 Dec, 6:00 pm), Sarah Koh and Alex Tan. The
 # backend counts each request (docs/api/examples/coach_requests.json).
 WAITING_REQUESTS = 4
@@ -135,6 +136,7 @@ def inside_hours(hours, day, start, length=60):
 # yield at least one time to the hours check.
 TIMED_BOARDS = [
     "SignIn.dc.html", "Home.dc.html", "Schedule-week.dc.html", "Schedule-day.dc.html", "Requests.dc.html",
+    "Requests-priya.dc.html", "Requests-accept-sheet.dc.html",
     "Lesson-details.dc.html", "Series-edit-sheet.dc.html", "Cancel-reason-sheet.dc.html",
     "Late-cancel-waive.dc.html", "Reschedule-pick.dc.html", "Reschedule-sent.dc.html", "New-lesson.dc.html",
     "Link-share.dc.html", "Link-waiting.dc.html", "Link-waiting-new-student.dc.html", "Link-confirmed.dc.html",
@@ -323,7 +325,7 @@ class CanvasIndexTests(unittest.TestCase):
         self.assertEqual(len(scheds), 1)
         sched = scheds[0]
         self.assertEqual((sched["x"], sched["y"], sched["kind"]), (0, sched_note_y, "title1"))
-        self.assertEqual(sched["maxW"], 7 * 390 + 6 * 80)
+        self.assertEqual(sched["maxW"], 9 * 390 + 8 * 80)
 
         # the reschedule and lesson-link row sits under the schedule row's tallest board
         links_note_y = sched_row_y + max(boards[n]["h"] for n in SCHEDULE) + ROW_GAP
@@ -338,7 +340,7 @@ class CanvasIndexTests(unittest.TestCase):
             self.assertNotIn("expand", b, name)
             x += 390 + 80
         self.assertEqual((boards["Reschedule-accepted.dc.html"]["x"], boards["Reschedule-accepted.dc.html"]["y"]),
-                         (3290, 6198), "the accepted reschedule ends the links row")
+                         (3290, 6215), "the accepted reschedule ends the links row")
         links = [n for n in index()["notes"].values()
                  if n["text"] == "Journeys 2 and 3 · Lesson links and rescheduling"]
         self.assertEqual(len(links), 1)
@@ -350,7 +352,7 @@ class CanvasIndexTests(unittest.TestCase):
         # the holidays and calendar row sits under the links row's tallest board (New-lesson)
         hol_note_y = links_row_y + max(boards[n]["h"] for n in LINKS) + ROW_GAP
         hol_row_y = hol_note_y + TITLE_ABOVE
-        self.assertEqual((hol_note_y, hol_row_y), (8210, 8510))
+        self.assertEqual((hol_note_y, hol_row_y), (8227, 8527))
         x = 0
         for name in HOLIDAYS:
             b = boards[name]
@@ -886,39 +888,66 @@ class CopyTests(unittest.TestCase):
         # Requests from different students for one time are one stack of cards (Joshua, 11 Dec 2026,
         # docs/requirements.md "How the coach compares same-time requests"). The words are the built
         # app's (same_time_stack.dart) and the sample lines are the API example's.
-        root = parse_html(board_text("Requests.dc.html"))
-
         def role(node, name):
             return [d for d in node.descendants() if d.attrs.get("data-role") == name]
 
-        stacks = role(root, "same-time-stack")
-        self.assertEqual(len(stacks), 1)
-        stack = stacks[0]
-        self.assertEqual(root_requests(root)[0].attrs["aria-label"], "Booking request from James Wu",
-                         "the stack sits where its oldest request would: first")
-        names = role(stack, "stack-name")
-        self.assertEqual([n.all_text() for n in names], ["James", "Priya"], "first names, oldest first")
-        self.assertEqual([n.attrs["aria-label"] for n in names], ["Show James Wu", "Show Priya Lim"])
-        self.assertEqual([n.attrs["aria-pressed"] for n in names], ["true", "false"])
-        text = stack.all_text()
-        self.assertIn(f"{len(names)} students asked for this time", text)
-        self.assertIn("Swipe or pick a name to see each one. Accepting one declines the others.", text)
-        self.assertEqual([n.all_text() for n in role(stack, "stack-place")], [f"1 of {len(names)}"])
-        # one whole card in front, the others only an edge behind it that screen readers skip
-        cards = role(stack, "request")
-        self.assertEqual([c.attrs["aria-label"] for c in cards], ["Booking request from James Wu"])
-        edges = role(stack, "stack-behind")
-        self.assertEqual(len(edges), len(names) - 1)
-        for edge in edges:
-            self.assertEqual((edge.attrs.get("aria-hidden"), edge.all_text()), ("true", ""))
-        front = cards[0]
-        self.assertEqual([n.all_text() for n in role(front, "history")], ["New student"])
-        self.assertEqual([n.all_text() for n in role(front, "compare")], ["Earns the same as Priya"])
-        self.assertEqual([n.all_text() for n in role(front, "earns")], ["You earn S$76.12"],
-                         "S$80 less the 3.6% + S$1 fee")
-        self.assertNotIn("also asked for this time", visible("Requests.dc.html"), "the stack says it")
-        for other in root_requests(root)[1:]:
-            self.assertFalse(role(other, "history") + role(other, "compare"), "only a card in a stack compares")
+        for board, who, history, compare in (
+                ("Requests.dc.html", "James Wu", "New student", "Earns the same as Priya"),
+                ("Requests-priya.dc.html", "Priya Lim", "4 lessons with you since Dec 2026",
+                 "Earns the same as James")):
+            with self.subTest(board):
+                root = parse_html(board_text(board))
+                stacks = role(root, "same-time-stack")
+                self.assertEqual(len(stacks), 1)
+                stack = stacks[0]
+                self.assertEqual(root_requests(root)[0].attrs["aria-label"], f"Booking request from {who}",
+                                 "the stack sits where its oldest request would: first")
+                names = role(stack, "stack-name")
+                self.assertEqual([n.all_text() for n in names], ["James", "Priya"], "first names, oldest first")
+                self.assertEqual([n.attrs["aria-label"] for n in names], ["Show James Wu", "Show Priya Lim"])
+                picked = [n.attrs["aria-label"] == f"Show {who}" for n in names]
+                self.assertEqual([n.attrs["aria-pressed"] == "true" for n in names], picked)
+                self.assertEqual(["labelStrong" in n.classes() for n in names], picked,
+                                 "the picked name is heavier, not only green")
+                text = stack.all_text()
+                self.assertIn(f"{len(names)} students asked for this time", text)
+                self.assertIn("Swipe or pick a name to see each one. Accepting one declines the others.", text)
+                self.assertEqual([n.all_text() for n in role(stack, "stack-place")],
+                                 [f"{picked.index(True) + 1} of {len(names)}"])
+                # one whole card in front, the others only an edge behind it that screen readers skip
+                cards = role(stack, "request")
+                self.assertEqual([c.attrs["aria-label"] for c in cards], [f"Booking request from {who}"])
+                edges = role(stack, "stack-behind")
+                self.assertEqual(len(edges), len(names) - 1)
+                for edge in edges:
+                    self.assertEqual((edge.attrs.get("aria-hidden"), edge.all_text()), ("true", ""))
+                self.assertEqual([n.all_text() for n in role(cards[0], "history")], [history])
+                self.assertEqual([n.all_text() for n in role(cards[0], "compare")], [compare])
+                self.assertNotIn("also asked for this time", visible(board), "the stack says it")
+                for other in root_requests(root)[1:]:
+                    self.assertFalse(role(other, "history") + role(other, "compare"),
+                                     "only a card in a stack compares")
+                # every card says what the coach earns: S$80 less the 3.6% + S$1 fee
+                self.assertEqual([[n.all_text() for n in role(r, "earns")] for r in root_requests(root)],
+                                 [["You earn S$76.12"], ["You earn S$76.12 per lesson paid by card"],
+                                  ["You earn S$76.12"]])
+
+    def test_accepting_one_of_a_stack_asks_first(self):
+        # docs/requirements.md, "How the coach compares same-time requests"
+        root = parse_html(board_text("Requests-accept-sheet.dc.html"))
+        dialogs = [n for n in root.descendants() if n.attrs.get("role") == "dialog"]
+        self.assertEqual(len(dialogs), 1)
+        inside = list(dialogs[0].descendants())
+        self.assertEqual([n.all_text() for n in inside if n.tag == "h2"], ["Accept James Wu?"])
+        self.assertEqual([n.all_text() for n in inside if n.attrs.get("data-role") == "what-happens"],
+                         ["Priya Lim also asked for this time. You don't need to do anything else: HiCoach "
+                          "declines Priya's request, tells Priya the time is taken and suggests your other "
+                          "open times."])
+        boxes = [n for n in inside if n.attrs.get("type") == "checkbox"]
+        self.assertEqual(len(boxes), 1)
+        self.assertNotIn("checked", boxes[0].attrs, "HiCoach asks until the coach says not to")
+        self.assertEqual((boxes[0].parent.tag, boxes[0].parent.all_text()), ("label", "Don't ask me again"))
+        self.assertEqual([n.all_text() for n in inside if n.tag == "button"], ["Accept James", "Cancel"])
 
     def test_schedule_week(self):
         text = visible("Schedule-week.dc.html")

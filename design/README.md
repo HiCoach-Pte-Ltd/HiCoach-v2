@@ -48,7 +48,9 @@ Every screen shows the same week, so the screens agree with each other.
 - Four requests wait for Daniel. James Wu and Priya Lim both ask for Tue 15 Dec, 6:00 pm, so
   Requests shows them as one stack of cards with James, who asked first, in front (Joshua,
   11 Dec 2026). Sarah Koh asks for every Wed, and Alex Tan asks to move his Sun 13 Dec lesson.
-  The lines on James's card ("New student", "Earns the same as Priya", "You earn S$76.12") are the
+  Requests-priya is the same screen after a tap on Priya's name; Requests-accept-sheet is the question
+  asked before James is accepted. Ticking "Don't ask me again" adds a line under it, which isn't drawn.
+  The lines on the cards ("New student", "Earns the same as Priya", "You earn S$76.12") are the
   backend's, from `docs/api/examples/coach_requests.json`.
 - Daniel's holiday is **Thu 24 – Sun 27 Dec**; Chloe's series resumes Sat 2 Jan.
 - Tennis only, for now.

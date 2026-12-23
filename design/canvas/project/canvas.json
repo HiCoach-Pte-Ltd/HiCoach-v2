@@ -100,7 +100,7 @@
       "x": 0,
       "y": 3870,
       "w": 390,
-      "h": 1908,
+      "h": 1925,
       "page": "coach-core",
       "title": "Schedule · week, 4 weeks (full content height)"
     },
@@ -116,12 +116,28 @@
       "x": 940,
       "y": 3870,
       "w": 390,
-      "h": 1347,
+      "h": 1403,
       "page": "coach-core",
       "title": "Requests · 4 waiting, two for one time (full content height)"
     },
-    "Lesson-details.dc.html": {
+    "Requests-priya.dc.html": {
       "x": 1410,
+      "y": 3870,
+      "w": 390,
+      "h": 1341,
+      "page": "coach-core",
+      "title": "Requests · Priya's card in front (full content height)"
+    },
+    "Requests-accept-sheet.dc.html": {
+      "x": 1880,
+      "y": 3870,
+      "w": 390,
+      "h": 844,
+      "page": "coach-core",
+      "title": "Requests · Accept James Wu?"
+    },
+    "Lesson-details.dc.html": {
+      "x": 2350,
       "y": 3870,
       "w": 390,
       "h": 844,
@@ -130,7 +146,7 @@
       "is_interactive": true
     },
     "Series-edit-sheet.dc.html": {
-      "x": 1880,
+      "x": 2820,
       "y": 3870,
       "w": 390,
       "h": 844,
@@ -139,7 +155,7 @@
       "is_interactive": true
     },
     "Cancel-reason-sheet.dc.html": {
-      "x": 2350,
+      "x": 3290,
       "y": 3870,
       "w": 390,
       "h": 844,
@@ -147,7 +163,7 @@
       "title": "Cancel · reason and outcome"
     },
     "Late-cancel-waive.dc.html": {
-      "x": 2820,
+      "x": 3760,
       "y": 3870,
       "w": 390,
       "h": 844,
@@ -156,7 +172,7 @@
     },
     "Reschedule-pick.dc.html": {
       "x": 0,
-      "y": 6198,
+      "y": 6215,
       "w": 390,
       "h": 844,
       "page": "coach-core",
@@ -165,7 +181,7 @@
     },
     "Reschedule-sent.dc.html": {
       "x": 470,
-      "y": 6198,
+      "y": 6215,
       "w": 390,
       "h": 844,
       "page": "coach-core",
@@ -174,7 +190,7 @@
     },
     "New-lesson.dc.html": {
       "x": 940,
-      "y": 6198,
+      "y": 6215,
       "w": 390,
       "h": 1892,
       "page": "coach-core",
@@ -183,7 +199,7 @@
     },
     "Link-share.dc.html": {
       "x": 1410,
-      "y": 6198,
+      "y": 6215,
       "w": 390,
       "h": 844,
       "page": "coach-core",
@@ -192,7 +208,7 @@
     },
     "Link-waiting.dc.html": {
       "x": 1880,
-      "y": 6198,
+      "y": 6215,
       "w": 390,
       "h": 844,
       "page": "coach-core",
@@ -201,7 +217,7 @@
     },
     "Link-waiting-new-student.dc.html": {
       "x": 2350,
-      "y": 6198,
+      "y": 6215,
       "w": 390,
       "h": 844,
       "page": "coach-core",
@@ -209,7 +225,7 @@
     },
     "Link-confirmed.dc.html": {
       "x": 2820,
-      "y": 6198,
+      "y": 6215,
       "w": 390,
       "h": 844,
       "page": "coach-core",
@@ -217,7 +233,7 @@
     },
     "Reschedule-accepted.dc.html": {
       "x": 3290,
-      "y": 6198,
+      "y": 6215,
       "w": 390,
       "h": 844,
       "page": "coach-core",
@@ -225,7 +241,7 @@
     },
     "Holiday-dates.dc.html": {
       "x": 0,
-      "y": 8510,
+      "y": 8527,
       "w": 390,
       "h": 844,
       "page": "coach-core",
@@ -234,7 +250,7 @@
     },
     "Holiday-review.dc.html": {
       "x": 470,
-      "y": 8510,
+      "y": 8527,
       "w": 390,
       "h": 1045,
       "page": "coach-core",
@@ -243,7 +259,7 @@
     },
     "Holiday-review-short-notice.dc.html": {
       "x": 940,
-      "y": 8510,
+      "y": 8527,
       "w": 390,
       "h": 1086,
       "page": "coach-core",
@@ -251,7 +267,7 @@
     },
     "Holiday-done.dc.html": {
       "x": 1410,
-      "y": 8510,
+      "y": 8527,
       "w": 390,
       "h": 844,
       "page": "coach-core",
@@ -259,7 +275,7 @@
     },
     "Calendar-connect.dc.html": {
       "x": 1880,
-      "y": 8510,
+      "y": 8527,
       "w": 390,
       "h": 844,
       "page": "coach-core",
@@ -279,6 +295,8 @@
     "Schedule-week.dc.html",
     "Schedule-day.dc.html",
     "Requests.dc.html",
+    "Requests-priya.dc.html",
+    "Requests-accept-sheet.dc.html",
     "Lesson-details.dc.html",
     "Series-edit-sheet.dc.html",
     "Cancel-reason-sheet.dc.html",
@@ -317,18 +335,18 @@
       "y": 3570,
       "text": "Schedule, lesson details and requests · journey 3 starts at Lesson details",
       "kind": "title1",
-      "maxW": 3210
+      "maxW": 4150
     },
     "links": {
       "x": 0,
-      "y": 5898,
+      "y": 5915,
       "text": "Journeys 2 and 3 · Lesson links and rescheduling",
       "kind": "title1",
       "maxW": 3680
     },
     "holidays": {
       "x": 0,
-      "y": 8210,
+      "y": 8227,
       "text": "Journey 4 · Holiday, and Google Calendar",
       "kind": "title1",
       "maxW": 2270

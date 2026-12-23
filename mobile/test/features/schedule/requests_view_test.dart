@@ -862,6 +862,18 @@ void main() {
       expect(find.text('2 of 2'), findsOneWidget);
     });
 
+    testPhone('the picked name is heavier, not only green', (t) async {
+      FontWeight? weight(String name) =>
+          t.widget<Text>(inStack(name)).style?.fontWeight;
+      await openRequests(t, scheduleApp());
+      expect(weight('James'), FontWeight.w600);
+      expect(weight('Priya'), FontWeight.w500);
+      await t.tap(inStack('Priya'));
+      await t.pumpAndSettle();
+      expect(weight('James'), FontWeight.w500);
+      expect(weight('Priya'), FontWeight.w600);
+    });
+
     testPhone(
       'a swipe left shows the next card, a swipe right the one before',
       (t) async {
