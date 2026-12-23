@@ -20,7 +20,8 @@
 #   create_refund(intent_id, amount_cents:, request_id:)
 #                              -> Refund: money sent back to the card a payment was taken from.
 #                                 request_id is HiCoach's own id for it. Raises RefundRefused when
-#                                 Airwallex won't make it.
+#                                 Airwallex won't make it, and Unavailable when that request_id was used
+#                                 before (REQUEST_USED).
 #   refund(id)                 -> Refund, as it stands now
 #   find_refund(intent_id, request_id) -> Refund or nil: the one made for a request whose answer was lost
 #   dispute(id)                -> Dispute: a student's dispute of a charge with their bank
@@ -172,7 +173,7 @@ module Payments
   # (docs/deploy/staging.md, "Google Pay").
   def self.google_pay? = on? && ENV["AIRWALLEX_GOOGLE_PAY"] == "1"
 
-  # The same two in the phone app, which needs set-up of its own (docs/deploy/joshua-steps.md, Z): Google's yes to
+  # The same two in the phone app, which needs set-up of its own (docs/deploy/joshua-steps.md, AA): Google's yes to
   # the Android app, and Apple's Merchant ID for the iPhone app (nil until there is one).
   def self.app_google_pay? = on? && ENV["AIRWALLEX_APP_GOOGLE_PAY"] == "1"
   def self.app_apple_merchant_id = (ENV["AIRWALLEX_APPLE_MERCHANT_ID"].presence if on?)

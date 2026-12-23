@@ -42,7 +42,7 @@ class CoachDisagreementsApiTest < ActionDispatch::IntegrationTest
   end
 
   test "he answers Lisa with the same call" do
-    Disagreements::Write.new(lesson, user: users(:lisa), side: "student", text: "Daniel left at 11:30.", now: t("2026-12-12 12:30")).call
+    travel_to(t("2026-12-12 12:30")) { Disagreements::Write.new(lesson, user: users(:lisa), side: "student", text: "Daniel left at 11:30.", now: Time.current).call }
     assert_equal [ "Send your side", "Your side" ], details["disagree"].values_at("label", "title")
     send_text("We finished at 12.")
     assert_response :ok

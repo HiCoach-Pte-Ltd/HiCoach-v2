@@ -36,28 +36,18 @@ side on the same database. These rules keep that safe. They come from trying it 
 
 ## Every press of "Live" is a release, also when you only switch the jobs
 
-**Actions → Live** always does three things in this order: it prepares the database, changes the web server, then changes the jobs. With
-**Which version** left empty it takes whatever the test site runs at that minute, and Claude merges at all hours. So "jobs `off`" with an empty
-box can put code on the live server that nobody has tried there.
+**For a wrong charge, when each minute counts:** the first lines of `bad-days.md`.
 
-**On the night of the move, and in any emergency, type the version. The same one each time.**
+**Actions → Live** goes in this order: with the jobs `off` they are taken away first of all, then it prepares the database, changes the web server, and changes
+the jobs. One run at a time: a second press waits until the first is over.
 
-- **Where it is:** Actions → Live → the newest green run → its summary, "Version:" and 40 letters and numbers. Copy all 40.
-- **For the night** it is the version of the last dress rehearsal. Write it on paper beforehand. It must not be older than the version the app
-  in the stores was built from.
+**Which version**, the box:
 
-**Have these ready before the night. Each is an answer you can't find at 2 am:**
+- **Empty:** the version that is live now. So switching the jobs on or off changes no code.
+- **`newest`:** what the test site runs at that minute. For the first release, and for each one that brings something new.
+- **40 letters and numbers:** that version. They are in Actions → Live → a green run → its summary, "Version:". Copy all 40.
 
-| What | Where it comes from |
-|---|---|
-| The version above | The last dress rehearsal |
-| The script `rehearsal.sh`, fetched new that day. An older one can stop at every `live import` with "Not understood: ." | `joshua-steps.md`, "Four things that come back in many steps" |
-| `bash rehearsal.sh live setup`, done the day before, and its key with Claude | `live.md`, "The night" |
-| Whoever stops the old app, awake, with a phone number | You |
-| The block of download addresses for the last copy. **It works for one hour,** so it is made on the night, when you are ready to paste it. Too late? Ask for a new block: the copy itself is still there | Claude, once the copy is uploaded |
-| The test app at an address of its own. Without it the last step, coach.hicoach.app, stops red | `staging.md`, step 2 |
-
-The numbers after `import empty` (`rows=`, `people=`, `settled=`) can't be prepared: the refusal itself names them.
+**On the night of the move type the version, the same one each time.** It is on the list in `cutover.md`, "Have beside you on the night".
 
 **What you see, and what to do.** Acted out on 23 Dec 2026 with the draft of the workflow against a stand-in for Google, stopped at each step:
 
@@ -66,17 +56,13 @@ The numbers after `import empty` (`rows=`, `people=`, `settled=`) can't be prepa
 | Green, "Jobs: OFF." | The jobs are off | Open `https://api.hicoach.app/up/jobs`: "Jobs are not running." Go on |
 | Green, "Jobs: on, and running." | Everything runs the version in the summary | Compare the 40 letters with your paper |
 | "Skipped" | Nothing happened | The two words `RELEASE LIVE` or the branch weren't right. Press again |
-| Red, or you stopped it, with the jobs `off` | **The jobs may still be on:** they are switched off last. Cards are still charged | Press again with the same words. `import empty` and the import refuse while the jobs are on |
+| Red, or you stopped it, with the jobs `off` | Its summary says which: "the jobs were switched off before it stopped", or "**THE JOBS MAY STILL BE ON**". With the second, cards may still be charged | Look at `https://api.hicoach.app/up/jobs`. If they are on, press again. `import empty` and the import refuse while they are |
 | Red at "The jobs worker", with the jobs `on` | The jobs count as on but don't answer | Press again. If it is red twice, copy the red line to Claude |
-| Red: "No version to release" | Nothing was changed | The box was empty while the test site was being released, or fewer than 40 letters were typed. Type all 40 |
+| Red: "No version to release", or "Couldn't see which version is live" | No code was changed. With the jobs `off` they are off already | Type all 40. For the very first release type `newest`, and if the test site is being released just then, wait and press again |
 
 **Nothing on this button can only be done once.** Pressed again with the same version, each stop came out as if it had never happened. What can't be
 taken back on the night is in `cutover.md`, "Going back": the emails once the jobs are on, a payout, and the release in the stores.
 If a paste in Cloud Shell stops: `cutover.md`, "If a step stops halfway".
-
-**For a wrong charge, when each minute counts,** the button is slow, because the jobs go last. Faster: `https://console.cloud.google.com`, project
-`hicoach-live` → **Cloud Run → Worker pools → hicoach-live-jobs → Delete** **(the clicks aren't checked)**. What waits stays in the database. Then
-press Live with the jobs `off` and the version typed.
 
 ## Going back to an older server
 
@@ -123,7 +109,7 @@ This is from extracts of Google's help; the page itself couldn't be opened from 
 | Card payments | The person reads that the card couldn't be checked and to try again. Nothing is taken twice (`bad-days.md`) | PayNow, Apple Pay and Google Pay, each alone, on hicoach.app: `LIVE_` settings in GitHub, then the Live workflow | Cards. Don't take the Airwallex keys away to stop them: refunds, held cards and payouts would stop too |
 | Bookings | A refused booking says why. One cut off in the middle lapses and the student is told | Nothing. One coach can put a holiday in the app, so nobody books those days | All bookings. "Close HiCoach" (#1148) does it, and waits for Joshua (Q29) |
 | Chat | "Couldn't load your messages." with **Try again**. The rest of the app works | Nothing | Chat alone. Use the line on top |
-| Calendars | Google: tried again every 15 minutes, lessons go on. Apple: the phone writes them itself, the server plays no part | All of Google Calendar: `LIVE_GOOGLE_CALENDAR`, then the Live workflow. Lessons are then not written and busy hours not read, so a coach can be booked over something of their own | Apple Calendar on the phone. Each person can turn it off in Settings |
+| Calendars | Google: tried again every 15 minutes, lessons go on. Apple: the phone writes them itself, the server plays no part | All of Google Calendar: Claude gives you the line that takes the two `live-google-calendar-` keys out of Secret Manager, then the Live workflow. Lessons are then not written and busy hours not read, so a coach can be booked over something of their own | Apple Calendar on the phone. Each person can turn it off in Settings |
 | One request of one broken version | | With a small server release: each phone app says its kind and version with every request (`X-HiCoach-App: ios 2.0.0 (41)`), so the server can refuse just that request, with a sentence and `"on_top": true`, which the app shows on top of the screen | A fault that never asks the server. Then only the line and an update help |
 
 The line, the header and `on_top` work only in an app that has them, so they must be in the first v2 release.
@@ -134,7 +120,7 @@ v2 needs Android 7 or iOS 15. A phone below that can't get v2 from its store, an
 
 - **Students and parents** use hicoach.app in the phone's browser. It is made of plain pages (not tried on a phone that old).
 - **Coaches** use coach.hicoach.app on a newer phone or a computer. It doesn't open on an iPhone below iOS 15.6.
-- **Coaches who sign in with Google or Apple** can't do that there yet: it asks for an email and a password. They write to hello@hicoach.app.
+- **Coaches who sign in with Google or Apple** can't do that there until `joshua-steps.md`, X, is done: it asks for an email and a password. They write to hello@hicoach.app.
 
 `announcement.md` tells people so a week ahead. The "Update HiCoach" screen says the first two.
 

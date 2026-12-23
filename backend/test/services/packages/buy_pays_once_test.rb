@@ -419,7 +419,8 @@ module Packages
     end
 
     test "one purchase that can't be settled is reported, and the hourly check goes on to the next" do
-      other = PackageLink.create!(coach_profile: daniel, package: @package)
+      five = Package.create!(coach_profile: daniel, sport: @package.sport, hours: 5, price_cents: 50_000)
+      other = PackageLink.create!(coach_profile: daniel, package: five)
       with_payments do |fake|
         bad = PackagePurchase.find_by!(intent_id: buy.start[:intent_id])
         good = PackagePurchase.find_by!(intent_id: buy(link: other).start[:intent_id])
