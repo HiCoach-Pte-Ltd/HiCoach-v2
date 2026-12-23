@@ -8,6 +8,7 @@ import '../../app/providers.dart';
 import '../../app/push_opening.dart';
 import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
+import '../../features/chat/chat_controller.dart';
 import '../../features/notices/notices.dart';
 import '../../features/rain/rain_notice.dart';
 import '../../features/schedule/requests_alarm.dart';
@@ -72,8 +73,9 @@ class _AppFrameState extends ConsumerState<AppFrame>
   /// Messages tab's, docs/requirements.md, "Chat, 8 Dec 2026", and the
   /// bell's, with the list of notices) are asked for again, the server
   /// hears about this phone again, and Apple Calendar is brought up to date.
-  /// After the background, so are the lessons on screen; not after the
-  /// phone's own notices or a click in another window, which only cover it.
+  /// After the background, so are the lessons on screen, and a coach's chats;
+  /// not after the phone's own notices or a click in another window, which
+  /// only cover it.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.hidden) _wasHidden = true;
@@ -89,7 +91,15 @@ class _AppFrameState extends ConsumerState<AppFrame>
       // And the list of notices, if it is open.
       ref.invalidate(noticesProvider);
       if (wasHidden) {
-        readLessonsAgain(ref.invalidate, student: session.side == Side.student);
+        final student = session.side == Side.student;
+        readLessonsAgain(ref.invalidate, student: student);
+        if (!student) {
+          // The Messages list, and an open chat with its live connection: the
+          // phone may have cut it in the background without the app hearing.
+          ref
+            ..invalidate(chatListProvider)
+            ..invalidate(chatThreadProvider);
+        }
       }
     }
   }

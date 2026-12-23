@@ -128,13 +128,17 @@ class PeriodPicker extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final ink = onDark ? c.paper : c.ink;
-    Widget arrow(TrendPeriod? to, IconData icon) => IconButton(
-      tooltip: to == null ? null : 'Show ${to.label}',
-      onPressed: to == null ? null : () => onPick(to.key),
-      icon: Icon(icon),
-      color: ink,
-      disabledColor: onDark ? c.grey : c.grey2,
-      style: ButtonStyle(side: hcButtonSide(c, onDark: onDark)),
+    // An arrow with nowhere to go has no name to read out, so it is left out.
+    Widget arrow(TrendPeriod? to, IconData icon) => ExcludeSemantics(
+      excluding: to == null,
+      child: IconButton(
+        tooltip: to == null ? null : 'Show ${to.label}',
+        onPressed: to == null ? null : () => onPick(to.key),
+        icon: Icon(icon),
+        color: ink,
+        disabledColor: onDark ? c.grey : c.grey2,
+        style: ButtonStyle(side: hcButtonSide(c, onDark: onDark)),
+      ),
     );
     return Container(
       decoration: BoxDecoration(

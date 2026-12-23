@@ -10,8 +10,13 @@ module Import
     # in, because only cards issued in Singapore are taken (Payments.card_allowed?). The brand, last 4 digits and
     # expiry come from v1, matched by Stripe's card id. A list without one of the headings is refused whole.
     #
-    # It runs after the import, on the same copy of v1, and can be run again with a later list: a card already written
-    # is left as it is. It calls nobody. Quiet is on, and it all happens in one transaction: a dry run undoes it.
+    # The list isn't enough to charge a card on. So Airwallex itself is asked about each card that would be written
+    # (CardsLookup), and only one that is ready there is written. Nothing is locked and no transaction is open while it
+    # asks. A card it couldn't be asked about waits for a later run; when it can't be asked at all, nothing is written.
+    # A dry run asks too, on a server with Airwallex's keys. It only ever asks.
+    #
+    # It runs after the import, on the same copy of v1, and can be run again, also with a later list: a card already
+    # written is left as it is. Quiet is on while it writes, and that all happens in one transaction: a dry run undoes it.
     # A rehearsal only takes a dry run, so no real card can be charged from there.
     #
     # Nothing a row holds may reach a log. Postgres writes a statement that fails into its own log, and the row that
@@ -20,8 +25,8 @@ module Import
     #
     # Left out, with the reason code it counts:
     #   ids_missing                    a row without a consent, a customer or a card
-    #   ids_not_as_expected            one of Airwallex's ids has another shape, or is shorter than the list's others:
-    #                                  cut short, or with a hidden character in it
+    #   ids_not_as_expected            one of Airwallex's ids has another shape, such as a hidden character in it. One that
+    #                                  was cut short is asked about, and Airwallex doesn't know it
     #   list_disagrees                 two columns, or two rows of the same card, say different things
     #   consent_on_two_cards           one consent for two cards
     #   said_before                    the same row again
@@ -35,6 +40,10 @@ module Import
     #   customer_of_another_login      v2 has that Airwallex customer on another login
     #   details_not_readable           v1's last 4 digits or expiry aren't what v2 can keep
     #   past_its_date_in_v1            its owner is asked for a new card like anyone whose card didn't move
+    #   airwallex_not_asked            it didn't answer: run it again
+    #   airwallex_doesnt_know_it, airwallex_has_another_customer, airwallex_has_other_digits
+    #   airwallex_wont_let_us_charge   not verified there, or only the person themselves can pay with it
+    #   airwallex_says_expired, airwallex_says_another_country, airwallex_not_ready
     class Cards
       # The list can't be used at all. Says why, without a word of what a row holds.
       class BadList < StandardError; end
@@ -54,10 +63,14 @@ module Import
       LAST4 = %w[last_4 last4 last_four card_last4].freeze
       BRAND = %w[brand card_brand card_type].freeze
 
-      Result = Data.define(:wrote, :rows, :written, :joined, :skipped, :after) do
+      # After this many cards in a row without an answer it stops asking, so that a night isn't spent waiting.
+      NO_ANSWERS = 3
+
+      Result = Data.define(:wrote, :rows, :asked, :written, :joined, :skipped, :after) do
         def to_s
           [ "v1 saved cards: #{wrote ? 'written to v2.' : 'dry run. Nothing was written to v2.'}", "",
             "cards in Airwallex's list: #{rows}, #{written} #{wrote ? 'written to v2' : 'would be written to v2'}, #{joined} already in v2, #{skipped.values.sum} left out",
+            (asked ? "cards the list and v1 agree on, so Airwallex was asked about them: #{asked}" : "This server has no Airwallex keys, so Airwallex wasn't asked. A real run asks."),
             *skipped.sort.map { |reason, count| "  left out, #{reason}: #{count}" }, *after ].join("\n")
         end
       end
@@ -68,21 +81,38 @@ module Import
 
         ContactScrub.check_no_rehearsal! if write
         rows = parse(list)
+        raise CardsLookup::NoAirwallex, "This server has no Airwallex keys, so no card can be checked. Nothing was written." if write && !Payments.on?
+
+        answers = ask(Run.without_sql_log { new(rows, write).to_ask }) if Payments.on?
         result = nil
         Quiet.during do
           Run.without_sql_log do
             ApplicationRecord.transaction(requires_new: true) do
-              result = new(rows, write).call
+              result = new(rows, write, answers).call
               raise ActiveRecord::Rollback unless write
             end
           end
         end
         result
-      rescue NothingImported, BadList, ContactScrub::Refused
+      rescue NothingImported, BadList, ContactScrub::Refused, CardsLookup::NoAirwallex
         raise
       rescue StandardError => error
         raise Run::Stopped.new(error), cause: nil
       end
+
+      # What Airwallex says of each row, by its consent.
+      def self.ask(rows)
+        silent = 0
+        answers = rows.uniq { _1[:consent] }.to_h do |row|
+          answer = silent < NO_ANSWERS ? CardsLookup.ask(row, Time.current.in_time_zone.to_date) : CardsLookup::NOT_ASKED
+          silent = answer.not_asked? ? silent + 1 : 0
+          [ row[:consent], answer ]
+        end
+        return answers unless answers.any? && answers.values.all?(&:not_asked?)
+
+        raise CardsLookup::NoAirwallex, "Airwallex can't be asked about any card now, so nothing was written. Run it again later."
+      end
+      private_class_method :ask
 
       # The list's rows as { consent:, customer:, ... }; disagrees: is there when two columns of one kind differ.
       def self.parse(list)
@@ -109,12 +139,11 @@ module Import
         end
       end
 
-      # The rows whose ids can be sent to Airwallex and kept: none is missing, of another shape or cut short.
+      # The rows whose ids can be sent to Airwallex and kept: none is missing or of another shape.
       def self.ids_wrong(rows)
-        usual = IDS.keys.index_with { |kind| rows.filter_map { _1[kind]&.length }.tally.max_by { |length, count| [ count, -length ] }&.first }
         rows.to_h do |row|
           wrong = "ids_missing" unless row.values_at(:consent, :customer, :card).all?
-          wrong ||= "ids_not_as_expected" if IDS.any? { |kind, shape| row[kind] && (!row[kind].match?(shape) || row[kind].length < usual[kind]) }
+          wrong ||= "ids_not_as_expected" if IDS.any? { |kind, shape| row[kind] && !row[kind].match?(shape) }
           [ row, wrong ]
         end
       end
@@ -130,20 +159,31 @@ module Import
       end
       private_class_method :fields
 
-      def initialize(rows, write)
+      # answers: what Airwallex said, by consent; nil when it can't be asked here (a dry run only).
+      def initialize(rows, write, answers = nil)
         @rows = rows
         @write = write
+        @answers = answers
         @now = Time.current
       end
 
+      # The rows that would be written if Airwallex says yes. Read without a lock: call looks at everything again.
+      def to_ask
+        read_v1
+        read_list
+        @rows.reject { why_not(_1) }
+      end
+
       def call
+        # First the logins, in one order, then the tables: someone saving their own card holds their login first too, so
+        # one waits for the other and neither is stopped.
+        User.where(id: V1Import.where(v1_table: "users", v2_table: "users", v1_id: SavedCards.to_move.keys).select(:v2_id)).order(:id).lock.pluck(:id)
         ApplicationRecord.connection.execute("LOCK TABLE users, payment_cards IN SHARE ROW EXCLUSIVE MODE")
         read_v1
         read_list
         cards = []
-        @taken = Set.new
         outcomes = @rows.map do |row|
-          reason = why_not(row)
+          reason = why_not(row) || airwallex_says(row)
           next reason if reason
 
           @taken << @logins[@v1_cards[row[:card]]["user_id"]]
@@ -152,7 +192,7 @@ module Import
         end
         save(cards)
         counts = outcomes.tally
-        Result.new(wrote: @write, rows: @rows.size, written: counts.fetch(:written, 0), joined: counts.fetch(:already_there, 0),
+        Result.new(wrote: @write, rows: @rows.size, asked: @answers&.size, written: counts.fetch(:written, 0), joined: counts.fetch(:already_there, 0),
                    skipped: counts.except(:written, :already_there), after: SavedCards.in_v2(@to_move))
       end
 
@@ -180,6 +220,7 @@ module Import
         @of_card = @rows.group_by { _1[:card] }
         @cards_of_consent = @rows.group_by { _1[:consent] }.transform_values { |rows| rows.pluck(:card).uniq.size }
         @seen = Set.new
+        @taken = Set.new
       end
 
       # The reason a row's card isn't written, :already_there, or nil when it is to be written.
@@ -210,13 +251,29 @@ module Import
         "past_its_date_in_v1" if SavedCards.expired?(v1, @now.in_time_zone.to_date)
       end
 
+      # The reason Airwallex's own answer stops a card, or nil.
+      def airwallex_says(row)
+        return unless @answers
+
+        answer = @answers.fetch(row[:consent], CardsLookup::NOT_ASKED)
+        return "airwallex_not_asked" if answer.not_asked?
+        return "airwallex_doesnt_know_it" if answer.is?(:not_found)
+        return "airwallex_has_another_customer" unless answer.is?(:customer)
+        return "airwallex_has_other_digits" unless [ nil, @v1_cards[row[:card]]["last4"] ].include?(answer.consent.last4)
+        return "airwallex_wont_let_us_charge" unless answer.is?(:chargeable)
+        return "airwallex_says_expired" if answer.is?(:expired)
+        return "airwallex_says_another_country" if answer.is?(:country_other)
+
+        "airwallex_not_ready" unless answer.is?(:ready)
+      end
+
       # The rows that make one card. The same Airwallex customer can't then go to a second login.
       def card(row)
         v1 = @v1_cards[row[:card]]
         user_id = @logins[v1["user_id"]]
         @customers[row[:customer]] = user_id
         { v1_id: v1["id"], customer: row[:customer],
-          card: { id: SecureRandom.uuid, user_id:, consent_id: row[:consent], payment_method_id: row[:method], brand: v1["brand"].presence&.downcase,
+          card: { id: SecureRandom.uuid, user_id:, consent_id: row[:consent], payment_method_id: @answers&.dig(row[:consent])&.consent&.payment_method_id || row[:method], brand: v1["brand"].presence&.downcase,
                   last4: v1["last4"], expiry_month: v1["expiry_month"].to_i, expiry_year: v1["expiry_year"].to_i, status: "active",
                   issuer_country: row[:country].upcase, created_at: @now, updated_at: @now } }
       end

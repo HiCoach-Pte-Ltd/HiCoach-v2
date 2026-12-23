@@ -15,6 +15,7 @@ import '../../core/widgets/day_strip.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
+import '../../core/widgets/page_list.dart';
 import '../../core/widgets/slot_chip.dart';
 import '../home/home_controller.dart';
 import '../schedule/schedule_controller.dart';
@@ -442,7 +443,7 @@ class _Picker extends ConsumerWidget {
       final t = SgFormat.toSingapore(ref.watch(clockProvider)());
       return DateTime.utc(t.year, t.month, t.day);
     }();
-    return ListView(
+    return HcPageList(
       padding: const EdgeInsets.fromLTRB(
         HiCoachShape.space20,
         HiCoachShape.space8,

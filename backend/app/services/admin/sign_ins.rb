@@ -7,6 +7,14 @@ module Admin
     PLACES = { "app" => "The app", "web" => "hicoach.app", "admin" => "The admin panel" }.freeze
     KINDS = { "sign_in" => "Signed in", "password_changed" => "Set a new password" }.freeze
 
+    # "Signs in with Google and password", for the line under their name; nil for a closed account, which has no way in.
+    def self.ways_line(user)
+      return if ::Identity::Access.closed?(user)
+
+      ways = [ ("Google" if user.google_uid), ("Apple" if user.apple_uid), ("password" if user.encrypted_password.present?) ].compact
+      "Signs in with #{ways.to_sentence.presence || 'nothing yet'}"
+    end
+
     def self.of(user) = SecurityEvent.where(user: user).order(created_at: :desc, id: :desc).limit(SHOWN)
   end
 end
