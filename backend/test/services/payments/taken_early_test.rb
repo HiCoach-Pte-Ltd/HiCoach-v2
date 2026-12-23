@@ -177,6 +177,17 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_match(/The S\$10 already taken from your card doesn't come back as credit\. HiCoach is asked to settle the S\$10 distance charge in it\./, page.intro)
   end
 
+  test "the coach's holiday gives the credit too, and its one notice says so in place of nothing charged" do
+    taken
+    other = create_confirmed(learner: :sarah_koh, starts_at: lesson.starts_at + 1.day, ends_at: lesson.ends_at + 1.day)
+    Holidays::Set.new(daniel, starts_on: Date.new(2026, 12, 17), ends_on: Date.new(2026, 12, 18), now: Time.current).call
+    assert_equal %w[cancelled cancelled], [ lesson, other ].map { _1.reload.status }
+    assert_equal [ 60 ], batches.map(&:second)
+    body = Notification.find_by!(user: sarah, kind: "coach_holiday").body
+    assert_includes body, "The S$80 already taken from your card came back as 1 h of credit to book with Daniel."
+    assert_not_includes body, "Nothing is charged"
+  end
+
   test "the coach cancelling gives the credit too, and both read the truth" do
     taken
     Lessons::CancelByCoach.new(daniel, lesson, reason: "other", scope: "this_lesson", now: Time.current, note: "Court closed").call
