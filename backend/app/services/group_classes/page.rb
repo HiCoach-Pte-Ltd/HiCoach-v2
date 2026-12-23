@@ -116,6 +116,9 @@ module GroupClasses
     # Theirs come every week, but none of them to this one, which is still to come: given up, away, or lost to a card.
     def away? = state == :joined && my_places.empty? && !started?
 
+    # Someone of theirs is in this class, so whoever joins now is someone else.
+    def in_it? = state == :joined && !away?
+
     # Every place of this account was reported as one the coach didn't show up for, and that is accepted.
     def missed? = state == :joined && my_places.any? && my_places.all?(&:missed_by_coach?)
 
@@ -522,7 +525,7 @@ module GroupClasses
     # Beside each child's name: a new child is added with a birth year (Children).
     def birth_years = Children.years(@now)
 
-    def join_button = state == :joined && !away? ? "Add to the class" : "Join the class"
+    def join_button = in_it? ? "Add to the class" : "Join the class"
 
     # The learners this account has a place for: in this class, or in a weekly class's other weeks.
     def my_names = (my_places.map(&:learner) + my_members.map(&:learner)).uniq.map(&:name)
