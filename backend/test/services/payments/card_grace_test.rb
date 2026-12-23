@@ -30,6 +30,8 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
       assert_equal [ now, t("2026-12-13 10:00") ], reminders.pluck(:created_at)
 
       run_at(t("2026-12-14 10:00"))
+      assert_equal "The lesson was cancelled because Sarah had no card saved.",
+                   Coach::LessonDetails.new(booked.coach_profile, booked.reload, now: t("2026-12-14 10:01")).call.dig(:payment, :note)
     end
     assert_equal 2, reminders.count
     assert_equal "failed_hold", booked.reload.cancellation.reason
@@ -38,6 +40,21 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
                  "Add a card, then book again.", told[sarah].body
     assert_equal "Sarah has no card saved, so the lesson with Sarah Koh on Tue 15 Dec, 10:00 am is cancelled. Nothing was charged.",
                  told[users(:daniel)].body
+  end
+
+  test "the coach reads by when the card is needed, not that HiCoach won't take the payment" do
+    note = ->(at) { Coach::LessonDetails.new(booked.coach_profile, booked.reload, now: at).call.dig(:payment, :note) }
+    moved
+    with_payments do
+      # Before the hold is due, once it is, and with a customer at Airwallex but still no card.
+      without = "Sarah has no card saved yet. Without one by Mon 14 Dec, 10:00 am, the lesson is cancelled."
+      assert_equal without, note.call(t("2026-12-08 09:00"))
+      assert_equal without, note.call(now)
+      sarah.update!(airwallex_customer_id: "cus_sarah")
+      assert_equal without, note.call(now)
+      give_card(sarah)
+      assert_match(/\AThe card isn't held yet\./, note.call(now))
+    end
   end
 
   test "someone whose first hold falls due after the 2 weeks is counted as never asked, and isn't" do
