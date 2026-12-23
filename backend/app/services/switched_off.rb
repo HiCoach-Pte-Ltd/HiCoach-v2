@@ -339,7 +339,12 @@ module SwitchedOff
         one(mine.first, mine.first.group_class.coach_profile) do
           mine = mine.select { Booked::OPEN_PLACES.include?(_1.reload.status) && off?(_1) }
           mine.each { GroupClasses::LateCancel.give_up(_1, now: @now, free: true) }
-          tell_left(mine.first) if mine.any?
+          next if mine.empty?
+
+          tell_left(mine.first)
+          OtherParents.tell_of_class("cancelled", mine.first.group_class,
+                                     mine.map { OtherParents.place(_1.group_class, learner: _1.learner, payer: _1.payer) },
+                                     weekly: mine.first.group_class.weekly? || nil)
         end
       end
       @booked.months.each { stop(_1) }

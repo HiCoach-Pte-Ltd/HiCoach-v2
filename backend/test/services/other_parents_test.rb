@@ -139,6 +139,15 @@ class OtherParentsTest < ActiveSupport::TestCase
                      "Chloe no longer has a place in Beginners' clinic with Daniel on Thu 17 Dec, 8:00 am." ] ], toms
   end
 
+  test "a place lost to a failed payment, or because Lisa's account is switched off" do
+    join = -> { GroupClasses::TakePlaces.call([ chloe ], payer: lisa, classes: [ clinic ], now: now) }
+    off = "Chloe no longer has a place in Beginners' clinic with Daniel on Thu 17 Dec, 8:00 am."
+    join.call
+    assert_equal([ off ], told { GroupClasses::PlaceLost.new(clinic.places.confirmed.sole, now: now).call }.map(&:last))
+    join.call
+    assert_includes(told { Admin::AccountSwitches.off(lisa, reason: "Asked to be shut out", by: users(:nina), now: now) }.map(&:last), off)
+  end
+
   test "nothing is emailed" do
     assert_no_enqueued_emails do
       OtherParents.tell_of("cancelled", dec_19)
