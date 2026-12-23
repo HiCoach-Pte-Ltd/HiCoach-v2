@@ -33,7 +33,7 @@ class StudentWeeklyRequestsApiTest < ActionDispatch::IntegrationTest
     assert_response :ok
     body = response.parsed_body
     assert_matches_example "student_weekly_request.json", body
-    assert_equal [ asked.id, "Waiting for Daniel", false, "Wednesdays at 7:00 am", "Tennis lesson with Daniel Reyes", "Chloe, 1 h" ],
+    assert_equal [ asked.id, "Waiting for Daniel", false, "Wednesdays at 7:00 am", "Tennis with Daniel", "Chloe, 1 h" ],
                  body.values_at("id", "status", "booked", "when", "title", "who")
     assert_equal "daniel-reyes", body.dig("coach", "slug")
     assert_equal [ [ "First lesson", "Wed 16 Dec" ], [ "Place", "Condo court, East Coast" ], [ "Court", "You book it" ], [ "Price", "S$80 a lesson" ] ],
@@ -99,7 +99,7 @@ class StudentWeeklyRequestsApiTest < ActionDispatch::IntegrationTest
     [ :sarah_koh, :daniel ].each do |name|
       get path, headers: auth(name)
       assert_response :not_found
-      assert_equal "not_found", response.parsed_body.dig("error", "code")
+      assert_equal [ "not_found", "That request isn't one of yours." ], response.parsed_body["error"].values_at("code", "message")
       post path(asked, "take_back"), headers: auth(name), as: :json
       assert_response :not_found
     end
