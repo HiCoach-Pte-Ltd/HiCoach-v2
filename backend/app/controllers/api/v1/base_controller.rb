@@ -5,10 +5,12 @@ module Api
     class BaseController < ActionController::API
       include TextParams
 
-      # What somebody whose 30 days have run out reads on the app's sign-in screen. Until then nothing said why, and
-      # no notice reaches a phone that is signed out. Recommended: Claude's choice, 23 Dec 2026.
-      RAN_OUT = "You were signed out, because it has been 30 days since you signed in. Sign in again to carry on and to " \
-                "get notices on your phone.".freeze
+      # What somebody whose sign-in has run out reads on the app's sign-in screen: after 30 days without use, or at
+      # the end of the token itself. Recommended: Claude's choice, 23 Dec 2026.
+      NOT_USED = "You were signed out, because you hadn't opened the app here for 30 days. Sign in again to carry on and " \
+                 "to get notices on your phone.".freeze
+      RAN_OUT = "You were signed out, because it has been a long time since you signed in. Sign in again to carry on and " \
+                "to get notices on your phone.".freeze
 
       rescue_from ActionController::ParameterMissing do
         render_error :bad_request, "bad_request", "A required parameter is missing."
@@ -42,7 +44,7 @@ module Api
         Warden::JWTAuth::UserDecoder.new.call(token, :user, Warden::JWTAuth::EnvHelper.aud_header(request.env))
       rescue JWT::ExpiredSignature
         # Said only of a token HiCoach signed: the signature is checked before the date.
-        @ran_out = true
+        @ran_out = RAN_OUT
         nil
       rescue JWT::DecodeError
         nil
@@ -52,17 +54,30 @@ module Api
       # signs nobody in: it only lets a switched-off account be told why it is out.
       def holder_of_ended_token
         token = Warden::JWTAuth::HeaderParser.from_env(request.env)
-        token && User.find_by(id: Warden::JWTAuth::TokenDecoder.new.call(token)["sub"])
+        return nil unless token
+
+        payload = Warden::JWTAuth::TokenDecoder.new.call(token)
+        holder = User.find_by(id: payload["sub"])
+        @ran_out = NOT_USED if holder && not_used?(holder, payload)
+        holder
       rescue JWT::DecodeError
         nil
       end
 
-      # 401 for a switched-off account and for a sign-in whose 30 days have run out too, each with its own code: the
+      # Whether 30 days without use are why this sign-in ended. The nightly sweep deletes its row, and a row can be
+      # missing for other reasons too (a new password): then it is only said of somebody who hasn't used HiCoach at
+      # all in that time.
+      def not_used?(holder, payload)
+        holder.allowlisted_jwts.exists?(payload.slice("jti", "aud")) ||
+          (holder.last_seen_at.present? && holder.last_seen_at <= AllowlistedJwt::KEPT_FOR.ago)
+      end
+
+      # 401 for a switched-off account and for a sign-in that has run out too, each with its own code: the
       # app leaves a session on any 401, and shows these words on its sign-in screen.
       def authenticate_user!
         return if current_user
         return render_error(:unauthorized, ::Identity::Access::CODE, @shut) if @shut
-        return render_error(:unauthorized, "sign_in_ran_out", RAN_OUT) if @ran_out
+        return render_error(:unauthorized, "sign_in_ran_out", @ran_out) if @ran_out
 
         render_error :unauthorized, "unauthorized", "Sign in to continue."
       end

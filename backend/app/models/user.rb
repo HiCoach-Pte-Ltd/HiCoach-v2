@@ -4,6 +4,16 @@ class User < ApplicationRecord
   # Tokens live in the allowlisted_jwts table; deleting a row revokes that token.
   include Devise::JWT::RevocationStrategies::Allowlist
 
+  # Asked at every request of the app, with its token: a sign-in still in use is kept (AllowlistedJwt#used!).
+  def self.jwt_revoked?(payload, user)
+    !user.allowlisted_jwts.find_by(payload.slice("jti", "aud"))&.used!(Time.zone.at(payload["exp"]))
+  end
+
+  # A new sign-in: 30 days, until it is used again.
+  def on_jwt_dispatch(_token, payload)
+    allowlisted_jwts.create!(jti: payload["jti"], aud: payload["aud"], exp: AllowlistedJwt::KEPT_FOR.from_now)
+  end
+
   # Password is optional: Google and Apple logins have none (encrypted_password is NULL,
   # and Devise never matches a NULL password, not even an empty one).
   devise :database_authenticatable, :jwt_authenticatable, jwt_revocation_strategy: self

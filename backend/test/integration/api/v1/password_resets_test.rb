@@ -47,6 +47,22 @@ class Api::V1::PasswordResetsTest < ActionDispatch::IntegrationTest
     ActionController::Base.cache_store.stub(:increment, ->(*args, **options) { store.increment(*args, **options) }, &)
   end
 
+  test "a new password ends a sign-in that using the app has kept past its first 30 days" do
+    post "/api/v1/sessions", params: { email: DANIEL, password: "correct-horse" }, as: :json
+    headers = { "Authorization" => "Bearer #{response.parsed_body["token"]}" }
+    2.times do
+      travel 20.days
+      get "/api/v1/me", headers: headers
+    end
+    assert_response :ok
+
+    ask(DANIEL)
+    finish(emailed_code)
+    assert_response :created
+    get "/api/v1/me", headers: headers
+    assert_equal [ 401, "unauthorized" ], [ response.status, response.parsed_body.dig("error", "code") ]
+  end
+
   test "the right code sets the password, signs the person in and ends every session they had" do
     old_token = sign_in(:daniel)
     assert_equal [ 202, { "code_digits" => 8, "code_lasts_minutes" => 15, "password_min_length" => 8 } ], ask("  Daniel@Example.SG ")
