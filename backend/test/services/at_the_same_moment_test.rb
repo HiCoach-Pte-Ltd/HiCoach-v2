@@ -206,7 +206,7 @@ class AtTheSameMomentTest < ActiveSupport::TestCase
     cancels = ->(parent) { -> { Lessons::CancelByStudent.new(parent, Lesson.find(lesson.id), scope: "this_lesson", now: now).call } }
     answers = at_once(cancels.(ann), cancels.(ben),
                       -> { Reschedules::Answer.new(RescheduleRequest.find(move.id), by: ben, accept: true, now: now, starts_at: t("2027-01-07 15:00")).call })
-    assert_equal [ :done, Copy.refusal("not_cancellable"), Copy.refusal("not_waiting") ].sort_by(&:to_s), answers.sort_by(&:to_s)
+    assert_equal [ :done, "This lesson is already cancelled.", Copy.refusal("not_waiting") ].sort_by(&:to_s), answers.sort_by(&:to_s)
     assert_equal [ "cancelled", t("2027-01-07 10:00"), 1 ], [ anns.status, anns.starts_at, Cancellation.count ]
     assert_not_includes %w[waiting accepted], move.reload.status
     assert_books("2027-01-07 17:00")
@@ -280,7 +280,10 @@ class AtTheSameMomentTest < ActiveSupport::TestCase
       book_for(@ann, "2027-01-08 10:00")
       renews.call
     end
-    assert_equal [ Copy.refusal("package_renewing"), :done ].sort_by(&:to_s), as_the_card_is_held(buys, last_hours).sort_by(&:to_s)
+    # Her press is refused while the renewal is still going on, or once it is done.
+    refused, renewed = as_the_card_is_held(buys, last_hours).partition { _1 != :done }
+    assert_equal [ :done ], renewed
+    assert_includes [ Copy.refusal("package_renewing"), Copy.refusal("package_stopped") ], refused.sole
     assert_package_paid_once
     assert @first.reload.renewal.paid?
   end

@@ -46,6 +46,7 @@ class CardDispute < ApplicationRecord
   # Whether it holds something of the coach's: money off their wallet, or a package's unused credit.
   def off_coach? = credit_minutes.positive? || coach_earnings.sum(:amount_cents).negative?
 
+  def needs_answer? = status == "REQUIRES_RESPONSE"
   def over? = OVER_STATUSES.include?(status)
 
   # What it is of, who paid it, the coach they paid, and the student it was for (nil for a package).
