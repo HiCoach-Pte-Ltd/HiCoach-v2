@@ -429,11 +429,8 @@ module Coach
     def happened_words(cancellation)
       case cancellation.reason
       when "weather" then "For the weather"
-      when "no_answer_from_coach" then "You didn't answer in time"
-      when "no_answer_from_student" then "Nobody accepted this lesson before it ended"
-      when "another_booking_accepted" then "Another booking took this time"
-      when "request_withdrawn" then "The request was taken back"
       when "link_declined" then "The lesson was declined"
+      when *LessonDetailLines::NEVER_AGREED.keys then LessonDetailLines::NEVER_AGREED[cancellation.reason]
       when "series_cancelled" then "The weekly lessons stopped: the payment couldn't be held #{Payments::HoldFailed::SERIES_LIMIT} times"
       end
     end

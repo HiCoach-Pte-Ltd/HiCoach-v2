@@ -1369,6 +1369,99 @@ void main() {
     expect(find.bySemanticsLabel('Messages, 5 unread'), findsOneWidget);
   });
 
+  group('a message whose answer is lost', () {
+    late List<Object?> messages;
+    late bool reads;
+    setUp(() {
+      messages = [_message('m1', 'Morning')];
+      reads = true;
+    });
+
+    /// The server keeps [made] once [keeps] says so, and never answers.
+    TestApp silent(Map<String, dynamic> made, bool Function() keeps) => chatApp(
+      replies: {
+        ('GET', '$_chats/$_lisa'): (o) =>
+            reads ? jsonReply(200, _thread(messages: messages)) : offline(o),
+        ('POST', '$_chats/$_lisa/messages'): (o) {
+          if (keeps()) messages = [...messages, made];
+          throw DioException.receiveTimeout(
+            timeout: const Duration(seconds: 15),
+            requestOptions: o,
+          );
+        },
+      },
+    );
+
+    Future<void> press(WidgetTester t) async {
+      await t.tap(find.byKey(const ValueKey('chat-send')));
+      await t.pumpAndSettle();
+    }
+
+    int sent(TestApp app) =>
+        app.requestsTo('POST', '$_chats/$_lisa/messages').length;
+    String typed(WidgetTester t) =>
+        t.widget<TextField>(find.byType(TextField)).controller!.text;
+    final lost = find.textContaining('This may have gone through');
+
+    testPhone('and that arrived shows as sent', (t) async {
+      final app = silent(_message('m2', 'Court 5'), () => true);
+      await openLisa(t, app);
+      await t.enterText(find.byType(TextField), 'Court 5');
+      await t.pump();
+      await press(t);
+      expect(find.text('Court 5'), findsOneWidget);
+      expect(typed(t), isEmpty);
+      expect(lost, findsNothing);
+      expect(sent(app), 1);
+    });
+
+    testPhone('and that can not be looked for stays typed, and is not sent '
+        'again when it had arrived', (t) async {
+      final app = silent(_message('m2', 'Court 5'), () => true);
+      await openLisa(t, app);
+      await t.enterText(find.byType(TextField), 'Court 5');
+      await t.pump();
+      reads = false;
+      await press(t);
+      expect(lost, findsOneWidget);
+      expect(typed(t), 'Court 5');
+      // Still no signal: it can't be known, so it isn't sent.
+      await press(t);
+      expect(sent(app), 1);
+      reads = true;
+      await press(t);
+      expect(sent(app), 1);
+      expect(typed(t), isEmpty);
+      expect(find.text('Court 5'), findsOneWidget);
+    });
+
+    testPhone('and that never arrived goes with the next press', (t) async {
+      var tries = 0;
+      final app = silent(_message('m2', 'Court 5'), () => ++tries == 2);
+      await openLisa(t, app);
+      await t.enterText(find.byType(TextField), 'Court 5');
+      await t.pump();
+      await press(t);
+      expect(lost, findsOneWidget);
+      expect(typed(t), 'Court 5');
+      await press(t);
+      expect(sent(app), 2);
+      expect(typed(t), isEmpty);
+    });
+
+    testPhone('is not taken for the booking page sent before', (t) async {
+      messages = _cardMessages();
+      final app = silent({}, () => false);
+      await openLisa(t, app);
+      await t.tap(find.byKey(const ValueKey('chat-add')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('add-booking-page')));
+      await t.pumpAndSettle();
+      expect(sent(app), 1);
+      expect(lost, findsOneWidget);
+    });
+  });
+
   test('a refreshed chat keeps the earlier messages already loaded', () {
     ChatThread thread(List<String> ids, {String? earlier}) =>
         ChatThread.fromJson(

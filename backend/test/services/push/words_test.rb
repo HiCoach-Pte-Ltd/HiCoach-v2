@@ -79,6 +79,7 @@ class Push::WordsTest < ActiveSupport::TestCase
     month = ClassMonth.create!(group_class_series: weekly, learner: learners(:chloe), payer: lisa, month: Date.new(2027, 1, 1),
                                joining: false, value_cents: 18_000, amount_cents: 18_000, status: "unpaid")
     holiday = coach_holidays(:daniel_christmas)
+    LessonLink.create!(coach_profile: coach, lesson: lesson, place_chosen_by: "coach")
     at = ->(text) { t(text).iso8601 }
     data = {
       starts_at: at.("2026-12-19 09:00"), ends_at: at.("2026-12-19 10:00"), lesson_starts_at: at.("2026-12-19 09:00"),

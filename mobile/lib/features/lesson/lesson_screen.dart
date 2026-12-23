@@ -8,12 +8,12 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
-import '../../core/layout/wide_layout.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/models/lesson_card.dart' show LessonStatus;
 import '../../core/models/line_names.dart';
 import '../../core/sharing/sharing.dart';
+import '../../core/widgets/answer_pair.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/lesson_action_bar.dart';
@@ -751,7 +751,6 @@ class _AnswerRescheduleState extends ConsumerState<_AnswerReschedule> {
     final c = context.colors;
     final times = widget.reschedule.times;
     final waitsForPick = times != null && _picked == null;
-    final large = HcLayout.largeTextOf(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: HiCoachShape.space8,
@@ -775,35 +774,20 @@ class _AnswerRescheduleState extends ConsumerState<_AnswerReschedule> {
             ],
           ),
         ],
-        // With large text the two go one under another, the answer that
-        // moves the lesson on top: side by side, "Decline" split.
-        Flex(
-          direction: large ? Axis.vertical : Axis.horizontal,
-          verticalDirection: large
-              ? VerticalDirection.up
-              : VerticalDirection.down,
-          crossAxisAlignment: large
-              ? CrossAxisAlignment.stretch
-              : CrossAxisAlignment.center,
-          spacing: HiCoachShape.space8,
-          children: [
-            Expanded(
-              flex: large ? 0 : 10,
-              child: OutlinedButton(
-                onPressed: _sending ? null : () => _answer(accept: false),
-                child: const Text('Decline'),
-              ),
+        HcAnswerPair(
+          decline: OutlinedButton(
+            onPressed: _sending ? null : () => _answer(accept: false),
+            style: OutlinedButton.styleFrom(
+              padding: const EdgeInsets.all(HiCoachShape.space12),
             ),
-            Expanded(
-              flex: large ? 0 : 16,
-              child: FilledButton(
-                onPressed: _sending || waitsForPick
-                    ? null
-                    : () => _answer(accept: true),
-                child: Text(_sending ? 'Sending…' : 'Accept new time'),
-              ),
-            ),
-          ],
+            child: const Text('Decline'),
+          ),
+          accept: FilledButton(
+            onPressed: _sending || waitsForPick
+                ? null
+                : () => _answer(accept: true),
+            child: Text(_sending ? 'Sending…' : 'Accept new time'),
+          ),
         ),
         Text(
           'If you decline, ${widget.student} is told and the lesson stays as '

@@ -43,6 +43,25 @@ class DisagreementsTest < ActiveSupport::TestCase
     assert open?("student", "2026-12-12 12:41")
   end
 
+  test "not while Lisa's weather report waits either" do
+    Weather::StudentReport.new(lisa, lesson, stopped_at: t("2026-12-12 11:20"), now: t("2026-12-12 11:25")).call
+    assert_equal [ false, false ], %w[student coach].map { open?(_1, AFTER) }
+    Weather::AnswerStudentReport.new(lesson, agree: false, now: t("2026-12-12 12:40"), by: daniel).call
+    assert_equal [ true, true ], %w[student coach].map { open?(_1, "2026-12-12 12:41") }
+  end
+
+  test "Lisa can disagree with a charge Daniel's holiday for Chloe, or his weather cancellation, made" do
+    StudentHolidays::Set.new(daniel, learners: [ lesson.learner ], starts_on: Date.new(2026, 12, 12), ends_on: Date.new(2026, 12, 12),
+                                     now: t("2026-12-12 09:00"), coach: coach).call
+    assert_equal [ "student_holiday", true ], lesson.reload.cancellation.then { [ _1.reason, _1.charged? ] }
+    assert_equal [ true, false ], %w[student coach].map { open?(_1, "2026-12-12 09:05") }
+
+    wet = create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-12 15:00"), ends_at: t("2026-12-12 16:00"))
+    Lessons::CancelByCoach.new(coach, wet, reason: "weather", scope: "this_lesson", now: t("2026-12-12 14:00")).call
+    assert_equal [ "weather", true ], wet.reload.cancellation.then { [ _1.reason, _1.charged? ] }
+    assert_equal [ true, false ], %w[student coach].map { open?(_1, "2026-12-12 14:05", on: wet) }
+  end
+
   test "an unanswered no-show report: Daniel can disagree, Lisa got what she asked for" do
     NoShows::Report.new(lisa, lesson, now: t("2026-12-12 11:12")).call
     NoShows::AcceptUnanswered.new(now: t("2026-12-13 00:00")).call
@@ -62,6 +81,10 @@ class DisagreementsTest < ActiveSupport::TestCase
     other = lessons(:chloe_dec_19)
     Lessons::CancelByCoach.new(coach, other, reason: "other", scope: "this_lesson", now: t("2026-12-12 09:00")).call
     assert_equal [ false, false ], %w[student coach].map { open?(_1, "2026-12-12 09:05", on: other) }
+    asked = lessons(:chloe_jan_2)
+    Lessons::CancelByCoach.new(coach, asked, reason: "student_asked", scope: "this_lesson", now: t("2026-12-12 09:00")).call
+    assert_equal [ "student", false ], asked.reload.cancellation.then { [ _1.reason, _1.charged? ] }
+    assert_equal [ false, false ], %w[student coach].map { open?(_1, "2026-12-12 09:05", on: asked) }
   end
 
   test "Lisa disagrees, Daniel is told and answers once, and Lisa is told" do
@@ -75,6 +98,16 @@ class DisagreementsTest < ActiveSupport::TestCase
     assert_equal [ "We finished at 12.", daniel ], [ d.reload.reply, d.replied_by ]
     assert_equal [ [ lisa, { "by" => "Daniel Reyes" } ] ], told("lesson_disagreement_answered")
     assert_equal("cant_disagree", refusal { write("coach", "Really.") })
+  end
+
+  test "both of Chloe's parents hear what Daniel wrote and what HiCoach decided, and his own words aren't his to answer" do
+    tom = User.create!(email: "tom@example.sg", name: "Tom Lee", roles: [])
+    ParentLinks.accept(ParentLinks.create(lisa, lesson.learner, now: t("2026-12-12 08:45")), tom, now: t("2026-12-12 08:45"))
+    d = write("coach", "Chloe came 30 minutes late.")
+    assert_equal [ lisa, tom ].to_set, told("lesson_disagreed").to_set(&:first)
+    assert_empty Coach::Requests.waiting_disagreements(coach)
+    decide(d)
+    assert_equal [ daniel, lisa, tom ].to_set, told("lesson_disagreement_decided").to_set(&:first)
   end
 
   test "nothing typed, or too much, is refused and changes nothing" do
