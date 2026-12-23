@@ -58,8 +58,10 @@ module GroupClasses
     # cancelled late counts unless the coach chose otherwise (LateCancel).
     def self.final_cents(group_class) = due_cents(group_class, cents(group_class, group_class.counted))
 
-    # What one place costs: a place cancelled late keeps the price it had then (LateCancel).
+    # What one place costs: nothing once a report that the coach didn't show up is accepted (NoShows). A place cancelled late keeps the price it had then (LateCancel).
     def self.place_cents(place)
+      return 0 if place.missed_by_coach?
+
       place.late? ? due_cents(place.group_class, place.late_charge_cents) : final_cents(place.group_class)
     end
 

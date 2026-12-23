@@ -1841,4 +1841,121 @@ void main() {
       expect(t.takeException(), isNull);
     });
   }
+
+  group("my coach didn't show up", () {
+    const tile = "My coach didn't show up";
+    const back = 'Daniel is here now';
+    const noShow = '$_path/no_show';
+    const said = "Daniel has your report. You'll be told when Daniel answers.";
+    const waiting =
+        "You reported that Daniel didn't show up for Chloe. Daniel can answer "
+        'until midnight.';
+    const late = 'test message for not_reportable';
+    final open = _class({
+      'report_no_show': [
+        {'learner_id': _chloe, 'label': tile, 'api_path': noShow},
+      ],
+    });
+    final reported = _class({
+      'lines': [waiting],
+      'take_back_no_show': [
+        {'learner_id': _chloe, 'label': back, 'api_path': '$noShow/take_back'},
+      ],
+    });
+
+    /// The class on now: what it reads follows what was sent.
+    TestApp app({ResponseBody Function()? send, ResponseBody Function()? ask}) {
+      var now = open;
+      return _app(
+        reply: (o) {
+          if (o.path == noShow && o.method == 'GET') {
+            return ask?.call() ?? jsonReply(200, _example('class_no_show'));
+          }
+          if (o.path == noShow && send != null) return send();
+          if (o.path == noShow || o.path == '$noShow/take_back') {
+            now = o.path == noShow ? reported : open;
+            return jsonReply(200, {
+              'notice': o.path == noShow ? said : 'The report is taken back.',
+              'group_class': now,
+            });
+          }
+          return o.path == _path ? jsonReply(200, now) : null;
+        },
+      );
+    }
+
+    testPhone('is asked first, reported for that child, and taken back', (
+      t,
+    ) async {
+      final phone = await _open(t, app());
+      await _tap(t, find.text(tile));
+      expect(_at(phone), Routes.studentClassNoShow(_id, _chloe));
+      expect(phone.requestsTo('GET', noShow).single.queryParameters, {
+        'learner_id': _chloe,
+      });
+      for (final words in [
+        "Daniel didn't show up?",
+        "Beginners' clinic with Daniel",
+        "This is about Chloe's place only. The other students report their "
+            'own.',
+        'Back to the class',
+      ]) {
+        expect(find.text(words), findsOneWidget, reason: words);
+      }
+      await _tap(t, find.text('Yes, report it'));
+      expect(phone.requestsTo('POST', noShow).single.data, {
+        'learner_id': _chloe,
+      });
+      expect(_at(phone), Routes.studentClass(_id));
+      expect(find.text(said), findsOneWidget);
+      expect(find.text(waiting), findsOneWidget);
+      expect(find.text(tile), findsNothing);
+
+      await _tap(t, find.text(back));
+      expect(phone.requestsTo('POST', '$noShow/take_back').single.data, {
+        'learner_id': _chloe,
+      });
+      expect(find.text(tile), findsOneWidget);
+      expect(find.text(waiting), findsNothing);
+    });
+
+    testPhone('one that is over by the time it is opened only goes back', (
+      t,
+    ) async {
+      await _open(t, app(ask: () => errorReply(409, 'not_reportable')));
+      await _tap(t, find.text(tile));
+      expect(find.text(late), findsOneWidget);
+      expect(find.text('Yes, report it'), findsNothing);
+      await _tap(t, find.text('Back to the class'));
+      expect(find.text('Your place is booked'), findsOneWidget);
+    });
+
+    testPhone('a report that was refused shows the class again, and one that '
+        "didn't get through can be sent again", (t) async {
+      var answer = errorReply(500, 'internal');
+      final phone = await _open(t, app(send: () => answer));
+      await _tap(t, find.text(tile));
+      await _tap(t, find.text('Yes, report it'));
+      expect(_at(phone), Routes.studentClassNoShow(_id, _chloe));
+      answer = errorReply(409, 'not_reportable');
+      await _tap(t, find.text('Yes, report it'));
+      expect(_at(phone), Routes.studentClass(_id));
+      expect(find.text(late), findsOneWidget);
+    });
+
+    testPhone('a server from before the report offers nothing', (t) async {
+      await _open(
+        t,
+        _app(
+          reply: _page(
+            _class()
+              ..remove('report_no_show')
+              ..remove('take_back_no_show'),
+          ),
+        ),
+      );
+      expect(find.text('Your place is booked'), findsOneWidget);
+      expect(find.text(tile), findsNothing);
+    });
+  });
 }

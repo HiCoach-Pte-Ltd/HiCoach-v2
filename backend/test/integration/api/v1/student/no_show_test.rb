@@ -223,7 +223,8 @@ class StudentNoShowApiTest < ActionDispatch::IntegrationTest
 
     travel_to t("2026-12-12 11:30")
     assert_equal "Cancelled", lesson_screen["status"]
-    assert_includes body["lines"], "This lesson was cancelled because Daniel didn't show up. Nothing is charged."
+    assert_includes body["lines"], "This lesson was cancelled because Daniel didn't show up. Nothing is charged. " \
+                                   "1 credit refunded, 1 left."
     assert_equal [ nil, nil, nil ], body.values_at("report_no_show", "take_back_no_show", "report_weather")
     assert_equal [ "coach_no_show" ], Cancellation.where(lesson: lesson).pluck(:reason)
     assert_equal [ [ 60, "returned" ] ], CreditUse.where(lesson: lesson).pluck(:minutes, :status)
@@ -310,7 +311,7 @@ class StudentNoShowApiTest < ActionDispatch::IntegrationTest
     travel_to t("2026-12-12 11:20")
     answer("agree")
     assert_equal "Cancelled", lesson_screen["status"]
-    assert_equal [ "This lesson was cancelled because Daniel didn't show up. Nothing is charged." ], body["lines"]
+    assert_equal [ "This lesson was cancelled because Daniel didn't show up. Nothing is charged. 1 credit refunded." ], body["lines"]
   end
 
   test "another family's lesson, a booking that became a group class, a coach's login and an id that is no lesson are not found; signed out is 401" do

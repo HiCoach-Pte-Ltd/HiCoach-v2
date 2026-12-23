@@ -198,7 +198,7 @@ module Coach
 
       with_payments do
         assert_equal [ "A lesson or class that ended, or was cancelled late, is still being charged.",
-                       "Nothing to do. This takes a few minutes, or longer while a report about the lesson waits. Then try again." ], item("settling")
+                       "Nothing to do. This takes a few minutes, or longer while a report about it waits. Then try again." ], item("settling")
         assert_nil address("settling")
         assert_equal %w[settling], codes
         assert_not_closed

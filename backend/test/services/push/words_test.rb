@@ -458,6 +458,10 @@ class Push::WordsTest < ActiveSupport::TestCase
                  [ stopped.("account_stopped").body, stopped.("account_stopped").address ]
     assert_equal [ "Your 10 hours of tennis with Daniel didn't renew. Daniel doesn't offer it now.", "/my/home" ],
                  [ stopped.("not_offered").body, stopped.("not_offered").address ]
+    assert_equal [ "Your 10 hours of tennis with Daniel didn't renew. The payment didn't go through, and nothing was charged. You can buy it again.",
+                   "/my/package-links/K7QM4-XP2RD" ], [ stopped.("not_finished").body, stopped.("not_finished").address ]
+    assert_equal [ "Your 10 hours of tennis with Daniel didn't renew. The payment didn't go through, and nothing was charged.", "/my/home" ],
+                 [ stopped.("not_finished", nil).body, stopped.("not_finished", nil).address ]
     assert_equal [ "Credit extended", "Your 2 h of tennis credit with Daniel now expires on 31 Mar 2027. It was 31 Jan 2027.", "/my/packages", false ],
                  said(words(lisa, "credit_extended", data: { coach_name: "Daniel Reyes", sport_name: "Tennis", minutes_left: 120, expires_on: "2027-03-31",
                                                              previous_expires_on: "2027-01-31" }))
