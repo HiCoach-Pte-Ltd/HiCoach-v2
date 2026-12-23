@@ -53,7 +53,10 @@ class ParentLinksTest < ActiveSupport::TestCase
   test "a parent whose account is switched off or closed isn't shown as a parent, and takes none of the 4 places" do
     travel 1.second
     join
-    2.times { |i| GuardianLink.create!(parent: User.create!(email: "p#{i}@example.sg", name: "Parent #{i}", roles: []), learner: chloe) }
+    2.times do |i|
+      travel 1.second   # so they are listed in the order they joined
+      GuardianLink.create!(parent: User.create!(email: "p#{i}@example.sg", name: "Parent #{i}", roles: []), learner: chloe)
+    end
     page = -> { Student::ChildrenPage.new(lisa, now: now).children.find { _1.id == chloe.id } }
     assert_equal [ "Parents: you, Tom Lee, Parent 0, and Parent 1.", [ "Remove Tom Lee as a parent" ], "Chloe already has 4 parents, the most a child can have." ],
                  [ page.call.parents_line, page.call.others.map(&:label), page.call.full_line ]
