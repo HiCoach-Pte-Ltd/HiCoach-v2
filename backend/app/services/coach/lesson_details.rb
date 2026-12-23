@@ -184,7 +184,7 @@ module Coach
         status: request.status,
         answered_at: (iso(request.answered_at) if request.answered_at),
         answered_by_name: person(request.answered_by),
-        lines: LessonDetailLines.reschedule(request, @lesson, skipped, payment: @payment,
+        lines: LessonDetailLines.reschedule(request, @lesson, payment: @payment,
                                             waiting_for_student: request.status == "waiting" && request.requested_by_id == @coach.user_id) }
     end
 

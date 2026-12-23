@@ -163,6 +163,18 @@ class Coach::RequestsTest < ActiveSupport::TestCase
                  entry("Chloe")[:change])
   end
 
+  test "a student's series change names the weeks it skips" do
+    lisa_change.reschedule_request_weeks.create!(usual_starts_at: t("2027-01-02 11:00"), choice: "skip")
+    assert_equal "From Sun 20 Dec, every Sun at 9:00 am. Skipped: Sat 2 Jan.", entry("Chloe")[:change][:line]
+  end
+
+  test "a request to move says who asked: either parent, not always the one who pays" do
+    GuardianLink.create!(parent: users(:marcus), learner: learners(:chloe))
+    lisa_change.update!(requested_by: users(:marcus))
+    assert_equal "Marcus", entry("Chloe")[:asked_by]
+    assert_nil entry("James Wu")[:asked_by]   # a booking
+  end
+
   test "a student's series change competes with a series request week by week; with a one-off booking at its first time only" do
     lisa_change
     marcus_sundays_request
@@ -330,7 +342,8 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     # weekly hours, read once for all the bookings. 28 with the lessons taught to students in a
     # same-time stack: one more for the whole list. 29 with the fee the lessons were booked at: read
     # once for the process (Fees.find). 30 with students' no-show reports about group classes: one more.
-    assert_operator count, :<=, 30
+    # 31 with who asked to move a lesson and the weeks a change skips.
+    assert_operator count, :<=, 31
   end
 
   test "another series request adds no query" do
