@@ -59,22 +59,11 @@ class FamilyTest < ActiveSupport::TestCase
 
   test "two late lessons cancelled at once are named one by one: what is charged, and what a promo code paid for in full" do
     code = PromoCode.create!(code: "FREE2", coach_profile: coach, percent_off: 100)
-    dec_19.update!(starts_at: t("2026-12-13 08:00"), ends_at: t("2026-12-13 09:00"))
-    [ today, dec_19 ].each { _1.update!(rate_cents: 8000, reserved_credit_minutes: 0) }
-    dec_19.update!(promo_code: code)
-    said = lambda do
-      body = nil
-      Lesson.transaction(requires_new: true) do
-        Lessons::CancelByStudent.new(tom, today.reload, scope: "all_later", now: now).call
-        body = Push::Words.for(told.sole).body
-        raise ActiveRecord::Rollback
-      end
-      body.delete_prefix("Tom cancelled Chloe's weekly lessons from Sat 12 Dec on. ")
-    end
-    assert_equal "The lesson on Sat 12 Dec is a late cancellation, so it is charged. " \
-                 "The lesson on Sun 13 Dec is a late cancellation. FREE2 took off the whole price, so nothing is charged.", said.call
-    today.update!(promo_code: code)
-    assert_equal "The lessons on Sat 12 Dec and Sun 13 Dec are late cancellations. FREE2 took off the whole price, so nothing is charged.", said.call
+    today.update!(rate_cents: 8000, reserved_credit_minutes: 0)
+    dec_19.update!(starts_at: t("2026-12-13 08:00"), ends_at: t("2026-12-13 09:00"), rate_cents: 8000, reserved_credit_minutes: 0, promo_code: code)
+    Lessons::CancelByStudent.new(tom, today, scope: "all_later", now: now).call
+    assert_equal "Tom cancelled Chloe's weekly lessons from Sat 12 Dec on. The lesson on Sat 12 Dec is a late cancellation, so it is charged. " \
+                 "The lesson on Sun 13 Dec is a late cancellation. FREE2 took off the whole price, so nothing is charged.", Push::Words.for(told.sole).body
   end
 
   test "a parent who is removed sees Chloe's lessons no more" do

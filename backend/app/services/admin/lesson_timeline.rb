@@ -62,7 +62,8 @@ module Admin
       why.empty? ? "Cancelled" : "Cancelled (#{why})"
     end
 
-    # The coach gave credit back on a late cancellation: "Coach waived the late cancellation: 30 min of the 1 h given back as credit".
+    # The coach gave credit back on a late cancellation: "Coach waived the late cancellation: 30 min of the 1 h given
+    # back as credit".
     # shortcut: only the amount as it is now, with the day of its last change, as nothing keeps the earlier ones; record
     # each change as a LessonEvent when staff need them.
     def waived

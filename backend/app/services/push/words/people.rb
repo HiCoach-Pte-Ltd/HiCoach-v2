@@ -140,7 +140,8 @@ module Push
       end
 
       # The lessons the holiday cancelled late, which are charged: "The lesson on Wed 23 Dec is a late cancellation,
-      # so it is charged.", or that a promo code took off the whole price. A class place given up late has its own notice (class_late_charge).
+      # so it is charged.", or that a promo code took off the whole price. A class place given up late has its own
+      # notice (class_late_charge).
       def late_line
         return waived_line if @data["waived"]
 

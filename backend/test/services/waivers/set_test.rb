@@ -36,6 +36,7 @@ module Waivers
     end
 
     test "staff's history of the lesson says what was waived, by whom, and that it isn't when nothing was" do
+      lessons(:james_wong_cancelled).update!(created_at: t("2026-12-01 09:00"))
       history = -> { Admin::LessonTimeline.new(lessons(:james_wong_cancelled).reload).rows.map { [ _1.what, _1.who, _1.at ] } }
       assert_empty history.call.select { |what,| what.include?("waived") }
       waive(:james_wong_cancelled, 35)
