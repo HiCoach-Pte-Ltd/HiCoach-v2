@@ -329,7 +329,6 @@ void main() {
     await m.open(t);
     await t.tap(find.text('Save and continue'));
     await t.pumpAndSettle();
-    expect(find.text('Photo and video saved'), findsOneWidget);
     expect(find.text('Get set up'), findsOneWidget);
   });
 

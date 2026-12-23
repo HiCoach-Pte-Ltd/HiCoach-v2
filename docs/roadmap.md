@@ -68,10 +68,8 @@ The steps, with every click, are in `docs/deploy/joshua-steps.md`. The letter is
 | --- | --- | --- |
 | Start the move of saved cards from Stripe | Q | Cutover. It waits about 4 weeks on others |
 | A test build on his phones, then the tries | A | Everything under "On a real phone" below |
-| Let the test bucket refuse to replace a file | B | Closing a gap in files sent with a disagreement |
-| Airwallex's messages to the test site | D | Trying refunds, disputes and payouts |
-| The Google Calendar key, then Google's approval | E | Google Calendar. Until it is approved, at most 100 people can connect |
-| App Store Connect's privacy answers, Google Play's full-screen notice form | F, G | The store releases |
+| The Google Calendar key now; Google's approval is asked for right after the night | E | Google Calendar. Until it is approved, at most 100 people can connect |
+| App Store Connect's privacy answers, Google Play's full-screen notice form | O (step 4), G | The store releases |
 | Four emails to Airwallex: what a card check, a payout, a dispute and a refund cost; the answer of 11 Dec in writing; HICOACH on card statements; hicoach.app registered for Apple Pay and Google Pay | J | Before any real payment |
 | Crash reports | N | Knowing when the live app breaks |
 | Apple's key for people who close their account | P | The store release |
@@ -179,8 +177,9 @@ password. No real money moves. Never type a real card.
 - [ ] **11. Installing from a coach's page, on Android.** Remove the app. Open
   `https://hicoach-backend-staging-139369729295.asia-southeast1.run.app/daniel-reyes` and press its Google Play button.
   Install and open: after signing in as Lisa you see Daniel's page.
-- [ ] **12. Google Calendar,** once its key is on the test site (`docs/deploy/joshua-steps.md`, section E). Connect your own
-  Google account as Daniel in the app: you come back to the app by yourself, also on the iPhone.
+- [ ] **12. Google Calendar,** once its key is on the test site (`docs/deploy/joshua-steps.md`, section E).
+  Press **Disconnect** first: Daniel starts as connected to a made-up account. Then connect your own Google account as
+  Daniel in the app: you come back to the app by yourself, also on the iPhone.
 
 "Update required" can't be tried yet: the test site asks nobody to update, and making it ask would lock out both phones.
 
@@ -188,10 +187,6 @@ password. No real money moves. Never type a real card.
 
 - A video filmed on an iPhone may not play in Chrome on Android or Windows. The fix may cost money, so it is Joshua's call.
 - "Find a coach" on hicoach.app says the page isn't there, until the live server is up.
-- When Airwallex takes money that HiCoach only meant to hold, staff see it in the server's log only. HiCoach is to
-  keep it as the lesson's payment (Decided, Joshua, 23 Dec 2026), which isn't built yet: `docs/requirements.md`, "Money
-  taken early".
-- A file sent with a disagreement could be replaced for 15 minutes after it is sent. The fix waits on section B above.
 - Nobody under 18 is to have their own sign-in (Decided, Joshua, 23 Dec 2026), and nothing checks it yet. The old app has 120
   students under 18, and the import moves those with their own login like anyone else. How they come under a parent's
   account has to be chosen and built before the move: `docs/requirements.md`, "The youngest age".

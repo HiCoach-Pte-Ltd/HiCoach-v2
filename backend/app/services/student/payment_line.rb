@@ -23,6 +23,8 @@ module Student
       return old_app if old_app
 
       parts = [ credit_used, *card, *owed, to_charge ].compact
+      # Credit came back at once, and the charge comes a few minutes later: rain, say.
+      parts << "not charged yet" if parts.empty? && refunded && charge_to_come?
       parts << refunded if refunded
       parts.any? ? parts.join(", ").upcase_first : nothing_recorded
     end
@@ -39,8 +41,21 @@ module Student
       [ cost.presence, refunded ].compact.join(". ").presence
     end
 
+    # Beside the cost in History, when it isn't the login looking at it who paid: "Paid by Rachel", or "Rachel pays"
+    # while it is still owed or to be charged. nil when nothing was paid, and for credit, whose own words name them.
+    def other_payer
+      return if @subject.payer.nil? || yours? || (credit_minutes && used?)
+
+      unpaid = @subject.unpaid_charge
+      owing = unpaid ? !unpaid.paid? : charged.nil? && to_pay? && !free? && still_to_charge?
+      if owing then "#{payer_name} pays"
+      elsif monthly? || old_app || charged || (unpaid && unpaid.paid_to != UnpaidCharge::NOBODY) then "Paid by #{payer_name}"
+      end
+    end
+
     private
 
+    def free? = lesson? && Cancellations::Rules.free?(@subject)
     def monthly? = !lesson? && @subject.monthly
     # A lesson paid with credit in the old app says the credit, like any other (Joshua, 23 Dec 2026).
     def old_app = (Copy.old_app_paid(@subject) if lesson? && !@subject.reserved_credit_minutes.positive?)
@@ -51,7 +66,7 @@ module Student
       return [ "nothing charged" ] if !lesson? && @subject.missed_by_coach?
       return [] unless to_pay?
 
-      if lesson? && Cancellations::Rules.free?(@subject) then [ "free" ]
+      if free? then [ "free" ]
       elsif still_to_charge? then [ "not charged yet" ]
       else []
       end
@@ -113,6 +128,8 @@ module Student
       @subject.status == "confirmed" || @subject.card_payments.any?(&:held?) ||
         (@subject.status == "cancelled" && charged.nil? && Payments::Charge.still_to_charge(id: @subject.id, now: Time.current).any?)
     end
+
+    def charge_to_come? = to_pay? && !(lesson? && Cancellations::Rules.free?(@subject)) && still_to_charge?
 
     def credit_minutes
       return unless lesson? && to_pay? && @subject.reserved_credit_minutes.positive?

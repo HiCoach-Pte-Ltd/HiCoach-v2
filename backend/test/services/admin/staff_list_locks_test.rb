@@ -20,6 +20,7 @@ module Admin
     teardown do
       finish_threads
       StaffAction.where(staff_id: @people.map(&:user_id)).delete_all
+      StaffMember.where(email: "cat@hicoach.app").delete_all
       StaffMember.where(id: @people.map(&:id)).delete_all
       User.where(id: @people.map(&:user_id)).delete_all
     end
@@ -63,6 +64,30 @@ module Admin
       assert_equal [ "Only someone who approves payouts can change who does.", :done ], results.sort_by(&:to_s)
       assert_equal 1, StaffMember.where(id: @people.map(&:id), approves_payouts: true).count
       assert_equal 1, StaffAction.where(staff_id: @people.map(&:user_id)).count, "only the one that was done is kept"
+    end
+
+    test "adding someone twice at once adds them once and says so to the second" do
+      go = gate
+      held = Queue.new
+      first = on_its_own_connection do
+        StaffMember.transaction do
+          StaffList.new(by: @people.first.user).add!("cat@hicoach.app")
+          held << true
+          go.pop
+        end
+      end
+      assert held.pop(timeout: 5)
+      said = nil
+      second = on_its_own_connection do
+        StaffList.new(by: @people.last.user).add!("cat@hicoach.app")
+      rescue StaffList::Refused => e
+        said = e.message
+      end
+      wait_until("the second waits for the first") { waiting_for_a_row == 1 }
+      go << true
+      assert_equal [ :done, :done ], [ first.value, second.value ]
+      assert_equal "cat@hicoach.app is already on the staff list.", said
+      assert_equal 1, StaffMember.where(email: "cat@hicoach.app").count
     end
   end
 end
