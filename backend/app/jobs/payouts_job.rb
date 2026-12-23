@@ -24,11 +24,11 @@ class PayoutsJob < ApplicationJob
   # failed. Not 5: while runs take longer than that, every second one is dropped, and could be the one.
   EVERY_HOUR = "failed_at > :first_hour OR MOD(EXTRACT(EPOCH FROM :now - failed_at), 3600) < 900".freeze
 
-  # Whether Airwallex answered about every one.
+  # Whether every one could be sent or asked about.
   def perform
     return unless Payments.on?
 
-    @all_answered = true
+    @all_done = true
     now = Time.current
     each_until_out_of_reach(Payout.where(status: "starting").where(created_at: ..(now - LEFT_TO_ITS_JOB))) do |payout|
       Payouts::Send.new(payout, now: now).call
@@ -38,7 +38,7 @@ class PayoutsJob < ApplicationJob
     each_until_out_of_reach(Payout.where(status: "sent").or(Payout.where(status: "paid", paid_at: lately..)).or(unheard)) do |payout|
       Payouts::Sync.new(payout, now: now).call
     end
-    @all_answered
+    @all_done
   end
 
   private
@@ -49,11 +49,12 @@ class PayoutsJob < ApplicationJob
       yield payout
     rescue Payments::Unavailable => e
       Rails.logger.warn("PayoutsJob: payout #{payout.id} left for the next run: #{e.message}")
-      @all_answered = false
+      @all_done = false
       not_done("Payout #{payout.id}", e)
       break stop_early if e.is_a?(Payments::OutOfReach)
     rescue StandardError => e
       Rails.error.report(e, handled: true, context: { payout_not_brought_up_to_date: "Payout #{payout.id}" })
+      @all_done = false
     end
   end
 end

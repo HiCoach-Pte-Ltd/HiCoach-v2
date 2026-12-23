@@ -407,6 +407,11 @@ class WebPaymentPagesTest < ActionDispatch::IntegrationTest
         # Home names both, each with its own way there, until they are approved.
         get "/home"
         assert_select "#home-approve", "2 payments to approve"
+        first.update!(learner: learners(:chloe))
+        get "/home"
+        assert_select ".web-ask p", text: /\AYour bank wants to approve the payment for Chloe's lesson on Sun 13 Dec, 9:00 am\./
+        first.update!(learner: second.learner)
+        get "/home"
         assert_select ".web-ask p", text: "Your bank wants to approve the payment for your lesson on Sun 13 Dec, 9:00 am. " \
                                           "Approve it now, so the lesson can go ahead when Daniel accepts."
         assert_select ".web-ask a[href='#{pay_path(second)}?return_to=%2Fhome']", text: "Approve the payment for Wed 16 Dec, 5:00 pm"
