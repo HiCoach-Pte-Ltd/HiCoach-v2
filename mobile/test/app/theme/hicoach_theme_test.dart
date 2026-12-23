@@ -118,6 +118,19 @@ void main() {
       contrast(s.thumbColor!.resolve(on)!, s.trackColor!.resolve(on)!),
       greaterThanOrEqualTo(3),
     );
+    // Switched off while it saves, it still has its edge and its side.
+    for (final state in [off, on]) {
+      final busy = {...state, WidgetState.disabled};
+      final track = s.trackColor!.resolve(busy)!;
+      expect(
+        contrast(s.trackOutlineColor!.resolve(busy)!, c.paper),
+        greaterThanOrEqualTo(3),
+      );
+      expect(
+        contrast(s.thumbColor!.resolve(busy)!, track),
+        greaterThanOrEqualTo(3),
+      );
+    }
   });
 
   test('white on Emerald 500 stays out: it fails contrast', () {
