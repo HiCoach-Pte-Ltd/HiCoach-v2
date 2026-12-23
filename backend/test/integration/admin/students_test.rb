@@ -255,4 +255,18 @@ class AdminStudentsPagesTest < ActionDispatch::IntegrationTest
       assert_select "tbody tr", 2
     end
   end
+
+  # P45 (waits for Joshua): a WhatsApp number on a second account shows staff a line to it.
+  test "staff see a line when the WhatsApp number is also on another account, with a link to it" do
+    lisa.update!(whatsapp_number: "+6591237777")
+    sign_in_staff
+    get admin_student_path(lisa)
+    assert_select "#shared-whatsapp", false, "no line when the number is on one account alone"
+
+    other = User.create!(name: "Lisa Second", email: "lisa.second@example.sg", whatsapp_number: "+6591237777")
+    get admin_student_path(lisa)
+    assert_select "#shared-whatsapp" do
+      assert_select "a[href=?]", admin_student_path(other), text: "Lisa Second"
+    end
+  end
 end
