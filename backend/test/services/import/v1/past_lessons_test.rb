@@ -143,7 +143,7 @@ class Import::V1::PastLessonsTest < ActiveSupport::TestCase
       import
     end
 
-    assert_empty Payments::Charge.cancellations_owed
+    travel_to(NOW) { assert_empty Payments::Charge.cancellations_owed }
     lisa = CreditBatch.find_by!(payer: moved(:lisa), coach_profile: moved(:daniel).coach_profile)
     assert_equal 350, lisa.minutes - CreditUse.where(credit_batch: lisa, status: "reserved").sum(:minutes)
   end
