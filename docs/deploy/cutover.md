@@ -294,6 +294,30 @@ opened the new app. No coach is paid until they add a bank account.
   until 8 am that morning to add a card, and slept through it. The check's note counts these lessons. Ring or message those students and
   coaches yourself before the go.
 
+## The first eight days
+
+The same walk, from 1:45 am on Tue 29 Dec 2026 to 9 am on Wed 6 Jan 2027, over New Year and one Sunday. Every timed job ran at its
+own minute, twice: once with nobody doing anything, and once with people adding a card, cancelling, answering requests and
+closing an account. A larger made-up v1: 23 bookings to come and 24 credit balances, with odd rows of every kind. Airwallex was a stand-in.
+
+| | Nobody does anything | People act |
+|---|---|---|
+| Lessons before the move charged | 0 | 0 |
+| Notices about a lesson before the move | 0 | 0 |
+| Lessons charged to a card | 3 | 7 |
+| Lessons cancelled because nobody added a card | 8 | 7 |
+| Lessons still owed for (they started within 24 hours of the move) | 2 | 1 |
+| Moved credit lost | 0 minutes of 5,153 | 0 minutes of 5,153 |
+| Emails | 30, to 6 people | 38, to 8 people |
+
+- **Most of the first week's trouble is cards.** The person with most card lessons and no card got 11 emails in 8 days, and lost
+  3 lessons. A message from their coach in the first two days helps more than an eleventh email.
+- **A request a student made in v1 and the coach never answered lapses at its usual time**, also in the first night: one for
+  6 am lapsed at 5 am, and the student was told. The two weekly requests v1 never answered get a week ("The first rehearsal", below).
+- **Coaches earn nothing in v2 for a lesson on moved credit.** v1 paid them when the hours were bought. Some may ask.
+- **No payout goes out by itself.** A coach adds a bank account and asks for it, and staff approve it.
+- **Somebody with moved credit left can't close their account.** HiCoach says how many hours and with whom.
+
 ## What the check's lines mean
 
 | Line | Fails when |
