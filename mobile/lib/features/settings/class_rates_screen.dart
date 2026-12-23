@@ -34,7 +34,9 @@ class ClassRatesScreen extends ConsumerStatefulWidget {
 class _ClassRatesScreenState extends ConsumerState<ClassRatesScreen> {
   /// One rate box for each class size the coach has looked at.
   final _rates = <int, TextEditingController>{};
-  bool _filled = false;
+
+  /// The rates the boxes were filled with, null until they are.
+  Map<int, int>? _shown;
   int _most = minClassSize;
   Set<int> _badRates = const {};
   bool _sending = false;
@@ -52,8 +54,8 @@ class _ClassRatesScreenState extends ConsumerState<ClassRatesScreen> {
       _rates.putIfAbsent(students, TextEditingController.new);
 
   void _fill(CoachSport sport) {
-    if (_filled) return;
-    _filled = true;
+    if (_shown != null) return;
+    _shown = sport.classRates;
     for (final e in sport.classRates.entries) {
       _rate(e.key).text = rateBoxText(e.value);
       if (e.key > _most) _most = e.key;
@@ -73,7 +75,14 @@ class _ClassRatesScreenState extends ConsumerState<ClassRatesScreen> {
       _error = bad.isEmpty ? null : 'Type a rate for every class size.';
     });
     if (bad.isEmpty) {
-      await _send({for (final e in rates.entries) e.key: e.value!});
+      final shown = _shown!;
+      await _send(
+        {for (final e in rates.entries) e.key: e.value!},
+        changed: [
+          for (final n in {...shown.keys, ...rates.keys})
+            if (rates[n] != shown[n]) n,
+        ],
+      );
     }
   }
 
@@ -102,7 +111,7 @@ class _ClassRatesScreenState extends ConsumerState<ClassRatesScreen> {
     if (sure == true && mounted) await _send(const {});
   }
 
-  Future<void> _send(Map<int, int> rates) async {
+  Future<void> _send(Map<int, int> rates, {List<int>? changed}) async {
     setState(() {
       _sending = true;
       _error = null;
@@ -111,7 +120,7 @@ class _ClassRatesScreenState extends ConsumerState<ClassRatesScreen> {
     try {
       await ref
           .read(sportsProvider.notifier)
-          .setClassRates(widget.sportId, rates);
+          .setClassRates(widget.sportId, rates, changed: changed);
       if (!mounted || !stillOpen(this)) return;
       leaveSaved(context, Routes.settingsRates);
     } on Object catch (e) {
