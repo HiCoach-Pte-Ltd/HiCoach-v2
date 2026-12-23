@@ -251,26 +251,31 @@ void main() {
     expect(find.text(_none['none_hint'] as String), findsOneWidget);
     expect(_card(_id), findsNothing);
     expect(find.text('Add a holiday'), findsOneWidget);
+    expect(find.text('Find a coach'), findsNothing);
   });
 
-  testPhone('with nobody to set one for, says why and has no form', (t) async {
-    const nobody =
-        'A holiday is for lessons you have booked. Book a lesson first.';
-    await _onHolidays(
-      t,
-      _app(
+  testPhone(
+    'with nobody to set one for, says why, has no form and finds a coach',
+    (t) async {
+      const nobody =
+          'A holiday is for lessons you have booked. Book a lesson first.';
+      final app = _app(
         screen: () => {
           ..._none,
           'none_hint': null,
           'nobody_line': nobody,
           'add': null,
         },
-      ),
-    );
-    expect(find.text(nobody), findsOneWidget);
-    expect(find.text('Add a holiday'), findsNothing);
-    expect(_see, findsNothing);
-  });
+      );
+      await _onHolidays(t, app);
+      expect(find.text(nobody), findsOneWidget);
+      expect(find.text('Add a holiday'), findsNothing);
+      expect(_see, findsNothing);
+      await t.tap(find.text('Find a coach'));
+      await t.pumpAndSettle();
+      expect(_router(app).state.uri.path, Routes.studentFind);
+    },
+  );
 
   testPhone('shows the wait, then the screen', (t) async {
     final answer = Completer<void>();

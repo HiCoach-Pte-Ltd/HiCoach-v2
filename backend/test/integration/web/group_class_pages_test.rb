@@ -444,8 +444,9 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
       post "#{weekly_path}/leave", params: { learner_id: chloe.id, scope: "this_class" }
       assert_redirected_to weekly_path
       get weekly_path
-      [ "The place is cancelled. Daniel has been told.", "Chloe has cancelled Wed 16 Dec and keeps the weeks after it.",
+      [ "The place is cancelled.", "Chloe has cancelled Wed 16 Dec and keeps the weeks after it.",
         "Cancel the entire series?", "Yes, cancel the entire series" ].each { assert_includes response.body, _1 }
+      assert_equal 1, response.body.scan("Daniel has been told.").size
       assert_equal 3, GroupClassPlace.confirmed.where(learner: chloe, group_class: series.group_classes).count
 
       post "#{weekly_path}/leave", params: { learner_id: chloe.id, scope: "every_week" }
@@ -479,6 +480,21 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
       assert_includes response.body, "The place is cancelled. Daniel has been told."
     end
     assert_equal 0, @class.joined
+  end
+
+  test "giving up one of two places says once that the coach has been told" do
+    at_sample_time do
+      sign_in_on_the_page(:lisa)
+      post "#{path}/join", params: { myself: "1", child_names: [ "Chloe" ] }
+      get path
+      assert_includes response.body, "Your places are booked"
+
+      post "#{path}/leave", params: { learner_id: learners(:chloe).id, scope: "this_class" }
+      follow_redirect!
+      assert_select "p.web-notice", text: "The place is cancelled."
+      assert_includes response.body, "Your place is booked"
+      assert_equal 1, response.body.scan("Daniel has been told.").size
+    end
   end
 
   test "joining without signing in changes nothing" do
@@ -585,6 +601,19 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     end
     assert_select ".web-detail > p.web-error[role=alert]:first-child", text: "Choose who is joining, or type a child's name."
     assert_select "details.web-who-children[open]"
+  end
+
+  test "a refused join for people who were ticked leaves the fields for another child closed" do
+    BookingStop.create!(user: users(:lisa), stopped_by: users(:lisa), reason: "Card disputes", stopped_at: t("2026-12-11 10:00"))
+    at_sample_time do
+      sign_in_on_the_page(:lisa)
+      [ { myself: "1", children: [ "Chloe" ] }, { children: [ "Chloe" ] } ].each do |who|
+        post "#{path}/join", params: { child_names: [ "" ], child_birth_years: [ "" ], **who }
+        follow_redirect!
+        assert_select "p.web-error", text: Copy.refusal("account_stopped")
+        assert_select "details.web-who-children:not([open])"
+      end
+    end
   end
 
   test "a refused join comes back as it was sent, so a parent who joins only for a child isn't ticked again" do
