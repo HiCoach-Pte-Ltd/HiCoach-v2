@@ -180,6 +180,7 @@ class LessonCredit {
     required this.line,
     required this.doneMinutes,
     required this.totalMinutes,
+    this.partLine,
     required this.walletLine,
     required this.offerLine,
     required this.unlockLine,
@@ -194,6 +195,11 @@ class LessonCredit {
   /// both null for credit that came from no package.
   final int? doneMinutes;
   final int? totalMinutes;
+
+  /// "Paid with 30 min of credit, then by card", for a package's lesson that
+  /// a card pays for too; null otherwise, and from a server older than
+  /// 24 Dec 2026.
+  final String? partLine;
 
   /// "S$92.15 to your wallet", "Paid upfront", or null.
   final String? walletLine;
@@ -224,6 +230,7 @@ class LessonCredit {
       line: _string(json, 'line'),
       doneMinutes: _optInt(json, 'done_minutes'),
       totalMinutes: _optInt(json, 'total_minutes'),
+      partLine: _optString(json, 'part_line', required: false),
       walletLine: _optString(json, 'wallet_line'),
       offerLine: _optString(json, 'offer_line'),
       unlockLine: _optString(json, 'unlock_line'),
@@ -248,13 +255,14 @@ class LessonCard {
     required this.series,
     required this.reschedule,
     this.learnerAge,
+    String? placeLine,
     this.privateNoteFrom,
     this.rain,
     this.money,
     this.credit,
     this.weatherStopped = false,
     this.cardMissing = false,
-  });
+  }) : placeLine = placeLine ?? locationName;
 
   final String id;
   final DateTime startsAt;
@@ -266,6 +274,10 @@ class LessonCard {
   final String? learnerAge;
   final String? payerName;
   final String? locationName;
+
+  /// The place with its court or meeting point: "Kallang Tennis Centre · Court
+  /// 3". The place alone from a server from before it was sent.
+  final String? placeLine;
   final String? privateNote;
 
   /// Set when [privateNote] is the note from the student's previous lesson,
@@ -317,6 +329,7 @@ class LessonCard {
       learnerAge: _optString(json, 'learner_age', required: false),
       payerName: _optString(json, 'payer_name'),
       locationName: _optString(json, 'location_name'),
+      placeLine: _optString(json, 'place_line', required: false),
       privateNote: _optString(json, 'private_note'),
       // Read only when sent, so a response from before it existed still loads.
       privateNoteFrom: json.containsKey('private_note_from')

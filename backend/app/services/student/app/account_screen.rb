@@ -13,7 +13,7 @@ module Student
 
       def call
         { name: @user.name, card: CardScreen.row(@user), payments: PaymentsScreen.row, children: children, holidays: holidays, google_calendar: calendar,
-          whatsapp: { label: "WhatsApp", line: WhatsappNumber.display(@user.whatsapp_number) } }
+          whatsapp: { label: "WhatsApp number", line: WhatsappNumber.display(@user.whatsapp_number) } }
       end
 
       private

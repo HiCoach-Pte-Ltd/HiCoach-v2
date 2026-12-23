@@ -269,7 +269,10 @@ void main() {
       expect(words, isNotEmpty);
       cut = true;
       await awayAndBack(t);
-      expect(_words(t), words);
+      // Under the line that says how old it is.
+      final [_, age, ...page] = _words(t);
+      expect(age, startsWith('Last updated '));
+      expect(page, words);
     });
   }
 

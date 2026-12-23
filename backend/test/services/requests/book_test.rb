@@ -116,6 +116,21 @@ module Requests
       assert_equal 2, Notification.where(kind: "series_requested").count
     end
 
+    test "two dates at one time of the week make one weekly request from the first, with one lesson on each date" do
+      wednesdays = [ t("2026-12-23 07:00"), t("2026-12-16 07:00") ]
+      ask = -> { book(*wednesdays, t("2026-12-13 09:00"), repeat: true, again: true).series }
+      series = ask.call
+      assert_equal [ [ 7, Date.new(2026, 12, 13) ], [ 3, Date.new(2026, 12, 16) ] ], series.map { [ _1.weekday, _1.starts_on ] }
+      assert_equal 2, Notification.where(kind: "series_requested").count, "the coach is asked once for each"
+      assert_equal series, ask.call, "a second press makes nothing new"
+      assert_equal "book_asked_already", refusal(wednesdays.first).code, "the later date is asked for too"
+
+      AcceptSeries.new(coach, series.last, now: now + 1.hour).call
+      assert_equal wednesdays.sort, Lesson.where(payer: users(:marcus), starts_at: wednesdays, status: "confirmed").order(:starts_at).map(&:starts_at)
+
+      assert_equal 2, book(t("2026-12-14 17:00"), t("2026-12-21 17:00"), by: :alex).lessons.size, "not weekly: a lesson each"
+    end
+
     test "a time that is taken, in a holiday, off the half hour or outside the weekly hours isn't offered" do
       [ t("2026-12-13 08:00"), t("2026-12-24 17:00"), t("2026-12-13 09:15"), t("2026-12-18 09:00"), t("2026-12-12 08:00") ].each do |time|
         assert_equal "slot_not_offered", refusal(time).code, time.to_s
