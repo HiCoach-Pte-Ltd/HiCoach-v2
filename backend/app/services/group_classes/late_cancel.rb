@@ -98,7 +98,7 @@ module GroupClasses
     def self.waiting_in(classes, now:)
       places = GroupClassPlace.late.where(still_counts: nil).select(:group_class_id)
       classes.where(id: places, status: "open").where("starts_at > ?", now)
-             .includes(:sport, shown_places: %i[learner payer]).order(:starts_at, :id).flat_map { waiting(_1, now: now) }
+             .includes(:sport, :accepted_no_shows, shown_places: %i[learner payer]).order(:starts_at, :id).flat_map { waiting(_1, now: now) }
     end
 
     # What the coach reads about one student who cancelled late:
