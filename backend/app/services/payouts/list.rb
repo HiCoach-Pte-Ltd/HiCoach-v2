@@ -33,8 +33,19 @@ module Payouts
     def with_airwallex = Payout.open.includes(:staff, withdrawal: { coach_profile: :user }).order(:created_at)
 
     def finished
-      Payout.where(status: %w[paid failed]).includes(:staff, withdrawal: { coach_profile: :user })
+      Payout.where(status: %w[paid failed]).includes(:staff, withdrawal: [ :payouts, { coach_profile: :user } ])
             .order(updated_at: :desc).limit(FINISHED_SHOWN)
+    end
+
+    # What took all of a failed payout (Withdrawal, used_up): the wallet's rows below zero since the coach asked for it,
+    # each with its amount and its title in the wallet. Empty for any other payout.
+    def took(payout)
+      withdrawal = payout.withdrawal
+      return [] unless withdrawal.used_up? && withdrawal.latest_payout == payout
+
+      wallet = Coach::Wallet.new(withdrawal.coach_profile, now: @now)
+      withdrawal.coach_profile.coach_earnings.where(amount_cents: ...0, earned_at: withdrawal.requested_at..withdrawal.updated_at)
+                .order(:earned_at, :id).map { [ -_1.amount_cents, wallet.title(_1), _1.card_dispute ] }
     end
 
     # What HiCoach's Airwallex account has available; nil where payments are off or Airwallex can't

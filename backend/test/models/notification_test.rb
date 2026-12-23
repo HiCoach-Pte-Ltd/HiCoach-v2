@@ -10,7 +10,7 @@ class NotificationTest < ActiveSupport::TestCase
                     class_late_charge class_place_taken class_weather_stopped class_place_given class_place_missed class_place_open class_wait_ended class_month_unpaid class_month_lost class_month_ending
                     price_rise price_drop price_rise_cancelled rate_rise_for_new_bookings price_rise_kept lesson_hold_failed lesson_unpaid
                     lesson_needs_approval lesson_hold_lost lesson_card_missing lesson_cancelled_by_student series_cancelled_by_student reschedule_requested booking_requested series_requested
-                    lesson_charge_disputed lesson_dispute_returned payout_paid payout_failed distance_charge_changed
+                    lesson_charge_disputed lesson_dispute_returned lesson_dispute_lost payout_paid payout_failed distance_charge_changed
                     package_bought package_renews_soon package_renewed package_renewal_stopped package_renewal_declined package_renewal_needs_approval
                     package_paid_back parent_joined parent_removed lesson_credit_given lesson_changed_by_parent student_holiday_set
                     student_holiday_removed student_holiday_changed calendar_event_restored calendar_access_lost credit_extended lesson_changed_by_hicoach
@@ -18,7 +18,7 @@ class NotificationTest < ActiveSupport::TestCase
                     no_show_reported no_show_withdrawn no_show_accepted no_show_declined rain_before_lesson
                     lesson_disagreed lesson_disagreement_answered lesson_disagreement_files_added
                     lesson_disagreement_decided lesson_cancelled_account_off review_left lesson_booked_by_coach week_sent_as_link
-                    package_charge_disputed package_dispute_returned package_payment_taken_back package_payment_given_back
+                    package_charge_disputed package_dispute_returned package_dispute_lost package_payment_taken_back package_payment_given_back
                     fee_change fee_change_cancelled], Notification::KINDS
   end
 
