@@ -56,9 +56,9 @@ module Coach
         # With the coach's promo code: "Bought Sat 12 Dec for S$915. Lisa used your code SUMMER10: S$40 off."
         code = purchase.promo_code
         used = ". #{Copy.promo_used(purchase.payer.name, code.code, purchase.promo_off_cents)}" if code
-        "Bought #{Copy.day(purchase.paid_at)} for #{Copy.money(purchase.due_cents)}#{used}"
-      when "paused" then "Sent #{Copy.day(link.created_at)} · closed while the package is paused"
-      else "Sent #{Copy.day(link.created_at)} · not bought yet"
+        "Bought #{Copy.past_day(purchase.paid_at, @now)} for #{Copy.money(purchase.due_cents)}#{used}"
+      when "paused" then "Sent #{Copy.past_day(link.created_at, @now)} · closed while the package is paused"
+      else "Sent #{Copy.past_day(link.created_at, @now)} · not bought yet"
       end
     end
   end

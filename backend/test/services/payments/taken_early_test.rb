@@ -588,6 +588,27 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_nothing_more_asked
   end
 
+  { "she cancels late" => "2026-12-17 08:00", "Daniel cancels for the weather" => nil }.each do |how, late|
+    test "only the distance charge was taken, as credit paid for the lesson, and #{how}: the credit pays Daniel, and staff settle the charge" do
+      CreditBatch.create!(payer: sarah, coach_profile: daniel, sport: lesson(surcharge_cents: 3000, surcharge_km: 12).sport, source: "waiver",
+                          minutes: 60, added_at: Time.current, expires_on: Date.new(2027, 12, 1))
+      Credits::Settle.new(lesson, now: Time.current).call
+      payment = taken
+      assert_equal [ 60, 3000 ], [ lesson.reload.reserved_credit_minutes, payment.charged_cents ]
+      if late then cancel(at: t(late))
+      else
+        travel_to t("2026-12-17 08:00")
+        Lessons::CancelByCoach.new(daniel, lesson, reason: "weather", scope: "this_lesson", now: Time.current).call
+      end
+      3.times { jobs }
+      assert_equal [ [ 3000, LeftOverPayment::DISTANCE ] ], LeftOverPayment.where(card_payment: payment).pluck(:amount_cents, :why)
+      assert_equal [ "charged", 3000 ], payment.reload.values_at(:status, :charged_cents)
+      assert_empty earnings
+      assert_empty UnpaidCharge.where(lesson: lesson)
+      assert_nothing_more_asked
+    end
+  end
+
   test "a new place keeps the distance charge the lesson was paid with" do
     home = Place.create!(google_place_id: "ChIJhome00", address: "1 Home Rd, Singapore")
     daniel.update!(trips_start_from: "1 Home Rd", trips_start_place: home)
@@ -629,6 +650,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     made = link
     @lesson = made.lesson
     taken
+    travel 1.minute
     give_card(users(:marcus))
     LessonLinks::Confirm.new(made.reload, users(:marcus), now: Time.current, learner_name: "Marcus Tan").call
     assert_equal users(:marcus), lesson.reload.payer

@@ -16,6 +16,7 @@ module Admin
     rescue Refused, ::Requests::Refused => e
       # The form comes back as it was typed: a time that is taken is one box to change, not five.
       flash.now[:alert] = e.message
+      flash.now[:refused] = refused(e.try(:field))
       @found = nil
       show_form(status: :unprocessable_entity)
     end
@@ -43,7 +44,7 @@ module Admin
       typed = Time.zone.parse("#{params[:date]} #{params[:time]}") if params[:date].present? && params[:time].present?
       typed if typed && typed != lesson.starts_at
     rescue ArgumentError
-      raise Refused, "Pick a day and a time."
+      raise Refused.new("Pick a day and a time.", field: :date)
     end
 
     # The page of the student who pays, or nil when they have none: nobody pays yet, or a coach or someone on the
