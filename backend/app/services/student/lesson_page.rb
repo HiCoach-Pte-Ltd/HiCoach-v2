@@ -384,7 +384,7 @@ module Student
 
       payment = Lessons::Payment.new(@lesson, now: @now, confirming: @user)
       credit = payment.credit_minutes
-      card = Copy.card_price_of(payment)
+      card = Copy.card_price_of(payment, whose: whose_card)
       return card if credit.zero?
 
       [ Copy.credits(credit), (card if payment.lesson_part_cents.positive?) ].compact.join(", ")
