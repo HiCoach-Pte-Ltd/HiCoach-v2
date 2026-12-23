@@ -332,22 +332,25 @@ module Coach
     end
 
     # Against the other request that earns the most: what the coach earns, when a card alone pays for
-    # both ("S$7.72 more than Priya"); else how each pays, when one uses package credit and the other
-    # doesn't. Earnings are compared only between card-paid lessons, because what a credit lesson earns
-    # isn't on the card (LessonMoney). nil when neither can be said, such as for a series request.
+    # both ("S$7.72 more than Priya"); else how each pays, when one uses credit alone and the other a
+    # card alone. Earnings are compared only between card-paid lessons, because what a credit lesson earns
+    # isn't on the card (LessonMoney). nil when neither can be said, such as for a series request
+    # or one that credit pays for in part.
     def compare_line(entry, members)
       other = (members - [ entry ]).max_by { earns(_1) || -1 }
       name = Copy.first_name(other.learner.name)
       mine, theirs = earns(entry), earns(other)
-      if mine && theirs && !credit?(entry) && !credit?(other)
+      return if both?(entry) || both?(other)
+
+      if mine && theirs
         difference = mine - theirs
         return "Earns the same as #{name}" if difference.zero?
 
         "#{Copy.money(difference.abs)} #{difference.positive? ? 'more' : 'less'} than #{name}"
-      elsif credit?(entry) && !credit?(other) && theirs
-        "Paid from package credit; #{name} pays by card"
-      elsif !credit?(entry) && credit?(other) && mine
-        "Pays by card; #{name} pays from package credit"
+      elsif credit?(entry) && theirs
+        "Paid with credit; #{name} pays by card"
+      elsif credit?(other) && mine
+        "Pays by card; #{name} pays with credit"
       end
     end
 
@@ -355,6 +358,9 @@ module Coach
     def earns(entry) = (entry.card.dig(:money, :coach_receives_cents) unless entry.kind == "series")
 
     def credit?(entry) = entry.card[:credit].present?
+
+    # Paid partly with credit and partly by card: its own card says both parts (LessonCredit).
+    def both?(entry) = credit?(entry) && !earns(entry).nil?
 
     # For a booking in place of a skipped week, as on the lesson's page; nil for any other request.
     def make_up_line(entry) = (LessonDetailLines.make_up(entry.request) if entry.kind == "booking")
