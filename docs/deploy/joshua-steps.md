@@ -803,8 +803,22 @@ Q18, and the privacy policy doesn't say how long data is kept or how to be delet
 Since 30 Sep 2026 an Android phone in Singapore installs and updates an app from Google Play only if Google has registered it to a checked developer. Google says it did this by itself for 99% of
 the apps on Play, and asks everyone to look ([its guide](https://developer.android.com/developer-verification/guides/google-play-console), read 24 Dec 2026).
 
-- Play Console → **Home**, then **Android developer verification** **(names not checked on the screen)**. The status stands beside each app.
-- What you want to see beside HiCoach: that it is registered. If it says anything else, send Claude a screenshot before you change anything.
+Use a computer if you can. On a phone, open the website in the phone's browser and ask for the computer version of the page (Chrome: the three dots →
+**Desktop site**). The Play Console app may not show this. **No screen here was seen by Claude**: Google's pages name the places, but not every word.
+
+1. Open `https://play.google.com/console` and sign in with the Google account that owns HiCoach on Google Play.
+2. You land on **Home**, a list of your apps. Look **above the list** for a message about "Android developer verification", and press the link in it. If there is
+   no message, look for **Android developer verification** in the left column (on a phone: the three lines at the top left), or type it in the search box at the top.
+3. The page lists your apps, each with its status. Find **HiCoach**, `com.app.hiCoach`.
+
+| What you read | What it means | What to do |
+| --- | --- | --- |
+| "Registered", or words like it, beside HiCoach | All is well | Nothing. Tell Claude "HiCoach is registered" |
+| "Not registered", "Draft", or a button to register | Google hasn't linked the app to you yet | **Press nothing.** Send Claude a screenshot |
+| A request to verify who you are, or your company | The account comes first, then the app | **Press nothing.** Send Claude a screenshot |
+| No such page or message anywhere | Not known | Send a screenshot of **Home**, and one of **Settings → Developer account** |
+
+Cover the address and phone number on a screenshot before you send it.
 
 **The order**
 

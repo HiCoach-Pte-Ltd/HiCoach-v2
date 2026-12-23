@@ -13,13 +13,14 @@ Before you paste:
 - Open both sign-ins on your phone once and follow the notes yourself. On 23 Dec 2026 Claude followed them in a browser, on its own machine:
   both sign-ins, booking as far as the card, the screens for moving and cancelling, reporting and blocking in a chat, answering a request,
   the wallet, and making and closing a new account with a stand-in for Apple's sign-in. On 24 Dec 2026 also a booking to the end without a
-  card, both ways the notes give. Not tried: a real phone, adding a card, the
+  card, both ways the notes gave then, and accepting a lesson from the coach on Home. Not tried: a real phone, adding a card, the
   calendars, setting a holiday, and reporting a review (the sample coach has none).
 - **Don't put a card on the two sign-ins, yours least of all.** The stores' reviewers have the passwords, and could buy a S$750 package with
   it. The command that makes them new again also stops while a card is on one. The notes show a booking to the end without a card.
 - The sample lessons and requests last about a month after the command was run. Run it again before each time you send the app in.
-- **A reviewer abroad can't add a card**, because only cards issued in Singapore are taken. The notes say so. If Apple asks to see a
-  payment, record your phone's screen while you add your own card, and attach the video to your answer.
+- **A reviewer abroad can't add a card**, because only cards issued in Singapore are taken. The notes show how to book a lesson
+  without one: the sample coach has sent two, one for each store, and credit pays. So no video has to go with the app. Only if Apple asks to see a
+  card being charged, record your phone's screen while you add your own card, and attach the video to your answer.
 - If your answer to Q17 is the tick for 18 and over (#959), a new account asks for it first: add `tick "I'm 18 or over"` after
   `tap "Continue with Apple"` in the notes.
 
@@ -33,7 +34,7 @@ Before you paste:
 | Contact: first name, last name, phone, email | Yours. Apple calls or writes there if something is unclear |
 | Attachment | None |
 
-**Notes** (3,916 characters; the most is 4,000 from memory, not checked)
+**Notes** (3,883 characters; the most is 4,000 from memory, not checked)
 
 ```text
 HiCoach is for sports lessons in Singapore, given in person on a court. Version 2.0.0 is a full rebuild of the app.
@@ -62,7 +63,7 @@ PAYMENTS
 Every lesson, group class and package is coaching in person, on a court, outside the app (guideline 3.1.3(e)), so in-app purchase isn't used. Nothing is taught online and no digital content is sold. "Credit" is hours of lessons in person, already paid for, with one coach. Only cards issued in Singapore are taken, so a card from another country is refused. That is a business rule, not a fault.
 
 A BOOKING TO THE END, WITHOUT A CARD
-A student's own booking asks for a card, even when credit pays. To see one through without a card: sign in as the coach and tap Accept on a request; signed in as the student, the lesson is booked. Or as the coach: New lesson, Student Sample, a date two days ahead or later, type a place and pick it from the list, then "Book as confirmed".
+Signed in as the student: Home, "Waiting for you", tap a lesson the coach has sent, then Accept. It is booked, paid with sample credit. They are in the chat too. A booking the student starts asks for a card, even when credit pays. As the coach: tap Accept on a request, and the student's lesson is booked.
 
 WHY AN ACCOUNT AND A WHATSAPP NUMBER ARE NEEDED
 Lessons, payments and messages belong to an account. Anyone can browse coaches without an account at hicoach.app/explore.
@@ -92,7 +93,7 @@ instructions. Names of fields are from memory: check on the page.
 Instructions for the first:
 
 ```text
-Tap "Sign in with email" and use this user name and password. Home shows the next lesson and "Your coach". No card is needed: this account already has lessons, and only cards issued in Singapore are taken. Find a coach (under Account) can be empty; use "Your coach" on Home.
+Tap "Sign in with email" and use this user name and password. Home shows the next lesson and "Your coach". No card is needed: this account already has lessons, and only cards issued in Singapore are taken. To book one: Home, "Waiting for you", tap a lesson from the coach, then Accept. Find a coach (under Account) can be empty; use "Your coach" on Home.
 ```
 
 Instructions for the second:

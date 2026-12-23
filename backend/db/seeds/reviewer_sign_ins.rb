@@ -20,9 +20,12 @@ module ReviewerSignIns
   # request ends an hour before its lesson: for a month there is always a lesson ahead and a request to answer.
   LESSONS = { -9 => "completed", -2 => "completed", 3 => "confirmed", 5 => "waiting_for_coach", 7 => "confirmed", 10 => "confirmed",
               17 => "confirmed", 19 => "waiting_for_coach", 24 => "confirmed", 31 => "confirmed", 33 => "waiting_for_coach", 38 => "confirmed" }.freeze
+  # Days from today: lessons the coach has sent in the chat, each with a Confirm button. Credit pays, so a reviewer
+  # whose card isn't taken can still book one to the end. One for each store, open for as long as the lessons above.
+  SENT = [ 36, 37 ].freeze
   # Two hours more than the lessons take, so the coach can add a lesson paid with it. Student Sample has no card,
   # which booking asks for even when credit covers the lesson.
-  CREDIT_HOURS = LESSONS.size + 2
+  CREDIT_HOURS = LESSONS.size + SENT.size + 2
   # [who wrote, minutes ago, what]
   CHAT = [ [ :student, 95, "Hi, should I bring my own racket for the next lesson?" ],
            [ :coach, 80, "Yes please, and a bottle of water. I bring the balls." ],
@@ -104,15 +107,26 @@ module ReviewerSignIns
     CreditBatch.create!(payer: student, coach_profile: coach, sport: tennis, source: "moved", minutes: CREDIT_HOURS * 60,
                         added_at: now - 10.days, expires_on: today + 52.weeks)
     LESSONS.each { |days, status| lesson(coach, tennis, learner, (today + days).in_time_zone + 10.hours, status) }
-    chat(coach, student, now)
+    chat = chat(coach, student, now)
+    SENT.each_with_index { |days, i| sent(chat, tennis, learner, (today + days).in_time_zone + 10.hours, now - (70 - i).minutes) }
   end
 
   # Saved as booked first, so its credit is reserved, then as taught, so that credit is used (Credits::Settle).
-  def self.lesson(coach, sport, learner, starts, status)
+  def self.lesson(coach, sport, learner, starts, status, via: "student_booking")
     lesson = Lesson.create!(coach_profile: coach, sport: sport, learner: learner, payer: learner.user, starts_at: starts, ends_at: starts + 1.hour,
-                            status: status == "completed" ? "confirmed" : status, created_via: "student_booking", rate_cents: RATE_CENTS,
+                            status: status == "completed" ? "confirmed" : status, created_via: via, rate_cents: RATE_CENTS,
                             cancellation_window_hours: coach.cancellation_window_hours, location_name: PLACE)
     lesson.update!(status: status) if lesson.status != status
+    lesson
+  end
+
+  # A lesson the coach sends in the chat, as Chat::LessonCard does.
+  def self.sent(chat, sport, learner, starts, at)
+    coach = chat.coach_profile
+    link = LessonLink.create!(coach_profile: coach, place_chosen_by: "coach", for_child: false,
+                              lesson: lesson(coach, sport, learner, starts, "waiting_for_student", via: "payment_link"))
+    Chat::Post.new(chat, sender: coach.user, as: "coach", text: Chat::Cards.preview("lesson", link: link, now: at),
+                         card: "lesson", lesson_link: link, now: at).call
   end
 
   def self.chat(coach, student, now)
@@ -120,5 +134,6 @@ module ReviewerSignIns
     CHAT.each do |as, minutes, text|
       Chat::Post.new(chat, sender: as == :coach ? coach.user : student, as: as.to_s, text: text, now: now - minutes.minutes).call
     end
+    chat
   end
 end

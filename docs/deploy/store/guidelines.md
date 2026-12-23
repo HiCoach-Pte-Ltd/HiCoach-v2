@@ -18,7 +18,7 @@ On 24 Dec 2026 Claude went through the app in a browser as a reviewer would, wit
 | **Medium** | Apple 5.1.1(v): apps may not require personal information "except when directly relevant to the core functionality of the app". 5.1.1(x): asking for contact details must be optional | The WhatsApp number is asked for before anything else and can't be skipped | Joshua decided that the number is part of signing up and not optional (`docs/requirements.md`, "WhatsApp numbers"). The reason is in `reviewer-notes.md` |
 | **Low** | Apple 5.1.1(v): "if your app doesn't include significant account-based features, let people use it without a login" | Everything needs a sign-in, Find a coach too. Bookings, payments and chat do belong to an account | The reason is in the notes |
 | **Low** | Apple 5.1.4(a): apps may ask for a birthdate only to comply with children's privacy laws | A child's year of birth, not the date, asked of the parent | Yours. The year could be made optional or dropped |
-| **Medium** | Apple 2.1: the reviewer must be able to try the app | Only cards issued in Singapore are taken, so a reviewer abroad can't add one, and can't finish a booking | The notes say so before they try. Keep a video of a card being added ready, in case Apple asks |
+| **Medium** | Apple 2.1: the reviewer must be able to try the app | Only cards issued in Singapore are taken, so a reviewer abroad can't add one | The sample student can book without one: two lessons from the coach wait on Home, and credit pays (tried 24 Dec 2026 in a browser). The notes say so. A video only if Apple asks to see a card |
 | **Low** | Apple 2.3.7: screenshots "should not include prices" | Three pictures show what a lesson costs or earns, because those screens do: `student-2`, `student-3` and `coach-4`. None is the price of the app | Nothing, unless Apple asks. Then leave those three out |
 | **Low** | Apple 2.1: the reviewer must see the app's features | Find a coach is empty until a real coach is on the live server | One real coach listed before the app is sent in (section O, step 9). Failing that, the notes send the reviewer to "Your coach" on Home |
 
@@ -125,7 +125,8 @@ A phone-sized browser with nothing on it, today's code, the sample sign-ins, and
 
 Nothing broke or led nowhere. What a store could still refuse the first version for is the table at the top of this page. Two things to add to it:
 
-- **The card.** A reviewer outside Singapore stops at "Add a card". The notes give the way round it, and the video is the answer if they ask.
+- **The card.** A reviewer outside Singapore stops at "Add a card" when they start a booking themselves. Two lessons the sample coach has sent wait on Home, and
+  "Accept" books one with credit and no card, by the same rules as for everyone. With your yes to M159 (#1292) their own booking works without a card too.
 - **Is HiCoach a registered app on Android?** Since 30 Sep 2026 an Android phone in Singapore installs and updates an app from Google Play only if Google has registered it to a checked
   developer ([Google's page](https://developer.android.com/developer-verification), opened 24 Dec 2026). Google says it registered 99% of the apps on Play
   by itself, and to check ([its guide](https://developer.android.com/developer-verification/guides/google-play-console)). Nobody has checked HiCoach:
