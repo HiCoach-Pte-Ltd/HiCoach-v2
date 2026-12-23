@@ -226,6 +226,9 @@ Items 1 to 4 have to be done **before the apps are sent for review**.
 
    It says where to read their two passwords, which were made in step 1. Type them into the stores' forms (`joshua-steps.md`, O, item 3). Then sign in on
    your phone as each of the two, with the build for the stores.
+   **Then see one real push, between 8 am and 10 pm:** sign in as Coach Sample again, allow notifications, and close the app. In the panel open their chat with
+   Student Sample and send a line. It should show on your phone within a minute. Coach Sample's page in the panel, "Phone notices", says what happened to it. "Sent" means that
+   Google took it. "Failed", or no line at all: copy that part to Claude. The test site can't show this, because there the web server sends the pushes, and here the jobs worker does.
 4. **At least one real coach in Find a coach**, or the reviewer finds it empty: Coach Sample isn't shown there. A coach shows once they have a sport with a rate and weekly hours, and
    "Show me in Find a coach" is on. Look in the app to see them: on the website that page is closed until the night.
    You can be that coach, or a coach who agreed to it. **Don't put a coach on the staff list for this**: staff can read everybody's chats. Send Claude their name. The night's emptying
