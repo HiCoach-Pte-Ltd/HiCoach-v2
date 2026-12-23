@@ -10,8 +10,8 @@ class ApplicationJob < ActiveJob::Base
   PUSHES = { to: 3, key: "pushes", group: "helpers", duration: 10.minutes }.freeze
   MAIL = { to: 3, key: "mail", group: "helpers", duration: 10.minutes }.freeze
   # Google Calendar, the weather and Apple's sign-in link; the weather goes before the calendars.
-  # shortcut: one place for all coaches' calendars, about a second for each every 15 minutes; give it a second one, and the
-  # worker more threads, when several hundred coaches have connected theirs.
+  # shortcut: one place for all coaches' calendars. With 20 coaches a change is at Google in about a second (tried with answers
+  # of 0.3 s); give it a second place, and the worker more threads, when several hundred have connected theirs.
   ONE_AT_A_TIME = { to: 1, key: "one at a time", group: "helpers", duration: 10.minutes }.freeze
 
   # Automatically retry jobs that encountered a deadlock
