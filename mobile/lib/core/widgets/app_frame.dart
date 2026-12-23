@@ -1,5 +1,5 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,6 +15,7 @@ import '../auth/session_controller.dart';
 import '../calendar/phone_calendar_sync.dart';
 import '../layout/wide_layout.dart';
 import '../push/push_devices.dart';
+import 'ink_band.dart';
 import 'lock_screen_cover.dart';
 import 'phone_frame.dart';
 import 'side_menu.dart';
@@ -23,15 +24,12 @@ import 'side_menu.dart';
 /// browser"). A window at least [wideLayoutMinWidth] wide, once signed in,
 /// gets the side menu: the tab screens fill the rest of the window and other
 /// screens sit beside the menu at [wideReadingWidth]. Narrower windows, and
-/// sign-in, keep the phone layout ([PhoneFrame] in the browser).
+/// sign-in and the student side at any width, keep the phone layout
+/// ([PhoneFrame]).
 class AppFrame extends ConsumerStatefulWidget {
-  const AppFrame({super.key, required this.child, this.phoneFrame = kIsWeb});
+  const AppFrame({super.key, required this.child});
 
   final Widget child;
-
-  /// Whether narrower windows centre the app at a phone's width (the
-  /// browser); tests turn it on.
-  final bool phoneFrame;
 
   @override
   ConsumerState<AppFrame> createState() => _AppFrameState();
@@ -168,7 +166,6 @@ class _AppFrameState extends ConsumerState<AppFrame>
           child: LockScreenCover(
             alarm: briefing,
             child: PhoneFrame(
-              enabled: widget.phoneFrame,
               child: RainNoticeFrame(active: signedIn, child: widget.child),
             ),
           ),
@@ -265,7 +262,7 @@ class _WideShell extends ConsumerWidget {
     final width = fills
         ? mainWidth
         : (mainWidth < wideReadingWidth ? mainWidth : wideReadingWidth);
-    return ColoredBox(
+    final row = ColoredBox(
       color: c.paper2,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -298,7 +295,7 @@ class _WideShell extends ConsumerWidget {
                   child: MediaQuery(
                     data: media.copyWith(
                       size: Size(width, media.size.height),
-                      padding: media.padding.copyWith(left: 0),
+                      padding: media.padding.copyWith(left: 0, top: 0),
                     ),
                     child: fills
                         ? child
@@ -317,6 +314,26 @@ class _WideShell extends ConsumerWidget {
           ),
         ],
       ),
+    );
+    // On a tablet the clock is over the dark menu and the battery over the
+    // screen, so both sit on one dark strip.
+    return Column(
+      children: [
+        AnnotatedRegion<SystemUiOverlayStyle>(
+          value: lightStatusBar,
+          child: ColoredBox(
+            color: c.ink,
+            child: SizedBox(width: double.infinity, height: media.padding.top),
+          ),
+        ),
+        Expanded(
+          child: MediaQuery.removePadding(
+            context: context,
+            removeTop: true,
+            child: row,
+          ),
+        ),
+      ],
     );
   }
 }
