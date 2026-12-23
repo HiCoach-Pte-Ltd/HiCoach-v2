@@ -86,7 +86,49 @@ module Identity
       assert_equal({ emailed: 0, closed: 0 }, run_at(now))
     end
 
-    test "an account that is switched off, already closed or on the staff list is left alone" do
+    test "an account staff switched off is closed after 3 years, with no email, and one off for less or switched on again isn't" do
+      calendar = CalendarConnection.create!(user: sarah, google_account: "sarah.koh@gmail.example", access_token: "at", refresh_token: "rt")
+      sarah.update_columns(switched_off_at: now - 3.years)
+      assert_no_enqueued_emails do
+        assert_equal({ emailed: 0, closed: 0 }, run_at(now - 1.minute))
+        assert_equal({ emailed: 0, closed: 1 }, run_at(now))
+        assert_equal({ emailed: 0, closed: 0 }, run_at(now + 1.day))
+      end
+      assert_equal [ now, now - 3.years, nil ], sarah.reload.values_at(:closed_at, :switched_off_at, :encrypted_password)
+      assert_not CalendarConnection.exists?(calendar.id)
+
+      sarah.update_columns(closed_at: nil, switched_off_at: nil, last_seen_at: now)
+      assert_equal({ emailed: 0, closed: 0 }, run_at(now + 1.day))
+    end
+
+    test "an account that came from the old app switched off counts from the day it was moved" do
+      sarah.update_columns(switched_off_at: now - 5.years)
+      record = V1Import.create!(v1_table: "users", v1_id: SecureRandom.uuid, v2_table: "users", v2_id: sarah.id, created_at: now - 1.day)
+      assert_equal 0, run_at(now)[:closed]
+      record.update_columns(created_at: now - 3.years - 1.day)
+      assert_equal 1, run_at(now)[:closed]
+    end
+
+    test "a switched-off account with unused credit, a coach with money in the wallet and staff aren't closed" do
+      give_credit(sarah, 60)
+      sarah.update_columns(switched_off_at: now - 4.years)
+      ben = coach_profiles(:new_coach)
+      ben.user.update_columns(switched_off_at: now - 4.years)
+      taught = Lesson.create!(coach_profile: ben, sport: sports(:tennis), learner: learners(:marcus), payer: users(:marcus), status: "completed", rate_cents: 8000,
+                              starts_at: now - 5.days, ends_at: now - 5.days + 1.hour, created_via: "student_booking", cancellation_window_hours: 24)
+      earned = CoachEarning.create!(coach_profile: ben, lesson: taught, source: "lesson_charge", amount_cents: 7612, earned_at: taught.ends_at)
+      assert_equal 0, run_at(now)[:closed]
+      CreditBatch.where(payer: sarah).destroy_all
+      StaffMember.create!(email: "sarah@hicoach.app", user: sarah)
+      assert_equal 0, run_at(now)[:closed]
+      assert_empty ben.withdrawals
+
+      earned.destroy!
+      assert_equal 1, run_at(now)[:closed]
+      assert Access.closed?(ben.user.reload)
+    end
+
+    test "an account that is switched off, already closed or on the staff list gets no email" do
       sarah.update_columns(switched_off_at: now)
       assert_equal 0, run_at(now)[:emailed]
       sarah.update_columns(switched_off_at: nil, closed_at: now)

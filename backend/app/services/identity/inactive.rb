@@ -6,7 +6,10 @@ module Identity
   # The policy leaves alone an account with money in its wallet or credit that can still be used. Here nothing
   # at all may be outstanding (CloseAccount#clear?), both on the day of the email and on the day of closing:
   # the same rule as for a person who closes their own account. Recommended: Claude's choice, 22 Dec 2026, as
-  # are the two kinds of account that are always left alone: one HiCoach switched off, and one on the staff list.
+  # is leaving alone an account on the staff list.
+  #
+  # An account staff switched off, a removed coach's too, is closed once it has been off for 3 years and nothing is
+  # outstanding on it. Nobody is emailed first: the person can't sign in to keep it, and is told nothing while it is off.
   #
   # Any use of the app or the student pages while signed in counts (User#seen!), not only a new sign-in. For an
   # account moved from the old app, the 3 years start no earlier than the day it was moved.
@@ -19,13 +22,14 @@ module Identity
 
     # Returns { emailed, closed }: how many. One account that fails is reported, and the rest go on.
     def self.run(now: Time.current)
+      off = count(switched_off(now)) { CloseAccount.new(_1, now: now).close_switched_off! }
       # With no way to send the email nobody is told, so nobody is closed either.
-      return { emailed: 0, closed: 0 } unless Emails.on?
+      return { emailed: 0, closed: off } unless Emails.on?
 
       told = quiet(now).where("inactive_told_at >= COALESCE(last_seen_at, users.created_at)")
       closed = count(told.where(inactive_told_at: ..now - NOTICE)) { CloseAccount.new(_1, now: now).close_inactive! }
       emailed = count(quiet(now).where.not(id: told.select(:id))) { tell(_1, now) }
-      { emailed:, closed: }
+      { emailed:, closed: closed + off }
     end
 
     # Whether the person was emailed and hasn't used HiCoach since.
@@ -36,12 +40,21 @@ module Identity
     # Closed because nobody signed in, not by the person themself.
     def self.closed?(user) = user.closed_at.present? && told?(user)
 
+    # Accounts staff switched off 3 years ago and never switched on again.
+    def self.switched_off(now)
+      User.where(closed_at: nil, switched_off_at: ..now - AFTER).where.not(id: staff).where.not(id: moved_since(now - AFTER))
+    end
+
+    def self.moved_since(since) = V1Import.where(v2_table: "users", created_at: since..).where.not(v2_id: nil).select(:v2_id)
+
+    def self.staff = StaffMember.active.where.not(user_id: nil).select(:user_id)
+
     # Accounts nobody has used for 3 years.
     def self.quiet(now)
       since = now - AFTER
-      User.where(switched_off_at: nil, closed_at: nil).where.not(id: StaffMember.active.where.not(user_id: nil).select(:user_id))
+      User.where(switched_off_at: nil, closed_at: nil).where.not(id: staff)
           .where("COALESCE(last_seen_at, users.created_at) < ?", since)
-          .where.not(id: V1Import.where(v2_table: "users", created_at: since..).where.not(v2_id: nil).select(:v2_id))
+          .where.not(id: moved_since(since))
     end
 
     def self.tell(user, now)
@@ -64,6 +77,6 @@ module Identity
       end
     end
 
-    private_class_method :quiet, :tell, :count
+    private_class_method :quiet, :switched_off, :staff, :moved_since, :tell, :count
   end
 end
