@@ -242,10 +242,17 @@ class Api::V1::SessionsTest < ActionDispatch::IntegrationTest
       google_sign_in({ uid: "g-3", email: "mei@example.sg" }, **params)
       assert_response :conflict
       assert_equal({ "error" => { "code" => "sign_in_another_way",
-                                  "message" => "This email already has a HiCoach account. Sign in the way you did before." } },
+                                  "message" => "This email already has a HiCoach account. Sign in with Apple, as you did before." } },
                    response.parsed_body)
     end
     assert_nil apple.reload.google_uid
+  end
+
+  test "a closed account is told it is closed, also for an address Google doesn't vouch for" do
+    closed = User.create!(email: "mei@example.sg", name: "Mei", closed_at: Time.current)
+    google_sign_in({ uid: "g-3", email: "mei@example.sg" })
+    assert_equal [ 403, Identity::Access::CLOSED ], [ response.status, response.parsed_body.dig("error", "message") ]
+    assert_nil closed.reload.google_uid
   end
 
   test "an Apple-made account with a Gmail address is linked, as Google vouches for the inbox" do

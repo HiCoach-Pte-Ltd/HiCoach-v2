@@ -432,14 +432,26 @@ a payout and a card that began to say no.
 
 1. **A hold runs out.** The stand-in let each go after 7 days, as most cards do. So for six lessons and two classes nothing was held any more, and
    the card was asked afresh. Two said no: S$140 is owed, and those two coaches wait for it.
-2. **A lesson with no card isn't cancelled a day before.** It is taught, and HiCoach then says nothing is owed. This needs only about 25 hours off. Not
-   repaired yet.
+2. **A lesson with no card isn't cancelled a day before.** It is taught, and HiCoach then says nothing is owed. This needs only 24 hours off. A repair waits
+   for Joshua's answer (M163).
 3. **A class with too few students isn't cancelled** when the jobs were off from 8 pm the evening before until it started. The one student in it
-   was charged. Ask the coach whether the class was held.
-4. **Whoever needs a code by email gets it when the jobs are back**: three days late, and useless.
+   was charged. Ask the coach whether the class was held. A repair waits for Joshua's answer (M164).
+4. **Whoever asks for a code by email gets none** while the jobs are off, so they can't set a new password. They ask again when the jobs are back.
 
-So **don't leave the jobs off for more than a day.** If you must, write to everybody with a lesson in that time, and afterwards send Claude the dates: it
-lists the lessons under 2 and 3.
+**How long the jobs may be off at most: 20 hours, and never from 8 pm until the first class of the next day starts.** Longer than that, something
+can go wrong that doesn't put itself right:
+
+| The jobs were off | What HiCoach can't put right by itself |
+|---|---|
+| From 8 pm the evening before until a class starts: 11 hours for a class at 7 am | 3, above |
+| From 24 hours before a lesson until it starts | 2, above |
+| For about 23 hours from the end of a lesson | 1, above. The money is held 6 days before the lesson, and most cards let go after 7 |
+
+Back on even a minute before the class or the lesson starts, HiCoach still cancels it, free (tried). The 23 hours are worked out, not tried. Every shorter stop
+puts itself right. On the night of the move, go by the time
+`live import check` gives: by then the jobs must be on.
+
+If it was longer, write to everybody with a lesson in that time, and afterwards send Claude the dates: it lists the lessons under 2 and 3.
 
 Not tried: any of this on Google Cloud.
 
@@ -533,6 +545,13 @@ The line "left out" under v1's bookings gives the reason for each one left out. 
 the credit v1 still shows somebody and v2 doesn't, for each reason (step 8). One gives how many people have a lesson to come that needs a card and have none, and
 how many of those HiCoach never asks, because their first such lesson is more than 20 days after the import. The others
 list what the import left for a person to settle ("Before the night", above).
+
+Three more notes, best read on the rehearsal's check, a week before the night:
+
+- **"credit below zero in v1":** those students start with no credit in v2. What they owe in lessons isn't carried over.
+- **"pairs of lessons to come at the same time with one coach":** both lessons moved. Ask the coach which one stays.
+- **"card lessons to come with no price in v1":** v2 charges the coach's rate for each, as shown beside it. If the lesson was
+  meant to be free, ask Claude before the jobs are turned on.
 
 **"dates to come on which a coach had other hours in v1":** v2 offers the coach's usual hours on these dates. A week before the
 night, from the rehearsal's check, open each coach by the id in the rehearsal site's admin panel (`rehearsal.md`, "Running the
