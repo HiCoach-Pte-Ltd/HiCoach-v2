@@ -4,7 +4,8 @@
    ============================================================================= */
 
 * { box-sizing: border-box; }
-body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: var(--ink); font: 400 15px/1.5 var(--font-body); }
+/* Nothing typed (a long name, a note without spaces) widens the page. */
+body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: var(--ink); font: 400 15px/1.5 var(--font-body); overflow-wrap: break-word; }
 
 .admin-bar {
   display: flex; align-items: center; gap: var(--space-6); flex-wrap: wrap;
@@ -169,7 +170,7 @@ body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: va
   max-width: 72%; padding: var(--space-3) var(--space-4); border-radius: var(--radius-md);
   background: var(--paper); border: 1px solid var(--line);
 }
-.admin-message header { display: flex; gap: var(--space-2); align-items: baseline; flex-wrap: wrap; font-size: 13px; margin-bottom: var(--space-1); }
+.admin-message header { overflow-wrap: anywhere; display: flex; gap: var(--space-2); align-items: baseline; flex-wrap: wrap; font-size: 13px; margin-bottom: var(--space-1); }
 .admin-message time { color: var(--grey); margin-left: auto; }
 .admin-message p { margin: 0; }
 .admin-message-coach { align-self: flex-start; }

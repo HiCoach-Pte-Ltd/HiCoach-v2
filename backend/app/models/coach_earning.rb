@@ -1,5 +1,6 @@
 # Money a coach has earned, after fees, in integer cents. The wallet is these minus withdrawals.
-# A chargeback is an earning below zero, the disputed amount the student's bank took back, and
+# A chargeback is an earning below zero, the disputed amount the student's bank took back (less what a refund of the
+# same payment had taken off already), and
 # chargeback_returned puts it back when the dispute is won or dropped (Payments::Chargeback); both
 # belong to their CardDispute. For a disputed package they are what its unused credit was worth to the
 # coach, when it was "Paid upfront", and belong to its PackagePurchase too (Packages::Chargeback).

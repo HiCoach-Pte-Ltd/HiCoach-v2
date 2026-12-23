@@ -40,6 +40,9 @@ class CardDispute < ApplicationRecord
     TAKEN_STAGES.include?(stage) || (stage == "PRE_CHARGEBACK" && CONCEDED_STATUSES.include?(status))
   end
 
+  # What it holds of the coach's wallet: less than the disputed amount when some of the payment had been refunded.
+  def taken_cents = -coach_earnings.sum(&:amount_cents)
+
   # Whether it holds something of the coach's: money off their wallet, or a package's unused credit.
   def off_coach? = credit_minutes.positive? || coach_earnings.sum(:amount_cents).negative?
 
