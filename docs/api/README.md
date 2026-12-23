@@ -362,7 +362,7 @@ Each push (`Push::Fcm`) has the words as a Firebase `notification` (`title`, `bo
 - `kind`: the notice's kind (`booking_requested`), `chat_message`, `reminder`, `lesson_reminder` or `briefing`.
 - `address`: what a tap opens. A path is a screen of the app (`/schedule?show=requests`; the student's side is under `/my/`, `/my/lessons/<id>`); a whole address is an https page on hicoach.app (or the test site's own address before cutover), opened on the app's screen for it when there is one, else in the browser. The app opens no other site and no plain http address, and a path with no screen opens Home.
 - `alarm`: `"true"` or `"false"`.
-- `channel`: `requests`, `reminders`, `messages` or `other` (`Push::Words::CHANNELS`). It is also Android's notice channel (`android.notification.channel_id`), and tells the app what to read again when the push comes while it is open.
+- `channel`: `requests`, `reminders`, `messages` or `other` (`Push::Words::CHANNELS`). With `hicoach_` in front it is also Android's notice channel (`android.notification.channel_id`: `hicoach_requests`), and tells the app what to read again when the push comes while it is open.
 - `user`: the id of the login it was sent to. A notice for another login than the one signed in opens only Home.
 - `conversation`: on a chat message's push only, the chat's id.
 - `notice`: on a notice's push only, its `id` in `GET /api/v1/notifications`. A tap tells `POST /api/v1/notifications/:id/read`. It is also Android's `tag` and the iPhone's `apns-collapse-id`, so a push sent twice shows once.

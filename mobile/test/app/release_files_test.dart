@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/core/push/push_phone.dart';
 
 /// The files a release build needs, which no other test reads.
 void main() {
@@ -88,6 +89,16 @@ void main() {
       final privacy = read('ios/Runner/PrivacyInfo.xcprivacy');
       expect(privacy, contains('NSPrivacyAccessedAPICategoryUserDefaults'));
       expect(privacy, contains('<string>CA92.1</string>'));
+    },
+  );
+
+  test(
+    'a push without a channel shows in one of the app\'s own on Android',
+    () {
+      expect(
+        read('android/app/src/main/AndroidManifest.xml'),
+        contains('android:value="${androidChannelId(noticeChannels.last)}"'),
+      );
     },
   );
 
