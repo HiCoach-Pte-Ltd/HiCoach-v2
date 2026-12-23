@@ -146,7 +146,8 @@ class WebReviewPagesTest < ActionDispatch::IntegrationTest
     as_lisa("2026-12-12 12:30") do
       post PAGE, params: { words: "No stars picked." }
       assert_response :unprocessable_entity
-      assert_select "p.web-error[role=alert]", "Pick 1 to 5 stars."
+      assert_select "p#review-error[role=alert]", "Pick 1 to 5 stars."
+      assert_select "fieldset.web-stars[aria-describedby=review-error]"
       assert_select "textarea[name=words]", "No stars picked."
 
       post PAGE, params: { stars: "4", words: "a" * 601 }

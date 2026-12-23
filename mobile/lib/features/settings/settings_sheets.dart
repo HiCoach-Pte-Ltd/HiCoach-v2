@@ -11,6 +11,7 @@ import '../../core/widgets/left_early.dart';
 import '../../core/widgets/radio_row.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/segmented_control.dart';
+import '../../core/widgets/side_by_side.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import '../places/place_field.dart';
 import 'settings_controller.dart';
@@ -419,25 +420,28 @@ class _SurchargeSheetState extends ConsumerState<_SurchargeSheet> {
                 spacing: HiCoachShape.space12,
                 children: [
                   Expanded(
-                    child: HcTextField(
-                      key: ValueKey('tier-$i-km'),
-                      label: 'Distance, km',
-                      controller: _tiers[i].km,
-                      onChanged: (_) => _edited(),
-                      enabled: !_sending,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: digits,
-                    ),
-                  ),
-                  Expanded(
-                    child: HcTextField(
-                      key: ValueKey('tier-$i-dollars'),
-                      label: 'Charge, S\$',
-                      controller: _tiers[i].dollars,
-                      onChanged: (_) => _edited(),
-                      enabled: !_sending,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: digits,
+                    child: HcSideBySide(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        HcTextField(
+                          key: ValueKey('tier-$i-km'),
+                          label: 'Distance, km',
+                          controller: _tiers[i].km,
+                          onChanged: (_) => _edited(),
+                          enabled: !_sending,
+                          keyboardType: TextInputType.number,
+                          inputFormatters: digits,
+                        ),
+                        HcTextField(
+                          key: ValueKey('tier-$i-dollars'),
+                          label: 'Charge, S\$',
+                          controller: _tiers[i].dollars,
+                          onChanged: (_) => _edited(),
+                          enabled: !_sending,
+                          keyboardType: TextInputType.number,
+                          inputFormatters: digits,
+                        ),
+                      ],
                     ),
                   ),
                   IconButton(

@@ -44,7 +44,7 @@ module Coach
       purchase = link.purchase
       status = "bought" if purchase
       status ||= link.package.on_sale? ? "waiting" : "paused"
-      student = sent_to(link) || purchase&.payer&.name
+      student = sent_to(link) || (purchase || link).payer&.name
       { id: link.id, package_id: link.package_id,
         title: Copy.package_title(purchase&.hours || link.package.hours, link.package.sport.name),
         student: student || "New student",
@@ -62,7 +62,7 @@ module Coach
 
     # at: the time too, which tells apart the links sent to somebody new on one day.
     def line(link, purchase, status, at:)
-      sent = "Sent #{Copy.past_day(link.created_at, @now)}#{", #{Copy.time(link.created_at)}" if at}"
+      sent = [ sent_on(link), (Copy.time(link.created_at) if at) ].compact.join(", ")
       case status
       when "bought"
         # With the coach's promo code: "Bought Sat 12 Dec for S$915. Lisa used your code SUMMER10: S$40 off."
@@ -74,6 +74,13 @@ module Coach
         "#{sent} · closed #{why}"
       else "#{sent} · not bought yet"
       end
+    end
+
+    # A link for a payer and no student is the one HiCoach made when their package didn't renew (Packages::Renew). The
+    # coach isn't told why, as they aren't told that it renews (LessonCredit).
+    def sent_on(link)
+      day = Copy.past_day(link.created_at, @now)
+      link.payer_id && link.learner_id.nil? ? "Sent by HiCoach #{day}" : "Sent #{day}"
     end
   end
 end
