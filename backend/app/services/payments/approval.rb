@@ -123,9 +123,10 @@ module Payments
 
     # What Airwallex's form in the browser needs. An earlier payment for the lesson that is still
     # waiting is let go first, so the price is never asked for twice. Raises Requests::Refused
-    # (nothing_to_approve, card_needed, card_hold_unavailable) or Unavailable.
-    def start
+    # (nothing_to_approve, amount_changed, card_needed, card_hold_unavailable) or Unavailable.
+    def start(shown_cents: nil)
       refuse("nothing_to_approve") unless reason
+      check_shown!(shown_cents)
       card = @user.payment_cards.active.first
       refuse("card_needed") unless card && @user.airwallex_customer_id
 

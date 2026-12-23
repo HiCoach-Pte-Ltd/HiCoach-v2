@@ -64,6 +64,8 @@ module Lessons
     # What a cancellation that is charged takes from the card (weather, or the student cancelling
     # late), for a lesson that isn't cancelled yet: no trip happens.
     def no_trip_card_cents
+      return 0 if lesson.paid_in_old_app
+
       fee.charge_cents(card_lesson_cents + no_trip_surcharge_cents)
     end
 

@@ -18,6 +18,8 @@ module Disagreements
     # pays, never off what credit pays (spec, "Promo codes", rule 3). Credit that is money taken early for this lesson
     # was paid by card after the code, so it counts as that.
     def label
+      return "It went ahead after all: nothing more to pay, it was paid for in the old app" if @lesson.paid_in_old_app
+
       payment = as_charged
       cents = Lesson.price_cents_for(@lesson.rate_cents, payment.credit_minutes) + payment.lesson_part_cents -
               payment.promo_off_in_all_cents + @lesson.surcharge_cents
