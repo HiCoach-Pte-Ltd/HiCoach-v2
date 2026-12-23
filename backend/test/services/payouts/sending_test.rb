@@ -356,7 +356,10 @@ class PayoutsSendingTest < ActiveSupport::TestCase
       fake.payout_becomes(fake.payouts.keys.sole, "PAID")
       every_five_minutes(sunday + 3.days + 6.minutes)
       assert_equal "failed", payout.reload.status
+      # After its first hour it is asked about once an hour.
       every_five_minutes(sunday + 3.days)
+      assert_equal "failed", payout.reload.status
+      every_five_minutes(sunday + 3.days + 5.minutes)
       assert_equal [ "paid", "paid", 139_956, -150_000 ], [ payout.reload.status, *payout.withdrawal.reload.values_at(:status, :amount_cents), wallet.call ]
       assert_equal [ 139_956 ], paid_out(fake)
     end
