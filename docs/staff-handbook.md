@@ -203,7 +203,8 @@ no longer costs, or a place in a class that was only to be held. "Why" says whic
 A student told their bank they don't recognise a charge, or don't agree with it. The bank calls this a dispute and
 takes the money while it decides.
 
-**Look first.** Open **Disputes** and find **Answer by**. After that day the bank decides without us.
+**Look first.** Open **Disputes** and read **Answer by**. The nearest day is on top and says "Tomorrow" or "Today" in red
+when it is that near. After that day the bank decides without us.
 
 1. Press "Evidence". It puts together the booking, the charge, the lesson's steps, the chat and any reports. Opening
    it is kept in the Chat log.
