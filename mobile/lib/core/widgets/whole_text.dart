@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../layout/wide_layout.dart';
+
 /// A figure or a single word that must stay whole: "S$1,598.52", "Schedule".
 /// When even the whole width is too narrow for it (very large text on a
 /// phone), it is drawn smaller to fit instead of breaking in the middle
@@ -34,4 +36,61 @@ class HcWholeText extends StatelessWidget {
       softWrap: false,
     ),
   );
+}
+
+/// Words that wrap between them, drawn smaller when one is wider than its
+/// space: with very large text on a small phone, "Your WhatsApp number" keeps
+/// "WhatsApp" whole. Below 130% text it is plain text.
+///
+/// An address (an email, a link) still breaks: shrunk to one line, it would be
+/// too small to read.
+class HcWholeWords extends StatelessWidget {
+  const HcWholeWords(this.text, {super.key, required this.style, this.width});
+
+  final String text;
+  final TextStyle style;
+
+  /// The space it has, for a parent that can't measure it (an
+  /// [IntrinsicHeight]).
+  final double? width;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!HcLayout.largeTextOf(context)) return Text(text, style: style);
+    return switch (width) {
+      final width? => _fitted(context, width),
+      null => LayoutBuilder(builder: (c, box) => _fitted(c, box.maxWidth)),
+    };
+  }
+
+  Widget _fitted(BuildContext context, double width) {
+    // As it will be drawn: a list tile's title adds letter spacing.
+    final style = DefaultTextStyle.of(context).style.merge(this.style);
+    final size = style.fontSize ?? 16;
+    var scale = MediaQuery.textScalerOf(context).scale(size) / size;
+    // Letter spacing doesn't shrink with the letters, so the size is found
+    // against the measured width, a few times over. A pixel under, as a
+    // measured width rounds up.
+    for (var round = 0; round < 4; round++) {
+      final widest = _widest(style, TextScaler.linear(scale));
+      if (widest <= width - 1) break;
+      scale *= (width - 1) / widest;
+    }
+    return Text(text, style: style, textScaler: TextScaler.linear(scale));
+  }
+
+  double _widest(TextStyle style, TextScaler scaler) {
+    var widest = 0.0;
+    for (final word in text.split(RegExp(r'\s+'))) {
+      if (word.contains(RegExp('[@/]'))) continue;
+      final painter = TextPainter(
+        text: TextSpan(text: word, style: style),
+        textDirection: TextDirection.ltr,
+        textScaler: scaler,
+      )..layout();
+      if (painter.width > widest) widest = painter.width;
+      painter.dispose();
+    }
+    return widest;
+  }
 }

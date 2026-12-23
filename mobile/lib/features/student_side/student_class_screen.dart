@@ -13,6 +13,7 @@ import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/lesson_action_bar.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
 import '../../core/widgets/sheet_answers.dart';
+import '../../core/widgets/whole_text.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import '../links/link_form_widgets.dart' show LinkDropdown;
 import '../links/share_link_sheet.dart' show showShareLinkSheet;
@@ -737,7 +738,7 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
               // Not changeable, but still a status mark: Grey (brand's
               // disabled text) keeps it 3:1 on the sheet; the default is less.
               fillColor: placed ? WidgetStatePropertyAll(c.grey) : null,
-              title: Text(
+              title: HcWholeWords(
                 label,
                 style: HiCoachText.bodyStrong.copyWith(color: c.ink),
               ),
@@ -846,7 +847,7 @@ class _Ways extends StatelessWidget {
                       value: option.way,
                       enabled: onPicked != null,
                       activeColor: c.emerald700,
-                      title: Text(
+                      title: HcWholeWords(
                         option.label,
                         style: HiCoachText.bodyStrong.copyWith(color: c.ink),
                       ),
