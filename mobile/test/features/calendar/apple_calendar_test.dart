@@ -56,6 +56,10 @@ class _Server {
   bool here;
   bool elsewhere;
 
+  /// What turning it on in place of Google Calendar says, when lessons are left
+  /// there.
+  String? notice;
+
   /// `GET /api/v1/coach/calendar` fails while this is set.
   bool fails = false;
 
@@ -127,6 +131,7 @@ class _Server {
         here = true;
         return jsonReply(200, {
           'phone_calendar': {'busy_read_at': null},
+          'notice': notice,
         });
       case ('DELETE', '/api/v1/calendar/phone'):
         if (!here && !elsewhere) return errorReply(404, 'not_found');
@@ -550,6 +555,30 @@ void main() {
       expect(await phone.memo.read(), isNull);
       expect(_text(turnOff['done_line'] as String), findsOneWidget);
       expect(find.byKey(const ValueKey('apple-use')), findsOneWidget);
+    });
+
+    for (final (own, says) in [(true, true), (null, true), (false, false)]) {
+      testPhone('Turn off ${says ? 'says' : "doesn't say"} the person\'s own '
+          'events go, when the phone answers $own', (t) async {
+        final phone = _Phone(on: true)..calendar.ownEvents = own;
+        await _open(t, _app(_Server(here: true), phone: phone));
+        await _tap(t, 'apple-turn-off');
+        expect(
+          find.textContaining(apple['own_events_line'] as String),
+          says ? findsOneWidget : findsNothing,
+        );
+      });
+    }
+
+    testPhone('Google Calendar replaced while its lessons stay there: the '
+        'screen says so', (t) async {
+      final server = _Server(google: true)
+        ..notice = 'Lessons may still be in Google Calendar.';
+      await _open(t, _app(server, phone: _Phone()));
+      await _tap(t, 'apple-use');
+      await _tap(t, 'calendar-sheet-confirm');
+      expect(find.byKey(const ValueKey('lessons-left')), findsOneWidget);
+      expect(_text(server.notice!), findsOneWidget);
     });
 
     testPhone(

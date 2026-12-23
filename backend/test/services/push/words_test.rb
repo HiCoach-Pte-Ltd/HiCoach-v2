@@ -172,6 +172,11 @@ class Push::WordsTest < ActiveSupport::TestCase
                  said(words(daniel, "link_declined", lesson: lesson, data: link.merge(line: "Lisa declined Chloe's lesson on Sat 19 Dec, 9:00 am.")))
     assert_equal [ "Lesson link closed", "Your lesson link for Chloe on Sat 19 Dec, 9:00 am has closed: someone else booked that time.", "/lessons/#{lesson.id}", false ],
                  said(words(daniel, "link_taken", lesson: lesson, data: link.merge(learner_name: "Chloe Moh")))
+    assert_equal [ "Lesson link not accepted in time", "Lisa didn't accept the lesson on Sat 19 Dec, 9:00 am in time, so it wasn't booked.", "/lessons/#{lesson.id}", false ],
+                 said(words(daniel, "link_expired", lesson: lesson, data: { starts_at: link[:starts_at], weekly: false, student_name: "Lisa Moh" }))
+    assert_equal [ "Weekly lesson not accepted in time", "Nobody accepted your weekly lesson, Saturdays at 9:00 am, in time, so none of its lessons are booked. " \
+                                                         "Send a new link if you still want it.", "/schedule", false ],
+                 said(words(daniel, "link_expired", series: saturdays, data: { starts_at: link[:starts_at], weekly: true }))
   end
 
   test "moving a lesson: the side that asked hears the answer, the family hears the coach give it up, the paying parent what the other parent did" do
@@ -213,6 +218,9 @@ class Push::WordsTest < ActiveSupport::TestCase
     assert_equal [ "Tom changed Chloe's lesson", "Tom cancelled Chloe's lesson on Sat 19 Dec, 9:00 am.", family, false ], said(changed.("cancelled"))
     assert_equal "Tom cancelled Chloe's lesson on Sat 19 Dec, 9:00 am. It was a late cancellation, so the lesson is charged.",
                  changed.("cancelled", lessons: [ { charged: true } ]).body
+    assert_equal "Tom cancelled Chloe's lesson on Sat 19 Dec, 9:00 am. It was less than 24 hours before the lesson, so you pay S$80 and get no credit.",
+                 changed.("cancelled", lessons: [ { charged: true } ],
+                                       cost_line: "It was less than 24 hours before the lesson, so you pay S$80 and get no credit.").body
     assert_equal "Tom asked Daniel to move Chloe's lesson on Sat 19 Dec, 9:00 am to Sun 20 Dec, 10:00 am.",
                  changed.("asked_to_move", new_starts_at: "2026-12-20T10:00:00+08:00").body
     assert_equal "Tom asked Daniel to move Chloe's lesson on Sat 19 Dec, 9:00 am to one of 2 new times.",
@@ -395,6 +403,8 @@ class Push::WordsTest < ActiveSupport::TestCase
                  said(words(daniel, "class_too_few", data: about.merge(joined: 1, min_students: 2, check: "night_before")))
     assert_equal "Beginners' clinic on Wed 16 Dec, 8:00 am is cancelled: fewer than 2 students were in it when your cancellation window closed. Nobody was charged.",
                  words(daniel, "class_too_few", data: about.merge(joined: 1, min_students: 2, check: "window")).body
+    assert_equal "Beginners' clinic on Wed 16 Dec, 8:00 am is cancelled: nobody had joined by 8 pm the night before. Nobody was charged.",
+                 words(daniel, "class_too_few", data: about.merge(joined: 0, min_students: 1, check: "night_before")).body
 
     assert_equal [ "Class cancelled", "Beginners' clinic is cancelled on Wed 16 Dec, 8:00 am.", family, false ],
                  said(words(marcus, "class_cancelled", data: about.merge(starts_at: [ "2026-12-16T08:00:00+08:00" ], every_week: false)))

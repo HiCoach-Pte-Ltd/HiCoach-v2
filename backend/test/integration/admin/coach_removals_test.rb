@@ -112,6 +112,19 @@ class AdminCoachRemovalsTest < ActionDispatch::IntegrationTest
     assert_includes css_select("table#paid-back form[action='#{again}']").first["onsubmit"], "915.12 back to Sarah Koh\\'s card again?"
 
     @fake.refuse_refund = false
+    dispute = CardDispute.create!(package_purchase: refund.package_purchase, airwallex_id: "dst_1", stage: "RFI", status: "REQUIRES_RESPONSE",
+                                  amount_cents: 95_500, opened_at: Time.current)
+    [ admin_coach_path(coach), admin_disagreements_path ].each do |shown|
+      get shown
+      assert_select "form[action='#{again}']", count: 0
+      assert_includes page.squish, "Sarah disputed this payment with the bank, so S$915.12 can't be sent now: the bank could give it back too."
+    end
+    dispute.update!(stage: "CHARGEBACK", status: "LOST")
+    post again
+    assert_equal "The bank gave Sarah S$955 of this payment back, so S$915.12 can't be sent from here. Settle by hand what is still Sarah's.", flash[:alert]
+    assert_equal "failed", refund.reload.status
+    dispute.update!(status: "WON")
+
     perform_enqueued_jobs(only: CardRefundsJob) { post again }
     assert_equal "S$915.12 is being sent back to the card again.", flash[:notice]
     assert_equal "sent", refund.reload.status

@@ -536,7 +536,7 @@ void main() {
       // The coach's hourly rate for one student; the other sizes are empty.
       expect(find.text('80'), findsOneWidget);
       expect(
-        find.text('The class runs with any number of students, up to 4.'),
+        find.textContaining('If nobody has joined by 8 pm'),
         findsOneWidget,
       );
 

@@ -49,7 +49,6 @@ import '../core/widgets/tab_bar.dart';
 import '../features/chat/chat_screen.dart';
 import '../features/chat/messages_screen.dart';
 import '../features/chat/new_chat_screen.dart';
-import '../features/home/coming_later_screen.dart';
 import '../features/holiday/holiday_change_screens.dart';
 import '../features/holiday/holiday_dates_screen.dart';
 import '../features/holiday/holiday_done_screen.dart';
@@ -401,10 +400,6 @@ abstract final class Routes {
 
   /// A class just made, with "Share the link" open.
   static String groupClassShare(String id) => '/classes/$id?share=1';
-
-  /// The coming-later page for a lesson action whose journey is built later
-  /// ([action] is the API's action code, e.g. `message`). Open it with `push`.
-  static String lessonLater(String id, String action) => '/lessons/$id/$action';
 
   /// Pick a new time for a lesson. Open it with `push`; it pops back to the
   /// lesson once the request is sent. [until] (`YYYY-MM-DD`) only goes with
@@ -1124,13 +1119,6 @@ GoRouter buildRouter({
           lessonId: state.pathParameters['id']!,
           scope: _rescheduleScope(state)!,
           untilOn: state.uri.queryParameters['until'],
-        ),
-      ),
-      _ownScreen(
-        path: '/lessons/:id/:action',
-        builder: (_, state) => ComingLaterScreen(
-          tabIndex: 1,
-          message: lessonLaterMessage(state.pathParameters['action']!),
         ),
       ),
       GoRoute(
