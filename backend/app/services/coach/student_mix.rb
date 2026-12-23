@@ -27,11 +27,12 @@ module Coach
 
     # A package finished less than 30 days ago with none bought since isn't counted yet.
     def packages
-      batches = PackageUse.batches(@coach)
+      use = PackageUse.new(@coach)
+      batches = use.batches
       bought = batches.group_by { _1.package_purchase.payer_id }.transform_values { |list| list.map { bought_at(_1) } }
-      finished = batches.select { PackageUse.finished?(_1) && @period.range.cover?(PackageUse.last_used_at(_1)) }
+      finished = batches.select { use.finished?(_1) && @period.range.cover?(use.last_used_at(_1)) }
       answers = finished.filter_map do |batch|
-        until_then = PackageUse.last_used_at(batch) + AGAIN_WITHIN
+        until_then = use.last_used_at(batch) + AGAIN_WITHIN
         again = bought.fetch(batch.package_purchase.payer_id).any? { _1 > bought_at(batch) && _1 <= until_then }
         again ? :again : (:not_again if until_then < @now)
       end

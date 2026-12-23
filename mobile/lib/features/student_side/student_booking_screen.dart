@@ -14,6 +14,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/calendar/phone_calendar.dart';
+import '../../core/layout/wide_layout.dart';
 import '../../core/models/json_fields.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/avatar.dart';
@@ -1491,41 +1492,52 @@ class _NextFooter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return _Foot(
-      child: Row(
-        spacing: HiCoachShape.space16,
-        children: [
-          Expanded(
-            child: ConstrainedBox(
-              // Many starts scroll here, so the button stays in reach.
-              constraints: BoxConstraints(
-                maxHeight: MediaQuery.sizeOf(context).height / 4,
-              ),
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (final span in spans)
-                      Text(
-                        span,
-                        style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-                      ),
-                    for (final price in priceLines)
-                      Text(
-                        price,
-                        style: HiCoachText.label.copyWith(color: c.grey),
-                      ),
-                  ],
-                ),
-              ),
+    final picked = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ConstrainedBox(
+          // Many starts scroll here, so the price and the button stay in sight.
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height / 5,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final span in spans)
+                  Text(
+                    span,
+                    style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                  ),
+              ],
             ),
           ),
-          ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: 88),
-            child: FilledButton(onPressed: onNext, child: Text(label)),
-          ),
-        ],
-      ),
+        ),
+        for (final price in priceLines)
+          Text(price, style: HiCoachText.label.copyWith(color: c.grey)),
+      ],
+    );
+    final next = FilledButton(onPressed: onNext, child: Text(label));
+    return _Foot(
+      // Beside the button, large text would leave a start no room to be read.
+      child: HcLayout.largeTextOf(context)
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              spacing: HiCoachShape.space12,
+              children: [picked, next],
+            )
+          : Row(
+              spacing: HiCoachShape.space16,
+              children: [
+                Expanded(child: picked),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minWidth: 88),
+                  child: next,
+                ),
+              ],
+            ),
     );
   }
 }
