@@ -28,6 +28,7 @@
     var sorry = "<%= script_text Copy.refusal("card_hold_unavailable") %>";
     var setup = null, finished = false, unchecked = false;
     button.hidden = false;
+    hicoachKeepFocus(button, box);
 
     function say(text) { error.textContent = text || ""; error.hidden = !text; }
 

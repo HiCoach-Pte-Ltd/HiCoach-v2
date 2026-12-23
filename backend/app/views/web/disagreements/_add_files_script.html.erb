@@ -98,7 +98,12 @@
       }).catch(function (e) {
         list.removeChild(row);
         say(e.message);
-      }).then(function () { sending -= 1; show(); });
+      }).then(function () {
+        sending -= 1;
+        show();
+        // The picker was away while the file went up, and the focus with it.
+        if (!sending && document.activeElement === document.body) (add.hidden ? list.querySelector("li:last-child button") : input).focus();
+      });
     }
 
     input.addEventListener("change", function () {

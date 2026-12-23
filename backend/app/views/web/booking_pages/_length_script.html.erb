@@ -51,6 +51,10 @@
       day = button.getAttribute("data-day");
       show(day);
     });
+    // A day reached with the keyboard comes wholly into sight; a tap leaves the row where it is.
+    times.addEventListener("focusin", function (event) {
+      if (event.target.matches("[data-day]:focus-visible")) event.target.scrollIntoView({ block: "nearest", inline: "nearest" });
+    });
     // The sign-in closed: they aren't asking for that start after all.
     if (!form) document.addEventListener("toggle", function (event) {
       if (event.target.id === "sign-in" && event.newState === "closed") sessionStorage.removeItem(tapped);

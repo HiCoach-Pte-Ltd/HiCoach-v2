@@ -31,4 +31,20 @@
         }, lost);
       }, lost);
   };
+
+  // The button that opens a payment form is switched off while the page waits and goes once the form is there, and the
+  // focus would go with it. It moves to the form, and comes back to the button when that is there to press again.
+  window.hicoachKeepFocus = function (button, box) {
+    var pressed = false;
+    box.tabIndex = -1;
+    box.setAttribute("role", "group");
+    box.setAttribute("aria-label", button.textContent.trim());
+    button.addEventListener("click", function () { pressed = true; });
+    new MutationObserver(function () {
+      var at = document.activeElement;
+      if (!pressed || (at !== document.body && at !== button)) return;
+      if (button.hidden && !box.hidden) box.focus({ preventScroll: true });
+      else if (!button.hidden && !button.disabled) button.focus({ preventScroll: true });
+    }).observe(button, { attributes: true, attributeFilter: ["hidden", "disabled"] });
+  };
 </script>

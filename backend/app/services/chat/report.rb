@@ -12,7 +12,11 @@ module Chat
         raise Requests::Refused.new("invalid_report", Copy.refusal("report_reason"))
       end
 
-      conversation.reports.create!(reporter: reporter, reported_by: side, reason: reason)
+      # The same words again while HiCoach still has them to read are the same report: sent a second time because the
+      # answer to the first was lost. The lock makes two at the same moment one.
+      conversation.with_lock do
+        conversation.reports.not_dealt_with.find_or_create_by!(reporter: reporter, reported_by: side, reason: reason)
+      end
       NOTICE
     end
   end

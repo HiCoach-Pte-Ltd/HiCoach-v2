@@ -253,6 +253,37 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test "money somebody gave back in Airwallex's web app: the page says so, keeps what was written and offers only the rest" do
+    sign_in_approver
+    lesson.update!(status: "completed", rate_cents: 8000, payer: users(:lisa), reserved_credit_minutes: 0)
+    CardPayment.create!(lesson: lesson, payer: users(:lisa), payment_card: give_card(users(:lisa)), status: "charged", amount_cents: 8000,
+                        charged_cents: 8000, intent_id: "int_1", settled_at: t("2026-12-12 12:05"))
+    disagreement
+    assert_includes page, "look in Airwallex's web app whether somebody already did it there"
+    made = Payments::RefundMade.new(refund: Payments::Refund.of(id: "rfd_web", state: "ACCEPTED"), request_id: "web", amount_cents: 4000, made_at: t("2026-12-12 13:00"))
+    with_payments do |fake|
+      fake.stub(:refunds_of, [ made ]) do
+        post decide_admin_disagreement_path(disagreement), params: { choice: "refunded-30", decision: "The chat shows half.", by_hand_cents: "0" }
+        assert_response :unprocessable_entity
+        assert_select ".admin-flash-error", text: /Nothing is decided yet\. S\$40 of this payment already went back at Airwallex/
+        card = "#disagreement-#{disagreement.id}"
+        assert_select "#{card} textarea", text: "The chat shows half."
+        assert_select "#{card} p", "S$40 of this payment already went back at Airwallex. It counts, so only the rest is sent."
+        assert_select "#{card} option[value=refunded-25]", count: 0
+        assert_select "#{card} option", "Give back 1 h (all of it): S$40 to Lisa's card"
+        assert_select "#{card} option[value=refunded-30]", "Give back 30 min: nothing more to send, S$40 went back already"
+        seen = css_select("#{card} input[name=by_hand_cents]").sole["value"]
+
+        # Nothing typed: the page still offers only the rest.
+        post decide_admin_disagreement_path(disagreement), params: { choice: "refunded-60", decision: "", by_hand_cents: seen }
+        assert_select "#{card} option[value=refunded-25]", count: 0
+        post decide_admin_disagreement_path(disagreement), params: { choice: "refunded-60", decision: "All of it.", by_hand_cents: seen }
+        assert_redirected_to admin_disagreements_path
+      end
+    end
+    assert_equal 4000, CardRefund.sole.amount_cents
+  end
+
   test "when Airwallex can't be reached, the choice and what was written stay on that disagreement" do
     sign_in_approver
     disagreement

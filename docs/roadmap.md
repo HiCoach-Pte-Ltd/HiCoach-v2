@@ -202,6 +202,12 @@ password. No real money moves. Never type a real card.
   (`docs/reviews/2026-12-09-student-pages-design-audit.md`). Later work may have fixed some.
 - Firebase Analytics isn't built.
 - New code can't be put on the rehearsal site from GitHub yet.
+- While Airwallex is down, the checks of payouts and refunds stop at the first one it gives no answer about. Four others
+  still ask about every one, each up to 25 seconds, or 50 for a question asked twice: card holds, lesson charges and
+  class payments (every 5 minutes), and package renewals and purchases (every hour). They share 10 threads. Read in the
+  code on 24 Dec 2026, not measured. None is as small: a missing answer at a deadline decides whether a lesson or a
+  place goes on, and staff and the student are told of each purchase that waits too long. #1148, #1318 and others
+  change the first three, so do it after them.
 - The issues still open on GitHub (#247, #249, #252, #255, #260, #263, #265 and the list #266) are fixed or couldn't be
   made to happen again. Look at each once on the test site, then close it. Looked at on 23 Dec 2026 and fixed: #247
   (Withdraw with no bank account opens the Bank account screen), #255 (a search result opens the chat), and the fee in
@@ -225,6 +231,10 @@ on the test site on 23 Dec 2026, all but 6 (`docs/roadmap-history.md`, "The eigh
 ## After launch
 
 - AppsFlyer, for iPhone fresh-install links and install attribution (spec: planned for later).
+- Browsers told to run only HiCoach's own page scripts. The staff panel's questions are ready for it. The rule itself waits as the
+  draft "After launch: ..." on `claude/script-nonces`, first as a report that blocks nothing. On Claude's machine 1,951 pages
+  worked under it. Before it is switched on, the real scripts of Airwallex, Google and Apple have to be tried on the test site,
+  and every page added since has to follow it: no script inside a button, a form or a box, and the page's own mark on each `<script>`.
 
 ## Decisions made for Joshua
 

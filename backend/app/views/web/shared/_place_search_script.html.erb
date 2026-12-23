@@ -26,7 +26,7 @@
     function show(suggestions) {
       clear();
       if (!suggestions.length) { say("No places found. Try the name of the court, condo or street."); return; }
-      say("");
+      say(suggestions.length === 1 ? "1 place found." : suggestions.length + " places found.");
       suggestions.forEach(function (suggestion) {
         var item = document.createElement("li");
         var button = document.createElement("button");
@@ -46,7 +46,12 @@
           var used = session;
           session = newSession();
           asked++;
+          // The button goes with the list, so the focus moves to the line under it; not to the box, which would
+          // bring a phone's keyboard up again.
+          status.tabIndex = -1;
+          status.focus();
           clear();
+          say("");
           options.onPick(suggestion, used);
         });
         item.appendChild(button);

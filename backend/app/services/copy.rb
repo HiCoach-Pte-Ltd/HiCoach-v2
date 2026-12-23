@@ -215,6 +215,10 @@ module Copy
     "child_name" => "Type your child's name, up to 80 characters.",
     "parent_remove" => "You can only remove a parent you added.",
     "book_card_declined" => "Your card was declined, so nothing is booked. Change your card, then book again.",
+    # To a second press that waited for the first, whose card is what stopped it (Requests::BookingHolds.wait_for).
+    "book_card_not_held" => "Your card was declined or couldn't be checked, so nothing is booked. Check your card, then try again.",
+    # To one whose wait was stopped first. The other parent can read it too, so not "your card".
+    "book_card_still_checked" => "The card is still being checked, so your request may or may not go through. Look at your lessons in a minute before you try again.",
     "account_stopped" => "Your account can't book right now. Message HiCoach on WhatsApp at #{WhatsappNumber.hicoach}.",
     # The coach's account is switched off (Identity::Access). The student is told no more than this.
     "coach_off" => "This coach isn't taking bookings on HiCoach right now.",
@@ -281,6 +285,8 @@ module Copy
     "package_owed" => "#{OWES} Pay it on Your card before you buy a package.",
     "package_renewing" => "This package is already renewing for you, so nothing is taken here. You usually have the new credit within an hour. If it takes longer than a day, we tell you.",
     "package_renewing_late" => "A payment for this package is still being checked with the bank. Until we know what became of it, nothing more is taken from your card. We tell you then.",
+    # To a press that waited for the one before it, when that wait was stopped (Packages::Buy#locked).
+    "package_still_checked" => "A payment for this package is still being checked, so it may or may not go through. Look here again in a minute before you pay.",
     "package_bought_other_link" => "You bought this package through another link, and you have the credit. Nothing more is taken.",
     "package_renewed" => "This package renewed by itself while you were paying, so nothing more was taken. You already have the new credit.",
     "package_renewed_sent_back" => "This package renewed by itself while you were paying, so you already have the new credit. This payment is going back to you in full.",
@@ -667,6 +673,9 @@ module Copy
     date = date_or_time.in_time_zone.to_date
     date.year < now.in_time_zone.year ? "#{day(date)} #{date.year}" : day(date)
   end
+
+  # "Fri 12 Dec 2025, 11:00 am": past_day with its time.
+  def self.past_day_time(time, now) = "#{past_day(time, now)}, #{time(time)}"
 
   # "8 Dec 2027", from a date.
   def self.day_year(date)
