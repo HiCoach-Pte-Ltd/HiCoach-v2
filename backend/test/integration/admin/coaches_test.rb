@@ -84,11 +84,11 @@ class AdminCoachesTest < ActionDispatch::IntegrationTest
   end
 
   test "past the newest 100 coaches, the list says so" do
-    count = Admin::CoachesController::LIST_SIZE - CoachProfile.count
+    count = Admin::CoachesController::LIST_SIZE + 1 - CoachProfile.count
     count.times { |i| CoachProfile.create!(user: User.create!(name: "Coach #{i}", email: "coach#{i}@example.sg", google_uid: "g#{i}", roles: %w[coach])) }
     get "/admin/coaches"
     assert_select "tbody tr", Admin::CoachesController::LIST_SIZE
-    assert_select ".admin-hint", "The newest 100 are shown. Search to find someone else."
+    assert_select ".admin-hint", "The newest 100 of 101 are shown. Search to find someone else."
     get "/admin/coaches", params: { q: "daniel" }
     assert_select ".admin-hint", text: /are shown/, count: 0
   end

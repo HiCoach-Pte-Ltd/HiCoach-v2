@@ -1,0 +1,155 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../core/widgets/ink_band.dart';
+import 'theme/hicoach_colors.dart';
+import 'theme/hicoach_text.dart';
+import 'theme/hicoach_theme.dart';
+
+/// HiCoach's line on top of every screen, null when there is none
+/// (docs/requirements.md, "The app", "The line on top"): staff's own, which
+/// comes with the "must I update?" answer, or the sentence of a page the
+/// server refused with one meant for people. Staff's goes first.
+final appLineProvider = NotifierProvider<AppLine, String?>(AppLine.new);
+
+class AppLine extends Notifier<String?> {
+  String? _staffs;
+  String? _refusal;
+
+  /// What the person closed. It is back the next time the app starts.
+  final _closed = <String>{};
+
+  @override
+  String? build() => null;
+
+  /// The server's answer at the start and at each return: [words] or none.
+  void fromStaff(Object? words) {
+    _staffs = words is String && words.trim().isNotEmpty ? words : null;
+    _show();
+  }
+
+  void refused(String words) {
+    _refusal = words;
+    _show();
+  }
+
+  /// Back at the front: a page that is still refused says so again.
+  void forgetRefusal() {
+    _refusal = null;
+    _show();
+  }
+
+  void close() {
+    if (state != null) _closed.add(state!);
+    _show();
+  }
+
+  void _show() => state = [
+    ?_staffs,
+    ?_refusal,
+  ].where((words) => !_closed.contains(words)).firstOrNull;
+}
+
+/// The app under HiCoach's line, or alone when there is none. The line takes
+/// its height from the screen below it, so nothing is covered.
+class AppLineFrame extends ConsumerWidget {
+  const AppLineFrame({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final line = ref.watch(appLineProvider);
+    final media = MediaQuery.of(context);
+    // The same widgets with and without a line, so the screens keep their
+    // place when it comes or goes.
+    return Column(
+      children: [
+        if (line != null)
+          AnnotatedRegion(
+            value: darkStatusBar,
+            child: _Line(line, maxHeight: media.size.height * 0.25),
+          ),
+        Expanded(
+          key: const ValueKey('under-the-line'),
+          // Its own semantics container: a page blocks what was painted before
+          // it, which would hide the line from screen readers.
+          child: Semantics(
+            container: true,
+            child: LayoutBuilder(
+              builder: (context, box) => MediaQuery(
+                data: line == null
+                    ? media
+                    : media
+                          .removePadding(removeTop: true)
+                          .copyWith(
+                            size: Size(media.size.width, box.maxHeight),
+                          ),
+                child: child,
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _Line extends ConsumerWidget {
+  const _Line(this.words, {required this.maxHeight});
+
+  final String words;
+  final double maxHeight;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.colors;
+    return Material(
+      color: c.goldTint,
+      shape: Border(bottom: BorderSide(color: c.goldSoft)),
+      child: SafeArea(
+        bottom: false,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: maxHeight),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                // Very large text on a small phone scrolls.
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(
+                    HiCoachShape.margin,
+                    HiCoachShape.space12,
+                    0,
+                    HiCoachShape.space12,
+                  ),
+                  child: Semantics(
+                    container: true,
+                    liveRegion: true,
+                    child: Text(
+                      words,
+                      style: HiCoachText.label.copyWith(
+                        color: c.ink,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              // No tooltip: this sits above the screens, where none can show.
+              IconButton(
+                onPressed: ref.read(appLineProvider.notifier).close,
+                icon: Icon(
+                  Symbols.close_rounded,
+                  color: c.ink,
+                  semanticLabel: 'Close this line',
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

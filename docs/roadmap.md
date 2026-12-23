@@ -69,12 +69,12 @@ The steps, with every click, are in `docs/deploy/joshua-steps.md`. The letter is
 | --- | --- | --- |
 | Start the move of saved cards from Stripe | Q | Cutover. It waits about 4 weeks on others |
 | A test build on his phones, then the tries | A | Everything under "On a real phone" below |
-| The Google Calendar key, then Google's approval | E | Google Calendar. Until it is approved, at most 100 people can connect |
+| The Google Calendar key now; Google's approval is asked for right after the night | E | Google Calendar. Until it is approved, at most 100 people can connect |
 | App Store Connect's privacy answers, Google Play's full-screen notice form | O (step 4), G | The store releases |
 | Four emails to Airwallex: what a card check, a payout, a dispute and a refund cost; the answer of 11 Dec in writing; HICOACH on card statements; hicoach.app registered for Apple Pay and Google Pay | J | Before any real payment |
 | Crash reports | N | Knowing when the live app breaks |
 | Apple's key for people who close their account | P | The store release |
-| Make the code on GitHub private (decided 23 Dec 2026) | `docs/deploy/live.md`, step 4 | Before the live server opens |
+| Make the code on GitHub private (decided 23 Dec 2026). It costs about US$19 to US$25 in an ordinary month, and needs a way to pay first: Q39 in `docs/decisions-to-check.md` | `docs/deploy/live.md`, step 4 | Before the live server opens |
 | Make the live server | `docs/deploy/live.md` | Cutover |
 | After cutover: take the rehearsal copy down | I | It costs about US$15 to US$25 a month while it exists |
 
@@ -178,8 +178,9 @@ password. No real money moves. Never type a real card.
 - [ ] **11. Installing from a coach's page, on Android.** Remove the app. Open
   `https://hicoach-backend-staging-139369729295.asia-southeast1.run.app/daniel-reyes` and press its Google Play button.
   Install and open: after signing in as Lisa you see Daniel's page.
-- [ ] **12. Google Calendar,** once its key is on the test site (`docs/deploy/joshua-steps.md`, section E). Connect your own
-  Google account as Daniel in the app: you come back to the app by yourself, also on the iPhone.
+- [ ] **12. Google Calendar,** once its key is on the test site (`docs/deploy/joshua-steps.md`, section E).
+  Press **Disconnect** first: Daniel starts as connected to a made-up account. Then connect your own Google account as
+  Daniel in the app: you come back to the app by yourself, also on the iPhone.
 
 "Update required" can't be tried yet: the test site asks nobody to update, and making it ask would lock out both phones.
 
@@ -253,6 +254,34 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   10. P30 (privacy): hide a child's name and place on a lesson link from someone signed in to another account?
      Recommended: yes.
   11. Answered: all six. D1 to D6: six design changes that are a matter of taste.
+  12. P38: somebody reports a chat or a coach: how fast do your staff act? Apple asks for "timely responses".
+     Recommended: within 24 hours, if you can keep that every day.
+  13. P39 (legal): two short legal texts: what people may not post, and how long data is kept. Use them? Google and
+     Apple ask for them. Recommended: yes.
+  14. P40 (privacy): your staff switched somebody off, or removed a coach. After how long does that count as a closed
+     account? Today never. Recommended: after 3 years.
+  15. P1 (privacy): the screen for closing an account doesn't name everything HiCoach keeps. Change its words, and
+     delete what nothing needs? Recommended: yes to both.
+  16. P37: everyone is signed out 30 days after signing in, even with daily use. May people stay signed in while they
+     use HiCoach, for a year at most? Recommended: yes to both.
+  17. Q23 (legal): the privacy policy must say how long things are kept and how to be deleted, and must name a child's
+     birth year: agree to the words? Recommended: yes, with the answers under Q23.
+  18. Q38: a free check on GitHub that the iPhone app still builds, after each change to the app? Recommended: yes.
+  19. Q39: making the code private will cost about US$19 to US$25 a month: switch once the many agents have stopped,
+     with a way to pay set up first? Recommended: yes.
+  20. #830: show moved students on their own screens by when a card is needed? Today only an email and a notice say so.
+     Recommended: yes.
+  21. M155 (money): Airwallex can't be reached when a lesson's money must be held: cancel the lesson 24 hours before
+     it all the same? It matters on the first bad evening. Recommended: no: wait until 12 hours before, then the coach
+     decides.
+  22. M163 (money): a lesson was taught though no card could pay for it, because HiCoach's timed work had stopped: is
+     it owed? Recommended: yes, and the coach is paid once it is paid.
+  23. M164 (money): the check for too few students never ran, so a class of 1 may have gone ahead or not: do staff ask
+     the coach before anybody is charged? Recommended: yes.
+  24. M165 (money): Lisa has removed Tom as Chloe's parent. May she still cancel a lesson that Tom booked, late, so
+     that Tom pays S$80? Recommended: yes, as today.
+  25. M166 (money): only S$80 of a S$160 lesson arrives, after the lesson: is the other S$80 owed? Today nobody asks
+     for it. Recommended: yes.
 - The booking and payment sweep (22 Dec 2026). Each is built on the cautious side or left as it was.
   1. Answered: owed. A late cancellation whose card says no. Lisa cancels a S$80 lesson 3 hours before it, nothing was
      held, and her

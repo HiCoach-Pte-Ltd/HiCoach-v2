@@ -287,7 +287,7 @@ class _HcPlaceFieldState extends ConsumerState<HcPlaceField> {
       if (mounted) {
         setState(() {
           _searchDown = false;
-          _note = 'The server sent something the app does not understand.';
+          _note = unreadableAnswer;
         });
       }
     } finally {

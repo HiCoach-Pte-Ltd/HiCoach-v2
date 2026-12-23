@@ -95,9 +95,16 @@ module Admin
       redirect_back_or_to admin_root_path, allow_other_host: false, alert: GONE
     end
 
+    # What a refused form's redirect carries: why, and which box of which form to put right.
+    def refusal(error, field: error.try(:field)) = { alert: error.message, flash: { refused: refused(field) } }
+
+    # The form is named as the page's scripts name it: its address and Rails' _method.
+    def refused(field) = { "field" => field, "form" => "#{request.path} #{params[:_method]}" }
+
     # A refused form on a list page: the page again with what was typed (its view reads params) and why.
-    def show_again(message)
+    def show_again(message, field: nil)
       flash.now[:alert] = message
+      flash.now[:refused] = refused(field)
       index
       render :index, status: :unprocessable_entity
     end

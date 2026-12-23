@@ -15,6 +15,8 @@ import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/page_band.dart';
+import '../../core/widgets/tab_bar.dart';
+import '../students/students_screen.dart' show FirstStudentButtons;
 import 'chat_controller.dart';
 import 'chat_models.dart';
 
@@ -94,28 +96,36 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen> {
           maxLength: 60,
           onChanged: _searchSoon,
         ),
-        if (found == null && people.hasError)
+        if (found == null && people.hasError) ...[
           Text(
-            "Couldn't load your students. Check your connection and try "
-            'again.',
-            style: HiCoachText.bodyText.copyWith(color: c.grey),
-          )
-        else if (found == null)
+            "Couldn't load your students.",
+            textAlign: TextAlign.center,
+            style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+          ),
+          Center(
+            child: OutlinedButton(
+              onPressed: () => ref.invalidate(chatPeopleProvider(_query)),
+              child: const Text('Try again'),
+            ),
+          ),
+        ] else if (found == null)
           Padding(
             padding: const EdgeInsets.all(HiCoachShape.space24),
             child: Center(
               child: CircularProgressIndicator(color: c.emerald700),
             ),
           )
-        else if (found.isEmpty)
+        else if (found.isEmpty) ...[
           Text(
             _query.isEmpty
                 ? 'You can write to a student once they have a lesson, a '
                       'lesson link or a package with you.'
                 : 'Nobody with that name has a lesson or a package with you.',
             style: HiCoachText.bodyText.copyWith(color: c.grey),
-          )
-        else
+          ),
+          if (_query.isEmpty)
+            const FirstStudentButtons(tabIndex: HcTabBar.messagesIndex),
+        ] else
           HcList(
             children: [
               for (final person in found)

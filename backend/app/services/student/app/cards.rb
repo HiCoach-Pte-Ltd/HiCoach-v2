@@ -33,6 +33,11 @@ module Student
           .merge(kind: "lesson_link", id: link.display_code, **web_path("/l/#{link.display_code}"))
       end
 
+      # The same, sent to the child's other parent: "Waiting for Lisa".
+      def other_parents_link(link)
+        link(link).merge(state: "waiting_for_coach", line: nil, status: "Waiting for #{Copy.first_name(link.first_lesson.payer.name)}")
+      end
+
       # The coach asks to move it: "Move to Mon 14 Dec, 5:00 pm?"
       def coach_move(request)
         lesson(request.lesson, state: "waiting_for_you", line: "Move to #{new_time(request)}?")
@@ -48,10 +53,19 @@ module Student
         record = request.record
         return lesson(record, state: "waiting_for_coach", line: request_line(record, request.series)) if record.is_a?(Lesson)
 
-        card(kind: "weekly_request", id: record.id, state: "waiting_for_coach", starts_at: request.starts_at,
-             length: Copy.duration(record.duration_minutes), title: Words.lesson(record), learner: record.learner,
-             coach: Words.coach(record), place: record.location_name, line: every(request.starts_at),
-             path: "/home/requests/#{record.id}")
+        weekly(record, request.starts_at, state: "waiting_for_coach", line: every(request.starts_at))
+      end
+
+      # Something asked for that wasn't booked, and why (Agenda#not_booked). Its page has "Pick another time".
+      def not_booked(notice, record)
+        line = case notice.kind
+        when "time_taken" then record.is_a?(Lesson) ? Payments::TakenEarly.said(LessonPage::TAKEN_LINE, record) : LessonPage::TAKEN_LINE
+        when "request_expired" then "#{Words.coach(record)} didn't answer in time."
+        else "#{Words.coach(record)} couldn't take this time."
+        end
+        return lesson(record, state: "not_booked", line: line) if record.is_a?(Lesson)
+
+        weekly(record, record.first_starts_at, state: "not_booked", line: line)
       end
 
       # A week with no lesson that another time can be picked for (SkippedWeeks::Week). In the app, api_path is
@@ -73,6 +87,12 @@ module Student
       end
 
       private
+
+      def weekly(series, starts_at, state:, line:)
+        card(kind: "weekly_request", id: series.id, state: state, starts_at: starts_at,
+             length: Copy.duration(series.duration_minutes), title: Words.lesson(series), learner: series.learner,
+             coach: Words.coach(series), place: series.location_name, line: line, path: "/home/requests/#{series.id}")
+      end
 
       def lesson(record, state: "booked", line: nil)
         card(kind: "lesson", id: record.id, state: state, starts_at: record.starts_at,
@@ -104,7 +124,7 @@ module Student
         others = lesson.times.size - 1
         [ (every(lesson.starts_at) if series),
           ("#{others} other #{'time'.pluralize(others)} offered." if others.positive?),
-          ("Instead of #{Copy.day(lesson.make_up_usual_starts_at)}." if lesson.make_up?) ].compact.join(" ").presence
+          ("Instead of #{Copy.day(SkippedWeeks.made_up_starts_at(lesson))}." if lesson.make_up?) ].compact.join(" ").presence
       end
 
       def every(starts_at) = "Every #{starts_at.in_time_zone.strftime('%A')}."

@@ -6,6 +6,9 @@ import '../../core/api/api_error.dart';
 import 'lesson_controller.dart';
 import 'lesson_details.dart';
 
+/// The lessons whose record is on its way: a second tap then does nothing.
+final _sending = <String>{};
+
 /// Records that the student didn't show up, or takes it back ([undo]). It
 /// happens at once, with no question first: nobody is told, no money moves,
 /// and it can be undone. [student] is who pays, by first name.
@@ -15,6 +18,7 @@ Future<void> changeStudentNoShow(
   required String student,
   bool undo = false,
 }) async {
+  if (!_sending.add(lessonId)) return;
   final messenger = ScaffoldMessenger.of(context);
   final container = ProviderScope.containerOf(context);
   final api = container.read(apiClientProvider);
@@ -35,6 +39,8 @@ Future<void> changeStudentNoShow(
   } on FormatException {
     message = 'The server sent something the app does not understand.';
     container.invalidate(lessonDetailsProvider(lessonId));
+  } finally {
+    _sending.remove(lessonId);
   }
   messenger
     ..hideCurrentSnackBar()

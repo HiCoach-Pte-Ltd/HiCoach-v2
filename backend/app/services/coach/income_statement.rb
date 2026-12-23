@@ -37,6 +37,7 @@ module Coach
     end
 
     def coach_name = @coach.user.name
+    def coach_page = WebAddress.shown(@coach.booking_page_url)
     def from = Date.new(@year, 1, 1)
     def to = so_far? ? @today : Date.new(@year, 12, 31)
     def paid = months.sum(&:paid)

@@ -74,6 +74,7 @@ class AdminChatsTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Great"
     assert_includes response.body, "Daniel Reyes"
     assert_includes response.body, users(:lisa).name
+    assert_operator response.body.index("See you Saturday."), :<, response.body.index("Great"), "the oldest message first"
 
     at_sample_time { get "/admin/chats/#{chat.id}" }
     assert_equal 2, ChatOpening.count
@@ -160,7 +161,7 @@ class AdminChatsTest < ActionDispatch::IntegrationTest
 
     ChatReport.update_all(dealt_with_at: t(NOW), dealt_with_by_id: @sam.id)
     at_sample_time { get "/admin/chats", params: { view: "dealt_with" } }
-    assert_includes response.body, "The last 100 are shown."
+    assert_includes response.body, "The last 100 of 102 are shown. An older one is on its chat&#39;s page."
   end
 
   test "a report two staff mark at once keeps the first one's name and time" do
@@ -191,11 +192,36 @@ class AdminChatsTest < ActionDispatch::IntegrationTest
     get "/admin/chats", params: { view: "dealt_with" }
     assert_includes response.body, "Rude replies"
     assert_includes response.body, "Dealt with by Sam Staff"
+
+    later = ChatReport.create!(conversation: chat, reporter: users(:daniel), reported_by: "coach", reason: "Never pays")
+    travel_to(t("2026-12-13 12:00")) { post "/admin/chat_reports/#{later.id}/dealt_with" }
+    get "/admin/chats", params: { view: "dealt_with" }
+    assert_operator response.body.index("Never pays"), :<, response.body.index("Rude replies"), "the last one dealt with first"
   end
 
-  test "all chats can be searched by a coach's or student's name or email" do
+  test "all chats come with the newest message first, without the ones nobody has written in" do
     lisa = chat_with(:lisa, [ "student", "Hello", "2026-12-10 09:00" ])
     priya = chat_with(:priya, [ "student", "Hi", "2026-12-10 10:00" ])
+    empty = chat_with(:marcus)
+
+    get "/admin/chats", params: { view: "all" }
+    assert_operator response.body.index("/admin/chats/#{priya.id}"), :<, response.body.index("/admin/chats/#{lisa.id}")
+    assert_not_includes response.body, "/admin/chats/#{empty.id}"
+  end
+
+  test "all chats can be searched by a coach's or student's name, email or WhatsApp number" do
+    users(:lisa).update_columns(whatsapp_number: "+6598765432")
+    lisa = chat_with(:lisa, [ "student", "Hello", "2026-12-10 09:00" ])
+    priya = chat_with(:priya, [ "student", "Hi", "2026-12-10 10:00" ])
+
+    get "/admin/chats", params: { view: "all", q: "9876 5432" }
+    assert_includes response.body, "/admin/chats/#{lisa.id}"
+    assert_not_includes response.body, "/admin/chats/#{priya.id}"
+    # Too few digits to be a number, and a sign the database reads as "anything".
+    [ "98", "%" ].each do |words|
+      get "/admin/chats", params: { view: "all", q: words }
+      assert_not_includes response.body, "/admin/chats/#{lisa.id}", words
+    end
 
     get "/admin/chats", params: { view: "all", q: users(:priya).email }
     assert_includes response.body, "/admin/chats/#{priya.id}"
@@ -209,14 +235,15 @@ class AdminChatsTest < ActionDispatch::IntegrationTest
   test "the chat log lists every opening, and one chat's openings on their own" do
     lisa = chat_with(:lisa, [ "student", "Hello", "2026-12-10 09:00" ])
     priya = chat_with(:priya, [ "student", "Hi", "2026-12-10 10:00" ])
-    get "/admin/chats/#{lisa.id}"
-    get "/admin/chats/#{priya.id}"
+    travel_to(t("2026-12-11 09:00")) { get "/admin/chats/#{lisa.id}" }
+    travel_to(t("2026-12-11 10:00")) { get "/admin/chats/#{priya.id}" }
 
     get "/admin/chat_openings"
     assert_response :ok
     assert_includes response.body, "/admin/chats/#{lisa.id}"
     assert_includes response.body, "/admin/chats/#{priya.id}"
     assert_includes response.body, "Sam Staff"
+    assert_operator response.body.index("/admin/chats/#{priya.id}"), :<, response.body.index("/admin/chats/#{lisa.id}"), "the last one first"
 
     get "/admin/chat_openings", params: { chat_id: priya.id }
     assert_includes response.body, "/admin/chats/#{priya.id}"

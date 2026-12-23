@@ -9,18 +9,23 @@ A step that needs one asks for it in Cloud Shell or on the company's own page. W
 
 ## Today's order (23 Dec 2026)
 
-**First, tell Claude "start the test build".** It takes about 45 minutes, and rows 1 to 3 fit into that time. Nothing here stops or changes
-the old app.
+**First, tell Claude "yes to P26, then start the test build".** P26 adds a sentence about the camera, and without it Apple may not take the
+build. The build takes about 45 minutes, and rows 1 to 3 fit into that time. Nothing here stops or changes the old app.
 
 | | What you do | The clicks | Your time | What it unlocks |
 |---|---|---|---|---|
 | 1 | Answer the open questions. "All as recommended" is an answer. Four have no recommendation: Live 4, Q3, M146, and Q33, which row 2 answers | `docs/decisions-to-check.md`, "Start here". If you only have a few minutes: Live 1 to 8, Q1, Q9 and Q23 | 15 minutes | Live 1 to 8: making the live server. Q1 and Q23: the stores' reviews. Q23 also crash reports (N). Q9: Apple's key (P) |
 | 2 | See whether Airwallex has approved the real account. Once it has, ask Airwallex and Stripe to move the saved cards, at least 5 weeks before the night | Q, step 1, then steps 2 and 3 on one day | 10 minutes, and 30 for the cards | The live server and every real payment. The cards are the longest wait before the night |
 | 3 | Send Airwallex the four emails, number 2 first | J | 15 minutes | The first real payment and the first payout wait for its written yes |
-| 4 | The test build on your phones, then the tries. It takes the place of today's HiCoach on that phone | A, "Before you start", then from step 4. After the build, Apple can need 30 minutes more | 15 minutes, then 30 | You find what is wrong on a phone before Apple and Google do |
-| 5 | Google Calendar | E, items 1 and 2 | 20 minutes | Asking Google for its approval (E, item 3) |
+| 4 | The test build on your phones. **First the try over the old app,** on a phone that still has the old HiCoach: once the test app is on it, you would have to install the old one again. Then the other tries. The test app takes the place of today's HiCoach on that phone | A: "Before you start", then "The try over the old app", which sends you to steps 4 and 5, then step 6. After the build, Apple can need 30 minutes more | 15 minutes for steps 4 and 5, 15 for the try over the old app, then 30 | You find what is wrong on a phone before Apple and Google do |
+| 5 | Google Calendar | E, items 1 and 2 | 20 minutes | Trying it, and practising the video for Google's approval (E, item 3) |
 
-**Also today, 2 minutes:** put the website's repairs on hicoach.app, as you decided on 23 Dec (T).
+**Also today, in any order**
+
+| What you do | The clicks | Your time | What you see when it worked |
+|---|---|---|---|
+| Put the website's repairs on hicoach.app, as you decided on 23 Dec | T | 2 minutes | A green "Get the app" button on hicoach.app |
+| Six checks on Airwallex's test site: is anybody charged, refunded or paid out twice when an answer gets lost? Needed before the first real payment, not before the test build | C2, one paste | 5 minutes | "All 6 are right. Nothing more to do." Send Claude everything it printed, whatever the last line says |
 
 **What waits for somebody else's yes**
 
@@ -31,7 +36,7 @@ the old app.
 | Airwallex | How HiCoach takes and pays out money, in writing | Now (J, email 2) | Not said |
 | Stripe | A copy of the saved cards | On the day you write to Airwallex about the cards | 10 days, once it has everything it asked for |
 | Airwallex | Reading that copy in | When Stripe's file is ready | Not said for the whole of it. Q has what is known |
-| Google | HiCoach reading and writing calendars | After E, item 2 | Up to 10 days. Its check of the name and logo comes first, 2 to 3 working days |
+| Google | HiCoach reading and writing calendars | Right after the night (E, item 3) | Up to 10 days. Its check of the name and logo comes first, 2 to 3 working days |
 | Airwallex | Apple Pay, Google Pay and PayNow on hicoach.app | After the live server is up | PayNow at once. The other two: not said |
 | Apple | The new app | Row 10 below | Half within 24 hours, 9 out of 10 within 48 hours |
 | Google Play | The new app | Row 10 below | Up to 7 days, longer in exceptional cases. Google says to allow at least a week |
@@ -43,7 +48,7 @@ help pages, read as extracts in a search engine. All on 23 Dec 2026.
 
 **The old app.** No step before the night (row 15) stops or changes it, and the night is the one you name. Three things would touch it sooner:
 settling by hand what it still has open (Q31), publishing Apple's privacy answers (Q32), and practising how it is stopped and opened again
-(Q30). Nobody does any of them before you answer.
+(Q35). Nobody does any of them before you answer.
 
 **Four things that come back in many steps**
 
@@ -75,7 +80,7 @@ leaves out the waiting. Rows 1 to 5 are "Today's order", above.
 | **Weeks before the night** | | | | |
 | 6 | Make the live server, with its jobs off | `live.md`, steps 1 to 6 | About 2 hours | Row 1, and Airwallex's approval of the real account |
 | 7 | Crash reports, and Apple's key for closed accounts | N, P | 35 minutes | Row 6, and your sentence in the privacy policy for N |
-| 8 | Rehearse the night on the live server while it is empty, then empty it. The old app keeps running, and v2's jobs stay off the whole time | H, then `cutover.md`, "The night on one page" | An evening | Row 6, and Claude beside you |
+| 8 | Rehearse the night on the live server while it is empty, then empty it. The old app keeps running, and v2's jobs stay off the whole time | H, then `cutover.md`, "The night on one page", and S for what only a trial can answer | An evening | Row 6, and Claude beside you |
 | 9 | hicoach.app moves, jobs on, the reviewers' sign-ins, watching | `live.md`, steps 7 to 10 | About 1 hour 15 minutes | Row 8 |
 | 10 | Send the app to both stores, and hold the release | O (F is part of it) | About 1 hour | Rows 4, 7 and 9, then the stores |
 | 11 | Put Airwallex's list of cards in, and look each card up | Q, step 5 | 15 minutes | Rows 2 and 6 |
@@ -87,9 +92,10 @@ leaves out the waiting. Rows 1 to 5 are "Today's order", above.
 | 15 | The night | `cutover.md`, "The night on one page" | 1 am to 5 am is the plan | Rows 6 to 14. Without the cards or the photos it can still go ahead |
 | 16 | The first two days: look at what the jobs did | `cutover.md`, "The first two days" | A few minutes, morning and evening | |
 | 17 | The first Sunday: approve the payouts | `docs/staff-handbook.md`, 2 | 10 minutes | |
-| 18 | A week after: take the rehearsal copy down, and correct two answers on Google Play | I, and section 7 near the end of this page | 30 minutes | Claude, saying that the check is finished |
+| 18 | Ask Google to approve the calendar connection, with a video of 5 minutes | `google-calendar-approval.md` | 45 minutes | Row 15, the live key for Google Calendar, and its check of the name and logo |
+| 19 | A week after: take the rehearsal copy down, and correct two answers on Google Play | I, and section 7 near the end of this page | 30 minutes | Claude, saying that the check is finished |
 
-The times in rows 1, 3, 8, 13, 16 and 17 are guesses. The others are the ones the pages themselves give.
+The times in rows 1, 3, 8, 13, 16, 17 and 18 are guesses. The others are the ones the pages themselves give.
 
 **Only if it is needed:** G (Google Play asks about full-screen notices), K (make old versions of the app update), L (something
 looks wrong on the server), M (the fee changes). What is done is listed at the end of the page.
@@ -158,9 +164,7 @@ working days left on it when it gets it: send it on as soon as you have it.
      file. Get the script (`docs/deploy/live.md`, "Get the script") and run these, with the file's own name:
 
      ```bash
-     bash rehearsal.sh live cards-list ~/list.csv
-     rm ~/list.csv
-     bash rehearsal.sh live cards-lookup
+     bash rehearsal.sh live cards-list ~/list.csv && rm ~/list.csv && bash rehearsal.sh live cards-lookup
      ```
 
      What you should see: "The list is kept", then counts. Compare "rows in the list" with the number Airwallex says it
@@ -299,6 +303,7 @@ gives the names of the files. Only coaches' photos and intro videos are copied: 
 2. Paste this. It asks for the bucket's name and the two values of the key. The secret doesn't show while you paste it.
 
    ```bash
+   (
    read -r -p "v1's bucket name: " V1_BUCKET
    read -r -p "Access key ID: " AWS_ACCESS_KEY_ID
    read -r -s -p "Secret access key: " AWS_SECRET_ACCESS_KEY; echo
@@ -308,7 +313,7 @@ gives the names of the files. Only coaches' photos and intro videos are copied: 
    sed -n 's/^file: //p' ~/v1-files.txt | sed "s#^#s3://$V1_BUCKET/#" |
      gcloud storage cp --read-paths-from-stdin gs://hicoach-live-v1-files/
    gcloud storage ls gs://hicoach-live-v1-files | wc -l
-   unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
+   )
    ```
 
    What you should see: the last number is the number from step 1. If a line says `AccessDenied` or names `KMS`, send
@@ -320,7 +325,7 @@ gives the names of the files. Only coaches' photos and intro videos are copied: 
 4. Tell Claude the two numbers. Putting the files into v2 is `docs/deploy/cutover.md`, step 9b. After it has worked, delete
    the copies: `gcloud storage rm -r gs://hicoach-live-v1-files`.
 
-### A. A test build on your phones (15 minutes of yours, about 45 minutes of waiting, then 30 minutes of tries)
+### A. A test build on your phones (about 45 minutes of waiting, then an hour of yours)
 
 You tell Claude to start it, or press one button on Codemagic. It builds the app for both phones and sends the iPhone app to
 TestFlight and the Android app to Google Play's internal testing. Nothing goes to the public. Claude has no phone, so the tries are yours.
@@ -329,7 +334,9 @@ TestFlight and the Android app to Google Play's internal testing. Nothing goes t
 19 Dec, reached Google Play. Nobody wrote down whether its iPhone app arrived in TestFlight, or any try on a phone. Since
 then the icon, the name, the launch screen, one notice icon, Apple's privacy file, one small library and the iPhone's side of
 Apple Calendar (`AppDelegate.swift`) have changed.
-Claude checked those files by reading them. Codemagic, App Store Connect and Play Console need your sign-in, so **the
+**The Android app of 23 Dec builds:** Claude ran Codemagic's own Android step on its machine, with a throwaway key, and the
+app opened to its sign-in page and the email sign-in on a pretend phone (Android 11). The iPhone app can't be built without a
+Mac: Claude read its files. Codemagic, App Store Connect and Play Console need your sign-in, so **the
 names of the buttons there were not checked on the screen**. TestFlight's names are from Apple's help pages, opened on 23 Dec.
 Codemagic's and Google's were compared with extracts of their help pages. If one isn't there, send Claude a screenshot.
 
@@ -343,6 +350,8 @@ Codemagic's and Google's were compared with extracts of their help pages. If one
   there. You need the sample people's password, the one you chose for Daniel. If you don't have it:
   `https://console.cloud.google.com` → project `hicoach-app` → search for **Secret Manager** →
   `staging-sample-coach-password` → the three dots beside the version → **View secret value**. Don't send it to anyone.
+- **Answer P26 first** (`docs/decisions-to-check.md`): a sentence about the camera. Without it Apple may turn the iPhone app
+  away after a build that is green in every step.
 - **Do the tries between 8 am and 10 pm.** At night a new request comes without the alarm, on purpose.
 - **Start when the code is resting.** Open
   `https://github.com/HiCoach-Pte-Ltd/HiCoach-v2/actions/workflows/mobile.yml?query=branch%3Amain`. The top row should have
@@ -352,20 +361,20 @@ Codemagic's and Google's were compared with extracts of their help pages. If one
 **The steps**
 
 Claude can do steps 1 to 3: tell it "start the test build", in a session that runs in the Default environment. Then go on with step 4.
+**If the phone still has the old HiCoach, read "The try over the old app" below first.** It has to be done before steps 4.4 and 5.4.
 
 1. On a computer, open `https://codemagic.io/apps` and sign in.
 2. Open **HiCoach-v2** and press **Start new build**. Choose the branch **main** and the workflow **Release candidate →
    TestFlight + Play internal testing**, then press **Start new build**.
    - What you should see: a list of steps that turn green one by one. You can close the page. Codemagic emails
-     hicoachpteltd@gmail.com when it ends.
+     the HiCoach Google account when it ends.
 3. Wait about 45 minutes. If a step turns red, find it in "If a step turns red" below.
 4. **The iPhone.**
    1. On the computer, open `https://appstoreconnect.apple.com` → **Apps** → **HiCoach** → **TestFlight**. The new build is
       under **2.0.0** (in the menu on the left, under **Builds**, press **iOS**). "Processing" is normal for up to 30 minutes.
    2. If it says **Missing Compliance**, press **Manage** beside it, or the build's number and then **Provide Export Compliance
-      Information**, and answer Apple's question about encryption. Press **Save**. Until you do, the build can't be installed. It is your declaration to Apple. The facts: HiCoach has no encryption of its own
-      making, it uses https, and it keeps the sign-in in the phone's own locked storage. If you answered this for the old
-      app, the same facts applied. If you aren't sure, send Claude a screenshot of the choices before you answer.
+      Information**. Answer as you did in Q3 (`docs/decisions-to-check.md`), then press **Save**. Until you do, the build
+      can't be installed. If you aren't sure, send Claude a screenshot of the choices before you answer.
    3. In the menu on the left, under **Internal Testing**, open the group. Your Apple Account's email must be in its list. If it
       isn't, press **Invite Testers**, tick yourself and press **Add**. The new build should be in the group's list too. If it
       isn't, press **Add Builds**, choose it, press **Next**, type "Test build" as what to test, and press **Add**.
@@ -383,28 +392,68 @@ Claude can do steps 1 to 3: tell it "start the test build", in a session that ru
       can take some minutes to show. If Play offers only **Open**, wait and look again.
 6. Do the tries: `docs/roadmap.md`, "The tries on a test build". They take about 30 minutes. Send Claude what you saw.
 
+**The try over the old app (15 minutes)**
+
+On the night, everybody's new app lands on top of the old one. Only a phone that has the old app can show what happens then.
+Do this before step 4.4 on the iPhone and step 5.4 on the Android phone. If the test app is on the phone already, get today's
+HiCoach back first ("Before you start" says how).
+
+1. On both phones, install today's HiCoach from the App Store or Google Play. Sign in as yourself, and allow notices if it asks.
+2. Put its icon on the first page of the home screen. Then leave something unread, such as a chat message, so that the iPhone's
+   icon has a red number. If no number comes, go on without it, and tell Claude.
+3. Don't delete the app. Install the test app over it: step 4.4 (TestFlight) and step 5.4 (Google Play's link). Don't use a
+   file downloaded from Codemagic: Android takes an update only when it is signed like the app that is there, and Google Play
+   does that signing.
+   - If the phone refuses the update, send Claude its words, and stop.
+4. Before you open it, look at the home screen.
+   - You should see: the icon in the same place on both phones, now green. If the Android icon is gone, or says that the app
+     isn't installed, tell Claude: it can be mended, but only before the new app goes to everyone.
+5. Tap that icon.
+   - You should see: "Sign in or create an account", with "Had the old HiCoach app? Sign in the same way as before." under it.
+     On the iPhone, the red number is gone when you go back to the home screen.
+   - If it closes by itself, or says "Can't reach HiCoach right now" again and again, stop and tell Claude.
+6. Press **Sign in with email** and sign in as `daniel@example.sg`, with the sample people's password.
+   - You should see: Daniel's Home. If you allowed notices in the old app, HiCoach doesn't ask again. Tell Claude if it does.
+7. Swipe the app away and open it again. You are still signed in as Daniel.
+8. For the next two days, look out for a notice in the old app's words. Tapping one should open HiCoach, and nothing else. Send
+   Claude a picture of any that comes.
+
 **If a step turns red**
 
 Nothing is broken: the build stopped before it sent anything, unless the red step is **Publishing**. Click the red step to
-see its last lines. Send Claude the step's name and those lines whenever the table doesn't help.
+see its last lines.
 
-| The red step | What it most likely means | What you do |
+| The red step | What it means | What you do |
 |---|---|---|
-| Before the first of our steps, with "signing", "certificate" or "profile" | Codemagic can't find what it signs the iPhone app with | Step 1b, near the end of this page, then start again |
-| Check app settings are present | The test site's address is missing in Codemagic | Codemagic → **Teams → Global variables and secrets** → group `hicoach_app_config`: `API_BASE_URL` must be `https://hicoach-backend-staging-139369729295.asia-southeast1.run.app`. Then start again |
-| Check code, or Run tests | The code changed while it was being worked on, or one test failed by chance. That happened once in December and the next try passed | Look at the GitHub page above. If its top row is green, start again once. If it is red, or the same step fails twice, tell Claude |
+| Any step, with "signing", "certificate", "profile" or "doesn't include" | Codemagic can't sign the iPhone app, or its signing profile is older than what the app asks for | Step 1b, near the end of this page, then start again |
 | Work out the next build number, with "agreement" | Apple wants a new agreement accepted | `https://developer.apple.com/account` and App Store Connect → **Business**: read and accept what waits there. Then start again |
-| Work out the next build number, anything else | Apple's or Google's key in Codemagic was refused | Start again once, then tell Claude |
-| Build Android App Bundle | Something in the Android files. Claude couldn't build them here | Send Claude the last 30 lines |
-| Build iOS app (IPA), with "doesn't include" | The signing profile is older than what the app asks for | Step 1b, then start again |
-| Build iOS app (IPA), with "AppDelegate.swift" | Look for this name first. `mobile/ios/Runner/AppDelegate.swift` is the iPhone's side of Apple Calendar. It changed on 23 Dec, and only this build can check it: Claude can't compile it here | Send Claude the lines with that name in them |
-| Build iOS app (IPA), anything else | Something in the iPhone files | Send Claude the last 30 lines |
-| Publishing | One store said no. The other may still have the app | Look at both stores first (steps 4 and 5). With "full-screen intent": G, then start again. Anything else: send Claude the lines |
+| Publishing, with "full-screen intent" | Google Play wants its form about full-screen notices | G, then start again |
+| Check app settings are present | A value is missing in Codemagic. The line that starts with STOPPED names it | "The step that checks the settings" below, then start again |
+
+**Anything else:** start again once, because a download or a test can fail by chance. If the same step is red again, tell
+Claude the step's name and send its last 30 lines, and every line that names `AppDelegate.swift`: that is the iPhone's side of
+Apple Calendar, which changed on 23 Dec and which only this build can check. If the red step is **Publishing**, look at both stores first (steps 4 and
+5): one may have the app already.
+
+**The step that checks the settings.** It runs in the first minutes, so a missing value doesn't cost you the whole wait. The
+values are in Codemagic → **Teams → Global variables and secrets**.
+
+- `API_BASE_URL`, group `hicoach_app_config`: for a test build,
+  `https://hicoach-backend-staging-139369729295.asia-southeast1.run.app`.
+- `GOOGLE_IOS_CLIENT_ID` or `GOOGLE_REVERSED_CLIENT_ID`, same group. Without them the iPhone would show a Google button that doesn't
+  work. To get them: `https://console.cloud.google.com` → project `hicoach-app` → **APIs & Services → Credentials** → the **iOS** client
+  for the bundle ID `com.app.hiCoach` (none there: **Create credentials → OAuth client ID → iOS**). It shows a **Client ID**, the first
+  value, and an **iOS URL scheme**, the second. They aren't secret: Claude can put them into Codemagic for you. To build before you
+  have them, empty `GOOGLE_CLIENT_ID` too: the app then has no Google sign-in on either phone.
+- Names that start with `CM_`: the Android signing key `hicoach_upload_key`, under **Teams → Code signing identities**.
+- `GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS`, group `google_play`: Google Play's key.
+
+A green step can still have lines that start with "Warning": that build has no Google sign-in, no Apple sign-in or no push.
 
 Two more things can happen after a green build:
 
 - **An email from Apple with "ITMS-" and a number.** Apple found something in the iPhone app, and it won't show in
-  TestFlight. Send Claude the whole email.
+  TestFlight. Send Claude the whole email. With **ITMS-90683** and `NSCameraUsageDescription`, it is P26 above.
 - **A line about "beta review" that failed.** Codemagic also asks Apple to look at the app for testers outside HiCoach. You
   are an internal tester, so you don't need it.
 
@@ -424,6 +473,72 @@ hidden on tablets, the picture that shows when a link is shared, and answers tha
    `https://github.com/HiCoach-Pte-Ltd/HiCoach-v2/actions/workflows/website.yml` has a green tick. Then `https://hicoach.app`, on a
    tablet held upright, has a green "Get the app" button with its words. If it doesn't, tell Claude.
 
+### C2. Six checks on Airwallex's test site, in one command (5 minutes, on a computer)
+
+Not run yet (23 Dec 2026): Claude tried it only against a stand-in for Airwallex and one for Google Cloud.
+
+What it shows: that nobody is charged, refunded or paid out twice when an answer from Airwallex gets lost. HiCoach asks again then,
+and counts on Airwallex saying no in certain words. Those words are from Airwallex's own pages, and nobody has seen the real ones. No
+real money moves, and nothing changes in the app.
+
+1. Once only: the test site needs a saved test card. Open `https://hicoach-backend-staging-139369729295.asia-southeast1.run.app/account/card`,
+   signed in as a student. If it shows a card that you typed in there, go to step 2. If not, add Airwallex's test card
+   `4035 5010 0000 0008`, with any later date and any 3 digits. A card added with Apple Pay or Google Pay isn't used.
+2. Open Cloud Shell ("Four things that come back in many steps", above). The newest row on
+   `https://github.com/HiCoach-Pte-Ltd/HiCoach-v2/actions/workflows/staging.yml` must have a green tick. Then paste this and press Enter:
+
+   ```sh
+   curl -fsSL https://raw.githubusercontent.com/HiCoach-Pte-Ltd/HiCoach-v2/main/deploy/staging/airwallex-checks.sh -o airwallex-checks.sh && bash airwallex-checks.sh
+   ```
+
+3. Wait about 3 minutes. It prints the six checks. Each says what should come out, what came out, and **right** or **tell Claude**.
+   The last line is one of these:
+   - "All 6 are right. Nothing more to do." Still copy everything it printed and send it to Claude.
+   - "Not right yet", with the numbers. Copy everything it printed and send it to Claude. If a check says
+     "Not tried" and to save a test card, do step 1 first and paste the line from step 2 again.
+   - Anything else, or nothing after 5 minutes: send Claude all of it.
+
+   Some lines may start with "For Claude". You don't have to read or choose: paste all of it, whatever the last line says. It holds no key
+   and no card.
+
+You can run it as often as you like. Each run leaves two test charges of S$10, two test refunds (S$4 and S$10) and a test payout of S$10
+in the sandbox.
+
+### U. Google and Apple in the browser version of the coach app (10 minutes, before the night)
+
+A coach whose phone is too old for the new app has only the browser, `https://coach.hicoach.app`. Until this is done, a coach who
+joined with Google or Apple can't get in there. The buttons are built and hidden. Do both parts first: a button that shows before its
+part is done fails for everybody who presses it. Nothing here is secret, and nothing here touches the old app.
+
+No screen in this section was opened from here: the names are from memory and from `staging.md`, step 4.
+
+**Google**
+
+1. Open `https://console.cloud.google.com/apis/credentials?project=hicoach-app`.
+2. Under **OAuth 2.0 Client IDs** press **HiCoach student pages (staging)**.
+3. Under **Authorized JavaScript origins** press **Add URI** and paste `https://coach.hicoach.app`, with nothing after `.app`. Leave
+   every address that is there, and leave the redirect addresses alone.
+4. Press **Save**. Google can take from 5 minutes to a few hours to use it.
+
+**Apple**
+
+5. Open `https://developer.apple.com/account/resources/identifiers/list/serviceId` and press HiCoach's Services ID.
+6. Beside **Sign in with Apple** press **Configure**, then the **+** beside **Website URLs**.
+7. **Domains and Subdomains**: `coach.hicoach.app`. **Return URLs**: `https://coach.hicoach.app/`. The last `/` matters: Apple
+   refuses an address that differs by one letter. Add these two, and take nothing away.
+8. Press **Next**, **Done**, then **Continue** and **Save**.
+
+**Then**
+
+9. **The last step of the set-up: tell Claude** "switch on Google and Apple in the coach app's browser version". The buttons stay
+   hidden until then: Claude adds the two ids to `.github/workflows/staging.yml`, where they aren't yet (23 Dec 2026).
+10. When Claude says it is on, open `https://coach.hicoach.app` on a computer and press **Continue with Google**, then sign out and do
+    the same with **Continue with Apple**.
+    - What you should see: a small window of Google's or Apple's, and then HiCoach, signed in.
+    - If the small window shows an error (Google's says `origin`, Apple's says `redirect`), send Claude a picture of it.
+
+The live server has a Google client of its own: `live.md`, step 3, has these same addresses in it.
+
 ### E. Google Calendar (20 minutes, then Google's review)
 
 Not done yet: on 23 Dec 2026 the test site ran without the key.
@@ -432,25 +547,21 @@ Not done yet: on 23 Dec 2026 the test site ran without the key.
    Only after that, the GitHub variable `STAGING_GOOGLE_CALENDAR` = `1` and a Staging run. The other way round, the test site
    can't start. If that happens, delete the variable and run Staging again.
 2. Connect your own Google account once, in two places, after the Staging run is green. The password of both sample people is the
-   one you chose for Daniel (A, "Before you start", says where to read it).
+   one you chose for Daniel (A, "Before you start", says where to read it). Both start as connected to a made-up account that ends in
+   `@gmail.example`: press **Disconnect** first, and **Connect Google Calendar** appears.
    - In the coach app, `https://coach.hicoach.app`, signed in as daniel@example.sg: **Settings → Google Calendar →
      Connect Google Calendar**, choose your Google account, **Advanced → Go to HiCoach**, tick the boxes,
      **Continue**. You should land back on the app with "Connected".
-     No **Google Calendar** row in Settings means that item 1 isn't finished.
+     No **Connect Google Calendar** after disconnecting means that item 1 isn't finished.
    - On the student pages, signed in as lisa.moh@example.sg: open
      `https://hicoach-backend-staging-139369729295.asia-southeast1.run.app/account/calendar`, then the same.
 
    Send Claude what each page said at the end.
-3. Asking Google to approve HiCoach (once 2 works): Google Cloud console → **Google Auth Platform →
-   Verification centre → Prepare for verification**. Ask Claude for the text and the video script first; it
-   writes the reason for each of the three permissions and a 1-minute script. You record the video on your
-   computer (a coach connecting a calendar on the test site, in English, with the whole address of Google's page in the picture),
-   upload it to YouTube as **Unlisted**, paste its link and the text into the form, and press **Submit for verification**.
-   - Google answers by email, within up to 10 days, its page says. The review stops until you reply, so send Claude each email the
-     same day.
-   - Google also checks that you own every web address in HiCoach's settings. The test site's address ends in `run.app`, which is
-     Google's own, so it may ask for that one to come out. Then stop and tell Claude: the request may have to wait for the live
-     server.
+3. Asking Google to approve HiCoach: `google-calendar-approval.md` has the text to paste, the script for the video with every click,
+   and the steps to send it. **Recommended: send it right after the night, and practise the video on the test site before** (Claude's choice,
+   23 Dec 2026). Google's page says that a test version can't be approved, and the test site's address ends in `run.app`, which
+   isn't yours to prove. Until Google says yes, people see a warning when they connect, and at most 100 Google accounts can.
+   - Today, 5 minutes: Google's check of the name and logo. The same page says where.
 
 ### F. App Store Connect: the App Privacy answer
 
@@ -481,6 +592,41 @@ Claude asks before the import's checks need fresh counts. Then:
    (`docs/deploy/rehearsal.md`, "Loading a copy of v1", says what you should see).
 4. AWS console, the same page as step 1: **Actions → Deactivate**.
 
+### S. What only a trial can answer (during the rehearsal, row 8, and the days after it)
+
+Claude tried the night with made-up data on its own machine. These need the real servers and people. Write down each time it took and
+send it to Claude, who puts it in `cutover.md`.
+
+| | What to try | Who | When | The clicks |
+|---|---|---|---|---|
+| 1 | **A question first: may the old app be stopped and opened again once, before the night?** A no-go at 4 am rests on how long that takes, and nobody knows | Joshua decides, whoever runs v1 does it | Not before Joshua has said yes, and when. See below | None yet |
+| 2 | **How long a copy of the old app's data takes.** A copy only: nothing in the old app is stopped | Joshua, with Claude | The rehearsal | H |
+| 3 | **Every `live` command**, with its time | Joshua | The rehearsal | `cutover.md`, "The night on one page", from the top. Each command is in its row |
+| 4 | **The jobs on, then off, then on again** | Joshua | Row 9, after the rehearsal is emptied, never while moved people are in it: they would get emails | The clicks are in `live.md`, step 8, item 1, with **The jobs**: `on`. Open `https://api.hicoach.app/up/jobs`: "Jobs are running." Then the same with `off`, and `on` again |
+| 5 | **Going back a version, and forward again** | Joshua | Row 9 | `live.md`, "Going back to the version before" |
+| 6 | **One real card, held and then cancelled.** What does the dashboard call a payment that is held? | Joshua, and a coach who helps | Row 9, once the real Airwallex account is approved | In v2: save your own card and ask the coach for a lesson in 2 to 5 days. Airwallex's dashboard: find the payment, send Claude what it says beside it. In v2: take the request back. The jobs are on, so within 10 minutes the dashboard should show it cancelled |
+| 7 | **One real payout** to a coach who helps. No coach has money in HiCoach on the night itself, so it can't be tried then | Joshua, and the same coach | Row 9, once Airwallex has said yes in writing to paying coaches (J), the Sunday after a test lesson paid with your own card has ended | The coach adds a bank account and asks for the payout. Admin → **Payouts**: approve it. Send Claude what the page says the next day. It can't be called back |
+| 8 | **How long the stores take to show a release** | Joshua | Can't be tried before the release itself | None. Write down when you pressed Release, and when a phone first offered the update |
+
+**Rows 6 and 7 leave real things on the live server**: a coach who joined, a saved card, a payment, a bank account and a payout. The
+emptying on the night names them and refuses until each is dealt with. So:
+
+- After each try send Claude the payment's and the payout's id. Claude keeps the list for the night's command
+  (`live import empty rows=.. people=.. settled=..`; `cutover.md`, "If it is a no-go", step 3).
+- Before the emptying, save the payout's proof outside HiCoach: the page in Admin → **Payouts**, and Airwallex's own confirmation.
+  HiCoach's record of that real payout is deleted with the rest.
+- The coach who helps joins as any coach does, and joins again after the night if they weren't in the old app. Don't put them on the
+  staff list to get past the emptying: staff can read everybody's chats.
+
+**Number 1, for Joshua to decide.** Stopping the old app means nobody can use HiCoach until it is open again: no booking, no
+cancelling, no chat. Holds and charges that fall due meanwhile come late. How long it lasts is the very thing nobody knows.
+
+- **Yes, once** (recommended, late on an evening with no lessons the next morning, with users told the day before): you know the hour by which a
+  no-go must be called, and that the way back works.
+- **No:** nothing is disturbed. The hour of the no-go is then a guess, and the first try of the way back is the night it is needed.
+
+The last charges and the last payout can't be tried without doing them for real, so they are timed on the night.
+
 ### I. After the move to v2 is checked (15 minutes, once)
 
 1. Cloud Shell, with the newest script: `bash rehearsal.sh destroy`. Type `hicoach-rehearsal` when asked. It
@@ -501,6 +647,43 @@ what each answer unlocks. All four can go today, and number 2 matters most.
 4. Whether the account is ready for Apple Pay, Google Pay and PayNow on hicoach.app.
 
 When an answer comes, paste it to Claude without the account ID.
+
+### U. The real Airwallex key: which boxes to tick (10 minutes, just before `live.md` asks for it)
+
+Airwallex no longer makes keys that may do everything. A new key can do only what you tick, so a forgotten box stops part of
+HiCoach. The names below are from Airwallex's own pages, read on 23 Dec 2026:
+[how to make a key](https://www.airwallex.com/docs/developer-tools/api/manage-api-keys) and
+[what each box allows](https://www.airwallex.com/docs/developer-tools/api/api-key-scopes). Nobody at HiCoach has seen the screen
+itself, so its order may differ.
+
+1. Sign in to the **real** Airwallex account, not the sandbox, as its owner or an admin. Open **Settings → Developer → API keys** and click
+   **New scoped API key**.
+2. **API key name:** `HiCoach live server`.
+3. Go to **Account-level permissions**. Under **Account(s)** pick **one** account: the one HiCoach's money comes into. Never "Select all",
+   and never two. HiCoach doesn't tell Airwallex which account it means, and with two on the key Airwallex refuses everything.
+4. Under **Resources**, tick these six and nothing else. Leave **Organization-level permissions** empty.
+
+   | Group on Airwallex's page | Resource | Tick | What HiCoach does with it | Without it |
+   |---|---|---|---|---|
+   | Payment Acceptance | **Payment Acceptance** | Read and Write | Saves cards, holds, takes and gives back money, PayNow | Nobody can add a card or pay, and lessons with no hold are cancelled when their time comes. **There may be no email about it** |
+   | Payment Acceptance | **Payment Disputes** | Read | Looks up a payment that a student disputes with their bank | The dispute isn't on the Disputes page, and its money isn't taken off the coach's wallet. **There may be no email about it** |
+   | Core Resources | **Balances** | Read | Reads how much there is to pay coaches from. Also how HiCoach checks every hour that Airwallex answers | No payout can be approved. You get an email that says "Airwallex can't be reached", though cards work |
+   | Payouts | **Beneficiaries** | Read and Write | Saves and removes a coach's bank account | No coach can add a bank account |
+   | Payouts | **Transfers** | Read and Write | Sends a payout and asks whether it arrived | An approved payout stays on its way and never leaves. **There may be no email about it** |
+   | Finance | **Financial Transactions** | Read | Nothing yet. A daily check of HiCoach's money against Airwallex's list is being built, and needs it | That daily check can't run |
+
+5. If it offers a list of allowed addresses (Airwallex calls it IP whitelisting), leave it empty. The live server has no fixed address, and
+   a list would lock it out.
+6. Click **Create**. Copy the **API key** straight away, because Airwallex shows it only once, and the **Client ID** that belongs to this key.
+   They go into the Cloud Shell paste in `live.md`, which keeps them in Secret Manager. Never put them in a chat, an email or the code.
+
+**A box was forgotten?** On the same page press the three dots beside the key, then **Edit API key**, and tick it. The key stays the same, so there
+is nothing to paste again. HiCoach treats "not allowed" as "Airwallex didn't answer": it keeps what it had to do and tries again, and never counts a payment or
+a payout as refused for it. Only lessons already cancelled for having no hold stay cancelled.
+
+**How you know every box is right:** the Payouts page in the admin panel shows a balance (Balances), and S, rows 6 and 7, work: one
+real card, and one real payout to a coach (Payment Acceptance, Beneficiaries and Transfers). Nothing tries Payment Disputes before the
+first real dispute, so look at that box twice.
 
 ### K. Making old versions of the app update (2 minutes, only when an old version must stop working)
 
@@ -528,6 +711,10 @@ or a newer one, so everyone would be locked out. Check the version number, or wa
 in the store and at least one phone has it.
 
 To undo it: clear the box and press **Save**. The page then says "Every version is allowed."
+
+**Telling people without locking anyone out (1 minute).** On the same page, under "The line on top of the app": write what isn't working and
+what to do instead, press **Put it up**, then **OK**. It shows on top of every screen the next time the app is opened. Do it for iPhones and
+for Android phones separately. Press **Take it down** when it is over.
 
 ### L. Reading what went wrong on the server (3 minutes, only when something looks wrong)
 
@@ -658,9 +845,31 @@ What has to be true first. Each is Claude's to build or yours to decide, not a f
 - A, "A test build on your phones", went well, with the new app icon and name showing.
 
 **What to paste is ready**, as drafts to read and change first, in the folder `docs/deploy/store/`. Each step below names
-its file. `guidelines.md` there compares the app with both stores' rules. Two things could get the app refused at once: the
-list of offensive words isn't on the live server yet, and the privacy policy doesn't say how long data is kept or how to
-be deleted. Step 9 has you check both.
+its file. `guidelines.md` there compares the app with both stores' rules. Three things could get the app refused at once: the
+list of offensive words isn't on the live server yet, the filter doesn't read what coaches write about a group class until your yes to
+Q18, and the privacy policy doesn't say how long data is kept or how to be deleted. Step 9 has you check all three.
+
+**Before anything else: is HiCoach registered on Android? (2 minutes, any day; best this week)**
+
+Since 30 Sep 2026 an Android phone in Singapore installs and updates an app from Google Play only if Google has registered it to a checked developer. Google says it did this by itself for 99% of
+the apps on Play, and asks everyone to look ([its guide](https://developer.android.com/developer-verification/guides/google-play-console), read 24 Dec 2026).
+
+Use a computer if you can. On a phone, open the website in the phone's browser and ask for the computer version of the page (Chrome: the three dots →
+**Desktop site**). The Play Console app may not show this. **No screen here was seen by Claude**: Google's pages name the places, but not every word.
+
+1. Open `https://play.google.com/console` and sign in with the Google account that owns HiCoach on Google Play.
+2. You land on **Home**, a list of your apps. Look **above the list** for a message about "Android developer verification", and press the link in it. If there is
+   no message, look for **Android developer verification** in the left column (on a phone: the three lines at the top left), or type it in the search box at the top.
+3. The page lists your apps, each with its status. Find **HiCoach**, `com.app.hiCoach`.
+
+| What you read | What it means | What to do |
+| --- | --- | --- |
+| "Registered", or words like it, beside HiCoach | All is well | Nothing. Tell Claude "HiCoach is registered" |
+| "Not registered", "Draft", or a button to register | Google hasn't linked the app to you yet | **Press nothing.** Send Claude a screenshot |
+| A request to verify who you are, or your company | The account comes first, then the app | **Press nothing.** Send Claude a screenshot |
+| No such page or message anywhere | Not known | Send a screenshot of **Home**, and one of **Settings → Developer account** |
+
+Cover the address and phone number on a screenshot before you send it.
 
 **The order**
 
@@ -681,7 +890,7 @@ be deleted. Step 9 has you check both.
    - The sign-ins it makes are `coach@app-review.example` (Coach Sample) and `student@app-review.example` (Student
      Sample). Nobody can own an address that ends in `.example`, and HiCoach never emails these two. The coach isn't
      in Find a coach; someone who has the address of the coach's page can still open it.
-   - Run it again before each review: it puts both back as new, with lessons around that day. It must run again after
+   - Run it again before each review: it puts both back as new, with lessons and requests for about a month from that day. Never save a card on either. It must run again after
      the move on cutover night, because the move starts from an empty v2 (`docs/deploy/cutover.md`, step 9).
    - It stops and changes nothing if a real card or payment, or another person, is on either sign-in.
    Then type them into the two store pages:
@@ -700,7 +909,10 @@ be deleted. Step 9 has you check both.
    save it earlier.
 6. **Age rating**: App Store Connect → HiCoach → **App Information**, under **Age Ratings** → **Edit** (or **Set Up Age Ratings**), and
    Play Console → **Monitor and improve → Policy and programs → App content → Content ratings** and **Target audience and
-   content**. Answer from `store/age-forms.md`.
+   content**. Answer from `store/age-forms.md`. **App content** may also ask about financial features, health, news and government apps. HiCoach
+   is none of these, but send Claude a screenshot of the financial and health questions before you answer: their words couldn't be read from here. In Apple's form, don't choose 18+ yourself: Apple then stops everyone in Singapore from
+   downloading HiCoach until it has confirmed that they are adults, and some parents would be turned away
+   ([Apple, 24 Feb 2026](https://developer.apple.com/news/?id=f5zj08ey), read 24 Dec 2026).
 7. **Encryption.** If a build says "Missing Compliance" in **TestFlight**, answer as in A, step 4. It is a declaration to Apple, so it is
    yours. The card screens are Airwallex's. Once you have answered Q3, Claude can put the answer into the app, and Apple stops asking.
 8. **Pictures and words.** The store pictures are still v1's, and they have to show v2. The new ones are in
@@ -713,13 +925,16 @@ be deleted. Step 9 has you check both.
      the 10-inch box), `google-feature-graphic.png` and `google-icon.png`. Google takes 8 pictures in each box at most, so
      leave out `student-4` and `coach-4`.
    - The words, field by field: `store/texts.md`. Read "Before you paste" at its top.
-9. **Send both, and hold the release.** First check three things, because the reviewers will look for them:
+9. **Send both, and hold the release.** First check four things, because the reviewers will look for them:
    - The list of offensive words is on the live server (`docs/deploy/live.md`, `live-blocked-words`). `live.md` says it can
      wait; for the stores' review it can't. The list never goes in the repository, which is public.
+   - The filter reads group classes too. Answer **Q18** in `docs/decisions-to-check.md` with yes, and Claude merges it (#1063) and puts it
+     on the live server.
    - The privacy policy on `hicoach.app/privacy` says how long data is kept and how to be deleted.
-   - A real coach shows in Find a coach, or the reviewer finds it empty. It has to be somebody on the staff list, you for example: the
-     emptying on the night refuses while anybody else is there (`docs/deploy/live.md`, "The night"). Their coach page is deleted that
-     night with the rest, and they make it again. If nobody is listed, the notes already send the reviewer to "Your coach" on Home instead.
+   - A real coach shows in Find a coach, or the reviewer finds it empty. It can be you, or a coach who agreed to it. **Don't put a
+     coach on the staff list for this:** staff can read everybody's chats. The emptying on the night stops at a coach who isn't staff.
+     Tell Claude who it is, and Claude lets that one account go. Their coach page is deleted that night with the rest, and they make it
+     again. If nobody is listed, the notes already send the reviewer to "Your coach" on Home instead.
 
    Then:
    - App Store Connect → HiCoach → the 2.0.0 version. Under **Build**, choose the build from item 1. Under **App Store Version
@@ -731,6 +946,9 @@ be deleted. Step 9 has you check both.
 10. **Cutover night**, only after "Go" (`docs/deploy/cutover.md`, step 9): App Store Connect → the version, which says "Pending
     Developer Release" → **Release This Version** → **Confirm**; Play Console → **Publishing overview →
     Publish changes**. A release can take some hours to reach every phone.
+    **Release to everyone at once, and never halt this first release.** The old app stops that night, so anyone kept waiting has no app that
+    works, and by Google's help a halted release gives new phones the version before, which is the old app. If something is wrong,
+    release a repair (`releases.md`, "A fault in the app"). Google's page itself couldn't be opened from here on 23 Dec, only an extract of it.
 11. Then section 7 below: the advertising ID and location answers.
 
 ### P. Ending Sign in with Apple when an account closes: Apple's key (15 minutes, before the store release)

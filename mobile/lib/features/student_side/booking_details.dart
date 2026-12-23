@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/radio_row.dart';
@@ -48,6 +49,11 @@ class BookingForm {
   String who = '';
   final childName = TextEditingController();
   int? childYear;
+
+  /// A new child's name or birth year isn't there yet: refused the same way.
+  bool get needsChild =>
+      who == BookingScreen.newChildId &&
+      (childName.text.trim().isEmpty || childYear == null);
   bool repeat = false;
   final place = PlaceFieldController();
 
@@ -592,6 +598,11 @@ class BookingRowHead extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final title = Text(
+      name,
+      style: HiCoachText.labelStrong.copyWith(color: c.ink),
+    );
+    final valueStyle = HiCoachText.label.copyWith(color: set ? c.ink : c.grey);
     return Semantics(
       button: true,
       expanded: open,
@@ -613,25 +624,33 @@ class BookingRowHead extends StatelessWidget {
             builder: (context, box) => Row(
               spacing: HiCoachShape.space8,
               children: [
-                // Large text wraps the name rather than pushing the row off.
-                ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: box.maxWidth / 2),
-                  child: Text(
-                    name,
-                    style: HiCoachText.labelStrong.copyWith(color: c.ink),
+                // Beside its name, large text would cut the value off.
+                if (HcLayout.largeTextOf(context))
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        title,
+                        Text(value, style: valueStyle),
+                      ],
+                    ),
+                  )
+                else ...[
+                  // A long name wraps rather than pushing the row off.
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: box.maxWidth / 2),
+                    child: title,
                   ),
-                ),
-                Expanded(
-                  child: Text(
-                    value,
-                    textAlign: TextAlign.end,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: HiCoachText.label.copyWith(
-                      color: set ? c.ink : c.grey,
+                  Expanded(
+                    child: Text(
+                      value,
+                      textAlign: TextAlign.end,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: valueStyle,
                     ),
                   ),
-                ),
+                ],
                 Icon(
                   open
                       ? Symbols.expand_less_rounded

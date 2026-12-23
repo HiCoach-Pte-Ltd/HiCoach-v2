@@ -106,6 +106,12 @@ module Credits
   # part of the payment takes no credit (Packages::Chargeback).
   def self.taken_by_bank?(use) = use.credit_batch.package_purchase&.card_disputes&.any? { Packages::Chargeback.taking?(_1) }
 
+  # Whether some of the credit of a lesson cancelled free at that time is from a package and past its last day: the coach is
+  # then paid for it as for any credit that runs out (Packages::Earn.expired).
+  def self.expired_pays_coach?(lesson, on:)
+    lesson.credit_uses.any? { _1.credit_batch.package_purchase_id && _1.credit_batch.expires_on < today(on) && !taken_by_bank?(_1) }
+  end
+
   # "1 Oct", or "8 Dec 2027" in another year than today's.
   def self.expiry_day(date, now)
     date.strftime(date.year == today(now).year ? "%-d %b" : "%-d %b %Y")

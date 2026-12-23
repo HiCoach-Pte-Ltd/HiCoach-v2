@@ -37,7 +37,7 @@ module Coach
     # These Singapore dates up to now, from the coach's first lesson.
     def past(from, to)
       past_dates(from, to).sum(NONE) do |date|
-        saved(date)&.hours&.sum(NONE) || split(blocks(date, to: @now), lessons_on(date), busy_on(date))
+        saved(date)&.total || split(blocks(date, to: @now), lessons_on(date), busy_on(date))
       end
     end
 
@@ -142,9 +142,12 @@ module Coach
     def holidays = @holidays ||= CoachHoliday.where(coach_profile: @coach).pluck(:starts_on, :ends_on)
 
     def lessons_on(date)
-      @lessons_on ||= @taught.rows.group_by { _1.starts_at.to_date }.transform_values { |rows| rows.map { [ _1.starts_at, _1.ends_at ] } }
+      @lessons_on ||= @taught.since(first_not_saved).group_by { _1.starts_at.to_date }.transform_values { |rows| rows.map { [ _1.starts_at, _1.ends_at ] } }
       @lessons_on.fetch(date, [])
     end
+
+    # Lessons are only looked at on days that aren't saved: today, and any day no night's run has saved.
+    def first_not_saved = (@taught.first_on || @now.to_date).upto(@now.to_date).find { saved(_1).nil? } || @now.to_date
 
     def busy_on(date)
       @busy_on ||= {}

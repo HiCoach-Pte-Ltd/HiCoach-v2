@@ -104,7 +104,7 @@ class SetupLoading extends StatelessWidget {
         spacing: HiCoachShape.space16,
         children: [
           Text(
-            "Couldn't load this step.",
+            "Couldn't load this page.",
             style: HiCoachText.bodyStrong.copyWith(color: c.ink),
           ),
           OutlinedButton(onPressed: onRetry, child: const Text('Try again')),
@@ -114,10 +114,14 @@ class SetupLoading extends StatelessWidget {
   }
 }
 
-/// A step is saved: say [message], then leave the step, unless Back has
-/// already closed it.
+/// A step is saved: leave it, unless Back has already closed it. Settings says
+/// [message]; the set-up path shows the step ticked instead, as the bar would
+/// cover its button for the next step.
 void setupStepSaved(BuildContext context, WidgetRef ref, String message) {
   ref.invalidate(setupProvider);
-  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+  if (openedFromSettings(context)) {
+    ScaffoldMessenger.of(context)
+        .showSnackBar(SnackBar(content: Text(message)));
+  }
   if (ModalRoute.of(context)?.isActive ?? false) leaveSetupStep(context);
 }

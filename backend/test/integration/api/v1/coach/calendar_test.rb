@@ -118,6 +118,28 @@ class CoachCalendarApiTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "another account while Google won't take the first one's lessons away: the answer says so, also asked again, and no access is kept" do
+    was = Rails.cache
+    Rails.cache = ActiveSupport::Cache::MemoryStore.new
+    with_google_calendar do |google|
+      travel_to(now) do
+        connect
+        first = daniel.calendar_connections.sole
+        CalendarEventsJob.perform_now(first.id, now: now)
+        google.calendar_list = [ GoogleCalendar::Calendar.new(id: "daniel.work@example", name: "Work", main: true) ]
+        google.stub(:delete_event, ->(*) { raise GoogleCalendar::Unavailable, "down" }) do
+          post "/api/v1/coach/calendar/connect", params: { finishes: true }, headers: auth(:daniel), as: :json
+          state = URI.decode_www_form(URI(page["url"]).query).to_h.fetch("state")
+          2.times { assert_equal "connected_left", come_back(state, code: "another") }
+        end
+        assert_equal [ "daniel.work@example" ], daniel.calendar_connections.map(&:google_account)
+        assert_equal [ first.refresh_token ], google.revoked
+      end
+    end
+  ensure
+    Rails.cache = was
+  end
+
   test "a coach who started in the phone app is brought back to it, also when the link has run out" do
     with_google_calendar do
       travel_to(now) do

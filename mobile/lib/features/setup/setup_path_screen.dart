@@ -43,7 +43,8 @@ class SetupPathScreen extends ConsumerWidget {
         title: firstName == null ? 'Welcome' : 'Welcome, $firstName',
         about: [
           if (sport != null && sport.done) '${sport.line} coach',
-          'Skip any step and come back to it later.',
+          if (!(progress?.complete ?? false))
+            'Skip any step and come back to it later.',
         ].join('\n'),
       ),
       onRefresh: () async {

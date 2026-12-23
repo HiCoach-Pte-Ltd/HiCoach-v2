@@ -46,6 +46,19 @@ class AdminLessonChangesTest < ActionDispatch::IntegrationTest
     assert_select "#staff-changes li", text: /#{Regexp.escape(changed)}/
   end
 
+  test "a lesson paid by someone with no student page goes back to the lesson" do
+    StaffMember.create!(email: "lisa@hicoach.app", user: lisa)
+    sign_in_staff
+    at_sample_time { get new_admin_lesson_change_path(lesson) }
+    assert_select ".admin-back a[href='#{admin_lesson_path(lesson)}']", "← Lesson"
+
+    at_sample_time { post admin_lesson_change_path(lesson), params: { scope: "this_lesson", date: "2026-12-18", time: "11:00", reason: "Agreed" } }
+    assert_redirected_to admin_lesson_path(lesson)
+    follow_redirect!
+    assert_response :ok
+    assert_includes page, "The lesson is changed. Daniel Reyes and Lisa Moh are told."
+  end
+
   test "the form says which requests to move wait and that a new time closes them, before anything is saved" do
     sign_in_staff
     at_sample_time { get new_admin_lesson_change_path(lesson) }

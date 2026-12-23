@@ -240,6 +240,30 @@ class Api::V1::SwitchedOffAccountsTest < ActionDispatch::IntegrationTest
     assert_response :created
   end
 
+  test "a coach can't send a new lesson to a student whose own login is switched off, though the parent who pays is on" do
+    travel_to t("2026-12-12 08:45")
+    CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
+    chloe = User.create!(email: "chloe.moh@example.sg", name: "Chloe Moh", password: "correct-horse", roles: [ "student" ])
+    learners(:chloe).update!(user: chloe)
+    CoachStudent.create!(coach_profile: daniel, payer: lisa, learner: learners(:chloe), joined_on: Date.new(2026, 9, 1))
+    headers = auth(:daniel)
+    listed = lambda do
+      get "/api/v1/coach/students", params: { query: "chloe" }, headers: headers
+      response.parsed_body["students"].map { _1["learner_id"] }
+    end
+    assert_equal [ learners(:chloe).id ], listed.call
+
+    switch_off(chloe)
+    assert_empty listed.call
+    assert_no_difference([ "LessonLink.count", "Lesson.count" ]) do
+      post "/api/v1/coach/lesson_links", headers: headers, as: :json,
+                                         params: { student: { learner_id: learners(:chloe).id, payer_id: lisa.id }, starts_at: "2026-12-16T08:00:00+08:00",
+                                                   duration_minutes: 60, repeats: false, place_chosen_by: "coach",
+                                                   location_name: "Condo court, East Coast", court_booker: "student" }
+      assert_equal [ 409, "person_switched_off" ], [ response.status, error_code ]
+    end
+  end
+
   test "a coach can't send a message or any card into the chat of a switched-off person; what was written stays" do
     travel_to t("2026-12-12 08:45")
     CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)

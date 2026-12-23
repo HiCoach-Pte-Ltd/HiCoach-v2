@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
+import 'package:hi_coach/core/widgets/side_menu.dart';
 import 'package:hi_coach/features/settings/settings_models.dart';
 import 'package:material_ui/material_ui.dart'
     show
@@ -916,5 +917,17 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Your profile and settings'), findsOneWidget);
     expect(app.container.read(routerProvider).state.uri.path, Routes.settings);
+
+    // The menu still says where the coach is on a row's own screen.
+    await t.tap(find.text('Reviews'));
+    await t.pumpAndSettle();
+    expect(
+      app.container.read(routerProvider).state.uri.path,
+      Routes.settingsReviews,
+    );
+    expect(
+      t.widget<HcSideMenu>(find.byType(HcSideMenu)).settingsSelected,
+      isTrue,
+    );
   });
 }

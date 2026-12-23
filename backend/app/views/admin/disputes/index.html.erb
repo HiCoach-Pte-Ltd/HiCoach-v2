@@ -22,8 +22,8 @@
     <tbody>
       <% @open.each do |dispute| %>
         <tr>
-          <td><%= render "what", dispute: dispute %></td>
-          <td><%= render "answer_by", dispute: dispute %></td>
+          <td class="admin-when"><%= render "what", dispute: dispute %></td>
+          <td class="admin-when"><%= render "answer_by", dispute: dispute %></td>
           <td><%= person_link dispute.payer %><br><%= dispute.payer.email %></td>
           <td><%= dispute.learner&.name %></td>
           <td><%= person_link dispute.coach_profile.user %></td>
@@ -47,7 +47,7 @@
     <tbody>
       <% @over.each do |dispute| %>
         <tr>
-          <td><%= render "what", dispute: dispute %></td>
+          <td class="admin-when"><%= render "what", dispute: dispute %></td>
           <td><%= person_link dispute.payer %></td>
           <td><%= person_link dispute.coach_profile.user %></td>
           <td><%= render "disputed", dispute: dispute %></td>

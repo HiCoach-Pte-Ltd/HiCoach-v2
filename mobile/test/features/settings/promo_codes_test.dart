@@ -4,6 +4,7 @@ import 'dart:ui' show CheckedState, Tristate;
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/api/api_error.dart' show unreadableAnswer;
 import 'package:hi_coach/features/packages/package_form_screen.dart'
     show packageLiveDelay, packageWorkingOut;
 import 'package:hi_coach/features/settings/promo_codes.dart';
@@ -28,7 +29,6 @@ const _stopLine =
     'Nobody can type it from then on. It stays on lessons and packages '
     'already booked with it.';
 const _taken = 'That word is already a code. Pick another.';
-const _notUnderstood = 'The server sent something the app does not understand.';
 
 Map<String, dynamic> _example() =>
     deepCopy(readExample('coach_promo_codes')) as Map<String, dynamic>;
@@ -640,7 +640,7 @@ void main() {
 
       answer.complete(jsonReply(201, {'codes': 'none'}));
       await t.pumpAndSettle();
-      expect(find.text(_notUnderstood), findsOneWidget);
+      expect(find.text(unreadableAnswer), findsOneWidget);
       expect(t.widget<FilledButton>(_save).onPressed, isNotNull);
       expect(app.requestsTo('POST', _path), hasLength(1));
     });

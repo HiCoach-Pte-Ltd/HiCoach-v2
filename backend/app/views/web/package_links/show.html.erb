@@ -52,7 +52,7 @@
       </div>
     <% elsif @page.renewing? %>
       <div class="web-box">
-        <p role="status"><%= Copy.refusal("package_renewing") %></p>
+        <p role="status"><%= @page.renewing_line %></p>
         <a class="web-button web-button-secondary" href="/home">Your lessons</a>
       </div>
     <% elsif @page.card_missing? %>
@@ -68,7 +68,7 @@
       <%# "Renew automatically" as the app's switch, a tick box underneath, so it works without JavaScript. %>
       <%# The form goes to three addresses, /buy, the "Apply" button's /promo and "Change"'s /card, so it carries the page's token
           (the one in the head, which the bank's form sends too), not one that only /buy takes. %>
-      <%= form_with url: "#{@page.path}/buy", method: :post, class: "web-box", id: "buy", authenticity_token: form_authenticity_token do %>
+      <%= form_with url: "#{@page.path}/buy", method: :post, class: "web-box", id: "buy", data: { keep: current_user.id }, authenticity_token: form_authenticity_token do %>
         <%# The button pays for the code that was applied, the one its price was worked out with. What sits in
             the code's box below is only read by "Apply". %>
         <%= hidden_field_tag :promo_code, @page.promo_code, id: nil %>
@@ -105,6 +105,9 @@
             </div>
           </details>
         <% end %>
+        <% if (renews_too = @page.renews_too_line) %>
+          <p class="web-money"><%= renews_too %></p>
+        <% end %>
         <% if @page.paynow? %>
           <%= render "paynow", page: @page %>
         <% end %>
@@ -140,8 +143,12 @@
   <% end %>
 
   <% if state == :bought %>
-    <a class="web-button" href="<%= @page.booking_path %>"><%= @page.book_button %></a>
+    <% if @page.booking_path %><a class="web-button" href="<%= @page.booking_path %>"><%= @page.book_button %></a><% end %>
     <a class="web-keep" href="/home">Your lessons</a>
+  <% end %>
+
+  <% if state == :closed && @page.coach_off? %>
+    <a class="web-button" href="/explore"><%= Explore::Words::TITLE %></a>
   <% end %>
 
   <% if state == :bought_other && current_user.nil? %>
@@ -157,3 +164,4 @@
     </div>
   <% end %>
 </div>
+<%= render "web/shared/keep_script" %>

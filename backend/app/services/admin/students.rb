@@ -13,9 +13,10 @@ module Admin
 
     Row = Struct.new(:user, :children, :coaches, :credit, :owed_cents, :stopped, keyword_init: true)
 
-    # Logins that are students: not coaches, and not on the staff list.
+    # Logins that are students: not coaches, and not on the staff list now. Someone taken off it is one again, with
+    # their lessons, credit and what they owe.
     def self.all
-      staff = StaffMember.where.not(user_id: nil).select(:user_id)
+      staff = StaffMember.active.where.not(user_id: nil).select(:user_id)
       User.where.not("'coach' = ANY(roles)").where.not(id: staff)
     end
 
@@ -118,7 +119,12 @@ module Admin
 
       def upcoming = @upcoming ||= lessons.where(status: Lesson::OPEN_STATUSES).where("lessons.starts_at > ?", @now).order(:starts_at)
 
-      def past = @past ||= lessons.where("lessons.starts_at <= ?", @now).order(starts_at: :desc).limit(PAST_SHOWN)
+      # Those that have started, and one still ahead that was cancelled with a charge, as in the student's own history.
+      def past
+        @past ||= lessons.where("lessons.starts_at <= ?", @now)
+                         .or(lessons.where(id: ::Student::History.past_lessons(theirs, @now).select(:id)))
+                         .order(starts_at: :desc).limit(PAST_SHOWN)
+      end
 
       # This year, from 1 Jan in Singapore: lessons booked for a day this year, and those the student
       # cancelled.
@@ -131,10 +137,10 @@ module Admin
         [ cancelled.count, booked.count ]
       end
 
-      # "3 of 20 lessons (15%)", or "No lessons yet".
+      # "3 of 20 lessons (15%)", or "No lessons booked this year".
       def cancellation_line
         cancelled, booked = year_lessons
-        return "No lessons booked yet" if booked.zero?
+        return "No lessons booked this year" if booked.zero?
 
         "#{cancelled} of #{booked} #{booked == 1 ? 'lesson' : 'lessons'} (#{(cancelled * 100.0 / booked).round}%)"
       end
@@ -167,9 +173,17 @@ module Admin
         held = lesson.card_payments.find(&:held?) unless charged
         parts << "#{Copy.money(held.amount_cents)} held" if held
         parts << "#{Copy.money(charged.charged_cents)} charged" if charged
-        parts << "#{Copy.money(charged.refunded_cents)} given back" if charged&.refunded_cents&.positive?
+        refunds = charged ? charged.card_refunds.to_a : []
+        done, under_way = refunds.select(&:done?).sum(&:amount_cents), refunds.select(&:under_way?).sum(&:amount_cents)
+        parts << "#{Copy.money(done)} given back" if done.positive?
+        parts << "#{Copy.money(under_way)} being sent back" if under_way.positive?
+        disputed = charged ? charged.card_disputes.select(&:money_taken?).sum(&:amount_cents) : 0
+        parts << "#{Copy.money(disputed)} taken back by the bank" if disputed.positive?
         unpaid = lesson.unpaid_charge
         parts << "#{Copy.money(unpaid.amount_cents)} owed" if unpaid && !unpaid.paid?
+        # "S$60 charged, 1 h of credit given back".
+        given = lesson.credit_batches.sum(&:minutes)
+        parts << "#{Copy.duration(given)} of credit given back" if given.positive?
         parts.join(", ").presence
       end
 
@@ -179,7 +193,7 @@ module Admin
       def theirs = Lesson.where(payer: user).or(Lesson.where(learner_id: user.learners.select(:id)))
 
       def lessons
-        theirs.includes(:learner, :sport, :cancellation, :unpaid_charge, card_payments: :card_refunds, coach_profile: :user)
+        theirs.includes(:learner, :sport, :cancellation, :unpaid_charge, :credit_batches, card_payments: %i[card_refunds card_disputes], coach_profile: :user)
       end
     end
   end

@@ -76,10 +76,10 @@ module Admin
 
     # The LessonChange.
     def call
-      raise Refused, "Write why the lesson is changed." if @reason.empty?
-      raise Refused, "Keep the reason under #{REASON_MAX} characters." if @reason.length > REASON_MAX
-      raise Refused, "Pick a length from the list." if @minutes && !LENGTHS.include?(@minutes)
-      raise Refused, "Pick this lesson, or this and later lessons." unless SCOPES.include?(@scope)
+      raise Refused.new("Write why the lesson is changed.", field: :reason) if @reason.empty?
+      raise Refused.new("Keep the reason under #{REASON_MAX} characters.", field: :reason) if @reason.length > REASON_MAX
+      raise Refused.new("Pick a length from the list.", field: :minutes) if @minutes && !LENGTHS.include?(@minutes)
+      raise Refused.new("Pick this lesson, or this and later lessons.", field: :scope) unless SCOPES.include?(@scope)
 
       # Before the coach's lock: picking the place can mean asking Google.
       pick = Places::Chosen.read(coach, @ticket, now: @now, session: @session, tiers: @lesson.surcharge_tiers) if @ticket
@@ -92,8 +92,8 @@ module Admin
         new_minutes = @minutes || @lesson.duration_minutes
         moves = new_start != @lesson.starts_at
         lengthens = new_minutes != @lesson.duration_minutes
-        raise Refused, "Change the day, time, length or place." unless moves || lengthens || pick
-        raise Refused, "Pick a time that hasn't passed." if moves && new_start <= @now
+        raise Refused.new("Change the day, time, length or place.", field: :date) unless moves || lengthens || pick
+        raise Refused.new("Pick a time that hasn't passed.", field: :date) if moves && new_start <= @now
         check_not_paid! if lengthens
 
         @skipped = []
@@ -141,7 +141,7 @@ module Admin
     def check_within_a_week!(new_start)
       return if Coach::SeriesChangeOptions.offset_minutes(@lesson, new_start)
 
-      raise Refused, 'This and later lessons can move by less than a week. To move only this one, pick "This lesson only".'
+      raise Refused.new('This and later lessons can move by less than a week. To move only this one, pick "This lesson only".', field: :date)
     end
 
     # Before the change, which would else decline a request for the very time staff pick as taken by someone else.

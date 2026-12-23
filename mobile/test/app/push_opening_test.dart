@@ -797,6 +797,19 @@ void main() {
       await _signIn(t, app);
       expect(_at(app), Routes.lesson(_coachLesson));
     });
+
+    testPhone('signed out, and it names no login: only Home, as it may be '
+        "someone else's", (t) async {
+      final phone = FakePushPhone(
+        asked: true,
+        openedBy: _notice('/lessons/$_coachLesson', login: null),
+      );
+      final app = _app(phone, token: null);
+      await app.pump(t);
+      await _signIn(t, app);
+      expect(phone.openingReads, 1);
+      expect(_at(app), Routes.home);
+    });
   });
 
   group("Android's notice channels", () {

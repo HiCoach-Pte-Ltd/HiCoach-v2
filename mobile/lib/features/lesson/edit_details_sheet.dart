@@ -203,7 +203,7 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
       if (e.status == 401) return;
       failed(e.message);
     } on FormatException {
-      failed('The server sent something the app does not understand.');
+      failed(unreadableAnswer);
     } finally {
       if (mounted) setState(() => _saving = false);
     }

@@ -168,6 +168,28 @@ class WebCalendarPagesTest < ActionDispatch::IntegrationTest
     assert_empty lisa.calendar_connections.reload
   end
 
+  test "another Google account while Google won't take the first one's lessons away: the page says where they are and how to remove them" do
+    connection = calendar_connections(:lisa)
+    connection.update!(access_token: "acc", refresh_token: "ref", token_expires_at: 1.year.from_now)
+    with_google_calendar do |google|
+      GoogleCalendar::WriteLessons.new(connection, now: Time.current).call
+      sign_in_as(lisa)
+      post "#{PATH}/connect"
+      state = Rack::Utils.parse_query(URI(response.location).query).fetch("state")
+      google.stub(:delete_event, ->(*) { raise GoogleCalendar::Unavailable, "down" }) do
+        get "/calendar/google/return", params: { code: "the-code", state: state }
+      end
+      assert_redirected_to "#{PATH}?calendar=connected_left"
+      follow_redirect!
+      assert_select ".web-notice", "Google Calendar connected, but your coming lessons may still be in the Google account you used before too. " \
+                                   "To remove them, delete the calendar called HiCoach in that account's Google Calendar."
+      assert_includes response.body, "Connected to daniel.reyes@gmail.example."
+      get "/api/v1/student/calendar", params: { calendar: "connected_soon" }, headers: auth(:lisa)
+      assert_equal "Google Calendar connected. Your coming lessons are also still in the Google account you used before. HiCoach takes " \
+                   "them out once Google answers.", response.parsed_body["result_line"]
+    end
+  end
+
   test "the booking page marks the times the student is busy, and they can still be booked" do
     calendar_connections(:lisa).update!(access_token: "acc", refresh_token: "ref", token_expires_at: t("2027-12-31 00:00"))
     CalendarBusyBlock.create!(calendar_connection: calendar_connections(:lisa), starts_at: t("2026-12-13 09:15"), ends_at: t("2026-12-13 09:45"))

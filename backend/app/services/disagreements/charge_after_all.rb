@@ -40,6 +40,7 @@ module Disagreements
 
     # The lesson as it would be paid: booked again, with the credit there is now, out of the batches it would take it from
     # (Credits::Settle). Of the money taken early for it, that is what is still there and comes to it again.
+    # shortcut: a few small questions to the database for each such lesson on the Disagreements page; load them for the page when hundreds wait.
     def as_charged
       batches = Credits.open_batches(payer_id: @lesson.payer_id, coach_profile_id: @lesson.coach_profile_id, sport_id: @lesson.sport_id, now: @now)
       shares = Credits::Settle.shares(@lesson, batches, Credits::Settle.wanted_minutes(@lesson))

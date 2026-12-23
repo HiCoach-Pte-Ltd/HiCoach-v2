@@ -227,6 +227,37 @@ void main() {
     expect(find.text('Connected as $_main'), findsOneWidget);
   });
 
+  for (final (result, line) in [
+    (
+      'connected_left',
+      'Google Calendar connected, but your coming lessons may still be in '
+          'the Google account you used before too. To remove them, delete the '
+          "calendar called HiCoach in that account's Google Calendar.",
+    ),
+    (
+      'connected_soon',
+      'Google Calendar connected. Your coming lessons are also still in the '
+          'Google account you used before. HiCoach takes them out once Google '
+          'answers.',
+    ),
+  ]) {
+    testPhone('another Google account with lessons still in the first '
+        '($result): the screen says so until the coach disconnects', (t) async {
+      final calendar = _calendar();
+      final app = _app(
+        calendar,
+        finish: () => jsonReply(200, {'result': result}),
+      );
+      await _open(t, app, '?finish_code=sealed');
+      expect(find.text(line), findsOneWidget);
+
+      calendar.addAll(_calendar(connected: false));
+      app.container.invalidate(calendarProvider);
+      await t.pumpAndSettle();
+      expect(find.text(line), findsNothing);
+    });
+  }
+
   testPhone('an answer someone else asked for connects nothing, and says so', (
     t,
   ) async {

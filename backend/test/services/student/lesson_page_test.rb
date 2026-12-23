@@ -24,6 +24,33 @@ module Student
       assert_equal "#{lesson.location_name} · Court 3", place.call
     end
 
+    test "a lesson under way at the move that the old app was paid for says so, not a price" do
+      price = -> { LessonPage.new(lesson.reload, users(:lisa), now: now).rows.to_h["Price"] }
+      assert_equal "S$80", price.call
+      lesson.update!(paid_in_old_app: true)
+      assert_equal "Paid in the old app", price.call
+    end
+
+    test "a request says until when the coach can answer: the last of several times, when it offers several" do
+      lesson.update_columns(status: "waiting_for_coach", created_at: now)
+      assert_match(/\ADaniel has until Sat 19 Dec, 10:00 am to answer\. If someone else/, said)
+
+      [ "2026-12-19 11:00", "2026-12-20 15:00" ].each { lesson.booking_times.create!(starts_at: t(_1), ends_at: t(_1) + 1.hour) }
+      assert_match(/\ADaniel has until Sun 20 Dec, 2:00 pm to answer\. Daniel picks one/, said)
+    end
+
+    test "a request made within the hour can be answered until the lesson starts" do
+      lesson.update_columns(status: "waiting_for_coach", created_at: lesson.starts_at - 20.minutes)
+      assert_match(/\ADaniel has until Sat 19 Dec, 11:00 am to answer\./, said)
+    end
+
+    test "a lesson of an earlier year says its year; one still to come doesn't" do
+      heading = ->(at) { LessonPage.new(lesson, users(:lisa), now: t(at)).heading }
+      assert_equal "Sat 19 Dec, 11:00 am", heading.("2026-12-31 23:30")
+      assert_equal "Sat 19 Dec 2026, 11:00 am", heading.("2027-01-01 00:30")
+      assert_equal "Sat 2 Jan, 11:00 am", LessonPage.new(lessons(:chloe_jan_2), users(:lisa), now: t("2026-12-31 23:30")).heading
+    end
+
     test "every reason a lesson can be cancelled for is said, with what it costs" do
       Cancellation::REASONS.each do |reason|
         Cancellation.transaction(requires_new: true) do
@@ -78,6 +105,36 @@ module Student
         "series_cancelled" => "This lesson was cancelled because the weekly lessons stopped: the payment couldn't be held 3 times." }.each do |reason, why|
         booked.cancellation.update_columns(reason: reason, note: nil)
         assert_equal "#{why} Nothing is charged. 1 credit refunded, 1 left.", intro.(users(:lisa)), reason
+      end
+    end
+
+    test "a booked lesson says what is held and when it is charged, only once it is held" do
+      with_payments do |fake|
+        travel_to now do
+          give_card(users(:lisa))
+          booked = create_confirmed(learner: :chloe, payer: users(:lisa), starts_at: t("2026-12-22 15:00"), ends_at: t("2026-12-22 16:00"))
+          intro = ->(user = users(:lisa)) { LessonPage.new(booked.reload, user, now: Time.current).intro }
+          free = "Free to cancel until Mon 21 Dec, 3:00 pm."
+          CardHoldsJob.perform_now
+          assert_empty fake.held
+          assert_equal free, intro.call, "10 days before, nothing is held"
+
+          travel_to t("2026-12-16 15:05")
+          CardHoldsJob.perform_now
+          assert_equal "#{free} S$80 is held on your card, not taken. It is charged when the lesson ends.", intro.call
+          tom = User.create!(name: "Tom Moh", email: "tom.moh@example.sg")
+          GuardianLink.create!(parent: tom, learner: learners(:chloe))
+          assert_equal "#{free} S$80 is held on Lisa's card, not taken. It is charged when the lesson ends.", intro.call(tom)
+
+          travel_to t("2026-12-21 15:05")
+          assert_equal "S$80 is held on your card, not taken. It is charged when the lesson ends.", intro.call, "too late to cancel free"
+          travel_to t("2026-12-16 15:05")
+
+          booked.update!(reserved_credit_minutes: 30)
+          assert_equal "#{free} S$80 is held on your card, not taken. S$40 is charged when the lesson ends and the rest goes back to your card.", intro.call
+          booked.update!(reserved_credit_minutes: 0, ends_at: t("2026-12-22 16:30"))
+          assert_equal free, intro.call, "longer now: the hold for it is still to come"
+        end
       end
     end
 
