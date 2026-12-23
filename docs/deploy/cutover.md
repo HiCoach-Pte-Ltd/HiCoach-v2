@@ -37,7 +37,7 @@ also has to start the job each time.
 | 3. v2's jobs off | Joshua | The release workflow, jobs `off` | Not measured | `api.hicoach.app/up/jobs`: "Jobs are not running." | It says they are running |
 | 4. Load the copy | Joshua | `live load` | 5 min 32 s **G** | "Loaded." and counts | STOPPED |
 | 5. Empty v2 | Joshua | `live import empty`, then the staff list | 5 to 8 s, and the backup before it (a few minutes on Google) | "v2 is empty." | It refuses. Deal with what it names first: "If it is a no-go", step 3 |
-| 6. The import | Joshua | `live import dry`, then `write` | 32 s, then 45 s **G** | Counts for every table, "written to v2" | "stopped and nothing was written" |
+| 6. The import | Joshua | `live import dry`, then `write` | 32 s, then 45 s **G** | The four numbers you noted in step 2. Counts for every table, "written to v2" | "stopped and nothing was written" |
 | 7. The weeks ahead | Joshua | `live import fill-dry`, then `fill` | 26 s, then 28 s **G** | "written to v2" and how many lessons | It stops |
 | 7. The saved cards | Joshua | `live import cards-dry`, then `cards-write` | 1 to 6 s each, asking a stand-in for Airwallex. The real one is slower: allow a minute | The number written, close to the number in the list | Never stops the night: go on without them |
 | 7. One real card | Joshua, and a coach who helps | In v2, by hand | 10 minutes | The price is held, not taken | The bank says no |
@@ -183,6 +183,20 @@ left, the biggest unknown first. The clicks are in `joshua-steps.md` under the l
    no-go needs both (changed 23 Dec 2026).
 2. **v1: take the final copy, then make v1's database read-only** (step 6). Switch off v1's Stripe
    webhook (step 7).
+
+   **Between the two, note four numbers from the old app's own admin pages. Only read, change nothing:** when the newest booking was
+   made, when the newest message was sent, how many users there are, and how many bookings. `live import dry`, `write` and `check` print the same
+   four from the copy, and **these four must be the same.** If they aren't, the copy was taken too early or lacks rows: "If a step stops halfway".
+   - The commands give Singapore's time. A time that is exactly 8 hours earlier in the old app is the same time.
+   - They give each count twice, without and with the deleted ones. The old app's must be one of the two.
+   - **Not checked:** what the old app's pages show, as Claude never opened them. Look once before the night. If one of the four isn't there,
+     whoever runs v1 gets it with this. It only reads:
+
+     ```sql
+     SELECT (SELECT max(created_at) + interval '8 hours' FROM bookings) AS newest_booking,
+            (SELECT max(created_at) + interval '8 hours' FROM messages) AS newest_message,
+            (SELECT count(*) FROM users) AS people, (SELECT count(*) FROM bookings) AS bookings;
+     ```
 3. **v2: job workers and the scheduler are off.** They stay off until step 9. Once the import's rows
    are saved, `CardHoldsJob`, `CardChargesJob`, `ExtendSeriesJob`, `PayoutsJob` and `LapseRequestsJob`
    would hold and charge cards, book weeks, pay coaches and lapse requests.
@@ -363,7 +377,7 @@ The steps that aren't a command:
 | "Airwallex can't be asked about any card now" | Airwallex doesn't answer. It gives up after three cards in a row, about 2 minutes. No card was written | Go on with the night without the cards. Run `cards-write` later, also on another day |
 | "left out, airwallex_not_asked: 6" | Airwallex didn't answer about those 6. The others are written | Run `cards-write` again: it does the rest |
 | "relation ... does not exist" or "permission denied" about `bookings` | There is no whole copy of the old app: the last load didn't finish | `live load` again, then the same command |
-| A first line with a time hours too early, or far fewer "in v1" than at the last rehearsal | **The wrong copy, or one taken too early.** The check can't see this: it compares v2 with the copy, so every number passes | Before `write`: `live load` with the right copy, then `dry` again. After `write`: `live load`, `live import empty`, and everything from step 6 again |
+| One of the four numbers isn't what you noted in the old app (step 2), or far fewer "in v1" than at the last rehearsal | **The wrong copy, one taken too early, or one with rows missing.** "Every number passes." doesn't rule it out: that compares v2 with the copy | Before `write`: `live load` with the right copy, then `dry` again. After `write`: `live load`, `live import empty`, and everything from step 6 again |
 | "The backup didn't work, so nothing was emptied" | Google made no backup | Run `empty` again. The second time: tell Claude |
 | Nothing at all, and "The step ended with an error" | The job was stopped, or its lines aren't there yet | Wait 5 minutes and run it again |
 

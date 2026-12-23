@@ -20,6 +20,7 @@ namespace :v1 do
     Import::V1::Source.connect!(url: url)
     newest = Import::V1::Source.newest
     puts "The last booking or message in this copy of v1: #{newest ? "#{Copy.day_time(newest)} #{newest.year}" : 'none'}. Older than the moment v1 stopped? Then it's the wrong copy."
+    puts Import::V1::Noted.lines
     puts Import::V1::Run.call(write: ENV["WRITE"] == "1", test_accounts: Import::V1::People::TEST_ACCOUNTS + extra, scrub: scrub)
     # Postgres counts its tables by itself now and then. Done while the import was still writing, that count says 0 rows, and
     # v1:check then took minutes instead of seconds (docs/deploy/cutover.md, "How long each step took"). It changes no row.
