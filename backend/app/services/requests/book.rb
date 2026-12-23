@@ -248,13 +248,14 @@ module Requests
     Split = Data.define(:credit_minutes, :card_cents)
 
     # For the money line, when credit pays for a part and the card for the rest; nil otherwise, also for a weekly
-    # request (as credit_pays?) and with payments off, when no card pays.
+    # request (as credit_pays?) and with payments off, when no card pays. Beside a promo code also when the card pays
+    # nothing: promo_line then says "S$0", never the credit.
     def split
       return if @repeat || !Payments.on?
 
       lessons = planned
       split = Split.new(credit_minutes: lessons.sum(&:reserved_credit_minutes), card_cents: lessons.sum { Lessons::Payment.new(_1, now: @now).card_cents })
-      split if split.credit_minutes.positive? && split.card_cents.positive?
+      split if split.credit_minutes.positive? && (split.card_cents.positive? || @promo)
     rescue Refused
       nil
     end
