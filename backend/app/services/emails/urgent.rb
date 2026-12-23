@@ -225,17 +225,19 @@ module Emails
 
       by = Time.zone.parse(@data.fetch("add_by"))
       Message.new(subject: "Add your card to keep #{whose} lesson on #{day}",
-                  lines: [ "Your card didn't move over from the old HiCoach app, so the payment for #{whose} lesson " \
+                  lines: [ "#{no_card}, so the payment for #{whose} lesson " \
                            "with #{coach} on #{day_time} can't be held yet.",
                            "Add your card by #{Copy.day_time(by)}, or the lesson is cancelled." ],
                   button: "Add your card", url: WebAddress.url("account/card"))
     end
 
+    # Why there is no card to hold.
+    def no_card = @data["card_ended"] ? "Your saved card can't be used any more" : "Your card didn't move over from the old HiCoach app"
+
     # The same for several lessons at once: each with the time it needs the card by, or what is taken for it.
     def cards_missing
       lessons = Lesson.where(id: @data["lessons"].pluck("id")).includes(:learner, coach_profile: :user).index_by(&:id)
-      why, card, button = @data["declined"] ? [ "Your card was declined", "another card", "Add a new card" ] :
-                                              [ "Your card didn't move over from the old HiCoach app", "your card", "Add your card" ]
+      why, card, button = @data["declined"] ? [ "Your card was declined", "another card", "Add a new card" ] : [ no_card, "your card", "Add your card" ]
       Message.new(subject: "Add #{card} for #{@data['lessons'].size} lessons",
                   lines: [ "#{why}. These lessons need #{@data['declined'] ? 'another one' : 'one'}:",
                            *@data["lessons"].filter_map { |ask| (lesson = lessons[ask["id"]]) && lesson_needs_card(lesson, ask) } ],

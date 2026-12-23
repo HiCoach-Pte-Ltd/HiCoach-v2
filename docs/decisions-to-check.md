@@ -83,7 +83,6 @@ Q21 (#1065), Q22 (#1067), Q24 (#1066), Q26 (#1130), Q27 (#1139), M135 with M4 (#
 | Number | The question | Recommended |
 |---|---|---|
 | Q16 | The old app's students under 18 who have their own login: how do they come under a parent? | The login becomes the parent's |
-| M133 | A moved student with no card, whose first lesson is more than 20 days after the move, is never asked for one: ask them too? | Yes |
 | M116 | Keep moved lessons in the first 48 hours, not only 24, when there is no card? | Yes |
 | M114, M115 | A lesson under way at the move, and one whose payment can't be told | Staff settle the few by hand |
 | M139 | A student has credit in the old app with a coach who has closed their account: pay it back? | Yes, by hand before the move |
@@ -645,10 +644,6 @@ use 10 hours of tennis at S$955.
   ("It isn't cancelled"): the student is asked for a card at once and the lesson goes ahead. A card that is missing, is
   declined or needs the bank's approval doesn't cancel it. What isn't paid when it ends is owed: the student can't book
   until it is paid, and the coach is paid when the student pays.
-- **M133. Moved students who are never asked for a card.** After the move, HiCoach asks a moved student for a card for 2 weeks, once
-  the lesson is 6 days away. Someone whose first lesson is more than 20 days after the move is never asked, and the lesson
-  is cancelled 24 hours before it starts. `v1:check` counts them. The choices: ask everyone who came across, once the
-  lesson is 6 days away, however late it is; or your staff write to them. Recommended: ask them all.
 - **M116. A moved lesson that starts just over 24 hours after the move,** with no card saved. M117 doesn't cover it. One
   that starts 25 hours after gets about an hour to add a card, perhaps at night, and is then cancelled free. If HiCoach's
   timed jobs start later than the move, nobody may be asked at all. The night's check says how many lessons that is and
