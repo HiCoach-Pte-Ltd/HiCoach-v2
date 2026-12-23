@@ -7,7 +7,12 @@
       tone: @page.status_tone, word: @page.status_word, page: @page %>
 
 <div class="web-detail">
-  <% if flash[:sent] %><%= render "web/shared/request_sent", sent: flash[:sent] %><% end %>
+  <%# Not once the coach has answered, as can happen while the student is on their bank's page: it says the coach has to. %>
+  <% if flash[:sent] && @page.status_tone == :waiting %>
+    <%= render "web/shared/request_sent", sent: flash[:sent] %>
+  <% elsif flash[:sent] %>
+    <script>sessionStorage.setItem("booking-sent", "1");</script>
+  <% end %>
   <% if flash[:notice] %>
     <p class="web-notice" role="status"><%= flash[:notice] %></p>
   <% end %>

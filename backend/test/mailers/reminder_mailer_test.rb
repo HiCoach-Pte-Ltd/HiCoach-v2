@@ -107,6 +107,15 @@ class ReminderMailerTest < ActionMailer::TestCase
     assert_includes words(mail), "See the class: https://hicoach.app/g/#{place.group_class.shared_code}"
   end
 
+  test "a payment not approved in time: the email says so, and to book again" do
+    mail = email_for("lesson_hold_failed", series_ended: false, not_approved: true)
+    assert_includes words(mail), "Book again: https://hicoach.app/#{lesson.coach_profile.slug}"
+    assert_no_match "account/card", mail.html_part.body.to_s
+
+    mail, place = class_email("class_place_lost", weekly_ended: false, not_approved: true)
+    assert_includes words(mail), "See the class: https://hicoach.app/g/#{place.group_class.shared_code}"
+  end
+
   test "a hold lost close to the lesson: fix it, or the coach can call the lesson off" do
     mail = email_for("lesson_hold_lost", amount_cents: 8000)
     assert_equal "Fix the payment for your lesson on Sat 12 Dec", mail.subject

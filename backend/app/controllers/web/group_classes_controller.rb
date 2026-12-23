@@ -15,6 +15,8 @@ module Web
     def show
       @page = GroupClasses::Page.new(@group_class, current_user, now: Time.current, one_week: @week.present?)
       @other_week_line = other_week_line
+      # The way to change a declined card is by its message, and who was picked is there again after it.
+      flash.keep(:who_sent) if flash[:join_card_declined]
       # A student in the class opening it after it was cancelled is when they saw it (LessonEvent).
       LessonEvent.seen!(@group_class, current_user) if current_user && @group_class.places.exists?(payer: current_user)
     end
@@ -35,6 +37,7 @@ module Web
     rescue Requests::Refused => e
       keep_who
       flash[:join_error] = e.message
+      flash[:join_card_declined] = true if e.code == "card_declined"
       redirect_to page_path
     end
 
@@ -146,7 +149,8 @@ module Web
 
       week = Date.iso8601(params[:week].to_s)
       shown = @group_class.starts_at.in_time_zone.to_date
-      "You don't have a place on #{Copy.day(week)}, so this page shows the class on #{Copy.day(shown)}." unless week == shown
+      day = ->(date) { Copy.past_day(date, Time.current) }
+      "You don't have a place on #{day.(week)}, so this page shows the class on #{day.(shown)}." unless week == shown
     rescue Date::Error
       nil
     end

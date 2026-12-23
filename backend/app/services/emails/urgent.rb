@@ -191,9 +191,9 @@ module Emails
 
     def hold_failed
       return out_of_reach if @data["out_of_reach"]
+      return not_approved if @data["not_approved"]
 
-      # Not every failed hold is the card's fault: the bank's approval may be missing. Or there is no card: someone
-      # moved from the old app never added one.
+      # Not every failed hold is the card's fault. Or there is no card: someone moved from the old app never added one.
       why, again, button =
         if @data["card_failed"] then [ "Your card failed", "You can book it again with a new card.", "Add a new card" ]
         elsif @data["no_card"] then [ "You have no card saved", "Add a card, then book again.", "Add a card" ]
@@ -208,8 +208,17 @@ module Emails
 
     # The hold failed because Airwallex couldn't be reached, so nothing here sends them to their card.
     def out_of_reach
-      lines = [ "HiCoach couldn't reach the bank to hold the payment for #{whose} lesson with #{coach} on #{day_time}, so it's cancelled. " \
-                "Nothing was charged, and nothing is wrong with your card." ]
+      not_the_card "HiCoach couldn't reach the bank to hold the payment for #{whose} lesson with #{coach} on #{day_time}, so it's cancelled. " \
+                   "Nothing was charged, and nothing is wrong with your card."
+    end
+
+    # The bank asked them to approve the payment, and they hadn't by the deadline.
+    def not_approved
+      not_the_card "You didn't approve the payment in time, so #{whose} lesson with #{coach} on #{day_time} is cancelled. Nothing was charged."
+    end
+
+    def not_the_card(line)
+      lines = [ line ]
       lines << "It was the third time a payment couldn't be held, so the weekly lessons have stopped too." if @data["series_ended"]
       lines << "You can book it again."
       Message.new(subject: "#{whose.upcase_first} lesson on #{day} is cancelled", lines: lines,
