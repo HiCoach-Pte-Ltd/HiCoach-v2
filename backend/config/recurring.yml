@@ -82,6 +82,10 @@ development:
     class: MoneyWatchJob
     queue: default
     schedule: every hour at minute 21
+  stuck_money:
+    class: StuckMoneyJob
+    queue: default
+    schedule: "13 9 * * * Asia/Singapore"
   payouts:
     class: PayoutsJob
     queue: default
@@ -174,6 +178,10 @@ production:
     class: MoneyWatchJob
     queue: default
     schedule: every hour at minute 21
+  stuck_money:
+    class: StuckMoneyJob
+    queue: default
+    schedule: "13 9 * * * Asia/Singapore"
   payouts:
     class: PayoutsJob
     queue: default
