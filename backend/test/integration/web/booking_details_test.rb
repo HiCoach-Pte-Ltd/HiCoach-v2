@@ -68,6 +68,18 @@ class WebBookingDetailsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a child who is away, or has a lesson with another coach then, is said first, and Lisa can still book" do
+    GuardianLink.create!(parent: lisa, learner: learners(:chloe))
+    StudentHoliday.create!(learner: learners(:chloe), set_by: lisa, starts_on: "2026-12-13", ends_on: "2026-12-14")
+    create_confirmed(learner: :chloe, coach_profile: coach_profiles(:mei), payer: lisa, starts_at: t("2026-12-16 07:30"), ends_at: t("2026-12-16 08:30"))
+    at_sample_time { sign_in_as_lisa }
+    asked = { times: [ SUNDAY, WEDNESDAY ], learner_id: learners(:chloe).id }
+    assert_equal "Chloe is away 13 to 14 Dec. Chloe also has a lesson with Mei on Wed 16 Dec, 7:30 am. #{FREE}", line(asked)
+    assert_equal FREE, line(asked.merge(times: [ NEXT_WEDNESDAY ]))
+    assert_equal FREE, line(asked.except(:learner_id)), "Lisa's own lesson"
+    assert_difference("Lesson.where(status: 'waiting_for_coach').count", 2) { at_sample_time { post "#{PAGE}/book", params: asked } }
+  end
+
   test "a lesson in the next 6 days says what is held, and it is what booking holds" do
     with_payments do
       at_sample_time do

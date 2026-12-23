@@ -347,12 +347,23 @@ module Student
     def max_times = Requests::Book::MAX_TIMES
 
     # [what the form sends, name]: who the lesson is for. "Me", each of the login's children, and a
-    # child named on the form.
+    # child named on the form. The first is picked until another is (the app does the same): whoever had the latest
+    # lesson, so a parent who never had one doesn't book their own by leaving "Me".
     def people
       @people ||= begin
         children = @user ? Children.acting_for(@user) : []
-        [ [ "", "Me" ], *children.map { [ _1.id, _1.name ] }, [ Requests::Book::NEW_CHILD, "A new child" ] ]
+        first = latest_learner_id(children)
+        [ *[ [ "", "Me" ], *children.map { [ _1.id, _1.name ] } ].partition { |id, _| id == first }.flatten(1), [ Requests::Book::NEW_CHILD, "A new child" ] ]
       end
+    end
+
+    # The child whose lesson was made last, with this coach before any other; "" when it was the login's own, or none.
+    private def latest_learner_id(children)
+      return "" if children.empty?
+
+      lessons = Lesson.where(learner_id: [ *children.map(&:id), *@user.learners.map(&:id) ])
+      latest = (lessons.where(coach_profile: @coach).order(:created_at).last || lessons.order(:created_at).last)&.learner_id
+      children.map(&:id).include?(latest) ? latest : ""
     end
 
     def who_label = "Who is it for?"
@@ -466,11 +477,16 @@ module Student
       "#{Copy.money(card_cents)} is paid by card: #{Copy.money(held_cents)} of it is held now, not taken."
     end
 
-    # The money line for a request (a Requests::Book) as it stands.
+    # The money line for a request (a Requests::Book) as it stands, after what else the student has on then.
     def request_money_line(book)
       late = book.late_to_cancel
       free = cancel_line(late, all: late.positive? && !book.weekly? && late == book.asked.runs.size, noun: book.class? ? "class" : "lesson")
-      [ money_line(book.held_cents, credit: book.credit_pays?, split: book.split, free: free), renewal_line(book), book.least_line ].compact.join(" ")
+      [ other_plans_line(book), money_line(book.held_cents, credit: book.credit_pays?, split: book.split, free: free), renewal_line(book), book.least_line ].compact.join(" ")
+    end
+
+    def other_plans_line(book)
+      asked = book.asked if @user
+      OtherPlans.new(@user, book.known_learner, @coach, asked.runs).line if asked
     end
 
     def renewal_line(book)

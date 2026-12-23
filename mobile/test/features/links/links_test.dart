@@ -614,6 +614,32 @@ void main() {
         expect(find.text(why), findsNothing);
       });
 
+      testPhone('a lesson that can only be sent still says the credit pays', (
+        t,
+      ) async {
+        const note =
+            "Lisa sees the price before confirming. It is paid with 1 h of "
+            "Lisa's tennis credit.";
+        await open(
+          t,
+          linksApp(
+            reply: offering({
+              'allowed': false,
+              'line': 'Pick the place first.',
+              'price_note': note,
+            }),
+          ),
+          Routes.lessonLink,
+        );
+        await tapText(t, 'Lisa Moh');
+        expect(find.text(note), findsOneWidget);
+        expect(
+          find.text('Lisa sees the price before confirming.'),
+          findsNothing,
+        );
+        expect(find.text('Book as confirmed'), findsNothing);
+      });
+
       testPhone('a refusal stays on the form with its sentence', (t) async {
         await open(
           t,
