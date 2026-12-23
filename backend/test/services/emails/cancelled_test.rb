@@ -142,6 +142,18 @@ class EmailsCancelledTest < ActiveSupport::TestCase
     assert_equal [ "Beginners' clinic is cancelled on Wed 16 Dec" ], mails.map(&:subject)
     assert_includes words(mails.first), "See the class: #{made.url}"
 
+    # One week of a weekly class: the button names that week, so the page says it is cancelled. All of it: the class's link.
+    weekly = GroupClasses::Create.new(coach, ActionController::Parameters.new(
+      starts_at: "2026-12-18T08:00:00+08:00", duration_minutes: 60, repeats: true, location_name: "Kallang", capacity: 2, min_students: 2, rates: [ { students: 2, hourly_rate_cents: 6000 } ]
+    ), now: Time.current).call
+    payer = made.places.sole.payer
+    GroupClasses::Join.new(weekly, payer, now: Time.current, child_names: [ "Ravi" ], child_birth_years: [ "2015" ]).call
+    mails = emails { GroupClasses::Cancel.new(coach, weekly, scope: "this_class", reason: "other", now: Time.current).call }
+    assert_includes words(mails.first), "See the class: #{weekly.url}?week=2026-12-18"
+    later = weekly.group_class_series.group_classes.order(:starts_at).second
+    mails = emails { GroupClasses::Cancel.new(coach, later, scope: "all_later", reason: "other", now: Time.current).call }
+    assert_no_match(/week=/, words(mails.first))
+
     few = make_class("2026-12-17")
     assert_empty(emails { GroupClasses::Close.call([ few ], reason: "too_few", now: Time.current) })
   end

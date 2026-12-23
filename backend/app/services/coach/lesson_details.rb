@@ -24,7 +24,7 @@ module Coach
         payment: payment,
         surcharge: LessonDetailLines.surcharge(@lesson),
         notes: notes,
-        original_starts_at: (iso(@lesson.original_starts_at) if @lesson.original_starts_at),
+        original_starts_at: moved_from,
         make_up_line: LessonDetailLines.make_up(@lesson),
         series: series,
         reschedule: reschedule,
@@ -47,6 +47,12 @@ module Coach
     end
 
     private
+
+    # Its first time, while it is at another: one only made shorter or longer didn't move.
+    def moved_from
+      first = @lesson.original_starts_at
+      iso(first) if first && first != @lesson.starts_at
+    end
 
     def iso(time) = LessonCard.iso(time)
 
@@ -92,9 +98,17 @@ module Coach
                                                     given_minutes: @lesson.credit_batches.sum(&:minutes), left: @lesson.credit_left_minutes),
           note: Copy.sentences([ LessonDetailLines.payment_note(money&.note, payer: @payment.payer_first_name, at: money&.at,
                                                                                cents: money&.note_cents),
-                                 LessonDetailLines.promo_note(@payment) ].compact.join(" ").presence),
+                                 LessonDetailLines.promo_note(@payment), moved_credit_note ].compact.join(" ").presence),
           credit_left: (credit_left unless left_said?(state)) }
       end
+    end
+
+    # Credit from the old app pays the coach nothing here (Credits::Settle pays for package credit alone), so say why
+    # the wallet doesn't grow. Nil when it went back to the student.
+    def moved_credit_note
+      return if back_minutes || @lesson.credit_uses.none? { _1.credit_batch.source == "moved" }
+
+      Wallet::MOVED_CREDIT
     end
 
     def left_said?(state) = @lesson.credit_left_minutes && !%i[waiting open held].include?(state) && back_minutes != 0

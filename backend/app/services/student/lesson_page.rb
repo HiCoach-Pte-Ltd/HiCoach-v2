@@ -384,6 +384,7 @@ module Student
     # isn't happening has neither.
     def price_line
       return if payment_line || %w[cancelled declined].include?(@lesson.status)
+      return Copy.old_app_paid(@lesson) if @lesson.paid_in_old_app
 
       payment = Lessons::Payment.new(@lesson, now: @now, confirming: @user)
       credit = payment.credit_minutes
