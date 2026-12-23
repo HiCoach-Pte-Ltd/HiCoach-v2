@@ -72,6 +72,7 @@ works, for the ones that have a recommendation.
 | M200 | A lesson that ends at midnight counts in the month of the lesson? | Yes |
 | Q5 | Count a small class in a coach's expected earnings once it can't be cancelled any more? | Yes |
 | Q6 | Email a receipt for each payment? | None: your choice |
+| Q11 | Stop reading the Google calendar of a switched-off person? | Yes |
 | Q10 | Another time for a skipped week keeps the price that the student was shown? | Yes, as built |
 | P23 | May people change their own name? | Yes |
 | D1 to D6 | Six design changes that are a matter of taste ("Design findings waiting for your pick") | Yes to all six |
@@ -645,6 +646,9 @@ Nothing is waiting here now.
   of the day and the coach gets nothing for it. It can only happen with a coach whose free cancellation is longer
   than 6 days, or with a moved lesson in the first day (M117).
 
+- **Q11. The Google calendar of a switched-off person.** HiCoach reads a connected calendar every 15 minutes, to see when
+  the person is busy. It keeps doing so when staff have switched the account off. Shall it stop until the account is
+  switched on again? Yes: nothing is read in that time. No: it stays as it is. Recommended: yes.
 - **Q10. Another time for a skipped week, offered as several times.** The price asked is the one of the earliest time. If the
   coach accepts a later one, and the coach's new rate has started by then, the old price stays. Is that right? Yes:
   nothing changes, and the student pays what they were shown. No: the later time takes the new rate, and the page has
@@ -986,6 +990,10 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   iPad, message bars run the full width, and the coach's Students list sits to the left on wide screens.
 - **S130. Store pictures and words** (#831). Made from the real app with sample people. The words are suggestions, in
   `docs/deploy/joshua-steps.md`, section O.
+- **S131. Google Calendar** (#807, #815). When a coach connects another Google account, the lessons in the old one are
+  removed. A calendar that Google can't read counts as "no answer", not as free. HiCoach waits at most 6 seconds for
+  Google while someone books. Moving a lesson reads the coach's calendar first, as booking does.
+- **S132. Travel time over midnight** (#814). The gap after a lesson that ends late carries on into the next day.
 - **S60. Where to write to HiCoach.** Five messages said "write to HiCoach" and gave no address: an account that is
   switched off, one that is closed, unused credit that stops a student or a coach closing their account, and a wallet
   below zero. They now say "write to hello@hicoach.app", the address you gave for the emails on 21 Dec. The messages that
