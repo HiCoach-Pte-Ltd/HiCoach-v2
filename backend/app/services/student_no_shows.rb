@@ -10,7 +10,7 @@ module StudentNoShows
   def self.possible
     Lesson.where(status: %w[confirmed completed]).where.missing(:weather_report)
           .where.not(id: StudentWeatherReport.waiting.select(:lesson_id))
-          .where.not(id: NoShowReport.where(status: %w[waiting accepted]).select(:lesson_id))
+          .where.not(id: NoShowReport.for_lessons.where(status: %w[waiting accepted]).select(:lesson_id))
   end
 
   # The recorded ones, for Stats.

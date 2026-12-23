@@ -9,9 +9,11 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/ink_band.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
+import '../../core/widgets/page_band.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/refusal.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber;
@@ -32,7 +34,8 @@ enum ChatSide { coach, student }
 enum ChatMenu { report, block, unblock }
 
 /// The top of a chat: Back, the other person's photo and name, a line under
-/// it, and the menu once the chat has loaded.
+/// it, and the menu once the chat has loaded. Dark on a phone, as every page's
+/// top (docs/brand.md, "One kind of page top").
 class ChatHeader extends StatelessWidget {
   const ChatHeader({
     super.key,
@@ -57,60 +60,72 @@ class ChatHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final name = this.name;
+    final dark = HcPageBand.darkOf(context);
+    final ink = dark ? c.paper : c.ink;
+    final side = ButtonStyle(side: hcButtonSide(c, onDark: dark));
     // Large text gives the name and the line a second row before cutting.
     final large = HcLayout.largeTextOf(context);
-    return Container(
-      color: c.paper,
-      padding: const EdgeInsets.fromLTRB(
-        HiCoachShape.space8,
-        HiCoachShape.space4,
-        HiCoachShape.space16,
-        HiCoachShape.space8,
-      ),
-      child: Row(
-        children: [
-          IconButton(
-            tooltip: 'Back',
-            onPressed: onBack,
-            icon: Icon(Symbols.chevron_left_rounded, color: c.ink),
-          ),
-          if (name != null) ...[
-            HcAvatar(name: name, photoUrl: photoUrl),
-            const SizedBox(width: HiCoachShape.space12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      name,
-                      maxLines: large ? 2 : 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+    final row = Row(
+      children: [
+        IconButton(
+          tooltip: 'Back',
+          onPressed: onBack,
+          icon: Icon(Symbols.chevron_left_rounded, color: ink),
+          style: side,
+        ),
+        if (name != null) ...[
+          HcAvatar(name: name, photoUrl: photoUrl, onDark: dark),
+          const SizedBox(width: HiCoachShape.space12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text(
+                    name,
+                    maxLines: large ? 2 : 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: HiCoachText.bodyStrong.copyWith(color: ink),
+                  ),
+                ),
+                if (line case final line?)
+                  Text(
+                    line,
+                    maxLines: large ? 2 : 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: HiCoachText.caption.copyWith(
+                      color: dark ? c.greyOnDark : c.grey,
                     ),
                   ),
-                  if (line case final line?)
-                    Text(
-                      line,
-                      maxLines: large ? 2 : 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: HiCoachText.caption.copyWith(color: c.grey),
-                    ),
-                ],
-              ),
+              ],
             ),
-            if (onMenu != null)
-              IconButton(
-                key: const ValueKey('chat-menu'),
-                tooltip: 'Report or block',
-                onPressed: onMenu,
-                icon: Icon(Symbols.more_horiz_rounded, color: c.ink),
-              ),
-          ],
+          ),
+          if (onMenu != null)
+            IconButton(
+              key: const ValueKey('chat-menu'),
+              tooltip: 'Report or block',
+              onPressed: onMenu,
+              icon: Icon(Symbols.more_horiz_rounded, color: ink),
+              style: side,
+            ),
         ],
-      ),
+      ],
     );
+    const padding = EdgeInsets.fromLTRB(
+      HiCoachShape.space8,
+      HiCoachShape.space8,
+      HiCoachShape.space16,
+      HiCoachShape.space12,
+    );
+    return dark
+        ? HcInkBand(padding: padding, child: row)
+        : DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: c.line)),
+            ),
+            child: Padding(padding: padding, child: row),
+          );
   }
 }
 
@@ -430,6 +445,38 @@ class ChatCardView extends StatelessWidget {
         onTap: tap,
         child: box(pressed),
       ),
+    );
+  }
+}
+
+/// A message on its way from the box ([box]) to a chat that shows [shown].
+class ChatSending {
+  ChatSending(this.box, List<ChatMessage> shown)
+    : _typed = box.text,
+      _last = shown.lastOrNull?.id;
+
+  final TextEditingController box;
+  final String _typed;
+
+  /// The last message before it.
+  final String? _last;
+
+  String get text => _typed.trim();
+
+  /// Whether it is in the chat as it now stands ([shown]). A send whose
+  /// answer was lost on the way may have been taken all the same.
+  bool landedIn(List<ChatMessage> shown) => shown.reversed
+      .takeWhile((m) => m.id != _last)
+      .any((m) => m.mine && m.card == null && m.text == text);
+
+  /// Takes it out of the box. What was typed after it while it was on its way
+  /// stays.
+  void clear() {
+    if (!box.text.startsWith(_typed)) return;
+    final rest = box.text.substring(_typed.length).trimLeft();
+    box.value = TextEditingValue(
+      text: rest,
+      selection: TextSelection.collapsed(offset: rest.length),
     );
   }
 }

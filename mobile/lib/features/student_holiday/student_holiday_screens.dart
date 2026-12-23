@@ -13,12 +13,13 @@ import '../../core/widgets/avatar.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
+import '../../core/widgets/page_band.dart';
 import '../../core/widgets/page_list.dart';
 import '../../core/widgets/section_label.dart';
 import '../holiday/coach_holidays.dart';
 import '../holiday/date_range_grid.dart';
 import '../holiday/holiday_dates_screen.dart'
-    show HolidayHeader, HolidayRangePill;
+    show HolidayRangePill, holidayBand;
 import '../holiday/holiday_done_screen.dart' show backToSchedule;
 import '../links/link_models.dart';
 import '../schedule/week_view.dart' show sgDay;
@@ -39,51 +40,12 @@ final _studentsProvider = FutureProvider.autoDispose
 
 String _first(String name) => name.split(' ').first;
 
-/// The page padding every student-holiday screen uses.
 const _pagePadding = EdgeInsets.fromLTRB(
   HiCoachShape.space20,
   HiCoachShape.space8,
   HiCoachShape.space20,
   HiCoachShape.space16,
 );
-
-/// A screen's title and the line under it.
-class _Heading extends StatelessWidget {
-  const _Heading({required this.title, this.lines = const []});
-
-  final String title;
-  final List<String> lines;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: HiCoachShape.space4,
-      children: [
-        Semantics(
-          header: true,
-          child: Text(title, style: HiCoachText.title1.copyWith(color: c.ink)),
-        ),
-        for (final line in lines)
-          Text(line, style: HiCoachText.label.copyWith(color: c.grey)),
-      ],
-    );
-  }
-}
-
-/// The one button at the foot of a screen.
-class _Footer extends StatelessWidget {
-  const _Footer({required this.child});
-
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: _pagePadding,
-    child: SizedBox(width: double.infinity, child: child),
-  );
-}
 
 /// "Who is away?": the coach, or one student (spec, "A coach's holiday for
 /// one student", Joshua, 9 Dec 2026). Below, the holidays the coach set for
@@ -113,46 +75,30 @@ class _WhoIsAwayScreenState extends ConsumerState<WhoIsAwayScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final query = _query.text.trim();
-    return Scaffold(
-      backgroundColor: c.paper,
-      body: SafeArea(
-        child: Column(
-          children: [
-            const HolidayHeader(),
-            Expanded(
-              child: HcPageList(
-                padding: _pagePadding,
-                children: [
-                  const _Heading(
-                    title: 'Who is away?',
-                    lines: [
-                      'Your own holiday cancels all your lessons. A '
-                          "student's holiday cancels only their lessons with "
-                          'you.',
-                    ],
-                  ),
-                  const SizedBox(height: HiCoachShape.space16),
-                  const _Me(),
-                  const SizedBox(height: HiCoachShape.space24),
-                  const HcSectionLabel('A student'),
-                  const SizedBox(height: HiCoachShape.space8),
-                  HcTextField(
-                    label: 'Find a student',
-                    controller: _query,
-                    textInputAction: TextInputAction.search,
-                    onChanged: (_) => setState(() {}),
-                  ),
-                  const SizedBox(height: HiCoachShape.space8),
-                  _Students(query: query, onPick: _pick),
-                  const _SetHolidays(),
-                ],
-              ),
-            ),
-          ],
-        ),
+    return HcInnerPage(
+      band: holidayBand(
+        context,
+        title: 'Who is away?',
+        about:
+            "Your own holiday cancels all your lessons. A student's holiday "
+            'cancels only their lessons with you.',
       ),
+      children: [
+        const _Me(),
+        const SizedBox(height: HiCoachShape.space24),
+        const HcSectionLabel('A student'),
+        const SizedBox(height: HiCoachShape.space8),
+        HcTextField(
+          label: 'Find a student',
+          controller: _query,
+          textInputAction: TextInputAction.search,
+          onChanged: (_) => setState(() {}),
+        ),
+        const SizedBox(height: HiCoachShape.space8),
+        _Students(query: query, onPick: _pick),
+        const _SetHolidays(),
+      ],
     );
   }
 }
@@ -378,7 +324,6 @@ class _StudentHolidayDatesScreenState
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final draft = ref.watch(studentHolidayProvider);
     if (draft == null) return const _Lost();
     final controller = ref.read(studentHolidayProvider.notifier);
@@ -386,62 +331,39 @@ class _StudentHolidayDatesScreenState
     final start = draft.from ?? today;
     final month = _month ?? DateTime.utc(start.year, start.month);
     final name = _first(draft.learnerName);
-    return Scaffold(
-      backgroundColor: c.paper,
-      body: SafeArea(
-        child: Column(
-          children: [
-            const HolidayHeader(),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: _pagePadding,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: HiCoachShape.space16,
-                  children: [
-                    _Heading(
-                      title: draft.mode == StudentHolidayMode.change
-                          ? 'New dates for $name'
-                          : "$name's holiday",
-                      lines: [
-                        draft.firstDayFixed
-                            ? 'It has started, so its first day stays. Tap the '
-                                  'new last day.'
-                            : 'Tap $name\'s first day away, then the last. '
-                                  'Only lessons with you are cancelled.',
-                      ],
-                    ),
-                    if (draft.from != null)
-                      HolidayRangePill(from: draft.from!, to: draft.to),
-                    DateRangeGrid(
-                      month: month,
-                      today: today,
-                      from: draft.from,
-                      to: draft.to,
-                      unavailable: controller.unavailable,
-                      onPick: controller.pick,
-                      onMonth: (delta) => setState(
-                        () => _month = DateTime.utc(
-                          month.year,
-                          month.month + delta,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-            _Footer(
-              child: FilledButton(
-                onPressed: draft.datesPicked
-                    ? () => context.push(Routes.studentHolidayReview)
-                    : null,
-                child: const Text('Continue'),
-              ),
-            ),
-          ],
-        ),
+    return HcInnerPage(
+      band: holidayBand(
+        context,
+        title: draft.mode == StudentHolidayMode.change
+            ? 'New dates for $name'
+            : "$name's holiday",
+        about: draft.firstDayFixed
+            ? 'It has started, so its first day stays. Tap the new last day.'
+            : 'Tap $name\'s first day away, then the last. Only lessons with '
+                  'you are cancelled.',
       ),
+      spacing: HiCoachShape.space16,
+      footer: FilledButton(
+        onPressed: draft.datesPicked
+            ? () => context.push(Routes.studentHolidayReview)
+            : null,
+        child: const Text('Continue'),
+      ),
+      children: [
+        if (draft.from != null)
+          HolidayRangePill(from: draft.from!, to: draft.to),
+        DateRangeGrid(
+          month: month,
+          today: today,
+          from: draft.from,
+          to: draft.to,
+          unavailable: controller.unavailable,
+          onPick: controller.pick,
+          onMonth: (delta) => setState(
+            () => _month = DateTime.utc(month.year, month.month + delta),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -500,63 +422,58 @@ class _StudentHolidayReviewScreenState
     final draft = ref.watch(studentHolidayProvider);
     if (draft == null) return const _Lost();
     final review = draft.review;
-    final value = review?.value;
+    final loading = review == null || review.isLoading;
+    // The last answer goes while the dates are checked again.
+    final value = loading ? null : review.value;
     return PopScope(
       canPop: !_sending,
-      child: Scaffold(
-        backgroundColor: c.paper,
-        body: SafeArea(
-          child: Column(
-            children: [
-              HolidayHeader(enabled: !_sending),
-              Expanded(
-                child: value != null && !review!.isLoading
-                    ? _Review(review: value, draft: draft)
-                    : review == null || review.isLoading
-                    ? Center(
-                        child: CircularProgressIndicator(color: c.emerald700),
-                      )
-                    : Padding(
-                        padding: _pagePadding,
-                        child: _Problem(
-                          text: review.error is ApiError
-                              ? (review.error! as ApiError).message
-                              : "Couldn't check these dates.",
-                          onRetry: _load,
+      child: HcInnerPage(
+        band: holidayBand(
+          context,
+          title: value?.title,
+          about: value == null || value.introLines.isEmpty
+              ? null
+              : value.introLines.join('\n'),
+          enabled: !_sending,
+        ),
+        fill: loading ? CircularProgressIndicator(color: c.emerald700) : null,
+        footer: value == null
+            ? null
+            : draft.mode == StudentHolidayMode.set && value.lines.isNotEmpty
+            // Cancelling lessons is the destructive way.
+            ? OutlinedButton(
+                onPressed: _sending ? null : _send,
+                style:
+                    OutlinedButton.styleFrom(
+                      backgroundColor: c.paper,
+                      foregroundColor: c.danger,
+                      disabledForegroundColor: c.grey,
+                    ).copyWith(
+                      side: hcButtonSide(
+                        c,
+                        rest: BorderSide(
+                          color: _sending ? c.line : c.danger,
+                          width: 1.5,
                         ),
                       ),
+                    ),
+                child: Text(value.button),
+              )
+            : FilledButton(
+                onPressed: _sending ? null : _send,
+                child: Text(value.button),
               ),
-              if (value != null && !review!.isLoading)
-                _Footer(
-                  child:
-                      draft.mode == StudentHolidayMode.set &&
-                          value.lines.isNotEmpty
-                      // Cancelling lessons is the destructive way.
-                      ? OutlinedButton(
-                          onPressed: _sending ? null : _send,
-                          style:
-                              OutlinedButton.styleFrom(
-                                foregroundColor: c.danger,
-                                disabledForegroundColor: c.grey,
-                              ).copyWith(
-                                side: hcButtonSide(
-                                  c,
-                                  rest: BorderSide(
-                                    color: _sending ? c.line : c.danger,
-                                    width: 1.5,
-                                  ),
-                                ),
-                              ),
-                          child: Text(value.button),
-                        )
-                      : FilledButton(
-                          onPressed: _sending ? null : _send,
-                          child: Text(value.button),
-                        ),
-                ),
-            ],
-          ),
-        ),
+        children: [
+          if (value != null)
+            _Review(review: value, draft: draft)
+          else
+            _Problem(
+              text: review?.error is ApiError
+                  ? (review!.error! as ApiError).message
+                  : "Couldn't check these dates.",
+              onRetry: _load,
+            ),
+        ],
       ),
     );
   }
@@ -572,48 +489,42 @@ class _Review extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final small = HiCoachText.label.copyWith(color: c.grey);
-    return HcPageList(
-      padding: _pagePadding,
-      children: [
-        _Heading(title: review.title, lines: review.introLines),
-        HolidayReviewLines(
-          warning: review.warning,
-          lines: review.lines,
-          notes: [
-            for (final line in [
-              ?review.nothingLine,
-              ...review.rejoinLines,
-              ...review.resumeLines,
-            ])
-              HolidayNote(line),
-          ],
-          extra: switch (review.waiveLabel) {
-            // Its own Material, so the tap ripple shows on the tinted box.
-            final label? => Material(
-              color: c.paper2,
-              clipBehavior: Clip.antiAlias,
-              shape: RoundedRectangleBorder(
-                side: BorderSide(color: c.line),
-                borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
-              ),
-              child: SwitchListTile.adaptive(
-                value: draft.waive,
-                onChanged: (on) =>
-                    ref.read(studentHolidayProvider.notifier).setWaive(on),
-                title: Text(
-                  label,
-                  style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-                ),
-                subtitle: review.waiveDetail == null
-                    ? null
-                    : Text(review.waiveDetail!, style: small),
-              ),
-            ),
-            null => null,
-          },
-          toldLine: review.toldLine,
-        ),
+    return HolidayReviewLines(
+      warning: review.warning,
+      lines: review.lines,
+      notes: [
+        for (final line in [
+          ?review.nothingLine,
+          ...review.rejoinLines,
+          ...review.resumeLines,
+        ])
+          HolidayNote(line),
       ],
+      extra: switch (review.waiveLabel) {
+        // Its own Material, so the tap ripple shows on the box.
+        final label? => Material(
+          color: c.paper,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            side: BorderSide(color: c.line),
+            borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
+          ),
+          child: SwitchListTile.adaptive(
+            value: draft.waive,
+            onChanged: (on) =>
+                ref.read(studentHolidayProvider.notifier).setWaive(on),
+            title: Text(
+              label,
+              style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+            ),
+            subtitle: review.waiveDetail == null
+                ? null
+                : Text(review.waiveDetail!, style: small),
+          ),
+        ),
+        null => null,
+      },
+      toldLine: review.toldLine,
     );
   }
 }
@@ -659,7 +570,7 @@ class HolidayReviewLines extends StatelessWidget {
               vertical: HiCoachShape.space12,
             ),
             decoration: BoxDecoration(
-              color: c.paper2,
+              color: c.paper,
               border: Border.all(color: c.danger),
               borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
             ),
@@ -765,7 +676,7 @@ class StudentHolidayDoneScreen extends ConsumerWidget {
         if (!didPop) backToSchedule(context);
       },
       child: Scaffold(
-        backgroundColor: c.paper,
+        backgroundColor: c.paper2,
         body: SafeArea(
           child: Column(
             children: [
@@ -803,15 +714,36 @@ class StudentHolidayDoneScreen extends ConsumerWidget {
                     Semantics(
                       liveRegion: true,
                       container: true,
-                      child: _Heading(title: title, lines: [?draft?.notice]),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        spacing: HiCoachShape.space4,
+                        children: [
+                          Semantics(
+                            header: true,
+                            child: Text(
+                              title,
+                              style: HiCoachText.title1.copyWith(color: c.ink),
+                            ),
+                          ),
+                          if (draft?.notice case final notice?)
+                            Text(
+                              notice,
+                              style: HiCoachText.label.copyWith(color: c.grey),
+                            ),
+                        ],
+                      ),
                     ),
                   ],
                 ),
               ),
-              _Footer(
-                child: FilledButton(
-                  onPressed: () => backToSchedule(context),
-                  child: const Text('Done'),
+              Padding(
+                padding: _pagePadding,
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: () => backToSchedule(context),
+                    child: const Text('Done'),
+                  ),
                 ),
               ),
             ],
@@ -827,30 +759,15 @@ class _Lost extends StatelessWidget {
   const _Lost();
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Scaffold(
-      backgroundColor: c.paper,
-      body: SafeArea(
-        child: Column(
-          children: [
-            const HolidayHeader(),
-            Padding(
-              padding: _pagePadding,
-              child: _Problem(
-                text: 'Start again from Set a holiday.',
-                onRetry: null,
-              ),
-            ),
-            _Footer(
-              child: FilledButton(
-                onPressed: () => context.go(Routes.holidayWho),
-                child: const Text('Set a holiday'),
-              ),
-            ),
-          ],
-        ),
+  Widget build(BuildContext context) => HcInnerPage(
+    band: holidayBand(context),
+    spacing: HiCoachShape.space16,
+    children: [
+      const _Problem(text: 'Start again from Set a holiday.', onRetry: null),
+      FilledButton(
+        onPressed: () => context.go(Routes.holidayWho),
+        child: const Text('Set a holiday'),
       ),
-    );
-  }
+    ],
+  );
 }

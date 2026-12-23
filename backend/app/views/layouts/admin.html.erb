@@ -84,6 +84,26 @@
 
     <% if current_staff %>
       <script>
+        // On a phone a table's rows stack, each cell with its column's name (admin.css, is-stacked). The roles keep it a
+        // table for a screen reader, which the stacking would end. A table with names down its side as well stays as it is.
+        document.querySelectorAll(".admin-table").forEach(function (table) {
+          var names = Array.from(table.querySelectorAll("thead th"), function (th) { return th.textContent.trim(); });
+          if (!names.length || table.querySelector("tbody th")) return;
+          table.classList.add("is-stacked");
+          table.setAttribute("role", "table");
+          table.querySelectorAll("thead, tbody").forEach(function (part) { part.setAttribute("role", "rowgroup"); });
+          table.querySelectorAll("tr").forEach(function (row) { row.setAttribute("role", "row"); });
+          table.querySelectorAll("thead th").forEach(function (th) { th.setAttribute("role", "columnheader"); });
+          table.querySelectorAll("tbody tr").forEach(function (row) {
+            Array.from(row.cells).forEach(function (cell, at) {
+              cell.setAttribute("role", "cell");
+              if (names[at] && cell.colSpan === 1) cell.dataset.label = names[at];
+              cell.classList.toggle("has-form", !!cell.querySelector("form"));
+              cell.classList.toggle("is-blank", !cell.textContent.trim() && !cell.querySelector("img, input, button"));
+            });
+          });
+        });
+
         // A form is sent once: a second press on its way would add a second point or send a message twice.
         // It runs after a form's own question (onsubmit), so "Cancel" leaves the button as it was.
         document.addEventListener("submit", function (event) {

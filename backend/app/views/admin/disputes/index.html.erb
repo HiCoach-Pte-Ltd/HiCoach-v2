@@ -18,18 +18,18 @@
 <% else %>
   <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Open disputes">
   <table class="admin-table">
-    <thead><tr><th>What was paid for</th><th>Paid by</th><th>Student</th><th>Coach</th><th>Disputed</th><th>Reason</th><th>Where it stands</th><th>Answer by</th><th>Airwallex's id</th><th></th></tr></thead>
+    <thead><tr><th>What was paid for</th><th>Answer by</th><th>Paid by</th><th>Student</th><th>Coach</th><th>Disputed</th><th>Reason</th><th>Where it stands</th><th>Airwallex's id</th><th></th></tr></thead>
     <tbody>
       <% @open.each do |dispute| %>
         <tr>
           <td><%= render "what", dispute: dispute %></td>
+          <td><%= render "answer_by", dispute: dispute %></td>
           <td><%= person_link dispute.payer %><br><%= dispute.payer.email %></td>
           <td><%= dispute.learner&.name %></td>
           <td><%= person_link dispute.coach_profile.user %></td>
           <td><%= render "disputed", dispute: dispute %></td>
           <td><%= dispute.reason.to_s.tr("_", " ").downcase.presence || "not given" %></td>
           <td><%= render "standing", dispute: dispute %></td>
-          <td><%= dispute.respond_by ? sg_time(dispute.respond_by) : "" %></td>
           <td><%= dispute.airwallex_id %></td>
           <td><%= link_to "Evidence", evidence_admin_dispute_path(dispute) if dispute.evidence? %></td>
         </tr>

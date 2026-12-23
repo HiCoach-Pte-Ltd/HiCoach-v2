@@ -17,6 +17,9 @@
       meanwhile); a stopped or owing account, or a package that is renewing, has its own line lower down instead. %>
   <% if flash[:buy_error] && !(current_user && state == :open && (@page.stopped? || @page.owes? || @page.renewing?)) %>
     <p class="web-error" role="alert"><%= flash[:buy_error] %></p>
+    <% if flash[:buy_card_declined] %>
+      <a class="web-button web-button-secondary" href="<%= card_page_path(return_to: page_with(@page.promo_code)) %>">Change your card</a>
+    <% end %>
   <% end %>
   <% if approving %>
     <%= render "approve" %>
@@ -45,7 +48,7 @@
     <% elsif @page.owes? %>
       <div class="web-box">
         <p class="web-error" role="alert"><%= PackageLinks::Page::OWES_LINE %></p>
-        <a class="web-button" href="<%= @page.card_page %>"><%= PackageLinks::Page::PAY_OWED_BUTTON %></a>
+        <a class="web-button" href="<%= @page.card_page %>"><%= Student::CardPage::OWED_BUTTON %></a>
       </div>
     <% elsif @page.renewing? %>
       <div class="web-box">

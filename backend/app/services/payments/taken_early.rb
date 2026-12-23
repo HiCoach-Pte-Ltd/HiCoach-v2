@@ -41,9 +41,12 @@ module Payments
       last if last&.taken_early_at && !split?(last)
     end
 
-    def self.split?(payment)
-      payment.status == "credited" && CreditUse.joins(credit_batch: :package_purchase)
-                                               .exists?(lesson_id: payment.lesson_id, package_purchases: { card_payment_id: payment.id })
+    def self.split?(payment) = payment.status == "credited" && split_uses(payment.lesson_id).exists?(package_purchases: { card_payment_id: payment.id })
+
+    # What the lesson uses, or used, of credit that is money taken early for this same lesson.
+    def self.split_uses(lesson_id)
+      CreditUse.where(lesson_id: lesson_id).joins(credit_batch: { package_purchase: :card_payment })
+               .where("card_payments.lesson_id = credit_uses.lesson_id")
     end
 
     # The same while it still waits for the lesson.

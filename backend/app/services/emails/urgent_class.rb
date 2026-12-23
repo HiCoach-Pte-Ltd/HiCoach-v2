@@ -87,7 +87,7 @@ module Emails
     MISSED = {
       "declined" => "Your card was declined",
       "no_card" => "There's no card on your account that can be charged",
-      "owed" => "A lesson you've had isn't paid for yet",
+      "owed" => "You still have something to pay",
       "approval" => "Your bank wanted to approve the payment, and the class was too close to wait for that"
     }.freeze
 

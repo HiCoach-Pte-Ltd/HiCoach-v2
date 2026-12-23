@@ -47,11 +47,9 @@ that nobody builds it twice. Take a row out when it merges.
 
 | Piece | Branch |
 | --- | --- |
-| Money taken early is kept as the lesson's payment (M42) | `claude/money-taken-early` |
 | A list of offensive words (Q1) | Built and off. Waits for Joshua to approve the list |
 | After "I was there", a student in a class can open a disagreement | `claude/class-disagreements` |
 | A student reports rain in a class | Waits for M130 |
-| Design changes D1 to D8 and D11 | `claude/design-d7-d8-d11`, then `claude/design-d1-to-d6` |
 | A lesson that ends at midnight counts in the month of the lesson (M200) | `claude/midnight-month` |
 | 18 as the youngest age for having your own sign-in (Q2) | Waits: how to ask for the age, and the old app's students under 18 |
 

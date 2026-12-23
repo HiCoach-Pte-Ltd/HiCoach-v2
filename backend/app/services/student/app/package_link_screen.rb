@@ -72,7 +72,7 @@ module Student
       def blocked
         if @page.stopped?
           { line: Copy.refusal("account_stopped"), button: WhatsappNumber::MESSAGE_HICOACH, web_url: WhatsappNumber.hicoach_url }
-        elsif @page.owes? then { line: PackageLinks::Page::OWES_LINE, button: PackageLinks::Page::PAY_OWED_BUTTON, web_url: card_url }
+        elsif @page.owes? then { line: PackageLinks::Page::OWES_LINE, button: CardPage::OWED_BUTTON, web_url: card_url }
         elsif @page.renewing? then { line: Copy.refusal("package_renewing"), button: nil, web_url: nil }
         elsif @page.card_missing? then { line: PackageLinks::Page::CARD_LINE, button: PackageLinks::Page::ADD_CARD_BUTTON, web_url: card_url }
         end

@@ -149,7 +149,7 @@ class StudentPackageLinkBuyTest < ActionDispatch::IntegrationTest
     UnpaidCharge.create!(lesson: old, payer: lisa, amount_cents: 8000, reason: "issuer_declined")
     with_payments do |fake|
       get path, headers: auth(:lisa)
-      assert_equal [ "A lesson you've had isn't paid for yet. Pay for it before you buy a package.", "Pay for it", card_page ],
+      assert_equal [ "You still have something to pay. Pay it before you buy a package.", "See what's owed", card_page ],
                    body["buy"]["blocked"].values_at("line", "button", "web_url")
 
       send_buy
