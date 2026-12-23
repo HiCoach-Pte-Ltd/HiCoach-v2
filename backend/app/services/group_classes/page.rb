@@ -116,13 +116,13 @@ module GroupClasses
     def missed? = state == :joined && my_places.any? && my_places.all?(&:missed_by_coach?)
 
     # What each of its places cost, as History says it: "S$50 charged to your card.", or for a child
-    # "Mira: S$50 charged to your card."
+    # "Mira: S$50 charged to your card." Then why the price is for more students than were in it.
     def paid_line
       lines = my_places.reject(&:missed_by_coach?).filter_map do |place|
         paid = Student::PaymentLine.new(place, @user).call
         "#{"#{Copy.first_name(place.learner.name)}: " unless own?(place)}#{paid}." if paid
       end
-      lines.join(" ").presence
+      [ *lines, *counted_line ].join(" ") if lines.any?
     end
 
     # One of this account's learners in the class, and what cancelling their place asks.
@@ -350,17 +350,15 @@ module GroupClasses
     end
 
     def price_note
-      note = if (counted = counted_line) then counted
-      elsif @series then "Each week you pay the price for the number of students in that week's class."
+      note = if @series then "Each week you pay the price for the number of students in that week's class."
       else "You pay the price for the number of students in the class when it starts."
       end
       [ note, Price.least_line(@group_class) ].compact.join(" ")
     end
 
-    # "1 student cancelled late and still counted, so the price is the one for 4 students.", once a class this account
-    # was in is over, or nil: the page shows only those who were in it (LateCancel).
+    # "1 student cancelled late and still counted, so the price is the one for 4 students.", beside what this
+    # account paid, or nil: the page shows only those who were in the class (LateCancel).
     def counted_line
-      return unless attended?
       counted = @group_class.counted
       late = counted - @joined
       return unless late.positive?
