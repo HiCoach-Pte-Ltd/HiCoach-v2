@@ -20,7 +20,8 @@ class ShiftedWeeksTest < ActiveSupport::TestCase
     said = details(:chloe_dec_19)[:series]
     assert_equal({ date: "2026-12-19", label: "Fri 18 Dec", penalty_line: nil }, said[:skip_choices].first)
     assert_includes said[:skip_choices], { date: "2027-01-02", label: "Fri 1 Jan", penalty_line: nil }
-    assert_equal({ date: "2026-12-26", label: "Fri 25 Dec", caption: "After it, Chloe's lessons go back to Fridays at 4:30 pm." },
+    # Not Fri 25 Dec: Daniel is away, so that week is skipped.
+    assert_equal({ date: "2027-01-02", label: "Fri 1 Jan", caption: "After it, Chloe's lessons go back to Fridays at 4:30 pm." },
                  said[:until_choices].first)
   end
 
@@ -35,7 +36,7 @@ class ShiftedWeeksTest < ActiveSupport::TestCase
 
   test "the student's page for moving until a date names them too" do
     page = Student::MovePage.new(lesson(:chloe_dec_19), users(:lisa), scope: "until", now: now)
-    assert_equal [ "2026-12-26", "Fri 25 Dec" ], page.until_choices.first
+    assert_equal [ "2027-01-02", "Fri 1 Jan" ], page.until_choices.first
     page = Student::MovePage.new(lesson(:chloe_dec_19), users(:lisa), scope: "until", until_on: Date.new(2027, 1, 2), now: now)
     assert_equal "Move the lessons from Fri 18 Dec to Fri 1 Jan", page.title
     assert_equal "From Fri 18 Dec until Fri 1 Jan. After that, back to Fridays at 4:30 pm.", page.intro_lines.first
