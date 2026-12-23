@@ -53,6 +53,7 @@ works, for the ones that have a recommendation.
 
 | Number | The question | Recommended |
 |---|---|---|
+| Q16 | The old app's students under 18 who have their own login: how do they come under a parent? | The login becomes the parent's |
 | M116 | Keep moved lessons in the first 48 hours, not only 24, when there is no card? | Yes |
 | M114, M115 | A lesson under way at the move, and one whose payment can't be told | Staff settle the few by hand |
 
@@ -60,6 +61,7 @@ works, for the ones that have a recommendation.
 
 | Number | The question | Recommended |
 |---|---|---|
+| Q17 | How does HiCoach find out that someone is 18? | They tick "I'm 18 or over" when they sign up |
 | Q3 | Only standard encryption, as you told Apple for the old app? | None: only you can confirm it |
 | Q8 | Say "reports" in general in the retention list and on the closing screen? | Yes |
 | Q9 | Add Apple's code to the retention list, so that the key can be set? | Yes |
@@ -589,7 +591,9 @@ use 10 hours of tennis at S$955.
   already booked (your words of 12 Dec); credit that moved isn't. Shall it be? Yes: her credit pays, and she needs no
   card. No: as it is now. Recommended: yes. Not built until you answer.
   Answered: see "Already answered by Joshua" near the top.
-- **M114. A lesson under way at the moment of the move.** As it stands, it ends with nothing charged and the coach unpaid.
+- **M114. A lesson under way at the moment of the move.** Corrected 23 Dec 2026: if the old app has already charged it, nothing
+  more is taken. If it hasn't, the new app uses the student's credit or the card that moved (#904, not merged yet).
+  With neither, it ends with nothing charged and the coach unpaid.
   The move is planned for the night, so there may be none. The other choice is that staff settle it by hand.
 - **M115. A moved lesson whose payment can't be told,** for example one the old app refunded. As it stands, the coach
   can still give credit back for it. The other choice is to refuse it.
@@ -782,6 +786,19 @@ Nothing is waiting here now.
   so moved students would be woken by it. Shall a message that would go between 10 pm and 8 am wait until 8 am? It would
   not wait when the lesson has to be paid for before then. Recommended: yes. Until you answer, starting the timed jobs
   after 8 am on the day of the move avoids it.
+- **Q17. How HiCoach finds out that someone is 18.** You decided on 23 Dec that only people of 18 and over have their own sign-in.
+  Today nobody is asked. The choices: a tick at sign-up, "I'm 18 or over", and someone who can't tick it reads that a
+  parent makes the account and adds them; or a birth date, which HiCoach would then have to keep safe and name in the
+  privacy policy. People can say something untrue in both. Recommended: the tick.
+- **Q16. The old app's students under 18.** 120 students there are under 18. Some have their own login, and some may be a
+  parent who typed the child's birthday. The import moves them like anyone else until you choose:
+  1. The login becomes the parent's. At the first sign-in HiCoach asks for a parent, who says that they are 18 or over and
+     gives their name. The child becomes a student under that account. Lessons, credit and the card stay as they are. The
+     child stops using the login. Staff help anyone who says no.
+  2. The login is locked. The parent makes an account and claims the child through a link sent by email. Until then nobody
+     can sign in or book, and staff chase the ones with lessons or credit.
+  3. Staff write to each family before the move. Whoever doesn't answer isn't moved.
+  Recommended: 1. Nobody loses a lesson, and it is the least work for families and staff.
 - **Q15. Four rules that your staff will need in writing.** The staff handbook leaves these open: how to judge when a coach and
   a student disagree; when HiCoach pays for a student who doesn't; what gets an account switched off; and what to do with
   a copy of an identity card that somebody sends in. Shall Claude draft them for you to change? Recommended: yes for the
@@ -1197,6 +1214,10 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   December. If its card fails and Lisa pays on 5 January, it counts in January. Only the monthly figures are concerned.
 - **S152. The word filter** (#893). It checks chats, reviews, names that people type, a coach's booking page address and a sport
   they add. Names that come from Google or Apple aren't checked. It is off until you approve the list.
+- **S153. The night of the move** (#906). It was walked once from start to end on made-up data. If you call it off, the old app
+  goes on as before: its timed jobs and its card holds are now touched only after you say "Go". A student whose lesson is
+  the next morning and who has no card is rung by a person first, because the message goes out at about 1:30 am.
+- **S154. Moved credit pays for the soonest lessons first** (#904, not merged yet), before new weeks are booked with it.
 - **S60. Where to write to HiCoach.** Five messages said "write to HiCoach" and gave no address: an account that is
   switched off, one that is closed, unused credit that stops a student or a coach closing their account, and a wallet
   below zero. They now say "write to hello@hicoach.app", the address you gave for the emails on 21 Dec. The messages that
