@@ -111,9 +111,13 @@ module Push
         [ "Package renewed",
           [ "Your #{package_title} with #{package_coach} renewed#{cents.positive? ? ": #{Copy.money(cents)} was charged to your card" : ''}.",
             ("It paid for #{paid} #{paid == 1 ? 'lesson' : 'lessons'} you owed." if paid.positive?),
-            ("#{Copy.credits(@data['minutes_left']).upcase_first} is left to book with #{package_coach}." if @data["minutes_left"]) ].compact.join(" "),
+            ("#{Copy.credits(@data['minutes_left']).upcase_first} is left to book with #{package_coach}." if @data["minutes_left"]),
+            ("The new credit lasts until #{Copy.day_year(lasts_until)}." if lasts_until) ].compact.join(" "),
           "/my/packages" ]
       end
+
+      # The coach can have changed how long it lasts since the last time, so the new credit's last day is said.
+      def lasts_until = @lasts_until ||= PackagePurchase.find_by(id: @data["purchase_id"])&.credit_batch&.expires_on
 
       # As the urgent email for a declined renewal says it ("Your package with Daniel didn't renew"), with why.
       # The package's link screen is where it is bought again (at a new price, or with a card added on hicoach.app).
@@ -122,10 +126,10 @@ module Push
         coach = package_coach
         why, address =
           case @data.fetch("reason")
-          when "price_changed" then [ "#{coach} has changed it. You can buy it again at the new price.", package_link ]
+          when "price_changed" then [ "#{coach} has changed it. #{owed_first || 'You can buy it again at the new price.'}", buy_again_address ]
           when "account_stopped" then [ Copy.refusal("account_stopped"), nil ]
-          when "no_card" then [ "You have no saved card. Add a card, then buy it again.", package_link ]
-          when "not_finished" then [ "The payment didn't go through, and nothing was charged.#{' You can buy it again.' if @data['link_url']}", package_link ]
+          when "no_card" then [ "You have no saved card. #{owed_first || 'Add a card, then buy it again.'}", buy_again_address ]
+          when "not_finished" then [ "The payment didn't go through, and nothing was charged.#{" #{owed_first || 'You can buy it again.'}" if @data['link_url']}", buy_again_address ]
           else [ "#{coach} doesn't offer it now.", nil ]
           end
         [ "Your package with #{coach} didn't renew", "Your #{package_title} with #{coach} didn't renew. #{why}", address || "/my/home" ]
@@ -135,7 +139,7 @@ module Push
       def package_not_bought
         [ "Your package with #{package_coach} wasn't bought",
           "The payment for your #{package_title} with #{package_coach} didn't go through, and nothing was charged." \
-          "#{' You can buy it again.' if @data['link_url']}", package_link || "/my/home" ]
+          "#{" #{owed_first || 'You can buy it again.'}" if @data['link_url']}", buy_again_address || "/my/home" ]
       end
 
       # Airwallex can't say after a day what became of a payment for a package that renews; or it could, and the
@@ -233,6 +237,10 @@ module Push
             ("You no longer owe #{Copy.money(owed)} for the credit you used." if owed.positive?) ].compact.join(" "),
           "/my/packages" ]
       end
+
+      # While they owe something no package can be bought: that is said, and opened, instead.
+      def owed_first = Student::CardPage.owed_before_buying(@notification.user)
+      def buy_again_address = package_link && (owed_first ? WebAddress.url(Student::CardPage::WEB_PATH) : package_link)
 
       def package_link = (package_link_screen(@data["link_url"]) if @data["link_url"])
 
