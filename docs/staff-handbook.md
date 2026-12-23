@@ -54,6 +54,9 @@ approvers. A few buttons are only for them, and other staff see the page without
 finds a lesson by either person. A lesson's page shows every step with its time and who did it. Read it before
 you answer anybody.
 
+**A group class** is in the Lessons list too. Its page shows each student with a place, who pays, whether the place
+is paid for and what the coach is paid, then the waiting list, and every step under them.
+
 **Who tells the person?** The panel often tells the other side and not the person you acted on. Each section says
 what they hear. When it says "nobody is told", write to them in WhatsApp yourself.
 
