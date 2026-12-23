@@ -14,7 +14,10 @@ module Payments
       waiting(refund, by) do
         if (why = Chargeback.why_no_refund(refund)) then raise Admin::Refused, why end
 
-        refund.update!(status: "starting", request_id: refund.airwallex_id ? SecureRandom.uuid : refund.request_id, airwallex_id: nil, airwallex_status: nil, failure_reason: nil)
+        if refund.airwallex_id
+          refund.assign_attributes(earlier_ids: refund.earlier_ids + [ refund.airwallex_id, refund.request_id ], request_id: SecureRandom.uuid, airwallex_id: nil)
+        end
+        refund.update!(status: "starting", airwallex_status: nil, failure_reason: nil)
       end
       CardRefundsJob.perform_later
       refund

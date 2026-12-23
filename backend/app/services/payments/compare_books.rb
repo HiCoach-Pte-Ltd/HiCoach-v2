@@ -128,7 +128,7 @@ module Payments
       return !readable?(kind) || found_ids.include?([ kind, line.source_id ]) || recorded?(kind, line) if kind
 
       case line.type
-      when "REFUND_FAILURE", "REFUND_REVERSAL" then named(CardRefund.failed, line).exists?
+      when "REFUND_FAILURE", "REFUND_REVERSAL" then named(CardRefund.failed, line).exists? || sent_before(line).exists?
       when "PAYOUT_FAILURE", "PAYOUT_REVERSAL" then named(Payout.where(status: "failed"), line).exists?
       when /\ADISPUTE/ then CardDispute.exists?(airwallex_id: line.source_id)
       else false
@@ -141,13 +141,16 @@ module Payments
     def recorded?(kind, line)
       cents = line.amount_cents.abs
       case kind
-      when :refund then named(CardRefund, line).exists?(amount_cents: cents)
+      when :refund then named(CardRefund, line).or(sent_before(line)).exists?(amount_cents: cents)
       when :payout then named(Payout, line).exists?(amount_cents: cents)
       else [ PackagePurchase, ClassMonth ].any? { _1.joins(:card_refunds).exists?(intent_id: line.source_id) }
       end
     end
 
     def named(rows, line) = rows.where(airwallex_id: line.source_id).or(rows.where(request_id: line.source_id))
+
+    # A refund that failed there and that staff sent again since.
+    def sent_before(line) = CardRefund.where("? = ANY (earlier_ids)", line.source_id)
 
     # What Airwallex kept of each payment against its price. One sentence for all, as a wrong price is wrong on every one.
     def fees

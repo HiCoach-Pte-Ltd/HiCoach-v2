@@ -97,6 +97,23 @@ class BooksJobTest < ActiveSupport::TestCase
     quiet
   end
 
+  test "a refund the bank refused and staff sent again is known by both tries, twice over too, and only for its own amount" do
+    staff = StaffMember.create!(email: "nina@hicoach.app", user: users(:nina), approves_payouts: true).user
+    refund = @payment.card_refunds.create!(amount_cents: 3000, status: "failed", airwallex_id: "rfd_1", request_id: "r-1")
+    Payments::SendRefund.again!(refund, by: staff)
+    refund.update!(status: "failed", airwallex_id: "rfd_2")
+    Payments::SendRefund.again!(refund, by: staff)
+    refund.update!(status: "done", airwallex_id: "rfd_3")
+    tries = %w[r-1 rfd_2].flat_map { [ line(_1, type: "REFUND", cents: -3000, fee: 0), line(_1, type: "REFUND_FAILURE", cents: 3000, fee: 0) ] }
+    airwallex_has line, *tries, line("rfd_3", type: "REFUND", cents: -3000, fee: 0)
+    on 17
+    quiet
+
+    JobRun.finished!(BooksJob::DAYS, at: t("2026-12-15 00:00"))
+    airwallex_has line, line("rfd_1", type: "REFUND", cents: -3100, fee: 0), line("rfd_3", type: "REFUND", cents: -3000, fee: 0)
+    assert_equal "Airwallex has a refund of S$31.00 that HiCoach doesn't have like that (rfd_1)", told
+  end
+
   test "a list that can't be read is told when three days wait for it, then once a week" do
     JobRun.where(name: BooksJob::DAYS).delete_all
     @bank.down = true
