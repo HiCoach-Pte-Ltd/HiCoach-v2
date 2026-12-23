@@ -135,13 +135,13 @@ module Disagreements
       whose = yours ? "your" : "#{payer_name}'s"
       [ ("#{Copy.money(cents)} #{not_sent(whose) || "#{sent_back? ? 'went' : 'goes'} back to #{whose} card. The bank can take some days to show it."}" if cents.positive?),
         ("#{yours ? "You don't" : "#{payer_name} doesn't"} owe anything for this lesson any more." if let_go?),
-        ("#{Credits::Said.refunded(credit, whose: (payer_name unless yours))}#{to_book_with}" if credit.positive?),
+        ("#{Credits::Said.refunded(credit, whose: (payer_name unless yours))}#{for_lessons_with}" if credit.positive?),
         ("The #{Copy.credits(taken)} given back for this lesson earlier is taken back." if taken.positive?) ].compact
     end
 
     # Nobody books a coach whose account is switched off or closed (Identity::Access.bookable?).
-    def to_book_with
-      return " to book with #{other_name}." if Identity::Access.bookable?(@lesson.coach_profile)
+    def for_lessons_with
+      return " for booked or new lessons with #{other_name}." if Identity::Access.bookable?(@lesson.coach_profile)
 
       ". #{other_name} isn't taking bookings on HiCoach right now, so write to #{Emails::HELP} about it."
     end
@@ -152,7 +152,7 @@ module Disagreements
       moved = sent_back? ? "went back to #{payer_name}'s card and came off your wallet." : "goes back to #{payer_name}'s card and comes off your wallet."
       [ ("#{Copy.money(cents)} #{not_sent("#{payer_name}'s") || moved}" if cents.positive?),
         (let_go_for_coach if let_go?),
-        ("#{Credits::Said.refunded(credit)} to #{payer_name} to book with you. You keep what you were paid for it, " \
+        ("#{Credits::Said.refunded(credit)} to #{payer_name} for booked or new lessons with you. You keep what you were paid for it, " \
          "so the new lesson pays nothing more." if credit.positive?),
         ("The #{Copy.credits(taken)} given back for this lesson earlier is taken back." if taken.positive?) ].compact
     end

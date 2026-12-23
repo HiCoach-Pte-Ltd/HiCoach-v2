@@ -151,7 +151,7 @@ class HcClassCard extends StatelessWidget {
                         ),
                         HcIconLine(
                           icon: Symbols.location_on_rounded,
-                          text: groupClass.locationName,
+                          text: groupClass.placeLine,
                           textColor: c.grey,
                         ),
                         if (rain != null) HcRainLine(rain: rain),

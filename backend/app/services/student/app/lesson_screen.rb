@@ -15,7 +15,7 @@ module Student
         { id: @lesson.id, status: @page.status_word, tone: @page.status_tone, booked: @page.booked?, when: @page.heading, title: @page.about,
           who: @page.who_line,
           coach: { id: coach.id, slug: coach.slug, name: @page.coach_name, first_name: @page.coach_first_name, photo_url: @page.coach_photo_url },
-          alerts: [ approve_line, lost_hold_line, booking_line, @page.add_card_line ].compact,
+          alerts: [ approve_line, lost_hold_line, booking_line, @page.add_card_line, @page.owed_line ].compact,
           approve: approve(lost_hold_line, approve_line || (booking_line unless @page.other_payer)),
           lines: [ @page.intro, @page.weather_line, @page.no_show_line, @page.make_up_line ].compact,
           rows: @page.rows.map { |label, value| { label: label, value: value, maps_url: (@page.maps_url if label == "Place") } },

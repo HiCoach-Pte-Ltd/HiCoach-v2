@@ -183,9 +183,19 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
       follow_redirect!
       assert_includes CGI.unescapeHTML(response.body), "S$40 is being sent back to the card again."
       CardRefundsJob.perform_now
+      assert_not_waiting refund_again_admin_disagreement_path(disagreement)
+      assert_not_waiting refund_by_hand_admin_disagreements_path(CardRefund.sole.id), note: "PayNow"
+      CardRefundsJob.perform_now
       assert_equal 4000, fake.refunds.values.sole[:amount_cents]
       assert_not_includes page, "Refunds that didn't go through"
     end
+  end
+
+  # Pressed on a page opened before: the reason, not "This page isn't here", and nothing is sent.
+  def assert_not_waiting(path, **params)
+    post path, params: params
+    follow_redirect!
+    assert_includes CGI.unescapeHTML(response.body), "That refund isn't waiting to be sent again."
   end
 
   test "a refund for a class of a month paid monthly that failed is sent again from the same page" do
@@ -204,6 +214,7 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     follow_redirect!
     assert_includes CGI.unescapeHTML(response.body), "S$36 is being sent back to the card again."
     assert_equal "starting", refund.reload.status
+    assert_not_waiting month_refund_again_admin_disagreements_path(refund.id)
   end
 
   test "a refund that failed for a package payment that never became a purchase says so, and is sent again" do
@@ -222,6 +233,7 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     assert_asks refund_again_admin_coach_removal_path(daniel, refund.id), "Send S$955 back to Lisa Moh's bank account again? It can't be taken back."
     post refund_again_admin_coach_removal_path(daniel, refund.id)
     assert_equal "starting", refund.reload.status
+    assert_not_waiting refund_again_admin_coach_removal_path(daniel, refund.id)
   end
 
   test "staff open the photos and PDFs each side sent" do

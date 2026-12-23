@@ -38,6 +38,28 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
                  "Add a card, then book again.", told[sarah].body
     assert_equal "Sarah has no card saved, so the lesson with Sarah Koh on Tue 15 Dec, 10:00 am is cancelled. Nothing was charged.",
                  told[users(:daniel)].body
+    with_payments do
+      note = -> { Coach::LessonDetails.new(booked.coach_profile, booked.reload, now: t("2026-12-14 11:00")).call.dig(:payment, :note) }
+      assert_equal "The lesson was cancelled because Sarah had no saved card.", note.call
+      give_card(sarah)
+      CardPayment.create!(payer: sarah, lesson: booked, payment_card: sarah.payment_cards.sole, amount_cents: 8000, status: "failed")
+      assert_equal "The lesson was cancelled because Sarah's card couldn't be held.", note.call
+    end
+  end
+
+  test "the coach reads by when the card is needed, not that HiCoach won't take the payment" do
+    note = ->(at) { Coach::LessonDetails.new(booked.coach_profile, booked.reload, now: at).call.dig(:payment, :note) }
+    moved
+    with_payments do
+      # Before the hold is due, once it is, and with a customer at Airwallex but still no card.
+      without = "Sarah has no card saved yet. Without one by Mon 14 Dec, 10:00 am, the lesson is cancelled."
+      assert_equal without, note.call(t("2026-12-08 09:00"))
+      assert_equal without, note.call(now)
+      sarah.update!(airwallex_customer_id: "cus_sarah")
+      assert_equal without, note.call(now)
+      give_card(sarah)
+      assert_match(/\AThe card isn't held yet\./, note.call(now))
+    end
   end
 
   test "someone whose first hold falls due after the 2 weeks is counted as never asked, and isn't" do
@@ -209,6 +231,15 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
     with_payments { run_at(now) }
     assert_empty reminders
     assert_equal "held", booked.card_payments.sole.status
+  end
+
+  test "in the 2 weeks after the move, someone new here who took their card off is not reminded" do
+    V1Import.create!(v1_table: "users", v1_id: SecureRandom.uuid, v2_table: "users", v2_id: users(:lisa).id, created_at: now)
+    give_card(sarah)
+    sarah.payment_cards.update_all(status: "disabled")
+    booked
+    with_payments { run_at(now) }
+    assert_empty reminders
   end
 
   # A lesson that came over as booked, starting less than a day after the import: past its hold's deadline already.
