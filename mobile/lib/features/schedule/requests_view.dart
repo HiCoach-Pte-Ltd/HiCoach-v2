@@ -141,7 +141,6 @@ class _RequestCardListState extends ConsumerState<RequestCardList> {
         _picked.remove(request.id);
       });
     }
-    // A request about a class has no lesson to read again.
     if (accept && result.ok && request.groupClass == null) {
       await lessonReadAgain(container, request.lesson.id);
     }

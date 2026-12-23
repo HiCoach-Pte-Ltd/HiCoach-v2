@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/features/links/class_no_show.dart';
 
 import '../../support/fake_api.dart';
 import '../links/group_class_test.dart' show classApp, classExample, classId;
@@ -67,7 +68,7 @@ void main() {
     );
   });
 
-  testPhone('agreeing in the requests says what was saved', (t) async {
+  testPhone('Agree in the requests is sent and said', (t) async {
     final app = scheduleApp(
       requests: _requests(),
       answerReply: (_) => jsonReply(200, _class(_report)),
@@ -78,10 +79,7 @@ void main() {
     await t.tap(find.text('Agree'));
     await t.pumpAndSettle();
     expect(app.requestsTo('POST', '$_path/agree'), hasLength(1));
-    expect(
-      find.text("Saved. That place isn't charged, and the family is told."),
-      findsOneWidget,
-    );
+    expect(find.text(classNoShowSaid(agree: true)), findsOneWidget);
   });
 
   testPhone('is answered on the class too, which then says how it was '
