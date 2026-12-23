@@ -562,3 +562,17 @@ parent's name.
 
 **A coach on hicoach.app sees no lessons.** That is the students' side. Coaches use the HiCoach app, or
 coach.hicoach.app on a computer.
+
+## 20. Two parents separate
+
+When two parents share a child and fall out, neither may be able to take the other off: only the parent who sent the
+"Add another parent" link can remove the one who joined, and each parent can otherwise remove only themself. Two things
+help (both wait for Joshua's yes to P53).
+
+- **A parent leaves a child themselves.** On "Your children", "Remove" now works for a co-parent once nothing they pay
+  for is still to come. A lesson or class that is over no longer keeps them; a lesson still ahead, a weekly lesson or a
+  class place does. Lessons they booked stay theirs.
+- **You remove a parent.** On the parent's page, each of their children lists its other parents with "Remove this
+  parent". It asks for a reason and keeps a record. Only the parent link goes: lessons that parent booked stay theirs,
+  the child stays the other parents', and the removed parent is told. A child must keep at least one parent. Check who
+  you are speaking to first; what proof to ask for waits for Joshua.

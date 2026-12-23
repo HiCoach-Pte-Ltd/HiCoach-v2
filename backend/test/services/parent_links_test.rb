@@ -139,14 +139,27 @@ class ParentLinksTest < ActiveSupport::TestCase
     assert_equal [ lisa ], ParentLinks.parents(chloe)
   end
 
-  test "a second parent who has booked for the child keeps the child on their list" do
-    join
-    CoachStudent.create!(coach_profile: coach_profiles(:daniel), payer: tom, learner: chloe, joined_on: Date.new(2026, 12, 12))
-    assert_not Children.removable?(tom, chloe)
-    assert_equal "child_in_use", refusal { Children.remove(tom, chloe) }.code
-    # Removed by Lisa, he still sees the child he pays a coach for.
-    ParentLinks.remove(lisa, chloe, tom.id)
-    assert_equal [ chloe ], Children.of(tom)
+  test "a second parent with a lesson still to come can't leave the child yet (P53)" do
+    travel_to(now) do
+      join
+      create_confirmed(learner: :chloe, payer: tom, starts_at: now + 3.days, ends_at: now + 3.days + 1.hour)
+      assert_not Children.removable?(tom, chloe, now: now)
+      assert_equal "child_in_use", refusal { Children.remove(tom, chloe, now: now) }.code
+    end
+  end
+
+  test "a second parent whose bookings are all over can leave the child, coach link and all (P53)" do
+    travel_to(now) do
+      join
+      # A coach link and a lesson that is over: before P53 either kept the child; now neither is "still to come".
+      CoachStudent.create!(coach_profile: coach_profiles(:daniel), payer: tom, learner: chloe, joined_on: Date.new(2026, 12, 1))
+      create_confirmed(learner: :chloe, payer: tom, status: "completed", starts_at: now - 3.days, ends_at: now - 3.days + 1.hour)
+      assert Children.removable?(tom, chloe, now: now)
+      assert_no_difference("Learner.count") { Children.remove(tom, chloe, now: now) }
+      assert_equal [ lisa ], ParentLinks.parents(chloe)
+      # He still sees the child he paid a coach for, in his list.
+      assert_equal [ chloe ], Children.of(tom)
+    end
   end
 
   # Tom has paid Daniel for a lesson of Chloe's, so she stays on his list after Lisa removes him.

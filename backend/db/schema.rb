@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_24_033000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_24_041000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -1085,6 +1085,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_033000) do
     t.index ["invited_by_id"], name: "index_parent_invites_on_invited_by_id"
     t.index ["learner_id"], name: "index_parent_invites_on_learner_id"
     t.index ["used_by_id"], name: "index_parent_invites_on_used_by_id"
+  end
+
+  create_table "parent_removals", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "learner_id", null: false
+    t.uuid "parent_id", null: false
+    t.uuid "staff_id", null: false
+    t.text "note", null: false
+    t.datetime "created_at", null: false
+    t.index ["learner_id"], name: "index_parent_removals_on_learner_id"
+    t.index ["parent_id"], name: "index_parent_removals_on_parent_id"
+    t.index ["staff_id"], name: "index_parent_removals_on_staff_id"
   end
 
   create_table "payment_cards", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|

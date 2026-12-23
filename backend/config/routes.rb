@@ -467,6 +467,10 @@ Rails.application.routes.draw do
           # HiCoach pays the coach for a lesson the switched-off account isn't charged for.
           post :cover
         end
+        # Staff take a parent off a child (question P53, waits for Joshua).
+        resources :children, only: [] do
+          resource :parent_removal, only: :create, controller: "parent_removals"
+        end
       end
       resources :credit_batches, only: [] do
         resource :extension, only: :create, controller: "credit_extensions"
