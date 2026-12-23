@@ -22,10 +22,12 @@ module GoogleCalendar
 
     # Where the lessons still to come are: "gone", "soon" (still at Google, but another login on the account
     # takes them away at its next run) or "left".
-    def call(now: Time.current)
-      said = @user.calendar_connections.google.to_a.map { leave(_1, now) }
+    def call(connections = @user.calendar_connections.google, now: Time.current)
+      said = connections.to_a.map { leave(_1, now) }
       %w[left soon].find { said.include?(_1) } || "gone"
     end
+
+    private
 
     # One connection of the person's; answers as call.
     def leave(connection, now)
@@ -41,8 +43,6 @@ module GoogleCalendar
 
       cleared_by_another?(connection) ? "soon" : "left"
     end
-
-    private
 
     # Deletes the connection. Returns whether no other login still uses its Google account. Every connection of
     # the account is held meanwhile, so of two leaving at once the second finds the first gone.

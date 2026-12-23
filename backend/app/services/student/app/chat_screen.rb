@@ -34,7 +34,7 @@ module Student
       # A card's button opens the lesson link (code, for the app's own page) or hicoach.app (web_url).
       def message(row)
         card = row.card&.merge(code: (row.link_code if row.card[:url]), web_url: row.card[:url])
-        { id: row.id, text: row.text, sent_by: row.sent_by, mine: row.mine, from: row.from,
+        { id: row.id, text: row.text, parts: row.parts, sent_by: row.sent_by, mine: row.mine, from: row.from,
           sent_at: row.sent_at.in_time_zone.iso8601, time: row.time, day: row.day, seen: row.seen, card: card }
       end
     end
