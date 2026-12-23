@@ -147,7 +147,7 @@ class _FindCoachState extends ConsumerState<FindCoachScreen> {
         ref.invalidate(findCoachProvider(query));
         await ref.read(findCoachProvider(query).future);
       },
-      band: _Band(title: filters?.title, line: filters?.line),
+      band: _Band(title: filters?.title ?? 'Find a coach', line: filters?.line),
       children: [
         if (filters?.banner case final banner?) _Banner(banner),
         if (filters != null)
