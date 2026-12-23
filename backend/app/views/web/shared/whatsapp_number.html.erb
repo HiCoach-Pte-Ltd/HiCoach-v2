@@ -1,14 +1,16 @@
 <%# Asked once, right after the first sign-in, before the page the person came for (spec, "Chat, 8 Dec 2026").
     Every page asks it, so the band has no way back; signing out under the form is the way out.
     change: opened from Account to change the number, so the band goes back there, the box holds the number
-    kept, and Save comes back with a notice (Web::AccountsController). %>
+    kept, and Save comes back with a notice (Web::AccountsController).
+    A coach can sign in here too, and their students see the number: they read the app's words for both sides. %>
 <% change = local_assigns[:change] %>
+<% coach = current_user.coach_profile.present? %>
 <% content_for :title, "Your WhatsApp number · HiCoach" %>
 <% content_for :main_class, "web-main-detail" %>
 
 <%= render "web/shared/head", title: "Your WhatsApp number", sheet: false,
       **(change ? { back_path: "/account", back_label: "Account" } : {}),
-      line: "Your coach uses it to reach you about your lessons, and to send photos and videos on WhatsApp." %>
+      line: "#{coach ? 'Coaches and students use it to reach each other about lessons' : 'Your coach uses it to reach you about your lessons'}, and to send photos and videos on WhatsApp." %>
 
 <div class="web-detail">
   <%= form_with url: (change ? Web::AccountsController::WHATSAPP_PATH : "/account/whatsapp_number"), method: :post, class: "web-box" do %>
@@ -22,7 +24,7 @@
       <% if error %>
         <p class="web-field-error" id="whatsapp-number-error" role="alert"><%= icon(:error) %><span><%= error %></span></p>
       <% end %>
-      <p class="web-hint" id="whatsapp-number-who">Only coaches you have a lesson or a chat with, and HiCoach, can see it.</p>
+      <p class="web-hint" id="whatsapp-number-who">Only <%= coach ? "people" : "coaches" %> you have a lesson or a chat with, and HiCoach, can see it.</p>
     </div>
     <button type="submit" class="web-button"><%= change ? "Save" : "Continue" %></button>
   <% end %>

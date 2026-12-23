@@ -68,7 +68,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
   test "the money pays for the lesson: no hold is placed, nothing more is taken, and the coach earns what a hold would have brought" do
     payment = taken
     assert_equal [ "held", 8000, Time.current ], [ payment.status, payment.charged_cents, payment.taken_early_at ]
-    assert_equal "S$80 was already taken from your card. It pays for this lesson, and nothing more is taken.", page.intro
+    assert_equal "Free to cancel until Wed 16 Dec, 10:00 am. S$80 was already taken from your card. It pays for this lesson, and nothing more is taken.", page.intro
     3.times { jobs }
     assert_equal "held", payment.reload.status
     assert_empty earnings
@@ -175,6 +175,36 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal 0, PackagePurchase.count
     assert_left_over 1000, LeftOverPayment::DISTANCE
     assert_match(/The S\$10 already taken from your card doesn't come back as credit\. HiCoach is asked to settle the S\$10 distance charge in it\./, page.intro)
+  end
+
+  test "the coach's holiday gives the credit too, and its one notice says so in place of nothing charged" do
+    taken
+    other = create_confirmed(learner: :sarah_koh, starts_at: lesson.starts_at + 1.day, ends_at: lesson.ends_at + 1.day)
+    Holidays::Set.new(daniel, starts_on: Date.new(2026, 12, 17), ends_on: Date.new(2026, 12, 18), now: Time.current).call
+    assert_equal %w[cancelled cancelled], [ lesson, other ].map { _1.reload.status }
+    assert_equal [ 60 ], batches.map(&:second)
+    body = Notification.find_by!(user: sarah, kind: "coach_holiday").body
+    assert_includes body, "The S$80 already taken from your card came back as 1 h of credit to book with Daniel."
+    assert_not_includes body, "Nothing is charged"
+  end
+
+  test "a holiday changed to cover the lesson says what became of its money, once" do
+    taken
+    first = Date.new(2026, 12, 16)
+    Holidays::Set.new(daniel, starts_on: first, ends_on: first, now: Time.current).call
+    holiday = CoachHoliday.find_by!(coach_profile: daniel, starts_on: first)
+    change = lambda do |last|
+      Holidays::Change.new(holiday.reload, starts_on: first, ends_on: last, now: Time.current).call
+      Notification.where(user: sarah, kind: "coach_holiday_changed").order(:created_at).last.body
+    end
+    assert_equal "Daniel is now away Wed 16 – Thu 17 Dec. Cancelled Thu 17 Dec. The S$80 already taken from your card came back as " \
+                 "1 h of credit to book with Daniel.", change.(Date.new(2026, 12, 17))
+    assert_equal "cancelled", lesson.reload.status
+
+    # Another lesson, on a day added later: the notice is about that one.
+    create_confirmed(learner: :sarah_koh, starts_at: lesson.starts_at + 1.day, ends_at: lesson.ends_at + 1.day)
+    travel 1.minute
+    assert_equal "Daniel is now away Wed 16 – Fri 18 Dec. Cancelled Fri 18 Dec.", change.(Date.new(2026, 12, 18))
   end
 
   test "the coach cancelling gives the credit too, and both read the truth" do
@@ -529,7 +559,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 8000)
     dispute = Payments::Chargeback.new("dst_1", now: Time.current).call
     assert_equal [ payment, 8000 ], [ dispute.card_payment, dispute.amount_cents ]
-    assert_equal "settle it by hand. It was taken before the lesson: the lesson hasn't been charged yet, and the coach earns for it as usual. " \
+    assert_equal "wait until the dispute is over, then settle it by hand. It was taken before the lesson: the lesson hasn't been charged yet, and the coach earns for it as usual. " \
                  "Nothing is off the coach's wallet", Payments::Chargeback.note(dispute)
     assert_empty earnings
     finish
@@ -604,7 +634,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal users(:marcus), lesson.reload.payer
     assert_equal [ [ "taken_early", 60 ] ], batches.map { _1.first(2) }
     assert_equal [ [ "credited", 8000, sarah.id ], [ "held", nil, users(:marcus).id ] ],
-                 lesson.card_payments.order(:created_at).pluck(:status, :charged_cents, :payer_id)
+                 lesson.card_payments.order(:status).pluck(:status, :charged_cents, :payer_id)
 
     CreditBatch.delete_all
     @lesson = link("2026-12-17 15:00").lesson

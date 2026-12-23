@@ -1,3 +1,3 @@
 <%# The disputed amount and what it has done. A package's dispute takes its unused credit, not the amount (Packages::Chargeback). %>
-<% note = dispute.package_purchase ? Packages::Chargeback.note(dispute) : Payments::Chargeback.note(dispute) %>
+<% note = dispute.package_purchase && !dispute.nothing_bought? ? Packages::Chargeback.note(dispute) : Payments::Chargeback.note(dispute) %>
 <%= Copy.money(dispute.amount_cents) %><%= " (#{note})" if note %>

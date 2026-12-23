@@ -50,7 +50,8 @@
     <p class="admin-note">Airwallex couldn't be reached for the balance. Reload the page in a minute.</p>
   <% else %>
     <p>Airwallex has <strong><%= Copy.money(@list.balance_cents) %></strong> available. This list comes to
-      <strong><%= Copy.money(@list.total_cents) %></strong> for <%= pluralize(ready.size, "payout") %>.</p>
+      <strong><%= Copy.money(@list.total_cents) %></strong> for <%= pluralize(ready.size, "payout") %>.
+      <% if @approver && ready.any? && !@list.short? %><%= link_to "Go to Approve", "#send" %><% end %></p>
     <% if @list.short? %>
       <p class="admin-flash admin-flash-error" role="alert">The balance doesn't cover the list, so it can't be approved. Top up the Airwallex account, or hold some payouts back.</p>
     <% elsif @list.low? %>
@@ -124,7 +125,7 @@
     <p class="admin-note">Only staff named to approve payouts can send this list. The <%= link_to "Staff page", admin_staff_index_path %> shows who they are.</p>
   <% elsif Payments.on? && ready.any? && !@list.balance_cents.nil? && !@list.short? %>
     <% send_list = "Send #{Copy.money(@list.total_cents)} in #{pluralize(ready.size, "payout")}? #{no_way_back}" %>
-    <%= form_with url: approve_admin_payouts_path, method: :post, class: "admin-inline-form", html: { onsubmit: "return confirm('#{j send_list}')" } do %>
+    <%= form_with url: approve_admin_payouts_path, method: :post, class: "admin-inline-form", html: { id: "send", onsubmit: "return confirm('#{j send_list}')" } do %>
       <input type="hidden" name="count" value="<%= ready.size %>">
       <input type="hidden" name="total_cents" value="<%= @list.total_cents %>">
       <button type="submit" class="admin-button">Approve and send <%= Copy.money(@list.total_cents) %> in <%= pluralize(ready.size, "payout") %></button>
@@ -157,7 +158,9 @@
     <%= form_with url: check_admin_payouts_path, method: :post, class: "admin-inline-form" do %>
       <button type="submit" class="admin-button admin-button-secondary">Check with Airwallex now</button>
     <% end %>
-    <p class="admin-hint">Airwallex tells HiCoach when a payout is paid or fails, and HiCoach also asks every 5 minutes.</p>
+    <p class="admin-hint">Airwallex tells HiCoach when a payout is paid or fails, and HiCoach also asks every 5 minutes.
+      <% if with_airwallex.any? { _1.status == "starting" } %>"Not with Airwallex yet" means that Airwallex hasn't confirmed it: HiCoach
+        tries again by itself, and never sends it twice.<% end %></p>
   </section>
 <% end %>
 
@@ -196,9 +199,10 @@
   </section>
 <% end %>
 
-<% finished = @list.finished.to_a %>
+<% most = params[:lately] == "most" %>
+<% finished = @list.finished(most: most).load %>
 <% if finished.any? %>
-  <h2 class="admin-subtitle">Lately</h2>
+  <h2 class="admin-subtitle" id="lately">Lately</h2>
   <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Payouts lately">
   <table class="admin-table admin-table-quiet">
     <thead><tr><th>Coach</th><th>Amount</th><th>Bank account</th><th>Approved</th><th>What came of it</th><th>Airwallex's id</th></tr></thead>
@@ -229,4 +233,6 @@
     </tbody>
   </table>
   </div>
+  <%= cut_short finished, "last", safe_join([ (link_to("Show #{Payouts::List::FINISHED_MOST}.", admin_payouts_path(lately: "most", anchor: "lately")) unless most),
+                                              "Every withdrawal of one coach is on the coach's page, under Earnings." ].compact, " ") %>
 <% end %>

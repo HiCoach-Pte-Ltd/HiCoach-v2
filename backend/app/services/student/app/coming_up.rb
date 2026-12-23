@@ -21,6 +21,7 @@ module Student
       def cards
         @agenda.upcoming.reject { @agenda.moving?(_1) }.map { @cards.booked(_1) } + @agenda.coach_moves.map { @cards.coach_move(_1) } +
           @agenda.own_moves.map { @cards.own_move(_1) } + @agenda.open_links.map { @cards.link(_1) } +
+          @agenda.other_parents_links.map { @cards.other_parents_link(_1) } +
           @agenda.requests.map { @cards.request(_1) } + @agenda.skipped_weeks.map { @cards.skipped_week(_1) } +
           @agenda.waits.map { @cards.wait(_1) }
       end
