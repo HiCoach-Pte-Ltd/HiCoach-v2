@@ -25,4 +25,27 @@ class AdminKeyboardTest < ActionDispatch::IntegrationTest
     get admin_coach_path(coach)
     assert_select "[data-said]", 0
   end
+
+  test "a refusal says which box of which form to put right, and that box is on the page it goes back to" do
+    coach = coach_profiles(:daniel)
+    lisa = users(:lisa)
+    credit = CreditBatch.create!(payer: lisa, coach_profile: coach, sport: sports(:tennis), source: "package", minutes: 180,
+                                 added_at: Time.current, expires_on: 60.days.from_now.to_date)
+    sign_in_approver
+    day = (Fees::Change.earliest_day + 1.day).iso8601
+    code = { code: "SUMMER10", kind: "percent", value: "10", weekly: "every" }
+    [ [ admin_coach_verification_path(coach), { note: "Saw a certificate", certificate: "1" }, "id" ],
+      [ admin_coach_penalty_points_path(coach), { note: " " }, "note" ],
+      [ admin_credit_batch_extension_path(credit), { expires_on: Time.current.to_date.iso8601, reason: "Away" }, "expires_on" ],
+      [ admin_staff_index_path, { email: "lee@example.com" }, "email" ],
+      [ admin_promo_codes_path, code.merge(value: "0"), "value" ],
+      [ admin_promo_codes_path, code.merge(lessons_from: "2099-02-02", lessons_to: "2099-02-01"), "lessons_to" ],
+      [ admin_promo_codes_path, code.merge(coaches: "nobody-here"), "coaches" ],
+      [ admin_fees_path, { percent: "4", flat: "1", package_flat: "x", package_hour: "0", starts_on: day }, "package_flat" ] ].each do |form, typed, field|
+      post form, params: typed
+      follow_redirect! if response.redirect?
+      assert_select "#refused[data-field='#{field}'][data-form='#{form} ']", 1, "#{form} #{field}"
+      assert_select "[name='#{field}']:not([type=hidden])", { minimum: 1 }, "#{form} #{field}"
+    end
+  end
 end

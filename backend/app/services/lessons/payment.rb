@@ -83,6 +83,9 @@ module Lessons
       fee.charge_cents(card_lesson_cents + no_trip_surcharge_cents)
     end
 
+    # The code that leaves a late cancellation nothing to take, or nil: then nobody is told it is charged.
+    def late_free_code = (promo_code&.code if credit_minutes.zero? && no_trip_card_cents.zero?)
+
     # The price of the minutes credits don't cover, before any promo code.
     def lesson_part_cents = Lesson.price_cents_for(lesson.rate_cents, lesson.duration_minutes - credit_minutes)
 

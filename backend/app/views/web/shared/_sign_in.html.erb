@@ -8,7 +8,8 @@
   <%# Names only the buttons this site shows; none while neither id is set (issue #262). %>
   <% providers = [ ("Google" if google_client_id), ("Apple" if apple_client_id) ].compact %>
   <% if providers.any? %>
-    <p class="web-hint" id="sign-in-new">New to HiCoach? Continue with <%= providers.join(" or ") %> to make your account.</p>
+    <%# After the move both are said in few words: at large text two paragraphs hide the email row. %>
+    <p class="web-hint" id="sign-in-new"><% if Student::Home.just_moved? %>New here? Start with <%= providers.join(" or ") %>. <%= Student::Home::OLD_APP_SIGN_IN_LINE %><% else %>New to HiCoach? Continue with <%= providers.join(" or ") %> to make your account.<% end %></p>
     <%# A button that does nothing is taken away, and with none left the line above says why (blocked, offline, or
         JavaScript off). The email row works either way. %>
     <script>
@@ -109,6 +110,9 @@
                     body: JSON.stringify(body) })
         .then(function (r) { return r.json(); })
         .then(function (j) {
+          // The name or number asked first is a shorter page: left alone, the browser scrolls it to where this
+          // button was, past its title and why it asks.
+          if (j.asks) history.scrollRestoration = "manual";
           if (j.ok || j.reload) { window.location.reload(); return; }
           if (j.code_needed) { document.getElementById("sign-in-code").submit(); return; }
           sending = false;
@@ -117,6 +121,7 @@
           if (j.password_for) {
             waiting = { credential: body.credential, email: j.password_for };
             emailRow.open = true;
+            emailForm.prepend(error); // beside the password it asks for: at the top of the box, large text pushes it out of sight
             emailForm.elements.email.value = j.password_for;
             emailForm.elements.password.focus();
           }

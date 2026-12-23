@@ -1,6 +1,5 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hi_coach/app/providers.dart';
 import 'package:hi_coach/core/push/lock_screen.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -40,10 +39,8 @@ class FakeLockScreen implements LockScreen {
 TestApp _app(FakeLockScreen phone, {required int Function() left}) => TestApp(
   token: 'tok',
   alarm: true,
-  overrides: [
-    clockProvider.overrideWithValue(() => saturdayMorning),
-    lockScreenProvider.overrideWithValue(phone),
-  ],
+  now: saturdayMorning,
+  overrides: [lockScreenProvider.overrideWithValue(phone)],
   reply: (o) => switch ((o.method, o.path)) {
     (_, '/api/v1/me') => jsonReply(200, {'user': userJson()}),
     (_, '/api/v1/coach/home') => jsonReply(200, example('coach_home')),
@@ -71,10 +68,11 @@ void main() {
     'a phone that cannot say whether it is locked is not covered, and '
     'one that cannot unlock stays locked',
     (t) async {
-      // Nothing answers MainActivity's channel here.
+      // Nothing answers MainActivity's channel here. The answer to that comes
+      // in real time, so the test waits in real time.
       const phone = AndroidLockScreen();
-      expect(await phone.locked(), isFalse);
-      expect(await phone.unlock(), isFalse);
+      expect(await t.runAsync(phone.locked), isFalse);
+      expect(await t.runAsync(phone.unlock), isFalse);
     },
   );
 
@@ -131,9 +129,16 @@ void main() {
     expect(alarm, findsNothing);
     expect(find.text(_cover), findsOneWidget);
 
-    // Opening it again brings the alarm back; this time, Snooze.
-    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    // Opening it again, after the screen went off, brings the alarm back; this
+    // time, Snooze.
+    [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ].forEach(t.binding.handleAppLifecycleStateChanged);
     await t.pumpAndSettle();
     await t.tap(find.byKey(const ValueKey('alarm-snooze')));
     await t.pumpAndSettle();

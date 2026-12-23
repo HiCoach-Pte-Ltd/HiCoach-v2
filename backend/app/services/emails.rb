@@ -6,7 +6,7 @@ require "net/smtp"
 # fee"), to a student or parent whose unused credit is paid back because HiCoach removed the coach
 # (Packages::PayBack), and to a person whose account closes because they haven't signed in for 3 years
 # (Identity::Inactive), and for a lesson or class the coach cancelled when no phone was told
-# (Emails::Cancelled); nothing else is emailed.
+# (Emails::Cancelled); nothing else is emailed. Staff get one: somebody was reported (ReportAlert).
 #
 # Mail leaves through Amazon SES once SMTP_ADDRESS, SMTP_USERNAME and SMTP_PASSWORD are set
 # (config/environments/production.rb; docs/deploy/staging.md, "Email"). Until then nothing is sent.
@@ -19,6 +19,15 @@ module Emails
   STOP_PURPOSE = :reminder_emails
   # ".example" is kept free by the internet's own rules, so nobody can own an address that ends so.
   REVIEWERS = "@app-review.example".freeze
+
+  # Around whatever talks to the mail server, in a job: staff hear when it has been out of reach for a quarter of an hour.
+  def self.watched
+    yield.tap { Outage.over("email") }
+  rescue *UNREACHABLE => e
+    Outage.failed("email", e, after: 15.minutes, what_it_means: "No email goes out: Amazon's mail server doesn't answer. " \
+                                                               "Emails wait and go when it does; a code for a password has to be asked for again")
+    raise
+  end
 
   def self.on? = Rails.env.test? || ENV["SMTP_ADDRESS"].present?
 

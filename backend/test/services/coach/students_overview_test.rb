@@ -111,6 +111,15 @@ class Coach::StudentsOverviewTest < ActiveSupport::TestCase
                  rows.first.slice(:lessons_taught, :earned_cents, :payer_id, :payer_line))
   end
 
+  test "a parent who closed their account isn't named as one who pays while the other is here" do
+    student(ethan, users(:lisa))
+    student(ethan, users(:marcus))
+    users(:marcus).update_columns(closed_at: Time.current)
+    assert_equal({ payer_line: "Lisa Moh pays", shut_line: nil }, row(ethan).slice(:payer_line, :shut_line))
+    users(:lisa).update_columns(closed_at: Time.current)
+    assert_equal "Lisa Moh and Marcus Tan pay", row(ethan)[:payer_line]
+  end
+
   test "earned is after the fee, all time, and a chargeback takes its amount off" do
     student(ethan, users(:lisa))
     first = lesson(ethan, "2026-10-03 10:00")

@@ -137,13 +137,14 @@ module Student
       end
     end
 
-    # package: they came from a package they are buying.
-    def none_line(package: false)
+    # package: they came from a package they are buying. credit_with: the first name of the coach they are asking for
+    # lessons, when they have credit with that coach, which pays first.
+    def none_line(package: false, credit_with: nil)
       return if @card
       return "Add your card once and it is used for every lesson you book, and for each package you pay for by card." if package && Payments.paynow?
       return "Packages are paid by card. Add yours once and it is used for every package you buy and lesson you book." if package
 
-      "Lessons are paid by card. Add yours once and it is used for every lesson you book."
+      "Lessons are paid by card#{", after any credit you have with #{credit_with}" if credit_with}. Add yours once and it is used for every lesson you book."
     end
     def add_button = @card ? "Use a different card" : "Add a card"
 
@@ -178,6 +179,32 @@ module Student
 
     # Whether the bank wants to approve this one's payment with the person (APPROVE).
     def approve?(charge) = charge.reason == "needs_approval"
+
+    # For how long a payment that didn't go through is said, as Home says a package that didn't renew.
+    FAILED_FOR = 4.weeks
+    # What became of a payment, by Airwallex's word for it: only as much as that word says.
+    FAILED_BY = {
+      "issuer_declined" => "was declined by your bank", "authentication_declined" => "wasn't approved with your bank",
+      "3ds_not_supported" => "couldn't be approved with your bank", "no_3ds_liability_shift" => "couldn't be approved with your bank",
+      "card_brand_not_supported" => "couldn't be taken, as HiCoach doesn't take this kind of card"
+    }.freeze
+    Failed = Data.define(:title, :line, :subject, :button)
+
+    # The last payment tried on the saved card, when it didn't go through: what for, when, and what the bank said. The
+    # lesson or place it was for may be gone by then, and nothing else on this page would say why. Nil once a later
+    # payment went through or the card was changed, and for what is owed, which has a line of its own.
+    # Recommended: Claude's choice, 23 Dec 2026.
+    def last_failed
+      return unless @card
+
+      last = CardPayment.where(payer: @user, payment_card: @card).where.not(status: %w[starting needs_action]).order(:created_at, :id).last
+      return unless last&.status == "failed" && last.settled_at&.>=(@now - FAILED_FOR)
+      return if @owed.any? { _1.subject == last.subject }
+
+      Failed.new(title: "Your last payment didn't go through", subject: last.subject, button: "See the #{last.noun}",
+                 line: "#{Copy.money(last.amount_cents)} for #{Emails.whose(last.learner, @user)} #{last.noun} on #{Copy.day_time(last.occasion.starts_at)} " \
+                       "#{FAILED_BY.fetch(last.failure_code, 'was declined')} on #{Copy.day(last.settled_at)}. Nothing was taken.")
+    end
 
     # The three facts under the button (spec, "Student screens in the phone app"): nothing is taken, unless
     # something is owed; HiCoach never sees the number; only Singapore cards.
