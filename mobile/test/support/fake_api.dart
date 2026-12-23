@@ -167,6 +167,7 @@ class TestApp {
     TokenStore? lastSide,
     TokenStore? lastArea,
     this.now,
+    this.clock,
     this.web = false,
     this.alarm = false,
     this.welcomeMotion = false,
@@ -224,8 +225,13 @@ class TestApp {
   /// What an open chat hears from the server.
   final live = FakeChatLive();
 
-  /// Pins the app clock (an instant); null uses the real time.
+  /// Pins the app clock (an instant); null uses the real clock, moved back to
+  /// just after a quarter of an hour. The app reads its screens again at each
+  /// one, so a test's answers would hang on the minute it happened to run.
   final DateTime? now;
+
+  /// A clock that moves, in place of [now].
+  final DateTime Function()? clock;
 
   /// Runs the app as the browser build.
   final bool web;
@@ -251,7 +257,7 @@ class TestApp {
       lastScheduleStoreProvider.overrideWithValue(lastSchedule),
       socialSignInProvider.overrideWithValue(social),
       dioProvider.overrideWithValue(Dio()..httpClientAdapter = adapter),
-      if (now != null) clockProvider.overrideWithValue(() => now!),
+      clockProvider.overrideWithValue(clock ?? _clock()),
       isWebProvider.overrideWithValue(web),
       welcomeMotionProvider.overrideWithValue(welcomeMotion),
       isAndroidProvider.overrideWithValue(android),
@@ -265,6 +271,13 @@ class TestApp {
       ...overrides,
     ],
   );
+
+  DateTime Function() _clock() {
+    if (now case final now?) return () => now;
+    final start = DateTime.now();
+    final past = Duration(minutes: start.minute % 15, seconds: start.second);
+    return () => DateTime.now().subtract(past);
+  }
 
   Future<void> pump(WidgetTester t) async {
     addTearDown(container.dispose);
