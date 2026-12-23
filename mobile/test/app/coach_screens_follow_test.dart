@@ -73,6 +73,9 @@ TestApp _app({
   ResponseBody? Function(RequestOptions)? reply,
 }) => TestApp(
   token: 'saved',
+  // Just after a quarter of an hour: the app reads its open screens again just
+  // after each one (AppFrame), whatever the time a test runs.
+  now: DateTime.utc(2026, 12, 12, 1),
   alarm: alarm,
   lastSide: InMemoryTokenStore()..write('coach'),
   reply: (o) =>
