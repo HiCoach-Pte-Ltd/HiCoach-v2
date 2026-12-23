@@ -24,7 +24,7 @@ class WebAccountClosureTest < ActionDispatch::IntegrationTest
     get PATH
     assert_response :ok
     assert_select "h1", "Close your HiCoach account"
-    assert_equal [ "How to close it", "Sign in", "What is deleted at once", "What HiCoach keeps" ], css_select("h2").map { _1.text.strip }
+    assert_equal [ "How to close it", "Sign in", "What closing does", "What HiCoach keeps" ], css_select("h2").map { _1.text.strip }
     assert_includes response.body, "your lessons and money records for 7 years"
     assert_select "a[href='mailto:hello@hicoach.app']"
 
