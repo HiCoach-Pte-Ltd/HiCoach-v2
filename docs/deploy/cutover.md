@@ -29,7 +29,7 @@ Each is an answer you can't find at 2 am. Get them the day before, except where 
 | Whoever stops the old app, awake, with a phone number | You |
 | A coach who helps, awake, and your own sign-in from the old app with its card, for the one real card | Step 7 |
 | Both stores' yes, with the release held | `joshua-steps.md`, O |
-| Claude's word that Amazon's email limit is enough. At 200 a day moved people get no sign-in code | `joshua-steps.md`, V, steps 11 to 13 |
+| Claude's word that Amazon's email limit is enough. At 200 a day moved people get no sign-in code | `joshua-steps.md`, V, steps 1 to 3 |
 | The test app at an address of its own. Without it the last step, coach.hicoach.app, stops red | `staging.md`, step 2 |
 | Paper, for the old app's holds and for anybody who joined | Step 9, and "If it is a no-go", step 3 |
 | The hour at which you call it off: 4 am is recommended | "Going back" |
