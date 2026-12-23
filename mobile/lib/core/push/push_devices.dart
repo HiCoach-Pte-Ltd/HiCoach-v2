@@ -103,6 +103,7 @@ class PushDevices {
               'allows_alarm': allows.alarm,
               'app_version': appVersion,
             },
+            asks: true,
           );
     } on Object {
       // Silent: it goes again the next time the app comes to the front.

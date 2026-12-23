@@ -7,6 +7,7 @@ import '../core/api/api_error.dart';
 import '../core/auth/session_controller.dart';
 import '../core/auth/social_sign_in.dart';
 import '../core/auth/token_store.dart';
+import 'push_opening.dart';
 
 /// The API address, set at build time: `--dart-define=API_BASE_URL=https://...`.
 const apiBaseUrl = String.fromEnvironment('API_BASE_URL');
@@ -98,6 +99,7 @@ final apiClientProvider = Provider<ApiClient>((ref) {
     onUnauthorized: (sent, error) => ref
         .read(sessionControllerProvider.notifier)
         .onUnauthorized(sent, error),
+    onAnswerLost: () => readAfterLostAnswer(ref),
   );
 });
 

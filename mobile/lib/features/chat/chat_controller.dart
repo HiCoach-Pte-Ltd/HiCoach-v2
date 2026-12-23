@@ -131,7 +131,9 @@ class ChatThreadController extends AsyncNotifier<ChatThread> {
   /// A failure leaves the count as it was; the next visit tries again.
   Future<void> _markRead() async {
     try {
-      final answer = await ref.read(apiClientProvider).post('$_path/read');
+      final answer = await ref
+          .read(apiClientProvider)
+          .post('$_path/read', asks: true);
       if (!ref.mounted) return;
       ref.read(unreadMessagesProvider.notifier).set(jsonInt(answer, 'unread'));
       ref.invalidate(chatListProvider);

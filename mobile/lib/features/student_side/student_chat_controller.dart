@@ -124,7 +124,9 @@ class StudentChatController extends AsyncNotifier<StudentChat> {
   /// The tab's number as the API now has it. A failure leaves it as it was.
   Future<void> _markRead() async {
     try {
-      final answer = await ref.read(apiClientProvider).post('$_path/read');
+      final answer = await ref
+          .read(apiClientProvider)
+          .post('$_path/read', asks: true);
       if (!ref.mounted) return;
       ref.read(unreadMessagesProvider.notifier).set(jsonInt(answer, 'unread'));
       ref.invalidate(studentChatListProvider);

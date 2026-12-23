@@ -108,6 +108,23 @@ void readLessonsAgain(
   open.forEach(invalidate);
 }
 
+/// The answer to a change was lost, and the server may have made it: the
+/// lessons on show are read again, on the coach's side as after a push. A
+/// student's screens read themselves again after a lost answer, and what they
+/// book or pay on must keep what was sent, so only Home and the lessons are
+/// read here.
+void readAfterLostAnswer(Ref ref) {
+  final session = ref.read(sessionControllerProvider);
+  if (session is! SignedIn) return;
+  if (session.side == Side.student) {
+    ref
+      ..invalidate(studentHomeProvider)
+      ..invalidate(comingUpProvider);
+  } else {
+    readLessonsAgain(ref.invalidate, student: false);
+  }
+}
+
 /// Pushes while the app runs (slice 8, piece 4). In front, the phone shows
 /// no notice and the app loads again at once what the push is about, instead
 /// of waiting for its one-minute checks. A tap on a notice, in the

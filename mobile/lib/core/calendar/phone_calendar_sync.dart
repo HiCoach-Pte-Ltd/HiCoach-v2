@@ -359,6 +359,7 @@ class PhoneCalendarSync {
               'calendar_found': found,
               'events': [for (final e in sorted.take(most)) e.toJson()],
             },
+            asks: true,
           ),
     );
     if (!_still(login)) return;

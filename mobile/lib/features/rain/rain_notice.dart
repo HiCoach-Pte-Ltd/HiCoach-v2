@@ -88,7 +88,7 @@ class RainNotices extends Notifier<List<RainNotice>> {
     try {
       await ref
           .read(apiClientProvider)
-          .post('/api/v1/coach/rain_notices/${notice.id}/read');
+          .post('/api/v1/coach/rain_notices/${notice.id}/read', asks: true);
     } on ApiError {
       return;
     }

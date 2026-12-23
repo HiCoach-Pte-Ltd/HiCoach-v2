@@ -206,7 +206,7 @@ class NoticesController extends AsyncNotifier<NoticeList> {
     final unread = ref.read(unreadNoticesProvider.notifier);
     final api = ref.read(apiClientProvider);
     try {
-      final answer = await api.post('$_notices/${notice.id}/read');
+      final answer = await api.post('$_notices/${notice.id}/read', asks: true);
       unread.set(jsonInt(answer, 'unread'));
     } on Object {
       if (ref.mounted) ref.invalidateSelf();
