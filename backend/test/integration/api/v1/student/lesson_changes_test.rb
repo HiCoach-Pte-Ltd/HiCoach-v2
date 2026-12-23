@@ -174,6 +174,53 @@ class StudentLessonChangesApiTest < ActionDispatch::IntegrationTest
     assert_equal "Nothing is charged.", ask(lesson, "cancel")["intro_lines"].first
   end
 
+  # Packages::Chargeback takes no credit for a dispute of part of the payment: staff settle it by hand.
+  test "credit whose package payment the bank has taken back in part comes back, and is said to before and after" do
+    package = Package.create!(coach_profile: daniel, sport: sports(:tennis), hours: 10, price_cents: 95_500)
+    purchase = Packages::Buy.new(PackageLink.create!(coach_profile: daniel, package: package), users(:lisa), now: Time.current).call
+    purchase.update!(charged_cents: 95_500)
+    lesson = create_confirmed(learner: :chloe, payer: users(:lisa), starts_at: t("2026-12-17 09:00"), ends_at: t("2026-12-17 10:00"))
+    CardDispute.create!(package_purchase: purchase, airwallex_id: "dst_1", stage: "CHARGEBACK", status: "REQUIRES_RESPONSE",
+                        amount_cents: 20_000, opened_at: Time.current)
+    assert_equal "Nothing is charged. Your 1 h of credit comes back, and still expires on 11 Dec 2027.", ask(lesson, "cancel")["intro_lines"].first
+    assert_includes send_it(lesson, "cancel").dig("lesson", "lines"),
+                    "You cancelled this lesson on Sat 12 Dec. Nothing is charged. 1 credit refunded, 10 left."
+    assert_equal 600, purchase.credit_batch.reload.left_minutes
+  end
+
+  test "cancelling says when the credit that came back went to a lesson already booked, to the one who pays only" do
+    lisa = users(:lisa)
+    paid_by_credit = create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-17 09:00"), ends_at: t("2026-12-17 10:00"))
+    on_card = create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-18 09:00"), ends_at: t("2026-12-18 10:00"))
+    CreditBatch.where(payer: lisa).destroy_all
+    CreditBatch.create!(payer: lisa, coach_profile: daniel, sport: sports(:tennis), source: "package", minutes: 60,
+                        added_at: Time.current, expires_on: Date.new(2027, 12, 1))
+    Credits::Settle.new(paid_by_credit, now: Time.current).call
+    said = send_it(paid_by_credit, "cancel")["notice"]
+    assert_equal 60, on_card.reload.reserved_credit_minutes
+    assert_equal "The lesson is cancelled. Daniel has been told. 1 h of the credit that came back now pays for your coming lessons, " \
+                 "in place of your card.", said
+    assert_equal "The lesson is cancelled. Daniel has been told.",
+                 Student::CancelPage.done_notice([ paid_by_credit ], "Daniel", scope: "this_lesson", user: users(:priya), now: Time.current)
+  end
+
+  # One lesson's hour goes to Sat 2 Jan, which the card would have paid for. Cancelling the weekly lessons frees two hours.
+  { "this_lesson" => [ 0, "1 h" ], "all_later" => [ 90, "1 h 30 min" ] }.each do |scope, (reserved, moved)|
+    test "when the coach cancels #{scope}, the notice says how much of the credit went to a lesson already booked" do
+      lisa = users(:lisa)
+      on_card = create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2027-01-08 09:00"), ends_at: t("2027-01-08 10:30"))
+      CreditBatch.where(payer: lisa).destroy_all
+      Lesson.where(payer: lisa).update_all(reserved_credit_minutes: 0)
+      CreditBatch.create!(payer: lisa, coach_profile: daniel, sport: sports(:tennis), source: "package", minutes: 120,
+                          added_at: Time.current, expires_on: Date.new(2027, 12, 1))
+      [ today, dec_19 ].each { Credits::Settle.new(_1.reload, now: Time.current).call }
+      Lessons::CancelByCoach.new(daniel, today, reason: "other", scope: scope, now: Time.current).call
+      assert_equal reserved, on_card.reload.reserved_credit_minutes
+      said = Notification.where(kind: "lesson_cancelled_by_coach").sole.body
+      assert said.end_with?(" #{moved} of the credit that came back now pays for your coming lessons, in place of your card."), said
+    end
+  end
+
   test "cancelling says it is done and shows the cancelled lesson; sending it again changes nothing" do
     body = send_it(dec_19, "cancel", params: { scope: "this_lesson", note: "School camp" })
     assert_response :ok
@@ -215,6 +262,7 @@ class StudentLessonChangesApiTest < ActionDispatch::IntegrationTest
     sheet = ask(dec_19, "move", params: { scope: "until" })
     assert_equal [ "Until when?", "Last lesson to move", "Continue" ], sheet.values_at("title", "until_label", "continue_label")
     assert sheet["until_choices"].any?
+    assert_not_includes sheet["until_choices"].pluck("value"), "2026-12-26", "a skipped week"
 
     sheet = ask(dec_19, "move", params: { scope: "this_lesson" })
     assert_matches_example "student_move.json", sheet
@@ -285,7 +333,8 @@ class StudentLessonChangesApiTest < ActionDispatch::IntegrationTest
     asked = lisa_asks
     body = send_it(asked, "take_back")
     assert_response :ok
-    assert_equal "You took your request back. Nothing is charged.", body["notice"]
+    assert_equal "Your request is taken back.", body["notice"]
+    assert_equal 1, body.to_json.scan("Nothing is charged").size, "the page under the notice says it"
     assert_equal "cancelled", asked.reload.status
 
     assert_equal body["notice"], send_it(asked, "take_back")["notice"], "a second tap answers as the first"

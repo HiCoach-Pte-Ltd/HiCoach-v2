@@ -1,4 +1,5 @@
-<% content_for :title, "#{@page.title} · HiCoach" %>
+<%# Not the lesson's own title, which can hold a child's name: a browser's "Share" sends it, and the history keeps it. %>
+<% content_for :title, "Weekly lesson with #{@page.coach_name} · HiCoach" %>
 <% content_for :main_class, "web-main-detail" %>
 
 <%= render "web/shared/head", back_path: "/lessons", back_label: "Lessons", title: @page.heading,
@@ -8,7 +9,7 @@
   <% if flash[:error] %>
     <p class="web-error" role="alert"><%= flash[:error] %></p>
   <% end %>
-  <div class="web-lines"><p><%= @page.intro(lessons: "the Lessons tab") %></p></div>
+  <div class="web-lines"><p><%= @page.intro(lessons: "the Lessons tab", phone: told_on_phone?) %></p></div>
   <% if @page.other_times_query %>
     <a class="web-button" href="/<%= @page.coach.slug %>?<%= @page.other_times_query %>"><%= Student::BookingPage::OTHER_TIMES_LABEL %></a>
   <% end %>
@@ -28,4 +29,7 @@
   <% end %>
 
   <%= render "web/home/facts", rows: @page.fact_rows, notes: @page.notes, maps_url: nil %>
+
+  <%# Nothing tells them of the coach's answer without it (Student::AnswerLine). %>
+  <% unless told_on_phone? %><%= render "web/shared/app_offer", offer: Student::AppOffer.lesson_page %><% end %>
 </div>

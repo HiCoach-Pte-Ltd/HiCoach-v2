@@ -65,6 +65,7 @@ module Student
                            "Requests still waiting for an answer, links sent to you and waiting-list places are cancelled. Nothing is charged.",
                            "Your password and calendar connection are deleted at once.",
                            "You are signed out on every phone and browser, and can't sign in again." ] },
+          own_events: nil,
           kept: { title: "What HiCoach keeps",
                   lines: [ "Your name and email stay on your lessons and money records for 7 years, because the law requires it. " \
                            "They are used for nothing else.",
@@ -142,6 +143,23 @@ module Student
         assert_empty codes
         close
         assert sarah.reload.closed_at
+      end
+    end
+
+    # A dispute of part of the payment takes no credit (Packages::Chargeback), so it does come back.
+    test "credit kept from a package the bank took back in part is hers to use once the request is taken back" do
+      with_payments do |airwallex|
+        give_card(sarah)
+        package = Package.create!(coach_profile: daniel, sport: tennis, hours: 2, price_cents: 16_000)
+        Packages::Buy.new(PackageLink.create!(coach_profile: daniel, package: package), sarah, now: Time.current).call
+        asked = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-16 10:00"), ends_at: t("2026-12-16 12:00"), status: "waiting_for_coach")
+        airwallex.dispute_becomes("d", intent_id: package.package_purchases.sole.intent_id, stage: "CHARGEBACK", status: "LOST", amount_cents: 3_000)
+        Payments::Chargeback.new("d", now: Time.current).call
+        assert_equal [ "2 h of credit is kept for the lesson you asked Daniel Reyes for on Wed 16 Dec, 10:00 am.",
+                       "Take the request back, then use the credit or write to hello@hicoach.app. Closing gives nothing up and pays nothing back." ],
+                     item("my_kept_credit")
+        Requests::TakeBack.new(sarah, asked, now: Time.current).call
+        assert_equal "You still have 2 h of credit with Daniel Reyes.", item("my_credit").first
       end
     end
 
@@ -299,7 +317,7 @@ module Student
       assert_equal %w[my_disputes], codes
       assert_not_closed
 
-      dispute.update!(status: CardDispute::OVER_STATUSES.first)
+      dispute.update!(status: CardDispute::ENDED_STATUSES.first)
       assert_empty codes
     end
 
@@ -410,7 +428,7 @@ module Student
         reports = capture_error_reports(Payments::Unavailable) { close }
 
         assert_equal now, sarah.reload.closed_at
-        assert_equal [ { closed_account: "User #{sarah.id}", card: card.id } ], reports.map { _1.context.slice(:closed_account, :card) }
+        assert_equal [ { closed_account: "User #{sarah.id}", card: card.id }, { closed_account: "User #{sarah.id}", card: "permissions HiCoach doesn't know" } ], reports.map { _1.context.slice(:closed_account, :card) }
         assert_equal "active", card.reload.status
         assert_equal [ [ sarah, "The saved card (Visa ending 4242) isn't removed at Airwallex yet. HiCoach tries again every hour, and never charges it." ] ],
                      CloseAccount.for_staff(now: Time.current).map { [ _1.user, _1.line ] }
@@ -418,7 +436,7 @@ module Student
 
         # An hour later Airwallex is still down: told again, nothing forgotten.
         travel_to now + 1.hour
-        assert_equal [ card.id ], capture_error_reports(Payments::Unavailable) { PackageCreditsJob.perform_now }.map { _1.context[:card] }
+        assert_equal [ card.id, "permissions HiCoach doesn't know" ], capture_error_reports(Payments::Unavailable) { PackageCreditsJob.perform_now }.map { _1.context[:card] }
         assert_equal "active", card.reload.status
 
         fake.down = false
@@ -427,6 +445,52 @@ module Student
         assert_equal [ card.consent_id ], fake.disabled
         assert_equal "disabled", card.reload.status
         assert_empty CloseAccount.for_staff(now: Time.current)
+      end
+    end
+
+    # Sarah's card passed its check in Airwallex's form, and HiCoach never got the answer. Returns the permission.
+    def lost_card(fake, **card) = fake.complete_setup(Payments::StartCard.new(sarah.reload).call[:intent_id], **card)
+
+    test "a permission HiCoach never heard of is ended too, and nobody else's is" do
+      with_payments do |fake|
+        lost = [ lost_card(fake), lost_card(fake, last4: "5454") ]
+        never_finished = lost_card(fake, status: "REQUIRES_CUSTOMER_ACTION")
+        others = fake.complete_setup(Payments::StartCard.new(users(:marcus)).call[:intent_id])
+        close
+        assert_equal lost.sort, fake.disabled.sort
+        assert_equal %w[REQUIRES_CUSTOMER_ACTION VERIFIED], [ never_finished, others ].map { fake.consent(_1).status }
+        assert_empty CloseAccount.for_staff(now: Time.current)
+      end
+    end
+
+    test "Airwallex can't be asked about them: staff read it, and the hourly run ends them" do
+      with_payments do |fake|
+        lost = lost_card(fake)
+        fake.down = true
+        capture_error_reports(Payments::Unavailable) { close }
+        assert_equal [ "Airwallex couldn't be asked yet whether it still has a card of theirs. HiCoach tries again every hour, and never charges it." ],
+                     CloseAccount.for_staff(now: Time.current).map(&:line)
+
+        fake.down = false
+        travel_to now + 1.hour
+        assert_no_error_reported { PackageCreditsJob.perform_now }
+        assert_equal [ lost ], fake.disabled
+        assert_empty CloseAccount.for_staff(now: Time.current)
+      end
+    end
+
+    test "a card form still open at the closing and finished after it: ended within 2 hours, then Airwallex isn't asked again" do
+      with_payments do |fake|
+        intent = Payments::StartCard.new(sarah).call[:intent_id]
+        close
+        late = fake.complete_setup(intent)
+        travel_to now + 2.hours
+        PackageCreditsJob.perform_now
+        assert_equal [ late ], fake.disabled
+
+        fake.define_singleton_method(:consents) { |_| raise "asked again" }
+        travel_to now + 3.hours
+        assert_no_error_reported { PackageCreditsJob.perform_now }
       end
     end
 
@@ -502,7 +566,8 @@ module Student
         reports = capture_error_reports(Payments::Unavailable) { close }
 
         assert_equal now, sarah.reload.closed_at
-        assert_equal [ { closed_account: "User #{sarah.id}", package: "unfinished payment" } ], reports.map { _1.context.slice(:closed_account, :package) }
+        assert_equal [ { closed_account: "User #{sarah.id}", package: "unfinished payment" }, { closed_account: "User #{sarah.id}" } ],
+                     reports.map { _1.context.slice(:closed_account, :package) }
         assert_empty fake.released
 
         fake.down = false
@@ -649,6 +714,18 @@ module Student
       with_payments do
         assert_equal [ [ sarah, "S$80 for a lesson or class isn't charged, and won't be. HiCoach can pay the coach: open their page, under Account." ] ],
                      CloseAccount.for_staff(now: Time.current).map { [ _1.user, _1.line ] }
+      end
+    end
+
+    test "a place in a class that ended and nothing charges any more is on staff's list too" do
+      give_card(sarah)
+      with_payments do
+        group_class = make_class
+        GroupClasses::Join.new(group_class, sarah, now: Time.current, myself: true).call
+        travel_to group_class.ends_at + 1.minute
+        sarah.update_columns(closed_at: Time.current)
+        assert_includes CloseAccount.for_staff(now: Time.current).map(&:line),
+                        "S$60 for a lesson or class isn't charged, and won't be. HiCoach can pay the coach: open their page, under Account."
       end
     end
 

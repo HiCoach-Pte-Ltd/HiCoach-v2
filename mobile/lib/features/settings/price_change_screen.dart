@@ -11,6 +11,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/section_label.dart';
+import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/list_row.dart';
@@ -24,8 +25,6 @@ import '../setup/setup_models.dart';
 import 'price_controller.dart';
 import 'price_models.dart';
 import 'rates_screen.dart' show SettingsPage;
-
-const _notUnderstood = 'The server sent something the app does not understand.';
 
 /// The price sheet: a new rate for one of the coach's sports (spec, "New
 /// prices, Joshua's answers of 8 Dec 2026"). The coach types the rate, sees
@@ -109,7 +108,7 @@ class _PriceChangeScreenState extends ConsumerState<PriceChangeScreen> {
     } on ApiError catch (e) {
       if (mounted) setState(() => _rateError = e.message);
     } on FormatException {
-      if (mounted) setState(() => _rateError = _notUnderstood);
+      if (mounted) setState(() => _rateError = unreadableAnswer);
     } finally {
       if (mounted) setState(() => _checking = false);
     }
@@ -129,6 +128,7 @@ class _PriceChangeScreenState extends ConsumerState<PriceChangeScreen> {
       firstDate: p.earliestRiseOn,
       lastDate: p.earliestRiseOn.add(const Duration(days: 365)),
       helpText: 'Rise starts',
+      builder: calendarThatFits,
     );
     if (picked == null || !mounted) return;
     _startsOn = DateTime.utc(picked.year, picked.month, picked.day);
@@ -191,13 +191,24 @@ class _PriceChangeScreenState extends ConsumerState<PriceChangeScreen> {
         children: [
           if (sports.isLoading)
             Center(child: CircularProgressIndicator(color: c.emerald700))
-          else
+          else ...[
             Text(
               sports.hasError
                   ? "Couldn't load your sports."
                   : "This sport isn't one you teach.",
               style: HiCoachText.bodyStrong.copyWith(color: c.ink),
             ),
+            if (sports.hasError) ...[
+              const SizedBox(height: HiCoachShape.space8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton(
+                  onPressed: () => ref.invalidate(sportsProvider),
+                  child: const Text('Try again'),
+                ),
+              ),
+            ],
+          ],
         ],
       );
     }

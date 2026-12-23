@@ -3,22 +3,26 @@ import 'dart:async';
 import 'package:dio/dio.dart' show RequestOptions, ResponseBody;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart'
     show
         AutofillHints,
-        BackButton,
         CustomPaint,
         FilledButton,
         Focus,
         Size,
+        SizedBox,
         TextField,
         TextInputType;
 import 'package:hi_coach/core/auth/session_controller.dart';
+import 'package:hi_coach/core/auth/social_sign_in.dart'
+    show SignInNotLoaded, SocialSignIn;
 import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/features/auth/court_rally.dart';
 
 import '../../support/fake_api.dart';
+import '../../support/page_band.dart';
 
 /// The phone's browser: what was opened, and whether it opens anything.
 class _Pages implements Sharing {
@@ -42,9 +46,13 @@ class _Pages implements Sharing {
 }
 
 /// The sign-in screen on a phone, signed out, with [pages] for its browser.
-Future<void> _signIn(WidgetTester t, _Pages pages) async {
+Future<void> _signIn(
+  WidgetTester t,
+  _Pages pages, {
+  Size size = const Size(390, 844),
+}) async {
   t.view
-    ..physicalSize = const Size(390, 844)
+    ..physicalSize = size
     ..devicePixelRatio = 1;
   addTearDown(t.view.reset);
   await TestApp(
@@ -82,6 +90,22 @@ void testOn(
 }
 
 void main() {
+  testWidgets('the headline keeps its words whole on a small phone with text '
+      'twice the size', (t) async {
+    t.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    await _signIn(t, _Pages(), size: const Size(320, 640));
+    for (final line in ['Your lessons.', 'Your business.', 'Full control.']) {
+      final paragraph = t.renderObject<RenderParagraph>(find.text(line));
+      final boxes = paragraph.getBoxesForSelection(
+        TextSelection(baseOffset: 0, extentOffset: line.length),
+      );
+      expect(boxes.map((b) => b.top).toSet(), hasLength(1), reason: line);
+      expect(t.getRect(find.text(line)).right, lessThanOrEqualTo(320 - 24));
+    }
+    expect(t.takeException(), isNull);
+  });
+
   testOn(TargetPlatform.iOS, 'sign in screen matches the design copy', (
     t,
   ) async {
@@ -93,7 +117,8 @@ void main() {
       'Full control.',
       'Book more lessons, get paid for every one, and grow what you earn.',
       'Sign in or create an account',
-      'New to HiCoach? Start with Google or Apple.',
+      'New student or coach? Start with Google or Apple.',
+      'Had the old HiCoach app? Sign in the same way as before.',
       'Continue with Google',
       'Continue with Apple',
       'Already use an email and password?',
@@ -235,7 +260,8 @@ void main() {
 
       // Going to the email form and back leaves the ball at rest.
       await _openEmail(t);
-      await t.tap(find.byType(BackButton));
+      expectPageBand('Sign in with email');
+      await t.tap(find.byTooltip('Back'));
       await t.pumpAndSettle();
       expect(painter().rally.isAnimating, isFalse);
       expect(rallyBallAt(painter().rally.value), rallyBallAt(1));
@@ -702,16 +728,20 @@ void main() {
       },
     );
 
-    testOn(TargetPlatform.iOS, 'other errors show the generic message', (
-      t,
-    ) async {
-      final app = TestApp(reply: googleReply(() => errorReply(500, 'boom')));
-      await openPasswordScreen(t, app);
-      await enterPassword(t, 'pw');
-      await t.tap(find.text('Continue'));
-      await t.pumpAndSettle();
-      expect(find.text('Something went wrong. Try again.'), findsOneWidget);
-    });
+    testOn(
+      TargetPlatform.iOS,
+      "a refusal the app doesn't know is said in the server's words",
+      (t) async {
+        final app = TestApp(
+          reply: googleReply(() => errorReply(429, 'new_code')),
+        );
+        await openPasswordScreen(t, app);
+        await enterPassword(t, 'pw');
+        await t.tap(find.text('Continue'));
+        await t.pumpAndSettle();
+        expect(find.text('test message for new_code'), findsOneWidget);
+      },
+    );
 
     testOn(
       TargetPlatform.iOS,
@@ -761,7 +791,8 @@ void main() {
         reply: googleReply(() => jsonReply(201, sessionJson())),
       );
       await openPasswordScreen(t, app);
-      await t.tap(find.byType(BackButton));
+      expectPageBand('Enter your HiCoach password');
+      await t.tap(find.byTooltip('Back'));
       await t.pumpAndSettle();
       expect(find.text('Continue with Google'), findsOneWidget);
       expect(find.text('Enter your HiCoach password'), findsNothing);
@@ -789,24 +820,180 @@ void main() {
     );
   });
 
-  testWidgets('in the browser: email sign-in only, for now', (t) async {
-    final app = TestApp(
-      reply: (_) => errorReply(401, 'unauthorized'),
-      web: true,
-    );
-    await app.pump(t);
-    expect(find.text('Continue with Google'), findsNothing);
-    expect(find.text('Continue with Apple'), findsNothing);
-    expect(
-      find.text(
-        'Use the email and password you use for HiCoach. Google and Apple '
-        'sign-in are coming to the browser.',
-      ),
-      findsOneWidget,
-    );
-    await t.ensureVisible(find.text('Sign in with email'));
-    await t.tap(find.text('Sign in with email'));
-    await t.pumpAndSettle();
-    expect(find.text('Password'), findsOneWidget, reason: 'the email screen');
+  group('in the browser', () {
+    const google = "Google's button";
+    const apple = 'Continue with Apple';
+
+    Future<TestApp> open(
+      WidgetTester t, {
+      SocialSignIn? social,
+      ResponseBody Function(RequestOptions)? reply,
+    }) async {
+      final app = TestApp(
+        reply:
+            reply ??
+            (o) => o.path.startsWith('/api/v1/sessions/')
+                ? jsonReply(200, sessionJson())
+                : errorReply(404, 'not_found'),
+        web: true,
+        social: social ?? FakeSocialSignIn(),
+      );
+      await app.pump(t);
+      return app;
+    }
+
+    Future<void> press(WidgetTester t, String label) async {
+      await t.ensureVisible(find.text(label));
+      await t.tap(find.text(label));
+      await t.pumpAndSettle();
+    }
+
+    for (final (g, a, start, joined) in [
+      (true, true, 'Google or Apple', null),
+      (true, false, 'Google', 'Apple'),
+      (false, true, 'Apple', 'Google'),
+      (false, false, null, 'Google or Apple'),
+    ]) {
+      testWidgets('Google set: $g, Apple set: $a', (t) async {
+        await open(
+          t,
+          social: FakeSocialSignIn(googleConfigured: g, appleConfigured: a),
+        );
+        expect(find.text(google), g ? findsOneWidget : findsNothing);
+        expect(find.text(apple), a ? findsOneWidget : findsNothing);
+        expect(
+          find.textContaining('New student or coach?'),
+          start == null ? findsNothing : findsOneWidget,
+        );
+        if (start != null) {
+          expect(
+            find.text('New student or coach? Start with $start.'),
+            findsOneWidget,
+          );
+        }
+        expect(
+          find.textContaining('hello@hicoach.app'),
+          joined == null ? findsNothing : findsOneWidget,
+        );
+        if (joined != null) {
+          expect(
+            find.text(
+              'Joined with $joined? Write to hello@hicoach.app to sign in here.',
+            ),
+            findsOneWidget,
+          );
+        }
+        expect(find.textContaining('coming to the browser'), findsNothing);
+        expect(find.textContaining('Had the old HiCoach app?'), findsNothing);
+        await press(t, 'Sign in with email');
+        expect(find.text('Password'), findsOneWidget, reason: 'email screen');
+      });
+    }
+
+    testWidgets("Google's answer goes to the phone app's address", (t) async {
+      final app = await open(t);
+      await press(t, google);
+      final sent = app.requestsTo('POST', '/api/v1/sessions/google').single;
+      expect(sent.data, {'id_token': 'google-id-token'});
+      expect(await app.tokens.read(), 'new-token');
+    });
+
+    testWidgets("Apple's answer goes to the phone app's address", (t) async {
+      final app = await open(t);
+      await press(t, apple);
+      final sent = app.requestsTo('POST', '/api/v1/sessions/apple').single;
+      expect(sent.data, {
+        'identity_token': 'apple-identity-token',
+        'name': 'Mei Tan',
+        'authorization_code': 'apple-code',
+      });
+      expect(await app.tokens.read(), 'new-token');
+    });
+
+    testWidgets("an answer that isn't this page's is not sent", (t) async {
+      final app = await open(t, social: FakeSocialSignIn(googleToken: null));
+      await press(t, google);
+      expect(
+        find.text("Google sign-in didn't work. Try again."),
+        findsOneWidget,
+      );
+      expect(app.requestsTo('POST', '/api/v1/sessions/google'), isEmpty);
+    });
+
+    testWidgets('a second answer while the first is checked is dropped', (
+      t,
+    ) async {
+      final app = await open(t);
+      final answer = Completer<void>();
+      app.adapter.hold = answer.future;
+      await t.ensureVisible(find.text(google));
+      await t.tap(find.text(google));
+      await t.pump();
+      await t.tap(find.text(google));
+      await t.pump();
+      answer.complete();
+      await t.pumpAndSettle();
+      expect(app.requestsTo('POST', '/api/v1/sessions/google'), hasLength(1));
+    });
+
+    testWidgets('an email with a password asks for it once', (t) async {
+      final app = await open(
+        t,
+        reply: (o) => (o.data as Map?)?['password'] == null
+            ? jsonReply(409, {
+                'error': {
+                  'code': 'password_needed',
+                  'message': 'Enter its password once.',
+                  'email': 'mei@example.sg',
+                },
+              })
+            : jsonReply(200, sessionJson()),
+      );
+      await press(t, google);
+      expect(find.text('Enter your HiCoach password'), findsOneWidget);
+      expect(await app.tokens.read(), isNull);
+    });
+
+    testWidgets('a switched-off coach reads the usual words', (t) async {
+      const words = 'Your HiCoach account is switched off.';
+      for (final button in [google, apple]) {
+        final app = await open(
+          t,
+          reply: (_) => jsonReply(403, {
+            'error': {'code': 'account_switched_off', 'message': words},
+          }),
+        );
+        await press(t, button);
+        expect(find.text(words), findsOneWidget);
+        expect(await app.tokens.read(), isNull);
+        await t.pumpWidget(const SizedBox());
+      }
+    });
+
+    for (final (blocked, words) in [
+      (false, "Apple's sign-in is still loading. Try again in a moment."),
+      (true, SignInNotLoaded.sentence('Apple')),
+    ]) {
+      testWidgets("Apple's script isn't there, blocked: $blocked", (t) async {
+        await open(
+          t,
+          social: FakeSocialSignIn(
+            appleFails: SignInNotLoaded(blocked: blocked),
+          ),
+        );
+        await press(t, apple);
+        expect(find.text(words), findsOneWidget);
+      });
+    }
+
+    testWidgets('320 px at twice the text size: nothing is cut', (t) async {
+      t.view.physicalSize = const Size(320, 640);
+      t.view.devicePixelRatio = 1;
+      t.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(t.view.reset);
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      await open(t, social: FakeSocialSignIn(appleConfigured: false));
+      expect(t.takeException(), isNull);
+    });
   });
 }

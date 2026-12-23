@@ -184,12 +184,36 @@ module Packages
       send_refunds
       refund = refunds(purchase).sole
       assert_equal [ "failed", "Airwallex wouldn't make the refund (refused)" ], [ refund.status, refund.failure_reason ]
+      not_sent = -> { Notification.where(kind: "refund_failed").map { [ _1.user, _1.title, _1.body, Push::Words.for(_1).address ] } }
+      once = [ [ sarah, "Refund didn't go through",
+                 "S$915.12 for what wasn't used of your 10 hours of tennis with Daniel couldn't be sent back to the card you paid with.", "/my/packages" ] ]
+      assert_equal once, not_sent.call
 
       @fake.refuse_refund = false
       Payments::SendRefund.again!(refund, by: nina)
       send_refunds
       assert_equal "sent", refund.reload.status
       assert_equal [ [ purchase.intent_id, 91_512 ] ], sent
+      @fake.refund_becomes(refund.airwallex_id, "FAILED", failure_reason: "insufficient balance")
+      CardRefundsJob.perform_now
+      assert_equal [ "failed", once ], [ refund.reload.status, not_sent.call ], "not told again when it fails again"
+    end
+
+    # The first refund got there without HiCoach hearing it, and somebody then gave the second one back in the web app.
+    test "of two refunds one's answer is lost and the other is given back by hand: neither goes a second time" do
+      purchase = buy
+      first, second = 2.times.map { CardRefund.create!(package_purchase: purchase, amount_cents: 3600, status: "starting") }
+      @fake.lose_answer = true
+      assert_raises(Payments::Unavailable) { Payments::SendRefund.new(first).call }
+      @fake.lose_answer = false
+      assert_equal [ "starting", nil, 1 ], [ first.reload.status, first.airwallex_id, @fake.refunds.size ]
+      @fake.refund_in_web_app(purchase.intent_id, 3600)
+      assert_equal 3600, Payments::RefundedByHand.cents(purchase)
+
+      Payments::SendRefund.new(second).call
+      Payments::SendRefund.new(first).call
+      assert_equal [ "sent", "failed", 7200 ], [ first.reload.status, second.reload.status, @fake.refunds.values.sum { _1[:amount_cents] } ]
+      assert_empty Notification.where(kind: "refund_failed"), "the money is on the card already, so nobody reads that it couldn't be sent"
     end
 
     test "a wallet with less than the credit is worth: the student still gets all of it, HiCoach pays the rest and the coach owes it" do
@@ -254,6 +278,7 @@ module Packages
       travel_to t("2026-12-10 08:00")
       ended = book("2026-12-11 13:00", hours: 1)
       assert_equal 60, ended.reload.reserved_credit_minutes
+      assert_equal [ [ 420, 64_057 ] ], Admin::CoachRemovals.plan(daniel, now: now).rows.map { [ _1.minutes, _1.cents ] }, "what staff confirm"
 
       remove
       assert_equal "confirmed", ended.reload.status
@@ -265,6 +290,14 @@ module Packages
       # The lesson's hour finishes the package: the coach gets what is left, the rounding's cents with it.
       assert_equal [ 18_302, 9_153 ], CoachEarning.where(package_purchase: purchase).order(:earned_at).pluck(:amount_cents)
       assert_equal [ 91_512, true ], [ purchase.reload.paid_out_cents + purchase.paid_back_cents, purchase.settled? ]
+    end
+
+    test "a coach switched on again just before their students' credit is paid back: the students keep it, and no money moves" do
+      purchase = buy(payout: "upfront")
+      before = wallet
+      assert_empty PayBack.call(daniel, now: now)
+      assert_empty refunds(purchase)
+      assert_equal [ 600, before ], [ purchase.credit_batch.reload.left_minutes, wallet ]
     end
 
     test "credit that comes back after the removal is paid back by the every-minute job" do

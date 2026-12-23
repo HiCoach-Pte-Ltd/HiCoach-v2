@@ -3,6 +3,9 @@ module Coach
   # period the coach picks (InsightsPeriod). Every amount is what the coach receives, after HiCoach's
   # fee; the app works nothing out.
   class MoneyPage
+    # Of a coach moved from the old app, whose earnings there v2 doesn't have.
+    OLD_APP_LINE = "What you earned in the old app isn't counted here.".freeze
+
     def initialize(coach_profile, period: nil, now: Time.current)
       @coach = coach_profile
       @now = now.in_time_zone
@@ -30,7 +33,7 @@ module Coach
       { label: @period.month? && @period.now? ? "Month to date" : "Earned #{@period.words}",
         line: Copy.signed_money(earned(@period.range)),
         more_line: [ ("#{Copy.money(more)} more expected#{' this month' unless @period.month?}" if more.positive?),
-                     ("What you earned in the old app isn't counted here." if moved_on && @period.from < moved_on) ].compact.join(". ").presence }
+                     (OLD_APP_LINE if moved_on && @period.from < moved_on) ].compact.join(". ").presence }
     end
 
     # The figures under it, [{value "64%", label "of open hours taken"}]. The first is left out for a
@@ -99,7 +102,7 @@ module Coach
     end
 
     def moved_on = defined?(@moved_on) ? @moved_on : @moved_on = @coach.moved_on
-    def earned(range) = @coach.coach_earnings.where(earned_at: range).sum(:amount_cents)
+    def earned(range) = @coach.coach_earnings.counted_in(range).sum(:amount_cents)
     def month_range(date) = date.beginning_of_month.in_time_zone...(date.beginning_of_month >> 1).in_time_zone
   end
 end

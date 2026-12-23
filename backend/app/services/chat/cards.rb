@@ -2,11 +2,12 @@ module Chat
   # A message that is a card (spec, "Chat, 8 Dec 2026"), as a screen draws it:
   #   kind         "lesson" or "booking_page"
   #   title        "Chloe's serve" / "Book a lesson with Daniel"
-  #   lines        what sits under the title: the lesson's time, place and price, or the page's address
+  #   lines        what sits under the title: the lesson's time, place and price (none once a booked lesson is cancelled: its page
+  #                says what became of the money), or the page's address
   #   status       a lesson card's state: "open" (the student can still confirm), "confirmed" or
   #                "closed"; nil on a booking page card
   #   status_line  "Waiting for Lisa to confirm", "Confirmed", "Declined" (the student declined it, status
-  #                "closed") or "No longer open"; nil when the
+  #                "closed"), "Cancelled" (it had been confirmed, status "closed") or "No longer open"; nil when the
   #                reader is the one to confirm (they get the button) and on a booking page card
   #   lesson_id    the lesson the coach's app opens from the card (the coach's side only)
   #   url          the lesson link, where the student confirms, or the booking page
@@ -37,8 +38,8 @@ module Chat
       page = LessonLinks::Page.new(link, conversation.person, now: now)
       status = status_of(page.state)
       { kind: "lesson", title: Coach::LessonDetailLines.title(lesson),
-        lines: [ page.when_line, place(link, lesson, conversation, viewer), page.price_line ].compact,
-        status: status, status_line: (page.state == :declined ? "Declined" : status_line(status, conversation, viewer)),
+        lines: [ page.when_line, place(link, lesson, conversation, viewer), (page.price_line unless page.cancelled_once_booked?) ].compact,
+        status: status, status_line: closed_line(page) || status_line(status, conversation, viewer),
         lesson_id: (lesson.id if viewer == "coach"), url: link.url }
     end
 
@@ -52,6 +53,12 @@ module Chat
       when :waiting then "open"
       when :confirmed, :booked then "confirmed"
       else "closed"
+      end
+    end
+
+    def self.closed_line(page)
+      if page.state == :declined then "Declined"
+      elsif page.cancelled_once_booked? then "Cancelled"
       end
     end
 
@@ -70,6 +77,6 @@ module Chat
       viewer == "coach" ? "#{Copy.first_name(conversation.person.name)} chooses the place" : "You choose the place"
     end
 
-    private_class_method :booking_page, :lesson, :gone, :status_of, :status_line, :place
+    private_class_method :booking_page, :lesson, :gone, :status_of, :closed_line, :status_line, :place
   end
 end

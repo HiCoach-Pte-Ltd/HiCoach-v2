@@ -73,6 +73,13 @@ class AdminSignInTest < ActionDispatch::IntegrationTest
     assert_equal "That sign-in didn't work. Try again.", response.parsed_body["error"]
   end
 
+  test "with Google's keys out of reach staff read that it's Google, not their sign-in" do
+    Identity::GoogleToken.stub(:verify, ->(_) { raise Identity::ProviderUnavailable }) do
+      post "/admin/sign_in/google", params: { credential: "good" }, as: :json
+    end
+    assert_equal "Google sign-in isn't available right now. Try again in a minute.", response.parsed_body["error"]
+  end
+
   test "someone taken off the staff list is out at their next click" do
     sam = sign_in_staff("sam@hicoach.app")
     other = User.create!(email: "lee@hicoach.app", name: "Lee Staff", roles: %w[admin])
@@ -102,6 +109,7 @@ class AdminSignInTest < ActionDispatch::IntegrationTest
     ENV["ADMIN_HOST"] = "admin.hicoach.app"
     Rails.application.reload_routes!
 
+    host! "hicoach.app"
     get "/sign_in"
     assert_response :not_found
     get "/admin/sign_in"
@@ -124,8 +132,44 @@ class AdminSignInTest < ActionDispatch::IntegrationTest
     get "/chats", params: { view: "all" }
     assert_response :ok
     assert_includes response.body, "href=\"/staff\""
-    get "/admin/chats"
+    # The student pages aren't on this host: anything that isn't the panel's goes to its start.
+    [ "/admin/chats", "/home", "/daniel-reyes", "/nothing/here" ].each do |path|
+      get path
+      assert_redirected_to "http://admin.hicoach.app/", path
+    end
+    get "/up"
+    assert_response :ok
+  ensure
+    ENV.delete("ADMIN_HOST")
+    Rails.application.reload_routes!
+  end
+
+  test "with ADMIN_HOST set, a page asked of the API's host opens on hicoach.app, and the API stays" do
+    ENV["ADMIN_HOST"] = "admin.hicoach.app"
+    Rails.application.reload_routes!
+
+    host! "api.hicoach.app"
+    [ "/", "/home", "/daniel-reyes?length=90", "/sign_in", "/nothing/here" ].each do |path|
+      get path
+      assert_redirected_to "https://hicoach.app#{path}", path
+    end
+    get "/api/v1/app_version"
+    assert_response :ok
+    get "/api/v1/nothing"
     assert_response :not_found
+    post "/webhooks/airwallex", params: "{}", headers: { "CONTENT_TYPE" => "application/json" }
+    assert_response :not_found # Airwallex's address itself, with no message secret here.
+    assert_empty response.body
+    get "/cable"
+    assert_response :not_found
+    get "/up"
+    assert_response :ok
+    JobsHealth.stub(:ok?, true) { get "/up/jobs" }
+    assert_response :ok
+
+    host! "hicoach.app"
+    get "/home"
+    assert_response :ok
   ensure
     ENV.delete("ADMIN_HOST")
     Rails.application.reload_routes!

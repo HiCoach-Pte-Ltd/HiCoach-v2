@@ -84,9 +84,9 @@ module Admin
       ended = LessonEvent.where(kind: "cancelled", at: @from..@now).includes(:lesson, :group_class).to_a
       seen = LessonEvent.where(kind: "seen").where("lesson_id IN (:ids) OR group_class_id IN (:ids)",
                                                    ids: ended.flat_map { [ _1.lesson_id, _1.group_class_id ] }.compact.presence || [ nil ])
-                        .in_order.to_a
+                        .in_order.group_by { _1.lesson_id || _1.group_class_id }
       ended.map do |event|
-        first = seen.find { (_1.lesson_id || _1.group_class_id) == (event.lesson_id || event.group_class_id) && _1.at >= event.at }
+        first = seen[event.lesson_id || event.group_class_id]&.find { _1.at >= event.at }
         coach = (event.lesson || event.group_class).coach_profile_id
         [ coach, (ResponseClock.seconds(event.at, first.at) if first), false ]
       end

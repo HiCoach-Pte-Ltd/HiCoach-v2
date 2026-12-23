@@ -19,8 +19,10 @@ module Admin
     def approve
       act do
         sent = Payouts::Approve.new(staff: current_staff, now: Time.current).call(count: params[:count], total_cents: params[:total_cents])
-        "Approved. #{sent.size} #{sent.size == 1 ? 'payout is' : 'payouts are'} being sent: " \
-          "#{Copy.money(sent.sum(&:amount_cents))} in all. This page shows what Airwallex says came of each."
+        left = params[:count].to_i - sent.size
+        [ "Approved. #{sent.size} #{sent.size == 1 ? 'payout is' : 'payouts are'} being sent: " \
+          "#{Copy.money(sent.sum(&:amount_cents))} in all. This page shows what Airwallex says came of each.",
+          ("#{left} of the #{params[:count].to_i} on your list changed meanwhile, or someone else approved them, so you didn't send them." if left.positive?) ].compact.join(" ")
       end
     end
 
@@ -55,12 +57,23 @@ module Admin
       act do
         raise Refused, "Payouts can't be checked here: this site has no Airwallex keys." unless Payments.on?
 
-        PayoutsJob.new.perform
+        airwallex_answers!
+        unless PayoutsJob.new.perform
+          raise Refused, "Airwallex stopped answering, so not every payout was checked. HiCoach asks again by itself every 5 minutes."
+        end
+
         "Checked with Airwallex."
       end
     end
 
     private
+
+    # PayoutsJob leaves what it can't ask for its next run without saying so, so Airwallex is asked something first.
+    def airwallex_answers!
+      Payments.gateway.balance_cents
+    rescue Payments::Unavailable
+      raise Refused, "Airwallex couldn't be reached, so nothing was checked. HiCoach asks again by itself every 5 minutes."
+    end
 
     def withdrawal = @withdrawal ||= Withdrawal.includes(coach_profile: :user).find(params[:id])
     def coach_name = withdrawal.coach_profile.user.name
@@ -68,7 +81,7 @@ module Admin
     def act
       redirect_to admin_payouts_path, notice: yield
     rescue Refused => e
-      redirect_to admin_payouts_path, alert: e.message
+      redirect_to admin_payouts_path, **refusal(e)
     end
   end
 end

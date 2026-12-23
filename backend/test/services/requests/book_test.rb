@@ -116,6 +116,21 @@ module Requests
       assert_equal 2, Notification.where(kind: "series_requested").count
     end
 
+    test "two dates at one time of the week make one weekly request from the first, with one lesson on each date" do
+      wednesdays = [ t("2026-12-23 07:00"), t("2026-12-16 07:00") ]
+      ask = -> { book(*wednesdays, t("2026-12-13 09:00"), repeat: true, again: true).series }
+      series = ask.call
+      assert_equal [ [ 7, Date.new(2026, 12, 13) ], [ 3, Date.new(2026, 12, 16) ] ], series.map { [ _1.weekday, _1.starts_on ] }
+      assert_equal 2, Notification.where(kind: "series_requested").count, "the coach is asked once for each"
+      assert_equal series, ask.call, "a second press makes nothing new"
+      assert_equal "book_asked_already", refusal(wednesdays.first).code, "the later date is asked for too"
+
+      AcceptSeries.new(coach, series.last, now: now + 1.hour).call
+      assert_equal wednesdays.sort, Lesson.where(payer: users(:marcus), starts_at: wednesdays, status: "confirmed").order(:starts_at).map(&:starts_at)
+
+      assert_equal 2, book(t("2026-12-14 17:00"), t("2026-12-21 17:00"), by: :alex).lessons.size, "not weekly: a lesson each"
+    end
+
     test "a time that is taken, in a holiday, off the half hour or outside the weekly hours isn't offered" do
       [ t("2026-12-13 08:00"), t("2026-12-24 17:00"), t("2026-12-13 09:15"), t("2026-12-18 09:00"), t("2026-12-12 08:00") ].each do |time|
         assert_equal "slot_not_offered", refusal(time).code, time.to_s
@@ -184,10 +199,25 @@ module Requests
       assert_equal 1, book(t("2026-12-13 09:00"), by: :alex).lessons.size
     end
 
+    test "two parents can't both ask for one time for their child, one-off or weekly" do
+      %i[lisa alex].each { GuardianLink.create!(parent: users(_1), learner: learners(:chloe)) }
+      chloe = { learner_id: learners(:chloe).id }
+      book(t("2026-12-13 09:00"), by: :lisa, **chloe)
+      error = refusal(t("2026-12-13 09:00"), by: :alex, again: true, **chloe)
+      assert_equal "book_asked_already", error.code
+      assert_equal "Lisa already asked for that time for Chloe. It is on Home, under \"Waiting for your coach\".", error.message
+
+      book(t("2026-12-16 07:00"), by: :alex, repeat: true, **chloe)
+      assert_equal "book_asked_already", refusal(t("2026-12-16 07:00"), by: :lisa, **chloe).code
+      # Another time for Chloe, or the same time for themself, can still be asked for.
+      assert_equal 1, book(t("2026-12-16 08:00"), by: :alex, **chloe).lessons.size
+      assert_equal 1, book(t("2026-12-13 09:00"), by: :alex).lessons.size
+    end
+
     test "a parent books for a child they pay for, or for themself" do
       for_chloe = book(t("2026-12-13 09:00"), by: :lisa, learner_id: learners(:chloe).id).lessons.sole
       assert_equal [ learners(:chloe), users(:lisa) ], [ for_chloe.learner, for_chloe.payer ]
-      assert_equal [ learners(:chloe) ], Book.children_of(users(:lisa))
+      assert_equal [ learners(:chloe) ], Children.of(users(:lisa))
 
       own = book(t("2026-12-16 07:00"), by: :lisa).lessons.sole
       assert_equal [ users(:lisa), "Lisa Moh" ], [ own.learner.user, own.learner.name ]

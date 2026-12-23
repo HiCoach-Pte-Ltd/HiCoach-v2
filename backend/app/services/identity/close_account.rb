@@ -25,6 +25,21 @@ module Identity
       "Chat messages are deleted 2 years after they were sent.",
       "Reports and blocks in your chats are deleted 2 years after your account closes."
     ].freeze
+    # The page at hicoach.app/account/close before anyone has signed in (Recommended: Claude's choice, 24 Dec 2026):
+    # the screen's own sentences (does), a coach's where theirs says more, and nothing docs/data-retention.md doesn't.
+    SIGNED_OUT = {
+      title: "Close your HiCoach account",
+      line: "For students, parents and coaches.",
+      how: { title: "How to close it",
+             lines: [ "Sign in on this page. You don't need the app.",
+                      "Finish anything the next page lists, such as a lesson still to come. A coach does that in the app.",
+                      "Type #{WORD} and press \"Close my account\". It closes at once." ] },
+      does: { title: "What closing does",
+              lines: [ "Your photo, showcase video, password and calendar connection are deleted at once.",
+                       "Your saved card is removed. The records of your payments stay.",
+                       "You are signed out on every phone and browser, and can't sign in again." ] },
+      kept: { title: "What HiCoach keeps", lines: KEPT }
+    }.freeze
 
     # One thing still outstanding: what it is, and where the person deals with it. address: the app's screen
     # that finishes it, as a notice's address is, or nil when no screen does (a wait, or HiCoach's answer).
@@ -48,6 +63,7 @@ module Identity
       files = CoachProfile.where.not(photo_key: nil).or(CoachProfile.where.not(video_key: nil))
       closed.where(id: CalendarConnection.select(:user_id)).or(closed.where(id: PaymentCard.permitted.select(:user_id)))
             .or(closed.where(id: files.select(:user_id)))
+            .or(closed.where(id: Payments::LostPermissions.left(closed).select(:id)))
             .or(closed.where(id: AppleLinks.on? ? AppleLink.select(:user_id) : AppleLink.none.select(:user_id)))
     end
 
@@ -66,10 +82,12 @@ module Identity
     end
 
     # The screen: what closing does, what is kept, and either what is outstanding or the word to type.
-    def call
+    # sign_in: the app's (an AllowlistedJwt); none in a browser.
+    def call(sign_in: nil)
       items = outstanding
       { title: "Close your account",
         does: { title: "What closing does", lines: does },
+        own_events: own_events(sign_in),
         kept: { title: "What HiCoach keeps", lines: KEPT },
         outstanding: (if items.any?
                         { title: "Finish these first",
@@ -158,6 +176,16 @@ module Identity
         "Your #{[ *spoken.flat_map(&:deleted), 'password', 'calendar connection' ].to_sentence(last_word_connector: ' and ')} are deleted at once.",
         "You are signed out on every phone and browser, and can't sign in again.",
         ("You are on HiCoach's staff list: you can't open the admin panel any more either." if StaffMember.active_user?(@user)) ].compact
+    end
+
+    # Beside what closing does, with Apple Calendar on: its HiCoach calendar goes from the iPhone, and events the
+    # person added go with it. on_this_iphone: the app asks this phone whether there are any before saying so.
+    def own_events(sign_in)
+      iphone = @user.calendar_connections.iphone.order(:created_at).last
+      return unless iphone
+
+      { line: PhoneCalendars::Section::OWN_EVENTS_LINE,
+        on_this_iphone: sign_in.present? && iphone.allowlisted_jwt_id == sign_in.id }
     end
 
     # Everything outstanding, the coach's side first. A login with both sides reads which screens

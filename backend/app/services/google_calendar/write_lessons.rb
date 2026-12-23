@@ -13,6 +13,8 @@ module GoogleCalendar
   # (its row is kept, marked DELETED, so it isn't written again), and one they changed is left as
   # they made it until the lesson itself changes.
   #
+  # An event the person made repeat counts as changed: a coach's is put back as one event, a student's is left.
+  #
   # An event of HiCoach's with no CalendarEvent is taken away, so no lesson is there twice: one left by an
   # earlier connection HiCoach couldn't clear (Google was down, or its access already gone), or one Google
   # made although its answer never came. Events the person added themself carry no key, and stay. Two logins
@@ -36,7 +38,17 @@ module GoogleCalendar
     DELETED = { "deleted" => true }.freeze
 
     def call
-      @token = Access.new(@connection, now: @now).token if @connection.google?
+      return write_or_make_again unless @connection.google?
+
+      Access.new(@connection, now: @now).use do |token|
+        @token = token
+        write_or_make_again
+      end
+    end
+
+    private
+
+    def write_or_make_again
       write
     rescue CalendarGone
       # The coach deleted the whole calendar: it is made again, with every event, and nobody is told.
@@ -45,8 +57,6 @@ module GoogleCalendar
       @connection.update!(hicoach_calendar_id: nil)
       write
     end
-
-    private
 
     def write
       had_calendar = @connection.hicoach_calendar_id.present?
@@ -78,7 +88,9 @@ module GoogleCalendar
       return [] if CalendarConnection.where(hicoach_calendar_id: @connection.hicoach_calendar_id).where.not(id: @connection.id).exists?
 
       known = rows.values.map(&:google_event_id)
-      found.values.select { _1.key && _1.status != "cancelled" && _1.ends_at > @now && known.exclude?(_1.id) }
+      found.values.select do |event|
+        event.key && event.status != "cancelled" && event.ends_at > @now && known.exclude?(event.id) && known.exclude?(event.repeat_of)
+      end
     end
 
     def hicoach_calendar
@@ -100,12 +112,10 @@ module GoogleCalendar
         row.update!(google_event_id: @client.insert_event(@token, calendar_id, draft), written: draft.written)
         tell(draft, deleted: true)
       elsif !event.same_as?(row.written)
-        @client.update_event(@token, calendar_id, row.google_event_id, draft)
-        row.update!(written: draft.written)
+        rewrite(calendar_id, draft, row, event)
         tell(draft, deleted: false)
       elsif row.written != draft.written
-        @client.update_event(@token, calendar_id, row.google_event_id, draft)
-        row.update!(written: draft.written)
+        rewrite(calendar_id, draft, row, event)
       end
     end
 
@@ -119,7 +129,17 @@ module GoogleCalendar
       if event.nil? || event.status == "cancelled"
         row.update!(written: DELETED)
       elsif row.written != draft.written
-        @client.update_event(@token, calendar_id, row.google_event_id, draft)
+        rewrite(calendar_id, draft, row, event)
+      end
+    end
+
+    # One the person made repeat is written anew, once, and theirs taken away with every day of it.
+    def rewrite(calendar_id, draft, row, event)
+      if event.repeats
+        row.update!(google_event_id: @client.insert_event(@token, calendar_id, draft), written: draft.written)
+        @client.delete_event(@token, calendar_id, event.id)
+      else
+        @client.update_event(@token, calendar_id, event.id, draft)
         row.update!(written: draft.written)
       end
     end

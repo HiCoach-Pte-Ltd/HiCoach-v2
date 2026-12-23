@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,10 +8,14 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/widgets/leave_unsaved.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/milestone_row.dart';
+import '../../core/widgets/phone_back.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/refusal.dart';
+import '../../core/widgets/side_by_side.dart';
+import '../../core/widgets/section_label.dart';
 import '../lesson/series_scope_sheet.dart';
 import 'setup_controller.dart';
 import 'setup_models.dart';
@@ -19,6 +24,15 @@ import 'setup_scaffold.dart';
 /// What a day's sheet answers on its button: the day's hours, and the places
 /// in the week of the other days that get the same hours.
 typedef _DayChange = ({List<HoursBlock> blocks, Set<int> alsoDays});
+
+/// Whether Weekly hours may close: with hours changed and not saved, the coach
+/// is asked first.
+FutureOr<bool> mayLeaveHours(BuildContext context) => mayLeaveUnsaved(
+  context,
+  unsaved: (container) => container.read(weeklyHoursProvider.notifier).unsaved,
+  what: "The hours you changed aren't saved yet.",
+  stay: 'Keep editing',
+);
 
 /// Step 5, the weekly hours (design Setup-hours): each day's times, a day
 /// tapped to change them or to give its hours to other days
@@ -34,8 +48,9 @@ class HoursStepScreen extends ConsumerStatefulWidget {
 }
 
 class _HoursStepScreenState extends ConsumerState<HoursStepScreen> {
-  /// The week as the coach is changing it; null until they change a day.
-  List<HoursDay>? _days;
+  /// The days the coach has changed, by weekday; the others are the saved
+  /// week's, also when that is read again.
+  final _changed = <int, List<HoursBlock>>{};
   bool _sending = false;
   String? _error;
 
@@ -46,12 +61,9 @@ class _HoursStepScreenState extends ConsumerState<HoursStepScreen> {
     );
     if (change == null || !mounted) return;
     setState(() {
-      _days = [
-        for (var i = 0; i < days.length; i++)
-          i == index || change.alsoDays.contains(i)
-              ? days[i].withBlocks(change.blocks)
-              : days[i],
-      ];
+      for (final i in {index, ...change.alsoDays}) {
+        _changed[days[i].weekday] = change.blocks;
+      }
       _error = null;
     });
   }
@@ -73,9 +85,14 @@ class _HoursStepScreenState extends ConsumerState<HoursStepScreen> {
             line: week.line,
             calendarConnected: week.calendarConnected,
           ),
+          changed: _changed.keys,
         ),
       );
       if (mounted) {
+        // What the API answered is the week now, also when it put the hours
+        // another way: nothing is left to ask about.
+        setState(_changed.clear);
+        ref.read(weeklyHoursProvider.notifier).unsaved = false;
         setupStepSaved(context, ref, 'Weekly hours saved');
       } else {
         messenger.showSnackBar(
@@ -90,51 +107,108 @@ class _HoursStepScreenState extends ConsumerState<HoursStepScreen> {
     }
   }
 
+  Future<void> _useUsual(OtherHours other) async {
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+    final messenger = ScaffoldMessenger.of(context);
+    final notifier = ref.read(weeklyHoursProvider.notifier);
+    try {
+      await keepUntilDone(
+        context,
+        weeklyHoursProvider,
+        () => notifier.useUsual(other),
+      );
+      messenger.showSnackBar(
+        SnackBar(content: Text('${other.name} has your usual hours again')),
+      );
+    } on Object catch (e) {
+      if (saidOnceClosed(this, messenger, e)) return;
+      setState(() => _error = refusalMessage(e));
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final state = ref.watch(weeklyHoursProvider);
     final week = state.value;
-    final days = _days ?? week?.days;
-    final anyHours = days?.any((d) => d.blocks.isNotEmpty) ?? false;
-    return SetupStepScaffold(
-      title: 'Weekly hours',
-      line: week?.line,
-      action: week == null || days == null
-          ? null
-          : FilledButton(
-              onPressed: _sending || !anyHours ? null : () => _save(week, days),
-              child: Text(setupSaveLabel(context)),
-            ),
-      children: days == null
-          ? [
-              SetupLoading(
-                error: state.error,
-                onRetry: () => ref.invalidate(weeklyHoursProvider),
+    final days = [
+      for (final day in week?.days ?? const <HoursDay>[])
+        switch (_changed[day.weekday]) {
+          final blocks? => day.withBlocks(blocks),
+          null => day,
+        },
+    ];
+    final anyHours = days.any((d) => d.blocks.isNotEmpty);
+    final unsaved = !_sending && week != null && !week.sameHours(days);
+    ref.read(weeklyHoursProvider.notifier).unsaved = unsaved;
+    // The route asks (mayLeaveHours). This stops the iPhone's edge swipe, which
+    // would slide the screen away before asking.
+    return PopScope(
+      canPop: !unsaved,
+      onPopInvokedWithResult: (didPop, _) {
+        // With nothing under the page its band answers Back (HcPhoneBack).
+        if (!didPop && !nothingUnder(context)) leaveSetupStep(context);
+      },
+      child: SetupStepScaffold(
+        title: 'Weekly hours',
+        line: week?.line,
+        action: week == null
+            ? null
+            : FilledButton(
+                onPressed: _sending || !anyHours
+                    ? null
+                    : () => _save(week, days),
+                child: Text(setupSaveLabel(context)),
               ),
-            ]
-          : [
-              HcList(
-                children: [
-                  for (var i = 0; i < days.length; i++)
-                    _DayRow(
-                      day: days[i],
-                      onTap: _sending ? null : () => _editDay(days, i),
-                    ),
-                ],
-              ),
-              if (!anyHours) ...[
-                const SizedBox(height: HiCoachShape.space12),
-                Text(
-                  'Add hours to at least one day so students can book you.',
-                  style: HiCoachText.label.copyWith(color: c.grey),
+        children: week == null
+            ? [
+                SetupLoading(
+                  error: state.error,
+                  onRetry: () => ref.invalidate(weeklyHoursProvider),
                 ),
+              ]
+            : [
+                HcList(
+                  children: [
+                    for (var i = 0; i < days.length; i++)
+                      _DayRow(
+                        day: days[i],
+                        onTap: _sending ? null : () => _editDay(days, i),
+                      ),
+                  ],
+                ),
+                if (!anyHours) ...[
+                  const SizedBox(height: HiCoachShape.space12),
+                  Text(
+                    'Add hours to at least one day so students can book you.',
+                    style: HiCoachText.label.copyWith(color: c.grey),
+                  ),
+                ],
+                if (week.otherDates.isNotEmpty) ...[
+                  const SizedBox(height: HiCoachShape.space24),
+                  const HcSectionLabel('Other hours on one date'),
+                  const SizedBox(height: HiCoachShape.space8),
+                  HcList(
+                    children: [
+                      for (final other in week.otherDates)
+                        _OtherRow(
+                          other: other,
+                          onUsual: _sending ? null : () => _useUsual(other),
+                        ),
+                    ],
+                  ),
+                ],
+                if (_error != null) ...[
+                  const SizedBox(height: HiCoachShape.space12),
+                  HcRefusal(_error!),
+                ],
               ],
-              if (_error != null) ...[
-                const SizedBox(height: HiCoachShape.space12),
-                HcRefusal(_error!),
-              ],
-            ],
+      ),
     );
   }
 }
@@ -196,6 +270,47 @@ class _DayRow extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// A date with its own hours, and the button that gives it the usual ones.
+class _OtherRow extends StatelessWidget {
+  const _OtherRow({required this.other, required this.onUsual});
+
+  final OtherHours other;
+  final VoidCallback? onUsual;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        HiCoachShape.space16,
+        HiCoachShape.space12,
+        HiCoachShape.space8,
+        HiCoachShape.space4,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            other.name,
+            style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+          ),
+          Text(other.hours, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: onUsual,
+              child: Text(
+                'Use usual hours',
+                semanticsLabel: 'Use usual hours on ${other.name}',
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -304,15 +419,19 @@ class _DaySheetState extends State<_DaySheet> {
                       child: _TimePick(
                         label: 'From',
                         value: b.start,
-                        times: _halfHours.where((m) => m < 24 * 60),
-                        onChanged: (m) => setState(() => b.start = m),
+                        times: _halfHours.where((m) => m + 60 <= 24 * 60),
+                        // A stretch is an hour or more: To moves along.
+                        onChanged: (m) => setState(() {
+                          b.start = m;
+                          b.end = math.max(b.end, m + 60);
+                        }),
                       ),
                     ),
                     Expanded(
                       child: _TimePick(
                         label: 'To',
                         value: b.end,
-                        times: _halfHours.where((m) => m > 0),
+                        times: _halfHours.where((m) => m >= b.start + 60),
                         onChanged: (m) => setState(() => b.end = m),
                       ),
                     ),
@@ -325,22 +444,18 @@ class _DaySheetState extends State<_DaySheet> {
                 ),
               ),
             const SizedBox(height: HiCoachShape.space8),
-            Row(
+            HcSideBySide(
               spacing: HiCoachShape.space8,
               children: [
-                Expanded(
-                  child: OutlinedButton.icon(
-                    onPressed: _blocks.length >= 6 ? null : _add,
-                    icon: const Icon(Symbols.add_rounded, size: 18),
-                    label: const Text('Add hours'),
-                  ),
+                OutlinedButton.icon(
+                  onPressed: _blocks.length >= 6 ? null : _add,
+                  icon: const Icon(Symbols.add_rounded, size: 18),
+                  label: const Text('Add hours'),
                 ),
                 if (_blocks.isNotEmpty)
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: () => setState(_blocks.clear),
-                      child: const Text('Day off'),
-                    ),
+                  OutlinedButton(
+                    onPressed: () => setState(_blocks.clear),
+                    child: const Text('Day off'),
                   ),
               ],
             ),

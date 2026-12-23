@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/providers.dart' show clockProvider;
 import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
@@ -55,13 +56,15 @@ class _GroupClassScreenState extends ConsumerState<GroupClassScreen> {
   ({String place, bool yes})? _onItsWay;
 
   /// Asks which classes (a week of a weekly class has two answers) and why,
-  /// cancels them, and says who was told.
+  /// cancels them. The page then says what became of this class; the bar is
+  /// for later ones, and for a coach who has left the page.
   Future<void> _cancel(GroupClassDetails details) async {
     final answer = await showCancelClassSheet(context, details);
     if (answer == null || !mounted) return;
     await _send(
       (it) =>
           it.cancel(answer.scope, reason: answer.reason, detail: answer.detail),
+      pageSays: answer.scope == 'this_class',
     );
   }
 
@@ -109,18 +112,20 @@ class _GroupClassScreenState extends ConsumerState<GroupClassScreen> {
 
   /// Asks which students the class is hidden from, and saves them.
   Future<void> _hide(GroupClassDetails details) async {
-    final ids = await showHideClassSheet(context, details);
-    if (ids == null || !mounted) return;
+    final choice = await showHideClassSheet(context, details);
+    if (choice == null || !mounted) return;
     await _send((it) async {
-      await it.hideFrom(ids);
+      await it.hideFrom(choice.ids, changed: choice.changed);
       return 'Saved.';
     });
   }
 
-  /// Sends a change and says what came of it.
+  /// Sends a change and says what came of it, unless the page, still open,
+  /// says it itself ([pageSays]).
   Future<void> _send(
-    Future<String> Function(GroupClassController it) change,
-  ) async {
+    Future<String> Function(GroupClassController it) change, {
+    bool pageSays = false,
+  }) async {
     if (_sending) return;
     final messenger = ScaffoldMessenger.of(context);
     void say(String text) => messenger
@@ -130,7 +135,8 @@ class _GroupClassScreenState extends ConsumerState<GroupClassScreen> {
     final provider = groupClassProvider(widget.id);
     final it = ref.read(provider.notifier);
     try {
-      say(await keepUntilDone(context, provider, () => change(it)));
+      final said = await keepUntilDone(context, provider, () => change(it));
+      if (!pageSays || !stillOpen(this)) say(said);
     } on Object catch (e) {
       if (_isSignOut(e)) return;
       say(refusalMessage(e));
@@ -175,6 +181,7 @@ class _GroupClassScreenState extends ConsumerState<GroupClassScreen> {
         if (details != null)
           _Body(
             details: details,
+            now: ref.watch(clockProvider)(),
             sending: _sending,
             onItsWay: _onItsWay,
             onCancel: details.canCancel && !_sending
@@ -198,16 +205,18 @@ class _GroupClassScreenState extends ConsumerState<GroupClassScreen> {
 
 bool _isSignOut(Object? error) => error is ApiError && error.status == 401;
 
-/// "Wed 16 Dec, 8:00 to 9:30 am".
-String _range(DateTime start, DateTime end) {
+/// "Wed 16 Dec, 8:00 to 9:30 am"; a class of an earlier year than [now] says
+/// its year.
+String _range(DateTime start, DateTime end, DateTime now) {
   final s = SgFormat.toSingapore(start);
   final e = SgFormat.toSingapore(end);
-  return '${SgFormat.day(s)}, ${SgFormat.times(s, e)}';
+  return '${SgFormat.pastDay(s, now)}, ${SgFormat.times(s, e)}';
 }
 
 class _Body extends StatelessWidget {
   const _Body({
     required this.details,
+    required this.now,
     required this.sending,
     required this.onItsWay,
     required this.onCancel,
@@ -220,6 +229,7 @@ class _Body extends StatelessWidget {
   });
 
   final GroupClassDetails details;
+  final DateTime now;
   final bool sending;
 
   /// The answer about a student's place on its way, null when none is.
@@ -252,7 +262,7 @@ class _Body extends StatelessWidget {
           children: [
             _Fact(
               icon: Symbols.schedule_rounded,
-              text: _range(details.startsAt, details.endsAt),
+              text: _range(details.startsAt, details.endsAt, now),
             ),
             if (details.repeatsLine != null)
               _Fact(icon: Symbols.repeat_rounded, text: details.repeatsLine!),
@@ -294,11 +304,14 @@ class _Body extends StatelessWidget {
             onShare: () => showShareLinkSheet(context, details.share),
           )
         else
-          LinkNotice(
-            text: details.status == 'taken'
-                ? 'A student booked this time before anyone joined, so '
-                      'the class link is closed.'
-                : details.cancelledLine ?? 'This class was cancelled.',
+          Semantics(
+            liveRegion: true,
+            child: LinkNotice(
+              text: details.status == 'taken'
+                  ? 'A student booked this time before anyone joined, so '
+                        'the class link is closed.'
+                  : details.cancelledLine ?? 'This class was cancelled.',
+            ),
           ),
         // First of what is asked: it is about the class that is on now.
         if (details.noShowReports.isNotEmpty)
@@ -583,7 +596,8 @@ class _StudentRow extends StatelessWidget {
   }
 }
 
-/// "2 students" on the left; "S$90 each" and "S$60 an hour" on the right.
+/// "2 students" on the left; "S$90 each" and "S$60 an hour" on the right. In a
+/// class of 1 hour they are the same, and only the first is said.
 class _RateRow extends StatelessWidget {
   const _RateRow({required this.rate, required this.first});
 
@@ -614,10 +628,11 @@ class _RateRow extends StatelessWidget {
               rate.students == 1 ? rate.price : '${rate.price} each',
               style: HiCoachText.bodyStrong.copyWith(color: c.ink),
             ),
-            Text(
-              '${rate.hourlyRate} an hour',
-              style: HiCoachText.caption.copyWith(color: c.grey),
-            ),
+            if (rate.hourlyRate != rate.price)
+              Text(
+                '${rate.hourlyRate} an hour',
+                style: HiCoachText.caption.copyWith(color: c.grey),
+              ),
           ],
         ),
       ),

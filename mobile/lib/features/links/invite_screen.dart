@@ -11,10 +11,12 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
+import '../../core/api/send_once.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/page_band.dart';
+import '../../core/widgets/typed_text.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import '../setup/setup_controller.dart';
 import '../setup/setup_steps_card.dart' show setupStepAction, setupStepRoute;
@@ -27,6 +29,8 @@ final inviteListProvider =
     );
 
 class InviteController extends AsyncNotifier<InviteList> {
+  final _once = SendOnce();
+
   @override
   Future<InviteList> build() async => InviteList.fromJson(
     await ref.watch(apiClientProvider).get('/api/v1/coach/invited_students'),
@@ -35,13 +39,26 @@ class InviteController extends AsyncNotifier<InviteList> {
   /// Adds a student; the API answers the whole list. Throws an [ApiError]
   /// with the API's sentence when the name or number isn't right.
   Future<void> add(String name, String mobile) async {
-    final json = await ref
-        .read(apiClientProvider)
-        .post(
-          '/api/v1/coach/invited_students',
-          body: {'name': name, 'mobile': mobile},
-        );
-    state = AsyncData(InviteList.fromJson(json));
+    final first = state.value?.students.isEmpty ?? true;
+    final api = ref.read(apiClientProvider);
+    Future<Set<String>> show(Future<Map<String, dynamic>> answer) async {
+      final list = InviteList.fromJson(await answer);
+      if (ref.mounted) state = AsyncData(list);
+      return {for (final s in list.students) s.id};
+    }
+
+    const path = '/api/v1/coach/invited_students';
+    await _once(
+      '$mobile $name',
+      before: switch (state.value) {
+        final shown? => {for (final s in shown.students) s.id},
+        null => null,
+      },
+      now: () => show(api.get(path)),
+      send: () => show(api.post(path, body: {'name': name, 'mobile': mobile})),
+    );
+    // The first student added finishes the set-up path's Invite step.
+    if (first && ref.mounted) setupChanged(ref);
   }
 
   /// The coach sent the WhatsApp message.
@@ -53,9 +70,14 @@ class InviteController extends AsyncNotifier<InviteList> {
   }
 
   Future<void> remove(String id) async {
-    await ref
-        .read(apiClientProvider)
-        .delete('/api/v1/coach/invited_students/$id');
+    try {
+      await ref
+          .read(apiClientProvider)
+          .delete('/api/v1/coach/invited_students/$id');
+    } on ApiError catch (e) {
+      // Removed by a press whose answer was lost: it only leaves the list.
+      if (e.code != 'invite_not_found') rethrow;
+    }
     final list = state.value;
     if (list == null) return;
     state = AsyncData(
@@ -140,9 +162,9 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
       if (!mounted) return;
       _name.clear();
       _mobile.clear();
-    } on ApiError catch (e) {
+    } on Object catch (e) {
       if (saidOnceClosed(this, messenger, e)) return;
-      setState(() => _addError = e.message);
+      setState(() => _addError = refusalMessage(e));
     } finally {
       if (mounted) setState(() => _adding = false);
     }
@@ -157,10 +179,10 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
       for (final contact in await contacts.pick()) {
         try {
           await list.add(contact.name, contact.mobile);
-        } on ApiError catch (e) {
+        } on Object catch (e) {
           // Signed out: nothing after this one can be added either.
-          if (e.status == 401) return;
-          final said = '${contact.name}: ${e.message}';
+          if (e is ApiError && e.status == 401) return;
+          final said = '${contact.name}: ${refusalMessage(e)}';
           stillOpen(this)
               ? setState(() => _addError = said)
               : _say(messenger, said);
@@ -195,8 +217,9 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
         inviteListProvider,
         () => change(list, messenger),
       );
-    } on ApiError catch (e) {
-      if (e.status != 401) _say(messenger, e.message);
+    } on Object catch (e) {
+      if (e is ApiError && e.status == 401) return;
+      _say(messenger, refusalMessage(e));
     }
   }
 
@@ -211,7 +234,10 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
     return HcInnerPage(
       band: HcPageBand(
         onBack: _leave,
-        trailing: HcBandButton('Done', onPressed: _leave),
+        trailing: HcBandButton(
+          'Done',
+          onPressed: () => TypedText.of(context)?.leave(context, _leave),
+        ),
         title: 'Your booking page',
       ),
       fill: value != null
@@ -470,9 +496,9 @@ class _ChangeAddressSheetState extends ConsumerState<_ChangeAddressSheet> {
         () => list.changeAddress(_slug.text.trim().toLowerCase()),
       );
       if (mounted) closeLessonSheet<void>(context);
-    } on ApiError catch (e) {
+    } on Object catch (e) {
       if (saidOnceClosed(this, messenger, e)) return;
-      setState(() => _error = e.message);
+      setState(() => _error = refusalMessage(e));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -482,7 +508,7 @@ class _ChangeAddressSheetState extends ConsumerState<_ChangeAddressSheet> {
   Widget build(BuildContext context) {
     final c = context.colors;
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
           HiCoachShape.space20,
           HiCoachShape.space8,
@@ -502,6 +528,7 @@ class _ChangeAddressSheetState extends ConsumerState<_ChangeAddressSheet> {
             HcTextField(
               label: 'Address: $_base…',
               controller: _slug,
+              enabled: !_saving,
               maxLength: 30,
               errorText: _error,
               onSubmitted: (_) => _save(),

@@ -23,6 +23,8 @@ class HomeSummary {
     required this.earnedCents,
     required this.bookedCents,
     required this.bestMonthCents,
+    this.bestSinceMoving = false,
+    this.oldAppLine,
     required this.students,
     required this.requestsWaiting,
     required this.unreadMessages,
@@ -77,6 +79,14 @@ class HomeSummary {
   /// The best earlier month. Null when there is no earlier month.
   final int? bestMonthCents;
 
+  /// The coach moved from the old app, whose months aren't in
+  /// [bestMonthCents]. False from a backend that doesn't send it.
+  final bool bestSinceMoving;
+
+  /// "What you earned in the old app isn't counted here." in the month a coach
+  /// was moved from it; null in any other, and from an older backend.
+  final String? oldAppLine;
+
   /// The "Your students" card. Null when there is nothing to show (and from a
   /// server that doesn't send it yet): Home then draws no card.
   final HomeStudents? students;
@@ -116,8 +126,8 @@ class HomeSummary {
       nextLesson: _optLesson(today, 'next_lesson'),
       groupClasses: ClassCard.listFromJson(today, 'group_classes'),
       nextClass: ClassCard.optFromJson(today, 'next_class'),
-      walletCents: _cents(money, 'wallet_cents'),
-      pendingCents: _cents(money, 'pending_cents'),
+      walletCents: _signedCents(money, 'wallet_cents'),
+      pendingCents: _signedCents(money, 'pending_cents'),
       canWithdraw: _bool(money, 'can_withdraw'),
       withdrawBy: _instant(money, 'withdraw_by'),
       paidOn: _date(money, 'paid_on'),
@@ -125,6 +135,12 @@ class HomeSummary {
       earnedCents: _optCents(month, 'earned_cents'),
       bookedCents: _cents(month, 'booked_cents'),
       bestMonthCents: _optCents(month, 'best_month_cents'),
+      bestSinceMoving:
+          month.containsKey('best_since_moving') &&
+          _bool(month, 'best_since_moving'),
+      oldAppLine: month['old_app_line'] == null
+          ? null
+          : _string(month, 'old_app_line'),
       students: json['students'] == null
           ? null
           : HomeStudents.fromJson(_map(json, 'students')),
@@ -243,9 +259,16 @@ int _count(Map<String, dynamic> j, String key) {
 
 int _cents(Map<String, dynamic> j, String key) => _count(j, key);
 
+/// Below zero when payments that went back took more than came in.
+int _signedCents(Map<String, dynamic> j, String key) {
+  final v = j[key];
+  if (v is int) return v;
+  throw FormatException('"$key" must be whole cents, got $v');
+}
+
 int? _optCents(Map<String, dynamic> j, String key) {
   if (!j.containsKey(key)) throw FormatException('"$key" is missing');
-  return j[key] == null ? null : _cents(j, key);
+  return j[key] == null ? null : _signedCents(j, key);
 }
 
 DateTime _instant(Map<String, dynamic> j, String key) {

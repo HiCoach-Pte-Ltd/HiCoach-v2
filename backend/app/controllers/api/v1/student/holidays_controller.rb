@@ -83,7 +83,7 @@ module Api
           holiday_not_found unless @holiday
         end
 
-        def holiday_not_found = render_error(:not_found, "not_found", Copy.refusal("holiday_not_found"))
+        def holiday_not_found = render_error(:not_found, "not_found", Copy.refusal("holiday_gone"))
 
         def screen = ::Student::App::HolidaysScreen.new(current_user, now: Time.current)
 

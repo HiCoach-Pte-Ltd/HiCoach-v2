@@ -38,6 +38,28 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
                  "Add a card, then book again.", told[sarah].body
     assert_equal "Sarah has no card saved, so the lesson with Sarah Koh on Tue 15 Dec, 10:00 am is cancelled. Nothing was charged.",
                  told[users(:daniel)].body
+    with_payments do
+      note = -> { Coach::LessonDetails.new(booked.coach_profile, booked.reload, now: t("2026-12-14 11:00")).call.dig(:payment, :note) }
+      assert_equal "The lesson was cancelled because Sarah had no saved card.", note.call
+      give_card(sarah)
+      CardPayment.create!(payer: sarah, lesson: booked, payment_card: sarah.payment_cards.sole, amount_cents: 8000, status: "failed")
+      assert_equal "The lesson was cancelled because Sarah's card couldn't be held.", note.call
+    end
+  end
+
+  test "the coach reads by when the card is needed, not that HiCoach won't take the payment" do
+    note = ->(at) { Coach::LessonDetails.new(booked.coach_profile, booked.reload, now: at).call.dig(:payment, :note) }
+    moved
+    with_payments do
+      # Before the hold is due, once it is, and with a customer at Airwallex but still no card.
+      without = "Sarah has no card saved yet. Without one by Mon 14 Dec, 10:00 am, the lesson is cancelled."
+      assert_equal without, note.call(t("2026-12-08 09:00"))
+      assert_equal without, note.call(now)
+      sarah.update!(airwallex_customer_id: "cus_sarah")
+      assert_equal without, note.call(now)
+      give_card(sarah)
+      assert_match(/\AThe card isn't held yet\./, note.call(now))
+    end
   end
 
   test "someone whose first hold falls due after the 2 weeks is counted as never asked, and isn't" do
@@ -123,7 +145,7 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
              "Your lesson with Daniel on Tue 15 Dec, 10:00 am is cancelled if there is no card by Mon 14 Dec, 10:00 am. " \
              "Your lesson with Daniel on Thu 17 Dec, 10:00 am is cancelled if there is no card by Wed 16 Dec, 10:00 am."
       assert_equal [ "Add your card for 2 lessons", body ], [ notice.title, notice.body ]
-      email = ReminderMailer.urgent(notice)
+      email = travel_to(now) { ReminderMailer.urgent(notice).message }
       assert_equal "Add your card for 2 lessons", email.subject
       assert_match "Thu 17 Dec, 10:00 am is cancelled if there is no card by Wed 16 Dec, 10:00 am.", email.text_part.decoded
       assert_equal [ near.id, far.id ].to_set, Payments::CardGrace.missing_ids([ near, far ], now: now)
@@ -209,6 +231,15 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
     with_payments { run_at(now) }
     assert_empty reminders
     assert_equal "held", booked.card_payments.sole.status
+  end
+
+  test "in the 2 weeks after the move, someone new here who took their card off is not reminded" do
+    V1Import.create!(v1_table: "users", v1_id: SecureRandom.uuid, v2_table: "users", v2_id: users(:lisa).id, created_at: now)
+    give_card(sarah)
+    sarah.payment_cards.update_all(status: "disabled")
+    booked
+    with_payments { run_at(now) }
+    assert_empty reminders
   end
 
   # A lesson that came over as booked, starting less than a day after the import: past its hold's deadline already.
@@ -322,7 +353,7 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
       2.times { run_at(now) }
       assert_equal "confirmed", soon.reload.status
       asked = Notification.where(lesson: soon, kind: "lesson_needs_approval").sole
-      assert_equal "Your bank wants to approve the payment for your lesson with Daniel on Sun 13 Dec, 7:00 am. " \
+      assert_equal "Your bank wants to approve S$80 for your lesson with Daniel on Sun 13 Dec, 7:00 am. " \
                    "Approve it now, so it's paid for when it ends. The lesson goes ahead.", asked.body
       assert_equal "Your bank wants to approve the payment for this lesson. Approve it now, so it's paid for when it ends. The lesson goes ahead.",
                    student_page.approve_line

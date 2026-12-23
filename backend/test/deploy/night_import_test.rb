@@ -1,0 +1,68 @@
+require "test_helper"
+require "open3"
+require "tmpdir"
+
+# deploy/rehearsal/setup.sh, "live import": what Joshua pastes on the night of the move, against a stand-in for gcloud.
+class NightImportTest < ActiveSupport::TestCase
+  ROOT = Rails.root.join("..")
+  PASTES = %w[docs/deploy/live.md docs/deploy/cutover.md].flat_map { ROOT.join(_1).read.scan(/bash rehearsal\.sh (live import [a-z][^`\n|]*)/) }
+                                                         .flatten.map(&:strip).uniq.freeze
+  GCLOUD = <<~'SH'.freeze
+    #!/usr/bin/env bash
+    echo "$*" >> "$FAKE/calls"
+    case "$*" in
+      "projects describe"*) echo 222 ;;
+      "sql instances describe"*state*) echo RUNNABLE ;;
+      "sql instances describe"*activationPolicy*) echo ALWAYS ;;
+      "run worker-pools list"*) echo "${WORKERS:-[]}" ;;
+      "run services describe"*) echo "the-image:abc" ;;
+      "run jobs executions list"*runningCount*) printf 'earlier-run\t\n%b' "${RUNNING:-}" ;;
+      "run jobs executions list"*) echo "the-run" ;;
+      "logging read"*) echo "What the job said" ;;
+    esac
+  SH
+
+  def run_it(line, typed: line.include?("empty") ? "EMPTY LIVE" : "WRITE LIVE", **env)
+    Dir.mktmpdir do |fake|
+      { "gcloud" => GCLOUD, "sleep" => "#!/bin/sh\n" }.each { |name, text| File.write(File.join(fake, name), text, perm: 0o755) }
+      said, status = Open3.capture2e({ "PATH" => "#{fake}:#{ENV['PATH']}", "FAKE" => fake }.merge(env.transform_keys(&:to_s)),
+                                     "bash", ROOT.join("deploy/rehearsal/setup.sh").to_s, *line.split, stdin_data: "#{typed}\n")
+      return [ said, status.success?, File.read(File.join(fake, "calls")) ]
+    end
+  end
+
+  test "each import line on the page of the night runs its step" do
+    assert_operator PASTES.size, :>=, 12, PASTES.inspect
+    PASTES.each do |line|
+      said, well, calls = run_it(line)
+      assert well, "#{line}\n#{said}"
+      assert_includes said, "What the job said", line
+      assert_match(/run jobs execute hicoach-live-/, calls, line)
+      assert_equal line.match?(/write|fill\z/), calls.include?("WRITE=1"), line
+    end
+  end
+
+  test "all that empty named and Joshua dealt with is passed on, in any order" do
+    _, _, calls = run_it("live import empty people=1 settled=int_a,int_b rows=42")
+    assert_includes calls, "MONEY_ROWS=42|PEOPLE=1|SETTLED=int_a,int_b"
+    assert_operator calls.index("sql backups create"), :<, calls.index("run jobs execute")
+    _, _, calls = run_it("live import empty")
+    assert_match(/MONEY_ROWS=0\|PEOPLE=0\|SETTLED= /, calls)
+  end
+
+  test "a step waits while another is still running at Google, before anything is asked, made or changed" do
+    said, well, calls = run_it("live import empty", RUNNING: 'the-other\t1\n')
+    assert_not well
+    assert_match(/STOPPED: A step is still running at Google \(the-other\)/, said)
+    assert_no_match(/jobs deploy|jobs execute|backups create/, calls)
+  end
+
+  test "nothing runs for a word it doesn't know, without the words typed, or with the jobs on" do
+    [ run_it("live import empty rows=42 pepole=1"), run_it("live import write now"), run_it("live import write", typed: "yes"), run_it("live import"),
+      run_it("live import dry", WORKERS: '[{"metadata": {"name": "hicoach-live-jobs"}}]') ].each do |said, well, calls|
+      assert_not well, said
+      assert_match(/STOPPED: /, said)
+      assert_no_match(/run jobs (deploy|execute)|backups create/, calls)
+    end
+  end
+end

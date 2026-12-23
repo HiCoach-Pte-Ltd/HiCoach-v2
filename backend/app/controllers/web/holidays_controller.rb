@@ -6,7 +6,7 @@ module Web
     self.tab = :account
     PATH = ::Student::HolidaysPage::PATH
 
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { connection }, with: -> { slow_down }
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down }
 
     before_action -> { ask_for_number(PATH) }
     before_action -> { redirect_to(PATH) unless current_user }, except: :index
@@ -55,7 +55,8 @@ module Web
     # A holiday of the login's or a child's, also one a coach set; anyone else's is "not found".
     def find_holiday
       @holiday = ::StudentHolidays.find(current_user, params[:id])
-      not_found unless @holiday
+      not_found(title: "This holiday isn't on your list any more", line: "It may have been removed since you opened the page.",
+                way_on: [ ::Student::HolidaysPage::PATH, "Your holidays" ]) unless @holiday
     end
 
     def review_change(dates)

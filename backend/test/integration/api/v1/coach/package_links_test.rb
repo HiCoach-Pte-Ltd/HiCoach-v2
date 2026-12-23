@@ -36,12 +36,18 @@ class CoachPackageLinksApiTest < ActionDispatch::IntegrationTest
     assert_equal [ @package, lisa, learners(:chloe), nil ], [ link.package, link.payer, link.learner, link.claimed_by ]
 
     shown = body["link"]
-    assert_equal [ link.id, @package.id, "10 hours of tennis", "Chloe", "waiting", "Sent Sat 12 Dec · not bought yet" ],
+    assert_equal [ link.id, @package.id, "10 hours of tennis", "Lisa Moh, for Chloe", "waiting", "Sent Sat 12 Dec · not bought yet" ],
                  shown.values_at("id", "package_id", "title", "student", "status", "line")
     share = shown["share"]
     assert_match %r{\Ahttps?://.+/p/[0-9A-Z]{5}-[0-9A-Z]{5}\z}, share["url"]
     assert_equal [ link.display_code, "10 hours of tennis with Daniel Reyes" ], share.values_at("code", "heading")
     assert_equal "Hi Lisa, here's my package of 10 hours of tennis. See the price and buy it here: #{share['shown']}", share["message"]
+  end
+
+  test "a link for a student with their own login is listed by their name alone" do
+    CoachStudent.create!(coach_profile: @daniel, payer: users(:marcus), learner: learners(:marcus), joined_on: Date.new(2026, 9, 1))
+    send_link(student: { learner_id: learners(:marcus).id, payer_id: users(:marcus).id })
+    assert_equal "Marcus Tan", body.dig("link", "student")
   end
 
   test "a link for a new student greets nobody by name and is listed as New student" do
@@ -85,7 +91,7 @@ class CoachPackageLinksApiTest < ActionDispatch::IntegrationTest
 
     links = listed
     assert_matches_example "coach_packages.json", body
-    assert_equal [ [ "New student", "waiting", "Sent Sat 12 Dec · not bought yet" ], [ "Chloe", "bought", "Bought Sun 13 Dec for S$750" ] ],
+    assert_equal [ [ "New student", "waiting", "Sent Sat 12 Dec · not bought yet" ], [ "Lisa Moh, for Chloe", "bought", "Bought Sun 13 Dec for S$750" ] ],
                  links.map { _1.values_at("student", "status", "line") }
     assert_equal [ true, false ], links.map { _1["share"].present? }
 
@@ -98,6 +104,13 @@ class CoachPackageLinksApiTest < ActionDispatch::IntegrationTest
     assert_equal %w[bought], listed.map { _1["status"] }
   end
 
+  test "a link whose package HiCoach's fee has passed says it waits for a price, not that the package is paused" do
+    send_link(student: { new: true })
+    Fee.create!(percent_hundredths: 500, flat_cents: 200, package_flat_cents: @package.price_cents, package_hour_cents: 75, starts_at: t("2027-01-05 00:00"))
+    travel_to t("2027-01-05 09:00")
+    assert_equal [ [ "paused", "Sent Sat 12 Dec 2026 · closed until you raise the package's price" ] ], listed.map { _1.values_at("status", "line") }
+  end
+
   test "cancelling a link closes it for good; one that was bought can't be cancelled" do
     send_link(student: chloe)
     send_link(student: { new: true })
@@ -108,8 +121,7 @@ class CoachPackageLinksApiTest < ActionDispatch::IntegrationTest
     assert_equal [ mine.id ], body["links"].map { _1["id"] }
     assert_equal t("2026-12-12 08:45"), open.reload.cancelled_at
     assert_not PackageLinks::Page.open?(open)
-    delete "/api/v1/coach/package_links/#{open.id}", headers: auth(:daniel)
-    assert_equal [ 404, "not_found" ], refusal
+    assert_same_when_sent_again
 
     delete "/api/v1/coach/package_links/#{mine.id}", headers: auth(:other_coach)
     assert_equal [ 404, "not_found" ], refusal

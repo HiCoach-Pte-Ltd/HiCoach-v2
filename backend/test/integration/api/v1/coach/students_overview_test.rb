@@ -34,7 +34,21 @@ class CoachStudentsOverviewApiTest < ActionDispatch::IntegrationTest
   end
 
   test "no students yet" do
-    assert_equal({ "count_line" => "0 students", "packages_on_offer" => false, "students" => [] }, overview)
+    assert_equal({ "count_line" => "0 students", "invited_line" => nil, "packages_on_offer" => false, "students" => [] }, overview)
+  end
+
+  # A coach who invited five and has no student yet saw an empty list, as if nothing had been sent.
+  test "those invited who haven't joined are named; one not sent yet, and one who joins, aren't" do
+    names = [ "Mr Ong", "Aaron Lee", "Mrs Goh", "Priya", "Tom" ]
+    names.each_with_index { |name, i| coach.invited_students.create!(name: name, mobile: "9123456#{i}", sent_at: t("2026-12-11 10:00"), created_at: t("2026-12-11 09:0#{i}")) }
+    coach.invited_students.create!(name: "Not sent", mobile: "91234569", created_at: t("2026-12-11 09:30"))
+    assert_equal "Mr Ong, Aaron Lee, Mrs Goh and 2 more", overview["invited_line"]
+
+    users(:lisa).update!(whatsapp_number: "+6591234560")
+    student(learners(:chloe), users(:lisa))
+    assert_equal "Aaron Lee, Mrs Goh, Priya and 1 more", overview["invited_line"]
+    coach.invited_students.where(name: %w[Priya Tom]).delete_all
+    assert_equal "Aaron Lee and Mrs Goh", overview["invited_line"]
   end
 
   test "the overview is for coaches only" do

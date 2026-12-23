@@ -13,13 +13,14 @@ module Admin
     TYPED_MAX = ReviewReport::REASON_MAX * 2
     TYPED_BYTES = 1_500
 
-    # GET /reviews?view=reported|dealt_with
+    # GET /reviews?view=reported|dealt_with, the second a page at a time (&page=2)
     def index
       @view = VIEWS.include?(params[:view]) ? params[:view] : "reported"
       @reported_count = ReviewReport.open.count
       reports = ReviewReport.includes(:handled_by, reporter: :coach_profile, review: [ { author: :coach_profile }, { coach_profile: :user } ])
-      reports = @view == "reported" ? reports.open.order(:created_at, :id) : reports.where.not(handled_at: nil).order(handled_at: :desc, id: :desc)
-      @reports = reports.limit(LIST_SIZE)
+      @reports = if @view == "reported" then reports.open.order(:created_at, :id).limit(LIST_SIZE)
+      else in_pages(reports.where.not(handled_at: nil).order(handled_at: :desc, id: :desc))
+      end
     end
 
     # POST /reviews/:id/hide {reason, from}
@@ -32,7 +33,7 @@ module Admin
       flash[:hide_review_id] = review.id
       typed = params[:reason].to_s.first(TYPED_MAX)
       flash[:hide_reason] = typed if typed.to_json.bytesize <= TYPED_BYTES
-      redirect_to back_to(review), alert: e.message
+      redirect_to back_to(review), **refusal(e, field: :reason)
     end
 
     # POST /reviews/:id/show_again {from}

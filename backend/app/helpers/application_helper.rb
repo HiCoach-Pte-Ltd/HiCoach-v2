@@ -28,4 +28,15 @@ module ApplicationHelper
     end
     [ "methods: #{methods.inspect}", *sheets.map { |name, sheet| "#{name}: #{json_escape(sheet.to_json)}" } ].join(", ").html_safe
   end
+
+  # A chat message's words with its links (Chat::Links.json). Another site opens in a new tab once the person
+  # says so (web/chats/show's script), and is told nothing about where they came from.
+  def message_with_links(parts)
+    safe_join(parts.map do |part|
+      next part[:text] unless part[:link]
+      next link_to(part[:text], part[:text], class: "web-msg-link") if Chat::Links.own?(part[:text])
+
+      link_to(part[:text], part[:text], class: "web-msg-link", target: "_blank", rel: "noopener noreferrer nofollow", data: { asks: true })
+    end)
+  end
 end

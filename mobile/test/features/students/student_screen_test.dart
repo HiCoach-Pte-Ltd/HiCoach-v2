@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/core/api/api_error.dart';
 import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/widgets/class_card.dart';
 import 'package:hi_coach/core/widgets/lesson_card.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -50,6 +52,7 @@ Future<TestApp> openChloe(
               'starts_at': '2026-11-14T09:00:00+08:00',
               'ends_at': '2026-11-14T10:00:00+08:00',
               'location_name': 'Bishan court 2',
+              'class_title': null,
               'outcome': 'Cancelled by you',
             },
           ],
@@ -160,6 +163,50 @@ void main() {
     expect(find.text('Sat 12 Dec'), findsOneWidget);
     expect(find.text('Show more'), findsNothing);
     expect(find.textContaining('@'), findsNothing);
+  });
+
+  testPhone('group classes stand among the lessons, by time and name', (
+    t,
+  ) async {
+    final json = pageJson();
+    json['coming_up_classes'] = [
+      {
+        'id': 'class-to-come',
+        'title': "Beginners' clinic",
+        'starts_at': '2026-12-12T09:00:00+08:00',
+        'ends_at': '2026-12-12T10:00:00+08:00',
+        'location_name': 'Kallang Tennis Centre',
+        'capacity': 4,
+        'joined': 3,
+        'joined_line': '3 of 4 joined',
+        'weekly': false,
+        'ended': null,
+        'rain': null,
+      },
+    ];
+    ((json['history'] as Map<String, dynamic>)['lessons'] as List).insert(0, {
+      'id': 'class-before',
+      'starts_at': '2026-12-09T18:00:00+08:00',
+      'ends_at': '2026-12-09T19:00:00+08:00',
+      'location_name': 'Kallang Tennis Centre',
+      'class_title': 'Rally club',
+      'outcome': 'Too few students',
+    });
+    final app = await openChloe(t, json: json);
+    // 9:00 am, before the lesson at 11:00 am.
+    expect(
+      t.getTopLeft(find.byType(HcClassCard)).dy,
+      lessThan(t.getTopLeft(find.byType(HcLessonCard)).dy),
+    );
+    expect(find.text("Beginners' clinic"), findsOneWidget);
+    await t.ensureVisible(find.text('Rally club'));
+    expect(find.text('Too few students'), findsOneWidget);
+    await t.tap(find.text('Rally club'));
+    await t.pumpAndSettle();
+    expect(
+      app.requestsTo('GET', '/api/v1/coach/group_classes/class-before'),
+      isNotEmpty,
+    );
   });
 
   testPhone('Show more adds the next page', (t) async {
@@ -287,6 +334,18 @@ void main() {
     expect(find.text('Not saved yet'), findsOneWidget);
   });
 
+  testPhone('a saved note with spaces at its ends counts as saved', (t) async {
+    final app = await openChloe(
+      t,
+      json: pageJson()
+        ..['note'] = {'text': 'Serve is better ', 'saved_on': 'Sat 12 Dec'},
+    );
+    await t.tap(find.byTooltip('Back'));
+    await t.pumpAndSettle();
+    expect(find.text('Leave without saving?'), findsNothing);
+    expect(path(app), '/students');
+  });
+
   group('a note typed and not saved', () {
     const question = 'Leave without saving?';
 
@@ -326,6 +385,25 @@ void main() {
       expect(find.text(question), findsOneWidget);
       await t.tap(find.text('Leave'));
       await t.pumpAndSettle();
+      expect(path(app), '/students');
+    });
+
+    testPhone("the phone's own Back asks once on a page opened by its "
+        'address', (t) async {
+      final app = await openChloe(t);
+      final router = app.container.read(routerProvider)..go(Routes.home);
+      await t.pumpAndSettle();
+      router.go('/students/$_chloe');
+      await t.pumpAndSettle();
+      expect(router.canPop(), isFalse);
+      await t.enterText(find.byType(TextField), 'Serve is better');
+      await t.pump();
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(find.text(question), findsOneWidget);
+      await t.tap(find.text('Leave'));
+      await t.pumpAndSettle();
+      expect(find.text(question), findsNothing);
       expect(path(app), '/students');
     });
 
@@ -427,6 +505,33 @@ void main() {
       await t.pumpAndSettle();
       expect(
         find.text("Your note about Chloe wasn't saved. test message for down"),
+        findsOneWidget,
+      );
+    });
+
+    testPhone('a save whose answer is lost after the coach left may be '
+        'saved', (t) async {
+      final ask = Completer<void>();
+      await openChloe(
+        t,
+        save: (o) async {
+          await ask.future;
+          return noAnswer(o);
+        },
+      );
+      await t.enterText(find.byType(TextField), 'Serve is better');
+      await t.pump();
+      await t.tap(_save);
+      await t.pump();
+      await t.tap(find.byTooltip('Back'));
+      await t.pumpAndSettle();
+      ask.complete();
+      await t.pumpAndSettle();
+      expect(
+        find.text(
+          "Your note about Chloe may not be saved. HiCoach's answer didn't "
+          'arrive. This may have gone through, so check before you try again.',
+        ),
         findsOneWidget,
       );
     });
@@ -543,7 +648,7 @@ void main() {
   testPhone('an answer the app cannot read says so', (t) async {
     final json = pageJson();
     (json['history'] as Map<String, dynamic>)['next_page'] = 2;
-    const message = 'The server sent something the app does not understand.';
+    const message = unreadableAnswer;
     await openChloe(
       t,
       json: json,

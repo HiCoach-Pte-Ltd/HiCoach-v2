@@ -4,7 +4,7 @@ module Web
   # anyone else's lesson, a request the student made themselves, or a request that doesn't exist is
   # "not found".
   class LessonRequestsController < BaseController
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { connection }, with: -> { slow_down }
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down }
 
     before_action -> { ask_for_number(lesson_path) }
     before_action :find_request
@@ -48,7 +48,7 @@ module Web
 
       @lesson = ::Student::LessonPage.find(current_user, params[:id])
       @request = @lesson && @lesson.reschedule_requests.where(requested_by_id: @lesson.coach_profile.user_id).find_by(id: params[:request_id])
-      not_found unless @request
+      not_yours("request") unless @request
     end
 
     # The time picked, or nil when none was sent or it can't be read.

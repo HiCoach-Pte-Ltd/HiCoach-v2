@@ -9,9 +9,15 @@ module Web
     include RequestConnection
     layout "web"
 
-    # Wrong codes and sign-in attempts are slowed down: this many requests a minute from one connection
-    # (RequestConnection: an IPv4 address, or an IPv6 /64).
+    # Wrong codes and sign-in attempts are slowed down: this many requests a minute from one visitor.
     REQUESTS_A_MINUTE = 30
+
+    # The pages people open before they sign in. Signed in, each person has the usual count. Signed out, everybody
+    # behind a phone network's one address shares one, so it is wider.
+    def self.limit_open_pages(**options)
+      rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down }, if: -> { session[:user_id] }, **options
+      rate_limit to: 4 * REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down }, unless: -> { session[:user_id] }, **options
+    end
 
     # The tab a signed-in page sits under, of the app's four: :home, :lessons, :messages or :account
     # (layouts/web). A page reached from a tab keeps that tab marked.
@@ -19,7 +25,7 @@ module Web
 
     before_action :keep_private
     helper_method :current_user, :return_path_or_home, :google_client_id, :apple_client_id, :apple_return_url, :approval_path, :current_tab,
-                  :unread_messages
+                  :unread_messages, :told_on_phone?
 
     # A sign-in to a switched-off account, by any way in, once the person has shown it is theirs:
     # back to the page they came from, which says so beside its sign-in buttons.
@@ -68,10 +74,17 @@ module Web
       @open_to_search = WebAddress.url(path)
     end
 
+    # Who the limits count: a signed-in person by themselves, as the app's API does, and anyone else by their connection
+    # (RequestConnection). A phone network puts many people behind one address, and they shouldn't use up each other's.
+    def visitor = session[:user_id] || connection
+
     def current_tab = tab
 
     # The chat messages the signed-in person hasn't read, for the number on Messages, as the app shows it.
     def unread_messages = @unread_messages ||= ::Chat::Unread.total_for_person(current_user)
+
+    # Whether a notice to the signed-in person reaches a phone. With none, what is only pushed never reaches them.
+    def told_on_phone? = ::Push.phones(current_user).exists?
 
     def current_user
       return @current_user if defined?(@current_user)
@@ -117,16 +130,20 @@ module Web
     # (spec, "Chat, 8 Dec 2026": it is part of signing up). page: where to come back to.
     # A login moved from v1 without a name is asked for one first (v1 findings, 9.14).
     def ask_for_number(page)
-      ask = if current_user&.name_needed then "web/shared/your_name"
-      elsif current_user && current_user.whatsapp_number.blank? then "web/shared/whatsapp_number"
-      end
-      return unless ask
+      return unless ask_first
 
       # A form sent before answering goes back to the page, which then asks.
       if request.post?
         redirect_to page
       else
-        render ask, locals: { return_to: page }
+        render ask_first, locals: { return_to: page }
+      end
+    end
+
+    # The page that asks it, nil when nothing is missing.
+    def ask_first
+      if current_user&.name_needed then "web/shared/your_name"
+      elsif current_user && current_user.whatsapp_number.blank? then "web/shared/whatsapp_number"
       end
     end
 
@@ -137,6 +154,12 @@ module Web
     # words: other words than a coach's link's (web/shared/not_found).
     def not_found(**words)
       render "web/shared/not_found", status: :not_found, locals: words
+    end
+
+    # A lesson, package or payment that isn't the signed-in login's: most often opened from an email or a message
+    # with another account. The words of the app's API (Copy.refusal, "lesson_not_yours").
+    def not_yours(what)
+      not_found(title: "This #{what} isn't one of yours", line: "If it was booked with another account, sign in with that one.")
     end
 
     # The Google web client id (one of GOOGLE_CLIENT_IDS) and the Apple Services ID (one of

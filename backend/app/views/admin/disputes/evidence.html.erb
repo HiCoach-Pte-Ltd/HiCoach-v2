@@ -11,7 +11,7 @@
 <p class="admin-hint">What HiCoach recorded for this <%= @evidence.what %>: <%= recorded %>. Print it, or save it as a PDF, and
   send it with the answer in Airwallex.
   <% if @evidence.chat %>Your opening of the chat is logged.<% end %></p>
-<p class="admin-no-print"><button type="button" class="admin-button" onclick="window.print()">Print or save as PDF</button></p>
+<p class="admin-no-print"><button type="button" class="admin-button" data-print>Print or save as PDF</button></p>
 
 <section class="admin-card">
   <h2 class="admin-subtitle">The dispute</h2>

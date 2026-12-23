@@ -6,7 +6,7 @@ module Web
   # bucket.
   class DisagreementsController < BaseController
     self.tab = :lessons
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { connection }, with: -> { slow_down }
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down }
 
     before_action -> { ask_for_number(lesson_path) }
     before_action :find_lesson
@@ -100,7 +100,7 @@ module Web
       return go_sign_in unless current_user
 
       @lesson = ::Student::LessonPage.find(current_user, params[:id])
-      not_found unless @lesson
+      not_yours("lesson") unless @lesson
     end
 
     def lesson_path = "/home/lessons/#{params[:id]}"

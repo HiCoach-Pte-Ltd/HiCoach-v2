@@ -11,6 +11,7 @@ import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/app/web_links.dart';
 import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
+import 'package:hi_coach/core/widgets/segmented_control.dart';
 import 'package:material_ui/material_ui.dart' show TextField;
 
 import '../features/links/links_test.dart' show FakeSharing;
@@ -121,6 +122,7 @@ TestApp _app({
   FakeSharing? sharing,
   bool android = false,
   List<Uri>? webView,
+  ResponseBody? Function(RequestOptions o)? answer,
 }) => TestApp(
   token: signedIn ? 'tok' : null,
   android: android,
@@ -132,7 +134,7 @@ TestApp _app({
         return true;
       }),
   ],
-  reply: (o) => _reply(o, sides),
+  reply: (o) => answer?.call(o) ?? _reply(o, sides),
 );
 
 ResponseBody _reply(RequestOptions o, List<String> sides) => switch ((
@@ -177,11 +179,14 @@ String _at(TestApp app) =>
     app.container.read(routerProvider).state.uri.toString();
 
 /// The phone hands the running app a hicoach.app link (a tap in WhatsApp).
-Future<void> _tapLink(WidgetTester t, TestApp app, String path) async {
+Future<void> _tapLink(WidgetTester t, TestApp app, String path) =>
+    _tapUri(t, app, _link(path));
+
+Future<void> _tapUri(WidgetTester t, TestApp app, Uri uri) async {
   await app.container
       .read(routerProvider)
       .routeInformationProvider
-      .didPushRouteInformation(RouteInformation(uri: _link(path)));
+      .didPushRouteInformation(RouteInformation(uri: uri));
   await t.pumpAndSettle();
 }
 
@@ -348,6 +353,28 @@ void main() {
       expect(_at(app), Routes.studentHistory);
     });
 
+    testPhone('History opens it also when Lessons is already open, each time', (
+      t,
+    ) async {
+      bool onHistory() =>
+          t
+              .widget<HcSegmentedControl>(find.byType(HcSegmentedControl))
+              .selectedIndex ==
+          1;
+      final app = _app();
+      await app.pump(t);
+      await t.tap(find.text('Lessons'));
+      await t.pumpAndSettle();
+      expect(onHistory(), isFalse);
+      await _tapLink(t, app, '/home/history');
+      expect(onHistory(), isTrue);
+      await t.tap(find.text('Coming up'));
+      await t.pumpAndSettle();
+      expect(onHistory(), isFalse);
+      await _tapLink(t, app, '/home/history');
+      expect(onHistory(), isTrue);
+    });
+
     testPhone('a page the app does not show opens in the browser, and the '
         'app stays where it was', (t) async {
       final sharing = FakeSharing();
@@ -391,6 +418,71 @@ void main() {
       expect(_at(app), Routes.studentHome);
     });
 
+    for (final uri in [
+      'https://example.com/l/K7QM4-XP2RD',
+      'https://www.hicoach.app/l/K7QM4-XP2RD',
+      'https://hicoach.app.example.com/l/K7QM4-XP2RD',
+      'https://hicoach.app@example.com/l/K7QM4-XP2RD',
+      '$appLinkScheme://hicoach.app/l/K7QM4-XP2RD',
+    ]) {
+      testPhone('$uri is no hicoach.app link: Home, and nothing is asked '
+          'about it', (t) async {
+        final sharing = FakeSharing();
+        final app = _app(sharing: sharing);
+        await app.pump(t);
+        await _tapUri(t, app, Uri.parse(uri));
+        t.takeException(); // An address with no screen is reported.
+        expect(_at(app), Routes.studentHome);
+        expect(
+          app.requestsTo('GET', '/api/v1/student/lesson_links/K7QM4-XP2RD'),
+          isEmpty,
+        );
+        expect(sharing.opened, isEmpty);
+      });
+    }
+
+    testPhone('a lesson link for somebody else says so, with nothing to '
+        'accept or decline', (t) async {
+      const title = 'This link is for another account';
+      final app = _app(
+        answer: (o) => o.path == '/api/v1/student/lesson_links/K7QM4-XP2RD'
+            ? jsonReply(200, {
+                ..._example('lesson_link'),
+                'state': 'other_account',
+                'title': title,
+                'question': null,
+                'lines': ['Daniel sent this lesson to another account.'],
+                'rows': <Object>[],
+                'notes': <Object>[],
+                'buttons': {
+                  'accept': null,
+                  'decline': null,
+                  'message': 'Message Daniel',
+                },
+                'accept': null,
+                'decline': null,
+              })
+            : null,
+      );
+      await app.pump(t);
+      await _tapLink(t, app, '/l/K7QM4-XP2RD');
+      expect(find.text(title), findsOneWidget);
+      expect(find.text('Accept'), findsNothing);
+      expect(find.text('Decline'), findsNothing);
+    });
+
+    testPhone("a link to somebody else's lesson shows only that it isn't "
+        'found', (t) async {
+      final app = _app();
+      await app.pump(t);
+      await _tapLink(t, app, '/home/lessons/$_lesson');
+      expect(
+        app.requestsTo('GET', '/api/v1/student/lessons/$_lesson'),
+        hasLength(1),
+      );
+      expect(find.text('test message for not_found'), findsOneWidget);
+    });
+
     testPhone('on Android an address the app does not show opens in a web '
         'view inside the app, and the app stays where it was', (t) async {
       final sharing = FakeSharing();
@@ -428,10 +520,13 @@ void main() {
     });
 
     testPhone('the link asks to sign in, then opens its screen', (t) async {
+      const waits = 'Your link opens once you sign in.';
       final app = _app(signedIn: false);
       await app.pump(t);
+      expect(find.text(waits), findsNothing);
       await _tapLink(t, app, '/daniel-reyes');
       expect(find.text('Continue with Google'), findsOneWidget);
+      expect(find.text(waits), findsOneWidget);
 
       await _signInWithGoogle(t);
       expect(_at(app), '/my/coaches/daniel-reyes/book');

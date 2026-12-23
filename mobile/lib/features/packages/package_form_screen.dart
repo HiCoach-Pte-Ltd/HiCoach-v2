@@ -12,6 +12,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/section_label.dart';
+import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/price_advice.dart';
@@ -21,8 +22,6 @@ import '../settings/rates_screen.dart' show SettingsPage;
 import '../setup/setup_scaffold.dart' show SetupLoading;
 import 'package_controller.dart';
 import 'package_models.dart';
-
-const _notUnderstood = 'The server sent something the app does not understand.';
 
 /// How long typing pauses before the line under the price is asked for
 /// again, as on the rate screen.
@@ -184,7 +183,7 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
     } on ApiError catch (e) {
       error = e.message;
     } on FormatException {
-      error = _notUnderstood;
+      error = unreadableAnswer;
     }
     if (!mounted || ask != _liveAsk) return;
     setState(() {
@@ -249,7 +248,7 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
     } on ApiError catch (e) {
       if (mounted) setState(() => _error = e.message);
     } on FormatException {
-      if (mounted) setState(() => _error = _notUnderstood);
+      if (mounted) setState(() => _error = unreadableAnswer);
     } finally {
       if (mounted) setState(() => _checking = false);
     }
@@ -309,10 +308,11 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
     final sure = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Delete this package?'),
+        scrollable: true,
+        title: const HcDialogTitle('Delete this package?'),
         content: Text(
-          'No one can buy ${package.title} again. Students who already '
-          'bought it keep their credit.',
+          'No one can buy ${package.title} again, and it stops renewing by '
+          'itself. Students who already bought it keep their credit.',
         ),
         actions: [
           TextButton(
@@ -366,8 +366,10 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
       title: package?.title ?? 'New package',
       line: package == null
           ? 'Hours of one sport for one price.'
-          : 'A change is for students who buy from now on. Credit already '
-                'bought stays as it is.',
+          : 'A change is for students who buy from now on, and for packages '
+                'that renew by themselves. If the price goes up, those '
+                'students are asked first. Credit already bought stays as it '
+                'is.',
       action: preview == null
           ? FilledButton(
               onPressed: _busy ? null : () => _check(package),
@@ -497,8 +499,8 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
           Text(
             package.paused
                 ? 'Paused: no one can buy it until you put it back.'
-                : 'Pausing stops new purchases. You can put it back any '
-                      'time.',
+                : 'Pausing stops new purchases, and packages that renew by '
+                      'themselves. You can put it back any time.',
             style: HiCoachText.label.copyWith(color: c.grey),
           ),
           const SizedBox(height: HiCoachShape.space8),

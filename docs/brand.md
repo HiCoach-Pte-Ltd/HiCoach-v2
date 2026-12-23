@@ -242,7 +242,11 @@ App scale (proposed, logical px):
 
 Support system text scaling; don't clamp text, let containers grow. On the student pages the sizes are written
 in px as above and sent as rem, so they follow the browser's text size. The one exception is the four tabs on a
-phone, whose words grow only as far as all four fit (Recommended: Claude's choice, 23 Dec 2026).
+phone, whose words grow only as far as all four fit (Recommended: Claude's choice, 23 Dec 2026), also when the
+phone itself draws text larger. On a narrow screen with large text the edges shrink from 20 to 12px and what stands
+side by side is stacked (`web_large_text.css`; Recommended: Claude's choice, 24 Dec 2026). In the coach
+app the calendar a day is picked from stops growing at 130%: seven days share a phone's width, and at 200% "10"
+broke in two (Recommended: Claude's choice, 23 Dec 2026).
 
 ## Shape, spacing, elevation, icons
 
@@ -276,8 +280,9 @@ above; gradients, glows and stock photos stay out.
    such as Done, or the status chip, sits at the right of Back. The rest is Recommended: Claude's
    choice, 23 Dec 2026. The band scrolls away with the page and the strip behind the phone's clock stays
    Ink. A step that is given up has a cross (Close) in place of Back. On a computer the side menu is
-   the dark area, so the same top is drawn on the page, in Ink words. In code: `HcInnerPage` with
-   `HcPageBand`.
+   the dark area, so the same top is drawn on the page, in Ink words. The pages opened from Sign in
+   (email, forgotten password, a code to type) have it too. A page with a fixed name shows it while it
+   loads and when it can't load. In code: `HcInnerPage` with `HcPageBand`.
 2. **Grey page, light cards.** Screens sit on Paper 2, the coach's inner pages too (Decided, Joshua,
    23 Dec 2026); cards and lists are Paper with a Line border, so they stand out by colour rather than
    by lines alone. A box straight on the page is Paper, not Paper 2. On a computer a page that is one

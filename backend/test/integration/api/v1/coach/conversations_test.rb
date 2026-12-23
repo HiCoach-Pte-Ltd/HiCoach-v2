@@ -48,6 +48,20 @@ class CoachConversationsApiTest < ActionDispatch::IntegrationTest
     assert_equal 1, body["unread"]
   end
 
+  test "a parent another parent removed is no longer called the child's parent, nor found by the child's name" do
+    sample_chats
+    tom = User.create!(email: "tom@example.sg", name: "Tom Lee", roles: %w[parent])
+    lisas_link = GuardianLink.find_or_create_by!(parent: users(:lisa), learner: learners(:chloe))
+    GuardianLink.create!(parent: tom, learner: learners(:chloe))
+    line = -> { get_at("/api/v1/coach/conversations")["conversations"].find { _1["name"] == "Lisa Moh" }["line"] }
+    assert_equal "Parent of Chloe", line.call
+
+    lisas_link.destroy!
+    assert_nil line.call
+    assert_empty post_at("/api/v1/coach/conversations/people", query: "chloe")["people"]
+    assert_equal [ "Lisa Moh" ], post_at("/api/v1/coach/conversations/people", query: "lisa")["people"].map { _1["name"] }
+  end
+
   test "the list comes a page of 30 at a time" do
     people = 31.times.map { |i| User.create!(email: "student#{i}@example.sg", name: "Student #{i}", roles: %w[student]) }
     people.each_with_index do |person, i|

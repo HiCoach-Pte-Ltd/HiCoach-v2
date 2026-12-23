@@ -16,7 +16,7 @@
     { "label": "Use it by", "value": "11 Dec 2027" }
   ],
   "deal": null,
-  "terms": "It pays for your tennis lessons with Daniel, of any length, until it is used up. It can't be used for group classes. Credit you haven't used by 11 Dec 2027 is lost, and it can't be refunded.",
+  "terms": "It pays for your tennis lessons in person with Daniel, of any length, until it is used up. It can't be used for group classes. Credit you haven't used or booked by 11 Dec 2027 is lost, and it can't be refunded.",
   "buy": {
     "api_path": "/api/v1/student/package_links/K7QM4-XP2RD/buy",
     "blocked": null,

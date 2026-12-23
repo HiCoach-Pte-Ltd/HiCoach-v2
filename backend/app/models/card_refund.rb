@@ -7,14 +7,21 @@
 # - starting: decided; Airwallex hasn't been heard to accept it yet.
 # - sent: Airwallex has it (airwallex_status is its own word, RECEIVED).
 # - done: the card's side accepted it. The student's bank can take some days to show it.
-# - failed: it didn't go through; failure_reason is Airwallex's reason. Staff send it again from the
-#   Disagreements page, or from the removed coach's page, with a new request_id once Airwallex has had it.
+# - failed: it didn't go through; failure_reason is Airwallex's reason, or that the student disputed the payment with
+#   their bank before it was sent. Staff send it again from the Disagreements page, or from the removed coach's page,
+#   with a new request_id once Airwallex has had it. Or they settle it by hand and say so (settled_by, settled_at,
+#   settled_note: what they checked at Airwallex). It stays failed, since the card never got it from here, but is
+#   never sent again and waits for nobody. Marking it moves no money.
+#
+# by_hand_cents: how much of what went back at Airwallex without HiCoach this refund already takes into account
+# (Payments::RefundedByHand). It isn't sent once Airwallex shows more.
 class CardRefund < ApplicationRecord
   STATUSES = %w[starting sent done failed].freeze
 
   belongs_to :card_payment, optional: true
   belongs_to :class_month, optional: true
   belongs_to :package_purchase, optional: true
+  belongs_to :settled_by, class_name: "User", optional: true
   has_one :lesson, through: :card_payment
 
   validates :status, inclusion: { in: STATUSES }
@@ -23,15 +30,28 @@ class CardRefund < ApplicationRecord
   validates :request_id, presence: true, uniqueness: true
 
   before_validation { self.request_id ||= SecureRandom.uuid }
+  # Kept when it is sent again: the try that failed still has to have come back (Payments::CompareBooks).
+  before_save { self.failed_at = Time.current if will_save_change_to_status?(to: "failed") }
+  # An earlier refund of the payment that staff gave back at Airwallex and marked as settled is known already.
+  before_create { self.by_hand_cents = paid.card_refunds.settled_by_hand.maximum(:by_hand_cents).to_i if by_hand_cents.zero? }
 
   # Those Airwallex is still to be asked about.
   scope :under_way, -> { where(status: %w[starting sent]) }
   scope :failed, -> { where(status: "failed") }
+  scope :waiting_for_staff, -> { failed.where(settled_at: nil) }
+  scope :settled_by_hand, -> { where.not(settled_at: nil) }
 
   def failed? = status == "failed"
+  def done? = status == "done"
+  def under_way? = !failed? && !done?
+  def settled_by_hand? = settled_at.present?
 
   # The payment at Airwallex the money goes back from.
-  def intent_id = (card_payment || class_month || package_purchase).intent_id
+  def intent_id = paid.intent_id
+  def paid = card_payment || class_month || package_purchase
+
+  # Staff read "given back" only once it is: "standing" says how far it has come.
+  def label = done? ? "Given back to the card" : "To go back to the card"
 
   # Where it stands, in the words staff read.
   def standing
@@ -39,7 +59,7 @@ class CardRefund < ApplicationRecord
     when "starting" then "not with Airwallex yet"
     when "sent" then "being sent by Airwallex"
     when "done" then "sent to the #{package_purchase&.paynow? ? "bank account it was paid from" : "card"}"
-    else "didn't go through: #{failure_reason}"
+    else settled_by_hand? ? "didn't go through, settled by hand" : "didn't go through: #{failure_reason}"
     end
   end
 end

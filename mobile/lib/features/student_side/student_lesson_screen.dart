@@ -12,6 +12,7 @@ import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/ink_band.dart';
 import '../../core/widgets/lesson_action_bar.dart';
 import '../../core/widgets/milestone_row.dart';
+import '../../core/widgets/phone_back.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/status_chip.dart';
 import '../../core/widgets/whole_text.dart';
@@ -195,7 +196,11 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen>
               ),
             ]
           : [
-              if (bookingSent case final sent?) BookingSentCard(sent),
+              // Not once the coach has answered, on a page left open: it says
+              // that the coach still has to.
+              if (bookingSent case final sent?
+                  when lesson.chip == StatusChipKind.waitingForConfirmation)
+                BookingSentCard(sent),
               if (calendarOffer case final words?)
                 CalendarOfferCard(words, onPressed: openCalendar),
               if (lesson.notice case final notice?) StudentNotice(notice),
@@ -629,11 +634,14 @@ class StudentPageBand extends StatelessWidget {
               // The arrow's own space lines it up with the edge.
               Transform.translate(
                 offset: const Offset(-HiCoachShape.space12, 0),
-                child: IconButton(
-                  tooltip: 'Back',
-                  onPressed: () =>
+                child: HcPhoneBack(
+                  onBack: () =>
                       context.canPop() ? context.pop() : context.go(back),
-                  icon: Icon(Symbols.chevron_left_rounded, color: c.paper),
+                  builder: (back) => IconButton(
+                    tooltip: 'Back',
+                    onPressed: back,
+                    icon: Icon(Symbols.chevron_left_rounded, color: c.paper),
+                  ),
                 ),
               ),
               if (status case final status?)
