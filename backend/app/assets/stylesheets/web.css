@@ -159,8 +159,8 @@ p.web-label { margin: 0; }
 
 .web-button {
   display: flex; align-items: center; justify-content: center; width: 100%; min-height: 52px; margin-top: var(--space-5);
-  padding: 0 var(--space-5); border: 0; border-radius: var(--radius-md); background: var(--emerald-500); color: var(--ink);
-  font: 600 16px var(--font-body); text-decoration: none; cursor: pointer;
+  padding: var(--space-2) var(--space-5); border: 0; border-radius: var(--radius-md); background: var(--emerald-500); color: var(--ink);
+  font: 600 16px/20px var(--font-body); text-align: center; text-decoration: none; cursor: pointer;
 }
 .web-form .web-button { margin-top: 0; }
 .web-button:active { background: var(--emerald-600); }
@@ -180,7 +180,7 @@ button[aria-busy]:not(.web-button) { opacity: 0.5; }
 }
 .web-sign-in > * { width: 100%; max-width: 360px; }
 .web-sign-in > .web-box-title { text-align: center; }
-.web-sign-in > .web-hint { margin-bottom: var(--space-2); font-size: 14px; line-height: 20px; text-align: center; text-wrap: balance; }
+.web-sign-in .web-hint { margin-bottom: var(--space-2); font-size: 14px; line-height: 20px; text-align: center; text-wrap: balance; }
 .web-provider { min-height: 48px; border-radius: var(--radius-md); font: 600 16px/24px var(--font-body); }
 .web-apple, .web-google-face { display: flex; align-items: center; justify-content: center; gap: var(--space-3); }
 .web-provider svg { flex: none; width: 20px; height: 20px; }
@@ -190,7 +190,7 @@ button[aria-busy]:not(.web-button) { opacity: 0.5; }
 /* Ours to look at, Google's to press: its button is laid over the face, see-through, and stretched past
    every edge so no part of the face misses it. */
 .web-google { position: relative; overflow: hidden; }
-.web-google[hidden], .web-apple[hidden] { display: none; }
+.web-google[hidden], .web-apple[hidden], .web-or[hidden] { display: none; }
 .web-google-face {
   min-height: 48px; padding: 0 var(--space-4); border: 1px solid var(--grey); border-radius: inherit;
   background: var(--paper); color: var(--ink);
@@ -591,7 +591,7 @@ a.web-past:active, a.web-chat-row:active, a.web-row-link:active { background: va
 .web-past-when { font: 600 16px/24px var(--font-display); letter-spacing: -0.01em; }
 .web-past-title { font-size: 14px; line-height: 20px; }
 .web-past-state { font: 600 14px/20px var(--font-body); }
-.web-past-line { color: var(--grey); font-size: 14px; line-height: 20px; }
+.web-past-line { color: var(--grey); font-size: 14px; line-height: 20px; text-wrap: pretty; }
 .web-history-pages { margin-top: var(--space-4); }
 
 /* A chat: the coach's photo, name and last line, then when and how many are unread. */
@@ -615,8 +615,10 @@ a.web-past:active, a.web-chat-row:active, a.web-row-link:active { background: va
 /* Account's rows: an icon, the name, what is set now, and a chevron. */
 .web-row-link { display: flex; align-items: center; gap: var(--space-3); min-height: 56px; padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4); color: var(--ink); text-decoration: none; }
 .web-row-link > .web-icon { width: 22px; height: 22px; color: var(--grey); }
-.web-row-name { flex: 1 0 auto; font-weight: 600; }
-.web-row-value { min-width: 0; color: var(--grey); font: 500 14px/20px var(--font-body); text-align: right; overflow-wrap: anywhere; }
+/* A value too long for its line, two children's names say, goes under its label, not down a narrow column. */
+.web-row-words { display: flex; flex: 1; flex-wrap: wrap; align-items: center; column-gap: var(--space-3); min-width: 0; }
+.web-row-name { font-weight: 600; }
+.web-row-value { min-width: 0; margin-left: auto; color: var(--grey); font: 500 14px/20px var(--font-body); text-align: right; overflow-wrap: anywhere; }
 .web-row-chevron { display: grid; place-items: center; color: var(--grey); }
 .web-row-chevron .web-icon { width: 20px; height: 20px; }
 .web-account-signout .web-button { gap: var(--space-2); background: var(--paper); }
@@ -699,7 +701,6 @@ button.web-head-back { background: none; border: 0; }
 .web-box-buttons > form { flex: 1 1 140px; }
 /* Accept and Decline side by side; several times to accept stack, each a full row. */
 .web-box-buttons:has(> form:nth-child(3)) > form { flex-basis: 100%; }
-.web-detail .web-button { padding-top: var(--space-2); padding-bottom: var(--space-2); line-height: 20px; text-align: center; }
 .web-ask .web-button-secondary, .web-box .web-button-secondary { background: var(--paper); }
 .web-box .web-files a { color: var(--emerald-700); }
 
@@ -788,14 +789,17 @@ button.web-head-back { background: none; border: 0; }
 .web-time-words { display: flex; flex-direction: column; min-width: 0; text-wrap: balance; }
 .web-times-noted .web-time { justify-content: flex-start; text-align: left; padding: var(--space-3) var(--space-4); }
 .web-time-note { color: var(--grey); font: 500 12px/16px var(--font-body); }
-/* Moving a lesson: with a time picked, Ask Daniel is a bar at the foot of the screen, above the tabs on a phone, as
-   on the booking page (.web-book-ask); on a short screen it stays at the end of the form. */
+/* Moving a lesson, and another time for a skipped week with what it costs: with a time picked, Ask Daniel is a bar at
+   the foot of the screen, above the tabs on a phone, as on the booking page (.web-book-ask); on a short screen it stays
+   at the end of the form. */
+.web-move-ask > .web-book-money:not(:empty) { margin-bottom: var(--space-2); }
 .web-sheet:has(.web-time input:checked) > .web-move-ask {
   margin: 0 calc(-1 * var(--gutter)); padding: var(--space-3) var(--gutter); background: var(--paper); border-block: 1px solid var(--line);
 }
 @media (min-height: 520px) {
   .web-sheet:has(.web-time input:checked) > .web-move-ask { position: sticky; z-index: 5; bottom: var(--tabs-height); }
   html:has(.web-move-ask):has(.web-time input:checked) { scroll-padding-bottom: calc(var(--tabs-height) + 96px); }
+  html:has(.web-move-ask > .web-book-money):has(.web-time input:checked) { scroll-padding-bottom: calc(var(--tabs-height) + 144px); }
 }
 @media (min-width: 720px) and (min-height: 520px) {
   .web-sheet:has(.web-time input:checked) > .web-move-ask { bottom: 0; }
@@ -1257,7 +1261,7 @@ button.web-keep:hover { text-decoration: underline; }
 .web-ask .web-form { gap: var(--space-3); }
 .web-ask .web-field input, .web-ask .web-field select { color: var(--ink); }
 /* "Renew automatically" is a row of the buy box, not a box of its own inside it. */
-.web-box .web-toggle { min-height: 48px; padding: 0; border: 0; }
+.web-box .web-toggle { min-height: 48px; padding: var(--space-2) 0; border: 0; }
 /* So is "Promo code", the booking page's row that opens: the code and its "Apply" side by side. */
 .web-box .web-pick summary { min-height: 48px; padding: 0; }
 .web-box .web-pick-body { padding: var(--space-2) 0 0; }
@@ -1333,6 +1337,8 @@ a.web-explore-banner:focus-visible { outline: 2px solid var(--emerald-700); outl
 .web-explore-group legend { padding: 0; margin-bottom: var(--space-2); }
 /* The rules above give these a display, so the hidden attribute needs its own. */
 .web-explore-group[hidden], .web-explore-filters .web-slot[hidden], .web-explore-search[hidden] { display: none; }
+/* The sport box keeps its room until its script shows it, so the page doesn't jump. */
+@media (scripting: enabled) { .web-explore-search[hidden] { display: block; visibility: hidden; } }
 .web-explore-search {
   min-height: 48px; padding: 0 var(--space-4); border: 1px solid var(--grey); border-radius: var(--radius-md);
   background: var(--paper); font: 400 16px var(--font-body); color: var(--ink);
@@ -1429,7 +1435,7 @@ a.web-explore-banner:focus-visible { outline: 2px solid var(--emerald-700); outl
 .web-review .web-button { margin-top: 0; }
 .web-stars { margin: 0; padding: 0; border: 0; min-width: 0; }
 .web-stars legend { padding: 0; margin-bottom: var(--space-1); }
-.web-stars-row { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-left: calc(-1 * var(--space-1)); }
+.web-stars-row { display: flex; gap: var(--space-1); margin-left: calc(-1 * var(--space-1)); }
 .web-star {
   display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px;
   border-radius: var(--radius-md); color: var(--grey); cursor: pointer;
@@ -1498,19 +1504,13 @@ a.web-explore-banner:focus-visible { outline: 2px solid var(--emerald-700); outl
 
 /* =============================================================================
    Large text on a narrow screen. An em here is the text size set in the browser, so at the usual 16px no phone
-   is as narrow as 19.9em (318px) and nothing changes; at twice the size it is 637px. What stands side by side
+   is as narrow as 17em (272px) and nothing changes; at twice the size it is 544px. What stands side by side
    goes one under the other, so no word is cut or split between its letters.
    ============================================================================= */
-@media (max-width: 19.9em) {
-  .web-row-link { flex-wrap: wrap; }
-  .web-row-name { flex-basis: 60%; }
-  .web-row-value { margin-left: auto; }
-}
 @media (max-width: 17em) {
   .web-agenda, .web-pair { flex-direction: column; }
   .web-agenda-time { width: auto; }
   .web-actions { grid-template-columns: 1fr; }
-  .web-button { padding-block: var(--space-2); text-align: center; }
   /* The photo and the heart, or the photo and the name, on one line; the rest gets the full width under them. */
   .web-chat-row, .web-explore-card, .web-book-coach { flex-wrap: wrap; }
   .web-chat-row-side { flex: 1 0 100%; flex-direction: row; justify-content: flex-end; }
