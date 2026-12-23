@@ -29,6 +29,8 @@ import '../../core/models/lesson_card.dart';
 import '../../core/models/short_name.dart';
 import '../../core/offline/last_loaded.dart';
 import '../../core/widgets/last_updated_strip.dart';
+import '../../core/widgets/settling.dart';
+import '../../core/widgets/waiting.dart';
 import '../notices/notice_bell.dart';
 import '../rain/rain.dart';
 import '../schedule/requests_view.dart';
@@ -95,6 +97,12 @@ class HomeScreen extends ConsumerWidget {
         ? LastUpdatedStrip(savedAt: offlineSince, now: now)
         : null;
 
+    final shown = (
+      offlineSince == null,
+      ref.watch(requestsWaitingProvider) > 0 &&
+          ref.watch(requestsProvider).hasValue,
+    );
+
     Future<void> reload() async {
       try {
         ref
@@ -120,14 +128,17 @@ class HomeScreen extends ConsumerWidget {
                 color: c.emerald700,
                 backgroundColor: c.paper,
                 onRefresh: reload,
-                child: _WideHome(
-                  summary: summary,
-                  now: now,
-                  failed:
-                      summary == null &&
-                      state.hasError &&
-                      !_isSignOut(state.error),
-                  onRetry: () => ref.invalidate(homeControllerProvider),
+                child: HcSettling(
+                  shown: shown,
+                  child: _WideHome(
+                    summary: summary,
+                    now: now,
+                    failed:
+                        summary == null &&
+                        state.hasError &&
+                        !_isSignOut(state.error),
+                    onRetry: () => ref.invalidate(homeControllerProvider),
+                  ),
                 ),
               ),
             ),
@@ -144,7 +155,7 @@ class HomeScreen extends ConsumerWidget {
       body = _LoadFailed(onRetry: () => ref.invalidate(homeControllerProvider));
     } else {
       // Loading, or a 401 that the session is already acting on.
-      body = Center(child: CircularProgressIndicator(color: c.emerald700));
+      body = const Center(child: HcWaiting());
     }
 
     return Scaffold(
@@ -162,7 +173,7 @@ class HomeScreen extends ConsumerWidget {
               color: c.emerald700,
               backgroundColor: c.paper,
               onRefresh: reload,
-              child: body,
+              child: HcSettling(shown: shown, child: body),
             ),
           ),
         ],
@@ -541,7 +552,7 @@ class _WideHome extends StatelessWidget {
     } else {
       content = Padding(
         padding: const EdgeInsets.only(top: HiCoachShape.space40),
-        child: Center(child: CircularProgressIndicator(color: c.emerald700)),
+        child: const Center(child: HcWaiting()),
       );
     }
     return HcPageList(

@@ -106,11 +106,10 @@ class _TopStudentsCardState extends ConsumerState<TopStudentsCard> {
           if (_by == 0 && p.everyoneElse != null)
             Padding(
               padding: const EdgeInsets.only(top: HiCoachShape.space12),
-              child: Row(
-                children: [
-                  Expanded(child: Text(p.everyoneElse!.name, style: grey)),
-                  Text(p.everyoneElse!.line, style: grey),
-                ],
+              child: HcLabelAndValue(
+                gap: 0,
+                label: Text(p.everyoneElse!.name, style: grey),
+                value: Text(p.everyoneElse!.line, style: grey),
               ),
             ),
         ],

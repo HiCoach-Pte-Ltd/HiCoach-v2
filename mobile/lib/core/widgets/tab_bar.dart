@@ -135,12 +135,38 @@ class _Bar extends StatelessWidget {
             HiCoachShape.space4,
             HiCoachShape.space12,
           ),
-          child: Row(
-            children: [for (final tab in children) Expanded(child: tab)],
+          child: LayoutBuilder(
+            builder: (context, box) {
+              final widths = _widths(context, box.maxWidth);
+              return Row(
+                children: [
+                  for (final (i, tab) in children.indexed)
+                    SizedBox(width: widths[i], child: tab),
+                ],
+              );
+            },
           ),
         ),
       ),
     );
+  }
+
+  /// Each tab's width: the same for all while the longest label fits, else each
+  /// its own label and an equal share of what is left, so that "Messages" stays
+  /// whole on a small phone.
+  List<double> _widths(BuildContext context, double width) {
+    final equal = width / children.length;
+    final needed = [
+      for (final tab in children) _Tab.labelWidth(context, tab.label),
+    ];
+    if (needed.every((w) => w <= equal)) {
+      return List.filled(children.length, equal);
+    }
+    final total = needed.reduce((a, b) => a + b);
+    // Narrower than every phone: the labels are drawn smaller (HcWholeText).
+    if (total > width) return [for (final w in needed) w * width / total];
+    final share = (width - total) / children.length;
+    return [for (final w in needed) w + share];
   }
 }
 
@@ -160,6 +186,30 @@ class _Tab extends StatelessWidget {
   final int badge;
   final String badgeNoun;
   final VoidCallback onTap;
+
+  static const _side = 2.0;
+
+  /// The label stops growing here, as iOS's own tab bar does.
+  static const _maxTextScale = 1.2;
+
+  /// What [label] needs with the padding beside it, in the selected tab's
+  /// heavier weight, so nothing moves when another tab is picked.
+  static double labelWidth(BuildContext context, String label) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: label,
+        style: DefaultTextStyle.of(context).style
+            .merge(HiCoachText.caption.copyWith(fontWeight: FontWeight.w600)),
+      ),
+      maxLines: 1,
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context)
+          .clamp(maxScaleFactor: _maxTextScale),
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width.ceilToDouble() + 2 * _side;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -184,7 +234,7 @@ class _Tab extends StatelessWidget {
               constraints: const BoxConstraints(minHeight: 52),
               padding: const EdgeInsets.symmetric(
                 vertical: HiCoachShape.space4,
-                horizontal: 2,
+                horizontal: _side,
               ),
               decoration: BoxDecoration(
                 color: pressed ? c.emerald50 : null,
@@ -198,13 +248,12 @@ class _Tab extends StatelessWidget {
                 children: [
                   Icon(icon, size: 24, color: color),
                   const SizedBox(height: 2),
-                  // Five tabs share 390px, so the label stops growing at 120%
-                  // (as iOS's own tab bar does); the full word is always
-                  // shown and read out, a little smaller on a 320px phone.
+                  // The full word is always shown and read out.
                   MediaQuery.withClampedTextScaling(
-                    maxScaleFactor: 1.2,
+                    maxScaleFactor: _maxTextScale,
                     child: HcWholeText(
                       label,
+                      alignment: Alignment.center,
                       style: HiCoachText.caption.copyWith(
                         color: color,
                         fontWeight: selected
