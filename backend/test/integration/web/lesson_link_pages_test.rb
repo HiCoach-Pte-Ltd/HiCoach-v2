@@ -24,6 +24,8 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Chloe&#39;s serve with Daniel Reyes"
     assert_includes response.body, "S$80"
     assert_includes response.body, "Sign in to accept"
+    with_payments { at_sample_time { get path } }
+    assert_select ".web-ask p.web-money", text: /\ALessons are paid by card, after any credit you have with Daniel. S\$80 is held on your card when you accept./
     assert_equal "noindex, nofollow", response.headers["X-Robots-Tag"]
     assert_equal "strict-origin", response.headers["Referrer-Policy"]
   end

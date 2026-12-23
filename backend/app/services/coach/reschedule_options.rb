@@ -153,6 +153,7 @@ module Coach
       next_free = next_free_after(date) if empty
       { date: date.iso8601,
         day_off: hours.empty?,
+        holiday: @diary.holiday_on?(date),
         hours: hours,
         hours_line: RescheduleLines.hours(date, hours.map { [ Time.iso8601(_1[:starts_at]), Time.iso8601(_1[:ends_at]) ] }),
         slots: result[:slots].map { slot(_1) },
