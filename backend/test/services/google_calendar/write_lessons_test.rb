@@ -1,4 +1,5 @@
 require "test_helper"
+require "minitest/mock"
 
 # Lessons and group classes in the coach's "HiCoach" calendar at Google (spec, "Google Calendar
 # sync", 9 Dec 2026). Daniel's fixture lessons to come: Marcus at 9:00 today, Chloe's backhand at
@@ -180,6 +181,50 @@ class GoogleCalendarWriteLessonsTest < ActiveSupport::TestCase
       travel_to(now) { GoogleCalendar::Disconnect.new(daniel).call(now: now) }
       assert_empty fake.titles(made)
       assert_empty CalendarEvent.all
+    end
+  end
+
+  test "disconnecting takes several lessons away at a time, and asks again for one Google refused for asking too fast" do
+    google do |fake|
+      write
+      made = calendar
+      many = connection.calendar_events.count { _1.starts_at > now }
+      assert_operator many, :>, 4
+      asked = Queue.new
+      together = Concurrent::AtomicFixnum.new
+      most = Concurrent::AtomicFixnum.new
+      delete = fake.method(:delete_event)
+      slow = lambda do |*given|
+        most.update { |seen| [ seen, together.increment ].max }
+        sleep 0.05
+        raise GoogleCalendar::Unavailable, "Google answered 403" if asked.push(given.last).size == 2
+
+        delete.call(*given)
+      ensure
+        together.decrement
+      end
+      fake.stub(:delete_event, slow) { travel_to(now) { GoogleCalendar::Disconnect.new(daniel).call(now: now) } }
+
+      assert_equal 4, most.value
+      assert_equal many + 1, asked.size
+      assert_empty fake.titles(made)
+    end
+  end
+
+  test "disconnecting while Google never answers ends in time for the person waiting, and gives up the access" do
+    google do |fake|
+      write
+      limits = Queue.new
+      hangs = lambda do |*|
+        limits << GoogleCalendar.seconds_left
+        raise GoogleCalendar::Unavailable, "Google took too long"
+      end
+      fake.stub(:delete_event, hangs) { fake.stub(:revoke, hangs) { GoogleCalendar::Disconnect.new(daniel).call(now: now) } }
+
+      seen = Array.new(limits.size) { limits.pop }
+      assert_equal 5, seen.size, "each asks once, then the access"
+      assert(seen.all? { _1 && _1 <= 8 })
+      assert_not CalendarConnection.exists?(user: daniel)
     end
   end
 
