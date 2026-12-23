@@ -229,7 +229,7 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     refund = paid.card_refunds.create!(amount_cents: 3107, status: "failed", failure_reason: "Card closed")
     sign_in_approver
     text = page
-    [ "S$31.07 to Lisa Moh's card, for the class with Daniel Reyes on", "The coach was never paid for it.", "Card closed" ].each { assert_includes text.squish, _1 }
+    [ "S$31.07 to Lisa Moh's card</strong>, for the class with Daniel Reyes on", "The coach was never paid for it.", "Card closed" ].each { assert_includes text.squish, _1 }
     assert_asks place_refund_again_admin_disagreements_path(refund.id), "Send S$31.07 back to Lisa Moh's card again? It can't be taken back."
     post place_refund_again_admin_disagreements_path(refund.id)
     follow_redirect!
