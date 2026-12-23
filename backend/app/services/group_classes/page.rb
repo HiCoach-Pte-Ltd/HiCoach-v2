@@ -819,11 +819,11 @@ module GroupClasses
       end
     end
 
-    # The others read only that the one who started it isn't in it any more: a card is nobody else's business.
+    # The others read only that the one who started it lost their place, not why: a card is nobody else's business.
     def starter_card_intro
       name = Copy.first_name(@group_class.started_by.name)
       mine = @user && Family.places(@user).exists?(group_class: @group_class, learner_id: @group_class.started_by_id)
-      return "#{name}, who started the class, is no longer in it." unless mine
+      return "#{name}, who started the class, lost their place in it." unless mine
 
       "The payment couldn't be held, and #{@group_class.started_by.user_id == @user.id ? 'you' : name} started the class, so it's cancelled for everyone."
     end

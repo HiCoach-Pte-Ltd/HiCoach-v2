@@ -396,7 +396,7 @@ class GroupClasses::StartedByStudentTest < ActiveSupport::TestCase
       assert_equal [ 0 ], charged(made).values.uniq
 
       words = ->(user, kind) { Push::Words.for(told(user, kind).sole).body }
-      assert_includes words.(:priya, "class_cancelled"), "Marcus, who started the class, is no longer in it. Nobody is charged."
+      assert_includes words.(:priya, "class_cancelled"), "Marcus, who started the class, lost their place in it. Nobody is charged."
       assert_includes words.(:marcus, "class_place_lost"), "You started it, so the class is cancelled for everyone."
       assert_includes words.(:daniel, "class_place_lost"), "Marcus started it, so the class is cancelled for everyone."
       assert_empty told(:marcus, "class_cancelled")
