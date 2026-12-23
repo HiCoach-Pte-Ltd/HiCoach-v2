@@ -164,8 +164,7 @@ module Admin
         charges + packages + months - taken - back
       end
 
-      # How a lesson was or will be paid: "S$80 charged", "S$80 charged, 1 h of credit given back", "1 h of credit",
-      # "S$80 owed", or nil.
+      # How a lesson was or will be paid: "S$80 charged", "1 h of credit", "S$80 owed", or nil.
       def paid_line(lesson)
         parts = []
         parts << "#{Copy.duration(lesson.reserved_credit_minutes)} of credit" if lesson.reserved_credit_minutes.positive? && !Credits::Settle.gone_back?(lesson)
@@ -174,6 +173,7 @@ module Admin
         parts << "#{Copy.money(charged.refunded_cents)} given back" if charged&.refunded_cents&.positive?
         unpaid = lesson.unpaid_charge
         parts << "#{Copy.money(unpaid.amount_cents)} owed" if unpaid && !unpaid.paid?
+        # "S$60 charged, 1 h of credit given back".
         given = lesson.credit_batches.sum(&:minutes)
         parts << "#{Copy.duration(given)} of credit given back" if given.positive?
         parts.join(", ").presence
