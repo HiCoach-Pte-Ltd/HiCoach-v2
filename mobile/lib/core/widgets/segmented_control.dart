@@ -119,11 +119,15 @@ class HcSegmentedControl extends StatelessWidget {
             );
           }
           // A phone too narrow even for that: two rows, labels at full size,
-          // so every segment stays in sight. A label too long for half the
-          // width even at 12px (a long name) gives every segment its own row,
-          // where it can wrap.
+          // so every segment stays in sight. Words too long for half the width
+          // even at 12px (a long name) give every segment its own row, where
+          // they can wrap; one word can't, so it stays beside its neighbour.
           final half = (box.maxWidth - gap) / 2;
-          final stacked = sizes.any((s) => s.text * _minScale + s.rest > half);
+          final stacked = [
+            for (final (i, s) in sizes.indexed)
+              segments[i].label.contains(' ') &&
+                  s.text * _minScale + s.rest > half,
+          ].contains(true);
           final perRow = stacked ? 1 : (segments.length / 2).ceil();
           return Column(
             spacing: gap,
