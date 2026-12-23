@@ -10,8 +10,9 @@ Before you paste:
 - **"Your account and lessons come with you"** is true only once the move on cutover night has gone well. The texts go
   live with the release, so check it before you press release.
 - **Sports in the keywords.** Keep one only if a coach on HiCoach teaches it on the day.
-- **"It is for people aged 18 and over"** is what you decided on 23 Dec 2026. The app doesn't ask for it yet, and the terms
-  don't say it. Keep the line once one of them does.
+- **The age of 18 isn't in the texts yet.** Only after your yes to Q17 (`docs/decisions-to-check.md`), and once the app asks
+  for it (#959), change the last line of both descriptions to: "You need an account to use the app. It is for people aged
+  18 and over; children take lessons through a parent's account."
 - Apple doesn't want prices in these texts, or the names of other phone systems (guidelines 2.3.7 and 2.3.10).
 
 ## Both stores
@@ -67,7 +68,7 @@ Coaches
 Your account and lessons come with you.
 ```
 
-**Description** (1,174 of 4,000)
+**Description** (1,130 of 4,000)
 
 ```text
 HiCoach is for sports lessons in Singapore, for students, parents and coaches.
@@ -91,7 +92,7 @@ COACHES
 
 Lessons take place in person, in Singapore. Cancelling late can cost the price of the lesson; the app shows your coach's rule before you book. Prices are in Singapore dollars.
 
-You need an account to use the app. It is for people aged 18 and over; children take lessons through a parent's account.
+You need an account to use the app. Parents book lessons for their children.
 ```
 
 **Addresses and the rest**
@@ -124,7 +125,7 @@ Coaches: a new schedule, lesson requests with an alert, links for lessons, class
 Your account and lessons come with you.
 ```
 
-**Full description** (1,138 of 4,000)
+**Full description** (1,094 of 4,000)
 
 Apple's description above, with two lines changed, because the Android app has no Apple Calendar:
 
@@ -150,7 +151,7 @@ COACHES
 
 Lessons take place in person, in Singapore. Cancelling late can cost the price of the lesson; the app shows your coach's rule before you book. Prices are in Singapore dollars.
 
-You need an account to use the app. It is for people aged 18 and over; children take lessons through a parent's account.
+You need an account to use the app. Parents book lessons for their children.
 ```
 
 | Field | Paste |

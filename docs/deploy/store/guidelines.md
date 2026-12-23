@@ -10,10 +10,10 @@ Google's page**. Nothing here was tried on a real phone.
 | Risk | Rule | Today | What settles it |
 | --- | --- | --- | --- |
 | **High until done** | Apple 1.2: an app with chat needs "a method for filtering objectionable material from being posted" | Built, but it checks nothing until the list of words is on the live server | Joshua approves the list and stores it (`docs/deploy/live.md`, `live-blocked-words`) before sending the app in |
-| **High until done** | Apple 5.1.1(i): the policy must "explain its data retention/deletion policies and describe how a user can revoke consent and/or request deletion" | `hicoach.app/privacy` says neither | Joshua and the lawyer. The facts are in `docs/data-retention.md` |
+| **High until done** | Apple 5.1.1(i): the policy must "explain its data retention/deletion policies and describe how a user can revoke consent and/or request deletion" | `hicoach.app/privacy` says neither | Joshua's words to agree. The facts are in `docs/data-retention.md` |
 | **Medium** | Apple 5.1.1(v): apps may not require personal information "except when directly relevant to the core functionality of the app". 5.1.1(x): asking for contact details must be optional | The WhatsApp number is asked for before anything else and can't be skipped | Joshua decided that the number is part of signing up and not optional (`docs/requirements.md`, "WhatsApp numbers"). The reason is in `reviewer-notes.md` |
 | **Low** | Apple 5.1.1(v): "if your app doesn't include significant account-based features, let people use it without a login" | Everything needs a sign-in, Find a coach too. Bookings, payments and chat do belong to an account | The reason is in the notes |
-| **Low** | Apple 5.1.4(a): apps may ask for a birthdate only to comply with children's privacy laws | A child's year of birth, not the date, asked of the parent | Yours and the lawyer's. The year could be made optional or dropped |
+| **Low** | Apple 5.1.4(a): apps may ask for a birthdate only to comply with children's privacy laws | A child's year of birth, not the date, asked of the parent | Yours. The year could be made optional or dropped |
 | **Low** | Apple 2.1: the reviewer must see the app's features | Find a coach is empty until a real coach is on the live server | One real coach listed before the app is sent in (section O, step 9). Failing that, the notes send the reviewer to "Your coach" on Home |
 
 ## Apple, point by point
@@ -39,7 +39,7 @@ Google's page**. Nothing here was tried on a real phone.
 | 5.1.1(iii) Only what is needed; the phone's own photo picker | It uses the phone's picker. No location, contacts, camera or microphone | Fine |
 | 5.1.1(v) Closing an account inside the app | Last row of Account and of Settings. It waits while lessons, credit or money are open | Fine. The notes explain the wait |
 | 5.1.1(v) Ending Sign in with Apple when an account closes | Built, off until Apple's key is stored | Joshua: section P of `joshua-steps.md`, before the release |
-| 5.1.2(i) Say who gets personal data, and ask first | The sign-in screen links the policy | For the lawyer, with the policy |
+| 5.1.2(i) Say who gets personal data, and ask first | The sign-in screen links the policy | Joshua's words, with the policy |
 | Screenshot sizes | [Apple's page](https://developer.apple.com/help/app-store-connect/reference/app-information/screenshot-specifications/): iPhone and iPad 13-inch are required | Made |
 
 ## Google, point by point (not checked on Google's pages)
@@ -48,7 +48,7 @@ Google's page**. Nothing here was tried on a real phone.
 | --- | --- | --- |
 | [Target API level](https://developer.android.com/google/play/requirements/target-sdk): new apps and updates must target Android 16 (API 36) from 31 Aug 2026. **This page was opened** | The build uses Flutter's default, 36 | Fine |
 | [Account deletion](https://support.google.com/googleplay/android-developer/answer/13327111): in the app, and at a web address | In the app, and `hicoach.app/account/close` once v2 is on hicoach.app | Fine then |
-| [Content people write](https://support.google.com/googleplay/android-developer/answer/9876937): terms accepted first, reporting, blocking | "By continuing you agree to our terms and privacy policy." on the sign-in screen; reporting and blocking as above | The terms don't say what people may not post. For the lawyer |
+| [Content people write](https://support.google.com/googleplay/android-developer/answer/9876937): terms accepted first, reporting, blocking | "By continuing you agree to our terms and privacy policy." on the sign-in screen; reporting and blocking as above | The terms don't say what people may not post. Joshua's words to agree |
 | [Payments](https://support.google.com/googleplay/android-developer/answer/9858738): services in person don't use Google's billing | Card, through Airwallex | Fine |
 | [Full-screen notices](https://support.google.com/googleplay/android-developer/answer/13392821): declared, and only calling and alarm apps get them by themselves | The coach is asked, and gets a normal notice without it | The text for the form is in `reviewer-notes.md` |
 | Permissions | Internet, notifications, full-screen notices. No location, contacts, camera or microphone | Fine |

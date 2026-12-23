@@ -7,7 +7,7 @@ section O of `docs/deploy/joshua-steps.md`; it says which of these files each st
 | --- | --- |
 | `texts.md` | Name, subtitle, descriptions, keywords and what's new |
 | `reviewer-notes.md` | The notes and sign-ins for both stores' reviewers |
-| `privacy-forms.md` | Apple's App Privacy and Google's Data safety, question by question. For Joshua and the lawyer |
+| `privacy-forms.md` | Apple's App Privacy and Google's Data safety, question by question. For Joshua |
 | `age-forms.md` | The facts for both age ratings |
 | `guidelines.md` | The app beside Apple's and Google's rules: what is fine, what could be refused, what wasn't checked |
 | `pictures/` | The store pictures, in a folder for each size |

@@ -672,7 +672,7 @@ be deleted. Step 9 has you check both.
      `store/reviewer-notes.md`, "Apple". Type the two passwords there yourself.
    - Play Console → HiCoach → **Policy → App content → App access**: the same file, "Google: App access".
 4. **App Privacy** (App Store Connect → HiCoach → **App Privacy → Data Types → Edit**): tick what
-   `store/privacy-forms.md`, "Apple", says, group by group. Read its "Questions for Joshua and the lawyer" first. The answers
+   `store/privacy-forms.md`, "Apple", says, group by group. Read its "Questions for Joshua" first. The answers
    there today are v1's.
 5. **Data safety** (Play Console → **Policy → App content → Data safety → Manage**): the same file, "Google". The web
    address for deleting an account, `https://hicoach.app/account/close`, works only once v2 is live on hicoach.app, so don't

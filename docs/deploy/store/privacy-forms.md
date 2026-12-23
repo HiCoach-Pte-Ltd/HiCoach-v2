@@ -1,6 +1,6 @@
 # The privacy forms of both stores, question by question (draft, 23 Dec 2026)
 
-**For Joshua and the lawyer. These are facts from the code, not legal advice, and not a change to the privacy policy.**
+**For Joshua. These are facts from the code, not legal advice, and not a change to the privacy policy.**
 Both forms are declarations by HiCoach, so the last word on each tick is yours.
 
 Where the facts come from: the app's code and its packages, the server's tables, `docs/data-retention.md`, and
@@ -114,7 +114,7 @@ Play Console → HiCoach → **Policy → App content → Data safety → Manage
 | Students | The WhatsApp number of a coach they have a lesson, a lesson link or a chat with |
 | Anyone | A coach's profile, photo, video, rates and reviews |
 
-## Questions for Joshua and the lawyer
+## Questions for Joshua
 
 1. **The privacy policy says nothing about how long data is kept, or how to ask for it to be deleted.** Apple's guideline
    5.1.1(i) asks for both. The facts are in `docs/data-retention.md`.
