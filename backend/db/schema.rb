@@ -557,6 +557,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_011837) do
     t.index ["replied_by_id"], name: "index_disagreements_on_replied_by_id"
   end
 
+  create_table "disposals", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "kind", null: false
+    t.integer "deleted", null: false
+    t.datetime "created_at", null: false
+    t.index ["created_at"], name: "index_disposals_on_created_at"
+  end
+
   create_table "email_codes", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.string "purpose", null: false
     t.string "email", null: false
