@@ -9,8 +9,8 @@ A step that needs one asks for it in Cloud Shell or on the company's own page. W
 
 ## Today's order (23 Dec 2026)
 
-**First, tell Claude "start the test build".** It takes about 45 minutes, and rows 1 to 3 fit into that time. Nothing here stops or changes
-the old app.
+**First, tell Claude "yes to P26, then start the test build".** P26 adds a sentence about the camera, and without it Apple may not take the
+build. The build takes about 45 minutes, and rows 1 to 3 fit into that time. Nothing here stops or changes the old app.
 
 | | What you do | The clicks | Your time | What it unlocks |
 |---|---|---|---|---|
@@ -43,7 +43,7 @@ help pages, read as extracts in a search engine. All on 23 Dec 2026.
 
 **The old app.** No step before the night (row 15) stops or changes it, and the night is the one you name. Three things would touch it sooner:
 settling by hand what it still has open (Q31), publishing Apple's privacy answers (Q32), and practising how it is stopped and opened again
-(Q30). Nobody does any of them before you answer.
+(Q35). Nobody does any of them before you answer.
 
 **Four things that come back in many steps**
 
