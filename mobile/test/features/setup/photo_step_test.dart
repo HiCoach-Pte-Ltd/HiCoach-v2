@@ -287,6 +287,34 @@ void main() {
     expect(find.text('Add a video'), findsOneWidget);
   });
 
+  testPhone('with no signal in a browser it says to try again, as nothing was '
+      'added', (t) async {
+    // As a browser says it: never whether the request arrived.
+    final m = MediaApp(
+      picker: FakeMediaPicker(photo: landscapePhoto(), video: video()),
+      uploadsReply: (o) => throw DioException.connectionError(
+        requestOptions: o,
+        reason: 'The XMLHttpRequest onError callback was called.',
+      ),
+    );
+    await m.open(t);
+    final tryAgain = find.text(
+      'Could not reach HiCoach. Check your connection and try again.',
+    );
+    await t.tap(find.text('Add a photo'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Use photo'));
+    await t.pumpAndSettle();
+    expect(tryAgain, findsOneWidget);
+    expect(find.text('Add a photo'), findsOneWidget);
+    await t.tap(find.text('Add a video'));
+    // Cleared by the new try, then said again under the video.
+    await t.pumpAndSettle();
+    expect(tryAgain, findsOneWidget);
+    expect(m.requestsTo('POST', '/api/v1/coach/media/uploads'), hasLength(2));
+    expect(find.text('Add a video'), findsOneWidget);
+  });
+
   testPhone('a refused upload shows the API message', (t) async {
     final m = MediaApp(
       picker: FakeMediaPicker(video: video()),

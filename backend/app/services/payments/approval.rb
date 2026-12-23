@@ -117,7 +117,8 @@ module Payments
     def paid_cents(payment) = (payment.reload.charged_cents if @lesson.unpaid_charge&.reload&.paid?)
 
     # After the bank approved a hold: "Payment for Sun 27 Dec, 9:00 am approved. S$80 is held on your card, not taken."
-    # Taken where it was only to be held, it says that.
+    # Taken where it was only to be held, it says that. Cancelled or declined while the form was open, the hold is let go
+    # (CardHoldsJob, ClassPaymentsJob).
     def approved_line(payment)
       if payment.reload.taken_early_at && payment.held? && @lesson.reload.status == "waiting_for_student"
         return "Payment for #{when_line} approved. #{TakenEarly.taken_line(payment)} It pays for this lesson once you accept."
@@ -125,7 +126,10 @@ module Payments
       return "Payment for #{when_line} approved. #{TakenEarly.paid_line(@lesson)}" if payment.taken_early_at && payment.held?
       return "Payment for #{when_line} approved. #{TakenEarly.credited_line(payment)}" if payment.status == "credited"
 
-      "Payment for #{when_line} approved. #{Copy.money(payment.amount_cents)} is held on your card, not taken."
+      money = Copy.money(payment.amount_cents)
+      return "Your #{noun} on #{when_line} isn't going ahead, so the #{money} your bank approved isn't taken. The hold on your card is let go within a few minutes." if called_off?
+
+      "Payment for #{when_line} approved. #{money} is held on your card, not taken."
     end
 
     # Another lesson of theirs the bank wants to approve as well: lessons asked for together each have a payment
@@ -177,6 +181,7 @@ module Payments
       "We can't hold the payment for your #{noun} on #{when_line} any more. #{@lesson.lost_hold.next_step(Copy.first_name(coach_name))}"
     end
 
+    def called_off? = %w[cancelled declined].include?(@lesson.reload.status) && !@lesson.cancellation&.charged?
     def mine? = @lesson.payer_id == @user.id
     def paid_for = { lesson: @lesson }
 
