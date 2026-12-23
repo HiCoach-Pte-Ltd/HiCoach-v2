@@ -94,6 +94,26 @@ module SkippedWeeks
       end
     end
 
+    # The lesson keeps the price of its earliest time, which is what the page said, whichever time the coach accepts.
+    test "times on both sides of a price rise: S$80 for the later one too, for the parent and for the coach" do
+      series.update!(next_rate_cents: 9000, next_rate_from: t("2027-01-01 00:00"))
+      with_payments do
+        lesson = ask(WEDNESDAY, JANUARY, shown: said(WEDNESDAY).shown_cents)
+        coach_reads = -> { Coach::LessonCard.call(lesson.reload, money: true, now: Time.current)[:money] }
+        before = coach_reads.call
+        assert_includes Coach::Requests.new(coach).call(now: Time.current).to_json, before[:line]
+        assert_equal 8000, before[:card_cents]
+
+        ::Requests::AcceptBooking.new(coach, lesson, now: Time.current, starts_at: t(JANUARY)).call
+        assert_equal t(JANUARY), lesson.reload.starts_at
+        assert_equal before, coach_reads.call
+        assert_equal [ 8000, [ 8000 ] ], [ Lessons::Payment.new(lesson, now: Time.current).card_cents, lesson.card_payments.map(&:amount_cents) ]
+        details = Coach::LessonDetails.new(coach, lesson, now: Time.current).call.to_json
+        assert_includes details, "S$80"
+        assert_not_includes details, "S$90"
+      end
+    end
+
     test "credit for a part and the card for the rest: the page says both" do
       with_payments do
         give_credit(lisa, 30)

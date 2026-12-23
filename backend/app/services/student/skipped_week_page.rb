@@ -164,11 +164,13 @@ module Student
         "#{Copy.money(payment.card_cents)} is #{held ? 'held on your card, not taken' : 'paid by card'}." ].compact.join(" ")
     end
 
-    # "S$80"; "S$80, or S$90 for a time from Fri 1 Jan" when a price rise starts among the times offered (the lesson
-    # takes the rate of its own time: SkippedWeeks::Ask); "S$80 plus a S$10 distance charge".
+    # "S$80"; "S$80, or S$90 if every time you pick is on or after Fri 1 Jan" when a price rise starts among the times
+    # offered (the lesson takes the rate of its earliest time, and keeps it when the coach accepts a later one:
+    # SkippedWeeks::Ask); "S$80 plus a S$10 distance charge".
     def price
       now, later = [ earliest, dates.last.end_of_day ].map { price_cents(_1) }
-      [ Copy.money(now), (", or #{Copy.money(later)} for a time from #{Copy.day(@series.next_rate_from)}," if later != now),
+      from = Copy.day(@series.next_rate_from) if later != now
+      [ Copy.money(now), (", or #{Copy.money(later)} #{one_time? ? "for a time from #{from}" : "if every time you pick is on or after #{from}"}," if from),
         (" plus a #{Copy.money(@series.surcharge_cents)} distance charge" if @series.surcharge_cents.positive?) ].join.chomp(",")
     end
 
