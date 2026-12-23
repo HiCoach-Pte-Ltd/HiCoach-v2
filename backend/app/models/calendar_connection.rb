@@ -41,6 +41,8 @@ class CalendarConnection < ApplicationRecord
   def iphone? = provider == "iphone"
 
   def access_lost? = access_lost_at.present?
+  # As the scope: a Google connection whose access HiCoach still holds.
+  def readable? = google? && !access_lost? && refresh_token.present?
 
   # Google stopped HiCoach's access: the tokens go, and so do the busy times still to come, which
   # can no longer be kept up to date. The person is asked to connect again. Returns whether it was lost

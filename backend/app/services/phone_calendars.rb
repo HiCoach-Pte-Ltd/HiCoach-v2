@@ -38,19 +38,25 @@ module PhoneCalendars
   # The words of the spec's choice 3, "One calendar at a time".
   GOOGLE_ON = "Google Calendar is connected. Using Apple Calendar disconnects it, and your coming lessons leave Google Calendar.".freeze
   OTHER_IPHONE = "Apple Calendar is on, on another iPhone.".freeze
+  # After it replaced Google Calendar, when Google didn't let the coming lessons go (GoogleCalendar::Disconnect#call).
+  GOOGLE_LEFT = {
+    "soon" => "Apple Calendar is on. Your coming lessons are still in Google Calendar for now. HiCoach takes them out once Google answers.",
+    "left" => "Apple Calendar is on, but your coming lessons may still be in Google Calendar too. To remove them, delete the calendar " \
+              "called HiCoach in Google Calendar."
+  }.freeze
 
   # Turns Apple Calendar on for this sign-in's iPhone (an AllowlistedJwt) and returns the connection.
   # With Google Calendar or another iPhone on, it refuses unless replace is true, and then turns that
   # one off first (Google's through GoogleCalendar::Disconnect). The same phone again keeps its row
-  # and its busy times.
-  def self.turn_on(sign_in, phone_id:, replace:)
+  # and its busy times. The block is given where Google Calendar's coming lessons are, when it was replaced.
+  def self.turn_on(sign_in, phone_id:, replace:, &google_left)
     Import::V1::Quiet.refuse!("turn on Apple Calendar")
     check_phone_id!(phone_id)
     refuse "replace is true or false." unless [ true, false, nil ].include?(replace)
 
     attempts = 0
     begin
-      decide_and_save(sign_in, phone_id, replace == true)
+      decide_and_save(sign_in, phone_id, replace == true, &google_left)
     rescue ActiveRecord::RecordNotUnique
       # Another request saved first: this phone sent twice at once, or two iPhones of the person turned
       # it on at once. The decision is made again, so the second iPhone is refused or replaces the first.
@@ -125,7 +131,8 @@ module PhoneCalendars
     if mine.google.or(other_phones).exists?
       raise Requests::Refused.new("calendar_other_on", mine.google.exists? ? GOOGLE_ON : OTHER_IPHONE) unless replace
 
-      GoogleCalendar::Disconnect.new(user).call
+      lessons = GoogleCalendar::Disconnect.new(user).call
+      yield lessons if block_given?
       other_phones.destroy_all
     end
     save(user, sign_in, phone_id)

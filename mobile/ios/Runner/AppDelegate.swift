@@ -39,6 +39,9 @@ import UIKit
 ///                          makes a new one; writes each of put over the event
 ///                          with its url (in Singapore time), and removes the
 ///                          events whose url is in remove
+///   holdsOwnEvents         whether a HiCoach calendar holds an event the
+///                          person added, from two years back to two years
+///                          ahead
 ///   removeHiCoachCalendar  {kept_only}: deletes every HiCoach calendar; with
 ///                          kept_only, never one found by its title, which
 ///                          can be another iPhone's in the same iCloud
@@ -89,6 +92,8 @@ final class PhoneCalendarChannel {
           answer = self.hicoachEvents(from: Self.date(args["from"]), to: Self.date(args["to"]))
         case "apply":
           try self.apply(args)
+        case "holdsOwnEvents":
+          answer = !self.hicoachCalendars().allSatisfy { self.onlyHiCoachEvents(in: $0) }
         case "removeHiCoachCalendar":
           try self.removeHiCoachCalendars(keptOnly: args["kept_only"] as? Bool ?? false)
         default:

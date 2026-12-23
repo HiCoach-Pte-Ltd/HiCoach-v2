@@ -236,21 +236,33 @@ class PaymentsChargebackTest < ActiveSupport::TestCase
     end
   end
 
-  test "a dispute of a package payment that never became a purchase is written to the log for staff, and moves no money" do
+  test "an enquiry nobody answered in time is still open, and the money the bank took for want of an answer isn't" do
+    payment = with_payments { charged_payment }
+    [ [ "RFI", "EXPIRED", false, true ], [ "PRE_CHARGEBACK", "EXPIRED", false, true ], [ "RFI", "CHALLENGED", false, true ],
+      [ "PRE_CHARGEBACK", "CHALLENGED", false, false ], [ "RFI", "REQUIRES_RESPONSE", false, false ], [ "CHARGEBACK", "CHALLENGED", false, false ],
+      [ "CHARGEBACK", "EXPIRED", true, false ], [ "RFI", "REVERSED", true, false ], [ "CHARGEBACK", "LOST", true, false ] ].each do |stage, status, over, may_never_end|
+      dispute = CardDispute.create!(card_payment: payment, airwallex_id: "dst_#{stage}_#{status}", stage: stage, status: status, amount_cents: 8000, opened_at: now)
+      assert_equal [ over, may_never_end ], [ dispute.over?, dispute.may_never_end? ], "#{stage} #{status}"
+      assert_equal [ over, !over ], [ CardDispute.over, CardDispute.still_open ].map { _1.exists?(dispute.id) }, "#{stage} #{status}"
+      dispute.destroy!
+    end
+  end
+
+  test "a dispute of a package payment that never became a purchase is recorded, and moves no money" do
     CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
     package = Package.create!(coach_profile: daniel, sport: sports(:tennis), hours: 10, price_cents: 95_500)
     failed = PackagePurchase.create!(package: package, coach_profile: daniel, sport: sports(:tennis), payer: sarah, hours: 10, price_cents: 95_500,
                                      expiry_weeks: 52, payout: "per_lesson", status: "failed", failure_code: "abandoned", intent_id: "int_failed")
-    logged = []
     with_payments do |fake|
-      Rails.logger.stub(:error, ->(line) { logged << line }) do
-        assert_nil dispute(fake, failed, "CHARGEBACK", "REQUIRES_RESPONSE")
-      end
+      wallet = daniel.coach_earnings.count
+      recorded = dispute(fake, failed, "CHARGEBACK", "REQUIRES_RESPONSE", amount_cents: 95_500)
+      assert_equal [ failed, 95_500, true ], [ recorded.package_purchase, recorded.amount_cents, recorded.nothing_bought? ]
+      assert_equal wallet, daniel.coach_earnings.count
+      assert_empty UnpaidCharge.where(package_purchase: failed)
+      assert_empty Notification.where(user: [ daniel.user, sarah ])
+      assert_equal 0, Admin::Students::Page.new(sarah, now: now).spent_cents
+      # Nothing of it was the coach's, so it doesn't hold their money.
+      assert_not Coach::RemovedPayout.new(daniel, now: now).send(:dispute_open?)
     end
-    # One still being settled is not a failed one: nothing has been sent back.
-    failed.update!(status: "starting")
-    with_payments { |fake| Rails.logger.stub(:error, ->(line) { logged << line }) { dispute(fake, failed, "CHARGEBACK", "REQUIRES_RESPONSE") } }
-    assert_match(/dst_1 is of package purchase #{failed.id}, which failed \(abandoned\).*Staff must answer it at Airwallex/, logged.sole)
-    assert_empty CardDispute.all
   end
 end

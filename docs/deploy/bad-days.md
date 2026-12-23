@@ -8,7 +8,8 @@ any money, so it can stop anywhere and carry on without doing it twice. The dang
 
 ## Never, on any of these days
 
-- **Never charge, refund or pay anyone in Airwallex's own pages.** HiCoach may not know you did it, and can do it again.
+- **Never charge, refund or pay anyone in Airwallex's own pages.** HiCoach may not know you did it, and can do it again. The exception is
+  money that a page of the admin panel tells you to settle there (Disagreements, Unpaid): mark it as settled on that page straight after.
 - **Never ask a student to pay again** because a payment looks stuck. Wait until the service is back and an hour has passed.
 - **Never mark a lesson paid or a payment settled** on Unpaid unless you know the money arrived.
 - **Never delete or edit anything in the database**, and never go back to an older copy of it alone (`live.md`).

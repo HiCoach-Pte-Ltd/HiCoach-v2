@@ -11,7 +11,11 @@ module Api
         sign_in = current_sign_in
         return signed_out unless sign_in
 
-        render json: answer(PhoneCalendars.turn_on(sign_in, phone_id: params[:phone_id], replace: params[:replace]))
+        notice = nil
+        connection = PhoneCalendars.turn_on(sign_in, phone_id: params[:phone_id], replace: params[:replace]) do |lessons|
+          notice ||= PhoneCalendars::GOOGLE_LEFT[lessons]
+        end
+        render json: answer(connection).merge(notice: notice)
       rescue ::Requests::Refused => e
         render_error e.http_status, e.code, e.message
       rescue ActiveRecord::RecordInvalid, ActiveRecord::InvalidForeignKey
