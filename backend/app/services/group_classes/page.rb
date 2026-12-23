@@ -860,7 +860,10 @@ module GroupClasses
     end
 
     # The days after this class, as far as the weeks are made, with no class: skipped (ExtendWeekly) or cancelled.
+    # None once it has started: they can be past by then.
     def days_off
+      return [] if @group_class.starts_at <= @now
+
       @days_off ||= begin
         on = @series.group_classes.where(status: "open").where("starts_at > ?", @group_class.starts_at).map { _1.starts_at.in_time_zone.to_date }
         first = @group_class.starts_at.in_time_zone.to_date.next_day

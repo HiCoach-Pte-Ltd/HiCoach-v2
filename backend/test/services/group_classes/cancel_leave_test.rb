@@ -530,6 +530,7 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
     assert_equal "Wed 23 Dec", off.call
     weeks[3].destroy!
     assert_equal "Wed 23 Dec and Wed 6 Jan", off.call
+    assert_not_includes GroupClasses::Page.new(first, users(:marcus), now: first.starts_at).rows.to_h, "No class on"
   end
 
   test "the page asks before cancelling a place: just this class or the entire series for a weekly class" do
