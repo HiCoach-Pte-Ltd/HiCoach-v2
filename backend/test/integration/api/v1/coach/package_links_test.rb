@@ -36,12 +36,18 @@ class CoachPackageLinksApiTest < ActionDispatch::IntegrationTest
     assert_equal [ @package, lisa, learners(:chloe), nil ], [ link.package, link.payer, link.learner, link.claimed_by ]
 
     shown = body["link"]
-    assert_equal [ link.id, @package.id, "10 hours of tennis", "Chloe", "waiting", "Sent Sat 12 Dec · not bought yet" ],
+    assert_equal [ link.id, @package.id, "10 hours of tennis", "Lisa Moh, for Chloe", "waiting", "Sent Sat 12 Dec · not bought yet" ],
                  shown.values_at("id", "package_id", "title", "student", "status", "line")
     share = shown["share"]
     assert_match %r{\Ahttps?://.+/p/[0-9A-Z]{5}-[0-9A-Z]{5}\z}, share["url"]
     assert_equal [ link.display_code, "10 hours of tennis with Daniel Reyes" ], share.values_at("code", "heading")
     assert_equal "Hi Lisa, here's my package of 10 hours of tennis. See the price and buy it here: #{share['shown']}", share["message"]
+  end
+
+  test "a link for a student with their own login is listed by their name alone" do
+    CoachStudent.create!(coach_profile: @daniel, payer: users(:marcus), learner: learners(:marcus), joined_on: Date.new(2026, 9, 1))
+    send_link(student: { learner_id: learners(:marcus).id, payer_id: users(:marcus).id })
+    assert_equal "Marcus Tan", body.dig("link", "student")
   end
 
   test "a link for a new student greets nobody by name and is listed as New student" do
@@ -85,7 +91,7 @@ class CoachPackageLinksApiTest < ActionDispatch::IntegrationTest
 
     links = listed
     assert_matches_example "coach_packages.json", body
-    assert_equal [ [ "New student", "waiting", "Sent Sat 12 Dec · not bought yet" ], [ "Chloe", "bought", "Bought Sun 13 Dec for S$750" ] ],
+    assert_equal [ [ "New student", "waiting", "Sent Sat 12 Dec · not bought yet" ], [ "Lisa Moh, for Chloe", "bought", "Bought Sun 13 Dec for S$750" ] ],
                  links.map { _1.values_at("student", "status", "line") }
     assert_equal [ true, false ], links.map { _1["share"].present? }
 
