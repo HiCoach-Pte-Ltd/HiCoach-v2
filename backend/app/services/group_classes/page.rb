@@ -572,10 +572,10 @@ module GroupClasses
     end
 
     # What a place that opens means for them: "Join automatically" books it and charges it, so the page says so.
-    # Once automatic joining has stopped, everyone is only told.
+    # nil for those who are only told, as everyone is once automatic joining has stopped: my_wait_rows says that.
     def waiting_line
       booked = WaitingList.gives?(@group_class, @now) ? my_waits.select(&:automatic?) : []
-      return "You're told when a place opens." if booked.empty?
+      return if booked.empty?
 
       mine = booked.one? && own?(booked.first)
       who = mine ? "You're" : "#{booked.map { _1.learner.name }.to_sentence} #{booked.one? ? 'is' : 'are'}"
