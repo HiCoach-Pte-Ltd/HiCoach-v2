@@ -476,7 +476,7 @@ module Student
         charge = late_charge(cancellation)
         why = Copy.cancel_detail("student", cancellation.detail)
         [ cancelled, ("Reason: #{why}." if why), charge ].compact.join(" ")
-      when "no_answer_from_coach" then [ "#{coach_first_name} didn't answer in time.", not_charged(cancellation) ].compact.join(" ")
+      when "no_answer_from_coach" then "#{coach_first_name} didn't answer in time.#{' Nothing is charged.' unless cancellation.in_old_app?}"
       when "request_withdrawn" then "#{who_did(cancellation.cancelled_by)} took this request back on #{on}. Nothing is charged."
       when "link_declined" then "#{who_did(cancellation.cancelled_by)} declined #{this_lesson(on)}. Nothing is charged."
       when "student_holiday" then holiday_line(cancellation)
