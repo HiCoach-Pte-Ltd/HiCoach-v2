@@ -427,7 +427,9 @@ class SessionController extends Notifier<SessionState> {
       _become(Side.student, '/api/v1/student/profile');
 
   Future<void> _become(Side side, String path) async {
-    final user = await _keepLogin(await ref.read(apiClientProvider).post(path));
+    final user = await _keepLogin(
+      await ref.read(apiClientProvider).post(path, asks: true),
+    );
     if (state is SignedIn) _open(user, side);
   }
 
@@ -472,7 +474,11 @@ class SessionController extends Notifier<SessionState> {
   Future<void> saveWhatsappNumber(String typed) async {
     final answer = await ref
         .read(apiClientProvider)
-        .patch('/api/v1/me', body: {'whatsapp_number': typed.trim()});
+        .patch(
+          '/api/v1/me',
+          body: {'whatsapp_number': typed.trim()},
+          asks: true,
+        );
     final user = await _keepLogin(answer);
     final now = state;
     if (now is SignedIn) state = SignedIn(user, last: now.side);
@@ -482,7 +488,7 @@ class SessionController extends Notifier<SessionState> {
   Future<void> saveName(String typed) async {
     final answer = await ref
         .read(apiClientProvider)
-        .patch('/api/v1/me', body: {'name': typed.trim()});
+        .patch('/api/v1/me', body: {'name': typed.trim()}, asks: true);
     final user = await _keepLogin(answer);
     final now = state;
     if (now is SignedIn) state = SignedIn(user, last: now.side);

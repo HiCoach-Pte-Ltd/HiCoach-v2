@@ -586,6 +586,9 @@ GoRouter buildRouter({
   String? onlyFor;
   // A hicoach.app link arrived since the app started.
   var linkOpened = false;
+  // Whether that link's screen waits for a sign-in, which the sign-in screen
+  // says. It may be open already when the link comes.
+  final linkWaits = ValueNotifier(false);
   // [afterSignIn] is only the address a browser was refreshed at.
   var refreshed = false;
   late final GoRouter router;
@@ -652,6 +655,13 @@ GoRouter buildRouter({
         afterSignIn = null;
         refreshed = false;
       }
+      if (s is! SignedIn) {
+        linkWaits.value =
+            linkOpened &&
+            onlyFor == null &&
+            afterSignIn != null &&
+            afterSignIn != Routes.home;
+      }
       if (s is SignedIn && onlyFor != null && onlyFor != s.user.id) {
         afterSignIn = null;
       }
@@ -672,7 +682,13 @@ GoRouter buildRouter({
     },
     routes: [
       GoRoute(path: Routes.starting, builder: (_, _) => const RestoreScreen()),
-      GoRoute(path: Routes.signIn, builder: (_, _) => const SignInScreen()),
+      GoRoute(
+        path: Routes.signIn,
+        builder: (_, _) => ValueListenableBuilder(
+          valueListenable: linkWaits,
+          builder: (_, waits, _) => SignInScreen(linkWaits: waits),
+        ),
+      ),
       GoRoute(
         path: Routes.signInEmail,
         builder: (_, _) => const EmailSignInScreen(),
