@@ -89,4 +89,63 @@ void main() {
     expect(find.text(_settled), findsOneWidget);
     expect(find.text('I was there'), findsNothing);
   });
+
+  // The weather one stops the class for everybody.
+  const weatherPath =
+      '/api/v1/coach/group_classes/$classId/student_weather/place-1';
+  const weather = {
+    'id': 'place-1',
+    'learner_name': 'Chloe',
+    'line':
+        'Lisa reported that weather stopped play at 8:30 am. If you agree, it '
+        'counts for the whole class.',
+    'answer_by_line': "Answer by 10:00 am. If you don't, it is accepted.",
+  };
+
+  testPhone('a weather report waits in the requests too, and a yes stops the '
+      'class', (t) async {
+    final requests = _requests();
+    final asked = {
+      ...(requests['class_no_show_reports'] as List).single
+          as Map<String, dynamic>,
+      ...weather,
+    };
+    final app = scheduleApp(
+      requests: requests
+        ..['class_no_show_reports'] = <Object>[]
+        ..['class_weather_reports'] = [asked],
+      answerReply: (_) => jsonReply(200, classExample()),
+    );
+    await app.pump(t);
+    app.container.read(routerProvider).go(Routes.scheduleRequests);
+    await t.pumpAndSettle();
+    expect(find.text(weather['line']!), findsOneWidget);
+    expect(find.text('Say no'), findsOneWidget);
+    await t.tap(find.text('Agree'));
+    await t.pumpAndSettle();
+    expect(app.requestsTo('POST', '$weatherPath/agree'), hasLength(1));
+    expect(
+      find.text('Weather recorded. The students are told.'),
+      findsOneWidget,
+    );
+  });
+
+  testPhone('a weather report is answered on the class', (t) async {
+    final waiting = classExample();
+    (waiting['group_class'] as Map<String, dynamic>)['student_weather'] =
+        weather;
+    final app = classApp(
+      details: waiting,
+      reply: (o) => o.method == 'POST' ? jsonReply(200, classExample()) : null,
+    );
+    await app.pump(t);
+    app.container.read(routerProvider).go(Routes.groupClass(classId));
+    await t.pumpAndSettle();
+    expect(find.text('Weather report'), findsOneWidget);
+    await t.ensureVisible(find.text('Say no'));
+    await t.tap(find.text('Say no'));
+    await t.pumpAndSettle();
+    expect(app.requestsTo('POST', '$weatherPath/decline'), hasLength(1));
+    expect(find.text(weather['line']!), findsNothing);
+  });
 }

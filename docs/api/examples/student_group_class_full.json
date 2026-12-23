@@ -71,6 +71,7 @@
     "booking_page": null
   },
   "invite": null,
+  "report_weather": null,
   "report_no_show": [],
   "take_back_no_show": [],
   "join": null,

@@ -35,7 +35,7 @@ module Reminders
       when "booking" then "booking request for #{lesson_of(record)}"
       when "series" then "weekly lesson request from #{record.learner.name}, from #{Copy.day_time(record.first_starts_at)}"
       when "reschedule" then "request to move #{lesson_of(record.lesson)}"
-      when "weather" then "weather report for #{lesson_of(record.lesson)}"
+      when "weather" then "weather report for #{record.lesson ? lesson_of(record.lesson) : class_of(record.occasion)}"
       when "no_show" then "no-show report for #{record.lesson ? lesson_of(record.lesson) : place_of(record.group_class_place)}"
       when "lost_hold" then "payment not held for #{lesson_of(record.lesson)}"
       when "late_cancel"
@@ -53,9 +53,10 @@ module Reminders
     end
 
     def self.lesson_of(lesson) = "#{lesson.learner.name}'s lesson on #{Copy.day_time(lesson.starts_at)}"
-    def self.place_of(place) = "#{place.learner.name}'s place in #{place.group_class.shown_title} on #{Copy.day_time(place.group_class.starts_at)}"
+    def self.place_of(place) = "#{place.learner.name}'s place in #{class_of(place.group_class)}"
+    def self.class_of(group_class) = "#{group_class.shown_title} on #{Copy.day_time(group_class.starts_at)}"
     # The coach of a lesson or a lesson link.
     def self.coach_first(record) = Copy.first_name(record.coach_profile.user.name)
-    private_class_method :lesson_of, :place_of, :coach_first
+    private_class_method :lesson_of, :place_of, :class_of, :coach_first
   end
 end

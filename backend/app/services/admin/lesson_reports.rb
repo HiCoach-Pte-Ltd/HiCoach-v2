@@ -1,7 +1,7 @@
 module Admin
   # What the two sides reported about a lesson, oldest first: weather, no-shows and a disagreement, with how each
   # was answered. For the lesson's page and a disputed payment's evidence (DisputeEvidence).
-  # A group class place has only its student's report that the coach didn't show up.
+  # A group class place has only its student's own reports.
   class LessonReports
     Row = Data.define(:at, :what, :text)
 
@@ -23,6 +23,14 @@ module Admin
       Row.new(at: report.reported_at, what: "Coach didn't show up, reported by #{by}", text: answer(report).upcase_first) if report
     end
 
+    # The student's report of the weather, the same way.
+    def self.student_weather(report, what: "Student's weather report")
+      return unless report
+
+      Row.new(at: report.reported_at, what: what,
+              text: [ ("stopped at #{Copy.time(report.stopped_at)}" if report.stopped_at), answer(report) ].compact.join(", ").upcase_first)
+    end
+
     def initialize(lesson)
       @lesson = lesson
     end
@@ -36,8 +44,7 @@ module Admin
       [ (Row.new(at: played.reported_at, what: by_coach?(played) ? "Coach's weather report" : "Weather stop, from the student's report",
                  text: "Stopped at #{Copy.time(played.stopped_at)}: #{played.played_minutes} min played, " \
                        "#{played.unplayed_minutes} min not played#{waived(played)}") if played),
-        (Row.new(at: asked.reported_at, what: "Student's weather report",
-                 text: [ ("stopped at #{Copy.time(asked.stopped_at)}" if asked.stopped_at), self.class.answer(asked) ].compact.join(", ").upcase_first) if asked) ].compact
+        self.class.student_weather(asked) ].compact
     end
 
     def no_shows

@@ -9,15 +9,20 @@ import '../../core/models/json_fields.dart';
 import '../lesson/lesson_details.dart' show StudentReportKind;
 import '../lesson/student_report.dart' show StudentReportWords;
 
-/// A student's report that the coach didn't show up for a group class, about
-/// that student's place only. Both sentences are the API's.
+/// A student's report in a group class: that the coach didn't show up, about
+/// that student's place only, or of the weather, whose answer is for everybody
+/// in the class. Both sentences are the API's.
 class ClassNoShow {
   const ClassNoShow({
+    required this.kind,
     required this.id,
     required this.learnerName,
     required this.line,
     required this.answerByLine,
   });
+
+  /// [StudentReportKind.noShow] or [StudentReportKind.weather].
+  final StudentReportKind kind;
 
   /// The place: it answers the report, with the class's id.
   final String id;
@@ -29,7 +34,11 @@ class ClassNoShow {
   /// Until when, and what no answer means. Null once it is settled.
   final String? answerByLine;
 
-  factory ClassNoShow.fromJson(Map<String, dynamic> json) => ClassNoShow(
+  factory ClassNoShow.fromJson(
+    Map<String, dynamic> json, {
+    StudentReportKind kind = StudentReportKind.noShow,
+  }) => ClassNoShow(
+    kind: kind,
     id: jsonString(json, 'id'),
     learnerName: jsonString(json, 'learner_name'),
     line: jsonString(json, 'line'),
@@ -40,31 +49,41 @@ class ClassNoShow {
 /// Sends the coach's answer; the API answers the class as it now is
 /// (`{"group_class": ...}`).
 Future<Map<String, dynamic>> sendClassNoShowAnswer(
-  ApiClient api, {
+  ApiClient api,
+  StudentReportKind kind, {
   required String classId,
   required String placeId,
   required bool agree,
 }) => api.post(
-  '/api/v1/coach/group_classes/$classId/no_show_reports/$placeId/'
+  '/api/v1/coach/group_classes/$classId/'
+  '${kind == StudentReportKind.weather ? 'student_weather' : 'no_show_reports'}'
+  '/$placeId/'
   '${agree ? 'agree' : 'decline'}',
 );
 
 /// What the coach is told once the answer is in.
-String classNoShowSaid({required bool agree}) => agree
-    ? "Saved. That place isn't charged, and the family is told."
-    : 'Saved. The family is told you were there.';
+String classNoShowSaid(StudentReportKind kind, {required bool agree}) =>
+    switch ((kind, agree)) {
+      (StudentReportKind.weather, true) =>
+        'Weather recorded. The students are told.',
+      (StudentReportKind.weather, false) => 'Saved. The family is told.',
+      (_, true) => "Saved. That place isn't charged, and the family is told.",
+      (_, false) => 'Saved. The family is told you were there.',
+    };
 
 /// Until when, and a lesson's two answers. Either can cost the coach the
 /// place's pay, so neither stands out.
 class ClassNoShowAnswer extends StatelessWidget {
   const ClassNoShowAnswer({
     super.key,
+    required this.kind,
     required this.answerByLine,
     required this.sending,
     this.onItsWay,
     required this.onAnswer,
   });
 
+  final StudentReportKind kind;
   final String answerByLine;
 
   /// An answer is on its way: the buttons are off until it lands.
@@ -76,7 +95,6 @@ class ClassNoShowAnswer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const kind = StudentReportKind.noShow;
     // With large text the two go one under another, as on a request's card.
     final large = HcLayout.largeTextOf(context);
     return Column(

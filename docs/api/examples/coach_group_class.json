@@ -35,6 +35,7 @@
     "cancelled_line": null,
     "late_cancels": [],
     "no_show_reports": [],
+    "student_weather": null,
     "waiting_list": [],
     "waiting_line": null,
     "listed": false,

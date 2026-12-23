@@ -85,9 +85,9 @@ module Reminders
     end
 
     def weather
-      each_thing(asked(StudentWeatherReport.answerable, "weather").includes(lesson: :coach_profile)) do |report|
-        lesson = report.lesson
-        thing("weather", report, lesson.coach_profile.user_id, report.reported_at, lesson.starts_at, lesson.ends_at)
+      each_thing(asked(StudentWeatherReport.answerable, "weather").includes(lesson: :coach_profile, group_class_place: { group_class: :coach_profile })) do |report|
+        it = report.occasion
+        thing("weather", report, it.coach_profile.user_id, report.reported_at, it.starts_at, it.ends_at)
       end
     end
 

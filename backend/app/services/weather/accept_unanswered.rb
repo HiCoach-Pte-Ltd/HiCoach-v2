@@ -1,5 +1,5 @@
 module Weather
-  # A student's weather report the coach hasn't answered an hour after the lesson's end is accepted
+  # A student's weather report the coach hasn't answered an hour after the lesson's or class's end is accepted
   # (spec, "Reports and contests", Joshua, 10 Dec 2026). Run every minute (LapseRequestsJob).
   class AcceptUnanswered
     def initialize(now:)
@@ -8,11 +8,9 @@ module Weather
 
     # The reports accepted.
     def call
-      due = StudentWeatherReport.waiting.joins(:lesson)
-                                .where(lessons: { ends_at: ..(@now - StudentWeatherReport::ANSWER_HOURS.hours) })
-                                .includes(:lesson)
+      due = StudentWeatherReport.waiting.includes(:lesson, group_class_place: :group_class).select { _1.answer_by <= @now }
       due.filter_map do |report|
-        AnswerStudentReport.new(report.lesson, agree: true, now: @now).call
+        AnswerStudentReport.new(report.subject, agree: true, now: @now).call
       rescue Requests::Refused
         # Answered in the meantime.
         nil
