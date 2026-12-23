@@ -158,6 +158,27 @@ module Lessons
       end
     end
 
+    test "a package that renews stays as it is through the coach's holiday, and renews at the week after it" do
+      package = Package.create!(coach_profile: coach, sport: tennis, hours: 5, price_cents: 38_000)
+      give_card(lisa)
+      with_payments do |fake|
+        travel_to(now) { Packages::Buy.new(PackageLink.create!(coach_profile: coach, package: package), lisa, now: now, auto_renew: true).call }
+        fake.captured.clear
+        perform_enqueued_jobs(only: RenewPackageJob) { book }
+        # Away for two of the four weeks made, and for the fifth, which would have taken the last hour.
+        away = { starts_on: Date.new(2026, 12, 30), ends_on: Date.new(2027, 1, 13) }
+        travel_to(now) { Holidays::Set.new(coach, **away, now: now).call }
+        assert_equal 180, left
+        %w[2026-12-17 2026-12-24 2026-12-31].each do |day|
+          perform_enqueued_jobs(only: RenewPackageJob) { run_jobs("#{day} 03:17", ExtendSeriesJob, PackageCreditsJob) }
+          assert_empty fake.captured, day
+        end
+        assert_equal 60, left
+        perform_enqueued_jobs(only: RenewPackageJob) { run_jobs("2027-01-07 03:17", ExtendSeriesJob) }
+        assert_equal [ 38_000 ], fake.captured.map(&:last)
+      end
+    end
+
     test "when the package's renewal is declined, the next week goes to the saved card under the usual hold rules" do
       package = Package.create!(coach_profile: coach, sport: tennis, hours: 2, price_cents: 15_000)
       give_card(lisa)

@@ -16,7 +16,16 @@ module Push
         title = later.positive? ? "#{whose.upcase_first} lessons from #{day} are cancelled" : "#{whose.upcase_first} lesson on #{day} is cancelled"
         line = page_intro || "#{coach_first} cancelled #{whose} lesson on #{Copy.day_time(@lesson.starts_at)}. Nothing is charged."
         line += " The #{later} later #{later == 1 ? 'lesson is' : 'lessons are'} cancelled too." if later.positive?
+        line = [ line, Credits.moved_line(cancelled_together, user, now: Time.current) ].compact.join(" ")
         [ title, line, "/my/lessons/#{@lesson.id}" ]
+      end
+
+      # The lesson, with the later ones the coach cancelled in the same press.
+      def cancelled_together
+        return [] unless @lesson.cancellation
+
+        Lesson.joins(:cancellation).where(payer: @lesson.payer, coach_profile: @lesson.coach_profile,
+                                          cancellations: { cancelled_at: @lesson.cancellation.cancelled_at }).order(:starts_at).to_a
       end
 
       # A lesson, or weekly lessons, cancelled because an account was switched off (SwitchedOff::Close).
@@ -59,7 +68,8 @@ module Push
       end
 
       # The coach gave credit back (Waivers::Set): on a late cancellation, on a weather report, or on a
-      # lesson that was taught. "comes back to book with Daniel again" is the lesson page's.
+      # lesson that was taught. It may go at once to a lesson already booked (Credits::TopUp), so it isn't said to be
+      # left to book with.
       def cancellation_waived = given_back("Late cancellation waived")
       def weather_waived = given_back("Credit given back")
       def lesson_credit_given = given_back("Credit given back")
@@ -74,12 +84,12 @@ module Push
         elsif previous.positive?
           [ "Credit changed", "#{coach_first} changed the credit given back for #{lesson} to #{Copy.credits(minutes)}.", lesson_screen ]
         else
-          [ title, "#{Copy.credits(minutes).upcase_first} comes back for #{lesson}, to book with #{coach_first} again.", lesson_screen ]
+          [ title, "#{Copy.credits(minutes).upcase_first} comes back for #{lesson}. It pays for booked or new lessons with #{coach_first}.", lesson_screen ]
         end
       end
 
       # The coach reported that weather stopped play: the lesson page's "Weather stopped play at 9:20 am: 30
-      # min played. 30 min of credit comes back to book with Daniel again."
+      # min played. 30 min of credit comes back for booked or new lessons with Daniel."
       def weather_reported
         report = @lesson&.weather_report or return
         played = report.played_minutes.zero? ? "nothing played" : "#{Copy.duration(report.played_minutes)} played"
@@ -87,7 +97,7 @@ module Push
         [ "Weather stopped play",
           [ "#{coach_first} reported that weather stopped play at #{Copy.time(report.stopped_at)} in #{whose} lesson on " \
             "#{Copy.day(@lesson.starts_at)}: #{played}.",
-            ("#{Copy.credits(back).upcase_first} comes back to book with #{coach_first} again." if back.positive?) ].compact.join(" "),
+            ("#{Copy.credits(back).upcase_first} comes back for booked or new lessons with #{coach_first}." if back.positive?) ].compact.join(" "),
           "/my/lessons/#{@lesson.id}" ]
       end
 

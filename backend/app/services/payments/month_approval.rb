@@ -37,6 +37,8 @@ module Payments
     def money_line = "Pay here, and your bank can approve the payment with you. #{line}"
     def deadline_line = ("Pay it by #{Copy.day_time(approve_by)}, or the place is given up." if approve_by)
 
+    def nothing_line = { "paid" => "#{@month.name} is paid for.", "failed" => "#{@month.name} can't be paid for any more." }.fetch(@month.status) { super }
+
     # "S$108 for the 3 classes left in December is taken from your card."
     def line
       classes = @month.shares.size
