@@ -42,11 +42,12 @@ module Reschedules
     end
 
     # Who is told the answer: the side that asked. When a parent asked for a lesson another parent
-    # pays for (Family), the one who pays is told as well.
+    # pays for (Family), the one who pays is told as well; and the one who asked isn't, once they are
+    # removed as a parent.
     def self.told(request)
       lesson = request.lesson
       asker = request.requested_by
-      asker.id == lesson.coach_profile.user_id ? [ asker ] : [ asker, lesson.payer ].compact.uniq
+      asker.id == lesson.coach_profile.user_id ? [ asker ] : [ (asker if Family.member?(asker, lesson)), lesson.payer ].compact.uniq
     end
 
     # The lesson.

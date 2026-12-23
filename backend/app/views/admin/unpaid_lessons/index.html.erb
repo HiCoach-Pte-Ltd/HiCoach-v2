@@ -1,5 +1,28 @@
 <% content_for :title, "Unpaid lessons" %>
 <h1 class="admin-title">Unpaid lessons</h1>
+<% if @to_give_back.any? %>
+  <h2 class="admin-subtitle" id="give-back">To give back by hand</h2>
+  <p class="admin-hint">The old app took the money for these lessons, and the coach didn't show up. The student is told that HiCoach
+    gives it back. Refund the payment in Stripe, and check the amount there. HiCoach can't see Stripe, so a lesson stays on this
+    list after you refund it.</p>
+  <div class="admin-table-scroll" role="region" tabindex="0" aria-label="To give back by hand">
+  <table class="admin-table">
+    <thead><tr><th>Lesson</th><th>Give back to</th><th>Coach</th><th>Amount</th><th>Cancelled</th></tr></thead>
+    <tbody>
+      <% @to_give_back.each do |lesson| %>
+        <tr>
+          <td><%= link_to sg_time(lesson.starts_at), admin_lesson_path(lesson) %></td>
+          <td><%= person_link lesson.payer %><br><%= lesson.payer.email %></td>
+          <td><%= person_link lesson.coach_profile.user %></td>
+          <td><%= Copy.money(lesson.price_cents) %></td>
+          <td><%= sg_time(lesson.cancellation.cancelled_at) %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+  </div>
+  <h2 class="admin-subtitle">Owed to HiCoach</h2>
+<% end %>
 <p class="admin-hint">Lessons, and places in group classes, that went ahead but whose card payment didn't go through. The student can't book again
   until it is paid, and the coach is paid once the money arrives. The student pays on their "Your card" page.</p>
 <p class="admin-hint">If they pay HiCoach another way (PayNow, say) or pay the coach in cash, mark it here. If they

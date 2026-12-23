@@ -447,7 +447,8 @@ module Student
       when "link_declined" then "#{who_did(cancellation.cancelled_by)} declined #{this_lesson(on)}. Nothing is charged."
       when "student_holiday" then holiday_line(cancellation)
       when "weather" then weather_cancelled_line(cancellation)
-      when "coach_no_show" then "This lesson was cancelled because #{coach_first_name} didn't show up. #{not_charged(cancellation)}"
+      when "coach_no_show" then "This lesson was cancelled because #{coach_first_name} didn't show up. " \
+                                "#{@lesson.paid_in_old_app ? Copy.no_show_money(@lesson) : not_charged(cancellation)}"
       when "coach_holiday" then "This lesson was cancelled for #{coach_first_name}'s holiday#{dates_of(cancellation.coach_holiday)}. #{not_charged(cancellation)}"
       when "week_skipped" then "#{week_skipped_reason} #{not_charged(cancellation)}"
       when "another_booking_accepted" then TAKEN_LINE

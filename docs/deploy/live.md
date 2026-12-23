@@ -633,6 +633,8 @@ In `https://console.cloud.google.com`, project `hicoach-live`. The button names 
 | Something fails while the site carries on | The error alert. Copy the line to Claude (`joshua-steps.md`, L, with the project `hicoach-live`) | A minute, then hourly |
 | The app or a page crashes | Sentry, once it is on (`joshua-steps.md`, N) | A minute |
 
+What to do then, and what never to do: `bad-days.md`.
+
 To see the alerts work: with the jobs `on`, run the workflow with the jobs `off`. An email should come within 10 minutes. Then turn them `on` again.
 
 ### 10. A test restore (30 minutes, once now and then twice a year)

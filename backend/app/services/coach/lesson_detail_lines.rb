@@ -284,14 +284,16 @@ module Coach
     # "Lisa reported at 11:12 am that you didn't show up. If you agree, the lesson is cancelled and
     # Lisa isn't charged. You get no penalty point."
     def self.no_show(report, payer:)
-      charge = Cancellations::Rules.free?(report.lesson) ? "" : " and #{payer} isn't charged"
+      charge = if report.lesson.paid_in_old_app then " and HiCoach gives #{payer} back what was paid for it in the old app"
+      elsif !Cancellations::Rules.free?(report.lesson) then " and #{payer} isn't charged"
+      end
       "#{Copy.first_name(report.reported_by.name)} reported at #{Copy.time(report.reported_at)} that you didn't show up. " \
         "If you agree, the lesson is cancelled#{charge}. You get no penalty point."
     end
 
     # "Answer by midnight. If you don't, the lesson is cancelled and you aren't paid."
     def self.no_show_answer_by(report)
-      paid = Cancellations::Rules.free?(report.lesson) ? "" : " and you aren't paid"
+      paid = " and you aren't paid" unless Cancellations::Rules.free?(report.lesson) || report.lesson.paid_in_old_app
       "Answer by #{report.answer_by_words}. If you don't, the lesson is cancelled#{paid}."
     end
 

@@ -743,7 +743,8 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
         get PAGE
         post "#{PAGE}/book", params: { length: "30", times: [ "2026-12-13T09:00:00+08:00" ], note: note }
         fields = css_select("form#card-ask input[type=hidden]").map { [ _1["name"], _1["value"] ] }.reject { |name, _| name == "authenticity_token" }
-        assert_equal [ [ "card_added", "1" ], [ "length", "30" ], [ "note", note ], [ "times[]", "2026-12-13T09:00:00+08:00" ] ], fields.sort
+        assert_equal [ [ "card_added", "1" ], [ "length", "30" ], [ "note", note ], [ "shown_cents", "4000" ], [ "times[]", "2026-12-13T09:00:00+08:00" ] ],
+                     fields.sort
         post "/account/card", params: { intent_id: intent }, as: :json
         assert_response :ok
         post "#{PAGE}/book", params: URI.encode_www_form(fields)

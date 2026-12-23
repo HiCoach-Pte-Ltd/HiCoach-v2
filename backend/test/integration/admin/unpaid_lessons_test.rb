@@ -15,6 +15,28 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     UnpaidCharge.create!(lesson: lesson, payer: lisa, amount_cents: 8000, reason: "issuer_declined")
   end
 
+  test "a lesson the old app was paid for, whose coach didn't show up, is listed with what to give back by hand" do
+    sign_in_staff
+    lesson = create_confirmed(learner: :chloe, payer: lisa, paid_in_old_app: true, starts_at: t("2026-12-10 10:00"), ends_at: t("2026-12-10 11:00"))
+    get admin_unpaid_lessons_path
+    assert_select "#give-back", 0
+
+    NoShows::Report.new(lisa, lesson, now: t("2026-12-10 10:20")).call
+    NoShows::Answer.new(lesson, agree: true, now: t("2026-12-10 10:30"), by: users(:daniel)).call
+    get admin_unpaid_lessons_path
+    assert_includes response.body, "Unpaid (1)"
+    assert_select "[aria-label='To give back by hand'] tbody tr", 1 do
+      [ lisa.name, lisa.email, "Daniel Reyes", "S$80", "Thu 10 Dec 2026, 10:00 am" ].each { |text| assert_select "td", /#{Regexp.escape(text)}/ }
+      assert_select "a[href=?]", admin_lesson_path(lesson)
+    end
+
+    # Nothing records that Stripe sent it: it stays listed, and the bar stops counting it after 14 days.
+    lesson.cancellation.update!(cancelled_at: 15.days.ago)
+    get admin_unpaid_lessons_path
+    assert_select "#give-back", 1
+    assert_includes response.body, ">Unpaid</a>"
+  end
+
   test "signed out, the page asks to sign in" do
     get admin_unpaid_lessons_path
     assert_redirected_to admin_sign_in_path

@@ -64,7 +64,7 @@ module Disagreements
     end
 
     def tell(lesson)
-      [ lesson.coach_profile.user, *StudentHolidays.told(lesson.learner) ].uniq.each do |user|
+      [ lesson.coach_profile.user, *StudentHolidays.told_of(lesson) ].uniq.each do |user|
         Notify.record(user: user, kind: "lesson_disagreement_decided", lesson: lesson,
                       data: { outcome: @outcome, refunded_cents: @disagreement.refunded_cents,
                               refunded_credit_minutes: @disagreement.refunded_credit_minutes })

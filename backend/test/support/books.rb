@@ -36,6 +36,20 @@ module Books
     def report(error, handled:, severity:, context:, source: nil) = @all << "#{Time.current.in_time_zone} #{error.class}: #{error.message} #{context.except(:job)}"
   end
 
+  # Runs a job as soon as it is asked for, and one asked for later when the clock gets there.
+  class ClockQueue
+    def initialize = @later = []
+    def enqueue(job) = ActiveJob::Base.execute(job.serialize)
+    def enqueue_at(job, at) = @later << [ at, job.serialize ]
+    def enqueue_after_transaction_commit? = false
+    def stopping? = false
+
+    def run_due
+      due, @later = @later.partition { |at, _| at <= Time.current.to_f }
+      due.each { |_, job| ActiveJob::Base.execute(job) }
+    end
+  end
+
   # Every row of every table, for tests outside a transaction. Emptying a table with TRUNCATE takes a second for all
   # of them, so the rows are deleted, with the foreign keys looking away. The next test loads the sample people again.
   def empty_the_database(but: [])

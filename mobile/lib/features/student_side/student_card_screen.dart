@@ -29,8 +29,17 @@ import 'student_providers.dart';
 // hicoach.app instead.
 
 /// The refusals after which the approval screen is read again: it now says
-/// there is nothing (more) to approve.
-const _approvalGone = {'nothing_to_approve', 'class_full', 'class_closed'};
+/// there is nothing (more) to approve, or another amount.
+const _approvalGone = {
+  'nothing_to_approve',
+  'class_full',
+  'class_closed',
+  'amount_changed',
+};
+
+/// The same for "Your card": some of it may have been paid, payments were
+/// switched off, or another amount is owed (a card added is saved then).
+const _cardStale = {'payment_not_taken', 'cards_off', 'amount_changed'};
 
 /// What a refusal under a button says: the API's sentence, or for Airwallex's
 /// screen its own sentence, else [failedLine].
@@ -110,10 +119,7 @@ class _StudentCardScreenState extends ConsumerState<StudentCardScreen>
       final message = cardFailure(e, failedLine);
       if (saidOnceClosed(this, messenger, message)) return;
       setState(() => _refusal = (at: at, message: message));
-      // Some of it may have been paid, or payments were switched off: the
-      // screen is read again.
-      if (e is ApiError &&
-          (e.code == 'payment_not_taken' || e.code == 'cards_off')) {
+      if (e is ApiError && _cardStale.contains(e.code)) {
         ref.invalidate(cardScreenProvider);
       }
     } finally {
@@ -130,6 +136,9 @@ class _StudentCardScreenState extends ConsumerState<StudentCardScreen>
   /// Closed halfway, nothing was saved and nothing is sent.
   void _addCard(CardForm form) => _run(_At.add, () async {
     final control = ref.read(cardScreenProvider.notifier);
+    // As the screen said when the button was pressed: it can be read again
+    // under Airwallex's.
+    final shown = ref.read(cardScreenProvider).value?.shownCents;
     if (_unanswered == null) {
       final session = await control.setup();
       // Left while it was opening: no form over another screen.
@@ -139,7 +148,7 @@ class _StudentCardScreenState extends ConsumerState<StudentCardScreen>
     }
     if (mounted) setState(() => _saving = true);
     try {
-      await control.save(_unanswered!);
+      await control.save(_unanswered!, shownCents: shown);
       _unanswered = null;
     } on ApiError catch (e) {
       if (_turnedDown(e)) _unanswered = null;
@@ -182,7 +191,10 @@ class _StudentCardScreenState extends ConsumerState<StudentCardScreen>
   /// at once. Left meanwhile, what came of it is said over the page they are on.
   void _pay() => _run(_At.pay, () async {
     final messenger = ScaffoldMessenger.of(context);
-    final answer = await ref.read(cardScreenProvider.notifier).pay();
+    final shown = ref.read(cardScreenProvider).value?.shownCents;
+    final answer = await ref
+        .read(cardScreenProvider.notifier)
+        .pay(shownCents: shown);
     final said =
         answer.notice ??
         answer.screen.owed?.lines
@@ -566,7 +578,7 @@ class _StudentPaymentScreenState extends ConsumerState<StudentPaymentScreen>
     });
     final messenger = ScaffoldMessenger.of(context);
     try {
-      await keepUntilDone(context, _provider, () => _askBank(form));
+      await keepUntilDone(context, _provider, () => _askBank(screen, form));
     } on Object catch (e) {
       if (e is ApiError && _turnedDown(e)) _unanswered = null;
       if (e is ApiError && e.status == 401) return;
@@ -586,10 +598,10 @@ class _StudentPaymentScreenState extends ConsumerState<StudentPaymentScreen>
     }
   }
 
-  Future<void> _askBank(CardForm form) async {
+  Future<void> _askBank(PaymentScreen screen, CardForm form) async {
     final control = ref.read(_provider.notifier);
     if (_unanswered == null) {
-      final session = await control.setup();
+      final session = await control.setup(shownCents: screen.shownCents);
       // Left while it was opening: no form over another screen.
       if (!stillOpen(this)) return;
       if (await form.open(session) == CardFormEnd.closed) return;
