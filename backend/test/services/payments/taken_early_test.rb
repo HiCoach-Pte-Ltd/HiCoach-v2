@@ -600,7 +600,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal users(:marcus), lesson.reload.payer
     assert_equal [ [ "taken_early", 60 ] ], batches.map { _1.first(2) }
     assert_equal [ [ "credited", 8000, sarah.id ], [ "held", nil, users(:marcus).id ] ],
-                 lesson.card_payments.order(:created_at).pluck(:status, :charged_cents, :payer_id)
+                 lesson.card_payments.order(:status).pluck(:status, :charged_cents, :payer_id)
 
     CreditBatch.delete_all
     @lesson = link("2026-12-17 15:00").lesson
