@@ -1350,6 +1350,7 @@ class _MoneyBand extends StatelessWidget {
     final earned = summary.earnedCents;
     final best = summary.bestMonthCents;
     final showMonth = earned != null && best != null && best > 0;
+    final since = summary.bestSinceMoving ? ' in the new app' : '';
     final wallet = SgFormat.money(summary.walletCents);
     final large = HcLayout.largeTextOf(context);
     return Container(
@@ -1417,10 +1418,10 @@ class _MoneyBand extends StatelessWidget {
                         _MonthBar(
                           title: '${summary.monthName} to date',
                           sub: earned > best
-                              ? 'Your best month so far. The best before it '
-                                    'was ${SgFormat.money(best)}'
-                              : '${SgFormat.money(earned)} of your best month, '
-                                    '${SgFormat.money(best)}',
+                              ? 'Your best month$since so far. The best before '
+                                    'it was ${SgFormat.money(best)}'
+                              : '${SgFormat.money(earned)} of your best '
+                                    'month$since, ${SgFormat.money(best)}',
                           progress: earned / best,
                         ),
                       ],
