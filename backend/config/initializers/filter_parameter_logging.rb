@@ -12,6 +12,9 @@ Rails.application.config.filter_parameters += [
   :credential, :confirmation,
   # The live connection's ticket (wss://.../cable?ticket=...).
   :ticket,
+  # What opens something by itself: a calendar file's address (?t=), the note Google Calendar's page hands back
+  # (?state=), and the signed address of a private file a page sends the browser on to (?X-Goog-Signature=).
+  /\At\z/, /\Astate\z/, :signature,
   # A coach's bank account (it goes to Airwallex and is kept nowhere in HiCoach).
   :account_number, :account_name,
   # What someone typed to search for a place, which can be a home address, or for a person.

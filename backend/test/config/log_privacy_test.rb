@@ -20,15 +20,36 @@ class LogPrivacyTest < ActionDispatch::IntegrationTest
     assert_equal KEPT, filter.filter(KEPT)
   end
 
+  test "the logs hide what opens a calendar file, a private file or Google Calendar's way back" do
+    log = logged do
+      get "/calendar/lesson?t=opens-a-lesson"
+      get "/calendar/google/return?state=sealed-note"
+    end
+    assert_includes log, "/calendar/lesson?t=[FILTERED]"
+    assert_no_match(/opens-a-lesson|sealed-note/, log)
+    # Rails writes the address a page sends the browser on to through the same list.
+    filter = ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters)
+    assert_equal({ "X-Goog-Signature" => "[FILTERED]", "X-Goog-Expires" => "300" },
+                 filter.filter("X-Goog-Signature" => "ab12", "X-Goog-Expires" => "300"))
+  end
+
   test "a request writes no name or birth year to the log" do
+    log = logged { post "/api/v1/student/children", params: { name: "Zephyrine", birth_year: 2017 }, headers: bearer(sign_in(:lisa)), as: :json }
+    assert_response :created
+    sent = log.lines.grep(/Parameters:/).last
+    assert_includes sent, '"name" => "[FILTERED]", "birth_year" => "[FILTERED]"'
+    assert_not_includes log, "Zephyrine"
+  end
+
+  private
+
+  # What the server writes to its log during the block.
+  def logged
     log = StringIO.new
     logger = ActiveSupport::Logger.new(log)
     Rails.logger.broadcast_to(logger)
-    post "/api/v1/student/children", params: { name: "Zephyrine", birth_year: 2017 }, headers: bearer(sign_in(:lisa)), as: :json
-    assert_response :created
-    sent = log.string.lines.grep(/Parameters:/).last
-    assert_includes sent, '"name" => "[FILTERED]", "birth_year" => "[FILTERED]"'
-    assert_not_includes log.string, "Zephyrine"
+    yield
+    log.string
   ensure
     Rails.logger.stop_broadcasting_to(logger)
   end
