@@ -15,9 +15,10 @@ module Student
 
       # A confirmed lesson, or a place in a group class.
       def booked(record)
-        return lesson(record, line: ("Stopped by weather." if record.weather_report)) if record.is_a?(Lesson)
+        line = "Stopped by weather." if Agenda.stopped?(record)
+        return lesson(record, line: line) if record.is_a?(Lesson)
 
-        group_class(record.group_class, record.learner, state: "booked")
+        group_class(record.group_class, record.learner, state: "booked", line: line)
       end
 
       # "Daniel disagrees. Send your side."
