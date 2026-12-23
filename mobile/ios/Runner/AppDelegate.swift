@@ -39,7 +39,9 @@ import UIKit
 ///                          makes a new one; writes each of put over the event
 ///                          with its url (in Singapore time), and removes the
 ///                          events whose url is in remove
-///   removeHiCoachCalendar  deletes every HiCoach calendar
+///   removeHiCoachCalendar  {kept_only}: deletes every HiCoach calendar; with
+///                          kept_only, never one found by its title, which
+///                          can be another iPhone's in the same iCloud
 /// Which calendars are HiCoach's: those whose identifier HiCoach kept in
 /// UserDefaults when it made them, whatever they are called now (a renamed one
 /// is still found, so it isn't made twice). Only when none of the kept ones is
@@ -88,7 +90,7 @@ final class PhoneCalendarChannel {
         case "apply":
           try self.apply(args)
         case "removeHiCoachCalendar":
-          try self.removeHiCoachCalendars()
+          try self.removeHiCoachCalendars(keptOnly: args["kept_only"] as? Bool ?? false)
         default:
           answer = FlutterMethodNotImplemented
         }
@@ -261,8 +263,12 @@ final class PhoneCalendarChannel {
     })
   }
 
-  private func removeHiCoachCalendars() throws {
-    let calendars = hicoachCalendars()
+  private func removeHiCoachCalendars(keptOnly: Bool = false) throws {
+    let ids = Set(kept)
+    let calendars =
+      keptOnly
+      ? store.calendars(for: .event).filter { ids.contains($0.calendarIdentifier) }
+      : hicoachCalendars()
     if calendars.isEmpty { return }
     for calendar in calendars { try store.removeCalendar(calendar, commit: false) }
     try store.commit()

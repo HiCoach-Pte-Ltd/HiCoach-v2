@@ -53,6 +53,20 @@ class Import::V1::ChecksTest < ActiveSupport::TestCase
                  line(check, words))
   end
 
+  test "it gives the reason of each booking left out, and the credit in v1 that didn't move" do
+    result = check
+    left_out = line(result, "v1's bookings")[/(\d+) left out with a reason/, 1].to_i
+    reasons = line(result, "    left out: ").scan(/([a-z_\d]+) (\d+)/).to_h.transform_values(&:to_i)
+
+    assert_operator left_out, :>, 0
+    assert_equal left_out, reasons.values.sum
+    assert_equal 1, reasons["weather_request_open"]
+    credit = result.lines.grep(/credit in v1 that didn't move/)
+    assert_includes credit, "note  credit in v1 that didn't move, no_expiry_date: 1 balance, 120 minutes"
+    assert_includes credit, "note  credit in v1 that didn't move, expired_in_v1: 1 balance, 180 minutes"
+    assert_not_includes credit.join, "no_credit_left"
+  end
+
   test "it writes nothing and names nobody" do
     before = [ Lesson.count, V1Import.count, SeriesWeek.count, Notification.count ]
     text = check.to_s

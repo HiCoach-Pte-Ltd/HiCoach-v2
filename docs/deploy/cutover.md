@@ -100,6 +100,25 @@ and `v1:check` fails while v1 still owes a refund.
 
 A dry run of the import on a fresh copy (`docs/deploy/rehearsal.md`) prints all of these counts.
 
+**Then find each student whose credit won't move, and write to them.** A student keeps credit in v1 with a coach who closed
+their account, or with no expiry date. It isn't in v2 after the move, and nothing tells the student. Within a week of the
+night, on the rehearsal site with a fresh copy, after its import (`docs/deploy/rehearsal.md`, "Running the import", step 6):
+
+```bash
+bash rehearsal.sh import credit
+```
+
+Each line is one balance, the most hours first, for example "6 h, coach_not_moved: v2 login 5ffff91d-..., v1 student ...,
+v1 coach ...". It gives ids and no names, because Google keeps what it prints in its log.
+
+1. Open the student in the rehearsal site's admin panel: Students, any student, then put the v2 login id in the address in
+   place of the one that is there. Their name is the real one. Their email and phone number aren't: look those up by name in v1.
+   "not in v2" means the student's own account doesn't move: look them up in v1.
+2. `expired_in_v1` needs nothing: v1 had ended that credit too.
+3. For the others Joshua decides what the student gets, and somebody writes to them before the night. **What they get
+   isn't decided yet** (asked on 23 Dec 2026, M139). Until it is, nothing moves by itself.
+4. Keep the names out of this repository, pull requests and the chat with Claude. The ids and hours are fine.
+
 Apple Pay on hicoach.app needs `docs/deploy/staging.md`, step 13, done again in the real Airwallex account once
 v2 answers on that address. Leave `AIRWALLEX_APPLE_PAY` off until then: cards work without it.
 Google Pay is the same with step 14 and `AIRWALLEX_GOOGLE_PAY`.
@@ -143,6 +162,9 @@ the person's list at Apple.
    ```bash
    V1_DATABASE_URL=postgres://... WRITE=1 bin/rails v1:import
    ```
+
+   Its first line gives the time of the last booking or message in the copy. Compare it with when you stopped v1: a
+   time hours or days earlier means an older copy was loaded. Load the right one (step 4) before the real run.
 
    Either stops, with nothing written, if a table's numbers do not add up or a moved student's credit
    differs from v1's.
@@ -202,6 +224,10 @@ the person's list at Apple.
    ends "Every number passes." or "NO-GO". Then a person does the rest of the checklist in
    `docs/requirements.md` ("Go or no-go check"): an email login and a Google login both work, a
    sample of credit balances, a test card, a test payout.
+   **Look at the notes "credit in v1 that didn't move" and the line "left out" under the bookings.** They count what a
+   person had in v1 and won't see in v2. Nothing in v2 tells that person. Each of these people should have been written to
+   already ("Before the night"). More than you wrote to? `bash rehearsal.sh live import credit` lists them. `expired_in_v1`
+   needs nothing: v1 had ended that credit too.
    **Look at the note "lessons with no card that are cancelled with nobody asked" before "Go".** It gives how
    many would be cancelled at the first run of the jobs, how many more in the day after the import, and the
    time the jobs must be running by. A student whose saved card didn't move has none yet, and a lesson must have its card held 24 hours
@@ -250,6 +276,23 @@ the person's list at Apple.
 Files (photos and videos) and saved cards are pieces 10 and 11 of the import plan. Files are step 9b. Cards need the list
 Airwallex returns, which step 7 reads.
 
+## If a step stops halfway
+
+A closed Cloud Shell, a lost connection or a job that Google stops does no harm. **Run the same command again.** Each step
+writes all of its part or none of it, or goes on from where it was, so nothing is there twice.
+
+| The step that stopped | What is there | What to do |
+|---|---|---|
+| `live import empty` | Everything, nothing, or empty tables | Run it again. If it stops on a number of rows of money, that number is what is there now, and may be less than before: give the new one, or none when it says 0. If it still refuses, tell Claude: the backup made just before is the way back |
+| `live import write` | Nothing, or all of it | Run it again. "v2 already holds an import from v1": it had finished. Go on to step 7 |
+| `live import fill` | None of its lessons, or all | Run it again: it books nothing twice |
+| `live import cards-write` | None of the cards, or all | Run it again: a card that is there stays |
+| `live import files-write` | The files it got to | Run it again: it does the rest |
+| `dry`, `fill-dry`, `cards-dry`, `files-dry`, `check` | Nothing was written | Run it again |
+
+Tried on 23 Dec 2026 on Claude's machine: each writing step was killed at several moments and run again, and each was started
+twice at the same time. In the end v2 held the same rows as after a night with no stop. Google Cloud's own part wasn't tried.
+
 ## If it is a no-go
 
 Nothing is lost as long as v2's jobs were never switched on: v2 has then emailed nobody and charged nobody, except the one
@@ -294,6 +337,57 @@ opened the new app. No coach is paid until they add a bank account.
   until 8 am that morning to add a card, and slept through it. The check's note counts these lessons. Ring or message those students and
   coaches yourself before the go.
 
+## The first eight days
+
+The same walk, from 1:45 am on Tue 29 Dec 2026 to 9 am on Wed 6 Jan 2027, over New Year and one Sunday. Every timed job ran at its
+own minute, twice: once with nobody doing anything, and once with people adding a card, cancelling, answering requests and
+closing an account. A larger made-up v1: 23 bookings to come and 24 credit balances, with odd rows of every kind. Airwallex was a stand-in.
+
+| | Nobody does anything | People act |
+|---|---|---|
+| Lessons before the move charged | 0 | 0 |
+| Notices about a lesson before the move | 0 | 0 |
+| Lessons charged to a card | 3 | 7 |
+| Lessons cancelled because nobody added a card | 8 | 7 |
+| Lessons still owed for (they started within 24 hours of the move) | 2 | 1 |
+| Moved credit lost | 0 minutes of 5,153 | 0 minutes of 5,153 |
+| Emails | 30, to 6 people | 38, to 8 people |
+
+- **Most of the first week's trouble is cards.** The person with most card lessons and no card got 11 emails in 8 days, and lost
+  3 lessons. A message from their coach in the first two days helps more than an eleventh email.
+- **A request a student made in v1 and the coach never answered lapses at its usual time**, also in the first night: one for
+  6 am lapsed at 5 am, and the student was told. The two weekly requests v1 never answered get a week ("The first rehearsal", below).
+- **Coaches earn nothing in v2 for a lesson on moved credit.** v1 paid them when the hours were bought. Some may ask.
+- **No payout goes out by itself.** A coach adds a bank account and asks for it, and staff approve it.
+- **Somebody with moved credit left can't close their account.** HiCoach says how many hours and with whom.
+
+- **Every coach is asked for a WhatsApp number at their first sign-in**, unless they are also a student whose number moved. It is
+  the first screen, it says who sees the number, and they can't go on without it. They are asked once. That is not a fault:
+  v1's number for a coach doesn't move, so that coaches read who sees it first (asked of Joshua on 23 Dec 2026, P33).
+
+## The first month
+
+The same walk went on to 8 Feb 2027, with three coaches asking for payouts, three students buying packages and staff approving on
+Sundays. Each amount was worked out by hand before the run, and every one came out the same to the cent. Airwallex was a
+stand-in. The jobs that run every few minutes ran in 9 minutes of each hour, the hourly and daily ones at their own minute.
+
+| What happened | By hand and in the run |
+|---|---|
+| Sun 3 Jan, the first payout: two new S$99.99 lessons on 29 and 30 Dec, and nothing for a lesson on moved credit | S$190.78 |
+| Sun 10 Jan: one S$90 lesson on Fri 1 Jan (S$85.76) and a S$810 package paid upfront (S$775.34) | S$861.10 |
+| Four lessons on moved credit, 31 Dec to 21 Jan | S$0 for the coach |
+| A S$340 package for 4 hours, bought by a student with moved credit: the moved credit is used first, then the package. It renews when its last hour is booked, Fri 22 Jan | charged S$340 on buying and S$340 on renewing, once |
+| The first lesson from that package, 28 Jan | S$81.31, paid Sun 31 Jan |
+| 3 unused hours of a new S$300 package end on 30 Jan | S$215.03 for the coach, paid Sun 7 Feb |
+| Moved credit that ended unused: 10 balances | S$0 for the coach, nothing charged |
+
+- **A lesson on Friday can't be paid out that Sunday.** Its money is ready 48 hours after it ends, and a coach asks by Saturday
+  11:59 pm. For a lesson on Fri 1 Jan the first Sunday is 10 Jan. Some coaches will ask why.
+- **Nobody is told that their credit is about to end.** In this run 10 of the 24 moved balances ended by 7 Feb, some within days,
+  and the students heard nothing. In the first week, open Students in the admin panel, pick "With unused credit", look for dates
+  in the next month and write to those people. Staff can give one more time from the student's page, but only before it ends.
+- **A weekly lesson stops after three weeks without a card.** The student and the coach are told each time.
+
 ## What the check's lines mean
 
 | Line | Fails when |
@@ -305,7 +399,8 @@ opened the new app. No coach is paid until they add a bank account.
 | moved credit | a moved balance has more reserved or used than it holds |
 | bookings v1 still owes a refund on | any are left: settle them in v1 first |
 
-The `note` lines fail nothing. One gives how many people have a lesson to come that needs a card and have none, and
+The line "left out" under v1's bookings gives the reason for each one left out. The `note` lines fail nothing. One counts
+the credit v1 still shows somebody and v2 doesn't, for each reason (step 8). One gives how many people have a lesson to come that needs a card and have none, and
 how many of those HiCoach never asks, because their first such lesson is more than 20 days after the import. The others
 list what the import left for a person to settle ("Before the night", above).
 

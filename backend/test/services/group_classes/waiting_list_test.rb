@@ -136,6 +136,7 @@ class GroupClasses::WaitingListTest < ActiveSupport::TestCase
       queue_up(group_class, :lisa, at: now + 1.minute)
       queue_up(group_class, :nina, at: now + 2.minutes, way: "tell")
       late = t("2026-12-16 05:01")
+      assert_equal "Automatic joining has stopped. We'll tell you when there's a place.", wait_line(group_class, :lisa, at: late)
       leave(group_class, :marcus, at: late)
       give(group_class, at: late)
 
@@ -143,7 +144,8 @@ class GroupClasses::WaitingListTest < ActiveSupport::TestCase
       assert_equal 3, fake.held.size, "a card was held after automatic joining stopped"
       assert_equal [ 1, 1 ], [ told(:lisa, "class_place_open").count, told(:nina, "class_place_open").count ]
       assert_empty told(:lisa, "class_place_given")
-      assert_equal "Automatic joining has stopped. We'll tell you when there's a place.", wait_line(group_class, :lisa, at: late)
+      assert_equal "Automatic joining has stopped. There's a place now. Join the class to take it.", wait_line(group_class, :lisa, at: late)
+      assert_equal "There's a place now. Join the class to take it.", wait_line(group_class, :nina, at: late)
       assert_equal "You're told when a place opens.", GroupClasses::Page.new(group_class.reload, users(:lisa), now: late).intro
       # The spec lets her change way at any time (Decided); now nothing is held for it either.
       assert_equal "automatic", GroupClasses::Page.new(group_class, users(:nina), now: late).my_wait_rows.sole.other_way
