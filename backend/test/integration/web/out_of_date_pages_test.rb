@@ -85,4 +85,29 @@ class WebOutOfDatePagesTest < ActionDispatch::IntegrationTest
       assert_redirected_to PAGE
     end
   end
+
+  # The keeping itself is the browser's (web/shared/_keep_script): each form a person books, joins or buys with is
+  # marked for it, and the page has the script signed out too, where the sign-in that ran out is said.
+  test "what is picked and typed is kept in the tab on every page that books, joins or buys" do
+    coach = coach_profiles(:daniel)
+    package = Package.create!(coach_profile: coach, sport: sports(:tennis), hours: 10, price_cents: 70_000)
+    link = PackageLink.create!(coach_profile: coach, package: package, payer: lisa, learner: learners(:chloe))
+    params = ActionController::Parameters.new(student: { new: true, for_child: true }, starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60,
+                                              repeats: false, place_chosen_by: "coach", location_name: "Condo court", court_booker: "student")
+    lesson = LessonLinks::Create.new(coach, params, now: t("2026-12-12 08:45")).call
+    at_sample_time do
+      pages = [ PAGE, "/p/#{link.display_code}", "/l/#{lesson.display_code}" ]
+      pages.each do |page|
+        get page
+        assert_select "form[data-keep]", 0, page
+        assert_select "script", { text: /form\[data-keep\]/, count: 1 }, page
+      end
+      sign_in
+      pages.each do |page|
+        get page
+        assert_select "form[data-keep]", 1, page
+        assert_select "script", { text: /form\[data-keep\]/, count: 1 }, page
+      end
+    end
+  end
 end

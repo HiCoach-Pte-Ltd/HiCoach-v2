@@ -55,6 +55,8 @@ module LessonLinks
     def coach_first_name = Copy.first_name(coach_name)
     def coach_photo_url = @coach.photo_link
     def booking_page_url = @coach.booking_page_url
+    # The coach's page isn't there while their account is switched off.
+    def booking_page? = Identity::Access.bookable?(@coach)
     # For a taken time: the booking page, with times near the lost one suggested.
     def other_times_url
       query = Student::BookingPage.other_times_query(@coach, @lesson.starts_at, @lesson.duration_minutes)
@@ -99,9 +101,9 @@ module LessonLinks
         other_account: "#{coach_first_name} sent this lesson to another HiCoach account. Sign out, then sign in with " \
                        "the account it was sent to.",
         booked: "Sign in with the account that booked it to see the details.",
-        taken: "This time was taken before it was confirmed. Pick a new time on #{coach_first_name}'s " \
-               "booking page.",
-        expired: "It wasn't confirmed before the lesson's end. Ask #{coach_first_name} for a new link.",
+        taken: "This time was taken before it was confirmed. " +
+               unless_off("Pick a new time on #{coach_first_name}'s booking page."),
+        expired: "It wasn't confirmed before the lesson's end. #{unless_off("Ask #{coach_first_name} for a new link.")}",
         declined: declined_intro,
         cancelled: cancelled_intro
       }[state]
@@ -348,6 +350,9 @@ module LessonLinks
 
     def noun = @link.recurring_series ? "weekly lesson" : "lesson"
 
+    # What to do next, or, while the coach's account is switched off and nobody can reach them, that.
+    def unless_off(line) = booking_page? ? line : Copy.refusal("coach_off")
+
     # The one who declined it, the coach who sent it, or anyone else (who learns no more than that it closed).
     def declined_title
       return unless state == :declined
@@ -359,10 +364,10 @@ module LessonLinks
 
     def declined_intro
       return unless state == :declined
-      return "Nothing is charged. If another time suits you better, message #{coach_first_name}." if declined_by_viewer?
+      return "Nothing is charged. #{unless_off("If another time suits you better, message #{coach_first_name}.")}" if declined_by_viewer?
       return "You can send a new lesson for another time." if @user && @user.id == @coach.user_id
 
-      "Ask #{coach_first_name} for a new link if you'd like a lesson."
+      unless_off("Ask #{coach_first_name} for a new link if you'd like a lesson.")
     end
 
     # For whom the link is, and not only someone who has its address.
@@ -389,7 +394,7 @@ module LessonLinks
     def cancelled_intro
       return unless state == :cancelled
 
-      ask = "Ask #{coach_first_name} for a new link if you'd like another lesson."
+      ask = unless_off("Ask #{coach_first_name} for a new link if you'd like another lesson.")
       return ask if coach_cancelled? || !mine?
       return Student::LessonPage.new(@lesson, @user, now: @now).intro || ask unless @link.recurring_series
       return "No more of its lessons are booked." if still_booked.empty?
