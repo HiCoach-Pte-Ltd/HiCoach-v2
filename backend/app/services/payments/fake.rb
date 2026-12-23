@@ -190,7 +190,7 @@ module Payments
       end
     end
 
-    # A refund staff make in Airwallex's web app, which has no request_id of HiCoach's. Its id.
+    # A refund staff make in Airwallex's web app: it has no request_id. Its id.
     def refund_in_web_app(intent_id, amount_cents, state: "ACCEPTED")
       id = create_refund(intent_id, amount_cents: amount_cents, request_id: "web_#{@count}").id
       @refunds[id].merge!(request_id: nil, state: state, made_at: Time.current)
