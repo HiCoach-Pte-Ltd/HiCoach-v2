@@ -102,19 +102,23 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
       _refusal = null;
     });
     final note = _note.text.trim();
+    final messenger = ScaffoldMessenger.of(context);
     try {
-      await ref
-          .read(studentLessonProvider(widget.id).notifier)
-          .change(
-            'move',
-            body: {
-              'times': times,
-              'scope': ?sheet.scope,
-              'until_on': ?sheet.untilOn,
-              if (note.isNotEmpty) 'note': note,
-            },
-          );
-      if (mounted) _leave();
+      final open = await changeLesson(
+        this,
+        studentLessonProvider(widget.id),
+        Routes.studentLesson(widget.id),
+        (lesson) => lesson.change(
+          'move',
+          body: {
+            'times': times,
+            'scope': ?sheet.scope,
+            'until_on': ?sheet.untilOn,
+            if (note.isNotEmpty) 'note': note,
+          },
+        ),
+      );
+      if (open) _leave();
     } on Object catch (e) {
       if (!mounted || (e is ApiError && e.status == 401)) return;
       if (e is ApiError && e.status == 404) {
@@ -126,11 +130,12 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
         final now = await ref
             .read(studentLessonProvider(widget.id).notifier)
             .readAgain();
-        if (!mounted) return;
         if (now != null && now.buttons.move == null) {
-          if (now.ownRequest == null) sayRefusal(context, e);
-          return _leave();
+          if (now.ownRequest == null) sayNotice(messenger, refusalMessage(e));
+          if (stillOpen(this)) _leave();
+          return;
         }
+        if (saidOnceClosed(this, messenger, e)) return;
       }
       setState(() {
         _sending = false;
