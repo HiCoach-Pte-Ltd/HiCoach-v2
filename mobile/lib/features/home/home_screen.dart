@@ -1164,7 +1164,11 @@ class _Today extends StatelessWidget {
     final c = context.colors;
     final nextLesson = this.nextLesson;
     final nextClass = this.nextClass;
-    final items = DayItem.sorted(lessons, groupClasses);
+    // What is over goes below what is on or still to come, so on a full day the
+    // lesson being taught is at the top.
+    final day = DayItem.sorted(lessons, groupClasses);
+    final ahead = day.where((i) => i.endsAt.isAfter(now)).toList();
+    final items = [...ahead, ...day.where((i) => !i.endsAt.isAfter(now))];
     final nextIndex = DayItem.nextIndex(items, now);
     final count = lessonsAndClasses(lessons.length, groupClasses.length);
     final later = nextClass?.startsAt ?? nextLesson?.startsAt;
@@ -1250,6 +1254,10 @@ class _Today extends StatelessWidget {
           )
         else
           for (final (i, item) in items.indexed) ...[
+            if (i > 0 && i == ahead.length) ...[
+              const SizedBox(height: HiCoachShape.space20),
+              const HcSectionLabel('Earlier today'),
+            ],
             if (i > 0) const SizedBox(height: HiCoachShape.space8),
             if (item.lesson case final lesson?)
               HcLessonCard(

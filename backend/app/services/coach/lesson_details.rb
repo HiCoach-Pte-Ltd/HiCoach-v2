@@ -176,7 +176,7 @@ module Coach
     # The dates a change for a period can end on, each with what follows it (the next week's pattern).
     def until_choices
       name = Copy.first_name(@lesson.learner.name)
-      SeriesChangeOptions.until_choices(@lesson).map do |date|
+      SeriesChangeOptions.until_offered(@lesson).map do |date|
         { date: date.iso8601, label: Copy.day(RescheduleLines.week_start(@lesson, date)),
           caption: RescheduleLines.until_caption(name, RescheduleLines.week_start(@lesson, date + 7)) }
       end

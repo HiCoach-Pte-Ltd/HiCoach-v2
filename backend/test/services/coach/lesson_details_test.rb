@@ -342,9 +342,10 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     assert_equal [ "This lesson only.", "The series stays on Sundays." ], details(:chloe_today).dig(:reschedule, :lines)
   end
 
-  test "the series' next 26 dates to change it until, each with what follows it (review 4)" do
+  test "the series' next 26 dates to change it until, but a skipped one, each with what follows it (review 4)" do
     choices = details(:chloe_today).dig(:series, :until_choices)
-    assert_equal 26, choices.size
+    assert_equal 25, choices.size
+    assert_not_includes choices.pluck(:date), "2026-12-26", "Daniel's holiday skipped it"
     assert_equal({ date: "2026-12-19", label: "Sat 19 Dec", caption: "After it, Chloe's lessons go back to Saturdays at 11:00 am." }, choices.first)
     assert_equal "2027-06-12", choices.last[:date]
   end
@@ -362,7 +363,7 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     assert_match "Chloe's Sunday series holds this time.", Copy.held_by_series(series)
     lesson = lessons(:chloe_today).reload
     assert_equal "Every Sunday", Student::LessonPage.new(lesson, users(:lisa), now: now).repeats_line
-    assert_match "Your Sunday 3:00 pm lessons with Daniel stop", Student::CancelPage.new(lesson, scope: "all_later", now: now, user: users(:lisa)).intro_lines.first
+    assert_match "Chloe's Sunday 3:00 pm lessons with Daniel stop", Student::CancelPage.new(lesson, scope: "all_later", now: now, user: users(:lisa)).intro_lines.first
   end
 
   test "a weekly lesson moved for a few weeks only keeps its lasting day in prices" do

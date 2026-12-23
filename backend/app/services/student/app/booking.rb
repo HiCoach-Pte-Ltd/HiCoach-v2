@@ -12,7 +12,7 @@ module Student
       # The booking screen for one coach at one length.
       def self.screen(page)
         { coach: coach(page), **reviews(page), reviews_heading: BookingPage::REVIEWS_HEADING, all_reviews_label: BookingPage::ALL_REVIEWS_LABEL,
-          price_lines: page.price_lines, **state(page), **classes(page),
+          price_lines: page.price_lines, credit_lines: page.credit_lines, **state(page), **classes(page),
           packages: page.packages_label&.then { { label: _1, api_path: "/api/v1/student/coaches/#{page.coach.slug}/packages" } },
           length_label: page.length_label,
           lengths: Requests::Book::LENGTHS.map { { minutes: _1, label: Copy.duration(_1), current: _1 == page.length } },
@@ -110,7 +110,7 @@ module Student
       # What "Your card" says for a request that only waits for a card: the app sends it again once one is saved.
       # none_line: in place of the card screen's own.
       def self.asking(page, book, weekly:, card:)
-        { steps: page.steps, line: page.asking_line, none_line: card.none_line(credit_with: page.credit_with), times: page.asking_times(book.asked, weekly: weekly),
+        { steps: page.steps, line: page.asking_line, none_line: card.none_line(credit_with: page.credit_with(book)), times: page.asking_times(book.asked, weekly: weekly),
           money_line: [ book.promo_line, page.request_money_line(book) ].compact.join(" "), shown_cents: book.shown_cents }
       end
 

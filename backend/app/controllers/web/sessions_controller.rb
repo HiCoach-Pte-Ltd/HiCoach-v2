@@ -98,7 +98,8 @@ module Web
     # on to ask for a code (SignInCodesController).
     def social_sign_in(way)
       sign_in(yield, way: way)
-      render json: { ok: true }
+      # asks: their name or number is asked before the page they came for.
+      render json: { ok: true, asks: ask_first ? true : nil }.compact
     rescue Identity::SignInCode::Needed => e
       session[:sign_in_confirmation] = e.confirmation
       render json: { code_needed: true }

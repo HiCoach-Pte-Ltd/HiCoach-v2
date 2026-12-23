@@ -2,10 +2,10 @@
 <h1 class="admin-title">Reported reviews</h1>
 
 <nav class="admin-tabs" aria-label="Review reports">
-  <%= link_to admin_reviews_path(view: "reported"), class: ("is-current" if @view == "reported") do %>
+  <%= link_to admin_reviews_path(view: "reported"), open_tab(@view == "reported") do %>
     Reported <span class="admin-count"><%= @reported_count %></span>
   <% end %>
-  <%= link_to "Dealt with", admin_reviews_path(view: "dealt_with"), class: ("is-current" if @view == "dealt_with") %>
+  <%= link_to "Dealt with", admin_reviews_path(view: "dealt_with"), open_tab(@view == "dealt_with") %>
 </nav>
 
 <% if @view == "reported" %>

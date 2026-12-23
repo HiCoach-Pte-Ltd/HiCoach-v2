@@ -691,7 +691,8 @@ these steps on the server as well:
 5. **Switch off Sidekiq, and delete nothing in it.** Its scheduled queue holds the hold, charge and reminder jobs of
    every card lesson still to come. They are only in Redis, not in the database, so keep Redis as it is. Switched
    off, it places no hold and takes no charge.
-6. **Take the final copy**, then make the v1 database read-only.
+6. **Take the final copy**, and write down the minute it began. Then make the v1 database read-only. A booking made between the two is in v1 and not
+   in v2, and v2's check can't see it: the query in `docs/deploy/cutover.md`, "If something is wrong at a step", does.
 7. **Switch off v1's Stripe webhook.** After this point a refund made in Stripe must not reach v1
    (money fault 2).
 

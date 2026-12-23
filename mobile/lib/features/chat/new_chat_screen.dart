@@ -92,6 +92,7 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen> {
         HcTextField(
           label: 'Find a student or parent',
           controller: _search,
+          search: true,
           textInputAction: TextInputAction.search,
           textCapitalization: TextCapitalization.words,
           maxLength: 60,

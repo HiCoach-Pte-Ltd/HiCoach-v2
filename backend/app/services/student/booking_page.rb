@@ -136,8 +136,9 @@ module Student
 
     # "Your card" for a request that waits for one: what goes out once it is saved. asked: Requests::Book#asked.
     def asking_line = "Add a card and your booking goes to #{coach_first_name}."
-    # For CardPage#none_line under it, which would otherwise contradict "Paid with your credit."
-    def credit_with = (coach_first_name if credit_lines.any?)
+    # For CardPage#none_line under it, which would otherwise contradict "Paid with your credit." Credit doesn't pay for
+    # a class.
+    def credit_with(book) = (coach_first_name if credit_lines.any? && !book.class?)
 
     def asking_times(asked, weekly:)
       asked.runs.map { |starts_at, ends_at| "#{WEEKLY_FROM if weekly}#{Copy.day(starts_at)}, #{Copy.times(starts_at, ends_at)}" }
@@ -157,7 +158,7 @@ module Student
     def price_lines = sports.map { |_, label| label }
 
     # What the signed-in login has left to book with, under the rate: "10 h of credit until 22 Dec 2027", as Home says it.
-    def credit_lines = @user && state != :own ? Agenda.new(@user, now: @now).credit_lines(@coach) : []
+    def credit_lines = @credit_lines ||= @user && state != :own ? Agenda.new(@user, now: @now).credit_lines(@coach) : []
 
     def verified? = @coach.verified?
 

@@ -218,6 +218,8 @@ class AdminCoachesTest < ActionDispatch::IntegrationTest
     refused = assert_raises(Admin::Refused) { Admin::PenaltyPoints.new(coach, by: users(:lisa)).remove!(seen_before, "Mine") }
     assert_equal "That point was already removed.", refused.message
     assert_equal [ @sam.id, "Added by mistake" ], point.reload.values_at(:removed_by_id, :removed_note)
+
+    assert_equal point, Admin::PenaltyPoints.new(coach, by: @sam).remove!(seen_before, "Added by mistake"), "Sam's own second press"
   end
 
   test "removing a coach's photo or video takes it down and deletes the file" do
