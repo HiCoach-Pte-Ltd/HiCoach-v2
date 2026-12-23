@@ -12,6 +12,9 @@
 #   with a new request_id once Airwallex has had it. Or they settle it by hand and say so (settled_by, settled_at,
 #   settled_note: what they checked at Airwallex). It stays failed, since the card never got it from here, but is
 #   never sent again and waits for nobody. Marking it moves no money.
+#
+# by_hand_cents: how much of what went back at Airwallex without HiCoach this refund already takes into account
+# (Payments::RefundedByHand). It isn't sent once Airwallex shows more.
 class CardRefund < ApplicationRecord
   STATUSES = %w[starting sent done failed].freeze
 
@@ -27,8 +30,10 @@ class CardRefund < ApplicationRecord
   validates :request_id, presence: true, uniqueness: true
 
   before_validation { self.request_id ||= SecureRandom.uuid }
-  # Kept when it is sent again: the tries before still have to have come back.
+  # Kept when it is sent again: the try that failed still has to have come back (Payments::CompareBooks).
   before_save { self.failed_at = Time.current if will_save_change_to_status?(to: "failed") }
+  # An earlier refund of the payment that staff gave back at Airwallex and marked as settled is known already.
+  before_create { self.by_hand_cents = paid.card_refunds.settled_by_hand.maximum(:by_hand_cents).to_i if by_hand_cents.zero? }
 
   # Those Airwallex is still to be asked about.
   scope :under_way, -> { where(status: %w[starting sent]) }
@@ -41,8 +46,8 @@ class CardRefund < ApplicationRecord
   def under_way? = !failed? && !done?
   def settled_by_hand? = settled_at.present?
 
-  # What Airwallex's list can call the tries that failed: its own ids and the request_ids they were asked for with.
-  def failed_ids = earlier_ids + (failed? ? [ airwallex_id, request_id ].compact : [])
+  # What Airwallex's list can call each try that failed: its own id and the request_id it was asked for with.
+  def failed_tries = earlier_ids.each_slice(2).to_a + (failed? ? [ [ airwallex_id, request_id ] ] : [])
 
   # The payment at Airwallex the money goes back from.
   def intent_id = paid.intent_id

@@ -54,6 +54,17 @@ class V1ImportTaskTest < ActiveSupport::TestCase
     assert_match "already holds an import", error.message
   end
 
+  test "a written import leaves Postgres with a true count of what it wrote, so that the check after it is quick" do
+    counted = -> { ApplicationRecord.connection.select_value("SELECT reltuples FROM pg_class WHERE oid = 'v1_imports'::regclass").to_i }
+    ApplicationRecord.connection.execute("ANALYZE v1_imports")
+    assert_equal 0, counted.call
+
+    run_task(V1_DATABASE_URL: V1Database.url, WRITE: "1")
+
+    assert_operator V1Import.count, :>, 0
+    assert_equal V1Import.count, counted.call
+  end
+
   test "on the rehearsal site the same run replaces every contact but the keep list's, and prints counts" do
     output = run_task(V1_DATABASE_URL: V1Database.url, WRITE: "1", V1_KEEP_EMAILS: "Lisa.Moh@oldapp.example",
                       HICOACH_REHEARSAL_DATABASE: ApplicationRecord.connection.current_database)

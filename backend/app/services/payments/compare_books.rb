@@ -118,7 +118,7 @@ module Payments
 
     # Airwallex's lines of these days that HiCoach has no record of, and the earlier ones of a refund that failed on these days.
     def unexpected
-      failed = failed_these_days.flat_map(&:failed_ids)
+      failed = failed_these_days.flat_map(&:failed_tries).flatten.compact
       lines = @lines.select { (on_these_days?(_1.at) || (_1.at < @to && failed.include?(_1.source_id))) && _1.type != FEE_LINE }
       lines.reject { known?(_1) }.map { says(_1) }
     end
@@ -154,10 +154,13 @@ module Payments
     def failed_these_days = @failed_these_days ||= CardRefund.where(failed_at: @from...@to).to_a
 
     # Money that left for a try that failed is known only when the list also has it coming back: without that the student
-    # has it. The line that says so can be a day late, so a try that failed after these days is looked at when its own day is compared.
+    # has it. The line that says so can be a day late, so a try that failed after these days is looked at when its own day is
+    # compared, and it can have the other of the try's two ids.
+    # shortcut: the refund has one failed_at, so an earlier try told before is told again when a later one fails too; keep a time for each try if staff ever read one twice.
     def came_back?(line)
       refund = failed_try(line).find_by(amount_cents: line.amount_cents.abs) or return false
-      refund.failed_at >= @to || @lines.any? { %w[REFUND_FAILURE REFUND_REVERSAL].include?(_1.type) && _1.source_id == line.source_id && _1.at.to_i >= line.at.to_i }
+      ids = refund.failed_tries.find { _1.include?(line.source_id) }
+      refund.failed_at >= @to || @lines.any? { %w[REFUND_FAILURE REFUND_REVERSAL].include?(_1.type) && ids.include?(_1.source_id) && _1.at.to_i >= line.at.to_i }
     end
 
     def says(line)
