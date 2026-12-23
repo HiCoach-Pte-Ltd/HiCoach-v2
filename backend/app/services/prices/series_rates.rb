@@ -6,7 +6,8 @@ module Prices
     # already created now and the ones created later (RecurringSeries#rate_for).
     def self.plan_rise(series, rate_cents, from, price_change)
       series.update!(next_rate_cents: rate_cents, next_rate_from: from, price_change: price_change)
-      booked(series).where("starts_at >= ?", from).update_all(rate_cents: rate_cents, updated_at: Time.current)
+      # Not one the coach lowered by itself (Lessons::LowerPrice): its student was told that price.
+      booked(series).where("starts_at >= ?", from).where("rate_cents >= ?", series.rate_cents).update_all(rate_cents: rate_cents, updated_at: Time.current)
     end
 
     # A lower rate, from the series' next lesson.

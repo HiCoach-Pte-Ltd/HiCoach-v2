@@ -505,7 +505,7 @@ module Coach
     def edit
       return unless Lessons::EditDetails::EDITABLE_STATUSES.include?(@lesson.status) && @lesson.ends_at > @now
 
-      { scopes: series ? Lessons::EditDetails::SCOPES : [ "this_lesson" ] }
+      { scopes: series ? Lessons::EditDetails::SCOPES : [ "this_lesson" ], price: Lessons::LowerPrice.new(@lesson, now: @now).form }
     end
 
     def actions
