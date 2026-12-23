@@ -139,6 +139,18 @@ class AdminStudentsPagesTest < ActionDispatch::IntegrationTest
     assert_not ChatOpening.exists?, "opening a student's page isn't logged"
   end
 
+  test "somebody who used Google or Apple in the old app is said to, until they sign in with it here" do
+    sign_in_staff
+    line = lambda do
+      get admin_student_path(users(:lisa))
+      CGI.unescapeHTML(response.body)[/Signs in with [^·]+/].strip
+    end
+    users(:lisa).update_columns(v1_google_uid: "g-old", v1_apple_uid: "a-old")
+    assert_equal "Signs in with password, used Google and Apple in the old app", line.call
+    users(:lisa).update_columns(google_uid: "g-old")
+    assert_equal "Signs in with Google and password, used Apple in the old app", line.call
+  end
+
   test "a card saved with Google Pay reads as it does on the student's own page" do
     PaymentCard.create!(user: lisa, consent_id: "cst_gpay", brand: "visa", last4: "4242", expiry_month: 12, expiry_year: 2030,
                         issuer_country: "SG", wallet: "google_pay")

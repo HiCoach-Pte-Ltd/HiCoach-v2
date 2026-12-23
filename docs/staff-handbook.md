@@ -340,6 +340,7 @@ until 14 days after the last one. Staff can add or remove a point on the coach's
 | Two people with the same name or number | They signed up twice, often once with "Hide My Email" from Apple. Look which one has the lessons, and tell them how that one signs in. |
 | "Closed" beside their name | The account was closed and can't be opened again. |
 | "Switched off" beside their name | Read why on the page. See [section 12](#12-an-account-must-be-switched-off). |
+| "used Google in the old app", or Apple | Press "Continue with Google", or Apple, as in the old app. They may not know of a password: the old app made one and never showed it. |
 | "Signs in with Google" | Press "Continue with Google" and pick that same address. There is no password. |
 | "Signs in with Apple" | The same with "Continue with Apple". |
 | "Signs in with password" | Press "Forgot password?". A code comes by email and works for 15 minutes. Look in spam too. |

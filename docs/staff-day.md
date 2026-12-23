@@ -97,18 +97,24 @@ The handbook has each of these in full, from ["Before you start"](staff-handbook
 
 ### I can't sign in
 
-**Look:** the line under their name: "Signs in with Google", "Apple" or "password". **Sign-ins**, at the bottom, lists the last ones that worked.
+**Look:** the line under their name: "Signs in with Google", "Apple" or "password", and "used Google in the old app". **Sign-ins**, at the bottom, lists the last ones that worked.
 **First reply:** [answer 1](support/answers.md#1-i-cant-sign-in-i-forgot-my-password).
 
 | The panel shows | Paste |
 |---|---|
+| "used Google in the old app", or Apple | "Please tap 'Continue with Google' and pick the Google account you used in the old app." The same for Apple. This goes before the row about a password: the old app may have given them one they never saw. |
 | Signs in with Google | "Please tap 'Continue with Google' and pick the Google account you always use for HiCoach. There is no separate password." |
 | Signs in with Apple | The same, with "Continue with Apple". |
 | Signs in with password | "Please tap 'Forgot password?'. We email you a code, and you choose a new password." |
+| Their page, found by name or number, with another email than they typed | "Please try the other email addresses you use. You may have signed up with one of those." Don't write which email it is. |
+| Nobody, by email, name or number | "Please try the other email addresses you use, and 'Continue with Google' and 'Continue with Apple' too. If none works, tell us the emails you may have used in the old app." Don't say that an email isn't known. |
+| They only remember their phone number | "HiCoach has no sign-in with a phone number. Please use Google, Apple or the email you signed up with." |
+| "Switched off" or "Closed" | Nothing yet. [Ask Joshua](#to-joshua). |
 | A sign-in from today | "It looks as if you got in today. Is it working now? If not, what does the screen say?" |
 
 Every message they can read on the screen is in [section 9](staff-handbook.md#9-someone-cant-sign-in) of the handbook.
-**To Joshua:** they lost the Google or Apple account, or ask you to change their email.
+**To Joshua:** they lost the Google or Apple account, can't open their email any more, or ask you to change their email. Also when nobody is found after
+they tried every email: some old accounts didn't move. Send him the emails.
 
 ### My account is empty
 
