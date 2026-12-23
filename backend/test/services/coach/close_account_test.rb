@@ -65,6 +65,7 @@ module Coach
                            "Your wallet is empty, so nothing is paid out.",
                            "Your photo, showcase video, password and calendar connection are deleted at once.",
                            "You are signed out on every phone and browser, and can't sign in again." ] },
+          own_events: nil,
           kept: { title: "What HiCoach keeps",
                   lines: [ "Your name and email stay on your lessons and money records for 7 years, because the law requires it. " \
                            "They are used for nothing else.",

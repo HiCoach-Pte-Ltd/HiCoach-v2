@@ -29,8 +29,7 @@ class LessonEventTest < ActiveSupport::TestCase
     lesson = travel_to(t("2026-12-12 08:00")) do
       create_confirmed(learner: :priya, starts_at: t("2026-12-20 08:00"), ends_at: t("2026-12-20 09:00"))
     end
-    # Its own time: two steps in the same instant have no order.
-    travel_to(t("2026-12-12 08:10")) { lesson.update!(starts_at: t("2026-12-20 10:00"), ends_at: t("2026-12-20 11:00")) }
+    travel_to(t("2026-12-12 08:01")) { lesson.update!(starts_at: t("2026-12-20 10:00"), ends_at: t("2026-12-20 11:00")) }
     travel_to(t("2026-12-12 08:45")) do
       Lessons::CancelByCoach.new(coach, lesson, reason: "other", scope: "this_lesson", now: Time.current, note: "Court closed").call
     end
@@ -55,6 +54,8 @@ class LessonEventTest < ActiveSupport::TestCase
       group_class = GroupClass.create!(coach_profile: coach, sport: sports(:tennis), starts_at: t("2026-12-19 09:00"),
                                        ends_at: t("2026-12-19 10:30"), location_name: "Kallang Tennis Centre", capacity: 4,
                                        min_students: 2, title: "Beginners' clinic", rates: { "2" => 6000, "3" => 5000, "4" => 5500 })
+    end
+    travel_to(t("2026-12-12 08:01")) do
       place = GroupClassPlace.create!(group_class: group_class, learner: learners(:chloe), payer: users(:lisa))
     end
     travel_to(t("2026-12-12 08:30")) { place.update!(status: "cancelled") }
