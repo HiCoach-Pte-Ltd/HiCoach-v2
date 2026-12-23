@@ -211,6 +211,8 @@ module Books
     CardPayment.open.includes(:lesson, group_class_place: :group_class).each do |payment|
       over = payment.occasion.ends_at < now - 1.hour || %w[cancelled declined expired].include?(payment.occasion.status)
       over = false if Identity::Access.refused?(payment.payer)
+      # A place in a class still owed for: it waits for the student to approve it with their bank, or to pay again.
+      over = false if payment.group_class_place && UnpaidCharge.owing.exists?(group_class_place: payment.group_class_place)
       wrong << "#{title(payment.lesson || payment.group_class_place)} is over and S$#{payment.amount_cents / 100} is still #{payment.status}" if over
     end
     ours = CardPayment.where(status: "held").pluck(:intent_id)
