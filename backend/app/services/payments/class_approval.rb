@@ -32,7 +32,8 @@ module Payments
     end
 
     # In place of the payment. Its money can have been taken though it was only to be held (LeftOverPayment.of_place).
-    def nothing_line = taken_line || super
+    def nothing_line = taken_line || early_line || super
+    def approved_line(payment) = early_line || super
 
     # Joins the class when this was the last payment joining waited for. Refused as joining is
     # (class_full, class_closed) when the class filled up or closed meanwhile.
@@ -48,6 +49,13 @@ module Payments
     private
 
     def paid_for = { group_class_place: @lesson }
+
+    # Money taken early that pays for this place (TakenEarly).
+    def early_line
+      taken = TakenEarly.waiting(@lesson) or return
+
+      "#{Copy.money(taken.charged_cents)} was already taken from your card. It pays for this class. When the class ends, what the class doesn't cost goes back to your card."
+    end
 
     def taken_line
       taken = LeftOverPayment.open.of_place(@lesson) or return

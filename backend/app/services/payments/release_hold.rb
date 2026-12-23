@@ -14,7 +14,7 @@ module Payments
     # as it was and CardHoldsJob tries again.
     def call
       let_go
-      TakenEarly.let_go(@payment, now: @now) if @payment.held? && @payment.taken_early_at
+      TakenEarly.let_go(@payment, now: @now) if @payment.held? && @payment.taken_early_at && !(@keep_held && @payment.group_class_place)
       @payment
     rescue Unavailable
       # Airwallex won't cancel a payment whose money it took.

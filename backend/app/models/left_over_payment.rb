@@ -9,6 +9,7 @@
 class LeftOverPayment < ApplicationRecord
   DISTANCE = "the distance charge: no trip was made, so nobody has earned it".freeze
   CHANGED = "the lesson costs less than was taken: it was changed while the student was paying".freeze
+  ONLY_TO_BE_HELD = "nothing was owed for it: the money was only to be held".freeze
 
   belongs_to :card_payment
   belongs_to :settled_by, class_name: "User", optional: true

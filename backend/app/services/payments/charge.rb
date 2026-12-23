@@ -159,11 +159,14 @@ module Payments
         payment.update!(status: "charged", settled_at: @now)
         due = [ amount, payment.charged_cents ].min
         left = payment.charged_cents - due
-        LeftOverPayment.record(payment, left, LeftOverPayment.why(@lesson, left))
+        leave(payment, left)
         earn(due)
       end
       payment
     end
+
+    # What of money taken early the lesson doesn't cost.
+    def leave(payment, cents) = LeftOverPayment.record(payment, cents, LeftOverPayment.why(@lesson, cents))
 
     def amount = @amount ||= Lessons::Payment.new(@lesson, now: @now).card_cents
     def hold_now = PlaceHold.new(@lesson, now: @now).call

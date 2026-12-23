@@ -45,7 +45,7 @@ module Admin
       return "Taken, and it paid for nothing" if stray(payment)
 
       case payment.status
-      when "charged" then payment.taken_early_at ? "Taken before the lesson" : "Taken"
+      when "charged" then payment.taken_early_at ? "Taken before the #{payment.noun}" : "Taken"
       when "credited" then "Taken before a lesson that didn't go ahead: it became credit"
       when "held" then held_words(payment)
       when "needs_action" then "Waiting for the bank's approval, not taken"
@@ -58,7 +58,7 @@ module Admin
     # A charge says what it takes before it asks Airwallex (Payments::Charge), so an amount on a hold means that its answer
     # hasn't come.
     def held_words(payment)
-      return "Taken before the lesson" if payment.taken_early_at
+      return "Taken before the #{payment.noun}" if payment.taken_early_at
 
       payment.charged_cents ? "Being taken: Airwallex hasn't answered yet" : "Held, not taken"
     end

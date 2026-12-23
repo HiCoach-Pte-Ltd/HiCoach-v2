@@ -75,12 +75,12 @@ module Payments
     def self.unearned?(dispute)
       payment = dispute.card_payment
       payment&.taken_early_at.present? && dispute.coach_earnings.none? &&
-        (payment.status == "credited" || CoachEarning.where(lesson_id: payment.lesson_id, source: %w[lesson_charge cancellation_charge]).none?)
+        (payment.status == "credited" || CoachEarning.about(payment.subject).where(source: %w[lesson_charge cancellation_charge class_charge]).none?)
     end
 
     def self.taken_early_note(payment)
-      now = payment.held? ? "the lesson hasn't been charged yet, and the coach earns for it as usual" : "the lesson didn't go ahead"
-      "settle it by hand. It was taken before the lesson: #{now}. Nothing is off the coach's wallet"
+      now = payment.held? ? "the #{payment.noun} hasn't been charged yet, and the coach earns for it as usual" : "the lesson didn't go ahead"
+      "settle it by hand. It was taken before the #{payment.noun}: #{now}. Nothing is off the coach's wallet"
     end
 
     def self.wallet_note(dispute)

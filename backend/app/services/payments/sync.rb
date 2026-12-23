@@ -20,8 +20,8 @@ module Payments
   #   that is the payment the approval was for, so it is recorded as charged with the coach's earning, as
   #   Charge records one, and is never asked for again, on a card from abroad too: sending it back can cost a
   #   fee (spec, "Money taken early", 23 Dec 2026). For a lesson that only needed a hold it is kept as that
-  #   lesson's payment, or as credit (TakenEarly). For a place in a class that only needed a hold nothing is
-  #   recorded as paid and staff are told (LeftOverPayment): what happens to that money isn't decided.
+  #   lesson's payment, or as credit (TakenEarly), and for a place in a class still ahead as that place's. For a place
+  #   that isn't, nothing is recorded as paid and staff are told (LeftOverPayment): what happens to that money isn't decided.
   #
   # HiCoach never takes money here, and no charge is undone.
   class Sync
@@ -80,12 +80,12 @@ module Payments
     def record_taken(intent)
       subject = @payment.subject
       owed = subject.unpaid_charge
-      if owed.nil? && TakenEarly.for?(subject)
+      if owed.nil? && TakenEarly.keeps?(@payment)
         TakenEarly.record(@payment, intent.amount_cents, now: @now)
-        return true
+        return TakenEarly.for?(subject)
       end
 
-      why_not = "nothing was owed for it: the money was only to be held" unless owed
+      why_not = LeftOverPayment::ONLY_TO_BE_HELD unless owed
       owed&.with_lock do
         next if (why_not = not_paid_because(owed, subject, intent))
 
