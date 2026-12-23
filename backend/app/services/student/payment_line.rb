@@ -129,6 +129,11 @@ module Student
       @subject.status == "cancelled" ? @subject.cancellation&.charged? : true
     end
 
+    # Its price is S$0, or a promo code took all of it.
+    def free?
+      lesson? && (Cancellations::Rules.free?(@subject) || Lessons::Payment.new(@subject, now: Time.current).nothing_to_pay?)
+    end
+
     # Ended a moment ago, waiting for the coach's answer to a report, or cancelled late a moment ago: the charge comes after.
     def still_to_charge?
       return false unless Payments.on?
@@ -218,7 +223,7 @@ module Student
 
     def nothing_recorded
       if !to_pay? then "Nothing charged"
-      elsif lesson? && Cancellations::Rules.free?(@subject) then "Free"
+      elsif free? then "Free"
       elsif still_to_charge? then "Not charged yet"
       elsif Payments.on? then "Not charged through HiCoach"
       end

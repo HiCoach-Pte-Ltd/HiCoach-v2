@@ -82,15 +82,17 @@ module Coach
     end
     private_class_method :back_parts
 
-    # The lesson's distance charge, for its own row on the lesson screen; nil when it has none.
+    # The lesson's distance charge, for its own row on the lesson screen; nil when it has none, or when the lesson
+    # was cancelled and the charge isn't taken.
     # line: "S$30 · 5 km or more from where your trips start"; note: what happens to it when no
-    # trip is made. The payment line's card amount includes it.
+    # trip is made, while that can still happen. The payment line's card amount includes it.
     def self.surcharge(lesson)
       return unless lesson.surcharge_cents.positive?
+      return if lesson.status == "cancelled" && !(lesson.cancellation&.charged? && lesson.surcharge_when_no_trip)
 
       { cents: lesson.surcharge_cents,
         line: "#{Copy.money(lesson.surcharge_cents)} · #{Copy.surcharge_band(lesson.surcharge_km, 'your')}",
-        note: Copy.surcharge_no_trip_line(lesson, late: "the student cancels late") }
+        note: (Copy.surcharge_no_trip_line(lesson, late: "the student cancels late") unless %w[completed cancelled].include?(lesson.status)) }
     end
 
     def self.paid_line(used, card_part, given) = [ used, card_part, given ].compact.join(", ")
@@ -156,6 +158,7 @@ module Coach
         "#{payer} had no card to charge. #{payer} can't book again until it's paid, and you're paid once the money arrives."
       when :unpaid_covered then "#{payer} hasn't paid for this lesson yet. HiCoach has paid you for it."
       when :hold_failed then "The lesson was cancelled because #{payer}'s card couldn't be held."
+      when :hold_no_card then "The lesson was cancelled because #{payer} had no saved card."
       when :no_card then "#{payer} hasn't saved a card with HiCoach, so HiCoach won't take this payment."
       when :taken_early then "It was taken before the lesson, and pays for it."
       when :taken_early_back then "It was taken before the lesson, so it came back to #{payer} as credit with you."

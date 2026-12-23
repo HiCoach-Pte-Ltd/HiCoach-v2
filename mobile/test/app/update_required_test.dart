@@ -196,11 +196,7 @@ void main() {
     await t.pumpAndSettle();
     expect(app.requestsTo('GET', _path), isEmpty);
     expect(find.text(_title), findsNothing);
-    // The browser's sign-in, which has no Google button yet.
-    expect(
-      find.textContaining('works in the HiCoach app on a phone'),
-      findsOneWidget,
-    );
+    expect(find.text("Google's button"), findsOneWidget);
   });
 
   testWidgets('a build with no version name never asks', (t) async {
