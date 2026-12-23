@@ -46,12 +46,13 @@ Google's page**. Nothing here was tried on a real phone.
 
 | Rule | In HiCoach | Result |
 | --- | --- | --- |
-| [Target API level](https://developer.android.com/google/play/requirements/target-sdk): new apps and updates must target Android 16 (API 36) from 31 Aug 2026. **This page was opened** | The build uses Flutter's default, 36 | Fine |
+| [Target API level](https://developer.android.com/google/play/requirements/target-sdk): new apps and updates must target Android 16 (API 36) from 31 Aug 2026. **This page was opened** | The bundle built on 23 Dec targets 36 | Fine |
+| [16 KB memory pages](https://developer.android.com/guide/practices/page-sizes): from 1 Feb 2027 an update without them is refused. **This page was opened** | Every 64-bit library in the bundle built on 23 Dec has them | Fine |
 | [Account deletion](https://support.google.com/googleplay/android-developer/answer/13327111): in the app, and at a web address | In the app, and `hicoach.app/account/close` once v2 is on hicoach.app | Fine then |
 | [Content people write](https://support.google.com/googleplay/android-developer/answer/9876937): terms accepted first, reporting, blocking | "By continuing you agree to our terms and privacy policy." on the sign-in screen; reporting and blocking as above | The terms don't say what people may not post. Joshua's words to agree |
 | [Payments](https://support.google.com/googleplay/android-developer/answer/9858738): services in person don't use Google's billing | Card, through Airwallex | Fine |
 | [Full-screen notices](https://support.google.com/googleplay/android-developer/answer/13392821): declared, and only calling and alarm apps get them by themselves | The coach is asked, and gets a normal notice without it | The text for the form is in `reviewer-notes.md` |
-| Permissions | Internet, notifications, full-screen notices. No location, contacts, camera or microphone | Fine |
+| Permissions, read from the bundle built on 23 Dec | Internet and network state, notifications (with vibrate and wake), full-screen notices, Play's install referrer, and two for fingerprint that a library adds and the app never asks with. No location, contacts, camera, microphone or advertising ID | Fine |
 | Data safety | `privacy-forms.md` | A draft |
 | Pictures: 2 to 8 for phones, a feature graphic of 1024 × 500 | Made | Compare the sizes on the page |
 

@@ -270,7 +270,9 @@ app to Google Play's internal testing. Nothing goes to the public. Claude has no
 **What is known (23 Dec 2026).** Both apps built and were signed on Codemagic on 18 Dec (its builds 9 and 11). Build 12, on
 19 Dec, reached Google Play. Nobody wrote down whether its iPhone app arrived in TestFlight, or any try on a phone. Since
 then the icon, the name, the launch screen, one notice icon, Apple's privacy file and one small library have changed.
-Claude checked those files by reading them. Codemagic, App Store Connect and Play Console need your sign-in, so **the
+**The Android app of 23 Dec builds:** Claude ran Codemagic's own Android step on its machine, with a throwaway key, and the
+app opened to its sign-in page and the email sign-in on a pretend phone (Android 11). The iPhone app can't be built without a
+Mac: Claude read its files. Codemagic, App Store Connect and Play Console need your sign-in, so **the
 names of the buttons there were not checked on the screen**. If one isn't there, send Claude a screenshot.
 
 **Before you start**
@@ -328,19 +330,39 @@ see its last lines. Send Claude the step's name and those lines whenever the tab
 | The red step | What it most likely means | What you do |
 |---|---|---|
 | Before the first of our steps, with "signing", "certificate" or "profile" | Codemagic can't find what it signs the iPhone app with | Step 1b, near the end of this page, then start again |
-| Check app settings are present | The test site's address is missing in Codemagic | Codemagic → **Teams → Global variables and secrets** → group `hicoach_app_config`: `API_BASE_URL` must be `https://hicoach-backend-staging-139369729295.asia-southeast1.run.app`. Then start again |
+| Check app settings are present | A value is missing in Codemagic. The line that starts with STOPPED names it | See "The step that checks the settings" below, then start again |
 | Check code, or Run tests | The code changed while it was being worked on, or one test failed by chance. That happened once in December and the next try passed | Look at the GitHub page above. If its top row is green, start again once. If it is red, or the same step fails twice, tell Claude |
 | Work out the next build number, with "agreement" | Apple wants a new agreement accepted | `https://developer.apple.com/account` and App Store Connect → **Business**: read and accept what waits there. Then start again |
 | Work out the next build number, anything else | Apple's or Google's key in Codemagic was refused | Start again once, then tell Claude |
-| Build Android App Bundle | Something in the Android files. Claude couldn't build them here | Send Claude the last 30 lines |
+| Build Android App Bundle, with "Could not find" or "Could not resolve" | A download failed. The site that serves the building blocks sometimes says a file isn't there when it is | Start again once |
+| Build Android App Bundle, with "keystore" or "password" | The Android signing key or its password is wrong in Codemagic | Codemagic → **Teams → Code signing identities → Android keystores** → `hicoach_upload_key`: upload it again with its passwords |
+| Build Android App Bundle, anything else | Something that changed after 23 Dec: it built then | Send Claude the last 30 lines |
 | Build iOS app (IPA), with "doesn't include" | The signing profile is older than what the app asks for | Step 1b, then start again |
-| Build iOS app (IPA), anything else | Something in the iPhone files | Send Claude the last 30 lines |
+| Build iOS app (IPA), with "AppDelegate.swift" | The Apple Calendar code, which changed on 23 Dec and has never been built since | Send Claude the lines with "error:" |
+| Build iOS app (IPA), with "package" and "resolve" or "fetch" | A download failed | Start again once |
+| Build iOS app (IPA), anything else | Often a newer Xcode: Codemagic always takes the latest | Send Claude the last 30 lines |
+| Any step, with "timed out" or "maximum build duration" | The build took more than 75 minutes | Start again once, then tell Claude |
 | Publishing | One store said no. The other may still have the app | Look at both stores first (steps 4 and 5). With "full-screen intent": G, then start again. Anything else: send Claude the lines |
+
+**The step that checks the settings.** It runs in the first minutes, so a missing value doesn't cost you the whole wait. The
+values are in Codemagic → **Teams → Global variables and secrets**.
+
+- `API_BASE_URL`, group `hicoach_app_config`: for a test build,
+  `https://hicoach-backend-staging-139369729295.asia-southeast1.run.app`.
+- `GOOGLE_IOS_CLIENT_ID` or `GOOGLE_REVERSED_CLIENT_ID`, same group: step 3b, item 2. Without them the iPhone would show a
+  Google button that doesn't work. To build before you have them, empty `GOOGLE_CLIENT_ID` too: the app then has no Google
+  sign-in on either phone.
+- Names that start with `CM_`: the Android signing key `hicoach_upload_key`, under **Teams → Code signing identities**.
+- `GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS`, group `google_play`: Google Play's key.
+
+A green step can still have lines that start with "Warning": that build has no Google sign-in, no Apple sign-in or no push.
 
 Two more things can happen after a green build:
 
 - **An email from Apple with "ITMS-" and a number.** Apple found something in the iPhone app, and it won't show in
-  TestFlight. Send Claude the whole email.
+  TestFlight. Send Claude the whole email. The likeliest is **ITMS-90683** with `NSCameraUsageDescription`: the part that
+  picks photos could open the camera, and the app has no sentence about it. Your yes to P26 (#1048) adds the sentence. Say
+  yes before you build and this can't happen.
 - **A line about "beta review" that failed.** Codemagic also asks Apple to look at the app for testers outside HiCoach. You
   are an internal tester, so you don't need it.
 
