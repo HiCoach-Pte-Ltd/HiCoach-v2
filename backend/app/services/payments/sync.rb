@@ -85,7 +85,7 @@ module Payments
         return TakenEarly.for?(subject)
       end
 
-      why_not = LeftOverPayment::ONLY_TO_BE_HELD unless owed
+      why_not = LeftOverPayment::ONLY_HELD unless owed
       owed&.with_lock do
         next if (why_not = not_paid_because(owed, subject, intent))
 

@@ -108,7 +108,7 @@ module Payments
       payment.with_lock do
         next unless payment.held?
 
-        LeftOverPayment.record(payment, payment.charged_cents, LeftOverPayment::ONLY_TO_BE_HELD)
+        LeftOverPayment.record(payment, payment.charged_cents, LeftOverPayment::ONLY_HELD)
         payment.update!(status: "needs_action", taken_early_at: nil, charged_cents: nil)
       end
     end

@@ -18,7 +18,8 @@ module Admin
       @decided_count = Disagreement.where.not(decided_at: nil).count
       decided = all.where.not(decided_at: nil).order(decided_at: :desc, id: :desc)
       @decided = params[:decided] == "all" ? in_pages(decided) : decided.limit(DECIDED_SHOWN)
-      @failed = CardRefund.waiting_for_staff.includes(card_payment: { card_disputes: :coach_earnings },
+      @failed = CardRefund.waiting_for_staff.includes(card_payment: { card_disputes: :coach_earnings,
+                                                           group_class_place: [ :payer, { group_class: { coach_profile: :user } } ] },
                                            class_month: [ :payer, :card_disputes, { group_class_series: { coach_profile: :user } } ],
                                            package_purchase: [ :payer, :card_disputes, { coach_profile: :user } ],
                                            lesson: [ :payer, :disagreement, { coach_profile: :user } ]).order(:created_at)
@@ -70,6 +71,16 @@ module Admin
     # POST /disagreements/months/:refund_id/refund_again: the same for a class the coach cancelled, paid monthly.
     def month_refund_again
       refund = CardRefund.where.not(class_month_id: nil).find(params[:refund_id])
+      Payments::SendRefund.again!(refund, by: current_staff)
+      redirect_to admin_disagreements_path, notice: "#{Copy.money(refund.amount_cents)} is being sent back to the card again."
+    rescue Refused => e
+      redirect_to admin_disagreements_path, **refusal(e)
+    end
+
+    # POST /disagreements/places/:refund_id/refund_again: the same for what a place in a class didn't cost of money taken
+    # early (Payments::ClassCharge).
+    def place_refund_again
+      refund = CardRefund.joins(:card_payment).merge(CardPayment.for_classes).find(params[:refund_id])
       Payments::SendRefund.again!(refund, by: current_staff)
       redirect_to admin_disagreements_path, notice: "#{Copy.money(refund.amount_cents)} is being sent back to the card again."
     rescue Refused => e

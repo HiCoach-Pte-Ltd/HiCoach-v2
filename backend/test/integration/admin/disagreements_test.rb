@@ -217,6 +217,27 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     assert_not_waiting month_refund_again_admin_disagreements_path(refund.id)
   end
 
+  # Waits for Joshua, M141: S$81.07 taken early for a class that cost S$50.
+  test "a refund that failed of money taken early for a class says so, and is sent again from the same page" do
+    CoachSport.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), hourly_rate_cents: 8000)
+    params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 2,
+               rates: (1..2).map { { students: _1, hourly_rate_cents: 5000 } } }
+    group_class = GroupClasses::Create.new(coach_profiles(:daniel), ActionController::Parameters.new(params), now: t("2026-12-12 08:45")).call
+    place = group_class.places.create!(learner: learners(:chloe), payer: users(:lisa), status: "confirmed")
+    paid = place.card_payments.create!(payer: users(:lisa), payment_card: give_card(users(:lisa)), status: "charged", amount_cents: 5000, charged_cents: 8107,
+                                       taken_early_at: t("2026-12-12 09:00"), settled_at: t("2026-12-16 09:00"), intent_id: "int_class")
+    refund = paid.card_refunds.create!(amount_cents: 3107, status: "failed", failure_reason: "Card closed")
+    sign_in_approver
+    text = page
+    [ "S$31.07 to Lisa Moh's card, for the class with Daniel Reyes on", "The coach was never paid for it.", "Card closed" ].each { assert_includes text.squish, _1 }
+    assert_asks place_refund_again_admin_disagreements_path(refund.id), "Send S$31.07 back to Lisa Moh's card again? It can't be taken back."
+    post place_refund_again_admin_disagreements_path(refund.id)
+    follow_redirect!
+    assert_includes CGI.unescapeHTML(response.body), "S$31.07 is being sent back to the card again."
+    assert_equal "starting", refund.reload.status
+    assert_not_waiting place_refund_again_admin_disagreements_path(refund.id)
+  end
+
   test "a refund that failed for a package payment that never became a purchase says so, and is sent again" do
     daniel = coach_profiles(:daniel)
     package = Package.create!(coach_profile: daniel, sport: sports(:tennis), hours: 10, price_cents: 95_500)

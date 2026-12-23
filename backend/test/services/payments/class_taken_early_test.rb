@@ -113,4 +113,39 @@ class PaymentsClassTakenEarlyTest < ActiveSupport::TestCase
     Payments::Chargeback.new("dst_1", now: Time.current).call
     assert_equal [ [ "class_charge", 4720 ], [ "chargeback", -5000 ] ], earnings
   end
+
+  # Chloe comes too, so the class costs S$50 and S$30 of the S$80 is to go back.
+  def taken_for_two
+    chloe_comes
+    taken
+  end
+
+  def bank_says(stage, status)
+    @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: stage, status: status, amount_cents: 8000)
+    Payments::Chargeback.new("dst_1", now: Time.current).call
+  end
+
+  test "her bank took all S$80 back before the class: the S$30 isn't sent on top of it, and the coach bears S$50" do
+    taken_for_two
+    bank_says("CHARGEBACK", "REQUIRES_RESPONSE")
+    finish
+    assert_empty @bank.refunds
+    bank_says("CHARGEBACK", "LOST")
+    jobs
+    assert_equal [ [ "class_charge", 4720 ], [ "chargeback", -5000 ] ], earnings
+    assert_empty @bank.refunds
+    refund = payment.card_refunds.sole
+    assert_equal [ 3000, "failed" ], [ refund.amount_cents, refund.status ]
+    assert_equal "The bank gave Sarah S$80 of this payment back, so the S$30 isn't sent any more.", Payments::Chargeback.why_no_refund(refund)
+  end
+
+  test "the dispute is won after the class: the coach has his money again, and staff can send the S$30" do
+    taken_for_two
+    bank_says("CHARGEBACK", "REQUIRES_RESPONSE")
+    finish
+    bank_says("CHARGEBACK", "REQUIRES_RESPONSE")
+    bank_says("CHARGEBACK", "WON")
+    assert_equal 4720, earnings.sum(&:last)
+    assert_nil Payments::Chargeback.why_no_refund(payment.card_refunds.sole)
+  end
 end

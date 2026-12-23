@@ -25,6 +25,10 @@
           <p><strong><%= Copy.money(refund.amount_cents) %> to <%= purchase.payer.name %>'s <%= to %></strong>, for a payment for a package
             with <%= purchase.coach_profile.user.name %> that didn't become a purchase. No credit was given for it.</p>
         <% end %>
+      <% elsif (place = refund.card_payment.group_class_place) %>
+        <p><strong><%= Copy.money(refund.amount_cents) %> to <%= place.payer.name %>'s card</strong>, for the class with
+          <%= place.group_class.coach_profile.user.name %> on <%= sg_time(place.group_class.starts_at) %>. It is what the class didn't cost of money the bank
+          took before it. The coach was never paid for it.</p>
       <% else %>
         <p><strong><%= Copy.money(refund.amount_cents) %> to <%= refund.lesson.payer.name %>'s card</strong>, for the lesson with
           <%= refund.lesson.coach_profile.user.name %> on <%= sg_time(refund.lesson.starts_at) %>. It is already off the coach's wallet.</p>
@@ -33,10 +37,11 @@
       <% if (why = Payments::Chargeback.why_no_refund(refund)) %>
         <p class="admin-note"><%= why %></p>
       <% elsif @approver %>
-        <% payer = (month || refund.package_purchase || refund.lesson).payer %>
+        <% payer = refund.paid.payer %>
         <% ask = "Send #{Copy.money(refund.amount_cents)} back to #{payer.name}'s #{refund.package_purchase&.paynow? ? 'bank account' : 'card'} again? It can't be taken back." %>
         <%= button_to "Send it again", if month then month_refund_again_admin_disagreements_path(refund.id)
                                        elsif purchase then refund_again_admin_coach_removal_path(purchase.coach_profile_id, refund.id)
+                                       elsif place then place_refund_again_admin_disagreements_path(refund.id)
                                        else refund_again_admin_disagreement_path(refund.lesson.disagreement)
                                        end, class: "admin-button", form: { onsubmit: "return confirm('#{j ask}')" } %>
       <% end %>

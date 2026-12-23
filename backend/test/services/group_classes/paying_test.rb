@@ -409,7 +409,7 @@ class GroupClasses::PayingTest < ActiveSupport::TestCase
     end
   end
 
-  test "a card replaced during the class while the bank wants approval on the old one: the place ends owed, whatever Airwallex says" do
+  test "a card replaced during the class while the bank wants approval on the old one: money already taken on it pays, and it is never owed" do
     group_class = make_class
     marcus = users(:marcus)
     %i[marcus priya].each { give_card(users(_1)) }
@@ -422,7 +422,9 @@ class GroupClasses::PayingTest < ActiveSupport::TestCase
       replace_card(marcus, at: t("2026-12-16 08:30"))
 
       2.times { run_job(t("2026-12-16 09:00")) }
-      assert_equal [ [ payment ], "needs_approval" ], [ place.card_payments.reload.to_a, place.reload.unpaid_charge&.reason ]
+      assert_equal [ [ payment.id, "charged", payment.amount_cents ] ], place.card_payments.pluck(:id, :status, :charged_cents)
+      assert_nil place.reload.unpaid_charge
+      assert_equal 1, CoachEarning.where(group_class_place: place).count
       assert_equal t("2026-12-16 09:00"), group_class.reload.settled_at
     end
   end
