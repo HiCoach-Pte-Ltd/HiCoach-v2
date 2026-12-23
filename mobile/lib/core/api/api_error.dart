@@ -31,3 +31,7 @@ const unreadableAnswer =
 /// again.
 bool answerLost(Object error) =>
     error is! ApiError || error.status < 400 || error.status >= 500;
+
+/// Whether [error] says that the request never left the phone.
+bool neverSent(Object error) =>
+    error is ApiError && error.code == 'network_error';

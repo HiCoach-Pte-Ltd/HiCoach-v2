@@ -1,7 +1,9 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/app/providers.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/api/api_error.dart';
 import 'package:hi_coach/core/push/push_phone.dart';
 
 import '../support/fake_api.dart';
@@ -416,6 +418,41 @@ void main() {
       expect(app.live.listening, {example['conversation_id']});
     });
   });
+
+  // Booked, moved or cancelled, with the answer lost: the lists behind the
+  // screen must not go on as if nothing happened.
+  for (final (name, address, path) in [
+    ('Home', Routes.studentHome, '$_api/home'),
+    ('Lessons', Routes.studentLessons, '$_api/lessons'),
+    ('Your children', Routes.studentChildren, '$_api/children'),
+    ('Holidays', Routes.studentHolidays, '$_api/holidays'),
+  ]) {
+    _testPhone('$name is read again when the answer to a change is lost', (
+      t,
+    ) async {
+      final app = _app(
+        reply: (o) => o.path != '$_api/lessons/$_lesson/cancel'
+            ? null
+            : throw DioException.receiveTimeout(
+                timeout: const Duration(seconds: 15),
+                requestOptions: o,
+              ),
+      );
+      await _open(t, app, address);
+      final before = _asked(app, path);
+      Object? error;
+      app.container
+          .read(apiClientProvider)
+          .post('$_api/lessons/$_lesson/cancel')
+          .then((_) {})
+          .catchError((Object e) {
+            error = e;
+          });
+      await settle(t);
+      expect(error, isA<ApiError>());
+      expect(_asked(app, path), before + 1);
+    });
+  }
 }
 
 /// Every word on screen.
