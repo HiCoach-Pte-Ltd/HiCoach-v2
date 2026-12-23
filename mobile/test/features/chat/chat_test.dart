@@ -961,7 +961,13 @@ void main() {
     expect(find.text('Parent of Chloe'), findsOneWidget);
 
     // Found by a child's name, which stays out of the address.
-    await t.enterText(find.byType(TextField), 'chl ');
+    // One question once typing pauses, not one for each letter.
+    for (final typed in ['c', 'ch', 'chl', 'chl ']) {
+      await t.enterText(find.byType(TextField), typed);
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    expect(app.requestsTo('POST', '$_chats/people'), isEmpty);
+    await t.pump(const Duration(milliseconds: 300));
     await t.pumpAndSettle();
     final asked = app.requestsTo('POST', '$_chats/people').single;
     expect(asked.data, {'query': 'chl'});
@@ -969,6 +975,7 @@ void main() {
     expect(find.text('Alex Tan'), findsNothing);
     expect(find.text('Lisa Moh'), findsOneWidget);
     await t.enterText(find.byType(TextField), '');
+    await t.pump(const Duration(milliseconds: 300));
     await t.pumpAndSettle();
 
     await t.tap(find.byKey(const ValueKey('person-p-alex')));
