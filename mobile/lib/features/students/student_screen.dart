@@ -16,6 +16,7 @@ import '../../core/auth/session_controller.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/lesson_card.dart';
+import '../../core/widgets/not_loaded.dart';
 import '../../core/widgets/page_list.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/section_label.dart';
@@ -45,17 +46,12 @@ class StudentScreen extends ConsumerWidget {
     } else if (state.hasError) {
       children = [
         const SizedBox(height: HiCoachShape.space40),
-        Text(
-          "Couldn't load this student.",
-          textAlign: TextAlign.center,
-          style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-        ),
-        const SizedBox(height: HiCoachShape.space16),
-        Center(
-          child: OutlinedButton(
-            onPressed: () => ref.invalidate(provider),
-            child: const Text('Try again'),
-          ),
+        HcNotLoaded(
+          error: state.error,
+          failed: "Couldn't load this student.",
+          onRetry: () => ref.invalidate(provider),
+          wayOnLabel: 'Go to your students',
+          wayOn: Routes.students,
         ),
       ];
     } else {

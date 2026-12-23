@@ -11,6 +11,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/left_early.dart';
+import '../../core/widgets/not_loaded.dart';
 import '../chat/chat_models.dart';
 import '../chat/chat_parts.dart';
 import '../lesson/series_scope_sheet.dart' show showLessonSheet;
@@ -240,23 +241,14 @@ class _StudentChatScreenState extends ConsumerState<StudentChatScreen> {
       body = Center(
         child: Padding(
           padding: const EdgeInsets.all(HiCoachShape.margin),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                // "That chat isn't one of yours." is the API's own.
-                error is ApiError && error.status >= 400
-                    ? error.message
-                    : "Couldn't load this chat.",
-                textAlign: TextAlign.center,
-                style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-              ),
-              const SizedBox(height: HiCoachShape.space16),
-              OutlinedButton(
-                onPressed: () => ref.invalidate(provider),
-                child: const Text('Try again'),
-              ),
-            ],
+          child: HcNotLoaded(
+            error: error,
+            failed: error is ApiError && error.status >= 400
+                ? error.message
+                : "Couldn't load this chat.",
+            onRetry: () => ref.invalidate(provider),
+            wayOnLabel: 'Go to your messages',
+            wayOn: Routes.studentMessages,
           ),
         ),
       );

@@ -18,6 +18,8 @@ class WebPageFrameTest < ActionDispatch::IntegrationTest
       assert_includes response.body, %(<a href="https://hicoach.app/#{page}" target="_blank" rel="noopener">)
     end
     assert_includes response.body, %(<nav class="web-foot-links" aria-label="Help and terms">)
+    # The coaches' line ("Coach more. Chase less.") isn't for students and parents (Joshua, 23 Dec 2026).
+    assert_equal "HiCoach", css_select(".web-foot p").text
   end
 
   test "the website's pages are on hicoach.app even when the student pages run somewhere else" do
