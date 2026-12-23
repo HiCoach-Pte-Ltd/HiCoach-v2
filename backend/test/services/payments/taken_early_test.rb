@@ -1178,6 +1178,13 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
                  [ lesson.reserved_credit_minutes, lesson.card_payments.pluck(:status, :charged_cents), paid_and_earned, @bank.captured ]
   end
 
+  test "both parts of a lesson made longer were taken early, charged after all: they pay for it again, and the card nothing more" do
+    taken_after(minutes: 120)
+    taken
+    charge_after_all(says: "S$160")
+    assert_equal [ [ 16_000, 2 * expected(8000) ], [], 0 ], [ paid_and_earned, @bank.captured, CreditBatch.where(payer: sarah).sum(&:left_minutes) ]
+  end
+
   # Half of S$80 an hour with the code. Her 30 min of credit end on the day of the lesson, a day before HiCoach decides.
   def beside_credit_that_ends
     CreditBatch.create!(payer: sarah, coach_profile: daniel, sport: sports(:tennis), source: "waiver", minutes: 30, added_at: Time.current, expires_on: "2026-12-17")

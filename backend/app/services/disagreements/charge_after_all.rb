@@ -81,7 +81,8 @@ module Disagreements
     # batches it would take it from (Credits::Settle). What it holds again once that is decided counts too, so this says
     # the same before and after. None of it is in what is left of an open batch, so nothing counts twice. Of the money
     # taken early for it, that is what is still there and comes to it again: as credit it uses, or, never used, as its
-    # payment again, which leaves other credit to pay only for the minutes beside it.
+    # payment again, which leaves other credit to pay only for the minutes beside it. When there is too little of that
+    # credit, the money is credit too and the card pays the rest (TakenEarly.cover).
     # shortcut: a few small questions to the database for each such lesson on the Disagreements page; load them for the page when hundreds wait.
     def as_charged
       @as_charged ||= begin
@@ -90,7 +91,9 @@ module Disagreements
         open = Credits.open_batches(payer_id: @lesson.payer_id, coach_profile_id: @lesson.coach_profile_id, sport_id: @lesson.sport_id, now: @now)
         paid = Payments::TakenEarly.comes_back(@lesson, now: @now)
         wanted = paid ? Payments::TakenEarly.credit_beside(@lesson, paid.charged_cents, now: @now) : Credits::Settle.wanted_minutes(@lesson)
-        shares = kept + Credits::Settle.shares(@lesson, open, wanted - kept.sum(&:last))
+        own, others = open.partition { paid && _1.package_purchase&.card_payment_id == paid.id }
+        shares = kept + Credits::Settle.shares(@lesson, others, wanted - kept.sum(&:last))
+        shares += own.map { [ _1, _1.left_minutes ] } if shares.sum(&:last) < wanted
         early = shares.filter_map do |batch, minutes|
           Lessons::Payment::Early.of(batch.package_purchase, minutes) if batch.package_purchase&.card_payment&.lesson_id == @lesson.id
         end

@@ -174,13 +174,13 @@ module Payments
       end
     end
 
-    # The money that pays for this lesson again once it is booked again (take_back), or nil.
+    # The money that pays for this lesson again once it is booked again (take_back), or nil. Both parts of a lesson can
+    # have been taken early: the first is its credit (split) and the second its payment.
     def self.comes_back(lesson, now:)
-      payment = CardPayment.find_by(lesson_id: lesson.id, status: "credited", payer_id: lesson.payer_id) or return
-      return if split?(payment)
-
-      purchase = PackagePurchase.find_by(card_payment_id: payment.id)
-      payment if purchase && untouched?(payment, purchase, lesson, now: now)
+      CardPayment.where(lesson_id: lesson.id, status: "credited", payer_id: lesson.payer_id).order(:id).find do |payment|
+        purchase = PackagePurchase.find_by(card_payment_id: payment.id) unless split?(payment)
+        purchase && untouched?(payment, purchase, lesson, now: now)
+      end
     end
 
     # False when it was used, booked with, expired, paid back to the card, disputed, or the rest settled by staff.
