@@ -1490,7 +1490,7 @@ a.web-explore-banner:focus-visible { outline: 2px solid var(--emerald-700); outl
 .web-review-stars .web-icon { width: 20px; height: 20px; }
 .web-review-words { color: var(--ink); white-space: pre-line; overflow-wrap: anywhere; }
 .web-reviews .web-reviews-all { margin-top: var(--space-1); }
-.web-reviews-page .web-empty .web-button { margin-top: var(--space-3); }
+.web-detail > .web-empty .web-button { margin-top: var(--space-3); }
 /* "Report" under a review and "Report this coach" at the page's foot: quiet, and 44px tall to press. */
 .web-report-link {
   display: inline-flex; align-items: center; align-self: flex-start; min-height: 44px;

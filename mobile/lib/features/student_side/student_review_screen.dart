@@ -369,7 +369,7 @@ class _ReviewsState extends ConsumerState<StudentReviewsScreen> {
     final page = state.value;
     return StudentBandPage(
       onRefresh: () => ref.refresh(provider.future),
-      band: ReviewBand(title: page?.heading, coach: page?.coach),
+      band: ReviewBand(title: page?.heading ?? 'Reviews', coach: page?.coach),
       children: page == null
           ? [
               StudentNotLoaded(
@@ -436,16 +436,17 @@ class ReviewBand extends StatelessWidget {
               icon: Icon(Symbols.chevron_left_rounded, color: c.paper),
             ),
           ),
-          if ((title, coach) case (final title?, final coach?))
+          if (title != null)
             Row(
               spacing: HiCoachShape.space12,
               children: [
-                HcAvatar(
-                  name: coach.name,
-                  photoUrl: coach.photoUrl,
-                  onDark: true,
-                  size: 48,
-                ),
+                if (coach != null)
+                  HcAvatar(
+                    name: coach.name,
+                    photoUrl: coach.photoUrl,
+                    onDark: true,
+                    size: 48,
+                  ),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -458,10 +459,13 @@ class ReviewBand extends StatelessWidget {
                           style: HiCoachText.title2.copyWith(color: c.paper),
                         ),
                       ),
-                      Text(
-                        coach.name,
-                        style: HiCoachText.label.copyWith(color: c.greyOnDark),
-                      ),
+                      if (coach != null)
+                        Text(
+                          coach.name,
+                          style: HiCoachText.label.copyWith(
+                            color: c.greyOnDark,
+                          ),
+                        ),
                     ],
                   ),
                 ),
