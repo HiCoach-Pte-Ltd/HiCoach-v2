@@ -766,6 +766,7 @@ class LessonDetails {
     this.surcharge,
     required this.notes,
     required this.originalStartsAt,
+    this.makeUpLine,
     required this.series,
     required this.reschedule,
     required this.cancellation,
@@ -806,6 +807,11 @@ class LessonDetails {
 
   /// Where the lesson was first booked, when it has moved.
   final DateTime? originalStartsAt;
+
+  /// Which skipped lesson this one is in place of ("Instead of Chloe's Sat 26
+  /// Dec lesson, which was skipped."). Null for any other lesson, and from a
+  /// server from before 23 Dec 2026.
+  final String? makeUpLine;
   final LessonSeriesInfo? series;
   final RescheduleInfo? reschedule;
   final CancellationInfo? cancellation;
@@ -919,6 +925,9 @@ class LessonDetails {
       surcharge: surcharge == null ? null : LessonSurcharge.fromJson(surcharge),
       notes: LessonNotes.fromJson(jsonMap(json, 'notes')),
       originalStartsAt: jsonOptInstant(json, 'original_starts_at'),
+      makeUpLine: json.containsKey('make_up_line')
+          ? jsonOptString(json, 'make_up_line')
+          : null,
       series: series == null ? null : LessonSeriesInfo.fromJson(series),
       reschedule: reschedule == null
           ? null

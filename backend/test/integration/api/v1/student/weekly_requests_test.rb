@@ -39,11 +39,12 @@ class StudentWeeklyRequestsApiTest < ActionDispatch::IntegrationTest
     assert_equal [ [ "First lesson", "Wed 16 Dec" ], [ "Place", "Condo court, East Coast" ], [ "Court", "You book it" ], [ "Price", "S$80 a lesson" ] ],
                  body["rows"].map { _1.values_at("label", "value") }
     assert_equal [ { "label" => "From you", "text" => "Before school" } ], body["notes"]
-    assert_equal [ "Message", "Take back request" ], body["buttons"].values_at("message", "take_back")
+    assert_equal [ "Message", "Daniel's page", "Take back request" ], body["buttons"].values_at("message", "coach_page", "take_back")
 
     users(:daniel).update_columns(switched_off_at: Time.current)
     get path, headers: auth(:lisa)
     assert_nil response.parsed_body["buttons"].fetch("message"), "the chat of a switched-off coach is not found"
+    assert_nil response.parsed_body["buttons"].fetch("coach_page"), "nor their page"
   end
 
   test "a distance charge has its own row, as on a lesson's page" do

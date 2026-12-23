@@ -289,6 +289,7 @@ class StudentChatsApiTest < ActionDispatch::IntegrationTest
     assert_nil message.call, "closed, and they have no chat to read"
     chat_with([ "coach", "Hi Lisa.", "2026-12-11 18:00" ])
     assert_equal "Message", message.call
+    assert_nil body["buttons"].fetch("coach_page"), "the coach's page isn't found while the account is shut"
     users(:daniel).update_columns(switched_off_at: Time.current)
     assert_nil message.call
   end

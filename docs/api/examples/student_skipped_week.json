@@ -43,7 +43,10 @@
     }
   ],
   "fold": {
+    "first_shown": 0,
     "first_days": 3,
+    "earlier_label": null,
+    "later_label": "Show 14 more days",
     "more_label": "Show 14 more days",
     "fewer_label": "Show fewer days"
   },
