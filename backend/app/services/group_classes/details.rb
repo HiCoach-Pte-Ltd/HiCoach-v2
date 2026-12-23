@@ -6,7 +6,8 @@ module GroupClasses
   #   students        who is in it, in the order they joined: learner_name, learner_age ("9 this
   #                   year" for a child whose birth year is known), and payer_name when a
   #                   parent pays; pays_monthly when a month paid before monthly payments were
-  #                   taken out covers this class
+  #                   taken out covers this class; unpaid_line "Not paid yet" while the place is owed
+  #                   for, without the reason
   #   can_cancel      whether the coach can still cancel it: open and not started
   #   cancel_choices  what Cancel asks, each {scope, label, reasons}: "this_class", and for a
   #                   weekly class "all_later" too; empty when it can't be cancelled. reasons are
@@ -78,6 +79,8 @@ module GroupClasses
         "#{Copy.money(Price.cents(group_class, 0))}."
     end
 
+    NOT_PAID = "Not paid yet".freeze
+
     # What someone in line picked, under their name.
     WAY_LINES = { "automatic" => "Joins automatically", "tell" => "Asked to be told" }.freeze
 
@@ -118,7 +121,8 @@ module GroupClasses
     def self.student(who, now)
       { learner_name: who.learner.name, learner_age: Copy.learner_age(who.learner, now),
         payer_name: (who.payer.name if who.learner.user_id != who.payer_id),
-        pays_monthly: who.is_a?(GroupClassPlace) && who.monthly }
+        pays_monthly: who.is_a?(GroupClassPlace) && who.monthly,
+        unpaid_line: (NOT_PAID if who.is_a?(GroupClassPlace) && who.owed_to_coach?) }
     end
 
     def self.no_show_reports(places)
