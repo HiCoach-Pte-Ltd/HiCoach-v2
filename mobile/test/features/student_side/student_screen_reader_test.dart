@@ -87,7 +87,7 @@ void main() {
         for (final s in spoken(t))
           if (s.heading) s.words,
       ],
-      ['Your card', 'S\$80 to pay'],
+      ['Your card', 'S\$80 to pay', "Your last payment didn't go through"],
     );
     h.dispose();
   });
