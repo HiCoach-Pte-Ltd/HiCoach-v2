@@ -717,6 +717,21 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "S$40 went back for the enquiry, and staff settled HiCoach's own S$40 with another refund at Airwallex: ticking the first takes S$80 in all" do
+    story do
+      taught
+      decide(disagree, "refunded-30")
+      dispute(%w[RFI ACCEPTED], 4000)
+      CardRefundsJob.perform_now
+      travel 30.minutes
+      enquiry = refund_in_web_app(4000)
+      refund_in_web_app(4000)
+      Payments::SendRefund.by_hand!(CardRefund.sole, note: "Refunded S$40 at Airwallex", by: @staff, now: Time.current)
+      record_refund(tick: [ enquiry ])
+      assert_equal [ fee_taken - PRICE, fee ], [ in_wallet(t("2026-12-17 14:00")), hicoach_keeps(@airwallex) ]
+    end
+  end
+
   test "S$40 went back for the enquiry before staff decided on the other S$40, which failed: recording the first takes it off too" do
     story do
       taught

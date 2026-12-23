@@ -259,17 +259,12 @@ module Payments
     end
 
     # What a refund of the payment made at Airwallex can stand in for: HiCoach's own refund that failed, and so is off the
-    # wallet though the card never got it. One settled by hand counts only as far as it was given back at Airwallex
-    # (RefundedByHand.count_settled). What an earlier recorded refund stood in for is used up.
+    # wallet though the card never got it. One settled by hand is no such: the student has that money, and the page tells
+    # staff not to tick the refund that settled it. What an earlier recorded refund stood in for is used up.
     def self.to_stand_in_for(payment)
-      failed = payment.card_refunds.select(&:failed?).sum do |refund|
-        refund.settled_by_hand? ? [ refund.amount_cents, refund.by_hand_cents - counted_before(payment) ].min : refund.amount_cents
-      end
+      failed = payment.card_refunds.select { _1.failed? && !_1.settled_by_hand? }.sum(&:amount_cents)
       [ failed - payment.card_disputes.sum(&:stood_in_cents), 0 ].max
     end
-
-    # What had gone back at Airwallex when staff decided the refund: it was no part of that one.
-    def self.counted_before(payment) = payment.lesson&.disagreement&.by_hand_cents.to_i
 
     # The refunds of an accepted enquiry's payment (RefundMade) for staff to choose from: those that went through since the
     # enquiry came, that HiCoach didn't send itself and that aren't recorded yet. HiCoach can't tell what one was for, and who
@@ -344,7 +339,7 @@ module Payments
     # by_hand: all that went back at Airwallex without HiCoach. What of it staff knew of when they decided the refund that
     # failed can't stand in for that one.
     def stands_in(payment, cents, by_hand)
-      since = by_hand - self.class.counted_before(payment) - payment.card_disputes.sum(&:stood_in_cents)
+      since = by_hand - payment.lesson&.disagreement&.by_hand_cents.to_i - payment.card_disputes.sum(&:stood_in_cents)
       [ self.class.to_stand_in_for(payment), since, cents ].min.clamp(0..)
     end
 
@@ -355,7 +350,7 @@ module Payments
       # Until it is known whether that one went through, nobody knows if another stands in for it.
       raise Admin::Refused, "HiCoach's own refund of this payment is still under way. Try again once it has gone through or failed." if payment.card_refunds.under_way.any?
 
-      known = payment.card_refunds.pluck(:request_id, :airwallex_id).flatten.compact + CardDispute.where(card_payment: payment).pluck(:recorded_refund_ids).flatten
+      known = payment.card_refunds.pluck(:request_id, :airwallex_id, :earlier_ids).flatten.compact + CardDispute.where(card_payment: payment).pluck(:recorded_refund_ids).flatten
       found = made.select { _1.made_at && _1.made_at >= dispute.opened_at && !known.include?(_1.request_id) && !known.include?(_1.refund.id) }
       done = found.select { _1.refund.status == "done" }
       done.presence || raise(Admin::Refused, why_not_recorded(found, dispute))
