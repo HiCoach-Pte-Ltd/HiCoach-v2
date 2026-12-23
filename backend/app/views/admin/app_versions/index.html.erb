@@ -10,7 +10,8 @@
   <section class="admin-card" aria-labelledby="versions-<%= row[:platform] %>">
     <h2 class="admin-subtitle" id="versions-<%= row[:platform] %>"><%= row[:phones] %></h2>
     <%= form_with url: admin_app_version_path(row[:platform]), method: :patch, class: "admin-inline-form",
-                  html: { onsubmit: "return confirm(this.version.value.trim() ? 'Change the oldest version allowed for #{j row[:phones]} to ' + this.version.value.trim() + '? Older phones must update before they can use HiCoach.' : 'Let #{j row[:phones]} on every version use HiCoach?')" } do %>
+                  data: { ask: "Change the oldest version allowed for #{row[:phones]} to {version}? Older phones must update before they can use HiCoach.",
+                          ask_empty: "Let #{row[:phones]} on every version use HiCoach?" } do %>
       <label class="admin-field">
         <span class="admin-label">Oldest version allowed (numbers and dots, for example 2.1.0)</span>
         <input type="text" name="version" value="<%= row[:oldest]&.version %>" maxlength="40" inputmode="decimal" autocomplete="off">
@@ -29,15 +30,15 @@
       <p class="admin-hint">Up for <%= row[:notice].to_version ? "version #{row[:notice].to_version} and older" : "every version" %>.
         Written by <%= row[:notice].written_by.name %> on <%= sg_time(row[:notice].updated_at) %>.</p>
       <%= button_to "Take it down", notice_admin_app_version_path(row[:platform]), method: :delete, class: "admin-button admin-button-secondary",
-                    form: { class: "admin-inline-form", onsubmit: "return confirm('Take the line down on #{j row[:phones]}?')" } %>
+                    form: { class: "admin-inline-form", data: { ask: "Take the line down on #{row[:phones]}?" } } %>
     <% end %>
     <%= form_with url: notice_admin_app_version_path(row[:platform]), method: :put, class: "admin-stack-form",
-                  html: { "aria-labelledby": "versions-#{row[:platform]} line-#{row[:platform]}",
-                          onsubmit: "return confirm('Show this on top of every screen on #{j row[:phones]}?\\n\\n' + this.words.value.trim())" } do %>
+                  html: { "aria-labelledby": "versions-#{row[:platform]} line-#{row[:platform]}" },
+                  data: { ask: "Show this on top of every screen on #{row[:phones]}?\n\n{words}" } do %>
       <label class="admin-field">
         <span class="admin-label"><%= row[:notice] ? "A new line in its place" : "What it says" %> (<%= AppVersion::NOTICE_MAX %> characters at most)</span>
         <textarea name="words" rows="2" maxlength="<%= AppVersion::NOTICE_MAX %>" required autocomplete="off"
-                  oninput="document.getElementById('preview-<%= row[:platform] %>').textContent = this.value"></textarea>
+                  data-shown-in="preview-<%= row[:platform] %>"></textarea>
       </label>
       <label class="admin-field">
         <span class="admin-label">Up to version (for example 2.0.0; empty means every version)</span>

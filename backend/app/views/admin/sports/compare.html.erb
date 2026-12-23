@@ -5,7 +5,7 @@
 <% if @rows.empty? %>
   <p class="admin-empty">Nobody teaches both <%= @from.name %> and <%= @into.name %> now.</p>
   <%= form_with url: merge_admin_sport_path(@from), method: :post, class: "admin-inline-form",
-                html: { onsubmit: "return confirm('Merge #{j @from.name} into #{j @into.name}? #{j @from.name} will be gone.')" } do %>
+                data: { ask: "Merge #{@from.name} into #{@into.name}? #{@from.name} will be gone." } do %>
     <%= hidden_field_tag :into_id, @into.id %>
     <button type="submit" class="admin-button">Merge <%= @from.name %> into <%= @into.name %></button>
   <% end %>
@@ -43,7 +43,7 @@
               <% other = sides[1 - i] %>
               <td>
                 <%= form_with url: keep_admin_sport_path(side.sport), method: :post,
-                              html: { onsubmit: "return confirm('Keep #{j side.sport.name} for #{j coach.user.name} and remove their #{j other.sport.name} listing?')" } do %>
+                              data: { ask: "Keep #{side.sport.name} for #{coach.user.name} and remove their #{other.sport.name} listing?" } do %>
                   <%= hidden_field_tag :coach_id, coach.id %>
                   <%= hidden_field_tag :drop_id, other.sport.id %>
                   <%= hidden_field_tag :from_id, @from.id %>

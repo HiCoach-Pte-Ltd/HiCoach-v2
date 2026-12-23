@@ -96,7 +96,7 @@ class PackageDisputePagesTest < ActionDispatch::IntegrationTest
     assert_operator body.index("Can I buy the 10 hours?"), :<, body.index("See you on Wednesday"), "oldest first"
     # A package has no history, calendars or reports of its own: each lesson's are on the lesson's page.
     %w[History Calendars Reports].each { assert_select "h2", { text: _1, count: 0 } }
-    assert_select "button[onclick='window.print()']", "Print or save as PDF"
+    assert_select "button[data-print]", "Print or save as PDF"
     assert_equal [ [ staff.id, chat.id ] ], ChatOpening.pluck(:staff_id, :conversation_id)
   end
 

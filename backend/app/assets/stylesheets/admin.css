@@ -107,7 +107,7 @@ body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: va
 
 .admin-table { width: 100%; border-collapse: collapse; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-md); overflow: hidden; }
 .admin-table th, .admin-table td { text-align: left; padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line); vertical-align: top; }
-.admin-table th { font-size: 14px; font-weight: 600; color: var(--grey); background: var(--paper-2); }
+.admin-table th, .admin-table thead td { font-size: 14px; font-weight: 600; color: var(--grey); background: var(--paper-2); }
 .admin-table tr:last-child td { border-bottom: 0; }
 /* The line on top of the phone apps, as the app draws it (App versions). */
 .admin-app-line {

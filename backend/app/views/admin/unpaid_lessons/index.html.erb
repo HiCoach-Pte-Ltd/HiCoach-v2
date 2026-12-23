@@ -36,7 +36,7 @@
 <% else %>
   <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Unpaid">
   <table class="admin-table">
-    <thead><tr><th>Lesson or package</th><th>Owed by</th><th>Student</th><th>Coach</th><th>Owed</th><th>Why</th><th>Since</th><th class="admin-actions">Actions</th></tr></thead>
+    <thead><tr><th>Lesson or package</th><th>Owed by</th><th>Student</th><th>Coach</th><th>Owed</th><th>Why</th><th>Since</th><th>Actions</th></tr></thead>
     <tbody>
       <% @owing.each do |charge| %>
         <% coach = charge.coach_profile.user.name %>
@@ -86,7 +86,7 @@
     <% unless @approver %>Only staff named to approve payouts can mark it.<%= ask_an_approver %><% end %></p>
   <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Money taken that paid for nothing">
   <table class="admin-table">
-    <thead><tr><th>Lesson or class</th><th>Paid by</th><th>Coach</th><th>Left over</th><th>Of</th><th>Why</th><th>Airwallex's id</th><th>Since</th><th class="admin-actions">Actions</th></tr></thead>
+    <thead><tr><th>Lesson or class</th><th>Paid by</th><th>Coach</th><th>Left over</th><th>Of</th><th>Why</th><th>Airwallex's id</th><th>Since</th><th>Actions</th></tr></thead>
     <tbody>
       <% @left_over.each do |left| %>
         <% payment = left.card_payment %>
