@@ -88,6 +88,9 @@ module SkippedWeeks
     test "the page says the distance charge, and the price of a time after a price rise" do
       series.update!(surcharge_cents: 1000, surcharge_km: 5, next_rate_cents: 9000, next_rate_from: t("2027-01-01 00:00"))
       said = Student::SkippedWeekPage.new(boxing_day, lisa, now: now).intro_lines.last
+      assert_includes said, "The lesson costs S$80, or S$90 if every time you pick is on or after Fri 1 Jan, plus a S$10 distance charge, as the weekly lesson does."
+      coach.update!(reschedule_times_limit: 1)
+      said = Student::SkippedWeekPage.new(boxing_day, lisa, now: now).intro_lines.last
       assert_includes said, "The lesson costs S$80, or S$90 for a time from Fri 1 Jan, plus a S$10 distance charge, as the weekly lesson does."
       before, after = free_times(200).partition { _1 < series.next_rate_from }.map(&:first)
       [ [ before, 9000 ], [ after, 10_000 ] ].each do |time, cents|

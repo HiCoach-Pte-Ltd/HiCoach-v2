@@ -8,6 +8,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../layout/wide_layout.dart';
 import 'ink_band.dart';
 import 'page_list.dart';
+import 'phone_back.dart';
 import 'whole_text.dart';
 
 /// Goes back from a page, or to [back] when it was opened by its address.
@@ -122,15 +123,18 @@ class _BackButton extends StatelessWidget {
     // The arrow's own space lines it up with the edge.
     return Transform.translate(
       offset: const Offset(-HiCoachShape.space12, 0),
-      child: IconButton(
-        tooltip: close ? 'Close' : 'Back',
-        onPressed: onPressed,
-        icon: Icon(
-          close ? Symbols.close_rounded : Symbols.chevron_left_rounded,
+      child: HcPhoneBack(
+        onBack: onPressed,
+        child: IconButton(
+          tooltip: close ? 'Close' : 'Back',
+          onPressed: onPressed,
+          icon: Icon(
+            close ? Symbols.close_rounded : Symbols.chevron_left_rounded,
+          ),
+          color: dark ? c.paper : c.ink,
+          disabledColor: c.grey,
+          style: ButtonStyle(side: hcButtonSide(c, onDark: dark)),
         ),
-        color: dark ? c.paper : c.ink,
-        disabledColor: c.grey,
-        style: ButtonStyle(side: hcButtonSide(c, onDark: dark)),
       ),
     );
   }
@@ -260,11 +264,15 @@ class HcBandButton extends StatelessWidget {
     this.label, {
     super.key,
     this.icon,
+    this.semanticsLabel,
     required this.onPressed,
   });
 
   final String label;
   final IconData? icon;
+
+  /// What a screen reader says, where [label] alone is too short.
+  final String? semanticsLabel;
   final VoidCallback? onPressed;
 
   @override
@@ -278,7 +286,7 @@ class HcBandButton extends StatelessWidget {
         foregroundColor: dark ? c.emerald400 : c.emerald700,
         disabledForegroundColor: c.grey,
       ).copyWith(side: hcButtonSide(c, onDark: dark)),
-      label: Text(label, softWrap: false),
+      label: Text(label, semanticsLabel: semanticsLabel, softWrap: false),
     );
   }
 }

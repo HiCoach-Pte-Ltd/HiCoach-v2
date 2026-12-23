@@ -14,7 +14,7 @@ module Push
         [ "#{coach_first} is away",
           [ "#{coach_first} is away #{Coach::HolidayLines.range(on('starts_on'), on('ends_on'))}.",
             ("#{holiday_dates_line(cancelled: 'skipped_dates')} Nothing is charged." if @data["skipped_dates"].present?),
-            *resume_lines ].join(" ").then { holiday_money(_1) }, "/my/lessons" ]
+            *resume_lines ].join(" ").then { holiday_money(_1) }.then { [ _1, *holiday_classes ].join(" ") }, "/my/lessons" ]
       end
 
       # Money already taken from their card for a lesson the holiday cancelled came back as credit: said in place of
@@ -39,8 +39,17 @@ module Push
         coach = holiday_coach or return
         [ "#{coach}'s holiday dates changed",
           [ "#{coach} is now away #{Coach::HolidayLines.range(on('starts_on'), on('ends_on'))}.", holiday_dates_line ].compact_blank.join(" ")
-            .then { holiday_money(_1, days: dates("cancelled_dates")) },
+            .then { holiday_money(_1, days: dates("cancelled_dates")) }
+            .then { [ _1, *holiday_classes ].join(" ") },
           "/my/lessons" ]
+      end
+
+      # The group classes it took too, in their own notice's words, which needn't say again that the coach is away.
+      def holiday_classes
+        Array(@data["classes"]).filter_map do |data|
+          about = Notification.new(user: user, kind: "class_cancelled", data: data, created_at: @notification.created_at)
+          Words.for(about)&.body&.sub("#{holiday_coach} is away then. ", "")
+        end
       end
 
       # Removing a holiday deletes it, so the notice carries the coach's name.
@@ -146,7 +155,7 @@ module Push
       def waived_line
         return unless @data["waived"] && Array(@data["lessons"]).any? { _1["charged"] }
 
-        "Each late cancellation comes back as credit to book with #{Copy.first_name(@data['set_by_name'] || @data['changed_by_name'])} again."
+        "Each late cancellation comes back as credit for booked or new lessons with #{Copy.first_name(@data['set_by_name'] || @data['changed_by_name'])}."
       end
 
       def dates(key) = Array(@data[key]).map { Date.iso8601(_1) }
