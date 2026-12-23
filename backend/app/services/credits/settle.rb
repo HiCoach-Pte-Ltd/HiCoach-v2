@@ -79,6 +79,16 @@ module Credits
       lesson.update_columns(credit_left_minutes: left.minutes)
     end
 
+    # Which of the payer's batches so many minutes of a lesson come out of, and how many of each, in the order of the
+    # batches. Credit given back for this very lesson is for another one: weather that stops a lesson is still charged in full.
+    def self.shares(lesson, batches, minutes)
+      batches.reject { _1.lesson_id == lesson.id }.filter_map do |batch|
+        part = [ batch.left_minutes, minutes ].min
+        minutes -= part
+        [ batch, part ] if part.positive?
+      end
+    end
+
     def initialize(lesson, now:)
       @lesson = lesson
       @now = now
@@ -155,26 +165,18 @@ module Credits
     end
 
     # Takes up to `minutes` from the payer's batches, soonest expiry first. The batches are locked,
-    # so two lessons booked at once can't both take the same credit. Credit given back for this
-    # very lesson is for another one: weather that stops a lesson is still charged in full. Returns
-    # the minutes taken.
+    # so two lessons booked at once can't both take the same credit. Returns the minutes taken.
     def take(minutes)
-      taken = 0
       batches = CreditBatch.of(payer_id: @lesson.payer_id, coach_profile_id: @lesson.coach_profile_id, sport_id: @lesson.sport_id)
                            .bookable(Credits.today(@now)).lock.to_a
-      batches.reject { _1.lesson_id == @lesson.id }.each do |batch|
-        part = [ batch.left_minutes, minutes - taken ].min
-        next unless part.positive?
-
+      self.class.shares(@lesson, batches, minutes).sum do |batch, part|
         use = uses.find { _1.credit_batch_id == batch.id }
         if use then use.update!(minutes: use.minutes + part)
         else uses << CreditUse.create!(credit_batch: batch, lesson: @lesson, minutes: part, status: "reserved")
         end
         renew_soon(batch) if batch.left_minutes - part <= Packages::Renew::NOTICE_MINUTES
-        taken += part
-        break if taken == minutes
+        part
       end
-      taken
     end
 
     # A package nearly used up is told about, or renewed, once this is saved (Packages::Renew).

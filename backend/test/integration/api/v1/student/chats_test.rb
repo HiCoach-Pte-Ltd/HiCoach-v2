@@ -183,6 +183,26 @@ class StudentChatsApiTest < ActionDispatch::IntegrationTest
     refute conversation.reload.blocked?, "reporting doesn't block"
   end
 
+  test "the same words sent again are one report until HiCoach has dealt with it" do
+    conversation = chat_with([ "coach", "Hi Lisa.", "2026-12-11 18:00" ])
+    report = lambda do |reason|
+      post "#{CHAT}/report", params: { reason: reason }, headers: auth(:lisa), as: :json
+      assert_response :created
+      assert_equal({ "notice" => "Sent to HiCoach. We'll look at this chat." }, body)
+      conversation.reports.count
+    end
+
+    assert_equal 1, report.("He was rude.")
+    assert_equal 1, report.("He was rude. "), "the answer to the first was lost"
+    assert_equal 2, report.("He asked for cash."), "something else happened"
+
+    Chat::Report.call(conversation, reporter: users(:daniel), side: "coach", reason: "He was rude.")
+    assert_equal 3, conversation.reports.count, "Daniel's own"
+
+    conversation.reports.find_by!(reporter: lisa, reason: "He was rude.").deal_with!(users(:daniel), now: Time.current)
+    assert_equal 4, report.("He was rude."), "it happened again"
+  end
+
   test "Block stops both sides until Lisa unblocks; a block by Daniel only he can lift" do
     conversation = chat_with([ "coach", "Hi Lisa.", "2026-12-11 18:00" ])
     assert_broadcast_on(ChatChannel.broadcasting_for(conversation), { event: "block", by: "student" }) do

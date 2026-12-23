@@ -130,6 +130,7 @@ class StudentWeatherApiTest < ActionDispatch::IntegrationTest
     travel_to t("2026-12-12 11:30")
     post "/api/v1/coach/lessons/#{lesson.id}/weather_report/agree", headers: auth(:daniel), as: :json
     assert_response :ok
+    assert_same_when_sent_again
     assert_equal [ [ users(:lisa).id, "weather", 30 ] ], CreditBatch.where(source: "weather").pluck(:payer_id, :source, :minutes)
     before = changed
     report("2026-12-12T11:20:00+08:00")
@@ -171,6 +172,7 @@ class StudentWeatherApiTest < ActionDispatch::IntegrationTest
     travel_to t("2026-12-12 11:30")
     post "/api/v1/coach/lessons/#{lesson.id}/weather_report/decline", headers: auth(:daniel), as: :json
     assert_response :ok
+    assert_same_when_sent_again
     assert_includes lesson_screen["lines"], "Daniel said no to the weather report, so 1 h of credit is used." \
                                            " If you disagree, you can report it for 48 hours after the lesson."
     assert_nil body["report_weather"]

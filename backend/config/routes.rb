@@ -36,6 +36,7 @@ Rails.application.routes.draw do
         post :finish, on: :collection
       end
       resource :me, only: %i[show update], controller: "me", format: false do
+        post :password, to: "passwords#create"
         # The notification settings screen (slice 8, piece 10): the coach's daily briefing switch.
         resource :notifications, only: %i[show update], controller: "notification_settings", format: false
       end
@@ -570,6 +571,8 @@ Rails.application.routes.draw do
     get "account/whatsapp", to: "accounts#edit_whatsapp"
     post "account/whatsapp", to: "accounts#update_whatsapp"
     post "account/name", to: "accounts#name"
+    get "account/password", to: "passwords#edit", as: :change_password_page
+    post "account/password", to: "passwords#update"
     # The link at the foot of a reminder email: stop the reminders, or turn them back on.
     get "emails/stop/:token", to: "emails#show", as: :stop_emails_page
     post "emails/stop/:token", to: "emails#stop"

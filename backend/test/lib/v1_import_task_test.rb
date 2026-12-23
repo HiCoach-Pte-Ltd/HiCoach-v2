@@ -9,6 +9,7 @@ class V1ImportTaskTest < ActiveSupport::TestCase
   KEYS = %w[V1_DATABASE_URL V1_CARDS_LIST V1_FILES_DIR WRITE V1_TEST_ACCOUNTS HICOACH_REHEARSAL_DATABASE V1_KEEP_EMAILS AIRWALLEX_LIVE HICOACH_STAGING].freeze
 
   setup do
+    travel_to Time.utc(2027, 3, 1, 4)   # the sample copy of v1 has lessons still to come on this day
     Rails.application.load_tasks unless Rake::Task.task_defined?("v1:import")
     %w[v1:import v1:cards v1:cards_lookup v1:files v1:credit_left].each { Rake::Task[_1].reenable }
     @saved = KEYS.to_h { [ _1, ENV[_1] ] }
@@ -52,6 +53,17 @@ class V1ImportTaskTest < ActiveSupport::TestCase
     Rake::Task["v1:import"].reenable
     error = assert_raises(SystemExit) { run_task(V1_DATABASE_URL: V1Database.url, WRITE: "1") }
     assert_match "already holds an import", error.message
+  end
+
+  test "a written import leaves Postgres with a true count of what it wrote, so that the check after it is quick" do
+    counted = -> { ApplicationRecord.connection.select_value("SELECT reltuples FROM pg_class WHERE oid = 'v1_imports'::regclass").to_i }
+    ApplicationRecord.connection.execute("ANALYZE v1_imports")
+    assert_equal 0, counted.call
+
+    run_task(V1_DATABASE_URL: V1Database.url, WRITE: "1")
+
+    assert_operator V1Import.count, :>, 0
+    assert_equal V1Import.count, counted.call
   end
 
   test "on the rehearsal site the same run replaces every contact but the keep list's, and prints counts" do

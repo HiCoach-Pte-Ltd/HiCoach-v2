@@ -5,7 +5,7 @@ script has only run against a stand-in for it ("How this was checked", near the 
 Claude couldn't open.
 
 `cutover.md` is the night itself. `joshua-steps.md`, O, is the stores. The order of everything, from today to the week after the move, is
-one table at the top of `joshua-steps.md`.
+one table at the top of `joshua-steps.md`, with what costs money from when and what can't be undone.
 
 Never paste a password or a key into a chat, an email or the repository. The repository is public: anyone can read this page.
 
@@ -17,6 +17,7 @@ Never paste a password or a key into a chat, an email or the repository. The rep
 - Until step 6 the jobs are off: no lesson is charged, nobody is paid and no notice goes out. One thing does work without them: **somebody
   who books a lesson within 6 days has its price held on their card at once** ("What works while the jobs are off").
 - You start each release by hand: a version you type, or `newest` for what the test site runs.
+- **Why you:** each step needs your sign-in at Google Cloud, GoDaddy, Apple, Airwallex or GitHub, and Claude has none of them.
 
 | Step | Your time | Waiting | What has to be there first |
 |---|---|---|---|
@@ -106,12 +107,12 @@ again): four **CNAME** and two **A**. TTL: the shortest it offers.
 
 **Google.** `https://console.cloud.google.com`, project **`hicoach-app`** (not the new one) → **APIs & Services → Credentials**. Open the web client the test
 site uses: its ID is the value of `STAGING_GOOGLE_WEB_CLIENT_ID` in GitHub. Under **Authorized JavaScript origins** add `https://hicoach.app`,
-`https://admin.hicoach.app` and `https://coach.hicoach.app` (it may be there already), then **Save**. Don't make a new client: the phone apps are built with this one.
+`https://admin.hicoach.app` and `https://coach.hicoach.app` (it is there already if you did `joshua-steps.md`, X), then **Save**. Don't make a new client: the phone apps are built with this one.
 
 **Apple.** `https://developer.apple.com/account` → **Certificates, Identifiers & Profiles → Identifiers** → HiCoach's Services ID → **Sign in with
 Apple → Configure**. Add:
 
-- the domains `hicoach.app`, `api.hicoach.app` and `coach.hicoach.app`;
+- the domains `hicoach.app`, `api.hicoach.app` and `coach.hicoach.app` (X added the last one, and its return address);
 - the return addresses `https://hicoach.app/auth/apple` (the student pages), `https://api.hicoach.app/api/v1/sessions/apple/callback` (Android) and
   `https://coach.hicoach.app/` (the coach app in the browser, with its last `/`).
 
@@ -134,15 +135,16 @@ Apple → Configure**. Add:
 | GitHub Free, for an organization | US$12 | about 2,000 |
 | GitHub Team | US$18 | about 3,000 |
 | **What HiCoach used from 1 to 23 Dec 2026** | **about US$160** | **about 27,000**, half of them on 22 and 23 Dec |
+| An ordinary month, without the many agents (Q39) | About US$37 | About 6,200, so about US$19 to US$25 is yours to pay |
 
 Over the limit, each minute costs US$0.006 **if the organization has a way to pay. If it hasn't, GitHub stops every check and every release until the next month**, and the
 release of the live server is one of them. So before you press it:
 
 1. Look at the plan and at the way to pay: the organization's **Settings → Billing** **(not checked: Claude can't see either)**.
-2. Tell Claude what you found. Then it is yours to choose: add a way to pay, with a limit a month that you are happy with, or wait until the building has quietened down.
+2. Tell Claude what you found. When to switch is Q39 in `docs/decisions-to-check.md`. No answer yet? Go on with item 3, and come back to this one.
 
 The limits and the price were read on 23 Dec 2026 in the text GitHub publishes its help pages from. The use is an estimate: Claude added up the minutes of about 240 of the month's 5,372
-runs, picked at random. Pull request #1160 makes the checks shorter, and that isn't counted here.
+runs, picked at random. The checks have been shorter since 23 Dec (#1160), and that isn't counted here.
 
 **To undo it:** delete the variable, and take out the origins, domains and return addresses you added. All of it but the minutes above costs nothing.
 
@@ -222,9 +224,10 @@ Items 1 to 4 have to be done **before the apps are sent for review**.
    You can be that coach, or a coach who agreed to it. **Don't put a coach on the staff list for this**: staff can read everybody's chats. Send Claude their name. The night's emptying
    names everybody who joined, deletes this coach's page with the rest, and needs to be told that they are expected. Until then anybody who finds the page can ask them for a lesson.
 5. Email: use "Forgot password?" with an address that has joined the live site, and see the code arrive.
-6. Apple Pay and Google Pay: `staging.md`, steps 13 and 14, in the **real** Airwallex account. Tell Claude after each one. PayNow: `joshua-steps.md`, W. Cards work without all three.
+6. Apple Pay and Google Pay: `staging.md`, steps 13 and 14, in the **real** Airwallex account. After each one add its variable in GitHub, as in step 3, with the value
+   `1`: `LIVE_APPLE_PAY` or `LIVE_GOOGLE_PAY`. Then run the workflow with the jobs `as they are`. PayNow: `joshua-steps.md`, W. Cards work without all three.
 
-Codemagic, for the build that goes to the stores: `API_BASE_URL` is `https://api.hicoach.app` and `APPLE_REDIRECT_URI` is
+Codemagic, for the build that goes to the stores (Claude changes these when you say so: `joshua-steps.md`, O): `API_BASE_URL` is `https://api.hicoach.app` and `APPLE_REDIRECT_URI` is
 `https://api.hicoach.app/api/v1/sessions/apple/callback`.
 
 **To undo it:** run the workflow with the jobs `off`. Forgotten, the jobs worker costs US$36 a month, and it charges real cards and sends notices to whoever is there.
@@ -313,9 +316,10 @@ What that means between the first release and the night:
 | Money stops moving: a payout for 3 days, a refund for 7, or a lesson or class not settled a day after it ended | "HiCoach: something failed", once for each ("Money that has stopped moving") | The next morning, 9:13 am |
 | A lesson is still on with no money held after its deadline | "HiCoach: something failed", once for each lesson | Under 2 hours |
 | A lesson, class, package, refund or payout fails in every run | A number behind "Timed work" in the admin panel, with its name on that page. An unexpected error is in "HiCoach: something failed" too | 3 hours |
+| Less was taken than a lesson costs, because it was made longer while the bank was approving the payment | "HiCoach: something failed", once for each lesson ("was taken and ... was to be paid") | A minute, then hourly at most |
 | Airwallex's messages are refused, for example because its webhook's secret changed | "HiCoach: something failed" ("Airwallex's messages are refused") | An hour |
 | Somebody reports a chat, a coach or a review | An email to hello@hicoach.app, with a link (`docs/staff-handbook.md`, section 8) | 15 minutes |
-| Airwallex moved other money than HiCoach has, also one cent | The error alert ("Airwallex and HiCoach differ"), at most one a day | Two mornings later, 9:43 am |
+| Airwallex moved other money than HiCoach has, also one cent | "HiCoach: something failed" ("Airwallex and HiCoach differ"), at most one a day | Two mornings later, 9:43 am |
 | The app or a page crashes | Sentry, once it is on (`joshua-steps.md`, N) | A minute |
 | The month's bill reaches half, 90% or all of US$250 | Google's billing. It only tells you; it stops nothing | A day |
 
