@@ -12,7 +12,8 @@ require "net/smtp"
 # (config/environments/production.rb; docs/deploy/staging.md, "Email"). Until then nothing is sent.
 module Emails
   FROM = "HiCoach <no-reply@hicoach.app>".freeze
-  # Where a person writes for help, at the foot of every email (Joshua, 21 Dec 2026): no-reply isn't read.
+  # Where a person writes for help, at the foot of every email (Joshua, 21 Dec 2026), and where an answer to
+  # one goes (Q51): no-reply isn't read.
   HELP = "hello@hicoach.app".freeze
   # The mail server is busy, or can't be reached at all: worth another try. A refusal of the address or the email isn't one of these.
   UNREACHABLE = [ Net::SMTPServerBusy, Timeout::Error, SocketError, SystemCallError, OpenSSL::SSL::SSLError, EOFError ].freeze

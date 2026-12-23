@@ -1,5 +1,6 @@
 class ApplicationMailer < ActionMailer::Base
-  default from: -> { Emails.from }
+  # An answer to any of them reaches a person (Q51).
+  default from: -> { Emails.from }, reply_to: Emails::HELP
   layout "mailer"
   self.delivery_job = SendEmailJob
 
