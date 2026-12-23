@@ -12,6 +12,7 @@ import '../../core/widgets/avatar.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/ink_band.dart';
+import '../../core/widgets/phone_back.dart';
 import '../lesson/series_scope_sheet.dart' show showLessonSheet;
 import 'report_widgets.dart';
 import 'review_models.dart';
@@ -428,12 +429,17 @@ class ReviewBand extends StatelessWidget {
         children: [
           Transform.translate(
             offset: const Offset(-HiCoachShape.space12, 0),
-            child: IconButton(
-              tooltip: 'Back',
-              onPressed: () => context.canPop()
+            child: HcPhoneBack(
+              onBack: () => context.canPop()
                   ? context.pop()
                   : context.go(Routes.studentHome),
-              icon: Icon(Symbols.chevron_left_rounded, color: c.paper),
+              child: IconButton(
+                tooltip: 'Back',
+                onPressed: () => context.canPop()
+                    ? context.pop()
+                    : context.go(Routes.studentHome),
+                icon: Icon(Symbols.chevron_left_rounded, color: c.paper),
+              ),
             ),
           ),
           if (title != null)
