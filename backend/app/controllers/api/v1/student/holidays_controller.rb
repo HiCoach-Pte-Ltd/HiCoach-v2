@@ -54,7 +54,8 @@ module Api
         private
 
         def make_change(new_dates)
-          change = ::StudentHolidays::Change.new(@holiday, by: current_user, now: Time.current, dates: new_dates).call
+          change = ::StudentHolidays::Change.new(@holiday, by: current_user, now: Time.current, dates: new_dates,
+                                                                seen: params.values_at(:seen_starts_on, :seen_ends_on)).call
           answer(::Student::HolidaysPage.changed_notice(change))
         rescue ActiveRecord::RecordNotFound => e
           # Removed by another request after it was found here (the same remove sent twice at once).

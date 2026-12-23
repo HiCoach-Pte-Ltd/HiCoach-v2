@@ -77,7 +77,8 @@ module Web
     end
 
     def make_change(dates)
-      change = ::StudentHolidays::Change.new(@holiday, by: current_user, now: Time.current, dates: dates).call
+      change = ::StudentHolidays::Change.new(@holiday, by: current_user, now: Time.current, dates: dates,
+                                                       seen: params.values_at(:seen_starts_on, :seen_ends_on)).call
       flash[:notice] = ::Student::HolidaysPage.changed_notice(change)
       redirect_to PATH
     rescue Requests::Refused => e
