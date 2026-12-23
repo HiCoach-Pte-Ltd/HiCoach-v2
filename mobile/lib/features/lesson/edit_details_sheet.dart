@@ -7,6 +7,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/models/json_fields.dart';
+import '../../core/models/short_name.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/segmented_control.dart';
@@ -136,7 +137,7 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
   String get _student {
     final card = widget.details.card;
     final name = (card.payerName ?? card.learnerName).trim();
-    return name == 'New student' ? 'the student' : name.split(' ').first;
+    return name == 'New student' ? 'the student' : shortName(name);
   }
 
   /// [_student] at the start of a label: "The student".
