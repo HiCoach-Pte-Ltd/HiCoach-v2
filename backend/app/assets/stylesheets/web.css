@@ -615,8 +615,10 @@ a.web-past:active, a.web-chat-row:active, a.web-row-link:active { background: va
 /* Account's rows: an icon, the name, what is set now, and a chevron. */
 .web-row-link { display: flex; align-items: center; gap: var(--space-3); min-height: 56px; padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4); color: var(--ink); text-decoration: none; }
 .web-row-link > .web-icon { width: 22px; height: 22px; color: var(--grey); }
-.web-row-name { flex: 1 0 auto; font-weight: 600; }
-.web-row-value { min-width: 0; color: var(--grey); font: 500 14px/20px var(--font-body); text-align: right; overflow-wrap: anywhere; }
+/* A value too long for its line, two children's names say, goes under its label, not down a narrow column. */
+.web-row-words { display: flex; flex: 1; flex-wrap: wrap; align-items: center; column-gap: var(--space-3); min-width: 0; }
+.web-row-name { font-weight: 600; }
+.web-row-value { min-width: 0; margin-left: auto; color: var(--grey); font: 500 14px/20px var(--font-body); text-align: right; overflow-wrap: anywhere; }
 .web-row-chevron { display: grid; place-items: center; color: var(--grey); }
 .web-row-chevron .web-icon { width: 20px; height: 20px; }
 .web-account-signout .web-button { gap: var(--space-2); background: var(--paper); }
@@ -1433,7 +1435,7 @@ a.web-explore-banner:focus-visible { outline: 2px solid var(--emerald-700); outl
 .web-review .web-button { margin-top: 0; }
 .web-stars { margin: 0; padding: 0; border: 0; min-width: 0; }
 .web-stars legend { padding: 0; margin-bottom: var(--space-1); }
-.web-stars-row { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-left: calc(-1 * var(--space-1)); }
+.web-stars-row { display: flex; gap: var(--space-1); margin-left: calc(-1 * var(--space-1)); }
 .web-star {
   display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px;
   border-radius: var(--radius-md); color: var(--grey); cursor: pointer;
@@ -1502,14 +1504,9 @@ a.web-explore-banner:focus-visible { outline: 2px solid var(--emerald-700); outl
 
 /* =============================================================================
    Large text on a narrow screen. An em here is the text size set in the browser, so at the usual 16px no phone
-   is as narrow as 19.9em (318px) and nothing changes; at twice the size it is 637px. What stands side by side
+   is as narrow as 17em (272px) and nothing changes; at twice the size it is 544px. What stands side by side
    goes one under the other, so no word is cut or split between its letters.
    ============================================================================= */
-@media (max-width: 19.9em) {
-  .web-row-link { flex-wrap: wrap; }
-  .web-row-name { flex-basis: 60%; }
-  .web-row-value { margin-left: auto; }
-}
 @media (max-width: 17em) {
   .web-agenda, .web-pair { flex-direction: column; }
   .web-agenda-time { width: auto; }
