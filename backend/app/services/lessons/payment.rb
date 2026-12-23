@@ -20,7 +20,7 @@ module Lessons
       credit = payments.sum(&:credit_minutes)
       card = Payments.on? ? payments.sum(&:card_cents) : 0
       them, ends = lessons.one? ? [ "it", "when it ends" ] : [ "them", "as they end" ]
-      used = "Your #{Copy.credits(credit)} pays for #{'part of ' if card.positive? || early.any?}#{them}" if credit.positive?
+      used = "Your #{Copy.credits(credit)} pays for #{'part of ' if credit < lessons.sum(&:duration_minutes)}#{them}" if credit.positive?
       charged = "#{Copy.money(card)} is charged to your card #{ends}" if card.positive?
       line = [ used, charged ].compact.join(", and ").presence
       [ *early.map { Payments::TakenEarly.paid_line(_1) }, ("#{line}." if line) ].join(" ").presence
