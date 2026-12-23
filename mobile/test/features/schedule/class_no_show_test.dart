@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/features/lesson/lesson_details.dart';
 import 'package:hi_coach/features/links/class_no_show.dart';
 
 import '../../support/fake_api.dart';
@@ -79,7 +80,10 @@ void main() {
     await t.tap(find.text('Agree'));
     await t.pumpAndSettle();
     expect(app.requestsTo('POST', '$_path/agree'), hasLength(1));
-    expect(find.text(classNoShowSaid(agree: true)), findsOneWidget);
+    expect(
+      find.text(classNoShowSaid(StudentReportKind.noShow, agree: true)),
+      findsOneWidget,
+    );
   });
 
   testPhone('is answered on the class too, which then says how it was '
