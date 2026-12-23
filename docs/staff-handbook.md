@@ -234,6 +234,10 @@ way?" under the refund, writes what they checked at Airwallex, and presses "Mark
 and HiCoach never sends it. **Can't be undone.** An answered or unanswered enquiry may never get an end from Airwallex:
 the page then says to ask them first.
 
+**If it says "Airwallex may still have made this refund"**, wait until the time it names before you pay the student
+another way: they could get the money twice. If it then says that Airwallex made the refund after all, there is nothing
+left to do.
+
 **Not settled:** how to judge a case, for example how many minutes late is worth how much. That is Joshua's.
 Until he writes a rule, look at how the last ones were decided, further down the page.
 

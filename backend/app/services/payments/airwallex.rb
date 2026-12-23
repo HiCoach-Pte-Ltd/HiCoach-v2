@@ -131,7 +131,7 @@ module Payments
     def create_refund(intent_id, amount_cents:, request_id:)
       refund_from(post("/api/v1/pa/refunds/create", request_id: request_id, payment_intent_id: intent_id, amount: amount_cents / 100.0))
     rescue Unavailable => e
-      raise unless e.status == 400
+      raise if e.status != 400 || REQUEST_USED.include?(e.code)
 
       raise RefundRefused, e.message
     end
