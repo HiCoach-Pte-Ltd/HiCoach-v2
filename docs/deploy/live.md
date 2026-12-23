@@ -76,6 +76,8 @@ Where the prices come from: Google's pages for
 [monitoring](https://cloud.google.com/stackdriver/pricing), read on 23 Dec 2026, for a month of 730 hours, before the free
 amounts. The pages show Claude one price and not Singapore's own. For Cloud Run, Singapore was about 20% more on 11 Dec
 (`staging.md`). To see the exact figure: `https://cloud.google.com/products/calculator`, region **Singapore**.
+A chat kept open counts as a request that never ends, so long open chats keep a web server at its busy price instead of its
+quiet one. That is a reading of Google's price page, not measured.
 
 ### Why a project of its own
 

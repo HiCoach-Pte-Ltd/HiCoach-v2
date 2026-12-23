@@ -20,6 +20,15 @@ class NoticeList
 
   def self.unread(user, now: Time.current) = recent(user, now: now).where(read_at: nil).count
 
+  # A mark that changes with each new notice for the login, for an app without push (the coach app in a
+  # browser) to know that something happened. Not with one being read. The count is in it because a
+  # notice can be saved after a newer one. A digest, so it says neither how many there are nor when.
+  # The daily clearing of old notices changes it too, which costs the app one more read.
+  def self.mark(user)
+    count, latest = Notification.where(user_id: user.id).pick(Arel.star.count, Notification.arel_table[:created_at].maximum)
+    Digest::SHA256.hexdigest([ user.id, count, latest&.iso8601(6) ].join(":")).first(32)
+  end
+
   # Marks one of the login's recent notices read; nil when it isn't one. Sent twice, it stays read
   # from the first time.
   def self.read(user, id, now: Time.current)
