@@ -17,7 +17,7 @@ module Packages
     end
 
     def buy(fake, auto_renew: true)
-      give_card(sarah)
+      give_card(sarah) unless PaymentCard.active.exists?(user: sarah)
       purchase = Buy.new(PackageLink.create!(coach_profile: daniel, package: @package), sarah, now: now, auto_renew: auto_renew).call
       fake.captured.clear
       purchase
@@ -310,7 +310,7 @@ module Packages
         assert_equal [ 95_500 ], fake.captured.map(&:last)
 
         # As the job did before: every package that renews, one by one.
-        assert_no_difference -> { Notification.count }, -> { PackagePurchase.count }, -> { fake.captured.size } do
+        assert_no_difference [ -> { Notification.count }, -> { PackagePurchase.count }, -> { fake.captured.size } ] do
           PackagePurchase.paid.where(auto_renew: true, renewed_at: nil).find_each { Renew.new(_1, now: now).call }
         end
       end
