@@ -174,7 +174,7 @@ class WebBookingPagePackagesTest < ActionDispatch::IntegrationTest
       follow_redirect!
       assert_includes response.body, "10 hours of tennis"
       assert_includes response.body, "S$955 · S$95.50 an hour"
-      assert_includes response.body, "It pays for your tennis lessons with Daniel, of any length, until it is used up."
+      assert_includes response.body, "It pays for your tennis lessons in person with Daniel, of any length, until it is used up."
       assert_includes response.body, "Get this package"
 
       # Picked again (the back button, a second click): the same link, not another.

@@ -13,6 +13,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/api/api_error.dart';
+import '../../core/app_in_view.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/models/json_fields.dart';
 import '../notices/notices.dart';
@@ -24,12 +25,12 @@ import 'schedule_models.dart';
 /// The alarm-style pop-up for everything waiting on the coach's answer
 /// (docs/requirements.md, "Notifications"): it covers the app whenever the
 /// coach has it open and something waits. It goes away when they answer
-/// everything, snooze or close it (the cross, a tap beside it, or Escape).
+/// everything, snooze or close it (the cross, a tap beside it, Back or Escape).
 /// Snooze hides it for 30 minutes, on every device (the server keeps the
 /// time). Closing hides it on this device until a new request arrives or the
 /// app comes back to the front.
 ///
-/// While the app is open it asks again every minute and whenever the app
+/// While the app is in view it asks again every minute and whenever the app
 /// comes back to the front, so a request that arrives meanwhile brings the
 /// pop-up up, and a snooze that runs out brings it back.
 class RequestsAlarm extends ConsumerStatefulWidget {
@@ -51,6 +52,13 @@ class _RequestsAlarmState extends ConsumerState<RequestsAlarm>
   bool _shown = false;
   FocusNode? _before;
 
+  /// The alarm's own screens, so Back goes to them while it is up.
+  final _alarm = GlobalKey<NavigatorState>();
+
+  /// Whether the app under the alarm has a page to go back to. Android asks
+  /// before Back is pressed, so it is told again when the alarm goes.
+  bool _appHandlesBack = false;
+
   /// Under the alarm the app gives up the keyboard. When the alarm goes, what
   /// had it gets it back, so the next Tab carries on in the app instead of
   /// leaving the page (and coming back to it, which opens the alarm again).
@@ -64,7 +72,9 @@ class _RequestsAlarmState extends ConsumerState<RequestsAlarm>
     final before = _before;
     _before = null;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && !_shown) before?.requestFocus();
+      if (!mounted || _shown) return;
+      before?.requestFocus();
+      NavigationNotification(canHandlePop: _appHandlesBack).dispatch(context);
     });
   }
 
@@ -88,7 +98,7 @@ class _RequestsAlarmState extends ConsumerState<RequestsAlarm>
   /// for a notice also what a push reads: the bell, the list of notices, the
   /// list of lessons and Reviews.
   Future<void> _everyMinute() async {
-    if (!mounted || !_on) return;
+    if (!mounted || !_on || !appInView) return;
     final before = ref.read(requestsProvider).value;
     _again();
     final List<CoachRequest> now;
@@ -127,11 +137,31 @@ class _RequestsAlarmState extends ConsumerState<RequestsAlarm>
     setState(() {});
   }
 
+  /// Android's Back closes the alarm, or the question open on top of it. It
+  /// would leave the app, or turn back a page the coach can't see. This is
+  /// asked before the app's own pages, because the alarm is built first.
+  @override
+  Future<bool> didPopRoute() async {
+    final alarm = _alarm.currentState;
+    if (!_shown || alarm == null) return false;
+    await alarm.maybePop();
+    return true;
+  }
+
+  /// The app left the screen and hasn't come back to the front yet.
+  bool _wasHidden = false;
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.hidden) _wasHidden = true;
     if (state != AppLifecycleState.resumed) return;
-    // Opening the app again shows what still waits, even if it was closed.
-    ref.read(requestsAlarmClosedProvider.notifier).open();
+    // Opening the app again shows what still waits, even if it was closed. A
+    // question of the phone's own ("Allow notifications?") only covers the
+    // app. In a browser, a window that comes back to the front counts too.
+    if (_wasHidden || ref.read(isWebProvider)) {
+      ref.read(requestsAlarmClosedProvider.notifier).open();
+    }
+    _wasHidden = false;
     _again();
   }
 
@@ -168,9 +198,18 @@ class _RequestsAlarmState extends ConsumerState<RequestsAlarm>
         // Under the alarm the app can't be tapped, tabbed to or read out.
         ExcludeFocus(
           excluding: show,
-          child: ExcludeSemantics(excluding: show, child: widget.child),
+          child: ExcludeSemantics(
+            excluding: show,
+            child: NotificationListener<NavigationNotification>(
+              onNotification: (n) {
+                _appHandlesBack = n.canHandlePop;
+                return _shown;
+              },
+              child: widget.child,
+            ),
+          ),
         ),
-        if (show) const _AlarmOverlay(),
+        if (show) _AlarmOverlay(_alarm),
       ],
     );
   }
@@ -187,10 +226,13 @@ List<CoachRequest> _ringing(List<CoachRequest>? requests) => [
 /// sheet, such as the question before accepting one of several requests for
 /// the same time.
 class _AlarmOverlay extends StatelessWidget {
-  const _AlarmOverlay();
+  const _AlarmOverlay(this.navigator);
+
+  final GlobalKey<NavigatorState> navigator;
 
   @override
   Widget build(BuildContext context) => Navigator(
+    key: navigator,
     onGenerateRoute: (_) => PageRouteBuilder<void>(
       opaque: false,
       transitionDuration: Duration.zero,
@@ -257,27 +299,33 @@ class _AlarmPanelState extends ConsumerState<_AlarmPanel> {
     // A scaffold of its own under the app's messenger: "Lesson confirmed."
     // shows on top of the alarm, and stays on the screen under it when the
     // last answer closes the alarm.
-    return Scaffold(
-      backgroundColor: c.ink.withValues(alpha: 0.6),
-      body: CallbackShortcuts(
-        bindings: {const SingleActivator(LogicalKeyboardKey.escape): _close},
-        child: Focus(
-          autofocus: true,
-          // Holds the keyboard for Escape; Tab goes past it to the buttons.
-          skipTraversal: true,
-          child: Stack(
-            children: [
-              // A tap on the dimmed app beside the pop-up closes it. Screen
-              // readers use the close button instead.
-              Positioned.fill(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  excludeFromSemantics: true,
-                  onTap: _close,
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _close();
+      },
+      child: Scaffold(
+        backgroundColor: c.ink.withValues(alpha: 0.6),
+        body: CallbackShortcuts(
+          bindings: {const SingleActivator(LogicalKeyboardKey.escape): _close},
+          child: Focus(
+            autofocus: true,
+            // Holds the keyboard for Escape; Tab goes past it to the buttons.
+            skipTraversal: true,
+            child: Stack(
+              children: [
+                // A tap on the dimmed app beside the pop-up closes it. Screen
+                // readers use the close button instead.
+                Positioned.fill(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    excludeFromSemantics: true,
+                    onTap: _close,
+                  ),
                 ),
-              ),
-              Builder(builder: (context) => _panel(context, title, requests)),
-            ],
+                Builder(builder: (context) => _panel(context, title, requests)),
+              ],
+            ),
           ),
         ),
       ),

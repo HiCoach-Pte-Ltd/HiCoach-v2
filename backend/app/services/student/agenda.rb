@@ -137,6 +137,13 @@ module Student
     # The lines on a coach's card: the credit left, or else where the credit went.
     def coach_credit_lines(coach) = credit_lines(coach).presence || [ booked_credit_line(coach) ].compact
 
+    # "Another 3 h is kept for your coming lessons.", under the credit left to book with, as the page after buying says
+    # it (PackageLinks::Page); nil with none left or none kept.
+    def kept_credit_line(coach)
+      minutes = booked_credit.fetch(coach.id, 0)
+      "Another #{Copy.duration(minutes)} is kept for your coming lessons." if minutes.positive? && credit(coach).any?
+    end
+
     # "Your 6 h of credit is on lessons you've booked.", for someone with none left to book with who would think it is
     # gone; nil with some left, or with none on a lesson to come.
     def booked_credit_line(coach)

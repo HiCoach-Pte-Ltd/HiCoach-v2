@@ -30,6 +30,9 @@ module Coach
     WITHDRAWALS_SHOWN = 20
     # Shown where payments are off (no Airwallex keys): a withdrawal is recorded and nothing is paid.
     NOTICE = "Bank accounts come in a later update: on this test site no money is sent.".freeze
+    # On the page of a lesson paid with credit moved from the old app too (LessonDetails).
+    MOVED_CREDIT = "Credit from the old app adds nothing to your wallet.".freeze
+    MOVED_CREDIT_SAID_FOR = 30.days
     BANK_NEEDED = "Add your bank account to withdraw.".freeze
     BANK_FAILED = "Couldn't be paid: check your bank account, and HiCoach will send it again".freeze
 
@@ -91,6 +94,7 @@ module Coach
         withdraw: withdraw(available),
         on_the_way: on_the_way,
         owed_line: owed_line(available),
+        moved_credit_line: moved_credit_line,
         notice: (NOTICE unless Payments.on?),
         bank_account: bank_account,
         withdrawals: withdrawals(every: every_withdrawal),
@@ -99,6 +103,13 @@ module Coach
     end
 
     private
+
+    # Why a lesson they taught lately isn't here: only package credit pays the coach (Credits::Settle).
+    def moved_credit_line
+      MOVED_CREDIT if CreditUse.where(status: "used").joins(:credit_batch, :lesson)
+                               .exists?(credit_batches: { source: "moved" },
+                                        lessons: { coach_profile_id: @coach.id, ends_at: (@now - MOVED_CREDIT_SAID_FOR)..@now })
+    end
 
     # Pending until HiCoach decides, so with no day to name.
     def disagreed?(earning)

@@ -53,9 +53,11 @@ module Admin
       show_again("Airwallex can't be reached just now, so nothing is decided yet. Try again in a few minutes.")
     end
 
-    # POST /disagreements/:id/refund_again: a refund that didn't go through.
+    # POST /disagreements/:id/refund_again: a refund that didn't go through. One sent or settled since the page was
+    # opened is found too, here and below: SendRefund then says that it isn't waiting any more.
     def refund_again
-      refund = CardRefund.failed.joins(:card_payment).find_by!(card_payments: { lesson_id: Disagreement.find(params[:id]).lesson_id })
+      refunds = CardRefund.joins(:card_payment).where(card_payments: { lesson_id: Disagreement.find(params[:id]).lesson_id })
+      refund = refunds.failed.first || refunds.first!
       Payments::SendRefund.again!(refund, by: current_staff)
       redirect_to admin_disagreements_path, notice: "#{Copy.money(refund.amount_cents)} is being sent back to the card again."
     rescue Refused => e
@@ -64,7 +66,7 @@ module Admin
 
     # POST /disagreements/months/:refund_id/refund_again: the same for a class the coach cancelled, paid monthly.
     def month_refund_again
-      refund = CardRefund.failed.where.not(class_month_id: nil).find(params[:refund_id])
+      refund = CardRefund.where.not(class_month_id: nil).find(params[:refund_id])
       Payments::SendRefund.again!(refund, by: current_staff)
       redirect_to admin_disagreements_path, notice: "#{Copy.money(refund.amount_cents)} is being sent back to the card again."
     rescue Refused => e
@@ -73,7 +75,7 @@ module Admin
 
     # POST /disagreements/refunds/:refund_id/by_hand {note}: any of them, settled another way. Moves no money.
     def by_hand
-      refund = CardRefund.failed.find(params[:refund_id])
+      refund = CardRefund.find(params[:refund_id])
       Payments::SendRefund.by_hand!(refund, note: text_param(:note), by: current_staff, now: Time.current)
       redirect_to admin_disagreements_path, notice: "#{Copy.money(refund.amount_cents)} is marked as settled by hand. It won't be sent from here."
     rescue Refused => e
