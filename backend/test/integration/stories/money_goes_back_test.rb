@@ -665,6 +665,74 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # M178. Airwallex gives what the bank takes the enquiry's own number, or a new one.
+  %w[dispute another].each do |number|
+    kind = number == "dispute" ? "the same number" : "a new number"
+
+    test "S$40 refunded for an enquiry, then the bank takes the same S$40 (#{kind}): Daniel gives it back once, and wins nothing back" do
+      story do
+        taught
+        dispute(%w[RFI ACCEPTED], 4000)
+        refund_in_web_app(4000)
+        record_refund
+        said = notices
+        dispute(TAKEN, 4000, id: number)
+        assert_equal fee_taken - 4000, in_wallet(t("2026-12-17 14:00"))
+        assert_equal [ said, "S$80 charged to your card, S$40 went back, S$40 taken back by the bank" ], [ notices, student_payment ]
+        staff_read(t("2026-12-17 14:30"))
+        get "/admin/disputes"
+        assert_includes css_select("main").text.squish, "HiCoach bears S$40; HiCoach refunded S$40 for the bank's enquiry too: ask Airwallex whether the bank gives it back"
+
+        dispute(LOST, 4000, id: number)
+        assert_equal fee_taken - 4000, in_wallet(t("2026-12-17 15:00"))
+        dispute(WON, 4000, id: number)
+        assert_equal [ fee_taken - 4000, said ], [ in_wallet(t("2026-12-17 16:00")), notices ]
+        assert_includes coach_lesson.to_s, "S$40 is off your wallet."
+      end
+    end
+
+    test "the bank asks about S$80, S$40 is refunded, then it takes the other S$40 (#{kind}): Daniel gives back S$80, and S$40 of it comes back when it is won" do
+      story do
+        taught
+        dispute(%w[RFI ACCEPTED])
+        refund_in_web_app(4000)
+        record_refund
+        dispute(TAKEN, 4000, id: number)
+        assert_equal [ fee_taken - PRICE, fee ], [ in_wallet(t("2026-12-17 14:00")), hicoach_keeps(@airwallex) ]
+        dispute(WON, 4000, id: number)
+        assert_equal fee_taken - 4000, in_wallet(t("2026-12-17 15:00"))
+      end
+    end
+  end
+
+  test "the bank takes S$40 under a new number before staff record the same S$40: it comes off once, and stays off when the bank's is won" do
+    story do
+      taught
+      dispute(%w[RFI ACCEPTED], 4000)
+      refund_in_web_app(4000)
+      dispute(TAKEN, 4000, id: "another")
+      assert_equal fee_taken - 4000, in_wallet(t("2026-12-17 13:00"))
+      record_refund
+      assert_equal fee_taken - 4000, in_wallet(t("2026-12-17 14:00"))
+      dispute(WON, 4000, id: "another")
+      assert_equal fee_taken - 4000, in_wallet(t("2026-12-17 15:00"))
+    end
+  end
+
+  test "a S$40 refund that failed, S$40 refunded for an enquiry instead, then the bank takes that S$40 (a new number): S$40 in all" do
+    story do
+      taught
+      decide(disagree, "refunded-30")
+      dispute(%w[RFI ACCEPTED], 4000)
+      CardRefundsJob.perform_now
+      travel 30.minutes
+      refund_in_web_app(4000)
+      record_refund
+      dispute(TAKEN, 4000, id: "another")
+      assert_equal fee_taken - 4000, in_wallet(t("2026-12-17 14:00"))
+    end
+  end
+
   test "refunded and not recorded, then the bank takes it and HiCoach wins: it can still be recorded" do
     story do
       taught

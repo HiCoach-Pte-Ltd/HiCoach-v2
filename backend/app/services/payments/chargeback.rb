@@ -13,7 +13,8 @@ module Payments
   #   student gets twice is HiCoach's to bear (Joshua, 23 Dec 2026).
   # - When the dispute is won or dropped, the amount goes back (chargeback_returned).
   # - What HiCoach refunded in Airwallex's web app for an enquiry it accepted comes off in the same way, once staff record
-  #   it (record_refund). It stays off: the student has it, whatever the bank does next.
+  #   it (record_refund). It stays off: the student has it, whatever the bank does next. When the bank then takes the same
+  #   money too, under that dispute or another, it comes off once (in_all, M178).
   #
   # The coach is told each time money moves. A dispute of a payment HiCoach doesn't know is left
   # alone.
@@ -166,6 +167,7 @@ module Payments
       case dispute.taken_cents
       when dispute.amount_cents then "off the coach's wallet"
       when 0 then "nothing more off the coach's wallet"
+      when dispute.amount_cents.. then "#{Copy.money(dispute.taken_cents)} in all off the coach's wallet"
       else "#{Copy.money(dispute.taken_cents)} of it off the coach's wallet"
       end
     end
@@ -177,9 +179,19 @@ module Payments
       less = dispute.amount_cents - dispute.taken_cents
       borne = less - failed - by_hand + dispute.refunded_cents
       [ ("the coach had given back #{Copy.money(failed)} for a refund that didn't go through: don't send it again#{owed_note(dispute, failed)}" if less.positive? && failed.positive?),
-        ("HiCoach bears #{Copy.money(borne)}" if borne.positive?) ]
+        ("HiCoach bears #{Copy.money(borne)}" if borne.positive?), (also_refunded(dispute) if borne.positive?) ]
     end
     private_class_method :shared_note
+
+    # The same money went to the student twice: from HiCoach for the bank's enquiry, and from the bank. When that is more than
+    # they paid, the note says it already.
+    def self.also_refunded(dispute)
+      refunded = dispute.paid.card_disputes.sum(&:refunded_cents)
+      return if refunded.zero? || dispute.refunded_cents + dispute.amount_cents > dispute.paid.charged_cents
+
+      "HiCoach refunded #{Copy.money(refunded)} for the bank's enquiry too: ask Airwallex whether the bank gives it back"
+    end
+    private_class_method :also_refunded
 
     # The part of a failed refund that the bank's disputes of the payment didn't take: off the coach, not with the student.
     def self.owed_note(dispute, failed)
@@ -374,7 +386,8 @@ module Payments
     def record(found, paid)
       dispute = CardDispute.find_or_initialize_by(airwallex_id: found.id)
       accepted = dispute.enquiry_accepted? || (found.stage == "RFI" && found.status == "ACCEPTED")
-      dispute.update!(enquiry_accepted: accepted, card_payment: (paid if paid.is_a?(CardPayment)), package_purchase: (paid if paid.is_a?(PackagePurchase)),
+      enquired = found.stage == "RFI" && found.status == "ACCEPTED" ? amount(found, paid) : dispute.enquired_cents
+      dispute.update!(enquiry_accepted: accepted, enquired_cents: enquired, card_payment: (paid if paid.is_a?(CardPayment)), package_purchase: (paid if paid.is_a?(PackagePurchase)),
                       class_month: (paid if paid.is_a?(ClassMonth)),
                       stage: found.stage, status: found.status, reason: found.reason,
                       amount_cents: amount(found, paid), respond_by: found.respond_by, opened_at: dispute.opened_at || @now)
@@ -415,8 +428,7 @@ module Payments
     def settle(dispute, payment, coach)
       return if self.class.unearned?(dispute)
 
-      due = [ dispute.money_taken? ? dispute.amount_cents : 0, dispute.newly_refunded_cents ].max
-      change = -[ due, left_to_take(dispute, payment) ].min - dispute.coach_earnings.sum(:amount_cents)
+      change = -[ due(dispute, payment), left_to_take(dispute, payment) ].min - dispute.coach_earnings.sum(:amount_cents)
       return if change.zero?
 
       taken = change.negative?
@@ -426,6 +438,23 @@ module Payments
       self.class.recover(coach, @now) if taken
       Notify.record(user: coach.user, kind: taken ? "lesson_charge_disputed" : "lesson_dispute_returned", lesson: payment.lesson,
                     data: lesson_data(payment, change.abs).merge(over: dispute.over? || dispute.refunded_cents.positive?, refunded: dispute.refunded_by_hicoach?))
+    end
+
+    # What this dispute takes: what all of the payment's disputes take together, less what the others hold already, and
+    # never more than the bank took and HiCoach refunded for this one.
+    def due(dispute, payment)
+      others = payment.card_disputes.where.not(id: dispute.id).to_a
+      own = (dispute.money_taken? ? dispute.amount_cents : 0) + dispute.newly_refunded_cents
+      [ in_all([ dispute, *others ]) - others.sum(&:taken_cents), own ].min.clamp(0..)
+    end
+
+    # What the bank took, and what HiCoach refunded for the enquiries it accepted. Money the bank takes after such a refund is
+    # the same money, whichever number Airwallex gives it, so it counts once: but not as far as the bank had asked about more
+    # than was refunded. Without what a refund that failed had taken off already.
+    def in_all(disputes)
+      taken = disputes.select(&:money_taken?).sum(&:amount_cents)
+      refunded = disputes.sum(&:refunded_cents)
+      [ taken, refunded, [ taken + refunded, disputes.sum(&:enquired_cents) ].min ].max - disputes.sum(&:stands_in_cents)
     end
 
     # What of the charge the coach hasn't given back yet, for a refund or another dispute. A refund came off the wallet

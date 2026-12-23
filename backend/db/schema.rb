@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_24_033000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_24_041500) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -194,6 +194,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_033000) do
     t.uuid "refund_recorded_by_id"
     t.integer "stood_in_cents", default: 0, null: false
     t.boolean "enquiry_accepted", default: false, null: false
+    t.integer "enquired_cents", default: 0, null: false
     t.datetime "no_refund_at"
     t.uuid "no_refund_by_id"
     t.index ["airwallex_id"], name: "index_card_disputes_on_airwallex_id", unique: true
