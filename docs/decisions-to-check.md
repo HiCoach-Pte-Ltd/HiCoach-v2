@@ -496,6 +496,18 @@ on for the test site only, so nothing under M108 touches real money yet.
   - A weekly booking compares the price of each lesson. Every other booking compares the total for the card.
   - A distance charge that went down is still simply taken as it is now.
 
+### Two that stop a surprise charge (23 Dec)
+
+- **M135. Staff's change stands.** Lisa asked to move Chloe's lesson, and before Daniel answers, your staff make it 2 hours long,
+  S$160. Built (#957): a new day, time or length set by staff closes the waiting request to move it, whichever side sent it, so
+  accepting it later can't take the lesson back to 1 hour and S$80. The coach, whoever pays and the parent who asked are told
+  in one notice. For "This and later lessons" every request that would change those lessons closes. A new place alone closes
+  nothing. Staff read which requests will close before they save.
+- **M136. A removed parent's places in line.** Lisa removes Tom as Chloe's parent while Tom has Chloe on a class's waiting list.
+  Built (#946): Tom's places in line for Chloe are given up and nothing is charged. Before, a place that opened went to Chloe
+  and Tom's card paid. Tom's own places in line stay. A coach can't send Tom a lesson for Chloe any more, but can still send
+  him a package. A weekly lesson he already has stays his.
+
 ### A coach's promo code on a package
 
 The full questions, with the S$955 example, are in `docs/roadmap.md` under "Questions for Joshua", and every
@@ -1539,7 +1551,7 @@ The next ones (S200 to S299) come from 23 Dec 2026, when many agents worked at o
 - **S275. News in a student's browser** (#919). The student app in a browser asks once a minute whether there is news, as the
   coach app does (S263), only while its tab is in view. When there is, the open screens are read again. Nothing pops up.
 - **S276. A new chat message isn't news there** (#919). The number on Messages waits until the student comes back to the tab.
-  A chat that is open is live, as before.
+  A chat that is open is live, as before. Changed the same day: see S292.
 - **S277. A long list of reviews keeps its length** (#919) when it is read again, for students and for the coach.
 - **S278. A cancelled lesson says the credit came back, whoever cancelled it** (#923): "Nothing is charged. 1 h of credit went
   back to your credits." Before, it said so only when the student cancelled. The credit itself was always right.
@@ -1555,6 +1567,29 @@ The next ones (S200 to S299) come from 23 Dec 2026, when many agents worked at o
   Before, it made a second one.
 - **S283. The parent who asked for another time** (#935) for a skipped week hears the coach's answer, as well as the parent who
   pays. Before, only the one who pays did.
+- **S284. News after a lost connection** (#926). A coach who comes back to the browser with no internet gets the news once it is
+  back, without leaving the screen.
+- **S285. Said once** (#945). A student's note on a lesson request shows on the request only, and under Notes once it is answered.
+  What a bought package gave is said once on the page, not in a bar at the bottom too.
+- **S286. A student or chat that isn't yours** (#949) says so and gives the way back ("Go to your students", "Go to your
+  messages"), not "Try again".
+- **S287. A coach's holiday when picking a new time** (#1003). The day says "Holiday" and lists no times.
+- **S288. What the credit pays, on a lesson that can only be sent** (#1003). The coach reads "It is paid with 1 h of Lisa's
+  tennis credit", with what the card pays when it pays a part. Only words: the rule for who pays what is the same.
+- **S289. A cancelled lesson in a chat** (#1003). Its card says "Cancelled". A weekly one says it once no week is booked. A link
+  taken back or run out still says "No longer open".
+- **S290. Small things on a class's page** (#1003). "Add a child" opens by itself after a refusal only when a name was typed in it
+  or nobody was picked, and "Daniel has been told." is said once.
+- **S291. "Lesson moved." waits for the new time** (#1003) to be on the screen, 5 seconds at most.
+- **S292. The number on Messages** (#1004) follows a new message within a minute on any screen, for a coach, and for a student or
+  parent in a browser. This replaces S276.
+- **S293. A request at a time that has become busy** (#970) in the coach's own calendar says so: "Your Google Calendar is busy
+  then." Accepting still works. Only the coach sees it.
+- **S294. A parent whose account is closed or switched off** (#988) isn't listed as the child's parent, doesn't count towards the 4
+  and isn't named to a coach as told. Nobody is told why. Switched on again, they are a parent as before.
+- **S295. Words in the student app** (#972). "Your packages" says "No credit left to book with" to someone whose credit is all
+  booked or used. The button that keeps a child on the list says "Keep Ethan", not "Keep it".
+- **S296. A link to past lessons** (#955) opens History, also when Lessons is already open.
 
 ## Design findings
 
