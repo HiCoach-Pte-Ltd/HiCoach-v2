@@ -51,8 +51,17 @@ module Push
       def booking_declined
         return unless @lesson
 
-        [ "Lesson not booked", "#{coach_first} couldn't take #{whose} lesson on #{Copy.day_time(@lesson.starts_at)}. Nothing is charged. " \
-                               "Pick another time on #{coach_first}'s booking page.", booking_page(@lesson.starts_at) ]
+        again, address = pick_again(@lesson.starts_at)
+        [ "Lesson not booked", "#{coach_first} couldn't take #{whose} lesson on #{Copy.day_time(@lesson.starts_at)}. Nothing is charged. #{again}", address ]
+      end
+
+      # Where to pick again after a request that came to nothing, as a sentence and the screen it opens: for another
+      # time for a skipped week, that week's own page while one can still be picked; else the coach's booking page.
+      def pick_again(wanted, time: "another time")
+        week = SkippedWeeks.instead_of(@lesson, user, now: Time.current) if @lesson
+        return [ "Pick another time for #{Copy.day(week.starts_at)} by #{Copy.day(week.pick_by)}.", "/my/weeks/#{week.id}" ] if week
+
+        [ "Pick #{time} on #{coach_first}'s booking page.", booking_page(wanted) ]
       end
 
       # The coach accepted someone else for the time a booking, a weekly request, a lesson link or a request
@@ -65,8 +74,8 @@ module Push
         end
         return unless coach_profile
 
-        [ "This time has been taken", "Someone else booked #{wanted} with #{coach_first} before it was confirmed. Nothing is charged. " \
-                                      "Pick a new time on #{coach_first}'s booking page.", booking_page(at("starts_at")) ]
+        again, address = pick_again(at("starts_at"), time: "a new time")
+        [ "This time has been taken", "Someone else booked #{wanted} with #{coach_first} before it was confirmed. Nothing is charged. #{again}", address ]
       end
 
       # The coach didn't answer by the deadline, so the booking or the weekly request is cancelled.
@@ -74,9 +83,9 @@ module Push
         return unless coach_profile
 
         what = series && !@lesson ? "weekly lessons from #{Copy.day(at('starts_at'))} aren't" : "lesson on #{Copy.day_time(at('starts_at'))} isn't"
+        again, address = pick_again(at("starts_at"))
         [ series && !@lesson ? "Weekly lessons not booked" : "Lesson not booked",
-          "#{coach_first} didn't answer in time, so #{whose} #{what} booked. Nothing is charged. " \
-          "Pick another time on #{coach_first}'s booking page.", booking_page(at("starts_at")) ]
+          "#{coach_first} didn't answer in time, so #{whose} #{what} booked. Nothing is charged. #{again}", address ]
       end
 
       # "Your weekly lesson is booked" (the link page), with the weeks skipped because the time is taken

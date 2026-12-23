@@ -183,19 +183,20 @@ module Student
     end
 
     # The end of the coach's booking page address that suggests times near this one (BookingPage.suggested), for a
-    # request the coach declined or didn't answer; else nil. A skipped week has its own page for that.
+    # request the coach declined or didn't answer; else nil. Another time for a skipped week is picked on that week's
+    # own page (skipped_week) while it can be.
     def other_times_query
-      return unless @lesson.status == "declined" || @lesson.cancellation&.reason == "no_answer_from_coach"
-
-      BookingPage.other_times_query(coach, @lesson.starts_at, @lesson.duration_minutes) unless @lesson.make_up?
+      BookingPage.other_times_query(coach, @lesson.starts_at, @lesson.duration_minutes) if came_to_nothing? && !skipped_week
     end
 
     # A week of a weekly lesson that was skipped, while another time can still be picked for it (SkippedWeeks::Week,
-    # whose page picks one); else nil.
+    # whose page picks one): this lesson's own week, or the week a request that came to nothing was for; else nil.
     def skipped_week
       return @skipped_week if defined?(@skipped_week)
 
-      @skipped_week = (SkippedWeeks.find(@user, skipped_record.id, now: @now) if skipped_record)
+      @skipped_week = if skipped_record then SkippedWeeks.find(@user, skipped_record.id, now: @now)
+      elsif came_to_nothing? then SkippedWeeks.instead_of(@lesson, @user, now: @now)
+      end
     end
 
     # Where "Take back request" posts, for a booking the coach hasn't answered; else nil.
@@ -541,6 +542,9 @@ module Student
       week = SkippedWeeks::Week.new(record: record, series: record.recurring_series, starts_at: nil, ends_at: nil, pick_by: nil)
       SkippedWeekPage.reason(week, @user).upcase_first
     end
+
+    # A request the coach declined or didn't answer.
+    def came_to_nothing? = @lesson.status == "declined" || @lesson.cancellation&.reason == "no_answer_from_coach"
 
     def skipped_record = @lesson.series_weeks.find { _1.status == "skipped" }
 

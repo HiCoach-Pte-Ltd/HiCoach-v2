@@ -30,6 +30,14 @@ module SkippedWeeks
     for_user(user, now: now).find { _1.id == id.to_s }
   end
 
+  # The skipped week a lesson was asked for instead of, while the login can pick another time for it, or nil.
+  def self.instead_of(lesson, user, now:)
+    return unless lesson.make_up?
+
+    record = SeriesWeek.find_by(recurring_series_id: lesson.make_up_series_id, usual_starts_at: lesson.make_up_usual_starts_at)
+    find(user, record.id, now: now) if record
+  end
+
   # Whether the id is a week of one of the login's family's weekly lessons, also one that can't have
   # another time picked any more (the app's API refuses that one as week_not_open, not as not found).
   def self.family_week?(user, id)
