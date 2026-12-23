@@ -69,6 +69,9 @@ void main() {
   TestApp server({bool web = true}) => TestApp(
     web: web,
     token: 'saved',
+    // Just after a quarter of an hour: the app reads its open screens again just
+    // after each one (AppFrame), whatever the time a test runs.
+    now: DateTime.utc(2026, 12, 12, 1),
     reply: (o) {
       if (o.path == _unread && o.method == 'GET') {
         if (mark == null) {

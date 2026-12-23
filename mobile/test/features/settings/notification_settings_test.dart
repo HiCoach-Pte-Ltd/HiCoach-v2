@@ -181,6 +181,24 @@ void main() {
       expect(find.text('Something went wrong.'), findsOneWidget);
     });
 
+    testPhone('a save whose answer is lost shows what HiCoach has', (t) async {
+      var on = true;
+      await _openAsCoach(
+        t,
+        _app(
+          settings: () => jsonReply(200, {'coach': true, 'daily_briefing': on}),
+          patch: () {
+            on = false;
+            return noAnswer(RequestOptions(path: _path));
+          },
+        ),
+      );
+      await t.tap(_switch);
+      await t.pumpAndSettle();
+      expect(_switchOn(t), isFalse);
+      expect(find.textContaining("HiCoach's answer didn't"), findsOneWidget);
+    });
+
     testPhone('loading, then failed with Try again, then the switch', (
       t,
     ) async {

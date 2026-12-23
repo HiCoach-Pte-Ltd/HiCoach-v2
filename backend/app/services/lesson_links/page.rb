@@ -81,7 +81,7 @@ module LessonLinks
         waiting: heading,
         yours: "Your lesson link",
         other_account: other_parent ? "Waiting for #{other_parent}" : "This link is for another account",
-        confirmed: @link.recurring_series ? "Your weekly lesson is booked" : "Your lesson is booked",
+        confirmed: confirmed_title,
         booked: "This lesson is booked",
         taken: "This time has been taken",
         declined: declined_title,
@@ -108,10 +108,10 @@ module LessonLinks
       {
         yours: "This is what your student sees. They sign in and accept or decline it here.",
         other_account: other_account_line,
-        booked: "Sign in with the account that booked it to see the details.",
+        booked: by_coach? ? "Your student accepted it. The lesson is in your coach app." : "Sign in with the account that booked it to see the details.",
         taken: "This time was taken before it was confirmed. " +
-               unless_off("Pick a new time on #{coach_first_name}'s booking page."),
-        expired: "It wasn't confirmed before the lesson's end. #{unless_off("Ask #{coach_first_name} for a new link.")}",
+               (by_coach? ? SEND_ANOTHER : unless_off("Pick a new time on #{coach_first_name}'s booking page.")),
+        expired: "It wasn't confirmed before the lesson's end. #{by_coach? ? SEND_ANOTHER : unless_off("Ask #{coach_first_name} for a new link.")}",
         declined: declined_intro,
         cancelled: cancelled_intro
       }[state]
@@ -178,11 +178,26 @@ module LessonLinks
       @still_booked ||= @link.recurring_series.lessons.where(status: "confirmed").where("ends_at > ?", @now).order(:starts_at).to_a
     end
 
-    # The page of a lesson this login accepted here and that was cancelled since: it has the reason and what
-    # became of the money. A weekly lesson's page says what is still booked instead.
-    def cancelled_lesson_path
-      "/home/lessons/#{@lesson.id}" if state == :cancelled && @user && @link.claimed_by_id == @user.id && !@link.recurring_series
+    # The lesson this login can open from here in the app: the one it accepted, also once cancelled, or the next of a weekly lesson.
+    def lesson_to_see_id
+      return (@lesson.id if lesson_path) unless state == :confirmed
+      return @lesson.id unless @link.recurring_series
+
+      @link.recurring_series.lessons.where(status: "confirmed").where("ends_at > ?", @now).order(:starts_at).pick(:id) || @lesson.id
     end
+
+    # The page of a lesson this login accepted here and that is over, or was cancelled since: it has the reason and
+    # what became of the money. A weekly lesson's page says what is still booked instead.
+    def lesson_path
+      "/home/lessons/#{@lesson.id}" if over? || (state == :cancelled && @user && @link.claimed_by_id == @user.id && !@link.recurring_series)
+    end
+
+    # Booked through this link for this login, one lesson, and it has ended since.
+    def over? = state == :confirmed && !@link.recurring_series && @lesson.ends_at <= @now
+
+    # Seen by the coach who sent it: never told to ask themself for a new link, or to sign in as their student.
+    def by_coach? = !@user.nil? && @user.id == @coach.user_id
+    SEND_ANOTHER = "You can send a new lesson for another time.".freeze
 
     # The court or meeting point (it can be a home's unit number) is for the people the link is for, once signed in:
     # anyone the link was passed on to can open the page.
@@ -249,7 +264,7 @@ module LessonLinks
     def card_missing_line = "#{CARD_LINE} #{payment_line}"
 
     # What payment_line says the card pays, in cents: sent back on accepting (Confirm).
-    def shown_cents = payment.card_cents
+    def shown_cents = rest.card_cents
 
     # While payments are on, a lesson with a part to pay by card needs a saved card to confirm.
     def card_needed? = self.class.card_needed?(@lesson, @now, @user)
@@ -336,6 +351,9 @@ module LessonLinks
     # Above Accept and Decline in the app (spec: the page is "Accept this lesson?").
     def accept_question = "Accept this #{noun}?"
 
+    # After "Your card is saved.": the button is further down, and a card alone books nothing.
+    def accept_below_line = "Accept the #{noun} below to book it."
+
     DECLINE_BUTTON = "Decline".freeze
     KEEP_BUTTON = "Keep it".freeze
 
@@ -359,9 +377,14 @@ module LessonLinks
 
     def declined_by_viewer? = state == :declined && !@user.nil? && @lesson.cancellation&.cancelled_by_id == @user.id
 
+    # On hicoach.app, for someone without the app: nothing is emailed, and the link is somewhere in a chat.
+    def find_again_line = "To see #{@link.recurring_series ? "these lessons" : "this lesson"} again, sign in at hicoach.app."
+
     # The line under the confirmed page's title.
     def confirmed_line
-      if @link.recurring_series
+      if over?
+        "It was on #{when_line}."
+      elsif @link.recurring_series
         "#{coach_first_name} has been told. Your lessons are on #{when_line}."
       else
         [ "#{coach_first_name} has been told. See you on #{Copy.day_time(@lesson.starts_at.in_time_zone)}.",
@@ -381,11 +404,20 @@ module LessonLinks
       @paid_early = (Payments::TakenEarly.paid_by(@user, @lesson) if @user)
     end
 
-    # Whether the lesson is paid with it once accepted: it is what the card pays now, or covers all of the lesson, whatever
-    # credit there is since. Else the lesson costs more than was taken, and the money is credit that pays its part.
+    # Whether the lesson is paid with it once accepted: it covers what the credit they had then doesn't. Else the lesson costs more than was taken, and the money is credit that pays its part.
     def pays_early?
-      paid_early&.held? && (paid_early.amount_cents == payment.card_cents || !Payments::TakenEarly.too_little?(paid_early, @lesson, now: @now))
+      paid_early&.held? && !Payments::TakenEarly.too_little?(paid_early, @lesson, now: @now)
     end
+
+    # For money taken early that is less than the lesson costs now: what accepting does with it.
+    def toward
+      return unless paid_early&.held? && !pays_early?
+
+      @toward ||= Payments::TakenEarly.toward(paid_early, @lesson, now: @now)
+    end
+
+    # How the lesson is paid once accepted, that money's part taken off.
+    def rest = toward&.rest || payment
 
     # "The S$80 already taken from the card comes back as 1 h of credit."
     def comes_back = "#{Payments::TakenEarly.back_clause(@lesson, now: @now, taken: paid_early).upcase_first}."
@@ -410,7 +442,7 @@ module LessonLinks
     def declined_title
       return unless state == :declined
       return "You declined this #{noun}" if declined_by_viewer?
-      return "#{Copy.first_name(@lesson.cancellation.cancelled_by&.name)} declined this #{noun}" if @user && @user.id == @coach.user_id
+      return "#{Copy.first_name(@lesson.cancellation.cancelled_by&.name)} declined this #{noun}" if by_coach?
 
       "This link has closed"
     end
@@ -418,13 +450,13 @@ module LessonLinks
     def declined_intro
       return unless state == :declined
       return "Nothing is charged. #{unless_off("If another time suits you better, message #{coach_first_name}.")}" if declined_by_viewer?
-      return "You can send a new lesson for another time." if @user && @user.id == @coach.user_id
+      return SEND_ANOTHER if by_coach?
 
       unless_off("Ask #{coach_first_name} for a new link if you'd like a lesson.")
     end
 
-    # For whom the link is, and not only someone who has its address.
-    def mine? = self.class.for_user?(@link, @lesson, @user)
+    # For whom the link is, and not only someone who has its address: a new student's link nobody claimed is nobody's.
+    def mine? = !(@link.claimed_by_id || @lesson.payer_id).nil? && self.class.for_user?(@link, @lesson, @user)
 
     COACH_CANCELLED = %w[coach coach_holiday].freeze
 
@@ -434,9 +466,15 @@ module LessonLinks
       lessons.all? { COACH_CANCELLED.include?(_1.cancellation&.reason) }
     end
 
+    def confirmed_title
+      return "This lesson has ended" if over?
+
+      @link.recurring_series ? "Your weekly lesson is booked" : "Your lesson is booked"
+    end
+
     def cancelled_title
       return unless state == :cancelled
-      return "#{coach_first_name} cancelled this lesson" if coach_cancelled?
+      return "#{by_coach? ? "You" : coach_first_name} cancelled this lesson" if coach_cancelled?
       return "This link has closed" unless mine?
 
       @link.recurring_series ? "This weekly lesson has ended" : "This lesson is cancelled"
@@ -446,6 +484,7 @@ module LessonLinks
     # it; or, of a weekly lesson, what is still booked.
     def cancelled_intro
       return unless state == :cancelled
+      return SEND_ANOTHER if by_coach?
 
       ask = unless_off("Ask #{coach_first_name} for a new link if you'd like another lesson.")
       return ask if coach_cancelled? || !mine?
@@ -476,7 +515,7 @@ module LessonLinks
 
     # "This lesson uses 1 h of your credit with Daniel."; nil with no credit to use.
     def credit_sentence
-      minutes = pays_early? ? Payments::TakenEarly.credit_beside(@lesson, paid_early.charged_cents, now: @now) : payment.credit_minutes
+      minutes = (pays_early? ? Payments::TakenEarly.beside_credit(paid_early, @lesson, now: @now) : payment).credit_minutes
       return if minutes.zero?
       return "Your credit with #{coach_first_name} is used first." if @link.recurring_series
 
@@ -486,22 +525,34 @@ module LessonLinks
     def card_sentence
       return taken_sentence if paid_early&.held?
 
-      asked_of_card
+      # Credit already: they pressed Accept, and the card said no to the rest.
+      [ (Payments::TakenEarly.credited_line(paid_early) if paid_early&.status == "credited"), asked_of_card ].compact.join(" ").presence
     end
 
     # In place of what is held on accepting: "S$80 was already taken from your card. It pays for this lesson once you accept."
     def taken_sentence
       taken = Payments::TakenEarly.taken_line(paid_early)
-      return [ taken, "It becomes credit with #{coach_first_name} once you accept.", asked_of_card ].compact.join(" ") unless pays_early?
-      return "#{taken} It pays for #{credit_sentence ? 'the rest' : 'this lesson'} once you accept." unless @link.recurring_series
+      return [ taken, part_paid, asked_of_card ].compact.join(" ") if toward
 
-      "#{taken} It pays for the first lesson once you accept. Each later lesson's price is held on your card 6 days before it. " \
-        "A lesson is charged when it ends.#{test_site}"
+      over = Payments::TakenEarly.over_line(paid_early, @lesson, now: @now)
+      return [ taken, "It pays for #{credit_sentence ? 'the rest' : 'this lesson'} once you accept.", over ].compact.join(" ") unless @link.recurring_series
+
+      [ taken, "It pays for the first lesson once you accept.", over, "Each later lesson's price is held on your card 6 days before it. " \
+        "A lesson is charged when it ends.#{test_site}" ].compact.join(" ")
+    end
+
+    # "It pays for part of this lesson once you accept.", with what the card still pays said after it (asked_of_card).
+    def part_paid
+      pays = toward.spare ? "becomes credit with #{coach_first_name}" : "pays for part of #{@link.recurring_series ? 'the first lesson' : 'this lesson'}"
+      return "It #{pays} once you accept." unless toward.left_cents.positive?
+
+      "#{Copy.money(paid_early.charged_cents - toward.left_cents)} of it #{pays} once you accept, and HiCoach is asked to settle " \
+        "#{Payments::TakenEarly.left_words(toward.left_cents, LeftOverPayment.why(paid_early, @lesson, toward.left_cents))}."
     end
 
     def asked_of_card
-      cents = payment.card_cents
-      if cents.zero? && payment.credit_minutes.positive?
+      cents = rest.card_cents
+      if cents.zero? && rest.credit_minutes.positive?
         return unless Payments.on?
         return "Nothing is charged to your card." unless @link.recurring_series
 
@@ -517,7 +568,7 @@ module LessonLinks
       else
         "#{amount} is held on your card #{due ? 'when you accept' : '6 days before the lesson'}. It is charged when the lesson ends."
       end
-      least = " #{Copy.least_payment(@lesson.fee)}." if payment.raised?
+      least = " #{Copy.least_payment(@lesson.fee)}." if rest.raised?
       "#{held}#{least}#{test_site}"
     end
 
@@ -550,7 +601,7 @@ module LessonLinks
 
     def find_state
       if self.class.open?(@link, @lesson, @now)
-        return :yours if @user && @user.id == @coach.user_id
+        return :yours if by_coach?
 
         self.class.for_user?(@link, @lesson, @user) || @user.nil? ? :waiting : :other_account
       elsif booked?

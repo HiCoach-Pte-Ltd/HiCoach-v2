@@ -36,6 +36,13 @@ class Coach::StudentsOverviewTest < ActiveSupport::TestCase
                  row(ethan).slice(:name, :learner_age, :payer_line, :payer_first_name, :payer_id))
   end
 
+  test "a cancelled lesson isn't one they were taught" do
+    student(ethan, users(:lisa))
+    lesson(ethan, "2026-12-08 10:00")
+    lesson(ethan, "2026-12-09 10:00", status: "cancelled")
+    assert_equal [ 1, "Tue 8 Dec" ], row(ethan).values_at(:lessons_taught, :last_lesson)
+  end
+
   test "a student who pays for themself has no payer line" do
     student(learners(:priya), users(:priya))
     assert_nil row(learners(:priya))[:payer_line]
@@ -109,6 +116,15 @@ class Coach::StudentsOverviewTest < ActiveSupport::TestCase
     assert_equal 1, rows.size
     assert_equal({ lessons_taught: 2, earned_cents: 15_256, payer_id: users(:marcus).id, payer_line: "Lisa Moh and Marcus Tan pay" },
                  rows.first.slice(:lessons_taught, :earned_cents, :payer_id, :payer_line))
+  end
+
+  test "a parent who closed their account isn't named as one who pays while the other is here" do
+    student(ethan, users(:lisa))
+    student(ethan, users(:marcus))
+    users(:marcus).update_columns(closed_at: Time.current)
+    assert_equal({ payer_line: "Lisa Moh pays", shut_line: nil }, row(ethan).slice(:payer_line, :shut_line))
+    users(:lisa).update_columns(closed_at: Time.current)
+    assert_equal "Lisa Moh and Marcus Tan pay", row(ethan)[:payer_line]
   end
 
   test "earned is after the fee, all time, and a chargeback takes its amount off" do

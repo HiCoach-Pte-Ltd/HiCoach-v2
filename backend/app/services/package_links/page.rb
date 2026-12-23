@@ -2,7 +2,7 @@ module PackageLinks
   # What the student's package link page (hicoach.app/p/CODE) shows, and to whom (spec, "Payment
   # links" and "Lesson packages"). States:
   #   open           the package and its price as they are now; sign in, then buy
-  #   other_account  open, but sent to another account; sign out to switch
+  #   other_account  open, but sent to another account (nothing of the package); sign out to switch
   #   yours          open, seen by the coach who sent it
   #   bought         bought, seen by the account that bought it: the credit it has
   #   bought_other   bought, seen by anyone else (no details)
@@ -63,6 +63,9 @@ module PackageLinks
       end
     end
 
+    # Seen by the coach who sent it.
+    def by_coach? = !@user.nil? && @user.id == @coach.user_id
+
     # Closed because the coach's account is switched off: the page offers other coaches.
     def coach_off? = !Identity::Access.bookable?(@coach)
 
@@ -102,13 +105,16 @@ module PackageLinks
         "#{coach_first_name} sent this package to another HiCoach account. Sign out, then sign in with the account it was sent to."
       when :yours then "This is what your student sees. They sign in and buy it here."
       when :bought then "#{coach_first_name} has been told. #{credit_line}"
-      when :bought_other then "Sign in with the account that bought it to see the details."
+      when :bought_other
+        by_coach? ? "Your student bought it. Their credit is in your coach app." : "Sign in with the account that bought it to see the details."
       when :closed
+        return "Nobody can buy through it. You can send a new one from your coach app." if by_coach?
+
         coach_off? ? Copy.refusal("coach_off") : "Ask #{coach_first_name} for a new link if you'd like to buy a package."
       end
     end
 
-    def rows? = %i[open other_account yours bought].include?(state)
+    def rows? = %i[open yours bought].include?(state)
 
     # Label and value pairs for the package: as it is now, or as it was bought. A deal shows the price itself.
     def rows
@@ -154,7 +160,7 @@ module PackageLinks
     # What the credit is for, under the rows of a link that can still be bought through.
     def terms
       "It pays for your #{sport_name.downcase} lessons in person with #{coach_first_name}, of any length, until it is used up. It can't be used for group classes. " \
-        "Credit you haven't used by #{Copy.day_year(use_by)} is lost, and it can't be refunded."
+        "Credit you haven't used or booked by #{Copy.day_year(use_by)} is lost, and it can't be refunded."
     end
 
     # While payments are off (a test site with no Airwallex keys) the credit is given without paying.
@@ -175,15 +181,22 @@ module PackageLinks
 
     def renewing_line = Copy.refusal(Packages::Renew.under_way_code(@package, @user, now: @now))
 
-    # Said before they buy it by hand: the same package they have already, with an hour or less of its credit left, still
-    # renews once that is booked. In Home's words (Packages::Renew#last_hour_line). One with all of its credit booked or
+    # Said before they buy it by hand: the same package they have already, with some of its credit left, still renews
+    # once that is booked. In its last hour in Home's words (Packages::Renew#last_hour_line). One with all of its credit booked or
     # asked for doesn't: this purchase takes its place (Packages::Buy.stands_in_for_renewal).
     def renews_too_line
       return unless @user && charges?
 
       theirs = PackagePurchase.paid.where(package: @package, payer: @user, auto_renew: true, renewed_at: nil).order(:paid_at)
-      line = theirs.select { _1.credit_batch&.left_minutes&.positive? }.filter_map { Packages::Renew.new(_1, now: @now).last_hour_line }.first
+      line = theirs.select { _1.credit_batch&.left_minutes&.positive? }.filter_map { renews_line(Packages::Renew.new(_1, now: @now)) }.first
       "You already have this package, and it renews automatically. #{line}" if line
+    end
+
+    private def renews_line(renew)
+      return renew.last_hour_line if renew.last_hour_line
+
+      cents = renew.price_when_used_up_cents
+      "Once its last hour is booked, #{Copy.money(cents)} is taken from your card." if cents
     end
 
     def card = @user&.usable_card(Credits.today(@now))
@@ -196,8 +209,8 @@ module PackageLinks
     # Under "Renew automatically" (Packages::Renew, which buys nothing once the price has gone up). A promo code comes off this purchase only, so the hint
     # says what a renewal costs before the student pays.
     def auto_renew_hint(told: TOLD_ON_HOME)
-      [ "When your last hour is booked, we buy this package again at #{coach_first_name}'s price then. " \
-        "If #{coach_first_name} has raised it, we ask you first.",
+      [ "When your last hour is booked, we buy this package again, if #{coach_first_name}'s price is the same or lower. " \
+        "If it has gone up, we ask you first.",
         ("#{quote.code.code} comes off this purchase only, so a renewal costs the full price, #{Copy.money(quote.price_cents)} today." if quote.code),
         told ].compact.join(" ")
     end
@@ -286,10 +299,11 @@ module PackageLinks
       return unless @user
 
       tries = PackagePurchase.where(package_link: @link, payer: @user, paynow: true, status: "failed")
-      cents = CardRefund.where(package_purchase: tries).sum(:amount_cents)
-      return unless cents.positive?
-
-      "The #{Copy.money(cents)} you paid by PayNow is going back to the bank account you paid from. It can take a few days to show."
+      failed, others = CardRefund.where(package_purchase: tries).partition(&:failed?)
+      going = others.sum(&:amount_cents)
+      [ ("The #{Copy.money(going)} you paid by PayNow is going back to the bank account you paid from. It can take a few days to show." if going.positive?),
+        *failed.group_by { CardRefund.not_sent([ _1 ], to: "the bank account you paid from") }
+               .map { |why, those| "The #{Copy.money(those.sum(&:amount_cents))} you paid by PayNow #{why}." } ].compact.join(" ").presence
     end
 
     # Above Airwallex's form, and in the app's step, when the bank wants to approve the payment with the student.
@@ -327,14 +341,19 @@ module PackageLinks
       purchase&.credit_batch&.expires_on || (Credits.today(@now) + @package.expiry_weeks.weeks)
     end
 
-    # "You now have 7 h of tennis credit, expires 8 Dec 2027. Another 3 h is kept for your coming lessons." What
+    # "You now have 7 h of tennis credit. It expires on 8 Dec 2027. Another 3 h is kept for your coming lessons.", or
+    # "1 h of it expires on 1 Oct." when only part of it expires first. What
     # the buyer has with the coach. A package just bought pays for the lessons already booked first
     # (Credits::TopUp), which can take all of it: "5 h of tennis credit is kept for your coming lessons."
     def credit_line
       balance = Credits.balance(payer_id: @user.id, coach_profile_id: @coach.id, sport_id: purchase.sport_id, now: @now)
-      line = Credits.line(balance, sport_name: sport_name, now: @now)
       kept = Copy.duration(kept_minutes) if kept_minutes.positive?
-      return [ "You now have #{line}.", ("Another #{kept} is kept for your coming lessons." if kept) ].compact.join(" ") if line
+      unless balance.none?
+        part = "#{Copy.duration(balance.expiring_minutes)} of it" if balance.expiring_minutes < balance.minutes
+        return [ "You now have #{Copy.duration(balance.minutes)} of #{sport_name.downcase} credit.",
+                 "#{part || 'It'} expires on #{Credits.expiry_day(balance.expires_on, @now)}.",
+                 ("Another #{kept} is kept for your coming lessons." if kept) ].compact.join(" ")
+      end
 
       kept ? "#{kept} of #{sport_name.downcase} credit is kept for your coming lessons." : "All of its credit has been used."
     end

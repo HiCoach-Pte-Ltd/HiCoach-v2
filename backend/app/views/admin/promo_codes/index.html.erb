@@ -69,7 +69,7 @@
     <button type="submit" class="admin-button">Save code</button>
   <% end %>
 <% else %>
-  <p class="admin-hint">Only the staff who approve payouts can make or stop a HiCoach code.</p>
+  <p class="admin-hint">Only staff named to approve payouts can make or stop a HiCoach code.<%= ask_an_approver %></p>
 <% end %>
 
 <h2 class="admin-subtitle">HiCoach's codes</h2>
@@ -93,7 +93,7 @@
           <td class="admin-actions">
             <% if @approver && !code.stopped? %>
               <%= button_to "Stop", admin_promo_code_path(code), method: :delete, class: "admin-link-button admin-danger",
-                            form: { onsubmit: "return confirm('Stop #{j code.code}? It stays on lessons already booked with it.')" } %>
+                            form: { data: { ask: "Stop #{code.code}? It stays on lessons already booked with it." } } %>
             <% end %>
           </td>
         </tr>

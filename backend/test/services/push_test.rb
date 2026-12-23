@@ -61,7 +61,7 @@ class PushTest < ActiveSupport::TestCase
     { "the jobs run on time" => [ "2026-12-14 17:30", 2, 1 ], "the jobs were stopped for 3 hours" => [ "2026-12-14 20:00", 0, 0 ] }.each do |what, (at, pushes, emails)|
       with_push do |fake|
         travel_to t("2026-12-14 17:00")
-        notice = Notify.record(user: lisa, kind: "lesson_needs_approval", lesson: chloes, data: { approve_by: t("2026-12-14 18:00").iso8601 })
+        notice = Notify.record(user: lisa, kind: "lesson_needs_approval", lesson: chloes, data: { approve_by: t("2026-12-14 18:00").iso8601, amount_cents: 8000 })
         Notify.record(user: daniel, kind: "rain_before_lesson", lesson: chloes, data: { starts_at: t("2026-12-14 18:00").iso8601 })
         travel_to t(at)
         ActionMailer::Base.deliveries.clear
@@ -97,6 +97,22 @@ class PushTest < ActiveSupport::TestCase
       assert_error_reported(Push::Busy) { perform_enqueued_jobs(only: PushJob) }
     end
     assert_no_enqueued_jobs only: PushJob
+  end
+
+  test "with Firebase down staff are told once, not for each push, and again only after a push got through" do
+    phone = give_phone(daniel)
+    down = Push::Result.failed("503 UNAVAILABLE", again: true)
+    given_up = lambda do |fake|
+      fake.answer(*[ down ] * 4)
+      notification = booking_requested
+      capture_error_reports(Push::Busy) { 4.times { perform_enqueued_jobs(only: PushJob) } }.size.tap { assert_equal 4, PushMessage.where(notification: notification).count }
+    end
+    with_push do |fake|
+      assert_equal [ 1, 0, 0 ], 3.times.map { given_up.call(fake) }
+      PushJob.perform_now(booking_requested.id, phone.id)
+      clear_enqueued_jobs
+      assert_equal 1, given_up.call(fake)
+    end
   end
 
   test "a push Firebase refuses for HiCoach's own fault is reported at once, and one to a phone it no longer knows isn't" do
@@ -202,6 +218,21 @@ class PushTest < ActiveSupport::TestCase
     row = PushMessage.find_by!(notification: notification)
     assert_equal [ "failed", "KeyError: key not found: :learner_name", phone.id, "booking_requested" ],
                  [ row.outcome, row.answer, row.push_device_id, row.kind ]
+  end
+
+  test "a chat message's push or a reminder given up is reported too, once for all of them" do
+    busy = ->(*) { raise Push::Busy, "Couldn't sign in to Firebase" }
+    { ChatPushJob => Message, ReminderPushJob => User, ScheduledPushJob => User }.each do |job_class, looked_up|
+      Outage.over("firebase")
+      reports = capture_error_reports(Push::Busy) do
+        2.times do
+          job = job_class.new(*Array.new(job_class.instance_method(:perform).arity, "1"))
+          job.exception_executions = { "[Push::Busy]" => 3 } # its fourth and last try
+          looked_up.stub(:find_by, busy) { job.perform_now }
+        end
+      end
+      assert_equal [ "No phone is told of anything" ], reports.map { _1.context[:what_it_means][/\A[^:]+/] }, job_class.name
+    end
   end
 
   test "a busy Firebase is tried again later, and each try is recorded" do

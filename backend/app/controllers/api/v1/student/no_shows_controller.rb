@@ -18,7 +18,7 @@ module Api
 
         # POST /api/v1/student/lessons/:id/no_show
         def create
-          ::NoShows::Report.new(current_user, @lesson, now: Time.current).call
+          once(done: -> { sent_again.no_show?(@lesson) }) { ::NoShows::Report.new(current_user, @lesson, now: Time.current).call }
           done ::Student::NoShowPage.done_notice(@lesson)
         end
 

@@ -10,9 +10,9 @@ import 'package:material_ui/material_ui.dart'
         DecoratedBox,
         DecorationPosition,
         FilledButton,
+        OutlinedButton,
         Size,
         SnackBar,
-        TextButton,
         TextField,
         ValueKey;
 
@@ -135,6 +135,46 @@ void main() {
       expect(find.text('2 of 6 done'), findsOneWidget);
     });
 
+    testPhone('after Skip the main button offers the step after it; Back does '
+        'not skip', (t) async {
+      await open(t, setupApp());
+      await t.tap(find.text('Add your photo and video'));
+      await t.pumpAndSettle();
+      await t.tap(find.byTooltip('Back'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Add your photo and video'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Skip'));
+      await t.pumpAndSettle();
+      expect(find.text('Add your photo and video'), findsNothing);
+      expect(find.text('Set your rate'), findsOneWidget);
+      expect(find.bySemanticsLabel('Rate and packages, next'), findsOneWidget);
+    });
+
+    testPhone('with only skipped steps left, the main button goes Home', (
+      t,
+    ) async {
+      final setup = readExample('coach_setup')! as Map<String, dynamic>;
+      for (final s in setup['steps'] as List) {
+        (s as Map)['done'] = s['key'] != 'photo_video';
+      }
+      final photo = (setup['steps'] as List)[2] as Map;
+      photo['line'] = 'Add your showcase video';
+      final app = setupApp(
+        replies: {('GET', '/api/v1/coach/setup'): (_) => jsonReply(200, setup)},
+      );
+      await open(t, app);
+      // The photo is there already: the button asks for the video alone.
+      expect(find.text('Add your photo and video'), findsNothing);
+      await t.tap(find.widgetWithText(FilledButton, 'Add your showcase video'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Skip'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Go to Home'));
+      await t.pumpAndSettle();
+      expect(find.text('Morning, Daniel'), findsOneWidget);
+    });
+
     testPhone('a step row opens that step', (t) async {
       final app = setupApp();
       await open(t, app);
@@ -206,6 +246,19 @@ void main() {
       });
     });
 
+    testPhone('only a sport with a rate says to tap it to change the rate', (
+      t,
+    ) async {
+      final app = setupApp(
+        replies: {
+          ('GET', '/api/v1/coach/sports'): (_) => jsonReply(200, _oneUnrated()),
+        },
+      );
+      await open(t, app, Routes.setupSport);
+      expect(find.textContaining('to change its rate'), findsNothing);
+      expect(find.textContaining('You set your rate later.'), findsOneWidget);
+    });
+
     testPhone('a sport typed in is sent by name; a refusal shows its '
         'message', (t) async {
       final app = setupApp(
@@ -244,12 +297,45 @@ void main() {
       );
       await t.tap(find.byTooltip('Stop teaching Pickleball'));
       await t.pumpAndSettle();
-      await t.tap(find.widgetWithText(TextButton, 'Stop teaching Pickleball'));
+      await t.tap(
+        find.widgetWithText(OutlinedButton, 'Stop teaching Pickleball'),
+      );
       await t.pumpAndSettle();
       expect(
         app.requestsTo('DELETE', '/api/v1/coach/sports/$_pickleball'),
         hasLength(1),
       );
+    });
+
+    testPhone('a sport removed with the answer lost is gone on the next press, '
+        'with no refusal', (t) async {
+      var removed = false;
+      final without = readExample('coach_sports')! as Map;
+      (without['sports'] as List).removeWhere(
+        (s) => (s as Map)['id'] == _pickleball,
+      );
+      final app = setupApp(
+        replies: {
+          ('GET', '/api/v1/coach/sports'): (_) =>
+              jsonReply(200, removed ? without : readExample('coach_sports')),
+          ('DELETE', '/api/v1/coach/sports/$_pickleball'): (o) {
+            if (removed) return errorReply(404, 'not_found');
+            removed = true;
+            return noAnswer(o);
+          },
+        },
+      );
+      await open(t, app, Routes.setupSport);
+      for (var press = 0; press < 2; press++) {
+        await t.tap(find.byTooltip('Stop teaching Pickleball'));
+        await t.pumpAndSettle();
+        await t.tap(
+          find.widgetWithText(OutlinedButton, 'Stop teaching Pickleball'),
+        );
+        await t.pumpAndSettle();
+      }
+      expect(find.byTooltip('Stop teaching Pickleball'), findsNothing);
+      expect(find.text('test message for not_found'), findsNothing);
     });
 
     testPhone('the only sport can be removed too, after a warning', (t) async {
@@ -279,7 +365,7 @@ void main() {
         find.textContaining("It's your only sport, so add the one you teach"),
         findsOneWidget,
       );
-      await t.tap(find.widgetWithText(TextButton, 'Stop teaching Tennis'));
+      await t.tap(find.widgetWithText(OutlinedButton, 'Stop teaching Tennis'));
       await t.pumpAndSettle();
       expect(
         app.requestsTo('DELETE', '/api/v1/coach/sports/$_tennis'),
@@ -451,6 +537,32 @@ void main() {
   });
 
   group('Weekly hours', () {
+    testPhone('a date with its own hours can have the usual ones again', (
+      t,
+    ) async {
+      const address = '/api/v1/coach/weekly_hours/other_dates/2027-02-01';
+      final app = setupApp(
+        replies: {
+          ('DELETE', address): (_) => jsonReply(200, {
+            ...readExample('coach_weekly_hours')! as Map<String, dynamic>,
+            'other_dates': <Object?>[],
+          }),
+        },
+      );
+      await open(t, app, Routes.setupHours);
+      await t.scrollUntilVisible(find.text('Use usual hours'), 200);
+      expect(find.text('Mon 1 Feb'), findsOneWidget);
+      expect(find.text('9:00 am – 10:00 am'), findsOneWidget);
+      await t.tap(find.text('Use usual hours'));
+      await t.pumpAndSettle();
+      expect(app.requestsTo('DELETE', address), hasLength(1));
+      expect(find.text('Other hours on one date'), findsNothing);
+      expect(
+        find.text('Mon 1 Feb has your usual hours again.'),
+        findsOneWidget,
+      );
+    });
+
     testPhone('shows each day; a changed day is saved with the whole week', (
       t,
     ) async {
@@ -484,6 +596,8 @@ void main() {
               as Map<String, dynamic>;
       final days = sent['days'] as List<Object?>;
       expect(days, hasLength(7));
+      // The others stay as the server has them.
+      expect(sent['changed'], [5]);
       expect(days[4], {
         'weekday': 5,
         'blocks': [
@@ -577,14 +691,19 @@ void main() {
       );
       semantics.dispose();
 
-      // Tab to the first day: the ring shows round it, inside the card.
+      // Tab to the first day: the ring shows round it, inside the card's own
+      // edge.
       final ring = find.byWidgetPredicate(
         (w) =>
             w is DecoratedBox &&
             w.position == DecorationPosition.foreground &&
             w.decoration is BoxDecoration &&
             (w.decoration as BoxDecoration).border ==
-                Border.all(color: HiCoachColors.brand.emerald700, width: 2),
+                Border.all(
+                  color: HiCoachColors.brand.emerald700,
+                  width: 2,
+                  strokeAlign: -2,
+                ),
       );
       for (var i = 0; i < 6 && ring.evaluate().isEmpty; i++) {
         await t.sendKeyEvent(LogicalKeyboardKey.tab);
@@ -729,5 +848,34 @@ void main() {
       expect(find.text('test message for invalid_hours'), findsOneWidget);
       expect(find.text('2 of 6 done'), findsOneWidget);
     });
+  });
+
+  // First week in the browser, 24 Dec 2026.
+  testPhone('Enter in the rate box saves it, and a rate typed is asked about '
+      'before Back loses it', (t) async {
+    final app = setupApp(
+      replies: {
+        ('GET', '/api/v1/coach/sports'): (_) => jsonReply(200, _oneUnrated()),
+        ('PATCH', '/api/v1/coach/sports/$_pickleball'): (_) =>
+            jsonReply(200, _oneUnrated()),
+      },
+    );
+    await open(t, app, Routes.setupRate);
+    await t.enterText(find.byType(TextField), '90');
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Back'));
+    await t.pumpAndSettle();
+    expect(find.text('Leave without saving?'), findsOneWidget);
+    await t.tap(find.text('Keep writing'));
+    await t.pumpAndSettle();
+
+    await t.showKeyboard(find.byType(TextField));
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.pumpAndSettle();
+    expect(
+      app.requestsTo('PATCH', '/api/v1/coach/sports/$_pickleball'),
+      hasLength(1),
+    );
+    expect(find.text('Leave without saving?'), findsNothing);
   });
 }

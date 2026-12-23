@@ -156,11 +156,7 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
       if (e.status == 401) return;
       _failed(messenger, container, e.message);
     } on FormatException {
-      _failed(
-        messenger,
-        container,
-        'The server sent something the app does not understand.',
-      );
+      _failed(messenger, container, unreadableAnswer);
     }
   }
 
@@ -290,6 +286,7 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
                         : _weekly
                         ? 'Cancel weekly lesson'
                         : 'Cancel lesson',
+                    textAlign: TextAlign.center,
                   ),
                 ),
                 TextButton(

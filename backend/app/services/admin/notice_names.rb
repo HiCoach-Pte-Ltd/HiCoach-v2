@@ -21,6 +21,7 @@ module Admin
       "reschedule_declined" => "Lesson not moved",
       "reschedule_lapsed" => "Lesson not moved",
       "reschedule_withdrawn" => "Lesson not moved",
+      "lesson_link_sent" => "Lesson sent to accept",
       "link_confirmed" => "Lesson link accepted",
       "link_declined" => "Lesson link declined",
       "link_taken" => "Lesson link closed",
@@ -51,7 +52,7 @@ module Admin
       "lesson_disagreement_decided" => "Disagreement decided",
       "refund_failed" => "Refund didn't go through",
       "calendar_event_restored" => "Back in the calendar",
-      "calendar_access_lost" => "Google Calendar is disconnected",
+      "calendar_access_lost" => "A calendar is disconnected",
       # Group classes.
       "class_joined" => "Class joined",
       "class_taken" => "Class closed",

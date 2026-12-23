@@ -127,6 +127,34 @@ class _PhotoStepScreenState extends ConsumerState<PhotoStepScreen> {
     );
   }
 
+  /// Asks first, then removes the [what] ('photo' or 'video').
+  Future<void> _remove(String what) async {
+    final sure = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text('Remove your $what?'),
+        content: const Text(
+          "Students won't see it any more. You can add another at any time.",
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Keep it'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text('Remove $what'),
+          ),
+        ],
+      ),
+    );
+    if (sure != true || !mounted) return;
+    await _run(
+      () => ref.read(mediaProvider.notifier).remove(what),
+      about: what,
+    );
+  }
+
   static int _megabytes(int bytes) => (bytes / (1024 * 1024)).round();
 
   @override
@@ -134,17 +162,27 @@ class _PhotoStepScreenState extends ConsumerState<PhotoStepScreen> {
     final c = context.colors;
     final state = ref.watch(mediaProvider);
     final media = state.value;
-    final notifier = ref.read(mediaProvider.notifier);
     final both = media?.photoUrl != null && media?.videoUrl != null;
+    final either = media?.photoUrl != null || media?.videoUrl != null;
+    final onPath = !openedFromSettings(context);
     return SetupStepScaffold(
       title: 'Photo and showcase video',
       line: 'What students see first when they choose a coach.',
-      action: media == null || !both
-          ? null
+      action: !both
+          ? either && onPath
+                // What was added is kept; "Skip" alone read as if it weren't.
+                ? FilledButton(
+                    onPressed: _busy
+                        ? null
+                        : () => leaveSetupStep(context, skipped: true),
+                    child: const Text('Continue'),
+                  )
+                : null
           : FilledButton(
               onPressed: _busy
                   ? null
-                  : () => setupStepSaved(context, ref, 'Photo and video saved'),
+                  : () =>
+                        setupStepSaved(context, ref, 'Photo and video saved.'),
               child: Text(setupSaveLabel(context)),
             ),
       children: media == null
@@ -186,10 +224,7 @@ class _PhotoStepScreenState extends ConsumerState<PhotoStepScreen> {
                               TextButton(
                                 onPressed: _busy
                                     ? null
-                                    : () => _run(
-                                        () => notifier.remove('photo'),
-                                        about: 'photo',
-                                      ),
+                                    : () => _remove('photo'),
                                 child: const Text('Remove photo'),
                               ),
                           ],
@@ -206,7 +241,8 @@ class _PhotoStepScreenState extends ConsumerState<PhotoStepScreen> {
               Text(
                 'Show yourself coaching: up to 60 seconds and '
                 '${_megabytes(media.limitFor('video')?.maxBytes ?? 104857600)}'
-                ' MB, MP4 or MOV.',
+                ' MB, MP4 or MOV.'
+                '${onPath ? ' You can add it later.' : ''}',
                 style: HiCoachText.label.copyWith(color: c.grey),
               ),
               const SizedBox(height: HiCoachShape.space8),
@@ -243,12 +279,7 @@ class _PhotoStepScreenState extends ConsumerState<PhotoStepScreen> {
                       child: const Text('Watch'),
                     ),
                     TextButton(
-                      onPressed: _busy
-                          ? null
-                          : () => _run(
-                              () => notifier.remove('video'),
-                              about: 'video',
-                            ),
+                      onPressed: _busy ? null : () => _remove('video'),
                       child: const Text('Remove video'),
                     ),
                   ],

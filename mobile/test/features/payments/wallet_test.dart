@@ -129,10 +129,14 @@ void main() {
   });
 
   test('a wallet with a field missing or of the wrong kind is refused', () {
-    // All but owed_line, disagreed_line and unpaid_line, which a backend from before them
-    // doesn't send.
+    // All but the lines a backend from before them doesn't send.
     for (final key in _example('coach_wallet').keys.where(
-      (key) => !{'owed_line', 'disagreed_line', 'unpaid_line'}.contains(key),
+      (key) => !{
+        'owed_line',
+        'disagreed_line',
+        'unpaid_line',
+        'moved_credit_line',
+      }.contains(key),
     )) {
       final json = _example('coach_wallet')..remove(key);
       expect(() => Wallet.fromJson(json), throwsFormatException, reason: key);
@@ -380,13 +384,37 @@ void main() {
     expect(find.text(line), findsOneWidget);
   });
 
+  testPhone('credit from the old app is said on the page, not on withdrawing', (
+    t,
+  ) async {
+    const line = 'Credit from the old app adds nothing to your wallet.';
+    final json = _example('coach_wallet')
+      ..['moved_credit_line'] = line
+      ..['notice'] = null;
+    await openWallet(
+      t,
+      walletApp(replies: {('GET', _wallet): (_) => jsonReply(200, json)}),
+    );
+    expect(find.text(line), findsOneWidget);
+    await t.tap(find.widgetWithText(FilledButton, r'Withdraw S$1,399.56'));
+    await t.pumpAndSettle();
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.textContaining(line),
+      ),
+      findsNothing,
+    );
+  });
+
   testPhone('a wallet from a backend without the owed line still shows', (
     t,
   ) async {
     final json = _example('coach_wallet')
       ..remove('owed_line')
       ..remove('disagreed_line')
-      ..remove('unpaid_line');
+      ..remove('unpaid_line')
+      ..remove('moved_credit_line');
     await openWallet(
       t,
       walletApp(replies: {('GET', _wallet): (_) => jsonReply(200, json)}),

@@ -46,6 +46,7 @@ class StudentLessonLinkAcceptTest < ActionDispatch::IntegrationTest
     assert_equal "Daniel has been told. See you on Wed 16 Dec, 8:00 am. Free to cancel until Tue 15 Dec, 8:00 am.", body["notice"]
     assert_equal [ "confirmed", "Your lesson is booked" ], body["lesson_link"].values_at("state", "title")
     assert_nil body["lesson_link"]["accept"]
+    assert_equal({ "id" => lesson.id, "label" => "See the lesson" }, body["lesson_link"]["lesson"])
     assert_equal "confirmed", lesson.status
     assert_equal [ "parent" ], users(:lisa).reload.roles
     assert_equal 1, Notification.where(user: users(:daniel), kind: "link_confirmed").count
@@ -429,6 +430,22 @@ class StudentLessonLinkAcceptTest < ActionDispatch::IntegrationTest
     assert_equal 1, Notification.where(kind: "link_confirmed").count
   end
 
+  test "See the lesson: not before Accept or for anyone else, the next one of a weekly lesson, and still once cancelled" do
+    assert_nil accept_screen["lesson"]
+    post path("accept"), headers: auth(:lisa)
+    get path, headers: auth(:priya)
+    assert_equal [ "booked", nil ], response.parsed_body.values_at("state", "lesson")
+    Lessons::CancelByCoach.new(coach, lesson, reason: "other", scope: "this_lesson", note: "Away", now: Time.current).call
+    assert_equal [ "cancelled", lesson.id ], accept_screen.then { [ _1["state"], _1.dig("lesson", "id") ] }
+
+    @link = make_link(starts_at: "2026-12-17T09:00:00+08:00", repeats: true)
+    post path("accept"), headers: auth(:lisa)
+    first, second = @link.recurring_series.lessons.order(:starts_at).first(2)
+    assert_equal first.id, response.parsed_body.dig("lesson_link", "lesson", "id")
+    travel_to first.ends_at + 1.hour
+    assert_equal second.id, accept_screen.dig("lesson", "id")
+  end
+
   test "a time taken meanwhile closes the link as taken, and the coach is told" do
     create_confirmed(learner: :marcus, starts_at: t("2026-12-16 08:00"), ends_at: t("2026-12-16 09:00"))
     users(:lisa).update!(roles: [])
@@ -439,8 +456,7 @@ class StudentLessonLinkAcceptTest < ActionDispatch::IntegrationTest
     assert_equal 1, Notification.where(kind: "link_taken").count
     assert_empty users(:lisa).reload.roles
 
-    post path("accept"), headers: auth(:lisa)
-    assert_equal [ 409, "link_closed" ], [ response.status, error["code"] ]
+    assert_same_when_sent_again
     assert_equal 1, Notification.where(kind: "link_taken").count
   end
 

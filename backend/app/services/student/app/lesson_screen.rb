@@ -15,7 +15,7 @@ module Student
         { id: @lesson.id, status: @page.status_word, tone: @page.status_tone, booked: @page.booked?, when: @page.heading, title: @page.about,
           who: @page.who_line,
           coach: { id: coach.id, slug: coach.slug, name: @page.coach_name, first_name: @page.coach_first_name, photo_url: @page.coach_photo_url },
-          alerts: [ approve_line, lost_hold_line, booking_line, @page.add_card_line ].compact,
+          alerts: [ approve_line, lost_hold_line, booking_line, @page.add_card_line, @page.owed_line ].compact,
           approve: approve(lost_hold_line, approve_line || (booking_line unless @page.other_payer)),
           lines: [ @page.intro, @page.weather_line, @page.no_show_line, @page.make_up_line ].compact,
           rows: @page.rows.map { |label, value| { label: label, value: value, maps_url: (@page.maps_url if label == "Place") } },
@@ -32,13 +32,16 @@ module Student
 
       # The button under the alerts, as hicoach.app's lesson page has one under each, with the approval screen it
       # opens (the payments API): "Fix the payment" for a hold lost close to the lesson, else "Approve the payment".
+      # For a lesson still owed for, "See what's owed" opens "Your card" (CardScreen).
       # nil without an alert, and for the other parent, whose booking line only says who approves. Takes the
       # alert lines call already worked out.
       def approve(lost_hold_line, approve_line)
         label = if lost_hold_line then LessonPage::FIX_LABEL
         elsif approve_line then LessonPage::APPROVE_LABEL
         end
-        { label: label, api_path: PaymentScreen.path(@lesson) } if label
+        if label then { label: label, api_path: PaymentScreen.path(@lesson) }
+        elsif @page.owed_line then { label: CardPage::OWED_BUTTON, api_path: CardScreen::PATH }
+        end
       end
 
       # "Report weather" while hicoach.app's lesson page shows it (from 1.5 hours before the lesson until it
