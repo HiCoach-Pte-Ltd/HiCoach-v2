@@ -137,10 +137,10 @@ module Admin
         [ cancelled.count, booked.count ]
       end
 
-      # "3 of 20 lessons (15%)", or "No lessons yet".
+      # "3 of 20 lessons (15%)", or "No lessons booked this year".
       def cancellation_line
         cancelled, booked = year_lessons
-        return "No lessons booked yet" if booked.zero?
+        return "No lessons booked this year" if booked.zero?
 
         "#{cancelled} of #{booked} #{booked == 1 ? 'lesson' : 'lessons'} (#{(cancelled * 100.0 / booked).round}%)"
       end
