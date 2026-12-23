@@ -25,7 +25,7 @@ email you send: "Is our account approved for taking payments and for sending pay
 | 1 | The price of nine things, and one question about refunds | Knowing what HiCoach keeps of each payment, and whether it sees a refund you make by hand. HiCoach's own fee doesn't change by it | Before the first real payment |
 | 2 | A written yes to how HiCoach takes and pays out money | The first real payment and the first real payout. Both wait for it | **Send this one first** |
 | 3 | HICOACH on card statements | Students recognise the payment, so fewer of them ask their bank about it. Nothing is left to build | Before the first real payment |
-| 4 | Whether the account is ready for Apple Pay, Google Pay and PayNow on hicoach.app | Switching the three on once the live server is up (`live.md`, "Jobs on"). Cards work without them | The least: any time before then |
+| 4 | Whether the account is ready for Apple Pay, Google Pay and PayNow on hicoach.app | Switching the three on once the live server is up (`live.md`, step 6, item 6). Cards work without them | The least: any time before then |
 | 5 | What the card form in the Android app sends | The last ticks on Google's Data safety form. Airwallex has a page about this for the iPhone, and none was found for Android | Before the app is sent to Google Play |
 
 ## 1. What things cost
