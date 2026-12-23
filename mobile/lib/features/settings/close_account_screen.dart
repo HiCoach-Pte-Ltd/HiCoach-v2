@@ -58,6 +58,9 @@ class _CloseAccountScreenState extends ConsumerState<CloseAccountScreen> {
     super.dispose();
   }
 
+  /// Round the word's box, to scroll to it.
+  final _box = GlobalKey();
+
   Future<void> _close() async {
     setState(() {
       _busy = true;
@@ -74,6 +77,8 @@ class _CloseAccountScreenState extends ConsumerState<CloseAccountScreen> {
       setState(() {
         if (code == 'close_word') {
           _wordError = refusalMessage(e);
+          // The box is far down from the button on most phones.
+          bringIntoView(() => _box.currentContext);
         } else {
           _error = refusalMessage(e);
         }
@@ -197,22 +202,25 @@ class _CloseAccountScreenState extends ConsumerState<CloseAccountScreen> {
             style: HiCoachText.bodyStrong.copyWith(color: c.ink),
           ),
           const SizedBox(height: HiCoachShape.space12),
-          HcTextField(
-            key: const ValueKey('close-account-word'),
-            label: confirm.label,
-            controller: _word,
-            enabled: !_busy,
-            textCapitalization: TextCapitalization.characters,
-            textInputAction: TextInputAction.done,
-            maxLength: 20,
-            errorText: _wordError,
-            // The refusal was about what was typed before.
-            onChanged: (_) {
-              if (_wordError != null) setState(() => _wordError = null);
-            },
-            onSubmitted: (_) {
-              if (!_busy) _close();
-            },
+          KeyedSubtree(
+            key: _box,
+            child: HcTextField(
+              key: const ValueKey('close-account-word'),
+              label: confirm.label,
+              controller: _word,
+              enabled: !_busy,
+              textCapitalization: TextCapitalization.characters,
+              textInputAction: TextInputAction.done,
+              maxLength: 20,
+              errorText: _wordError,
+              // The refusal was about what was typed before.
+              onChanged: (_) {
+                if (_wordError != null) setState(() => _wordError = null);
+              },
+              onSubmitted: (_) {
+                if (!_busy) _close();
+              },
+            ),
           ),
         ],
         if (_error != null) ...[
