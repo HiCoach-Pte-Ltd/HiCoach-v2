@@ -778,7 +778,8 @@ ol.web-lines { margin: 0; padding-left: var(--space-5); }
    The box itself is hidden but still takes the keyboard, and the focus ring goes round the time. */
 .web-days { display: flex; flex-direction: column; gap: var(--space-5); }
 .web-day .web-section-label { margin-bottom: var(--space-2); padding: 0; }
-.web-times { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: var(--space-2); }
+/* The rem: at 200% text a picked time and its tick don't fit three across, and "8:00" broke in the middle. */
+.web-times { display: grid; grid-template-columns: repeat(auto-fill, minmax(max(96px, 3.75rem), 1fr)); gap: var(--space-2); }
 .web-times-wide { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
 .web-times-noted { grid-template-columns: 1fr; }
 .web-time {

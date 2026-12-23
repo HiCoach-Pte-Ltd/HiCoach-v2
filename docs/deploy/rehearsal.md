@@ -350,7 +350,7 @@ Do them in this order. After each one, copy what is printed between the two blan
 
    What you should see: lines starting `ok` or `NO`, then "Every number passes." or "NO-GO". A `NO`
    line is a finding, not a mistake of yours. What each line means: `docs/deploy/cutover.md`.
-   The note "dates to come on which a coach had other hours in v1" has a line for each date, with the v2 coach id. To see
+   The note "dates to come on which a coach had other hours in v1" has a line for each date whose hours didn't move, with the v2 coach id. To see
    who it is, open Coaches in the rehearsal site's admin panel, open any coach, and put that id in the address in place of
    the one that is there.
 

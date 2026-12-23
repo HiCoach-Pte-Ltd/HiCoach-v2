@@ -1,5 +1,4 @@
 require "jwt"
-require "net/http"
 
 module Identity
   module AppleToken
@@ -23,21 +22,12 @@ module Identity
       raise InvalidToken, e.message
     end
 
-    # Apple's key set, cached for 24 hours. Tests stub this; nothing in tests touches the network.
+    # Apple's key set, cached for 24 hours. Tests stub this; nothing in tests touches the network. force: asks Apple anew;
+    # the keys kept stay when Apple doesn't answer.
     def self.jwks(force: false)
-      Rails.cache.delete(KEYS_CACHE_KEY) if force
-      Rails.cache.fetch(KEYS_CACHE_KEY, expires_in: 24.hours) { fetch_jwks }
+      kept = Rails.cache.read(KEYS_CACHE_KEY) unless force
+      kept || ProviderKeys.fetch("Apple", KEYS_URL).tap { Rails.cache.write(KEYS_CACHE_KEY, _1, expires_in: 24.hours) }
     end
-
-    def self.fetch_jwks
-      response = Net::HTTP.get_response(URI(KEYS_URL))
-      raise ProviderUnavailable, "Apple keys returned #{response.code}" unless response.is_a?(Net::HTTPSuccess)
-
-      JSON.parse(response.body)
-    rescue SocketError, SystemCallError, Timeout::Error, OpenSSL::SSL::SSLError, JSON::ParserError => e
-      raise ProviderUnavailable, e.message
-    end
-    private_class_method :fetch_jwks
 
     def self.decode(token, audiences)
       options = { algorithms: [ "RS256" ], iss: ISSUER, verify_iss: true, aud: audiences, verify_aud: true }

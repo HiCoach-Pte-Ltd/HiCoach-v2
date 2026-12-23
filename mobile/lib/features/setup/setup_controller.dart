@@ -113,6 +113,15 @@ class WeeklyHoursController extends AsyncNotifier<WeeklyHours> {
     state = AsyncData(saved);
     setupChanged(ref);
   }
+
+  /// The usual hours again on a date that has its own.
+  Future<void> useUsual(OtherHours other) async {
+    final json = await ref
+        .read(apiClientProvider)
+        .delete('/api/v1/coach/weekly_hours/other_dates/${other.date}');
+    if (!ref.mounted) return;
+    state = AsyncData(WeeklyHours.fromJson(json));
+  }
 }
 
 /// The coach shared their booking page from Invite: the Invite step is done.

@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/features/packages/package_form_screen.dart'
-    show packageLiveDelay, packageWorkingOut;
+    show packageLiveDelay;
 import 'package:hi_coach/features/packages/package_models.dart';
 import 'package:material_ui/material_ui.dart'
     show Scrollable, Size, TextField, ValueKey;
@@ -429,11 +429,11 @@ void main() {
     expect(previews(app), isEmpty);
     await t.pump(packageLiveDelay);
     expect(previews(app).single.queryParameters['price_cents'], '75000');
-    expect(find.text(packageWorkingOut), findsOneWidget);
+    expect(find.text('Working out what you receive…'), findsOneWidget);
 
     answer.complete(jsonReply(200, _preview()));
     await t.pumpAndSettle();
-    expect(find.text(packageWorkingOut), findsNothing);
+    expect(find.text('Working out what you receive…'), findsNothing);
     expect(find.text(_receives), findsOneWidget);
   });
 

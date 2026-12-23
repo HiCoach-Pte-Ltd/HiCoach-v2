@@ -4,7 +4,6 @@ import 'package:dio/dio.dart' show RequestOptions;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/app.dart';
-import 'package:hi_coach/app/providers.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:hi_coach/core/offline/last_loaded.dart';
@@ -162,11 +161,7 @@ void main() {
     final start = t.binding.clock.now();
     final app = TestApp(
       token: 'tok',
-      overrides: [
-        clockProvider.overrideWithValue(
-          () => saturdayMorning.add(t.binding.clock.now().difference(start)),
-        ),
-      ],
+      clock: () => saturdayMorning.add(t.binding.clock.now().difference(start)),
       reply: (RequestOptions o) async {
         await Future<void>.delayed(wait);
         if (fails) return offline(o);
