@@ -864,14 +864,13 @@ void main() {
           'S\$90 is held on your card, not taken. Free to cancel until 24 '
           'hours before.';
 
-      /// Each lesson is S$80 when the details are first read, and S$90 from
+      /// Each lesson is S$80 until "Book now" is first pressed, and S$90 from
       /// then on: a request that says S$80 is refused, as the server does it.
       TestApp dearerApp({bool weekly = false}) {
-        var reads = 0;
+        var now = 8000;
         return _app(
           reply: (o) {
             if (o.path == '$_booking/details') {
-              final now = reads++ == 0 ? 8000 : 9000;
               return jsonReply(200, {
                 ..._details(
                   weekly: weekly && o.queryParameters['repeat'] == null,
@@ -884,8 +883,8 @@ void main() {
               });
             }
             if (o.method == 'POST' && o.path == _booking) {
-              final shown = (o.data as Map)['shown_cents'];
-              if (shown != 9000) {
+              now = 9000;
+              if ((o.data as Map)['shown_cents'] != now) {
                 return jsonReply(409, {
                   'error': {'code': 'book_price_changed', 'message': changed},
                 });

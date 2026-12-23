@@ -2,7 +2,7 @@ require "test_helper"
 
 module Requests
   # Asking for lessons holds and charges what the page said the card pays, or nothing (spec, "Charging and credits",
-  # "What the screen said the card pays"). Sat 12 Dec 2026, 8:45 am: Daniel teaches tennis at S$80 an hour,
+  # 13). Sat 12 Dec 2026, 8:45 am: Daniel teaches tennis at S$80 an hour,
   # and puts it up to S$90 after Lisa's page was read. Sun 13 Dec 9:00 am and Wed 16 Dec 7:00 am are held at once; Sun 3
   # Jan is not. Lisa has no credit unless a test gives her some.
   class BookPriceShownTest < ActiveSupport::TestCase

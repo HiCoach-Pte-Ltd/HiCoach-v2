@@ -1,7 +1,7 @@
 require "test_helper"
 
 # "Book now", "Pay S$80 now" and "Approve with your bank" on hicoach.app hold and take what the page said, or nothing
-# (spec, "Charging and credits", 12). Each page sends its amount back (shown_cents).
+# (spec, "Charging and credits", 13). Each page sends its amount back (shown_cents).
 # Sat 12 Dec 2026, 8:45 am: Lisa Moh, who pays for Chloe's lessons, reads a page and the amount changes before she presses.
 class WebAmountShownTest < ActionDispatch::IntegrationTest
   PAGE = "/daniel-reyes".freeze

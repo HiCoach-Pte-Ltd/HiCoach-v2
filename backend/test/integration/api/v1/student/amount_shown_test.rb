@@ -1,7 +1,7 @@
 require "test_helper"
 
 # "Book now", "Pay S$80 now", a card added for what is owed and "Approve with your bank" in the app hold and take what
-# the screen said, or nothing (spec, "Charging and credits", 12). Each screen has a
+# the screen said, or nothing (spec, "Charging and credits", 13). Each screen has a
 # shown_cents, which the app sends back as it came. Sat 12 Dec 2026, 8:45 am: Lisa Moh pays for Chloe's lessons.
 class StudentAmountShownTest < ActionDispatch::IntegrationTest
   BOOKING = "/api/v1/student/coaches/daniel-reyes/booking".freeze

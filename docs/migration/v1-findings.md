@@ -683,20 +683,30 @@ these steps on the server as well:
      all after the copy was taken;
    - so the copy goes stale without anyone noticing.
    Keep only "mark completed lessons" until the last lesson before cutover has ended.
-3. **Clear the timed jobs for lessons after cutover.** In Sidekiq's scheduled queue, delete the
-   hold, charge and reminder jobs for every booking that starts after cutover. If the hold jobs stay,
-   v1 places new Stripe holds for up to a day.
-4. **Release Stripe holds for lessons after cutover.** Lessons starting within about 24 hours already
-   have one (8.35). v2 will hold again through Airwallex; without the release the student is held
-   twice.
-5. **Let the charges for lessons before cutover finish.** Their capture jobs run 30 minutes after each
+3. **Let the charges for lessons before cutover finish.** Their capture jobs run 30 minutes after each
    lesson's start, and the coach's transfer row is only created when Stripe's webhook comes back. So
    Sidekiq and the webhook stay up until every lesson that started before cutover shows as captured.
-6. **Run the coach payout job once by hand** (its own slot is Sunday 1pm Singapore time), so no
+4. **Run the coach payout job once by hand** (its own slot is Sunday 1pm Singapore time), so no
    transfer is left `pending` for a coach with a connected Stripe account.
-7. **Take the final copy**, then make the v1 database read-only.
-8. **Switch off v1's Stripe webhook.** After this point a refund made in Stripe must not reach v1
+5. **Switch off Sidekiq, and delete nothing in it.** Its scheduled queue holds the hold, charge and reminder jobs of
+   every card lesson still to come. They are only in Redis, not in the database, so keep Redis as it is. Switched
+   off, it places no hold and takes no charge.
+6. **Take the final copy**, then make the v1 database read-only.
+7. **Switch off v1's Stripe webhook.** After this point a refund made in Stripe must not reach v1
    (money fault 2).
+
+Only after "Go", and before v2's jobs are switched on:
+
+8. **Release Stripe holds for lessons after cutover.** Lessons starting within about 24 hours already
+   have one (8.35). v2 will hold again through Airwallex; without the release the student is held
+   twice.
+9. **Clear the timed jobs for lessons after cutover** in Sidekiq's scheduled queue, so v1 can never charge for a lesson v2
+   charges for, even if somebody starts Sidekiq again.
+
+Steps 8 and 9 stood before the copy until 23 Dec 2026. Walking a no-go on paper showed why they can't: once those jobs are
+deleted and the holds are gone, the old app opens again but never takes the money for any card lesson already booked, and
+nothing in its database brings the jobs back. **After a no-go** undo 7, 6, 5, 2 and 1, in that order. Jobs that came due
+while Sidekiq was off should run when it starts (that is how Sidekiq works; not tried on v1).
 
 Before cutover night, not during it: check and settle the `wait_refund` bookings, the
 `cancellation_pending` bookings and the pending transfers of coaches with no Stripe account.
@@ -705,7 +715,7 @@ Before cutover night, not during it: check and settle the `wait_refund` bookings
 
 | What | Until |
 |---|---|
-| v1 Sidekiq and Stripe webhook | The same night: until the last pre-cutover lesson is captured and the final payout job has run (steps 5 and 6). Then off |
+| v1 Sidekiq and Stripe webhook | The same night: until the last pre-cutover lesson is captured and the final payout job has run (steps 3 and 4). Then off |
 | v1 database and files, read-only | 30 days (spec), then the archive copy for the retention period |
 | HiCoach's Stripe account | Through the card dispute period (spec). Refunds and disputes are handled by hand in the Stripe dashboard, since v1 never handled disputes in code |
 | Coaches' Stripe Express accounts | Until every coach's Stripe balance has been paid out by Stripe's own weekly schedule. Expect one to two weeks after the last transfer |
