@@ -171,6 +171,26 @@ Under the balances is a second list: what v1 had taken, credit or card money, fo
    isn't decided yet** (asked on 23 Dec 2026, M139). Until it is, nothing moves by itself.
 4. Keep the names out of this repository, pull requests and the chat with Claude. The ids and hours are fine.
 
+**Each coach's statement of what they earned in the old app** (Q14, waits for Joshua's yes). It doesn't move, so their Earnings page
+starts at nothing. This makes one PDF for each coach, with a page for each year: what students paid, HiCoach's fee and what the
+coach received. It reads the copy of v1, needs no import and sends nothing.
+
+```bash
+V1_DATABASE_URL=postgres://... bin/rails v1:coach_statements
+V1_DATABASE_URL=postgres://... V1_STATEMENTS_DIR=/path bin/rails v1:coach_statements
+```
+
+The first prints counts only. The second writes the PDFs, each named after the address it is for. They hold real names and
+money: a private folder, never this repository.
+
+1. **Refunds.** v1 doesn't record whether the coach's part was taken back. Each one is printed: look it up in Stripe. The statement
+   says how many aren't in it.
+2. **Unclear payments.** A coach with one gets no statement until somebody has looked. Send Claude the line, not the name.
+3. Compare one coach's total with Stripe before any is sent. Then Joshua sends each coach their own.
+4. One made before the night misses the last lessons. Make them again from the final copy, or send them only then.
+
+Not built: a step in `rehearsal.sh` that runs it on Google Cloud and puts the PDFs in a private place.
+
 Three things on the live server can be switched on before the night or on any later day. None of them stops it:
 
 - **Apple Pay, Google Pay and PayNow**: `live.md`, step 6, item 6. Cards work without them.

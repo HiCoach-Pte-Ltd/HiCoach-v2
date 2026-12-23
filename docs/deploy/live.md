@@ -715,7 +715,7 @@ variable, and a `LIVE_` one of the same name replaces it.
 Left alone, because the code's own value is right: `COACH_APP_URL`, `EMAIL_FROM`, `SMTP_PORT`, `STAFF_GOOGLE_DOMAIN`,
 `RAILS_LOG_LEVEL`, `RAILS_MAX_THREADS`, `JOB_CONCURRENCY`, `WEB_CONCURRENCY`, `PIDFILE`, `BUNDLE_GEMFILE`. The jobs worker sets `JOBS_WORKER` for itself, and the web server `WEB_SERVER`. Google sets `PORT` and `K_REVISION`.
 
-Used by one command only, never by the server: `EMAIL` (`live.sh staff`); `WRITE`, `MONEY_ROWS`, `PEOPLE`, `SETTLED`, `V1_CARDS_LIST`, `V1_FILES_DIR`, `V1_TEST_ACCOUNTS` and
+Used by one command only, never by the server: `EMAIL` (`live.sh staff`); `WRITE`, `MONEY_ROWS`, `PEOPLE`, `SETTLED`, `V1_CARDS_LIST`, `V1_FILES_DIR`, `V1_STATEMENTS_DIR`, `V1_TEST_ACCOUNTS` and
 `DISABLE_DATABASE_ENVIRONMENT_CHECK` (the import and the emptying); `ONLY_IF_MISSING` (the test site's sample week).
 
 ## Where the test site's address could still reach real people
