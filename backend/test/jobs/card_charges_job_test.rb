@@ -447,13 +447,13 @@ class CardChargesJobTest < ActiveJob::TestCase
     with_payments do
       late_cancellation_between_holds
       now = t("2026-12-14 12:02")
-      travel_to(now) do
-        assert_includes Student::CloseAccount.new(sarah, now: now).outstanding.map(&:code), "my_settling"
-        assert_includes Coach::CloseAccount.new(daniel, now: now).outstanding.map(&:code), "settling"
-        assert_equal 1, Payments::Charge.still_to_charge(payer_id: sarah.id, now: now).size
-      end
+      travel_to now
+      assert_includes Student::CloseAccount.new(sarah, now: now).outstanding.map(&:code), "my_settling"
+      assert_includes Coach::CloseAccount.new(daniel, now: now).outstanding.map(&:code), "settling"
+      assert_equal 1, Payments::Charge.still_to_charge(payer_id: sarah.id, now: now).size
       run_at("2026-12-14 12:05")
-      travel_to(now) { assert_not_includes Student::CloseAccount.new(sarah, now: now).outstanding.map(&:code), "my_settling" }
+      travel_to t("2026-12-14 12:06")
+      assert_not_includes Student::CloseAccount.new(sarah, now: now).outstanding.map(&:code), "my_settling"
     end
   end
 

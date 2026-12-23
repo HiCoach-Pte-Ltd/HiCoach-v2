@@ -817,7 +817,7 @@ Q18, and the privacy policy doesn't say how long data is kept or how to be delet
    - The sign-ins it makes are `coach@app-review.example` (Coach Sample) and `student@app-review.example` (Student
      Sample). Nobody can own an address that ends in `.example`, and HiCoach never emails these two. The coach isn't
      in Find a coach; someone who has the address of the coach's page can still open it.
-   - Run it again before each review: it puts both back as new, with lessons around that day. It must run again after
+   - Run it again before each review: it puts both back as new, with lessons and requests for about a month from that day. Never save a card on either. It must run again after
      the move on cutover night, because the move starts from an empty v2 (`docs/deploy/cutover.md`, step 9).
    - It stops and changes nothing if a real card or payment, or another person, is on either sign-in.
    Then type them into the two store pages:

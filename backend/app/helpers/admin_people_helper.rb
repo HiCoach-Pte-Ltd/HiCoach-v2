@@ -16,7 +16,7 @@ module AdminPeopleHelper
 
   # Read once for the page: a list can name a hundred people.
   def on_staff_list?(user)
-    @staff_list_ids ||= StaffMember.where.not(user_id: nil).pluck(:user_id).to_set
+    @staff_list_ids ||= StaffMember.active.where.not(user_id: nil).pluck(:user_id).to_set
     @staff_list_ids.include?(user.id)
   end
 end
