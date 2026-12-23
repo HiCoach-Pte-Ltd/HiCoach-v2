@@ -11,7 +11,7 @@ class WebEmailPagesTest < ActionDispatch::IntegrationTest
     assert_equal "noindex, nofollow", response.headers["X-Robots-Tag"]
     assert_select "h1", "Stop reminder emails?"
     assert_select "form[action='#{path}'] button", "I no longer want to receive reminders"
-    assert_select "p", /you may miss important news: a lesson can be cancelled because its payment\s+didn't go through, or your coach's price can go up/
+    assert_select "p", /you may miss important news: a lesson can be cancelled because its payment\s+didn't go through, or your coach's price can go up, without you hearing about it by email\./
     assert_nil marcus.reload.reminder_emails_stopped_at
   end
 
@@ -22,7 +22,7 @@ class WebEmailPagesTest < ActionDispatch::IntegrationTest
     follow_redirect!
     assert_select "h1", "Reminder emails are off"
     assert_select "[role=status]", /We still email you about\s+your sign-in and your account, about money HiCoach pays back to you, and when your coach cancels\s+a lesson or class/
-    assert_select "p", /You may miss important news: a lesson can be cancelled because its payment didn't go through, or\s+your coach's price can go up/
+    assert_select "p", /You may miss important news: a lesson can be cancelled because its payment didn't go through, or\s+your coach's price can go up, without you hearing about it by email\./
     assert_select "form[action='#{path}/undo'] button", "Turn reminders back on"
 
     # Pressed again (or by the mail app's own button as well), the first time stands.
