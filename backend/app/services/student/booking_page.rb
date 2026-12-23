@@ -515,24 +515,8 @@ module Student
     # What the line says about cancelling. late: how many of the lessons asked for, the earliest ones, are already
     # past the free cancelling (Requests::Book#late_to_cancel); all: whether that is every one of them. noun: "class" for a group class.
     def cancel_line(late = 0, all: false, noun: "lesson")
-      free = "ree to cancel until #{window_line}."
-      return "F#{free}" if late.zero?
-
-      one = late == 1
-      which = if all then one ? "This #{noun} is" : "These #{noun.pluralize} are"
-      else one ? "The first #{noun} is" : "The first #{late} #{noun.pluralize} are"
-      end
-      "#{which} #{late_words}: once #{coach_first_name} accepts, you pay for #{one ? 'it' : 'them'} even if you cancel." \
-        "#{" Later ones are f#{free}" unless all}"
+      CancelLine.words(@coach, late, booked: "once #{coach_first_name} accepts", all: all, noun: noun)
     end
-
-    def late_words
-      return "past free cancelling, #{window_line}" if @coach.cancellation_night_before_minute
-
-      hours = @coach.cancellation_window_hours
-      "less than #{hours} #{'hour'.pluralize(hours)} away"
-    end
-    private :late_words
 
     # Where the form asks for the money line again as it changes.
     def money_path = "#{path}/money"
@@ -558,13 +542,6 @@ module Student
     end
 
     # "24 hours before" or "8 pm the night before".
-    def window_line
-      if @coach.cancellation_night_before_minute
-        "#{CancellationWindow.clock(@coach.cancellation_night_before_minute)} the night before"
-      else
-        hours = @coach.cancellation_window_hours
-        "#{hours} #{'hour'.pluralize(hours)} before"
-      end
-    end
+    def window_line = CancelLine.before(@coach)
   end
 end
