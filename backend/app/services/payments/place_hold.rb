@@ -68,15 +68,28 @@ module Payments
     def answered_no?(error) = error.status.to_i.between?(400, 499) && [ 401, 408, 429 ].exclude?(error.status)
 
     # It is asked again every few minutes and says the same, and nobody else would hear of it before the lesson is
-    # cancelled. Told once for each payment: the reason is kept with it.
+    # cancelled. So each reason is told once for this card and this lesson, and kept with the payment. An open class
+    # place starts a new payment at each try (GroupClasses::GivePlaces), so the ones let go count too. One the bank
+    # declined ("failed") doesn't: staff weren't told of that.
     def tell_staff(error, payment)
-      return if payment.failure_code
+      reason = error.code || "refused"
+      told = @lesson.card_payments.exists?(payment_card_id: payment.payment_card_id, status: %w[starting released], failure_code: reason)
+      payment.update_columns(failure_code: reason)
+      return if told
 
-      payment.update_columns(failure_code: error.code || "refused")
-      Rails.error.report(error, handled: true, context: {
-        what_it_means: "Airwallex refuses the saved card for #{name} #{@lesson.id}, so no money is held and it may be cancelled. Ask the payer " \
-                       "(admin.hicoach.app/students/#{@payer.id}) to add their card again, and send this line to Claude"
-      })
+      Rails.error.report(error, handled: true, context: { what_it_means: what_it_means(error, payment) })
+    end
+
+    # Only a refused hold is about the card. Before that (no payment made yet), or when HiCoach's key lacks a right (403),
+    # another card may not help, so nobody is asked for one.
+    def what_it_means(error, payment)
+      about = "#{name} #{@lesson.id}, so no money is held and it may be cancelled. The payer: admin.hicoach.app/students/#{@payer.id}."
+      if error.status == 403 || payment.intent_id.nil?
+        "Airwallex refuses the payment itself, not the card, for #{about} It can be HiCoach's own access at Airwallex. " \
+          "Ask nobody for a new card yet. Send this line to Claude"
+      else
+        "Airwallex refuses the saved card for #{about} Ask them to add their card again, and send this line to Claude"
+      end
     end
 
     def gateway = Payments.gateway

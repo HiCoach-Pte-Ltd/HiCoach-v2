@@ -113,6 +113,30 @@ class PaymentsPlaceHoldTest < ActiveSupport::TestCase
     end
   end
 
+  test "a right HiCoach's key lacks, or a refusal before the payment is made, sends nobody for a new card" do
+    give_card(sarah)
+    with_payments do |fake|
+      refused = ->(status) { ->(*, **) { raise Payments::Unavailable.new("refused", status: status, code: "any") } }
+      [ [ :confirm_hold, 403 ], [ :create_payment, 400 ] ].each do |step, status|
+        booked = lesson
+        report = assert_error_reported(Payments::Unavailable) do
+          fake.stub(step, refused.(status)) { assert_raises(Payments::Unavailable) { place(booked) } }
+        end
+        assert_match(/not the card, for lesson #{booked.id}.*HiCoach's own access.*Ask nobody for a new card/, report.context[:what_it_means])
+        booked.update!(status: "cancelled")
+      end
+    end
+  end
+
+  test "another reason than the one already told is told as well" do
+    give_card(sarah)
+    booked = lesson
+    with_payments do |fake|
+      assert_error_reported(Payments::Unavailable) { refusing(fake, booked, status: 403, code: "forbidden") }
+      assert_error_reported(Payments::Unavailable) { refusing(fake, booked, status: 404, code: "resource_not_found") }
+    end
+  end
+
   test "the same card held after all keeps no reason" do
     give_card(sarah)
     booked = lesson
