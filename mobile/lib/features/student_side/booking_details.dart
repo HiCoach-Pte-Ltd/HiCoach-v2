@@ -615,40 +615,46 @@ class BookingRowHead extends StatelessWidget {
             HiCoachShape.space12,
             HiCoachShape.space8,
           ),
-          child: Row(
-            spacing: HiCoachShape.space8,
-            children: [
-              // Beside its name, large text would cut the value off.
-              if (HcLayout.largeTextOf(context))
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      title,
-                      Text(value, style: valueStyle),
-                    ],
+          child: LayoutBuilder(
+            builder: (context, box) => Row(
+              spacing: HiCoachShape.space8,
+              children: [
+                // Beside its name, large text would cut the value off.
+                if (HcLayout.largeTextOf(context))
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        title,
+                        Text(value, style: valueStyle),
+                      ],
+                    ),
+                  )
+                else ...[
+                  // A long name wraps rather than pushing the row off.
+                  ConstrainedBox(
+                    constraints: BoxConstraints(maxWidth: box.maxWidth / 2),
+                    child: title,
                   ),
-                )
-              else ...[
-                title,
-                Expanded(
-                  child: Text(
-                    value,
-                    textAlign: TextAlign.end,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: valueStyle,
+                  Expanded(
+                    child: Text(
+                      value,
+                      textAlign: TextAlign.end,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: valueStyle,
+                    ),
                   ),
+                ],
+                Icon(
+                  open
+                      ? Symbols.expand_less_rounded
+                      : Symbols.chevron_right_rounded,
+                  size: 20,
+                  color: c.grey,
                 ),
               ],
-              Icon(
-                open
-                    ? Symbols.expand_less_rounded
-                    : Symbols.chevron_right_rounded,
-                size: 20,
-                color: c.grey,
-              ),
-            ],
+            ),
           ),
         ),
       ),
