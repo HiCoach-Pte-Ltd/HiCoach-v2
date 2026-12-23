@@ -34,7 +34,7 @@ import UserNotifications
 ///   calendars              [{id, title, default, hicoach}]
 ///   events                 {calendars, from, to}: the chosen calendars' events,
 ///                          [{calendar, starts_at, ends_at, all_day, free, busy,
-///                          declined, cancelled}]; never a title, place or note
+///                          out_of_office, declined, cancelled}]; never a title, place or note
 ///   findHiCoachCalendar    {make}: whether there is a HiCoach calendar (made
 ///                          first, with make)
 ///   hicoachEvents          {from, to}: the events of the HiCoach calendar
@@ -179,6 +179,7 @@ final class PhoneCalendarChannel {
         "free": event.availability == .free,
         // Not the same as "not free": some calendars can mark neither (.notSupported).
         "busy": event.availability == .busy,
+        "out_of_office": event.availability == .unavailable,
         "declined": (event.attendees ?? []).contains(where: { $0.isCurrentUser && $0.participantStatus == .declined }),
         "cancelled": event.status == .canceled,
       ]
