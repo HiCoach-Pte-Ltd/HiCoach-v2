@@ -53,6 +53,7 @@ approvers. A few buttons are only for them, and other staff see the page without
 | Make or stop a promo code | Hide a review, remove a photo or video, deal with reports |
 | Change the fee | Change a booked lesson, make credit last longer |
 | Name another approver | Add or remove staff, write in a chat as HiCoach |
+| | Change App versions, Banners and Sports: read [the other pages](#18-the-other-pages) first |
 
 **Finding a person.** Coaches and Students each have a search by name, email or WhatsApp number. **Lessons**
 finds a lesson by either person. A lesson's page shows every step with its time and who did it. Read it before
@@ -109,6 +110,8 @@ on **Unpaid**: see [A lesson wasn't paid for](#6-a-lesson-wasnt-paid-for).
 4. Press "Approve and send S$… in … payouts", read the question and press OK.
 5. Come back later the same day. Each row moves from "Being sent" to "Paid" or "Failed". "Not with Airwallex yet"
    means that Airwallex hasn't confirmed it: HiCoach tries again by itself, and never sends it twice.
+6. If a row says "Waiting too long", 30 minutes have passed without a word from Airwallex. The money may have gone:
+   look in Airwallex under Transfers, and tell Joshua. Don't pay the coach another way until you know.
 
 **If it says "The list changed while you were looking at it."** your press sent
 nothing. Somebody held one back, or sent the list just before you: what they sent is under "With Airwallex". Read the
@@ -141,6 +144,7 @@ HiCoach has no button for "refund this person". What works depends on when they 
 
 | When, or what | What to do |
 |---|---|
+| They were promised money and don't see it | Open their page on **Students** and go to "Payments". The line under the payment says how much is going back, since when, and whether it went through. "Didn't go through": see [the next section](#5-the-two-disagree-about-a-lesson), "A refund that didn't go through". |
 | The lesson hasn't started | They cancel it in the app. It shows what is charged, if anything, before they confirm. |
 | Up to 48 hours after the lesson ended | They press "Report" on the lesson. It becomes a disagreement, and an approver can send all or part back. See [the next section](#5-the-two-disagree-about-a-lesson). |
 | Up to 2 weeks after the lesson | The coach can press "Give credit back" on the lesson in the app. The student gets credit with that coach, not money. |
@@ -172,6 +176,9 @@ they never get to.
 2. Type why. **Both sides read this**, so write it politely and to both.
 3. Press the button and read the question.
 
+**You aren't an approver?** The page shows you no buttons. The **Staff** page says who approves. Tell one of them which lesson it
+is, and what both sides said. Write to the student and the coach that HiCoach is looking at it, and promise nothing.
+
 **What they hear.** Both get "Disagreement decided", with your choice and your reason.
 
 **The wrong amount went back?** The panel can't take back money that was sent, and a decision can't be changed. Don't
@@ -182,7 +189,9 @@ try to even it out with another button. Write down the lesson, what was sent and
 **Can't be undone:** the decision is final for that lesson.
 
 **A refund that didn't go through** is at the top of the same page with the reason. An approver presses "Send it
-again". There is no button while the student's bank has the payment, because the student could get the money twice.
+again", then opens the page again after a few minutes. Still there? Read the new reason, and don't press it over and over. Give
+Joshua the student's name, the amount and the reason, and tell the student that it isn't forgotten.
+There is no button while the student's bank has the payment, because the student could get the money twice.
 The page says why, and what to do once the dispute is over. **While a dispute is open, wait. Don't pay it by hand.**
 
 If you did give the money back another way (in Airwallex's web app, or by PayNow), an approver presses "Settled another
@@ -249,6 +258,10 @@ the student has already paid.
 
 ## 8. Someone reports a chat, a profile or a review
 
+An email to hello@hicoach.app says, within about 15 minutes, how many were reported, with a link. It names nobody. Somebody must read
+that mailbox every day. The same number is in the menu,
+beside **Chats**, **Coaches** or **Reviews**.
+
 Any staff can do all of this. Nobody hears that they were reported, or what you decided. When you are done, write to
 the person who reported it if they should know.
 
@@ -283,6 +296,10 @@ until 14 days after the last one. Staff can add or remove a point on the coach's
 | "Signs in with Apple" | The same with "Continue with Apple". |
 | "Signs in with password" | Press "Forgot password?". A code comes by email and works for 15 minutes. Look in spam too. |
 | They came from the old app and now press Google or Apple | HiCoach emails a code once, to be sure it is them. They type it in. |
+| "Too many tries with this email. Try again in 15 minutes." | The password was tried 10 times. Wait 15 minutes, or press "Forgot password?" now. |
+| "Too many tries from this connection. Try again in an hour." | Too many tries on one Wi-Fi, maybe by other people. Turn Wi-Fi off and try with the phone's own internet, or wait. |
+| "That is the most codes for one email in a day. Try again tomorrow." | Five codes were asked for. The newest one works for 15 minutes. After that, wait until tomorrow. You can't lift this. |
+| The code isn't accepted | Only the newest code works, for 15 minutes, and 5 wrong tries end it. Ask for a new one. |
 | The app says "Update HiCoach" | Their app is too old. Update it in the App Store or Google Play. |
 
 **Sign-ins**, at the bottom of their page, shows the last 10 that worked. If the newest is from today, they got in.
@@ -444,7 +461,7 @@ email address can't be changed by them or by you, so tell Joshua. To have their 
 | **Response times** | How fast coaches answer. Read only. | The night isn't counted. |
 | **Sports** | Coaches type their own sports. "Rename" corrects a misspelling, and "Merge" puts a double one into the right one. | A merge can't be undone. If a coach has both, the page asks which of the two to keep. |
 | **Banners** | The picture at the top of Find a coach, with its first and last day. | Everybody sees it from the first day. Agree it with Joshua first. |
-| **App versions** | The oldest version of the app that still works. | Older phones can't use HiCoach until they update. Only when Joshua asks for it. |
+| **App versions** | The oldest version of the app that still works. | Older phones can't use HiCoach until they update. Only when Joshua asks for it. It asks before it saves, and the Staff page keeps who changed it. |
 | **Staff** | Who can sign in. Add a new colleague by their @hicoach.app address. | Press "Remove" the day somebody leaves: it signs them out at their next click. |
 
 ## 19. The first week after the move

@@ -24,6 +24,26 @@ module Student
       assert_equal "#{lesson.location_name} · Court 3", place.call
     end
 
+    test "a request says until when the coach can answer: the last of several times, when it offers several" do
+      lesson.update_columns(status: "waiting_for_coach", created_at: now)
+      assert_match(/\ADaniel has until Sat 19 Dec, 10:00 am to answer\. If someone else/, said)
+
+      [ "2026-12-19 11:00", "2026-12-20 15:00" ].each { lesson.booking_times.create!(starts_at: t(_1), ends_at: t(_1) + 1.hour) }
+      assert_match(/\ADaniel has until Sun 20 Dec, 2:00 pm to answer\. Daniel picks one/, said)
+    end
+
+    test "a request made within the hour can be answered until the lesson starts" do
+      lesson.update_columns(status: "waiting_for_coach", created_at: lesson.starts_at - 20.minutes)
+      assert_match(/\ADaniel has until Sat 19 Dec, 11:00 am to answer\./, said)
+    end
+
+    test "a lesson of an earlier year says its year; one still to come doesn't" do
+      heading = ->(at) { LessonPage.new(lesson, users(:lisa), now: t(at)).heading }
+      assert_equal "Sat 19 Dec, 11:00 am", heading.("2026-12-31 23:30")
+      assert_equal "Sat 19 Dec 2026, 11:00 am", heading.("2027-01-01 00:30")
+      assert_equal "Sat 2 Jan, 11:00 am", LessonPage.new(lessons(:chloe_jan_2), users(:lisa), now: t("2026-12-31 23:30")).heading
+    end
+
     test "every reason a lesson can be cancelled for is said, with what it costs" do
       Cancellation::REASONS.each do |reason|
         Cancellation.transaction(requires_new: true) do
