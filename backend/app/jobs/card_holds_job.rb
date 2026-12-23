@@ -18,6 +18,8 @@
 #   once and then daily at 10 am, in one notice for all their lessons, and the coach sees "card missing" (Payments::CardGrace). A lesson
 #   that came over as booked for the 24 hours after the move is never cancelled for its card: its payer is asked
 #   to pay at once, and what isn't paid at its end is owed (CardGrace.paid_at_once).
+# - A card that came over from the old app and is declined in those 2 weeks doesn't cancel the lesson before its
+#   deadline: its payer is asked for another, and it is tried once a day (Joshua, M122; CardGrace.moved_card_failed?).
 # - A week of a weekly lesson the coach booked as confirmed, whose payer has no saved card, isn't
 #   cancelled: it is sent to them as a lesson link to accept and pay (Series::WeekAsLink).
 # - A lesson whose payer's account is switched off gets no hold (Identity::Access.check_payer!) and
@@ -101,7 +103,8 @@ class CardHoldsJob < ApplicationJob
 
       lost = LostHold.payment_for(lesson)
       at_once = Payments::CardGrace.paid_at_once?(lesson)
-      payment = try_hold(lesson, now, lost, at_once: at_once)
+      declined_before = !lost && !at_once && Payments::CardGrace.moved_card_failed?(lesson)
+      payment = try_hold(lesson, now, lost, at_once: at_once, again_after: (1.day if declined_before))
       next if payment&.held?
 
       if lost
@@ -110,11 +113,11 @@ class CardHoldsJob < ApplicationJob
         if payment&.status == "needs_action" then ask_to_approve(lesson, payment, at_once: true)
         else needs_card[lesson] = Payments::CardGrace.pay_now(lesson, now)
         end
-      elsif payment&.status == "failed" || now >= Payments::PlaceHold.deadline(lesson)
+      elsif now >= Payments::PlaceHold.deadline(lesson) || (payment&.status == "failed" && !Payments::CardGrace.moved_card_failed?(lesson))
         Payments::HoldFailed.new(lesson, now: now).call
       elsif payment&.status == "needs_action"
         ask_to_approve(lesson, payment)
-      elsif payment.nil?
+      elsif payment.nil? || payment.status == "failed"
         needs_card[lesson] = Payments::CardGrace.add_by(lesson)
       end
     end
@@ -138,9 +141,10 @@ class CardHoldsJob < ApplicationJob
   end
 
   # The CardPayment, or nil when there is no card to hold or Airwallex can't be reached (PlaceHold
-  # records why).
-  def try_hold(lesson, now, lost, at_once:)
-    return if (lost || at_once) && !worth_trying?(lesson, now, since: lost&.settled_at)
+  # records why). again_after: how long a declined card rests before it is tried again.
+  def try_hold(lesson, now, lost, at_once:, again_after: nil)
+    since = lost ? lost.settled_at : again_after&.before(now)
+    return if (lost || at_once || again_after) && !worth_trying?(lesson, now, since: since)
 
     Payments::PlaceHold.new(lesson, now: now).call
   rescue Payments::Unavailable
@@ -148,7 +152,7 @@ class CardHoldsJob < ApplicationJob
   end
 
   # After a hold is lost (since), or for a lesson that isn't cancelled for its card, each card is tried until it is
-  # declined. A payment still waiting on a card
+  # declined; one from the old app once a day (since). A payment still waiting on a card
   # the payer has replaced is let go first, so the new card is the one tried.
   def worth_trying?(lesson, now, since:)
     card = lesson.payer.payment_cards.active.first

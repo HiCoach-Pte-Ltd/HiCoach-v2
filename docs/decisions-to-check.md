@@ -56,7 +56,6 @@ Q21 (#1065), Q22 (#1067), Q24 (#1066), Q26 (#1130), Q27 (#1139), M135 with M4 (#
 | M148 | The bank takes back S$30 of money it took too early: from the S$30 HiCoach still holds, or from the coach? | From HiCoach's S$30 first |
 | P31 | Somebody asks for a copy of their data: what is in it, and who makes it? | See P31 |
 | M123 | A student disputes a month of a weekly class at the bank: the same rule as for a package? | Yes |
-| M122 | A card that came across from the old app fails the first time: give the student until 24 hours before the lesson? | Yes |
 | P20 | Can a parent remove someone added by a parent they removed? | Yes |
 | P22 | Only people who approve payouts can switch off someone who approves payouts? | Yes |
 | P21 | Keep the names staff search for out of web addresses? | Yes |
@@ -759,11 +758,6 @@ use 10 hours of tennis at S$955.
   If the coach cancels a class of a disputed month, nothing is refunded by itself: staff settle it by hand (#929, not
   merged yet), so that Mei isn't paid by the bank and by HiCoach.
   Recommended: 1.
-- **M122. A moved card that doesn't work the first time.** Say Lisa's saved card comes across from Stripe. HiCoach holds the
-  money for her lesson 6 days before, and her bank says no. The usual rule cancels that lesson at once. In the 2 weeks after
-  the move, a student whose card did not come across is treated more gently: a message each day, and the lesson is cancelled
-  only if there is no working card 24 hours before. Shall a moved card that fails in those 2 weeks get the same? If
-  something is wrong with all the moved cards, the usual rule would cancel many lessons at once. Recommended: yes.
 - **M120. A lesson partly refunded, and then disputed at the bank.** A lesson cost S$80 and HiCoach refunded S$40. The
   student then disputes the payment, and the bank takes the full S$80. The student has had S$120 back for S$80. Today
   the coach's wallet goes down by both, S$120. Who should bear the extra S$40? The coach, as now; HiCoach; or HiCoach
