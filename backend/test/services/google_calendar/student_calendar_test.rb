@@ -103,6 +103,24 @@ class GoogleCalendarStudentCalendarTest < ActiveSupport::TestCase
     end
   end
 
+  test "an event the student makes repeat is left, every day of it, until the lesson changes" do
+    google do |fake|
+      write
+      lesson = lessons(:chloe_today)
+      event_id = row_for(lesson).google_event_id
+      fake.coach_repeats(calendar, event_id)
+      fake.writes.clear
+      2.times { write }
+      assert_empty fake.writes
+
+      lesson.update!(title: "Volleys")
+      write
+      assert_not fake.made.fetch(calendar).key?(event_id)
+      event = fake.made.fetch(calendar).fetch(row_for(lesson).google_event_id)
+      assert_equal [ false, "[HiCoach] Chloe's Volleys with Daniel" ], [ event.repeats, event.summary ]
+    end
+  end
+
   test "saving a lesson brings the paying student's calendar up to date too" do
     google do
       assert_enqueued_with(job: CalendarEventsJob, args: [ connection.id ]) { lessons(:chloe_today).update!(title: "Volleys") }

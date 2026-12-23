@@ -148,7 +148,8 @@ module GoogleCalendar
     def event_from(item)
       Event.new(id: item.fetch("id"), status: item["status"], summary: item["summary"], location: item["location"],
                 description: item["description"], starts_at: time(item["start"]), ends_at: time(item["end"]),
-                key: item.dig("extendedProperties", "private", "hicoach"))
+                key: item.dig("extendedProperties", "private", "hicoach"),
+                repeats: item["recurrence"].present?, repeat_of: item["recurringEventId"])
     end
 
     def time(field)
