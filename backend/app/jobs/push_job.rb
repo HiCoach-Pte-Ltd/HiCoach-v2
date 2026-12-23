@@ -13,6 +13,7 @@ class PushJob < ApplicationJob
   def perform(notification_id, device_id)
     notification = Notification.find_by(id: notification_id) or return
     device = PushDevice.find_by(id: device_id) or return
+    return if Push::Night.put_off?(self) { |soon| Push::Night.names?(notification, soon) }
 
     Push.deliver(notification, device)
   end

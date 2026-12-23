@@ -13,6 +13,7 @@ class ChatPushJob < ApplicationJob
     message = Message.find_by(id: message_id) or return
     reader = User.find_by(id: reader_id) or return
     device = PushDevice.find_by(id: device_id) or return
+    return if Push::Night.put_off?(self) { |soon| Push::Night.meet?(message.conversation, soon) }
 
     Push.deliver_chat(message, reader, device)
   end
