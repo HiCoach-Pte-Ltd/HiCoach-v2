@@ -74,7 +74,7 @@ The steps, with every click, are in `docs/deploy/joshua-steps.md`. The letter is
 | Four emails to Airwallex: what a card check, a payout, a dispute and a refund cost; the answer of 11 Dec in writing; HICOACH on card statements; hicoach.app registered for Apple Pay and Google Pay | J | Before any real payment |
 | Crash reports | N | Knowing when the live app breaks |
 | Apple's key for people who close their account | P | The store release |
-| Make the code on GitHub private (decided 23 Dec 2026). It costs about US$19 to US$25 in an ordinary month, and needs a way to pay first: Q39 in `docs/decisions-to-check.md` | `docs/deploy/live.md`, step 4 | Before the live server opens |
+| Make the code on GitHub private (decided 23 Dec 2026). It costs about US$19 to US$25 in an ordinary month, and needs a way to pay first: Q39 in `docs/decisions-to-check.md` | `docs/deploy/live.md`, step 3 | Before the live server opens |
 | Make the live server | `docs/deploy/live.md` | Cutover |
 | After cutover: take the rehearsal copy down | I | It costs about US$15 to US$25 a month while it exists |
 

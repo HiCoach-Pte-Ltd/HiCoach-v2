@@ -13,6 +13,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
@@ -149,6 +150,7 @@ class _PromoCodeFormScreenState extends ConsumerState<PromoCodeFormScreen> {
       initialDate: _endsOn ?? today,
       firstDate: today,
       lastDate: today.add(const Duration(days: 365)),
+      builder: calendarThatFits,
     );
     if (picked == null || !mounted) return;
     setState(() {
