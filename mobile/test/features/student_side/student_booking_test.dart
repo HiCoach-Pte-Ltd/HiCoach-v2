@@ -547,7 +547,7 @@ void main() {
     testPhone('the price stays in sight whatever is picked and at large text', (
       t,
     ) async {
-      final price = find.text('1 h, S\$80').hitTestable();
+      final price = find.text('1 h, S\$80 each').hitTestable();
       await _book(t, _app());
       for (final start in ['7:00 am', '5:00 pm', '6:00 pm']) {
         await _tapText(t, start);
