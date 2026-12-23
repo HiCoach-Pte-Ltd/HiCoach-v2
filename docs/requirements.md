@@ -91,7 +91,7 @@ How it was built (12 Dec 2026), where the line above is silent. Each point is Re
   - The email says until what time of day the code works, and "If you asked more than once, only the code from the newest email works."
   - Under the code box: "The email can take a few minutes. Look in your spam folder too."
   - A code that isn't taken: "That code is not right or has run out. Type the one from the newest email, or ask for a new one." Before, it only said to ask for a new one, which made a newer code already in the inbox worthless too.
-  - On hicoach.app someone who closed the page to read the email finds "I have a code already" on "Forgot your password?". In the app they ask again.
+  - Someone who left the page to read the email finds "I have a code already" where a code is asked for, in the app and on hicoach.app. It opens the box for the code, for the same email. In the app it is gone once the app is closed.
   - The box for the code comes straight after the line that says where the code goes, in the app too. What to do without that inbox stands under the form.
   - The sixth ask in a day says the newest code still works for 15 minutes, and stays on the page that takes it.
   - The page for a new password also holds the email where the phone's password keeper looks for it, so the new password isn't saved under the code.

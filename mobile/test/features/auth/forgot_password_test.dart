@@ -291,6 +291,35 @@ void main() {
     expect(find.text('Sign in with email'), findsOneWidget);
   });
 
+  testWidgets('who left the screen comes back to the box for the code, with no '
+      'second code asked for', (t) async {
+    final app = TestApp(reply: _ok);
+    await app.pump(t);
+    final router = app.container.read(routerProvider);
+    await _open(t, email: 'mei@example.com');
+    expect(find.text('I have a code already'), findsNothing);
+    await _askForCode(t);
+    // The whole screen, as the phone's own back does.
+    router.go(Routes.signIn);
+    await t.pumpAndSettle();
+    await _open(t, email: 'mei@');
+
+    await t.tap(find.text('I have a code already'));
+    await t.pumpAndSettle();
+    expect(find.text('Set a new password'), findsOneWidget);
+    await _fill(t, '12345678', 'new-secret-pw');
+    await t.tap(find.text('Set password and sign in'));
+    await t.pumpAndSettle();
+
+    expect(app.requestsTo('POST', _ask), hasLength(1));
+    expect(
+      app.requestsTo('POST', _finish).single.data['email'],
+      'mei@example.com',
+    );
+    final session = app.container.read(sessionControllerProvider.notifier);
+    expect(session.passwordCodeAsked, isNull);
+  });
+
   testWidgets('the fields ask for a number pad, the emailed code and a new '
       'password, and the screen holds at twice the text size', (t) async {
     final handle = t.ensureSemantics();

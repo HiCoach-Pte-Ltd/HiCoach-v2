@@ -98,7 +98,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   );
 
   // shortcut: the phone's own back gesture leaves the whole screen from the
-  // second step, upgrade to a PopScope if people lose their place.
+  // second step; "I have a code already" is the way back to it.
   void _back() {
     if (_asked == null) {
       return context.canPop() ? context.pop() : context.go(Routes.signInEmail);
@@ -134,6 +134,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
 
   List<Widget> _emailStep() {
     final ready = !_busy && _email.text.trim().isNotEmpty;
+    final before = _session.passwordCodeAsked;
     return [
       HcTextField(
         label: 'Email',
@@ -151,6 +152,21 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
         onPressed: ready ? _ask : null,
         child: Text(_busy ? 'Sending…' : 'Email me a code'),
       ),
+      // A second code would make the one in their hand worthless.
+      if (before != null) ...[
+        const SizedBox(height: HiCoachShape.space8),
+        TextButton(
+          onPressed: _busy
+              ? null
+              : () => setState(() {
+                  _email.text = before.email;
+                  _asked = before.rules;
+                  _error = null;
+                  _sentAgain = false;
+                }),
+          child: const Text('I have a code already'),
+        ),
+      ],
     ];
   }
 
