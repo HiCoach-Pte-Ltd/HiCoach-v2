@@ -70,4 +70,10 @@ class Coach::LessonCardTest < ActiveSupport::TestCase
     list = %i[chloe_dec_19 chloe_jan_2 priya_next_sunday alex_next_sunday].map { lessons(_1) }
     assert_queries_count(1) { Coach::PreviousNotes.private_for(list, now: now) }
   end
+
+  test "in a list, one student's private note is never on another student's lesson" do
+    chloe, priya = cards(:chloe_dec_19, :priya_next_sunday)
+    assert_equal "Unit #12-04, tell the guard it's the tennis coach", chloe[:private_note]
+    assert_nil priya[:private_note]
+  end
 end

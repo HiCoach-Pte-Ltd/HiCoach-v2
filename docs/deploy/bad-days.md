@@ -17,8 +17,8 @@ any money, so it can stop anywhere and carry on without doing it twice. The dang
 
 ## Airwallex is down
 
-- **What you see.** An "Error report:" email that says "Airwallex can't be reached", within about 70 minutes. Students who pay
-  read "Your card couldn't be checked right now. Try again in a minute." Staff decisions that move money say nothing is decided yet.
+- **What you see.** An "Error report:" email that says "Airwallex can't be reached", within about 70 minutes: one, and one more each
+  day it lasts. Students who pay read "Your card couldn't be checked right now. Try again in a minute." Staff decisions that move money say nothing is decided yet.
 - **What HiCoach does.** Holds, charges, refunds and Sunday's payouts wait, and are tried again every 5 to 10 minutes. When Airwallex is
   back they all happen, once. A package that was renewing is asked about again within the hour.
 - **What you do.** Look at Airwallex's status page. If it is up, its key may have been refused: send Claude the email's line. The day
@@ -36,7 +36,8 @@ any money, so it can stop anywhere and carry on without doing it twice. The dang
 - **What you do.** Run the live workflow again with the jobs `on` (`live.md`, step 8). If they stop again, go back a version.
 - **What to expect.** Other notices that waited go out all at once when the jobs start. Start them at 3 am and most wait until 8 am: only one about
   something in the next 12 hours rings in the night. So start them at once, at any hour.
-- **Not longer than a day.** After about 25 hours a lesson can be taught with nobody paying, and HiCoach doesn't say so (`cutover.md`, "The jobs off for longer").
+- **Not longer than 20 hours,** and back on before the first class of the day. After that a lesson can be taught with nobody paying, or a class
+  charged that should have been cancelled, and HiCoach doesn't say so (`cutover.md`, "The jobs off for longer").
 
 ## The site or the database is down
 
