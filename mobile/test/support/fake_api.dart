@@ -70,6 +70,12 @@ final priceAdviceJson =
 ResponseBody offline(RequestOptions o) =>
     throw DioException.connectionError(requestOptions: o, reason: 'offline');
 
+/// The request arrived, and its answer never does.
+ResponseBody noAnswer(RequestOptions o) => throw DioException.receiveTimeout(
+  timeout: const Duration(seconds: 15),
+  requestOptions: o,
+);
+
 /// The user object the API returns.
 Map<String, dynamic> userJson({
   List<String> sides = const ['coach'],

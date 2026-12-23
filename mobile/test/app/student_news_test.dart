@@ -68,10 +68,10 @@ void main() {
 
   TestApp server({bool web = true}) => TestApp(
     web: web,
-    // On a quarter of an hour: a tab left open reads its screens again just
-    // after each one, which is not what is counted here.
-    now: DateTime.utc(2026, 12, 12, 0, 45),
     token: 'saved',
+    // Just after a quarter of an hour: the app reads its open screens again just
+    // after each one (AppFrame), whatever the time a test runs.
+    now: DateTime.utc(2026, 12, 12, 1),
     reply: (o) {
       if (o.path == _unread && o.method == 'GET') {
         if (mark == null) {
