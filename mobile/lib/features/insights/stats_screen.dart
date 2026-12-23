@@ -330,7 +330,7 @@ class _ContactsCardState extends ConsumerState<_ContactsCard> {
     } on ApiError catch (e) {
       _say(e.message);
     } on FormatException {
-      _say('The server sent something the app does not understand.');
+      _say(unreadableAnswer);
     } finally {
       _opening = false;
     }

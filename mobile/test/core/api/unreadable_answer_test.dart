@@ -9,11 +9,9 @@ import 'package:hi_coach/core/models/json_fields.dart';
 const _left = {
   'briefing/briefing_screen.dart',
   'chat/new_chat_screen.dart',
-  'insights/stats_screen.dart',
   'lesson/disagreement_files.dart',
   'lesson/lesson_screen.dart',
   'lesson/reschedule_screen.dart',
-  'lesson/student_no_show.dart',
   'lesson/weather_sheet.dart',
   'links/new_lesson_screen.dart',
   'packages/packages_screen.dart',
@@ -22,8 +20,6 @@ const _left = {
   'schedule/schedule_controller.dart',
   'settings/promo_codes_screen.dart',
   'settings/rates_screen.dart',
-  'student_holiday/student_holiday_controller.dart',
-  'students/student_card.dart',
   'students/student_screen.dart',
 };
 
