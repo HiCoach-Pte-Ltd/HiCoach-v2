@@ -27,10 +27,10 @@ class LessonEventTest < ActiveSupport::TestCase
 
   test "a lesson moved, then cancelled by the coach and seen once by the student, never by the coach" do
     lesson = travel_to(t("2026-12-12 08:00")) do
-      create_confirmed(learner: :priya, starts_at: t("2026-12-20 08:00"), ends_at: t("2026-12-20 09:00")).tap do |made|
-        made.update!(starts_at: t("2026-12-20 10:00"), ends_at: t("2026-12-20 11:00"))
-      end
+      create_confirmed(learner: :priya, starts_at: t("2026-12-20 08:00"), ends_at: t("2026-12-20 09:00"))
     end
+    # Its own time: two steps in the same instant have no order.
+    travel_to(t("2026-12-12 08:10")) { lesson.update!(starts_at: t("2026-12-20 10:00"), ends_at: t("2026-12-20 11:00")) }
     travel_to(t("2026-12-12 08:45")) do
       Lessons::CancelByCoach.new(coach, lesson, reason: "other", scope: "this_lesson", now: Time.current, note: "Court closed").call
     end
