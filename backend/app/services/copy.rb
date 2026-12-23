@@ -753,8 +753,9 @@ module Copy
   BUSY_LABELS = { "google" => "Busy · Google Calendar", "iphone" => "Busy · Apple Calendar" }.freeze
   def self.busy_label(connection) = (BUSY_LABELS[connection.provider] if connection)
 
-  # The warning on New lesson when the coach's calendar is busy then.
-  def self.calendar_busy(google:) = "Your #{calendar_name(google)} is busy then."
+  # The warning on New lesson, and on a request, when the coach's calendar is busy then. at: of several times or
+  # weeks, the ones it is busy at: "Your Google Calendar is busy on Wed 20 Jan and Wed 27 Jan."
+  def self.calendar_busy(google:, at: nil) = "Your #{calendar_name(google)} is busy #{at ? "on #{at.to_sentence}" : 'then'}."
 
   # The line saying which calendars the lesson leaves, or nil when nobody has connected one.
   # students: the first names of the students whose calendars are connected. google: every calendar
