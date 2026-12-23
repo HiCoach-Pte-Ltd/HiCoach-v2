@@ -12,7 +12,7 @@ module Import
     # touches nothing but that storage, the two columns and v1_imports, and tells nobody.
     #
     # A file is checked as the coach app's own uploads are (Coach::Media): its real type, and its size. A photo then
-    # becomes what the app sends: upright, cut to a square from the middle, 1080 px at most, a JPEG with no place or
+    # becomes what the app sends: upright, cut to a square from the middle, 800 px at most, a JPEG with no place or
     # camera details in it. A video's length isn't measured.
     #
     # Left out, with the reason code it counts:
@@ -38,7 +38,7 @@ module Import
       SQL
       # Active Storage's names are letters and digits. Anything else could point outside the folder.
       NAME = /\A[a-zA-Z0-9_-]+\z/
-      SIDE = 1080
+      SIDE = 800
       QUALITY = 88
 
       # folder: the copied files, each under its v1 name.
