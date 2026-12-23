@@ -280,7 +280,10 @@ class AtTheSameMomentTest < ActiveSupport::TestCase
       book_for(@ann, "2027-01-08 10:00")
       renews.call
     end
-    assert_equal [ Copy.refusal("package_renewing"), :done ].sort_by(&:to_s), as_the_card_is_held(buys, last_hours).sort_by(&:to_s)
+    # Her press is refused while the renewal is still going on, or once it is done.
+    refused, renewed = as_the_card_is_held(buys, last_hours).partition { _1 != :done }
+    assert_equal [ :done ], renewed
+    assert_includes [ Copy.refusal("package_renewing"), Copy.refusal("package_stopped") ], refused.sole
     assert_package_paid_once
     assert @first.reload.renewal.paid?
   end

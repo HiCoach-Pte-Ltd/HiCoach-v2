@@ -192,13 +192,13 @@ module Packages
     def self.give_up(purchase, code, now:, pressed_cents: nil)
       raise Payments::Unavailable, "payments are off" if purchase.intent_id.present? && !Payments.on?
 
-      at_airwallex = purchase.intent_id.present?
+      unknown = false
       begin
         settle(purchase, now: now, pressed_cents: pressed_cents)
       rescue NoSuchPayment => e
         Rails.logger.error("Package purchase #{purchase.id}: Airwallex says it has no payment #{purchase.intent_id} (#{e.message}). " \
                            "The try is given up.")
-        at_airwallex = false
+        unknown = true
       end
       # Why, written before Airwallex is told: when its answer to the cancel is lost, settle later finds the
       # payment cancelled and still knows (a try the bank's form replaces keeps its code's use).
@@ -207,7 +207,8 @@ module Packages
         purchase.lock!
         next purchase unless purchase.status == "starting"
 
-        Payments.gateway.release(purchase.intent_id) if at_airwallex
+        # Asked of the try as it is now: its payment can have been opened since it was first read (opened).
+        Payments.gateway.release(purchase.intent_id) if purchase.intent_id.present? && !unknown
         purchase.update!(status: "failed", failure_code: code)
         purchase
       end

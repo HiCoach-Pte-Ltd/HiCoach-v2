@@ -296,6 +296,22 @@ module Packages
       end
     end
 
+    # The renewal read her try before its payment was written on it, and gives it up after.
+    test "a try given up as its payment is written on it has that payment cancelled" do
+      with_payments do |fake|
+        link, read_before = new_link, nil
+        fake.define_singleton_method(:start_payment) do |**asked|
+          read_before = PackagePurchase.find_by!(package_link: link)
+          super(**asked)
+        end
+        intent_id = by_hand(link: link).start[:intent_id]
+        assert_nil read_before.intent_id
+        Buy.give_up(read_before, "package_renewed", now: Time.current)
+        assert_equal "CANCELLED", fake.intent(intent_id).status
+        assert_equal [ "failed", "package_renewed" ], read_before.reload.values_at(:status, :failure_code)
+      end
+    end
+
     # --- What she reads and hears ---------------------------------------------------------------------------
 
     LATE = "A payment for this package is still being checked with the bank. Until we know what became of it, nothing more is taken from your card. " \
