@@ -6,8 +6,8 @@ module Student
     # confirmed, booked, taken, declined, expired or cancelled (yours for the coach who sent it).
     # question, buttons, accept and decline are there only while this login may answer it. accept is what the
     # app asks for before Accept (the page's confirm form: name, birth year, place) or, in blocked, why it can't
-    # yet and which hicoach.app page does it. web_url is the link's page on hicoach.app; chat_url the chat with
-    # the coach there, until the app has its own (piece A8).
+    # yet and which hicoach.app page does it. lesson opens the lesson once this login accepted it. web_url is the
+    # link's page on hicoach.app; chat_url the chat with the coach there, until the app has its own (piece A8).
     class LinkScreen
       def initialize(page)
         @page = page
@@ -24,12 +24,17 @@ module Student
           lines: lines, rows: rows, notes: notes, payment_line: (@page.payment_line.presence if waiting?),
           buttons: { accept: (@page.confirm_button if waiting?), decline: (LessonLinks::Page::DECLINE_BUTTON if waiting?),
                      message: @page.message_label },
-          accept: (accept if waiting?), decline: (decline if waiting?), web_url: @link.url, chat_url: chat_url }
+          accept: (accept if waiting?), decline: (decline if waiting?), lesson: lesson, web_url: @link.url, chat_url: chat_url }
       end
 
       private
 
       def waiting? = @page.state == :waiting
+
+      def lesson
+        id = @page.lesson_to_see_id
+        { id: id, label: "See the lesson" } if id
+      end
 
       # nil when the chat can't be opened any more (the coach's account is shut): the app then shows no Message.
       def chat_url = (WebAddress.url(@page.chat_path.delete_prefix("/")) if @page.chat_path)
