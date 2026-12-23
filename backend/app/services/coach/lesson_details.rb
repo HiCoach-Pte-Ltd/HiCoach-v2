@@ -24,7 +24,7 @@ module Coach
         payment: payment,
         surcharge: LessonDetailLines.surcharge(@lesson),
         notes: notes,
-        original_starts_at: (iso(@lesson.original_starts_at) if @lesson.original_starts_at),
+        original_starts_at: moved_from,
         make_up_line: LessonDetailLines.make_up(@lesson),
         series: series,
         reschedule: reschedule,
@@ -47,6 +47,12 @@ module Coach
     end
 
     private
+
+    # Its first time, while it is at another: one only made shorter or longer didn't move.
+    def moved_from
+      first = @lesson.original_starts_at
+      iso(first) if first && first != @lesson.starts_at
+    end
 
     def iso(time) = LessonCard.iso(time)
 

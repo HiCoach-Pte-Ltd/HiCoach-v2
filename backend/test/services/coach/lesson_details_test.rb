@@ -367,6 +367,16 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     assert_equal "2026-12-12T11:00:00+08:00", details(:chloe_today)[:original_starts_at]
   end
 
+  test "a lesson only made longer, or moved back to its first time, doesn't say it moved" do
+    lesson = lessons(:chloe_today)
+    lesson.move_to!(t("2026-12-12 11:00"), t("2026-12-12 12:30"))
+    assert_nil details(:chloe_today)[:original_starts_at]
+    lesson.move_to!(t("2026-12-12 16:00"), t("2026-12-12 17:00"))
+    assert_equal "2026-12-12T11:00:00+08:00", details(:chloe_today)[:original_starts_at]
+    lesson.move_to!(t("2026-12-12 11:00"), t("2026-12-12 12:00"))
+    assert_nil details(:chloe_today)[:original_starts_at]
+  end
+
   test "payment lines: a card lesson, and part credit and part card" do
     assert_equal "S$80 on Priya's card", details(:priya_next_sunday).dig(:payment, :line)
     ravi = create_confirmed(learner: :ravi_nair, starts_at: t("2026-12-15 07:00"), ends_at: t("2026-12-15 08:30"), reserved_credit_minutes: 60)
