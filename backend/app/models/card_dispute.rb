@@ -76,7 +76,8 @@ class CardDispute < ApplicationRecord
     when "CHALLENGED" then "Answered, waiting for the bank"
     when "PENDING_CLOSURE" then "Airwallex is reviewing it"
     when "PENDING_DECISION" then "The card network is deciding"
-    when "ACCEPTED" then "Accepted: the student keeps the money"
+    # shortcut: Airwallex's pages differ on whether accepting an enquiry (RFI) refunds the student by itself, so staff look; say which once it is tried.
+    when "ACCEPTED" then stage == "RFI" ? "Accepted: check at Airwallex that the student was refunded" : "Accepted: the student keeps the money"
     when "LOST" then "Lost: the student keeps the money"
     when "WON" then "Won: the money is back"
     when "REVERSED" then "Dropped by the bank"

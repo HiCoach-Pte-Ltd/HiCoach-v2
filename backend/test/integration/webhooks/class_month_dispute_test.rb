@@ -150,6 +150,26 @@ class ClassMonthDisputeTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a class refunded before the bank took the month, and another cancelled after: the student is told that the second isn't sent" do
+    month_partly_used do
+      second, third = @month.shares.map(&:group_class).select { _1.status == "open" && _1.starts_at.future? }.sort_by(&:starts_at)
+      cancel = ->(one) { GroupClasses::Cancel.new(coach, one, scope: "this_class", reason: "other", detail: nil, note: nil, now: Time.current).call }
+      told = -> { Push::Words.for(Notification.where(user: marcus, kind: "class_cancelled").order(:created_at).last).body }
+      cancel.call(second)
+      assert_includes told.call, "S$36 of the month you paid goes back to your card."
+      ClassPaymentsJob.perform_now
+      CardRefundsJob.perform_now
+      assert_equal 1, @airwallex.refunds.size
+
+      bank_says("CHARGEBACK", "REQUIRES_RESPONSE")
+      cancel.call(third)
+      assert_includes told.call, "S$36 of the month you paid can't go back to your card while your bank looks at your dispute."
+      ClassPaymentsJob.perform_now
+      CardRefundsJob.perform_now
+      assert_equal 1, @airwallex.refunds.size
+    end
+  end
+
   test "every class of it cancelled by the coach: said instead of a count" do
     with_payments do |airwallex|
       @airwallex = airwallex

@@ -333,6 +333,32 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "an old enquiry of the bank's beside a dispute it won: staff read that the bank gave the money back, and nothing is sent" do
+    story do
+      taught
+      decide(disagree, "refunded-30")
+      dispute(%w[RFI EXPIRED])
+      CardRefundsJob.perform_now
+      CardDispute.sole.update!(airwallex_id: "dst_old")
+      dispute(LOST)
+      assert_equal 2, CardDispute.count
+      assert_equal [ "The bank gave Sarah S$80 of this payment back, and another enquiry about it is still open, so S$40 can't be sent from here. " \
+                     "Ask Airwallex whether the bank can take more, then settle by hand what is still Sarah's.", false ], staff_read_of_refund
+      assert_empty @airwallex.refunds
+    end
+  end
+
+  test "an enquiry HiCoach accepted: staff are told to check the refund at Airwallex, and only the bank's own money is said to be kept" do
+    story do
+      taught
+      dispute(%w[RFI ACCEPTED])
+      assert_equal "Accepted: check at Airwallex that the student was refunded", CardDispute.sole.standing
+      assert_equal fee_taken, in_wallet(t("2026-12-17 14:00"))
+      dispute(%w[CHARGEBACK ACCEPTED])
+      assert_equal "Accepted: the student keeps the money", CardDispute.sole.standing
+    end
+  end
+
   test "staff settle a refund by hand: it says who, when and what they checked, moves no money, is never sent, and leaves the count" do
     story do
       taught

@@ -58,7 +58,13 @@ module Payments
       name = Copy.first_name(paid.payer.name)
       sum = Copy.money(refund.amount_cents)
       open = paid.card_disputes.reject(&:over?)
+      taken = paid.card_disputes.select(&:money_taken?)
+      bank = "The bank gave #{name} #{Copy.money(taken.sum(&:amount_cents))} of this payment back"
       if open.any?
+        # An old enquiry beside a dispute that is lost.
+        return "#{bank}, and another enquiry about it is still open, so #{sum} can't be sent from here. Ask Airwallex whether the bank can " \
+               "take more, then settle by hand what is still #{name}'s." if taken.any? && open.all?(&:may_never_end?)
+
         now = "#{name} disputed this payment with the bank, so #{sum} can't be sent now: the bank could give it back too. "
         return "#{now}Airwallex may never say how this one ends, so ask them. Once they say the bank won't take the money, " \
                "refund it in Airwallex's web app and mark it settled by hand." if open.all?(&:may_never_end?)
@@ -66,10 +72,8 @@ module Payments
         return "#{now}Wait until the dispute is over. If it is won or dropped, send it then. If it is lost, this page says what to do."
       end
 
-      taken = paid.card_disputes.select(&:money_taken?)
       return if taken.empty?
 
-      bank = "The bank gave #{name} #{Copy.money(taken.sum(&:amount_cents))} of this payment back"
       if refund.card_payment then covered = beyond_coach(paid)
       # All of it was the student's, so what the bank gave back is part of the refund.
       elsif taken.first.nothing_bought? then covered = taken.sum(&:amount_cents)

@@ -46,7 +46,9 @@ class ClassMonth < ApplicationRecord
     waiting = failed.reject(&:settled_by_hand?)
     return "was settled another way" if failed.any? && waiting.empty?
 
-    unless waiting.empty? && others.any? { _1.status.in?(%w[sent done]) }
+    # What went back before says nothing of a class cancelled since, whose refund is still to be made.
+    to_make = ClassMonthShare.waiting_back.exists?(class_month: self)
+    unless waiting.empty? && !to_make && others.any? { _1.status.in?(%w[sent done]) }
       return "can't go back to your card while your bank looks at your dispute" unless card_disputes.all?(&:over?)
 
       bank = card_disputes.select(&:money_taken?).sum(&:amount_cents)
