@@ -54,6 +54,8 @@ class PaymentsSandboxChecksTest < ActiveSupport::TestCase
       in [ "GET", %r{/pa/refunds\?payment_intent_id=(\w+)} ] then [ 200, { items: @refunds.select { _1[:payment_intent_id] == $1 } } ]
       in [ "GET", "/api/v1/balances/current" ] then [ 200, [ { currency: "SGD", available_amount: balance } ] ]
       in [ "GET", %r{/financial_transactions\?from_created_at=\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ&page_size=100\z} ]
+        raise Net::ReadTimeout if rows == :late
+
         rows.respond_to?(:call) ? [ 200, { items: rows.call(self) } ] : no(rows)
       in [ "POST", "/api/v1/beneficiaries/create" ] then [ 201, { id: "ben_1" }.tap { recipients << "ben_1" } ]
       in [ "POST", %r{/beneficiaries/(\w+)/delete} ] then [ 200, {}.tap { recipients.delete($1) } ]
@@ -154,8 +156,8 @@ class PaymentsSandboxChecksTest < ActiveSupport::TestCase
     [ "PAYMENT_ATTEMPT, PAYMENT, PENDING, amount 10, fee -0.35, net 9.65, time written as 0000-00-00T00:00:00+0000; source_id is the payment's attempt",
       "REFUND, REFUND, PENDING, amount -4, fee 0, net -4, time written as 0000-00-00T00:00:00+0000; source_id is the refund\n",
       "FEE, FEE, PENDING, amount -1, fee 0, net -1, time written as nothing; source_id is none of these",
-      "no row yet for the payout of number 4" ].each { assert_includes said, "For Claude: #{_1}" }
-    assert_not_includes said, "no row yet for the payment"
+      "no row names the payout of number 4 yet" ].each { assert_includes said, "For Claude: #{_1}" }
+    assert_not_includes said, "no row names the payment"
     [ "att_1", "int_1", "refund_1", "payout_1", "somebody", "Lisa" ].each { assert_not_includes said, _1 }
     assert_operator said.index("For Claude"), :<, said.index("All 6 are right.")
   end
@@ -165,6 +167,9 @@ class PaymentsSandboxChecksTest < ActiveSupport::TestCase
     said, right = run_checks
     assert right, said
     assert_includes said, "For Claude: the rows couldn't be read (Payments::Unavailable, unauthorized)"
+
+    @site.rows = :late
+    assert_match(/For Claude: the rows couldn't be read \([\w:]+\)$/, run_checks.first)
   end
 
   test "a card whose bank asks first is passed over, and with no other the one step is said" do

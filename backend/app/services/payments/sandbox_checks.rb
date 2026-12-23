@@ -173,12 +173,13 @@ module Payments
     def show_rows
       return if @ours.empty?
 
+      @refusal = nil
       rows = @gateway.send(:get, "/api/v1/financial_transactions?from_created_at=#{@began.utc.strftime('%Y-%m-%dT%H:%M:%SZ')}&page_size=100")["items"]
       for_claude("the rows below are neither right nor wrong")
       rows.first(20).each { for_claude(row_in_words(_1)) }
       { "payment" => "1", "refund" => "3", "payout" => "4" }.each do |what, number|
         made = @ours.values.grep(/\Athe #{what}/)
-        for_claude("no row yet for the #{what} of number #{number}") if made.any? && rows.none? { _1["source_id"].present? && made.include?(@ours[_1["source_id"]]) }
+        for_claude("no row names the #{what} of number #{number} yet") if made.any? && rows.none? { _1["source_id"].present? && made.include?(@ours[_1["source_id"]]) }
       end
     rescue StandardError => e
       for_claude("the rows couldn't be read (#{[ e.class.name, @refusal ].compact.join(', ')})")
