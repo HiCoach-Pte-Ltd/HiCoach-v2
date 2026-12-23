@@ -55,12 +55,21 @@ class SendPackageScreen extends StatelessWidget {
 /// shows the package's price as it is when the student opens it. It is the
 /// "Package" choice on New lesson, and "Send a package" in Packages.
 class SendPackageForm extends ConsumerStatefulWidget {
-  const SendPackageForm({super.key, this.onSent, this.learnerId, this.payerId});
+  const SendPackageForm({
+    super.key,
+    this.header = false,
+    this.onSent,
+    this.learnerId,
+    this.payerId,
+  });
 
   /// One of the coach's students to choose to begin with (the learner and
   /// who pays for them); the coach can still pick someone else.
   final String? learnerId;
   final String? payerId;
+
+  /// Whether the form says what it is ("Send a package link") at its top.
+  final bool header;
 
   /// Called once the link is made and "Share the link" has closed.
   final VoidCallback? onSent;
@@ -239,11 +248,19 @@ class _SendPackageFormState extends ConsumerState<SendPackageForm> {
       for (final p in data.packages)
         if (!p.paused) p,
     ];
+    final header = Semantics(
+      header: true,
+      child: Text(
+        'Send a package link',
+        style: HiCoachText.title1.copyWith(color: c.ink),
+      ),
+    );
     if (onOffer.isEmpty) {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: HiCoachShape.space16,
         children: [
+          if (widget.header) header,
           Text(
             data.packages.isEmpty
                 ? 'You have no packages yet. Add one in Packages, then send '
@@ -266,6 +283,7 @@ class _SendPackageFormState extends ConsumerState<SendPackageForm> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: HiCoachShape.space20,
       children: [
+        if (widget.header) header,
         LinkSection(title: 'Student', children: _studentPicker(context)),
         LinkSection(
           title: 'Package',

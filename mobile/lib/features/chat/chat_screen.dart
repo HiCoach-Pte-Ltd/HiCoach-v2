@@ -230,8 +230,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     return Scaffold(
       backgroundColor: c.paper2,
       body: SafeArea(
-        // The header reaches under the clock itself.
-        top: false,
         child: Column(
           children: [
             ChatHeader(
@@ -241,6 +239,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               onBack: _back,
               onMenu: thread == null ? null : () => _menu(thread),
             ),
+            Divider(color: c.line),
             Expanded(child: body),
             if (thread != null && thread.blocked != null)
               ChatBlockedNotice(

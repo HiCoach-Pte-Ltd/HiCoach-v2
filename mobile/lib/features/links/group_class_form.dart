@@ -358,6 +358,13 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: HiCoachShape.space20,
       children: [
+        Semantics(
+          header: true,
+          child: Text(
+            'Create a group class',
+            style: HiCoachText.title1.copyWith(color: c.ink),
+          ),
+        ),
         ?widget.sportChoice,
         LinkSection(title: 'When', children: _when(context)),
         LinkSection(

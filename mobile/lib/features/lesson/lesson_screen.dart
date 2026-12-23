@@ -16,10 +16,11 @@ import '../../core/sharing/sharing.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/lesson_action_bar.dart';
+import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/not_loaded.dart';
-import '../../core/widgets/page_band.dart';
+import '../../core/widgets/page_list.dart';
 import '../../core/widgets/radio_row.dart';
 import '../../core/widgets/status_chip.dart';
 import '../home/home_controller.dart';
@@ -94,37 +95,80 @@ class _LessonScreenState extends ConsumerState<LessonScreen> {
         }
       });
     }
-    final card = details?.card;
-    return HcInnerPage(
-      band: HcPageBand(
-        onBack: () => leavePage(context, Routes.schedule),
-        trailing: card == null ? null : HcStatusChip.forLesson(card),
-        title: details?.title,
-        about: switch (card?.series) {
-          final series? => SgFormat.everyWeekday(series.weekday),
-          null => null,
-        },
+    return Scaffold(
+      backgroundColor: c.paper,
+      body: SafeArea(
+        child: Column(
+          children: [
+            const _Header(),
+            Expanded(
+              child: details != null
+                  ? _Body(details: details)
+                  : lesson.hasError && !_isSignOut(lesson.error)
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(HiCoachShape.margin),
+                        child: HcNotLoaded(
+                          error: lesson.error,
+                          failed: "Couldn't load this lesson.",
+                          onRetry: () =>
+                              ref.invalidate(lessonDetailsProvider(id)),
+                          wayOnLabel: 'Go to your schedule',
+                          wayOn: Routes.schedule,
+                        ),
+                      ),
+                    )
+                  : Center(
+                      child: CircularProgressIndicator(color: c.emerald700),
+                    ),
+            ),
+          ],
+        ),
       ),
-      fill: details != null
-          ? null
-          : lesson.hasError && !_isSignOut(lesson.error)
-          ? Padding(
-              padding: const EdgeInsets.all(HiCoachShape.margin),
-              child: HcNotLoaded(
-                error: lesson.error,
-                failed: "Couldn't load this lesson.",
-                onRetry: () => ref.invalidate(lessonDetailsProvider(id)),
-                wayOnLabel: 'Go to your schedule',
-                wayOn: Routes.schedule,
-              ),
-            )
-          : CircularProgressIndicator(color: c.emerald700),
-      children: [if (details != null) _Body(details: details)],
     );
   }
 }
 
 bool _isSignOut(Object? error) => error is ApiError && error.status == 401;
+
+class _Header extends StatelessWidget {
+  const _Header();
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        HiCoachShape.space8,
+        HiCoachShape.space4,
+        HiCoachShape.space8,
+        0,
+      ),
+      child: Row(
+        children: [
+          SizedBox(
+            width: 48,
+            child: IconButton(
+              tooltip: 'Back',
+              onPressed: () => context.canPop()
+                  ? context.pop()
+                  : context.go(Routes.schedule),
+              icon: Icon(Symbols.chevron_left_rounded, color: c.ink),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              'Lesson',
+              textAlign: TextAlign.center,
+              style: HiCoachText.label.copyWith(color: c.grey),
+            ),
+          ),
+          const SizedBox(width: 48),
+        ],
+      ),
+    );
+  }
+}
 
 /// "Lisa" from "Lisa Moh". A lesson link's "New student" is a placeholder,
 /// not a name: it reads "the student" (issue #258), so a line that starts
@@ -233,89 +277,106 @@ class _Body extends ConsumerWidget {
       ],
     );
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: HiCoachShape.space16,
+    return HcPageList(
+      padding: const EdgeInsets.fromLTRB(
+        HiCoachShape.space20,
+        HiCoachShape.space8,
+        HiCoachShape.space20,
+        HiCoachShape.space24,
+      ),
       children: [
-        if (banner != null) _Banner(icon: banner.$1, text: banner.$2),
-        if (details.link != null)
-          _LinkWaiting(
-            link: details.link!,
-            onShare: () => showShareLinkSheet(
-              context,
-              details.link!.share,
-              recipient: _recipient(details),
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: HiCoachShape.space16,
+          children: [
+            if (banner != null) _Banner(icon: banner.$1, text: banner.$2),
+            _Title(details: details),
+            if (details.link != null)
+              _LinkWaiting(
+                link: details.link!,
+                onShare: () => showShareLinkSheet(
+                  context,
+                  details.link!.share,
+                  recipient: _recipient(details),
+                ),
+              ),
+            if (details.studentReport case final report?)
+              StudentReportSection(lessonId: card.id, report: report),
+            if (details.disagreement case final disagreement?)
+              DisagreementSection(
+                lessonId: card.id,
+                disagreement: disagreement,
+                form: details.disagree,
+              ),
+            if (!waiting) actions,
+            if (card.status == LessonStatus.waitingForCoach)
+              _AnswerBooking(lessonId: card.id),
+            if (waiting)
+              _Proposal(
+                reschedule: reschedule!,
+                student: sent ? student : asker,
+                booked: _range(card.startsAt, card.endsAt),
+              ),
+            // A request the student sent is answered here too, as on the
+            // Requests tab.
+            if (waiting && !sent)
+              _AnswerReschedule(
+                lessonId: card.id,
+                reschedule: reschedule!,
+                student: asker,
+              ),
+            _Facts(
+              details: details,
+              now: now,
+              student: student,
+              waiting: waiting,
+              onChangeWaiver: waivable
+                  ? () => _changeWaiver(context, student)
+                  : null,
+              onOpenMap: mapsUrl == null
+                  ? null
+                  : () => openInMaps(ref, mapsUrl),
+              onAddToCalendar: switch (details.calendarFileUrl) {
+                final url? =>
+                  () => ref.read(sharingProvider).open(Uri.parse(url)),
+                null => null,
+              },
+              onAskAboutRain: () => askAboutRain(context, card),
             ),
-          ),
-        if (details.studentReport case final report?)
-          StudentReportSection(lessonId: card.id, report: report),
-        if (details.disagreement case final disagreement?)
-          DisagreementSection(
-            lessonId: card.id,
-            disagreement: disagreement,
-            form: details.disagree,
-          ),
-        if (!waiting) actions,
-        if (card.status == LessonStatus.waitingForCoach)
-          _AnswerBooking(lessonId: card.id),
-        if (waiting)
-          _Proposal(
-            reschedule: reschedule!,
-            student: sent ? student : asker,
-            booked: _range(card.startsAt, card.endsAt),
-          ),
-        // A request the student sent is answered here too, as on the
-        // Requests tab.
-        if (waiting && !sent)
-          _AnswerReschedule(
-            lessonId: card.id,
-            reschedule: reschedule!,
-            student: asker,
-          ),
-        _Facts(
-          details: details,
-          now: now,
-          student: student,
-          waiting: waiting,
-          onChangeWaiver: waivable
-              ? () => _changeWaiver(context, student)
-              : null,
-          onOpenMap: mapsUrl == null ? null : () => openInMaps(ref, mapsUrl),
-          onAddToCalendar: switch (details.calendarFileUrl) {
-            final url? => () => ref.read(sharingProvider).open(Uri.parse(url)),
-            null => null,
-          },
-          onAskAboutRain: () => askAboutRain(context, card),
-        ),
-        if (card.rain != null) const RainCredit(),
-        if (openWaiver != null)
-          WaiveSection(
-            lessonId: details.card.id,
-            name: student,
-            waiver: openWaiver,
-          ),
-        if (reschedule != null &&
-            card.status != LessonStatus.cancelled &&
-            reschedule.status == RescheduleStatus.accepted &&
-            reschedule.lines.isNotEmpty)
-          _WhatChanged(lines: reschedule.lines),
-        if (waiting) actions,
-        _Notes(
-          notes: details.notes,
-          student: student,
-          onRequest:
-              card.status == LessonStatus.waitingForCoach &&
-              _bookingRequests(ref.watch(requestsProvider), card.id).isNotEmpty,
-        ),
-        if (details.edit != null)
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: () => showEditDetails(context, details),
-              icon: const Icon(Symbols.edit_rounded, size: 18),
-              label: const Text('Edit details'),
+            if (card.rain != null) const RainCredit(),
+            if (openWaiver != null)
+              WaiveSection(
+                lessonId: details.card.id,
+                name: student,
+                waiver: openWaiver,
+              ),
+            if (reschedule != null &&
+                card.status != LessonStatus.cancelled &&
+                reschedule.status == RescheduleStatus.accepted &&
+                reschedule.lines.isNotEmpty)
+              _WhatChanged(lines: reschedule.lines),
+            if (waiting) actions,
+            _Notes(
+              notes: details.notes,
+              student: student,
+              onRequest:
+                  card.status == LessonStatus.waitingForCoach &&
+                  _bookingRequests(
+                    ref.watch(requestsProvider),
+                    card.id,
+                  ).isNotEmpty,
             ),
-          ),
+            if (details.edit != null)
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: () => showEditDetails(context, details),
+                  icon: const Icon(Symbols.edit_rounded, size: 18),
+                  label: const Text('Edit details'),
+                ),
+              ),
+          ],
+        ),
       ],
     );
   }
@@ -475,7 +536,7 @@ class _Banner extends StatelessWidget {
           vertical: 10,
         ),
         decoration: BoxDecoration(
-          color: c.paper,
+          color: c.paper2,
           border: Border.all(color: c.line),
           borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
         ),
@@ -492,6 +553,40 @@ class _Banner extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _Title extends StatelessWidget {
+  const _Title({required this.details});
+
+  final LessonDetails details;
+
+  @override
+  Widget build(BuildContext context) {
+    final card = details.card;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: HiCoachShape.space8,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(
+            details.title,
+            style: HiCoachText.title1.copyWith(color: context.colors.ink),
+          ),
+        ),
+        Wrap(
+          spacing: HiCoachShape.space12,
+          runSpacing: HiCoachShape.space8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            HcStatusChip.forLesson(card),
+            if (card.series != null)
+              HcSeriesMark(weekday: card.series!.weekday),
+          ],
+        ),
+      ],
     );
   }
 }

@@ -610,9 +610,7 @@ void main() {
   testPhone('Withdraw is a text button, not the primary', (t) async {
     await appWith(home()).pump(t);
     expect(find.widgetWithText(TextButton, 'Withdraw'), findsOneWidget);
-    // The one main button is New lesson.
-    expect(find.byType(FilledButton), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, 'New lesson'), findsOneWidget);
+    expect(find.byType(FilledButton), findsNothing);
     final size = t.getSize(find.widgetWithText(TextButton, 'Withdraw'));
     expect(size.height, greaterThanOrEqualTo(44));
   });
@@ -1036,6 +1034,7 @@ void main() {
       await app.pump(t);
       expect(find.text('Couldn\'t load your day.'), findsOneWidget);
       expect(find.widgetWithText(OutlinedButton, 'Try again'), findsOneWidget);
+      expect(find.byType(FilledButton), findsNothing);
       expect(find.text('Home'), findsOneWidget); // tab bar still there
 
       online = true;

@@ -126,7 +126,7 @@ class _Item extends StatelessWidget {
             vertical: 10,
           ),
           decoration: BoxDecoration(
-            color: pressed ? (action.danger ? c.paper2 : c.emerald50) : c.paper,
+            color: pressed ? (action.danger ? c.paper : c.emerald50) : c.paper2,
             border: Border.all(
               color: pressed
                   ? (action.danger ? c.danger : c.emerald600)

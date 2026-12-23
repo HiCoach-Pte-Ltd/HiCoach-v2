@@ -105,6 +105,7 @@ class _WhatsappNumberScreenState extends ConsumerState<WhatsappNumberScreen> {
         title: _title,
         line: _whoSees(side),
         back: widget.back,
+        student: side == Side.student,
         action: _button('Save'),
         children: _box(c),
       );

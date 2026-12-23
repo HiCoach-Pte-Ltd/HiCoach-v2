@@ -126,7 +126,7 @@ class LinkNotice extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.all(HiCoachShape.space12),
       decoration: BoxDecoration(
-        color: c.paper,
+        color: c.paper2,
         border: Border.all(color: danger ? c.danger : c.line),
         borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
       ),

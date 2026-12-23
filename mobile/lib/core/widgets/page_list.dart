@@ -19,13 +19,9 @@ class HcPageList extends StatelessWidget {
   Widget build(BuildContext context) => ListView(
     physics: physics,
     padding: padding,
-    children: inReadingOrder(children),
+    children: [
+      for (final child in children)
+        Semantics(explicitChildNodes: true, child: child),
+    ],
   );
 }
-
-/// [children] of a page, each read out on its own, in the order it is on the
-/// screen.
-List<Widget> inReadingOrder(List<Widget> children) => [
-  for (final child in children)
-    Semantics(explicitChildNodes: true, child: child),
-];

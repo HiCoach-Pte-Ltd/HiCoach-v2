@@ -47,7 +47,7 @@ class HolidayDoneScreen extends ConsumerWidget {
         if (!didPop) backToSchedule(context);
       },
       child: Scaffold(
-        backgroundColor: c.paper2,
+        backgroundColor: c.paper,
         body: SafeArea(
           child: Column(
             children: [

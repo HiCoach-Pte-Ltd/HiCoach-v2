@@ -131,6 +131,7 @@ class _NotificationSettingsScreenState
     return SettingsPage(
       title: 'Notifications',
       back: widget.back,
+      student: !coach,
       children: [
         if (web) ...[
           Text(

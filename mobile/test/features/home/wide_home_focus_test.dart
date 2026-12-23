@@ -115,7 +115,7 @@ void main() {
     addTearDown(t.view.reset);
     await appWith(home()).pump(t);
     await t.pumpAndSettle();
-    for (final what in ['the profile', 'the bell', 'New lesson', 'Invite']) {
+    for (final what in ['the profile', 'the bell', 'Invite']) {
       await pressTab(t);
       expect(await wearsFocusRing(t), isTrue, reason: 'no ring on $what');
     }

@@ -6,7 +6,6 @@ import 'package:hi_coach/app/providers.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:hi_coach/features/lesson/lesson_screen.dart';
 import 'package:hi_coach/features/schedule/requests_view.dart';
 import 'package:hi_coach/features/schedule/same_time_stack.dart';
 import 'package:hi_coach/features/schedule/schedule_controller.dart';
@@ -654,7 +653,7 @@ void main() {
     await t.pump();
     expect(app.adapter.requests.where((r) => r.method == 'POST'), hasLength(1));
     await t.pumpAndSettle(const Duration(milliseconds: 50));
-    expect(find.byType(LessonScreen), findsNothing);
+    expect(find.text('Lesson'), findsNothing);
     expect(app.requestsTo('GET', '/api/v1/coach/lessons/$james'), isEmpty);
     reply.complete(answered({james}));
     await t.pumpAndSettle();
@@ -714,7 +713,7 @@ void main() {
     await openRequests(t, app);
     await t.tap(find.widgetWithText(OutlinedButton, 'Decline').first);
     await t.pumpAndSettle();
-    expect(find.byType(LessonScreen), findsNothing);
+    expect(find.text('Lesson'), findsNothing); // the lesson screen's title
     expect(find.text('Requests'), findsOneWidget);
     expect(app.requestsTo('GET', '/api/v1/coach/lessons/$james'), isEmpty);
   });

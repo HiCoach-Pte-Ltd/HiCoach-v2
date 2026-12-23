@@ -280,9 +280,9 @@ void main() {
     await t.enterText(find.byType(TextField), 'Not saved yet');
     FocusManager.instance.primaryFocus?.unfocus();
     await t.pumpAndSettle();
-    await t.drag(find.byType(CustomScrollView), const Offset(0, -3000));
+    await t.drag(find.byType(ListView), const Offset(0, -3000));
     await t.pumpAndSettle();
-    await t.drag(find.byType(CustomScrollView), const Offset(0, 3000));
+    await t.drag(find.byType(ListView), const Offset(0, 3000));
     await t.pumpAndSettle();
     expect(find.text('Not saved yet'), findsOneWidget);
   });

@@ -204,8 +204,7 @@ class _Cell extends StatelessWidget {
         builder: (context, _) => Container(
           constraints: const BoxConstraints(minHeight: 56),
           padding: const EdgeInsets.only(top: HiCoachShape.space4),
-          // Emerald 50, as every picked thing: Paper 2 is the page's colour.
-          color: inRange ? c.emerald50 : null,
+          color: inRange ? c.paper2 : null,
           alignment: Alignment.topCenter,
           child: Container(
             // At least 36 across; large text makes it grow rather than wrap

@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -9,15 +10,17 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/widgets/ink_band.dart' show lightStatusBar;
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
-import '../../core/widgets/page_band.dart';
 import '../../core/widgets/refusal.dart';
+import '../../core/widgets/whole_text.dart';
 import '../links/group_class_models.dart' show studentsLabel;
 import '../setup/setup_controller.dart';
 import '../setup/setup_models.dart';
 import '../setup/sport_changes.dart';
+import '../student_side/student_lesson_screen.dart' show StudentPageBand;
 import 'price_controller.dart';
 import 'price_models.dart';
 
@@ -389,7 +392,8 @@ class _LoadingOrRetry extends StatelessWidget {
 /// A page under Settings: Back, a [title] and [line], its [children], and an
 /// optional [action] fixed at the bottom. [back] is where Back goes when the
 /// page was opened by its address: Settings, unless the page is also opened
-/// from somewhere else. The student's Account pages use it too.
+/// from somewhere else. With [student], the page is one of the student's
+/// Account pages and has their Ink band on a grey page.
 class SettingsPage extends StatelessWidget {
   const SettingsPage({
     super.key,
@@ -398,6 +402,7 @@ class SettingsPage extends StatelessWidget {
     required this.children,
     this.action,
     this.back = Routes.settings,
+    this.student = false,
   });
 
   final String title;
@@ -405,15 +410,132 @@ class SettingsPage extends StatelessWidget {
   final List<Widget> children;
   final Widget? action;
   final String back;
+  final bool student;
 
   @override
-  Widget build(BuildContext context) => HcInnerPage(
-    band: HcPageBand(
-      onBack: () => leavePage(context, back),
-      title: title,
-      about: line,
-    ),
-    footer: action,
-    children: children,
-  );
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final action = switch (this.action) {
+      null => null,
+      final action => Padding(
+        padding: const EdgeInsets.fromLTRB(
+          HiCoachShape.space20,
+          HiCoachShape.space8,
+          HiCoachShape.space20,
+          HiCoachShape.space16,
+        ),
+        child: SizedBox(width: double.infinity, child: action),
+      ),
+    };
+    if (student) {
+      return Scaffold(
+        backgroundColor: c.paper2,
+        body: Column(
+          children: [
+            AnnotatedRegion<SystemUiOverlayStyle>(
+              value: lightStatusBar,
+              child: Container(
+                height: MediaQuery.paddingOf(context).top,
+                color: c.ink,
+              ),
+            ),
+            Expanded(
+              child: SafeArea(
+                top: false,
+                child: Column(
+                  children: [
+                    Expanded(
+                      child: SingleChildScrollView(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            StudentPageBand(
+                              when: title,
+                              about: line,
+                              back: back,
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                HiCoachShape.space20,
+                                HiCoachShape.space20,
+                                HiCoachShape.space20,
+                                HiCoachShape.space32,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: children,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    ?action,
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    return Scaffold(
+      backgroundColor: c.paper,
+      body: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                HiCoachShape.space8,
+                HiCoachShape.space4,
+                HiCoachShape.space8,
+                0,
+              ),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: IconButton(
+                  tooltip: 'Back',
+                  onPressed: () =>
+                      context.canPop() ? context.pop() : context.go(back),
+                  icon: Icon(Symbols.chevron_left_rounded, color: c.ink),
+                ),
+              ),
+            ),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(
+                  HiCoachShape.space20,
+                  HiCoachShape.space8,
+                  HiCoachShape.space20,
+                  HiCoachShape.space32,
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Semantics(
+                      header: true,
+                      child: HcWholeWords(
+                        title,
+                        style: HiCoachText.title1.copyWith(color: c.ink),
+                      ),
+                    ),
+                    if (line != null) ...[
+                      const SizedBox(height: HiCoachShape.space8),
+                      Text(
+                        line!,
+                        style: HiCoachText.bodyText.copyWith(color: c.grey),
+                      ),
+                    ],
+                    const SizedBox(height: HiCoachShape.space20),
+                    ...children,
+                  ],
+                ),
+              ),
+            ),
+            ?action,
+          ],
+        ),
+      ),
+    );
+  }
 }

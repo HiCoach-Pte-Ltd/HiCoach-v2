@@ -14,7 +14,7 @@ import '../../core/api/api_error.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/left_early.dart';
-import '../../core/widgets/page_band.dart';
+import '../../core/widgets/page_list.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import '../setup/setup_controller.dart';
 import '../setup/setup_steps_card.dart' show setupStepAction, setupStepRoute;
@@ -208,31 +208,76 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
     final c = context.colors;
     final list = ref.watch(inviteListProvider);
     final value = list.value;
-    return HcInnerPage(
-      band: HcPageBand(
-        onBack: _leave,
-        trailing: HcBandButton('Done', onPressed: _leave),
-        title: 'Your booking page',
+    return Scaffold(
+      backgroundColor: c.paper,
+      body: SafeArea(
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                HiCoachShape.space8,
+                HiCoachShape.space4,
+                HiCoachShape.space8,
+                0,
+              ),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 64,
+                    child: IconButton(
+                      tooltip: 'Back',
+                      onPressed: _leave,
+                      icon: Icon(Symbols.chevron_left_rounded, color: c.ink),
+                    ),
+                  ),
+                  Expanded(
+                    child: Text(
+                      'Your booking page',
+                      textAlign: TextAlign.center,
+                      style: HiCoachText.label.copyWith(color: c.grey),
+                    ),
+                  ),
+                  // As wide as its word needs: in a fixed 64 "Done" broke
+                  // onto two lines.
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(minWidth: 64),
+                    child: TextButton(
+                      onPressed: _leave,
+                      child: const Text('Done', softWrap: false),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: value != null
+                  ? _body(context, value)
+                  : list.hasError
+                  ? Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        spacing: HiCoachShape.space16,
+                        children: [
+                          Text(
+                            "Couldn't load your invite list.",
+                            style: HiCoachText.bodyStrong.copyWith(
+                              color: c.ink,
+                            ),
+                          ),
+                          OutlinedButton(
+                            onPressed: () => ref.invalidate(inviteListProvider),
+                            child: const Text('Try again'),
+                          ),
+                        ],
+                      ),
+                    )
+                  : Center(
+                      child: CircularProgressIndicator(color: c.emerald700),
+                    ),
+            ),
+          ],
+        ),
       ),
-      fill: value != null
-          ? null
-          : list.hasError
-          ? Column(
-              mainAxisSize: MainAxisSize.min,
-              spacing: HiCoachShape.space16,
-              children: [
-                Text(
-                  "Couldn't load your invite list.",
-                  style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-                ),
-                OutlinedButton(
-                  onPressed: () => ref.invalidate(inviteListProvider),
-                  child: const Text('Try again'),
-                ),
-              ],
-            )
-          : CircularProgressIndicator(color: c.emerald700),
-      children: [if (value != null) _body(context, value)],
     );
   }
 
@@ -241,109 +286,121 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
     final picker = ref.watch(contactsPickerProvider);
     final students = list.students;
     final example = students.isEmpty ? null : students.first.message;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      spacing: HiCoachShape.space16,
+    return HcPageList(
+      padding: const EdgeInsets.fromLTRB(
+        HiCoachShape.space20,
+        HiCoachShape.space8,
+        HiCoachShape.space20,
+        HiCoachShape.space24,
+      ),
       children: [
-        _BookingPageCard(page: list.bookingPage),
         Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: HiCoachShape.space4,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: HiCoachShape.space16,
           children: [
-            Semantics(
-              header: true,
-              child: Text(
-                'Add your students',
-                style: HiCoachText.title2.copyWith(color: c.ink),
+            _BookingPageCard(page: list.bookingPage),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: HiCoachShape.space4,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text(
+                    'Add your students',
+                    style: HiCoachText.title2.copyWith(color: c.ink),
+                  ),
+                ),
+                Text(
+                  'Then send each one your booking page from your own WhatsApp.',
+                  style: HiCoachText.label.copyWith(color: c.grey),
+                ),
+              ],
+            ),
+            if (picker.available)
+              OutlinedButton.icon(
+                onPressed: _fromContacts,
+                icon: const Icon(Symbols.contacts_rounded, size: 18),
+                label: const Text('Add from contacts'),
               ),
+            HcTextField(
+              label: 'Name',
+              controller: _name,
+              maxLength: 80,
+              textCapitalization: TextCapitalization.words,
+              autofillHints: const [AutofillHints.name],
+              onChanged: _typed,
+            ),
+            HcTextField(
+              label: 'Mobile',
+              controller: _mobile,
+              maxLength: 20,
+              keyboardType: TextInputType.phone,
+              autofillHints: const [AutofillHints.telephoneNumber],
+              onChanged: _typed,
+              onSubmitted: (_) => _add(),
             ),
             Text(
-              'Then send each one your booking page from your own WhatsApp.',
-              style: HiCoachText.label.copyWith(color: c.grey),
+              'A Singapore number needs only its 8 digits; +65 is added.',
+              style: HiCoachText.caption.copyWith(color: c.grey),
             ),
-          ],
-        ),
-        if (picker.available)
-          OutlinedButton.icon(
-            onPressed: _fromContacts,
-            icon: const Icon(Symbols.contacts_rounded, size: 18),
-            label: const Text('Add from contacts'),
-          ),
-        HcTextField(
-          label: 'Name',
-          controller: _name,
-          maxLength: 80,
-          textCapitalization: TextCapitalization.words,
-          autofillHints: const [AutofillHints.name],
-          onChanged: _typed,
-        ),
-        HcTextField(
-          label: 'Mobile',
-          controller: _mobile,
-          maxLength: 20,
-          keyboardType: TextInputType.phone,
-          autofillHints: const [AutofillHints.telephoneNumber],
-          onChanged: _typed,
-          onSubmitted: (_) => _add(),
-        ),
-        Text(
-          'A Singapore number needs only its 8 digits; +65 is added.',
-          style: HiCoachText.caption.copyWith(color: c.grey),
-        ),
-        if (_addError != null)
-          Text(_addError!, style: HiCoachText.label.copyWith(color: c.danger)),
-        FilledButton(
-          onPressed: _adding ? null : _add,
-          child: Text(_adding ? 'Adding…' : 'Add student'),
-        ),
-        if (example != null) ...[
-          Text(
-            'Your message. Each student gets it with their own name.',
-            style: HiCoachText.label.copyWith(color: c.grey),
-          ),
-          Container(
-            padding: const EdgeInsets.all(HiCoachShape.space16),
-            decoration: BoxDecoration(
-              color: c.paper,
-              border: Border.all(color: c.line),
-              borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
-            ),
-            child: Text(
-              example,
-              style: HiCoachText.bodyText.copyWith(color: c.ink),
-            ),
-          ),
-        ],
-        if (students.isNotEmpty) ...[
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  'Ready to invite',
-                  style: HiCoachText.title2.copyWith(color: c.ink),
-                ),
-              ),
+            if (_addError != null)
               Text(
-                list.sentCount == 0
-                    ? '${students.length} '
-                          '${students.length == 1 ? 'student' : 'students'}'
-                    : '${list.sentCount} of ${students.length} sent',
+                _addError!,
+                style: HiCoachText.label.copyWith(color: c.danger),
+              ),
+            FilledButton(
+              onPressed: _adding ? null : _add,
+              child: Text(_adding ? 'Adding…' : 'Add student'),
+            ),
+            if (example != null) ...[
+              Text(
+                'Your message. Each student gets it with their own name.',
                 style: HiCoachText.label.copyWith(color: c.grey),
               ),
+              Container(
+                padding: const EdgeInsets.all(HiCoachShape.space16),
+                decoration: BoxDecoration(
+                  border: Border.all(color: c.line),
+                  borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
+                ),
+                child: Text(
+                  example,
+                  style: HiCoachText.bodyText.copyWith(color: c.ink),
+                ),
+              ),
             ],
-          ),
-          for (final s in students)
-            _InviteRow(
-              student: s,
-              onSend: () => _sendOnWhatsApp(s),
-              onRemove: () => _change((list, _) => list.remove(s.id)),
-            ),
-          Text(
-            'Send on WhatsApp opens that student\'s chat with your message '
-            'ready. You can edit it before it goes.',
-            style: HiCoachText.caption.copyWith(color: c.grey),
-          ),
-        ],
+            if (students.isNotEmpty) ...[
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Ready to invite',
+                      style: HiCoachText.title2.copyWith(color: c.ink),
+                    ),
+                  ),
+                  Text(
+                    list.sentCount == 0
+                        ? '${students.length} '
+                              '${students.length == 1 ? 'student' : 'students'}'
+                        : '${list.sentCount} of ${students.length} sent',
+                    style: HiCoachText.label.copyWith(color: c.grey),
+                  ),
+                ],
+              ),
+              for (final s in students)
+                _InviteRow(
+                  student: s,
+                  onSend: () => _sendOnWhatsApp(s),
+                  onRemove: () => _change((list, _) => list.remove(s.id)),
+                ),
+              Text(
+                'Send on WhatsApp opens that student\'s chat with your message '
+                'ready. You can edit it before it goes.',
+                style: HiCoachText.caption.copyWith(color: c.grey),
+              ),
+            ],
+          ],
+        ),
       ],
     );
   }
@@ -370,6 +427,10 @@ class _BookingPageCard extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: HiCoachShape.space8,
         children: [
+          Text(
+            'Your booking page',
+            style: HiCoachText.label.copyWith(color: c.grey),
+          ),
           Text(
             page.shown,
             style: HiCoachText.bodyStrong.copyWith(color: c.ink),
@@ -544,7 +605,6 @@ class _InviteRow extends StatelessWidget {
         HiCoachShape.space12,
       ),
       decoration: BoxDecoration(
-        color: c.paper,
         border: Border.all(color: c.line),
         borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
       ),

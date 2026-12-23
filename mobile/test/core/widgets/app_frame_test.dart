@@ -5,7 +5,14 @@ import 'package:hi_coach/core/widgets/app_frame.dart';
 import 'package:hi_coach/core/widgets/ink_band.dart';
 import 'package:hi_coach/core/widgets/side_menu.dart';
 import 'package:material_ui/material_ui.dart'
-    show FilledButton, Offset, OutlinedButton, Size, TextField, ValueKey;
+    show
+        FilledButton,
+        FloatingActionButton,
+        Offset,
+        OutlinedButton,
+        Size,
+        TextField,
+        ValueKey;
 
 import '../../features/home/home_screen_test.dart'
     show appWith, home, requestsExample;
@@ -75,8 +82,8 @@ void main() {
     await appWith(home(), requests: requestsExample()).pump(t);
     expect(find.byKey(const ValueKey('side-menu-0')), findsNothing);
     expect(find.byKey(const ValueKey('hc-tab-badge')), findsOneWidget);
-    // And New lesson at the top.
-    expect(find.widgetWithText(FilledButton, 'New lesson'), findsOneWidget);
+    // And the floating New lesson button.
+    expect(find.byType(FloatingActionButton), findsOneWidget);
   });
 
   testWidgets('turning an iPad with words half typed keeps them', (t) async {
@@ -112,9 +119,12 @@ void main() {
     expect(find.text('HALFTYPED'), findsOneWidget);
   });
 
-  testWidgets('on a computer New lesson is in the menu alone', (t) async {
+  testWidgets('on a computer New lesson is in the menu, not floating', (
+    t,
+  ) async {
     await window(t, 1280);
     await appWith(home()).pump(t);
+    expect(find.byType(FloatingActionButton), findsNothing);
     expect(find.widgetWithText(FilledButton, 'New lesson'), findsOneWidget);
     expect(
       find.widgetWithText(OutlinedButton, 'Invite students'),

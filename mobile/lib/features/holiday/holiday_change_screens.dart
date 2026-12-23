@@ -16,13 +16,51 @@ import '../../core/widgets/tab_bar.dart' show HcTabBar;
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
-import '../../core/widgets/page_band.dart';
 import '../schedule/week_view.dart' show dayRange, sgDay;
 import 'date_range_grid.dart';
 import 'holiday_change.dart';
 import 'holiday_change_controller.dart';
-import 'holiday_dates_screen.dart' show HolidayRangePill, holidayBand;
+import 'holiday_dates_screen.dart' show HolidayHeader;
 import 'holiday_done_screen.dart' show backToSchedule, seeYourHolidays;
+
+/// Padding shared by the bodies of these screens.
+const _body = EdgeInsets.fromLTRB(
+  HiCoachShape.space20,
+  HiCoachShape.space8,
+  HiCoachShape.space20,
+  HiCoachShape.space16,
+);
+
+const _footer = EdgeInsets.fromLTRB(
+  HiCoachShape.space20,
+  HiCoachShape.space8,
+  HiCoachShape.space20,
+  HiCoachShape.space16,
+);
+
+class _Title extends StatelessWidget {
+  const _Title(this.title, this.sub);
+
+  final String title;
+  final String? sub;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: HiCoachShape.space4,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(title, style: HiCoachText.title1.copyWith(color: c.ink)),
+        ),
+        if (sub != null)
+          Text(sub!, style: HiCoachText.bodyStrong.copyWith(color: c.ink)),
+      ],
+    );
+  }
+}
 
 /// New dates for a holiday: the month with its days picked; tap a new first
 /// day, then a last. A holiday that has started keeps its first day.
@@ -42,6 +80,7 @@ class _HolidayChangeDatesScreenState
 
   @override
   Widget build(BuildContext context) {
+    final c = context.colors;
     final today = sgDay(ref.watch(clockProvider)());
     final draft = ref.watch(holidayChangeControllerProvider);
     final controller = ref.read(holidayChangeControllerProvider.notifier);
@@ -50,39 +89,73 @@ class _HolidayChangeDatesScreenState
     final month = _month ?? DateTime.utc(shown.year, shown.month);
     final from = draft.from;
     final to = draft.to;
-    return HcInnerPage(
-      band: holidayBand(
-        context,
-        title: 'Change dates',
-        about: controller.started
-            ? 'Your holiday has started, so its first day stays. Tap your new '
-                  'last day.'
-            : 'Tap your first day away, then your last.',
-      ),
-      spacing: HiCoachShape.space16,
-      footer: FilledButton(
-        onPressed: draft.changed
-            ? () {
-                controller.preview().then<void>((_) {}, onError: (Object _) {});
-                context.push(Routes.holidayChangeReview(widget.id));
-              }
-            : null,
-        child: const Text('Continue'),
-      ),
-      children: [
-        if (from != null) HolidayRangePill(from: from, to: to),
-        DateRangeGrid(
-          month: month,
-          today: today,
-          from: from,
-          to: to,
-          unavailable: controller.unavailable,
-          onPick: controller.pick,
-          onMonth: (delta) => setState(
-            () => _month = DateTime.utc(month.year, month.month + delta),
-          ),
+    return Scaffold(
+      backgroundColor: c.paper,
+      body: SafeArea(
+        child: Column(
+          children: [
+            const HolidayHeader(),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: _body,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: HiCoachShape.space16,
+                  children: [
+                    _Title(
+                      'Change dates',
+                      from == null
+                          ? null
+                          : (to == null
+                                ? SgFormat.day(from)
+                                : dayRange(from, to)),
+                    ),
+                    Text(
+                      controller.started
+                          ? 'Your holiday has started, so its first day '
+                                'stays. Tap your new last day.'
+                          : 'Tap your first day away, then your last.',
+                      style: HiCoachText.label.copyWith(color: c.grey),
+                    ),
+                    DateRangeGrid(
+                      month: month,
+                      today: today,
+                      from: from,
+                      to: to,
+                      unavailable: controller.unavailable,
+                      onPick: controller.pick,
+                      onMonth: (delta) => setState(
+                        () => _month = DateTime.utc(
+                          month.year,
+                          month.month + delta,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            Padding(
+              padding: _footer,
+              child: SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: draft.changed
+                      ? () {
+                          controller.preview().then<void>(
+                            (_) {},
+                            onError: (Object _) {},
+                          );
+                          context.push(Routes.holidayChangeReview(widget.id));
+                        }
+                      : null,
+                  child: const Text('Continue'),
+                ),
+              ),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }
@@ -150,67 +223,64 @@ class _HolidayChangeReviewScreenState
         style: HiCoachText.bodyText.copyWith(color: c.danger),
       );
     } else {
-      body = _ChangeReview(change: value);
+      body = _ChangeReview(change: value, removing: removing);
     }
-    final dates = value == null
-        ? null
-        : [
-            dayRange(value.startsOn, value.endsOn),
-            if (!removing && value.afterStartsOn != null)
-              dayRange(value.afterStartsOn!, value.afterEndsOn!),
-          ].join(' → ');
-    return HcInnerPage(
-      band: holidayBand(
-        context,
-        title: value == null
-            ? null
-            : removing
-            ? 'Remove this holiday?'
-            : 'Change your holiday?',
-        about: dates,
-        enabled: !_sending,
-      ),
-      footer: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        spacing: HiCoachShape.space8,
-        children: [
-          if (_error != null)
-            Semantics(
-              liveRegion: true,
-              child: Text(
-                _error!,
-                style: HiCoachText.label.copyWith(color: c.danger),
+    return Scaffold(
+      backgroundColor: c.paper,
+      body: SafeArea(
+        child: Column(
+          children: [
+            HolidayHeader(enabled: !_sending),
+            Expanded(
+              child: SingleChildScrollView(padding: _body, child: body),
+            ),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: HiCoachShape.space20,
+                ),
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    _error!,
+                    style: HiCoachText.label.copyWith(color: c.danger),
+                  ),
+                ),
+              ),
+            Padding(
+              padding: _footer,
+              child: SizedBox(
+                width: double.infinity,
+                child: removing
+                    ? OutlinedButton(
+                        onPressed: value == null || _sending ? null : _send,
+                        style:
+                            OutlinedButton.styleFrom(
+                              backgroundColor: c.paper,
+                              foregroundColor: c.danger,
+                              disabledForegroundColor: c.grey,
+                            ).copyWith(
+                              side: hcButtonSide(
+                                c,
+                                rest: BorderSide(
+                                  color: value == null || _sending
+                                      ? c.line
+                                      : c.danger,
+                                  width: 1.5,
+                                ),
+                              ),
+                            ),
+                        child: const Text('Remove holiday'),
+                      )
+                    : FilledButton(
+                        onPressed: value == null || _sending ? null : _send,
+                        child: const Text('Save new dates'),
+                      ),
               ),
             ),
-          removing
-              ? OutlinedButton(
-                  onPressed: value == null || _sending ? null : _send,
-                  style:
-                      OutlinedButton.styleFrom(
-                        backgroundColor: c.paper,
-                        foregroundColor: c.danger,
-                        disabledForegroundColor: c.grey,
-                      ).copyWith(
-                        side: hcButtonSide(
-                          c,
-                          rest: BorderSide(
-                            color: value == null || _sending
-                                ? c.line
-                                : c.danger,
-                            width: 1.5,
-                          ),
-                        ),
-                      ),
-                  child: const Text('Remove holiday'),
-                )
-              : FilledButton(
-                  onPressed: value == null || _sending ? null : _send,
-                  child: const Text('Save new dates'),
-                ),
-        ],
+          ],
+        ),
       ),
-      children: [body],
     );
   }
 }
@@ -221,17 +291,27 @@ String _when(LessonCard l) {
 }
 
 class _ChangeReview extends StatelessWidget {
-  const _ChangeReview({required this.change});
+  const _ChangeReview({required this.change, required this.removing});
 
   final HolidayChange change;
+  final bool removing;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final after = change.afterStartsOn == null
+        ? null
+        : dayRange(change.afterStartsOn!, change.afterEndsOn!);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: HiCoachShape.space16,
       children: [
+        _Title(
+          removing ? 'Remove this holiday?' : 'Change your holiday?',
+          removing
+              ? dayRange(change.startsOn, change.endsOn)
+              : '${dayRange(change.startsOn, change.endsOn)} → ${after ?? ''}',
+        ),
         if (change.warning != null)
           Text(
             change.warning!,
@@ -327,7 +407,7 @@ class _Lines extends StatelessWidget {
         vertical: HiCoachShape.space12,
       ),
       decoration: BoxDecoration(
-        color: c.paper,
+        color: c.paper2,
         border: Border.all(color: c.line),
         borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
       ),
@@ -362,7 +442,7 @@ class HolidayChangeDoneScreen extends ConsumerWidget {
         if (!didPop) backToSchedule(context);
       },
       child: Scaffold(
-        backgroundColor: c.paper2,
+        backgroundColor: c.paper,
         body: SafeArea(
           child: Column(
             children: [
@@ -388,12 +468,7 @@ class HolidayChangeDoneScreen extends ConsumerWidget {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  HiCoachShape.space20,
-                  HiCoachShape.space8,
-                  HiCoachShape.space20,
-                  HiCoachShape.space16,
-                ),
+                padding: _footer,
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   spacing: HiCoachShape.space8,
