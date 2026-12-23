@@ -616,6 +616,8 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('Last week we said Wed.'), findsOneWidget);
       expect(find.text('Earlier messages'), findsNothing);
+      // They are above, not new.
+      expect(t.takeAnnouncements(), isEmpty);
       expect(
         t.getTopLeft(find.text('Last week we said Wed.')).dy,
         lessThan(t.getTopLeft(find.text('Hi both, HiCoach here.')).dy),
@@ -641,6 +643,9 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('Court 3, see you.'), findsOneWidget);
       expect(_sent(app, 'POST', '$_daniel/read'), hasLength(2));
+      expect(t.takeAnnouncements().map((a) => a.message), [
+        'Daniel: Court 3, see you.',
+      ]);
 
       // A signal with nothing new from Daniel is not read again.
       app.live.signal(_danielChat);
