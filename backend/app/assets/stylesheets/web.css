@@ -1229,7 +1229,7 @@ a.web-time { text-decoration: none; }
 .web-field input[aria-invalid="true"], .web-field select[aria-invalid="true"] { border-color: var(--danger); }
 .web-box .web-who > legend { margin-bottom: 0; }
 
-/* "Remove Ethan?": what it does, the Danger button, then "Keep it". */
+/* "Remove Ethan?": what it does, the Danger button, then "Keep Ethan". */
 .web-sure p { margin: 0 0 var(--space-2); }
 
 /* Google Calendar: connected says so with a tick; switched off, the empty card leads on to Lessons. */
