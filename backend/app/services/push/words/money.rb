@@ -175,6 +175,15 @@ module Push
           "/my/packages" ]
       end
 
+      # The money package_paid_back said is going back, or a payment that became no purchase (Packages::Buy.send_back).
+      def package_not_sent(refund)
+        bought = refund.package_purchase
+        cents = Copy.money(refund.amount_cents)
+        what = "#{bought.title} with #{Copy.first_name(bought.coach_profile.user.name)}"
+        paid = bought.paid? ? "#{cents} for what wasn't used of your #{what}" : "The #{cents} you paid for #{what}, which gave you no credit,"
+        [ "#{paid} couldn't be sent back to the #{bought.paynow? ? 'bank account you paid from' : 'card you paid with'}.", "/my/packages" ]
+      end
+
       # The student's bank took a package's payment back, or gave it back (Packages::Chargeback). The coach is
       # told what happened to the credit that wasn't used: off the wallet when the package was paid upfront
       # (amount_cents), else never paid.

@@ -369,16 +369,20 @@ module Push
 
     # The coach's side of the urgent kinds a coach is told of too.
 
-    # Why a hold failed: Airwallex couldn't be reached (Payments::OutOfReach), or anything else.
+    # Why a hold failed: Airwallex couldn't be reached (Payments::OutOfReach), the payer hadn't approved it with their
+    # bank, or anything else.
     def not_held(name)
-      @data["out_of_reach"] ? "HiCoach couldn't reach the bank to hold #{name}'s payment" : "#{name}'s payment couldn't be held"
+      if @data["out_of_reach"] then "HiCoach couldn't reach the bank to hold #{name}'s payment"
+      elsif @data["not_approved"] then "#{name}'s payment wasn't approved in time"
+      else "#{name}'s payment couldn't be held"
+      end
     end
 
     def our_fault(name) = (", and nothing is wrong with #{name}'s card" if @data["out_of_reach"])
-    def third_time = "It was the third time#{" a payment couldn't be held" if @data["out_of_reach"]}"
+    def third_time = "It was the third time#{" a payment couldn't be held" if @data["out_of_reach"] || @data["not_approved"]}"
 
     def lesson_hold_failed
-      why = @data["no_card"] && !@data["card_failed"] ? "#{payer} has no card saved" : not_held(payer)
+      why = @data["no_card"] && !@data["card_failed"] && !@data["not_approved"] ? "#{payer} has no card saved" : not_held(payer)
       line = "#{why}, so the lesson with #{@lesson.learner.name} on #{Copy.day_time(@lesson.starts_at)} " \
              "is cancelled. Nothing was charged#{our_fault(payer)}."
       line += " #{third_time}, so the weekly lessons have stopped too." if @data["series_ended"]

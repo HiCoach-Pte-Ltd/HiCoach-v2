@@ -23,6 +23,7 @@ import '../features/packages/package_controller.dart';
 import '../features/payments/wallet_controller.dart';
 import '../features/schedule/schedule_controller.dart';
 import '../features/settings/coach_reviews.dart';
+import '../features/settings/notification_settings_screen.dart';
 import '../features/settings/promo_codes.dart';
 import '../features/student_holiday/student_holiday_controller.dart';
 import '../features/student_side/follows_others.dart';
@@ -132,7 +133,8 @@ void readAfterLostAnswer(ProviderContainer app) {
     app
       ..invalidate(coachHolidaysProvider)
       ..invalidate(studentHolidaysProvider)
-      ..invalidate(promoCodesProvider);
+      ..invalidate(promoCodesProvider)
+      ..invalidate(notificationSettingsProvider);
   }
 }
 
