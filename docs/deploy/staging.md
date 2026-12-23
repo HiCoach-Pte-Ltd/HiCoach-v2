@@ -699,7 +699,7 @@ different one. Airwallex's page also says the address must be in the business in
 
 ### 14. Google Pay (on the student pages in a browser)
 
-The code is built and switched off. Airwallex shows Google Pay only once it is switched on in the account the site uses
+On for the test site since 23 Dec 2026, when Joshua activated it; not tried yet. Airwallex shows Google Pay only once it is switched on in the account the site uses
 and the site's address is added there
 ([Airwallex's page](https://www.airwallex.com/docs/payments/payment-methods/global/google-paytm/web-checkout)). There is
 no file to put up, unlike Apple Pay. The Android app is not part of this.
@@ -755,7 +755,8 @@ The live site needs step 1 again for `hicoach.app`, in the real Airwallex accoun
 
 ### 15. PayNow (for packages, on the student pages)
 
-Off until this is done. Nothing about it has been tried with Airwallex: the payment is built from their pages.
+On for the test site since 23 Dec 2026, when Joshua activated it. Not tried yet: the payment is built from
+Airwallex's pages, and item 3 is what to check before it goes on for the live site.
 
 1. **Joshua: activate it.** In the Airwallex sandbox, in the lower part for **HICOACH PTE. LTD.** (step 13, 5), open
    **Payments → Payment methods** and activate **PayNow**.
