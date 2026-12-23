@@ -87,7 +87,7 @@ class WebWeatherReportPagesTest < ActionDispatch::IntegrationTest
     Weather::StudentReport.new(users(:lisa), lesson, stopped_at: t("2026-12-12 11:20"), now: t("2026-12-12 11:25")).call
     Weather::AnswerStudentReport.new(lesson, agree: true, now: t("2026-12-12 11:30"), by: users(:daniel)).call
     as_lisa("2026-12-12 11:40") { get lesson_path }
-    assert_includes response.body, "Weather stopped play at 11:20 am: 30 min played. 30 min of credit comes back to book with Daniel again."
+    assert_includes response.body, "Weather stopped play at 11:20 am: 30 min played. 0.5 credits refunded, 0.5 left to book with Daniel."
     assert_select ".web-chip", "Stopped by weather"
     # Home's next lesson is the one after it, and this one is still listed, saying so.
     as_lisa("2026-12-12 11:40") { get "/home" }
@@ -114,8 +114,8 @@ class WebWeatherReportPagesTest < ActionDispatch::IntegrationTest
     Weather::StudentReport.new(users(:lisa), lesson, stopped_at: nil, now: t("2026-12-12 10:00")).call
     Weather::AnswerStudentReport.new(lesson, agree: true, now: t("2026-12-12 10:10"), by: users(:daniel)).call
     as_lisa("2026-12-12 10:20") { get lesson_path }
-    assert_includes response.body, "Daniel cancelled this lesson for the weather on Sat 12 Dec. It is charged, and 1 h of credit " \
-                                   "comes back to book with Daniel again."
+    assert_includes response.body, "Daniel cancelled this lesson for the weather on Sat 12 Dec. It is charged. " \
+                                   "1 credit refunded, 1 left to book with Daniel."
   end
 
   test "someone else's lesson is not found" do
