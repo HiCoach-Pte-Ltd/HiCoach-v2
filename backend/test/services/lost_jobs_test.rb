@@ -62,4 +62,20 @@ class LostJobsTest < ActiveSupport::TestCase
     LostJobs.run_again
     assert_equal [ 0, 1 ], [ SolidQueue::ReadyExecution.count, SolidQueue::FailedExecution.count ]
   end
+
+  test "a failed job is deleted after 30 days, with what it was asked to do; a newer one and one still waiting stay" do
+    2.times { |n| SolidQueue::Job.enqueue(PushJob.new("n#{n}", "d1")) }
+    old, newer = SolidQueue::Job.order(:id).to_a
+    [ [ old, 31 ], [ newer, 29 ] ].each do |failed, days|
+      SolidQueue::ReadyExecution.where(job: failed).delete_all
+      SolidQueue::FailedExecution.create!(job: failed, exception: ArgumentError.new("boom"), created_at: days.days.ago)
+    end
+    SolidQueue::Job.enqueue(PushJob.new("n2", "d1"))
+    waiting = job
+    waiting.update!(created_at: 31.days.ago)
+
+    eval YAML.load_file(Rails.root.join("config/recurring.yml")).dig("production", "clear_failed_jobs", "command")
+    assert_equal [ newer, waiting ], SolidQueue::Job.order(:id).to_a
+    assert_equal [ newer ], SolidQueue::FailedExecution.all.map(&:job)
+  end
 end

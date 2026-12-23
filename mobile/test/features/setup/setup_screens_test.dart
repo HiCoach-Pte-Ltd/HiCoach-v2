@@ -504,6 +504,29 @@ void main() {
   });
 
   group('Weekly hours', () {
+    testPhone('a date with its own hours can have the usual ones again', (
+      t,
+    ) async {
+      const address = '/api/v1/coach/weekly_hours/other_dates/2027-02-01';
+      final app = setupApp(
+        replies: {
+          ('DELETE', address): (_) => jsonReply(200, {
+            ...readExample('coach_weekly_hours')! as Map<String, dynamic>,
+            'other_dates': <Object?>[],
+          }),
+        },
+      );
+      await open(t, app, Routes.setupHours);
+      await t.scrollUntilVisible(find.text('Use usual hours'), 200);
+      expect(find.text('Mon 1 Feb'), findsOneWidget);
+      expect(find.text('9:00 am – 10:00 am'), findsOneWidget);
+      await t.tap(find.text('Use usual hours'));
+      await t.pumpAndSettle();
+      expect(app.requestsTo('DELETE', address), hasLength(1));
+      expect(find.text('Other hours on one date'), findsNothing);
+      expect(find.text('Mon 1 Feb has your usual hours again'), findsOneWidget);
+    });
+
     testPhone('shows each day; a changed day is saved with the whole week', (
       t,
     ) async {

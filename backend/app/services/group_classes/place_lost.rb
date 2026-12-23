@@ -23,6 +23,8 @@ module GroupClasses
     def call
       CoachLock.with(@coach) do
         next unless @place.reload.status == "confirmed" && @class.reload.to_come?(@now)
+        # Its bank approved the payment in the same moment.
+        next if @place.card_payments.exists?(status: "held", payer_id: @place.payer_id)
 
         give_up(@place, @out_of_reach ? "out_of_reach" : "card")
         ended = member.present? && times_lost >= Payments::HoldFailed::SERIES_LIMIT

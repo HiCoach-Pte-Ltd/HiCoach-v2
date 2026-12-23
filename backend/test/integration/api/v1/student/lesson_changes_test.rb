@@ -262,6 +262,7 @@ class StudentLessonChangesApiTest < ActionDispatch::IntegrationTest
     sheet = ask(dec_19, "move", params: { scope: "until" })
     assert_equal [ "Until when?", "Last lesson to move", "Continue" ], sheet.values_at("title", "until_label", "continue_label")
     assert sheet["until_choices"].any?
+    assert_not_includes sheet["until_choices"].pluck("value"), "2026-12-26", "a skipped week"
 
     sheet = ask(dec_19, "move", params: { scope: "this_lesson" })
     assert_matches_example "student_move.json", sheet
@@ -332,7 +333,8 @@ class StudentLessonChangesApiTest < ActionDispatch::IntegrationTest
     asked = lisa_asks
     body = send_it(asked, "take_back")
     assert_response :ok
-    assert_equal "You took your request back. Nothing is charged.", body["notice"]
+    assert_equal "Your request is taken back.", body["notice"]
+    assert_equal 1, body.to_json.scan("Nothing is charged").size, "the page under the notice says it"
     assert_equal "cancelled", asked.reload.status
 
     assert_equal body["notice"], send_it(asked, "take_back")["notice"], "a second tap answers as the first"

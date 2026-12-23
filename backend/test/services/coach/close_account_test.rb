@@ -82,6 +82,9 @@ module Coach
       assert_equal "The S$76.12 in your wallet is paid on Sun 13 Dec, as usual.", screen.dig(:does, :lines, 2)
 
       with_payments do
+        assert_equal "The S$76.12 in your wallet can't be paid until you add a bank account.", screen.dig(:does, :lines, 2)
+        assert_equal "bank_account_needed", assert_raises(::Requests::Refused) { Withdraw.new(ben, now: Time.current).call }.code
+
         bank
         assert_equal "The S$76.12 in your wallet is paid to your DBS / POSB account ending 9876 on Sun 13 Dec, as usual.", screen.dig(:does, :lines, 2)
       end

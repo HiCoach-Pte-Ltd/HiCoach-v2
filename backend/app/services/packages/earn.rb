@@ -31,8 +31,19 @@ module Packages
 
     # A lesson has just used this part of a batch of credit (Credits::Settle).
     def self.used(credit_use, lesson, now:)
-      purchase = credit_use.credit_batch.package_purchase
-      pay(purchase, credit_use.minutes, source: "package_credit_used", lesson: lesson, now: now) if purchase
+      purchase = credit_use.credit_batch.package_purchase or return
+      purchase.with_lock do
+        minutes = credit_use.minutes - paid_as_expired(purchase, credit_use)
+        pay(purchase, minutes, source: "package_credit_used", lesson: lesson, now: now) if minutes.positive?
+      end
+    end
+
+    # The minutes the coach was paid for as expired while the lesson that now used them was cancelled: it was booked
+    # again since (Credits::Settle.still_booked). They count as used from here on.
+    def self.paid_as_expired(purchase, credit_use)
+      minutes = (purchase.expired_minutes - CreditBatch.find(credit_use.credit_batch_id).left_minutes).clamp(0, credit_use.minutes)
+      purchase.update!(expired_minutes: purchase.expired_minutes - minutes) if minutes.positive?
+      minutes
     end
 
     # Once a day: credit past its last day that nobody used or has booked with pays the coach.
@@ -69,6 +80,6 @@ module Packages
                          expired_minutes: purchase.expired_minutes + (expired ? minutes : 0), settled_at: (now if last))
       end
     end
-    private_class_method :pay
+    private_class_method :pay, :paid_as_expired
   end
 end
