@@ -6,20 +6,22 @@
 <p class="admin-hint">A package is different: while the bank has its money, only the credit not yet used is taken from the
   student and comes off the coach, and the student owes HiCoach for the credit they used
   (<%= link_to "Unpaid lessons", admin_unpaid_lessons_path %>). It all goes back if the dispute is won or dropped.</p>
+<p class="admin-hint">A month of a weekly class that was paid in one payment is only listed here: nothing comes off the coach or
+  goes back by itself, so settle it by hand.</p>
 
 <% if @open.empty? %>
   <p class="admin-empty">No open disputes.</p>
 <% else %>
   <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Open disputes">
   <table class="admin-table">
-    <thead><tr><th>Lesson or package</th><th>Paid by</th><th>Student</th><th>Coach</th><th>Disputed</th><th>Reason</th><th>Where it stands</th><th>Answer by</th><th>Airwallex's id</th><th></th></tr></thead>
+    <thead><tr><th>What was paid for</th><th>Paid by</th><th>Student</th><th>Coach</th><th>Disputed</th><th>Reason</th><th>Where it stands</th><th>Answer by</th><th>Airwallex's id</th><th></th></tr></thead>
     <tbody>
       <% @open.each do |dispute| %>
         <% payment = dispute.card_payment %>
         <tr>
           <td><%= render "what", dispute: dispute %></td>
           <td><%= person_link dispute.payer %><br><%= dispute.payer.email %></td>
-          <td><%= payment&.learner&.name %></td>
+          <td><%= dispute.learner&.name %></td>
           <td><%= person_link dispute.coach_profile.user %></td>
           <td><%= render "disputed", dispute: dispute %></td>
           <td><%= dispute.reason.to_s.tr("_", " ").downcase.presence || "not given" %></td>
@@ -38,7 +40,7 @@
   <h2 class="admin-subtitle" id="over">Over</h2>
   <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Disputes that are over">
   <table class="admin-table admin-table-quiet">
-    <thead><tr><th>Lesson or package</th><th>Paid by</th><th>Coach</th><th>Disputed</th><th>How it ended</th><th>Airwallex's id</th><th></th></tr></thead>
+    <thead><tr><th>What was paid for</th><th>Paid by</th><th>Coach</th><th>Disputed</th><th>How it ended</th><th>Airwallex's id</th><th></th></tr></thead>
     <tbody>
       <% @over.each do |dispute| %>
         <tr>

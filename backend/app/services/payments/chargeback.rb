@@ -17,6 +17,9 @@ module Payments
   # A dispute of a package's payment is recorded in the same way, against its purchase. What it takes
   # is not the disputed amount but the package's unused credit and what that is worth to the coach, and
   # the student owes for the credit they used (Packages::Chargeback; Joshua, 21 Dec 2026).
+  #
+  # A dispute of the one payment that took a month of a weekly class (ClassMonth) is only recorded, for staff to settle
+  # by hand (spec, "Monthly subscriptions"): how a month that is partly over is shared isn't decided, so no money moves.
   class Chargeback
     def initialize(airwallex_id, now:)
       @airwallex_id = airwallex_id
@@ -48,13 +51,22 @@ module Payments
     def self.note(dispute)
       return unless dispute.money_taken?
 
-      payment = dispute.card_payment
-      refunded = payment.card_refunds.reject(&:failed?).sum(&:amount_cents)
+      paid = dispute.paid
+      refunded = paid.card_refunds.reject(&:failed?).sum(&:amount_cents)
       back = refunded + dispute.amount_cents
       twice = "#{Copy.money(refunded)} of this payment was already refunded to the card, so the student gets #{Copy.money(back)} back " \
-              "for the #{Copy.money(payment.charged_cents)} they paid: look at it by hand"
-      [ "off the coach's wallet", (twice if refunded.positive? && back > payment.charged_cents) ].compact.join("; ")
+              "for the #{Copy.money(paid.charged_cents)} they paid: look at it by hand"
+      [ dispute.class_month ? month_note(paid) : "off the coach's wallet", (twice if refunded.positive? && back > paid.charged_cents) ].compact.join("; ")
     end
+
+    # What staff need to settle a month by hand: how much of it is over, and what the coach was paid for that.
+    def self.month_note(month)
+      over = month.shares.select { _1.status == "earned" }
+      done = "#{over.size} of its #{month.shares.size} #{"class".pluralize(month.shares.size)} #{over.one? ? "is" : "are"} over"
+      paid = ", and #{Copy.money(over.sum(&:coach_cents))} for #{over.one? ? "it" : "them"} went to the coach's wallet" if over.any?
+      "nothing has moved by itself: settle it by hand. #{done}#{paid}"
+    end
+    private_class_method :month_note
 
     def self.use_up(withdrawal)
       return withdrawal.destroy! if withdrawal.payouts.none?
@@ -71,14 +83,17 @@ module Payments
 
       payment = CardPayment.find_by(intent_id: found.intent_id, status: "charged")
       purchase = PackagePurchase.paid.find_by(intent_id: found.intent_id) unless payment
-      return unknown(found) unless payment || purchase
+      month = ClassMonth.paid.find_by(intent_id: found.intent_id) unless payment || purchase
+      return unknown(found) unless payment || purchase || month
 
-      coach = purchase ? purchase.coach_profile : payment.occasion.coach_profile
+      coach = payment ? payment.occasion.coach_profile : (purchase || month).coach_profile
       CoachLock.with(coach) do
         # Asked again under the lock: the first answer only said whose lock to take. Of two messages
         # about one dispute, whichever writes last then writes what Airwallex said last, not an older answer.
         told = told_it_may_come_back?
-        dispute = record(Payments.gateway.dispute(@airwallex_id), payment || purchase)
+        dispute = record(Payments.gateway.dispute(@airwallex_id), payment || purchase || month)
+        next dispute if month
+
         if purchase
           ::Packages::Chargeback.settle(purchase, now: @now)
           dispute.reload
@@ -92,21 +107,22 @@ module Payments
 
     private
 
-    # A dispute of a package payment that was never a purchase: its money has gone back to the card already
-    # (Packages::Buy.send_back), so if the bank gives it back too the student has it twice. Staff must answer
+    # A dispute of a package payment that was never a purchase, or of a month given up: its money has gone back to the
+    # card already (Packages::Buy.send_back, GroupClasses::PayMonth.settle), so if the bank gives it back too the student has it twice. Staff must answer
     # it at Airwallex.
     def unknown(found)
-      return unless (purchase = PackagePurchase.find_by(intent_id: found.intent_id, status: "failed"))
+      failed = [ PackagePurchase, ClassMonth ].filter_map { _1.find_by(intent_id: found.intent_id, status: "failed") }.first or return
 
-      Rails.logger.error("Dispute #{@airwallex_id} is of package purchase #{purchase.id}, which failed (#{purchase.failure_code}): " \
+      Rails.logger.error("Dispute #{@airwallex_id} is of #{failed.model_name.human.downcase} #{failed.id}, which failed (#{failed.failure_code}): " \
                          "any money taken for it was sent back to the card. Staff must answer it at Airwallex.")
       nil
     end
 
-    # paid: the CardPayment or the PackagePurchase the dispute is of.
+    # paid: the CardPayment, the PackagePurchase or the ClassMonth the dispute is of.
     def record(found, paid)
       dispute = CardDispute.find_or_initialize_by(airwallex_id: found.id)
       dispute.update!(card_payment: (paid if paid.is_a?(CardPayment)), package_purchase: (paid if paid.is_a?(PackagePurchase)),
+                      class_month: (paid if paid.is_a?(ClassMonth)),
                       stage: found.stage, status: found.status, reason: found.reason,
                       amount_cents: amount(found, paid), respond_by: found.respond_by, opened_at: dispute.opened_at || @now)
       dispute
