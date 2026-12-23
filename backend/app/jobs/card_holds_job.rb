@@ -58,7 +58,7 @@ class CardHoldsJob < ApplicationJob
     renew(now)
     place(now)
     forget_settled(now)
-    release(now)
+    let_go(now)
     JobRun.finished!(RUN_NAME, at: Time.current)
   end
 
@@ -174,7 +174,8 @@ class CardHoldsJob < ApplicationJob
     end
   end
 
-  def release(now)
+  # Also while staff have stopped the cards (PausesCards).
+  def let_go(now)
     CardPayment.open.for_lessons.includes(lesson: :cancellation).find_each do |payment|
       next unless left_over?(payment, now)
 

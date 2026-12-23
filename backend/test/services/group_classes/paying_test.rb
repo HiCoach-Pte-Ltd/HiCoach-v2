@@ -75,6 +75,18 @@ class GroupClasses::PayingTest < ActiveSupport::TestCase
     end
   end
 
+  test "while staff have stopped the cards the hold of a class that was called off is let go" do
+    group_class = make_class
+    give_card(users(:priya))
+    with_payments do
+      join(group_class, :priya)
+      Pause.create!(reason: "Wrong amounts", cards_stopped: true, started_at: now)
+      group_class.update!(status: "cancelled", cancelled_reason: "coach")
+      run_job(now + 5.minutes)
+      assert_equal "released", place_of(group_class, :priya).card_payments.sole.status
+    end
+  end
+
   test "once the class is over its page says so, and what was charged for each place" do
     group_class = make_class
     %i[lisa priya].each { give_card(users(_1)) }

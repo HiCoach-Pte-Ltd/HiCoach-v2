@@ -7,7 +7,7 @@
 # - What is booked goes on: it can be read, moved, cancelled, answered and written about, a payment under way is
 #   finished, and Airwallex's messages are taken in.
 # - sign_in_shut: nobody can sign in either.
-# - cards_stopped: no card is held or charged for what is booked (PausesCards, TAKES).
+# - cards_stopped: no card is held or charged for what is booked (PausesCards, TAKES). Holds of what is cancelled are let go.
 # - Staff, and the emails staff name (let_in_emails), are let through all but cards_stopped's jobs.
 #
 # The admin panel and the health checks never ask here. Every address that changes something is in STARTS, in TAKES or

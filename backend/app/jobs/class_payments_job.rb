@@ -32,7 +32,7 @@ class ClassPaymentsJob < ApplicationJob
     hold(now)
     finish_joining(now)
     subscriptions.call
-    release(now)
+    let_go(now)
   end
 
   private
@@ -97,7 +97,8 @@ class ClassPaymentsJob < ApplicationJob
     end
   end
 
-  def release(now)
+  # Also while staff have stopped the cards (PausesCards).
+  def let_go(now)
     given_up = CardPayment.open.joins(group_class_place: :group_class)
                           .where("(group_class_places.status = 'cancelled' AND group_class_places.late_charge_cents IS NULL) " \
                                  "OR group_class_places.monthly OR (group_classes.status <> 'open' AND " \
