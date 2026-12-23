@@ -377,6 +377,19 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
     assert_equal 1, Notification.where(kind: "class_cancelled").count, "nobody was in it, so nobody else is told"
   end
 
+  test "a class whose check fails is reported to staff, and the next one is checked all the same" do
+    bad, good = travel_to(now) { [ make_class, make_class(starts_at: "2026-12-16T10:00:00+08:00", title: "Open clinic") ] }
+    close = GroupClasses::Close.method(:call)
+    failing = ->(classes, **with) { classes == [ bad ] ? raise(KeyError) : close.call(classes, **with) }
+
+    reports = GroupClasses::Close.stub(:call, failing) do
+      capture_error_reports(KeyError) { assert_equal [ good ], GroupClasses::MinimumCheck.call(now: t("2026-12-15 20:00")) }
+    end
+    assert_equal [ bad.id ], reports.map { _1.context[:class_not_checked] }
+    assert_equal "open", bad.reload.status
+    assert_equal [ bad ], GroupClasses::MinimumCheck.call(now: t("2026-12-15 20:05")), "and it is tried again at the next run"
+  end
+
   test "a class whose 8 pm check was missed is checked at the next run, until it starts" do
     small, friday = travel_to(now) { [ make_class, make_class(starts_at: "2026-12-18T08:00:00+08:00", title: "Friday clinic") ] }
     join(small, :marcus)

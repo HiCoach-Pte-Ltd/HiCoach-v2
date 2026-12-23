@@ -228,7 +228,7 @@ class StudentLessonLinkAcceptTest < ActionDispatch::IntegrationTest
       intent = response.parsed_body.dig("session", "intent_id")
       fake.approve(intent)
       post pay, params: { intent_id: intent }, headers: headers, as: :json
-      assert_equal({ "done" => true }, response.parsed_body)
+      assert_equal [ true, nil ], response.parsed_body.values_at("done", "next")
       post path("accept"), headers: headers
       assert_response :ok
       assert_equal [ "confirmed", [ intent ] ], [ lesson.reload.status, fake.held.map(&:first) ]
@@ -243,7 +243,7 @@ class StudentLessonLinkAcceptTest < ActionDispatch::IntegrationTest
     intent = response.parsed_body.dig("session", "intent_id")
     fake.approve(intent)
     post pay, params: { intent_id: intent }, headers: auth(name), as: :json
-    assert_equal({ "done" => true }, response.parsed_body)
+    assert_equal [ true, nil ], response.parsed_body.values_at("done", "next")
     intent
   end
 

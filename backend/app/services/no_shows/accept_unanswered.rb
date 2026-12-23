@@ -1,6 +1,7 @@
 module NoShows
   # A no-show report the coach hasn't answered by the end of the lesson's or class's day is settled for the
-  # student (Joshua, 10 Dec 2026). Run every minute (LapseRequestsJob).
+  # student (Joshua, 10 Dec 2026). Run every minute (LapseRequestsJob). One that fails is reported and doesn't stop
+  # the others.
   class AcceptUnanswered
     def initialize(now:)
       @now = now
@@ -13,6 +14,9 @@ module NoShows
         Answer.new(report.subject, agree: true, now: @now).call
       rescue Requests::Refused
         # Answered or taken back in the meantime.
+        nil
+      rescue StandardError => e
+        Rails.error.report(e, handled: true, context: { no_show_report_not_accepted: "#{report.subject.class} #{report.subject.id}" })
         nil
       end
     end
