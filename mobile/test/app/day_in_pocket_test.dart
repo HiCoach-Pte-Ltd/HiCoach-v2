@@ -1,6 +1,5 @@
 import 'package:dio/dio.dart' show DioException, RequestOptions, ResponseBody;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hi_coach/app/providers.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/auth/token_store.dart';
 import 'package:hi_coach/core/widgets/last_updated_strip.dart';
@@ -60,7 +59,7 @@ void main() {
       alarm: side == 'coach',
       lastSide: InMemoryTokenStore()..write(side),
       reply: answer,
-      overrides: [clockProvider.overrideWithValue(now)],
+      clock: now,
     );
     await app.pump(t);
     app.container.read(routerProvider).go(address);

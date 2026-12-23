@@ -8,12 +8,12 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
-import '../../core/layout/wide_layout.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/models/line_names.dart';
 import '../../core/models/short_name.dart';
 import '../../core/push/lock_screen.dart';
+import '../../core/widgets/answer_pair.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/lesson_card.dart';
@@ -339,7 +339,6 @@ class _RequestCard extends StatelessWidget {
     final asker =
         request.askedBy ?? shortName(lesson.payerName ?? lesson.learnerName);
     final start = SgFormat.toSingapore(lesson.startsAt);
-    final large = HcLayout.largeTextOf(context);
     final length = SgFormat.length(lesson.duration);
     final place = lesson.placeLine;
     final note = request.studentNote;
@@ -562,48 +561,30 @@ class _RequestCard extends StatelessWidget {
                   ),
                 )
               else
-                // With large text the two go one under another, the answer that
-                // moves the lesson on top: side by side, "Decline" split.
-                Flex(
-                  direction: large ? Axis.vertical : Axis.horizontal,
-                  verticalDirection: large
-                      ? VerticalDirection.up
-                      : VerticalDirection.down,
-                  crossAxisAlignment: large
-                      ? CrossAxisAlignment.stretch
-                      : CrossAxisAlignment.center,
-                  spacing: HiCoachShape.space8,
-                  children: [
-                    Expanded(
-                      flex: large ? 0 : 10,
-                      child: _AnswerButton(
-                        label: onItsWay == false
-                            ? 'Sending…'
-                            : report?.kind.declineLabel ?? 'Decline',
-                        accept: false,
-                        sending: sending,
-                        onPressed: () => onAnswer(false),
-                      ),
-                    ),
-                    Expanded(
-                      flex: large ? 0 : 16,
-                      child: _AnswerButton(
-                        sending: sending,
-                        // A request offering several times waits for a pick.
-                        onPressed: request.times != null && picked == null
-                            ? null
-                            : () => onAnswer(true),
-                        label: onItsWay == true
-                            ? 'Sending…'
-                            : report != null
-                            ? report.kind.agreeLabel
-                            : series == null
-                            ? 'Accept'
-                            : 'Accept ${SgFormat.everyWeekday(series.weekday).replaceFirst('Every', 'every')}',
-                        accept: true,
-                      ),
-                    ),
-                  ],
+                HcAnswerPair(
+                  decline: _AnswerButton(
+                    label: onItsWay == false
+                        ? 'Sending…'
+                        : report?.kind.declineLabel ?? 'Decline',
+                    accept: false,
+                    sending: sending,
+                    onPressed: () => onAnswer(false),
+                  ),
+                  accept: _AnswerButton(
+                    sending: sending,
+                    // A request offering several times waits for a pick.
+                    onPressed: request.times != null && picked == null
+                        ? null
+                        : () => onAnswer(true),
+                    label: onItsWay == true
+                        ? 'Sending…'
+                        : report != null
+                        ? report.kind.agreeLabel
+                        : series == null
+                        ? 'Accept'
+                        : 'Accept ${SgFormat.everyWeekday(series.weekday).replaceFirst('Every', 'every')}',
+                    accept: true,
+                  ),
                 ),
             ],
           ),

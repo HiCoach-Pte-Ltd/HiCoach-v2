@@ -129,8 +129,8 @@ Under the balances is a second list: what v1 had taken, credit or card money, fo
 Apple Pay on hicoach.app needs `docs/deploy/staging.md`, step 13, done again in the real Airwallex account once
 v2 answers on that address. Leave `AIRWALLEX_APPLE_PAY` off until then: cards work without it.
 Google Pay is the same with step 14 and `AIRWALLEX_GOOGLE_PAY`.
-PayNow for packages is the same with step 15, item 1, and `AIRWALLEX_PAYNOW`. Leave it off until it has been tried on the
-test site: nothing about it has been yet.
+PayNow for packages: `docs/deploy/joshua-steps.md`, W. It was tried on the test site on 23 Dec 2026; what wasn't tried is in
+`docs/deploy/staging.md`, step 15.
 
 Crash reports: put `SENTRY_DSN` on the live backend, the same value as the test site's `STAGING_SENTRY_DSN`
 (`docs/deploy/joshua-steps.md`, N), once the privacy policy says so (N, "Before you start"). Without it nothing breaks,
@@ -619,7 +619,8 @@ Five more notes, best read on the rehearsal's check, a week before the night:
 - **"card lessons to come with no price in v1":** v2 charges the coach's rate for each, as shown beside it. If the lesson was
   meant to be free, ask Claude before the jobs are turned on.
 
-**"dates to come on which a coach had other hours in v1":** v2 offers the coach's usual hours on these dates. A week before the
+**"dates to come on which a coach had other hours in v1":** the import moves these hours, so only the few it couldn't tell for sure are
+listed (no hours given, past midnight, or no date). v2 offers the coach's usual hours on them. If the number is 0, there is nothing to do. A week before the
 night, from the rehearsal's check, open each coach by the id in the rehearsal site's admin panel (`rehearsal.md`, "Running the
 import", step 5, says how) and write to them. After the move they block hours with a busy event in the calendar they connected, or the
 whole day with "Set a holiday" in Schedule, which cancels that day's lessons. Extra hours on one date can't be opened: a student

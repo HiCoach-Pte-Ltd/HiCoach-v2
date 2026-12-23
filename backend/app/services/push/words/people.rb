@@ -31,17 +31,23 @@ module Push
       # The review's line for a told student: "Back on Thu 24 Dec.", "Cancelled Thu 31 Dec.", or both.
       def coach_holiday_removed
         coach = holiday_coach or return
-        [ "#{coach}'s holiday is off", [ "#{coach} removed the holiday from #{Copy.day(on('starts_on'))}.", holiday_dates_line ].compact_blank.join(" "),
+        [ "#{coach}'s holiday is off", [ "#{coach} removed the holiday from #{Copy.day(on('starts_on'))}.", holiday_dates_line, back_paid_line ].compact_blank.join(" "),
           "/my/lessons" ]
       end
 
       def coach_holiday_changed
         coach = holiday_coach or return
         [ "#{coach}'s holiday dates changed",
-          [ "#{coach} is now away #{Coach::HolidayLines.range(on('starts_on'), on('ends_on'))}.", holiday_dates_line ].compact_blank.join(" ")
+          [ "#{coach} is now away #{Coach::HolidayLines.range(on('starts_on'), on('ends_on'))}.", holiday_dates_line, back_paid_line ].compact_blank.join(" ")
             .then { holiday_money(_1, days: dates("cancelled_dates")) }
             .then { [ _1, *holiday_classes ].join(" ") },
           "/my/lessons" ]
+      end
+
+      # How the lessons that are back on are paid, for the one who pays.
+      def back_paid_line
+        lessons = Lesson.where(id: Array(@data["back_lessons"]), payer: user).order(:starts_at).to_a unless coach?
+        ::Lessons::Payment.paid_with_line(lessons, now: Time.current) if lessons.present?
       end
 
       # The group classes it took too, in their own notice's words, which needn't say again that the coach is away.
@@ -104,13 +110,13 @@ module Push
       def student_holiday_changed
         [ "Holiday dates changed", [ "#{holiday_changer} changed #{holiday_whose} holiday to " \
                                      "#{Coach::HolidayLines.range(on('starts_on'), on('ends_on'))}.",
-                                     holiday_changes_line(back: back_dates), late_line ].compact_blank.join(" "), holiday_screen("starts_on") ]
+                                     holiday_changes_line(back: back_dates), late_line, back_paid_line ].compact_blank.join(" "), holiday_screen("starts_on") ]
       end
 
       def student_holiday_removed
         [ "Holiday removed", [ "#{holiday_changer} removed #{holiday_whose} holiday, " \
                                "#{Coach::HolidayLines.range(on('was_starts_on'), on('was_ends_on'))}.",
-                               holiday_changes_line(back: back_dates) ].compact_blank.join(" "), holiday_screen("was_starts_on") ]
+                               holiday_changes_line(back: back_dates), back_paid_line ].compact_blank.join(" "), holiday_screen("was_starts_on") ]
       end
 
       def holiday_screen(first_day) = coach? ? "/holiday/students-away?period=#{on(first_day).strftime('%Y-%m')}" : "/my/account/holidays"
@@ -140,15 +146,19 @@ module Push
       end
 
       # The lessons the holiday cancelled late, which are charged: "The lesson on Wed 23 Dec is a late cancellation,
-      # so it is charged." A class place given up late has its own notice (class_late_charge).
+      # so it is charged.", or that a promo code took off the whole price. A class place given up late has its own
+      # notice (class_late_charge).
       def late_line
         return waived_line if @data["waived"]
 
-        late = Array(@data["lessons"]).select { _1["charged"] }.map { Time.zone.parse(_1.fetch("starts_at")).to_date }.sort
-        return if late.empty?
-        return "The lesson on #{Copy.day(late.first)} is a late cancellation, so it is charged." if late.one?
+        free, charged = Array(@data["lessons"]).select { _1["charged"] }.partition { _1["free_code"] }
+        [ (late_lessons(charged, ", so #{charged.one? ? 'it is' : 'they are'} charged.") if charged.any?),
+          (late_lessons(free, ". #{Copy.code_paid_all(*free.map { _1['free_code'] }.uniq)}") if free.any?) ].compact.join(" ").presence
+      end
 
-        "The lessons on #{late.map { Copy.day(_1) }.uniq.to_sentence} are late cancellations, so they are charged."
+      def late_lessons(lessons, then_what)
+        days = lessons.map { Time.zone.parse(_1.fetch("starts_at")).to_date }.sort.map { Copy.day(_1) }.uniq.to_sentence
+        lessons.one? ? "The lesson on #{days} is a late cancellation#{then_what}" : "The lessons on #{days} are late cancellations#{then_what}"
       end
 
       # A coach's holiday for a student that waived the late cancellations (StudentHolidays::Set.waive_all).
