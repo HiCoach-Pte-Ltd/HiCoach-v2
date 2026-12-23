@@ -116,8 +116,8 @@ body.web { margin: 0; font-size: 16px; min-height: 100vh; display: flex; flex-di
 .web-avatar { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; flex: none; }
 .web-avatar-large { width: 88px; height: 88px; margin: 0 auto var(--space-4); display: block; }
 .web-avatar-initial {
-  display: inline-flex; align-items: center; justify-content: center; background: var(--emerald-500); color: var(--ink);
-  font: 700 18px var(--font-display);
+  display: inline-flex; align-items: center; justify-content: center; border: 1px solid var(--line);
+  background: var(--emerald-100); color: var(--emerald-800); font: 700 18px var(--font-display);
 }
 .web-avatar-large.web-avatar-initial { display: flex; font-size: 34px; }
 /* After the display rules above, so the one of photo and initial that isn't showing stays hidden. */
@@ -661,12 +661,13 @@ button.web-head-back { background: none; border: 0; }
 }
 
 /* The status chip in each state (design/system, .hc-chip): booked Emerald 100 with a tick, waiting dashed,
-   their answer wanted in amber, cancelled in Danger, done in Paper 2. The word is always there, so colour
-   is never the only sign. */
+   their answer wanted in amber, cancelled in Danger, done outlined in Emerald 700, stopped by the weather in
+   Paper 2. The word is always there, so colour is never the only sign. */
 .web-chip-booked { background: var(--emerald-100); border-color: var(--emerald-200); color: var(--emerald-800); }
 .web-chip-ask { background: var(--amber-soft); border-color: var(--amber); color: var(--amber-deep); }
 .web-chip-cancelled { background: var(--paper); border-color: var(--danger); color: var(--danger); }
-.web-chip-done, .web-chip-stopped { background: var(--paper-2); border-color: var(--line); color: var(--grey); }
+.web-chip-done { background: var(--paper); border-color: var(--emerald-700); color: var(--emerald-700); }
+.web-chip-stopped { background: var(--paper-2); border-color: var(--line); color: var(--grey); }
 
 .web-detail { display: flex; flex-direction: column; gap: var(--space-4); }
 .web-detail > * { margin: 0; }

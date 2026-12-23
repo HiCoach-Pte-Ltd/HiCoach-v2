@@ -115,7 +115,7 @@ module Student
     def title = "Google Calendar"
     def connect_label = OFFER_BUTTON
     def disconnect_label = "Disconnect"
-    def apple_link_label = "Google's page"
+    def apple_link_label = "Open Google's page"
     def connected_line = "Connected to #{account}."
     def lost_line = "Google stopped HiCoach's access to your calendar. Connect again to keep your lessons in it."
     def keep_line = "Deleting a lesson in Google Calendar doesn't cancel it, and HiCoach won't put it back. Move or cancel lessons here in HiCoach."

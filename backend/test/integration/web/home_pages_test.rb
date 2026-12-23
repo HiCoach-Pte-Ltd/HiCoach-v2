@@ -121,6 +121,9 @@ class WebHomePagesTest < ActionDispatch::IntegrationTest
     actions = css_select(".web-actions[role=group][aria-label='Change this lesson'] a.web-action")
     assert_equal [ "Message Daniel", "Move lesson", "Cancel lesson" ], actions.map { _1.text.squish }
     assert_includes actions.last["class"], "web-action-danger"
+    # The app's drawings: a circled tick for booked, a circled cross to cancel.
+    assert_select ".web-chip-booked path[d='#{IconsHelper::ICONS[:check_circle]}']"
+    assert_select ".web-action-danger path[d='#{IconsHelper::ICONS[:cancel]}']"
     # The top already says when, how long and for whom, so the rows don't say it again.
     labels = css_select(".web-facts dt").map { _1.text.strip }
     assert_includes labels, "Place"
