@@ -95,6 +95,15 @@ class ClassNoShowTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test "one home's IPv6 addresses count as one, as on every page" do
+    store = ActiveSupport::Cache::MemoryStore.new
+    ActionController::Base.cache_store.stub(:increment, ->(*args, **options) { store.increment(*args, **options) }) do
+      Web::BaseController::REQUESTS_A_MINUTE.times { get page, env: { "REMOTE_ADDR" => "2001:db8:1:1::#{(_1 + 1).to_s(16)}" } }
+      get page, env: { "REMOTE_ADDR" => "2001:db8:1:1::ffff" }
+      assert_response :too_many_requests
+    end
+  end
+
   test "in the app Lisa reports it, and Daniel agrees from his requests" do
     get "/api/v1/student/group_classes/#{@class.id}", headers: auth(:lisa)
     assert_equal [ { "learner_id" => chloe.id, "label" => "My coach didn't show up", "api_path" => api } ], body["report_no_show"]
