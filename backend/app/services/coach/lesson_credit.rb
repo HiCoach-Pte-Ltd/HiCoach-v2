@@ -230,7 +230,8 @@ module Coach
     # The package credit the lessons' payers can still book with.
     def open_batches
       @open_batches ||= CreditBatch.where(payer_id: @lessons.map(&:payer_id).uniq, coach_profile_id: @lessons.map(&:coach_profile_id).uniq)
-                                   .where.not(package_purchase_id: nil).bookable(Credits.today(@now)).includes(:credit_uses).select(&:from_package?)
+                                   .where.not(package_purchase_id: nil).bookable(Credits.today(@now)).not_used_up
+                                   .includes(:credit_uses).select(&:from_package?)
     end
   end
 end

@@ -225,8 +225,8 @@ If it says the bucket name is taken, change `BUCKET=` to another name (for examp
 with the bucket's name, as in step 3, and run **Actions → Staging → Run workflow**.
 
 **If the bucket was made before 21 Dec 2026**, paste the block below once: it adds
-`x-goog-if-generation-match`, which an upload link that refuses to replace a file sends
-(`docs/deploy/joshua-steps.md`, B). Made before 11 Dec 2026, students' pages can't send files to it at all yet (photos and PDFs on
+`x-goog-if-generation-match`, which an upload link that refuses to replace a file sends. Joshua did
+this for the test site on 21 Dec 2026. Made before 11 Dec 2026, students' pages can't send files to it at all yet (photos and PDFs on
 a disagreement). Open Cloud Shell and paste this once; change `BUCKET=` if yours has another name:
 
 ```sh
