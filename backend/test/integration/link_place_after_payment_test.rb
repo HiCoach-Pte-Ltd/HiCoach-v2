@@ -219,6 +219,36 @@ class LinkPlaceAfterPaymentTest < ActionDispatch::IntegrationTest
     assert_equal [ 7000, coach_gets(7000), 0, [] ], [ paid_by_card, earned, own_left, left_over ]
   end
 
+  # S$80 was taken for the hour. Beside the 30 min she got since, a place with S$40 for distance costs her card S$80 too:
+  # by chance what was taken, which pays for the hour and not for the distance.
+  test "a place whose card part is by chance what was taken: the page says what the card still pays, and that is what is held" do
+    daniel.update!(surcharge_tiers: [ { "km" => 5, "cents" => 4000 } ])
+    [ false, true ].each do |repeats|
+      ActiveRecord::Base.transaction do
+        travel_to t("2026-12-12 08:45")
+        make(for_sarah: repeats, repeats: repeats)
+        pick NEAR
+        paid_early
+        own_credit 30
+        pick FAR
+        assert_equal 4000, page.shown_cents
+        assert_match(/S\$80 was already taken from your card\. It becomes credit with Daniel once you accept\. S\$40 (for the first lesson )?is held on your card/, spoken)
+        assert_equal :confirmed, accept
+        CardHoldsJob.perform_now
+        assert_equal [ [ "credited", 8000 ], [ "held", 4000 ] ], CardPayment.where(lesson: lesson).order(:created_at).pluck(:status, :amount_cents)
+        unless repeats
+          finish
+          assert_equal [ 12_000, [] ], [ paid_by_card, left_over ]
+          # The lesson used the 30 min she got since, which runs out first, and half of the S$80: Daniel gets the other
+          # half's when that is used.
+          assert_equal [ [ "taken_early", 30 ] ], CreditBatch.where(payer: sarah).select { _1.left_minutes.positive? }.map { [ _1.source, _1.left_minutes ] }
+          assert_equal coach_gets(8000) / 2 + coach_gets(4000), earned
+        end
+        raise ActiveRecord::Rollback
+      end
+    end
+  end
+
   test "a price that doesn't halve to the cent, beside 30 min of credit: no cent is left over" do
     daniel.coach_sports.find_by!(sport: sports(:tennis)).update!(hourly_rate_cents: 9999)
     own_credit 30

@@ -106,10 +106,11 @@ module LessonLinks
     # opened by anyone, and that person's card would pay for this lesson), or for an amount the card no longer pays.
     # Not money taken early from this login that covers the lesson, whatever credit they have since: it pays for it.
     def leftovers(lesson)
-      cents = Lessons::Payment.new(lesson, now: @now, confirming: @user).card_cents
       own = Payments::TakenEarly.paid_by(@user, lesson)
-      open = lesson.card_payments.open.where.not(payer: @user, amount_cents: cents)
-      own&.held? && !Payments::TakenEarly.too_little?(own, lesson, now: @now) ? open.where.not(id: own.id) : open
+      open = lesson.card_payments.open
+      return Payments::TakenEarly.too_little?(own, lesson, now: @now) ? open : open.where.not(id: own.id) if own&.held?
+
+      open.where.not(payer: @user, amount_cents: Lessons::Payment.new(lesson, now: @now, confirming: @user).card_cents)
     end
 
     def let_go(payment)

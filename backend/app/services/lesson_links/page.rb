@@ -404,10 +404,9 @@ module LessonLinks
       @paid_early = (Payments::TakenEarly.paid_by(@user, @lesson) if @user)
     end
 
-    # Whether the lesson is paid with it once accepted: it is what the card pays now, or covers all of the lesson, whatever
-    # credit there is since. Else the lesson costs more than was taken, and the money is credit that pays its part.
+    # Whether the lesson is paid with it once accepted: it covers what the credit they had then doesn't. Else the lesson costs more than was taken, and the money is credit that pays its part.
     def pays_early?
-      paid_early&.held? && (paid_early.amount_cents == payment.card_cents || !Payments::TakenEarly.too_little?(paid_early, @lesson, now: @now))
+      paid_early&.held? && !Payments::TakenEarly.too_little?(paid_early, @lesson, now: @now)
     end
 
     # For money taken early that is less than the lesson costs now: what accepting does with it.
