@@ -96,7 +96,7 @@ module Coach
         Money.new(state: :open, note: @lesson.lost_hold.waiting? ? (out_of_reach ? :bank_not_reached : :hold_lost) : :teaching_unheld)
       elsif (approval = records.find { _1.status == "needs_action" })
         Money.new(state: :open, note: :needs_approval, at: Payments::PlaceHold.approve_by(@lesson, approval))
-      elsif Payments::PlaceHold.due?(@lesson, @now) && @now >= deadline
+      elsif @now >= deadline && records.any? { _1.status == "starting" }
         Money.new(state: :open, note: :bank_still_tried, at: Payments::PlaceHold.last_try(@lesson))
       elsif Payments::PlaceHold.due?(@lesson, @now)
         Money.new(state: :open, note: :not_held_yet, at: deadline)
