@@ -41,6 +41,7 @@ module GroupClasses
 
         words[key] = @params[key]&.strip.presence
         refuse("class_text") if words[key] && words[key].length > max
+        BlockedWords.check!(words[key], code: "class_text")
       end
     end
 

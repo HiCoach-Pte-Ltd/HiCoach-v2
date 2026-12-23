@@ -50,6 +50,7 @@ module GroupClasses
       @title = text(:title, LessonLinks::Form::TITLE_MAX)
       @description = text(:description, DESCRIPTION_MAX)
       @prerequisite = text(:prerequisite, PREREQUISITE_MAX)
+      [ @title, @description, @prerequisite ].each { BlockedWords.check!(_1, code: "class_text") }
       @listed = ActiveModel::Type::Boolean.new.cast(@params[:listed]) || false
     end
 

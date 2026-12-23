@@ -99,7 +99,7 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 422 | `link_student` | A lesson link: `student` is neither `{"new": true}` nor a `learner_id` and `payer_id` pair from `GET /api/v1/coach/students` |
 | 422 | `link_place` | A lesson link: `place_chosen_by` isn't `coach` or `student`, or the coach chooses and `location_name` is empty |
 | 422 | `link_court` | A lesson link or editing a lesson: `court_booker` isn't `student` or `coach` |
-| 422 | `text_too_long` | A lesson link or editing a lesson: a title over 60 characters, a place over 120 or a note over 300 |
+| 422 | `text_too_long` | A lesson link or editing a lesson: a title over 60 characters, a place over 120 or a note over 300. Also a title or a note with a word HiCoach doesn't allow; `message` names the word. A class's words answer `class_text` for one, and the note on asking to move a lesson `reason_needed` |
 | 422 | `address_format` | Changing the booking page address: not 3 to 30 lowercase letters, digits and single hyphens starting and ending with a letter or digit, or one of the site's own words (`l`, `p`, `explore`, `admin`, `api`, `help`, ...) |
 | 422 | `invite_name` | Adding to the Invite list: the name is empty or over 80 characters |
 | 422 | `invite_mobile` | Adding to the Invite list: the mobile isn't 8 to 15 digits (an 8-digit number gets `+65`; spaces, hyphens and brackets are ignored) |
@@ -142,7 +142,7 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 | 422 | `class_minimum` | A group class: `min_students` isn't a whole number from 1 to `capacity` |
 | 422 | `class_rates` | A group class: `rates` is empty, has a row whose `students` isn't 1 to 30 or whose `hourly_rate_cents` isn't whole cents from 104 (S$1.04) to 100000 (S$1,000), has a size twice, or has no rate for one of the sizes from `min_students` to `capacity` |
 | 422 | `usual_class_rates` | The usual rates by class size: `rates` isn't a list, doesn't start at 2 students, misses a size or has one twice, goes past 30, or has a rate outside S$1.04 to S$1,000 |
-| 422 | `class_text` | A group class: the title is over 60 characters, the place over 120, the description over 600 or the prerequisite over 300 |
+| 422 | `class_text` | A group class: the title is over 60 characters, the place over 120, the description over 600 or the prerequisite over 300; or one of them has a word HiCoach doesn't allow, which `message` names |
 | 422 | `price_applies_to` | A new rate's `applies_to` isn't `new_bookings`, `all_series` or `some_series` |
 | 422 | `price_series` | `some_series` with no `series_ids`, or one that isn't the coach's running recurring class for that sport |
 | 422 | `rise_date` | A rise's `starts_on` sooner than the earliest day: "Pick a start from Sun 27 Dec, at least 14 days after your students are told." |
