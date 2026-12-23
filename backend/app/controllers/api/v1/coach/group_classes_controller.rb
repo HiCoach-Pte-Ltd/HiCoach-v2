@@ -102,6 +102,13 @@ module Api
           render json: { group_class: ::GroupClasses::Details.call(group_class.reload) }
         end
 
+        # POST /api/v1/coach/group_classes/:id/no_show_reports/:place_id/agree: the coach wasn't there. It is about
+        # that student's place only. Answers the class as it is now.
+        def agree_no_show = answer_no_show(true)
+
+        # POST /api/v1/coach/group_classes/:id/no_show_reports/:place_id/decline: the class went ahead.
+        def decline_no_show = answer_no_show(false)
+
         # GET /api/v1/coach/group_classes/:id/weather_options: the "Report weather" sheet.
         def weather_options
           render json: ::GroupClasses::WeatherStop.new(group_class, now: Time.current).options
@@ -119,6 +126,14 @@ module Api
         private
 
         attr_reader :group_class
+
+        def answer_no_show(agree)
+          place = group_class.places.find_by(id: params[:place_id])
+          return render_error(:not_found, "not_found", Copy.refusal("not_found")) unless place
+
+          ::NoShows::Answer.new(place, agree: agree, now: Time.current, by: current_user).call
+          render json: { group_class: ::GroupClasses::Details.call(group_class.reload) }
+        end
 
         # Another coach's class, or an id that is no class, is not found.
         def find_group_class

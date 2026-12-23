@@ -32,7 +32,7 @@ module Coach
     # class's share of their month (GroupClasses::Monthly). A class with fewer students than it
     # needs is left out: it is cancelled the night before unless more join.
     def classes(range)
-      classes = @coach.group_classes.with_students.where(starts_at: range).where("ends_at > ?", @now).includes(:places)
+      classes = @coach.group_classes.with_students.where(starts_at: range).where("ends_at > ?", @now).includes(places: :no_show_report)
       classes.filter_map do |group_class|
         counted = group_class.places.count(&:counts?)
         next if counted < group_class.min_students
@@ -44,7 +44,7 @@ module Coach
     # What a class with these students in it pays the coach, less what weather stopped of it.
     def self.class_worth(group_class)
       price = GroupClasses::Price.cents(group_class, group_class.places.count(&:counts?))
-      paid = group_class.places.reject(&:monthly).filter_map { _1.late? ? _1.late_charge_cents : (price if _1.status == "confirmed") }
+      paid = group_class.places.reject { _1.monthly || _1.missed_by_coach? }.filter_map { _1.late? ? _1.late_charge_cents : (price if _1.status == "confirmed") }
       paid.sum { group_class.fee.coach_receives_cents(GroupClasses::Price.due_cents(group_class, _1)) } + GroupClasses::Monthly.coach_cents(group_class)
     end
   end

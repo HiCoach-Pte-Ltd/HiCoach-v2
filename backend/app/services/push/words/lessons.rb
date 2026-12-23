@@ -115,16 +115,22 @@ module Push
       # A report that the coach didn't show up.
 
       def no_show_withdrawn
-        return unless @lesson
+        return unless @lesson || class_place
 
-        who = Copy.first_name((@lesson.no_show_report&.reported_by || @lesson.payer).name)
-        [ "No-show report taken back", "#{who} took back the report that you didn't show up for the lesson on " \
-                                       "#{Copy.day_time(@lesson.starts_at)}. The lesson stays as booked.", "/lessons/#{@lesson.id}" ]
+        [ "No-show report taken back", "#{no_show_by} took back the report that you didn't show up for #{no_show_of}. " \
+                                       "The #{@lesson ? 'lesson' : 'place'} stays as booked.", @lesson ? lesson_screen : class_screen ]
+      end
+
+      # Who reported it.
+      def no_show_by
+        about = @lesson || class_place
+        Copy.first_name((about.no_show_report&.reported_by || about.payer).name)
       end
 
       # The family's: the lesson page's "This lesson was cancelled because Daniel didn't show up. Nothing is
       # charged." The coach is told only when they didn't answer, as the Requests list warned.
       def no_show_accepted
+        return class_no_show_accepted if class_place
         return unless @lesson
 
         late = "#{coach_first} didn't answer in time. " unless @data["answered"]
@@ -133,20 +139,39 @@ module Push
                                               "because #{coach_first} didn't show up. Nothing is charged.", "/my/lessons/#{@lesson.id}" ]
         end
 
-        who = Copy.first_name((@lesson.no_show_report&.reported_by || @lesson.payer).name)
         paid = " and you aren't paid" unless Cancellations::Rules.free?(@lesson)
-        [ "No-show report accepted", "You didn't answer #{who}'s report in time, so the lesson on #{Copy.day_time(@lesson.starts_at)} " \
+        [ "No-show report accepted", "You didn't answer #{no_show_by}'s report in time, so the lesson on #{Copy.day_time(@lesson.starts_at)} " \
                                      "is cancelled#{paid}. #{Disagreements::Page.later_line}", "/lessons/#{@lesson.id}" ]
       end
 
       # The lesson page's "Daniel says the lesson went ahead, so it is charged in full."
       def no_show_declined
+        return class_no_show_declined if class_place
         return unless @lesson
 
         charge = ", so it is charged in full" unless Cancellations::Rules.free?(@lesson)
         [ "No-show report declined", "#{coach_first} says #{whose} lesson on #{Copy.day_time(@lesson.starts_at)} went ahead#{charge}. " \
                                      "#{Disagreements::Page.later_line}",
           "/my/lessons/#{@lesson.id}" ]
+      end
+
+      # The same for a place in a group class: the class's screen has the same words (GroupClasses::NoShowWords).
+      def class_no_show_accepted
+        words = GroupClasses::NoShowWords.new(class_place.no_show_report)
+        if coach?
+          said = "You didn't answer #{no_show_by}'s report in time, so #{words.unpaid_line} in #{class_title} on #{Copy.day_time(class_starts)}."
+        else
+          late = "#{coach_first} didn't answer in time. " unless @data["answered"]
+          said = "#{late}#{coach_first} didn't show up for #{class_title} on #{Copy.day_time(class_starts)}, so #{words.nothing_charged(user)}."
+        end
+        [ "No-show report accepted", said, class_screen ]
+      end
+
+      def class_no_show_declined
+        words = GroupClasses::NoShowWords.new(class_place.no_show_report)
+        after = words.if_went_ahead(user)
+        [ "No-show report declined", "#{coach_first} says #{class_title} on #{Copy.day_time(class_starts)} went ahead#{", so #{after}" if after}. " \
+                                     "#{GroupClasses::NoShowWords.wrong_line}", class_screen ]
       end
 
       # A disagreement going on, told to the other side (Disagreements::Page has the words).

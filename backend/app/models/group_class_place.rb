@@ -40,6 +40,7 @@ class GroupClassPlace < ApplicationRecord
   has_many :coach_earnings, dependent: :nullify
   has_one :unpaid_charge, dependent: :destroy
   has_one :month_share, class_name: "ClassMonthShare", dependent: :nullify
+  has_one :no_show_report, dependent: :destroy
 
   validates :status, inclusion: { in: STATUSES }
   validates :cancelled_reason, inclusion: { in: CANCEL_REASONS }, allow_nil: true
@@ -51,6 +52,8 @@ class GroupClassPlace < ApplicationRecord
   scope :late, -> { where.not(status: "confirmed").where.not(late_charge_cents: nil) }
   # The places that are paid for, and those that set the class size (GroupClasses::Price).
   scope :paid_for, -> { confirmed.or(late) }
+  # Not those whose student reported that the coach didn't show up, once that is accepted (NoShows).
+  scope :not_missed, -> { where.not(id: NoShowReport.for_classes.where(status: "accepted").select(:group_class_place_id)) }
   scope :counted, -> { confirmed.or(late.where(still_counts: [ true, nil ])) }
 
   # The money for it is held on the payer's card.
@@ -68,10 +71,15 @@ class GroupClassPlace < ApplicationRecord
   # Whether it is paid for. In a cancelled class, only the place of the student who started it and
   # cancelled it late (GroupClasses::GiveUp).
   def to_pay?
+    return false if missed_by_coach?
     return late? if group_class.cancelled_reason == "starter"
 
     group_class.status == "open" && (status == "confirmed" || late?)
   end
+
+  # The coach didn't show up, by the student's own report, so it isn't paid for. It still counts towards the class
+  # size: another student's report changes nothing for the others.
+  def missed_by_coach? = no_show_report&.accepted? || false
 
   def late? = status != "confirmed" && !late_charge_cents.nil?
   def counts? = status == "confirmed" || (late? && still_counts != false)

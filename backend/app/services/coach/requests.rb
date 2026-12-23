@@ -6,14 +6,15 @@ module Coach
   # Students' weather reports (weather_reports), reports that the coach didn't show up
   # (no_show_reports), lessons whose card hold was lost close to them (lost_holds) and disagreements
   # about a lesson that wait for the coach's side (disagreements), and students who cancelled a group
-  # class late (late_class_cancels), are lists of their own, because an
+  # class late (late_class_cancels) or report that the coach didn't show up for it (class_no_show_reports), are lists of their own, because an
   # installed app from before them refuses a request kind it doesn't know.
   class Requests
     # How many requests wait, all of those included; the Home and Schedule screens show this number.
     def self.waiting_count(coach)
       waiting_bookings(coach).count + waiting_series(coach).count + waiting_reschedules(coach).count +
         waiting_weather(coach).count + waiting_no_shows(coach).count + waiting_lost_holds(coach).count +
-        waiting_disagreements(coach).count + waiting_late_class_cancels(coach).size
+        waiting_disagreements(coach).count + waiting_late_class_cancels(coach).size +
+        waiting_class_no_shows(coach).count
     end
 
     # The selections below are the only definition of "waiting": the list and the count both use them.
@@ -42,6 +43,11 @@ module Coach
     # Students' reports that the coach didn't show up, not answered yet (the same part of the spec).
     def self.waiting_no_shows(coach)
       NoShowReport.answerable.where(lessons: { coach_profile_id: coach.id })
+    end
+
+    # The same for a student's place in a group class.
+    def self.waiting_class_no_shows(coach)
+      NoShowReport.answerable.where(group_classes: { coach_profile_id: coach.id })
     end
 
     # Students' disagreements the coach hasn't answered and HiCoach hasn't decided (the same part of
@@ -96,7 +102,8 @@ module Coach
       @groups = same_time_groups(entries)
       @taught = taught(@groups.values.flatten.map(&:learner))
       { requests: entries.map { present(_1, entries) }, weather_reports: weather_reports, no_show_reports: no_show_reports,
-        lost_holds: lost_holds, disagreements: disagreements, late_class_cancels: late_class_cancels }
+        lost_holds: lost_holds, disagreements: disagreements, late_class_cancels: late_class_cancels,
+        class_no_show_reports: class_no_show_reports }
     end
 
     private
@@ -130,13 +137,24 @@ module Coach
     # The soonest class first. id is the place's: it answers the question, with the class's id.
     def late_class_cancels
       self.class.waiting_late_class_cancels(@coach, now: @now).map do |place|
-        group_class = place.group_class
-        ::GroupClasses::LateCancel.about(place, asked: true, now: @now).merge(
-          group_class: { id: group_class.id, title: group_class.shown_title, starts_at: LessonCard.iso(group_class.starts_at),
-                         ends_at: LessonCard.iso(group_class.ends_at), location_name: group_class.location_name },
-          learner_photo_url: place.learner.photo_url
-        )
+        ::GroupClasses::LateCancel.about(place, asked: true, now: @now).merge(group_class: class_ref(place.group_class), learner_photo_url: place.learner.photo_url)
       end
+    end
+
+    # The soonest to run out unanswered first. id is the place's: it answers the report, with the class's id.
+    def class_no_show_reports
+      found = self.class.waiting_class_no_shows(@coach).includes(:reported_by, group_class_place: [ :learner, :payer, :group_class ])
+      found.sort_by { [ _1.answer_by, _1.id ] }.map do |report|
+        words = ::GroupClasses::NoShowWords.new(report)
+        learner = report.learner
+        { id: report.group_class_place_id, group_class: class_ref(report.occasion), learner_name: learner.name, learner_photo_url: learner.photo_url,
+          line: words.coach_line, answer_by: LessonCard.iso(report.answer_by), answer_by_line: words.answer_by_line }
+      end
+    end
+
+    def class_ref(group_class)
+      { id: group_class.id, title: group_class.shown_title, starts_at: LessonCard.iso(group_class.starts_at),
+        ends_at: LessonCard.iso(group_class.ends_at), location_name: group_class.location_name }
     end
 
     def lost_holds

@@ -43,13 +43,14 @@ module Student
         coach = @page.coach
         { id: @class.id, state: @page.state.to_s, weekly: @class.weekly?, title: @page.title, when: Copy.day_time(@class.starts_at),
           coach: { id: coach.id, slug: coach.slug, name: @page.coach_name, first_name: @page.coach_first_name, photo_url: @page.coach_photo_url },
-          lines: [ class_line, @page.intro, @page.weather_line, *@page.given_lines, *@page.late_lines ].compact,
+          lines: [ class_line, @page.intro, @page.weather_line, *@page.no_show_lines, *@page.given_lines, *@page.late_lines ].compact,
           waits: @page.my_wait_rows.map { wait_row(_1) },
           approvals: approvals, description: (@page.description if details?), rows: rows, notes: notes, learners: learners,
           buttons: { join: (@page.join_button if @page.can_join?), wait: wait_button,
                      message: (@page.message_label if @page.chat_path && coach.user_id != @user.id),
                      booking_page: (@page.booking_page_button if @page.state == :taken) },
           invite: invite,
+          report_no_show: no_shows(@page.no_show_buttons, "no_show"), take_back_no_show: no_shows(@page.no_show_take_backs, "no_show/take_back"),
           join: (join_step if @page.can_join?), wait: (wait_step if wait_button),
           web_url: web_url, chat_url: WebAddress.url("chat/#{coach.slug}") }
       end
@@ -93,6 +94,12 @@ module Student
             choices: learner.choices.map { |scope, label| { scope: scope, label: label } }, keep: @page.keep_button(learner),
             line: @page.leave_line(learner) }
         end
+      end
+
+      # For each of the family's places, from 10 minutes into the class: reporting that the coach didn't show up, and
+      # taking the report back while it waits. learner_id is sent with either.
+      def no_shows(buttons, path)
+        buttons.map { { learner_id: _1.learner_id, label: _1.label, api_path: "#{api_path}/#{path}" } }
       end
 
       # The lines hicoach.app's class page writes in its own view (web/group_classes), in the same words.

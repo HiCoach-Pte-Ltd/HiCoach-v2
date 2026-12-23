@@ -3,3 +3,4 @@
 <h1 class="admin-title"><%= @group_class.shown_title %> with <%= @group_class.coach_profile.user.name %></h1>
 <p class="admin-hint"><%= sg_time(@group_class.starts_at) %> · <%= Places.line(@group_class) %> · <%= Admin::Reasons.state(@group_class) %> · Coach: <%= person_link @group_class.coach_profile.user %></p>
 <%= render "admin/lessons/timeline", rows: @rows %>
+<%= render "admin/lessons/reports", reports: @reports, none: "No student reported that the coach didn't show up." %>
