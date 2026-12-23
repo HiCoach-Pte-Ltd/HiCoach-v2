@@ -9,6 +9,15 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
     post "/auth/password", params: { email: lisa.email, password: "correct-horse", return_to: "/account/card" }
   end
 
+  test "signed out, the page signs in back to itself with the way back to the class" do
+    with_payments do
+      get "/account/card", params: { return_to: "/g/K7QM4-XP2RD" }
+      assert_select "form[action='/auth/password'] input[name=return_to][value=?]", "/account/card?return_to=%2Fg%2FK7QM4-XP2RD"
+      post "/auth/password", params: { email: lisa.email, password: "correct-horse", return_to: "/account/card?return_to=%2Fg%2FK7QM4-XP2RD" }
+      assert_redirected_to "/account/card?return_to=%2Fg%2FK7QM4-XP2RD"
+    end
+  end
+
   test "there is no card page while payments are off" do
     get "/account/card"
     assert_response :not_found

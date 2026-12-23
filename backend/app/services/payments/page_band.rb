@@ -27,7 +27,9 @@ module Payments
            "card number. Only cards issued in Singapore are taken.".freeze
 
     # In place of the payment, when nothing is waiting any more.
-    def nothing_line = "There is nothing to approve for this #{noun}."
+    # One that was cancelled says so: the email asking for the approval can be opened long after.
+    def nothing_line = "#{gone_line} There is nothing to approve for this #{noun}.".strip
+    def gone_line = nil
 
     # Under the button: SAFE, and on the test site that only test cards work.
     def self.safe_line = "#{SAFE}#{' This test site only takes test cards.' if Payments.gateway.env == 'sandbox'}"
