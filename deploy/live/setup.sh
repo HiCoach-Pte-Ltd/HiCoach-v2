@@ -162,14 +162,15 @@ patiently() {
 }
 
 project_number() { gcloud projects describe "$1" --format='value(projectNumber)'; }
-fixed_address() { gcloud compute addresses describe "$DOOR" --global --project "$PROJECT" --format='value(address)'; }
+# The front door has two: IPv4, and IPv6 under the name that ends in -v6 (docs/deploy/live.md, "Why two addresses").
+fixed_address() { gcloud compute addresses describe "$DOOR${1:-}" --global --project "$PROJECT" --format='value(address)'; }
 auth_name() { printf 'auth-%s' "${1//./-}"; }
 
 # What the world sees for a name, one on each line, without the last dot.
 dns() {
   curl -fsS -m 20 "https://dns.google/resolve?name=$1&type=$2" | python3 -c '
 import json, sys
-kind = {"A": 1, "CNAME": 5}[sys.argv[1]]
+kind = {"A": 1, "CNAME": 5, "AAAA": 28}[sys.argv[1]]
 for answer in json.load(sys.stdin).get("Answer", []):
     if answer["type"] == kind:
         print(answer["data"].rstrip("."))' "$2"
@@ -598,10 +599,12 @@ make_database_login() {
 }
 
 make_address() {
-  step "The fixed address, and the certificate for hicoach.app"
+  step "The two fixed addresses, and the certificate for hicoach.app"
   local domain names="" auths=""
   there gcloud compute addresses describe "$DOOR" --global --project "$PROJECT" ||
     gcloud compute addresses create "$DOOR" --global --ip-version=IPV4 --project "$PROJECT"
+  there gcloud compute addresses describe "$DOOR-v6" --global --project "$PROJECT" ||
+    gcloud compute addresses create "$DOOR-v6" --global --ip-version=IPV6 --project "$PROJECT"
   for domain in "${DOMAINS[@]}"; do
     there gcloud certificate-manager dns-authorizations describe "$(auth_name "$domain")" --project "$PROJECT" ||
       gcloud certificate-manager dns-authorizations create "$(auth_name "$domain")" --domain="$domain" --project "$PROJECT"
@@ -670,7 +673,7 @@ explore() {
 
 make_door() {
   step "The front door"
-  local domain
+  local domain v6
   # The server. It is named before the first release makes it. If Google wants it to be there first, this stops, and
   # the same command after the first release finishes the door.
   if ! there gcloud compute network-endpoint-groups describe "$WEB" --region="$REGION" --project "$PROJECT"; then
@@ -712,10 +715,12 @@ YAML
     gcloud compute target-https-proxies create "$DOOR" --global --url-map="$DOOR" --certificate-map="$DOOR" --project "$PROJECT"
   there gcloud compute target-http-proxies describe "$DOOR-http" --global --project "$PROJECT" ||
     gcloud compute target-http-proxies create "$DOOR-http" --global --url-map="$DOOR-http" --project "$PROJECT"
-  there gcloud compute forwarding-rules describe "$DOOR-https" --global --project "$PROJECT" ||
-    gcloud compute forwarding-rules create "$DOOR-https" --global --load-balancing-scheme=EXTERNAL_MANAGED --address="$DOOR" --target-https-proxy="$DOOR" --ports=443 --project "$PROJECT"
-  there gcloud compute forwarding-rules describe "$DOOR-http" --global --project "$PROJECT" ||
-    gcloud compute forwarding-rules create "$DOOR-http" --global --load-balancing-scheme=EXTERNAL_MANAGED --address="$DOOR" --target-http-proxy="$DOOR-http" --ports=80 --project "$PROJECT"
+  for v6 in "" -v6; do
+    there gcloud compute forwarding-rules describe "$DOOR-https$v6" --global --project "$PROJECT" ||
+      gcloud compute forwarding-rules create "$DOOR-https$v6" --global --load-balancing-scheme=EXTERNAL_MANAGED --address="$DOOR$v6" --target-https-proxy="$DOOR" --ports=443 --project "$PROJECT"
+    there gcloud compute forwarding-rules describe "$DOOR-http$v6" --global --project "$PROJECT" ||
+      gcloud compute forwarding-rules create "$DOOR-http$v6" --global --load-balancing-scheme=EXTERNAL_MANAGED --address="$DOOR$v6" --target-http-proxy="$DOOR-http" --ports=80 --project "$PROJECT"
+  done
   say "It is made."
 }
 
@@ -726,7 +731,7 @@ wanted_record() {
 }
 
 records() {
-  local domain name value address
+  local domain name value address address6
   say ""
   say "Add these six records at GoDaddy (docs/deploy/live.md, step 2). Only add: change nothing that is there."
   say "$(printf '%-7s %-22s %s' Type Name Value)"
@@ -736,8 +741,11 @@ records() {
     say "$(printf '%-7s %-22s %s' CNAME "${name%.hicoach.app}" "$value")"
   done
   address=$(fixed_address)
-  say "$(printf '%-7s %-22s %s' A api "$address")"
-  say "$(printf '%-7s %-22s %s' A admin "$address")"
+  address6=$(fixed_address -v6)
+  for name in api admin; do say "$(printf '%-7s %-22s %s' A "$name" "$address")"; done
+  # The server has to know its IPv6 address before anybody comes by it, or they all count as one person.
+  say "Not now: these two wait for step 4, item 7, after the first release."
+  for name in api admin; do say "$(printf '%-7s %-22s %s' AAAA "$name" "$address6")"; done
 }
 
 make() {
@@ -865,19 +873,21 @@ check_made() {
 
 key_state() { ask_google gcloud secrets versions describe latest --secret="$1" --project "$PROJECT" --format='value(state)'; }
 
-ADDRESS=""
+ADDRESS="" ADDRESS6=""
 check_door() {
-  local got domain name value state rule
+  local got domain name value state rule kind step
   [ "$LOAD_BALANCER" = yes ] || return 0
   say ""
   say "The front door"
   ADDRESS=$(ask_google fixed_address)
-  if [ -z "$ADDRESS" ]; then red "There is no fixed address" "Run: bash live.sh make"; return 0; fi
+  ADDRESS6=$(ask_google fixed_address -v6)
+  if [ -z "$ADDRESS" ] || [ -z "$ADDRESS6" ]; then red "The front door hasn't both its fixed addresses" "Run: bash live.sh make"; return 0; fi
   state=""
   for rule in "$DOOR-https" "$DOOR-http"; do
     [ "$(ask_google gcloud compute forwarding-rules describe "$rule" --global --project "$PROJECT" --format='value(IPAddress)')" = "$ADDRESS" ] || state=missing
+    [ "$(ask_google gcloud compute forwarding-rules describe "$rule-v6" --global --project "$PROJECT" --format='value(IPAddress)')" = "$ADDRESS6" ] || state=missing
   done
-  if [ -z "$state" ]; then ok "The front door is made, at $ADDRESS"; else red "The front door isn't finished" "Run: bash live.sh make"; fi
+  if [ -z "$state" ]; then ok "The front door is made, at $ADDRESS and $ADDRESS6"; else red "The front door isn't finished" "Run: bash live.sh make"; fi
 
   for domain in "${DOMAINS[@]}"; do
     ask_google wanted_record "$domain" > "$WORK/record"
@@ -888,8 +898,12 @@ check_door() {
     if [ "$got" = "$value" ]; then ok "GoDaddy: the CNAME ${name%.hicoach.app}"; elif [ -z "$got" ]; then later "GoDaddy: no CNAME ${name%.hicoach.app} yet" "That is step 2. A new record can take 10 minutes to show"; else red "GoDaddy: the CNAME ${name%.hicoach.app} is $got" "It must be $value"; fi
   done
   for name in api admin; do
-    got=$(ask_google dns "$name.hicoach.app" A)
-    if [ "$got" = "$ADDRESS" ]; then ok "GoDaddy: the A record $name"; elif [ -z "$got" ]; then later "GoDaddy: no A record $name yet" "That is step 2. A new record can take 10 minutes to show"; else red "GoDaddy: the A record $name is ${got//$'\n'/ and }" "It must be $ADDRESS"; fi
+    for kind in A AAAA; do
+      value=$ADDRESS step=2
+      [ "$kind" = A ] || { value=$ADDRESS6 step="4, item 7, after the first release"; }
+      got=$(ask_google dns "$name.hicoach.app" "$kind")
+      if [ "$got" = "$value" ]; then ok "GoDaddy: the $kind record $name"; elif [ -z "$got" ]; then later "GoDaddy: no $kind record $name yet" "That is step $step. A new record can take 10 minutes to show"; else red "GoDaddy: the $kind record $name is ${got//$'\n'/ and }" "It must be $value"; fi
+    done
   done
   state=$(ask_google gcloud certificate-manager certificates describe "$DOOR" --project "$PROJECT" --format='value(managed.state)')
   case "$state" in
@@ -910,11 +924,11 @@ service = json.load(sys.stdin)
 sets = {e["name"]: e.get("value") for e in service["spec"]["template"]["spec"]["containers"][0].get("env", [])}
 never = ["HICOACH_STAGING", "SAMPLE_COACH_PASSWORD", "SOLID_QUEUE_IN_PUMA", "HICOACH_REHEARSAL_DATABASE", "V1_KEEP_EMAILS", "AIRWALLEX_TEST_CARD_COUNTRIES"]
 said = [name + " is set and must not be" for name in never if name in sets]
-must = {"AIRWALLEX_LIVE": "1", "WEB_BASE_URL": "https://hicoach.app", "ADMIN_HOST": "admin.hicoach.app", "LOAD_BALANCER_IPS": sys.argv[1]}
+must = {"AIRWALLEX_LIVE": "1", "WEB_BASE_URL": "https://hicoach.app", "ADMIN_HOST": "admin.hicoach.app", "LOAD_BALANCER_IPS": sys.argv[1] + "," + sys.argv[2] + "/64"}
 said += [name + " is not " + value for name, value in must.items() if sets.get(name) != value]
 if service["metadata"].get("annotations", {}).get("run.googleapis.com/ingress") != "internal-and-cloud-load-balancing":
     said.append("its direct address is open")
-print("; ".join(said))' "$ADDRESS"
+print("; ".join(said))' "$ADDRESS" "$ADDRESS6"
 }
 
 # Whose address the server sees. Behind the door it must be the visitor's and not the door's own, or everybody shares
@@ -932,7 +946,7 @@ seen_address() {
 }
 
 check_released() {
-  local got wrong path wanted bad="" on=0 find=200
+  local got wrong path wanted bad="" on=0 find=200 name
   say ""
   say "What is released"
   # The test site is told its app's own address, and only when it has one (.github/workflows/staging.yml).
@@ -975,6 +989,10 @@ check_released() {
 
   got=$(seen_address)
   if [ -z "$got" ]; then red "Couldn't see whose address the server counts by" "Check again in a few minutes."; elif [ "$got" = "$ADDRESS" ]; then red "The server takes every visitor for the front door itself, so all would share one limit"; else ok "The server sees each visitor's own address"; fi
+  # Nothing here can come in by IPv6, so the log says it: a visitor counted by any address of the door's own /64.
+  if [ -n "$(ask_google gcloud logging read "resource.labels.service_name=\"$WEB\" AND textPayload:\" for ${ADDRESS6%::}:\" AND textPayload:\"Started \"" --project "$PROJECT" --limit=1 --freshness=1h --format='value(textPayload)')" ]; then
+    red "The server takes visitors who come by IPv6 for the front door itself, so they all share one limit" "At GoDaddy delete the AAAA records, and tell Claude."
+  fi
 
   if explore_is closed; then find=404; fi
   for path in / /about /explore /home /account/close /assets/css/hicoach.css /.well-known/assetlinks.json /.well-known/apple-app-site-association; do
@@ -990,8 +1008,16 @@ check_released() {
 
   if [ "$find" = 404 ]; then later "\"Find a coach\" is closed on hicoach.app" "On the night: bash live.sh explore open"; else ok "\"Find a coach\" is open on hicoach.app"; fi
 
-  got=$(ask_google dns hicoach.app A)
-  if [ "$got" = "$ADDRESS" ]; then ok "hicoach.app has moved to the front door"; else later "hicoach.app hasn't moved" "That is step 5"; fi
+  # An AAAA record that leads elsewhere takes most phones there, whatever the A record says.
+  for name in hicoach.app www.hicoach.app; do
+    got="$(ask_google dns "$name" A) $(ask_google dns "$name" AAAA)"
+    case "$got" in
+      "$ADDRESS $ADDRESS6") ok "$name has moved to the front door" ;;
+      "$ADDRESS ") later "$name has moved, and has no AAAA record yet" "That is step 5, item 4" ;;
+      *"$ADDRESS"* | *"$ADDRESS6"*) red "$name is half moved: its A and AAAA records are ${got//$'\n'/ and }" "They must be $ADDRESS and $ADDRESS6. Not moving it now? Then delete its AAAA record." ;;
+      *) later "$name hasn't moved" "That is step 5" ;;
+    esac
+  done
 }
 
 check_watched() {
@@ -1274,16 +1300,22 @@ restore_done() {
 
 take_away() {
   signed_in
-  local answer address number member
+  local answer address address6="" number member
   gcloud projects describe "$PROJECT" > /dev/null 2>&1 || halt "Google shows no project $PROJECT to this sign-in, so nothing was deleted. If you know that it is there, wait a minute and try again: it goes on costing money until it is gone."
   export CLOUDSDK_CORE_PROJECT=$PROJECT
   # Once hicoach.app points here, deleting this takes the website down, and after the night it is the real HiCoach. So
   # only a clear "there is no address" skips the look: no answer from Google stops here ("there"), and so does an empty one.
   if there gcloud compute addresses describe "$DOOR" --global --project "$PROJECT"; then
     address=$(fixed_address)
+    if there gcloud compute addresses describe "$DOOR-v6" --global --project "$PROJECT"; then
+      address6=$(fixed_address -v6)
+      [ -n "$address6" ] || address=""
+    fi
     dns hicoach.app A > "$WORK/now" || true
+    # That there is no AAAA record is a good answer. No answer isn't.
+    dns hicoach.app AAAA > "$WORK/now6" || address=""
     if [ -z "$address" ] || [ ! -s "$WORK/now" ]; then halt "Couldn't see whether hicoach.app is served from here. Nothing was deleted. Wait a minute and try again."; fi
-    if grep -qx "$address" "$WORK/now"; then
+    if grep -qxF -e "$address" -e "${address6:-$address}" "$WORK/now" "$WORK/now6"; then
       halt "hicoach.app is served from here, so this would take HiCoach off the internet. Nothing was deleted. Tell Claude."
     fi
   fi
@@ -1316,7 +1348,7 @@ take_away() {
   done < "$WORK/databases"
   gcloud projects delete "$PROJECT"
   say ""
-  say "Taken away. It costs nothing from today. By hand: the six records at GoDaddy, and the webhook at Airwallex."
+  say "Taken away. It costs nothing from today. By hand: the eight records at GoDaddy, and the webhook at Airwallex."
 }
 
 # PROJECT is a common name, and one left over from something else in this Cloud Shell would send "make" into the test
