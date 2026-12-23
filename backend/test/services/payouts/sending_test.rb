@@ -356,7 +356,7 @@ class PayoutsSendingTest < ActiveSupport::TestCase
       fake.payout_becomes(fake.payouts.keys.sole, "PAID")
       every_five_minutes(sunday + 3.days + 6.minutes)
       assert_equal "failed", payout.reload.status
-      # After its first hour it is asked about once an hour.
+      # After its first hour it is asked about in the first 15 minutes of each hour.
       every_five_minutes(sunday + 3.days)
       assert_equal "failed", payout.reload.status
       every_five_minutes(sunday + 3.days + 5.minutes)

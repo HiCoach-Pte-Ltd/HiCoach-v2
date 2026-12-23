@@ -44,7 +44,7 @@ class AirwallexOutageTest < ActiveSupport::TestCase
     end
   end
 
-  test "a payout Airwallex refused is asked about every 5 minutes for an hour, then once an hour, for 3 days" do
+  test "a payout Airwallex refused is asked about every 5 minutes for an hour, then up to 3 times an hour, for 3 days" do
     with_payments do |fake|
       payouts(1, "failed", failed_at: Time.current)
       times = lambda do |from, to|
@@ -57,8 +57,25 @@ class AirwallexOutageTest < ActiveSupport::TestCase
       end
       start = Time.current
       assert_equal 12, times.call(start, start + 59.minutes)
-      assert_equal 3, times.call(start + 61.minutes, start + 4.hours)
+      assert_equal 9, times.call(start + 61.minutes, start + 4.hours)
       assert_equal 0, times.call(start + 3.days + 1.minute, start + 3.days + 2.hours)
+    end
+  end
+
+  # A run of over 5 minutes makes the queue drop the next one, so they come 10 minutes apart: 15 at most (duration).
+  test "with runs that take long, a payout Airwallex refused is still asked about every hour" do
+    with_payments do |fake|
+      start = Time.current
+      payouts(1, "failed", failed_at: start)
+      [ 5, 10, 15 ].product([ 0, 4, 6, 9, 14 ]).each do |apart, later|
+        asking(fake, :find_payout) do
+          (1..5).each do |hour|
+            @asked.clear
+            (later % apart).step(59, apart) { |minutes| travel_to(start + hour.hours + minutes.minutes) { PayoutsJob.perform_now } }
+            assert_operator @asked.size, :>=, 1, "runs #{apart} minutes apart, #{later} minutes after the hour"
+          end
+        end
+      end
     end
   end
 
