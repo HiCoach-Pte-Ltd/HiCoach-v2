@@ -32,11 +32,12 @@ class AdminListPagesTest < ActionDispatch::IntegrationTest
   test "decided disagreements, disputes that are over and what was paid since are read page by page, each row once" do
     # All at one moment: the order still puts no row on two pages.
     at = t("2026-12-10 09:00")
+    card = give_card(users(:lisa))
     @lessons.each_with_index do |lesson, i|
       Disagreement.create!(lesson: lesson, opened_by: users(:lisa), side: "student", reason: "Reason #{i}", opened_at: at, decided_at: at,
                            decided_by: users(:priya), outcome: "unchanged", decision: "Both agree.")
       UnpaidCharge.create!(lesson: lesson, payer: users(:lisa), amount_cents: 8000 + i, reason: "declined", paid_at: at)
-      payment = CardPayment.create!(lesson: lesson, payer: users(:lisa), amount_cents: 8000, charged_cents: 8000, status: "charged", intent_id: "int_#{i}")
+      payment = CardPayment.create!(lesson: lesson, payer: users(:lisa), payment_card: card, amount_cents: 8000, charged_cents: 8000, status: "charged", intent_id: "int_#{i}")
       CardDispute.create!(card_payment: payment, airwallex_id: "dst_#{i}", stage: "CHARGEBACK", status: "WON", amount_cents: 8000, opened_at: at, updated_at: at)
     end
     { admin_disagreements_path(decided: "all") => "Decided", admin_disputes_path(over: "all") => "Disputes that are over",
