@@ -19,7 +19,8 @@ class Api::V1::AnotherAccountsIdsTest < ActionDispatch::IntegrationTest
     lesson = lessons(:alex_sun)
     package = Package.create!(coach_profile: coach, sport: tennis, hours: 10, price_cents: 72_000)
     group_class = GroupClass.create!(coach_profile: coach, sport: tennis, title: "Beginners", starts_at: t("2026-12-16 08:00"),
-                                     ends_at: t("2026-12-16 09:00"), capacity: 4, status: "open", location_name: "Kallang Tennis Centre")
+                                     ends_at: t("2026-12-16 09:00"), capacity: 4, status: "open", location_name: "Kallang Tennis Centre",
+                                     rates: { "1" => 10_000, "2" => 7000, "3" => 6000, "4" => 5000 })
     link = PackageLink.create!(coach_profile: coach, package: package, payer: lisa, learner: chloe)
     series = recurring_series(:ravi_mondays)
     file = DisagreementFile.create!(lesson: lesson, attached_at: Time.current, uploaded_by: users(:alex), side: "student",
@@ -29,6 +30,7 @@ class Api::V1::AnotherAccountsIdsTest < ActionDispatch::IntegrationTest
              "weekly_requests" => series, "reschedule_requests" => reschedule_requests(:alex_moves_sunday), "requests" => reschedule_requests(:alex_moves_sunday),
              "skipped_weeks" => series_weeks(:chloe_dec_26_holiday), "files" => file, "students" => chloe, "children" => chloe, "parents" => lisa,
              "conversations" => Conversation.create!(coach_profile: coach, person: lisa), "package_links" => link,
+             "lesson_links" => LessonLink.create!(coach_profile: coach, lesson: lesson, for_child: false, place_chosen_by: "coach"),
              "late_cancels" => (place = group_class.places.create!(learner: chloe, payer: lisa, status: "confirmed")), "no_show_reports" => place,
              "sports" => CoachSport.create!(coach_profile: coach, sport: tennis, hourly_rate_cents: 8000),
              "price_changes" => PriceChange.create!(coach_profile: coach, sport: tennis, applies_to: "all_series", rate_cents: 9000),
@@ -86,6 +88,7 @@ class Api::V1::AnotherAccountsIdsTest < ActionDispatch::IntegrationTest
       others = User.where.not(id: user.id)
       emails = others.pluck(:email).compact
       numbers = others.pluck(:whatsapp_number).compact.map { _1.delete("+") }
+      assert emails.any? && numbers.any?
       opened = own_addresses(side).count do |spec|
         get fill(spec, side), headers: headers
         body = response.body
@@ -129,7 +132,7 @@ class Api::V1::AnotherAccountsIdsTest < ActionDispatch::IntegrationTest
       next "lessons" if part == ":kind"
       next "daniel-reyes" if part.end_with?("slug")
 
-      record = @theirs.fetch(side)[{ ":kind" => "lessons", "lesson_links" => "package_links" }.fetch(parts[i - 1], parts[i - 1])]
+      record = @theirs.fetch(side)[parts[i - 1] == ":kind" ? "lessons" : parts[i - 1]]
       flunk "#{spec} names a kind of record this test has none of: add one in setup." unless record
       part == ":code" ? record.code : record.id
     end.join("/")
