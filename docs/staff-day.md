@@ -154,7 +154,7 @@ with what became of the hours. The days are under **Upcoming lessons** and **Pas
 |---|---|
 | Hours left, with a last day | "You have [hours] left with [coach], until [last day]. You see it on Home, under your coach's name." |
 | "10 h package" with only 3 h left | "[Hours left] are left. The other hours paid for your lessons, or are kept for the ones you've booked: [days]." The lessons say "1 h of credit". |
-| "1 h kept for booked lessons" | "Your credit is kept for the lessons you've already booked: [days]. If you cancel one in time, its hour comes back." |
+| "1 h kept for booked lessons" | "Your credit is kept for the lessons you've already booked: [days]. If you cancel one in time, its hour comes back." Leave the second sentence out when "Last day" is over: that hour doesn't come back. |
 | "1 h used by lessons" | "Your credit paid for these lessons: [days]." |
 | "2 h ended, not used" | "Your credit with [coach] could be used until [last day], so it has ended." |
 | "taken when their bank took the payment back" | "Your bank has taken back the payment for this package, so its unused hours can't be booked." |
