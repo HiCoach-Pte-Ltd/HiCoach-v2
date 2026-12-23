@@ -5,7 +5,8 @@
 #   started it cancelled late, as soon as it is cancelled.
 # - A place still owed for whose late payment got as far as the hold has the money taken.
 # - A place in a class starting within 6 days, with no hold yet, gets its hold (Payments::ClassHold).
-#   A declined card, or no hold by the deadline, gives up the place (GroupClasses::PlaceLost). A
+#   A declined card, or no hold by the deadline, gives up the place (GroupClasses::PlaceLost); when
+#   Airwallex can't be reached, only no hold by the last try (ClassHold.last_try). A
 #   student whose bank wants to approve it is told once for each card (class_needs_approval). A payer who was never
 #   set up to pay by card is left alone: they joined before payments were on.
 # - A student who approved their payment while joining, and left before the page finished, joins now.
@@ -62,11 +63,19 @@ class ClassPaymentsJob < ApplicationJob
       payment = trying("place #{place.id} not held yet") { Payments::ClassHold.new(place, now: now).call }
       next if payment&.held?
 
-      if payment&.status == "failed" || now >= Payments::ClassHold.deadline(place.group_class)
+      if payment&.status == "failed" || now >= decided_at(place.group_class, payment)
         GroupClasses::PlaceLost.new(place, now: now, out_of_reach: @out_of_reach).call
       elsif payment&.status == "needs_action"
         ask_to_approve(place, payment)
       end
+    end
+  end
+
+  # When a place with nothing held is given up.
+  def decided_at(group_class, payment)
+    if @out_of_reach then Payments::ClassHold.last_try(group_class)
+    elsif payment&.status == "needs_action" then Payments::ClassHold.approve_by(group_class, payment)
+    else Payments::ClassHold.deadline(group_class)
     end
   end
 
@@ -79,7 +88,7 @@ class ClassPaymentsJob < ApplicationJob
       Notify.record(user: place.payer, kind: "class_needs_approval",
                     data: GroupClasses.place_data(place).merge(
                       amount_cents: payment.amount_cents, coach_name: place.group_class.coach_profile.user.name,
-                      approve_by: Payments::ClassHold.deadline(place.group_class).in_time_zone.iso8601
+                      approve_by: Payments::ClassHold.approve_by(place.group_class, payment).in_time_zone.iso8601
                     ))
     end
   end

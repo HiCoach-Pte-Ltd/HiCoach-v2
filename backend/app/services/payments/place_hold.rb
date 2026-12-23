@@ -23,6 +23,20 @@ module Payments
 
     def self.deadline(lesson) = [ lesson.starts_at - DEADLINE_BEFORE, lesson.cancellation_window_closes_at ].min
 
+    # When Airwallex can't be reached at the deadline, nobody is at fault: the hold is tried again until this long before the
+    # lesson, and then the coach decides (AskCoach).
+    LAST_TRY_BEFORE = 12.hours
+
+    def self.last_try(lesson) = lesson.starts_at - LAST_TRY_BEFORE
+
+    # When a payment that waits for the student's bank must be approved: the deadline, or the last try when Airwallex was
+    # reached only after the deadline, so the student couldn't have been asked before it.
+    def self.approve_by(occasion, payment)
+      by = deadline(occasion)
+      late = payment.updated_at >= by && payment.subject.card_payments.exists?(created_at: ...by)
+      late ? last_try(occasion) : by
+    end
+
     # The saved card a hold goes on, or nil for someone who has none (or was never set up to pay by card).
     def self.card_for(payer) = (payer.payment_cards.active.first if payer&.airwallex_customer_id)
 

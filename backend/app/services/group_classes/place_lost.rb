@@ -10,7 +10,7 @@ module GroupClasses
   #
   # The payer and the coach are each told (class_place_lost).
   #
-  # out_of_reach: Airwallex couldn't be reached to hold the money, so nobody is told it was the card.
+  # out_of_reach: Airwallex couldn't be reached to hold the money, so nobody is told it was the card, and it isn't one of the 3.
   class PlaceLost
     def initialize(place, now:, out_of_reach: false)
       @place = place
@@ -41,7 +41,7 @@ module GroupClasses
 
     # Since they last joined the weekly class: the member's row changes only then.
     def times_lost
-      GroupClassPlace.where(learner_id: @place.learner_id, payer_id: member.payer_id, cancelled_reason: GroupClassPlace::LOST, cancelled_at: member.updated_at..)
+      GroupClassPlace.where(learner_id: @place.learner_id, payer_id: member.payer_id, cancelled_reason: "card", cancelled_at: member.updated_at..)
                      .joins(:group_class).where(group_classes: { group_class_series_id: member.group_class_series_id }).count
     end
 

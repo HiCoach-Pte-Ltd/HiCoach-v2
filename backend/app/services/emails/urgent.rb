@@ -210,18 +210,28 @@ module Emails
     def out_of_reach
       lines = [ "HiCoach couldn't reach the bank to hold the payment for #{whose} lesson with #{coach} on #{day_time}, so it's cancelled. " \
                 "Nothing was charged, and nothing is wrong with your card." ]
-      lines << "It was the third time a payment couldn't be held, so the weekly lessons have stopped too." if @data["series_ended"]
       lines << "You can book it again."
       Message.new(subject: "#{whose.upcase_first} lesson on #{day} is cancelled", lines: lines,
                   button: "Book again", url: WebAddress.url(@lesson.coach_profile.slug))
     end
 
     def hold_lost
+      return still_out_of_reach if @data["out_of_reach"]
+
       Message.new(subject: "Fix the payment for #{whose} lesson on #{day}",
                   lines: [ "We can't hold #{Copy.money(@data.fetch('amount_cents'))} on your card any more for #{whose} lesson " \
                            "with #{coach} on #{day_time}.",
                            "Fix it now. Until it's held, #{coach} can call the lesson off." ],
                   button: "Fix the payment", url: WebAddress.url("account/pay/#{@lesson.id}"))
+    end
+
+    # Nothing for them to fix: Airwallex can't be reached.
+    def still_out_of_reach
+      Message.new(subject: "The payment for #{whose} lesson on #{day} isn't held yet",
+                  lines: [ "HiCoach can't reach the bank to hold #{Copy.money(@data.fetch('amount_cents'))} for #{whose} lesson with #{coach} on #{day_time}. " \
+                           "Nothing is wrong with your card, and there is nothing you need to do.",
+                           "HiCoach keeps trying. Until it's held, #{coach} can call the lesson off." ],
+                  button: "See the lesson", url: WebAddress.url("home/lessons/#{@lesson.id}"))
     end
 
     def unpaid

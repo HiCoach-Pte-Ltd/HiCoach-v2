@@ -8,7 +8,8 @@
 # - No lesson goes ahead without its money held (decided 8 Dec 2026): a lesson still without a hold
 #   at its deadline (Payments::PlaceHold.deadline: 24 hours before it starts, or when its free
 #   cancellation ends if that is earlier) is cancelled the same way, whatever the reason: the bank
-#   wants an approval the student hasn't given, Airwallex couldn't be reached, or there is no card.
+#   wants an approval the student hasn't given, or there is no card. Only when Airwallex can't be reached it waits:
+#   the hold is tried until 12 hours before the lesson (PlaceHold.last_try), and then the coach decides (AskCoach).
 #   Until then the hold is tried again every run, and a student whose bank wants to approve it is
 #   told once for each card (lesson_needs_approval). The one lesson left alone is one whose payer was
 #   never set up to pay by card: it was booked before payments were turned on. A payer moved from
@@ -113,8 +114,10 @@ class CardHoldsJob < ApplicationJob
         if payment&.status == "needs_action" then ask_to_approve(lesson, payment, at_once: true)
         else needs_card[lesson] = Payments::CardGrace.pay_now(lesson, now)
         end
-      elsif payment&.status == "failed" || now >= Payments::PlaceHold.deadline(lesson)
-        Payments::HoldFailed.new(lesson, now: now, out_of_reach: @out_of_reach).call
+      elsif @out_of_reach
+        Payments::AskCoach.new(lesson, lesson.card_payments.open.last).call if now >= Payments::PlaceHold.last_try(lesson)
+      elsif payment&.status == "failed" || now >= decided_at(lesson, payment)
+        Payments::HoldFailed.new(lesson, now: now).call
       elsif payment&.status == "needs_action"
         ask_to_approve(lesson, payment)
       elsif payment.nil?
@@ -124,6 +127,11 @@ class CardHoldsJob < ApplicationJob
       Rails.error.report(e, handled: true, context: { lesson_not_held: "Lesson #{lesson.id}" })
     end
     needs_card.compact.group_by { |lesson, _| lesson.payer }.each { |payer, asks| Payments::CardGrace.remind(payer, asks.to_h, now) }
+  end
+
+  # When a lesson with nothing held is cancelled.
+  def decided_at(lesson, payment)
+    payment&.status == "needs_action" ? Payments::PlaceHold.approve_by(lesson, payment) : Payments::PlaceHold.deadline(lesson)
   end
 
   # The bank wants to approve the hold with the student, who isn't there: they are told once for each
@@ -138,7 +146,7 @@ class CardHoldsJob < ApplicationJob
       Notify.record(user: lesson.payer, kind: "lesson_needs_approval", lesson: lesson,
                     data: { starts_at: lesson.starts_at.in_time_zone.iso8601, ends_at: lesson.ends_at.in_time_zone.iso8601,
                             amount_cents: payment.amount_cents, coach_name: lesson.coach_profile.user.name,
-                            approve_by: (Payments::PlaceHold.deadline(lesson).in_time_zone.iso8601 unless at_once) })
+                            approve_by: (Payments::PlaceHold.approve_by(lesson, payment).in_time_zone.iso8601 unless at_once) })
     end
   end
 
@@ -146,7 +154,7 @@ class CardHoldsJob < ApplicationJob
   # records why). @out_of_reach: whether this try failed because it can't.
   def try_hold(lesson, now, lost, at_once:)
     @out_of_reach = false
-    return if (lost || at_once) && !worth_trying?(lesson, now, since: lost&.settled_at)
+    return if (lost || at_once) && !worth_trying?(lesson, now, since: (lost.settled_at if lost&.held_at))
 
     Payments::PlaceHold.new(lesson, now: now).call
   rescue Payments::Unavailable => e

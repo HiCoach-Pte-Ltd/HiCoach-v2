@@ -28,7 +28,8 @@ module Payments
 
     # A place they have whose hold is waiting for their bank: approve by this time or it is given up.
     def approve_by
-      ClassHold.deadline(occasion) if reason == :hold && @lesson.card_payments.exists?(status: "needs_action")
+      waiting = @lesson.card_payments.find_by(status: "needs_action") if reason == :hold
+      ClassHold.approve_by(occasion, waiting) if waiting
     end
 
     # Joins the class when this was the last payment joining waited for. Refused as joining is

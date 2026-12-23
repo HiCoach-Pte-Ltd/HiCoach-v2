@@ -79,9 +79,7 @@ module Emails
         lines = [ "HiCoach couldn't reach the bank to hold the payment for #{whose} place in #{title} on #{day_time}, so it's given up. " \
                   "Nothing was charged, and nothing is wrong with your card." ]
       end
-      if @data["weekly_ended"]
-        lines << "It was the third time#{" a payment couldn't be held" if ours}, so the later weeks are given up too."
-      end
+      lines << "It was the third time, so the later weeks are given up too." if @data["weekly_ended"]
       lines << "#{whose == "your" ? "You keep" : "#{Copy.first_name(@place.learner.name)} keeps"} the other weeks." if @data["keeps_other_weeks"]
       lines << (ours ? "You can join again if there is still space." : "Check your card, then join again if there is still space.")
       button, path = ours ? [ "See the class", "g/#{@class.shared_code}" ] : [ "Check your card", "account/card?return_to=/g/#{@class.shared_code}" ]
