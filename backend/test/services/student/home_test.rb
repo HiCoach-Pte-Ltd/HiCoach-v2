@@ -174,7 +174,7 @@ module Student
     end
 
     test "a weekly request's page says who had the time, or that the coach didn't answer, with the way to another time" do
-      travel_to now
+      CoachSport.create!(coach_profile: coach, sport: sports(:tennis), hourly_rate_cents: 8000)
       series = recurring_series(:sarah_koh_wednesdays)
       { "time_taken" => [ "declined", LessonPage::TAKEN_LINE ],
         "request_expired" => [ "cancelled", "Daniel didn't answer in time. Nothing is charged." ] }.each do |kind, (status, line)|
