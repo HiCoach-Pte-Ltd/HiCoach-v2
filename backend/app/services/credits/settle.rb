@@ -85,7 +85,7 @@ module Credits
       return if @lesson.payer_id.nil?
 
       CreditBatch.transaction do
-        bought = uses.filter_map { _1.credit_batch.package_purchase_id }.uniq
+        bought = uses.filter_map { Packages::Kept.purchase_id(_1.credit_batch) }.uniq
         case state
         when :booked then reserve
         when :used then uses.select(&:reserved?).each { use!(_1) }
@@ -131,7 +131,8 @@ module Credits
 
     # The coach cancelled, and credit the lesson was booked with in time has passed its last day: the payer gets those
     # minutes as credit of its own, to book with until Credits.kept_until. No package is behind it, as with a waiver: the
-    # coach is paid for the hour once, as expired (Packages::Earn.expired).
+    # coach is paid for the hour once, as expired (Packages::Earn.expired). While the payer's bank has the package's money
+    # it can't be booked with (Packages::Kept).
     #
     # shortcut: a lesson cancelled, on again and cancelled again gives it once, unless none of it was used in between.
     # Matters only when other expired credit paid for it the second time.
@@ -139,12 +140,14 @@ module Credits
       return unless cancellation && Credits::KEPT_REASONS.include?(cancellation.reason) && kept.nil?
 
       day = Credits.today(cancellation.cancelled_at)
-      minutes = uses.select { _1.returned? && _1.credit_batch.expires_on < day && !Credits.taken_by_bank?(_1) }.sum(&:minutes)
+      gone = uses.select { _1.returned? && _1.credit_batch.expires_on < day }
+      minutes = gone.sum(&:minutes)
       return if minutes.zero?
 
       CreditBatch.create!(payer_id: @lesson.payer_id, coach_profile_id: @lesson.coach_profile_id, sport_id: @lesson.sport_id, lesson: @lesson,
                           source: Credits::KEPT_SOURCE, minutes: minutes, added_at: cancellation.cancelled_at,
-                          expires_on: Credits.kept_until(cancellation.cancelled_at))
+                          expires_on: Credits.kept_until(cancellation.cancelled_at),
+                          paid_back_minutes: gone.select { Credits.taken_by_bank?(_1) }.sum(&:minutes))
       @freed = true
     end
 
@@ -154,7 +157,7 @@ module Credits
     # lesson has taken it: then this one doesn't get it a second time.
     def keep_no_more
       batch = kept or return true
-      return false if batch.taken_minutes.positive?
+      return false if batch.booked_minutes.positive?
 
       batch.destroy!
       true

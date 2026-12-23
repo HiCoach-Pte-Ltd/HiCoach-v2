@@ -102,7 +102,7 @@ module Credits
 
     length = gone.sum(&:minutes)
     credit = part ? "The other #{Copy.duration(length)}" : "#{payer ? "#{payer}'s" : 'Your'} #{Copy.credits(length)} for the #{'lesson'.pluralize(lessons.size)}"
-    kept = CreditBatch.where(lesson: lessons, source: KEPT_SOURCE).maximum(:expires_on)
+    kept = CreditBatch.where(lesson: lessons, source: KEPT_SOURCE, paid_back_minutes: 0).maximum(:expires_on)
     return "#{credit} comes back#{' too' if part}, to book with#{" until #{expiry_day(kept, now)}" unless payer}." if kept
 
     "#{credit} doesn't come back: #{payer ? 'it has expired' : "it expired on #{expiry_day(gone.map { _1.credit_batch.expires_on }.max, now)}"}."

@@ -197,4 +197,66 @@ class CreditsKeptWhenCoachCancelsTest < ActiveSupport::TestCase
     assert_equal 4000, CardPayment.where(lesson: @lesson).sum(:charged_cents)
     assert_equal 40_216 + 3_756, coach_got
   end
+
+  def dispute(status = "REQUIRES_RESPONSE")
+    @fake.dispute_becomes("dst_1", intent_id: @purchase.intent_id, stage: "CHARGEBACK", status: status, amount_cents: 41_926)
+    Payments::Chargeback.new("dst_1", now: Time.current).call
+  end
+
+  def owed = UnpaidCharge.owing.where(package_purchase: @purchase).sum(:amount_cents)
+  def told(kind) = Notification.where(user: sarah, kind: kind).map { _1.data["minutes"] }
+
+  test "her bank takes the S$419.26 back: the hour ends with it, and is there again if HiCoach wins" do
+    cancel(@lesson, at: "2026-12-12 13:00")
+    dispute
+    assert_equal [ 0, 0, [ 60 ] ], [ bookable, owed, told("package_payment_taken_back") ]
+    2.times { dispute("WON") }
+    assert_equal [ 60, Date.new(2027, 1, 9), [ 60 ] ], [ bookable, kept.expires_on, told("package_payment_given_back") ]
+    assert_equal 40_216, coach_got
+  end
+
+  test "the hour is used, then her bank takes the money back: she owes what Daniel had for it, once" do
+    cancel(@lesson, at: "2026-12-12 13:00")
+    teach(book("2026-12-20 13:00"))
+    2.times { dispute }
+    assert_equal [ 0, 13_405 ], [ bookable, owed ]
+    dispute("WON")
+    assert_equal [ 0, 0, 40_216 ], [ bookable, owed, coach_got ]
+  end
+
+  test "booked again when her bank takes the money back: that lesson keeps it, and it is taken once the lesson is off" do
+    cancel(@lesson, at: "2026-12-12 13:00")
+    again = book("2026-12-20 13:00")
+    dispute
+    assert_equal 60, again.reload.reserved_credit_minutes
+    travel_to t("2026-12-15 13:00")
+    Lessons::CancelByStudent.new(sarah, again, scope: "this_lesson", now: Time.current).call
+    assert_equal [ 0, 0 ], [ bookable, owed ]
+    dispute("WON")
+    assert_equal 60, bookable
+  end
+
+  test "her bank has the money when the coach cancels: nothing to book with, and the hour comes if HiCoach wins" do
+    travel_to t("2026-12-12 08:45")
+    dispute
+    cancel(@lesson, at: "2026-12-12 13:00")
+    assert_equal 0, bookable
+    assert_includes Notification.find_by!(user: sarah, kind: "lesson_cancelled_by_coach").body, "doesn't come back"
+    dispute("WON")
+    assert_equal [ 60, Date.new(2027, 1, 9) ], [ bookable, kept.expires_on ]
+    jobs
+    assert_equal 40_216, coach_got
+  end
+
+  test "on again while her bank has the money: the lesson has its hour, and not a second one" do
+    travel_to t("2026-12-12 08:45")
+    dispute
+    Holidays::Set.new(daniel, starts_on: Date.new(2026, 12, 14), ends_on: Date.new(2026, 12, 14), now: Time.current).call
+    assert_equal 0, bookable
+    @lesson.reload.cancellation.destroy!
+    @lesson.reload.update!(status: "confirmed")
+    assert_equal [ 60, nil ], [ @lesson.reload.reserved_credit_minutes, kept ]
+    dispute("WON")
+    assert_equal 0, bookable
+  end
 end

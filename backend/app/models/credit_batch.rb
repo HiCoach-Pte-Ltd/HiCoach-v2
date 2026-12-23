@@ -45,9 +45,10 @@ class CreditBatch < ApplicationRecord
   def from_package? = package_purchase_id.present? && source != Payments::TakenEarly::SOURCE
 
   # The minutes lessons have reserved or used, and those paid back as money.
-  def taken_minutes
-    credit_uses.reject(&:returned?).sum(&:minutes) + paid_back_minutes
-  end
+  def taken_minutes = booked_minutes + paid_back_minutes
+
+  # The minutes lessons hold or have used.
+  def booked_minutes = credit_uses.reject(&:returned?).sum(&:minutes)
 
   # The minutes still free to book with.
   def left_minutes

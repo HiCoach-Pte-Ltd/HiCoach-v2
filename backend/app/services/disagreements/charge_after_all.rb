@@ -44,7 +44,7 @@ module Disagreements
     def as_charged
       kept = @lesson.credit_batches.find_by(source: Credits::KEPT_SOURCE)
       again = Credits::Settle.still_booked(@lesson.credit_uses, now: @now).sum(&:minutes)
-      again = kept.taken_minutes.positive? ? 0 : again - kept.left_minutes if kept
+      again = kept.booked_minutes.positive? ? 0 : again - kept.left_minutes if kept
       left = Credits.balance(payer_id: @lesson.payer_id, coach_profile_id: @lesson.coach_profile_id, sport_id: @lesson.sport_id, now: @now).minutes + again
       Lessons::Payment.new(@lesson, now: @now, credit: [ Credits::Settle.wanted_minutes(@lesson), left ].min)
     end
