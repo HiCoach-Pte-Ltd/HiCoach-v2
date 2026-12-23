@@ -572,8 +572,8 @@ Nothing is waiting here now.
   Your two rules for other payments differ. For a lesson, the coach pays. For a package, which is paid ahead as a month
   is, you decided on 21 Dec that the coach keeps the money for what was used and gives back only what is left, and the
   student owes for what they used. The choices for a month:
-  1. As for a package: the coach keeps S$75.87 for the 2 classes given and isn't paid for the other 2. Mei owes S$80 for
-     the 2 she came to, and can't come to the others until it is settled.
+  1. As for a package: the coach keeps S$75.87 for the 2 classes given and isn't paid for the other 2. Mei owes HiCoach
+     that S$75.87 for the 2 she came to, and can't come to the others until it is settled.
   2. As for a lesson: S$75.87 comes off the coach's wallet, and goes back if the dispute is won.
   3. HiCoach pays, as now.
   Recommended: 1.
