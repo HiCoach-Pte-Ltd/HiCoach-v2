@@ -75,8 +75,8 @@ module LessonLinks
       link = make_link
       link.lesson.update!(location_detail: "Court 3")
       place = ->(user) { page(link, user).rows.assoc("Place").last }
-      assert_equal [ "Condo court, East Coast · Court 3" ] * 3, [ nil, users(:lisa), users(:daniel) ].map(&place)
-      assert_equal "Condo court, East Coast", place.(users(:marcus))
+      assert_equal [ "Condo court, East Coast · Court 3" ] * 2, [ users(:lisa), users(:daniel) ].map(&place)
+      assert_equal [ "Condo court, East Coast" ] * 2, [ nil, users(:marcus) ].map(&place)
 
       confirm(link, users(:lisa))
       assert_equal "Condo court, East Coast · Court 3", place.(users(:lisa))

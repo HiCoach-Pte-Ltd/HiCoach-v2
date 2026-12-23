@@ -160,9 +160,10 @@ module LessonLinks
       @still_booked ||= @link.recurring_series.lessons.where(status: "confirmed").where("ends_at > ?", @now).order(:starts_at).to_a
     end
 
-    # The court or meeting point is for the people the link is for, as the coach's note is.
+    # The court or meeting point (it can be a home's unit number) is for the people the link is for, once signed in:
+    # anyone the link was passed on to can open the page.
     def place_line
-      (%i[yours waiting confirmed].include?(state) ? Places.line(@lesson) : @lesson.location_name) || (needs_place? ? "You choose the place" : "Agree with #{coach_first_name}")
+      (@user && %i[yours waiting confirmed].include?(state) ? Places.line(@lesson) : @lesson.location_name) || (needs_place? ? "You choose the place" : "Agree with #{coach_first_name}")
     end
 
     def court_line
