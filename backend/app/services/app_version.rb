@@ -4,7 +4,10 @@
 # for no update, so a mistake never locks anyone out. Staff set the oldest version in the admin panel.
 module AppVersion
   TITLE = "Update HiCoach".freeze
-  LINE = "This version of HiCoach is no longer supported. Update to keep using it.".freeze
+  # The second part is for a phone too old for the newer app: v2 needs Android 7 or iOS 15.
+  LINE = "This version of HiCoach is no longer supported. Update to keep using it.\n\n" \
+         "Can't update this phone? Students and parents can open hicoach.app in its browser. " \
+         "Coaches can open coach.hicoach.app on a newer phone or a computer.".freeze
   # The store links are the live listings, the ones hicoach.app offers (Student::AppOffer).
   STORES = {
     "ios" => { phones: "iPhones", button_label: "Update on the App Store", store_url: Student::AppOffer::APP_STORE_URL },

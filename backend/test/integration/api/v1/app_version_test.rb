@@ -30,7 +30,7 @@ class AppVersionApiTest < ActionDispatch::IntegrationTest
 
   test "an Android app older than its own oldest allowed is sent to Google Play" do
     assert_equal({ "update_required" => true, "title" => "Update HiCoach",
-                   "line" => "This version of HiCoach is no longer supported. Update to keep using it.",
+                   "line" => AppVersion::LINE,
                    "button_label" => "Update on Google Play", "store_url" => Student::AppOffer::PLAY_URL },
                  ask(platform: "android", version: "2.2.0"))
   end

@@ -10,8 +10,7 @@ import '../support/parse_example.dart';
 
 const _path = '/api/v1/app_version';
 const _title = 'Update HiCoach';
-const _line =
-    'This version of HiCoach is no longer supported. Update to keep using it.';
+final _line = updateRequiredJson['line'] as String;
 
 /// What the server says to an iPhone app that is too old
 /// (docs/api/examples/app_version.json).

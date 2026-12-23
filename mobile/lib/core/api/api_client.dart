@@ -17,6 +17,7 @@ class ApiClient {
     required String baseUrl,
     required this.tokens,
     this.onUnauthorized,
+    this.app,
     Dio? dio,
   }) : _dio = (dio ?? Dio())..options.baseUrl = baseUrl;
 
@@ -27,6 +28,16 @@ class ApiClient {
   /// answer to an old request cannot sign out a newer session, and with what
   /// the API said.
   final void Function(String? sentToken, ApiError error)? onUnauthorized;
+
+  /// Which app asks, "ios 2.0.0 (41)": with it the server can refuse one call
+  /// for one broken version, in words the person can act on. Null in a
+  /// browser, which always has the newest app.
+  final String? app;
+
+  Map<String, String> _headers(String? token) => {
+    'Authorization': ?(token == null ? null : 'Bearer $token'),
+    'X-HiCoach-App': ?app,
+  };
 
   final Dio _dio;
 
@@ -68,7 +79,7 @@ class ApiClient {
         options: Options(
           method: 'GET',
           responseType: ResponseType.bytes,
-          headers: {if (token != null) 'Authorization': 'Bearer $token'},
+          headers: _headers(token),
         ),
       );
       return Uint8List.fromList(response.data ?? const []);
@@ -93,7 +104,7 @@ class ApiClient {
         options: Options(
           method: method,
           responseType: ResponseType.json,
-          headers: {if (token != null) 'Authorization': 'Bearer $token'},
+          headers: _headers(token),
         ),
       );
       final data = response.data;
