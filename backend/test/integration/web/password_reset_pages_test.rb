@@ -37,6 +37,14 @@ class WebPasswordResetPagesTest < ActionDispatch::IntegrationTest
     assert_equal "noindex, nofollow", response.headers["X-Robots-Tag"]
   end
 
+  test "an address breaks after its @ or a dot before it, for large text, and stays the address" do
+    ask("sarah.koh@example.sg")
+    assert_equal "sarah.<wbr>koh@<wbr>example.sg", css_select(".web-lines strong").sole.inner_html
+    assert_equal "sarah.koh@example.sg", css_select(".web-lines strong").sole.text
+    get "/account/close"
+    assert_select "a[href='mailto:hello@hicoach.app']", text: "hello@hicoach.app"
+  end
+
   test "the emailed code and a new password sign Lisa in, where she came from" do
     ask(LISA)
     assert_select "p[role=status]", /If lisa.moh@example.sg has a HiCoach password, HiCoach emails a code\s+to it. Each code lasts 15 minutes./
@@ -61,7 +69,7 @@ class WebPasswordResetPagesTest < ActionDispatch::IntegrationTest
   test "an email with no account sees the same page, and nothing is sent" do
     assert_no_emails { ask("nobody@example.sg") }
     assert_select "h1", "Set a new password"
-    assert_includes response.body, "If <strong>nobody@example.sg</strong> has a HiCoach password"
+    assert_match "If nobody@example.sg has a HiCoach password", css_select(".web-lines p").first.text
   end
 
   test "a wrong code and a short password come back to the form with the reason" do

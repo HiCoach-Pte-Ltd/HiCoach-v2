@@ -16,7 +16,7 @@
     <p class="web-notice" role="status">Asked again. Only the newest code works.</p>
   <% end %>
   <div class="web-lines">
-    <p<%= ' role="status"'.html_safe unless flash[:code_again] %>>If <strong><%= session[:reset_email] %></strong> has a HiCoach password, HiCoach emails a code
+    <p<%= ' role="status"'.html_safe unless flash[:code_again] %>>If <strong><%= break_addresses(session[:reset_email]) %></strong> has a HiCoach password, HiCoach emails a code
       to it. Each code lasts <%= EmailCodes::LASTS.in_minutes.to_i %> minutes.</p>
   </div>
   <%= form_with url: reset_password_page_path, method: :post, class: "web-form web-box" do %>

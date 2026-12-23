@@ -176,6 +176,14 @@ class WebBookingPagePackagesTest < ActionDispatch::IntegrationTest
       assert_includes response.body, "S$955 · S$95.50 an hour"
       assert_includes response.body, "It pays for your tennis lessons in person with Daniel, of any length, until it is used up."
       assert_includes response.body, "Get this package"
+      # The way back is the list it was picked in, also when the page opens again; from Home it is Home.
+      back = -> { css_select("a.web-head-back").sole.then { [ _1["href"], _1.text.strip ] } }
+      assert_equal [ LIST, "Packages" ], back.call
+      get "/p/#{link.display_code}", params: { auto_renew: "0" }
+      assert_equal [ LIST, "Packages" ], back.call
+      get "/home"
+      get "/p/#{link.display_code}"
+      assert_equal [ "/home", "Home" ], back.call
 
       # Picked again (the back button, a second click): the same link, not another.
       assert_equal link, pick

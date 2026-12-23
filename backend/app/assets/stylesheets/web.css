@@ -622,10 +622,12 @@ a.web-past:active, a.web-chat-row:active, a.web-row-link:active { background: va
 /* Account's rows: an icon, the name, what is set now, and a chevron. */
 .web-row-link { display: flex; align-items: center; gap: var(--space-3); min-height: 56px; padding: var(--space-2) var(--space-3) var(--space-2) var(--space-4); color: var(--ink); text-decoration: none; }
 .web-row-link > .web-icon { width: 22px; height: 22px; color: var(--grey); }
-/* A value too long for its line, two children's names say, goes under its label, not down a narrow column. */
+/* A value too long for its line, two children's names say, goes under its label, not down a narrow column, and starts
+   where the label starts: beside it, the label's growing puts the value at the right. */
 .web-row-words { display: flex; flex: 1; flex-wrap: wrap; align-items: center; column-gap: var(--space-3); min-width: 0; }
 .web-row-name { font-weight: 600; }
-.web-row-value { min-width: 0; margin-left: auto; color: var(--grey); font: 500 14px/20px var(--font-body); text-align: right; overflow-wrap: anywhere; }
+.web-row-words > .web-row-name { flex: 1 0 auto; max-width: 100%; }
+.web-row-value { min-width: 0; color: var(--grey); font: 500 14px/20px var(--font-body); overflow-wrap: anywhere; }
 .web-row-chevron { display: grid; place-items: center; color: var(--grey); }
 .web-row-chevron .web-icon { width: 20px; height: 20px; }
 .web-account-signout .web-button { gap: var(--space-2); background: var(--paper); }
