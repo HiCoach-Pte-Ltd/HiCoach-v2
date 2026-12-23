@@ -558,12 +558,14 @@ class BookingDetails {
       promoLine = j['promo_line'] == null ? null : jsonString(j, 'promo_line'),
       title = jsonOptString(j, 'title'),
       line = jsonOptString(j, 'line'),
+      shownCents = jsonShownCents(j),
       weekly = switch (jsonOptMap(j, 'weekly')) {
         final w? => (
           question: jsonString(w, 'question'),
           lines: jsonStrings(w, 'lines'),
           yesLabel: jsonString(w, 'yes_label'),
           noLabel: jsonString(w, 'no_label'),
+          shownCents: jsonShownCents(w),
         ),
         null => null,
       };
@@ -581,15 +583,23 @@ class BookingDetails {
   final String? title;
   final String? line;
 
-  /// Asked before sending while "Repeat every week" is off.
-  final ({
-    String question,
-    List<String> lines,
-    String yesLabel,
-    String noLabel,
-  })?
-  weekly;
+  /// What the card pays as these words say it, sent back with the booking as
+  /// it came; null while the request would be refused.
+  final int? shownCents;
+
+  /// Asked before sending while "Repeat every week" is off. Its amount is what
+  /// is sent back after a yes: what each weekly lesson costs.
+  final WeeklyQuestion? weekly;
 }
+
+/// "Make this a weekly lesson?", its lines and its two answers.
+typedef WeeklyQuestion = ({
+  String question,
+  List<String> lines,
+  String yesLabel,
+  String noLabel,
+  int? shownCents,
+});
 
 /// The place picked from the suggestions, with the coach's distance charge.
 class PickedPlace {

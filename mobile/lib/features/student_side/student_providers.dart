@@ -931,15 +931,22 @@ class CardScreenController extends AsyncNotifier<CardScreen> {
   /// Airwallex's screen finished: the server checks the card with Airwallex
   /// and keeps it, paying what is owed with it. Sent twice, it answers the
   /// same. Throws the API's refusal; the screen stays as it was.
-  Future<void> save(String intentId) async => _show(
+  /// [shownCents] is the screen's own: owing anything else, nothing is paid.
+  Future<void> save(String intentId, {int? shownCents}) async => _show(
     CardScreen.fromJson(
-      await _api.post(cardPath, body: {'intent_id': intentId}),
+      await _api.post(
+        cardPath,
+        body: {'intent_id': intentId, 'shown_cents': ?shownCents},
+      ),
     ),
   );
 
-  /// "Pay S$80 now": everything owed is tried on the saved card.
-  Future<PayAnswer> pay() async {
-    final json = await ref.read(apiClientProvider).post('$cardPath/pay');
+  /// "Pay S$80 now": everything owed is tried on the saved card, while it is
+  /// still the [shownCents] of the screen.
+  Future<PayAnswer> pay({int? shownCents}) async {
+    final json = await ref
+        .read(apiClientProvider)
+        .post('$cardPath/pay', body: {'shown_cents': ?shownCents});
     final screen = CardScreen.fromJson(jsonMap(json, 'screen'));
     _show(screen);
     return (
@@ -987,9 +994,15 @@ class PaymentScreenController extends AsyncNotifier<PaymentScreen> {
   late ApiClient _api;
 
   /// What Airwallex's card screen needs for the payment. Sent again, the
-  /// server lets the first go: the newest is used.
-  Future<CardSession> setup() async => CardSession.fromJson(
-    jsonMap(await ref.read(apiClientProvider).post('$path/setup'), 'session'),
+  /// server lets the first go: the newest is used. Refused when the amount is
+  /// no longer the [shownCents] of the screen.
+  Future<CardSession> setup({int? shownCents}) async => CardSession.fromJson(
+    jsonMap(
+      await ref
+          .read(apiClientProvider)
+          .post('$path/setup', body: {'shown_cents': ?shownCents}),
+      'session',
+    ),
   );
 
   /// Airwallex's screen finished: the server asks Airwallex whether the

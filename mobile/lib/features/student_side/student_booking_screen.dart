@@ -397,73 +397,79 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
       if (yes == null || !mounted) return;
       if (yes) setState(() => form.repeat = true);
     }
-    await _send(screen);
+    await _send(screen, shown: _shownCents);
   }
 
-  Future<bool?> _askWeekly(
-    ({String question, List<String> lines, String yesLabel, String noLabel})
-    weekly,
-  ) => showLessonSheet<bool>(context, (sheet) {
-    final c = sheet.colors;
-    final picked = form.picked;
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          HiCoachShape.space20,
-          HiCoachShape.space12,
-          HiCoachShape.space20,
-          HiCoachShape.space20,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: HiCoachShape.space8,
-          children: [
-            const SheetGrabber(),
-            Semantics(
-              header: true,
-              child: Text(
-                weekly.question,
-                style: HiCoachText.title2.copyWith(color: c.ink),
-              ),
+  /// What the screen says the card pays for the request as it is now: after a
+  /// yes to the weekly question, the price in the question.
+  int? get _shownCents => switch (_details) {
+    BookingDetails(:final weekly?) when form.repeat => weekly.shownCents,
+    final details => details?.shownCents,
+  };
+
+  Future<bool?> _askWeekly(WeeklyQuestion weekly) =>
+      showLessonSheet<bool>(context, (sheet) {
+        final c = sheet.colors;
+        final picked = form.picked;
+        return SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(
+              HiCoachShape.space20,
+              HiCoachShape.space12,
+              HiCoachShape.space20,
+              HiCoachShape.space20,
             ),
-            // The times first, then how to cancel (design/student,
-            // Book-weekly). The times name the price without the distance
-            // charge of the place picked, so it comes between them.
-            for (final (i, line) in weekly.lines.indexed) ...[
-              if (i == weekly.lines.length - 1)
-                if (picked?.chargeLine case final charge?
-                    when picked!.chargeCents > 0)
-                  Text(
-                    charge,
-                    style: HiCoachText.bodyText.copyWith(color: c.ink),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: HiCoachShape.space8,
+              children: [
+                const SheetGrabber(),
+                Semantics(
+                  header: true,
+                  child: Text(
+                    weekly.question,
+                    style: HiCoachText.title2.copyWith(color: c.ink),
                   ),
-              Text(
-                line,
-                style: i == weekly.lines.length - 1 && i > 0
-                    ? HiCoachText.label.copyWith(color: c.grey)
-                    : HiCoachText.bodyText.copyWith(color: c.ink),
-              ),
-            ],
-            const SizedBox(height: HiCoachShape.space8),
-            FilledButton(
-              onPressed: () => Navigator.of(sheet).pop(true),
-              child: Text(weekly.yesLabel),
+                ),
+                // The times first, then how to cancel (design/student,
+                // Book-weekly). The times name the price without the distance
+                // charge of the place picked, so it comes between them.
+                for (final (i, line) in weekly.lines.indexed) ...[
+                  if (i == weekly.lines.length - 1)
+                    if (picked?.chargeLine case final charge?
+                        when picked!.chargeCents > 0)
+                      Text(
+                        charge,
+                        style: HiCoachText.bodyText.copyWith(color: c.ink),
+                      ),
+                  Text(
+                    line,
+                    style: i == weekly.lines.length - 1 && i > 0
+                        ? HiCoachText.label.copyWith(color: c.grey)
+                        : HiCoachText.bodyText.copyWith(color: c.ink),
+                  ),
+                ],
+                const SizedBox(height: HiCoachShape.space8),
+                FilledButton(
+                  onPressed: () => Navigator.of(sheet).pop(true),
+                  child: Text(weekly.yesLabel),
+                ),
+                OutlinedButton(
+                  onPressed: () => Navigator.of(sheet).pop(false),
+                  child: Text(weekly.noLabel),
+                ),
+              ],
             ),
-            OutlinedButton(
-              onPressed: () => Navigator.of(sheet).pop(false),
-              child: Text(weekly.noLabel),
-            ),
-          ],
-        ),
-      ),
-    );
-  });
+          ),
+        );
+      });
 
   /// Sends the request. The body is made from the form alone, so a retry
   /// after a dropped connection sends the very same request, which the
-  /// server answers as the first.
-  Future<void> _send(BookingScreen screen) async {
+  /// server answers as the first. [shown] is what the screen said the card
+  /// pays: when it is no longer that, nothing is booked or held.
+  Future<void> _send(BookingScreen screen, {required int? shown}) async {
     setState(() {
       _sending = true;
       _refusal = null;
@@ -477,6 +483,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
         'length': _length(screen),
       },
       ...form.body(weekly: custom == null),
+      'shown_cents': ?shown,
     };
     final messenger = ScaffoldMessenger.of(context);
     final container = ProviderScope.containerOf(context);
@@ -546,19 +553,20 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
         // The code stays in its row, opened to fix it or take it out.
         if (_promoRefusals.contains(code)) form.open = BookingRow.promo;
       });
+      // The new price shows, with everything else as it was typed.
+      if (code == 'book_price_changed') return _readDetails(screen);
       if (e is! ApiError || !_cardRefusals.contains(code)) return;
       // "Your card", to add a card or pay what is owed. A card saved there
       // sends this same booking (Joshua, 22 Dec 2026: "Pick time first");
       // back without one, or after paying, the person sends it again.
-      final saved = await context.push<bool>(
-        Routes.studentCard,
-        extra: e.details['asking'] == null
-            ? null
-            : AskingCard.fromJson(jsonMap(e.details, 'asking')),
-      );
+      final asking = e.details['asking'] == null
+          ? null
+          : AskingCard.fromJson(jsonMap(e.details, 'asking'));
+      final saved = await context.push<bool>(Routes.studentCard, extra: asking);
       if (saved != true || !mounted) return;
       _cardAdded = true;
-      await _send(screen);
+      // "Your card" said what is held once it is sent.
+      await _send(screen, shown: asking?.shownCents ?? shown);
     }
   }
 

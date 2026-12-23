@@ -269,6 +269,8 @@ module Copy
     "package_needs_approval" => "Your bank wants to approve this payment with you.",
     "link_price_changed" => "What your card pays for this lesson changed. Check it and try again.",
     "package_price_changed" => "The price changed. Check the new price and try again.",
+    "book_price_changed" => "The price changed. Check the new price and try again.",
+    "amount_changed" => "The amount to pay changed. Check the new amount and try again.",
     "paynow_unavailable" => "PayNow couldn't be opened right now. Try again in a minute, or pay by card.",
     "paynow_promo_code" => "PayNow can't be used with a promo code. Pay by card, or take the code out.",
     "paynow_still_open" => "Your last PayNow code is still open. If you've paid it, your package shows here in a few minutes. " \

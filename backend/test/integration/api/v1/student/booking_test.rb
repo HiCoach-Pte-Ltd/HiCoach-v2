@@ -343,7 +343,7 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
       assert_refused :conflict, "card_needed"
       assert_equal "https://hicoach.app/account/card?return_to=/daniel-reyes", response.parsed_body.dig("error", "web_url")
       assert_equal({ "steps" => [ "Pick a time", "Add a card", "Book" ], "line" => "Add a card and your booking goes to Daniel.", "times" => [ "Sun 13 Dec, 9:00 to 10:00 am" ],
-                     "money_line" => "S$80 is held on your card, not taken. Free to cancel until 24 hours before." },
+                     "money_line" => "S$80 is held on your card, not taken. Free to cancel until 24 hours before.", "shown_cents" => 8000 },
                    response.parsed_body.dig("error", "asking"))
       assert_equal [ "Pick a time", "Add a card", "Book" ], screen["steps"]
       give_card(lisa)
@@ -413,7 +413,7 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     details = ask("/details", params: { times: [ WEDNESDAY ], class_size: "3" })
     assert_equal({ "question" => "Make this a weekly class?",
                    "lines" => [ "Every Wednesday, 7:00 to 8:00 am, with Daniel.", "Each class is free to cancel until 24 hours before." ],
-                   "yes_label" => "Repeat every week", "no_label" => "Just this class" }, details["weekly"])
+                   "yes_label" => "Repeat every week", "no_label" => "Just this class", "shown_cents" => 8000 }, details["weekly"])
   end
 
   test "a time already asked for can't be picked again, and says where the request is" do
@@ -432,7 +432,7 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
                    details.values_at("money_line", "title", "line")
       assert_equal({ "question" => "Make this a weekly lesson?",
                      "lines" => [ "Every Wednesday, 7:00 to 8:00 am, with Daniel, at S$80 a lesson.", "Each lesson is free to cancel until 24 hours before." ],
-                     "yes_label" => "Repeat every week", "no_label" => "Just this lesson" }, details["weekly"])
+                     "yes_label" => "Repeat every week", "no_label" => "Just this lesson", "shown_cents" => 8000 }, details["weekly"])
 
       two = ask("/details", params: { times: [ SUNDAY, WEDNESDAY ], length: 30 })
       assert_equal [ "S$80 is held on your card, not taken. #{FREE}", "2 lessons", "30 min of tennis with Daniel, S$40 each" ],

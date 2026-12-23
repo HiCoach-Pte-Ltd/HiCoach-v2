@@ -15,6 +15,9 @@
     var promo = form.querySelector("#book-promo");
     var child = form.querySelector("[data-book-child]");
     var money = form.querySelector("[data-book-money-line]");
+    // What the money line says the card pays, sent back with the booking. Empty while the line isn't about what is
+    // picked now.
+    var shown = form.querySelector('[name="shown_cents"]');
 
     function say(row, text, empty) {
       var value = form.querySelector('[data-book-row="' + row + '"]');
@@ -59,12 +62,17 @@
           var fresh = document.createElement("div");
           fresh.innerHTML = html;
           var words = fresh.querySelector("[data-book-money-line]");
-          if (words) money.textContent = words.textContent;
+          if (!words) return;
+          money.textContent = words.textContent;
+          shown.value = words.getAttribute("data-shown-cents");
         })
         .catch(function () { if (mine === asked) money.textContent = form.getAttribute("data-money-general"); });
     }
 
+    // An answer on its way for what was picked before isn't put in.
     function later() {
+      asked++;
+      shown.value = "";
       clearTimeout(wait);
       wait = setTimeout(ask, 250);
     }
@@ -72,11 +80,8 @@
     form.addEventListener("input", rows);
     form.addEventListener("change", function (event) {
       rows();
-      // Another length: the picks are cleared, so the money line for them goes at once, and one on its way isn't put in.
-      if (event.target.name === "length") {
-        asked++;
-        money.textContent = form.getAttribute("data-money-general");
-      }
+      // Another length: the picks are cleared, so the money line for them goes at once.
+      if (event.target.name === "length") money.textContent = form.getAttribute("data-money-general");
       if (sent.indexOf(event.target.name) >= 0) later();
     });
     form.addEventListener("invalid", function (event) {

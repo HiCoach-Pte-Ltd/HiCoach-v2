@@ -150,7 +150,7 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
                      "nothing_line" => nil,
                      "money_line" => "Your bank wants to approve this payment with you. S$80 is held on your card, not taken. " \
                                      "It is charged when the lesson ends.",
-                     "button" => "Approve with your bank", "opening_label" => "Opening the payment form",
+                     "button" => "Approve with your bank", "shown_cents" => 8000, "opening_label" => "Opening the payment form",
                      "failed_line" => "The payment wasn't approved. Try again, or use a different card.",
                      "facts_line" => "Your card details go straight to Airwallex, the payment company HiCoach uses. HiCoach never sees " \
                                      "your card number. Only cards issued in Singapore are taken. This test site only takes test cards.",

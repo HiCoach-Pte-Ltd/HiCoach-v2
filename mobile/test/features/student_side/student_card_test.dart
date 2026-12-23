@@ -47,6 +47,7 @@ Map<String, dynamic> get _owed => _example('card');
 Map<String, dynamic> get _saved => {
   ..._owed,
   'owed': null,
+  'shown_cents': 0,
   'add_button': 'Use a different card',
 };
 
@@ -326,6 +327,69 @@ void main() {
       expect(find.byType(FilledButton), findsOneWidget);
     });
 
+    // Another lesson comes to be owed while the screen is open: S$160 now.
+    group('the amount changes before the button is pressed:', () {
+      const changed =
+          'The amount to pay changed. Check the new amount and try again.';
+
+      /// [first] is what the screen says until [path] was refused once.
+      TestApp grown(Map<String, dynamic> first, String path) {
+        var asked = 0;
+        final now = {
+          ..._owed,
+          'shown_cents': 16000,
+          'owed': {
+            ...(_owed['owed'] as Map<String, dynamic>),
+            'title': 'S\$160 to pay',
+            'pay_button': 'Pay S\$160 now',
+          },
+        };
+        return _app(
+          reply: (o) => switch ((o.method, o.path)) {
+            ('GET', _card) => jsonReply(200, asked == 0 ? first : now),
+            ('POST', final p) when p == path => () {
+              asked++;
+              return (o.data as Map)['shown_cents'] == 16000
+                  ? null
+                  : _refusal(409, 'amount_changed', changed);
+            }(),
+            _ => null,
+          },
+        );
+      }
+
+      testPhone('Pay now takes nothing, and the new amount shows with why', (
+        t,
+      ) async {
+        final app = await _open(t, grown(_owed, '$_card/pay'));
+        await _tap(t, _filled(_payNow));
+        expect(app.requestsTo('POST', '$_card/pay').single.data, {
+          'shown_cents': 8000,
+        });
+        expect(find.text(changed), findsOneWidget);
+        expect(find.text('S\$160 to pay'), findsOneWidget);
+        expect(find.text(_paid), findsNothing);
+        await _tap(t, _filled('Pay S\$160 now'));
+        expect(app.requestsTo('POST', '$_card/pay').last.data, {
+          'shown_cents': 16000,
+        });
+        expect(find.text(_paid), findsOneWidget);
+      });
+
+      testPhone('a card added while nothing was owed pays nothing: it is '
+          'shown, with what is owed now', (t) async {
+        final app = await _open(t, grown(_none, _card));
+        await _tap(t, _filled('Add a card'));
+        expect(
+          app.requestsTo('POST', _card).single.data,
+          containsPair('shown_cents', 0),
+        );
+        expect(find.text(changed), findsOneWidget);
+        expect(find.text('Visa ending 4242'), findsOneWidget);
+        expect(_filled('Pay S\$160 now'), findsOneWidget);
+      });
+    });
+
     testPhone('owed: the amount, each line, the hint and Pay now', (t) async {
       await _open(t, _app());
       final owed = _owed['owed'] as Map<String, dynamic>;
@@ -521,7 +585,7 @@ void main() {
       expect(sent.customerId, setup['customer_id']);
       expect(sent.amount, 0.0);
       final saved = app.requestsTo('POST', _card).single;
-      expect(saved.data, {'intent_id': setup['intent_id']});
+      expect(saved.data, {'intent_id': setup['intent_id'], 'shown_cents': 0});
       // The screen as the server answered it.
       expect(find.text('Visa ending 4242'), findsOneWidget);
       expect(find.text(_none['none_line'] as String), findsNothing);
@@ -753,6 +817,47 @@ void main() {
       expect(_path(app), Routes.studentCard);
       expect(_count(app, 'GET', _card), reads + 1);
       expect(find.text('S\$80 to pay'), findsNothing);
+    });
+
+    testPhone('the amount changed since the screen was read: no payment is '
+        'started, and the new amount shows with why', (t) async {
+      const changed =
+          'The amount to pay changed. Check the new amount and try again.';
+      final dearer = {
+        ..._example('payment'),
+        'shown_cents': 9000,
+        'rows': [
+          {'label': 'Amount', 'value': 'S\$90'},
+        ],
+      };
+      var asked = 0;
+      final form = FakeCardForm();
+      final app = _app(
+        form: form,
+        reply: (o) => switch ((o.method, o.path)) {
+          ('GET', _approval) when asked > 0 => jsonReply(200, dearer),
+          ('POST', '$_approval/setup') when asked++ == 0 => _refusal(
+            409,
+            'amount_changed',
+            changed,
+          ),
+          _ => null,
+        },
+      );
+      await _open(t, app);
+      await _tap(t, _outlined(_approveLine));
+      await _tap(t, _filled('Approve with your bank'));
+      expect(app.requestsTo('POST', '$_approval/setup').single.data, {
+        'shown_cents': 8000,
+      });
+      expect(form.sessions, isEmpty);
+      expect(find.text(changed), findsOneWidget);
+      expect(find.text('S\$90'), findsOneWidget);
+      await _tap(t, _filled('Approve with your bank'));
+      expect(app.requestsTo('POST', '$_approval/setup').last.data, {
+        'shown_cents': 9000,
+      });
+      expect(form.sessions, hasLength(1));
     });
 
     testPhone('a double tap starts one payment', (t) async {
