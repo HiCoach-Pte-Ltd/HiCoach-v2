@@ -406,6 +406,34 @@ class GroupClasses::StartedByStudentTest < ActiveSupport::TestCase
     end
   end
 
+  test "Marcus's card is declined in the run that would hold his friends' too: no card of theirs is asked, whoever was read first" do
+    with_payments do |bank|
+      made = start_class(at: AWAY)
+      join(made, :priya, :sarah_koh)
+      # The job reads places by id: Priya's before Marcus's, Sarah's after.
+      { "priya" => "00000000-0000-4000-8000-000000000001", "sarah_koh" => "ffffffff-ffff-4fff-bfff-ffffffffffff" }.each do |who, id|
+        GroupClassPlace.where(group_class: made, learner: learners(who.to_sym)).update_all(id: id)
+      end
+      decline(bank, :marcus)
+      bank.needs_action = true
+      run_job(t("2026-12-17 08:00"))
+      assert_equal "cancelled", made.reload.status
+      assert_empty CardPayment.where(payer: [ users(:priya), users(:sarah_koh) ])
+      %i[priya sarah_koh].each { assert_equal [ 1, 0 ], [ told(_1, "class_cancelled").count, told(_1, "class_needs_approval").count ] }
+      assert_includes GroupClasses::Details.call(made, now: now)[:cancelled_line], "The other students were told, and nobody was charged."
+    end
+  end
+
+  test "Marcus's card is declined with nobody else in the class: Daniel isn't told of other students" do
+    with_payments do |bank|
+      made = start_class(at: AWAY)
+      decline(bank, :marcus)
+      run_job(t("2026-12-17 08:00"))
+      assert_equal "The payment for Marcus, who started this class, couldn't be held. Nobody was charged.",
+                   GroupClasses::Details.call(made.reload, now: now)[:cancelled_line]
+    end
+  end
+
   test "Marcus's card is declined for a weekly class: that week is cancelled, and the third time the entire series" do
     with_payments do |bank|
       series = start_weekly
