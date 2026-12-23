@@ -112,6 +112,10 @@ class AdminCoachRemovalsTest < ActionDispatch::IntegrationTest
     get admin_coach_path(coach)
     assert_select "table#paid-back form[action='#{again}'] button", "Send it again"
     assert_includes css_select("table#paid-back form[action='#{again}']").first["onsubmit"], "915.12 back to Sarah Koh\\'s card again?"
+    refund.package_purchase.update!(paynow: true)
+    get admin_coach_path(coach)
+    assert_includes css_select("table#paid-back form[action='#{again}']").first["onsubmit"], "915.12 back to Sarah Koh\\'s bank account again?"
+    refund.package_purchase.update!(paynow: false)
 
     @fake.refuse_refund = false
     dispute = CardDispute.create!(package_purchase: refund.package_purchase, airwallex_id: "dst_1", stage: "RFI", status: "REQUIRES_RESPONSE",
@@ -140,6 +144,25 @@ class AdminCoachRemovalsTest < ActionDispatch::IntegrationTest
     post again
     assert_response :not_found
     assert_equal 1, @fake.refunds.size
+  end
+
+  test "a student is linked to their page, and one on the staff list is named with no link, as they have no page" do
+    give_credit(users(:lisa), 90)
+    sign_in_approver
+    named = lambda do |section, user, page|
+      get admin_coach_path(coach)
+      assert_select "##{section}", /#{user.name}/
+      assert_select "##{section} a", { text: user.name, count: page ? 1 : 0 }
+      assert_select "##{section} a[href='#{page}']", user.name if page
+    end
+    named.call("pay-back", sarah, admin_student_path(sarah))
+    named.call("not-paid-back", users(:lisa), admin_student_path(users(:lisa)))
+
+    [ sarah, users(:lisa) ].each_with_index { |user, i| StaffMember.create!(email: "staff#{i}@hicoach.app", user: user) }
+    named.call("pay-back", sarah, nil)
+    named.call("not-paid-back", users(:lisa), nil)
+    post path, params: { reason: "Left" }
+    named.call("paid-back", sarah, nil)
   end
 
   test "credit with no package payment behind it is listed as not paid back" do

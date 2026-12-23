@@ -17,6 +17,7 @@ import '../../core/widgets/not_loaded.dart';
 import '../../core/widgets/page_list.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/tab_bar.dart';
+import '../../core/widgets/waiting.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber;
 import 'card_models.dart' show closeOnceSaved;
 import 'student_models.dart' show StudentLesson;
@@ -366,7 +367,6 @@ class StudentNotLoaded extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final error = state.error;
     // A 401 is a sign-out the session is already acting on.
     final waiting =
@@ -375,10 +375,7 @@ class StudentNotLoaded extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: HiCoachShape.space40),
       child: Center(
         child: waiting
-            ? CircularProgressIndicator(
-                color: c.emerald700,
-                semanticsLabel: 'Loading',
-              )
+            ? const HcWaiting()
             : HcNotLoaded(
                 error: error,
                 failed: failed,
