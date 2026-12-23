@@ -156,6 +156,8 @@ module Coach
       when :taken_early_back then "It was taken before the lesson, so it came back to #{payer} as credit with you."
       when :going_back then "#{Copy.money(cents)} is going back to #{payer}'s card."
       when :went_back then "#{Copy.money(cents)} went back to #{payer}'s card."
+      when :not_back then "#{Copy.money(cents)} couldn't be sent back to #{payer}'s card. It stays off your wallet, for #{payer}."
+      when :settled_by_hand then "HiCoach settled #{Copy.money(cents)} for #{payer} another way. It stays off your wallet."
       when :dispute_asked then "#{payer}'s bank is asking about this payment. HiCoach is answering, and nothing has come off your wallet."
       when :dispute_taken
         "#{payer} disputed this payment and the bank took it back. #{Copy.money(cents)} is off your wallet, and goes back if the dispute is won."
