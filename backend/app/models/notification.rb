@@ -14,7 +14,7 @@ class Notification < ApplicationRecord
     lesson_charge_disputed lesson_dispute_returned lesson_dispute_lost payout_paid payout_failed distance_charge_changed
     package_bought package_renews_soon package_renewed package_renewal_stopped package_renewal_declined
     package_renewal_needs_approval package_paid_back parent_joined parent_removed lesson_credit_given lesson_changed_by_parent student_holiday_set
-    student_holiday_removed student_holiday_changed calendar_event_restored calendar_access_lost credit_extended lesson_changed_by_hicoach
+    student_holiday_removed student_holiday_changed calendar_event_restored calendar_access_lost credit_extended credit_ends_soon lesson_changed_by_hicoach
     student_weather_reported weather_report_accepted weather_report_declined
     no_show_reported no_show_withdrawn no_show_accepted no_show_declined rain_before_lesson
     lesson_disagreed lesson_disagreement_answered lesson_disagreement_files_added lesson_disagreement_decided
@@ -36,10 +36,11 @@ class Notification < ApplicationRecord
   validates :side, inclusion: { in: SIDES }, allow_nil: true
 
   # What it asks can't be done any more, or what it warns of has begun: a payment to approve by a time that has passed,
-  # rain before a lesson that has started. Sent late, after the jobs or Firebase were down, it would be wrong, so it
-  # isn't pushed or emailed then. It stays in the list.
+  # rain before a lesson that has started, credit that has ended. Sent late, after the jobs or Firebase were down, it
+  # would be wrong, so it isn't pushed or emailed then. It stays in the list.
   def over?(now = Time.current)
-    till = data["approve_by"] || (data["starts_at"] if kind == Rain::Notices::KIND)
+    till = data["approve_by"] || (data["starts_at"] if kind == Rain::Notices::KIND) ||
+           (Date.iso8601(data["expires_on"]).tomorrow.iso8601 if kind == Credits::EndsSoon::KIND)
     till.present? && Time.zone.parse(till) <= now
   end
 end
