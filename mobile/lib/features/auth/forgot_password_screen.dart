@@ -98,7 +98,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   );
 
   // shortcut: the phone's own back gesture leaves the whole screen from the
-  // second step, upgrade to a PopScope if people lose their place.
+  // second step; "I have a code already" is the way back to it.
   void _back() {
     if (_asked == null) {
       return context.canPop() ? context.pop() : context.go(Routes.signInEmail);
@@ -134,6 +134,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
 
   List<Widget> _emailStep() {
     final ready = !_busy && _email.text.trim().isNotEmpty;
+    final before = _session.passwordCodeAsked;
     return [
       HcTextField(
         label: 'Email',
@@ -151,6 +152,21 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
         onPressed: ready ? _ask : null,
         child: Text(_busy ? 'Sending…' : 'Email me a code'),
       ),
+      // A second code would make the one in their hand worthless.
+      if (before != null) ...[
+        const SizedBox(height: HiCoachShape.space8),
+        TextButton(
+          onPressed: _busy
+              ? null
+              : () => setState(() {
+                  _email.text = before.email;
+                  _asked = before.rules;
+                  _error = null;
+                  _sentAgain = false;
+                }),
+          child: const Text('I have a code already'),
+        ),
+      ],
     ];
   }
 
@@ -183,16 +199,10 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       Semantics(
         liveRegion: true,
         child: Text(
-          'If ${_email.text.trim()} has a HiCoach password, a code is on its '
-          'way to it. The code lasts ${asked.codeLastsMinutes} minutes.',
+          'If ${_email.text.trim()} has a HiCoach password, HiCoach emails '
+          'a code to it. Each code lasts ${asked.codeLastsMinutes} minutes.',
           style: HiCoachText.bodyText.copyWith(color: c.ink),
         ),
-      ),
-      const SizedBox(height: HiCoachShape.space8),
-      Text(
-        'Signed up with Google or Apple? There is no password to set. '
-        '${_withoutPassword()}',
-        style: HiCoachText.label.copyWith(color: c.grey),
       ),
       const SizedBox(height: HiCoachShape.space24),
       HcTextField(
@@ -208,7 +218,8 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       ),
       const SizedBox(height: HiCoachShape.space4),
       Text(
-        '${asked.codeDigits} digits.',
+        '${asked.codeDigits} digits. The email can take a few minutes. '
+        'Look in your spam folder too.',
         style: HiCoachText.caption.copyWith(color: c.grey),
       ),
       const SizedBox(height: HiCoachShape.space16),
@@ -237,6 +248,13 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       TextButton(
         onPressed: _busy ? null : () => _ask(again: true),
         child: const Text('Send a new code'),
+      ),
+      const SizedBox(height: HiCoachShape.space8),
+      // Last: at large text it pushed the box for the code out of sight.
+      Text(
+        'Signed up with Google or Apple? There is no password to set. '
+        '${_withoutPassword()}',
+        style: HiCoachText.label.copyWith(color: c.grey),
       ),
     ];
   }

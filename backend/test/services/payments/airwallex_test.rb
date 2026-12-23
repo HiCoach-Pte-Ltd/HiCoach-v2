@@ -322,6 +322,9 @@ class PaymentsAirwallexTest < ActiveSupport::TestCase
     @replies.push(reply(400, code: "amount_above_limit"), reply(500, code: "internal_error"))
     assert_raises(Payments::RefundRefused) { @gateway.create_refund("int_1", amount_cents: 100, request_id: "req-2") }
     assert_raises(Payments::Unavailable) { @gateway.create_refund("int_1", amount_cents: 100, request_id: "req-2") }
+    # A number used before means an earlier try got there: never that the refund is refused.
+    @replies.push(reply(400, code: "duplicate_request"))
+    assert_raises(Payments::Unavailable) { @gateway.create_refund("int_1", amount_cents: 100, request_id: "req-2") }
   end
 
   test "a refund is read as sent, done or failed, and found by its request" do
