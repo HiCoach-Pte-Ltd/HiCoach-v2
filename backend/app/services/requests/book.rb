@@ -60,7 +60,8 @@ module Requests
   # read, isn't in 15-minute steps of 30 minutes to 2 hours, or is sent with starts or weekly),
   # book_asked_already (a request of theirs already waits for that time; with again, unless it is
   # this same request; or the child's other parent asked for it for the same child),
-  # card_declined, card_hold_unavailable (Airwallex couldn't be reached; nothing is booked),
+  # card_declined, card_still_checked (a second press whose wait for the first's card was stopped: BookingHolds.wait_for),
+  # card_hold_unavailable (Airwallex couldn't be reached; nothing is booked),
   # place_pick, detail_needs_place, place_not_found, places_unavailable, link_distance_unmeasured, book_charge_changed,
   # book_price_changed.
   class Book

@@ -16,34 +16,32 @@ module Requests
       locked = []
       yield lambda { |lessons|
         lessons.each do |lesson|
-          lock(lesson.id)
+          lock_query("pg_advisory_lock", lesson.id)
           locked << lesson.id
         end
       }
     ensure
-      locked.each { unlock(_1) }
+      locked.each { lock_query("pg_advisory_unlock", _1) }
     end
 
     # For lessons an earlier press made: waits until their card is answered. Refuses when that press booked nothing
     # after all; why went with its lessons, so the sentence names both reasons. Not to be called under the coach's lock,
-    # which removing them needs.
+    # which removing them needs. A web server's database stops a wait after 30 seconds (config/database.yml), and the
+    # bank can take longer: then nobody knows yet what becomes of the request, and that is what it says.
     def self.wait_for(lessons)
       ids = lessons.map(&:id)
-      ids.each do |id|
-        lock(id)
-        unlock(id)
-      end
+      # Let go as the query ends, so none is left behind.
+      ids.each { lock_query("pg_advisory_xact_lock", _1) }
       removed = Cancellation.where(lesson_id: ids, reason: "failed_hold").exists?
       raise Refused.new("card_declined", Copy.refusal("book_card_not_held")) if removed || Lesson.where(id: ids).count < ids.size
+    rescue ActiveRecord::QueryCanceled
+      raise Refused.new("card_still_checked", Copy.refusal("book_card_still_checked"))
     end
-
-    def self.lock(id) = lock_query("pg_advisory_lock", id)
-    def self.unlock(id) = lock_query("pg_advisory_unlock", id)
 
     def self.lock_query(function, id)
       ActiveRecord::Base.connection.exec_query("SELECT 1 FROM #{function}(#{CoachLock::KEY_SQL})", "BookingHoldsLock", [ "booking_hold:#{id}" ])
     end
-    private_class_method :lock, :unlock, :lock_query
+    private_class_method :lock_query
 
     # Holds each lesson that is due (Payments::PlaceHold). Returns the first lesson whose hold the
     # bank wants to approve with the person, or nil. A declined card, no card to hold, or Airwallex

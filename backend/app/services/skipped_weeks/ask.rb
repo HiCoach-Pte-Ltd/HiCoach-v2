@@ -16,7 +16,7 @@ module SkippedWeeks
   # not skipped, the weekly lesson ended, more than 4 weeks after it, or another time already waits
   # or is booked), book_times (no time, more than 12, or one that can't be read), too_many_times,
   # slot_not_offered (a time twice, or one that isn't free), text_too_long (a note over 300
-  # characters), payment_owed, card_needed, card_declined, card_hold_unavailable, book_price_changed (the page said the
+  # characters), payment_owed, card_needed, card_declined, card_still_checked, card_hold_unavailable, book_price_changed (the page said the
   # card pays something else: spec, "Charging and credits", 13).
   class Ask
     NOTE_MAX = ::Requests::Book::NOTE_MAX

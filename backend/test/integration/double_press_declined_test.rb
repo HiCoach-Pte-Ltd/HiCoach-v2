@@ -8,6 +8,7 @@ class DoublePressDeclinedTest < ActionDispatch::IntegrationTest
   include AtOnce
 
   NOT_HELD = "Your card was declined or couldn't be checked, so nothing is booked. Check your card, then try again.".freeze
+  NOT_KNOWN = "The card is still being checked, so your request may or may not go through. Look at your lessons in a minute before you try again.".freeze
   SENT = "Mia has your request. You'll be told when Mia answers.".freeze
 
   setup do
@@ -20,8 +21,9 @@ class DoublePressDeclinedTest < ActionDispatch::IntegrationTest
     open_session.tap { _1.post "/auth/password", params: { email: @ann.email, password: "correct-horse", return_to: "/home" } }
   end
 
-  # Presses in one tab, and again in another while the bank is asked about the first. The times the bank was asked.
-  def press_twice(first, second)
+  # Presses in one tab, and again in another while the bank is asked about the first. gives_up: the database stops the
+  # second's wait before the bank answers, as it does after 30 seconds on the live web server (config/database.yml).
+  def press_twice(first, second, gives_up: false)
     asked, go = Queue.new, gate
     ask = @bank.method(:confirm_hold)
     @bank.define_singleton_method(:confirm_hold) do |*args, **more|
@@ -31,15 +33,28 @@ class DoublePressDeclinedTest < ActionDispatch::IntegrationTest
     end
     one = on_its_own_connection(&first)
     assert asked.pop(timeout: 15), "the bank was never asked"
-    two = on_its_own_connection(&second)
-    wait_until("the second waits, or is done") { waiting_for_a_coach == 1 || !two.alive? }
-    assert two.alive?, "the second answered before the bank did"
+    two = on_its_own_connection { gives_up ? with_a_short_wait(&second) : second.call }
+    if gives_up
+      assert two.join(15), "the second still waits"
+      assert_equal 1, advisory_locks, "only the first's own lock is left"
+    else
+      wait_until("the second waits, or is done") { waiting_for_a_coach == 1 || !two.alive? }
+      assert two.alive?, "the second answered before the bank did"
+    end
     go.close
     assert [ one, two ].all? { _1.join(15) }, "something is still waiting for a lock"
     assert_equal [ :done, :done ], [ one.value, two.value ]
     ActiveRecord::Base.connection.clear_query_cache
     assert_equal 0, asked.size, "the bank was asked again"
     assert_equal 0, advisory_locks, "a lock was left behind"
+  end
+
+  def with_a_short_wait
+    connection = ActiveRecord::Base.connection
+    connection.execute("SET statement_timeout = '1s'")
+    yield
+  ensure
+    connection.execute("RESET statement_timeout")
   end
 
   def book_in(session) = -> { session.post "/mia-seah/book", params: { times: [ "2027-01-07T10:00:00+08:00" ], shown_cents: 8000 } }
@@ -92,6 +107,42 @@ class DoublePressDeclinedTest < ActionDispatch::IntegrationTest
     two.follow_redirect!
     assert_select Nokogiri::HTML5(two.response.body), "textarea[name=note]", "Any court"
     assert_equal before, Lesson.count
+  end
+
+  test "the bank takes longer than the database lets Book now wait: it isn't known yet, no card is blamed, and the first is booked" do
+    one, two = tab, tab
+    press_twice(book_in(one), book_in(two), gives_up: true)
+    assert_equal NOT_KNOWN, error_in(two)
+    two.follow_redirect!
+    assert_includes two.response.body, NOT_KNOWN
+    assert_not_includes two.response.body, "Change your card"
+    assert_equal "http://www.example.com/home/lessons/#{Lesson.sole.id}", one.response.location
+    assert_equal [ 1, 1 ], [ @bank.held.size, Notification.where(kind: "booking_requested").count ]
+  end
+
+  test "the same with Ask Mia and a card that is then declined: Home says it isn't known yet, and the first says it is declined" do
+    page = "/home/weeks/#{skipped_week}"
+    before = Lesson.count
+    @bank.declines << @customer
+    one, two = tab, tab
+    ask = ->(session) { -> { session.post page, params: { times: [ "2027-01-07T15:00:00+08:00" ] } } }
+    press_twice(ask.(one), ask.(two), gives_up: true)
+    assert_equal [ Copy.refusal("book_card_declined"), NOT_KNOWN ], [ error_in(one), error_in(two) ]
+    assert_equal "http://www.example.com/home", two.response.location
+    two.follow_redirect!
+    assert_includes two.response.body, NOT_KNOWN
+    assert_equal before, Lesson.count
+  end
+
+  test "the same in the app: a code of its own with no card page, and the first press's answer is the request" do
+    path = "/api/v1/student/skipped_weeks/#{skipped_week}"
+    post "/api/v1/sessions", params: { email: @ann.email, password: "correct-horse" }, as: :json
+    headers = bearer(response.parsed_body.fetch("token"))
+    one, two = open_session, open_session
+    ask = ->(session) { -> { session.post path, params: { times: [ "2027-01-07T15:00:00+08:00" ] }, headers: headers, as: :json } }
+    press_twice(ask.(one), ask.(two), gives_up: true)
+    assert_equal [ 409, { "error" => { "code" => "card_still_checked", "message" => NOT_KNOWN } } ], [ two.response.status, two.response.parsed_body ]
+    assert_equal [ 200, SENT ], [ one.response.status, one.response.parsed_body["notice"] ]
   end
 
   test "the app sends Ask Mia again while the bank is asked: the same request when it is held, and why when it is declined" do

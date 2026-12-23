@@ -530,6 +530,7 @@ void main() {
       (422, 'text_too_long', 'note'),
       (409, 'coach_off', 'button'),
       (409, 'card_declined', 'button'),
+      (409, 'card_still_checked', 'button'),
       (409, 'payment_owed', 'button'),
     ]) {
       testPhone('$code by the $at', (t) async {

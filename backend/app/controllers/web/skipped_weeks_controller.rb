@@ -31,7 +31,8 @@ module Web
     # Also a second press, when the first one's card stopped it (SkippedWeeks::Ask.made_before).
     def refused(error)
       flash[:error] = error.message
-      return redirect_to("/home") if error.code == "week_not_open"
+      # card_still_checked: the week's page is closed while the first press's request is there, and Home has the lessons.
+      return redirect_to("/home") if %w[week_not_open card_still_checked].include?(error.code)
 
       # The page again, with the note and the times that can still be had as they were.
       flash[:note] = text_param(:note).to_s.first(::SkippedWeeks::Ask::NOTE_MAX).presence
