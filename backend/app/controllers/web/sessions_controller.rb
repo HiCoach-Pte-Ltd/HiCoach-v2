@@ -62,7 +62,9 @@ module Web
 
     # DELETE /auth {return_to}
     def destroy
+      user = current_user
       sign_out
+      ::Chat::Live.signed_out(user) if user
       redirect_to return_path
     end
 
