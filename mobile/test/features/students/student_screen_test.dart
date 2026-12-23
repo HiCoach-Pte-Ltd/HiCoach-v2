@@ -390,8 +390,11 @@ void main() {
     testPhone("the phone's own Back asks once on a page opened by its "
         'address', (t) async {
       final app = await openChloe(t);
-      app.container.read(routerProvider).go('/students/$_chloe');
+      final router = app.container.read(routerProvider)..go(Routes.home);
       await t.pumpAndSettle();
+      router.go('/students/$_chloe');
+      await t.pumpAndSettle();
+      expect(router.canPop(), isFalse);
       await t.enterText(find.byType(TextField), 'Serve is better');
       await t.pump();
       await t.binding.handlePopRoute();
