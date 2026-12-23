@@ -96,7 +96,7 @@ module Push
       def class_too_few
         return unless group_class
 
-        why = GroupClasses::Details.too_few_why(@data.fetch("min_students"), at_window: @data["check"] == "window")
+        why = GroupClasses::Details.too_few(@data.fetch("min_students"), window: @data["check"] == "window")
         [ "Class cancelled", "#{class_title} on #{Copy.day_time(class_starts)} is cancelled: #{why}. Nobody was charged.",
           "/classes/#{group_class.id}" ]
       end

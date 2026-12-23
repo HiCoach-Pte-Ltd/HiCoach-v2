@@ -14,7 +14,7 @@ module Admin
     def places
       @places ||= @group_class.places.includes(:group_class, :learner, :payer, *ClassPlaceMoney::RECORDS).order(:created_at, :id).filter_map do |place|
         money = ClassPlaceMoney.new(place).lines
-        next if place.status == "cancelled" && !place.late? && money.empty?
+        next if place.status == "cancelled" && !place.late? && !lost?(place) && money.empty?
 
         Place.new(learner: place.learner, payer: place.payer, standing: standing(place), money: money, nothing: nothing(place))
       end
@@ -33,6 +33,8 @@ module Admin
 
     # Its hold has been let go by then: held money has a line of its own (LessonMoney#held).
     def nothing(place)
+      return "Not charged" if lost?(place)
+
       why = if @group_class.status == "cancelled" then "the class was cancelled"
       elsif place.missed_by_coach? then "the coach didn't show up"
       elsif @group_class.weather_played_minutes == 0 then "weather stopped the class before anything was played"
@@ -40,9 +42,11 @@ module Admin
       why ? "Not charged: #{why}" : "No money recorded yet"
     end
 
+    def lost?(place) = place.cancelled_reason == "card"
+
     def standing(place)
       return "Gave the place up late" if place.late?
-      return "Lost the place: the money couldn't be held" if place.cancelled_reason == "card"
+      return "Lost the place: the money couldn't be held" if lost?(place)
 
       DisputeEvidence::PLACE_STATUSES.fetch(place.status)
     end

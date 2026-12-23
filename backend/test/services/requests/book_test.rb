@@ -184,10 +184,25 @@ module Requests
       assert_equal 1, book(t("2026-12-13 09:00"), by: :alex).lessons.size
     end
 
+    test "two parents can't both ask for one time for their child, one-off or weekly" do
+      %i[lisa alex].each { GuardianLink.create!(parent: users(_1), learner: learners(:chloe)) }
+      chloe = { learner_id: learners(:chloe).id }
+      book(t("2026-12-13 09:00"), by: :lisa, **chloe)
+      error = refusal(t("2026-12-13 09:00"), by: :alex, again: true, **chloe)
+      assert_equal "book_asked_already", error.code
+      assert_equal "Lisa already asked for that time for Chloe. It is on Home, under \"Waiting for your coach\".", error.message
+
+      book(t("2026-12-16 07:00"), by: :alex, repeat: true, **chloe)
+      assert_equal "book_asked_already", refusal(t("2026-12-16 07:00"), by: :lisa, **chloe).code
+      # Another time for Chloe, or the same time for themself, can still be asked for.
+      assert_equal 1, book(t("2026-12-16 08:00"), by: :alex, **chloe).lessons.size
+      assert_equal 1, book(t("2026-12-13 09:00"), by: :alex).lessons.size
+    end
+
     test "a parent books for a child they pay for, or for themself" do
       for_chloe = book(t("2026-12-13 09:00"), by: :lisa, learner_id: learners(:chloe).id).lessons.sole
       assert_equal [ learners(:chloe), users(:lisa) ], [ for_chloe.learner, for_chloe.payer ]
-      assert_equal [ learners(:chloe) ], Book.children_of(users(:lisa))
+      assert_equal [ learners(:chloe) ], Children.of(users(:lisa))
 
       own = book(t("2026-12-16 07:00"), by: :lisa).lessons.sole
       assert_equal [ users(:lisa), "Lisa Moh" ], [ own.learner.user, own.learner.name ]

@@ -55,17 +55,17 @@ module Push
                                "Pick another time on #{coach_first}'s booking page.", booking_page(@lesson.starts_at) ]
       end
 
-      # The coach accepted someone else for the time a booking, a weekly request, a lesson link or a request
+      # The coach accepted someone else, or made a class, for the time a booking, a weekly request, a lesson link or a request
       # to move a lesson wanted (the link page's "This time has been taken"). A lesson that was to move stays.
       def time_taken
         wanted = Copy.day_time(at("starts_at"))
         if @lesson&.status == "confirmed"
-          return [ "This time has been taken", "Someone else booked #{wanted} with #{coach_first} first, so #{whose} lesson stays on " \
+          return [ "This time has been taken", "#{wanted} with #{coach_first} was taken first, so #{whose} lesson stays on " \
                                                "#{Copy.day_time(@lesson.starts_at)}.", "/my/lessons/#{@lesson.id}" ]
         end
         return unless coach_profile
 
-        [ "This time has been taken", "Someone else booked #{wanted} with #{coach_first} before it was confirmed. Nothing is charged. " \
+        [ "This time has been taken", "#{wanted} with #{coach_first} was taken before it was confirmed. Nothing is charged. " \
                                       "Pick a new time on #{coach_first}'s booking page.", booking_page(at("starts_at")) ]
       end
 
