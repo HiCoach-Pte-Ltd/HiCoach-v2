@@ -66,7 +66,7 @@ module Student
           continue_label: (page.continue_label if page.ask_until?),
           intro_lines: picking && days.any? ? page.intro_lines : [], one_time: page.one_time?,
           busy_line: (page.busy_line if picking), suggested: (day(page.suggested.label, page.suggested.slots) if picking && page.suggested),
-          days: days.map { day(_1.label, _1.slots) }, fold: MovePage.fold(days),
+          days: days.map { day(_1.label, _1.slots) }, fold: MovePage.fold(days, first: picking ? page.first_shown : 0),
           none_line: (page.none_line if picking && days.empty?), message_label: (page.message_label if picking && days.empty?),
           note_label: (page.note_label if picking && days.any?), note_max: page.note_max, button: (page.button if picking && days.any?) }
       end
