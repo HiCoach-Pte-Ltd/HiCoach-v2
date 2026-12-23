@@ -588,9 +588,24 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
       get path
     end
     assert_select ".web-head-back[href='/lessons']", text: "Lessons"
-    assert_select "form.web-box label.web-toggle input[type=checkbox][name=myself][checked]"
+    assert_select "form.web-box label.web-toggle input[type=checkbox][name=myself]:not([checked])"
     assert_select "form.web-box details.web-who-children:not([open]) summary", text: "Add a child"
     assert_select "form.web-box button[type=submit]", text: "Join the class", count: 1
+  end
+
+  # Seen in a browser, 24 Dec 2026: a mother ticked her two children and booked three places.
+  test "Me starts ticked for someone with no children on their login, and nobody does for a parent" do
+    ticked = -> { css_select("form.web-box input[type=checkbox][checked]").map { _1["name"] } }
+    users(:marcus).update!(password: "correct-horse")
+    at_sample_time do
+      sign_in_on_the_page(:marcus)
+      get path
+      assert_equal %w[myself], ticked.call
+
+      Children.add(users(:marcus), name: "Mei", birth_year: 2018, now: now)
+      get path
+      assert_empty ticked.call
+    end
   end
 
   test "a refused join says why first on the page, with the children's fields open" do
@@ -625,9 +640,6 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
       assert_select "input[name=myself]:not([checked])"
       assert_equal [ "Mira", "Noah", nil ], css_select("input[name='child_names[]']").map { _1["value"].presence }
       assert_equal [ "2017" ], css_select("select[name='child_birth_years[]'] option[selected]").map { _1["value"] }
-
-      get path
-      assert_select "input[name=myself][checked]"
     end
   end
 
@@ -637,7 +649,7 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
       sign_in_on_the_page(:lisa)
       Children.add(users(:lisa), name: "Ethan", birth_year: 2019, now: now)
       get path
-      assert_equal %w[1], ticked.call, "nobody has a place yet"
+      assert_empty ticked.call, "nobody has a place yet"
 
       post "#{path}/join", params: { children: [ "Chloe" ] }
       get path
@@ -676,6 +688,9 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     %i[marcus priya].each { |who| travel_to(now) { GroupClasses::Join.new(small, users(who), now: now, myself: true).call } }
     at_sample_time do
       sign_in_on_the_page(:lisa)
+      get "/g/#{small.display_code}"
+      assert_select "form[action$='/wait'] input[name=myself]"
+      assert_select "form[action$='/wait'] input[type=checkbox][checked]", 0
       post "/g/#{small.display_code}/wait", params: { way: "tell", children: [ "Chloe" ] }
       assert_equal [ learners(:chloe) ], GroupClassWait.where(group_class: small).map(&:learner)
     end

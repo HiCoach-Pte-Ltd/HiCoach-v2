@@ -112,10 +112,10 @@ class _GroupClassScreenState extends ConsumerState<GroupClassScreen> {
 
   /// Asks which students the class is hidden from, and saves them.
   Future<void> _hide(GroupClassDetails details) async {
-    final ids = await showHideClassSheet(context, details);
-    if (ids == null || !mounted) return;
+    final choice = await showHideClassSheet(context, details);
+    if (choice == null || !mounted) return;
     await _send((it) async {
-      await it.hideFrom(ids);
+      await it.hideFrom(choice.ids, changed: choice.changed);
       return 'Saved.';
     });
   }
