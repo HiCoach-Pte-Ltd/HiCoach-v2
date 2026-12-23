@@ -454,6 +454,23 @@ module Disagreements
       end
     end
 
+    test "a refund that fails for a reason nobody expected is reported to staff, and the next one is sent all the same" do
+      with_payments do |fake|
+        teach
+        disagree
+        decide("refunded-60")
+        first = refund
+        second = first.dup.tap { _1.update!(request_id: SecureRandom.uuid) }
+        bad, good = [ first, second ].sort_by(&:id)
+        send = Payments::SendRefund.method(:new)
+        failing = ->(refund) { refund == bad ? raise(KeyError) : send.call(refund) }
+
+        reports = Payments::SendRefund.stub(:new, failing) { capture_error_reports(KeyError) { CardRefundsJob.perform_now } }
+        assert_equal [ "CardRefund #{bad.id}" ], reports.map { _1.context[:refund_not_sent] }
+        assert_equal [ %w[starting sent], 1 ], [ [ bad, good ].map { _1.reload.status }, fake.refunds.size ]
+      end
+    end
+
     test "a refund whose answer was lost isn't sent twice" do
       with_payments do |fake|
         teach

@@ -65,6 +65,7 @@ module Student
                            "Requests still waiting for an answer, links sent to you and waiting-list places are cancelled. Nothing is charged.",
                            "Your password and calendar connection are deleted at once.",
                            "You are signed out on every phone and browser, and can't sign in again." ] },
+          own_events: nil,
           kept: { title: "What HiCoach keeps",
                   lines: [ "Your name and email stay on your lessons and money records for 7 years, because the law requires it. " \
                            "They are used for nothing else.",
@@ -666,6 +667,18 @@ module Student
       with_payments do
         assert_equal [ [ sarah, "S$80 for a lesson or class isn't charged, and won't be. HiCoach can pay the coach: open their page, under Account." ] ],
                      CloseAccount.for_staff(now: Time.current).map { [ _1.user, _1.line ] }
+      end
+    end
+
+    test "a place in a class that ended and nothing charges any more is on staff's list too" do
+      give_card(sarah)
+      with_payments do
+        group_class = make_class
+        GroupClasses::Join.new(group_class, sarah, now: Time.current, myself: true).call
+        travel_to group_class.ends_at + 1.minute
+        sarah.update_columns(closed_at: Time.current)
+        assert_includes CloseAccount.for_staff(now: Time.current).map(&:line),
+                        "S$60 for a lesson or class isn't charged, and won't be. HiCoach can pay the coach: open their page, under Account."
       end
     end
 
