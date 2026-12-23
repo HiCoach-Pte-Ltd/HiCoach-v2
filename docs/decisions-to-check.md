@@ -657,6 +657,13 @@ on for the test site only, so nothing under M108 touches real money yet.
   a time from 1 January, which Lisa would have to be shown first. Recommended: as built.
   - The same place now also says when asking uses up a package that renews by itself ("S$160 is then taken from your card"), and when a time
     picked is already past free cancelling. If Tom asks and Lisa pays, he reads only "Lisa pays for the lesson even if you cancel."
+- **M181. "Cancel" where "Call it off" is free.** Marcus's S$80 lesson is on Tue 15 December at 10 am. On Monday afternoon his card can no longer
+  be held, and Daniel is asked: teach it, or call it off. "Call it off" costs Daniel nothing. If he presses the ordinary "Cancel" and "I'm
+  not able to make it" instead, he gets 1 penalty point, as for any lesson he cancels within 24 hours, and 5 points take him out of search. The
+  cancel sheet tells him about the point, but not that "Call it off" is free. Marcus pays nothing either way. Built: the point stays.
+  Recommended: no point while Daniel still has to choose. Once he has pressed "Teach it" he promised to come, so the point stays then.
+  - A smaller change: keep the point, and let the cancel sheet say that "Call it off" costs none.
+  - A holiday that Daniel sets over such a lesson gives the point too, and would follow the same answer.
 
 ### Two that stop a surprise charge (23 Dec)
 
@@ -2290,7 +2297,7 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   own, and the Google button always says "Continue with Google". Google's own version showed the name and email of the
   account signed in to the browser; people now see that only after they press it.
 
-The next ones (S200 to S415) come from 23 and 24 Dec 2026, when many agents worked at once. Some numbers in between are left out.
+The next ones (S200 to S417) come from 23 and 24 Dec 2026, when many agents worked at once. Some numbers in between are left out.
 
 - **S200. Crash reports** (#683, #688). Built and switched off: nothing is sent until you fill in Sentry's address
   (`docs/deploy/joshua-steps.md`, section N). A report says where in the code it broke. It never holds the error's own
@@ -2522,6 +2529,11 @@ The next ones (S200 to S415) come from 23 and 24 Dec 2026, when many agents work
   weather. Staff's history says "HiCoach decided to charge it after all", and who decided. No amount changes.
 - **S415. "See the lesson" on hicoach.app** (#1403) is on the page of an accepted lesson link too, before, during and after the lesson. For a weekly
   lesson it opens the next one.
+- **S416. A free promo code and a late cancellation, in the notices too** (#1411). A holiday's notice says "The lesson on Sat 12 Dec is a late
+  cancellation. FREE2 took off the whole price, so nothing is charged." So does the notice to the parent who pays, when the other parent cancels
+  two lessons late at once; it now names each lesson. Notices sent before still say "charged".
+- **S417. A waived late cancellation in staff's history** (#1411): "Coach waived the late cancellation: 35 min of the 1 h given back as
+  credit", with who and when. If the coach changes the amount, only the latest shows.
 
 ## Design findings
 
