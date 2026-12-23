@@ -135,7 +135,6 @@ module PhoneCalendars
     end
   end
 
-<<<<<<< HEAD
   # Every morning (config/recurring.yml): tells a coach once when their iPhone last sent its busy times 3 days ago or more,
   # because HiCoach wasn't opened, its calendar access was taken away, or it is a new iPhone. Told again only after it has sent
   # and gone quiet again. A week back is far enough to catch up on mornings the jobs were down.
@@ -148,8 +147,6 @@ module PhoneCalendars
     end
   end
 
-=======
->>>>>>> origin/main
   def self.decide_and_save(sign_in, phone_id, replace)
     user = sign_in.user
     mine = user.calendar_connections

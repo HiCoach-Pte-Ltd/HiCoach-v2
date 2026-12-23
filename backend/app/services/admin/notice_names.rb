@@ -53,10 +53,7 @@ module Admin
       "refund_failed" => "Refund didn't go through",
       "calendar_event_restored" => "Back in the calendar",
       "calendar_access_lost" => "A calendar is disconnected",
-<<<<<<< HEAD
       "calendar_quiet" => "The iPhone has sent no busy times for 3 days",
-=======
->>>>>>> origin/main
       # Group classes.
       "class_joined" => "Class joined",
       "class_taken" => "Class closed",
