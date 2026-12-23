@@ -268,8 +268,8 @@ void main() {
     expect(app.requestsTo('GET', _path), hasLength(2));
   });
 
-  testPhone('Turn off, tapped twice while on its way, sends once and shows '
-      'the notice and the new screen', (t) async {
+  testPhone('Turn off, tapped twice while on its way, sends once and the '
+      'package says it, with no bar', (t) async {
     final answer = Completer<void>();
     final app = await _onPackages(t, _app());
     app.adapter.hold = answer.future;
@@ -282,10 +282,7 @@ void main() {
     app.adapter.hold = null;
     await t.pumpAndSettle();
     expect(app.requestsTo('POST', _off), hasLength(1));
-    expect(
-      find.text("Your 10 hours of tennis won't renew automatically."),
-      findsOneWidget,
-    );
+    expect(find.byType(SnackBar), findsNothing);
     expect(
       find.text("Your 10 hours of tennis doesn't renew automatically."),
       findsOneWidget,
@@ -302,7 +299,7 @@ void main() {
     expect(app.requestsTo('POST', _on), hasLength(1));
     expect(
       find.text('Your 10 hours of tennis renews automatically.'),
-      findsWidgets,
+      findsOneWidget,
     );
   });
 
