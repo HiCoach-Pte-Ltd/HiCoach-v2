@@ -4,6 +4,7 @@ class ClearDisagreementFilesJob < ApplicationJob
   queue_as :default
 
   def perform
-    Disagreements::Files.clear_old!(now: Time.current)
+    deleted = Disagreements::Files.clear_old!(now: Time.current)
+    Disposal.record!({ disagreement_files: deleted }, at: Time.current) if deleted
   end
 end

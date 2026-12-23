@@ -5,6 +5,6 @@ class AllowlistedJwt < ApplicationRecord
   # refused already; deleting the row also removes the phone it had (push_devices, by the cascade),
   # so no push goes to a phone whose sign-in has ended.
   def self.sweep(now: Time.current)
-    where(exp: ..now).delete_all
+    Disposal.record!({ ended_sign_ins: where(exp: ..now).delete_all }, at: now)
   end
 end
