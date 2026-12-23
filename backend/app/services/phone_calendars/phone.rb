@@ -41,6 +41,9 @@ module PhoneCalendars
       @remove = []
     end
 
+    # The phone is asked to make its calendar again whenever the server knows of none.
+    def calendars(_token) = []
+
     # shortcut: make_calendar is answered by the sync that makes the calendar only; if that answer is
     # lost while the phone kept an old HiCoach calendar (calendar_found true), events of an earlier
     # connection stay in it. Have the phone send its calendar's own id if that is ever seen.

@@ -15,6 +15,31 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     assert_equal 4, requests.size
   end
 
+  test "a request says when the coach's calendar has become busy then, and accepting still works" do
+    now = t("2026-12-12 08:45")
+    line = ->(name) { Coach::Requests.new(coach).call(now: now)[:requests].find { _1.dig(:lesson, :learner_name) == name }[:outside_hours_line] }
+    busy = ->(from, to) { CalendarBusyBlock.create!(calendar_connection: calendar_connections(:daniel), starts_at: t(from), ends_at: t(to)) }
+    marcus = create_request(learner: :marcus, starts_at: t("2026-12-14 09:00"), ends_at: t("2026-12-14 10:00"))
+    2.times { |i| marcus.booking_times.create!(starts_at: t("2026-12-14 09:00") + i.days, ends_at: t("2026-12-14 10:00") + i.days) }
+    create_request(learner: :nina, starts_at: t("2026-12-17 23:00"), ends_at: t("2026-12-18 00:00"))
+    assert_equal [ nil, nil, nil, "Outside your weekly hours" ], [ "Alex Tan", "Marcus Tan", "Sarah Koh", "Nina Park" ].map(&line)
+
+    # Ending as the time starts isn't busy then.
+    busy.("2026-12-13 06:00", "2026-12-13 07:00")
+    assert_nil line.("Alex Tan")
+    busy.("2026-12-13 07:30", "2026-12-13 09:00")
+    busy.("2026-12-15 09:00", "2026-12-15 09:30")
+    busy.("2026-12-23 19:30", "2026-12-23 20:30")
+    busy.("2027-01-06 18:00", "2027-01-06 22:00")
+    busy.("2026-12-17 22:00", "2026-12-18 02:00")
+    assert_equal [ "Your Google Calendar is busy then.", "Your Google Calendar is busy on Tue 15 Dec, 9:00 am.",
+                   "Your Google Calendar is busy on Wed 23 Dec and Wed 6 Jan.", "Outside your weekly hours. Your Google Calendar is busy then." ],
+                 [ "Alex Tan", "Marcus Tan", "Sarah Koh", "Nina Park" ].map(&line)
+
+    Reschedules::Answer.new(reschedule_requests(:alex_moves_sunday), by: coach.user, accept: true, now: now).call
+    assert_equal t("2026-12-13 07:00"), lessons(:alex_next_sunday).reload.starts_at
+  end
+
   test "two requests for the same time each name the other" do
     assert_equal [ "Priya Lim" ], entry("James Wu")[:also_requested_by]
     assert_equal [ "James Wu" ], entry("Priya Lim")[:also_requested_by]
@@ -161,6 +186,18 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     lisa_change(scope: "until", until_on: Date.new(2027, 1, 2))
     assert_equal({ scope: "until", until_on: "2027-01-02", line: "From Sat 19 Dec until Sat 2 Jan. After that, back to Saturdays at 11:00 am." },
                  entry("Chloe")[:change])
+  end
+
+  test "a student's series change names the weeks it skips" do
+    lisa_change.reschedule_request_weeks.create!(usual_starts_at: t("2027-01-02 11:00"), choice: "skip")
+    assert_equal "From Sun 20 Dec, every Sun at 9:00 am. Skipped: Sat 2 Jan.", entry("Chloe")[:change][:line]
+  end
+
+  test "a request to move says who asked: either parent, not always the one who pays" do
+    GuardianLink.create!(parent: users(:marcus), learner: learners(:chloe))
+    lisa_change.update!(requested_by: users(:marcus))
+    assert_equal "Marcus", entry("Chloe")[:asked_by]
+    assert_nil entry("James Wu")[:asked_by]   # a booking
   end
 
   test "a student's series change competes with a series request week by week; with a one-off booking at its first time only" do
@@ -330,7 +367,9 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     # weekly hours, read once for all the bookings. 28 with the lessons taught to students in a
     # same-time stack: one more for the whole list. 29 with the fee the lessons were booked at: read
     # once for the process (Fees.find). 30 with students' no-show reports about group classes: one more.
-    assert_operator count, :<=, 30
+    # 32 with the times the coach's calendar is busy: the coach's login and those times, read once.
+    # 34 with who asked to move a lesson and the weeks a change skips: one query each for the whole list.
+    assert_operator count, :<=, 34
   end
 
   test "another series request adds no query" do

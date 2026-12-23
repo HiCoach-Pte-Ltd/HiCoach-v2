@@ -330,7 +330,8 @@ class _RequestCard extends StatelessWidget {
     final age = lesson.learnerAge;
     // Who wrote the note and offered the times: a child's parent, not the
     // child.
-    final asker = _firstName(lesson.payerName ?? lesson.learnerName);
+    final asker =
+        request.askedBy ?? _firstName(lesson.payerName ?? lesson.learnerName);
     final start = SgFormat.toSingapore(lesson.startsAt);
     final large = HcLayout.largeTextOf(context);
     final length = SgFormat.length(lesson.duration);
@@ -515,6 +516,8 @@ class _RequestCard extends StatelessWidget {
                         '$len';
                   }(),
                 ),
+                if (request.changeLine case final line?)
+                  _Line(icon: Symbols.repeat_rounded, text: line),
                 Text(
                   'The ${SgFormat.time(start)} lesson stands unless you accept.',
                   style: HiCoachText.label.copyWith(color: c.grey),

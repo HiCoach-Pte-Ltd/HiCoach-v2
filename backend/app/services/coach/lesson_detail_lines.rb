@@ -28,6 +28,8 @@ module Coach
     #                3 left, the other 30 min has expired", "Lisa's 1 h of credit has expired"
     # given_minutes: credit given back for the lesson (weather, the coach, HiCoach), said last with what is left then:
     # "1 credit used, 0.5 credits refunded, 9.5 left". left: lesson.credit_left_minutes (Credits::Said).
+    # back_minutes: nil when the lesson used its credit. With :charged it didn't go ahead, and the money, taken before it,
+    # came back as credit too (Payments::TakenEarly): "S$40 charged to Ravi's card, 1 credit refunded, 1 left".
     # While payments are on, the card's part says what has really happened (LessonCardMoney), with
     # three more states, and card_cents is the amount really held, charged or owed:
     # - held:        "S$80 held on James's card", "1 h of credit reserved, S$40 held on Ravi's card"
@@ -38,10 +40,11 @@ module Coach
     # and two for an unpaid lesson staff marked as paid outside the app:
     # - paid_to_hicoach: "S$80 paid to HiCoach"
     # - paid_to_you:     "S$80 paid to you directly"
-    def self.payment(payment, state:, card_cents: nil, back_minutes: payment.credit_minutes, given_minutes: 0, left: nil)
+    def self.payment(payment, state:, card_cents: nil, back_minutes: nil, given_minutes: 0, left: nil)
       payer = payment.payer_first_name
+      given_minutes += back_minutes if back_minutes && state == :charged
       given = (Credits::Said.refunded(given_minutes, left: left) if given_minutes.positive?)
-      used = Credits::Said.used(payment.credit_minutes, left: (left unless given)) if payment.credit_minutes.positive?
+      used = Credits::Said.used(payment.credit_minutes, left: (left unless given)) if payment.credit_minutes.positive? && !back_minutes
       credits = Copy.credits(payment.credit_minutes) if payment.credit_minutes.positive?
       card = Copy.money(card_cents || payment.card_cents) if payment.card_cents.positive?
       return unless credits || card
@@ -56,7 +59,8 @@ module Coach
       when :paid_to_you then paid_line(used, ("#{card} paid to you directly" if card), given)
       when :charged then paid_line(used, ("#{card} charged to #{payer}'s card" if card), given)
       when :not_charged
-        if credits
+        if used then paid_line(used, ("nothing charged to the card" if card), given)
+        elsif credits
           [ *back_parts(payment.credit_minutes, back_minutes, payer, left), ("nothing charged to the card" if card) ].compact.join(", ")
         else "Nothing charged to #{payer}'s card"
         end
@@ -104,10 +108,11 @@ module Coach
     # With one of HiCoach's codes it also says what HiCoach paid for it (the wallet's own row, rule 16), or
     # what HiCoach pays while the lesson is still to come. A lesson that brought nothing says neither.
     def self.promo_note(payment)
-      return unless payment.promo_off_cents.positive?
+      off = payment.promo_off_in_all_cents
+      return unless off.positive?
 
       code = payment.promo_code
-      used = "#{payment.payer_first_name} used #{code.hicoach? ? "HiCoach's" : 'your'} code #{code.code}: #{Copy.money(payment.promo_off_cents)} off."
+      used = "#{payment.payer_first_name} used #{code.hicoach? ? "HiCoach's" : 'your'} code #{code.code}: #{Copy.money(off)} off."
       return used unless code.hicoach?
 
       paid = ::PromoCodes::HicoachPays.paid_cents(payment.lesson)
@@ -174,10 +179,11 @@ module Coach
     # What a reschedule request covers: one series lesson ("This lesson only.", "The series stays on
     # Saturdays.", the day the week's pattern has, during a period the period's), a period ("These
     # weeks: Sat 12 Dec – Sat 2 Jan.", from this lesson's usual date, which a move doesn't change) or
-    # this and all future lessons, then the weeks it skips (usual dates). Nothing for a one-off lesson.
+    # this and all future lessons, then the weeks it skips (usual dates). Last, while it waits for the
+    # coach, what the student wrote with it; that is all a one-off lesson has.
     # While the coach's request waits for the student, the rest of the Reschedule-sent wording: what
     # stands until the student answers, and what happens either way (waiting_for_student).
-    def self.reschedule(request, lesson, skipped_dates, payment:, waiting_for_student:)
+    def self.reschedule(request, lesson, payment:, waiting_for_student:)
       pattern = RescheduleLines.pattern_start(lesson)
       lines =
         case request.scope
@@ -185,11 +191,24 @@ module Coach
         when "all_later" then [ RescheduleLines::ALL_LATER ]
         else pattern ? [ "This lesson only.", "The series stays on #{Copy.weekday_plural(pattern.to_date.cwday)}." ] : []
         end
-      lines << "Skipped: #{skipped_dates.map { Copy.day(_1) }.join(', ')}." if skipped_dates.any?
+      lines = [ *lines, skipped(request), note(request) ].compact
       lines << offered_line(request, payment) if waiting_for_student && request.several_times?
       lines.concat(waiting_lines(request, lesson, pattern, payment)) if waiting_for_student
       lines
     end
+
+    # The weeks a change leaves out, by their usual dates: "Skipped: Sat 26 Dec, Sat 2 Jan."; nil for none.
+    def self.skipped(request)
+      weeks = request.reschedule_request_weeks.select { _1.choice == "skip" }.map(&:usual_starts_at).sort
+      "Skipped: #{weeks.map { Copy.day(_1) }.join(', ')}." if weeks.any?
+    end
+
+    # "Lisa's note: Football on Saturdays", whoever of the family asked, as on the Requests list; nil once answered.
+    def self.note(request)
+      text = request.student_note_for_coach.presence if request.status == "waiting"
+      "#{Copy.first_name(request.requested_by.name)}'s note: #{text}" if text
+    end
+    private_class_method :note
 
     # "Lisa picks one of the 3 times you offered." (the times themselves are in reschedule.times)
     def self.offered_line(request, payment)

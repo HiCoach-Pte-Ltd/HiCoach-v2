@@ -40,7 +40,7 @@ module Web
       return go_sign_in unless current_user
 
       lesson = ::Student::LessonPage.find(current_user, params[:id])
-      return not_found unless lesson
+      return not_yours("lesson") unless lesson
 
       @page = ::Student::LessonPage.new(lesson, current_user, now: Time.current)
       # The student opening a lesson the coach cancelled is when they saw it (LessonEvent).
@@ -96,7 +96,7 @@ module Web
       return go_sign_in unless current_user
 
       series = ::Student::WeeklyRequestPage.find(current_user, params[:id])
-      return not_found unless series
+      return not_yours("request") unless series
 
       @page = ::Student::WeeklyRequestPage.new(series, current_user)
       redirect_to @page.class_path if @page.class_path
@@ -107,7 +107,7 @@ module Web
       return go_sign_in unless current_user
 
       series = ::Student::WeeklyRequestPage.find(current_user, params[:id])
-      return not_found unless series
+      return not_yours("request") unless series
 
       ::Requests::TakeBack.new(current_user, series, now: Time.current).call
       flash[:notice] = ::Student::LessonPage::TAKEN_BACK_NOTICE
@@ -132,7 +132,7 @@ module Web
         return
       end
 
-      ::Student::LessonPage.find(current_user, params[:id]) || (not_found && nil)
+      ::Student::LessonPage.find(current_user, params[:id]) || (not_yours("lesson") && nil)
     end
 
     def lesson_path(lesson) = "/home/lessons/#{lesson.id}"
