@@ -72,6 +72,9 @@ module Payments
         return "#{now}Wait until the dispute is over. If it is won or dropped, send it then. If it is lost, this page says what to do."
       end
 
+      # Accepting an enquiry (RFI) means that HiCoach refunds it there.
+      return "HiCoach accepted the bank's enquiry about this payment at Airwallex, and its refund is made there, so #{sum} can't be sent from here: " \
+             "#{name} could get it twice. Check in Airwallex's web app that #{name} got it, or refund it there. Then mark it settled by hand." if paid.card_disputes.any? { _1.stage == "RFI" && _1.status == "ACCEPTED" }
       return if taken.empty?
 
       if refund.card_payment then covered = beyond_coach(paid)
