@@ -41,7 +41,8 @@ class AdminClosedAccountsTest < ActionDispatch::IntegrationTest
     assert_not_includes page, "saved card"
     assert_not_includes page, "Closed by the coach"
     assert_not_includes page, "Switched off"
-    assert_select "section#account form", count: 0
+    assert_not_includes page, "Signs in with"
+    assert_select "section#account form, section#booking form", count: 0
 
     post admin_account_switch_path(sarah), params: { reason: "By mistake" }
     assert_equal "Sarah Koh's account is closed, so it can't be switched off or on.", flash[:alert]

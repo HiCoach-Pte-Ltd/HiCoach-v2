@@ -196,7 +196,7 @@ class PackageOffer {
   final List<LessonFact> rows;
   final PackageDeal? deal;
 
-  /// "Buy 10 hours of tennis".
+  /// "See package".
   final String button;
 
   /// POSTed to pick it: answers the code of the link to buy it through.

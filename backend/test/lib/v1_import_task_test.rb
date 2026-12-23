@@ -6,11 +6,11 @@ class V1ImportTaskTest < ActiveSupport::TestCase
   include V1Database::Connected
 
   # The last two are never set where these tests run; they are cleared so a stray one can't decide a test.
-  KEYS = %w[V1_DATABASE_URL V1_FILES_DIR WRITE V1_TEST_ACCOUNTS HICOACH_REHEARSAL_DATABASE V1_KEEP_EMAILS AIRWALLEX_LIVE HICOACH_STAGING].freeze
+  KEYS = %w[V1_DATABASE_URL V1_CARDS_LIST V1_FILES_DIR WRITE V1_TEST_ACCOUNTS HICOACH_REHEARSAL_DATABASE V1_KEEP_EMAILS AIRWALLEX_LIVE HICOACH_STAGING].freeze
 
   setup do
     Rails.application.load_tasks unless Rake::Task.task_defined?("v1:import")
-    %w[v1:import v1:files].each { Rake::Task[_1].reenable }
+    %w[v1:import v1:cards v1:cards_lookup v1:files].each { Rake::Task[_1].reenable }
     @saved = KEYS.to_h { [ _1, ENV[_1] ] }
   end
 
@@ -107,6 +107,35 @@ class V1ImportTaskTest < ActiveSupport::TestCase
     assert_match "v1 import check", output
     assert_match "NO-GO", output
     assert_equal lessons, Lesson.count
+  end
+
+  test "the saved cards are read from the file it is given, as a dry run unless WRITE=1" do
+    error = assert_raises(SystemExit) { run_task("v1:cards", V1_DATABASE_URL: V1Database.url) }
+    assert_match "V1_CARDS_LIST", error.message
+
+    Import::V1::Source.connect!(V1Database.config)
+    Import::V1::Run.call(write: true)
+    Tempfile.create("list") do |file|
+      file.write("Airwallex consent ID,Airwallex customer ID,Airwallex payment method ID,External Card ID,External customer ID," \
+                 "Migration failure reason,Is verified,Card issuing country\ncst_made0up0one,cus_made0up0one,mtd_made0up0one,pm_lisa,cus_lisa,NULL,TRUE,SG\n")
+      file.flush
+      Rake::Task["v1:cards"].reenable
+      error = assert_raises(SystemExit) { run_task("v1:cards", V1_DATABASE_URL: V1Database.url, V1_CARDS_LIST: file.path, WRITE: "1") }
+      assert_match "no Airwallex keys", error.message
+      with_payments do |fake|
+        fake.consent_becomes("cst_made0up0one", "VERIFIED", customer_id: "cus_made0up0one")
+        { nil => [ "1 would be written to v2", 0 ], "1" => [ "1 written to v2", 1 ] }.each do |write, (words, cards)|
+          Rake::Task["v1:cards"].reenable
+          assert_match words, run_task("v1:cards", V1_DATABASE_URL: V1Database.url, V1_CARDS_LIST: file.path, WRITE: write)
+          assert_equal cards, moved(:lisa).payment_cards.count
+        end
+      end
+
+      error = assert_raises(SystemExit) { run_task("v1:cards_lookup", V1_CARDS_LIST: file.path) }
+      assert_match "no Airwallex keys", error.message
+      Rake::Task["v1:cards_lookup"].reenable
+      with_payments { assert_match "rows in the list: 1.", run_task("v1:cards_lookup", V1_CARDS_LIST: file.path) }
+    end
   end
 
   test "the photos: without a folder it names the files to copy, with one it is a dry run unless WRITE=1" do

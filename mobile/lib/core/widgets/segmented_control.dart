@@ -44,7 +44,8 @@ class HcSegmentedControl extends StatelessWidget {
       padding: const EdgeInsets.all(HiCoachShape.space4),
       decoration: BoxDecoration(
         color: onDark ? c.ink2 : c.paper2,
-        border: Border.all(color: onDark ? c.lineDark : c.line),
+        // 3:1 or more against the page and the track (docs/brand.md).
+        border: Border.all(color: onDark ? c.grey2 : c.grey),
         borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
       ),
       child: LayoutBuilder(
@@ -244,7 +245,7 @@ class _Segment extends StatelessWidget {
             border: Border.all(
               color: pressed
                   ? c.emerald600
-                  : (selected ? (onDark ? c.paper : c.line) : track),
+                  : (selected ? (onDark ? c.paper : c.grey) : track),
             ),
             borderRadius: radius,
           ),

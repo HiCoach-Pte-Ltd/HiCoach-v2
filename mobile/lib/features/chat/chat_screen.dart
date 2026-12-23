@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -69,7 +70,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final chat = ref.read(_provider.notifier);
     try {
       await keepUntilDone(context, _provider, () => chat.send(text));
-      if (mounted) _text.clear();
+      if (!mounted) return;
+      _text.clear();
+      // The message showing up in the chat isn't read out by itself.
+      SemanticsService.sendAnnouncement(
+        View.of(context),
+        'Sent',
+        TextDirection.ltr,
+      );
     } on Object catch (e) {
       if (saidOnceClosed(this, messenger, e)) return;
       setState(() => _error = refusalMessage(e));
@@ -182,6 +190,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     final Widget body;
     if (thread != null) {
       body = ChatMessageList(
+        other: thread.firstName,
         messages: thread.messages,
         hasEarlier: thread.earlier != null,
         loadingEarlier: _loadingEarlier,
@@ -189,11 +198,12 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
         emptyLine: thread.blocked == null
             ? 'No messages yet. Say hello to ${thread.firstName}.'
             : 'No messages yet.',
-        card: (card) => ChatCardView(
+        card: (card, saidBy) => ChatCardView(
           key: card.lessonId == null
               ? null
               : ValueKey('chat-card-${card.lessonId}'),
           card: card,
+          saidBy: saidBy,
           onTap: switch (card.lessonId) {
             null => null,
             final lessonId => () => context.push(Routes.lesson(lessonId)),

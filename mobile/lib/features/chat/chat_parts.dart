@@ -1,3 +1,4 @@
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -116,10 +117,12 @@ class ChatHeader extends StatelessWidget {
 /// The messages, the oldest at the top, drawn from the bottom so the chat
 /// opens at the latest; the day above the first message of each day, "Seen"
 /// under the person's own last one once it is read, and "Earlier messages"
-/// at the top while there are more.
-class ChatMessageList extends StatelessWidget {
+/// at the top while there are more. A screen reader hears who wrote each
+/// message, and one from the other person or HiCoach as it arrives.
+class ChatMessageList extends StatefulWidget {
   const ChatMessageList({
     super.key,
+    required this.other,
     required this.messages,
     required this.hasEarlier,
     required this.loadingEarlier,
@@ -127,6 +130,9 @@ class ChatMessageList extends StatelessWidget {
     required this.emptyLine,
     required this.card,
   });
+
+  /// The other person's first name.
+  final String other;
 
   final List<ChatMessage> messages;
   final bool hasEarlier;
@@ -136,18 +142,46 @@ class ChatMessageList extends StatelessWidget {
   /// What shows while there are no messages.
   final String emptyLine;
 
-  /// How a card is drawn on this side.
-  final Widget Function(ChatCard card) card;
+  /// How a card is drawn on this side; a screen reader hears who sent it.
+  final Widget Function(ChatCard card, String saidBy) card;
+
+  @override
+  State<ChatMessageList> createState() => _ChatMessageListState();
+}
+
+class _ChatMessageListState extends State<ChatMessageList> {
+  String _saidBy(ChatMessage m) => m.mine ? 'You' : m.from ?? widget.other;
+
+  /// Says what arrived since the last build, once: "Lisa: See you at 8."
+  /// Earlier messages are put in front, so they stay silent, as does a chat
+  /// with another screen on top.
+  @override
+  void didUpdateWidget(ChatMessageList old) {
+    super.didUpdateWidget(old);
+    final known = {for (final m in old.messages) m.id};
+    final arrived = widget.messages.reversed
+        .takeWhile((m) => !known.contains(m.id))
+        .where((m) => !m.mine)
+        .toList()
+        .reversed;
+    if (arrived.isEmpty || !(ModalRoute.isCurrentOf(context) ?? true)) return;
+    SemanticsService.sendAnnouncement(
+      View.of(context),
+      [for (final m in arrived) '${_saidBy(m)}: ${m.text}'].join(' '),
+      TextDirection.ltr,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final messages = widget.messages;
     if (messages.isEmpty) {
       return Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(HiCoachShape.margin),
           child: Text(
-            emptyLine,
+            widget.emptyLine,
             textAlign: TextAlign.center,
             style: HiCoachText.bodyText.copyWith(color: c.grey),
           ),
@@ -161,10 +195,10 @@ class ChatMessageList extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, box) {
         final items = <Widget>[
-          if (hasEarlier)
+          if (widget.hasEarlier)
             Center(
               child: TextButton(
-                onPressed: loadingEarlier ? null : onEarlier,
+                onPressed: widget.loadingEarlier ? null : widget.onEarlier,
                 child: const Text('Earlier messages'),
               ),
             ),
@@ -178,9 +212,10 @@ class ChatMessageList extends StatelessWidget {
           items.add(
             _Bubble(
               message: m,
+              saidBy: _saidBy(m),
               seen: m.seen && m.id == lastMine,
               maxWidth: box.maxWidth * 0.78,
-              card: card,
+              card: widget.card,
             ),
           );
         }
@@ -220,15 +255,17 @@ class _DayLabel extends StatelessWidget {
 class _Bubble extends StatelessWidget {
   const _Bubble({
     required this.message,
+    required this.saidBy,
     required this.seen,
     required this.maxWidth,
     required this.card,
   });
 
   final ChatMessage message;
+  final String saidBy;
   final bool seen;
   final double maxWidth;
-  final Widget Function(ChatCard card) card;
+  final Widget Function(ChatCard card, String saidBy) card;
 
   @override
   Widget build(BuildContext context) {
@@ -246,7 +283,7 @@ class _Bubble extends StatelessWidget {
                 : CrossAxisAlignment.start,
             children: [
               if (message.card case final cardJson?)
-                card(cardJson)
+                card(cardJson, saidBy)
               else
                 Container(
                   padding: const EdgeInsets.symmetric(
@@ -274,15 +311,24 @@ class _Bubble extends StatelessWidget {
                         ),
                       Text(
                         message.text,
+                        // Which side it is on says who wrote it; HiCoach's
+                        // has its name above.
+                        semanticsLabel: message.from == null
+                            ? '$saidBy: ${message.text}'
+                            : null,
                         style: HiCoachText.bodyText.copyWith(color: c.ink),
                       ),
                     ],
                   ),
                 ),
               const SizedBox(height: 2),
-              Text(
-                seen ? '${message.time} · Seen' : message.time,
-                style: HiCoachText.caption.copyWith(color: c.grey),
+              // After a card's own button, as it is drawn.
+              Semantics(
+                container: message.card != null,
+                child: Text(
+                  seen ? '${message.time} · Seen' : message.time,
+                  style: HiCoachText.caption.copyWith(color: c.grey),
+                ),
               ),
             ],
           ),
@@ -296,9 +342,18 @@ class _Bubble extends StatelessWidget {
 /// lines and status line. The coach's opens its lesson when [onTap] is given;
 /// the student's has its [action] under the lines.
 class ChatCardView extends StatelessWidget {
-  const ChatCardView({super.key, required this.card, this.onTap, this.action});
+  const ChatCardView({
+    super.key,
+    required this.card,
+    required this.saidBy,
+    this.onTap,
+    this.action,
+  });
 
   final ChatCard card;
+
+  /// Who sent it, for a screen reader: "You", "Lisa" or "HiCoach".
+  final String saidBy;
   final VoidCallback? onTap;
   final Widget? action;
 
@@ -333,6 +388,7 @@ class ChatCardView extends StatelessWidget {
               children: [
                 Text(
                   card.title,
+                  semanticsLabel: '$saidBy: ${card.title}',
                   style: HiCoachText.bodyStrong.copyWith(color: c.ink),
                 ),
                 for (final line in card.lines)
@@ -367,8 +423,13 @@ class ChatCardView extends StatelessWidget {
     if (tap == null) return box(false);
     return HcPressable(
       onTap: tap,
-      builder: (context, pressed) =>
-          Semantics(button: true, container: true, child: box(pressed)),
+      tapInBuilder: true,
+      builder: (context, pressed) => Semantics(
+        button: true,
+        container: true,
+        onTap: tap,
+        child: box(pressed),
+      ),
     );
   }
 }

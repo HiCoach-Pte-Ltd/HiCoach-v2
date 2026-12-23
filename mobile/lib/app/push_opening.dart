@@ -8,13 +8,23 @@ import '../core/calendar/phone_calendar_sync.dart';
 import '../core/push/push_devices.dart';
 import '../core/push/push_phone.dart';
 import '../features/chat/chat_controller.dart';
+import '../features/home/earnings_trend.dart';
 import '../features/home/home_controller.dart';
+import '../features/insights/earnings_models.dart';
+import '../features/insights/income_card.dart';
+import '../features/insights/stats_models.dart';
+import '../features/insights/students_away_models.dart';
 import '../features/lesson/lesson_controller.dart';
 import '../features/links/group_class_controller.dart' as coach_class;
 import '../features/notices/notices.dart';
+import '../features/packages/package_controller.dart';
+import '../features/payments/wallet_controller.dart';
 import '../features/schedule/schedule_controller.dart';
+import '../features/settings/coach_reviews.dart';
 import '../features/student_side/student_chat_controller.dart';
 import '../features/student_side/student_providers.dart';
+import '../features/students/student_page_controller.dart';
+import '../features/students/students_controller.dart';
 import 'providers.dart';
 import 'router.dart';
 import 'web_links.dart';
@@ -22,7 +32,8 @@ import 'web_links.dart';
 /// What a push is about, for what the app loads again when one comes while
 /// it is open (spec, Notifications, "Slice 8's choices").
 enum PushFamily {
-  /// The coach's requests: the Requests list and the pop-up.
+  /// The coach's requests: the Requests list and the pop-up, and the coach's
+  /// other screens, as each is about a lesson.
   requests,
 
   /// The rain card over the coach app.
@@ -49,10 +60,13 @@ bool _studentNotice(PushNotice notice) =>
     notice.address.startsWith(Routes.studentSide) ||
     (Uri.tryParse(notice.address)?.isScheme('https') ?? false);
 
-/// Reads one side's Home, lessons, classes and "Your children" again where
-/// they are open: after a push about one, and when the app comes back from the
-/// background, as someone may have answered meanwhile. A screen keeps what it
-/// shows until the answer is there, also when it can't be read.
+/// Reads one side's screens that the other side changes again, where they are
+/// open: after a push about one, and when the app comes back from the
+/// background, as someone may have answered meanwhile. For a student that is
+/// Home, lessons, classes and "Your children"; for a coach also their
+/// students, the balance and its figures, and packages with the links sent. A
+/// screen keeps what it shows until the answer is there, also when it can't be
+/// read.
 void readLessonsAgain(
   void Function(ProviderOrFamily) invalidate, {
   required bool student,
@@ -69,10 +83,19 @@ void readLessonsAgain(
         ]
       : [
           homeControllerProvider,
+          earningsTrendProvider,
           scheduleProvider,
           requestsProvider,
           lessonDetailsProvider,
           coach_class.groupClassProvider,
+          studentsOverviewProvider,
+          studentPageProvider,
+          studentsAwayProvider,
+          walletProvider,
+          earningsPageProvider,
+          incomeStatementProvider,
+          statsPageProvider,
+          packagesProvider,
         ];
   open.forEach(invalidate);
 }
@@ -283,7 +306,10 @@ class PushOpening {
       _ref.invalidate(noticesProvider);
     }
     switch (family) {
-      case PushFamily.requests || PushFamily.rain:
+      case PushFamily.requests:
+        // The lesson it is about may be open, or on the schedule.
+        readLessonsAgain(_ref.invalidate, student: false);
+      case PushFamily.rain:
         // The rain card comes with the requests.
         _ref
           ..invalidate(requestsProvider)
@@ -298,7 +324,9 @@ class PushOpening {
         _ref.invalidate(pastLessonsProvider);
       case PushFamily.lessons:
         readLessonsAgain(_ref.invalidate, student: false);
-        _ref.invalidate(lessonListProvider);
+        _ref
+          ..invalidate(lessonListProvider)
+          ..invalidate(coachOwnReviewsProvider);
     }
   }
 

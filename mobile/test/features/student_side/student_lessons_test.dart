@@ -496,6 +496,41 @@ void main() {
       expect(find.text('December'), findsOneWidget);
     });
 
+    testPhone('has a cost in sentences under the lesson, not beside it', (
+      t,
+    ) async {
+      const back = 'Cancelled. Your 1 h of credit came back';
+      Map<String, dynamic> row(String title, String cost) => {
+        'id': null,
+        'when': 'Wed 25 Nov, 8:00 am',
+        'title': title,
+        'who': 'Chloe',
+        'cost': cost,
+      };
+      await open(
+        t,
+        reply: (o) => o.path != _historyPath
+            ? null
+            : jsonReply(200, {
+                'months': [
+                  {
+                    'name': 'November',
+                    'lessons': [row('Short', 'S\$80'), row('Long', back)],
+                  },
+                ],
+                'next_page': null,
+              }),
+      );
+      final when = t.getRect(find.text('Wed 25 Nov, 8:00 am').last);
+      final cost = t.getRect(find.text(back));
+      expect(cost.left, when.left);
+      expect(cost.top, greaterThan(t.getRect(find.text('Chloe').last).top));
+      expect(
+        t.getRect(find.text('S\$80')).left,
+        greaterThan(t.getRect(find.text('Chloe').first).right),
+      );
+    });
+
     testPhone('opens a class it was in, and nothing for one with no page', (
       t,
     ) async {

@@ -10,6 +10,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/layout/wide_layout.dart';
+import '../../core/widgets/page_list.dart';
 import '../../core/widgets/tab_bar.dart';
 import 'students_controller.dart';
 import 'student_card.dart';
@@ -86,7 +87,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
               color: c.emerald700,
               backgroundColor: c.paper,
               onRefresh: () => ref.refresh(studentsOverviewProvider.future),
-              child: ListView(
+              child: HcPageList(
                 physics: const AlwaysScrollableScrollPhysics(),
                 padding: EdgeInsets.fromLTRB(
                   wide ? HiCoachShape.space32 : HiCoachShape.margin,
