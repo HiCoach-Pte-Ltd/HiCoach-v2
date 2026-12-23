@@ -118,6 +118,10 @@ class WebSignInCodePagesTest < ActionDispatch::IntegrationTest
   test "Send a new code is a button that emails another code" do
     tom_asks
     assert_select "form[action='/auth/code'] button[type=submit]", "Send a new code"
+    assert_select ".web-notice", 0
+    post "/auth/code", params: { return_to: "/home", again: "1" }
+    follow_redirect!
+    assert_select "p.web-notice[role=status]", "A new code is on its way. Only the newest code works."
     assert_select "form[action='/auth/code'] input[name=return_to][value='/home']", count: 1
     older = emailed_code
     assert_emails(1) { ask }

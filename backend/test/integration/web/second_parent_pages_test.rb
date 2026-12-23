@@ -147,6 +147,36 @@ class WebSecondParentPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a lesson Daniel sent Lisa for Chloe shows for Tom as waiting for Lisa, who alone can answer" do
+    CoachSport.create!(coach_profile: coach, sport: sports(:tennis), hourly_rate_cents: 80_00)
+    CoachStudent.create!(coach_profile: coach, learner: chloe, payer: lisa, joined_on: Date.new(2026, 12, 1))
+    at_sample_time do
+      link = LessonLinks::Create.new(coach, ActionController::Parameters.new(
+        student: { learner_id: chloe.id, payer_id: lisa.id }, starts_at: "2026-12-17T08:00:00+08:00", duration_minutes: 60,
+        place_chosen_by: "coach", location_name: "Kallang", court_booker: "student"
+      ), now: Time.current).call
+      sign_in(tom)
+      get "/home"
+      assert_select "section", text: /\AWaiting for Lisa\b.*Thu 17 Dec/m do
+        assert_select "a[href=?]", "/l/#{link.display_code}"
+      end
+      assert_select "h2", text: "Waiting for you", count: 0
+      get "/lessons"
+      assert_select "a[href=?]", "/l/#{link.display_code}", text: /Waiting for Lisa/
+
+      get "/l/#{link.display_code}"
+      assert_select "h1", "Waiting for Lisa"
+      assert_includes response.body, "Daniel sent this lesson to Lisa. Only Lisa can accept or decline it, because Lisa pays for it."
+      assert_select "main a, main button", text: /Accept|Decline|Sign out/, count: 0
+
+      sign_out
+      sign_in(lisa)
+      get "/home"
+      assert_select "h2", text: "Waiting for you"
+      assert_select "h2", text: "Waiting for Lisa", count: 0
+    end
+  end
+
   test "a parent who has been removed finds nothing" do
     ParentLinks.remove(lisa, chloe, tom.id)
     at_sample_time do

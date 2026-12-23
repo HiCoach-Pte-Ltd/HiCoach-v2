@@ -20,6 +20,7 @@ class AppleCalendarPart {
     required this.refusedLine,
     required this.settingsLabel,
     required this.addOnlyLine,
+    this.ownEventsLine,
   });
 
   factory AppleCalendarPart.fromJson(Map<String, dynamic> json) {
@@ -50,6 +51,7 @@ class AppleCalendarPart {
       refusedLine: permission['refused_line'] as String,
       settingsLabel: permission['settings_label'] as String,
       addOnlyLine: permission['add_only_line'] as String,
+      ownEventsLine: json['own_events_line'] as String?,
     );
   }
 
@@ -91,6 +93,10 @@ class AppleCalendarPart {
   final String refusedLine;
   final String settingsLabel;
   final String addOnlyLine;
+
+  /// Said before the HiCoach calendar goes, when it can hold events the person
+  /// added; null from a server without it.
+  final String? ownEventsLine;
 }
 
 /// The words of a sheet that asks first.
@@ -114,4 +120,12 @@ class CalendarSheetWords {
   final String line;
   final String confirmLabel;
   final String keepLabel;
+
+  /// The same, with [more] after the line.
+  CalendarSheetWords and(String more) => CalendarSheetWords(
+    title: title,
+    line: '$line $more',
+    confirmLabel: confirmLabel,
+    keepLabel: keepLabel,
+  );
 }
