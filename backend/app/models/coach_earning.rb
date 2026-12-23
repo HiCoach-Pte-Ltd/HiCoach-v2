@@ -35,11 +35,7 @@ class CoachEarning < ApplicationRecord
   COUNTS_AT_LOCAL = "(#{COUNTS_AT}) AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Singapore'".freeze
 
   # range: of times, with or without a start or an end.
-  scope :counted_in, lambda { |range|
-    list = range.begin ? where("#{COUNTS_AT} >= ?", range.begin) : all
-    list = list.where("#{COUNTS_AT} #{range.exclude_end? ? '<' : '<='} ?", range.end) if range.end
-    list
-  }
+  scope :counted_in, ->(range) { where(COUNTS_AT.between(range)) }
 
   # The Singapore day the first of them counts on, or nil.
   def self.first_counted_on = minimum(COUNTS_AT)&.in_time_zone&.to_date
