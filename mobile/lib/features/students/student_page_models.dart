@@ -1,3 +1,4 @@
+import '../../core/models/class_card.dart';
 import '../../core/models/json_fields.dart';
 import '../../core/models/lesson_card.dart';
 import 'students_models.dart';
@@ -11,6 +12,7 @@ class StudentPage {
     required this.packagesOnOffer,
     required this.note,
     required this.comingUp,
+    required this.classesComingUp,
     required this.history,
     required this.nextPage,
   });
@@ -22,6 +24,9 @@ class StudentPage {
   final StudentNote? note;
 
   final List<LessonCard> comingUp;
+
+  /// The group classes they are in, to come or under way.
+  final List<ClassCard> classesComingUp;
 
   /// Finished lessons, newest first: the pages loaded so far.
   final List<HistoryRow> history;
@@ -37,6 +42,7 @@ class StudentPage {
       packagesOnOffer: jsonBool(json, 'packages_on_offer'),
       note: note == null ? null : StudentNote.fromJson(note),
       comingUp: jsonList(json, 'coming_up', LessonCard.fromJson),
+      classesComingUp: jsonList(json, 'coming_up_classes', ClassCard.fromJson),
       history: history.lessons,
       nextPage: history.nextPage,
     );
@@ -51,6 +57,7 @@ class StudentPage {
     packagesOnOffer: packagesOnOffer,
     note: note == null ? this.note : note(),
     comingUp: comingUp,
+    classesComingUp: classesComingUp,
     history: history ?? this.history,
     nextPage: nextPage == null ? this.nextPage : nextPage(),
   );
@@ -84,13 +91,14 @@ class HistoryPage {
   );
 }
 
-/// One finished lesson and what happened: "S$76.28 earned", "Rained off"...
+/// One finished lesson or group class and what happened: "S$76.28 earned", "Rained off"...
 class HistoryRow {
   const HistoryRow({
     required this.id,
     required this.startsAt,
     required this.endsAt,
     required this.locationName,
+    required this.classTitle,
     required this.outcome,
   });
 
@@ -98,6 +106,9 @@ class HistoryRow {
   final DateTime startsAt;
   final DateTime endsAt;
   final String? locationName;
+
+  /// A group class's name, whose [id] it then is; null for a lesson.
+  final String? classTitle;
   final String outcome;
 
   factory HistoryRow.fromJson(Map<String, dynamic> json) => HistoryRow(
@@ -105,6 +116,7 @@ class HistoryRow {
     startsAt: jsonInstant(json, 'starts_at'),
     endsAt: jsonInstant(json, 'ends_at'),
     locationName: jsonOptString(json, 'location_name'),
+    classTitle: jsonOptString(json, 'class_title'),
     outcome: jsonString(json, 'outcome'),
   );
 }
