@@ -87,7 +87,7 @@ module Student
         CardChargesJob.perform_now
         assert_equal "S$80 charged to your card", payment(lessons(:chloe_today), users(:lisa))
         toms = item(lessons(:chloe_today), tom)
-        assert_equal [ "Chloe's backhand with Daniel", "Chloe", "S$80", "S$80 charged to Lisa's card" ], [ toms.title, toms.who, toms.cost, payment(lessons(:chloe_today), tom) ]
+        assert_equal [ "Chloe's backhand with Daniel", "Chloe · Paid by Lisa", "S$80", "S$80 charged to Lisa's card" ], [ toms.title, toms.who, toms.cost, payment(lessons(:chloe_today), tom) ]
       end
     end
 
