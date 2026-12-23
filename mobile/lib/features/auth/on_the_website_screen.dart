@@ -10,6 +10,7 @@ import '../../app/web_links.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/hicoach_logo.dart';
+import '../../core/widgets/page_list.dart';
 import '../../core/widgets/sign_out_button.dart';
 
 /// A student or parent in the browser build once v2 is live
@@ -43,7 +44,7 @@ class _OnTheWebsiteScreenState extends ConsumerState<OnTheWebsiteScreen> {
     final session = ref.watch(sessionControllerProvider);
     return Scaffold(
       body: SafeArea(
-        child: ListView(
+        child: HcPageList(
           padding: const EdgeInsets.all(HiCoachShape.margin),
           children: [
             const SizedBox(height: HiCoachShape.space8),

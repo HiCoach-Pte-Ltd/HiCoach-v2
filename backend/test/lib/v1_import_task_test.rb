@@ -6,20 +6,20 @@ class V1ImportTaskTest < ActiveSupport::TestCase
   include V1Database::Connected
 
   # The last two are never set where these tests run; they are cleared so a stray one can't decide a test.
-  KEYS = %w[V1_DATABASE_URL WRITE V1_TEST_ACCOUNTS HICOACH_REHEARSAL_DATABASE V1_KEEP_EMAILS AIRWALLEX_LIVE HICOACH_STAGING].freeze
+  KEYS = %w[V1_DATABASE_URL V1_FILES_DIR WRITE V1_TEST_ACCOUNTS HICOACH_REHEARSAL_DATABASE V1_KEEP_EMAILS AIRWALLEX_LIVE HICOACH_STAGING].freeze
 
   setup do
     Rails.application.load_tasks unless Rake::Task.task_defined?("v1:import")
-    Rake::Task["v1:import"].reenable
+    %w[v1:import v1:files].each { Rake::Task[_1].reenable }
     @saved = KEYS.to_h { [ _1, ENV[_1] ] }
   end
 
   teardown { @saved.each { |key, value| ENV[key] = value } }
 
-  def run_task(**env)
+  def run_task(task = "v1:import", **env)
     KEYS.each { ENV[_1] = nil }
     env.each { |key, value| ENV[key.to_s] = value }
-    capture_io { Rake::Task["v1:import"].invoke }.first
+    capture_io { Rake::Task[task].invoke }.first
   end
 
   test "it needs the address of the copy of v1" do
@@ -107,5 +107,25 @@ class V1ImportTaskTest < ActiveSupport::TestCase
     assert_match "v1 import check", output
     assert_match "NO-GO", output
     assert_equal lessons, Lesson.count
+  end
+
+  test "the photos: without a folder it names the files to copy, with one it is a dry run unless WRITE=1" do
+    Import::V1::Run.call(write: true)
+    names = run_task("v1:files", V1_DATABASE_URL: V1Database.url)
+    assert_match "Files to copy from v1's storage: 8. Nothing was written.", names
+    assert_includes names.lines(chomp: true), "file: #{V1Files.key(:maya)}"
+
+    store = MediaStore.current
+    MediaStore.current = MediaStore::Fake.new
+    V1Files.folder do |folder|
+      { nil => [ "3 would be written to v2", false ], "1" => [ "3 written to v2", true ] }.each do |write, (words, there)|
+        Rake::Task["v1:files"].reenable
+        assert_match words, run_task("v1:files", V1_DATABASE_URL: V1Database.url, V1_FILES_DIR: folder, WRITE: write)
+        Import::V1::Source.connect!(V1Database.config)
+        assert_equal there, moved(:maya).coach_profile.photo_key.present?
+      end
+    end
+  ensure
+    MediaStore.current = store if store
   end
 end

@@ -1124,6 +1124,8 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S95. Booking in the app.** A declined card has "Change your card" right there. With no free time at the length picked,
   the app says so and lets the student pick the day. "Your card" closes by itself after a card is saved, unless money
   is owed.
+- **S96. Leaving a payment in the app before it answers** (23 Dec 2026). The payment is still sent, once. If it was refused, or
+  the bank wants to approve it, the app says so on whatever page they are on. Before, nobody was told.
 - **S70. The sign-in box on hicoach.app** (23 Dec 2026). You asked for it centred, with a better Google button. The
   choices made for you: Google and Apple are a pair of the same size and shape, email sits under "or" with no box of its
   own, and the Google button always says "Continue with Google". Google's own version showed the name and email of the

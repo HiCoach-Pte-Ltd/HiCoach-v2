@@ -8,6 +8,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
+import '../../core/widgets/page_list.dart';
 import '../../core/widgets/whole_text.dart';
 import 'coach_holidays.dart';
 import 'holiday_change_controller.dart';
@@ -52,7 +53,7 @@ class HolidaysScreen extends ConsumerWidget {
           children: [
             const HolidayHeader(),
             Expanded(
-              child: ListView(
+              child: HcPageList(
                 padding: const EdgeInsets.fromLTRB(
                   HiCoachShape.space20,
                   HiCoachShape.space8,

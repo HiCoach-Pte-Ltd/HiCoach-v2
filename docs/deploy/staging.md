@@ -755,8 +755,15 @@ The live site needs step 1 again for `hicoach.app`, in the real Airwallex accoun
 
 ### 15. PayNow (for packages, on the student pages)
 
-On for the test site since 23 Dec 2026, when Joshua activated it. Not tried yet: the payment is built from
-Airwallex's pages, and item 3 is what to check before it goes on for the live site.
+On for the test site since 23 Dec 2026, when Joshua activated it. Item 3 is what to check before it goes on for the
+live site. Tried that day in a browser, as Lisa, S$750 twice:
+
+- The code shows, and runs out after 10 minutes. Airwallex's test system pays it by itself within about 14 seconds, with
+  nobody scanning it, so every code opened there buys the package.
+- Both were paid after the page or the code was closed. The next press found the first payment, gave the package once
+  and opened no second code.
+- Not tried: the page turning to "Your package is bought" while it stays open, a code that runs out or is cancelled
+  while unpaid (the test system pays it first), and a refund.
 
 1. **Joshua: activate it.** In the Airwallex sandbox, in the lower part for **HICOACH PTE. LTD.** (step 13, 5), open
    **Payments → Payment methods** and activate **PayNow**.
