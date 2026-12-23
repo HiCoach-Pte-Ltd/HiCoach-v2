@@ -67,11 +67,11 @@ class ClassMonthDisputeTest < ActionDispatch::IntegrationTest
       row = disputes_page.sole
       assert_includes response.body, "Disputes (1)"
       [ "Month of a weekly class: Beginners' clinic, December 2026", "Marcus", "Daniel Reyes", "Needs HiCoach's answer", "Thu 24 Dec 2026, 10:00 am",
-        "S$108 (settle it by hand. 1 of its 3 classes is over, and S$34.03 for it went to the coach's wallet)" ].each { assert_includes row, _1 }
+        "S$108 (wait until the dispute is over, then settle it by hand. 1 of its 3 classes is over, and S$34.03 for it went to the coach's wallet)" ].each { assert_includes row, _1 }
       assert_select "a", text: "Evidence", count: 0
 
       bank_says("CHARGEBACK", "LOST", "lost")
-      assert_includes disputes_page.sole, "settle it by hand"
+      assert_includes disputes_page.sole, "S$108 (settle it by hand. 1 of"
       assert_equal before, [ CoachEarning.count, Coach::Wallet.available_cents(coach, Time.current), Notification.count, UnpaidCharge.count, CardRefund.count ]
       get evidence_admin_dispute_path(dispute)
       assert_response :not_found
@@ -90,12 +90,16 @@ class ClassMonthDisputeTest < ActionDispatch::IntegrationTest
     month_partly_used do
       bank_says("CHARGEBACK", "REQUIRES_RESPONSE")
       assert_includes disputes_page.sole, "1 of its 3 classes is over"
-      assert_select ".admin-hint", text: /The coach is still paid for each class to come\. A class they\s+cancel isn't refunded while the dispute is open or once it is lost/
+      assert_select ".admin-hint", text: /Wait until the dispute is over, then\s+settle it by hand\. A class they cancel isn't refunded while the dispute is open/
 
       cancelled = @month.shares.map(&:group_class).find { _1.starts_at.to_date == Date.new(2026, 12, 23) }
       GroupClasses::Cancel.new(coach, cancelled, scope: "this_class", reason: "other", detail: nil, note: nil, now: Time.current).call
+      told = -> { Push::Words.for(Notification.where(user: marcus, kind: "class_cancelled").sole).body }
+      waits = "S$36 of the month you paid can't go back to your card while your bank looks at your dispute."
+      assert_includes told.call, waits
       ClassPaymentsJob.perform_now
       CardRefundsJob.perform_now
+      assert_includes GroupClasses::Page.new(cancelled.reload, marcus, now: Time.current).intro, waits
       assert_equal [ [ 3600, "failed" ] ], @month.card_refunds.pluck(:amount_cents, :status)
       assert_empty @airwallex.refunds
       row = disputes_page.sole
@@ -113,13 +117,46 @@ class ClassMonthDisputeTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a class of a disputed month that the coach cancels goes back once: staff wait for the end, then send it or settle it by hand" do
+    month_partly_used do
+      bank_says("CHARGEBACK", "REQUIRES_RESPONSE")
+      cancelled = @month.shares.map(&:group_class).find { _1.starts_at.to_date == Date.new(2026, 12, 23) }
+      GroupClasses::Cancel.new(coach, cancelled, scope: "this_class", reason: "other", detail: nil, note: nil, now: Time.current).call
+      ClassPaymentsJob.perform_now
+      CardRefundsJob.perform_now
+      refund = @month.card_refunds.sole
+      staff = sign_in_approver
+      again, by_hand = month_refund_again_admin_disagreements_path(refund.id), refund_by_hand_admin_disagreements_path(refund.id)
+      get admin_disagreements_path
+      assert_select "form[action='#{again}'], form[action='#{by_hand}']", count: 0
+      post by_hand, params: { note: "Paid by PayNow" }
+      assert_match(/Wait until the dispute is over/, flash[:alert])
+
+      page = -> { GroupClasses::Page.new(cancelled.reload, marcus, now: Time.current).intro }
+      bank_says("CHARGEBACK", "WON", "won")
+      assert_includes page.call, "S$36 of the month you paid couldn't be sent back to your card."
+      get admin_disagreements_path
+      assert_select "form[action='#{again}']", count: 1
+      assert_select "form[action='#{by_hand}']", count: 1
+
+      bank_says("CHARGEBACK", "LOST", "lost")
+      assert_includes page.call, "S$36 of the month you paid isn't sent to your card, because your bank gave you S$108 of that payment back."
+      post by_hand, params: { note: "The bank gave back all of it." }
+      assert_equal staff, refund.reload.settled_by
+      assert_includes page.call, "S$36 of the month you paid was settled another way."
+      post again
+      assert_equal "That refund isn't waiting to be sent again.", flash[:alert]
+      assert_empty @airwallex.refunds
+    end
+  end
+
   test "every class of it cancelled by the coach: said instead of a count" do
     with_payments do |airwallex|
       @airwallex = airwallex
       @month = give_month(@series, learner: learners(:marcus), payer: marcus, now: Time.current)
       GroupClasses::Cancel.new(coach, @month.first_class, scope: "all_later", reason: "other", detail: nil, note: nil, now: Time.current).call
       bank_says("CHARGEBACK", "REQUIRES_RESPONSE")
-      assert_includes disputes_page.sole, "S$108 (settle it by hand. The coach cancelled every class of it)"
+      assert_includes disputes_page.sole, "S$108 (wait until the dispute is over, then settle it by hand. The coach cancelled every class of it)"
     end
   end
 

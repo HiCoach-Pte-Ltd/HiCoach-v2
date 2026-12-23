@@ -299,7 +299,7 @@ module Student
       assert_equal %w[my_disputes], codes
       assert_not_closed
 
-      dispute.update!(status: CardDispute::OVER_STATUSES.first)
+      dispute.update!(status: CardDispute::ENDED_STATUSES.first)
       assert_empty codes
     end
 

@@ -110,14 +110,16 @@ module Packages
 
     # For HiCoach's staff, beside the disputed amount: what the dispute has done. Nil when nothing.
     def self.note(dispute)
-      return "part of the payment: nothing is taken, settle it by hand" unless whole?(dispute)
+      once = " once the dispute is over" unless dispute.over?
+      return "part of the payment: nothing is taken, settle it by hand#{once}" unless whole?(dispute)
 
       purchase = dispute.package_purchase
       taken = if dispute.credit_minutes.positive?
         "#{Copy.duration(dispute.credit_minutes)} of unused credit taken from the student, #{Copy.money(dispute.credit_cents)} " \
           "#{purchase.upfront? ? "off the coach's wallet" : 'the coach is not paid'}"
       end
-      [ taken, *owed_notes(dispute, purchase.unpaid_charges), refunded_note(dispute, purchase) ].compact.join("; ").presence
+      [ taken, *owed_notes(dispute, purchase.unpaid_charges), refunded_note(dispute, purchase),
+        (Payments::Chargeback.by_hand_note(purchase.card_refunds.select(&:settled_by_hand?)) if dispute.money_taken?) ].compact.join("; ").presence
     end
 
     def self.owed_notes(dispute, charges)

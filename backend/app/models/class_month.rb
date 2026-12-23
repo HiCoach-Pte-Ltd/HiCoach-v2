@@ -36,6 +36,24 @@ class ClassMonth < ApplicationRecord
   def paid? = status == "paid"
   # What the card was charged, as a CardPayment's or a PackagePurchase's.
   def charged_cents = amount_cents
+  alias_method :taken_cents, :charged_cents
+
+  # What becomes of money of it that is the student's again (a class the coach cancelled), to follow "S$36 of the month
+  # you paid", for its payer. It isn't sent while their bank has the payment (Payments::Chargeback.why_no_refund).
+  # shortcut: a refund isn't tied to its class, so this is said of each class of the month that went back; tie them if months return.
+  def back_words
+    failed, others = card_refunds.partition(&:failed?)
+    waiting = failed.reject(&:settled_by_hand?)
+    return "was settled another way" if failed.any? && waiting.empty?
+
+    unless waiting.empty? && others.any? { _1.status.in?(%w[sent done]) }
+      return "can't go back to your card while your bank looks at your dispute" unless card_disputes.all?(&:over?)
+
+      bank = card_disputes.select(&:money_taken?).sum(&:amount_cents)
+      return "isn't sent to your card, because your bank gave you #{Copy.money(bank)} of that payment back" if bank.positive?
+    end
+    waiting.any? ? "couldn't be sent back to your card" : "goes back to your card"
+  end
   def open? = status.in?(%w[starting unpaid])
 
   # "December".

@@ -36,7 +36,8 @@
                 <td><%= Copy.package_title(purchase.hours, purchase.sport.name) %>, <%= purchase.upfront? ? "paid upfront" : "paid per lesson" %></td>
                 <td><%= Copy.money(refund.amount_cents) %></td>
                 <td><span class="admin-text"><%= refund.standing.upcase_first %></span>
-                  <% if refund.failed? && (why = Payments::Chargeback.why_no_refund(refund)) %>
+                  <% if refund.settled_by_hand? %>
+                  <% elsif refund.failed? && (why = Payments::Chargeback.why_no_refund(refund)) %>
                     <br><%= why %>
                   <% elsif refund.failed? && approver %>
                     <%= button_to "Send it again", refund_again_admin_coach_removal_path(coach, refund.id),

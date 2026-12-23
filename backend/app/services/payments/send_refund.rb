@@ -6,13 +6,11 @@ module Payments
   # (Chargeback.why_no_refund): it fails, so that staff see it.
   class SendRefund
     DISPUTED = "The payment was disputed with the bank before the refund was sent".freeze
+    NOTE_LENGTH = 500
 
     # Sends a refund that failed once more. Raises Admin::Refused.
     def self.again!(refund, by:)
-      raise Admin::Refused, "Only staff named to approve payouts can send money back." unless StaffMember.approves_payouts?(by)
-
-      refund.with_lock do
-        raise Admin::Refused, "That refund isn't waiting to be sent again." unless refund.failed?
+      waiting(refund, by) do
         if (why = Chargeback.why_no_refund(refund)) then raise Admin::Refused, why end
 
         refund.update!(status: "starting", request_id: SecureRandom.uuid, airwallex_id: nil, airwallex_status: nil, failure_reason: nil)
@@ -20,6 +18,31 @@ module Payments
       CardRefundsJob.perform_later
       refund
     end
+
+    # Staff settled a refund that failed another way: it is never sent from here again, and leaves the count. It moves no
+    # money. note: what they checked at Airwallex. Raises Admin::Refused.
+    def self.by_hand!(refund, note:, by:, now:)
+      raise Admin::Refused, "Write what you checked at Airwallex and how it was settled." if note.blank?
+      raise Admin::Refused, "Keep it to #{NOTE_LENGTH} characters." if note.length > NOTE_LENGTH
+
+      waiting(refund, by) do
+        raise Admin::Refused, Chargeback.why_no_refund(refund) unless Chargeback.can_settle?(refund)
+
+        refund.update!(settled_by: by, settled_at: now, settled_note: note)
+      end
+      refund
+    end
+
+    def self.waiting(refund, by)
+      raise Admin::Refused, "Only staff named to approve payouts can send money back." unless StaffMember.approves_payouts?(by)
+
+      refund.with_lock do
+        raise Admin::Refused, "That refund isn't waiting to be sent again." unless refund.failed? && !refund.settled_by_hand?
+
+        yield
+      end
+    end
+    private_class_method :waiting
 
     def initialize(refund)
       @refund = refund

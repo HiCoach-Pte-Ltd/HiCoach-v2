@@ -82,8 +82,9 @@ module Student
       return "Paid monthly" unless share&.status == "back"
 
       went = if share.taken_off_id then "came off a later month"
-      # shortcut: a refund isn't tied to its class, so one that failed is said of each class of the month that went back; tie them if months return.
-      elsif share.refunded_at && share.class_month.card_refunds.any?(&:failed?) then "couldn't be sent back"
+      # Said of each class of the month that went back (ClassMonth#back_words).
+      elsif share.refunded_at && (failed = share.class_month.card_refunds.select(&:failed?)).any?
+        failed.all?(&:settled_by_hand?) ? "was settled another way" : "couldn't be sent back"
       elsif share.refunded_at then "went back to #{yours? ? 'your' : "#{payer_name}'s"} card"
       else "comes off a later month"
       end
@@ -137,11 +138,13 @@ module Student
       return [] unless charged
 
       failed, refunds = charged.card_refunds.partition(&:failed?)
-      back, stuck = [ refunds, failed ].map { _1.sum(&:amount_cents) }
+      settled, failed = failed.partition(&:settled_by_hand?)
+      back, stuck, by_hand = [ refunds, failed, settled ].map { _1.sum(&:amount_cents) }
       disputed = charged.card_disputes.select(&:money_taken?).sum(&:amount_cents)
       [ "#{Copy.money(charged.charged_cents)} charged to #{yours? ? 'your' : "#{payer_name}'s"} card",
         ("#{Copy.money(back)} #{refunds.all? { _1.status == 'done' } ? 'went' : 'is going'} back" if back.positive?),
         ("#{Copy.money(stuck)} couldn't be sent back" if stuck.positive?),
+        ("#{Copy.money(by_hand)} was settled another way" if by_hand.positive?),
         ("#{Copy.money(disputed)} taken back by the bank" if disputed.positive?) ]
     end
 

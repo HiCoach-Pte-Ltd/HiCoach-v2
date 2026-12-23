@@ -25,7 +25,7 @@
         <% to_pay = Payouts::List.due_count(Time.current) %>
         <% owed = UnpaidCharge.owing.count %>
         <% disputed = CardDispute.needing_answer.count %>
-        <% disagreed = Disagreement.undecided.count + CardRefund.failed.count %>
+        <% disagreed = Disagreement.undecided.count + CardRefund.waiting_for_staff.count %>
         <%# A phone: the links and who is signed in open from here, with what waits on staff in all. The button
             shows only there, once the script below can work it. %>
         <% waiting = chats + reviews + coaches + to_pay + owed + disputed + disagreed %>
