@@ -70,6 +70,7 @@ class DayView extends StatelessWidget {
           HcLessonCard(
             lesson: l,
             next: i == nextIndex,
+            underWay: item.startedBy(now),
             quietWhenConfirmed: true,
             onTap: () => context.push(Routes.lesson(l.id)),
             onAskAboutRain: () => askAboutRain(context, l),
@@ -84,6 +85,7 @@ class DayView extends StatelessWidget {
           HcClassCard(
             groupClass: g,
             next: i == nextIndex,
+            underWay: item.startedBy(now),
             over: day.isBefore(today) || (isToday && !g.endsAt.isAfter(now)),
             onTap: () => context.push(Routes.groupClass(g.id)),
           ),

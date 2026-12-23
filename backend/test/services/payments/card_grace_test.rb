@@ -43,7 +43,7 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
       assert_equal "The lesson was cancelled because Sarah had no saved card.", note.call
       give_card(sarah)
       CardPayment.create!(payer: sarah, lesson: booked, payment_card: sarah.payment_cards.sole, amount_cents: 8000, status: "failed")
-      assert_equal "The lesson was cancelled because Sarah's card couldn't be held.", note.call
+      assert_equal "The lesson was cancelled because Sarah's payment couldn't be held.", note.call
     end
   end
 

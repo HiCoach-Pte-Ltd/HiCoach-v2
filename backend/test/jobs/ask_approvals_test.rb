@@ -250,6 +250,46 @@ class AskApprovalsTest < ActiveJob::TestCase
     end
   end
 
+  # Airwallex can't say once whether the payment was approved, just as it is due.
+  def asked_in_vain(fake, job, at)
+    fake.define_singleton_method(:intent) do |_|
+      singleton_class.remove_method(:intent)
+      raise Payments::Unavailable, "one bad answer"
+    end
+    travel_to(at) { job.perform_now }
+    assert_equal [ [], 1 ], [ fake.captured, fake.held.size ], "the approved money is still there"
+    travel_to(at + 5.minutes) { job.perform_now }
+  end
+
+  test "a lesson that ended isn't called unpaid for one bad answer about its approval" do
+    lesson = booked
+    with_payments do |fake|
+      fake.approve(open_form(fake, lesson))
+      asked_in_vain(fake, CardChargesJob, ends)
+      assert_equal [ [ 8000 ], "completed", 7612 ], [ fake.captured.map(&:last), lesson.reload.status, cents(lesson) ]
+      assert_equal [ 0, 0 ], [ UnpaidCharge.count, told(sarah, "lesson_unpaid") ]
+    end
+  end
+
+  test "nor is a late cancellation that is charged" do
+    lesson = booked
+    with_payments do |fake|
+      fake.approve(open_form(fake, lesson))
+      travel_to(deadline + 1.hour) { Lessons::CancelByStudent.new(sarah, lesson.reload, scope: "this_lesson", now: Time.current).call }
+      asked_in_vain(fake, CardChargesJob, deadline + 1.hour)
+      assert_equal [ [ 8000 ], 0, 0 ], [ fake.captured.map(&:last), UnpaidCharge.count, told(sarah, "lesson_unpaid") ]
+    end
+  end
+
+  test "nor is a class that ended" do
+    with_payments do |fake|
+      _, intent = place_form(fake)
+      fake.approve(intent)
+      asked_in_vain(fake, ClassPaymentsJob, t("2026-12-16 09:00"))
+      assert_equal [ [ 6000 ], 0, 0 ], [ fake.captured.map(&:last), UnpaidCharge.count, told(sarah, "class_unpaid") ]
+    end
+  end
+
   test "a place in a class is kept, waits as a lesson does, and is charged when the class ends" do
     with_payments do |fake|
       place, intent = place_form(fake)
