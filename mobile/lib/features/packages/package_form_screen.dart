@@ -12,6 +12,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/section_label.dart';
+import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/price_advice.dart';
@@ -307,7 +308,8 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
     final sure = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Delete this package?'),
+        scrollable: true,
+        title: const HcDialogTitle('Delete this package?'),
         content: Text(
           'No one can buy ${package.title} again, and it stops renewing by '
           'itself. Students who already bought it keep their credit.',

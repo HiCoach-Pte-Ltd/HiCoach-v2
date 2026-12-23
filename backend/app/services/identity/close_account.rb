@@ -63,6 +63,7 @@ module Identity
       files = CoachProfile.where.not(photo_key: nil).or(CoachProfile.where.not(video_key: nil))
       closed.where(id: CalendarConnection.select(:user_id)).or(closed.where(id: PaymentCard.permitted.select(:user_id)))
             .or(closed.where(id: files.select(:user_id)))
+            .or(closed.where(id: Payments::LostPermissions.left(closed).select(:id)))
             .or(closed.where(id: AppleLinks.on? ? AppleLink.select(:user_id) : AppleLink.none.select(:user_id)))
     end
 
