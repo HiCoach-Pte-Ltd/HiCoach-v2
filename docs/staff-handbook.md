@@ -81,7 +81,8 @@ you answer anybody.
 is paid for and what the coach is paid, then the waiting list, and every step under them.
 
 **Who tells the person?** The panel often tells the other side and not the person you acted on. Each section says
-what they hear. When it says "nobody is told", write to them in WhatsApp yourself.
+what they hear. When it says "nobody is told", write to them in WhatsApp yourself, or by email
+while their page says there is no number yet.
 
 **Chats are private.** Open one only when a job needs it. Each opening is kept in the **Chat log** with your name
 and the time.
@@ -518,7 +519,7 @@ email address can't be changed by them or by you, so tell Joshua. To have their 
 | **Banners** | The picture at the top of Find a coach, with its first and last day. | Everybody sees it from the first day. Agree it with Joshua first. |
 | **App versions** | The oldest version of the app that still works. | Older phones can't use HiCoach until they update. Only when Joshua asks for it. It asks before it saves, and the Staff page keeps who changed it. |
 | **App versions**, "The line on top of the app" | A sentence on every screen of the app, to say that something isn't working and what to do instead. iPhones and Android phones each have their own. "Put it up" shows it. | Everybody with the app reads it. Say only what you are sure of, and press "Take it down" when it works again. hicoach.app doesn't show it. |
-| **Staff** | Who can sign in. Add a new colleague by their @hicoach.app address. An approver makes them an approver too with "Let them approve", and ends it with "Take away". | An approver can send money, so agree it with Joshua first. Press "Remove" the day somebody leaves: it signs them out at their next click. |
+| **Staff** | Who can sign in. Add a new colleague by their @hicoach.app address. An approver makes them an approver too with "Let them approve", and ends it with "Take away". | An approver can send money, so agree it with Joshua first. Press "Remove" the day somebody leaves: it signs them out at their next click. Only an approver can remove an approver. |
 
 ## 19. The first week after the move
 
