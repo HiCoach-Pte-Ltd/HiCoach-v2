@@ -193,6 +193,10 @@ first. The rest is for an approver, one button for each thing that really happen
 
 **Not settled:** when HiCoach pays for a student who doesn't. Ask Joshua each time.
 
+**To give back by hand.** Sometimes this list is first on the page. The old app took the money for these lessons, and
+the coach didn't come. The student is told that HiCoach gives it back. Refund the payment in Stripe, and check the amount
+there. The lesson stays on the list after that, because HiCoach can't see Stripe.
+
 **Money taken that paid for nothing.** Sometimes this list is on the same page. Airwallex took money from a card and
 nobody has earned it or got credit for it: a distance charge when no trip was made, the part that a lesson made shorter
 no longer costs, or a place in a class that was only to be held. "Why" says which. Ask Joshua what to do with it, settle it with the student, and only then press
@@ -213,13 +217,14 @@ takes the money while it decides.
 4. Write to the student. Some people press "dispute" because they didn't recognise the name on their statement, and
    can ask their bank to drop it.
 
-**What happens by itself.** For a lesson, the money comes off the coach's wallet, and goes back if we win. For a
+**What happens by itself.** For a lesson, the money comes off the coach's wallet, and goes back if we win. The
+coach never gives back more than the student was charged: if part was refunded before, HiCoach pays the rest. For a
 package, the unused hours are taken from the student, and they owe HiCoach for the hours used, on **Unpaid**. The page
 follows Airwallex by itself.
 
 **Who may do it:** any staff in the panel. Answering needs a sign-in for Airwallex.
 
-**Not settled, ask Joshua:** who pays the bank's dispute fee, a dispute about part of a payment, and one we win after
+**Not settled, ask Joshua:** who pays the bank's dispute fee, a dispute about part of a package's payment, and one we win after
 the student has already paid.
 
 ## 8. Someone reports a chat, a profile or a review
@@ -337,6 +342,7 @@ agreed, for example in WhatsApp.
 
 **Any staff:** open the lesson, press "Change the day, length or place", pick "This lesson only" or "This and later
 lessons", change it, and type why. The page says what it does to the price. A time the coach isn't free for is refused.
+So is a new length when the card's money was already taken early: the page says what to do instead.
 
 **What they hear.** Both are told the new time. Your reason is kept for staff. To undo it, change it back,
 and both are told again.
