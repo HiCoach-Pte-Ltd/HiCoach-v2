@@ -629,6 +629,11 @@ can ask for a custom time, or the coach sends a lesson link.
 
 ## How long each step took
 
+**For Joshua: HiCoach is closed for about 2 hours that night, and the longest step is waiting up to an hour for the old app to take
+the money for its last lesson.** The 2 hours are the times in "The night on one page" added up. They leave out the old app's last
+copy, switching the jobs off and on, and the photos and videos, which nobody has timed on Google. So keep to the 1 am to 5 am in
+the announcement. The longest thing a computer does is loading the copy: 5 min 32 s.
+
 From the first rehearsal. Each time is from starting the job to its end.
 
 | Step | Time |
@@ -663,6 +668,31 @@ twice while the machine was busy with other work. They show that no step is slow
 
 Not walked, because they need the real thing: everything on v1, Google Cloud's own waiting, the stores, a Google sign-in, a real
 card, a payout and a push to a phone. An old password was tried and works.
+
+**With more people than today.** Measured 23 Dec 2026 on Claude's machine (4 processors, 15 GB of memory, nothing else running, v2's
+and v1's databases on the same machine), on made-up data of the real size (948 logins, 58 coaches, 716 students, 4,395 messages) and of 3
+and 10 times that. More weekly lessons run in it than in the real one. Each time is the whole command, starting Rails included (1 to 2 s).
+
+| Command | Real size, 2 processors | 4 processors | 3 times, 2 processors | 4 processors | 10 times, 2 processors | 4 processors |
+|---|---|---|---|---|---|---|
+| `import dry` | 7 s | 6 s | 13 s | 15 s | 50 s | 52 s |
+| `import write` | 6 s | 6 s | 14 s | 15 s | 50 s | 52 s |
+| `import fill-dry` | 5 s | 5 s | 8 s | 9 s | 28 s | 29 s |
+| `import fill` | 5 s | 5 s | 8 s | 10 s | 30 s | 28 s |
+| `import cards-dry` | 14 s | 14 s | 38 s | 38 s | 125 s | 127 s |
+| `import cards-write` | 14 s | 14 s | 39 s | 39 s | 126 s | 128 s |
+| `import check` | 2 s | 2 s | 3 s | 2 s | 6 s | 6 s |
+
+- More processors don't help: each command does one thing at a time.
+- **The slowest three:** the saved cards, then the import, then the weeks ahead. The cards' time is nearly all waiting: Airwallex is asked
+  about one card after another, and the stand-in took 0.3 s for each. The real one's speed isn't known.
+- Inside the import the slowest three are the chats (1.4 s at the real size, 3.9 s at 3 times), past lessons (0.9 and 3.0 s) and students
+  (0.6 and 2.0 s).
+- **What was slow, and is repaired:** the check. Postgres counts its tables by itself now and then. When it did so while the import was
+  still writing, it noted 0 rows, and the check then took 19 to 24 s at the real size, and at 3 times the size it was stopped after 9
+  minutes, not finished. Whether it happened was chance. Now `import write` has the tables counted again at its end. That changes no
+  row: the whole of v2 was the same before and after. With the repair the check took 2 s at the real size and at 3 times. Google's 24 s may have been this
+  **(not checked)**.
 
 ## The first rehearsal (21 and 22 Dec 2026)
 
