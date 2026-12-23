@@ -19,6 +19,7 @@ module Admin
 
     teardown do
       finish_threads
+      StaffAction.where(staff_id: @people.map(&:user_id)).delete_all
       StaffMember.where(id: @people.map(&:id)).delete_all
       User.where(id: @people.map(&:user_id)).delete_all
     end
@@ -61,6 +62,7 @@ module Admin
       results = at_once { |list, other| list.approves_payouts!(other, false) }
       assert_equal [ "Only someone who approves payouts can change who does.", :done ], results.sort_by(&:to_s)
       assert_equal 1, StaffMember.where(id: @people.map(&:id), approves_payouts: true).count
+      assert_equal 1, StaffAction.where(staff_id: @people.map(&:user_id)).count, "only the one that was done is kept"
     end
   end
 end

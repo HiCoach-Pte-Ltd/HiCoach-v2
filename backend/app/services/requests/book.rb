@@ -290,12 +290,12 @@ module Requests
     # coach can't accept (AcceptSeries#first_weeks). They take it at once, whichever day the coach accepts, when even
     # the last of them would be made today; several weekly times are accepted one by one.
     def first_weeks_renewals
-      asked = planned
-      weeks = apart_each_week(first_weeks(asked))
+      lessons = planned
+      weeks = apart_each_week(first_weeks(lessons))
       minutes = weeks.sum { |lesson, made| Credits::Settle.wanted_minutes(lesson) * made.size }
       last_first = weeks.map { |lesson, _| lesson.starts_at.in_time_zone.to_date }.max
       made_today = (@now.in_time_zone.to_date + Series::Extend::AHEAD_DAYS).in_time_zone
-      at_once = asked.one? && weeks.flat_map(&:last).all? { _1.starts_at < made_today }
+      at_once = lessons.one? && weeks.flat_map(&:last).all? { _1.starts_at < made_today }
       [ weeks.sum { |_, made| made.size }, renewals_for(minutes, taken_until: last_first, at_once: at_once) ]
     rescue Refused
       [ 0, renewals_for(0) ]
@@ -378,6 +378,11 @@ module Requests
       nil
     end
 
+    # Who it is for, when they are on record already.
+    def known_learner
+      @learner_id ? Children.acting_for(@user).find { _1.id == @learner_id } : Learner.find_by(user: @user)
+    end
+
     private
 
     # Each lesson asked for, with the weeks a weekly request from it makes first once the coach accepts it; without
@@ -399,11 +404,6 @@ module Requests
         length = lesson.duration_minutes.minutes
         kept << [ lesson, made ] if kept.all? { |other, _| ((lesson.starts_at - other.starts_at) % 1.week).between?(length, 1.week - length) }
       end
-    end
-
-    # Who it is for, when they are on record already.
-    def known_learner
-      @learner_id ? Children.acting_for(@user).find { _1.id == @learner_id } : Learner.find_by(user: @user)
     end
 
     def renewals_for(minutes, **taken) = Packages::Renewals.new(credit_batches, minutes, now: @now, **taken)
