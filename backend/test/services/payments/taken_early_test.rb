@@ -519,6 +519,11 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal 0, CreditBatch.sole.left_minutes
     assert_equal share, earned.sum(:amount_cents)
     assert_includes Push::Words.for(Notification.find_by!(user: sarah, kind: "package_paid_back")).body, "1 h of tennis credit with Daniel"
+
+    @bank.refuse_refund = true
+    CardRefundsJob.perform_now
+    assert_equal "#{Copy.money(refund.amount_cents)} for what wasn't used of your 1 h 30 min of tennis credit with Daniel couldn't be sent back to the card you paid with.",
+                 Notification.find_by!(user: sarah, kind: "refund_failed").body
   end
 
   def dispute(purchase, status: "REQUIRES_RESPONSE")

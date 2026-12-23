@@ -1,0 +1,164 @@
+#!/bin/bash
+# A stand-in for Google's command-line tool, for test/deploy/live_setup_test.rb. It keeps what was made as files in
+# $FAKE, refuses to make a thing twice, writes every call to $FAKE/calls, and can fail:
+#   FAIL_EVERY=n  of the commands that make or change something, every nth fails the first time it is given: in turn before
+#                 Google did it, and after (the answer got lost on the way). FAIL_SHIFT=1 swaps the two
+#   FAIL_ALL=x    every command whose words hold x fails
+set -u
+mkdir -p "$FAKE"/{things,values,failed}
+printf '%q ' gcloud "$@" >> "$FAKE/calls"; echo >> "$FAKE/calls"
+
+words=() project="" format="" where="" key_id="" display="" member="" role="" instance="" secret="" file=""
+args=("$@")
+for ((i = 0; i < ${#args[@]}; i++)); do
+  a=${args[i]}
+  case "$a" in
+    --project) project=${args[++i]} ;;
+    --project=*) project=${a#*=} ;;
+    --format=*) format=${a#*=} ;;
+    --global) where=global ;;
+    --region=* | --location=*) where=${a#*=} ;;
+    --key-id=*) key_id=${a#*=} ;;
+    --display-name=*) display=${a#*=} ;;
+    --member=*) member=${a#*=} ;;
+    --role=*) role=${a#*=} ;;
+    --instance=*) instance=${a#*=} ;;
+    --secret=*) secret=${a#*=} ;;
+    --filter=*) file=${a#*\"} file=${file%\"*} ;;
+    --*) ;;
+    *) words+=("$a") ;;
+  esac
+done
+
+kind="" verb="" name=""
+for ((i = 0; i < ${#words[@]}; i++)); do
+  case "${words[i]}" in
+    create | describe | list | delete | enable | add | access | link | update | patch | import | clone | execute | read | undelete | \
+      add-iam-policy-binding | remove-iam-policy-binding | get-iam-policy | add-backend | list-network-endpoints | list-configs | get-key-string)
+      verb=${words[i]} name=${words[i + 1]:-}
+      break
+      ;;
+    *) kind=${kind}_${words[i]} ;;
+  esac
+done
+kind=${kind#_} kind=${kind#beta_}
+
+no() { echo "ERROR: (gcloud) $1" >&2; exit 1; }
+if [ -n "${FAIL_ALL:-}" ] && [[ "$*" == *"$FAIL_ALL"* ]]; then no "PERMISSION_DENIED: made up for the test"; fi
+
+lost=0
+case "$verb" in
+  describe | list | access | get-iam-policy | list-network-endpoints | list-configs | get-key-string | read) ;;
+  *)
+    if [ -n "${FAIL_EVERY:-}" ]; then
+      # The words, without the name of a passing file.
+      mark=" $*" mark=${mark//\/tmp\/tmp.??????????/} mark=${mark//[^A-Za-z0-9]/} mark=$FAKE/failed/${mark:0:60}${#mark}${mark: -60}
+      if [ ! -e "$mark" ]; then
+        : > "$mark"
+        marks=("$FAKE"/failed/*)
+        n=${#marks[@]}
+        if [ $((n % FAIL_EVERY)) = 0 ]; then
+          if [ $(((n / FAIL_EVERY + ${FAIL_SHIFT:-0}) % 2)) = 0 ]; then lost=1; else no "made up: the connection broke before Google heard it"; fi
+        fi
+      fi
+    fi
+    ;;
+esac
+
+[ "$kind" != iam_service-accounts ] || name=${name%%@*}
+[ "$kind" != services_api-keys ] || name=${key_id:-$name}
+[ "$kind$verb" != billing_budgetscreate ] || name=$display
+[ "$file" != email ] || file=""   # "all channels that are an email"
+[ "$kind" != monitoring_channels ] || name=$display
+[ "$kind" != sql_users ] || kind=sql_users_$instance
+[ "$kind" != compute_network-endpoint-groups ] || kind=${kind}_$where
+if [ "$kind$verb" = monitoring_policiescreate ]; then
+  for a in "$@"; do case "$a" in --policy-from-file=*) name=$(sed -n 's/^{"displayName": "\([^"]*\)".*/\1/p;q' "${a#*=}") ;; esac; done
+fi
+thing=$FAKE/things/$kind--${name//\//,}
+[ "$kind" != projects ] || [ "$name" != hicoach-app ] || : > "$thing"
+
+need() { [ -e "$thing" ] || no "NOT_FOUND: The $kind $name does not exist."; }
+names() { for f in "$FAKE/things/$kind--$file"*; do [ ! -e "$f" ] || echo "${f#*--}"; done; }
+
+case "$kind $verb" in
+  "secrets create" | "secrets_versions add")
+    [ "$verb" = add ] || { [ ! -e "$thing" ] || { echo "$kind $name" >> "$FAKE/twice"; no "ALREADY_EXISTS: $name"; }; }
+    : > "$FAKE/things/secrets--$name"
+    if [[ " $* " == *" --labels=waiting=yes "* ]]; then : > "$FAKE/things/waiting"; fi
+    [ ! -s "$FAKE/values/$name" ] || [ -e "$FAKE/things/waiting" ] || echo "$name" >> "$FAKE/replaced"
+    if [[ " $* " == *" --data-file=- "* ]]; then cat > "$FAKE/values/$name"; fi
+    ;;
+  "secrets_versions describe") [ -s "$FAKE/values/$secret" ] || [ -s "$FAKE/values/$project,$secret" ] || no "NOT_FOUND: Secret [$secret] not found or has no versions."; [ -z "$format" ] || echo ENABLED ;;
+  "secrets_versions access")
+    if [ "$project" = hicoach-app ]; then cat "$FAKE/values/$project,$secret"; else cat "$FAKE/values/$secret"; fi
+    ;;
+  "secrets describe") need; [[ $format != *labels.waiting* ]] || [ ! -e "$FAKE/things/waiting" ] || echo yes ;;
+  "secrets update") need; rm "$FAKE/things/waiting" ;;
+  *" create" | "sql_instances clone")
+    [ "$verb" != clone ] || { name=${words[4]} thing=$FAKE/things/$kind--$name; }
+    [ ! -e "$thing" ] || { echo "$kind $name" >> "$FAKE/twice"; [ "$kind" = services_identity ] || no "ALREADY_EXISTS: $kind $name"; }
+    [ "$kind" = services_identity ] || printf '%s\n' "$@" > "$thing"
+    ;;
+  "run_worker-pools delete") rm "$FAKE/jobs-on" ;;
+  *" delete") need; rm "$thing" ;;
+  "services enable") printf '%s\n' "${words[@]:2}" >> "$FAKE/on" ;;
+  "services list") [ ! -e "$FAKE/on" ] || cat "$FAKE/on" ;;
+  "billing_projects link") : > "$FAKE/linked" ;;
+  "billing_projects describe") if [ "$name" = hicoach-app ] || [ -e "$FAKE/linked" ]; then echo billingAccounts/AAAAAA-BBBBBB-CCCCCC; else echo; fi ;;
+  "billing_accounts describe") echo "${CURRENCY:-SGD}" ;;
+  *" add-iam-policy-binding") echo "$kind $name $member $role" >> "$FAKE/iam" ;;
+  *" remove-iam-policy-binding") echo "$kind $name $member $role" >> "$FAKE/iam-removed" ;;
+  *" get-iam-policy") [ ! -e "$FAKE/iam" ] || grep -F "$kind $name " "$FAKE/iam" ;;
+  "compute_backend-services add-backend") : > "$FAKE/things/sends--$name" ;;
+  "compute_network-endpoint-groups_global update") : > "$FAKE/things/endpoint" ;;
+  "compute_network-endpoint-groups_global list-network-endpoints") if [ -e "$FAKE/things/endpoint" ]; then echo '[{"fqdn": "hicoach-app.web.app"}]'; else echo '[]'; fi ;;
+  "compute_url-maps import") for a in "$@"; do case "$a" in --source=*) cp "${a#*=}" "$FAKE/$name.yaml" ;; esac; done; : > "$thing" ;;
+  "services_api-keys get-key-string") need; echo AIzaMadeUpMapsKey ;;
+  "sql_users_"*" list") names ;;
+  "sql_instances list" | "monitoring_channels list" | "monitoring_uptime list-configs" | "monitoring_policies list" | "billing_budgets list") names ;;
+  "sql_instances describe")
+    need
+    case "$format" in
+      json) sed -n 's/^--database-flags=//p' "$thing" | python3 -c 'import json, sys; print(json.dumps({"settings": {"databaseFlags": [dict(zip(("name", "value"), f.split("="))) for f in sys.stdin.read().strip().split(",")]}}, indent=2))' ;;
+      *state,settings*) echo "${DATABASE_IS:-RUNNABLE True True True ZONAL}" ;;
+      *state*) if [ -e "$FAKE/waited-$name" ]; then echo RUNNABLE; else : > "$FAKE/waited-$name"; echo PENDING_CREATE; fi ;;
+    esac
+    ;;
+  "projects describe")
+    need
+    case "$format" in
+      *lifecycleState*) echo ACTIVE ;;
+      *projectNumber*) if [ "$name" = hicoach-app ]; then echo 111; else echo 222; fi ;;
+      *parent*) printf 'organization\t999\n' ;;
+    esac
+    ;;
+  "compute_addresses describe") need; [ -z "$format" ] || echo 203.0.113.9 ;;
+  "compute_forwarding-rules describe") need; [ -z "$format" ] || echo 203.0.113.9 ;;
+  "compute_backend-services describe") need; [ -z "$format" ] || [ ! -e "$FAKE/things/sends--$name" ] || echo "$name" ;;
+  "certificate-manager_dns-authorizations describe")
+    need
+    if [ -n "$format" ]; then
+      domain=${name#auth-} domain=${domain//-/.}
+      printf '_acme-challenge.%s.\t%s.authorize.certificatemanager.goog.\n' "$domain" "$domain"
+    fi
+    ;;
+  "certificate-manager_certificates describe") need; [ -z "$format" ] || echo "${CERTIFICATE:-ACTIVE}" ;;
+  "storage_buckets describe") need; [ -z "$format" ] || echo '{"public_access_prevention": "enforced"}' ;;
+  "run_services describe")
+    if [ "$name" = hicoach-backend-staging ]; then if [ -e "$FAKE/test-site.json" ]; then cat "$FAKE/test-site.json"; else echo '{}'; fi; exit 0; fi
+    [ -e "$FAKE/web.json" ] || no "Cannot find service"; cat "$FAKE/web.json" ;;
+  "logging_sinks describe") if [ -e "$FAKE/exclusion" ]; then echo '{"exclusions": [{"name": "link-codes"}]}'; else echo '{}'; fi ;;
+  "logging_sinks update")
+    if [[ "$*" == *--add-exclusion=* ]]; then [ ! -e "$FAKE/exclusion" ] || no "ALREADY_EXISTS: exclusion"; else [ -e "$FAKE/exclusion" ] || no "NOT_FOUND: exclusion"; fi
+    printf '%s\n' "$@" | sed -n 's/^--[a-z]*-exclusion=//p' > "$FAKE/exclusion"
+    ;;
+  "run_revisions describe") [ -e "$FAKE/$name.json" ] || no "Cannot find revision"; cat "$FAKE/$name.json" ;;
+  "run_worker-pools list") if [ -e "$FAKE/jobs-on" ]; then echo '[{"metadata": {"name": "hicoach-live-jobs"}}]'; else echo '[]'; fi ;;
+  "run_jobs describe") [ -e "$FAKE/web.json" ] || no "NOT_FOUND: Cannot find job" ;;
+  "logging read") echo "[id] Started GET \"/explore?x=1\" for ${SEEN:-198.51.100.7} at 2026-12-24 01:00:00 +0800" ;;
+  "compute_url-maps describe") need; [ -z "$format" ] || cat "$FAKE/$name.yaml" ;;
+  *" describe") need ;;
+esac
+[ "$lost" = 0 ] || no "made up: Google did it, and the answer got lost on the way back"
+exit 0

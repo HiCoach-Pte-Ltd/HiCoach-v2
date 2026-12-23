@@ -68,8 +68,13 @@ final lastScheduleStoreProvider = Provider<TokenStore>(
   (_) => const SecureTokenStore('hicoach_last_schedule'),
 );
 
-/// Who was signed in, as the server last said it, so a coach's app opens with
-/// no signal too ([SessionController.restore]). Signing out deletes it.
+/// A student's or parent's Home as last loaded, kept the same way.
+final lastStudentHomeStoreProvider = Provider<TokenStore>(
+  (_) => const SecureTokenStore('hicoach_last_student_home'),
+);
+
+/// Who was signed in, as the server last said it, so the app opens with no
+/// signal too ([SessionController.restore]). Signing out deletes it.
 final lastLoginStoreProvider = Provider<TokenStore>(
   (_) => const SecureTokenStore('hicoach_last_login'),
 );
