@@ -712,7 +712,7 @@ A message can be a card. Its `card` is:
 | `title` | "Chloe's serve" (the lesson's title, else "Tennis lesson"), or "Book a lesson with Daniel" |
 | `lines` | What sits under the title, in order: a lesson's time, place (when there is one) and price; the booking page's address |
 | `status` | A lesson card's state: `open` (waiting for the person to confirm), `confirmed`, or `closed` (withdrawn, expired, taken or deleted). `null` on a booking page card |
-| `status_line` | "Waiting for Lisa to confirm", "Confirmed", "Declined", "Cancelled" (it had been confirmed; `status` is `closed`) or "No longer open"; `null` on a booking page card |
+| `status_line` | "Waiting for Lisa to confirm", "Confirmed", "Declined", "Cancelled" (it had been confirmed; `status` is `closed`, and `lines` leaves out the price) or "No longer open"; `null` on a booking page card |
 | `lesson_id` | The lesson the coach's app opens from a lesson card; `null` once it is deleted, and on a booking page card |
 | `url` | The lesson link or the booking page |
 
