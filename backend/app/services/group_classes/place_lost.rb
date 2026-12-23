@@ -9,7 +9,7 @@ module GroupClasses
   # weeks of the parent who pays for the weekly class count: a week the other parent added is their own.
   #
   # The payer and the coach are each told (class_place_lost). The payer also hears of money that was taken for it all the
-  # same (taken_cents; LeftOverPayment.of_place), until staff have settled it.
+  # same (taken_cents; LeftOverPayment.of_place), and never that nothing was charged, also once staff have settled it (taken_settled).
   class PlaceLost
     def initialize(place, now:)
       @place = place
@@ -53,8 +53,9 @@ module GroupClasses
     def tell(weekly_ended)
       data = GroupClasses.place_data(@place).merge(payer_name: @place.payer.name, coach_name: @coach.user.name, weekly_ended: weekly_ended,
                                                    joined: @class.joined, capacity: @class.capacity)
-      taken = LeftOverPayment.open.of_place(@place)&.amount_cents
-      Notify.record(user: @place.payer, kind: "class_place_lost", data: { **data, taken_cents: taken }.compact)
+      taken = LeftOverPayment.of_place(@place)
+      money = taken.settled? ? { taken_settled: true } : { taken_cents: taken.amount_cents } if taken
+      Notify.record(user: @place.payer, kind: "class_place_lost", data: { **data, **money.to_h })
       Notify.record(user: @coach.user, kind: "class_place_lost", data: data)
     end
   end

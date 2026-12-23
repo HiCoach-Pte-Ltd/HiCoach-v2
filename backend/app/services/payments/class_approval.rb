@@ -52,8 +52,9 @@ module Payments
     def taken_line
       taken = LeftOverPayment.open.of_place(@lesson) or return
 
-      "#{Copy.money(taken.amount_cents)} was taken from your card for this class. It was only meant to be held. " \
-        "HiCoach is sorting it out, so there is nothing to approve here."
+      # A class still owed for was to be paid, and had been paid another way by then.
+      [ "#{Copy.money(taken.amount_cents)} was taken from your card for this class.", ("It was only meant to be held." unless @lesson.unpaid_charge),
+        "HiCoach is sorting it out, so there is nothing to approve here." ].compact.join(" ")
     end
 
     def not_waiting(code)
