@@ -172,6 +172,18 @@ class GroupClasses::LateCancelTest < ActiveSupport::TestCase
     end
   end
 
+  test "Priya and then Marcus cancel late and one person joins: only Priya, who left first, pays nothing" do
+    with_payments do
+      group_class = class_priya_left(capacity: 3, rates: [ { students: 2, hourly_rate_cents: 6000 }, { students: 3, hourly_rate_cents: 5000 } ])
+      leave(group_class, :marcus, at: late + 5.minutes)
+      join(group_class, :lisa, at: late + 10.minutes)
+      assert_equal [ 1, 0 ], [ told(:priya, "class_place_taken").count, told(:marcus, "class_place_taken").count ]
+
+      run_job(t("2026-12-16 09:00"))
+      assert_equal({ "Marcus Tan" => 5000, "Priya Lim" => 0, "Sarah Koh" => 5000 }, charged(group_class).slice("Marcus Tan", "Priya Lim", "Sarah Koh"))
+    end
+  end
+
   test "with a place to spare, someone joining doesn't take Priya's: four pay the rate for four" do
     with_payments do
       group_class = class_priya_left

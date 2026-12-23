@@ -121,6 +121,15 @@ module Admin
     # ?as_left=1 opens the list as it was left without what staff typed being in the address.
     def reopen_list = (params.merge!(list_as_left(controller_name)) if params[:as_left])
 
+    # A list opened in full comes this many rows at a time: ?page=2 is the next ones (AdminListsHelper#page_links).
+    # Its order must end in the id, so that no row is on two pages.
+    ROWS_A_PAGE = 100
+
+    def in_pages(list)
+      last = [ (list.unscope(:includes, :order).count / ROWS_A_PAGE.to_f).ceil, 1 ].max
+      list.limit(ROWS_A_PAGE).offset((text_param(:page).to_i.clamp(1, last) - 1) * ROWS_A_PAGE)
+    end
+
     # "Tue 8 Dec, 3:05 pm" in Singapore time.
     def sg_time(time)
       time&.in_time_zone("Asia/Singapore")&.strftime("%a %-d %b %Y, %-l:%M %P")

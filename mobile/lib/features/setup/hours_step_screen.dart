@@ -15,6 +15,7 @@ import '../../core/widgets/phone_back.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/side_by_side.dart';
+import '../../core/widgets/section_label.dart';
 import '../lesson/series_scope_sheet.dart';
 import 'setup_controller.dart';
 import 'setup_models.dart';
@@ -107,6 +108,30 @@ class _HoursStepScreenState extends ConsumerState<HoursStepScreen> {
     }
   }
 
+  Future<void> _useUsual(OtherHours other) async {
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+    final messenger = ScaffoldMessenger.of(context);
+    final notifier = ref.read(weeklyHoursProvider.notifier);
+    try {
+      await keepUntilDone(
+        context,
+        weeklyHoursProvider,
+        () => notifier.useUsual(other),
+      );
+      messenger.showSnackBar(
+        SnackBar(content: Text('${other.name} has your usual hours again')),
+      );
+    } on Object catch (e) {
+      if (saidOnceClosed(this, messenger, e)) return;
+      setState(() => _error = refusalMessage(e));
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -158,6 +183,20 @@ class _HoursStepScreenState extends ConsumerState<HoursStepScreen> {
                   Text(
                     'Add hours to at least one day so students can book you.',
                     style: HiCoachText.label.copyWith(color: c.grey),
+                  ),
+                ],
+                if (week != null && week.otherDates.isNotEmpty) ...[
+                  const SizedBox(height: HiCoachShape.space24),
+                  const HcSectionLabel('Other hours on one date'),
+                  const SizedBox(height: HiCoachShape.space8),
+                  HcList(
+                    children: [
+                      for (final other in week.otherDates)
+                        _OtherRow(
+                          other: other,
+                          onUsual: _sending ? null : () => _useUsual(other),
+                        ),
+                    ],
                   ),
                 ],
                 if (_error != null) ...[
@@ -227,6 +266,47 @@ class _DayRow extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// A date with its own hours, and the button that gives it the usual ones.
+class _OtherRow extends StatelessWidget {
+  const _OtherRow({required this.other, required this.onUsual});
+
+  final OtherHours other;
+  final VoidCallback? onUsual;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        HiCoachShape.space16,
+        HiCoachShape.space12,
+        HiCoachShape.space8,
+        HiCoachShape.space4,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            other.name,
+            style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+          ),
+          Text(other.hours, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+          Align(
+            alignment: Alignment.centerRight,
+            child: TextButton(
+              onPressed: onUsual,
+              child: Text(
+                'Use usual hours',
+                semanticsLabel: 'Use usual hours on ${other.name}',
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
