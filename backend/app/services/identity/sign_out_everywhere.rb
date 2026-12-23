@@ -5,7 +5,7 @@ module Identity
   module SignOutEverywhere
     LABEL = "Sign out on all phones".freeze
     LINES = [
-      "You are signed out of HiCoach on every phone and in every browser, this one too. Then you can sign in here again.",
+      "This signs you out of HiCoach on every phone and in every browser, this one too. Then you can sign in here again.",
       "If you lost a phone that is signed in to your Google or Apple account, remove it from that account too. " \
       "Otherwise HiCoach can be opened on it again."
     ].freeze

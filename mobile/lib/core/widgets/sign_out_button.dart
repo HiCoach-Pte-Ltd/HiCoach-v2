@@ -25,7 +25,7 @@ const _calendarGoes = CalendarSheetWords(
 const _everywhere = CalendarSheetWords(
   title: 'Sign out on all phones?',
   line:
-      'You are signed out of HiCoach on every phone and in every browser, '
+      'This signs you out of HiCoach on every phone and in every browser, '
       'this one too. Then you can sign in here again.\n\n'
       'If you lost a phone that is signed in to your Google or Apple account, '
       'remove it from that account too. Otherwise HiCoach can be opened on it '
@@ -125,6 +125,7 @@ class _SignOutEverywhereButtonState
     onPressed: _leaving ? null : _signOut,
     child: Text(
       _leaving ? 'Signing out…' : 'Sign out on all phones',
+      textAlign: TextAlign.center,
       style: HiCoachText.bodyStrong.copyWith(color: context.colors.ink),
     ),
   );
