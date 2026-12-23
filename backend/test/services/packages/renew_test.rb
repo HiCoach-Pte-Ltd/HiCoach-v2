@@ -346,7 +346,7 @@ module Packages
         left = { full: {}, over: { minutes: 61 }, last: { minutes: 60 }, today: { minutes: 45, expires_on: today },
                  expired: { minutes: 45, expires_on: today - 1 }, paid_back: { minutes: 600, paid_back_minutes: 540 },
                  used: { minutes: 180 }, came_back: { minutes: 180 }, used_up: { minutes: 120 } }
-        bought = left.transform_values { buy(fake) }
+        bought = left.transform_values { buy(fake).tap { |one| one.update!(paid_at: now - 1.hour) } }
         left.each { |name, credit| bought[name].credit_batch.update!(credit) }
         { used: %w[used reserved], came_back: %w[used returned], used_up: %w[used used] }.each do |name, statuses|
           statuses.each { CreditUse.create!(credit_batch: bought[name].credit_batch, lesson: taught.shift, minutes: 60, status: _1) }

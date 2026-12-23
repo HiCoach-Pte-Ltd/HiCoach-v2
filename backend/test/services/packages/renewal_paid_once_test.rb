@@ -22,7 +22,7 @@ module Packages
     def first_package(fake)
       by_hand.call.tap do
         fake.captured.clear
-        travel 1.minute
+        travel 11.minutes
       end
     end
 

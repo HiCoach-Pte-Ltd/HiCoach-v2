@@ -230,6 +230,7 @@ module Packages
 
         create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-21 10:00"), ends_at: t("2026-12-21 12:00"))
         bought.reload.update!(auto_renew: false)
+        travel 11.minutes
         assert Buy.new(PackageLink.create!(coach_profile: daniel, package: @package), sarah, now: Time.current).call.paid?
       end
     end
