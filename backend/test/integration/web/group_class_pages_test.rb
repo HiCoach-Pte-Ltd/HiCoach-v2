@@ -413,6 +413,14 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "what the coach wrote over several lines keeps its lines" do
+    @class.update!(description: "Grips\nServing", prerequisite: "A racket\nWater")
+    at_sample_time do
+      get path
+    end
+    assert_equal [ "Grips\nServing", "A racket\nWater" ], css_select("p.web-notes-text").map(&:text)
+  end
+
   test "joining with nobody named is refused, and so is joining once the class has started" do
     at_sample_time do
       sign_in_on_the_page(:lisa)
