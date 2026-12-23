@@ -174,6 +174,12 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
         '${ref.watch(isWebProvider) ? 'Sign in on the HiCoach app on your phone.' : 'Go back and continue with Google or Apple.'}',
         style: HiCoachText.label.copyWith(color: c.grey),
       ),
+      const SizedBox(height: HiCoachShape.space8),
+      Text(
+        "Closed your account? No code is sent, because it can't be opened "
+        'again. Write to hello@hicoach.app if you have a question about it.',
+        style: HiCoachText.label.copyWith(color: c.grey),
+      ),
       const SizedBox(height: HiCoachShape.space24),
       HcTextField(
         label: 'Code from the email',

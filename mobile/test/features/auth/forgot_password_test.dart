@@ -65,6 +65,13 @@ void main() {
         ),
         findsOneWidget,
       );
+      expect(
+        find.text(
+          "Closed your account? No code is sent, because it can't be opened "
+          'again. Write to hello@hicoach.app if you have a question about it.',
+        ),
+        findsOneWidget,
+      );
     }
   });
 
