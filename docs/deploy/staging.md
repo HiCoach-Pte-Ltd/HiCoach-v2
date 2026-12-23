@@ -259,7 +259,7 @@ Get the keys:
    HiCoach's real Airwallex account. If HiCoach has no sandbox account yet, create one yourself at
    `https://www.sandbox.airwallex.com/global/signup`; Airwallex says it is ready straight away.
 2. In the sandbox, open **Account → Developer → API keys** (Airwallex's pages also call the first
-   step **Settings**). Create a key if there is none. You need two values: the **Client ID** and the
+   step **Settings**). Create a key if there is none, with one account and the six boxes in `joshua-steps.md`, U. You need two values: the **Client ID** and the
    **API key**.
 3. Don't paste either into a chat, an email or the repository.
 

@@ -326,6 +326,27 @@ void main() {
     );
   });
 
+  testPhone("the price sheet offers Try again when the sports can't be read", (
+    t,
+  ) async {
+    var down = true;
+    final app = ratesApp(
+      replies: {
+        ('GET', '/api/v1/coach/sports'): (_) => down
+            ? errorReply(503, 'unavailable')
+            : jsonReply(200, readExample('coach_sports')),
+      },
+    );
+    await app.pump(t);
+    app.container.read(routerProvider).go(Routes.priceChange(_tennis));
+    await t.pumpAndSettle();
+    expect(find.text("Couldn't load your sports."), findsOneWidget);
+    down = false;
+    await t.tap(find.text('Try again'));
+    await t.pumpAndSettle();
+    expect(rateBox(), findsOneWidget);
+  });
+
   testPhone('both rate forms, opened by their own address, go to Sports and '
       'rates once saved', (t) async {
     final app = ratesApp();
