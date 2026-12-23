@@ -124,6 +124,29 @@ class WebPaymentPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "cancelled by the coach while the bank's form is open: the page says the money is let go, not that it is held" do
+    give_card(sarah)
+    lesson = sarahs_lesson
+    with_payments do |fake|
+      at_sample_time do
+        sign_in_sarah
+        intent_id = start(lesson)
+        Lessons::CancelByCoach.new(daniel, lesson, reason: "other", scope: "this_lesson", now: Time.current, note: "Unwell").call
+        fake.approve(intent_id)
+        post pay_path(lesson), params: { intent_id: intent_id }, as: :json
+        assert_response :ok
+        get "/home/lessons/#{lesson.id}"
+        assert_includes CGI.unescapeHTML(response.body), "Your lesson on Tue 15 Dec, 10:00 am isn't going ahead, so the S$80 your bank approved isn't taken. " \
+                                                         "The hold on your card is let go within a few minutes."
+        assert_not_includes response.body, "S$80 is held on your card"
+
+        CardHoldsJob.perform_now
+        assert_includes fake.released, intent_id
+        assert_empty fake.captured
+      end
+    end
+  end
+
   test "with Apple Pay on, the approval offers it too, and still only holds the amount" do
     give_card(sarah)
     lesson = sarahs_lesson
