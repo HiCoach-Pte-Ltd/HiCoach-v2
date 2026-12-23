@@ -144,7 +144,9 @@
     </tbody>
   </table>
   </div>
-  <% if @paid_count > @paid.size %>
+  <% if params[:paid] == "all" %>
+    <%= page_links(@paid) { |page| admin_unpaid_lessons_path(paid: "all", page: page, anchor: "paid") } %>
+  <% elsif @paid_count > @paid.size %>
     <p class="admin-hint">The last <%= @paid.size %> are shown. <%= link_to "All #{@paid_count} paid", admin_unpaid_lessons_path(paid: "all", anchor: "paid") %></p>
   <% end %>
 <% end %>

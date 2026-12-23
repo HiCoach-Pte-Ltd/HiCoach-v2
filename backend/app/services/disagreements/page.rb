@@ -133,14 +133,25 @@ module Disagreements
     def decided_line
       case @disagreement.outcome
       when "refunded" then [ "HiCoach looked into it.", *(@side == "coach" ? given_back_for_coach : given_back_for_student) ].join(" ")
-      when "charged"
-        paid = " You're paid once #{payer_name}'s payment goes through." if @side == "coach" && still_to_pay?
-        "HiCoach looked into it and decided the #{noun} went ahead#{charged_line}#{paid}"
+      when "charged" then "HiCoach looked into it and decided the #{noun} went ahead#{how_charged}"
       else "HiCoach looked into it and the #{noun} stays as it is."
       end
     end
 
-    def charged_line = nothing_to_pay? ? ". There is nothing to pay for it." : ", so #{Copy.full_charge(@lesson, now: @now)}."
+    def how_charged
+      return ". There is nothing to pay for it." if nothing_to_pay?
+
+      # The account of whoever pays is switched off or closed. It doesn't say so: another parent reads this too.
+      cents = ChargeAfterAll.for(@lesson, now: @now).not_charged_cents if not_charged_yet?
+      return ". #{Copy.money(cents)} for it can't be charged right now#{", so you aren't paid for it yet" if @side == "coach"}." if cents
+      return ". HiCoach has paid you for it." if @side == "coach" && still_to_pay? && @lesson.unpaid_charge&.covered?
+
+      paid = " You're paid once #{payer_name}'s payment goes through." if @side == "coach" && still_to_pay?
+      "#{charged_line}#{paid}"
+    end
+
+    def charged_line = ", so #{Copy.full_charge(@lesson, now: @now)}."
+    def not_charged_yet? = @lesson.status == "confirmed"
 
     # A lesson charged after all waits for its charge, or is owed when the card said no.
     def still_to_pay?
@@ -158,8 +169,15 @@ module Disagreements
       whose = yours ? "your" : "#{payer_name}'s"
       [ ("#{Copy.money(cents)} #{not_sent(whose) || "#{sent_back? ? 'went' : 'goes'} back to #{whose} card. The bank can take some days to show it."}" if cents.positive?),
         ("#{yours ? "You don't" : "#{payer_name} doesn't"} owe anything for #{about_from(payer)} any more." if let_go?),
-        ("#{Credits::Said.refunded(credit, whose: (payer_name unless yours))} for booked or new lessons with #{other_name}." if credit.positive?),
+        ("#{Credits::Said.refunded(credit, whose: (payer_name unless yours))}#{for_lessons_with}" if credit.positive?),
         ("The #{Copy.credits(taken)} given back for this lesson earlier is taken back." if taken.positive?) ].compact
+    end
+
+    # Nobody books a coach whose account is switched off or closed (Identity::Access.bookable?).
+    def for_lessons_with
+      return " for booked or new lessons with #{other_name}." if Identity::Access.bookable?(@lesson.coach_profile)
+
+      ". #{other_name} isn't taking bookings on HiCoach right now, so write to #{Emails::HELP} about it."
     end
 
     # "S$80 goes back to Lisa's card and comes off your wallet."

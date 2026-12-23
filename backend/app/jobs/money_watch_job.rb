@@ -1,6 +1,7 @@
 # Every hour: asks Airwallex something small. Every job that needs it waits and tries again, so with Airwallex down, or
 # its key refused, nobody at HiCoach would hear that no card is charged and no payout sent. Two tries ten minutes apart,
-# then an "Error report:" line, which emails staff (docs/deploy/live.md, "Watching it").
+# then an "Error report:" line, which emails staff (docs/deploy/live.md, "Watching it"): once for each time it is down, and
+# about once a day while it lasts, not every hour. When it has answered in between, the next time is told of anew.
 #
 # It also tells them when Airwallex's messages are refused (a wrong secret, above all): the last one of the past hour was,
 # and none has been taken in since. Told once, and again only when one was taken in and they are refused anew. Anybody can send that address something, so one refused among good ones says nothing.
@@ -13,6 +14,10 @@ class MoneyWatchJob < ApplicationJob
   REFUSED = "airwallex_message_refused".freeze
   REFUSED_TOLD = "told_airwallex_message_refused".freeze
 
+  # When staff were last told that Airwallex can't be reached; gone once it has answered.
+  DOWN_TOLD = "told_airwallex_down".freeze
+  TOLD_AGAIN_AFTER = 23.hours
+
   # How long after its deadline a lesson can still be with CardHoldsJob, which can wait half an hour for Airwallex.
   NOT_HELD_AFTER = 45.minutes
 
@@ -22,7 +27,11 @@ class MoneyWatchJob < ApplicationJob
   queue_as :default
 
   retry_on Payments::Unavailable, wait: 10.minutes, attempts: 2 do |_job, error|
-    Rails.error.report(error, handled: true, context: { what_it_means: "Airwallex can't be reached: holds, charges and payouts wait until it answers" })
+    next if JobRun.finished_at(DOWN_TOLD)&.after?(TOLD_AGAIN_AFTER.ago)
+
+    Rails.error.report(error, handled: true, context: { what_it_means: "Airwallex can't be reached: holds, charges and payouts wait until it answers. " \
+                                                                       "You are told once, and again each day while it lasts" })
+    JobRun.finished!(DOWN_TOLD, at: Time.current)
   end
 
   def perform
@@ -33,6 +42,7 @@ class MoneyWatchJob < ApplicationJob
       tell_of_lessons_not_held(Time.current)
     end
     Payments.gateway.balance_cents
+    JobRun.where(name: DOWN_TOLD).delete_all
   end
 
   private

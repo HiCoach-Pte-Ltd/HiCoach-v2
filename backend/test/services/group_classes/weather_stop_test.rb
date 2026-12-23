@@ -71,6 +71,20 @@ class GroupClasses::WeatherStopTest < ActiveSupport::TestCase
     assert_equal [ "This class has ended. Nobody joined." ], page.(t("2026-12-16 09:00")).first
   end
 
+  test "a class whose last student cancelled late doesn't say nobody joined, as that student pays" do
+    with_payments do
+      group_class = class_of_three
+      leave = lambda do |name, at|
+        travel_to(at) { GroupClasses::Leave.new(group_class, users(name), learner_id: learners(name).id, scope: "this_class", now: at).call }
+      end
+      leave.(:marcus, now)
+      leave.(:priya, now)
+      leave.(:sarah_koh, t("2026-12-16 07:00"))
+      assert_equal [ "This class has ended. Everyone who joined cancelled." ],
+                   GroupClasses::Details.call(group_class.reload, now: t("2026-12-16 09:00"))[:lines]
+    end
+  end
+
   test "nothing played: nobody is charged or owes anything, and the holds are let go" do
     with_payments do |fake|
       group_class = class_of_three

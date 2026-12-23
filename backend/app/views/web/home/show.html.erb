@@ -77,6 +77,9 @@
         <% next if cards.empty? %>
         <section class="web-section" aria-labelledby="home-list-<%= index %>">
           <h2 class="web-section-label" id="home-list-<%= index %>"><%= heading %></h2>
+          <% if cards.equal?(@home.not_booked) %>
+            <p class="web-hint"><%= Student::Home::NOT_BOOKED_LINE %></p>
+          <% end %>
           <%# The heading says who they wait for, so the cards have no "Waiting for Daniel" label here. %>
           <% cards.each do |card| %>
             <%= render "web/home/agenda", card: card, tone: tone %>
@@ -136,4 +139,6 @@
       </section>
     <% end %>
   </div>
+  <%# A booking just sent, and no phone to tell them of the answer (Student::AnswerLine). %>
+  <% if flash[:sent] && !told_on_phone? %><%= render "web/shared/app_offer", offer: Student::AppOffer.lesson_page %><% end %>
 <% end %>

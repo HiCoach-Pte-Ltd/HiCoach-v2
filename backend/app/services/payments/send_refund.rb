@@ -63,25 +63,18 @@ module Payments
 
     private
 
-    # Who paid was told that the money goes back when HiCoach decided (lesson_disagreement_decided), so they are told
-    # when it doesn't: once, also when staff send it again and that fails too.
+    # Who paid is told when the money doesn't go back, whatever it was for: once, also when staff send it again and that
+    # fails too. A lesson's opens its disagreement, so without a decided one there is nothing to say.
     def tell_payer
-      about = disagreement&.subject or return
-      payer = (@refund.class_month || about).payer
+      # A lesson, or a place in a class.
+      about = @refund.card_payment&.subject
+      return if about && !about.disagreement&.decided?
+
+      payer = (about || @refund.paid).payer
       return if Notification.where(user: payer, kind: "refund_failed").exists?([ "data->>'refund_id' = ?", @refund.id ])
 
-      Notify.about(about, user: payer, kind: "refund_failed", data: { refund_id: @refund.id })
-    end
-
-    # The decided disagreement it is for; nil for a refund that isn't one's. A month's is the latest decided before it
-    # about a class that parent's months cover (Disagreement#failed_refund has the same limit).
-    def disagreement
-      return @refund.card_payment.subject.disagreement if @refund.card_payment
-
-      month = @refund.class_month or return
-      Disagreement.where(outcome: "refunded", decided_at: ..@refund.created_at).joins(group_class_place: :group_class)
-                  .where(group_class_places: { learner_id: month.learner_id, monthly: true }, group_classes: { group_class_series_id: month.group_class_series_id })
-                  .order(decided_at: :desc).find { _1.group_class_place.month_payer == month.payer }
+      data = { refund_id: @refund.id }
+      about ? Notify.about(about, user: payer, kind: "refund_failed", data: data) : Notify.record(user: payer, kind: "refund_failed", data: data)
     end
 
     def intent_id = @refund.intent_id

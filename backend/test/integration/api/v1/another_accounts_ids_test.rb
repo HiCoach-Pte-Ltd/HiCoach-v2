@@ -7,8 +7,8 @@ class Api::V1::AnotherAccountsIdsTest < ActionDispatch::IntegrationTest
   # What anyone signed in may open: a coach's own pages, by the coach's public address, and a lesson link, whose
   # code is the key to it (who may answer one is lesson_link_accept_test's).
   OPEN = %r{/student/(coaches/:coach_slug|chats/:slug|lesson_links/:code)}
-  # A coach's photo or video, named by which of the two it is.
-  NOT_A_RECORD = %r{/coach/media/:kind}
+  # A coach's photo or video, named by which of the two it is, and a date of the coach's own hours.
+  NOT_A_RECORD = %r{/coach/(media/:kind|weekly_hours/other_dates/:date)}
 
   setup do
     travel_to(t("2026-12-11 12:00"))

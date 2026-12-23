@@ -255,17 +255,19 @@ module GroupClasses
       "#{minimum > 1 ? "fewer than #{minimum} students" : 'nobody'} had joined by #{MINIMUM_CHECK} the night before"
     end
 
-    # Once it has started nobody can join, so what is said while it fills goes; once it has ended, only that is said.
+    # Once it has started or is cancelled nobody can join, so what is said while it fills goes; once it has ended, only that is said.
     def self.shown_lines(group_class, joined, places, now)
       return [ ended_line(group_class, joined, places) ] if group_class.ends_at <= now
 
-      filling = [ *lines(group_class, joined, now), Price.least_line(group_class) ] if group_class.starts_at > now
+      filling = [ *lines(group_class, joined, now), Price.least_line(group_class) ] if group_class.to_come?(now)
       [ *started_lines(group_class), *filling, starter_note(group_class) ].compact
     end
 
     # "This class has ended. Each student pays S$50." weather_line says what they pay when weather stopped it, and
     # no_show_reports that one pays nothing.
     def self.ended_line(group_class, joined, places)
+      # One who cancelled late can still pay, so "Nobody joined" would be wrong.
+      return "This class has ended. Everyone who joined cancelled." if joined.zero? && group_class.shown_places.any?(&:late?)
       return "This class has ended. Nobody joined." if joined.zero?
       return "This class has ended." if group_class.weather_stopped_at || places.any?(&:monthly) || places.any?(&:missed_by_coach?)
 

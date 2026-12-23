@@ -21,7 +21,7 @@ class Identity::GoogleTokenTest < ActiveSupport::TestCase
   end
 
   def verify(token)
-    Google::Auth::IDTokens.stub(:oidc_key_source, @key_source) { Identity::GoogleToken.verify(token) }
+    Identity::GoogleKeys.stub(:current, @key_source) { Identity::GoogleToken.verify(token) }
   end
 
   test "accepts a token whose audience is one of GOOGLE_CLIENT_IDS" do

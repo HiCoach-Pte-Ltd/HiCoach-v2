@@ -14,7 +14,18 @@ module Disagreements
     def label
       return "Charge it after all: #{payer_name} doesn't get #{Copy.money(cents)} of the month back" if share && !gone_back?
 
-      "Charge it after all: #{Copy.money(cents)} to #{payer_name}'s card"
+      when_off = if not_charged_cents.nil? then ""
+      elsif Identity::Access.closed?(payer) then ", but the card of a closed account can't be charged"
+      else " once the account is on again"
+      end
+      "Charge it after all: #{Copy.money(cents)} to #{payer_name}'s card#{when_off}"
+    end
+
+    # A class takes no credit, so it is all of the place's price; nothing while the month's money stays with the coach.
+    def not_charged_cents
+      return unless Payments.on? && Identity::Access.refused?(payer) && (share.nil? || gone_back?)
+
+      (@lesson.charged_after_all? ? GroupClasses::Price.place_cents(@lesson) : cents).nonzero?
     end
 
     # Call it inside CoachLock, with the disagreement locked. Raises Admin::Refused.
@@ -29,7 +40,7 @@ module Disagreements
     private
 
     def share = @share ||= (@lesson.paid_month_share if @lesson.monthly)
-    def payer_name = Copy.first_name((share&.class_month || @lesson).payer.name)
+    def payer = (share&.class_month || @lesson).payer
     def cents = @cents ||= share ? share.cents : GroupClasses::Price.final_cents(@lesson.group_class)
     def gone_back? = share.status == "back" && (share.refunded_at || share.taken_off_id).present?
 

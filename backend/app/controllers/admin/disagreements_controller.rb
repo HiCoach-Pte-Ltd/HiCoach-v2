@@ -8,9 +8,9 @@ module Admin
     NOTICES = { "unchanged" => "the %s stays as it is.", "refunded" => "it goes back to the student.",
                 "charged" => "the %s is charged within a few minutes." }.freeze
 
-    helper_method :decided_words, :charged_words
+    helper_method :decided_words, :charged_words, :told_words
 
-    # GET /disagreements, and ?decided=all for every decided one
+    # GET /disagreements, and ?decided=all&page=2 for every decided one, a page at a time
     def index
       all = Disagreement.includes(:opened_by, :replied_by, :decided_by, :files,
                                   lesson: [ *Disagreements::GiveBack::READS, { learner: :user, coach_profile: :user } ],
@@ -18,7 +18,8 @@ module Admin
                                                        { learner: :user, group_class: { coach_profile: :user } } ])
       @open = all.undecided.order(:opened_at)
       @decided_count = Disagreement.where.not(decided_at: nil).count
-      @decided = all.where.not(decided_at: nil).order(decided_at: :desc).limit(params[:decided] == "all" ? nil : DECIDED_SHOWN)
+      decided = all.where.not(decided_at: nil).order(decided_at: :desc, id: :desc)
+      @decided = params[:decided] == "all" ? in_pages(decided) : decided.limit(DECIDED_SHOWN)
       @failed = CardRefund.waiting_for_staff.includes(class_month: [ :payer, :card_disputes, { group_class_series: { coach_profile: :user } } ],
                                                       package_purchase: [ :payer, :card_disputes, { coach_profile: :user } ],
                                                       card_payment: { card_disputes: :coach_earnings,
@@ -52,8 +53,11 @@ module Admin
     def decide
       disagreement = Disagreement.find(params[:id])
       Disagreements::Decide.new(disagreement, choice: params[:choice], decision: params[:decision], by: current_staff, now: Time.current).call
-      decided = format(NOTICES.fetch(disagreement.outcome), disagreement.group_class_place_id ? "place in the class" : "lesson")
-      redirect_to admin_disagreements_path, notice: "Decided: #{decided} Both sides are told."
+      subject = disagreement.subject
+      noun = disagreement.group_class_place_id ? "place in the class" : "lesson"
+      not_charged = Disagreements::ChargeAfterAll.for(subject, now: Time.current).not_charged_line if disagreement.charged?
+      what = not_charged ? "the #{noun.split.last} went ahead after all. #{not_charged}" : format(NOTICES.fetch(disagreement.outcome), noun)
+      redirect_to admin_disagreements_path, notice: "Decided: #{what} #{told_words(subject)}"
     rescue Refused => e
       show_again(e.message, field: e.field)
     rescue Payments::Unavailable
@@ -98,6 +102,17 @@ module Admin
       return Copy.old_app_paid(subject)&.downcase_first || "nothing charged to a card" if subject.is_a?(Lesson)
 
       subject.monthly && subject.month_share ? "#{Copy.money(subject.month_share.cents)} of a month paid ahead" : "nothing charged to a card"
+    end
+
+    # "Both sides are told.", or "Mia is told. Ann can't read it: the account is closed."
+    # For a place a paid month covers, whoever paid the month is told too.
+    def told_words(subject)
+      month_payer = subject.month_payer if subject.is_a?(GroupClassPlace)
+      shut, open = [ subject.payer, month_payer, subject.coach_profile.user ].compact.uniq.partition { Identity::Access.refused?(_1) }
+      return "Both sides are told." if shut.empty?
+
+      [ *open.map { "#{Copy.first_name(_1.name)} is told." },
+        *shut.map { "#{Copy.first_name(_1.name)} can't read it: the account is #{Identity::Access.shut_how(_1)}." } ].join(" ")
     end
 
     # "Stays as it is", "Charged after all", or "Gave back 30 min: S$40 to the card (sent to the card)".

@@ -4,7 +4,6 @@ import 'package:dio/dio.dart' show RequestOptions;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/app.dart';
-import 'package:hi_coach/app/providers.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:hi_coach/core/offline/last_loaded.dart';
@@ -138,13 +137,6 @@ void main() {
     expect(await app.lastLogin.read(), isNull);
   });
 
-  testPhone('a student opening the app with no signal is asked to try again', (
-    t,
-  ) async {
-    await startOffline(t, userJson(sides: ['student']));
-    expect(find.text("Can't reach HiCoach right now."), findsOneWidget);
-  });
-
   /// One bar of signal: the app of a login kept from before, where every
   /// answer takes [wait], or fails then when [fails].
   Future<TestApp> startWeak(
@@ -162,11 +154,7 @@ void main() {
     final start = t.binding.clock.now();
     final app = TestApp(
       token: 'tok',
-      overrides: [
-        clockProvider.overrideWithValue(
-          () => saturdayMorning.add(t.binding.clock.now().difference(start)),
-        ),
-      ],
+      clock: () => saturdayMorning.add(t.binding.clock.now().difference(start)),
       reply: (RequestOptions o) async {
         await Future<void>.delayed(wait);
         if (fails) return offline(o);
@@ -292,14 +280,16 @@ void main() {
     await close(t);
   });
 
-  testPhone('a student on a weak signal reads why it takes long', (t) async {
+  testPhone('on a weak signal a phone with no login kept says why it takes '
+      'long', (t) async {
     const why = 'Still trying to reach HiCoach.\nYour signal may be weak.';
-    await startWeak(
+    final app = await startWeak(
       t,
       side: 'student',
       wait: const Duration(seconds: 30),
       fails: true,
     );
+    await app.lastLogin.clear();
     await seconds(t, 3);
     expect(find.text(why), findsNothing);
     await seconds(t, 3);

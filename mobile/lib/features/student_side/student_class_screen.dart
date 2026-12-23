@@ -60,7 +60,12 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
   /// anything else on hicoach.app.
   Future<void> _open(String url) async {
     setState(() => _refusal = null);
-    await openFix(GoRouter.of(context), ref.read(sharingProvider), url);
+    await openFix(
+      GoRouter.of(context),
+      ref.read(sharingProvider),
+      url,
+      messenger: ScaffoldMessenger.of(context),
+    );
     if (mounted) ref.invalidate(_provider);
   }
 
@@ -83,12 +88,46 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
       _sheet((_) => _LeaveSheet(classKey: widget.classKey, learner: learner));
 
   Future<void> _join(String title, ClassJoinStep step) => _sheet(
-    (_) => _JoinSheet(classKey: widget.classKey, title: title, step: step),
+    (_) => _JoinSheet(
+      classKey: widget.classKey,
+      title: title,
+      step: step,
+      onFix: (url) => _fixThenJoin(url, step),
+    ),
   );
 
   void _disagree(GroupClassPage page, ClassDisagreeAction action) {
     setState(() => _refusal = null);
     context.push(Routes.studentClassDisagreement(page.id, action.placeId));
+  }
+
+  /// The card [step] waits for, in the app, then the same sheet again: the
+  /// card alone takes no place, and the page looks as it did before.
+  Future<void> _fixThenJoin(String url, ClassJoinStep step) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final saved = await openFix(
+      GoRouter.of(context),
+      ref.read(sharingProvider),
+      url,
+    );
+    if (!mounted) return;
+    ref.invalidate(_provider);
+    if (!saved) return;
+    GroupClassPage? page;
+    try {
+      page = await ref.read(_provider.future);
+    } on Object {
+      // The page says it couldn't be read.
+    }
+    if (!mounted) return;
+    final again = page == null
+        ? null
+        : [
+            (page.joinLabel, page.join),
+            (page.waitLabel, page.wait),
+          ].where((s) => s.$2?.apiPath == step.apiPath).firstOrNull;
+    if (again case (final label?, final step?)) return _join(label, step);
+    sayNotice(messenger, cardSaved);
   }
 
   /// hicoach.app takes a place in line back, changes its way of waiting, and
@@ -596,6 +635,7 @@ class _JoinSheet extends ConsumerStatefulWidget {
     required this.classKey,
     required this.title,
     required this.step,
+    required this.onFix,
   });
 
   final ClassKey classKey;
@@ -603,6 +643,9 @@ class _JoinSheet extends ConsumerStatefulWidget {
   /// The page's button: "Add to the class", "Join the waiting list".
   final String title;
   final ClassJoinStep step;
+
+  /// Opens the page that lifts what stops joining, once the sheet has closed.
+  final void Function(String url) onFix;
 
   @override
   ConsumerState<_JoinSheet> createState() => _JoinSheetState();
@@ -716,20 +759,6 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
     }
   }
 
-  /// Closes the sheet, then opens the card in the app (or hicoach.app) and
-  /// reads the class again.
-  void _open(String url) {
-    final router = GoRouter.of(context);
-    final sharing = ref.read(sharingProvider);
-    final container = ProviderScope.containerOf(context);
-    Navigator.of(context).pop();
-    openFix(
-      router,
-      sharing,
-      url,
-    ).then((_) => container.invalidate(groupClassProvider(widget.classKey)));
-  }
-
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -772,7 +801,10 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
                 style: HiCoachText.bodyStrong.copyWith(color: c.ink),
               ),
               FilledButton(
-                onPressed: () => _open(blocked.webUrl),
+                onPressed: () {
+                  Navigator.of(context).pop();
+                  widget.onFix(blocked.webUrl);
+                },
                 child: Text(blocked.button, textAlign: TextAlign.center),
               ),
             ] else ...[

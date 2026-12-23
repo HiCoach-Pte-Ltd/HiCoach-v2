@@ -62,6 +62,7 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
   end
 
   def open?(side, time, on: place) = Disagreements.open?(on.reload, side: side, now: time)
+  def after_all(on = place) = Disagreements::ChargeAfterAll.for(GroupClassPlace.find(on.id), now: at("15:00"))
   def refusal(&) = assert_raises(Requests::Refused, &)
   def refused(&) = assert_raises(Admin::Refused, &).message
   def told(kind) = Notification.where(kind: kind).order(:created_at, :id).map { [ _1.user, _1.body ] }
@@ -542,8 +543,9 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
       assert_equal "HiCoach looked into it. S$36 couldn't be sent back to your card.", said.("student")
       assert_equal "HiCoach looked into it. S$36 couldn't be sent back to Marcus's card.", said.("coach")
       assert_match(/S\$36 didn't go back to the card \(see Disagreements\)/, staff_read.call)
-      told_once = [ [ users(:marcus), "Your place in Tennis group class on Thu 17 Dec, 8:00 am: S$36 couldn't be sent back to your card." ] ]
+      told_once = [ [ users(:marcus), "S$36 of what you paid for your place in Tennis group class in December can't go back to your card while your bank looks at your dispute." ] ]
       assert_equal told_once, told("refund_failed")
+      assert_equal "/my/classes/#{place.group_class_id}", Push::Words.for(Notification.find_by!(kind: "refund_failed")).address
       month.card_disputes.sole.destroy!
       month.card_refunds.sole.update!(status: "starting")
       airwallex.refuse_refund = true
@@ -570,13 +572,14 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
     end
   end
 
-  test "a month's refund that no decision sent tells nobody" do
+  test "a month's refund that no decision sent tells whoever paid the month, by the month" do
     with_payments do |airwallex|
       place = month_reported(agree: false)
       place.paid_month_share.class_month.card_refunds.create!(amount_cents: 3600)
       airwallex.refuse_refund = true
       travel_to(t("2026-12-17 14:00")) { CardRefundsJob.perform_now }
-      assert_equal [ [ "failed" ], [] ], [ CardRefund.pluck(:status), told("refund_failed") ]
+      assert_equal [ [ "failed" ], [ [ users(:marcus), "S$36 of what you paid for your place in Tennis group class in December couldn't be sent back to your card." ] ] ],
+                   [ CardRefund.pluck(:status), told("refund_failed") ]
     end
   end
 
@@ -617,10 +620,17 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
     with_payments do
       held(agree: true)
       write("coach")
+      assert_nil after_all.note
       lisa.update!(switched_off_at: at("12:00"))
+      assert_equal "Charge it after all: S$50 to Lisa's card once the account is on again", choices["charged"]
+      assert_equal "Lisa's account is switched off, so S$50 can't be charged now. If you charge it after all, the card is charged once the account is on " \
+                   "again, and Daniel is paid then. HiCoach can pay Daniel before that: open Lisa's page, under Account.", after_all.note
       decide("charged")
       run_job(at("15:05"))
       assert_nil charged["Chloe"]
+      assert_equal "S$50 isn't charged, because Lisa's account is switched off. HiCoach can pay Daniel: open Lisa's page, under Account.", after_all.not_charged_line
+      said = "HiCoach looked into it and decided the class went ahead. S$50 for it can't be charged right now"
+      assert_equal [ "#{said}.", "#{said}, so you aren't paid for it yet." ], %w[student coach].map { page(_1).line }
       travel_to(at("15:06")) do
         assert_equal [ [ "Group class", 5000, place ] ], SwitchedOff.not_charged(lisa, now: Time.current).map { _1.values_at(:what, :cents, :subject) }
         assert_includes SwitchedOff.not_charged_payers(User.all, now: Time.current), lisa
@@ -632,6 +642,7 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
       lisa.update!(switched_off_at: nil)
       run_job(at("15:10"))
       assert_equal 5000, charged["Chloe"]
+      assert_equal "HiCoach looked into it and decided the class went ahead, so Chloe's place is charged in full.", page("student").line
       assert_not_includes travel_to(at("15:11")) { Student::CloseAccount.new(lisa, now: Time.current).outstanding.map(&:code) }, "my_settling"
     end
   end
@@ -642,6 +653,9 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
       held(agree: true)
       write("coach")
       lisa.update!(closed_at: at("12:00"))
+      assert_equal "Charge it after all: S$50 to Lisa's card, but the card of a closed account can't be charged", choices["charged"]
+      assert_equal "Lisa's account is closed, so S$50 can't be charged, now or later. If you charge it after all, Daniel is only paid if HiCoach pays: " \
+                   "open Lisa's page, under Account.", after_all.note
       decide("charged")
       2.times { |n| run_job(at("15:05") + n * 5.minutes) }
       assert_equal({ "Marcus" => 5000, "Priya" => 5000 }, charged)
@@ -654,7 +668,25 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
         SwitchedOff.cover(place, by: staff, now: Time.current)
         assert_equal before + 4720, wallet_cents
         assert_empty SwitchedOff.not_charged(lisa, now: Time.current)
+        assert_equal "HiCoach looked into it and decided the class went ahead. HiCoach has paid you for it.", page("coach").line
       end
+    end
+  end
+
+  test "a month paid ahead, Marcus's account is off: its money stays with Daniel as usual, and the S$36 that had gone back waits" do
+    with_payments do
+      place = month_reported(agree: true)
+      users(:marcus).update!(switched_off_at: t("2026-12-17 08:40"))
+      write("coach", on: place, time: t("2026-12-17 08:45"))
+      assert_nil after_all(place).note, "nothing is asked of the card"
+      assert_equal "Charge it after all: Marcus doesn't get S$36 of the month back", choices(place, time: t("2026-12-17 08:50"))["charged"]
+      run_job(t("2026-12-17 09:05"))
+      time = t("2026-12-17 11:00")
+      assert_equal "Charge it after all: S$36 to Marcus's card once the account is on again", choices(place, time: time)["charged"]
+      decide("charged", on: place, time: time)
+      run_job(time + 5.minutes)
+      assert_empty CardPayment.where(group_class_place: place, status: "charged")
+      assert_match(/\AS\$36 isn't charged, because Marcus's account is switched off\./, after_all(place).not_charged_line)
     end
   end
 

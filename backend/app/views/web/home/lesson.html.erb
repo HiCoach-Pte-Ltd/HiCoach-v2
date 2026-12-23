@@ -15,7 +15,7 @@
     <p class="web-error" role="alert"><%= flash[:error] %></p>
   <% end %>
 
-  <% lines = [ @page.intro, @page.weather_line, @page.no_show_line ].compact %>
+  <% lines = [ @page.intro(phone: told_on_phone?), @page.weather_line, @page.no_show_line ].compact %>
   <% if lines.any? || @page.no_show_take_back_path %>
     <div class="web-lines">
       <% lines.each do |line| %>
@@ -131,4 +131,8 @@
   <%= render "web/home/facts", rows: @page.rows, notes: @page.notes, maps_url: @page.maps_url %>
 
   <% if flash[:calendar_offer] %><%= render "web/shared/calendar_offer" %><% end %>
+
+  <%# Nothing tells them of the coach's answer without it (Student::AnswerLine). Not on an old lesson, unless they have
+      just sent something about it. %>
+  <% unless told_on_phone? || (@page.past? && flash[:notice].blank?) %><%= render "web/shared/app_offer", offer: Student::AppOffer.lesson_page %><% end %>
 </div>

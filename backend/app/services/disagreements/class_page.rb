@@ -23,6 +23,8 @@ module Disagreements
       went ? ", so #{went}." : ". There is nothing to pay for it."
     end
 
+    def not_charged_yet? = @lesson.unpaid_charge.nil? && still_to_pay?
+
     # Until it is charged or, when the card said no, paid.
     def still_to_pay?
       return !@lesson.unpaid_charge.paid? if @lesson.unpaid_charge

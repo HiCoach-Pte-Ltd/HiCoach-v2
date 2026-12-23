@@ -92,11 +92,10 @@ module Push
       # min played. 30 min of credit comes back for booked or new lessons with Daniel."
       def weather_reported
         report = @lesson&.weather_report or return
-        played = report.played_minutes.zero? ? "nothing played" : "#{Copy.duration(report.played_minutes)} played"
         back = report.rules_credit_back_minutes
         [ "Weather stopped play",
           [ "#{coach_first} reported that weather stopped play at #{Copy.time(report.stopped_at)} in #{whose} lesson on " \
-            "#{Copy.day(@lesson.starts_at)}: #{played}.",
+            "#{Copy.day(@lesson.starts_at)}#{Weather.played_words(report.played_minutes, report.unplayed_minutes)}",
             ("#{Copy.credits(back).upcase_first} comes back for booked or new lessons with #{coach_first}." if back.positive?) ].compact.join(" "),
           "/my/lessons/#{@lesson.id}" ]
       end
@@ -218,10 +217,19 @@ module Push
         [ "Disagreement decided", "#{disagreed_about.upcase_first}: #{line}", disagreement_screen ]
       end
 
-      # The refund a decided notice promised failed: the page's "S$80 couldn't be sent back to your card."
+      # A refund that failed: of a lesson or a place in a class HiCoach decided about, or of a month of a weekly class
+      # (Classes) or a package (Money).
       def refund_failed
         about = @lesson || class_place
-        return unless about&.disagreement&.decided?
+        return decided_refund_failed(about) if about
+
+        refund = CardRefund.find_by(id: @data["refund_id"]) or return
+        [ "Refund didn't go through", *(refund.class_month ? month_not_sent(refund) : package_not_sent(refund)) ]
+      end
+
+      # The refund a decided notice promised failed: the page's "S$80 couldn't be sent back to your card."
+      def decided_refund_failed(about)
+        return unless about.disagreement&.decided?
 
         said = Disagreements::Page.for(about, side: "student", viewer: user, now: Time.current).refund_failed_line or return
         [ "Refund didn't go through", "#{disagreed_about.upcase_first}: #{said}", disagreement_screen ]

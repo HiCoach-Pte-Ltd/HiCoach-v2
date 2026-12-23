@@ -215,7 +215,9 @@ Rails.application.routes.draw do
           post :invite_done
         end
         resource :settings, only: %i[show update], format: false
-        resource :weekly_hours, only: %i[show update], format: false
+        resource :weekly_hours, only: %i[show update], format: false do
+          delete "other_dates/:date", action: :use_usual, on: :collection
+        end
         resource :media, only: :show, controller: "media", format: false do
           post :uploads
           put ":kind", action: :attach, as: :attach

@@ -8,14 +8,15 @@ module Admin
   class UnpaidLessonsController < BaseController
     PAID_SHOWN = 50
 
-    # GET /unpaid_lessons, and ?paid=all for every one paid since
+    # GET /unpaid_lessons, and ?paid=all&page=2 for every one paid since, a page at a time
     def index
       charges = UnpaidCharge.includes(:payer, :covered_by, :marked_paid_by, lesson: [ :learner, { coach_profile: :user } ],
                                                                                         group_class_place: [ :learner, { group_class: { coach_profile: :user } } ],
                                                                                         package_purchase: [ :sport, { coach_profile: :user } ])
       @owing = charges.owing.order(:created_at)
       @paid_count = UnpaidCharge.where.not(paid_at: nil).count
-      @paid = charges.where.not(paid_at: nil).order(paid_at: :desc).limit(params[:paid] == "all" ? nil : PAID_SHOWN)
+      paid = charges.where.not(paid_at: nil).order(paid_at: :desc, id: :desc)
+      @paid = params[:paid] == "all" ? in_pages(paid) : paid.limit(PAID_SHOWN)
       @left_over = LeftOverPayment.open.order(:created_at)
                                   .includes(card_payment: [ :payer, { lesson: [ :learner, :unpaid_charge, { coach_profile: :user } ],
                                                                       group_class_place: [ :learner, :unpaid_charge, { group_class: { coach_profile: :user } } ] } ])
