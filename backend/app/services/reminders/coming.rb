@@ -154,8 +154,8 @@ module Reminders
       end
     end
 
-    # Writes the words, claims and queues each Due; returns those sent. A fault with one is logged by
-    # id and error class, and doesn't use its reminder up.
+    # Writes the words, claims and queues each Due; returns those sent. A fault with one is reported by
+    # the person's id, and doesn't use its reminder up.
     def deliver(plan)
       plan.select do |due|
         user = User.find(due.user_id)
@@ -166,7 +166,7 @@ module Reminders
         Push.send_scheduled(user, due.kind, due.record.id)
         true
       rescue StandardError => e
-        Rails.logger.error("Lesson reminder for user #{due.user_id} not sent: #{e.class}")
+        Rails.error.report(e, handled: true, context: { no_lesson_reminder: "User #{due.user_id}" })
         false
       end
     end

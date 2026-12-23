@@ -63,8 +63,8 @@ module Credits
 
   # The same for the coach's screens, as clauses: "1 h of credit goes back to Lisa's credits", "Lisa's 1 h of credit for
   # the lesson doesn't go back, because it has expired", or both for part of it. Nothing when no credit was reserved.
-  def self.back_clauses(back_minutes, expired_minutes, payer, to: "credits")
-    back = "#{Copy.credits(back_minutes)} goes back to #{payer}'s #{to}" if back_minutes.positive?
+  def self.back_clauses(back_minutes, expired_minutes, payer)
+    back = "#{Copy.credits(back_minutes)} goes back to #{payer}'s credits" if back_minutes.positive?
     left = back ? "the other #{Copy.duration(expired_minutes)}" : "#{payer}'s #{Copy.credits(expired_minutes)}"
     [ back, ("#{left} doesn't go back, because it has expired" if expired_minutes.positive?) ].compact
   end

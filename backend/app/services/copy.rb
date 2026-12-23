@@ -267,9 +267,12 @@ module Copy
     "package_link_closed" => "This package can't be bought through this link any more.",
     "package_not_offered" => "That package isn't on offer any more.",
     "package_owed" => "#{OWES} Pay it on Your card before you buy a package.",
-    "package_renewing" => "This package is already renewing for you, so nothing is taken here. You usually have the new credit within an hour. If it can't renew, we tell you within a day, and you can buy it here.",
+    "package_renewing" => "This package is already renewing for you, so nothing is taken here. You usually have the new credit within an hour. If it takes longer than a day, we tell you.",
+    "package_renewing_late" => "A payment for this package is still being checked with the bank. Until we know what became of it, nothing more is taken from your card. We tell you then.",
     "package_renewed" => "This package renewed by itself while you were paying, so nothing more was taken. You already have the new credit.",
     "package_renewed_sent_back" => "This package renewed by itself while you were paying, so you already have the new credit. This payment is going back to you in full.",
+    "package_stopped" => "This payment was stopped because the package was about to renew by itself. Nothing was taken for it.",
+    "package_stopped_sent_back" => "This payment was stopped because the package was about to renew by itself. It gave you no credit, and it is going back to you in full.",
     "package_card_needed" => "Add a card before you buy.",
     "renew_card_needed" => "Add a card to turn it on.",
     "package_renew_closed" => "This package can't renew automatically any more.",
@@ -755,8 +758,9 @@ module Copy
   BUSY_LABELS = { "google" => "Busy · Google Calendar", "iphone" => "Busy · Apple Calendar" }.freeze
   def self.busy_label(connection) = (BUSY_LABELS[connection.provider] if connection)
 
-  # The warning on New lesson when the coach's calendar is busy then.
-  def self.calendar_busy(google:) = "Your #{calendar_name(google)} is busy then."
+  # The warning on New lesson, and on a request, when the coach's calendar is busy then. at: of several times or
+  # weeks, the ones it is busy at: "Your Google Calendar is busy on Wed 20 Jan and Wed 27 Jan."
+  def self.calendar_busy(google:, at: nil) = "Your #{calendar_name(google)} is busy #{at ? "on #{at.to_sentence}" : 'then'}."
 
   # The line saying which calendars the lesson leaves, or nil when nobody has connected one.
   # students: the first names of the students whose calendars are connected. google: every calendar

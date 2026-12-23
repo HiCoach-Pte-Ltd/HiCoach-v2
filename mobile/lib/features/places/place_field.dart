@@ -200,6 +200,7 @@ class _HcPlaceFieldState extends ConsumerState<HcPlaceField> {
           .post(
             '/api/v1/places/search',
             body: {'q': typed, 'session': _session},
+            asks: true,
           );
       final found = PlaceSearch.fromJson(json);
       if (!mounted || asked != _asked || _place.name != typed) return;
@@ -261,6 +262,7 @@ class _HcPlaceFieldState extends ConsumerState<HcPlaceField> {
                 'google_place_id': suggestion.googlePlaceId,
                 'session': _session,
               },
+              asks: true,
             );
         final saved = jsonMap(json, 'place');
         _place.pick(

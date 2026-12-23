@@ -212,6 +212,7 @@ module Packages
         hourly(4)
         assert_equal [ "failed", "not_finished" ], by_hand.reload.values_at(:status, :failure_code)
         assert_nil told.sole.data["link_url"]
+        assert_empty on_home.coaches.find { _1.name == "Daniel Reyes" }.not_renewed, "it renewed, so there is nothing to say"
         assert_equal [ [ [ first.reload.renewal.intent_id, 19_000 ] ], [] ], [ fake.captured, fake.held ]
       end
     end

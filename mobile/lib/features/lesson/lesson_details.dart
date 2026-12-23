@@ -60,7 +60,7 @@ class LessonPayment {
   final int creditMinutes;
   final int cardCents;
 
-  /// Ready-made by the backend ("1 h of credit reserved from Lisa's package").
+  /// Ready-made by the backend ("1 h of Lisa's credit reserved").
   final String? line;
 
   /// What is happening on the card when there is more to say than [line]

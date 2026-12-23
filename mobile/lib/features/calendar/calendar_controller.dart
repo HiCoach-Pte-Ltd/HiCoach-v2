@@ -81,6 +81,7 @@ class CalendarController extends AsyncNotifier<CalendarPage> {
             'from': ref.read(isWebProvider) ? 'web' : 'phone',
             'finishes': true,
           },
+          asks: true,
         );
     return Uri.parse(json['url'] as String);
   }
