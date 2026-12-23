@@ -16,7 +16,11 @@ module Admin
     def update
       phones = ::AppVersion::STORES.dig(params[:id], :phones)
       version = text_param(:version).to_s.strip
+      was = ::AppVersion.oldest(params[:id]).to_s
       ::AppVersion.set(platform: params[:id], version: version, by: current_staff)
+      if version != was
+        keep_action("#{phones}: oldest version allowed changed from #{was.presence || 'none'} to #{version.presence || 'none'}")
+      end
       redirect_to admin_app_versions_path,
                   notice: version.empty? ? "#{phones} on every version can use HiCoach." : "#{phones} need HiCoach #{version} or newer."
     rescue Refused => e
