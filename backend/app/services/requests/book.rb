@@ -59,7 +59,7 @@ module Requests
   # book_custom_off (the coach has custom times off), book_custom_time (a custom time that can't be
   # read, isn't in 15-minute steps of 30 minutes to 2 hours, or is sent with starts or weekly),
   # book_asked_already (a request of theirs already waits for that time; with again, unless it is
-  # this same request),
+  # this same request; or the child's other parent asked for it for the same child),
   # card_declined, card_hold_unavailable (Airwallex couldn't be reached; nothing is booked),
   # place_pick, detail_needs_place, place_not_found, places_unavailable, link_distance_unmeasured, book_charge_changed,
   # book_price_changed.
@@ -184,6 +184,8 @@ module Requests
         if waiting.nil?
           asked = Waiting.new(@coach, @user)
           refuse("book_asked_already") if runs.any? { asked.overlaps?(_1, _2) }
+          other = Waiting.asked_by_other_parent(@coach, @user, learner, runs)
+          raise Refused.new("book_asked_already", Copy.other_parent_asked(other.name, learner.name)) if other
         end
         next waiting if waiting
 
