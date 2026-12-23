@@ -170,26 +170,75 @@ class PackagePaidOnceTest < ActionDispatch::IntegrationTest
     assert_paid_once @one
   end
 
-  test "both links pressed at the same moment" do
+  test "both links pressed at the same moment: the second waits, and is answered with the first" do
     in_bank, go, hold = Queue.new, gate, @bank.method(:confirm_hold)
     @bank.define_singleton_method(:confirm_hold) do |*args, **more|
       in_bank << true
       go.pop
       hold.call(*args, **more)
     end
-    answers = Queue.new
+    answers, pressed = Queue.new, now
+    travel 1.second
     presses = [ @one, @two ].map do |link|
-      on_its_own_connection do
-        Packages::Buy.new(PackageLink.find(link.id), ann, now: now).call
-        answers << :bought
-      end
+      on_its_own_connection { answers << Packages::Buy.new(PackageLink.find(link.id), ann, now: pressed).call.id }
     end
     in_bank.pop
     assert_empty in_bank, "the second waits for the first"
     2.times { go << true }
     presses.each(&:value)
-    assert_equal 2, answers.size
-    assert_equal [ [ 95_500, 95_500 ], 20 ], [ @bank.captured.map(&:last), hours ], "each press was answered: she bought two"
+    assert_equal purchases.sole.id, answers.pop
+    assert_equal purchases.sole.id, answers.pop
+    assert_paid_once purchases.sole.package_link
+  end
+
+  test "her phone stopped waiting for the first press, and she pressed the other link before it was answered" do
+    began = now
+    travel 20.seconds
+    buy(phone, @two)
+    assert_equal purchases.sole, Packages::Buy.new(@one, ann, now: began + 16.seconds).call
+    assert_paid_once @one
+  end
+
+  test "the bank approves her form, her press on the other link takes the money, and the form then answers with it" do
+    { "the app" => ->(id) { send_to(phone, "package_links/#{@two.display_code}/pay", intent_id: id)["notice"] },
+      "hicoach.app" => ->(id) { browser.then { |b| b.post("/p/#{@two.display_code}/pay", params: { intent_id: id }, as: :json) && b.response.parsed_body["done"] } } }
+      .each_with_index do |(where, finishes), i|
+      @one, @two = link(1.minute.ago), link(now) if i.positive?
+      open = Packages::Buy.new(@two, ann, now: now).start
+      @bank.approve(open[:intent_id])
+      buy(phone, @one, shown_cents: "95500")
+      assert finishes.call(open[:intent_id]), where
+      assert_equal [ i + 1, @two ], [ @bank.captured.size, purchases.find_by!(intent_id: open[:intent_id]).package_link ], where
+      assert_equal "bought", PackageLinks::Page.new(@two.reload, ann, now: now).state.to_s, where
+      travel 1.minute
+    end
+  end
+
+  test "two approved payments left open from before: one is taken and the other let go, now or by the hourly job" do
+    [ false, true ].each_with_index do |down, i|
+      @one, @two = link(1.minute.ago), link(now)
+      first = Packages::Buy.new(@two, ann, now: now).start[:intent_id]
+      old = purchases.find_by!(intent_id: first)
+      old.update_columns(status: "failed")
+      travel 1.second
+      other = Packages::Buy.new(link(now), ann, now: now).start[:intent_id]
+      old.update_columns(status: "starting")
+      [ first, other ].each { @bank.approve(_1) }
+      intent = @bank.method(:intent)
+      @bank.stub(:intent, ->(id) { down && id == other ? raise(Payments::Unavailable, "down") : intent.call(id) }) { buy(phone, @one, shown_cents: "95500") }
+      travel 61.minutes
+      PackageCreditsJob.perform_now
+      assert_equal [ i + 1, [] ], [ @bank.captured.size, @bank.held ]
+    end
+  end
+
+  test "a purchase she was never told of and whose money has gone back doesn't answer her" do
+    first_press_unheard
+    Packages::Buy.settle(purchases.sole, now: now)
+    CardRefund.create!(package_purchase: purchases.sole, amount_cents: 95_500, status: "done")
+    travel 1.minute
+    buy(phone, @one)
+    assert_equal 2, @bank.captured.size
   end
 
   test "bought, and told so: the other link buys a second one" do
@@ -236,7 +285,7 @@ class PackagePaidOnceTest < ActionDispatch::IntegrationTest
     open = Packages::Buy.new(@two, ann, now: now).start
     buy(phone, @one)
     @bank.approve(open[:intent_id])
-    bought = "You bought this package through another link, and you have the credit. Nothing was taken for this payment."
+    bought = "You bought this package through another link, and you have the credit. Nothing more is taken."
     assert_equal bought, send_to(phone, "package_links/#{@two.display_code}/pay", intent_id: open[:intent_id]).dig("error", "message")
     web = browser
     web.post "/p/#{@two.display_code}/pay", params: { intent_id: open[:intent_id] }, as: :json

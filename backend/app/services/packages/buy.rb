@@ -133,11 +133,16 @@ module Packages
     # given. Returns the PackagePurchase, paid. Raises Requests::Refused (payment_not_approved, package_renewing(_late),
     # package_renewed, package_stopped, either with _sent_back, package_bought_other_link, card_not_singapore, package_link_closed) or Payments::Unavailable.
     def finish(intent_id)
-      purchase = PackagePurchase.find_by(intent_id: intent_id.to_s, payer: @user, package_link: @link) if intent_id.present?
+      # Not by the link: another press may have moved it to the link it was made through (here).
+      purchase = by_hand.find_by(intent_id: intent_id.to_s) if intent_id.present?
       refuse("payment_not_approved") unless purchase
 
       self.class.settle(purchase, now: @now)
-      return told(purchase) if purchase.paid?
+      if purchase.paid?
+        told(purchase)
+        refuse("package_bought_other_link") unless here(purchase) || bought
+        return purchase
+      end
 
       refuse_switched_off(purchase)
       refuse_renewed(purchase)
@@ -478,14 +483,24 @@ module Packages
     def earlier_tries = by_hand.where(status: "starting").order(:created_at)
 
     # The same package, paid for through another link and never said to be: Airwallex's answer was lost, so the student was
-    # told to try again, and it went through after all, a moment ago or by Airwallex's own message. It becomes what was
-    # bought through this link, so the page they are on says so, and the other link can be bought through again. Nil for
-    # a link they can't buy through, which is then refused.
+    # told to try again, and it went through after all, a moment ago or by Airwallex's own message. Or this press began
+    # before the other was answered (their phone stopped waiting, or both were pressed at once). Not one whose money has
+    # gone back since. Nil for a link they can't buy through, which is then refused.
     def untold
       return unless theirs_to_buy?
 
+      paid = by_hand.paid.where("told_at IS NULL OR told_at > ?", @now).where(paid_at: (@now - UNTOLD_FOR)..).order(paid_at: :desc)
+      paid.find { _1.card_refunds.none? && _1.card_disputes.none?(&:money_taken?) }&.then { here(_1) }
+    end
+
+    # A package they paid for through another link becomes what was bought through this one, so the page they are on says
+    # so, and the other link can be bought through again. Nil when this link can't be bought through.
+    def here(purchase)
       CoachLock.with(@link.coach_profile) do
-        purchase = by_hand.paid.where(told_at: nil, paid_at: (@now - UNTOLD_FOR)..).order(:paid_at).last or next
+        purchase.reload
+        next purchase if purchase.package_link_id == @link.id
+        next unless @link.reload && theirs_to_buy?
+
         purchase.package_link&.update!(claimed_by: nil, claimed_at: nil)
         purchase.update!(package_link: @link)
         @link.update!(claimed_by: @user, claimed_at: purchase.paid_at)
@@ -498,7 +513,7 @@ module Packages
 
     # The answer to this press is that the package is bought. Returns the purchase.
     def told(purchase)
-      purchase.update!(told_at: @now) if purchase && purchase.told_at.nil?
+      purchase.update!(told_at: Time.current) if purchase && purchase.told_at.nil?
       purchase
     end
 
@@ -510,15 +525,21 @@ module Packages
     # press showed: the same amount, for credit that lasts as long. A press that sends no amount (an older app)
     # lets it go and pays today's price. When Airwallex can't say, Payments::Unavailable is raised and nothing
     # is charged. A PayNow code Airwallex won't cancel can still be paid until it runs out, so they are told that.
-    # A link they can't buy through ends no payment begun through another.
+    # A link they can't buy through ends no payment begun through another. Once one turned out paid, any other still open
+    # (from before a press settled those through every link) is let go, never taken as well.
     def give_up_earlier
       tries = theirs_to_buy? ? earlier_tries : earlier_tries.where(package_link: @link)
+      paid = false
       tries.each do |purchase|
         purchase.update!(auto_renew: @auto_renew)
-        pressed = @shown if purchase.expiry_weeks == @link.package.expiry_weeks
+        pressed = @shown if !paid && purchase.expiry_weeks == @link.package.expiry_weeks
         # Through another link, the use of its promo code comes back at once, for this link (PromoCodes::Uses::WAITS).
         Buy.give_up(purchase, purchase.package_link_id == @link.id ? "replaced" : OTHER_LINK, now: @now, pressed_cents: pressed || "none")
+        paid ||= purchase.reload.paid?
       rescue Payments::Unavailable => e
+        # The hourly check lets it go: one with this mark is never taken (given_up?).
+        next PackagePurchase.where(id: purchase.id, status: "starting").update_all(failure_code: OTHER_LINK) if paid
+
         refuse_renewing
         raise unless purchase.paynow?
 
