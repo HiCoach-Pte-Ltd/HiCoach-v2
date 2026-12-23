@@ -623,18 +623,44 @@ List<CoachRequest> _bookingRequests(
 
 /// Accept or Decline for a booking still waiting, as on the Requests tab. A
 /// request that isn't on that list (a weekly one, or just answered) shows
-/// nothing.
-class _AnswerBooking extends ConsumerWidget {
+/// nothing. The requests pop-up keeps the list all day, so it can be older than
+/// this booking: it is read again as the lesson opens.
+class _AnswerBooking extends ConsumerStatefulWidget {
   const _AnswerBooking({required this.lessonId});
 
   final String lessonId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_AnswerBooking> createState() => _AnswerBookingState();
+}
+
+class _AnswerBookingState extends ConsumerState<_AnswerBooking> {
+  bool _askedAgain = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      // One already on its way is new enough.
+      if (!ref.read(requestsProvider).isLoading) {
+        ref.invalidate(requestsProvider);
+      }
+      setState(() => _askedAgain = true);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final requests = ref.watch(requestsProvider);
-    final found = _bookingRequests(requests, lessonId);
+    final found = _bookingRequests(requests, widget.lessonId);
     if (found.isNotEmpty) {
       return RequestCardList(requests: found, onLesson: true);
+    }
+    if (!_askedAgain || requests.isLoading) {
+      return Center(
+        child: CircularProgressIndicator(color: context.colors.emerald700),
+      );
     }
     if (!requests.hasError || _isSignOut(requests.error)) {
       return const SizedBox.shrink();
