@@ -343,6 +343,7 @@ until 14 days after the last one. Staff can add or remove a point on the coach's
 | "Switched off" beside their name | Read why on the page. See [section 12](#12-an-account-must-be-switched-off). |
 | "used Google in the old app", or Apple | Press "Continue with Google", or Apple, as in the old app. They may not know of a password: the old app made one and never showed it. |
 | "Signs in with Google" | Press "Continue with Google" and pick that same address. There is no password. |
+| They lost the Google or Apple account they sign in with | Once you have checked who they are, a staff member who approves payouts can move the account to an email they can use, on the person's page under "Sign-in email". The old address is told. Waits for Joshua's yes to P54, and for him to say what proof to ask for. |
 | "Signs in with Apple" | The same with "Continue with Apple". |
 | "Signs in with password" | Press "Forgot password?". A code comes by email and works for 15 minutes. Look in spam too. |
 | They came from the old app and now press Google or Apple | If that Google or Apple account has another email than their HiCoach account, a code goes to the HiCoach account's email, once. They type it in. With the same email there is no code. |

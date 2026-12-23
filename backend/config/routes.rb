@@ -467,6 +467,8 @@ Rails.application.routes.draw do
           # HiCoach pays the coach for a lesson the switched-off account isn't charged for.
           post :cover
         end
+        # Staff change the sign-in email after proof (question P54, waits for Joshua).
+        resource :email, only: :create, controller: "email_changes"
       end
       resources :credit_batches, only: [] do
         resource :extension, only: :create, controller: "credit_extensions"

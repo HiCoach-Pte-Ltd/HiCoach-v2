@@ -1,0 +1,37 @@
+<%# Staff change the sign-in email after proof (Admin::EmailChanges; question P54, waits for Joshua),
+    on a coach's and on a student's page. Only staff who approve payouts may do it; the old address is
+    told. user: the login the page is about. %>
+<% changes = user.email_changes.includes(:staff).order(created_at: :desc) %>
+<% approver = StaffMember.approves_payouts?(current_staff) %>
+<section class="admin-card" id="email">
+  <h2 class="admin-subtitle">Sign-in email</h2>
+  <p class="admin-hint">The account signs in with <strong><%= user.email %></strong>. Someone who signs in only with
+    Google or Apple and loses that account can't reach their lessons or paid credit. After you have checked who
+    they are, you can move the account to an email they can use. The old address is told; the new one isn't named.</p>
+  <% if Identity::Access.closed?(user) %>
+    <p class="admin-hint">A closed account's email can't be changed.</p>
+  <% elsif approver %>
+    <%= form_with url: admin_account_email_path(user), method: :post, class: "admin-inline-form",
+                  data: { ask: "Change #{user.name}'s sign-in email? They sign in with the new address, and the old one is told." } do %>
+      <label class="admin-field">
+        <span class="admin-label">New email</span>
+        <input type="email" name="email" required>
+      </label>
+      <label class="admin-field">
+        <span class="admin-label">How did you check this is the owner?</span>
+        <input type="text" name="reason" required maxlength="<%= EmailChange::NOTE_MAX %>">
+      </label>
+      <button type="submit" class="admin-button admin-button-secondary">Change the sign-in email</button>
+    <% end %>
+  <% else %>
+    <p class="admin-hint">Only staff named to approve payouts can change a sign-in email.<%= ask_an_approver %></p>
+  <% end %>
+  <% if changes.any? %>
+    <ul class="admin-list">
+      <% changes.each do |change| %>
+        <li>Changed from <%= change.from_email %> to <%= change.to_email %> by <%= change.staff.name %>,
+          <%= sg_time(change.created_at) %>: <span class="admin-text"><%= change.note %></span></li>
+      <% end %>
+    </ul>
+  <% end %>
+</section>

@@ -22,6 +22,8 @@ class User < ApplicationRecord
   has_many :favourites, dependent: :delete_all
   # The record of who switched the account off and on is never deleted with it: deleting the user is refused.
   has_many :account_switches, dependent: :restrict_with_exception
+  # The record of each staff change to the sign-in email (question P54, waits for Joshua).
+  has_many :email_changes, dependent: :restrict_with_exception
 
   validates :email, presence: true, uniqueness: { case_sensitive: false }
   validates :name, presence: true
