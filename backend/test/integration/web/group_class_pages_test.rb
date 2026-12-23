@@ -677,9 +677,9 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     small = make_class(capacity: 2)
     at_sample_time do
       %i[nina marcus].each { GroupClasses::Join.new(small, users(_1), now: now, myself: true).call }
-      GroupClasses::JoinWaitingList.new(small, users(:priya), way: "automatic", now: now, myself: true).call
-      StudentHoliday.create!(learner: learners(:priya), set_by: users(:priya), starts_on: Date.new(2026, 12, 15), ends_on: Date.new(2026, 12, 17))
-      sign_in_on_the_page(:priya)
+      GroupClasses::JoinWaitingList.new(small, users(:lisa), way: "automatic", now: now, myself: true).call
+      StudentHoliday.create!(learner: GroupClassWait.sole.learner, set_by: users(:lisa), starts_on: Date.new(2026, 12, 15), ends_on: Date.new(2026, 12, 17))
+      sign_in_on_the_page(:lisa)
       get "/g/#{small.display_code}"
       assert_select ".web-box-lead", text: "You're away on Wed 16 Dec, so a place that opens goes to someone else. You keep your place in line in case the holiday changes."
       assert_select "p", text: /next in line|as soon as a place opens and it's your turn/, count: 0
