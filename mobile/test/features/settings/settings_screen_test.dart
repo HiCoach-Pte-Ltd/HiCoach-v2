@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/core/widgets/side_menu.dart';
 import 'package:hi_coach/features/settings/settings_models.dart';
 import 'package:material_ui/material_ui.dart'
@@ -15,6 +16,7 @@ import 'package:material_ui/material_ui.dart'
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
 import '../../support/slow_sheet.dart';
+import '../links/links_test.dart' show FakeSharing;
 
 /// Sat 12 Dec 2026, 8:45 am Singapore time, as an instant.
 final _saturdayMorning = DateTime.utc(2026, 12, 12, 0, 45);
@@ -35,8 +37,10 @@ Map<String, dynamic> settingsWith({
 TestApp settingsApp({
   Map<(String, String), ResponseBody Function(RequestOptions)> replies =
       const {},
+  Sharing? sharing,
 }) => TestApp(
   token: 'tok',
+  overrides: [if (sharing != null) sharingProvider.overrideWithValue(sharing)],
   now: _saturdayMorning,
   reply: (o) {
     final own = replies[(o.method, o.path)];
@@ -127,6 +131,24 @@ void main() {
     );
     expect(night.nightBefore, isTrue);
     expect(selectedLabel(night.cancellation), '8 pm the night before');
+  });
+
+  testPhone('help, the terms and the privacy policy open on hicoach.app', (
+    t,
+  ) async {
+    final sharing = FakeSharing();
+    await openSettings(t, settingsApp(sharing: sharing));
+    for (final name in ['help', 'terms', 'privacy']) {
+      final row = find.byKey(ValueKey('settings-$name'));
+      await scrollTo(t, row);
+      await t.tap(row);
+      await t.pumpAndSettle();
+    }
+    expect(sharing.opened.map((uri) => '$uri'), [
+      'https://hicoach.app/support',
+      'https://hicoach.app/terms',
+      'https://hicoach.app/privacy',
+    ]);
   });
 
   testPhone('once a start is picked, the row gives only the charges', (
@@ -667,6 +689,46 @@ void main() {
       'surcharge_when_no_trip': true,
     });
     expect(find.text('Distance surcharges saved'), findsOneWidget);
+  });
+
+  testPhone('a refusal of the distance surcharges goes once what it was about '
+      'is changed', (t) async {
+    await openSettings(t, settingsApp());
+    await t.tap(find.byKey(const ValueKey('rule-surcharges')));
+    await t.pumpAndSettle();
+    Finder field(String key) => find.descendant(
+      of: find.byKey(ValueKey(key)),
+      matching: find.byType(TextField),
+    );
+    final refusal = find.text('Use a different distance for each charge.');
+    Future<void> refused() async {
+      await t.enterText(field('tier-1-km'), '5');
+      await t.tap(find.text('Save'));
+      await t.pumpAndSettle();
+      expect(refusal, findsOneWidget);
+    }
+
+    await refused();
+    // Reading on, or looking at the place, changes nothing.
+    await t.showKeyboard(field('surcharge-start'));
+    await t.pumpAndSettle();
+    expect(refusal, findsOneWidget);
+
+    for (final (key, text) in [
+      ('tier-1-km', '10'),
+      ('tier-1-dollars', '45'),
+      ('surcharge-start', '238801'),
+    ]) {
+      await refused();
+      await t.enterText(field(key), text);
+      await t.pumpAndSettle();
+      expect(refusal, findsNothing, reason: key);
+    }
+
+    await refused();
+    await t.tap(find.byTooltip('Remove this distance').last);
+    await t.pumpAndSettle();
+    expect(refusal, findsNothing, reason: 'the distance taken away');
   });
 
   test(

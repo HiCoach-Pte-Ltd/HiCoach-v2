@@ -59,14 +59,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     try {
       await call();
     } on ApiError catch (e) {
-      error = switch (e.code) {
-        'invalid_code' ||
-        'invalid_password' ||
-        'too_many_tries' ||
-        'account_switched_off' ||
-        'network_error' => e.message,
-        _ => 'Something went wrong. Try again.',
-      };
+      error = e.message;
     } on Object {
       error = 'Something went wrong. Try again.';
     }

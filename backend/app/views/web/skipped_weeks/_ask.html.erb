@@ -1,0 +1,27 @@
+<%# "Ask Daniel" with what the times picked cost above it (Student::SkippedWeekPage#amounts), the server's words and
+    figures: the last amount that isn't after the earliest time picked. The figure goes back with the request, and stays
+    empty with no time picked or without JavaScript. No money is worked out here. %>
+<%= hidden_field_tag :shown_cents, "", id: nil %>
+<div class="web-move-ask">
+  <p class="web-book-money" role="status" data-week-money data-amounts="<%= page.amounts.map(&:to_h).to_json %>"></p>
+  <button type="submit" class="web-button"><%= page.button %></button>
+</div>
+<script>
+  (function () {
+    var money = document.querySelector("[data-week-money]");
+    var form = money.closest("form");
+    var amounts = JSON.parse(money.getAttribute("data-amounts"));
+
+    function say() {
+      var picked = Array.from(form.querySelectorAll('input[name="times[]"]:checked'), function (box) { return box.value; }).sort()[0];
+      var amount = picked ? amounts.filter(function (one) { return one.from <= picked; }).pop() : null;
+      money.textContent = (amount && amount.line) || "";
+      form.querySelector('[name="shown_cents"]').value = amount ? amount.shown_cents : "";
+    }
+
+    form.addEventListener("change", say);
+    // The browser's back button puts the picks back only after all this ran.
+    window.addEventListener("pageshow", say);
+    say();
+  })();
+</script>

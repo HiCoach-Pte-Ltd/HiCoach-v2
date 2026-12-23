@@ -360,8 +360,36 @@ module Lessons
       assert_nil offer(student: nil)
 
       credit(30)
-      assert_equal({ allowed: false, line: "Lisa has 30 min of tennis credit left, which doesn't cover this lesson. Send it as a lesson link." }, offer)
-      assert_equal({ allowed: false, line: Copy.refusal("confirm_notice") }, offer(starts_at: "2026-12-13T08:30:00+08:00", duration_minutes: 30))
+      assert_equal({ allowed: false, line: "Lisa has 30 min of tennis credit left, which doesn't cover this lesson. Send it as a lesson link.",
+                     price_note: "Lisa sees the price before confirming. It is paid with 30 min of Lisa's tennis credit, then by card." }, offer)
+      assert_equal({ allowed: false, line: Copy.refusal("confirm_notice"),
+                     price_note: "Lisa sees the price before confirming. It is paid with 30 min of Lisa's tennis credit." },
+                   offer(starts_at: "2026-12-13T08:30:00+08:00", duration_minutes: 30))
+    end
+
+    test "a lesson that can only be sent still says the credit pays for it, and what the card pays" do
+      credit(600)
+      note = ->(**asked) { offer(**asked)[:price_note] }
+      assert_equal "Lisa sees the price before confirming. It is paid with 1 h of Lisa's tennis credit.", note.(place_chosen_by: "student")
+      assert_equal "Lisa sees the price before confirming. The lessons are paid with Lisa's tennis credit, 10 h now, then by Lisa's saved card.",
+                   note.(place_chosen_by: "student", repeats: true)
+
+      coach.update!(surcharge_tiers: [ { "km" => 5, "cents" => 3000 } ], trips_start_from: "1 Home Rd",
+                    trips_start_place: Place.create!(google_place_id: "ChIJhome00", address: "1 Home Rd, Singapore"))
+      with_places do
+        with_trips do
+          assert_equal "Lisa sees the price before confirming. It is paid with 1 h of Lisa's tennis credit, and the distance charge by card.",
+                       note.(place_id: Places.pick("ChIJkallang01").id)
+          assert_equal "Lisa sees the price before confirming. The lessons are paid with Lisa's tennis credit, 10 h now, then by Lisa's saved card. " \
+                       "The card pays each lesson's distance charge.", note.(place_id: Places.pick("ChIJkallang01").id, repeats: true)
+          CreditBatch.update_all(minutes: 30)
+          assert_equal "Lisa sees the price before confirming. It is paid with 30 min of Lisa's tennis credit, then by card.",
+                       note.(place_id: Places.pick("ChIJkallang01").id)
+        end
+      end
+
+      BookingStop.create!(user: users(:lisa), stopped_by: users(:lisa), reason: "Card disputes", stopped_at: t("2026-12-11 10:00"))
+      assert_nil note.()
     end
   end
 end

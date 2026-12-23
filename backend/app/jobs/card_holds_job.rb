@@ -10,7 +10,7 @@
 #   cancellation ends if that is earlier) is cancelled the same way, whatever the reason: the bank
 #   wants an approval the student hasn't given, Airwallex couldn't be reached, or there is no card.
 #   Until then the hold is tried again every run, and a student whose bank wants to approve it is
-#   told once (lesson_needs_approval). The one lesson left alone is one whose payer was
+#   told once for each card (lesson_needs_approval). The one lesson left alone is one whose payer was
 #   never set up to pay by card: it was booked before payments were turned on. A payer moved from
 #   the old app with no Airwallex customer isn't left alone: they have no card, like a moved payer
 #   whose card didn't move, and the lesson is cancelled at its deadline (Joshua, 21 Dec 2026; spec,
@@ -121,13 +121,14 @@ class CardHoldsJob < ApplicationJob
     needs_card.compact.group_by { |lesson, _| lesson.payer }.each { |payer, asks| Payments::CardGrace.remind(payer, asks.to_h, now) }
   end
 
-  # The bank wants to approve the hold with the student, who isn't there: they are told once, with
-  # the time to approve it by (lesson_needs_approval; Payments::Approval is where they do it). A lesson that
-  # goes ahead whatever happens (at_once) has no such time. The lesson is locked while it is looked up, so that two
-  # runs at once (one still waiting for Airwallex when the next starts) tell them once.
+  # The bank wants to approve the hold with the student, who isn't there: they are told once for each
+  # payment that needs them (CardPayment#asked_since), with the time to approve it by (lesson_needs_approval;
+  # Payments::Approval is where they do it). A lesson that goes ahead whatever happens (at_once) has no such
+  # time. The lesson is locked while it is looked up, so that two runs at once (one still waiting for Airwallex when
+  # the next starts) tell them once.
   def ask_to_approve(lesson, payment, at_once: false)
     lesson.with_lock("FOR NO KEY UPDATE") do
-      next if Notification.exists?(user: lesson.payer, lesson: lesson, kind: "lesson_needs_approval")
+      next if Notification.exists?(user: lesson.payer, lesson: lesson, kind: "lesson_needs_approval", created_at: payment.asked_since..)
 
       Notify.record(user: lesson.payer, kind: "lesson_needs_approval", lesson: lesson,
                     data: { starts_at: lesson.starts_at.in_time_zone.iso8601, ends_at: lesson.ends_at.in_time_zone.iso8601,
