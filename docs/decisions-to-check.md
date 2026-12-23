@@ -1954,7 +1954,7 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   own, and the Google button always says "Continue with Google". Google's own version showed the name and email of the
   account signed in to the browser; people now see that only after they press it.
 
-The next ones (S200 to S413) come from 23 and 24 Dec 2026, when many agents worked at once. S335 to S399 aren't used here.
+The next ones (S200 to S415) come from 23 and 24 Dec 2026, when many agents worked at once. S335 to S399 aren't used here.
 
 - **S200. Crash reports** (#683, #688). Built and switched off: nothing is sent until you fill in Sentry's address
   (`docs/deploy/joshua-steps.md`, section N). A report says where in the code it broke. It never holds the error's own
@@ -2180,6 +2180,12 @@ The next ones (S200 to S413) come from 23 and 24 Dec 2026, when many agents work
   Needs HiCoach's answer". Before, only the Disputes page and the student's page said so. A place in a group class says it as well.
 - **S413. A cancelled lesson's card in the chat shows no price** (#1360). "S$80, Cancelled" read as charged, even when credit had paid. The
   lesson's page says what was charged, also for a late cancellation.
+- **S414. Rare lessons, said truly** (#1403). A free promo code, cancelled late: "FREE2 took off the whole price, so nothing is charged." Rain, for a
+  coach who counts the whole lesson: "The whole lesson counts as played.", not "1 h played". Staff's lesson page names the promo code and
+  what it took off, says when the card can't be held and what the coach answered, and names the coach's earning for a lesson cancelled for
+  weather. Staff's history says "HiCoach decided to charge it after all", and who decided. No amount changes.
+- **S415. "See the lesson" on hicoach.app** (#1403) is on the page of an accepted lesson link too, before, during and after the lesson. For a weekly
+  lesson it opens the next one.
 
 ## Design findings
 
