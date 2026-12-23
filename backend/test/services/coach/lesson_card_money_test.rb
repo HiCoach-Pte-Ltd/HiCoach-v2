@@ -228,7 +228,7 @@ class Coach::LessonCardMoneyTest < ActiveSupport::TestCase
       freed.update!(status: "cancelled")
       Cancellation.create!(lesson: freed, reason: "coach", inside_window: false)
       assert_equal [ "Nothing charged to Sarah's card", nil ], money(freed)
-      assert_equal [ "1 h of credit reserved from Sarah's package", nil ], money(credit)
+      assert_equal [ "1 h of Sarah's credit reserved", nil ], money(credit)
     end
   end
 end

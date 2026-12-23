@@ -18,7 +18,7 @@ module Coach
     end
 
     # How the lesson is paid, by its state (nil when nothing is paid):
-    # - open:        "1 h of credit reserved from Lisa's package", "S$80 on James's card",
+    # - open:        "1 h of Lisa's credit reserved", "S$80 on James's card",
     #                "1 h of credit reserved, S$40 on Ravi's card"
     # - charged:     "1 credit used, 9 left", "S$80 charged to James's card",
     #                "1 credit used, 0 left, S$40 charged to Ravi's card"
@@ -48,8 +48,8 @@ module Coach
 
       case state
       when :waiting then [ ("#{credits} once #{payer} confirms" if credits), ("#{card} on #{payer}'s card" if card) ].compact.join(", ")
-      when :open then reserved_line(credits, "#{card} on #{payer}'s card", card, payer)
-      when :held then reserved_line(credits, "#{card} held on #{payer}'s card", card, payer)
+      when :open then reserved_line(credits, "#{card} on #{payer}'s card", card, payer, payment.credit_minutes)
+      when :held then reserved_line(credits, "#{card} held on #{payer}'s card", card, payer, payment.credit_minutes)
       when :charging then paid_line(used, ("#{card} held on #{payer}'s card" if card), given)
       when :unpaid then paid_line(used, ("#{card} not paid yet" if card), given)
       when :paid_to_hicoach then paid_line(used, ("#{card} paid to HiCoach" if card), given)
@@ -86,9 +86,9 @@ module Coach
     def self.paid_line(used, card_part, given) = [ used, card_part, given ].compact.join(", ")
     private_class_method :paid_line
 
-    def self.reserved_line(credits, card_part, card, payer)
+    def self.reserved_line(credits, card_part, card, payer, minutes)
       if credits && card then "#{credits} reserved, #{card_part}"
-      elsif credits then "#{credits} reserved from #{payer}'s package"
+      elsif credits then "#{Copy.duration(minutes)} of #{payer}'s credit reserved"
       else card_part
       end
     end
@@ -104,10 +104,11 @@ module Coach
     # With one of HiCoach's codes it also says what HiCoach paid for it (the wallet's own row, rule 16), or
     # what HiCoach pays while the lesson is still to come. A lesson that brought nothing says neither.
     def self.promo_note(payment)
-      return unless payment.promo_off_cents.positive?
+      off = payment.promo_off_in_all_cents
+      return unless off.positive?
 
       code = payment.promo_code
-      used = "#{payment.payer_first_name} used #{code.hicoach? ? "HiCoach's" : 'your'} code #{code.code}: #{Copy.money(payment.promo_off_cents)} off."
+      used = "#{payment.payer_first_name} used #{code.hicoach? ? "HiCoach's" : 'your'} code #{code.code}: #{Copy.money(off)} off."
       return used unless code.hicoach?
 
       paid = ::PromoCodes::HicoachPays.paid_cents(payment.lesson)

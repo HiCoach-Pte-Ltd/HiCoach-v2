@@ -29,6 +29,12 @@ module Import
              "WHERE attrelid = to_regclass(#{connection.quote(table)}) AND attnum > 0 AND NOT attisdropped").to_h { [ _1["name"], _1["type"] ] }
       end
 
+      # When v1 last wrote a booking or a message, as far as this copy knows: an older copy than expected shows here.
+      def self.newest
+        rows("SELECT greatest((SELECT max(updated_at) FROM bookings), (SELECT max(created_at) FROM messages)) AS at").first["at"]
+          &.in_time_zone
+      end
+
       # Until connect! has run, Rails would hand this class v2's own connection, which can write.
       def self.check_read_only!
         return if connection.select_value("SHOW transaction_read_only") == "on"
