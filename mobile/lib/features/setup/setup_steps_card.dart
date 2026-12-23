@@ -7,6 +7,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/layout/wide_layout.dart';
+import '../../core/widgets/label_and_value.dart';
 import '../../core/widgets/pressable.dart';
 import 'setup_models.dart';
 
@@ -89,24 +90,20 @@ class SetupStepsCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
+          HcLabelAndValue(
+            gap: 0,
             crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Expanded(
-                child: Semantics(
-                  header: true,
-                  child: Text(
-                    p.title,
-                    style: HiCoachText.title2.copyWith(color: c.ink),
-                  ),
-                ),
+            label: Semantics(
+              header: true,
+              child: Text(
+                p.title,
+                style: HiCoachText.title2.copyWith(color: c.ink),
               ),
-              Text(
-                p.label,
-                style: HiCoachText.bodyStrong.copyWith(color: c.emerald700),
-              ),
-            ],
+            ),
+            value: Text(
+              p.label,
+              style: HiCoachText.bodyStrong.copyWith(color: c.emerald700),
+            ),
           ),
           const SizedBox(height: HiCoachShape.space12),
           _Bar(done: p.doneCount, total: p.total),

@@ -3,7 +3,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import 'label_and_value.dart';
 import 'pressable.dart';
+import 'whole_text.dart';
 
 /// One line of a list (design/system/project/components/ListRow): a leading
 /// icon on Emerald 50 or an avatar, an optional small [caption] above the
@@ -18,6 +20,7 @@ class HcListRow extends StatelessWidget {
     required this.title,
     this.sub,
     this.onTap,
+    this.action,
     this.trailing,
   }) : assert(icon != null || lead != null);
 
@@ -31,12 +34,29 @@ class HcListRow extends StatelessWidget {
   final String? sub;
   final VoidCallback? onTap;
 
-  /// A control at the end of the row, such as a text button.
+  /// A button at the end of the row ("Change"). With large text it goes under
+  /// the words when both don't fit, so the words stay large.
+  final Widget? action;
+
+  /// A small mark at the end of the row: a chevron, a tick box.
   final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final words = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (caption != null)
+          Text(caption!, style: HiCoachText.caption.copyWith(color: c.grey)),
+        HcWholeWords(
+          title,
+          style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+        ),
+        if (sub != null)
+          HcWholeWords(sub!, style: HiCoachText.label.copyWith(color: c.grey)),
+      ],
+    );
     return HcPressable(
       onTap: onTap,
       tapInBuilder: true,
@@ -70,25 +90,14 @@ class HcListRow extends StatelessWidget {
                   ),
               const SizedBox(width: HiCoachShape.space12),
               Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (caption != null)
-                      Text(
-                        caption!,
-                        style: HiCoachText.caption.copyWith(color: c.grey),
-                      ),
-                    Text(
-                      title,
-                      style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-                    ),
-                    if (sub != null)
-                      Text(
-                        sub!,
-                        style: HiCoachText.label.copyWith(color: c.grey),
-                      ),
-                  ],
-                ),
+                child: switch (action) {
+                  final action? => HcLabelAndValue(
+                    gap: 0,
+                    label: words,
+                    value: action,
+                  ),
+                  null => words,
+                },
               ),
               ?trailing,
             ],

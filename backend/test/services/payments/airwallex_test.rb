@@ -51,6 +51,25 @@ class PaymentsAirwallexTest < ActiveSupport::TestCase
     assert sent(1)["request_id"].present?
   end
 
+  test "a customer's permissions are read page by page, with the payment each was approved with" do
+    one = { id: "cst_1", status: "VERIFIED", customer_id: "cus_1", next_triggered_by: "merchant",
+            initial_payment_intent_id: "int_1", created_at: "2026-12-12T01:00:00+0000" }
+    @replies.push(signed_in, reply(200, has_more: true, items: [ one ]), reply(200, has_more: false, items: [ one.merge(id: "cst_2", status: "DISABLED") ]))
+    first, second = @gateway.consents("cus_1")
+    assert_equal [ "/api/v1/pa/payment_consents?customer_id=cus_1&page_num=0&page_size=100",
+                   "/api/v1/pa/payment_consents?customer_id=cus_1&page_num=1&page_size=100" ], @requests.last(2).map(&:path)
+    assert_equal [ "cst_1", "VERIFIED", "int_1", t("2026-12-12 09:00") ], [ first.id, first.status, first.first_intent_id, first.created_at ]
+    assert_equal [ "cst_2", "DISABLED" ], [ second.id, second.status ]
+  end
+
+  test "a list of permissions that can't be read, or never ends, is no answer" do
+    @replies.push(signed_in, reply(200, {}))
+    assert_raises(Payments::Unavailable) { @gateway.consents("cus_1") }
+    @replies.push(*Array.new(20) { reply(200, has_more: true, items: []) })
+    assert_raises(Payments::Unavailable) { @gateway.consents("cus_1") }
+    assert_raises(Payments::Unavailable) { @gateway.consents("") }
+  end
+
   test "the token is kept until shortly before it runs out" do
     @replies.push(signed_in, reply(201, id: "cus_1"), reply(201, id: "cus_2"))
     @gateway.create_customer(users(:lisa))
@@ -322,6 +341,9 @@ class PaymentsAirwallexTest < ActiveSupport::TestCase
     @replies.push(reply(400, code: "amount_above_limit"), reply(500, code: "internal_error"))
     assert_raises(Payments::RefundRefused) { @gateway.create_refund("int_1", amount_cents: 100, request_id: "req-2") }
     assert_raises(Payments::Unavailable) { @gateway.create_refund("int_1", amount_cents: 100, request_id: "req-2") }
+    # A number used before means an earlier try got there: never that the refund is refused.
+    @replies.push(reply(400, code: "duplicate_request"))
+    assert_raises(Payments::Unavailable) { @gateway.create_refund("int_1", amount_cents: 100, request_id: "req-2") }
   end
 
   test "a refund is read as sent, done or failed, and found by its request" do
@@ -334,6 +356,14 @@ class PaymentsAirwallexTest < ActiveSupport::TestCase
     assert_equal "/api/v1/pa/refunds?payment_intent_id=int_1&page_size=100", @requests.last.path
     assert_nil @gateway.find_refund("int_1", "req-10")
     assert_raises(Payments::Unavailable) { @gateway.refund("../accounts") }
+  end
+
+  test "a payment's refunds are read with how much, when and whose request each was" do
+    @replies.push(signed_in, reply(200, items: [ { id: "rfd_1", status: "SETTLED", request_id: "web-1", amount: 39.99, created_at: "2026-12-17T04:00:00+0000" },
+                                                 { id: "rfd_2", status: "RECEIVED", request_id: "req-2", amount: 40 } ]))
+    first, second = @gateway.refunds_of("int_1")
+    assert_equal [ "rfd_1", "done", "web-1", 3999, t("2026-12-17 12:00") ], [ first.refund.id, first.refund.status, first.request_id, first.amount_cents, first.made_at ]
+    assert_equal [ "sent", 4000, nil ], [ second.refund.status, second.amount_cents, second.made_at ]
   end
 
   test "a payout is a local transfer in Singapore dollars to a saved bank account, made once for its request" do

@@ -142,17 +142,23 @@ module Coach
       "#{Copy.money(owed.sum(&:first))} for #{what.to_sentence} isn't paid yet. Your share is added once #{who}."
     end
 
-    def available_on(earning)
-      (earning.occasion.ends_at + CONTEST_HOURS.hours).in_time_zone.to_date
-    end
+    def available_at(earning) = (earning.occasion.ends_at + CONTEST_HOURS.hours).in_time_zone
 
-    # One line for each day pending money becomes available: "S$160 available from Mon 14 Dec".
+    # The day it becomes available; on that day the time, as it is still pending until then: "Mon 14 Dec",
+    # "10:00 am today".
+    def available_words(at) = at.to_date == @now.to_date ? "#{Copy.time(at)} today" : Copy.day(at)
+
+    # One line for each day pending money becomes available, and today for each time: "S$160 available from Mon 14 Dec",
+    # "S$80 available from 10:00 am today".
     def pending_lines(pending)
-      pending.group_by { available_on(_1) }.sort.map do |date, earnings|
+      pending.sort_by { available_at(_1) }.group_by { available_words(available_at(_1)) }.map do |words, earnings|
         cents = earnings.sum(&:amount_cents)
+        at = available_at(earnings.first)
         # Below zero when a lesson's payment went back whole: the coach bears the fee.
-        line = cents.negative? ? "#{Copy.money(-cents)} comes off on #{Copy.day(date)}" : "#{Copy.money(cents)} available from #{Copy.day(date)}"
-        { amount_cents: cents, available_on: date.iso8601, line: line }
+        line = if cents.negative? then "#{Copy.money(-cents)} comes off #{at.to_date == @now.to_date ? 'at' : 'on'} #{words}"
+        else "#{Copy.money(cents)} available from #{words}"
+        end
+        { amount_cents: cents, available_on: at.to_date.iso8601, line: line }
       end
     end
 
@@ -244,8 +250,8 @@ module Coach
       ", less #{Copy.money(withdrawal.reduced_cents)} for #{withdrawal.reduced_for}" if withdrawal.reduced_cents.positive?
     end
 
-    # The latest earnings, newest first; available_on is set while one is still pending, and
-    # waiting_line instead while one waits for HiCoach's decision.
+    # The latest earnings, newest first; available_on is set while one is still pending. waiting_line is what a row
+    # says in place of that day: on the day itself the time, and for one that waits for HiCoach's decision that.
     def earnings
       limit = @now - CONTEST_HOURS.hours
       @coach.coach_earnings.includes(lesson: %i[learner disagreement cancellation promo_code], package_purchase: :payer,
@@ -254,10 +260,13 @@ module Coach
         earning = parts.first
         waits = disagreed?(earning)
         pending = !waits && earning.occasion && earning.card_dispute_id.nil? && earning.occasion.ends_at > limit
+        at = available_at(earning) if pending
         { id: earning.id, amount_cents: parts.sum(&:amount_cents), title: title(earning),
           earned_at: earning.earned_at.in_time_zone.iso8601, dated_on: dated_on(earning).iso8601,
-          available_on: (available_on(earning).iso8601 if pending),
-          waiting_line: ("waits for HiCoach's decision" if waits) }
+          available_on: at&.to_date&.iso8601,
+          waiting_line: if waits then "waits for HiCoach's decision"
+                        elsif at&.to_date == @now.to_date then "available from #{available_words(at)}"
+                        end }
       end
     end
 

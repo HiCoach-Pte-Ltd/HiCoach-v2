@@ -658,21 +658,26 @@ class ChatComposer extends StatelessWidget {
                   icon: Icon(Symbols.add_circle_rounded, color: c.ink),
                 ),
               Expanded(
-                child: TextField(
-                  key: const ValueKey('chat-text'),
-                  controller: controller,
-                  minLines: 1,
-                  maxLines: 5,
-                  textCapitalization: TextCapitalization.sentences,
-                  inputFormatters: [
-                    LengthLimitingTextInputFormatter(chatMessageMaxLength),
-                  ],
-                  style: HiCoachText.bodyText.copyWith(color: c.ink),
-                  cursorColor: c.emerald700,
-                  onChanged: (_) => onChanged(),
-                  decoration: const InputDecoration(
-                    isDense: true,
-                    hintText: 'Message',
+                // The box's name for a screen reader once something is typed:
+                // the example text, read until then, is gone.
+                child: Semantics(
+                  label: controller.text.isEmpty ? null : 'Message',
+                  child: TextField(
+                    key: const ValueKey('chat-text'),
+                    controller: controller,
+                    minLines: 1,
+                    maxLines: 5,
+                    textCapitalization: TextCapitalization.sentences,
+                    inputFormatters: [
+                      LengthLimitingTextInputFormatter(chatMessageMaxLength),
+                    ],
+                    style: HiCoachText.bodyText.copyWith(color: c.ink),
+                    cursorColor: c.emerald700,
+                    onChanged: (_) => onChanged(),
+                    decoration: const InputDecoration(
+                      isDense: true,
+                      hintText: 'Message',
+                    ),
                   ),
                 ),
               ),
@@ -765,7 +770,7 @@ class ChatSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SafeArea(
-    child: Padding(
+    child: SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
         HiCoachShape.space20,
         HiCoachShape.space8,

@@ -161,6 +161,13 @@ LocalNotice? localNoticeFor(
 /// own in the phone's settings.
 typedef NoticeChannel = ({String id, String name, bool loud});
 
+/// What Android knows [channel] by. The old app had the same app id, and
+/// Android keeps the sound and place of a channel for ever, also one that app
+/// made: under a plain "requests" of its own, a coach's alarm could stay
+/// silent. The server sends the same (`Push::Fcm`), and the manifest names
+/// the one for a push without any.
+String androidChannelId(NoticeChannel channel) => 'hicoach_${channel.id}';
+
 /// Android's notice channels, the ones the server names for each push
 /// (`Push::Words::CHANNELS`). Each plays the phone's notification sound, so
 /// silent mode silences it; [NoticeChannel.loud] ones also show over the

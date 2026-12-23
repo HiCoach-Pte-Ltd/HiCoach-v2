@@ -11,6 +11,7 @@ import '../../core/widgets/focus_ring.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/section_label.dart';
+import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/list_row.dart';
@@ -129,6 +130,7 @@ class _PriceChangeScreenState extends ConsumerState<PriceChangeScreen> {
       firstDate: p.earliestRiseOn,
       lastDate: p.earliestRiseOn.add(const Duration(days: 365)),
       helpText: 'Rise starts',
+      builder: calendarThatFits,
     );
     if (picked == null || !mounted) return;
     _startsOn = DateTime.utc(picked.year, picked.month, picked.day);

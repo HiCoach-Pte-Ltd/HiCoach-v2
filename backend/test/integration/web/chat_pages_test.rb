@@ -213,7 +213,7 @@ class WebChatPagesTest < ActionDispatch::IntegrationTest
       post "#{PATH}/messages", params: { text: "a" * 2001 }
     end
     assert_select ".web-chat-foot #chat-error[role=alert]", text: "Keep a message to 2,000 characters."
-    assert_select "textarea#chat-text[aria-describedby=chat-error]", text: "a" * 2001
+    assert_select "textarea#chat-text[aria-invalid=true][aria-describedby=chat-error]", text: "a" * 2001
   end
 
   test "Report and Block sit in a menu at the top once there is a chat, and what a report came to shows above the box" do
