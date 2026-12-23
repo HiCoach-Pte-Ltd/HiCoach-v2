@@ -134,6 +134,9 @@ module Disagreements
         assert_equal "failed", CardRefund.sole.status
         assert_equal "off the coach's wallet; HiCoach's own refund of S$80 didn't go through: don't send it again",
                      Payments::Chargeback.note(dispute(fake).reload)
+        fake.dispute_becomes("dst_1", intent_id: lesson.card_payments.sole.intent_id, stage: "CHARGEBACK", status: "LOST", amount_cents: 8000)
+        Payments::Chargeback.new("dst_1", now: Time.current).call
+        assert_equal "The bank gave Sarah S$80 of this payment back, so the S$80 isn't sent any more.", Payments::Chargeback.why_no_refund(CardRefund.sole)
       end
     end
   end
