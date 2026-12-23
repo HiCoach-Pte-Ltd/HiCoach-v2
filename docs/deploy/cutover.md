@@ -34,8 +34,10 @@ only asks Airwallex, writes nothing and prints counts: how many cards were found
 be charged without the person there, have expired, and aren't from Singapore.
 
 ```bash
-V1_CARDS_LIST=/path/list.csv bin/rails v1:cards_lookup
+bash rehearsal.sh live cards-lookup
 ```
+
+The list is put in Google Cloud first, once: `docs/deploy/joshua-steps.md`, Q, step 5.
 
 First compare "rows in the list" with the number of rows Airwallex says it sent, because a list with whole rows missing
 looks right in every other way. Then "ready" should be close to that number. If it isn't, send Claude what it printed. The
