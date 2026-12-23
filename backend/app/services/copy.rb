@@ -335,9 +335,9 @@ module Copy
     "Students still have #{sport_name.downcase} credit with you. You can stop teaching it once that credit is used or has expired."
   end
 
-  # A sport with lessons still to come can't be removed (sport_in_use).
-  def self.sport_in_use(sport_name)
-    "You have #{sport_name} lessons still to come. Cancel them, or let them finish, first."
+  # A sport with lessons or group classes still to come can't be removed (sport_in_use).
+  def self.sport_in_use(sport_name, what = "lessons")
+    "You have #{sport_name} #{what} still to come. Cancel them, or let them finish, first."
   end
 
   # A lesson link for a sport without its rate yet (rate_needed).

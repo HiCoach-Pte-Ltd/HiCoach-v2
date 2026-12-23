@@ -39,6 +39,10 @@ module Payments
 
     def self.no_card?(payer) = payer.moved_from_v1? && PlaceHold.card_for(payer).nil?
 
+    # Whether the lesson's payer is asked for a card: they were moved and have none, or have none for a lesson that staff
+    # made longer than its credit.
+    def self.waits_for_card?(lesson) = PlaceHold.card_for(lesson.payer).nil? && (lesson.payer.moved_from_v1? || !MadeLonger.at(lesson).nil?)
+
     # The lessons still to come that a card pays something for, and whose payer has none. CardHoldsJob asks a moved
     # person about each once its hold is due, if that is within the 2 weeks (never_asked is the rest). One that credit
     # pays for in full isn't here.
@@ -77,15 +81,15 @@ module Payments
         longer: MadeLonger.at(lesson) && true }.compact
     end
 
-    # The same for a confirmed lesson whose hold is due and wasn't placed: by when it needs the card. Nil for a payer
-    # who has one or wasn't moved, unless staff made the lesson longer than its credit (longer): anybody is asked then,
-    # not only in the 2 weeks.
+    # The same for a confirmed lesson whose hold is due and wasn't placed: by when it needs the card. Nil when nobody is
+    # asked for one. longer: staff made it longer than its credit, which is asked about after the 2 weeks too.
     def self.add_by(lesson, now)
+      return unless waits_for_card?(lesson)
+
       by = { add_by: PlaceHold.deadline(lesson).in_time_zone.iso8601 }
-      if PlaceHold.card_for(lesson.payer).nil? && MadeLonger.at(lesson)
-        { **by, longer: true, amount_cents: Lessons::Payment.new(lesson, now: now).card_cents }
-      elsif no_card?(lesson.payer) then by
-      end
+      return by unless MadeLonger.at(lesson)
+
+      { **by, longer: true, amount_cents: Lessons::Payment.new(lesson, now: now).card_cents }
     end
 
     # The try on the card the payer has now that their bank said no to; nil when it wasn't tried yet.

@@ -16,6 +16,7 @@ import '../../core/widgets/avatar.dart';
 import '../../core/widgets/class_card.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/focus_ring.dart';
+import '../../core/widgets/ink_band.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/new_lesson_button.dart';
@@ -255,22 +256,12 @@ class _Header extends StatelessWidget {
     // between the photo and the bell, so it goes under them, and Invite goes
     // under New lesson.
     final large = HcLayout.largeTextOf(context);
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.fromLTRB(
-        HiCoachShape.space20,
-        MediaQuery.paddingOf(context).top + HiCoachShape.space16,
-        HiCoachShape.space20,
-        HiCoachShape.space16,
+    return HcInkBand(
+      padding: const EdgeInsets.symmetric(
+        horizontal: HiCoachShape.space20,
+        vertical: HiCoachShape.space16,
       ),
-      decoration: BoxDecoration(
-        color: c.ink,
-        borderRadius: joined
-            ? null
-            : const BorderRadius.vertical(
-                bottom: Radius.circular(HiCoachShape.radiusLg),
-              ),
-      ),
+      joined: joined,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: HiCoachShape.space12,
@@ -1173,7 +1164,11 @@ class _Today extends StatelessWidget {
     final c = context.colors;
     final nextLesson = this.nextLesson;
     final nextClass = this.nextClass;
-    final items = DayItem.sorted(lessons, groupClasses);
+    // What is over goes below what is on or still to come, so on a full day the
+    // lesson being taught is at the top.
+    final day = DayItem.sorted(lessons, groupClasses);
+    final ahead = day.where((i) => i.endsAt.isAfter(now)).toList();
+    final items = [...ahead, ...day.where((i) => !i.endsAt.isAfter(now))];
     final nextIndex = DayItem.nextIndex(items, now);
     final count = lessonsAndClasses(lessons.length, groupClasses.length);
     final later = nextClass?.startsAt ?? nextLesson?.startsAt;
@@ -1259,6 +1254,10 @@ class _Today extends StatelessWidget {
           )
         else
           for (final (i, item) in items.indexed) ...[
+            if (i > 0 && i == ahead.length) ...[
+              const SizedBox(height: HiCoachShape.space20),
+              const HcSectionLabel('Earlier today'),
+            ],
             if (i > 0) const SizedBox(height: HiCoachShape.space8),
             if (item.lesson case final lesson?)
               HcLessonCard(

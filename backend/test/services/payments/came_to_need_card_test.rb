@@ -46,7 +46,7 @@ module Payments
       assert_equal [ 60, 8000 ], [ lesson.reserved_credit_minutes, card_cents(lesson) ]
 
       card = Coach::LessonCardMoney.new(lesson, Lessons::Payment.new(lesson, now: Time.current), now: Time.current).call
-      assert_equal [ :not_held_yet, t("2026-12-15 08:00") ], [ card.note, card.at ], "Daniel reads that it is cancelled then"
+      assert_equal [ :no_card_yet, t("2026-12-15 08:00") ], [ card.note, card.at ], "Daniel reads that it is cancelled then"
 
       run_checks("2026-12-15 07:55")
       assert_equal "confirmed", lesson.reload.status

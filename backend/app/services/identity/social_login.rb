@@ -43,7 +43,12 @@ module Identity
     def self.google(claims, password: nil)
       resolve("google", claims[:uid], claims[:email], claims[:name]) do |user|
         next if google_vouches?(claims[:email], claims[:hd])
-        raise SignInAnotherWay if user.encrypted_password.blank?
+        # A closed account has no password left to ask for, and no other way in to name.
+        Access.check!(user) if Access.closed?(user)
+        if user.encrypted_password.blank?
+          raise SignInAnotherWay, "This email already has a HiCoach account. Sign in with Apple, as you did before." if user.apple_uid
+          raise SignInAnotherWay
+        end
         raise PasswordNeeded, user.email if password.blank?
         # The same check, and the same answer, as an email-and-password sign-in.
         raise WrongPassword unless PasswordLogin.call(email: user.email, password: password) == user

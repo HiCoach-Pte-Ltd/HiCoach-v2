@@ -84,6 +84,40 @@ class AdminChangeLessonTest < ActiveSupport::TestCase
     end
   end
 
+  test "with credit and no card, the form's line says what can't be held and when CardHoldsJob then cancels the lesson" do
+    lisa.update!(airwallex_customer_id: "cus_lisa")
+    give_credit(lisa, 90)
+    with_payments do
+      line = ->(at) { Admin::ChangeLesson.longer_line(one_off.reload, now: t(at)) }
+      cant = "Lisa Moh has no card, so the card's part of a longer lesson can't be held: S$40 for 2 h, S$80 for 2 h 30 min and S$120 for 3 h. "
+      assert_equal "#{cant}They are asked to add one, and without it the lesson is cancelled on Tue 15 Dec, 10:00 am. A new day or time changes when.", line.(NOW)
+      assert_equal "#{cant}The lesson goes ahead, and what isn't paid when it ends is owed. A new day or time can change that.", line.("2026-12-15 10:00")
+      assert_equal [ t("2026-12-16 11:00"), 60 ], [ one_off.reload.ends_at, one_off.reserved_credit_minutes ], "asking changes nothing"
+
+      change(one_off, minutes: 90)
+      run = ->(at) { travel_to(t(at)) { CardHoldsJob.perform_now } }
+      run.("2026-12-15 10:00")
+      assert_equal "confirmed", one_off.reload.status, "1 h 30 min isn't in the line: credit pays for it"
+
+      change(one_off, minutes: 120)
+      assert_equal 4000, Lessons::Payment.new(one_off.reload, now: t(NOW)).card_cents
+      run.("2026-12-15 09:55")
+      assert_equal "confirmed", one_off.reload.status
+      run.("2026-12-15 10:00")
+      assert_equal [ "cancelled", "failed_hold" ], [ one_off.reload.status, one_off.cancellation.reason ]
+    end
+  end
+
+  test "with no card, whoever pays gets the line, and none when credit pays for every length" do
+    batch = give_credit(lisa, 60)
+    line = -> { Admin::ChangeLesson.longer_line(one_off.reload, now: t(NOW)) }
+    with_payments do
+      assert_match(/has no card, .* S\$80 for 2 h,/, line.call, "never set up to pay by card")
+      batch.update!(minutes: 180)
+      assert_nil line.call, "credit pays for 3 h too"
+    end
+  end
+
   test "no line about a longer lesson where it wouldn't be true" do
     give_card(lisa)
     line = -> { Admin::ChangeLesson.longer_line(one_off.reload, now: t(NOW)) }
