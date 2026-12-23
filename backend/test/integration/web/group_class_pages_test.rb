@@ -672,13 +672,13 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     other = make_class(starts_at: "2026-12-17T08:00:00+08:00", title: "Serve clinic")
     said = lambda do
       get path
-      css_select("form[action$='/join'] p.web-money").map(&:text).join(" ").scan(/[^.]*at the same time: [^.]*\./).map(&:strip)
+      css_select("form[action$='/join'] p.web-money").map(&:text).join(" ").scan(/This class overlaps with [^.]*\./)
     end
     at_sample_time do
       sign_in_on_the_page(:lisa)
       assert_empty said.call
       lesson = Lesson.where(payer: users(:lisa), learner: learners(:chloe), status: "confirmed").order(:starts_at).last
-      { "2026-12-16 07:00" => [], "2026-12-16 07:30" => [ "Chloe has a lesson with Daniel at the same time: Wed 16 Dec, 7:30 am." ], "2026-12-16 10:00" => [] }.each do |at, lines|
+      { "2026-12-16 07:00" => [], "2026-12-16 07:30" => [ "This class overlaps with Chloe's lesson with Daniel on Wed 16 Dec, 7:30 to 8:30 am." ], "2026-12-16 10:00" => [] }.each do |at, lines|
         lesson.update_columns(starts_at: t(at), ends_at: t(at) + 1.hour)
         assert_equal lines, said.call, at
       end
@@ -687,7 +687,7 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
       assert_empty said.call
       # With another coach, as nobody can teach two at once.
       other.update_columns(coach_profile_id: coach_profiles(:mei).id, starts_at: @class.starts_at, ends_at: @class.ends_at)
-      assert_equal [ "You have Serve clinic with #{Copy.first_name(coach_profiles(:mei).user.name)} at the same time: Wed 16 Dec, 8:00 am." ], said.call
+      assert_equal [ "This class overlaps with your place in Serve clinic with #{Copy.first_name(coach_profiles(:mei).user.name)} on Wed 16 Dec, 8:00 to 9:30 am." ], said.call
       post "#{path}/join", params: { myself: "1" }
       assert_equal %w[Lisa], @class.places.confirmed.map { Copy.first_name(_1.learner.name) }
     end

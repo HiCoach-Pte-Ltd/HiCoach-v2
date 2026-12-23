@@ -399,7 +399,7 @@ module GroupClasses
       [ every_week_line, *back, *away_here_line, *holiday_lines, *same_time_lines ].join(" ")
     end
 
-    # "Chloe has a lesson with Daniel at the same time: Sat 16 Jan, 4:00 pm.", for each of the family who isn't in this
+    # "This class overlaps with Chloe's lesson with Daniel on Sat 16 Jan, 4:00 to 5:00 pm.", for each of the family who isn't in this
     # class and has something then: both would be paid for. They can still join, as at a time that is "Busy for you".
     def same_time_lines
       learners = @user ? @user.learners.to_a | Children.acting_for(@user) : []
@@ -407,13 +407,13 @@ module GroupClasses
       return [] if learners.empty?
 
       at_once = ->(records) { records.where("starts_at < ? AND ends_at > ?", @group_class.ends_at, @group_class.starts_at) }
-      lessons = at_once.(Lesson.where(status: "confirmed", learner: learners)).map { [ _1.learner_id, "a lesson", _1 ] }
+      lessons = at_once.(Lesson.where(status: "confirmed", learner: learners)).map { [ _1.learner_id, "lesson", _1 ] }
       classes = GroupClassPlace.confirmed.where(learner: learners, group_class: at_once.(GroupClass.where(status: "open"))).includes(:group_class)
-                               .map { [ _1.learner_id, _1.group_class.shown_title, _1.group_class ] }
+                               .map { [ _1.learner_id, "place in #{_1.group_class.shown_title}", _1.group_class ] }
       (lessons + classes).sort_by { _1.last.starts_at }.map do |learner_id, what, booked|
         learner = learners.find { _1.id == learner_id }
-        "#{learner.user_id == @user.id ? 'You have' : "#{Copy.first_name(learner.name)} has"} #{what} with " \
-          "#{Copy.first_name(booked.coach_profile.user.name)} at the same time: #{Copy.day_time(booked.starts_at)}."
+        "This class overlaps with #{learner.user_id == @user.id ? 'your' : "#{Copy.first_name(learner.name)}'s"} #{what} with " \
+          "#{Copy.first_name(booked.coach_profile.user.name)} on #{Copy.day(booked.starts_at)}, #{Copy.times(booked.starts_at, booked.ends_at)}."
       end
     end
 
