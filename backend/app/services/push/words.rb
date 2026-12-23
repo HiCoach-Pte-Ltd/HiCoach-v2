@@ -106,7 +106,8 @@ module Push
       title, body = @notification.title, @notification.body if @notification.title
       request = coach? && COACH_ALARMS.include?(@kind)
       # A request that doesn't ring (at night, snoozed) still waits on the coach: it keeps its channel.
-      Message.new(kind: @kind, title: title, body: body, address: address, alarm: request && ring?, channel: channel(request))
+      Message.new(kind: @kind, title: title, body: body, address: address, alarm: request && ring?, channel: channel(request),
+                  notice: @notification.id)
     end
 
     # "coach" or "student": the side of the app the notice is for, as its address is.
