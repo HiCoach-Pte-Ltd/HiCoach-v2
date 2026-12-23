@@ -426,6 +426,31 @@ class GroupClasses::StartedByStudentTest < ActiveSupport::TestCase
     end
   end
 
+  test "the bank can't be reached for Marcus: it is tried until the deadline, and only then is the class cancelled, with no word about his card" do
+    with_payments do |bank|
+      made = start_class(at: AWAY)
+      join(made, :priya)
+      bank.down = true
+      deadline = Payments::ClassHold.deadline(made)
+      [ t("2026-12-17 08:00"), deadline - 5.minutes ].each do |at|
+        run_job(at)
+        assert_equal "open", made.reload.status, at
+      end
+      run_job(deadline)
+      run_job(deadline + 5.minutes)
+      assert_equal %w[cancelled starter_card], made.reload.values_at(:status, :cancelled_reason)
+      assert_empty held(made)
+      assert_empty CardPayment.where(status: "charged")
+
+      mine = Push::Words.for(told(:marcus, "class_place_lost").sole).body
+      assert_includes mine, "HiCoach couldn't reach the bank"
+      assert_includes mine, "You started it, so the class is cancelled for everyone."
+      assert_no_match(/declined|check your card/i, mine)
+      assert_includes Push::Words.for(told(:priya, "class_cancelled").sole).body, "Nobody is charged."
+      assert_empty told(:priya, "class_place_lost")
+    end
+  end
+
   test "Marcus's card is declined in the run that would hold his friends' too: no card of theirs is asked, whoever was read first" do
     with_payments do |bank|
       made = start_class(at: AWAY)
