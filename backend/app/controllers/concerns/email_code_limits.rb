@@ -16,7 +16,7 @@ module EmailCodeLimits
   ASKS_A_CONNECTION_AN_HOUR = 20
   TRIES_A_CONNECTION_AN_HOUR = 30
   FROM_HERE = "Too many tries from this connection. Try again in an hour.".freeze
-  FOR_EMAIL = "That is the most codes for one email in a day. Try again tomorrow.".freeze
+  FOR_EMAIL = "That is the most codes for one email in a day. The newest one works for 15 minutes. After that, try again tomorrow.".freeze
 
   class_methods do
     def limit_email_codes(kind)

@@ -457,6 +457,30 @@ void main() {
     );
   });
 
+  testPhone('removed: classes that stay cancelled are said beside the lessons', (
+    t,
+  ) async {
+    const classes =
+        '2 classes stay cancelled: Weekly rally on Wed 23 Dec and Wed 30 Dec. '
+        'To run them, make them again.';
+    final body = removedBody();
+    (body['what_happens'] as List).add(classes);
+    ((body['done'] as Map)['lines'] as List).add(classes);
+    final app = changeApp(deleteReply: (_) => jsonReply(200, body));
+    await openHoliday(t, app);
+    await t.tap(removeOnList());
+    await t.pumpAndSettle();
+    await t.ensureVisible(removeButton());
+    await t.tap(removeButton());
+    await t.pumpAndSettle();
+
+    expect(find.text('Holiday removed'), findsOneWidget);
+    expect(find.text('Back on'), findsOneWidget);
+    expect(find.text(classes), findsOneWidget);
+    // The lessons have their own rows, so no sentence says them again.
+    expect(find.textContaining('are back on'), findsNothing);
+  });
+
   group('"Send a lesson link" on the done screen', () {
     Future<TestApp> removeWithStaying(WidgetTester t) async {
       final app = changeApp(

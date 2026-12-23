@@ -63,14 +63,16 @@ module Payments
 
     private
 
-    # Who paid was told that the money goes back when HiCoach decided (lesson_disagreement_decided), so they are told
-    # when it doesn't: once, also when staff send it again and that fails too.
+    # Who paid is told when the money doesn't go back, whatever it was for: once, also when staff send it again and that
+    # fails too. A lesson's opens its disagreement, so without a decided one there is nothing to say.
     def tell_payer
       lesson = @refund.lesson
-      return unless lesson&.disagreement&.decided?
-      return if Notification.where(user: lesson.payer, kind: "refund_failed").exists?([ "data->>'refund_id' = ?", @refund.id ])
+      return if @refund.card_payment && !lesson&.disagreement&.decided?
 
-      Notify.record(user: lesson.payer, kind: "refund_failed", lesson: lesson, data: { refund_id: @refund.id })
+      payer = (lesson || @refund.paid).payer
+      return if Notification.where(user: payer, kind: "refund_failed").exists?([ "data->>'refund_id' = ?", @refund.id ])
+
+      Notify.record(user: payer, kind: "refund_failed", lesson: lesson, data: { refund_id: @refund.id })
     end
 
     def intent_id = @refund.intent_id
