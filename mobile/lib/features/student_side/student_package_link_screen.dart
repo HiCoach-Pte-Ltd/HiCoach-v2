@@ -421,7 +421,6 @@ class _StudentPackageLinkScreenState
               onPressed: _sending
                   ? null
                   : () => setState(() => _approval = null),
-              style: TextButton.styleFrom(foregroundColor: c.ink),
               child: Text(step.notNowLabel),
             ),
             Semantics(

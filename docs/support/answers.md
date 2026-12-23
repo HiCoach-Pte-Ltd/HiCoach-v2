@@ -23,7 +23,7 @@ this page only links to it. What to reply once you have looked in the panel is i
 > Please sign in the same way as in the old app: Google, Apple, or your email and password. Your old password still works. If you forgot it, tap "Forgot password?" and we'll email you a code that lasts 15 minutes. Please look in your spam folder too. If it still doesn't work, tell us the email you use and what the screen says.
 
 - **They tap:** Sign in with email, Forgot password?, Email me a code.
-- **You look first:** **Students** or **Coaches**. Their page says "Signs in with Google", "Apple" or "password". Then [section 9](../staff-handbook.md#9-someone-cant-sign-in), which has every message they can read.
+- **You look first:** **Students** or **Coaches**. Their page says "Signs in with Google", "Apple" or "password", and "used Google in the old app" for somebody who hasn't signed in with it here yet. Then [section 9](../staff-handbook.md#9-someone-cant-sign-in), which has every message they can read.
 - **Waits for Joshua:** somebody who has no password and can no longer use their Google or Apple account.
 
 ### 2. I pressed Google or Apple and it wants a code. No code came.
