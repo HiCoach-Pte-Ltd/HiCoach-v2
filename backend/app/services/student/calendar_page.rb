@@ -22,6 +22,10 @@ module Student
     # What happened on Google's page, as Google sends the student back (?calendar=).
     RESULTS = {
       "connected" => "Google Calendar connected. Your lessons appear in it within a minute.",
+      "connected_soon" => "Google Calendar connected. Your coming lessons are also still in the Google account you used before. " \
+                          "HiCoach takes them out once Google answers.",
+      "connected_left" => "Google Calendar connected, but your coming lessons may still be in the Google account you used before too. " \
+                          "To remove them, delete the calendar called HiCoach in that account's Google Calendar.",
       "cancelled" => "Nothing was connected. You can connect any time.",
       "not_allowed" => "HiCoach needs every box ticked on Google's page. Connect again and leave them all ticked.",
       "expired" => "That took too long. Connect again.",
