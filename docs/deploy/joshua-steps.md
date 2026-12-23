@@ -656,9 +656,9 @@ What has to be true first. Each is Claude's to build or yours to decide, not a f
 - A, "A test build on your phones", went well, with the new app icon and name showing.
 
 **What to paste is ready**, as drafts to read and change first, in the folder `docs/deploy/store/`. Each step below names
-its file. `guidelines.md` there compares the app with both stores' rules. Two things could get the app refused at once: the
-list of offensive words isn't on the live server yet, and the privacy policy doesn't say how long data is kept or how to
-be deleted. Step 9 has you check both.
+its file. `guidelines.md` there compares the app with both stores' rules. Three things could get the app refused at once: the
+list of offensive words isn't on the live server yet, the filter doesn't read what coaches write about a group class until your yes to
+Q18, and the privacy policy doesn't say how long data is kept or how to be deleted. Step 9 has you check all three.
 
 **The order**
 
@@ -711,9 +711,11 @@ be deleted. Step 9 has you check both.
      the 10-inch box), `google-feature-graphic.png` and `google-icon.png`. Google takes 8 pictures in each box at most, so
      leave out `student-4` and `coach-4`.
    - The words, field by field: `store/texts.md`. Read "Before you paste" at its top.
-9. **Send both, and hold the release.** First check three things, because the reviewers will look for them:
+9. **Send both, and hold the release.** First check four things, because the reviewers will look for them:
    - The list of offensive words is on the live server (`docs/deploy/live.md`, `live-blocked-words`). `live.md` says it can
      wait; for the stores' review it can't. The list never goes in the repository, which is public.
+   - The filter reads group classes too. Answer **Q18** in `docs/decisions-to-check.md` with yes, and Claude merges it (#1063) and puts it
+     on the live server.
    - The privacy policy on `hicoach.app/privacy` says how long data is kept and how to be deleted.
    - A real coach shows in Find a coach, or the reviewer finds it empty. It has to be somebody on the staff list, you for example: the
      emptying on the night refuses while anybody else is there (`docs/deploy/live.md`, "The night"). Their coach page is deleted that
