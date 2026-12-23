@@ -173,7 +173,6 @@ class _HolidayCard extends ConsumerWidget {
                     controller.change(h.asScheduleHoliday);
                     context.push(Routes.holidayChangeDates(h.id));
                   },
-                  style: TextButton.styleFrom(foregroundColor: c.ink),
                   icon: const Icon(Symbols.edit_calendar_rounded, size: 20),
                   label: const Text('Change dates'),
                 ),
