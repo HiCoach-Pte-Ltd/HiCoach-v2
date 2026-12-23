@@ -13,7 +13,8 @@
 #             it again from this week.
 #   coach-web – builds the coach app for the browser against that backend and publishes it: a push
 #             to main goes live on coach.hicoach.app; a pull request that changes the app gets its own
-#             preview address (pr-<number>, kept 7 days; the link is in the run's summary). Firebase
+#             preview address (pr-<number>, kept 7 days; the link is in the run's summary) only while it
+#             has the label "preview": without it nothing runs. Firebase
 #             allows a site only 50 previews, so each run first deletes the previews of pull requests
 #             that are closed (the limit was reached on 8 Dec 2026 and every preview after it failed).
 #
@@ -32,6 +33,7 @@ on:
       - "mobile/**"
       - ".github/workflows/staging.yml"
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
     paths:
       - "mobile/**"
       - ".github/workflows/staging.yml"
@@ -224,11 +226,15 @@ jobs:
     name: Publish the coach app
     needs: backend
     # Runs after the backend deploys, or without it on a pull request. Pull requests from forks can't
-    # sign in to Google Cloud, so only branches of this repository publish.
+    # sign in to Google Cloud, so only branches of this repository publish, and only those labelled
+    # "preview": a preview for every pull request took about three minutes of machine time each.
     if: >-
       always() && vars.STAGING_DEPLOY_SERVICE_ACCOUNT != '' &&
       (needs.backend.result == 'success' || needs.backend.result == 'skipped') &&
-      (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+      (github.event_name != 'pull_request' ||
+      (github.event.pull_request.head.repo.full_name == github.repository &&
+      contains(github.event.pull_request.labels.*.name, 'preview') &&
+      (github.event.action != 'labeled' || github.event.label.name == 'preview')))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
