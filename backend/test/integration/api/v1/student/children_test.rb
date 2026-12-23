@@ -31,6 +31,14 @@ class StudentChildrenApiTest < ActionDispatch::IntegrationTest
   # Tom joins as Chloe's parent through Lisa's link.
   def tom_joins = ParentLinks.accept(ParentLinks.create(lisa, chloe, now: Time.current), tom, now: Time.current)
 
+  test "a change of the birth year alone leaves the name as it is now, and the other way round" do
+    patch "#{CHILDREN}/#{chloe.id}", params: { birth_year: 2016 }, headers: auth(:lisa), as: :json
+    assert_response :ok
+    patch "#{CHILDREN}/#{chloe.id}", params: { name: "Chloe M" }, headers: auth(:lisa), as: :json
+    assert_response :ok
+    assert_equal [ "Chloe M", 2016 ], chloe.reload.values_at(:name, :birth_year)
+  end
+
   test "a child's name sent as a list or an object adds nobody" do
     [ [ "a" ], { "x" => "a" } ].each do |name|
       assert_no_difference -> { Learner.count } do

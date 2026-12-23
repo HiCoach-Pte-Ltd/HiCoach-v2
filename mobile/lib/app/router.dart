@@ -32,6 +32,7 @@ import '../features/student_side/student_review_screen.dart';
 import '../features/student_side/student_skipped_week_screen.dart';
 import '../features/student_side/student_tabs.dart';
 import '../features/student_side/student_weather_screen.dart';
+import '../features/auth/change_password_screen.dart';
 import '../features/auth/email_sign_in_screen.dart';
 import '../features/briefing/briefing_screen.dart';
 import '../features/auth/forgot_password_screen.dart';
@@ -208,6 +209,9 @@ abstract final class Routes {
   static const studentChildren = '/my/account/children';
   static const studentNumber = '/my/account/whatsapp-number';
 
+  /// "Change password", from Account. Open it with `push`.
+  static const studentPassword = '/my/account/password';
+
   /// "Holidays", from Account (push), and new dates for one of them (push,
   /// from Holidays).
   static const studentHolidays = '/my/account/holidays';
@@ -269,6 +273,9 @@ abstract final class Routes {
 
   /// Changing the WhatsApp number from Settings. Open it with `push`.
   static const settingsNumber = '/settings/whatsapp-number';
+
+  /// "Change password", from Settings. Open it with `push`.
+  static const settingsPassword = '/settings/password';
 
   /// Where payouts go, from Settings or the Wallet tab. Open it with `push`.
   static const settingsBankAccount = '/settings/bank-account';
@@ -590,6 +597,9 @@ GoRouter buildRouter({
   String? onlyFor;
   // A hicoach.app link arrived since the app started.
   var linkOpened = false;
+  // Whether that link's screen waits for a sign-in, which the sign-in screen
+  // says. It may be open already when the link comes.
+  final linkWaits = ValueNotifier(false);
   // [afterSignIn] is only the address a browser was refreshed at.
   var refreshed = false;
   late final GoRouter router;
@@ -664,6 +674,13 @@ GoRouter buildRouter({
         afterSignIn = null;
         refreshed = false;
       }
+      if (s is! SignedIn) {
+        linkWaits.value =
+            linkOpened &&
+            onlyFor == null &&
+            afterSignIn != null &&
+            afterSignIn != Routes.home;
+      }
       // In a browser, what follows a screen that is over (the one shown while
       // the app starts, or signing in) takes its place in the history. Left
       // there, Back only came to it, and it went on to Home.
@@ -698,7 +715,13 @@ GoRouter buildRouter({
     },
     routes: [
       GoRoute(path: Routes.starting, builder: (_, _) => const RestoreScreen()),
-      GoRoute(path: Routes.signIn, builder: (_, _) => const SignInScreen()),
+      GoRoute(
+        path: Routes.signIn,
+        builder: (_, _) => ValueListenableBuilder(
+          valueListenable: linkWaits,
+          builder: (_, waits, _) => SignInScreen(linkWaits: waits),
+        ),
+      ),
       GoRoute(
         path: Routes.signInEmail,
         builder: (_, _) => const EmailSignInScreen(),
@@ -910,6 +933,11 @@ GoRouter buildRouter({
             const WhatsappNumberScreen(edit: true, back: Routes.studentAccount),
       ),
       GoRoute(
+        path: Routes.studentPassword,
+        builder: (_, _) =>
+            const ChangePasswordScreen(back: Routes.studentAccount),
+      ),
+      GoRoute(
         path: Routes.studentHolidays,
         builder: (_, _) => const StudentHolidaysScreen(),
       ),
@@ -945,6 +973,10 @@ GoRouter buildRouter({
       GoRoute(
         path: Routes.settingsNumber,
         builder: (_, _) => const WhatsappNumberScreen(edit: true),
+      ),
+      GoRoute(
+        path: Routes.settingsPassword,
+        builder: (_, _) => const ChangePasswordScreen(),
       ),
       GoRoute(
         path: Routes.settingsBankAccount,
