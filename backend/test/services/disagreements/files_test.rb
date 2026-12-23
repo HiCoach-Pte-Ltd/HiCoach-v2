@@ -134,6 +134,8 @@ class DisagreementFilesTest < ActiveSupport::TestCase
     assert_equal [ sent ], DisagreementFile.ids
     clear.("2028-12-12 12:31")
     assert_equal [ [], keys ], [ DisagreementFile.ids, @store.deleted ]
+    # The security log's line of each run (Disposal); the lines of the first runs are over a year old by the last.
+    assert_equal [ 0, 1 ], Disposal.where(kind: "disagreement_files").order(:created_at).pluck(:deleted)
     assert_equal [ "Daniel left at 11:30." ], page("coach").messages.map(&:text)
   end
 
