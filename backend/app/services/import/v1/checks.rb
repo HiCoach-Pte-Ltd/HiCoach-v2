@@ -16,7 +16,8 @@ module Import
     #   - v1 owes no refund (wait_refund: settled in v1 before cutover night)
     # Under the bookings, the reasons of those left out. After the lines come notes that fail nothing: what the import left
     # for a person to settle by hand, the coaches with other hours on a date to come (ChangedHours), the credit it left
-    # behind, credit below zero, coaches with two lessons at once, and card lessons v1 had no price for.
+    # behind, what v1 had taken for lessons it left behind, credit below zero, WhatsApp numbers to ask about, coaches with
+    # two lessons at once, and card lessons v1 had no price for.
     #
     # The other lines of the go or no-go check (signing in, a test card, a test payout) are done by a
     # person and are not here.
@@ -162,7 +163,9 @@ module Import
         changed_hours
         credit_left_behind
         no_name
+        taken_for_lessons_left_behind
         credit_below_zero
+        odd_numbers
         two_at_once
         no_price
         start_jobs_by
@@ -190,6 +193,25 @@ module Import
         @lines << "note  people who aren't coaches moved without a name, who give one at their first sign-in: #{logins.count - coaches.size}"
         @lines << "note  coaches moved without a name, to be given one in v1 before the night: #{coaches.size}"
         @lines << "    v1 coach ids: #{coaches.join(', ')}" if coaches.any?
+      end
+
+      # What v1 had taken for lessons that aren't in v2: it is in no balance and in no note above.
+      def taken_for_lessons_left_behind
+        CreditLeft.taken.group_by { _1["reason"] }.sort.each do |reason, rows|
+          credit, card = rows.partition { CreditLeft.by_credit?(_1) }
+          what = []
+          what << "#{credit.sum { _1['minutes'].to_i }} minutes of credit for #{credit.size}" if credit.any?
+          what << "#{Copy.money(card.sum { _1['cents'].to_i })} by card for #{card.size}" if card.any?
+          @lines << "note  taken in v1 for lessons that didn't move, #{reason}: #{what.join(', ')}"
+        end
+      end
+
+      # A Singapore mobile's 8 digits behind the code of a country whose numbers are longer. Which code is right can't be told.
+      def odd_numbers
+        ids = User.where(id: V1Import.where(v1_table: "users", v2_table: "users").select(:v2_id))
+                  .where("whatsapp_number ~ '^\\+(1|44|61|86|91)[89][0-9]{7}$'").order(:id).ids
+        @lines << "note  WhatsApp numbers that look like a Singapore mobile behind another country's code: #{ids.size}"
+        @lines << "    v2 login ids: #{ids.join(', ')}" if ids.any?
       end
 
       # v2 has no credit below zero, so whatever such a student owes in lessons isn't carried over.

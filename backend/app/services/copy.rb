@@ -616,6 +616,10 @@ module Copy
     lesson.paid_in_old_app ? "It was paid for in the old app, so HiCoach gives the money back." : "Nothing is charged."
   end
 
+  # After "It was a late cancellation.", when a promo code left nothing to charge: "FREE2 took off the whole price, so
+  # nothing is charged." (Lessons::Payment#late_free_code).
+  def self.code_paid_all(*codes) = "#{codes.to_sentence} took off the whole price, so nothing is charged."
+
   # What a lesson that went ahead costs, as part of a sentence: "it is charged in full" (it: what the sentence calls the
   # lesson), "1 h of credit is used", or "30 min of credit is used and S$40 is charged".
   def self.full_charge(lesson, now:, it: "it")
@@ -665,6 +669,9 @@ module Copy
   def self.day_year(date)
     date.strftime("%-d %b %Y")
   end
+
+  # As the app says it. provider: "google" or "apple".
+  def self.provider_unavailable(provider) = "#{provider.capitalize} sign-in isn't available right now. Try again in a minute."
 
   # "Sat 12 Dec, 11:00 am".
   def self.day_time(time)
