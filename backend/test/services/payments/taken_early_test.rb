@@ -144,6 +144,32 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_match(/S\$80 of it off the coach's wallet; S\$10 of this payment was already refunded.*gets S\$100 back for the S\$90/, Payments::Chargeback.note(dispute.reload))
   end
 
+  test "money staff gave back at Airwallex by hand counts in full beside a distance charge that HiCoach sent back itself" do
+    lesson(surcharge_cents: 1000, surcharge_km: 12)
+    payment = taken
+    cancel(at: t("2026-12-17 08:00"))
+    jobs
+    assert_distance_goes_back
+    assert_equal 0, Payments::RefundedByHand.cents(payment.reload)
+    @bank.refund_in_web_app(payment.intent_id, 3000)
+    counted = Payments::RefundedByHand.cents(payment.reload)
+    assert_equal 3000, counted
+    back = Disagreements::GiveBack.new(Lesson.find(lesson.id), now: Time.current, by_hand_cents: counted)
+    assert_equal "1 h (all of it): S$50 to Sarah's card", back.choices.first.last
+  end
+
+  test "the distance charge given back at Airwallex by hand before HiCoach sent it: it isn't sent too, and once settled it is no part of the lesson's money" do
+    lesson(surcharge_cents: 1000, surcharge_km: 12)
+    payment = taken
+    cancel(at: t("2026-12-17 08:00"))
+    @bank.refund_in_web_app(payment.intent_id, 1000)
+    CardRefundsJob.perform_now
+    refund = CardRefund.sole
+    assert_equal [ 1, "failed" ], [ @bank.refunds.size, refund.status ]
+    refund.update!(settled_by: users(:nina), settled_at: Time.current, settled_note: "S$10 at Airwallex")
+    assert_equal 0, Payments::RefundedByHand.cents(payment.reload)
+  end
+
   test "a late cancellation in the coach's app: the trip's part going back is no money of theirs" do
     lesson(surcharge_cents: 1000, surcharge_km: 12)
     taken
@@ -293,11 +319,25 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_not_includes Push::Words.for(told).body, "Nothing is charged"
 
     # The coach's own page of it, and staff's.
-    sees = Coach::LessonDetails.new(daniel, Lesson.find(lesson.id), now: Time.current).call[:payment].to_s
+    details = Coach::LessonDetails.new(daniel, Lesson.find(lesson.id), now: Time.current).call
+    assert_equal "Your reason: Court closed.", details.dig(:cancellation, :reason_line)
+    sees = details[:payment].to_s
     assert_includes sees, "S$80 charged to Sarah's card, 1 credit refunded, 1 left"
     assert_includes sees, "It was taken before the lesson, so it came back to Sarah as credit with you."
     lines = Admin::LessonMoney.new(Lesson.find(lesson.id)).lines.map { [ _1.label, _1.value ] }
     assert_equal [ [ "Taken from the card before the lesson", "S$80" ], [ "Given back as credit", "1 h" ] ], lines
+  end
+
+  test "an account switched off: neither the coach nor staff read that nothing is charged beside the money that was" do
+    taken
+    travel 1.minute
+    sarah.update!(switched_off_at: Time.current)
+    SwitchedOff.sweep(now: Time.current)
+    assert_equal "account_switched_off", lesson.reload.cancellation.reason
+    assert_equal [ 60 ], batches.map(&:second)
+    details = Coach::LessonDetails.new(daniel, Lesson.find(lesson.id), now: Time.current).call
+    assert_equal "HiCoach cancelled this lesson.", details.dig(:cancellation, :reason_line)
+    assert_includes Admin::LessonTimeline.new(Lesson.find(lesson.id)).rows.map(&:what), "Cancelled because the account was switched off."
   end
 
   test "before the coach cancels, the sheet says what becomes of the money, for this lesson and in a holiday" do

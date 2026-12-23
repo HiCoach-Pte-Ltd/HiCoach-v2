@@ -24,6 +24,7 @@
     <link rel="icon" href="/icon.svg" type="image/svg+xml">
     <link rel="icon" href="/icon.png" type="image/png">
     <%= stylesheet_link_tag "brand", "web" %>
+    <%= stylesheet_link_tag "web_large_text", id: "web-large-text", media: "(max-width: 17em)" %>
     <%= render "web/shared/popover_script" %>
     <%= yield :head %>
   </head>
@@ -57,6 +58,7 @@
         <% end %>
       <% end %>
     </header>
+    <%= render "web/shared/text_size_script" %>
 
     <% if flash[:out_of_date] %>
       <p class="web-error web-out-of-date" role="alert"><%= flash[:out_of_date] %></p>

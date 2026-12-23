@@ -79,7 +79,7 @@ module Packages
     # Returns the PackagePurchase, paid: the one this login already bought through the link when the
     # click is sent again. Raises Requests::Refused (package_link_closed, link_other_account,
     # package_owed, package_renewing(_late), package_renewed, package_stopped, package_card_needed, package_card_declined, package_needs_approval,
-    # card_hold_unavailable, package_price_changed, or promo_code with why the code can't be used).
+    # card_hold_unavailable, package_price_changed, package_still_checked, or promo_code with why the code can't be used).
     def call
       one_at_a_time do
         give_up_earlier unless bought
@@ -456,7 +456,13 @@ module Packages
     def locked(name)
       key = [ name ]
       connection = ActiveRecord::Base.connection
-      connection.exec_query("SELECT 1 FROM pg_advisory_lock(#{CoachLock::KEY_SQL})", "PackageLinkLock", key)
+      begin
+        connection.exec_query("SELECT 1 FROM pg_advisory_lock(#{CoachLock::KEY_SQL})", "PackageLinkLock", key)
+      rescue ActiveRecord::QueryCanceled
+        # A web server's database stops a wait after 30 seconds (config/database.yml), and the bank can take longer to
+        # answer the press before this one: nobody knows yet what becomes of that payment.
+        refuse("package_still_checked")
+      end
       begin
         @link.reload
         yield

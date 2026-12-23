@@ -5,7 +5,7 @@
 # (config/initializers/error_log.rb).
 class SendEmailJob < ActionMailer::MailDeliveryJob
   queue_with_priority ApplicationJob::AFTER_THE_OTHERS
-  limits_concurrency(**ApplicationJob::EMAILS)
+  limits_concurrency(**ApplicationJob::MAIL)
   # The random part keeps emails that were refused together, for being too many at once, from coming back together.
   retry_on *Emails::WAITS_FOR, wait: ->(tries) { [ tries**4 + 2, 1.hour.to_i ].min * rand(1.0..1.15) }, attempts: 18
 
