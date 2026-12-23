@@ -41,7 +41,7 @@ This table and `mobile/ios/Runner/PrivacyInfo.xcprivacy`, the same facts inside 
 | Package | What its maker says | What it adds to the forms |
 | --- | --- | --- |
 | Airwallex, card form, iPhone | [Its page](https://www.airwallex.com/docs/payments/integration-options/mobile-app-checkout/airwallex-ios-sdk-privacy-details), read 23 Dec 2026: payment info, contact info and a user ID, for the app to work; and product interaction "for analytics and fraud prevention", not linked to the person and not for tracking. The privacy file inside version 6.7.0, the one HiCoach uses, says more: product interaction, user ID and device ID, each for the app to work **and for analytics**, linked to the person | **Analytics**, as a second purpose for Product Interaction, User ID and Device ID. HiCoach's own ticks already cover the rest |
-| Airwallex, card form, Android | No such page was found. Read from the code inside HiCoach's Android app, 24 Dec 2026: from the moment the card form opens, its fraud part sends a number for the phone, the phone's make and model, Android version, language, time zone, the SIM's country, and the app's name and version. A second part sends which card screens were seen, and errors | Covered by Device ID and App interactions, both also for **Fraud prevention, security and compliance** and **Analytics**. Whether errors count as "Crash logs" or "Diagnostics": ask Airwallex |
+| Airwallex, card form, Android | No such page was found. Read from the code inside HiCoach's Android app, 24 Dec 2026: from the moment the card form opens, its fraud part sends a number for the phone, the phone's make and model, Android version, language, time zone, the SIM's country, and the app's name and version. A second part sends which card screens were seen, and errors | Covered by Device ID and App interactions, both also for **Fraud prevention, security and compliance** and **Analytics**. Whether errors count as "Crash logs" or "Diagnostics": `airwallex-emails.md`, number 5 |
 | Firebase Cloud Messaging (notices) | Search results quoting Firebase's page: the app's version, and an ID for the installation. The page itself can't be opened from here | Covered by Device ID. Not checked on its page |
 | Google sign-in | Its iPhone privacy file lists no collected data | Covered by Name, Email Address and User ID |
 | Photo picker, video player, links, sharing, calendar | Nothing is sent anywhere by them, from their privacy files and code | Nothing |
@@ -104,6 +104,47 @@ Play Console → HiCoach → **Policy → App content → Data safety → Manage
 | For each: required, or can people choose? | The last column of the first table |
 | For each: why is it collected? | **App functionality** for all. **Account management** too for name, email, phone number and user IDs. **Fraud prevention, security and compliance** and **Analytics** too for app interactions and device IDs (Airwallex, table above) |
 
+### The ticks, one by one
+
+Tick only these. For **every** one: **Collected**, and **not** processed "ephemerally" (HiCoach keeps it). "Fraud prevention" is short for **Fraud
+prevention, security and compliance**.
+
+| Group | Tick | Required? | Why it is collected | Because |
+| --- | --- | --- | --- | --- |
+| Personal info | **Name** | Required | App functionality, Account management | The name on the account and a child's name |
+| Personal info | **Email address** | Required | App functionality, Account management | Signing in, and HiCoach's emails |
+| Personal info | **User IDs** | Required | App functionality, Account management | HiCoach's number for the account, and Google's or Apple's sign-in ID |
+| Personal info | **Address** | People can choose | App functionality | The place of a lesson, and where a coach's trips start |
+| Personal info | **Phone number** | Required | App functionality, Account management | The WhatsApp number, asked when signing up |
+| Personal info | **Other info** | People can choose | App functionality | A child's year of birth, only for people who add a child |
+| Financial info | **User payment info** | People can choose | App functionality | A card is only needed to book, a bank account only to be paid |
+| Financial info | **Purchase history** | Required | App functionality | Lessons, packages, payments and refunds. It can't be switched off |
+| Messages | **Other in-app messages** | People can choose | App functionality | The chat |
+| Photos and videos | **Photos** | People can choose | App functionality | A coach's photo, and a photo about a disagreement |
+| Photos and videos | **Videos** | People can choose | App functionality | A coach's showcase video |
+| Files and docs | **Files and docs** | People can choose | App functionality | A PDF about a disagreement |
+| App activity | **App interactions** | Required | App functionality, Analytics, Fraud prevention | When the person last used HiCoach, how they signed in, a student's favourite coaches. Analytics and fraud: Airwallex's card form |
+| App activity | **Other user-generated content** | People can choose | App functionality | Reviews, notes, reports, a coach's profile |
+| Device or other IDs | **Device or other IDs** | People can choose | App functionality, Analytics, Fraud prevention | The phone's address for notices, only with notices on. Analytics and fraud: Airwallex's card form |
+
+**"Shared": your answer to question 6 below.** Search results that quote
+[Google's help page](https://support.google.com/googleplay/android-developer/answer/10787469) on 24 Dec 2026 say that data sent to a "service
+provider", a company that handles it for you and on your instructions, isn't "sharing". Google and Amazon run HiCoach's notices, storage and emails.
+Whether Airwallex uses what its card form sends only for HiCoach, or also for itself, isn't known: `airwallex-emails.md`, number 5, asks it.
+Wait for that answer before you press Submit. If Google's page says something else, send Claude a picture.
+
+**Leave these empty, and why**
+
+| Group or tick | Why |
+| --- | --- |
+| Location | The app never asks where the phone is |
+| Race, beliefs, sexual orientation; Health and fitness; Contacts; Audio; Web browsing | The app doesn't ask for or read any of them |
+| Credit score, Other financial info | No credit score. A coach's earnings are question 4 below |
+| Emails, SMS or MMS | HiCoach reads neither. Its own chat is "Other in-app messages" |
+| Calendar events | The Android app doesn't read the phone's calendar. Google Calendar is question 7 below |
+| In-app search history, Installed apps, Other actions | Not kept, not read, none. Searches are question 5 below |
+| Crash logs, Diagnostics | HiCoach's own crash reports are off until section N of `joshua-steps.md`. Airwallex's card form sends errors: ask it first (`airwallex-emails.md`, number 5), and add the tick when it says so |
+
 ## Who else gets some of it
 
 | Who | What |
@@ -129,8 +170,8 @@ Play Console → HiCoach → **Policy → App content → Data safety → Manage
    Financial Info" (Apple: "salary, income, assets, debts")? Not ticked above.
 5. **Searches.** A place typed into the app goes to Google to find it. The sport and area picked in Find a coach go to HiCoach's
    server for the answer and aren't kept with the person. Is that "Search History"? Not ticked above.
-6. **Google's word "shared".** From memory, it leaves out companies that work for you, and things a person chooses to send.
-   Do Airwallex, Google and Amazon all count as working for you?
+6. **Google's word "shared".** It leaves out companies that handle data for you (above). Do Google and Amazon do that for HiCoach?
+   Recommended: yes, and "Shared" stays empty for them. For Airwallex, wait for its answer to email 5.
 7. **Google Calendar.** The server reads busy times from Google, not the app from the phone. Does that need a tick under
    Google's "Calendar events"? Not ticked above.
 8. **Internet addresses.** The server's own log keeps them for 30 days. The app's code uses them only to slow down too many
