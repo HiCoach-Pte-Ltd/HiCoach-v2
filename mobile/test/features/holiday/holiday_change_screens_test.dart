@@ -413,12 +413,9 @@ void main() {
       isEmpty,
     );
     expect(find.text('Remove this holiday?'), findsOneWidget);
-    expect(
-      find.text(
-        '2 lessons are back on: Sarah, Thu 24 Dec and Chloe, Sat 26 Dec.',
-      ),
-      findsOneWidget,
-    );
+    // The rows under "Back on" say which, so no sentence does as well.
+    expect(find.text('Back on'), findsOneWidget);
+    expect(find.textContaining('are back on'), findsNothing);
     expect(find.text('Sarah Chen'), findsWidgets);
     expect(find.text('Thu 24 Dec, 6:00 pm'), findsOneWidget);
     expect(find.text('Lisa Moh, for Chloe'), findsOneWidget);
@@ -458,6 +455,30 @@ void main() {
       greaterThan(loads),
       reason: 'Schedule reads again after the change',
     );
+  });
+
+  testPhone('removed: classes that stay cancelled are said beside the lessons', (
+    t,
+  ) async {
+    const classes =
+        '2 classes stay cancelled: Weekly rally on Wed 23 Dec and Wed 30 Dec. '
+        'To run them, make them again.';
+    final body = removedBody();
+    (body['what_happens'] as List).add(classes);
+    ((body['done'] as Map)['lines'] as List).add(classes);
+    final app = changeApp(deleteReply: (_) => jsonReply(200, body));
+    await openHoliday(t, app);
+    await t.tap(removeOnList());
+    await t.pumpAndSettle();
+    await t.ensureVisible(removeButton());
+    await t.tap(removeButton());
+    await t.pumpAndSettle();
+
+    expect(find.text('Holiday removed'), findsOneWidget);
+    expect(find.text('Back on'), findsOneWidget);
+    expect(find.text(classes), findsOneWidget);
+    // The lessons have their own rows, so no sentence says them again.
+    expect(find.textContaining('are back on'), findsNothing);
   });
 
   group('"Send a lesson link" on the done screen', () {
@@ -688,6 +709,33 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('test message for holiday_over'), findsOneWidget);
     expect(find.text('Remove this holiday?'), findsOneWidget);
+  });
+
+  testPhone('removed with the answer lost: pressing again says it is removed', (
+    t,
+  ) async {
+    var removed = false;
+    final app = changeApp(
+      deleteReply: (o) {
+        if (removed) return errorReply(404, 'not_found');
+        removed = true;
+        return noAnswer(o);
+      },
+    );
+    await openHoliday(t, app);
+    await t.tap(removeOnList());
+    await t.pumpAndSettle();
+    await t.ensureVisible(removeButton());
+    await t.tap(removeButton());
+    await t.pumpAndSettle();
+    expect(find.textContaining('This may have gone through'), findsOneWidget);
+    await t.ensureVisible(removeButton());
+    await t.tap(removeButton());
+    await t.pumpAndSettle();
+    expect(app.requestsTo('DELETE', christmasPath), hasLength(2));
+    expect(find.text('Holiday removed'), findsOneWidget);
+    expect(find.text('Thu 24 – Sun 27 Dec'), findsOneWidget);
+    expect(find.text('test message for not_found'), findsNothing);
   });
 
   // The page reloaded in the browser: which holiday, and what was being done

@@ -8,6 +8,11 @@ class StudentCardApiTest < ActionDispatch::IntegrationTest
   CARD = "/api/v1/student/card".freeze
   SAFE = "Your card details go straight to Airwallex, the payment company HiCoach uses. HiCoach never sees your card number. " \
          "Only cards issued in Singapore are taken.".freeze
+  TAKE_OFF = "To take this card off, add another in its place or close your account.".freeze
+
+  LAST_FAILED = { "title" => "Your last payment didn't go through",
+                  "line" => "S$80 for Chloe's lesson on Wed 16 Dec, 10:00 am was declined by your bank on Thu 10 Dec. Nothing was taken.",
+                  "button" => "See the lesson", "address" => "/my/lessons/00000000-0000-4000-8000-000000000311" }.freeze
 
   setup { travel_to t("2026-12-12 08:45") }
 
@@ -142,7 +147,7 @@ class StudentCardApiTest < ActionDispatch::IntegrationTest
       assert_response :ok
       assert_equal({ "label" => "Visa ending 4242", "brand" => "visa", "last4" => "4242", "expiry" => "12/30",
                      "expiry_line" => "Expires 12/30", "expired" => false, "expired_line" => nil }, body["card"])
-      assert_equal [ nil, "Use a different card", "Nothing is taken when you add a card. #{SAFE}" ], body.values_at("none_line", "add_button", "facts_line")
+      assert_equal [ nil, "Use a different card", "Nothing is taken when you add a card. #{SAFE} #{TAKE_OFF}" ], body.values_at("none_line", "add_button", "facts_line")
       assert_equal [ [ "active", "4242", "SG" ] ], lisa.payment_cards.pluck(:status, :last4, :issuer_country)
       assert_empty fake.held
       assert_empty fake.captured
@@ -270,12 +275,12 @@ class StudentCardApiTest < ActionDispatch::IntegrationTest
                      "hint" => "You can't book another lesson until this is paid. Pay now with your card, or use a different card: " \
                                "it is taken from the card you add.",
                      "pay_button" => "Pay S$80 now", "help" => nil }, body["owed"])
-      assert_equal SAFE, body["facts_line"], "with something owed, it no longer says nothing is taken"
+      assert_equal "#{SAFE} #{TAKE_OFF}", body["facts_line"], "with something owed, it no longer says nothing is taken"
 
       post "#{CARD}/pay", headers: headers
       assert_response :ok
       assert_equal [ "S$80 paid. Thank you.", nil, nil ], [ body["notice"], body["approve"], body.dig("screen", "owed") ]
-      assert_equal "Nothing is taken when you add a card. #{SAFE}", body.dig("screen", "facts_line")
+      assert_equal "Nothing is taken when you add a card. #{SAFE} #{TAKE_OFF}", body.dig("screen", "facts_line")
       assert_equal t("2026-12-12 08:45"), owed.reload.paid_at
       assert_equal [ 8000 ], fake.captured.map(&:last)
       assert_equal 7612, daniel.coach_earnings.find_by!(lesson: owed.lesson).amount_cents
@@ -329,6 +334,56 @@ class StudentCardApiTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "the last payment on the card says what for, when and why it didn't go through, until another one does" do
+    card = give_card(lisa)
+    lesson = create_confirmed(learner: :chloe, payer: lisa, status: "cancelled", starts_at: t("2026-12-16 10:00"), ends_at: t("2026-12-16 11:00"))
+    failed = CardPayment.create!(lesson: lesson, payer: lisa, payment_card: card, amount_cents: 8000, status: "failed", failure_code: "issuer_declined",
+                                 created_at: t("2026-12-10 10:00"), settled_at: t("2026-12-10 10:00"))
+    with_payments do
+      headers = auth(:lisa)
+      last = -> { get(CARD, headers: headers) && body["last_failed"] }
+      assert_equal LAST_FAILED.merge("address" => "/my/lessons/#{lesson.id}"), last.call
+      # Tom, her other parent, has his own card: nothing of Lisa's.
+      get CARD, headers: tom_headers
+      assert_nil body["last_failed"]
+
+      # A word HiCoach doesn't know says no more than it was declined.
+      failed.update!(failure_code: "something_new")
+      assert_includes last.call["line"], "10:00 am was declined on Thu 10 Dec."
+
+      unpaid = UnpaidCharge.create!(lesson: lesson, payer: lisa, amount_cents: 8000, reason: "issuer_declined")
+      assert_nil last.call, "what is owed has its own line"
+      unpaid.destroy!
+      later = CardPayment.create!(lesson: create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-17 10:00"), ends_at: t("2026-12-17 11:00")),
+                                  payer: lisa, payment_card: card, amount_cents: 8000, status: "held")
+      assert_nil last.call, "the card has paid since"
+      later.destroy!
+      assert last.call
+      card.update!(status: "replaced")
+      give_card(lisa)
+      assert_nil last.call, "another card is saved now"
+    end
+  end
+
+  test "a class's payment that didn't go through leads to the class, and is said for 4 weeks" do
+    card = give_card(lisa)
+    CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
+    rates = [ { students: 2, hourly_rate_cents: 6000 }, { students: 3, hourly_rate_cents: 5000 } ]
+    group_class = GroupClasses::Create.new(daniel, ActionController::Parameters.new(starts_at: "2026-12-20T10:00:00+08:00", duration_minutes: 60,
+      location_name: "Kallang Tennis Centre", capacity: 3, min_students: 2, title: "Beginners", rates: rates), now: Time.current).call
+    place = GroupClassPlace.create!(group_class: group_class, learner: learners(:chloe), payer: lisa, status: "cancelled")
+    CardPayment.create!(group_class_place: place, payer: lisa, payment_card: card, amount_cents: 5000, status: "failed", failure_code: "authentication_declined",
+                        settled_at: 27.days.ago)
+    with_payments do
+      page = Student::CardPage.new(lisa, now: Time.current)
+      assert_match "class on", page.last_failed.line
+      assert_match "wasn't approved with your bank", page.last_failed.line
+      get CARD, headers: auth(:lisa)
+      assert_equal [ "See the class", "/my/classes/#{group_class.id}" ], body["last_failed"].values_at("button", "address")
+      assert_nil Student::CardPage.new(lisa, now: 2.days.from_now).last_failed
+    end
+  end
+
   test "when the bank wants to approve the payment, Pay now names the app's screen for it, and so does the owed line" do
     give_card(lisa)
     owed = owed_lesson(reason: "needs_approval")
@@ -337,7 +392,8 @@ class StudentCardApiTest < ActionDispatch::IntegrationTest
       approve = { "kind" => "lesson", "id" => owed.lesson.id, "label" => "Approve it with your bank",
                   "api_path" => "/api/v1/student/payments/lessons/#{owed.lesson.id}" }
       get CARD, headers: headers
-      assert_matches_example "student_card.json", body
+      # The example has a last payment that failed too, which is tested on its own.
+      assert_matches_example "student_card.json", body.merge("last_failed" => LAST_FAILED)
       assert_equal [ { "line" => "S$80 for Chloe's lesson on Thu 10 Dec, 10:00 am isn't paid: your bank wanted to approve the payment.",
                        "approve" => approve } ], body.dig("owed", "lines")
 
@@ -461,6 +517,30 @@ class StudentCardApiTest < ActionDispatch::IntegrationTest
         post "#{CARD}/setup", headers: alexs
         assert_response :ok
       end
+    end
+  end
+
+  test "a card whose answer was lost: the screen shows it when opened, and it pays nothing by itself" do
+    owed_lesson
+    with_payments do |fake|
+      headers = auth(:lisa)
+      fake.complete_setup(start(headers)["intent_id"])
+      get CARD, headers: headers
+      assert_equal [ "Visa ending 4242", "Pay S$80 now" ], [ body.dig("card", "label"), body.dig("owed", "pay_button") ]
+      assert_equal 0, CardPayment.count
+      assert_empty fake.held
+    end
+  end
+
+  test "a card whose answer was lost: Add a card finds it, with the screen in place of a session" do
+    with_payments do |fake|
+      headers = auth(:lisa)
+      fake.complete_setup(start(headers)["intent_id"])
+      post "#{CARD}/setup", headers: headers
+      assert_response :ok
+      assert_nil body.fetch("session")
+      assert_equal "Visa ending 4242", body.dig("screen", "card", "label")
+      assert_equal 1, lisa.payment_cards.count
     end
   end
 end

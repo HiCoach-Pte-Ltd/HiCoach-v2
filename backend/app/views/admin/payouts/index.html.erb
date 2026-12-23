@@ -42,6 +42,21 @@
   </section>
 <% end %>
 
+<% sent_twice = @list.sent_twice.to_a %>
+<% if sent_twice.any? %>
+  <section class="admin-note" id="sent-twice" aria-labelledby="sent-twice-title">
+    <h2 class="admin-subtitle" id="sent-twice-title">Sent more than once</h2>
+    <p>Airwallex made a payout that was called failed, and another was sent for the same withdrawal. Nothing is taken
+      back by itself. Tell Joshua before you do anything else.</p>
+    <ul class="admin-list">
+      <% sent_twice.each do |withdrawal| %>
+        <li><%= link_to withdrawal.coach_profile.user.name, admin_coach_path(withdrawal.coach_profile) %>:
+          <%= withdrawal.payouts.reject(&:failed?).sort_by(&:created_at).map { |payout| "#{Copy.money(payout.amount_cents)} approved #{sg_time(payout.created_at)} (#{payout.standing.downcase_first})" }.to_sentence %></li>
+      <% end %>
+    </ul>
+  </section>
+<% end %>
+
 <section class="admin-card" id="approve">
   <h2 class="admin-subtitle">To send now</h2>
   <%# A long list takes a while to approve: opened meanwhile, the page would show what is left as if nobody were at it. %>
@@ -98,7 +113,7 @@
               <% elsif row.ready? %>
                 Ready
               <% end %>
-              <% if row.waits_for %><%= row.waits_for %><% end %>
+              <% if row.waits_for %><% if withdrawal.status == "failed" && last %><br><% end %><%= row.waits_for %><% end %>
             </td>
             <td class="admin-actions">
               <% if withdrawal.held? %>
@@ -109,7 +124,7 @@
                 <% if withdrawal.status == "failed" && row.ready? && Payments.on? && @approver %>
                   <% again = "Send #{Copy.money(withdrawal.amount_cents)} again, to #{withdrawal.coach_profile.user.name}'s #{row.bank_account.line}? #{no_way_back}" %>
                   <%= form_with url: send_again_admin_payout_path(withdrawal), method: :post, class: "admin-row-form",
-                                html: { onsubmit: "return confirm('#{j again}')" } do %>
+                                data: { ask: again } do %>
                     <input type="hidden" name="total_cents" value="<%= withdrawal.amount_cents %>">
                     <input type="hidden" name="bank_account_id" value="<%= row.bank_account.id %>">
                     <button type="submit" class="admin-link-button">Send again now</button>
@@ -128,11 +143,11 @@
     </div>
   <% end %>
 
-  <% if ready.any? && !@approver %>
-    <p class="admin-note">Only staff named to approve payouts can send this list. The <%= link_to "Staff page", admin_staff_index_path %> shows who they are.</p>
+  <% if @list.due.any? && !@approver %>
+    <p class="admin-note">Only staff named to approve payouts can send this list.<%= ask_an_approver %></p>
   <% elsif Payments.on? && ready.any? && !@list.balance_cents.nil? && !@list.short? %>
     <% send_list = "Send #{Copy.money(@list.total_cents)} in #{pluralize(ready.size, "payout")}? #{no_way_back}" %>
-    <%= form_with url: approve_admin_payouts_path, method: :post, class: "admin-inline-form", html: { id: "send", onsubmit: "return confirm('#{j send_list}')" } do %>
+    <%= form_with url: approve_admin_payouts_path, method: :post, class: "admin-inline-form", html: { id: "send" }, data: { ask: send_list } do %>
       <input type="hidden" name="count" value="<%= ready.size %>">
       <input type="hidden" name="total_cents" value="<%= @list.total_cents %>">
       <button type="submit" class="admin-button">Approve and send <%= Copy.money(@list.total_cents) %> in <%= pluralize(ready.size, "payout") %></button>

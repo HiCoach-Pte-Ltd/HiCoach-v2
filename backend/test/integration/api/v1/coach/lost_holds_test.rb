@@ -35,12 +35,13 @@ class CoachLostHoldsApiTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "teaching it keeps the lesson, and a second answer is refused" do
+  test "teaching it keeps the lesson, and the other answer then is refused" do
     post_answer("agree")
     assert_response :ok
     assert_equal [ nil, nil ], response.parsed_body.values_at("lost_hold", "cancellation")
     assert_equal "Sarah's card isn't held. It's tried again when the lesson ends, and you're paid once the money arrives.",
                  response.parsed_body.dig("payment", "note")
+    with_payments { assert_same_when_sent_again(at: t("2026-12-14 16:01")) }
     post_answer("decline")
     assert_response :conflict
     assert_equal "not_waiting", response.parsed_body.dig("error", "code")
@@ -50,6 +51,7 @@ class CoachLostHoldsApiTest < ActionDispatch::IntegrationTest
     post_answer("decline")
     assert_response :ok
     assert_equal [ "failed_hold", "coach", nil ], response.parsed_body["cancellation"].values_at("reason", "cancelled_by", "charged_line")
+    with_payments { assert_same_when_sent_again(at: t("2026-12-14 16:01")) }
   end
 
   test "another coach cannot answer" do

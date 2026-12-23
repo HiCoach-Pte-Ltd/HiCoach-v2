@@ -13,7 +13,7 @@ module Web
     # One lesson's: a request that keeps credit.
     def self.page_for(address) = PAGES[address] || address&.[](%r{\A/my(/lessons/[\w-]+)\z}, 1)&.then { "/home#{_1}" }
 
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { connection }, with: -> { slow_down }
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down }
 
     before_action :sign_in_first, only: :create, unless: :current_user
 

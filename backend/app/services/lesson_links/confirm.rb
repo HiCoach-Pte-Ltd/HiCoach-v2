@@ -82,7 +82,8 @@ module LessonLinks
         Payments::ReleaseHold.new(payment, now: @now).call
         MoneyBack.tell([ payment ]) unless payment.payer_id == @user.id
       end
-      return unless due
+      # Money let go just now can be credit that pays for all of it.
+      return unless Payments::PlaceHold.due?(lesson.reload, @now, confirming: @user)
 
       payment = Payments::PlaceHold.new(lesson, now: @now, payer: @user).call
       # No payment: the login isn't a customer at Airwallex yet, which adding a card makes it.
@@ -100,9 +101,12 @@ module LessonLinks
 
     # Holds from an earlier try that this confirmation must not use: another login's (a new student's link can be
     # opened by anyone, and that person's card would pay for this lesson), or for an amount the card no longer pays.
+    # Not money taken early from this login that covers the lesson, whatever credit they have since: it pays for it.
     def leftovers(lesson)
       cents = Lessons::Payment.new(lesson, now: @now, confirming: @user).card_cents
-      lesson.card_payments.open.where.not(payer: @user, amount_cents: cents)
+      own = Payments::TakenEarly.paid_by(@user, lesson)
+      open = lesson.card_payments.open.where.not(payer: @user, amount_cents: cents)
+      own&.held? && !Payments::TakenEarly.too_little?(own, lesson, now: @now) ? open.where.not(id: own.id) : open
     end
 
     def let_go(payment)
@@ -123,7 +127,11 @@ module LessonLinks
       # A parent another parent removed since. A week of a weekly lesson they already have stays theirs (Series::WeekAsLink).
       Children.parent!(@user, lesson.learner) unless lesson.recurring_series_id && @link.recurring_series_id.nil?
       read_inputs(lesson)
-      refuse("link_price_changed") if Payments.on? && @shown && @shown != Lessons::Payment.new(lesson, now: @now, confirming: @user).card_cents.to_s
+      refuse_other_price(Lessons::Payment.new(lesson, now: @now, confirming: @user))
+    end
+
+    def refuse_other_price(payment)
+      refuse("link_price_changed") if Payments.on? && @shown && @shown != payment.card_cents.to_s
     end
 
     def confirm(payment)
@@ -140,6 +148,9 @@ module LessonLinks
         CoachStudent.find_or_create_by!(coach_profile: @coach, payer: @user, learner: lesson.reload.learner) do |pair|
           pair.joined_on = @now.in_time_zone.to_date
         end
+        # The credit is taken as the lesson is confirmed: by then its last day can be over, or another lesson have it.
+        # Money the card paid already (TakenEarly) pays for the lesson whatever credit it takes.
+        refuse_other_price(Lessons::Payment.new(lesson, now: @now)) unless Payments::TakenEarly.waiting(lesson)
         tell_coach(lesson)
         Chat::Live.card(@link)
         Result.new(status: :confirmed, skipped_dates: skipped, ending: ending)

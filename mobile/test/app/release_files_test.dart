@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/core/push/push_phone.dart';
 
 /// The files a release build needs, which no other test reads.
 void main() {
@@ -30,13 +31,81 @@ void main() {
     }
   });
 
-  test('a build stops early and names the value it misses', () async {
+  /// The script of the step of codemagic.yaml whose name starts with [name].
+  String scriptOf(String name) {
     final yaml = read('../codemagic.yaml');
-    final from = yaml.indexOf('- name: Check app settings are present');
+    final from = yaml.indexOf('- name: $name');
     final step = yaml.substring(from, yaml.indexOf('- name:', from + 1));
-    final script = step
+    return step
         .substring(step.indexOf('script: |') + 'script: |'.length)
         .replaceAll('\n          ', '\n');
+  }
+
+  test('the Android app goes to Google Play the way Google asks for', () async {
+    final script = scriptOf('Send the Android app to Google Play');
+    final dir = Directory.systemTemp.createTempSync('play');
+    addTearDown(() => dir.deleteSync(recursive: true));
+
+    /// Runs the step with a made-up `google-play` that answers [withFlag] or
+    /// [without] (empty: it worked). Gives the exit code, each call and what it
+    /// printed.
+    Future<(int, List<String>, String)> run({
+      String withFlag = '',
+      String without = '',
+    }) async {
+      final calls = File('${dir.path}/calls')..writeAsStringSync('');
+      final tool = File('${dir.path}/google-play')
+        ..writeAsStringSync('''
+#!/bin/bash
+echo "\$*" >> "${calls.path}"
+case "\$*" in *--changes-not-sent-for-review*) say="$withFlag" ;; *) say="$without" ;; esac
+[ -z "\$say" ] && exit 0
+echo "\$say" >&2
+exit 1
+''');
+      await Process.run('chmod', ['+x', tool.path]);
+      final result = await Process.run(
+        'sh',
+        ['-e', '-c', script],
+        workingDirectory: dir.path,
+        environment: {'PATH': '${dir.path}:${Platform.environment['PATH']}'},
+      );
+      return (
+        result.exitCode,
+        calls.readAsLinesSync(),
+        '${result.stdout}${result.stderr}',
+      );
+    }
+
+    const flag = '--changes-not-sent-for-review';
+    var (code, calls, said) = await run();
+    expect(code, 0);
+    expect(said, contains('ARRIVED at Google Play'));
+    expect(calls.single, contains(flag));
+
+    (code, calls, said) = await run(
+      withFlag:
+          'Changes are sent for review automatically. The query parameter '
+          'changesNotSentForReview must not be set.',
+    );
+    expect(code, 0);
+    expect(calls, hasLength(2));
+    expect(said, contains('ARRIVED at Google Play'));
+    expect(calls.last, isNot(contains(flag)));
+    for (final call in calls) {
+      expect(call, contains('--track internal --draft'));
+    }
+
+    // Anything else is said, not tried again.
+    (code, calls, said) = await run(withFlag: 'The key is wrong.');
+    expect(code, 1);
+    expect(said, contains('NOT SENT to Google Play'));
+    expect(said, isNot(contains('ARRIVED')));
+    expect(calls, hasLength(1));
+  }, testOn: 'linux || mac-os');
+
+  test('a build stops early and names the value it misses', () async {
+    final script = scriptOf('Check app settings are present');
     const all = {
       'API_BASE_URL': 'https://api.example.invalid',
       'GOOGLE_CLIENT_ID': 'web',
@@ -91,6 +160,16 @@ void main() {
     },
   );
 
+  test(
+    'a push without a channel shows in one of the app\'s own on Android',
+    () {
+      expect(
+        read('android/app/src/main/AndroidManifest.xml'),
+        contains('android:value="${androidChannelId(noticeChannels.last)}"'),
+      );
+    },
+  );
+
   test("an iPhone drops the old app's number and reminders at the start", () {
     final start = read('ios/Runner/AppDelegate.swift');
     expect(start, contains('.removeAllPendingNotificationRequests()'));
@@ -107,6 +186,24 @@ void main() {
     expect(
       read('../backend/app/services/push/fcm.rb'),
       isNot(contains('badge')),
+    );
+  });
+
+  test('the Android app trusts no certificate that was added to the phone', () {
+    // Airwallex's package has a file of this name that does. The app's own
+    // takes its place only under the same name.
+    expect(
+      read('android/app/src/main/AndroidManifest.xml'),
+      contains('android:networkSecurityConfig="@xml/network_security_config"'),
+    );
+    final rules = read(
+      'android/app/src/main/res/xml/network_security_config.xml',
+    );
+    expect(rules, contains('cleartextTrafficPermitted="false"'));
+    expect(rules, contains('<certificates src="system" />'));
+    expect(
+      rules,
+      isNot(matches('src="user"|cleartextTrafficPermitted="true"')),
     );
   });
 
