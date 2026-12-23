@@ -158,6 +158,9 @@ module Coach
     # What of a coach's is deleted at once, for the screen's sentence about it.
     def deleted = [ "photo", "showcase video" ]
 
+    # What else of a coach's is kept, for the screen.
+    def kept = ("The bank account you were paid to, as its bank and last 4 digits, stays on your payout records." if @coach.bank_accounts.any?)
+
     # What closing does to a coach's records, inside the closing's lock (the coach's own).
     #
     # "A wallet above zero is paid on the next Sunday as usual": the withdrawal the coach would have

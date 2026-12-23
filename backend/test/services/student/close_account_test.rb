@@ -63,12 +63,12 @@ module Student
                            "Your coaches can still read their chats with you. Nobody can send new messages.",
                            "Reviews you wrote stay, without your name.",
                            "Requests still waiting for an answer, links sent to you and waiting-list places are cancelled. Nothing is charged.",
-                           "Your password and calendar connection are deleted at once.",
+                           "Your WhatsApp number, Google or Apple sign-in, password and calendar connection are deleted at once.",
                            "You are signed out on every phone and browser, and can't sign in again." ] },
           own_events: nil,
           kept: { title: "What HiCoach keeps",
                   lines: [ "Your name and email stay on your lessons and money records for 7 years, because the law requires it. " \
-                           "They are used for nothing else.",
+                           "The people you had lessons or chats with still see your name there.",
                            "Chat messages are deleted 2 years after they were sent.",
                            "Reports and blocks in your chats are deleted 2 years after your account closes." ] },
           outstanding: nil,
@@ -87,7 +87,7 @@ module Student
 
       ella
       assert_includes screen(tom).dig(:does, :lines),
-                      "Your children's profiles stay with the records of their lessons. A child with another parent linked stays on " \
+                      "Your children's names and birth years stay with the records of their lessons. A child with another parent linked stays on " \
                       "that parent's account. Nobody can open the profile of a child without one."
     end
 
@@ -364,9 +364,26 @@ module Student
       assert_not PushDevice.exists?(phone.id)
       assert_nil user.encrypted_password
       assert_not CalendarConnection.exists?(calendar.id)
-      # Nothing else of the account goes: the name and email stay for the money records.
-      assert_equal [ "Sarah Koh", "sarah.koh@example.sg", "+6591230009" ], user.values_at(:name, :email, :whatsapp_number)
+      # The name and email stay for the money records.
+      assert_equal [ "Sarah Koh", "sarah.koh@example.sg", nil ], user.values_at(:name, :email, :whatsapp_number)
       assert Learner.exists?(learners(:sarah_koh).id)
+    end
+
+    test "the Google and Apple ids go too, also for someone who closed before, and the same Google or Apple account is still told it is closed" do
+      ids = { google_uid: "g-1", apple_uid: "a-1", v1_google_uid: "g-1", v1_apple_uid: "a-1" }
+      sarah.update!(ids)
+      close
+      assert_equal [ nil ] * 4, sarah.reload.values_at(*ids.keys)
+      [ -> { Identity::SocialLogin.google({ uid: "g-1", email: sarah.email, name: "Sarah" }) },
+        -> { Identity::SocialLogin.apple({ uid: "a-1", email: sarah.email }, name: "Sarah") } ].each do |sign_in|
+        assert_equal Identity::Access::CLOSED, assert_raises(Identity::Access::Refused, &sign_in).message
+      end
+
+      sarah.update_columns(ids.merge(whatsapp_number: "+6591230009"))
+      users(:marcus).update_columns(google_uid: "g-2")
+      Identity::CloseAccount.sweep(now: now)
+      assert_equal [ nil ] * 5, sarah.reload.values_at(*ids.keys, :whatsapp_number)
+      assert_equal "g-2", users(:marcus).reload.google_uid
     end
 
     test "a closed account is refused at sign-in with the closed account's sentence, and a second close changes nothing" do
