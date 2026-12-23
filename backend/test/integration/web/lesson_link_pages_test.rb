@@ -734,4 +734,29 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
     assert_response :ok
     assert_select "section.web-app-offer", count: 0
   end
+
+  test "a closed link of a switched-off coach says so, and never to ask them for a new one" do
+    coach.user.update_columns(switched_off_at: Time.current)
+    @link.first_lesson.update!(status: "cancelled")
+    at_sample_time { get path }
+    assert_select "h1", "This link has closed"
+    assert_includes css_select("main").text, Copy.refusal("coach_off")
+    assert_not_includes css_select("main").text, "Ask Daniel"
+
+    travel_to(t("2026-12-20 08:00")) do
+      @link.first_lesson.update!(status: "waiting_for_student")
+      get path
+      assert_includes css_select("main").text, "It wasn't confirmed before the lesson's end. #{Copy.refusal("coach_off")}"
+    end
+  end
+
+  test "a taken time of a switched-off coach has no button to a booking page that isn't there" do
+    @link.first_lesson.update!(status: "cancelled")
+    @link.update!(closed_reason: "taken")
+    coach.user.update_columns(switched_off_at: Time.current)
+    at_sample_time { get path }
+    assert_select "h1", "This time has been taken"
+    assert_includes css_select("main").text, "This time was taken before it was confirmed. #{Copy.refusal("coach_off")}"
+    assert_select "main a[href*='daniel-reyes']", 0
+  end
 end
