@@ -32,7 +32,7 @@
   <h2 class="admin-subtitle">Lessons paid with this credit</h2>
   <% uses = evidence.lessons %>
   <% if uses.empty? %>
-    <p class="admin-muted">No lesson holds or has used this credit.</p>
+    <p class="admin-muted">No lesson holds or has used this <%= "package's " if purchase.package? %>credit.</p>
   <% else %>
     <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Lessons paid with this credit">
     <table class="admin-table admin-evidence-lessons">
