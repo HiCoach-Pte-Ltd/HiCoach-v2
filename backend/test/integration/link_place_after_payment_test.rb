@@ -132,6 +132,32 @@ class LinkPlaceAfterPaymentTest < ActionDispatch::IntegrationTest
                  Student::LessonPage.new(lesson, sarah, now: now).payment_line
   end
 
+  # The place changes a second time while the bank asks about the S$30, and the lesson is over and owed for when that comes.
+  test "both kinds of rest in one lesson: S$10 for an earlier place, and S$20 more than was owed in the end" do
+    make
+    pick FAR
+    paid_early
+    pick FURTHER
+    assert_equal :confirmed, accept
+    first, rest = CardPayment.where(lesson: lesson).order(:created_at).to_a
+    Payments::ReleaseHold.new(rest, now: now).call
+    travel 1.minute
+    @bank.needs_action = true
+    asked = Payments::PlaceHold.new(lesson, now: now).call
+    assert_equal [ "needs_action", 3000 ], asked.values_at(:status, :amount_cents)
+    lesson.update!(surcharge_cents: 1000, surcharge_km: 7)
+    travel_to lesson.ends_at + 5.minutes
+    CardChargesJob.perform_now
+    assert_equal 1000, lesson.unpaid_charge.amount_cents
+
+    @bank.intent_becomes(asked.intent_id, "SUCCEEDED")
+    2.times { Payments::Sync.new(asked.reload, now: now).call }
+    assert_equal [ [ first.id, 1000, LeftOverPayment::OTHER_PLACE ], [ asked.id, 2000, LeftOverPayment::OWED_LESS ] ],
+                 LeftOverPayment.order(:created_at).pluck(:card_payment_id, :amount_cents, :why)
+    assert lesson.unpaid_charge.paid?
+    assert_every_cent 8000, 1000, left: 3000
+  end
+
   test "money with a S$10 distance charge in it, then a place near by: it pays for the lesson, and the S$10 is staff's" do
     make
     pick FAR
