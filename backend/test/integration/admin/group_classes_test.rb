@@ -89,11 +89,9 @@ class AdminGroupClassPagesTest < ActionDispatch::IntegrationTest
       assert_equal %w[Priya\ Lim Sarah\ Koh Alex\ Tan], rows("places").map(&:first)
       assert_equal [ "Gave the place up late", "Held on the card: S$60; Late cancellation charge: S$50, taken when the class ends" ], rows("places").first.last(2)
       assert_includes response.body, "Priya Lim left (late: S$50 to pay, if nobody takes the place)"
-      assert_match(/ · Open · /, css_select(".admin-hint").first.text)
 
       travel_to(t("2026-12-16 09:01")) { ClassPaymentsJob.perform_now }
       open_page(group_class, at: t("2026-12-16 10:00"))
-      assert_match(/ · Ended · /, css_select(".admin-hint").first.text)
       earned = Copy.money(group_class.fee.coach_receives_cents(5000))
       assert_equal [ "Gave the place up late", "Charged to the card: S$50; Coach's earning: #{earned}" ], rows("places").first.last(2)
       assert_equal [ "Has a place", "Charged to the card: S$50; Coach's earning: #{earned}" ], rows("places").second.last(2)

@@ -29,12 +29,8 @@ module Admin
       [ CANCELLED[reason], Copy.cancel_detail(reason, detail) ].compact.join(": ")
     end
 
-    # "Waiting for coach", "Cancelled". A class stays open in the records after it is over; staff read "Ended".
-    def self.state(record)
-      return "Ended" if record.is_a?(GroupClass) && record.status == "open" && record.ends_at <= Time.current
-
-      STATES.fetch(record.status) { record.status.tr("_", " ").capitalize }
-    end
+    # "Waiting for coach", "Cancelled"
+    def self.state(record) = STATES.fetch(record.status) { record.status.tr("_", " ").capitalize }
 
     # Why a charge isn't paid: the payer's own words for it (UnpaidCharge#why), and for a card that was
     # declined Airwallex's word too, which staff can look up there.
