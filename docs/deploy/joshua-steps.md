@@ -25,7 +25,7 @@ build. The build takes about 45 minutes, and rows 1 to 3 fit into that time. Not
 | What you do | The clicks | Your time | What you see when it worked |
 |---|---|---|---|
 | Put the website's repairs on hicoach.app, as you decided on 23 Dec | T | 2 minutes | A green "Get the app" button on hicoach.app |
-| Six checks on Airwallex's test site: is anybody charged, refunded or paid out twice when an answer gets lost? Needed before the first real payment, not before the test build | C2, one paste | 5 minutes | "All 6 are right. Nothing more to do." Any other ending: send Claude everything it printed |
+| Six checks on Airwallex's test site: is anybody charged, refunded or paid out twice when an answer gets lost? Needed before the first real payment, not before the test build | C2, one paste | 5 minutes | "All 6 are right. Nothing more to do." Send Claude everything it printed, whatever the last line says |
 
 **What waits for somebody else's yes**
 
@@ -477,10 +477,13 @@ real money moves, and nothing changes in the app.
 
 3. Wait about 3 minutes. It prints the six checks. Each says what should come out, what came out, and **right** or **tell Claude**.
    The last line is one of these:
-   - "All 6 are right. Nothing more to do."
-   - "Not right yet", with the numbers. Copy everything it printed and send it to Claude. It holds no key and no card. If a check says
+   - "All 6 are right. Nothing more to do." Still copy everything it printed and send it to Claude.
+   - "Not right yet", with the numbers. Copy everything it printed and send it to Claude. If a check says
      "Not tried" and to save a test card, do step 1 first and paste the line from step 2 again.
    - Anything else, or nothing after 5 minutes: send Claude all of it.
+
+   Some lines may start with "For Claude". You don't have to read or choose: paste all of it, whatever the last line says. It holds no key
+   and no card.
 
 You can run it as often as you like. Each run leaves two test charges of S$10, two test refunds (S$4 and S$10) and a test payout of S$10
 in the sandbox.
@@ -593,6 +596,43 @@ what each answer unlocks. All four can go today, and number 2 matters most.
 4. Whether the account is ready for Apple Pay, Google Pay and PayNow on hicoach.app.
 
 When an answer comes, paste it to Claude without the account ID.
+
+### U. The real Airwallex key: which boxes to tick (10 minutes, just before `live.md` asks for it)
+
+Airwallex no longer makes keys that may do everything. A new key can do only what you tick, so a forgotten box stops part of
+HiCoach. The names below are from Airwallex's own pages, read on 23 Dec 2026:
+[how to make a key](https://www.airwallex.com/docs/developer-tools/api/manage-api-keys) and
+[what each box allows](https://www.airwallex.com/docs/developer-tools/api/api-key-scopes). Nobody at HiCoach has seen the screen
+itself, so its order may differ.
+
+1. Sign in to the **real** Airwallex account, not the sandbox, as its owner or an admin. Open **Settings → Developer → API keys** and click
+   **New scoped API key**.
+2. **API key name:** `HiCoach live server`.
+3. Go to **Account-level permissions**. Under **Account(s)** pick **one** account: the one HiCoach's money comes into. Never "Select all",
+   and never two. HiCoach doesn't tell Airwallex which account it means, and with two on the key Airwallex refuses everything.
+4. Under **Resources**, tick these six and nothing else. Leave **Organization-level permissions** empty.
+
+   | Group on Airwallex's page | Resource | Tick | What HiCoach does with it | Without it |
+   |---|---|---|---|---|
+   | Payment Acceptance | **Payment Acceptance** | Read and Write | Saves cards, holds, takes and gives back money, PayNow | Nobody can add a card or pay, and lessons with no hold are cancelled when their time comes. **There may be no email about it** |
+   | Payment Acceptance | **Payment Disputes** | Read | Looks up a payment that a student disputes with their bank | The dispute isn't on the Disputes page, and its money isn't taken off the coach's wallet. **There may be no email about it** |
+   | Core Resources | **Balances** | Read | Reads how much there is to pay coaches from. Also how HiCoach checks every hour that Airwallex answers | No payout can be approved. You get an email that says "Airwallex can't be reached", though cards work |
+   | Payouts | **Beneficiaries** | Read and Write | Saves and removes a coach's bank account | No coach can add a bank account |
+   | Payouts | **Transfers** | Read and Write | Sends a payout and asks whether it arrived | An approved payout stays on its way and never leaves. **There may be no email about it** |
+   | Finance | **Financial Transactions** | Read | Nothing yet. A daily check of HiCoach's money against Airwallex's list is being built, and needs it | That daily check can't run |
+
+5. If it offers a list of allowed addresses (Airwallex calls it IP whitelisting), leave it empty. The live server has no fixed address, and
+   a list would lock it out.
+6. Click **Create**. Copy the **API key** straight away, because Airwallex shows it only once, and the **Client ID** that belongs to this key.
+   They go into the Cloud Shell paste in `live.md`, which keeps them in Secret Manager. Never put them in a chat, an email or the code.
+
+**A box was forgotten?** On the same page press the three dots beside the key, then **Edit API key**, and tick it. The key stays the same, so there
+is nothing to paste again. HiCoach treats "not allowed" as "Airwallex didn't answer": it keeps what it had to do and tries again, and never counts a payment or
+a payout as refused for it. Only lessons already cancelled for having no hold stay cancelled.
+
+**How you know every box is right:** the Payouts page in the admin panel shows a balance (Balances), and S, rows 6 and 7, work: one
+real card, and one real payout to a coach (Payment Acceptance, Beneficiaries and Transfers). Nothing tries Payment Disputes before the
+first real dispute, so look at that box twice.
 
 ### K. Making old versions of the app update (2 minutes, only when an old version must stop working)
 
