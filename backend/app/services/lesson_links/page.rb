@@ -161,7 +161,7 @@ module LessonLinks
     end
 
     def place_line
-      @lesson.location_name || (needs_place? ? "You choose the place" : "Agree with #{coach_first_name}")
+      Places.line(@lesson) || (needs_place? ? "You choose the place" : "Agree with #{coach_first_name}")
     end
 
     def court_line

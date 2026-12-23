@@ -25,8 +25,11 @@ module Student
                     .sort_by { |starts_at, booked| [ starts_at, booked.learner.name, booked.id ] }.map(&:last)
     end
 
-    # The one Home shows as the next: the first of those, past a lesson weather stopped while it is still on.
-    def next_up = upcoming.find { !_1.is_a?(Lesson) || _1.weather_report.nil? }
+    # The one Home shows as the next: the first of those, past a lesson or class weather stopped while it is still on.
+    def next_up = upcoming.find { !self.class.stopped?(_1) }
+
+    # Whether weather stopped it partway: a Lesson, or the class of a GroupClassPlace.
+    def self.stopped?(booked) = (booked.is_a?(Lesson) ? booked.weather_report : booked.group_class.weather_stopped_at).present?
 
     # Lessons the coach disagrees about, while the family can still send their side.
     def disagreements
@@ -84,11 +87,11 @@ module Student
       rows.sort_by { [ _1.group_class.starts_at, _1.record.learner.name, _1.record.id ] }
     end
 
-    # Every coach the login has a lesson, a weekly request, a lesson link or a class place with, by name.
+    # Every coach who has the login or a child of theirs in Students, or the login has a lesson, a weekly request, a lesson link or a class place with, by name.
     # One whose account is switched off stays only while the login has credit with them, so the credit
     # and when it runs out stay in sight; Home then offers no booking or chat with them.
     def coaches
-      ids = CoachStudent.where(payer_id: @user.id).pluck(:coach_profile_id) +
+      ids = CoachStudent.where(payer_id: @user.id).or(CoachStudent.where(learner_id: Family.child_ids(@user))).pluck(:coach_profile_id) +
             Family.series(@user).where(status: "waiting_for_coach").pluck(:coach_profile_id) +
             Family.lessons(@user).where(status: Lesson::OPEN_STATUSES + [ "completed" ]).distinct.pluck(:coach_profile_id) +
             Family.places(@user).confirmed.joins(:group_class).distinct.pluck("group_classes.coach_profile_id") +

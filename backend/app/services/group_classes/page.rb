@@ -275,12 +275,13 @@ module GroupClasses
         ("A place you get automatically is told to you at once, and you can cancel it for free for at least an hour." if Payments.on?) ].compact
     end
 
-    # Label and value pairs for the class.
+    # Label and value pairs for the class. The court or meeting point is for those with a place in it: anyone with
+    # the link can open the page, and a class made from a student's request keeps the words that student typed.
     def rows
       [
         *when_rows,
         [ "Length", Copy.duration(@group_class.duration_minutes) ],
-        [ "Place", @group_class.location_name ],
+        [ "Place", state == :joined ? Places.line(@group_class) : @group_class.location_name ],
         [ "Places", "#{@joined} of #{@group_class.capacity} taken" ],
         [ "Price", price_range ]
       ]
@@ -494,9 +495,10 @@ module GroupClasses
     # "1 person is", "2 people are".
     def people(count) = count == 1 ? "1 person is" : "#{count} people are"
 
-    # This account's learners on the waiting list, its own first.
+    # This account's learners on the waiting list, its own first. Once the class has started, or won't happen,
+    # there is no place to wait for, as on Home (Student::Agenda#waits).
     def my_waits
-      return [] unless @user
+      return [] unless @user && @group_class.to_come?(@now)
 
       @my_waits ||= @reads.waits(@group_class).sort_by { [ own?(_1) ? 0 : 1, _1.learner.name ] }
     end

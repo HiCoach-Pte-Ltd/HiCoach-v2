@@ -41,6 +41,24 @@ class WebSkippedWeekPagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Ask Daniel"
   end
 
+  test "the skipped week's own page leads to picking another time, until none can be picked" do
+    travel_to(t("2026-12-12 08:45"))
+    lesson = lessons(:chloe_jan_2)
+    Coach::SeriesWeekSkip.new(coach_profiles(:daniel), recurring_series(:chloe_saturdays), dates: [ "2027-01-02" ], now: Time.current).call
+    pick = "/home/weeks/#{SkippedWeeks.for_user(lisa, now: Time.current).find { _1.starts_at == lesson.starts_at }.id}"
+    app = -> { Student::App::LessonScreen.new(Student::LessonPage.new(lesson.reload, lisa, now: Time.current), lisa, now: Time.current).call[:other_times] }
+    sign_in(lisa)
+    get "/home/lessons/#{lesson.id}"
+    assert_includes response.body, "Daniel skipped this week. Nothing is charged."
+    assert_select "a.web-button[href=?]", pick, text: "Pick another time"
+    assert_equal({ label: "Pick another time", address: pick.sub("/home/", "/my/") }, app.call)
+
+    travel_to(lesson.starts_at + SkippedWeeks::PICK_WITHIN)
+    get "/home/lessons/#{lesson.id}"
+    assert_select "a.web-button[href=?]", pick, count: 0
+    assert_nil app.call
+  end
+
   test "the times are grouped by day: the first three days open, the rest one tap away, every time in the form" do
     page_path = path
     days = Student::SkippedWeekPage.new(week, lisa, now: t("2026-12-12 08:45")).days
