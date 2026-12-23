@@ -158,9 +158,10 @@ void main() {
     final login = await answers.lastLogin.read();
     await t.pumpWidget(const SizedBox());
 
+    final start = t.binding.clock.now();
     final app = TestApp(
       token: 'tok',
-      now: saturdayMorning,
+      clock: () => saturdayMorning.add(t.binding.clock.now().difference(start)),
       reply: (RequestOptions o) async {
         await Future<void>.delayed(wait);
         if (fails) return offline(o);
@@ -196,10 +197,30 @@ void main() {
   testPhone('on a weak signal the kept Home shows in seconds, and the answer '
       'takes its place', (t) async {
     await startWeak(t, side: 'coach', wait: const Duration(seconds: 14));
-    await seconds(t, 11);
+    await seconds(t, 5);
+    // The copy is read from the phone.
+    for (var i = 0; i < 5; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
     expect(find.text('Last updated 8:10 am'), findsOneWidget);
     expect(find.text('Marcus Tan'), findsWidgets);
-    await seconds(t, 10);
+    await seconds(t, 15);
+    expect(find.byType(LastUpdatedStrip), findsNothing);
+    expect(find.text('Marcus Tan'), findsWidgets);
+    await close(t);
+  });
+
+  testPhone('a sign-in checked slowly leaves Home the rest of the 5 seconds', (
+    t,
+  ) async {
+    await startWeak(t, side: 'coach', wait: const Duration(seconds: 4));
+    await seconds(t, 5);
+    // The copy is read from the phone.
+    for (var i = 0; i < 5; i++) {
+      await t.pump(const Duration(milliseconds: 10));
+    }
+    expect(find.text('Last updated 8:10 am'), findsOneWidget);
+    await seconds(t, 5);
     expect(find.byType(LastUpdatedStrip), findsNothing);
     expect(find.text('Marcus Tan'), findsWidgets);
     await close(t);

@@ -489,7 +489,7 @@ class Api::V1::MovedSignInsTest < ActionDispatch::IntegrationTest
 
     # With the account's own email too.
     google(uid: "g-tom", email: TOM)
-    assert_equal [ 401, "invalid_token" ], [ response.status, error_code ]
+    assert_equal [ 409, "sign_in_another_way" ], [ response.status, error_code ]
     assert_equal "g-linked-in-v2", @tom.reload.google_uid
   end
 

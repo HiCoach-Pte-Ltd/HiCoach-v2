@@ -89,6 +89,7 @@ class RemindersComingTest < ActiveSupport::TestCase
       assert_equal [ "lesson_reminder", "Lesson reminder",
                      "Your lesson with Daniel is on Sat 19 Dec, 9:00 am. If you can't make it, cancel in the app by Fri 18 Dec, 9:00 am.",
                      "/my/lessons/#{booked.id}", false, "reminders" ], words(fake.sent.sole.last)
+      assert_equal booked.starts_at, fake.sent.sole.last.expires_at, "a phone that was off isn't told of a lesson that has begun"
       assert_equal [ [ "lesson_reminder", false, "sent" ] ], PushMessage.where(user: marcus).pluck(:kind, :alarm, :outcome)
 
       run_at("2026-12-17 09:01")
@@ -280,6 +281,7 @@ class RemindersComingTest < ActiveSupport::TestCase
                      "/my/classes/#{group_class.id}", false, "reminders" ], words(by_user.fetch(lisa.id))
       assert_equal "Beginners' clinic with Daniel is on Tue 22 Dec, 9:00 am. If you can't make it, cancel your place in the app by Mon 21 Dec, 9:00 am.",
                    by_user.fetch(marcus.id).body
+      assert_equal [ group_class.starts_at ], by_user.values.map(&:expires_at).uniq
       assert_equal places.map(&:id).sort, Reminder.where(kind: Coming::PLACE).pluck(:record_id).sort
 
       run_at("2026-12-20 09:01")

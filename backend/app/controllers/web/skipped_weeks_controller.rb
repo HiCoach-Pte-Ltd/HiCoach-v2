@@ -1,8 +1,9 @@
 module Web
   # A skipped week's page, hicoach.app/home/weeks/<id> (spec, "Picking another time for a skipped
   # week", 9 Dec 2026): the student picks one or more of the coach's free times for it, and the coach
-  # accepts one. A week that isn't the login's, or can't have another time picked any more, is not found. The same form
-  # sent twice opens the request the first one made (SkippedWeeks::Ask.made_before).
+  # accepts one. One of the login's own that can't have another time picked any more says so;
+  # any other is not found. The same form sent twice opens the request the first one made
+  # (SkippedWeeks::Ask.made_before).
   class SkippedWeeksController < BaseController
     self.tab = :lessons
     rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { connection }, with: -> { slow_down }
@@ -38,7 +39,10 @@ module Web
       return go_sign_in unless current_user
 
       @week = ::SkippedWeeks.find(current_user, params[:id], now: Time.current)
-      not_yours("lesson") unless @week || (request.post? && pressed_again)
+      return if @week || (request.post? && pressed_again)
+      return not_yours("lesson") unless ::SkippedWeeks.family_week?(current_user, params[:id])
+
+      not_found(title: Copy.refusal("week_not_open").delete_suffix("."), line: "Your lessons show what is booked.")
     end
 
     def times = @times ||= ::Student::SkippedWeekPage.times_sent(params[:times])
@@ -53,7 +57,7 @@ module Web
       # The bank wants to approve a hold with them: that page first, then the lesson's own page.
       return redirect_to(payment_page_path(result.lesson.id, return_to: lesson_path)) if result.approve
 
-      flash[:notice] = ::Student::SkippedWeekPage.sent_notice(result.lesson)
+      flash[:notice] = ::Student::SkippedWeekPage.sent_notice(result.lesson, phone: told_on_phone?)
       redirect_to lesson_path
     end
 

@@ -1,8 +1,8 @@
 module Import
   module V1
-    # Coaches who had other hours on a single date in v1, for the dates still to come. v2 has no place for them, so on
-    # that date it offers the coach's usual weekly hours. The go or no-go check lists them (Checks), so that somebody
-    # asks each coach to put it right. By v2 coach id, never a name: staff open the coach by it in the admin panel.
+    # Dates still to come on which a coach had other hours than usual in v1 and v2 doesn't offer the same. The import moves
+    # those hours (Coaches), so this is empty but for the few it couldn't tell for sure. The go or no-go check lists them
+    # (Checks), so that somebody asks each coach. By v2 coach id, never a name: staff open the coach by it in the admin panel.
     #
     # A date a coach blocked whole is a holiday in v2 and isn't here, nor is a coach whose schedule didn't move (v2 has
     # no hours for them), nor a date on which v2 has the same hours.
@@ -11,16 +11,14 @@ module Import
     # holiday" takes the whole day, and cancels the lessons in it. Hours v1 had and v2 doesn't can't be opened for one
     # date: students can ask for a custom time then, and the coach can send a lesson link.
     module ChangedHours
-      SLOTS = "SELECT specific_date_availability_id AS date_id, #{format(Coaches::MINUTES, c: 'start_time')} AS starts, " \
-              "#{format(Coaches::MINUTES, c: 'end_time')} AS ends FROM specific_date_availability_slots ORDER BY id".freeze
-
       # A line for each coach and date, the nearest first. A row with no date comes last: when it is can't be told.
       def self.lines(today)
-        left = V1Import.where(v1_table: "specific_date_availabilities", skip_reason: Coaches::SPECIAL_HOURS).pluck(:v1_id).to_set
+        dates = V1Import.where(v1_table: "specific_date_availabilities")
+        other_hours = dates.where(skip_reason: Coaches::SPECIAL_HOURS).or(dates.where(v2_table: "coach_profiles")).pluck(:v1_id).to_set
         coaches = V1Import.where(v1_table: "schedules", v2_table: "coach_profiles").pluck(:v1_id, :v2_id).to_h
-        slots = Source.rows(SLOTS).group_by { _1["date_id"] }
+        slots = Source.rows(Coaches::SLOTS).group_by { _1["date_id"] }
 
-        rows = Source.rows(Coaches::DATES).select { left.include?(_1["id"]) && coaches.key?(_1["schedule_id"]) }
+        rows = Source.rows(Coaches::DATES).select { other_hours.include?(_1["id"]) && coaches.key?(_1["schedule_id"]) }
         days = rows.group_by { [ Coaches.singapore_date(_1), coaches[_1["schedule_id"]] ] }.select { |(date, _), _| date.nil? || date >= today }
         days.sort_by { |(date, coach), _| [ date ? 0 : 1, date.to_s, coach ] }.filter_map do |(date, coach), all|
           before = Coaches.join(all.flat_map { slots.fetch(_1["id"], []) }.map { span(_1) })
@@ -41,7 +39,7 @@ module Import
       def self.hours_in_v2(coach, date)
         return [] if CoachHoliday.where(coach_profile_id: coach).where("starts_on <= :date AND ends_on >= :date", date:).exists?
 
-        WeeklyAvailability.where(coach_profile_id: coach, weekday: date.cwday).order(:start_minute).pluck(:start_minute, :end_minute)
+        CoachProfile.find(coach).hours_on(date)
       end
 
       def self.words(spans)

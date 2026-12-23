@@ -14,17 +14,24 @@ module Student
     def self.path(week) = "/home/weeks/#{week.id}"
 
     # Why the week has no lesson, as the end of a sentence: "Daniel is away." / "Chloe is on holiday."
+    # A week stays skipped when the coach removes the holiday, or moves its dates, less than 24 hours before it.
     def self.reason(week, user)
       coach = Copy.first_name(week.series.coach_profile.user.name)
       learner = week.series.learner
       case week.reason
-      when "holiday" then "#{coach} is away."
+      when "holiday" then "#{coach} #{away_still?(week) ? 'is away' : 'had planned to be away'}."
       when "student_holiday" then learner.user_id == user.id ? "you're on holiday." : "#{Copy.first_name(learner.name)} is on holiday."
       when "taken" then "#{coach}'s time was taken."
       when "coach" then "#{coach} skipped this week."
       else "the week was skipped."
       end
     end
+
+    def self.away_still?(week)
+      starts_at = week.record.usual_starts_at
+      week.record.coach_holiday&.covers?(starts_at, starts_at + week.series.duration_minutes.minutes)
+    end
+    private_class_method :away_still?
 
     # The times ticked, as the form sends them (ISO 8601): a Time for each, nil for one that can't be
     # read (SkippedWeeks::Ask refuses it). A time ticked both among the suggestions and on its day is
@@ -38,9 +45,9 @@ module Student
     end
 
     # What the lesson's page says once the request is sent.
-    def self.sent_notice(lesson)
+    def self.sent_notice(lesson, phone: true)
       coach = Copy.first_name(lesson.coach_profile.user.name)
-      "#{coach} has your request. You'll be told when #{coach} answers."
+      "#{coach} has your request. #{AnswerLine.words(coach, phone: phone)}"
     end
 
     attr_reader :week

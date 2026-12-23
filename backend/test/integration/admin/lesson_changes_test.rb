@@ -86,6 +86,13 @@ class AdminLessonChangesTest < ActionDispatch::IntegrationTest
     assert_select "#lesson-change .admin-hint", text: /A longer lesson needs a bigger hold on Lisa Moh's card. #{words}/
   end
 
+  test "the form says what can't be held when credit pays and there is no card" do
+    sign_in_staff
+    lisa.update!(airwallex_customer_id: "cus_lisa")
+    with_payments { at_sample_time { get new_admin_lesson_change_path(lesson) } }
+    assert_select "#lesson-change .admin-hint", text: /Lisa Moh has no card, so the card's part of a longer lesson can't be held: .* unless they add a card before\./
+  end
+
   test "a refusal says why and keeps what was typed, and nothing changes" do
     sign_in_staff
     at_sample_time do
