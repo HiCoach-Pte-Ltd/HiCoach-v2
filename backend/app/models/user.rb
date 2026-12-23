@@ -29,10 +29,13 @@ class User < ApplicationRecord
   NAME_MAX = 80
   NAME_ASK = "Type your name, up to #{NAME_MAX} characters.".freeze
 
-  # The name as typed, tidied, or nil when it is empty or too long.
+  # The name as typed, tidied. Refused (invalid_name) when it is empty, too long or holds a blocked word.
   def self.given_name(text)
     name = text.to_s.squish
-    name if name.present? && name.length <= NAME_MAX
+    raise Requests::Refused.new("invalid_name", NAME_ASK) unless name.present? && name.length <= NAME_MAX
+
+    BlockedWords.check!(name, code: "invalid_name")
+    name
   end
   # "+6591234567" (WhatsappNumber.normalize); nil until the person has been asked.
   validates :whatsapp_number, format: { with: WhatsappNumber::FORMAT }, allow_nil: true

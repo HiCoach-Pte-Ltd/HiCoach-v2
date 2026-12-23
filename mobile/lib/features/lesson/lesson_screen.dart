@@ -869,6 +869,7 @@ class _Facts extends StatelessWidget {
     final moved = details.originalStartsAt != null
         ? 'Moved from ${_dayAndTime(details.originalStartsAt!)}'
         : null;
+    final whenLines = [?details.makeUpLine, ?moved];
     final booker = switch (details.courtBooker) {
       CourtBooker.student => _sentence('$student books the court'),
       CourtBooker.coach => 'You book the court',
@@ -889,7 +890,7 @@ class _Facts extends StatelessWidget {
           icon: Symbols.calendar_today_rounded,
           caption: waiting ? 'Booked time' : 'When',
           title: _range(card.startsAt, card.endsAt),
-          sub: moved,
+          sub: whenLines.isEmpty ? null : whenLines.join('\n'),
         ),
         HcListRow(
           lead: HcAvatar(name: card.learnerName, photoUrl: null),

@@ -160,23 +160,129 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
     end
   end
 
-  # What happens today, not a rule: Joshua hasn't decided who bears a payment that went back twice (question M120).
-  # Change this test when he does.
-  test "today, until Joshua decides (M120): S$40 refunded, then the bank takes all S$80, and the coach's wallet pays both" do
+  # HiCoach bears what the student gets twice, so the coach never gives back more than was charged (Joshua, 23 Dec 2026).
+  test "S$40 refunded, then the bank takes all S$80: the coach gives back S$80 in all, and HiCoach the other S$40" do
     story do
       taught
       decide(disagree, "refunded-30")
       CardRefundsJob.perform_now
+      dispute(TAKEN)
+      assert_equal fee_taken - PRICE, in_wallet(t("2026-12-17 14:00"))
+      assert_equal "Sarah disputed this payment and the bank took it back. S$40 is off your wallet, and goes back if the dispute is won.",
+                   coach_lesson.dig("payment", "note")
+      assert_includes notices, coach_lesson.dig("payment", "note")
       dispute(LOST)
-      assert_equal fee_taken - 4000 - PRICE, books_agree(t("2026-12-17 14:00")).values_at("available_cents", "pending_cents").sum
-      assert_equal fee, hicoach_keeps(@airwallex)
+      assert_equal fee_taken - PRICE, in_wallet(t("2026-12-17 15:00"))
+      assert_equal "The dispute of Sarah's payment wasn't won, so the S$40 already off your wallet stays off. It isn't taken again.", notices.last
+      assert_equal fee - 4000, hicoach_keeps(@airwallex)
+      assert_equal [ 0, PRICE - fee_taken, fee_taken - PRICE ], statement(2026).then { [ _1.paid, _1.fee, _1.received ] }
 
-      get "/admin/disputes"
-      said = "S$80 (off the coach's wallet; S$40 of this payment was already refunded to the card, so the student gets S$120 back for the S$80 they paid: look at it by hand)"
-      assert_includes css_select("[aria-label='Disputes that are over'] td").map { _1.text.squish }, said
+      assert_equal "S$80 (S$40 of it off the coach's wallet; S$40 of this payment was already refunded to the card, so the student gets S$120 back " \
+                   "for the S$80 they paid; HiCoach bears S$40)", staff_read_of_dispute
       get evidence_admin_dispute_path(CardDispute.sole)
       assert_equal [ "S$40", "being sent by Airwallex (decided Thu 17 Dec 2026, 12:45 pm), Airwallex's number #{CardRefund.sole.airwallex_id}" ],
                    css_select("#refunds dt, #refunds dd").map { _1.text.squish }
+    end
+  end
+
+  test "S$40 refunded, then a dispute that is won: only what the dispute took comes back" do
+    story do
+      taught
+      decide(disagree, "refunded-30")
+      dispute(TAKEN)
+      dispute(WON)
+      assert_equal fee_taken - 4000, in_wallet(t("2026-12-17 14:00"))
+      assert_equal "Sarah disputed this payment and the bank gave it back. S$40 is back in your wallet.", coach_lesson.dig("payment", "note")
+      assert_includes notices, coach_lesson.dig("payment", "note")
+      CardRefundsJob.perform_now
+      assert_equal fee, hicoach_keeps(@airwallex)
+    end
+  end
+
+  test "the dispute first, won, then S$40 refunded, then the bank takes it further: S$80 in all again" do
+    story do
+      taught
+      dispute(TAKEN)
+      disagreement = disagree
+      assert_equal [ "unchanged" ], Disagreements::Decide.choices(disagreement, now: Time.current).map(&:last), "nothing is refunded while the bank has it"
+      dispute(WON)
+      decide(disagreement, "refunded-30")
+      CardRefundsJob.perform_now
+      assert_equal fee_taken - 4000, in_wallet(t("2026-12-17 14:00"))
+      dispute(%w[PRE_ARBITRATION PENDING_DECISION])
+      assert_equal fee_taken - PRICE, in_wallet(t("2026-12-17 15:00"))
+      dispute(%w[PRE_ARBITRATION WON])
+      assert_equal fee_taken - 4000, in_wallet(t("2026-12-17 16:00"))
+      assert_equal "Sarah disputed this payment and the bank gave it back. S$40 is back in your wallet.", coach_lesson.dig("payment", "note")
+      dispute(%w[ARBITRATION LOST])
+      assert_equal fee_taken - PRICE, in_wallet(t("2026-12-17 17:00"))
+      assert_equal fee - 4000, hicoach_keeps(@airwallex)
+    end
+  end
+
+  test "S$40 refunded, then a dispute of part: the coach pays it up to the S$80, and HiCoach only what is over" do
+    story do
+      taught
+      decide(disagree, "refunded-30")
+      CardRefundsJob.perform_now
+      dispute(TAKEN, 3000)
+      assert_equal fee_taken - 7000, in_wallet(t("2026-12-17 14:00"))
+      assert_equal "S$30 (off the coach's wallet)", staff_read_of_dispute("Open disputes")
+      dispute(TAKEN, 5000)
+      assert_equal fee_taken - PRICE, in_wallet(t("2026-12-17 15:00"))
+      assert_match "S$40 of it off the coach's wallet; S$40 of this payment was already refunded to the card, so the student gets S$90 back " \
+                   "for the S$80 they paid; HiCoach bears S$10", staff_read_of_dispute("Open disputes")
+      assert_equal fee - 1000, hicoach_keeps(@airwallex)
+    end
+  end
+
+  test "all of it refunded, then disputed: nothing more comes off the coach, who isn't told of money that doesn't move" do
+    story do
+      taught
+      decide(disagree, "refunded-60")
+      CardRefundsJob.perform_now
+      told = notices
+      dispute(TAKEN)
+      dispute(LOST)
+      assert_equal fee_taken - PRICE, in_wallet(t("2026-12-17 14:00"))
+      assert_equal told, notices
+      assert_equal "Sarah disputed this payment and the bank took it back. Nothing more comes off your wallet.", coach_lesson.dig("payment", "note")
+      assert_equal "S$80 (nothing more off the coach's wallet; S$80 of this payment was already refunded to the card, so the student gets S$160 back " \
+                   "for the S$80 they paid; HiCoach bears S$80)", staff_read_of_dispute
+      assert_equal fee - PRICE, hicoach_keeps(@airwallex)
+    end
+  end
+
+  test "a refund the card refused, then a dispute: the coach had given it back already, and staff read not to send it again" do
+    story do
+      taught
+      decide(disagree, "refunded-30")
+      CardRefundsJob.perform_now
+      @airwallex.refund_becomes(@airwallex.refunds.keys.sole, "FAILED", failure_reason: "Card closed")
+      CardRefundsJob.perform_now
+      dispute(LOST)
+      assert_equal fee_taken - PRICE, in_wallet(t("2026-12-17 14:00"))
+      assert_equal "S$80 (S$40 of it off the coach's wallet; the coach had given back S$40 for a refund that didn't go through: don't send it again)", staff_read_of_dispute
+      assert_equal fee, hicoach_keeps(@airwallex)
+    end
+  end
+
+  test "a refund the card refused, then the bank takes a little more: staff read what is still the student's" do
+    story do
+      taught
+      decide(disagree, "refunded-30")
+      CardRefundsJob.perform_now
+      @airwallex.refund_becomes(@airwallex.refunds.keys.sole, "FAILED", failure_reason: "Card closed")
+      CardRefundsJob.perform_now
+      dispute(TAKEN, 5000)
+      # The coach gave back S$80 and the student got S$50.
+      assert_equal fee_taken - PRICE, in_wallet(t("2026-12-17 14:00"))
+      note = "S$50 (S$40 of it off the coach's wallet; the coach had given back S$40 for a refund that didn't go through: don't send it again. " \
+             "S$30 of it is still the student's, so settle that by hand"
+      assert_equal "#{note} once the dispute is over)", staff_read_of_dispute("Open disputes")
+      dispute(LOST, 5000)
+      assert_equal "#{note})", staff_read_of_dispute
+      assert_equal fee + 3000, hicoach_keeps(@airwallex)
     end
   end
 
@@ -417,6 +523,14 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       CoachStudent.find_or_create_by!(coach_profile: coach, payer: sarah, learner: learners(:sarah_koh)) { _1.joined_on = Date.new(2026, 12, 1) }
       yield
     end
+  end
+
+  def in_wallet(at) = books_agree(at).values_at("available_cents", "pending_cents").sum
+
+  # The dispute's sum on staff's page, with what is said beside it.
+  def staff_read_of_dispute(table = "Disputes that are over")
+    get "/admin/disputes"
+    css_select("[aria-label='#{table}'] td").map { _1.text.squish }.find { _1.start_with?("S$") }
   end
 
   # What Daniel gets for the S$80 lesson, as recorded, and what HiCoach keeps of it.

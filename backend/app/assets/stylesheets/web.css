@@ -16,7 +16,9 @@
   --tabs-height: calc(17px + max(52px, 34px + var(--tab-text) * 4 / 3) + env(safe-area-inset-bottom));
 }
 * { box-sizing: border-box; }
-body.web { margin: 0; font-size: 16px; min-height: 100vh; display: flex; flex-direction: column; background: var(--paper-2); }
+/* A name, title or note with no space to break at goes on to the next line, so nothing typed widens the page. */
+body.web { margin: 0; font-size: 16px; min-height: 100vh; display: flex; flex-direction: column; background: var(--paper-2); overflow-wrap: break-word; }
+.web-band-title, .web-button, .web-check, .web-toggle, .web-switch-item, .web-head-back { overflow-wrap: anywhere; }
 /* Every control shows it can be pressed; a switched-off one shows it can't. */
 .web a[href], .web button, .web summary, .web select, .web label:has(input[type=checkbox]), .web label:has(input[type=radio]),
 .web input[type=checkbox], .web input[type=radio] { cursor: pointer; }
@@ -386,12 +388,13 @@ p.web-said { margin: 0; font-size: 14px; white-space: pre-wrap; overflow-wrap: a
 .web-book-money { margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; color: var(--grey); }
 .web-book-money + .web-button { margin-top: 0; }
 
-/* A custom time (spec, "A custom time, 11 Dec 2026"): "Custom time" sits under the starts as the
-   secondary button, so the starts stay the first choice. Its page stacks Day, Starts and Ends, then
+/* A custom time (spec, "A custom time, 11 Dec 2026"): "Set a custom time" sits under the starts as
+   a text link, and is the secondary button only when no start is free. Its page stacks Day, Starts and Ends, then
    the answer in the drawing's colours: Emerald on Emerald 50 when the coach is free, Danger on Paper
    when not. The words say which, so colour is never the only sign. */
-.web-book-custom { color: var(--ink); }
-.web-book-custom:hover { background: var(--line); }
+.web-book-custom.web-button { color: var(--ink); }
+.web-book-custom.web-button:hover { background: var(--line); }
+.web-book-custom.web-change-link { align-self: flex-start; }
 .web-book-custom-change { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 600; }
 .web-custom-picks { display: flex; flex-direction: column; gap: var(--space-3); }
 .web-custom-picks select { width: 100%; color: var(--ink); cursor: pointer; }
@@ -699,13 +702,15 @@ button.web-head-back { background: none; border: 0; }
 
 /* The lesson's buttons as the app's action bar: an icon over a caption, the destructive one last in Danger. */
 .web-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+/* Four are two rows of two, so "Cancel lesson" is never alone on a row (":where", so one column still wins below). */
+.web-actions:where(:has(> :nth-child(4):last-child)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 /* A past lesson can have nothing to press: no empty row, and no empty group for a screen reader. */
 .web-actions:not(:has(> *)) { display: none; }
 .web-action {
   display: flex; flex-direction: column-reverse; align-items: center; justify-content: center; gap: var(--space-1);
   min-width: 0; min-height: 64px; padding: 10px var(--space-1); background: var(--paper); border: 1px solid var(--line);
   border-radius: var(--radius-md); color: var(--ink); font: 600 12px/16px var(--font-body); letter-spacing: 0.01em;
-  text-align: center; text-decoration: none; overflow-wrap: break-word;
+  text-align: center; text-decoration: none; overflow-wrap: anywhere;
 }
 .web-action .web-icon { width: 22px; height: 22px; }
 .web-action:hover { border-color: var(--grey); }
@@ -1059,15 +1064,16 @@ button.web-head-back { background: none; border: 0; }
 a.web-time { text-decoration: none; }
 .web-book-said { margin-top: var(--space-2); }
 .web-book-said:empty { margin: 0; }
-.web-book-form .web-book-custom { margin-top: calc(-1 * var(--space-1)); background: var(--paper); border-color: var(--grey); }
-.web-book-form .web-book-custom:hover { background: var(--paper-2); }
+.web-book-form .web-book-custom { margin-top: calc(-1 * var(--space-1)); }
+.web-book-form .web-book-custom.web-button { background: var(--paper); border-color: var(--grey); }
+.web-book-form .web-book-custom.web-button:hover { background: var(--paper-2); }
 
 /* Who it is for: the switch's parts, each a hidden radio that still takes the keyboard; the picked one has
    the edge, and the ring goes round it on focus. Names wrap to a second row rather than squeeze. */
 .web-who { margin: 0; padding: 0; border: 0; min-width: 0; }
 .web-who > legend { padding: 0; margin-bottom: var(--space-2); }
 .web-who-choices { flex-wrap: wrap; margin-top: 0; }
-.web-who-choices .web-switch-item { position: relative; flex: 1 0 auto; }
+.web-who-choices .web-switch-item { position: relative; flex: 1 0 auto; max-width: 100%; }
 .web-who-choices input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .web-who-choices .web-switch-item:has(input:checked) { background: var(--paper); border-color: var(--grey); color: var(--ink); }
 .web-who-choices .web-switch-item:has(input:focus-visible) { outline: 2px solid var(--emerald-700); outline-offset: 2px; }

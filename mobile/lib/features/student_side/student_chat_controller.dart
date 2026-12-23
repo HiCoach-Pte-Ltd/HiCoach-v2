@@ -48,6 +48,9 @@ class StudentChatController extends AsyncNotifier<StudentChat> {
   bool _refreshing = false;
   bool _changedMeanwhile = false;
 
+  /// Read again (the app is back from the background), the chat opens a new
+  /// live connection, also when it can't be read yet, and keeps the earlier
+  /// messages already shown.
   @override
   Future<StudentChat> build() async {
     ref.onDispose(() {
@@ -55,12 +58,13 @@ class StudentChatController extends AsyncNotifier<StudentChat> {
       _live = null;
       _liveFor = null;
     });
+    _listen(state.value?.conversationId);
     final chat = StudentChat.fromJson(
       await ref.watch(apiClientProvider).get(_path),
     );
     _listen(chat.conversationId);
     if (chat.conversationId != null) unawaited(_markRead());
-    return chat;
+    return state.value?.refreshedWith(chat) ?? chat;
   }
 
   /// Opens the live connection once there is a chat to listen to: the first

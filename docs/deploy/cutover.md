@@ -5,13 +5,48 @@ switch, the weeks before and after) is "Cutover plan" in `docs/requirements.md`.
 doing, and why, is "Cutover night: what to stop, in what order" in `docs/migration/v1-findings.md`,
 section 5. The import itself is `docs/superpowers/plans/2026-12-12-v1-import.md`.
 
-**Rehearsed once, for the commands of steps 6 to 8.** On 21 and 22 Dec 2026 Joshua ran the import, the
+**Walked once from start to end, on made-up data (23 Dec 2026).** Claude ran every v2 command of the night in this page's order on its
+own machine, then a no-go, then the first two days. Nothing touched v1, Google Cloud or Airwallex.
+
+**Rehearsed once for real, for the commands of steps 6 to 8.** On 21 and 22 Dec 2026 Joshua ran the import, the
 fill forward and the check on a real copy of v1 (the snapshot of 17 Dec), and every number passed ("The
 first rehearsal", below). The rest of the night has not been rehearsed: stopping v1, taking the final
 copy, files, saved cards, and the sign-ins and payments a person tries at the end.
 
 **The live v2 on Google Cloud does not exist yet.** How it is made, and the exact pastes for the live site that go with the
 steps below, are drafted in `docs/deploy/live.md`. None of it has been run. Claude never changes v1 and never deploys: the v1 steps are Joshua's, or a person he names.
+
+## The night on one page
+
+The details are under the same step numbers in "The night, in order". Commands that start with `live` are typed as
+`bash rehearsal.sh live ...` in Cloud Shell. After each one, paste to Claude what it printed, and wait for the answer.
+
+"About how long" is Google's time from the first rehearsal where it is marked **G**. The rest is from Claude's machine on
+23 Dec 2026, with a made-up v1 of the real one's size ("How long each step took"): expect Google to be slower, because it
+also has to start the job each time.
+
+| Step | Who | Command | About how long | What you should see | Stop if |
+|---|---|---|---|---|---|
+| 1. The old app stops | Joshua, or whoever runs v1 | In v1: the findings, section 5, steps 1 to 5 | Up to an hour: the last lesson's charge comes 30 minutes after it starts **(not measured)** | No lesson that has started is waiting for its charge | A charge or the payout fails |
+| 2. The last copy | The same person | The findings, section 5, steps 6 and 7 | Not measured | The file is uploaded, v1's database is read-only | |
+| 3. v2's jobs off | Joshua | The release workflow, jobs `off` | Not measured | `api.hicoach.app/up/jobs`: "Jobs are not running." | It says they are running |
+| 4. Load the copy | Joshua | `live load` | 5 min 32 s **G** | "Loaded." and counts | STOPPED |
+| 5. Empty v2 | Joshua | `live import empty`, then the staff list | 5 to 8 s, and the backup before it (a few minutes on Google) | "v2 is empty." | It names a person or a payment you don't know |
+| 6. The import | Joshua | `live import dry`, then `write` | 32 s, then 45 s **G** | Counts for every table, "written to v2" | "stopped and nothing was written" |
+| 7. The weeks ahead | Joshua | `live import fill-dry`, then `fill` | 26 s, then 28 s **G** | "written to v2" and how many lessons | It stops |
+| 7. The saved cards | Joshua | `live import cards-dry`, then `cards-write` | 1 to 6 s each, asking a stand-in for Airwallex. The real one is slower: allow a minute | The number written, close to the number in the list | Never stops the night: go on without them |
+| 7. One real card | Joshua, and a coach who helps | In v2, by hand | 10 minutes | The price is held, not taken | The bank says no |
+| 8. The check | Joshua | `live import check` | 24 s **G** | "Every number passes." | "NO-GO", or any line that starts `NO` |
+| 8. The checks by hand | Joshua | Sign-ins, credit, a card, a payout | 20 minutes **(a guess)** | Each works | One doesn't |
+| 9b. Photos and videos | Joshua | `live import files-dry`, then `files-write` | 2 to 5 s each for 36 small files | How many were written | Never stops the night: another day is fine |
+| **9. Go or no-go** | **Joshua** | | | | |
+| 9. The old app's holds and jobs | Whoever runs v1 | The findings, section 5, steps 8 and 9 | 10 minutes: only a few lessons **(a guess)** | No hold left in Stripe for a lesson still to come | A hold can't be released |
+| 9. v2's jobs on | Joshua | The release workflow, jobs `on` | Not measured on Google. The jobs answer within 6 s | "Jobs are running." The first emails go out within 5 minutes | They don't start before the time in the check's note |
+| 9. The reviewers | Joshua | `reviewers:reset` | 5 s | "The reviewers' sign-ins are ready" | |
+| 9. Release v2 | Joshua | App Store Connect and Google Play | Hours, for the stores to show it **(not checked)** | | No way back after this |
+| 10. coach.hicoach.app | Joshua | The release workflow, "Publish coach.hicoach.app" ticked | Not measured | A student who signs in there lands on hicoach.app/home | hicoach.app/home doesn't open |
+
+**No-go:** "If it is a no-go", below.
 
 ## Before the night
 
@@ -34,8 +69,10 @@ only asks Airwallex, writes nothing and prints counts: how many cards were found
 be charged without the person there, have expired, and aren't from Singapore.
 
 ```bash
-V1_CARDS_LIST=/path/list.csv bin/rails v1:cards_lookup
+bash rehearsal.sh live cards-lookup
 ```
+
+The list is put in Google Cloud first, once: `docs/deploy/joshua-steps.md`, Q, step 5.
 
 First compare "rows in the list" with the number of rows Airwallex says it sent, because a list with whole rows missing
 looks right in every other way. Then "ready" should be close to that number. If it isn't, send Claude what it printed. The
@@ -78,11 +115,11 @@ the person's list at Apple.
 
 ## The night, in order
 
-1. **v1: stop new work, stop its timed jobs, clear the timed jobs and Stripe holds for lessons after
-   cutover, let the last charges finish, run the coach payout once** (the findings, section 5, steps
-   1 to 6).
-2. **v1: take the final copy, then make v1's database read-only** (step 7). Switch off v1's Stripe
-   webhook (step 8).
+1. **v1: stop new work, stop its scheduled jobs, let the last charges finish, run the coach payout once, then switch
+   Sidekiq off** (the findings, section 5, steps 1 to 5). Delete nothing in Sidekiq and release no hold in Stripe yet: a
+   no-go needs both (changed 23 Dec 2026).
+2. **v1: take the final copy, then make v1's database read-only** (step 6). Switch off v1's Stripe
+   webhook (step 7).
 3. **v2: job workers and the scheduler are off.** They stay off until step 9. Once the import's rows
    are saved, `CardHoldsJob`, `CardChargesJob`, `ExtendSeriesJob`, `PayoutsJob` and `LapseRequestsJob`
    would hold and charge cards, book weeks, pay coaches and lapse requests.
@@ -108,7 +145,8 @@ the person's list at Apple.
 
    Either stops, with nothing written, if a table's numbers do not add up or a moved student's credit
    differs from v1's.
-7. **Book the moved weekly lessons 4 weeks ahead.** A dry run, then the real run.
+7. **Let moved credit pay for the lessons already booked, and book the moved weekly lessons 4 weeks ahead.** One command
+   does both. A dry run, then the real run. It says how many lessons that were booked on a card are now paid with credit.
 
    ```bash
    bin/rails v1:fill_forward
@@ -137,17 +175,18 @@ the person's list at Apple.
      is no reason to stop the night: until then those people are asked for a card like anyone whose card didn't move.
    - "stopped and nothing was written": run it again once. If it says so again, tell Claude.
 
-   The list stays in Google Cloud and never goes into the repository or a chat. The last line names, by v2 login id, the
-   people who still have no card: they are the ones who need to be asked. A second list, for cards added after Stripe's
+   The list stays in Google Cloud and never goes into the repository or a chat. The last lines give, by v2 login id, the
+   people who have a lesson to come that needs a card and have none: they are the ones HiCoach asks each day. The line above
+   them also has people whose lessons their credit pays for, or who have none booked. A second list, for cards added after Stripe's
    export, is read the same way on any later day. After a no-go, `v1:empty` counts these cards among its rows of cards: they are
    safe to delete, because the same list gives them back at the next try.
 
    **Then one real card, your own, before the go.** With the jobs still off, sign in to v2 as a student whose card moved
    just now: yourself, if you had one in v1. Ask a coach who is helping you for a lesson in 2 to 5 days that is paid by
-   card. What you should see: v2 takes the request without asking for your card or for your bank's approval, and
+   card. What you should see: v2 says "Booking sent" without asking for your card or for your bank's approval, and
    Airwallex's dashboard shows the lesson's price as held, not taken **(not checked: what the dashboard calls it)**. Then
-   cancel the request in v2, and cancel the held payment in the dashboard: v2 lets a hold go by itself only once its jobs
-   run. A bank that says no here is a reason to stop and look before anyone else's card is tried.
+   take the request back in v2 ("You took your request back. Nothing is charged."), and cancel the held payment in the
+   dashboard: v2 lets a hold go by itself only once its jobs run, within a few minutes of them starting. A bank that says no here is a reason to stop and look before anyone else's card is tried.
 
 8. **The numbers of the go or no-go check.**
 
@@ -167,12 +206,13 @@ the person's list at Apple.
    example: the import runs at 1 am, the jobs start at 5 am, and a lesson at 4 am the next day is cancelled.
    A lesson that starts within 24 hours of the import is safe: it goes ahead, and its student is asked to
    pay at once.
-9. **Go, as soon as the check passes.** Start the jobs soon after the import and well before the time in that
+9. **Go, as soon as the check passes.** First v1's Stripe holds for lessons still to come are released, and v1's timed jobs
+   for them deleted (the findings, section 5, steps 8 and 9), so nobody has the price held twice. Then start v2's jobs,
+   soon after the import and well before the time in that
    note, so students have time to add a card. The person running the cutover turns v2's job workers and scheduler on, then v2 is
-   released in the stores. If a store may still review the app, make the reviewers' two sign-ins again
+   released in the stores. What the jobs do first is in "The first two days", below. If a store may still review the app, make the reviewers' two sign-ins again
    (`bin/rails reviewers:reset`; `docs/deploy/joshua-steps.md`, O, item 3), after the check above so its
-   counts stay v1's. **No-go:** v2 is not released, v1's database is made writable again and its
-   API and jobs are turned back on, and v2 is emptied (step 5) before the next try.
+   counts stay v1's. **No-go:** see "If it is a no-go", below.
 9b. **Coaches' photos and videos**, once v1's files are copied (`docs/deploy/joshua-steps.md`, R). After step 8 and before
    the release if there is time. It can also be run on a later day, and again. `V1_FILES_DIR` is the folder with the copies.
 
@@ -206,6 +246,50 @@ the person's list at Apple.
 Files (photos and videos) and saved cards are pieces 10 and 11 of the import plan. Files are step 9b. Cards need the list
 Airwallex returns, which step 7 reads.
 
+## If it is a no-go
+
+Nothing is lost as long as v2's jobs were never switched on: v2 has then emailed nobody and charged nobody, except the one
+real card you tried yourself. In this order:
+
+1. **v2's jobs stay off**, and v2 isn't released.
+2. **The one real card:** take the request back in v2, and cancel the held payment in Airwallex's dashboard (step 7).
+3. **The old app opens again.** Its Stripe webhook on, its database writable, Sidekiq on, its scheduled jobs on, its API
+   open (the findings, section 5). Because step 1 deleted nothing, every hold and charge it had planned is still there.
+   **(Not tried: Claude can't see or run v1.)**
+4. **Look at one card lesson** within the next day in v1: it still has its hold in Stripe, or its hold job in Sidekiq.
+5. **Tell coaches, students and parents the new date** (`announcement.md`, "Who sends it").
+6. **Before the next try**, empty v2 again. It names how many rows of cards and payments are there and refuses. Once Claude
+   has said they are the moved cards and your own, run it with that number, for example `bash rehearsal.sh live import empty 42`
+   for 41 moved cards and your one payment. Take a new copy of v1 too: the old one is out of date once v1 opens.
+
+**Walked on 23 Dec 2026 on Claude's machine**, on made-up data: the night up to the check, then stopped. The copy of v1 still held
+every login, booking, credit balance and card it had before. `empty` refused, named the 41 cards, and emptied v2 when it was
+given that number. The import, the cards and the check then ran again from the start, and every number passed.
+
+## The first two days
+
+What the jobs do on the moved data once they are on. Walked on 23 Dec 2026 on Claude's machine: every timed job in
+`backend/config/recurring.yml` at its own minute for 48 hours, on a made-up v1 with 21 bookings to come, moved in the night
+of Sunday to Monday, with the jobs on at 1:30 am. Airwallex was a stand-in and nobody added a card. No job failed. Moved credit
+already paid for card lessons (pull request #904). Without that, more people are asked for a card. The real v1 had 4 bookings to come on 17 Dec, so expect fewer.
+
+| When | What | How many on the made-up data |
+|---|---|---|
+| Within 5 minutes of the jobs starting, at any hour | "Add your card" by email and in the app, to people with a lesson in the next 6 days or so that needs a card, and none saved | 6 people |
+| The same minute | The price of each lesson in the next 6 days held on a moved card. Held, not taken | 4 lessons, 3 people, S$283 |
+| At each lesson's deadline, 24 hours before it starts | A lesson with no card by then is cancelled, free. The student gets an email, the coach a notice in the app | 2 lessons: one at 8 am the first morning, one the next afternoon |
+| When a lesson ends | The held price is taken, or the credit used | 3 cards charged, S$210. 2 lessons on credit |
+| When a lesson that started within 24 hours of the move ends without a card | "Your lesson isn't paid for yet". The student can't book until it is | 1 person, S$74 |
+| 10 am the next day | "Add your card" again, once a day, to whoever still needs one | 4 people |
+| 3:17 am | Weekly lessons get their next week | 1 lesson |
+
+Nobody else hears anything: 13 emails to 6 people in two days, out of 771 logins. Nobody gets a push until they have
+opened the new app. No coach is paid until they add a bank account.
+
+- **The jobs' first emails go out at night.** With the jobs on at 1:30 am, a student with a lesson at 8 am the next day had
+  until 8 am that morning to add a card, and slept through it. The check's note counts these lessons. Ring or message those students and
+  coaches yourself before the go.
+
 ## What the check's lines mean
 
 | Line | Fails when |
@@ -217,7 +301,8 @@ Airwallex returns, which step 7 reads.
 | moved credit | a moved balance has more reserved or used than it holds |
 | bookings v1 still owes a refund on | any are left: settle them in v1 first |
 
-The `note` lines fail nothing. They list what the import left for a person to settle ("Before the
+The `note` lines fail nothing. One gives how many people have a lesson to come that needs a card and have none: the
+people HiCoach asks from the go on. The others list what the import left for a person to settle ("Before the
 night", above).
 
 ## How long each step took
@@ -232,6 +317,30 @@ From the first rehearsal. Each time is from starting the job to its end.
 | Dry run of the fill forward | 26 s |
 | The fill forward | 28 s |
 | The check | 24 s |
+
+From Claude's machine, 23 Dec 2026: the live commands, walked in the order of this page with stand-ins for Google Cloud and
+Airwallex and a made-up v1 of the same size (948 logins, 58 coaches, 716 students, about 880 bookings, 4,395 messages). Three times,
+twice while the machine was busy with other work. They show that no step is slow in itself. They aren't Google's times.
+
+| Step | Quiet | Busy |
+|---|---|---|
+| `live load` | 3 s | 5 s |
+| `live cards-lookup` (43 cards, a stand-in for Airwallex) | 2 s | 5 s |
+| `live import empty` | 5 s | 8 s |
+| `live import dry` | 4 s | 10 s |
+| `live import write` | 4 s | 9 s |
+| `live import fill-dry` | 2 s | 9 s |
+| `live import fill` | 2 s | 10 s |
+| `live import cards-dry` | 1 s | 6 s |
+| `live import cards-write` | 1 s | 6 s |
+| `live import check` | 2 s | 5 s |
+| `live import files-dry` (12 videos of 6 MB, 24 photos) | 2 s | 5 s |
+| `live import files-write` | 2 s | 5 s |
+| Jobs on, until they answer | | 5 s |
+| `reviewers:reset` | | 5 s |
+
+Not walked, because they need the real thing: everything on v1, Google Cloud's own waiting, the stores, a Google sign-in, a real
+card, a payout and a push to a phone. An old password was tried and works.
 
 ## The first rehearsal (21 and 22 Dec 2026)
 

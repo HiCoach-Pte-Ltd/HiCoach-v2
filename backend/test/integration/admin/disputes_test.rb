@@ -13,9 +13,13 @@ class AdminDisputesTest < ActionDispatch::IntegrationTest
     lesson = create_confirmed(learner: :sarah_koh, status: "completed", starts_at: t("2026-12-08 10:00"), ends_at: t("2026-12-08 11:00"))
     payment = CardPayment.create!(lesson: lesson, payer: sarah, payment_card: give_card(sarah), status: "charged",
                                   amount_cents: 8000, charged_cents: 8000, intent_id: "int_1")
-    CardDispute.create!({ card_payment: payment, airwallex_id: "dst_1", stage: "CHARGEBACK", status: "REQUIRES_RESPONSE",
-                          amount_cents: 8000, reason: "PRODUCT_NOT_RECEIVED", respond_by: t("2026-12-20 10:00"),
-                          opened_at: t("2026-12-12 08:45") }.merge(attributes))
+    dispute = CardDispute.create!({ card_payment: payment, airwallex_id: "dst_1", stage: "CHARGEBACK", status: "REQUIRES_RESPONSE",
+                                    amount_cents: 8000, reason: "PRODUCT_NOT_RECEIVED", respond_by: t("2026-12-20 10:00"),
+                                    opened_at: t("2026-12-12 08:45") }.merge(attributes))
+    if dispute.money_taken?
+      dispute.coach_earnings.create!(coach_profile: lesson.coach_profile, lesson: lesson, source: "chargeback", amount_cents: -8000, earned_at: dispute.opened_at)
+    end
+    dispute
   end
 
   test "signed out, the page asks to sign in" do

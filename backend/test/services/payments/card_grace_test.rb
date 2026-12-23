@@ -76,6 +76,23 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
     assert_not card_missing?(t("2026-12-13 10:00"))
   end
 
+  test "credit that comes to pay for all of the lesson stops the reminders and the coach's flag" do
+    moved
+    booked
+    with_payments do
+      run_at(now)
+      assert card_missing?(now)
+
+      travel_to(t("2026-12-12 12:00")) do
+        Credits::TopUp.call(CreditBatch.create!(payer: sarah, coach_profile: booked.coach_profile, sport: booked.sport, source: "moved", minutes: booked.duration_minutes,
+                                                added_at: Time.current, expires_on: Date.new(2027, 12, 1)))
+      end
+      assert_not card_missing?(t("2026-12-12 12:00"))
+      run_at(t("2026-12-13 10:00"))
+    end
+    assert_equal [ 1, "confirmed" ], [ reminders.count, booked.reload.status ]
+  end
+
   def lesson_on(day, learner: :sarah_koh, at: "10:00")
     create_confirmed(learner: learner, payer: sarah, starts_at: t("2026-12-#{day} #{at}"), ends_at: t("2026-12-#{day} #{at}") + 1.hour)
   end

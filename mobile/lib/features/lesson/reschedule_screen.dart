@@ -383,12 +383,15 @@ class _Picker extends ConsumerWidget {
   final void Function(DateTime first, {DateTime? day}) onPage;
   final VoidCallback onRetry;
 
+  // The day picked, or the lesson's own when this week has it, or the first with
+  // hours.
   PickerDay get _shown {
     final days = options.days;
-    for (final d in days) {
-      if (d.date == day) return d;
-    }
-    return days.firstWhere((d) => !d.dayOff, orElse: () => days.first);
+    final t = SgFormat.toSingapore(options.lesson.startsAt);
+    final own = DateTime.utc(t.year, t.month, t.day);
+    return days.where((d) => d.date == day).firstOrNull ??
+        days.where((d) => d.date == own && !d.dayOff).firstOrNull ??
+        days.firstWhere((d) => !d.dayOff, orElse: () => days.first);
   }
 
   @override

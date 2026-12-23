@@ -35,6 +35,7 @@ module Coach
 
       refuse("address_format", "address_ours") if RESERVED.include?(slug)
       refuse("address_format") unless self.class.usable?(slug)
+      BlockedWords.check!(slug, code: "address_format")
       CoachLock.with(@coach) do
         mine = @coach.old_slugs.find_by(slug: slug)
         refuse("address_taken") if !mine && (CoachProfile.exists?(slug: slug) || CoachProfileOldSlug.exists?(slug: slug))

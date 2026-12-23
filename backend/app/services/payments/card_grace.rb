@@ -39,6 +39,15 @@ module Payments
 
     def self.no_card?(payer) = payer.moved_from_v1? && PlaceHold.card_for(payer).nil?
 
+    # The lessons still to come that a card pays something for, and whose payer has none: what CardHoldsJob asks a moved
+    # person about once each one's hold is due. One that credit pays for in full isn't here.
+    # shortcut: every booked lesson is read, fine for the night of the move; don't use it for a page.
+    def self.without_card(now)
+      cards = Hash.new { |known, payer| known[payer] = PlaceHold.card_for(payer) }
+      Lesson.where(status: "confirmed", starts_at: now..).where.not(payer_id: nil).includes(:payer)
+            .select { cards[_1.payer].nil? && Lessons::Payment.new(_1, now: now).card_cents.positive? }
+    end
+
     # The lessons that came over as booked, starting within 24 hours of the import, and still start within them.
     def self.paid_at_once
       Lesson.where("EXISTS (SELECT 1 FROM v1_imports WHERE v1_imports.v2_table = 'lessons' AND v1_imports.v2_id = lessons.id " \
@@ -119,8 +128,9 @@ module Payments
       "Remind #{lesson.payer.name} to add a card. #{after}"
     end
 
-    # The ids among these lessons the coach sees "card missing" on: confirmed and not started, the payer still has no
-    # card and was told about the lesson, or was told about another and will be about this one at the next 10 am.
+    # The ids among these lessons the coach sees "card missing" on: confirmed and not started, a card pays something for
+    # it (credit that came since can pay for all of it), and the payer still has no card and was told about the lesson,
+    # or was told about another and will be about this one at the next 10 am.
     # One query for the reminders; the payers' cards are read per payer.
     def self.missing_ids(lessons, now:)
       upcoming = lessons.select { _1.status == "confirmed" && _1.starts_at > now && _1.payer_id }
@@ -130,7 +140,8 @@ module Payments
       no_card = Hash.new { |known, payer| known[payer] = no_card?(payer) }
       upcoming.select do |lesson|
         notices = told[lesson.payer_id] or next
-        no_card[lesson.payer] && (notices.any? { lesson_ids(_1).include?(lesson.id) } || (on?(now) && PlaceHold.due?(lesson, now)))
+        no_card[lesson.payer] && Lessons::Payment.new(lesson, now: now).card_cents.positive? &&
+          (notices.any? { lesson_ids(_1).include?(lesson.id) } || (on?(now) && PlaceHold.due?(lesson, now)))
       end.to_set(&:id)
     end
   end

@@ -3,6 +3,8 @@ module Api
     module Coach
       # The coach's chats (spec, "Chat, 8 Dec 2026").
       class ConversationsController < CoachController
+        limit_sends only: :report
+
         # GET /api/v1/coach/conversations?page=1: the Messages tab.
         def index
           render json: ::Coach::ConversationList.new(coach_profile, page: params[:page], now: Time.current).call

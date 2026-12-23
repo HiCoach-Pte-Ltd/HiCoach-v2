@@ -21,6 +21,7 @@ import '../features/packages/package_controller.dart';
 import '../features/payments/wallet_controller.dart';
 import '../features/schedule/schedule_controller.dart';
 import '../features/settings/coach_reviews.dart';
+import '../features/student_side/follows_others.dart';
 import '../features/student_side/student_chat_controller.dart';
 import '../features/student_side/student_providers.dart';
 import '../features/students/student_page_controller.dart';
@@ -63,10 +64,11 @@ bool _studentNotice(PushNotice notice) =>
 /// Reads one side's screens that the other side changes again, where they are
 /// open: after a push about one, and when the app comes back from the
 /// background, as someone may have answered meanwhile. For a student that is
-/// Home, lessons, classes and "Your children"; for a coach also their
-/// students, the balance and its figures, and packages with the links sent. A
-/// screen keeps what it shows until the answer is there, also when it can't be
-/// read.
+/// Home, lessons, classes, "Your children", "Holidays", Account and a coach's
+/// packages, and by [changedElsewhereProvider] what they book or pay on, once
+/// nothing is half done there; for a coach also their students, the balance
+/// and its figures, and packages with the links sent. A screen keeps what it
+/// shows until the answer is there, also when it can't be read.
 void readLessonsAgain(
   void Function(ProviderOrFamily) invalidate, {
   required bool student,
@@ -80,12 +82,18 @@ void readLessonsAgain(
           groupClassProvider,
           // The other parent joins from a link, or removes this one.
           childrenProvider,
+          myHolidaysProvider,
+          studentAccountProvider,
+          coachPackagesProvider,
+          // Booking, the card, payments, packages and links a coach sent.
+          changedElsewhereProvider,
         ]
       : [
           homeControllerProvider,
           earningsTrendProvider,
           scheduleProvider,
           requestsProvider,
+          coachNewsProvider,
           lessonDetailsProvider,
           coach_class.groupClassProvider,
           studentsOverviewProvider,
@@ -310,9 +318,11 @@ class PushOpening {
         // The lesson it is about may be open, or on the schedule.
         readLessonsAgain(_ref.invalidate, student: false);
       case PushFamily.rain:
-        // The rain card comes with the requests.
+        // The rain card comes with the requests, and needs no other screen
+        // read, now or at the next check.
         _ref
           ..invalidate(requestsProvider)
+          ..invalidate(coachNewsProvider)
           ..invalidate(homeControllerProvider);
       case PushFamily.chat:
         _ref.read(unreadMessagesProvider.notifier).refresh();
