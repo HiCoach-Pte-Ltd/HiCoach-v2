@@ -426,6 +426,11 @@ Notifications (Decided): only at critical times.
     - What doesn't, because the coach didn't cancel it: a class that closed because too few joined or because the student who started it left, a lesson HiCoach cancelled with an account, and a lesson link nobody had confirmed. A lesson that comes back because the coach takes a holiday away isn't emailed either.
     - When a notice reached the phone: Firebase took it, that phone still allows notifications and is signed in, and it has opened HiCoach in the last 7 days. The last is only for this email: Firebase goes on taking notices for some days for a phone the app was deleted from. Someone with no such phone is emailed at once, anyone else 5 minutes later when the notice didn't get through.
     - "I no longer want to receive reminders" doesn't stop it, and it has no such button. The page behind that button says it still comes.
+  - A lesson that gets another place or time, by the same rule: when no notice reached the student's phone (question Q67; Recommended: Claude's choice, 24 Dec 2026). Someone who only uses hicoach.app could otherwise turn up at the old place or time.
+    - What counts: the coach changes the place, court or meeting point of a booked lesson, also when that changes the distance charge; HiCoach's staff change its time, length or place; and the coach asks to move it. A change to all later lessons is one email.
+    - It says what the notice in the app says, with "See the lesson". The coach's request adds what the lesson's page says: "If you don't answer by Sun 13 Dec, 8:45 am, the lesson stays at Mon 14 Dec, 7:00 pm."
+    - None once the lesson is over or cancelled, or the request is answered or taken back, before the email is due. None to the coach.
+    - "I no longer want to receive reminders" doesn't stop it either.
   - A change to HiCoach's fee, sent to every coach, since 22 Dec 2026 (see "Changing the fee, built 22 Dec 2026").
   - Package credit paid back when a coach is removed, since 22 Dec 2026 (see "A coach who leaves").
   - To staff only: somebody was reported, since 24 Dec 2026 (see "Reporting a review or a coach's profile").
