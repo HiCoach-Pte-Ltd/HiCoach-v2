@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart'
     show Scrollable, Size, TextField, ValueKey;
 
 import '../../support/fake_api.dart';
+import '../../support/focus_ring.dart';
 import '../../support/parse_example.dart';
 
 /// Sat 12 Dec 2026, 8:45 am Singapore time, as an instant.
@@ -1242,5 +1243,49 @@ void main() {
     await tapKey(t, 'send-package');
     expect(find.text('Choose the student.'), findsOneWidget);
     expect(app.requestsTo('POST', '/api/v1/coach/package_links'), isEmpty);
+  });
+
+  // First week in the browser, 24 Dec 2026: Back threw away what was typed.
+  testPhone('leaving a package typed and not saved asks first', (t) async {
+    final app = packagesApp();
+    await openPackages(t, app);
+    await tapText(t, 'Add a package');
+    // Nothing changed: it closes without asking.
+    await t.tap(find.byTooltip('Back').last);
+    await t.pumpAndSettle();
+    expect(find.text('New package'), findsNothing);
+
+    await tapText(t, 'Add a package');
+    await t.enterText(box('package-price'), '750');
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Back').last);
+    await t.pumpAndSettle();
+    expect(find.text('Leave without saving?'), findsOneWidget);
+    await tapText(t, 'Keep writing');
+    expect(find.text('750'), findsOneWidget);
+
+    await t.tap(find.byTooltip('Back').last);
+    await t.pumpAndSettle();
+    await tapText(t, 'Leave');
+    expect(find.text('New package'), findsNothing);
+  });
+
+  testWidgets('on a computer Tab gets to the whole form before Continue', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(1280, 800);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final app = packagesApp();
+    await app.pump(t);
+    app.container.read(routerProvider).go(Routes.packageNew);
+    await t.pumpAndSettle();
+    final stops = <String>[];
+    for (var i = 0; i < 40 && !stops.contains('Continue'); i++) {
+      await pressTab(t);
+      stops.add(focusedWords());
+    }
+    expect(stops, contains('Continue'));
+    expect(stops.join('|'), contains('Paid per lesson'));
   });
 }
