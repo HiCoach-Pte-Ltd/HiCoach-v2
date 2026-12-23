@@ -17,7 +17,8 @@ module Coach
       "Instead of #{Copy.first_name(lesson.learner.name)}'s #{Copy.day(SkippedWeeks.made_up_starts_at(lesson))} lesson, which was skipped."
     end
 
-    # How the lesson is paid, by its state (nil when nothing is paid):
+    # How the lesson is paid, by its state. A code that takes the whole price is "Nothing to pay", so the row is
+    # there with the code (promo_note); a lesson with no price has no line (nil).
     # - open:        "1 h of Lisa's credit reserved", "S$80 on James's card",
     #                "1 h of credit reserved, S$40 on Ravi's card"
     # - charged:     "1 credit used, 9 left", "S$80 charged to James's card",
@@ -47,7 +48,7 @@ module Coach
       used = Credits::Said.used(payment.credit_minutes, left: (left unless given)) if payment.credit_minutes.positive? && !back_minutes
       credits = Copy.credits(payment.credit_minutes) if payment.credit_minutes.positive?
       card = Copy.money(card_cents || payment.card_cents) if payment.card_cents.positive?
-      return unless credits || card
+      return ("Nothing to pay" if payment.promo_off_cents.positive?) unless credits || card
 
       case state
       when :waiting then [ ("#{credits} once #{payer} confirms" if credits), ("#{card} on #{payer}'s card" if card) ].compact.join(", ")
@@ -155,6 +156,8 @@ module Coach
       when :taken_early_back then "It was taken before the lesson, so it came back to #{payer} as credit with you."
       when :going_back then "#{Copy.money(cents)} is going back to #{payer}'s card."
       when :went_back then "#{Copy.money(cents)} went back to #{payer}'s card."
+      when :not_back then "#{Copy.money(cents)} couldn't be sent back to #{payer}'s card. It stays off your wallet, for #{payer}."
+      when :settled_by_hand then "HiCoach settled #{Copy.money(cents)} for #{payer} another way. It stays off your wallet."
       when :dispute_asked then "#{payer}'s bank is asking about this payment. HiCoach is answering, and nothing has come off your wallet."
       when :dispute_taken
         "#{payer} disputed this payment and the bank took it back. #{Copy.money(cents)} is off your wallet, and goes back if the dispute is won."
