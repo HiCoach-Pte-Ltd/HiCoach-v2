@@ -122,8 +122,9 @@ module Emails
 
     # The same package was bought after the notice, as Home asks before it offers it again (Student::Home).
     def self.bought_since?(notification)
-      package = PackagePurchase.where(id: notification.data["purchase_id"]).select(:package_id)
-      PackagePurchase.paid.exists?(payer_id: notification.user_id, package_id: package, paid_at: notification.created_at..)
+      ended = PackagePurchase.where(id: notification.data["purchase_id"])
+      PackagePurchase.paid.where.not(id: ended).exists?(payer_id: notification.user_id, package_id: ended.select(:package_id),
+                                                        paid_at: notification.created_at..)
     end
     private_class_method :needs_money?, :bought_since?
 
