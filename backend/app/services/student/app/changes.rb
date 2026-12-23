@@ -5,7 +5,8 @@ module Student
     module Changes
       # What a lesson's screen can do now: each button's words, or nil when it isn't offered.
       def self.buttons(page)
-        { message: (LessonPage::MESSAGE_LABEL if page.chat_path), move: (LessonPage::MOVE_LABEL if page.move_path),
+        { message: (LessonPage::MESSAGE_LABEL if page.chat_path), coach_page: (page.coach_page_label if page.coach_page_path),
+          move: (LessonPage::MOVE_LABEL if page.move_path),
           cancel: (LessonPage::CANCEL_LABEL if page.cancel_path), take_back: (LessonPage::TAKE_BACK_LABEL if page.take_back_path), no_moves_line: page.no_moves_line }
       end
 

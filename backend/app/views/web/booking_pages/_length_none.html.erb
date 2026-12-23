@@ -5,7 +5,7 @@
   <% unless page.any_free? %>
     <div class="web-empty web-book-none">
       <p class="web-empty-text"><%= page.none_line %></p>
-      <%= render "custom_button", page: page %>
+      <%= render "custom_button", page: page, button: true %>
     </div>
     <% if pick %><%= render "policy", page: page %><% end %>
   <% end %>
