@@ -147,11 +147,19 @@ module Holidays
       assert_equal [ "waiting", "waiting" ], [ reschedule_requests(:alex_moves_sunday).reload.status, change.reload.status ]
     end
 
+    test "a parent is told whose lesson the holiday cancels" do
+      set("2026-12-19", "2026-12-19")
+      assert_equal "Daniel is away Sat 19 Dec. Chloe's lesson on Sat 19 Dec is cancelled. Nothing is charged. Chloe's lessons resume Sat 2 Jan.",
+                   Notification.find_by!(user: users(:lisa), kind: "coach_holiday").body
+    end
+
     test "each payer is told once, with the dates and when lessons resume" do
       set("2026-12-14", "2026-12-17")
       note = Notification.find_by!(user: users(:ravi_nair), kind: "coach_holiday")
       assert_equal CoachHoliday.find_by!(coach_profile: coach, starts_on: "2026-12-14"), note.coach_holiday
-      assert_equal({ "starts_on" => "2026-12-14", "ends_on" => "2026-12-17", "resume_on" => "2026-12-21", "skipped_dates" => [ "2026-12-14" ] }, note.data)
+      assert_equal({ "starts_on" => "2026-12-14", "ends_on" => "2026-12-17", "resume_on" => "2026-12-21", "skipped_dates" => [ "2026-12-14" ],
+                     "learners" => [ { "name" => "Ravi Nair", "cancelled" => [ "2026-12-14" ], "resume_on" => "2026-12-21" } ] }, note.data)
+      assert_equal "Daniel is away Mon 14 – Thu 17 Dec. Cancelled Mon 14 Dec. Nothing is charged. Lessons resume Mon 21 Dec.", note.body
       assert_equal 1, Notification.where(user: users(:sarah_chen), kind: "coach_holiday").count
       assert_equal 0, Notification.where(user: users(:lisa), kind: "coach_holiday").count
     end

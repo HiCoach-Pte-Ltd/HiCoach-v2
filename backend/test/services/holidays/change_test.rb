@@ -27,6 +27,7 @@ module Holidays
       refute SeriesWeek.exists?(usual_starts_at: [ t("2026-12-24 18:00"), t("2026-12-26 11:00") ])
       note = Notification.find_by!(user: users(:lisa), kind: "coach_holiday_removed")
       assert_equal [ [ "2026-12-26" ], "Daniel Reyes" ], [ note.data["back_dates"], note.data["coach_name"] ]
+      assert_equal "Daniel removed the holiday from Thu 24 Dec. Chloe's lesson on Sat 26 Dec is back on.", note.body
       assert_equal 1, Notification.where(user: users(:sarah_chen), kind: "coach_holiday_removed").count
       assert_equal({ "title" => "Holiday removed",
                      "lines" => [ "2 lessons are back on: Sarah, Thu 24 Dec and Chloe, Sat 26 Dec." ],

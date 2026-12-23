@@ -207,7 +207,7 @@ module Holidays
         added_previews.each { |preview| preview.items.each { rows[[ _1.payer, _1.learner ]][:cancelled] << _1.starts_at } }
         rows.map do |(payer, learner), dates|
           own = learner.user_id == payer.id
-          { payer: payer, name: own ? payer.name : "#{payer.name}, for #{learner.name}", back: dates[:back], cancelled: dates[:cancelled] }
+          { payer: payer, learner: learner, name: own ? payer.name : "#{payer.name}, for #{learner.name}", back: dates[:back], cancelled: dates[:cancelled] }
         end
       end
     end
@@ -258,7 +258,7 @@ module Holidays
       end
     end
 
-    # One notification per payer: the dates back on and the dates newly cancelled.
+    # One notification per payer: the dates back on and the dates newly cancelled, and whose they are.
     def tell
       told_rows.group_by { _1[:payer] }.each do |payer, rows|
         Notify.record(user: payer, kind: removing? ? "coach_holiday_removed" : "coach_holiday_changed",
@@ -266,7 +266,8 @@ module Holidays
                       data: { coach_name: @holiday.coach_profile.user.name,
                               starts_on: @holiday.starts_on.iso8601, ends_on: (after && after[1].iso8601),
                               back_dates: rows.flat_map { _1[:back] }.map { _1.in_time_zone.to_date.iso8601 }.uniq.sort,
-                              cancelled_dates: rows.flat_map { _1[:cancelled] }.map { _1.in_time_zone.to_date.iso8601 }.uniq.sort })
+                              cancelled_dates: rows.flat_map { _1[:cancelled] }.map { _1.in_time_zone.to_date.iso8601 }.uniq.sort,
+                              learners: rows.map { { name: _1[:learner].name, back: Holidays::Set.days(_1[:back]), cancelled: Holidays::Set.days(_1[:cancelled]) } } })
       end
     end
 
