@@ -85,6 +85,24 @@ class PaymentsCardStoppedTest < ActiveSupport::TestCase
     assert_empty told
   end
 
+  test "of lessons that came from the old app, those it says are cancelled are cancelled, and the others go ahead" do
+    now = Time.current
+    V1Import.create!(v1_table: "users", v1_id: SecureRandom.uuid, v2_table: "users", v2_id: lisa.id, created_at: now)
+    moved = [ 20, 30, 40, 50, 60 ].map do |hours|
+      create_confirmed(learner: :chloe, payer: lisa, starts_at: now + hours.hours, ends_at: now + (hours + 1).hours).tap do |booked|
+        V1Import.create!(v1_table: "bookings", v1_id: SecureRandom.uuid, v2_table: "lessons", v2_id: booked.id, created_at: now, booked_for: booked.starts_at)
+      end
+    end
+    stop(give_card(lisa))
+    said = told.sole.data["bookings"].pluck("lesson_id")
+    moved.each do |booked|
+      travel_to(booked.starts_at - 1.hour)
+      CardHoldsJob.perform_now
+    end
+    assert_equal moved.select { _1.reload.status == "cancelled" }.map(&:id), said
+    assert_includes said, moved.last.id
+  end
+
   test "nor anybody whose account is switched off" do
     card = give_card(lisa)
     lesson("2026-12-22")

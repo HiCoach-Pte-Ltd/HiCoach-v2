@@ -17,9 +17,10 @@ module Payments
 
     # What is lost at its deadline with no card, the soonest first. Not what is past its deadline with no hold: the
     # coach chooses there, or it goes ahead, and both have a notice of their own (AskCoach, CardGrace). Nor a week the
-    # coach booked as confirmed: with no card it comes as a link to accept (Series::WeekAsLink).
+    # coach booked as confirmed: with no card it comes as a link to accept (Series::WeekAsLink). Nor one from the old
+    # app that goes ahead with no card, whose deadline can still be ahead (CardGrace.paid_at_once).
     def self.at_risk(payer, now)
-      lessons = lessons_to_hold(payer, now).reject { Series::WeekAsLink.for?(_1) }
+      lessons = lessons_to_hold(payer, now).reject { Series::WeekAsLink.for?(_1) || CardGrace.paid_at_once?(_1) }
                                            .map { { lesson_id: _1.id, starts_at: _1.starts_at, by: PlaceHold.deadline(_1) } }
       places = places_to_hold(payer, now).map { { place_id: _1.id, starts_at: _1.group_class.starts_at, by: ClassHold.deadline(_1.group_class) } }
       (lessons + places).select { _1[:by] > now }.sort_by { _1[:starts_at] }

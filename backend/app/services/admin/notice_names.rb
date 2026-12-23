@@ -21,6 +21,7 @@ module Admin
       "reschedule_declined" => "Lesson not moved",
       "reschedule_lapsed" => "Lesson not moved",
       "reschedule_withdrawn" => "Lesson not moved",
+      "lesson_link_sent" => "Lesson sent to accept",
       "link_confirmed" => "Lesson link accepted",
       "link_declined" => "Lesson link declined",
       "link_taken" => "Lesson link closed",

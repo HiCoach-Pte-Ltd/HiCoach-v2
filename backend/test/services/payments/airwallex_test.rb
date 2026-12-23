@@ -154,12 +154,16 @@ class PaymentsAirwallexTest < ActiveSupport::TestCase
     assert_equal "Airwallex answered 400 validation_error", error.message
   end
 
-  test "wrong keys and an unreadable answer are both unavailable" do
+  test "wrong keys, too many requests, Airwallex's own fault and an unreadable answer: Airwallex is out of reach, so it isn't the card" do
     @replies.push(reply(401, code: "credentials_invalid"))
-    assert_raises(Payments::Unavailable) { @gateway.create_customer(users(:lisa)) }
+    assert_raises(Payments::OutOfReach) { @gateway.create_customer(users(:lisa)) }
 
-    @replies.push(signed_in, reply(200, "<html>not json</html>"))
-    assert_raises(Payments::Unavailable) { @gateway.intent("int_1") }
+    @replies.push(signed_in, reply(200, "<html>not json</html>"), reply(429, code: "too_many_requests"), reply(500, code: "internal_error"))
+    3.times { assert_raises(Payments::OutOfReach) { @gateway.intent("int_1") } }
+
+    @replies.push(reply(400, code: "validation_error"))
+    refused = assert_raises(Payments::Unavailable) { @gateway.confirm_hold("int_9", customer_id: "cus_1", consent_id: "cst_1") }
+    assert_not_kind_of Payments::OutOfReach, refused, "Airwallex answered, so the card's permission may be what is wrong"
   end
 
   test "an id that could change the address is never sent" do
@@ -317,6 +321,9 @@ class PaymentsAirwallexTest < ActiveSupport::TestCase
 
     @replies.push(reply(400, code: "amount_above_limit"), reply(500, code: "internal_error"))
     assert_raises(Payments::RefundRefused) { @gateway.create_refund("int_1", amount_cents: 100, request_id: "req-2") }
+    assert_raises(Payments::Unavailable) { @gateway.create_refund("int_1", amount_cents: 100, request_id: "req-2") }
+    # A number used before means an earlier try got there: never that the refund is refused.
+    @replies.push(reply(400, code: "duplicate_request"))
     assert_raises(Payments::Unavailable) { @gateway.create_refund("int_1", amount_cents: 100, request_id: "req-2") }
   end
 

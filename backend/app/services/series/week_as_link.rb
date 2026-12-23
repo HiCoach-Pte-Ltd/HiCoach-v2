@@ -2,7 +2,7 @@ module Series
   # A week of a weekly lesson the coach booked as confirmed (Lessons::BookConfirmed) that the credit
   # doesn't cover, when the one who pays has no saved card (spec, "Lessons the coach confirms: weekly
   # lessons too", Decided, Joshua, 11 Dec 2026): that week is sent to them as a lesson link to accept
-  # and pay, and the coach is told (week_sent_as_link).
+  # and pay (lesson_link_sent), and the coach is told (week_sent_as_link).
   #
   # CardHoldsJob calls it when the week's hold is due, 6 days before it: by then a package that
   # renews has renewed, and a card saved since is held as for any weekly lesson. The week's lesson
@@ -40,6 +40,7 @@ module Series
         Notify.record(user: @coach.user, kind: "week_sent_as_link", lesson: @lesson, series: @lesson.recurring_series,
                       data: { starts_at: @lesson.starts_at.in_time_zone.iso8601, ends_at: @lesson.ends_at.in_time_zone.iso8601,
                               learner_name: @lesson.learner.name, payer_name: @lesson.payer.name })
+        LessonLinks::Create.tell(link)
         link
       end
     end
