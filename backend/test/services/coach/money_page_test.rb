@@ -160,6 +160,12 @@ module Coach
       assert_equal({ lesson_id: stopped.id, when: "Tue 8 Dec, 5:00 pm", learner_name: "Marcus Tan", reason: "Weather", line: "S$19.03" }, lost[:lessons].first)
     end
 
+    test "a lost lesson is worth its price and its distance charge, after HiCoach's fee" do
+      taught("2026-12-01 17:00")
+      lost = cancelled("2026-12-02 17:00", "student", surcharge_cents: 1_000)
+      assert_equal "Lost this month: #{Copy.money(lost.fee.coach_receives_cents(9_000))}", money[:lost][:title]
+    end
+
     test "a lesson cancelled in the old app isn't lost, and one moved while still to come is" do
       taught("2026-12-01 17:00")
       moved = ->(lesson) { V1Import.create!(v1_table: "bookings", v1_id: SecureRandom.uuid, v2_table: "lessons", v2_id: lesson.id, created_at: t("2026-12-05 01:00")) }
@@ -202,6 +208,17 @@ module Coach
       booked.update!(status: "cancelled")
       # The spec's example: S$1,000 for 10 hours is S$95.85 an hour after the fee, so 90 minutes is S$143.77.
       assert_equal "Lost this month: S$143.77", money[:lost][:title]
+    end
+
+    test "credit given back for an earlier lesson is worth what an hour of that lesson paid" do
+      dearer = taught("2026-12-01 17:00", rate_cents: 10_000)
+      travel_to now
+      give_credit(users(:marcus), 60, coach_profile: coach, source: "waiver", lesson: dearer)
+      booked = lesson("2026-12-22 17:00", status: "confirmed")
+      assert_equal 60, booked.reload.reserved_credit_minutes
+      Cancellation.create!(lesson: booked, reason: "student", inside_window: false, cancelled_at: now)
+      booked.update!(status: "cancelled")
+      assert_equal "Lost this month: #{Copy.money(dearer.fee.coach_receives_cents(10_000))}", money[:lost][:title]
     end
 
     test "the top students by earnings, with everyone else and whole-number shares" do

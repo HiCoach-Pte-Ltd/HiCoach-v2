@@ -103,6 +103,24 @@ class Api::V1::SessionsTest < ActionDispatch::IntegrationTest
     assert_equal "unauthorized", response.parsed_body.dig("error", "code")
   end
 
+  test "a token somebody made up from a real one is refused: another key, no signature, another person or a later end" do
+    token = sign_in(:daniel)
+    header, body, signature = token.split(".")
+    claims = JSON.parse(Base64.urlsafe_decode64(body))
+    pack = ->(words) { Base64.urlsafe_encode64(words.to_json, padding: false) }
+    made_up = [ JWT.encode(claims, "somebody-else's-key", "HS256"),
+                JWT.encode(claims, nil, "none"),
+                [ pack.(alg: "none"), body, "" ].join("."),
+                [ header, pack.(claims.merge("sub" => users(:lisa).id)), signature ].join("."),
+                [ header, pack.(claims.merge("exp" => 10.years.from_now.to_i)), signature ].join(".") ]
+    made_up.each_with_index do |fake, i|
+      get "/api/v1/me", headers: bearer(fake)
+      assert_response :unauthorized, "made up #{i}"
+    end
+    get "/api/v1/me", headers: bearer(token)
+    assert_response :ok
+  end
+
   NOT_USED = "You were signed out, because you hadn't opened the app here for 30 days. Sign in again to carry on and to " \
              "get notices on your phone.".freeze
 

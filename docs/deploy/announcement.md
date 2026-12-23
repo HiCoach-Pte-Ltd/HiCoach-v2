@@ -86,9 +86,10 @@ Where a line starts with *CARDS* or *PHOTOS*, keep the one that is true, delete 
 >
 > *CARDS, not moved:* Your students get their own message. They need to add their card again, so it helps if you remind them.
 >
-> **If your phone is old**
-> The new app needs Android 7 or iOS 15, or newer. If your phone can't update, open coach.hicoach.app on a newer phone or a
-> computer. You need an email and a password there. If you sign in with Google or Apple, write to hello@hicoach.app first.
+> **If your phone is old or full**
+> The new app needs Android 7 or iOS 15, or newer. If your phone says it has too little space, free about 1 GB and
+> try again. If it still can't update, open coach.hicoach.app on a newer phone or a computer. You need an email and a password
+> there. If you sign in with Google or Apple, write to hello@hicoach.app first.
 >
 > If something is missing or looks wrong, write to hello@hicoach.app or WhatsApp us at 9737 5966.
 >
@@ -116,7 +117,7 @@ Where a line starts with *CARDS* or *PHOTOS*, keep the one that is true, delete 
 >
 > *CARDS, not moved:* Your students need to add their card again, so please remind them.
 >
-> The new app needs Android 7 or iOS 15, or newer. If your phone can't update, use coach.hicoach.app on a newer phone or a computer. If you sign in with Google or Apple, tell me first.
+> The new app needs Android 7 or iOS 15, or newer. If your phone says it has too little space, free about 1 GB and try again. If it still can't update, use coach.hicoach.app on a newer phone or a computer. If you sign in with Google or Apple, tell me first.
 >
 > If anything looks wrong, reply here or write to hello@hicoach.app.
 
@@ -143,8 +144,9 @@ Where a line starts with *CARDS* or *PHOTOS*, keep the one that is true, delete 
 > 1. Update HiCoach from the App Store or Google Play.
 > 2. Sign in, and check your lessons for the next 4 weeks.
 >
-> **If your phone is old**
-> The new app needs Android 7 or iOS 15, or newer. If your phone can't update, open hicoach.app in its browser and sign in there.
+> **If your phone is old or full**
+> The new app needs Android 7 or iOS 15, or newer. If your phone says it has too little space, free about 1 GB and
+> try again. If it still can't update, open hicoach.app in its browser and sign in there.
 >
 > If something is missing or looks wrong, write to hello@hicoach.app or WhatsApp us at 9737 5966.
 >
@@ -177,8 +179,9 @@ Where a line starts with *CARDS* or *PHOTOS*, keep the one that is true, delete 
 > earlier if your coach's free cancellation ends sooner. Without a card by then, the lesson is cancelled. A lesson in the
 > first 24 hours after the move isn't cancelled. If it is paid by card, we'll ask you to add your card for it at once.
 >
-> **If your phone is old**
-> The new app needs Android 7 or iOS 15, or newer. If your phone can't update, open hicoach.app in its browser and sign in there.
+> **If your phone is old or full**
+> The new app needs Android 7 or iOS 15, or newer. If your phone says it has too little space, free about 1 GB and
+> try again. If it still can't update, open hicoach.app in its browser and sign in there.
 >
 > If something is missing or looks wrong, write to hello@hicoach.app or WhatsApp us at 9737 5966.
 >
@@ -197,7 +200,7 @@ Where a line starts with *CARDS* or *PHOTOS*, keep the one that is true, delete 
 > 1. Update the app and sign in as you do now.
 > 2. Check your lessons for the next 4 weeks.
 >
-> The new app needs Android 7 or iOS 15, or newer. If your phone can't update, open hicoach.app in its browser.
+> The new app needs Android 7 or iOS 15, or newer. If your phone says it has too little space, free about 1 GB and try again. If it still can't update, open hicoach.app in its browser.
 >
 > If anything looks wrong, reply here or write to hello@hicoach.app.
 
@@ -213,6 +216,6 @@ Where a line starts with *CARDS* or *PHOTOS*, keep the one that is true, delete 
 > 1. Update the app and sign in as you do now.
 > 2. Open Account, then Your card, and add your card on the first day. A lesson paid by card needs it at least 24 hours before it starts, or earlier with some coaches.
 >
-> The new app needs Android 7 or iOS 15, or newer. If your phone can't update, open hicoach.app in its browser.
+> The new app needs Android 7 or iOS 15, or newer. If your phone says it has too little space, free about 1 GB and try again. If it still can't update, open hicoach.app in its browser.
 >
 > If anything looks wrong, reply here or write to hello@hicoach.app.
