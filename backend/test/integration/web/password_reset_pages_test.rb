@@ -61,9 +61,10 @@ class WebPasswordResetPagesTest < ActionDispatch::IntegrationTest
   test "an email with no account sees the same page, and nothing is sent" do
     assert_no_emails { ask("nobody@example.sg") }
     # For every email, so it says nothing about this one.
-    assert_select ".web-lines-quiet p", "Closed your account? No code is sent, because it can't be opened again. Write to hello@hicoach.app if you have a question about it."
+    assert_select ".web-lines-quiet p", "Closed your account? No code is sent, because it can't be opened again."
     assert_select "h1", "Set a new password"
     assert_includes response.body, "If <strong>nobody@example.sg</strong> has a HiCoach password"
+    assert_select "p", /No email after a few minutes\?.*write to hello@hicoach\.app\./m
   end
 
   test "a wrong code and a short password come back to the form with the reason" do

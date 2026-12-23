@@ -671,6 +671,7 @@ class _LessonRow extends StatelessWidget {
     StatusChipKind.stoppedByWeather ||
     StatusChipKind.cancelled ||
     StatusChipKind.cancelledLate ||
+    StatusChipKind.expired ||
     StatusChipKind.declined => _RowWeight.over,
     StatusChipKind.confirmed || StatusChipKind.rescheduleSent =>
       day == today ? _RowWeight.today : _RowWeight.plain,

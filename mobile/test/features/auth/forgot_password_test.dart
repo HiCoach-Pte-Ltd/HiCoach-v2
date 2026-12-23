@@ -89,7 +89,7 @@ void main() {
       expect(
         find.text(
           "Closed your account? No code is sent, because it can't be opened "
-          'again. Write to hello@hicoach.app if you have a question about it.',
+          'again.',
         ),
         findsOneWidget,
       );
@@ -126,6 +126,8 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('8 characters or more.'), findsOneWidget);
+    // Said for every email alike: a typo, or an account that didn't move.
+    expect(find.textContaining('write to hello@hicoach.app.'), findsOneWidget);
   });
 
   testWidgets('opened by its own address, Back goes to the email sign-in and '

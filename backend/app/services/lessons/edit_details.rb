@@ -28,7 +28,11 @@ module Lessons
     SCOPES = %w[this_lesson all_later].freeze
     EDITABLE_STATUSES = %w[confirmed waiting_for_student].freeze
 
-    # by_hicoach: staff change it (Admin::ChangeLesson), who tell of the new place themselves.
+    # The distance charge before and after, of the first lesson whose charge changed, for staff's notice. Later only: the
+    # lesson itself keeps its charge, because its money was taken already.
+    attr_reader :new_charge
+
+    # by_hicoach: staff change it (Admin::ChangeLesson), who tell of the new place and its charge themselves.
     def initialize(coach_profile, lesson, params, now:, by_hicoach: false)
       @coach = coach_profile
       @lesson = lesson
@@ -48,8 +52,13 @@ module Lessons
         series_charge = surcharge_changes(series, changes) if series
         repriced = repriced(lessons, charges)
         check_card!(repriced)
-        tell_payer(repriced, changes) if repriced.any?
-        tell_place(lessons - repriced.map(&:first), changes) unless @by_hicoach
+        @new_charge = repriced.first&.then do |lesson, charge|
+          { was_surcharge_cents: lesson.surcharge_cents, surcharge_cents: charge[:surcharge_cents], surcharge_later_only: lesson != @lesson }
+        end
+        unless @by_hicoach
+          tell_payer(repriced, changes) if repriced.any?
+          tell_place(lessons - repriced.map(&:first), changes)
+        end
         lessons.zip(charges) { |lesson, charge| lesson.update!(changes.merge(charge)) }
         series&.update!(changes.slice(*SERIES_FIELDS).merge(series_charge))
         lessons
@@ -155,7 +164,7 @@ module Lessons
       Notify.record(user: lesson.payer, kind: "distance_charge_changed", lesson: lesson,
                     data: { starts_at: lesson.starts_at.in_time_zone.iso8601, lessons: repriced.size,
                             old_cents: lesson.surcharge_cents, new_cents: charge[:surcharge_cents],
-                            coach_name: @coach.user.name, by_hicoach: @by_hicoach, **place_of(lesson, changes) })
+                            coach_name: @coach.user.name, **place_of(lesson, changes) })
     end
 
     # lessons: those whose charge stays, the earliest first. Called before they are saved. A lesson link nobody has

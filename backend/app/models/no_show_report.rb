@@ -48,9 +48,9 @@ class NoShowReport < ApplicationRecord
     [ occasion.starts_at.in_time_zone.to_date.next_day.in_time_zone, occasion.ends_at + ANSWER_HOURS.hours ].max
   end
 
-  # "midnight", or "12:45 am" for a lesson that ends near it.
+  # "midnight", or "Sun 13 Dec, 12:45 am" for a lesson that ends near it.
   def answer_by_words
     time = answer_by.in_time_zone
-    time == time.beginning_of_day ? "midnight" : Copy.time(time)
+    time == time.beginning_of_day ? "midnight" : Copy.until_time(time, asked_at: reported_at)
   end
 end

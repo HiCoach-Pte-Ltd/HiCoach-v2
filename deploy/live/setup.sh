@@ -866,6 +866,10 @@ check_made() {
     *'"public_access_prevention":"enforced"'*) ok "The place for photos and videos is there, and private" ;;
     *) red "The place for photos and videos isn't marked private" ;;
   esac
+  missing=""
+  answer_has "serviceAccount:$RUN_SA" gcloud storage buckets get-iam-policy "gs://$BUCKET" --project "$PROJECT" --format=json || missing="keep"
+  answer_has "serviceAccount:$RUN_SA" gcloud iam service-accounts get-iam-policy "$RUN_SA" --project "$PROJECT" --format=json || missing="${missing:+$missing or }show"
+  if [ -z "$missing" ]; then ok "The server may keep and show photos and videos"; else red "The server may not $missing photos and videos" "Run: bash live.sh make"; fi
 
   if answer_has "serviceAccount:$RUN_SA" gcloud projects get-iam-policy "$TEST_PROJECT" --format=json; then ok "The server may send notices to phones"; else red "The server may not send notices to phones" "Run: bash live.sh make"; fi
   if answer_has "HiCoach-v2.*refs/heads/main" gcloud iam service-accounts get-iam-policy "$DEPLOY_SA" --project "$PROJECT" --format=json; then ok "GitHub may release, from main only"; else red "GitHub may not release" "Run: bash live.sh make"; fi

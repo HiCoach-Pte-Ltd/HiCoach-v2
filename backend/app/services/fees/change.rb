@@ -11,7 +11,7 @@ module Fees
   # - a change is cancelled until CANCEL_UNTIL before it starts. Later, the way back is a new change.
   # Every coach is told of both (Fees::Told).
   module Change
-    APPROVERS_ONLY = "Only the staff who approve payouts can change the fee.".freeze
+    APPROVERS_ONLY = "Only staff named to approve payouts can change the fee.".freeze
     NOTICE_DAYS = 14
     MOST_PERCENT_HUNDREDTHS = 2_000
     MOST_AMOUNT_CENTS = 1_000

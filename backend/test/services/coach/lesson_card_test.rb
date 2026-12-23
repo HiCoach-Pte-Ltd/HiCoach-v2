@@ -7,6 +7,15 @@ class Coach::LessonCardTest < ActiveSupport::TestCase
     assert_equal "cancelled", card[:status]
   end
 
+  test "a request or a link nobody answered in time has expired, and no other cancelled lesson has" do
+    expired = %w[no_answer_from_coach no_answer_from_student another_booking_accepted coach].map do |reason|
+      cancellations(:james_wong_late).update!(reason: reason)
+      Coach::LessonCard.call(lessons(:james_wong_cancelled).reload)[:expired]
+    end
+    assert_equal [ true, true, false, false ], expired
+    assert_not Coach::LessonCard.call(lessons(:marcus_today))[:expired]
+  end
+
   test "a weather cancellation inside the window is charged, but is not a late cancellation" do
     cancellations(:james_wong_late).update!(reason: "weather")
     assert_not Coach::LessonCard.call(lessons(:james_wong_cancelled))[:late_cancellation]
