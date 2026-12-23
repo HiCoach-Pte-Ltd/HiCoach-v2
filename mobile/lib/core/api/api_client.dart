@@ -35,10 +35,13 @@ class ApiClient {
   Future<Map<String, dynamic>> get(String path, {Map<String, Object>? query}) =>
       _send('GET', path, query: query);
 
+  /// [asks]: it only asks something (a search whose words stay out of the
+  /// address), so nothing is done twice by asking again.
   Future<Map<String, dynamic>> post(
     String path, {
     Map<String, dynamic>? body,
-  }) => _send('POST', path, body: body);
+    bool asks = false,
+  }) => _send('POST', path, body: body, asks: asks);
 
   Future<Map<String, dynamic>> patch(
     String path, {
@@ -79,6 +82,7 @@ class ApiClient {
     String path, {
     Map<String, Object>? query,
     Map<String, dynamic>? body,
+    bool asks = false,
   }) async {
     final token = await tokens.read();
     try {
@@ -101,21 +105,42 @@ class ApiClient {
         response.statusCode ?? 0,
       );
     } on DioException catch (e) {
-      throw _failed(e, token);
+      throw _failed(e, token, changes: method != 'GET' && !asks);
     }
   }
 
-  ApiError _failed(DioException e, String? token) {
-    final error = _toApiError(e);
+  ApiError _failed(DioException e, String? token, {bool changes = false}) {
+    final error = _toApiError(e, changes: changes);
     if (error.status == 401 && !_signInFailures.contains(error.code)) {
       onUnauthorized?.call(token, error);
     }
     return error;
   }
 
-  ApiError _toApiError(DioException e) {
+  /// Whether the request may have arrived, with only its answer lost: no
+  /// answer in time, or the connection cut after it was made. A phone says when
+  /// it couldn't connect at all; a browser never says which of the two it was.
+  /// Dio tells these apart only in its words, and dart:io isn't in a browser.
+  static bool _mayHaveArrived(DioException e) => switch (e.type) {
+    DioExceptionType.receiveTimeout => true,
+    DioExceptionType.unknown => !'${e.error}'.startsWith('HandshakeException'),
+    DioExceptionType.connectionError =>
+      '${e.message}'.contains('Connection closed before full header') ||
+          '${e.message}'.contains('XMLHttpRequest'),
+    _ => false,
+  };
+
+  ApiError _toApiError(DioException e, {required bool changes}) {
     final response = e.response;
     if (response == null) {
+      if (changes && _mayHaveArrived(e)) {
+        return const ApiError(
+          'no_answer',
+          "HiCoach's answer didn't arrive. This may have gone through, so "
+              'check before you try again.',
+          0,
+        );
+      }
       return const ApiError(
         'network_error',
         'Could not reach HiCoach. Check your connection and try again.',
