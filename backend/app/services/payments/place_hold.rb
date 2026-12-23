@@ -26,6 +26,14 @@ module Payments
     # The saved card a hold goes on, or nil for someone who has none (or was never set up to pay by card).
     def self.card_for(payer) = (payer.payment_cards.active.first if payer&.airwallex_customer_id)
 
+    # Whether error is Airwallex's no to the card payment is on: it answered, and won't take this card. Before a payment is
+    # made there (no intent_id), or when HiCoach's key lacks a right (403), it isn't about the card.
+    def self.card_refused?(error, payment) = answered_no?(error) && error.status != 403 && payment.intent_id.present?
+
+    # Airwallex answered, and won't take this card: a number that came over wrong from the old app, say, or a permission
+    # that ended there. Not when it can't be reached, is too busy or refuses HiCoach's key (MoneyWatchJob tells of that).
+    def self.answered_no?(error) = error.status.to_i.between?(400, 499) && [ 401, 408, 429 ].exclude?(error.status)
+
     # payer: whose card; the lesson's payer unless a lesson link is being confirmed by a new student.
     def initialize(lesson, now:, payer: lesson.payer)
       @lesson = lesson
@@ -57,15 +65,11 @@ module Payments
     rescue Unavailable => e
       # Callers tell the student or coach only that it didn't work, so why is recorded here.
       Rails.logger.warn("PlaceHold: hold for #{name} #{@lesson.id} not placed: #{e.message}")
-      tell_staff(e, payment) if payment && answered_no?(e)
+      tell_staff(e, payment) if payment && self.class.answered_no?(e)
       raise
     end
 
     private
-
-    # Airwallex answered, and won't take this card: a number that came over wrong from the old app, say, or a permission
-    # that ended there. Not when it can't be reached, is too busy or refuses HiCoach's key (MoneyWatchJob tells of that).
-    def answered_no?(error) = error.status.to_i.between?(400, 499) && [ 401, 408, 429 ].exclude?(error.status)
 
     # It is asked again every few minutes and says the same, and nobody else would hear of it before the lesson is
     # cancelled. So each reason is told once for this card and this lesson, and kept with the payment. An open class
@@ -84,11 +88,11 @@ module Payments
     # another card may not help, so nobody is asked for one.
     def what_it_means(error, payment)
       about = "#{name} #{@lesson.id}, so no money is held and it may be cancelled. The payer: admin.hicoach.app/students/#{@payer.id}."
-      if error.status == 403 || payment.intent_id.nil?
+      if self.class.card_refused?(error, payment)
+        "Airwallex refuses the saved card for #{about} Ask them to add their card again, and send this line to Claude"
+      else
         "Airwallex refuses the payment itself, not the card, for #{about} It can be HiCoach's own access at Airwallex. " \
           "Ask nobody for a new card yet. Send this line to Claude"
-      else
-        "Airwallex refuses the saved card for #{about} Ask them to add their card again, and send this line to Claude"
       end
     end
 

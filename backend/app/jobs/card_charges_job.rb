@@ -28,7 +28,8 @@
 # Before any of it, Airwallex is asked about each of their payments that waits for the student's bank
 # (Payments::AskApprovals), so a lesson the student approved isn't called unpaid because the message about it was lost.
 #
-# When Airwallex can't be reached, that lesson is left as it is for the next run. So is one that fails for another
+# When Airwallex can't be reached, that lesson is left as it is for the next run (charge_or_refused has the one that is
+# not). So is one that fails for another
 # reason, which is reported; the rest are still charged.
 class CardChargesJob < ApplicationJob
   queue_as :default
@@ -56,7 +57,7 @@ class CardChargesJob < ApplicationJob
       # (Credits::TopUp): the lesson's credit is settled by one or the other, never both at once.
       # Not when the card has paid already and only the answer was lost: credit that came since stays the payer's.
       CoachLock.with(lesson.coach_profile) { Credits::Settle.new(lesson, now: now).call } unless charge.taken_before?
-      payment = charge.call
+      payment = charge_or_refused(charge, lesson)
       # Under the coach's lock before any row, as everything else that changes the lesson is: ending it uses its credit, and
       # of a package in dispute that takes the coach's lock too. Taken only then, it and the bank's message waited for
       # each other for ever (Payments::Chargeback).
@@ -72,6 +73,18 @@ class CardChargesJob < ApplicationJob
     rescue StandardError => e
       Rails.error.report(e, handled: true, context: { lesson_not_charged: "Lesson #{lesson.id}" })
     end
+  end
+
+  # The charge's payment. Airwallex refusing outright a card that came over from the old app is that card's no, as a bank's
+  # is (M214): the payment it was asked for, so the lesson ends and is owed. Without this it was asked again for ever, the
+  # lesson never ended, and nobody paid the coach. Any other card it refuses still waits for the next run.
+  def charge_or_refused(charge, lesson)
+    charge.call
+  rescue Payments::Unavailable => e
+    payment = lesson.card_payments.find_by(status: "starting")
+    raise unless payment && Payments::PlaceHold.card_refused?(e, payment) && payment.payment_card.moved_from_v1?
+
+    payment
   end
 
   def charge_cancellations(now)
