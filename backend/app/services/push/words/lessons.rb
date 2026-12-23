@@ -16,7 +16,16 @@ module Push
         title = later.positive? ? "#{whose.upcase_first} lessons from #{day} are cancelled" : "#{whose.upcase_first} lesson on #{day} is cancelled"
         line = page_intro || "#{coach_first} cancelled #{whose} lesson on #{Copy.day_time(@lesson.starts_at)}. Nothing is charged."
         line += " The #{later} later #{later == 1 ? 'lesson is' : 'lessons are'} cancelled too." if later.positive?
+        line = [ line, Credits.moved_line(cancelled_together, user, now: Time.current) ].compact.join(" ")
         [ title, line, "/my/lessons/#{@lesson.id}" ]
+      end
+
+      # The lesson, with the later ones the coach cancelled in the same press.
+      def cancelled_together
+        return [] unless @lesson.cancellation
+
+        Lesson.joins(:cancellation).where(payer: @lesson.payer, coach_profile: @lesson.coach_profile,
+                                          cancellations: { cancelled_at: @lesson.cancellation.cancelled_at }).order(:starts_at).to_a
       end
 
       # A lesson, or weekly lessons, cancelled because an account was switched off (SwitchedOff::Close).

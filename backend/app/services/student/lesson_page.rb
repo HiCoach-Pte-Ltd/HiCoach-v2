@@ -558,8 +558,8 @@ module Student
       "This lesson was cancelled for #{whose} holiday#{dates_of(cancellation.student_holiday)}. #{late_charge(cancellation)}"
     end
 
-    # ", Sat 19 Dec – Sat 2 Jan"; nil for a holiday removed since.
-    def dates_of(holiday) = (", #{HolidaysPage.dates(holiday.starts_on, holiday.ends_on)}" if holiday)
+    # ", Sat 19 Dec – Sat 2 Jan"; nil for a holiday removed since, or whose dates no longer have the lesson in them.
+    def dates_of(holiday) = (", #{HolidaysPage.dates(holiday.starts_on, holiday.ends_on)}" if holiday&.covers?(@lesson.starts_at, @lesson.ends_at))
 
     # Why this week of the weekly lessons was skipped, as the page for picking another time says it:
     # "Daniel skipped this week."

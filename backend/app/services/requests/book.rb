@@ -236,12 +236,12 @@ module Requests
     # Credit pays for every lesson asked for, and the card for none of it, for the money line. Not said of a
     # weekly request, whose later lessons the card may pay for, or beside a promo code: promo_line says it.
     def credit_pays?
-      return false if @repeat || @promo
-
-      planned.all? { _1.reserved_credit_minutes.positive? && Lessons::Payment.new(_1, now: @now).card_cents.zero? }
-    rescue Refused
-      false
+      !@repeat && credit_covers?
     end
+
+    # The same for the lessons a weekly request starts with; the card pays for a later one once the credit runs out.
+    # Never while payments are off, when no card pays.
+    def credit_pays_first? = Payments.on? && !class? && credit_covers?
 
     # credit_minutes: the credit the lessons asked for would use; card_cents: what the card pays for the rest of them.
     Split = Data.define(:credit_minutes, :card_cents)
@@ -381,6 +381,14 @@ module Requests
     end
 
     private
+
+    def credit_covers?
+      return false if @promo
+
+      planned.all? { _1.reserved_credit_minutes.positive? && Lessons::Payment.new(_1, now: @now).card_cents.zero? }
+    rescue Refused
+      false
+    end
 
     # Each lesson asked for, with the weeks a weekly request from it makes first once the coach accepts it; without
     # those the coach can't accept, because something else weekly has the time.
