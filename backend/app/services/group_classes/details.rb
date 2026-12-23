@@ -263,6 +263,7 @@ module GroupClasses
     # no_show_reports that one pays nothing.
     def self.ended_line(group_class, joined, places)
       return "This class has ended. Nobody joined." if joined.zero?
+      return "This class has ended with fewer students than it needs. HiCoach asks you whether it was held before anyone pays." if WasHeld.unknown?(group_class)
       return "This class has ended." if group_class.weather_stopped_at || places.any?(&:monthly) || places.any?(&:missed_by_coach?)
 
       "This class has ended. #{joined == 1 ? 'Its student' : 'Each student'} pays #{Copy.money(Price.final_cents(group_class))}."

@@ -52,18 +52,23 @@ module GroupClasses
         group_class.update!(stamp => now)
         next unless group_class.counted < group_class.min_students
 
-        joined = group_class.joined
-        Close.call([ group_class ], reason: "too_few", now: now)
-        Notify.record(user: coach.user, kind: "class_too_few",
-                      data: { group_class_id: group_class.id, title: group_class.shown_title,
-                              starts_at: group_class.starts_at.in_time_zone.iso8601, joined: joined,
-                              min_students: group_class.min_students, weekly: group_class.weekly?,
-                              check: window ? "window" : "night_before" })
+        cancel(group_class, now, window: window)
         group_class
       end
     rescue StandardError => e
       Rails.error.report(e, handled: true, context: { class_not_checked: group_class.id })
       nil
+    end
+
+    # Cancels it for too few students, and tells them and the coach. Run it inside the coach's lock.
+    def self.cancel(group_class, now, window:)
+      joined = group_class.joined
+      Close.call([ group_class ], reason: "too_few", now: now)
+      Notify.record(user: group_class.coach_profile.user, kind: "class_too_few",
+                    data: { group_class_id: group_class.id, title: group_class.shown_title,
+                            starts_at: group_class.starts_at.in_time_zone.iso8601, joined: joined,
+                            min_students: group_class.min_students, weekly: group_class.weekly?,
+                            check: window ? "window" : "night_before" })
     end
 
     private_class_method :check, :unchecked, :due?

@@ -40,6 +40,8 @@ class GroupClasses::LateCancelPayerTest < ActiveSupport::TestCase
                capacity: 3, min_students: 2, title: "Beginners' clinic",
                rates: [ { students: 2, hourly_rate_cents: 6000 }, { students: 3, hourly_rate_cents: 5000 } ] }.merge(overrides)
     @class = travel_to(now) { GroupClasses::Create.new(coach, ActionController::Parameters.new(params), now: now).call }
+    # Its check for too few students isn't what is tried here: it counts as done.
+    GroupClass.update_all(night_checked_at: now)
     add(lisa, at: now, child_names: [ "Chloe" ])
     others.each { add(users(_1), at: now, myself: true) }
     @lisas = place
