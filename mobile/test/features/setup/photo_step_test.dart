@@ -5,10 +5,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/media/media_picker.dart';
 import 'package:image/image.dart' as img;
-import 'package:material_ui/material_ui.dart' show Size;
+import 'package:material_ui/material_ui.dart' show Size, SnackBar;
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
+import '../../support/slow_answer.dart';
 
 /// Sat 12 Dec 2026, 8:45 am Singapore time, as an instant.
 final _saturdayMorning = DateTime.utc(2026, 12, 12, 0, 45);
@@ -339,5 +340,35 @@ void main() {
     await t.pumpAndSettle();
     expect(m.requestsTo('DELETE', '/api/v1/coach/media/photo'), hasLength(1));
     expect(find.text('Add a photo'), findsOneWidget);
+  });
+
+  group('leaving before the answer', () {
+    testPhone('a video is still attached', (t) async {
+      final m = MediaApp(picker: FakeMediaPicker(video: video()));
+      await m.open(t);
+      await answeredAfter(
+        t,
+        m.app,
+        find.text('Add a video'),
+        () => goTo(t, m.app, Routes.setup),
+      );
+      expect(m.storagePuts, hasLength(1));
+      expect(m.requestsTo('PUT', '/api/v1/coach/media/video'), hasLength(1));
+    });
+
+    testPhone('a video that did not arrive is told', (t) async {
+      final m = MediaApp(
+        picker: FakeMediaPicker(video: video()),
+        storageReply: (_) => jsonReply(500, null),
+      );
+      await m.open(t);
+      await answeredAfter(
+        t,
+        m.app,
+        find.text('Add a video'),
+        () => goTo(t, m.app, Routes.setup),
+      );
+      expect(find.byType(SnackBar), findsOneWidget);
+    });
   });
 }

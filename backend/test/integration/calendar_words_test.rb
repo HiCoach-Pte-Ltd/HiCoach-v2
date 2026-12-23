@@ -228,7 +228,7 @@ class CalendarWordsIntegrationTest < ActionDispatch::IntegrationTest
     calendar_connections(:lisa).destroy!
     get PAGE
     assert_select "h1", "Google Calendar"
-    assert_select ".web-empty", text: /Connecting Google Calendar isn't available yet\./
+    assert_select ".web-empty", text: /Connecting Google Calendar isn't available yet/
     assert_not_includes response.body, "Apple Calendar is on"
   end
 

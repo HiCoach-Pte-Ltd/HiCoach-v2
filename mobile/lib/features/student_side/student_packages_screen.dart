@@ -11,6 +11,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/avatar.dart';
+import '../../core/widgets/empty_state_card.dart';
 import '../lesson/series_scope_sheet.dart' show showLessonSheet;
 import 'package_models.dart';
 import 'student_lesson_screen.dart' show StudentPageBand;
@@ -173,7 +174,6 @@ class _StudentPackagesScreenState extends ConsumerState<StudentPackagesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final state = ref.watch(studentPackagesProvider);
     final screen = state.value;
     final refusal = _refusal;
@@ -184,6 +184,8 @@ class _StudentPackagesScreenState extends ConsumerState<StudentPackagesScreen> {
           (coach) => coach.packages.any((p) => p.id == refusal?.id),
         ) ??
         false;
+    final next = screen?.next ?? const [];
+    final oneWayOn = next.length == 1 ? next.single : null;
     return StudentBandPage(
       onRefresh: () {
         setState(() => _refusal = null);
@@ -204,18 +206,21 @@ class _StudentPackagesScreenState extends ConsumerState<StudentPackagesScreen> {
           : [
               if (refusal != null && !listed) _refusalBox(refusal),
               if (screen.noneLine case final line?)
-                Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
-              // One way on is the page's main button; of several, none is.
-              for (final step in screen.next)
-                screen.next.length == 1
-                    ? FilledButton(
-                        onPressed: () => context.push(step.address),
-                        child: Text(step.label, textAlign: TextAlign.center),
-                      )
-                    : OutlinedButton(
-                        onPressed: () => context.push(step.address),
-                        child: Text(step.label, textAlign: TextAlign.center),
-                      ),
+                HcEmptyStateCard(
+                  title: line,
+                  text: '',
+                  actionLabel: oneWayOn?.label,
+                  onAction: oneWayOn == null
+                      ? null
+                      : () => context.push(oneWayOn.address),
+                ),
+              // One way on is in the card; of several, each has its button.
+              if (oneWayOn == null)
+                for (final step in screen.next)
+                  OutlinedButton(
+                    onPressed: () => context.push(step.address),
+                    child: Text(step.label, textAlign: TextAlign.center),
+                  ),
               for (final coach in screen.coaches)
                 _CoachPackages(
                   coach: coach,

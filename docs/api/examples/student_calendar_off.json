@@ -9,7 +9,7 @@
   "connected": null,
   "connect": null,
   "off": {
-    "line": "Connecting Google Calendar isn't available yet.",
+    "line": "Connecting Google Calendar isn't available yet",
     "next_line": "Until then, your lessons and their times are under Lessons.",
     "next_label": "See your lessons"
   },

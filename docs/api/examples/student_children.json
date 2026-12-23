@@ -2,6 +2,7 @@
   "title": "Your children",
   "intro": "Add each child you book lessons for. A coach sees the child's name and the age they reach this year.",
   "none_line": null,
+  "none_hint": null,
   "children": [
     {
       "id": "00000000-0000-4000-8000-000000000104",

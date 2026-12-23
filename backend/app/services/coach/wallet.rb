@@ -193,8 +193,9 @@ module Coach
       !account.nil? && !last.nil? && account.recipient_id != last.recipient_id
     end
 
+    # One a payment that went back used up isn't there any more for the coach, who was told; it is kept for staff.
     def withdrawals
-      @coach.withdrawals.order(requested_at: :desc, id: :desc).limit(WITHDRAWALS_SHOWN).map do |withdrawal|
+      @coach.withdrawals.where.not(status: "used_up").order(requested_at: :desc, id: :desc).limit(WITHDRAWALS_SHOWN).map do |withdrawal|
         { id: withdrawal.id, amount_cents: withdrawal.amount_cents, status: withdrawal.status,
           requested_at: withdrawal.requested_at.in_time_zone.iso8601, paid_on: withdrawal.paid_on.iso8601,
           line: "#{standing(withdrawal)}#{reduced(withdrawal)}" }
@@ -261,7 +262,7 @@ module Coach
       end
     end
 
-    def title(earning)
+    public def title(earning)
       name = earning.learner&.name
       # A package's payment the bank took back, for its unused credit (Packages::Chargeback).
       if earning.card_dispute_id && earning.package_purchase_id

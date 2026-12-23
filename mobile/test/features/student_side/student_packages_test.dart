@@ -192,11 +192,11 @@ void main() {
         screen: () => {
           ..._screen,
           'coaches': <Object>[],
-          'none_line': 'You have no packages or credit yet.',
+          'none_line': 'No packages or credit yet',
         },
       ),
     );
-    expect(find.text('You have no packages or credit yet.'), findsOneWidget);
+    expect(find.text('No packages or credit yet'), findsOneWidget);
     expect(find.text('Turn off'), findsNothing);
   });
 
@@ -215,7 +215,7 @@ void main() {
     Map<String, dynamic> none() => {
       ..._screen,
       'coaches': <Object>[],
-      'none_line': 'You have no packages or credit yet.',
+      'none_line': 'No packages or credit yet',
       'next': next,
     };
     final app = await _onPackages(t, _app(screen: none));
@@ -476,7 +476,7 @@ void main() {
             ? {
                 ..._screen,
                 'coaches': <Object>[],
-                'none_line': 'You have no packages or credit yet.',
+                'none_line': 'No packages or credit yet',
               }
             : _isOff,
         reply: (o) {
@@ -496,7 +496,7 @@ void main() {
       find.text("This package can't renew automatically any more."),
       findsOneWidget,
     );
-    expect(find.text('You have no packages or credit yet.'), findsOneWidget);
+    expect(find.text('No packages or credit yet'), findsOneWidget);
     expect(find.text('Open hicoach.app'), findsNothing);
     expect(app.requestsTo('GET', _path), hasLength(2));
   });

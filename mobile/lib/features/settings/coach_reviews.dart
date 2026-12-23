@@ -66,8 +66,8 @@ class CoachReviewsPage {
   final int? nextPage;
   final String olderLabel;
 
-  /// "No reviews yet. Students who have had a lesson with you can rate you
-  /// from their lesson."
+  /// Under "No reviews yet": "Students who have had a lesson with you can
+  /// rate you from their lesson."
   final String emptyLine;
   final String reportLabel;
   final String reportTitle;

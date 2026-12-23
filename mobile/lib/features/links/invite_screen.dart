@@ -13,8 +13,8 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/left_early.dart';
 import '../../core/widgets/page_list.dart';
-import '../../core/widgets/sheet_answers.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import '../setup/setup_controller.dart';
 import '../setup/setup_steps_card.dart' show setupStepAction, setupStepRoute;
@@ -129,51 +129,79 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
       _adding = true;
       _addError = null;
     });
+    final messenger = ScaffoldMessenger.of(context);
+    final list = ref.read(inviteListProvider.notifier);
     try {
-      await ref.read(inviteListProvider.notifier).add(name, mobile);
+      await keepUntilDone(
+        context,
+        inviteListProvider,
+        () => list.add(name, mobile),
+      );
+      if (!mounted) return;
       _name.clear();
       _mobile.clear();
     } on ApiError catch (e) {
-      if (mounted) setState(() => _addError = e.message);
+      if (saidOnceClosed(this, messenger, e)) return;
+      setState(() => _addError = e.message);
     } finally {
       if (mounted) setState(() => _adding = false);
     }
   }
 
+  /// Adds every contact picked, also when the coach leaves before the last.
   Future<void> _fromContacts() async {
-    final picked = await ref.read(contactsPickerProvider).pick();
-    for (final contact in picked) {
-      try {
-        await ref
-            .read(inviteListProvider.notifier)
-            .add(contact.name, contact.mobile);
-      } on ApiError catch (e) {
-        if (mounted) {
-          setState(() => _addError = '${contact.name}: ${e.message}');
+    final messenger = ScaffoldMessenger.of(context);
+    final list = ref.read(inviteListProvider.notifier);
+    final contacts = ref.read(contactsPickerProvider);
+    await keepUntilDone(context, inviteListProvider, () async {
+      for (final contact in await contacts.pick()) {
+        try {
+          await list.add(contact.name, contact.mobile);
+        } on ApiError catch (e) {
+          // Signed out: nothing after this one can be added either.
+          if (e.status == 401) return;
+          final said = '${contact.name}: ${e.message}';
+          stillOpen(this)
+              ? setState(() => _addError = said)
+              : _say(messenger, said);
         }
       }
-    }
+    });
   }
 
-  Future<void> _sendOnWhatsApp(InvitedStudent student) async {
-    final opened = await ref
-        .read(sharingProvider)
-        .open(Uri.parse(student.whatsappUrl));
-    if (!opened) {
-      _snack("Couldn't open WhatsApp.");
-      return;
-    }
+  Future<void> _sendOnWhatsApp(InvitedStudent student) =>
+      _change((list, messenger) async {
+        final opened = await ref
+            .read(sharingProvider)
+            .open(Uri.parse(student.whatsappUrl));
+        if (!opened) return _say(messenger, "Couldn't open WhatsApp.");
+        await list.sent(student.id);
+      });
+
+  /// Runs a change of the list to its end, also when the coach leaves, and
+  /// says why when it is refused.
+  Future<void> _change(
+    Future<void> Function(
+      InviteController list,
+      ScaffoldMessengerState messenger,
+    )
+    change,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final list = ref.read(inviteListProvider.notifier);
     try {
-      await ref.read(inviteListProvider.notifier).sent(student.id);
+      await keepUntilDone(
+        context,
+        inviteListProvider,
+        () => change(list, messenger),
+      );
     } on ApiError catch (e) {
-      _snack(e.message);
+      if (e.status != 401) _say(messenger, e.message);
     }
   }
 
-  void _snack(String text) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
-  }
+  void _say(ScaffoldMessengerState messenger, String text) =>
+      messenger.showSnackBar(SnackBar(content: Text(text)));
 
   @override
   Widget build(BuildContext context) {
@@ -363,13 +391,7 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
                 _InviteRow(
                   student: s,
                   onSend: () => _sendOnWhatsApp(s),
-                  onRemove: () async {
-                    try {
-                      await ref.read(inviteListProvider.notifier).remove(s.id);
-                    } on ApiError catch (e) {
-                      _snack(e.message);
-                    }
-                  },
+                  onRemove: () => _change((list, _) => list.remove(s.id)),
                 ),
               Text(
                 'Send on WhatsApp opens that student\'s chat with your message '
@@ -501,14 +523,16 @@ class _ChangeAddressSheetState extends ConsumerState<_ChangeAddressSheet> {
       _error = null;
     });
     final messenger = ScaffoldMessenger.of(context);
+    final list = ref.read(inviteListProvider.notifier);
     try {
-      await ref
-          .read(inviteListProvider.notifier)
-          .changeAddress(_slug.text.trim().toLowerCase());
+      await keepUntilDone(
+        context,
+        inviteListProvider,
+        () => list.changeAddress(_slug.text.trim().toLowerCase()),
+      );
       if (mounted) closeLessonSheet<void>(context);
     } on ApiError catch (e) {
-      if (e.status == 401) return;
-      if (saidOnceClosed(this, messenger, e.message) || !mounted) return;
+      if (saidOnceClosed(this, messenger, e)) return;
       setState(() => _error = e.message);
     } finally {
       if (mounted) setState(() => _saving = false);

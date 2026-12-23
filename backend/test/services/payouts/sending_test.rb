@@ -158,7 +158,7 @@ class PayoutsSendingTest < ActiveSupport::TestCase
     end
   end
 
-  test "a chargeback bigger than the failed withdrawal uses it up" do
+  test "a chargeback bigger than the failed withdrawal uses it up: it is never sent again, and staff keep the record" do
     with_payments do |fake|
       payout = approved
       send_job(payout)
@@ -166,7 +166,15 @@ class PayoutsSendingTest < ActiveSupport::TestCase
       fake.payout_becomes(payout.reload.airwallex_id, "FAILED")
       Payouts::Sync.new(payout, now: sunday + 2.hours).call
 
-      assert_equal [ 0, 0 ], [ daniel.withdrawals.unpaid.count, Payout.count ]
+      withdrawal = payout.reload.withdrawal
+      assert_equal [ "used_up", 0, 139_956 ], withdrawal.values_at(:status, :amount_cents, :reduced_cents)
+      assert_equal [ "failed", 139_956 ], payout.values_at(:status, :amount_cents)
+      assert_empty CoachEarning.where(withdrawal: withdrawal), "its earnings can be withdrawn again later"
+      assert_not_includes Withdrawal.to_send.or(Withdrawal.unpaid), withdrawal
+
+      # Airwallex says it again: nothing comes back to life, and nobody is told twice.
+      Payouts::Sync.new(payout, now: sunday + 3.hours).call
+      assert_equal "used_up", withdrawal.reload.status
       assert_equal 139_956 - 150_000, Coach::Wallet.available_cents(daniel, sunday + 2.hours)
       assert_equal 1, told("payout_failed")
     end

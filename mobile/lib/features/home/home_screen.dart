@@ -197,9 +197,9 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final s = summary;
-    final date = s != null
-        ? _longDate(s.date)
-        : _longDate(SgFormat.toSingapore(now));
+    // "Sat 12 Dec", as every other date: beside the bell and Invite the whole
+    // words broke over two lines on a phone.
+    final date = SgFormat.day(s?.date ?? SgFormat.toSingapore(now));
     final greeting = homeGreeting(now);
     final profile = Tooltip(
       message: 'Your profile and settings',

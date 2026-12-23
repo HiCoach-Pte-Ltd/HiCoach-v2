@@ -106,6 +106,45 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a bank dispute of a lesson, lost: the coach is told once that it stays off the wallet" do
+    story do
+      taught
+      dispute(TAKEN)
+      before = books_agree(t("2026-12-17 13:00"))
+      dispute(%w[CHARGEBACK CHALLENGED])
+      said = "The dispute of Sarah's payment wasn't won, so the S$80 already off your wallet stays off. It isn't taken again."
+      assert_not_includes notices, said
+      dispute(LOST)
+      assert_equal before.values_at("available_cents", "pending_cents"), books_agree(t("2026-12-18 13:00")).values_at("available_cents", "pending_cents"), "no money moves"
+      assert_equal said, notices.last
+      # Said again by Airwallex, and lost again after the bank took it further.
+      [ LOST, %w[PRE_ARBITRATION PENDING_DECISION], %w[PRE_ARBITRATION LOST] ].each { dispute(_1) }
+      assert_equal 1, notices.count(said)
+      assert_equal "Sarah disputed this payment and the bank took it back. S$80 is off your wallet.", coach_lesson.dig("payment", "note")
+      assert_equal fee, hicoach_keeps(@airwallex)
+    end
+  end
+
+  # What happens today, not a rule: Joshua hasn't decided who bears a payment that went back twice (question M120).
+  # Change this test when he does.
+  test "today, until Joshua decides (M120): S$40 refunded, then the bank takes all S$80, and the coach's wallet pays both" do
+    story do
+      taught
+      decide(disagree, "refunded-30")
+      CardRefundsJob.perform_now
+      dispute(LOST)
+      assert_equal fee_taken - 4000 - PRICE, books_agree(t("2026-12-17 14:00")).values_at("available_cents", "pending_cents").sum
+      assert_equal fee, hicoach_keeps(@airwallex)
+
+      get "/admin/disputes"
+      said = "S$80 (off the coach's wallet; S$40 of this payment was already refunded to the card, so the student gets S$120 back for the S$80 they paid: look at it by hand)"
+      assert_includes css_select("[aria-label='Disputes that are over'] td").map { _1.text.squish }, said
+      get evidence_admin_dispute_path(CardDispute.sole)
+      assert_equal [ "S$40", "being sent by Airwallex (decided Thu 17 Dec 2026, 12:45 pm), Airwallex's number #{CardRefund.sole.airwallex_id}" ],
+                   css_select("#refunds dt, #refunds dd").map { _1.text.squish }
+    end
+  end
+
   test "a bank dispute of a lesson that is over when HiCoach hears of it: nobody reads that it may come back" do
     story do
       taught
@@ -113,7 +152,7 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       books_agree(t("2026-12-17 13:00"))
       lost = "Sarah disputed this payment and the bank took it back. S$80 is off your wallet."
       assert_equal lost, coach_lesson.dig("payment", "note")
-      assert_includes notices, lost
+      assert_equal [ lost ], notices, "told once, that it is gone"
       assert_equal fee, hicoach_keeps(@airwallex)
     end
   end
@@ -140,6 +179,20 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
         travel_to(t("2027-12-20 09:00")) { Packages::Earn.expired(now: Time.current) }
         books_agree(t("2027-12-20 10:00"))
         assert_equal PackagePurchase.last.charged_cents - PackagePurchase.last.coach_cents, hicoach_keeps(@airwallex)
+      end
+    end
+
+    test "a bank dispute of a package paid #{payout}, lost: the coach is told once what it means for the wallet" do
+      story do
+        package_used_once(payout)
+        dispute(TAKEN)
+        before = books_agree(t("2026-12-17 13:00"))
+        2.times { dispute(LOST) }
+        assert_equal before.values_at("available_cents", "pending_cents"), books_agree(t("2026-12-18 13:00")).values_at("available_cents", "pending_cents")
+        what = if payout == "upfront" then "the #{Copy.money(CardDispute.sole.credit_cents)} already off your wallet for the 9 h not used stays off. It isn't taken again."
+        else "the 9 h not used can't be booked and pays you nothing. Nothing comes off your wallet."
+        end
+        assert_equal 1, notices.count("The dispute of Sarah's payment for 10 hours of tennis wasn't won, so #{what}")
       end
     end
 
@@ -254,6 +307,13 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       assert_equal [ fee_taken - PRICE, [] ], books_agree(t("2026-12-20 12:00")).values_at("available_cents", "withdrawals")
       assert_raises(Admin::Refused) { send_payouts(t("2026-12-20 13:00")) }
       assert_equal 1, @airwallex.payouts.size
+
+      # Staff still read what it was for, that it failed and what took it.
+      get "/admin/payouts"
+      row = css_select("[aria-label='Payouts lately'] tbody tr").sole
+      assert_match(/S\$76\.12.*Failed .*Invalid account\s+Not sent again: it covers money that went back to students\. Since the coach asked for it:\s+S\$80, disputed payment, Sarah Koh \(dispute dispute\)/m, row.text)
+      assert_select row, "a[href=?]", evidence_admin_dispute_path(CardDispute.sole)
+      assert_includes response.body, "Nothing to send."
     end
   end
 

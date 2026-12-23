@@ -12,13 +12,15 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/ink_band.dart';
+import '../../core/widgets/left_early.dart';
 import '../../core/widgets/not_loaded.dart';
 import '../../core/widgets/page_list.dart';
 import '../../core/widgets/refusal.dart';
-import '../../core/widgets/sheet_answers.dart';
 import '../../core/widgets/tab_bar.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber;
 import 'card_models.dart' show closeOnceSaved;
+
+export '../../core/widgets/left_early.dart';
 
 /// The button under a refusal that hicoach.app fixes (a package's bank
 /// approval), whose answer names no button.
@@ -78,11 +80,6 @@ void leaveGoneLesson(
     ..showSnackBar(SnackBar(content: Text(message)));
   router.go(Routes.studentLessons);
 }
-
-/// The API's words for a refusal; anything else is a fault of the app's.
-String refusalMessage(Object error) => error is ApiError
-    ? error.message
-    : 'The server sent something the app does not understand.';
 
 /// Says a refusal over the page that is left on the screen, when what was
 /// refused can't be tried again.

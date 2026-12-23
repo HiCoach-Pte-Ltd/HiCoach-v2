@@ -177,9 +177,10 @@ class SetupLoading extends StatelessWidget {
   }
 }
 
-/// A step is saved: say [message], then leave the step.
+/// A step is saved: say [message], then leave the step, unless Back has
+/// already closed it.
 void setupStepSaved(BuildContext context, WidgetRef ref, String message) {
   ref.invalidate(setupProvider);
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
-  leaveSetupStep(context);
+  if (ModalRoute.of(context)?.isActive ?? false) leaveSetupStep(context);
 }
