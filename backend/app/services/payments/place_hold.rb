@@ -43,23 +43,18 @@ module Payments
       payment = open_payment || start
       return payment if payment.nil? || payment.status != "starting"
 
-      # What was learned before Airwallex failed (the payment's id there) is kept, so the error is
-      # raised after the lock's transaction ends.
-      error = nil
-      payment.with_lock do
-        next unless payment.status == "starting"
-
-        finish(payment, ask(payment))
-      rescue Unavailable => e
-        error = e
-      end
-      if error
-        # Callers tell the student or coach only that it didn't work, so why is recorded here.
-        Rails.logger.warn("PlaceHold: hold for #{name} #{@lesson.id} not placed: #{error.message}")
-        raise error
-      end
-
+      # Two steps, the payment's id at Airwallex saved before the hold is asked for: a server that stops in the
+      # moment Airwallex has held the money leaves a payment the next call finds. In one step the id was lost with
+      # the rest, and the card was held a second time (23 Dec 2026).
+      new_there = payment.with_lock { make(payment) }
+      payment.with_lock { finish(payment, ask(payment, new_there)) if payment.status == "starting" }
       payment
+    rescue AccountOff
+      raise
+    rescue Unavailable => e
+      # Callers tell the student or coach only that it didn't work, so why is recorded here.
+      Rails.logger.warn("PlaceHold: hold for #{name} #{@lesson.id} not placed: #{e.message}")
+      raise
     end
 
     private
@@ -82,18 +77,19 @@ module Payments
       open_payment
     end
 
-    # Makes the payment at Airwallex if it isn't made yet, then asks for the hold. A payment made
-    # earlier whose answer never arrived may already be held.
-    def ask(payment)
-      customer = payment.payer.airwallex_customer_id
-      if payment.intent_id.nil?
-        payment.update!(intent_id: gateway.create_payment(customer_id: customer, amount_cents: payment.amount_cents,
-                                                          order_id: "#{name}-#{payment.id}"))
-      elsif gateway.intent(payment.intent_id).status == "REQUIRES_CAPTURE"
-        return Hold.new(status: "held", failure_code: nil)
-      end
-      card = payment.payment_card
-      gateway.confirm_hold(payment.intent_id, customer_id: customer, consent_id: card.consent_id)
+    # Makes the payment at Airwallex if it isn't made yet: true when it was made now. Nothing is held by this.
+    def make(payment)
+      return unless payment.status == "starting" && payment.intent_id.nil?
+
+      payment.update!(intent_id: gateway.create_payment(customer_id: payment.payer.airwallex_customer_id, amount_cents: payment.amount_cents,
+                                                        order_id: "#{name}-#{payment.id}"))
+    end
+
+    # Asks for the hold. A payment made earlier, whose answer never arrived, may already be held.
+    def ask(payment, new_there)
+      return Hold.new(status: "held", failure_code: nil) if !new_there && gateway.intent(payment.intent_id).status == "REQUIRES_CAPTURE"
+
+      gateway.confirm_hold(payment.intent_id, customer_id: payment.payer.airwallex_customer_id, consent_id: payment.payment_card.consent_id)
     end
 
     def finish(payment, hold)
