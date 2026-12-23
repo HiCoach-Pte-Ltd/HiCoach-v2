@@ -1314,6 +1314,31 @@ void main() {
       expect(_lastBody(app)['repeat'], false);
     });
 
+    testPhone('answered with "Just this lesson", a refused request is sent '
+        'again without asking twice', (t) async {
+      final app = await _book(
+        t,
+        _app(
+          details: _details(weekly: true),
+          reply: (o) => o.method == 'POST' && o.path == _booking
+              ? errorReply(409, 'card_hold_unavailable')
+              : null,
+        ),
+      );
+      await _toDetails(t);
+      await _ask(t);
+      await _tapToSend(t, 'Just this lesson');
+      expect(
+        find.text('test message for card_hold_unavailable'),
+        findsOneWidget,
+      );
+
+      await _ask(t);
+      expect(find.text('Make this a weekly lesson?'), findsNothing);
+      expect(_requests(app, 'POST', _booking), hasLength(2));
+      expect(_lastBody(app)['repeat'], false);
+    });
+
     testPhone('"Repeat every week" sends the weekly request', (t) async {
       final app = await _book(t, _app(details: _details(weekly: true)));
       await _toDetails(t);
