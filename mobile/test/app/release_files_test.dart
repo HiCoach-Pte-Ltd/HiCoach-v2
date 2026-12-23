@@ -30,13 +30,72 @@ void main() {
     }
   });
 
-  test('a build stops early and names the value it misses', () async {
+  /// The script of the step of codemagic.yaml whose name starts with [name].
+  String scriptOf(String name) {
     final yaml = read('../codemagic.yaml');
-    final from = yaml.indexOf('- name: Check app settings are present');
+    final from = yaml.indexOf('- name: $name');
     final step = yaml.substring(from, yaml.indexOf('- name:', from + 1));
-    final script = step
+    return step
         .substring(step.indexOf('script: |') + 'script: |'.length)
         .replaceAll('\n          ', '\n');
+  }
+
+  test('the Android app goes to Google Play the way Google asks for', () async {
+    final script = scriptOf('Send the Android app to Google Play');
+    final dir = Directory.systemTemp.createTempSync('play');
+    addTearDown(() => dir.deleteSync(recursive: true));
+
+    /// Runs the step with a made-up `google-play` that answers [withFlag] or
+    /// [without] (empty: it worked). Gives the exit code and each call.
+    Future<(int, List<String>)> run({
+      String withFlag = '',
+      String without = '',
+    }) async {
+      final calls = File('${dir.path}/calls')..writeAsStringSync('');
+      final tool = File('${dir.path}/google-play')
+        ..writeAsStringSync('''
+#!/bin/bash
+echo "\$*" >> "${calls.path}"
+case "\$*" in *--changes-not-sent-for-review*) say="$withFlag" ;; *) say="$without" ;; esac
+[ -z "\$say" ] && exit 0
+echo "\$say" >&2
+exit 1
+''');
+      await Process.run('chmod', ['+x', tool.path]);
+      final result = await Process.run(
+        'sh',
+        ['-e', '-c', script],
+        workingDirectory: dir.path,
+        environment: {'PATH': '${dir.path}:${Platform.environment['PATH']}'},
+      );
+      return (result.exitCode, calls.readAsLinesSync());
+    }
+
+    const flag = '--changes-not-sent-for-review';
+    var (code, calls) = await run();
+    expect(code, 0);
+    expect(calls.single, contains(flag));
+
+    (code, calls) = await run(
+      withFlag:
+          'Changes are sent for review automatically. The query parameter '
+          'changesNotSentForReview must not be set.',
+    );
+    expect(code, 0);
+    expect(calls, hasLength(2));
+    expect(calls.last, isNot(contains(flag)));
+    for (final call in calls) {
+      expect(call, contains('--track internal --draft'));
+    }
+
+    // Anything else is said, not tried again.
+    (code, calls) = await run(withFlag: 'The key is wrong.');
+    expect(code, 1);
+    expect(calls, hasLength(1));
+  }, testOn: 'linux || mac-os');
+
+  test('a build stops early and names the value it misses', () async {
+    final script = scriptOf('Check app settings are present');
     const all = {
       'API_BASE_URL': 'https://api.example.invalid',
       'GOOGLE_CLIENT_ID': 'web',

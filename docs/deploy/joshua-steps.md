@@ -10,7 +10,7 @@ A step that needs one asks for it in Cloud Shell or on the company's own page. W
 ## Today's order (23 Dec 2026)
 
 **First, tell Claude "yes to P26, then start the test build".** P26 adds a sentence about the camera, and without it Apple may not take the
-build. The build takes about 45 minutes, and rows 1 to 3 fit into that time. Nothing here stops or changes the old app.
+build. With Apple's part it takes about 45 minutes, and rows 1 to 3 fit into that time. Nothing here stops or changes the old app.
 
 | | What you do | The clicks | Your time | What it unlocks |
 |---|---|---|---|---|
@@ -368,7 +368,7 @@ Claude can do steps 1 to 3: tell it "start the test build", in a session that ru
    TestFlight + Play internal testing**, then press **Start new build**.
    - What you should see: a list of steps that turn green one by one. You can close the page. Codemagic emails
      the HiCoach Google account when it ends.
-3. Wait about 45 minutes. If a step turns red, find it in "If a step turns red" below.
+3. Wait about 25 minutes. If a step turns red, find it in "If a step turns red" below.
 4. **The iPhone.**
    1. On the computer, open `https://appstoreconnect.apple.com` → **Apps** → **HiCoach** → **TestFlight**. The new build is
       under **2.0.0** (in the menu on the left, under **Builds**, press **iOS**). "Processing" is normal for up to 30 minutes.
@@ -420,7 +420,7 @@ HiCoach back first ("Before you start" says how).
 
 **If a step turns red**
 
-Nothing is broken: the build stopped before it sent anything, unless the red step is **Publishing**. Click the red step to
+Nothing is broken, and nothing reached the public. The Android app may be in Play Console already, as a draft. Click the red step to
 see its last lines.
 
 | The red step | What it means | What you do |
@@ -454,10 +454,12 @@ Two more things can happen after a green build:
 
 - **An email from Apple with "ITMS-" and a number.** Apple found something in the iPhone app, and it won't show in
   TestFlight. Send Claude the whole email. With **ITMS-90683** and `NSCameraUsageDescription`, it is P26 above.
-- **A line about "beta review" that failed.** Codemagic also asks Apple to look at the app for testers outside HiCoach. You
-  are an internal tester, so you don't need it.
+- **"Send the Android app to Google Play" is red, and the build went on.** The iPhone app isn't touched by it, and you don't need a new build.
+  Send Claude the step's last lines first. If Claude says so: on the build's page, under **Artifacts**, download the file that ends in
+  `.aab`. In step 5.1, press **Create new release** and drop the file there. Then go on with step 5.2.
 
-Each try uses about 45 of the 500 free minutes a month. Claude can also start the build, and read what went wrong, in a
+Each try uses about 20 of Codemagic's 250 free minutes a month. They start again on the 1st. On 24 Dec about 34 were left for December,
+so there is probably time for one try before 1 January. Claude can also start the build, and read what went wrong, in a
 session that runs in the Default environment: the Codemagic token is only there.
 
 ### T. Put the website's repairs on hicoach.app (2 minutes)
@@ -1044,7 +1046,7 @@ It was last done by 18 Dec 2026.
   1. **Advertising ID**: change the answer to **No**. The new app asks for no such permission and has no ads or analytics in it (checked in
      the 2.0.0 app, 18 Dec 2026).
   2. **Location permissions**: check that Play no longer lists it. The new app never asks where the phone is.
-  3. Tell Claude. It then sets `submit_as_draft` in `codemagic.yaml` back to `false`, so that test builds publish themselves.
+  3. Tell Claude. It then takes `--draft` out of `codemagic.yaml`, so that test builds publish themselves.
 
 ## Already done, nothing to do
 
