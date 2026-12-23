@@ -111,6 +111,7 @@ class PaymentsCreditGivenBackTest < ActiveSupport::TestCase
   test "credit given after the bank was asked stays hers" do
     charge
     takes_it
+    travel_to t("2026-12-12 10:00")
     give(60)
     bank("CHARGEBACK", "CHALLENGED", at: "2026-12-13 09:00")
     assert_equal 60, left
@@ -122,7 +123,7 @@ class PaymentsCreditGivenBackTest < ActiveSupport::TestCase
     takes_it
     next_one = book("2026-12-28 10:00")
     assert_equal 0, next_one.reload.reserved_credit_minutes
-    perform_enqueued_jobs { gives_it_back }
+    gives_it_back
     assert_equal 60, next_one.reload.reserved_credit_minutes
   end
 end
