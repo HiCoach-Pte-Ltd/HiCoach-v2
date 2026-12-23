@@ -6,7 +6,13 @@ import 'package:hi_coach/app/theme/hicoach_theme.dart';
 import 'package:hi_coach/core/widgets/tab_bar.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart'
-    show MaterialApp, Scaffold, SizedBox;
+    show
+        MaterialApp,
+        MediaQuery,
+        MediaQueryData,
+        Scaffold,
+        SizedBox,
+        TextScaler;
 
 import '../../support/pump.dart';
 
@@ -51,6 +57,27 @@ void main() {
         t.getSemantics(find.bySemanticsLabel(label)).flagsCollection.isSelected;
     expect(selected('Schedule'), Tristate.isTrue);
     expect(selected('Home'), Tristate.isFalse);
+  });
+
+  // Seen on Android, 23 Dec 2026: at 200% the number covered its icon.
+  testWidgets('the number on a tab grows no more than the labels', (t) async {
+    Future<double> height(double scale) async {
+      await t.pumpWidget(
+        wrap(
+          MediaQuery(
+            data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+            child: HcTabBar(
+              currentIndex: 0,
+              requestsWaiting: 4,
+              onSelected: (_) {},
+            ),
+          ),
+        ),
+      );
+      return t.getSize(find.byKey(const ValueKey('hc-tab-badge'))).height;
+    }
+
+    expect(await height(2), await height(1.2));
   });
 
   testWidgets('one request waiting is read out as one', (t) async {
