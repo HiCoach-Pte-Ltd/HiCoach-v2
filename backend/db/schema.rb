@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_24_030000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_24_033000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -245,6 +245,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_030000) do
     t.datetime "settled_at"
     t.string "settled_note"
     t.integer "by_hand_cents", default: 0, null: false
+    t.string "earlier_ids", default: [], null: false, array: true
+    t.datetime "failed_at"
     t.index ["airwallex_id"], name: "index_card_refunds_on_airwallex_id", unique: true
     t.index ["card_payment_id"], name: "index_card_refunds_on_card_payment_id"
     t.index ["class_month_id"], name: "index_card_refunds_on_class_month_id"

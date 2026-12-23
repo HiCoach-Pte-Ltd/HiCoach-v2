@@ -34,7 +34,7 @@ module Payments
     def call
       start = [ @from, @fees_from ].compact.min - APART
       records = payments(start) + refunds + payouts
-      @lines = @gateway.transactions(from: [ start, *records.map(&:since) ].min).reject { _1.amount_cents.zero? && _1.type != FEE_LINE }
+      @lines = @gateway.transactions(from: [ start, *records.map(&:since), *failed_these_days.map { _1.created_at - APART } ].min).reject { _1.amount_cents.zero? && _1.type != FEE_LINE }
       @by_id = @lines.group_by { [ kind_of(_1), _1.source_id ] }
       @records = records.map { with_attempt(_1) }
       { differences: KINDS.keys.flat_map { readable?(_1) ? missing(_1) : [] } + unexpected, not_compared: not_compared, fees: fees }
@@ -116,9 +116,10 @@ module Payments
       end
     end
 
-    # Airwallex's lines of these days that HiCoach has no record of.
+    # Airwallex's lines of these days that HiCoach has no record of, and those of the earlier tries of a refund that failed on these days.
     def unexpected
-      lines = @lines.select { on_these_days?(_1.at) && _1.type != FEE_LINE }
+      earlier = failed_these_days.flat_map(&:earlier_ids)
+      lines = @lines.select { (on_these_days?(_1.at) || (_1.at < @to && earlier.include?(_1.source_id))) && _1.type != FEE_LINE }
       lines.reject { |line| known?(line) }.map do |line|
         "Airwallex has a #{line.type.downcase.tr('_', ' ')} of #{amount(line)} that HiCoach doesn't have like that (#{line.source_id})"
       end
@@ -129,7 +130,7 @@ module Payments
       return !readable?(kind) || found_ids.include?([ kind, line.source_id ]) || recorded?(kind, line) if kind
 
       case line.type
-      when "REFUND_FAILURE", "REFUND_REVERSAL" then named(CardRefund.failed, line).exists?
+      when "REFUND_FAILURE", "REFUND_REVERSAL" then named(CardRefund.failed, line).exists? || sent_before(line).exists?
       when "PAYOUT_FAILURE", "PAYOUT_REVERSAL" then named(Payout.where(status: "failed"), line).exists?
       when /\ADISPUTE/ then CardDispute.exists?(airwallex_id: line.source_id)
       else false
@@ -143,13 +144,28 @@ module Payments
       cents = line.amount_cents.abs
       case kind
       # One made in Airwallex's web app that staff recorded (Chargeback#record_refund) is known by Airwallex's id.
-      when :refund then named(CardRefund, line).exists?(amount_cents: cents) || CardDispute.exists?([ "? = ANY(recorded_refund_ids)", line.source_id ])
+      when :refund
+        named(CardRefund, line).exists?(amount_cents: cents) || came_back?(line) || CardDispute.exists?([ "? = ANY(recorded_refund_ids)", line.source_id ])
       when :payout then named(Payout, line).exists?(amount_cents: cents)
       else [ PackagePurchase, ClassMonth ].any? { _1.joins(:card_refunds).exists?(intent_id: line.source_id) }
       end
     end
 
     def named(rows, line) = rows.where(airwallex_id: line.source_id).or(rows.where(request_id: line.source_id))
+
+    # A refund that failed there and that staff sent again since.
+    def sent_before(line) = CardRefund.where("? = ANY (earlier_ids)", line.source_id)
+    def failed_these_days = @failed_these_days ||= CardRefund.where(failed_at: @from...@to).to_a
+
+    # Money that left for an earlier try is known only when the list also has it coming back: without that the student has it
+    # twice. The line that says so can be a day late, so a try that failed after these days is looked at when its own day is
+    # compared, and it can have the other of the try's two ids.
+    # shortcut: the refund has one failed_at, so an earlier try told before is told again when a later one fails too; keep a time for each try if staff ever read one twice.
+    def came_back?(line)
+      refund = sent_before(line).find_by(amount_cents: line.amount_cents.abs) or return false
+      ids = refund.earlier_ids.each_slice(2).find { _1.include?(line.source_id) }
+      refund.failed_at >= @to || @lines.any? { %w[REFUND_FAILURE REFUND_REVERSAL].include?(_1.type) && ids.include?(_1.source_id) && _1.at.to_i >= line.at.to_i }
+    end
 
     # What Airwallex kept of each payment against its price. One sentence for all, as a wrong price is wrong on every one.
     def fees
