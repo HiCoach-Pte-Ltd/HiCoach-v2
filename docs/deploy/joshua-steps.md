@@ -12,13 +12,13 @@ A step that needs one asks for it in Cloud Shell or on the company's own page. W
 **First, tell Claude "yes to P26, then start the test build".** P26 adds a sentence about the camera, and without it Apple may not take the
 build. With Apple's part it takes about 45 minutes, and rows 1 to 3 fit into that time. Nothing here stops or changes the old app.
 
-| | What you do | The clicks | Your time | What it unlocks |
-|---|---|---|---|---|
-| 1 | Answer the open questions. "All as recommended" is an answer. Four have no recommendation: Live 4, Q3, M146, and Q33, which row 2 answers | `docs/decisions-to-check.md`, "Start here". If you only have a few minutes: Live 1 to 8, Q1, Q9, Q23, P1, P38 and P39 | 15 minutes | Live 1 to 8: making the live server. Q1, Q23, P1, P38 and P39: the stores' reviews. Q23 also crash reports (N). Q9: Apple's key (P) |
-| 2 | See whether Airwallex has approved the real account. Once it has, ask Airwallex and Stripe to move the saved cards, at least 5 weeks before the night | Q, step 1, then steps 2 and 3 on one day | 10 minutes, and 30 for the cards | The live server and every real payment. The cards are the longest wait before the night |
-| 3 | Send Airwallex the four emails, number 2 first | J | 15 minutes | The first real payment and the first payout wait for its written yes |
-| 4 | The test build on your phones. **First the try over the old app,** on a phone that still has the old HiCoach: once the test app is on it, you would have to install the old one again. Then the other tries. The test app takes the place of today's HiCoach on that phone | A: "Before you start", then "The try over the old app", which sends you to steps 4 and 5, then step 6. After the build, Apple can need 30 minutes more | 15 minutes for steps 4 and 5, 15 for the try over the old app, then 30 | You find what is wrong on a phone before Apple and Google do |
-| 5 | Google Calendar | E, items 1 and 2 | 20 minutes | Trying it, and practising the video for Google's approval (E, item 3) |
+| | What you do | The clicks | Your time | What it unlocks | Why you |
+|---|---|---|---|---|---|
+| 1 | Answer the open questions. "All as recommended" is an answer. Four have no recommendation: Live 4, Q3, M146, and Q33, which row 2 answers | `docs/decisions-to-check.md`, "Start here". If you only have a few minutes: Live 1 to 8, Q1, Q9, Q23, P1, P38 and P39 | 15 minutes | Live 1 to 8: making the live server. Q1, Q23, P1, P38 and P39: the stores' reviews. Q23 also crash reports (N). Q9: Apple's key (P) | They are your decisions |
+| 2 | See whether Airwallex has approved the real account. Once it has, ask Airwallex and Stripe to move the saved cards, at least 5 weeks before the night | Q, step 1, then steps 2 and 3 on one day | 10 minutes, and 30 for the cards | The live server and every real payment. The cards are the longest wait before the night | Your sign-ins at Airwallex and Stripe |
+| 3 | Send Airwallex the five emails, number 2 first | J | 15 minutes | The first real payment and the first payout wait for its written yes | They come from your email, in your name |
+| 4 | The test build on your phones. **First the try over the old app,** on a phone that still has the old HiCoach: once the test app is on it, you would have to install the old one again. Then the other tries. The test app takes the place of today's HiCoach on that phone | A: "Before you start", then "The try over the old app", which sends you to steps 4 and 5, then step 6. After the build, Apple can need 30 minutes more | 15 minutes for steps 4 and 5, 15 for the try over the old app, then 30 | You find what is wrong on a phone before Apple and Google do | It needs a real phone |
+| 5 | Google Calendar | E, items 1 and 2 | 20 minutes | Trying it, and practising the video for Google's approval (E, item 3) | Your sign-in at Google |
 
 **Also today, in any order**
 
@@ -75,27 +75,61 @@ settling by hand what it still has open (Q31), publishing Apple's privacy answer
 This is the whole order, and the only place that has it: each row sends you to the page with the clicks. "Your time"
 leaves out the waiting. Rows 1 to 5 are "Today's order", above.
 
-| | What | Where | Your time | It waits on |
-|---|---|---|---|---|
-| **Weeks before the night** | | | | |
-| 6 | Make the live server, with its jobs off | `live.md`, steps 1 to 4 | About 50 minutes | Row 1, and Airwallex's approval of the real account |
-| 7 | Crash reports, Apple's key for closed accounts, HiCoach as a sender to Apple's private addresses, and Google and Apple in the coach app's browser version | N, P, V, X | 1 hour | Row 6, and your sentence in the privacy policy for N. X waits for nothing. V waits only for Amazon (`staging.md`, step 10), and must be done before the night |
-| 8 | Rehearse the night on the live server while it is empty, then empty it. The old app keeps running, and v2's jobs stay off the whole time | H, then `cutover.md`, "The night on one page", and S for what only a trial can answer | An evening | Row 6, and Claude beside you |
-| 9 | hicoach.app moves, jobs on, the reviewers' sign-ins, watching. Then PayNow, 10 minutes more | `live.md`, steps 5 to 8. PayNow is W | About 45 minutes | Row 8 |
-| 10 | Send the app to both stores, and hold the release | O (F is part of it) | About 1 hour | Rows 4, 7 and 9, then the stores |
-| 11 | Put Airwallex's list of cards in, and look each card up | Q, step 5 | 15 minutes | Rows 2 and 6 |
-| 12 | Copy the coaches' photos and videos | R | 20 minutes | Row 6 |
-| **The week before** | | | | |
-| 13 | Choose the night, and tell everyone a week ahead | `announcement.md` | An evening | Both stores' approval. Row 11 says who gets which message |
-| 14 | **A question, not a step (Q31):** may what the old app still has open be settled in it by hand? | `cutover.md`, "Before the night" | Depends on the counts | Your yes |
-| **The night, and after** | | | | |
-| 15 | The night | `cutover.md`, "The night on one page" | 1 am to 5 am is the plan | Rows 6 to 14. Without the cards or the photos it can still go ahead |
-| 16 | The first two days: look at what the jobs did | `cutover.md`, "The first two days" | A few minutes, morning and evening | |
-| 17 | The first Sunday: approve the payouts | `docs/staff-handbook.md`, 2 | 10 minutes | |
-| 18 | Ask Google to approve the calendar connection, with a video of 5 minutes | `google-calendar-approval.md` | 45 minutes | Row 15, the live key for Google Calendar, and its check of the name and logo |
-| 19 | A week after: take the rehearsal copy down, and correct two answers on Google Play | I, and section 7 near the end of this page | 30 minutes | Claude, saying that the check is finished |
+| | What | Where | Your time | It waits on | Why you |
+|---|---|---|---|---|---|
+| **Weeks before the night** | | | | | |
+| 6 | Make the live server, with its jobs off | `live.md`, steps 1 to 4 | About 50 minutes | Row 1, and Airwallex's approval of the real account | Your sign-ins at Google Cloud, GoDaddy, Apple, Airwallex and GitHub. Costs start here |
+| 7 | Crash reports, Apple's key for closed accounts, HiCoach as a sender to Apple's private addresses with Amazon's limit on email, and Google and Apple in the coach app's browser version | N, P, V, X | 1 hour | Row 6, and your sentence in the privacy policy for N. X waits for nothing. V waits only for Amazon (`staging.md`, step 10), and must be done before the night | Your sign-ins at Sentry, GitHub, Google, Apple and Amazon. The key is a secret |
+| 8 | Rehearse the night on the live server while it is empty, then empty it. The old app keeps running, and v2's jobs stay off the whole time | H, then `cutover.md`, "The night on one page", and S for what only a trial can answer | An evening | Row 6, and Claude beside you | Your sign-ins at Google Cloud and AWS |
+| 9 | hicoach.app moves, jobs on, the reviewers' sign-ins, watching. Then PayNow, 10 minutes more | `live.md`, steps 5 to 8. PayNow is W | About 45 minutes | Row 8 | The same sign-ins as row 6. The word list is a secret |
+| 10 | Send the app to both stores, and hold the release | O (F is part of it) | About 1 hour | Rows 4, 7 and 9, then the stores | Your sign-ins at both stores. The answers are a declaration by you |
+| 11 | Put Airwallex's list of cards in, and look each card up | Q, step 5 | 15 minutes | Rows 2 and 6 | Your sign-ins at Airwallex and Google Cloud. The list never goes in a chat |
+| 12 | Copy the coaches' photos and videos | R | 20 minutes | Row 6 | Your sign-ins at AWS and Google Cloud |
+| **The week before** | | | | | |
+| 12b | Give the test app an address of its own, so that coach.hicoach.app is free for the night | `staging.md`, step 2, "An address of its own" | 10 minutes | Nothing | Your sign-ins at Firebase and GitHub |
+| 13 | Choose the night, and tell everyone a week ahead | `announcement.md` | An evening | Both stores' approval. Row 11 says who gets which message | It comes from you, by email and WhatsApp |
+| 14 | **A question, not a step (Q31):** may what the old app still has open be settled in it by hand? | `cutover.md`, "Before the night" | Depends on the counts | Your yes | It is your money and your word |
+| **The night, and after** | | | | | |
+| 15 | The night | `cutover.md`. The day before: "Have beside you on the night". Then "The night on one page" | 1 am to 5 am is the plan | Rows 6 to 14. Without the cards or the photos it can still go ahead | "Go" is your word, and the commands need your sign-ins |
+| 16 | The first two days: look at what the jobs did | `cutover.md`, "The first two days" | A few minutes, morning and evening | | Any staff member can do it. Claude has no staff sign-in |
+| 17 | The first Sunday: approve the payouts | `docs/staff-handbook.md`, 2 | 10 minutes | | Real money leaves. Only staff who approve payouts can |
+| 18 | Ask Google to approve the calendar connection, with a video of 5 minutes | `google-calendar-approval.md` | 45 minutes | Row 15, the live key for Google Calendar, and its check of the name and logo | Your sign-in at Google, and your voice in the video |
+| 19 | A week after: take the rehearsal copy down, and correct two answers on Google Play | I, and section 7 near the end of this page | 30 minutes | Claude, saying that the check is finished | Your sign-ins at Google Cloud, AWS and Google Play |
 
 The times in rows 1, 3, 8, 13, 16, 17 and 18 are guesses. The others are the ones the pages themselves give.
+
+**At the latest:** the cards 5 weeks before the night (row 2), the rehearsal and the photos a week before (rows 8 and 12). Name the night only once both stores have
+said yes, and at least a week ahead (row 13).
+
+**What costs money, and from when**
+
+| From | What | About how much | Until |
+|---|---|---|---|
+| Now | The rehearsal copy | US$15 to US$25 a month | Row 19 |
+| Row 6 | The live server's database and front door | US$80 a month | It stays |
+| Row 6, with the first release | Its web server | US$13 a month when quiet, more when busy | It stays |
+| Row 6, once the code is private | GitHub's checks and releases | US$19 to US$25 in an ordinary month, far more while many agents work. A way to pay has to be there first (`live.md`, "What private costs") | It stays |
+| Row 9 | The jobs and the alerts | US$38 a month | They stay |
+| Row 9, the test restore | A second database | US$1.80 a day | You type `restore-done` |
+| Row 9, S, rows 6 and 7 | One real card and one real payout | The price of your test lesson, and what Airwallex takes (J, email 1 asks) | Once |
+| Until about 30 days after the night | The old app's servers at Amazon | Not known here: it is on Amazon's bill | They are shut down (`docs/requirements.md`, "Cutover plan") |
+
+The live server comes to US$130 to US$200 a month in all, and Google emails you at US$250. It can be more than the rows add up to, because Singapore is dearer than the price
+Claude could read, and because it grows with use (`live.md`, "What is made").
+
+**What can't be undone.** Most other steps have their way back written beside them.
+
+| Row | What | Before you do it |
+|---|---|---|
+| 3 and 13 | An email or a WhatsApp message, once it is sent | Read it once more, with the date in it |
+| 7 | Where Sentry keeps the crash reports | Choose European Union (N, item 2) |
+| 9 (S, row 7) and 17 | A payout to a coach's bank | Look at the name and the amount |
+| 10 | A store build made with the test site's address keeps it for good | The build's log says "This build talks to https://api.hicoach.app" |
+| 14 | A refund given in the old app | Claude has read the count with you |
+| 15 | The first emails, 5 minutes after the jobs are on | The check said "Every number passes." |
+| **15** | **The release in the stores. After it there is no way back to the old app** | `cutover.md`, "Going back", says what is still possible at each step |
+| The morning after 15 | The old app's timed jobs, once deleted: it can never charge those lessons again | v2 is out in both stores |
+| Always | The three keys that start with `live-ar-`: changed or deleted, nobody's calendar connection can be read | Never touch them |
 
 **Only if it is needed:** G (Google Play asks about full-screen notices), K (make old versions of the app update), L (something
 looks wrong on the server), M (the fee changes). What is done is listed at the end of the page.
@@ -545,7 +579,7 @@ No screen in this section was opened from here: the names are from memory and fr
     - What you should see: a small window of Google's or Apple's, and then HiCoach, signed in.
     - If the small window shows an error (Google's says `origin`, Apple's says `redirect`), send Claude a picture of it.
 
-The live server has a Google client of its own: `live.md`, step 3, has these same addresses in it.
+The live server uses the same Google client and the same Services ID, so `live.md`, step 3, asks for these addresses too. Added once is enough.
 
 ### E. Google Calendar (20 minutes, then Google's review)
 
@@ -670,16 +704,17 @@ The six lines hold no name and no amount, so they can be sent to Claude as they 
 3. Optional tidy-up, Cloud Shell: `gcloud secrets delete staging-openweather-api-key --project hicoach-app`
    (unused since 12 Dec 2026).
 
-### J. Airwallex: four emails (15 minutes)
+### J. Airwallex: five emails (15 minutes)
 
 They are written: **`docs/deploy/airwallex-emails.md`**. You copy each one, fill in the name, the account ID and your own name, and send it
 from your HiCoach email to your contact at Airwallex (Neil). That page says where the account ID is, what to do when no answer comes, and
-what each answer unlocks. All four can go today, and number 2 matters most.
+what each answer unlocks. All five can go today, and number 2 matters most.
 
 1. What nine things cost, for example a saved card, a refund, a chargeback and a payout.
 2. The written yes to HiCoach's setup, which Neil gave by word on 11 Dec 2026. Real payments and payouts wait for it.
 3. HICOACH on students' card statements.
 4. Whether the account is ready for Apple Pay, Google Pay and PayNow on hicoach.app.
+5. What the card form in the Android app sends, for Google's Data safety form.
 
 When an answer comes, paste it to Claude without the account ID.
 
@@ -855,7 +890,8 @@ Before you start:
 6. The server's DSN. In GitHub, HiCoach-v2 → **Settings → Secrets and variables → Actions → Secrets → New
    repository secret**, name `STAGING_SENTRY_DSN`, value the DSN of `hicoach-server`. Then **Actions →
    Staging → Run workflow**. A DSN isn't a password: it can only be used to send reports in. It goes under
-   Secrets because anyone can read this repository's logs, and a variable is shown in them.
+   Secrets because anyone can read this repository's logs, and a variable is shown in them. **For the live server** the same again: a
+   secret named `LIVE_SENTRY_DSN`, the same value, then **Actions → Live**, with the jobs `as they are`.
 7. The app's DSN. Paste the DSN of `hicoach-app` to Claude: it isn't a password, and Claude puts it in Codemagic as `SENTRY_DSN`. It
    is in the next build (A above). By hand: Codemagic → **Teams → Global variables and secrets**, group `hicoach_app_config`.
 8. What you should see: nothing, until something goes wrong. Then a line under **Issues** in Sentry, and an
@@ -869,7 +905,7 @@ Before you start:
      under "App info and performance" tick **Crash logs**: collected, not shared, needed for **App functionality** and
      **Analytics** (Play's word for finding faults). **Save**, then **Submit**.
 
-To switch it off: delete the GitHub variable and run the Staging workflow again; for the app, delete the
+To switch it off: delete the GitHub secret and run the Staging workflow again (and Live, for the live one); for the app, delete the
 Codemagic variable and make a new build.
 
 ### O. The store release of v2 (about 1 hour of forms, then the stores' reviews)
@@ -883,8 +919,8 @@ extracts of its help pages, which are blocked from Claude's machine. If a name i
 What has to be true first. Each is Claude's to build or yours to decide, not a form:
 
 - The build you send talks to the **live** server: `API_BASE_URL` in Codemagic's group `hicoach_app_config` is
-  the live address, not the test site's. The Google, Apple and Firebase values there must be the live ones too. Claude changes
-  these when you say that the live server is up.
+  the live address, not the test site's, and so is `APPLE_REDIRECT_URI`. Claude changes these two when you say that the live server is
+  up. The Google, Firebase and other Apple values stay: both sites use the same.
 - The live server stays on during the review. Apple's reviewer signs in to it.
 - The two sign-ins for the reviewers are on the live server (item 3).
 - The list of offensive words is on the live server, and at least one real coach shows in Find a coach (`docs/deploy/live.md`, step 6).
@@ -1058,7 +1094,8 @@ Before you start, two things:
     account (**Account → Close your account**). On the iPhone, **Settings →** your name **→ Sign in with Apple**\*
     should no longer list HiCoach.
 
-Tell Claude when it works. The live server needs the same three values under its own names, before the store release.
+Tell Claude when it works. **Then the live server, before the store release:** in Cloud Shell `bash live.sh keys apple`, which copies the three
+values, and **Actions → Live** with the jobs `as they are` (`live.md`, "Google Calendar and Apple's key").
 
 Who it reaches: people who sign in with Apple after the key is set, from an app version that has this. Someone who
 last signed in before that has nothing HiCoach can end; they can take HiCoach off the list themselves, in the same
@@ -1103,7 +1140,20 @@ Steps 1 to 6 were read on Apple's help page on 23 Dec 2026. The names marked * a
 10. **What you should see:** the email in your own inbox within a few minutes, from no-reply@hicoach.app. Look in spam too.
     Nothing after 15 minutes: send Claude a picture of Apple's table from step 6 and of what Amazon showed after sending.
 
-Tell Claude how it went. The live server sends from the same address, so this is done once for both.
+**While you are at Amazon: how much email HiCoach may send (2 minutes, needed before "Go").** Amazon gives each account a limit for a day and one for a
+second, and refuses what is over the day's. After the move people get emails with sign-in codes and "Add your card". Looking changes nothing. The names are from
+extracts of Amazon's help, read on 23 Dec 2026.
+
+11. On the same page of Amazon, still with **Singapore** at the top right, because each region has limits of its own, press **Account dashboard** on the left.
+12. **Send Claude three numbers.** None of them is secret:
+    - under **Sending limits**, the **Daily sending quota**: how many emails in 24 hours;
+    - there too, the **Maximum send rate**: how many in a second;
+    - under **Daily email usage**, how many were sent.
+13. **What you should see:** more than 200 a day and more than 1 a second. **Exactly 200 and 1 means that Amazon hasn't said yes yet:** HiCoach then reaches
+    only addresses you verified by hand, and moved people get no code. Do `staging.md`, step 10, part B, 2, and don't say "Go" before the numbers have changed.
+
+Tell Claude how it went. The live server sends from the same address, so this is done once for both. Claude answers whether the numbers are enough. If they aren't,
+the same page is where you ask Amazon for more, so don't leave it for the night.
 
 ### W. Switch PayNow on for hicoach.app (10 minutes, after `live.md`, step 6)
 
