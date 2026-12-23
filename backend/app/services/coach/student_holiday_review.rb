@@ -47,9 +47,12 @@ module Coach
     end
 
     def self.told_line(people)
-      names = people.map { Copy.first_name(_1.name) }.uniq
+      names = told_names(people)
       "#{names.to_sentence} #{names.one? ? 'is' : 'are'} told." if names.any?
     end
+
+    # Without anyone whose account is shut: they can't read it, and the coach isn't told why.
+    def self.told_names(people) = people.reject { Identity::Access.refused?(_1) }.map { Copy.first_name(_1.name) }.uniq
 
     private
 
