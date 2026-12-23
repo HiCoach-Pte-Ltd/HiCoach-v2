@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/features/auth/whatsapp_number_screen.dart';
 import 'package:material_ui/material_ui.dart'
-    show Size, SizedBox, TextField, ValueKey;
+    show FilledButton, Size, SizedBox, TextField, ValueKey;
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
@@ -127,5 +127,21 @@ void main() {
     // Back on Settings with the new number.
     expect(find.text('+65 8765 4321'), findsOneWidget);
     expect(find.text('WhatsApp number saved'), findsWidgets);
+  });
+
+  // Seen on Android, 23 Dec 2026: the hint touched Continue.
+  testWidgets('with the keyboard up the hint keeps clear of Continue', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(393, 851);
+    t.view.devicePixelRatio = 1;
+    t.view.viewInsets = const FakeViewPadding(bottom: 320);
+    addTearDown(t.view.reset);
+    await numberApp().pump(t);
+    final hint = t.getBottomLeft(find.textContaining('like +60')).dy;
+    expect(
+      t.getTopLeft(find.widgetWithText(FilledButton, 'Continue')).dy - hint,
+      greaterThanOrEqualTo(24),
+    );
   });
 }
