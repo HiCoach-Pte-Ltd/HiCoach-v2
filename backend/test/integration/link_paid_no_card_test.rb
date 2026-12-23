@@ -106,6 +106,28 @@ class LinkPaidNoCardTest < ActionDispatch::IntegrationTest
     assert_card_asked
   end
 
+  # Beside the 30 min she got since, the lesson costs her card S$80: by chance what was taken, but S$40 of it is distance.
+  test "a distance charge still to be paid while the card's part is by chance what was taken: a card is asked for" do
+    link
+    paid_early
+    no_card_any_more
+    CreditBatch.create!(payer: sarah, coach_profile: daniel, sport: sports(:tennis), source: "waiver", minutes: 30, added_at: now, expires_on: "2027-06-30")
+    lesson.update!(surcharge_cents: 4000, surcharge_km: 5)
+    assert_card_asked
+  end
+
+  test "beside her own credit the money pays for the rest: no card is asked for" do
+    CreditBatch.create!(payer: sarah, coach_profile: daniel, sport: sports(:tennis), source: "waiver", minutes: 30, added_at: now, expires_on: "2027-06-30")
+    link
+    paid_early
+    no_card_any_more
+    assert_nil app_accept.fetch("blocked")
+    assert_equal :confirmed, accept
+    finish
+    assert_equal [ [ "charged", 4000 ] ], lesson.card_payments.pluck(:status, :charged_cents)
+    assert_nil lesson.unpaid_charge
+  end
+
   test "a longer lesson, so more to pay: a card is asked for" do
     link
     paid_early
