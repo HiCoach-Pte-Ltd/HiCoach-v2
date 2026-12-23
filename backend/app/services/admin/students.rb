@@ -13,9 +13,10 @@ module Admin
 
     Row = Struct.new(:user, :children, :coaches, :credit, :owed_cents, :stopped, keyword_init: true)
 
-    # Logins that are students: not coaches, and not on the staff list.
+    # Logins that are students: not coaches, and not on the staff list now. Someone taken off it is one again, with
+    # their lessons, credit and what they owe.
     def self.all
-      staff = StaffMember.where.not(user_id: nil).select(:user_id)
+      staff = StaffMember.active.where.not(user_id: nil).select(:user_id)
       User.where.not("'coach' = ANY(roles)").where.not(id: staff)
     end
 
