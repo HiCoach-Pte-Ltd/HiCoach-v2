@@ -125,6 +125,7 @@ module Coach
       cancelled("2026-12-04 17:00", "student_holiday")
       cancelled("2026-12-05 17:00", "coach", by: coach.user)
       cancelled("2026-12-06 17:00", "failed_hold")
+      cancelled("2026-12-06 18:00", "series_cancelled") # its weekly lesson ended with it: not the coach's doing
       cancelled("2026-12-07 17:00", "no_answer_from_student")
       WeatherReport.create!(lesson: lesson("2026-12-08 17:00"), reported_by: coach.user, stopped_at: t("2026-12-08 17:45"), step_minutes: 15,
                             played_minutes: 45, unplayed_minutes: 15, reported_at: t("2026-12-08 17:50"))

@@ -553,7 +553,8 @@ class MoveTimesDay extends StatelessWidget {
 }
 
 /// The [chosen] times, the API's button, and the way out without asking. Also a
-/// skipped week's, with a [refusal] that belongs to no field above the button.
+/// skipped week's, with what the times cost ([moneyLine]) and a [refusal] that
+/// belongs to no field above the button.
 class MoveFooter extends StatelessWidget {
   const MoveFooter({
     super.key,
@@ -563,6 +564,7 @@ class MoveFooter extends StatelessWidget {
     required this.onSend,
     this.sending = false,
     this.chosen,
+    this.moneyLine,
     this.refusal,
   });
 
@@ -574,6 +576,7 @@ class MoveFooter extends StatelessWidget {
   /// The button's request is on its way.
   final bool sending;
   final String? chosen;
+  final String? moneyLine;
   final String? refusal;
 
   @override
@@ -597,9 +600,10 @@ class MoveFooter extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             spacing: HiCoachShape.space4,
             children: [
-              if (chosen != null || refusal != null)
+              if (chosen != null || moneyLine != null || refusal != null)
                 // Long lines at large text scroll inside this much, so they
-                // never crowd the times out.
+                // never crowd the times out. The refusal and the money are
+                // first, so a long list of times doesn't hide them.
                 ConstrainedBox(
                   constraints: BoxConstraints(
                     maxHeight: MediaQuery.sizeOf(context).height * 0.15,
@@ -610,6 +614,16 @@ class MoveFooter extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       spacing: HiCoachShape.space4,
                       children: [
+                        if (refusal case final refusal?)
+                          StudentRefusal(refusal),
+                        if (moneyLine case final line?)
+                          Semantics(
+                            liveRegion: true,
+                            child: Text(
+                              line,
+                              style: HiCoachText.label.copyWith(color: c.grey),
+                            ),
+                          ),
                         if (chosen case final chosen?)
                           Text(
                             chosen,
@@ -617,8 +631,6 @@ class MoveFooter extends StatelessWidget {
                               color: c.ink,
                             ),
                           ),
-                        if (refusal case final refusal?)
-                          StudentRefusal(refusal),
                       ],
                     ),
                   ),

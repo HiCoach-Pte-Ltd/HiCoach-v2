@@ -82,8 +82,14 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
     final mark = json.containsKey('news_mark')
         ? jsonOptString(json, 'news_mark')
         : null;
+    final messages = json.containsKey('unread_messages')
+        ? jsonInt(json, 'unread_messages')
+        : null;
     final rain = RainNotice.listFromJson(json);
     if (ref.mounted) {
+      if (messages != null) {
+        ref.read(unreadMessagesProvider.notifier).set(messages);
+      }
       ref.read(requestsSnoozeProvider.notifier).set(snoozed);
       ref.read(rainNoticesProvider.notifier).set(rain);
       ref.read(newsProvider.notifier).came(mark);
