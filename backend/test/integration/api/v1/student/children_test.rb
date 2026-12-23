@@ -206,7 +206,7 @@ class StudentChildrenApiTest < ActionDispatch::IntegrationTest
     tom_joins
     get CHILDREN, headers: auth(:lisa)
     assert_equal [ { "id" => tom.id, "name" => "Tom Lee", "removable" => true, "remove_label" => "Remove Tom Lee as a parent",
-                     "remove_line" => "Tom Lee can no longer book for Chloe or see the lessons others book for Chloe. Lessons Tom booked " \
+                     "remove_line" => "Tom Lee can no longer book for Chloe or see the lessons and classes others book for Chloe. Lessons and class places Tom booked " \
                                       "stay with Tom, who still sees them and pays for them. Tom is told." } ],
                  screen_child("Chloe")["parents"]
 

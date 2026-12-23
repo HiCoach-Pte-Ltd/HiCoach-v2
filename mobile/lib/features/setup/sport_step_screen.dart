@@ -74,7 +74,7 @@ class _SportStepScreenState extends ConsumerState<SportStepScreen> {
       action: FilledButton(
         onPressed: sports == null || sports.sports.isEmpty || _removing
             ? null
-            : () => setupStepSaved(context, ref, 'Sports saved'),
+            : () => setupStepSaved(context, ref, 'Sports saved.'),
         child: Text(setupSaveLabel(context)),
       ),
       children: sports == null

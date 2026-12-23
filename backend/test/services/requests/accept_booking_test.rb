@@ -48,6 +48,13 @@ module Requests
       assert_equal "declined", recurring_series(:sarah_koh_wednesdays).reload.status
     end
 
+    test "a weekly request that loses one of its weeks closes with every lesson it had asked for" do
+      first = create_request(learner: :sarah_koh, starts_at: t("2026-12-16 19:00"), ends_at: t("2026-12-16 20:00"),
+                             recurring_series: recurring_series(:sarah_koh_wednesdays), series_usual_starts_at: t("2026-12-16 19:00"))
+      create_request(learner: :marcus, starts_at: t("2027-02-03 19:00"), ends_at: t("2027-02-03 20:00")).then { accept_booking(_1) }
+      assert_equal [ "declined", "another_booking_accepted" ], [ first.reload.status, first.cancellation.reason ]
+    end
+
     test "a booking at a time Ravi Nair's series holds is refused, naming the series" do
       l = create_request(learner: :marcus, starts_at: t("2027-01-18 19:00"), ends_at: t("2027-01-18 20:00"))
       e = refusal(l)
