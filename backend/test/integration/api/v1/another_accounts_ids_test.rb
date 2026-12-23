@@ -74,7 +74,39 @@ class Api::V1::AnotherAccountsIdsTest < ActionDispatch::IntegrationTest
     assert_equal before, records.map { _1.reload.attributes }
   end
 
+  # A chat's own page has the button that opens WhatsApp with the other person in it, each side's.
+  WHATSAPP = %r{/coach/conversations|/student/chats}
+
+  test "what the API shows a coach or a student never holds anyone else's email or number, or a child's birth year for a coach" do
+    learners(:chloe).update!(birth_year: 2017)
+    [ [ :daniel, "coach" ], [ :lisa, "student" ], [ :alex, "student" ], [ :ravi_nair, "student" ] ].each do |name, side|
+      user = users(name)
+      user.update!(password: "correct-horse") if user.encrypted_password.blank?
+      headers = auth(name)
+      others = User.where.not(id: user.id)
+      emails = others.pluck(:email).compact
+      numbers = others.pluck(:whatsapp_number).compact.map { _1.delete("+") }
+      opened = own_addresses(side).count do |spec|
+        get fill(spec, side), headers: headers
+        body = response.body
+        assert_empty emails.select { body.include?(_1) }, "#{name}, GET #{spec}"
+        assert_empty numbers.select { body.delete("+ ").include?(_1) }, "#{name}, GET #{spec}" unless spec.match?(WHATSAPP)
+        assert_not_includes body, '"birth_year":2017', "#{name}, GET #{spec}" unless name == :lisa
+        response.successful?
+      end
+      assert_operator opened, :>, 20, name
+    end
+  end
+
   private
+
+  # Each address of the side that only reads.
+  def own_addresses(side)
+    Rails.application.routes.routes.filter_map do |route|
+      spec = route.path.spec.to_s.delete_suffix("(.:format)")
+      spec if route.verb == "GET" && spec.start_with?("/api/v1/#{side}/") && !spec.match?(NOT_A_RECORD)
+    end
+  end
 
   def token_of(email)
     post "/api/v1/sessions", params: { email: email, password: "correct-horse" }, as: :json
@@ -95,8 +127,9 @@ class Api::V1::AnotherAccountsIdsTest < ActionDispatch::IntegrationTest
     parts.each_with_index.map do |part, i|
       next part unless part.start_with?(":")
       next "lessons" if part == ":kind"
+      next "daniel-reyes" if part.end_with?("slug")
 
-      record = @theirs.fetch(side)[parts[i - 1] == ":kind" ? "lessons" : parts[i - 1]]
+      record = @theirs.fetch(side)[{ ":kind" => "lessons", "lesson_links" => "package_links" }.fetch(parts[i - 1], parts[i - 1])]
       flunk "#{spec} names a kind of record this test has none of: add one in setup." unless record
       part == ":code" ? record.code : record.id
     end.join("/")
