@@ -130,8 +130,7 @@ module Push
       # The family's: the lesson page's "This lesson was cancelled because Daniel didn't show up. Nothing is
       # charged." The coach is told only when they didn't answer, as the Requests list warned.
       def no_show_accepted
-        return class_no_show_accepted if class_place
-        return unless @lesson
+        return class_no_show_accepted unless @lesson
 
         late = "#{coach_first} didn't answer in time. " unless @data["answered"]
         unless coach?
@@ -146,8 +145,7 @@ module Push
 
       # The lesson page's "Daniel says the lesson went ahead, so it is charged in full."
       def no_show_declined
-        return class_no_show_declined if class_place
-        return unless @lesson
+        return class_no_show_declined unless @lesson
 
         charge = ", so it is charged in full" unless Cancellations::Rules.free?(@lesson)
         [ "No-show report declined", "#{coach_first} says #{whose} lesson on #{Copy.day_time(@lesson.starts_at)} went ahead#{charge}. " \
@@ -157,7 +155,8 @@ module Push
 
       # The same for a place in a group class: the class's screen has the same words (GroupClasses::NoShowWords).
       def class_no_show_accepted
-        words = GroupClasses::NoShowWords.new(class_place.no_show_report)
+        report = class_place&.no_show_report or return
+        words = GroupClasses::NoShowWords.new(report)
         if coach?
           said = "You didn't answer #{no_show_by}'s report in time, so #{words.unpaid_line} in #{class_title} on #{Copy.day_time(class_starts)}."
         else
@@ -168,8 +167,8 @@ module Push
       end
 
       def class_no_show_declined
-        words = GroupClasses::NoShowWords.new(class_place.no_show_report)
-        after = words.if_went_ahead(user)
+        report = class_place&.no_show_report or return
+        after = GroupClasses::NoShowWords.new(report).if_went_ahead(user)
         [ "No-show report declined", "#{coach_first} says #{class_title} on #{Copy.day_time(class_starts)} went ahead#{", so #{after}" if after}. " \
                                      "#{GroupClasses::NoShowWords.wrong_line}", class_screen ]
       end
