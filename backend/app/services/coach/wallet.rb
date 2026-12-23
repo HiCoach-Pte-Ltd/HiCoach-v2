@@ -77,7 +77,8 @@ module Coach
       @now = now.in_time_zone
     end
 
-    def call
+    # every_withdrawal: for staff, all of them instead of the last WITHDRAWALS_SHOWN.
+    def call(every_withdrawal: false)
       available = self.class.available_cents(@coach, @now)
       pending = self.class.pending_earnings(@coach, @now).includes(lesson: :disagreement, group_class_place: :group_class).to_a
       disagreed, dated = pending.partition { disagreed?(_1) }
@@ -92,7 +93,7 @@ module Coach
         owed_line: owed_line(available),
         notice: (NOTICE unless Payments.on?),
         bank_account: bank_account,
-        withdrawals: withdrawals,
+        withdrawals: withdrawals(every: every_withdrawal),
         earnings: earnings
       }
     end
@@ -204,8 +205,8 @@ module Coach
     end
 
     # One a payment that went back used up isn't there any more for the coach, who was told; it is kept for staff.
-    def withdrawals
-      @coach.withdrawals.where.not(status: "used_up").order(requested_at: :desc, id: :desc).limit(WITHDRAWALS_SHOWN).map do |withdrawal|
+    def withdrawals(every:)
+      @coach.withdrawals.where.not(status: "used_up").order(requested_at: :desc, id: :desc).limit(every ? nil : WITHDRAWALS_SHOWN).map do |withdrawal|
         { id: withdrawal.id, amount_cents: withdrawal.amount_cents, status: withdrawal.status,
           requested_at: withdrawal.requested_at.in_time_zone.iso8601, paid_on: withdrawal.paid_on.iso8601,
           line: "#{standing(withdrawal)}#{reduced(withdrawal)}" }
