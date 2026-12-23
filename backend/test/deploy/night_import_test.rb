@@ -16,6 +16,7 @@ class NightImportTest < ActiveSupport::TestCase
       "sql instances describe"*activationPolicy*) echo ALWAYS ;;
       "run worker-pools list"*) echo "${WORKERS:-[]}" ;;
       "run services describe"*) echo "the-image:abc" ;;
+      "run jobs executions list"*runningCount*) printf 'earlier-run\t\n%b' "${RUNNING:-}" ;;
       "run jobs executions list"*) echo "the-run" ;;
       "logging read"*) echo "What the job said" ;;
     esac
@@ -49,12 +50,19 @@ class NightImportTest < ActiveSupport::TestCase
     assert_match(/MONEY_ROWS=0\|PEOPLE=0\|SETTLED= /, calls)
   end
 
+  test "a step waits while another is still running at Google, before anything is asked, made or changed" do
+    said, well, calls = run_it("live import empty", RUNNING: 'the-other\t1\n')
+    assert_not well
+    assert_match(/STOPPED: A step is still running at Google \(the-other\)/, said)
+    assert_no_match(/jobs deploy|jobs execute|backups create/, calls)
+  end
+
   test "nothing runs for a word it doesn't know, without the words typed, or with the jobs on" do
     [ run_it("live import empty rows=42 pepole=1"), run_it("live import write now"), run_it("live import write", typed: "yes"), run_it("live import"),
       run_it("live import dry", WORKERS: '[{"metadata": {"name": "hicoach-live-jobs"}}]') ].each do |said, well, calls|
       assert_not well, said
       assert_match(/STOPPED: /, said)
-      assert_no_match(/run jobs|backups create/, calls)
+      assert_no_match(/run jobs (deploy|execute)|backups create/, calls)
     end
   end
 end

@@ -7,13 +7,13 @@ The email about moving the saved cards is a sixth one, in `joshua-steps.md`, Q.
 
 1. **Find two things.**
    - `[NAME]`: your contact at Airwallex.
-   - `[ACCOUNT ID]`: open `https://www.airwallex.com/app` and sign in. Go to **Settings → Account details**. It is under **Account
+   - `[ACCOUNT ID]`: open <https://www.airwallex.com/app> and sign in. Go to **Settings → Account details**. It is under **Account
      Information**. Take the account ID and not the organisation ID. It isn't a key: it only says which account you mean.
 2. **Send each one as a new email,** from your HiCoach address to the address your contact at Airwallex writes to you from. All five
    can go on the same day. They are separate so that each gets its own answer.
 3. **Never add** an API key, a webhook's secret, a password, a card number, or a coach's or student's name.
-4. **No answer after a few working days?** Sign in at `https://www.airwallex.com/app` and paste the same words into the chat there.
-   If you can't sign in, use `https://help.airwallex.com/hc/en-gb/requests/new`.
+4. **No answer after a few working days?** Sign in at <https://www.airwallex.com/app> and paste the same words into the chat there.
+   If you can't sign in, use <https://help.airwallex.com/hc/en-gb/requests/new>.
 5. **When an answer comes,** paste it to Claude without the account ID. Keep Airwallex's email: number 2 is the one you may have to
    show later.
 
