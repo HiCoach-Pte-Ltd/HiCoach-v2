@@ -1009,9 +1009,9 @@ module GroupClasses
       @rates ||= Price.rows(@group_class)
     end
 
-    # "S$75 to S$90 each", or "S$90 each" when every size pays the same.
     # While it fills, the prices it can come to; once it has started the one it came to, whatever it was; and nothing
-    # once it is over, when paid_line says what was paid, or for someone whose places a month covers.
+    # once it is over, when paid_line says what was paid, or for someone who has no place in it or whose month
+    # covers it.
     def price
       return price_range unless started?
 
@@ -1025,6 +1025,7 @@ module GroupClasses
       "#{coach_first_name} has been told." unless started?
     end
 
+    # "S$75 to S$90 each", or "S$90 each" when every size pays the same.
     def price_range
       low, high = rates.map { _1[:price_cents] }.minmax
       low == high ? "#{Copy.money(low)} each" : "#{Copy.money(low)} to #{Copy.money(high)} each"
