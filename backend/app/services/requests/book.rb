@@ -479,7 +479,7 @@ module Requests
     # Counts the use and puts the code on the record that takes it.
     def use_code!(code, records)
       on = @repeat ? records.first : lesson_for_code(code, records)
-      PromoCodes::Uses.count!(code, payer: @user, on: on)
+      PromoCodes::Uses.count!(code, payer: @user, on: on, now: @now)
     rescue PromoCodes::Refused => e
       raise Refused.new("promo_code", e.message)
     end
