@@ -88,7 +88,7 @@ class GroupClassPlace < ApplicationRecord
   def missed_by_coach? = status == "confirmed" && (no_show_report&.accepted? || false)
 
   # HiCoach decided for the coach about a report that was accepted (Disagreements::ChargeAfterAll).
-  def charged_after_all? = no_show_report&.overruled? || false
+  def charged_after_all? = status == "confirmed" && (no_show_report&.overruled? || false)
 
   def late? = status != "confirmed" && !late_charge_cents.nil?
   def counts? = status == "confirmed" || (late? && still_counts != false)

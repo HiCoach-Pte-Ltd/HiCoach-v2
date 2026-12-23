@@ -39,7 +39,7 @@ module Disagreements
     private
 
     def open
-      disagreement = Disagreement.about(@lesson).create!(side: @side, opened_by: @user, opened_at: @now, reason: @text)
+      disagreement = @lesson.create_disagreement!(side: @side, opened_by: @user, opened_at: @now, reason: @text)
       tell("lesson_disagreed")
       disagreement
     end

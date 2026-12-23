@@ -39,9 +39,9 @@ module NoShows
       asked = Time.current
       CoachLock.with(coach) do
         # The wait for the lock counts: the lesson or class may have ended, and been charged, meanwhile.
-        @now += Time.current - asked
+        now = @now + (Time.current - asked)
         @subject.reload
-        raise Requests::Refused.new("not_reportable", NoShows.not_reportable(@subject)) if !self.class.open?(@subject, now: @now) || charged?
+        raise Requests::Refused.new("not_reportable", NoShows.not_reportable(@subject)) if !self.class.open?(@subject, now: now) || charged?
 
         # One taken back is used again.
         report = NoShowReport.about(@subject).first_or_initialize

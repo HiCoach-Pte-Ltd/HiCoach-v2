@@ -330,7 +330,8 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     # weekly hours, read once for all the bookings. 28 with the lessons taught to students in a
     # same-time stack: one more for the whole list. 29 with the fee the lessons were booked at: read
     # once for the process (Fees.find). 30 with students' no-show reports about group classes: one more.
-    assert_operator count, :<=, 30
+    # 31 with students' disagreements about their place in one: one more.
+    assert_operator count, :<=, 31
   end
 
   test "another series request adds no query" do
