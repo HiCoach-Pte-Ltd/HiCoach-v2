@@ -573,6 +573,12 @@ module Copy
     { true => "Paid in the old app", false => "Not paid in the old app" }[lesson.paid_in_old_app]
   end
 
+  # What a cancelled lesson costs when the coach didn't show up. One the old app took the money for isn't free yet:
+  # HiCoach gives that money back (Lesson.old_app_to_give_back).
+  def self.no_show_money(lesson)
+    lesson.paid_in_old_app ? "It was paid for in the old app, so HiCoach gives the money back." : "Nothing is charged."
+  end
+
   # Credit is always shown in hours and minutes, and takes a singular verb ("is used", "goes back"):
   # 60 -> "1 h of credit", 45 -> "45 min of credit", 90 -> "1 h 30 min of credit".
   def self.credits(minutes)

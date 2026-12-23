@@ -39,13 +39,22 @@ module Payments
 
     def self.no_card?(payer) = payer.moved_from_v1? && PlaceHold.card_for(payer).nil?
 
-    # The lessons still to come that a card pays something for, and whose payer has none: what CardHoldsJob asks a moved
-    # person about once each one's hold is due. One that credit pays for in full isn't here.
+    # The lessons still to come that a card pays something for, and whose payer has none. CardHoldsJob asks a moved
+    # person about each once its hold is due, if that is within the 2 weeks (never_asked is the rest). One that credit
+    # pays for in full isn't here.
     # shortcut: every booked lesson is read, fine for the night of the move; don't use it for a page.
     def self.without_card(now)
       cards = Hash.new { |known, payer| known[payer] = PlaceHold.card_for(payer) }
       Lesson.where(status: "confirmed", starts_at: now..).where.not(payer_id: nil).includes(:payer)
             .select { cards[_1.payer].nil? && Lessons::Payment.new(_1, now: now).card_cents.positive? }
+    end
+
+    # Who, of the payers of those lessons, is never asked: the hold of each of their lessons falls due after the 2 weeks,
+    # when the normal rule applies and a lesson with no card is cancelled at its deadline without a word before.
+    def self.never_asked(lessons)
+      ends = ends_at or return []
+
+      lessons.group_by(&:payer_id).select { |_, theirs| theirs.all? { _1.starts_at - Lessons::Payment::HOLD_DAYS_BEFORE.days >= ends } }.keys
     end
 
     # The lessons that came over as booked, starting within 24 hours of the import, and still start within them.
