@@ -88,7 +88,7 @@ class ClassNoShowTest < ActionDispatch::IntegrationTest
     get page
     assert_redirected_to "/g/#{@class.shared_code}"
     post api, params: { learner_id: chloe.id }, headers: auth(:lisa), as: :json
-    assert_equal [ "not_reportable", "You can report that your coach didn't show up once for each place, from 10 minutes into the class until it ends." ],
+    assert_equal [ "not_reportable", "You can report once for each place that your coach didn't show up, from 10 minutes into the class until it ends." ],
                  body["error"].values_at("code", "message")
     place.update_columns(status: "cancelled", cancelled_at: Time.current)
     post api, params: { learner_id: chloe.id }, headers: auth(:lisa), as: :json

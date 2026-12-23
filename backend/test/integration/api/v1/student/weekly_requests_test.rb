@@ -59,6 +59,9 @@ class StudentWeeklyRequestsApiTest < ActionDispatch::IntegrationTest
     get path, headers: headers
     assert_response :ok
     assert_equal "Take back request", response.parsed_body.dig("buttons", "take_back")
+    assert_equal [ [ "Court", "Lisa books it" ], [ "Paid by", "Lisa Moh" ], [ "Price", "S$80 a lesson" ] ],
+                 response.parsed_body["rows"].map { _1.values_at("label", "value") }.last(3)
+    assert_equal [ { "label" => "From Lisa", "text" => "Before school" } ], response.parsed_body["notes"]
     post path(asked, "take_back"), headers: headers, as: :json
     assert_response :ok
     assert_equal "cancelled", asked.reload.status
