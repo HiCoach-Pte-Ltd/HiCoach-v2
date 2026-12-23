@@ -137,7 +137,9 @@ module Import
       end
 
       def credit
-        batches = CreditBatch.where(source: "moved")
+        # Only people from v1, as in UpcomingLessons#check_credit: the store reviewers' sample student holds moved credit too.
+        learners = V1Import.where(v1_table: "students", v2_table: "learners").select(:v2_id)
+        batches = CreditBatch.where(source: "moved", payer_id: Learner.where(id: learners).select(:user_id))
         taken = CreditUse.where(credit_batch_id: batches.select(:id)).where.not(status: "returned").group(:credit_batch_id).sum(:minutes)
         over = batches.pluck(:id, :minutes, :coach_profile_id).select { |id, minutes, _| taken.fetch(id, 0) > minutes }
         line over.empty?, "moved credit: #{batches.count} balances, #{batches.sum(:minutes)} minutes, #{taken.values.sum} reserved or used, " \
