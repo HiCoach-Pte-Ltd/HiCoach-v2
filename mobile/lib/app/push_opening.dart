@@ -116,19 +116,19 @@ void readLessonsAgain(
 /// the lists a change is made on. A student's lesson, card and payment screens
 /// read themselves again after a lost answer, and what they book or pay on
 /// must keep what was sent, so those are not read here.
-void readAfterLostAnswer(Ref ref) {
-  final session = ref.read(sessionControllerProvider);
+void readAfterLostAnswer(ProviderContainer app) {
+  final session = app.read(sessionControllerProvider);
   if (session is! SignedIn) return;
   if (session.side == Side.student) {
-    ref
+    app
       ..invalidate(studentHomeProvider)
       ..invalidate(comingUpProvider)
       ..invalidate(childrenProvider)
       ..invalidate(myHolidaysProvider)
       ..invalidate(studentAccountProvider);
   } else {
-    readLessonsAgain(ref.invalidate, student: false);
-    ref
+    readLessonsAgain(app.invalidate, student: false);
+    app
       ..invalidate(coachHolidaysProvider)
       ..invalidate(studentHolidaysProvider)
       ..invalidate(promoCodesProvider);

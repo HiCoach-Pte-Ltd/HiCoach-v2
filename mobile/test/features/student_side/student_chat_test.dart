@@ -461,11 +461,9 @@ void main() {
             200,
             taken ? _withMessage(_message('m9', 'Hello', mine: true)) : _chat(),
           ),
-          // It was saved before the answer broke.
-          ('POST', '$_daniel/messages'): (_) {
-            taken = true;
-            return _refusal(502, 'server_error', 'Something went wrong.');
-          },
+          // It is saved a moment after the answer broke.
+          ('POST', '$_daniel/messages'): (_) =>
+              _refusal(502, 'server_error', 'Something went wrong.'),
         },
       );
       await _openDaniel(t, app);
@@ -476,6 +474,7 @@ void main() {
       expect(t.widget<TextField>(_box).controller!.text, 'Hello');
       expect(find.text('Something went wrong.'), findsOneWidget);
 
+      taken = true;
       app.live.signal(app.live.listening.single);
       await t.pumpAndSettle();
       expect(t.widget<TextField>(_box).controller!.text, isEmpty);

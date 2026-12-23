@@ -99,7 +99,9 @@ final apiClientProvider = Provider<ApiClient>((ref) {
     onUnauthorized: (sent, error) => ref
         .read(sessionControllerProvider.notifier)
         .onUnauthorized(sent, error),
-    onAnswerLost: () => readAfterLostAnswer(ref),
+    // The container's: these read through this client, and its own ref may
+    // not invalidate them.
+    onAnswerLost: () => readAfterLostAnswer(ref.container),
   );
 });
 
