@@ -110,6 +110,14 @@ module StudentHolidays
       assert_nothing_raised { Set.new(lisa, learners: [ chloe ], starts_on: day("2027-01-15"), ends_on: day("2027-01-16"), now: now).call }
     end
 
+    test "a holiday another coach set is that coach's alone: it doesn't stop Daniel's, and neither sees the other's" do
+      mei = coach_profiles(:mei)
+      with_mei
+      Set.new(mei.user, learners: [ chloe ], starts_on: day("2026-12-20"), ends_on: day("2026-12-31"), now: now, coach: mei).call
+      assert_nothing_raised { set }
+      assert_equal [ [ coach ], [ mei ] ], [ coach, mei ].map { |one| StudentHolidays.set_by_coach(one, now: now).map(&:coach_profile) }
+    end
+
     test "Daniel removes it: the weeks come back, and Lisa is told, not Daniel" do
       holiday = set
       give_credit(lisa, 60)
