@@ -11,8 +11,8 @@ module Payments
     # The changes that did it to a lesson. "This and later lessons" is kept on its first week only, and counts for each
     # week after it, made by then or not, also when credit still paid for that first week.
     CHANGES = <<~SQL.squish.freeze
-      FROM lesson_changes c JOIN lessons changed ON changed.id = c.lesson_id
-      WHERE (c.was->>'card_cents')::int = 0
+      JOIN lesson_changes c ON (c.was->>'card_cents')::int = 0
+      JOIN lessons changed ON changed.id = c.lesson_id
         AND ((changed.id = lessons.id AND (c.became->>'card_cents')::int > 0)
           OR (c.scope = 'all_later' AND changed.recurring_series_id = lessons.recurring_series_id
               AND changed.series_usual_starts_at < lessons.series_usual_starts_at
@@ -20,10 +20,11 @@ module Payments
                   (c.was->>'ends_at')::timestamptz - (c.was->>'starts_at')::timestamptz))
     SQL
 
-    def self.lessons = Lesson.where("EXISTS (SELECT 1 #{CHANGES})")
+    # A lesson can be here more than once.
+    def self.lessons = Lesson.joins(CHANGES)
 
     # When it was made longer, the last time; nil for any other lesson.
-    def self.at(lesson) = Lesson.where(id: lesson.id).pick(Arel.sql("(SELECT MAX(c.created_at) #{CHANGES})"))
+    def self.at(lesson) = lessons.where(id: lesson.id).maximum("c.created_at")
 
     def self.late?(lesson)
       at = at(lesson)
