@@ -343,9 +343,9 @@ class _Band extends StatelessWidget {
             offset: const Offset(-HiCoachShape.space12, 0),
             child: HcPhoneBack(
               onBack: onBack,
-              child: IconButton(
+              builder: (back) => IconButton(
                 tooltip: 'Back',
-                onPressed: onBack,
+                onPressed: back,
                 icon: Icon(Symbols.chevron_left_rounded, color: c.paper),
               ),
             ),

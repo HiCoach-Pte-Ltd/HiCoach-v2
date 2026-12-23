@@ -138,7 +138,7 @@ class _HolidayChangeReviewScreenState
         controller.send,
       );
       if (mounted && stillOpen(this)) {
-        context.pushReplacement(Routes.holidayChangeDone(widget.id));
+        replacePage(context, Routes.holidayChangeDone(widget.id));
       } else {
         messenger
           ..hideCurrentSnackBar()
@@ -274,12 +274,8 @@ class _ChangeReview extends StatelessWidget {
             change.warning!,
             style: HiCoachText.bodyStrong.copyWith(color: c.danger),
           ),
-        if (change.backLine != null) ...[
+        if (change.back.isNotEmpty) ...[
           const HcSectionLabel('Back on'),
-          Text(
-            change.backLine!,
-            style: HiCoachText.label.copyWith(color: c.ink),
-          ),
           HcList(
             children: [
               for (final l in change.back)
@@ -455,7 +451,9 @@ class HolidayChangeDoneScreen extends ConsumerWidget {
 }
 
 /// The lessons the change brought back or cancelled, then who was told. The
-/// API's own lines stand in when it sent no lessons.
+/// API's own lines stand in when it sent no lessons; beside lessons only the
+/// one about classes that stay cancelled is shown, which the review said in
+/// the same words and no list says.
 List<Widget> _doneLessons(HolidayChange change, HolidayChangeDone done) {
   final lessons = [
     if (change.back.isNotEmpty)
@@ -504,14 +502,16 @@ List<Widget> _doneLessons(HolidayChange change, HolidayChangeDone done) {
         ],
       ),
   ];
+  final lines = [
+    for (final line in done.lines)
+      if (lessons.isEmpty || change.whatHappens.contains(line)) line,
+  ];
   return [
-    if (lessons.isNotEmpty)
-      ...lessons
-    else if (done.lines.isNotEmpty)
+    ...lessons,
+    if (lines.isNotEmpty)
       HcList(
         children: [
-          for (final line in done.lines)
-            _DoneRow(kind: _Kind.note, title: line),
+          for (final line in lines) _DoneRow(kind: _Kind.note, title: line),
         ],
       ),
     if (done.told != null)

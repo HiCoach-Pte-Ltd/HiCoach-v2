@@ -12,7 +12,7 @@ module Identity
     # How long after the Google or Apple sign-in a code can be asked for and typed.
     LASTS = 30.minutes
     APPLE_RELAY = "@privaterelay.appleid.com".freeze
-    WRONG_CODE = "That code is not right or has run out. Ask for a new one.".freeze
+    WRONG_CODE = EmailCodes::WRONG
     # The sign-in can't be finished: it is over 30 minutes old, or what it was waiting on has changed.
     START_AGAIN = "That sign-in has ended. Sign in with Google or Apple again.".freeze
 

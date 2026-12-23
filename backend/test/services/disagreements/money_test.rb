@@ -183,8 +183,8 @@ module Disagreements
         batch = CreditBatch.find_by!(lesson: lesson, source: "decision")
         assert_equal [ 60, Date.new(2027, 12, 14) ], [ batch.minutes, batch.expires_on ]
         assert_equal [ 60, before, 0 ], [ credit_left, wallet_cents, CardRefund.count ]
-        assert_equal "HiCoach looked into it. 1 credit refunded to book with Daniel.", line("student")
-        assert_includes line("coach"), "1 credit refunded to Sarah to book with you. You keep what you were paid for it"
+        assert_equal "HiCoach looked into it. 1 credit refunded for booked or new lessons with Daniel.", line("student")
+        assert_includes line("coach"), "1 credit refunded to Sarah for booked or new lessons with you. You keep what you were paid for it"
 
         # Settling the lesson again changes nothing.
         Credits::Settle.new(lesson.reload, now: Time.current).call
@@ -215,6 +215,21 @@ module Disagreements
         assert_includes line("student"), "The 30 min of credit given back for this lesson earlier is taken back."
         # Daniel can't give it again.
         assert_nil CreditRefund.for(lesson.reload, now: Time.current)
+      end
+    end
+
+    test "a lesson weather stopped, some of the rest given back by Daniel: Sarah gets the hour back once, not on top of that" do
+      with_payments do
+        book(credit: 60)
+        travel_to t("2026-12-15 10:35")
+        Weather::Report.new(daniel, lesson, stopped_at: t("2026-12-15 10:30"), now: Time.current).call
+        travel_to t("2026-12-15 11:01")
+        CardChargesJob.perform_now
+        Waivers::Set.new(daniel, lesson.reload, minutes: 15, now: Time.current).call
+        assert_equal 45, credit_left
+        disagree
+        decide("refunded-60")
+        assert_equal 60, credit_left
       end
     end
 
@@ -282,6 +297,7 @@ module Disagreements
         assert_not UnpaidCharge.owing_by?(sarah)
         assert_equal [ before, 0 ], [ wallet_cents, CardRefund.count ]
         assert_equal "HiCoach looked into it. You don't owe anything for this lesson any more.", line("student")
+        assert_equal [ "Nothing charged to Sarah's card", nil ], coach_payment
         CardChargesJob.perform_now
         assert_empty fake.captured
       end
@@ -300,15 +316,27 @@ module Disagreements
     end
 
     # Sarah reports that Daniel didn't show up, and he doesn't answer by midnight.
-    def miss
-      book
-      Payments::PlaceHold.new(lesson, now: Time.current).call
+    def miss(credit: 0)
+      book(credit: credit)
+      Payments::PlaceHold.new(lesson, now: Time.current).call if credit < 60
       travel_to t("2026-12-15 10:12")
       NoShows::Report.new(sarah, lesson, now: Time.current).call
       travel_to t("2026-12-16 00:00")
       NoShows::AcceptUnanswered.new(now: Time.current).call
       CardHoldsJob.perform_now
-      assert_equal "released", lesson.card_payments.sole.status
+      assert_equal "released", lesson.card_payments.sole.status if credit < 60
+      disagree(side: "coach", at: "2026-12-16 08:00")
+    end
+
+    # The same, the lesson being paid with credit.
+    def miss_with_credit
+      travel_to t("2026-12-13 10:00")
+      book
+      assert_equal 60, lesson.reload.reserved_credit_minutes
+      travel_to t("2026-12-15 10:12")
+      NoShows::Report.new(sarah, lesson, now: Time.current).call
+      travel_to t("2026-12-16 00:00")
+      NoShows::AcceptUnanswered.new(now: Time.current).call
       disagree(side: "coach", at: "2026-12-16 08:00")
     end
 
@@ -329,6 +357,17 @@ module Disagreements
         decide("charged", at: "2026-12-16 10:00")
         CardChargesJob.perform_now
         assert_equal [ 60, [] ], [ lesson.reload.reserved_credit_minutes, fake.captured ]
+      end
+    end
+
+    test "charged after all, a lesson booked in time with credit past its last day since uses that credit, not the card" do
+      with_payments do |fake|
+        give_credit(sarah, 60, expires_on: Date.new(2026, 12, 14))
+        miss_with_credit
+        assert_equal "Charge it after all: S$80, from Sarah's credit first, then the card", choices["charged"]
+        decide("charged", at: "2026-12-16 10:00")
+        CardChargesJob.perform_now
+        assert_equal [ 60, [ "used" ], [] ], [ lesson.reload.reserved_credit_minutes, lesson.credit_uses.map(&:status), fake.captured ]
       end
     end
 
@@ -353,6 +392,8 @@ module Disagreements
         assert_equal "Charge it after all: S$80, from Sarah's credit first, then the card", choices["charged"]
         decide("charged", at: "2026-12-16 10:00")
         assert_nil lesson.reload.cancellation
+        step = Admin::LessonTimeline.new(lesson).rows.last
+        assert_equal [ "Back on (HiCoach decided to charge it after all)", staff.name ], [ step.what, step.who ], "no holiday brought it back"
         assert_includes line("coach"), "You're paid once Sarah's payment goes through."
         CardChargesJob.perform_now
         assert_equal [ "completed", [ 8000 ], before + 7612 ], [ lesson.reload.status, fake.captured.map(&:last), wallet_cents ]
@@ -382,6 +423,116 @@ module Disagreements
       end
     end
 
+    # Sarah's account is shut after Daniel disagreed, before staff decide.
+    def shut_sarah(by)
+      if by == :closed_at then Identity::Access.shut!(sarah, by, now: Time.current)
+      else Admin::AccountSwitches.off(sarah, reason: "Asked to be shut out", by: staff, now: Time.current)
+      end
+    end
+
+    def charge_after_all = ChargeAfterAll.new(Lesson.find(lesson.id), now: Time.current)
+
+    test "for Daniel, while Sarah's account is off: staff read first that S$80 waits, and it is charged once it is on again" do
+      with_payments do |fake|
+        before = wallet_cents
+        miss
+        assert_nil charge_after_all.note
+        shut_sarah(:switched_off_at)
+        assert_equal "Charge it after all: S$80, from Sarah's credit first, then the card once the account is on again", choices["charged"]
+        assert_equal "Sarah's account is switched off, so S$80 can't be charged now. If you charge it after all, the card is charged once the " \
+                     "account is on again, and Daniel is paid then. HiCoach can pay Daniel before that: open Sarah's page, under Account.",
+                     charge_after_all.note
+        decide("charged", at: "2026-12-16 10:00")
+        CardChargesJob.perform_now
+        assert_equal [ "confirmed", [], before ], [ lesson.reload.status, fake.captured, wallet_cents ]
+        assert_equal "S$80 isn't charged, because Sarah's account is switched off. HiCoach can pay Daniel: open Sarah's page, under Account.",
+                     charge_after_all.not_charged_line
+        said = "HiCoach looked into it and decided the lesson went ahead. S$80 for it can't be charged right now"
+        assert_equal [ "#{said}.", "#{said}, so you aren't paid for it yet." ], %w[student coach].map { line(_1) }
+
+        Admin::AccountSwitches.on(sarah, by: staff, now: Time.current)
+        CardChargesJob.perform_now
+        assert_equal [ "completed", [ 8000 ], before + 7612 ], [ lesson.reload.status, fake.captured.map(&:last), wallet_cents ]
+        assert_equal [ "HiCoach looked into it and decided the lesson went ahead, so it is charged in full." ] * 2, %w[student coach].map { line(_1) }
+      end
+    end
+
+    test "for Daniel, when HiCoach paid him while Sarah's account was off: once it is on again he isn't paid twice" do
+      with_payments do
+        before = wallet_cents
+        miss
+        shut_sarah(:switched_off_at)
+        decide("charged", at: "2026-12-16 10:00")
+        SwitchedOff.cover(lesson, by: staff, now: Time.current)
+        Admin::AccountSwitches.on(sarah, by: staff, now: Time.current)
+        2.times { CardChargesJob.perform_now }
+        assert_equal [ before + 7612, [ 7612 ] ], [ wallet_cents, CoachEarning.where(lesson: lesson).pluck(:amount_cents) ]
+        assert_equal "HiCoach looked into it and decided the lesson went ahead. HiCoach has paid you for it.", line("coach")
+      end
+    end
+
+    test "for Daniel, when Sarah closed the account: S$80 is never charged, and Daniel reads it once HiCoach has paid" do
+      with_payments do |fake|
+        before = wallet_cents
+        miss
+        shut_sarah(:closed_at)
+        assert_equal "Charge it after all: S$80, from Sarah's credit first, but the card of a closed account can't be charged", choices["charged"]
+        assert_equal "Sarah's account is closed, so S$80 can't be charged, now or later. If you charge it after all, Daniel is only paid " \
+                     "if HiCoach pays: open Sarah's page, under Account.", charge_after_all.note
+        decide("charged", at: "2026-12-16 10:00")
+        CardChargesJob.perform_now
+        assert_equal [ "confirmed", before ], [ lesson.reload.status, wallet_cents ]
+        assert_match(/so you aren't paid for it yet\.\z/, line("coach"))
+
+        SwitchedOff.cover(lesson, by: staff, now: Time.current)
+        assert_equal [ [], before + 7612, 8000 ], [ fake.captured, wallet_cents, lesson.reload.unpaid_charge.amount_cents ]
+        assert_equal "HiCoach looked into it and decided the lesson went ahead. HiCoach has paid you for it.", line("coach")
+      end
+    end
+
+    { 30 => 4000, 60 => nil }.each do |credit, not_charged|
+      test "for Daniel, when Sarah closed the account with #{credit} min of credit: the credit pays its part, and only the card's isn't charged" do
+        with_payments do |fake|
+          miss(credit: credit)
+          shut_sarah(:closed_at)
+          assert_equal [ not_charged, not_charged.nil? ], [ charge_after_all.not_charged_cents, charge_after_all.note.nil? ]
+          decide("charged", at: "2026-12-16 10:00")
+          2.times do
+            assert_equal [ not_charged ], [ (charge_after_all.not_charged_cents if lesson.reload.status == "confirmed") ]
+            CardChargesJob.perform_now
+          end
+          assert_equal [ [], credit, not_charged ? "confirmed" : "completed" ],
+                       [ fake.captured, lesson.reload.reserved_credit_minutes, lesson.status ]
+          assert_includes line("coach"), not_charged ? "S$40 for it can't be charged right now, so you aren't paid for it yet." : "so 1 h of credit is used."
+        end
+      end
+    end
+
+    test "credit for Sarah when Daniel's account is off: staff read first that nobody can book with it, and Sarah isn't sent to book" do
+      with_payments do
+        teach(credit: 60)
+        disagree
+        note = -> { GiveBack.new(Lesson.find(lesson.id), now: Time.current).no_booking_note }
+        assert_nil note.call
+        Admin::AccountSwitches.off(daniel.user, reason: "Left", by: staff, now: Time.current)
+        assert_equal "Daniel's account is switched off, so Sarah can't book with credit you give back here. " \
+                     "It is listed on Daniel's page, under \"Credit that is not paid back\", to settle by hand.", note.call
+        decide("refunded-60")
+        assert_equal [ 60 ], Packages::PayBack.left_out(daniel, now: Time.current).select { |batch, _| batch.lesson_id == lesson.id }.map(&:last)
+        assert_equal "HiCoach looked into it. 1 credit refunded. Daniel isn't taking bookings on HiCoach right now, " \
+                     "so write to hello@hicoach.app about it.", line("student")
+      end
+    end
+
+    test "money for Sarah's card when Daniel's account is off: nothing is said about credit" do
+      with_payments do
+        teach
+        disagree
+        Admin::AccountSwitches.off(daniel.user, reason: "Left", by: staff, now: Time.current)
+        assert_nil GiveBack.new(Lesson.find(lesson.id), now: Time.current).no_booking_note
+      end
+    end
+
     test "a lesson that went ahead can't be charged again, nor one that cost nothing given back" do
       with_payments do
         teach
@@ -390,6 +541,18 @@ module Disagreements
         assert_match(/how much/, refused { decide("refunded-61") })
         assert_match(/Pick a decision/, refused { decide("") })
         assert_equal [ false, 0 ], [ @disagreement.reload.decided?, CardRefund.count ]
+      end
+    end
+
+    test "a lesson Daniel cancelled for weather isn't one to charge after all: only a no-show is" do
+      with_payments do
+        book
+        Lessons::CancelByCoach.new(daniel, lesson, reason: "weather", scope: "this_lesson", now: t("2026-12-15 09:00")).call
+        lesson.reload
+        disagree
+        assert_not_includes choices.keys, "charged"
+        assert_match(/didn't show up/, refused { decide("charged") })
+        assert_equal "weather", lesson.reload.cancellation.reason
       end
     end
 
@@ -429,6 +592,20 @@ module Disagreements
         CardRefundsJob.perform_now
         assert_equal [ "sent", 2 ], [ refund.status, fake.refunds.size ]
         assert_raises(Admin::Refused) { Payments::SendRefund.again!(refund, by: staff) }
+      end
+    end
+
+    test "only staff named to approve payouts can send a refund again" do
+      other = User.create!(email: "nina@hicoach.app", name: "Nina Staff", roles: [ "admin" ], password: "correct-horse")
+      StaffMember.create!(email: other.email, user: other, approves_payouts: false)
+      with_payments do |fake|
+        teach
+        disagree
+        decide("refunded-60")
+        fake.refuse_refund = true
+        CardRefundsJob.perform_now
+        assert_match(/Only staff named to approve payouts/, refused { Payments::SendRefund.again!(refund, by: other) })
+        assert_equal "failed", refund.status
       end
     end
 

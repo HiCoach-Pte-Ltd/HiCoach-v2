@@ -29,7 +29,8 @@
 #      Team settings → Global variables and secrets → group google_play →
 #      variable GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS (secure) = the
 #      service account's JSON key.
-#   d. TestFlight group named exactly "Internal Testers" in App Store Connect.
+#   d. A TestFlight internal group in App Store Connect that gets new builds by
+#      itself (Apple's "automatic distribution"). Its name doesn't matter here.
 #   e. App settings (not secret, but kept out of the repo)
 #      Team settings → Global variables and secrets → group hicoach_app_config,
 #      with these variables (see mobile/README.md for what each one is):
@@ -77,7 +78,9 @@
 #     first: `xcode: latest` moves by itself.
 #
 # Cost
-#   Runs on a macOS M2 machine, which uses the plan's 500 free minutes a month.
+#   Runs on a macOS M2 machine, which uses the plan's free minutes: 250 a
+#   month, back to 250 on the 1st (Codemagic's pricing page and the account,
+#   24 Dec 2026).
 #   Builds start only when someone presses "Start new build".
 # =============================================================================
 
@@ -86,7 +89,7 @@ workflows:
     name: Release candidate → TestFlight + Play internal testing
     working_directory: mobile
     instance_type: mac_mini_m2
-    max_build_duration: 75          # minutes; stops a stuck build using up the plan (one takes about 45)
+    max_build_duration: 75          # minutes; stops a stuck build using up the plan (one took 17 to 22 in Dec 2026)
 
     # ---------------------------------------------------------------------------
     # Accounts this workflow signs in with (set up once, see the header)
@@ -229,6 +232,37 @@ workflows:
             --obfuscate \
             --split-debug-info=build/debug-info/android
 
+      # A draft: Joshua presses Save and publish in Play Console. While v1 is still
+      # in production, the listing's advertising ID declaration says "Yes" (v1 uses
+      # it) and v2 has no AD_ID permission, so Play refuses an automatic release; in
+      # the Console the error can be skipped ("Release without permission"). Take
+      # --draft away once v1 is gone and the declaration says "No"
+      # (docs/deploy/joshua-steps.md, section 7).
+      #
+      # A step of its own, not `publishing: google_play`, because Play wants
+      # --changes-not-sent-for-review in some situations (it stopped
+      # build 13, Dec 2026) and refuses it in the others, and says which only when asked.
+      # It runs before the iPhone's build, and neither stops the other.
+      - name: Send the Android app to Google Play (Internal testing, a draft)
+        ignore_failure: true
+        script: |
+          set -u
+          send() {
+            google-play bundles publish --track internal --draft "$@" \
+              --bundle build/app/outputs/bundle/release/app-release.aab > play.log 2>&1
+            code=$?
+            cat play.log
+            return $code
+          }
+          arrived() { echo "ARRIVED at Google Play, as a draft in Internal testing."; exit 0; }
+          if send --changes-not-sent-for-review; then arrived; fi
+          if grep -q "changesNotSentForReview must not be set" play.log; then
+            echo "Google Play sends this one for review by itself. Trying again that way."
+            if send; then arrived; fi
+          fi
+          echo "NOT SENT to Google Play. The .aab file of this build can be uploaded by hand (docs/deploy/joshua-steps.md, section A)." >&2
+          exit 1
+
       - name: Build iOS app (IPA)
         script: |
           flutter build ipa --release \
@@ -263,21 +297,12 @@ workflows:
     publishing:
       app_store_connect:
         auth: integration
-        submit_to_testflight: true
-        beta_groups:
-          - Internal Testers          # must already exist in App Store Connect
+        # Only the upload. HiCoach's internal group gets every build by itself, and
+        # naming it under `beta_groups` made builds 12 and 13 fail in Dec 2026,
+        # after the upload ("Cannot add internal group to a build"). This is
+        # Apple's review for testers outside HiCoach, and there are none.
+        submit_to_testflight: false
         submit_to_app_store: false    # never sends the app for App Store review
-
-      google_play:
-        credentials: $GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS
-        track: internal               # Internal testing only, not production
-        # A draft: Joshua presses Save and publish in Play Console. While v1 is
-        # still in production, the listing's advertising ID declaration says "Yes"
-        # (v1 uses it) and v2 has no AD_ID permission, so Play refuses an
-        # automatic release; in the Console the error can be skipped ("Release
-        # without permission"). Back to false once v1 is gone and the
-        # declaration says "No" (docs/deploy/joshua-steps.md, step 7).
-        submit_as_draft: true
 
       email:
         recipients:

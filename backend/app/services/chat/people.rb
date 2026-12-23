@@ -24,8 +24,8 @@ module Chat
     def include?(user) = ids.include?(user.id)
     def booked?(user) = booked_ids.include?(user.id)
 
-    # The first names of the children this person pays for with the coach; empty for someone who only
-    # has lessons themselves.
+    # The first names of the children this person pays for with the coach, without one another parent removed them
+    # from (Children.acting); empty for someone who only has lessons themselves.
     def child_names(person_id) = children.fetch(person_id, [])
 
     # "Parent of Chloe", "Parent of Chloe and Ethan", or nil.
@@ -41,10 +41,10 @@ module Chat
     def children
       @children ||= begin
         listed = @coach.coach_students.includes(:learner).reject { _1.learner.user_id == _1.payer_id }
-                       .map { [ _1.payer_id, _1.learner.name ] }
         taught = Lesson.where(coach_profile: @coach).where.not(payer_id: nil).joins(:learner)
-                       .where("learners.user_id IS DISTINCT FROM lessons.payer_id").distinct.pluck(:payer_id, "learners.name")
-        (listed + taught).group_by(&:first).transform_values { |pairs| pairs.map { Copy.first_name(_1.last) }.uniq.sort }
+                       .where("learners.user_id IS DISTINCT FROM lessons.payer_id").select(:payer_id, :learner_id).distinct.includes(:learner)
+        ::Children.acting([ *listed, *taught ]).group_by(&:payer_id)
+                  .transform_values { |pairs| pairs.map { Copy.first_name(_1.learner.name) }.uniq.sort }
       end
     end
   end

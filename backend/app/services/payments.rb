@@ -37,6 +37,8 @@
 #                                 and Unavailable when that request_id was used before (REQUEST_USED).
 #   payout(id)                 -> Transfer, as it stands now
 #   find_payout(request_id)    -> Transfer or nil: the transfer made for a request whose answer was lost
+#   transactions(from:)        -> [Transaction]: what Airwallex's own list says moved in HiCoach's account since then
+#   attempt_id(intent_id)      -> Airwallex's id for the last try of a payment, or nil
 #   balance_cents              -> what HiCoach's Airwallex account has available, in Singapore dollars
 #
 # Only cards issued in Singapore are taken (decided 9 Dec 2026; card_allowed?). Airwallex's test
@@ -62,6 +64,11 @@ module Payments
       @status = status
     end
   end
+
+  # Airwallex gave no answer about the card at all: no connection, its own fault (5xx), too many requests, an
+  # unreadable answer, or HiCoach's key refused. So nothing is wrong with the card, which a plain Unavailable (a
+  # saved card's permission that no longer works, say) can't promise.
+  class OutOfReach < Unavailable; end
 
   # Airwallex's words for "that request_id was used before", for a transfer and for a refund (its Transfers and Refunds
   # pages, 23 Dec 2026; not heard from it yet). It means that an earlier try got there, never that nothing was made.
@@ -119,6 +126,10 @@ module Payments
   end
   # One of a payment's refunds: how much, when, and the request_id of whoever asked for it.
   RefundMade = Data.define(:refund, :request_id, :amount_cents, :made_at)
+
+  # A line of Airwallex's list of what moved. type is its word for what happened ("PAYMENT", "REFUND", "PAYOUT_FAILURE");
+  # source_id is the id of what it is about. fee_cents is what Airwallex kept, when it says.
+  Transaction = Data.define(:source_id, :type, :amount_cents, :fee_cents, :currency, :at)
 
   CardSetup = Data.define(:intent_id, :client_secret)
   # status: "held", "needs_action" (the bank wants the student to approve it) or "declined", with

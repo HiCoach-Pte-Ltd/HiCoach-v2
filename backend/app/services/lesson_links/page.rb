@@ -81,7 +81,7 @@ module LessonLinks
         waiting: heading,
         yours: "Your lesson link",
         other_account: other_parent ? "Waiting for #{other_parent}" : "This link is for another account",
-        confirmed: @link.recurring_series ? "Your weekly lesson is booked" : "Your lesson is booked",
+        confirmed: confirmed_title,
         booked: "This lesson is booked",
         taken: "This time has been taken",
         declined: declined_title,
@@ -108,10 +108,10 @@ module LessonLinks
       {
         yours: "This is what your student sees. They sign in and accept or decline it here.",
         other_account: other_account_line,
-        booked: "Sign in with the account that booked it to see the details.",
+        booked: by_coach? ? "Your student accepted it. The lesson is in your coach app." : "Sign in with the account that booked it to see the details.",
         taken: "This time was taken before it was confirmed. " +
-               unless_off("Pick a new time on #{coach_first_name}'s booking page."),
-        expired: "It wasn't confirmed before the lesson's end. #{unless_off("Ask #{coach_first_name} for a new link.")}",
+               (by_coach? ? SEND_ANOTHER : unless_off("Pick a new time on #{coach_first_name}'s booking page.")),
+        expired: "It wasn't confirmed before the lesson's end. #{by_coach? ? SEND_ANOTHER : unless_off("Ask #{coach_first_name} for a new link.")}",
         declined: declined_intro,
         cancelled: cancelled_intro
       }[state]
@@ -178,11 +178,26 @@ module LessonLinks
       @still_booked ||= @link.recurring_series.lessons.where(status: "confirmed").where("ends_at > ?", @now).order(:starts_at).to_a
     end
 
-    # The page of a lesson this login accepted here and that was cancelled since: it has the reason and what
-    # became of the money. A weekly lesson's page says what is still booked instead.
-    def cancelled_lesson_path
-      "/home/lessons/#{@lesson.id}" if state == :cancelled && @user && @link.claimed_by_id == @user.id && !@link.recurring_series
+    # The lesson this login can open from here in the app: the one it accepted, also once cancelled, or the next of a weekly lesson.
+    def lesson_to_see_id
+      return (@lesson.id if lesson_path) unless state == :confirmed
+      return @lesson.id unless @link.recurring_series
+
+      @link.recurring_series.lessons.where(status: "confirmed").where("ends_at > ?", @now).order(:starts_at).pick(:id) || @lesson.id
     end
+
+    # The page of a lesson this login accepted here and that is over, or was cancelled since: it has the reason and
+    # what became of the money. A weekly lesson's page says what is still booked instead.
+    def lesson_path
+      "/home/lessons/#{@lesson.id}" if over? || (state == :cancelled && @user && @link.claimed_by_id == @user.id && !@link.recurring_series)
+    end
+
+    # Booked through this link for this login, one lesson, and it has ended since.
+    def over? = state == :confirmed && !@link.recurring_series && @lesson.ends_at <= @now
+
+    # Seen by the coach who sent it: never told to ask themself for a new link, or to sign in as their student.
+    def by_coach? = !@user.nil? && @user.id == @coach.user_id
+    SEND_ANOTHER = "You can send a new lesson for another time.".freeze
 
     # The court or meeting point (it can be a home's unit number) is for the people the link is for, once signed in:
     # anyone the link was passed on to can open the page.
@@ -336,6 +351,9 @@ module LessonLinks
     # Above Accept and Decline in the app (spec: the page is "Accept this lesson?").
     def accept_question = "Accept this #{noun}?"
 
+    # After "Your card is saved.": the button is further down, and a card alone books nothing.
+    def accept_below_line = "Accept the #{noun} below to book it."
+
     DECLINE_BUTTON = "Decline".freeze
     KEEP_BUTTON = "Keep it".freeze
 
@@ -359,9 +377,14 @@ module LessonLinks
 
     def declined_by_viewer? = state == :declined && !@user.nil? && @lesson.cancellation&.cancelled_by_id == @user.id
 
+    # On hicoach.app, for someone without the app: nothing is emailed, and the link is somewhere in a chat.
+    def find_again_line = "To see #{@link.recurring_series ? "these lessons" : "this lesson"} again, sign in at hicoach.app."
+
     # The line under the confirmed page's title.
     def confirmed_line
-      if @link.recurring_series
+      if over?
+        "It was on #{when_line}."
+      elsif @link.recurring_series
         "#{coach_first_name} has been told. Your lessons are on #{when_line}."
       else
         [ "#{coach_first_name} has been told. See you on #{Copy.day_time(@lesson.starts_at.in_time_zone)}.",
@@ -410,7 +433,7 @@ module LessonLinks
     def declined_title
       return unless state == :declined
       return "You declined this #{noun}" if declined_by_viewer?
-      return "#{Copy.first_name(@lesson.cancellation.cancelled_by&.name)} declined this #{noun}" if @user && @user.id == @coach.user_id
+      return "#{Copy.first_name(@lesson.cancellation.cancelled_by&.name)} declined this #{noun}" if by_coach?
 
       "This link has closed"
     end
@@ -418,13 +441,13 @@ module LessonLinks
     def declined_intro
       return unless state == :declined
       return "Nothing is charged. #{unless_off("If another time suits you better, message #{coach_first_name}.")}" if declined_by_viewer?
-      return "You can send a new lesson for another time." if @user && @user.id == @coach.user_id
+      return SEND_ANOTHER if by_coach?
 
       unless_off("Ask #{coach_first_name} for a new link if you'd like a lesson.")
     end
 
-    # For whom the link is, and not only someone who has its address.
-    def mine? = self.class.for_user?(@link, @lesson, @user)
+    # For whom the link is, and not only someone who has its address: a new student's link nobody claimed is nobody's.
+    def mine? = !(@link.claimed_by_id || @lesson.payer_id).nil? && self.class.for_user?(@link, @lesson, @user)
 
     COACH_CANCELLED = %w[coach coach_holiday].freeze
 
@@ -434,9 +457,15 @@ module LessonLinks
       lessons.all? { COACH_CANCELLED.include?(_1.cancellation&.reason) }
     end
 
+    def confirmed_title
+      return "This lesson has ended" if over?
+
+      @link.recurring_series ? "Your weekly lesson is booked" : "Your lesson is booked"
+    end
+
     def cancelled_title
       return unless state == :cancelled
-      return "#{coach_first_name} cancelled this lesson" if coach_cancelled?
+      return "#{by_coach? ? "You" : coach_first_name} cancelled this lesson" if coach_cancelled?
       return "This link has closed" unless mine?
 
       @link.recurring_series ? "This weekly lesson has ended" : "This lesson is cancelled"
@@ -446,6 +475,7 @@ module LessonLinks
     # it; or, of a weekly lesson, what is still booked.
     def cancelled_intro
       return unless state == :cancelled
+      return SEND_ANOTHER if by_coach?
 
       ask = unless_off("Ask #{coach_first_name} for a new link if you'd like another lesson.")
       return ask if coach_cancelled? || !mine?
@@ -550,7 +580,7 @@ module LessonLinks
 
     def find_state
       if self.class.open?(@link, @lesson, @now)
-        return :yours if @user && @user.id == @coach.user_id
+        return :yours if by_coach?
 
         self.class.for_user?(@link, @lesson, @user) || @user.nil? ? :waiting : :other_account
       elsif booked?

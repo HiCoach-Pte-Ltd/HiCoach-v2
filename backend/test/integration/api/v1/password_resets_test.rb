@@ -48,7 +48,8 @@ class Api::V1::PasswordResetsTest < ActionDispatch::IntegrationTest
   end
 
   test "the right code sets the password, signs the person in and ends every session they had" do
-    old_token = sign_in(:daniel)
+    # On two phones.
+    old_tokens = Array.new(2) { sign_in(:daniel) }
     assert_equal [ 202, { "code_digits" => 8, "code_lasts_minutes" => 15, "password_min_length" => 8 } ], ask("  Daniel@Example.SG ")
     assert_emails 1
 
@@ -58,8 +59,10 @@ class Api::V1::PasswordResetsTest < ActionDispatch::IntegrationTest
     get "/api/v1/me", headers: bearer(response.parsed_body.fetch("token"))
     assert_response :ok
 
-    get "/api/v1/me", headers: bearer(old_token)
-    assert_response :unauthorized
+    old_tokens.each do |old_token|
+      get "/api/v1/me", headers: bearer(old_token)
+      assert_response :unauthorized
+    end
     refute signs_in?("correct-horse")
     assert signs_in?("new-horse-battery")
   end
@@ -80,15 +83,15 @@ class Api::V1::PasswordResetsTest < ActionDispatch::IntegrationTest
     assert signs_in?("new-horse-battery")
   end
 
-  test "the email holds the code, how long it lasts and what to do if it wasn't asked for, and no link" do
-    ask(DANIEL)
+  test "the email holds the code, until when it works and what to do if it wasn't asked for, and no link" do
+    travel_to(t("2026-12-12 08:45")) { ask(DANIEL) }
     mail = ActionMailer::Base.deliveries.last
     assert_equal [ "Your code to set a new HiCoach password", "HiCoach <no-reply@hicoach.app>" ], [ mail.subject, mail[:from].value ]
     [ mail.text_part, mail.html_part ].each do |part|
       text = part.body.to_s
       assert_includes text, "Hi Daniel,"
       assert_includes text, emailed_code
-      assert_includes text, "It lasts 15 minutes and works once. HiCoach will never ask you for this code."
+      assert_includes text, "It works once, until 9:00 am. If you asked more than once, only the code from the newest email works. HiCoach will never ask you for this code."
       assert_includes text, "If you didn't ask for this, ignore this email."
       refute_match(%r{https?://|href}, text)
     end
@@ -156,7 +159,7 @@ class Api::V1::PasswordResetsTest < ActionDispatch::IntegrationTest
     ask(DANIEL)
     finish(wrong_code)
     assert_refused "invalid_code"
-    assert_equal "That code is not right or has run out. Ask for a new one.", response.parsed_body.dig("error", "message")
+    assert_equal "That code is not right or has run out. Type the one from the newest email, or ask for a new one.", response.parsed_body.dig("error", "message")
     assert signs_in?("correct-horse")
   end
 
@@ -256,7 +259,7 @@ class Api::V1::PasswordResetsTest < ActionDispatch::IntegrationTest
       [ DANIEL, "nobody@example.sg" ].each do |email|
         5.times { assert_equal 202, ask(email).first }
         assert_equal [ 429, "too_many_tries" ], [ ask(email).first, response.parsed_body.dig("error", "code") ]
-        assert_equal "That is the most codes for one email in a day. Try again tomorrow.", response.parsed_body.dig("error", "message")
+        assert_equal "That is the most codes for one email in a day. The newest one works for 15 minutes. After that, try again tomorrow.", response.parsed_body.dig("error", "message")
       end
       assert_emails 5
     end
@@ -314,6 +317,19 @@ class Api::V1::PasswordResetsTest < ActionDispatch::IntegrationTest
       finish("00000000", email: "nobody@example.sg", from: "203.0.113.7")
       assert_refused "invalid_code"
     end
+  end
+
+  test "a code whose job waited longer than a code lasts isn't sent, and one asked for afterwards is" do
+    now = t("2026-12-12 08:45")
+    travel_to(now) { 2.times { post "/api/v1/password_resets", params: { email: DANIEL }, as: :json } }
+    first, second = enqueued_jobs.dup
+    clear_enqueued_jobs
+    travel_to(now + 15.minutes) { ActiveJob::Base.execute(first) }
+    assert_emails 1
+    travel_to(now + 15.minutes + 1.second) { ActiveJob::Base.execute(second) }
+    assert_emails 1
+    travel_to(now + 3.days) { ask(DANIEL) }
+    assert_emails 2
   end
 
   test "the code is in no answer and in no log, even a log that keeps everything" do
