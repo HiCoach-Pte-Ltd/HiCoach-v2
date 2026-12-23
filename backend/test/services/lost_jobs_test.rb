@@ -4,9 +4,10 @@ require "test_helper"
 class LostJobsTest < ActiveSupport::TestCase
   # The jobs' tables are in a database of their own, which the tests don't have: made here, gone after the test.
   setup do
-    travel_to t("2026-12-23 10:00")
     ActiveRecord::Schema.verbose = false
+    # Before the clock is set: loading refuses when a migration is dated a day or more after "now".
     load Rails.root.join("db/queue_schema.rb")
+    travel_to t("2026-12-23 10:00")
     [ SolidQueue::Job, SolidQueue::FailedExecution, SolidQueue::ReadyExecution, SolidQueue::Process ].each(&:reset_column_information)
   end
 

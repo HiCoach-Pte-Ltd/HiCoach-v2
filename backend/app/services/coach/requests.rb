@@ -281,13 +281,12 @@ module Coach
     # Who asked to move the lesson, by first name: either parent of a child can. nil for any other request.
     def asked_by(entry) = (Copy.first_name(entry.request.requested_by.name) if entry.kind == "reschedule")
 
-    # OUTSIDE_HOURS for a booking whose time isn't inside one block of the coach's weekly hours as
-    # they are now; nil for any other request.
+    # OUTSIDE_HOURS for a booking whose time isn't inside one block of the coach's hours on that
+    # date as they are now; nil for any other request.
     def outside_hours_line(entry)
       return unless entry.kind == "booking"
 
-      @hours ||= @coach.weekly_availabilities.to_a
-      OUTSIDE_HOURS if ::Requests::CustomTime.outside_hours?(@hours, entry.starts_at, entry.ends_at)
+      OUTSIDE_HOURS if ::Requests::CustomTime.outside_hours?(@coach, entry.starts_at, entry.ends_at)
     end
 
     # For a request that competes with others, what the app needs to show them as one stack of cards

@@ -222,7 +222,7 @@ one student per login.
 | schedules + weekly_availabilities | weekly_availabilities (weekday 1 to 7, start_minute, end_minute, Singapore time) | v1 stores the time of day in UTC and the weekday as a name. From code the name is the local weekday while the time is UTC (`app/models/lesson_session.rb`, scope `exact_time_and_weekday_with`), so 7am Monday in Singapore is "monday" with 23:00. Check the hour spread before fixing the rule (8.40) |
 | daily_availabilities (coaches with `same_time_everyday`) | weekly_availabilities | Seven rows, one per weekday |
 | specific_date_availabilities, blocked | coach_holidays (date range, `set_at` required) | One day each; merge neighbours. v1 checked a block against the UTC date of the lesson start, so for lessons before 8am v1 looked at the previous day. v2 checks real overlap, which is the right behaviour but can differ from what v1 did |
-| specific-date rows with special hours | no place | Spec gap 7 |
+| specific-date rows with special hours | single_date_hours | Built 24 Dec 2026 (spec gap 7) |
 | schedules.buffer_time_minutes | coach_profiles.travel_minutes (nearest idea) | v1 values: 0 to 30 in steps of 5 |
 | lesson_sessions | not imported | Generated calendar |
 

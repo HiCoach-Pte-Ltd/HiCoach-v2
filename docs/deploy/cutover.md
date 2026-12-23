@@ -534,7 +534,8 @@ the credit v1 still shows somebody and v2 doesn't, for each reason (step 8). One
 how many of those HiCoach never asks, because their first such lesson is more than 20 days after the import. The others
 list what the import left for a person to settle ("Before the night", above).
 
-**"dates to come on which a coach had other hours in v1":** v2 offers the coach's usual hours on these dates. A week before the
+**"dates to come on which a coach had other hours in v1":** the import moves these hours, so only the few it couldn't tell for sure are
+listed (no hours given, past midnight, or no date). v2 offers the coach's usual hours on them. If the number is 0, there is nothing to do. A week before the
 night, from the rehearsal's check, open each coach by the id in the rehearsal site's admin panel (`rehearsal.md`, "Running the
 import", step 5, says how) and write to them. After the move they block hours with a busy event in the calendar they connected, or the
 whole day with "Set a holiday" in Schedule, which cancels that day's lessons. Extra hours on one date can't be opened: a student

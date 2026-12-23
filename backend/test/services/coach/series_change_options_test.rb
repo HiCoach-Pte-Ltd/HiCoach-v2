@@ -115,6 +115,7 @@ module Coach
 
     test "the picker for a series change reads the diary with a fixed number of queries, however many weeks" do
       create_confirmed(learner: :marcus, starts_at: t("2026-12-20 09:00"), ends_at: t("2026-12-20 10:00"))
+      picker_queries(scope: "until", until_on: "2026-12-19") # reads the coach's own hours, once
       short = picker_queries(scope: "until", until_on: "2026-12-19")
       assert_equal short, picker_queries(scope: "until", until_on: "2027-06-12")
       all_later = picker_queries(scope: "all_later")   # four more: where the diary ends (the last group class too)

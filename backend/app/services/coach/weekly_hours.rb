@@ -7,19 +7,24 @@ module Coach
   # the hour) and doesn't overlap another block that day; up to 6 blocks a day. Blocks that touch are kept as
   # one, as the import from v1 keeps them: a lesson has to fit inside one block, so with 9 to 12 and 12 to 3
   # kept apart nobody could book 11:30.
+  #
+  # A date brought from the old app with hours of its own (SingleDateHours) is listed under the week until it is over. The
+  # coach can go back to the usual hours on it; saving the week leaves it as it is.
   class WeeklyHours
     WEEKDAYS = %w[Mon Tue Wed Thu Fri Sat Sun].freeze
     MAX_BLOCKS = 6
     SHORTEST_MINUTES = 60
 
-    def initialize(coach_profile)
+    def initialize(coach_profile, now: Time.current)
       @coach = coach_profile
+      @today = now.in_time_zone.to_date
     end
 
     def call
       by_day = @coach.weekly_availabilities.order(:start_minute).group_by(&:weekday)
       { days: (1..7).map { |weekday| day(weekday, by_day.fetch(weekday, [])) },
         line: "Students book lessons inside these times. Tap a day to change it, or to use its hours on other days.",
+        other_dates: other_dates,
         calendar_connected: @coach.user.calendar_connections.exists? }
     end
 
@@ -34,7 +39,23 @@ module Coach
       call
     end
 
+    # The coach's usual hours again on that date ("2027-02-01"). One already gone back changes nothing. Returns call.
+    def use_usual!(date)
+      CoachLock.with(@coach) { @coach.single_date_hours.where(on: Date.iso8601(date.to_s)).delete_all }
+      @coach.single_date_hours.reset
+      call
+    rescue Date::Error
+      refuse("Send the date as 2027-02-01.")
+    end
+
     private
+
+    # [{date: "2027-02-01", name: "Mon 1 Feb", hours: "9:00 am – 10:00 am"}], from today on.
+    def other_dates
+      @coach.single_date_hours.select { _1.on >= @today }.map(&:on).uniq.sort.map do |date|
+        { date: date.iso8601, name: Copy.day(date), hours: @coach.hours_on(date).map { |from, to| label(from, to) }.join(", ") }
+      end
+    end
 
     def day(weekday, rows)
       { weekday: weekday, name: WEEKDAYS[weekday - 1],

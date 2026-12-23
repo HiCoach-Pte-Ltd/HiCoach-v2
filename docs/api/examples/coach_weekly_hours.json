@@ -24,5 +24,8 @@
     ], "line": null }
   ],
   "line": "Students book lessons inside these times. Tap a day to change it, or to use its hours on other days.",
+  "other_dates": [
+    { "date": "2027-02-01", "name": "Mon 1 Feb", "hours": "9:00 am – 10:00 am" }
+  ],
   "calendar_connected": false
 }
