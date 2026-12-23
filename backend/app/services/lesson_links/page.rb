@@ -99,7 +99,7 @@ module LessonLinks
         other_account: "#{coach_first_name} sent this lesson to another HiCoach account. Sign out, then sign in with " \
                        "the account it was sent to.",
         booked: "Sign in with the account that booked it to see the details.",
-        taken: "Someone else booked this time before it was confirmed. Pick a new time on #{coach_first_name}'s " \
+        taken: "This time was taken before it was confirmed. Pick a new time on #{coach_first_name}'s " \
                "booking page.",
         expired: "It wasn't confirmed before the lesson's end. Ask #{coach_first_name} for a new link.",
         declined: declined_intro,

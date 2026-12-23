@@ -114,7 +114,7 @@ module GroupClasses
     # last_day: until when someone with a paid month who cancelled the entire series keeps their place.
     def tell_coach(given, late_cents, about: @class, last_day: nil)
       Notify.record(user: @coach.user, kind: "class_left",
-                    data: { group_class_id: about.id, title: about.shown_title, starts_at: about.starts_at.in_time_zone.iso8601,
+                    data: { group_class_id: about.id, title: @scope == "every_week" ? about.every_week_title : about.shown_title, starts_at: about.starts_at.in_time_zone.iso8601,
                             learner_name: given.learner.name, payer_name: given.payer.name, every_week: @scope == "every_week",
                             joined: about.joined, capacity: about.capacity,
                             for_everyone: (true if given.learner_id == @class.started_by_id),
@@ -135,7 +135,7 @@ module GroupClasses
 
         starts = theirs.map { _1.group_class.starts_at }.sort.presence || [ @class.starts_at ]
         Notify.record(user: payer, kind: "class_left_by_parent",
-                      data: { group_class_id: @class.id, title: @class.shown_title, starts_at: starts.map { _1.in_time_zone.iso8601 },
+                      data: { group_class_id: @class.id, title: every_week ? @class.every_week_title : @class.shown_title, starts_at: starts.map { _1.in_time_zone.iso8601 },
                               learner_name: (theirs.first || member).learner.name, parent_name: @user.name, every_week: every_week,
                               for_everyone: (true if @learner_id == @class.started_by_id), charged: late })
       end

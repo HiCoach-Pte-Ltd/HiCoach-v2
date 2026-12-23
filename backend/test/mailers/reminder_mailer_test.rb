@@ -168,6 +168,7 @@ class ReminderMailerTest < ActionMailer::TestCase
     assert_equal "Chloe's place in the class on Wed 16 Dec is given up", mail.subject
     assert_includes words(mail), "Nothing was charged."
     assert_not_includes words(mail), "third time"
+    assert_not_includes words(mail), "other weeks"
 
     GroupClass.where(title: "Beginners' clinic").destroy_all
     mail, = class_email("class_unpaid", amount_cents: 5000)

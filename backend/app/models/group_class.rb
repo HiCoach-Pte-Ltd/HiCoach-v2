@@ -126,6 +126,9 @@ class GroupClass < ApplicationRecord
   # The class's own title, or "Tennis group class".
   def shown_title = title.presence || "#{sport.name} group class"
 
+  # What a sentence about every week calls it: the weekly class's title, as one week can have its own.
+  def every_week_title = weekly? ? group_class_series.shown_title : shown_title
+
   def duration_minutes = ((ends_at - starts_at) / 60).round
 
   # The row a learner's place goes on when payer takes it, new if need be: the place they are in the class

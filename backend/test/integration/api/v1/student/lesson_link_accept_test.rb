@@ -434,7 +434,7 @@ class StudentLessonLinkAcceptTest < ActionDispatch::IntegrationTest
     post path("accept"), headers: auth(:lisa)
     assert_response :ok
     assert_equal [ "taken", "This time has been taken" ], response.parsed_body["lesson_link"].values_at("state", "title")
-    assert_equal "Someone else booked this time before it was confirmed. Pick a new time on Daniel's booking page.", response.parsed_body["notice"]
+    assert_equal "This time was taken before it was confirmed. Pick a new time on Daniel's booking page.", response.parsed_body["notice"]
     assert_equal 1, Notification.where(kind: "link_taken").count
     assert_empty users(:lisa).reload.roles
 

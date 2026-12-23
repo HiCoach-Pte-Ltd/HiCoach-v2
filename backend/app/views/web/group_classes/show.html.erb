@@ -1,6 +1,6 @@
 <% content_for :title, "#{@page.title} · HiCoach" %>
 <%# A class only people with the link can see names nobody in its preview. %>
-<% content_for :preview_title, @group_class.anyone? ? "#{@group_class.shown_title} with #{@page.coach_name}" : "A group class on HiCoach" %>
+<% content_for :preview_title, @group_class.anyone? ? "#{@group_class.every_week_title} with #{@page.coach_name}" : "A group class on HiCoach" %>
 <% content_for :preview_line, "Open it to see the class, the price and the places left." %>
 <% content_for :main_class, "web-main-detail" %>
 <% state = @page.state %>

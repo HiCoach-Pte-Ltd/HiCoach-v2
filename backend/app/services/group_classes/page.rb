@@ -66,7 +66,7 @@ module GroupClasses
       return "This class has ended" if attended?
 
       {
-        open: "#{@group_class.shown_title} with #{coach_name}",
+        open: "#{@group_class.every_week_title} with #{coach_name}",
         joined: my_names.one? ? "Your place is booked" : "Your places are booked",
         waiting: waiting_title,
         full: "This class is full",
@@ -78,7 +78,7 @@ module GroupClasses
 
     # The Ink band at the top of the page (the student pages' look, piece 6b): the class's name while it can be
     # joined, else the page's title, with the coach's photo and name under it and, beside a title, which class.
-    def band_title = state == :open ? @group_class.shown_title : title
+    def band_title = state == :open ? @group_class.every_week_title : title
     def about = coach_name
     def who_line = (@group_class.shown_title unless state == :open)
 
@@ -529,7 +529,7 @@ module GroupClasses
       message = "I've booked a place in #{coach_first_name}'s #{Share.what(@group_class)}: " \
                 "#{Share.time_of(@group_class)} at #{@group_class.location_name}. #{left}. See the details and join here: #{shown}"
       Invite.new(line: "#{left}. Send your friends the link and they can join the class themselves.",
-                 heading: "#{@group_class.shown_title} with #{coach_name}",
+                 heading: "#{@group_class.every_week_title} with #{coach_name}",
                  summary: "#{Share.time_of(@group_class).upcase_first} · #{@group_class.location_name}",
                  url: @group_class.url, shown: shown, message: message,
                  whatsapp_url: "https://wa.me/?text=#{ERB::Util.url_encode(message)}")
@@ -855,7 +855,17 @@ module GroupClasses
 
       [ [ "When", "Every #{@series.weekday_name}, #{Copy.time(@group_class.starts_at)}" ],
         [ @one_week ? "This class" : "Next class", Copy.day(@group_class.starts_at) ],
+        ([ "No class on", days_off.map { Copy.day(_1) }.to_sentence ] if days_off.any?),
         ([ "Until", @series.until_words ] if @series.ends_on) ].compact
+    end
+
+    # The days after this class, as far as the weeks are made, with no class: skipped (ExtendWeekly) or cancelled.
+    def days_off
+      @days_off ||= begin
+        on = @series.group_classes.where(status: "open").where("starts_at > ?", @group_class.starts_at).map { _1.starts_at.in_time_zone.to_date }
+        first = @group_class.starts_at.in_time_zone.to_date.next_day
+        (first..(@series.weeks_created_until || first)).select { @series.runs_on?(_1) } - on
+      end
     end
 
     # "You're in Beginners' clinic on Wed 16 Dec, 8:00 am.", "You and Chloe are in ..."; for a weekly class,
@@ -865,7 +875,7 @@ module GroupClasses
       return if learners.empty?
 
       who = learners.map(&:user_id) == [ @user.id ] ? "You're" : "#{names_to_reader(learners)} #{learners.one? ? 'is' : 'are'}"
-      "#{who} in #{@group_class.shown_title} #{joined_when}."
+      "#{who} in #{@group_class.every_week_title} #{joined_when}."
     end
 
     # "You and Chloe" for the account and its child, "Chloe" for the child alone.
