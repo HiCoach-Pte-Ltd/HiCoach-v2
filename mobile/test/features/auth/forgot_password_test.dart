@@ -49,28 +49,35 @@ Future<void> _fill(WidgetTester t, String code, String password) async {
 }
 
 void main() {
-  testWidgets('who signed up with Google or Apple is sent on: back on a phone, '
-      'to what this browser has, or the phone app', (t) async {
-    const phone = 'on the HiCoach app on your phone.';
-    const both = 'Go back and continue with Google or Apple.';
+  testWidgets('who signed up with Google or Apple is sent on: back, and from '
+      'a browser to the phone app for what it has not', (t) async {
+    const phone = 'sign in on the HiCoach app on your phone.';
     for (final (web, google, apple, way) in [
-      (false, true, true, both),
-      (true, true, true, both),
-      (true, false, false, 'Sign in $phone'),
+      (false, false, false, 'Go back and continue with Google or Apple.'),
+      (true, true, true, 'Go back and continue with Google or Apple.'),
       (
         true,
         true,
         false,
-        'Go back and continue with Google, or sign in $phone',
+        'Go back and continue with Google. With Apple, $phone',
       ),
-      (true, false, true, 'Go back and continue with Apple, or sign in $phone'),
+      (
+        true,
+        false,
+        true,
+        'Go back and continue with Apple. With Google, $phone',
+      ),
+      (true, false, false, 'Sign in on the HiCoach app on your phone.'),
     ]) {
       await t.pumpWidget(const SizedBox());
-      final social = FakeSocialSignIn(
-        googleConfigured: google,
-        appleConfigured: apple,
-      );
-      await TestApp(reply: _ok, web: web, social: social).pump(t);
+      await TestApp(
+        reply: _ok,
+        web: web,
+        social: FakeSocialSignIn(
+          googleConfigured: google,
+          appleConfigured: apple,
+        ),
+      ).pump(t);
       await _open(t, email: 'mei@example.com');
       await _askForCode(t);
       expect(

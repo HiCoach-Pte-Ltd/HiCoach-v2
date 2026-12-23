@@ -170,19 +170,24 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     ];
   }
 
-  /// In a browser each shows only once this build has its id
-  /// (sign_in_screen.dart).
-  String _socialWay() {
+  /// Where somebody whose account is with Google or Apple signs in. The sign-in
+  /// page in the browser shows each only once this build has its id
+  /// (sign_in_screen.dart); without it, that is the app on a phone.
+  String _withoutPassword() {
     final social = ref.watch(socialSignInProvider);
-    const phone = 'on the HiCoach app on your phone.';
+    final web = ref.watch(isWebProvider);
     return switch ((
-      !ref.watch(isWebProvider) || social.googleConfigured,
-      !ref.watch(isWebProvider) || social.appleConfigured,
+      !web || social.googleConfigured,
+      !web || social.appleConfigured,
     )) {
       (true, true) => 'Go back and continue with Google or Apple.',
-      (true, false) => 'Go back and continue with Google, or sign in $phone',
-      (false, true) => 'Go back and continue with Apple, or sign in $phone',
-      (false, false) => 'Sign in $phone',
+      (true, false) =>
+        'Go back and continue with Google. With Apple, sign in on the '
+            'HiCoach app on your phone.',
+      (false, true) =>
+        'Go back and continue with Apple. With Google, sign in on the '
+            'HiCoach app on your phone.',
+      (false, false) => 'Sign in on the HiCoach app on your phone.',
     };
   }
 
@@ -248,7 +253,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       // Last: at large text it pushed the box for the code out of sight.
       Text(
         'Signed up with Google or Apple? There is no password to set. '
-        '${_socialWay()}',
+        '${_withoutPassword()}',
         style: HiCoachText.label.copyWith(color: c.grey),
       ),
     ];
