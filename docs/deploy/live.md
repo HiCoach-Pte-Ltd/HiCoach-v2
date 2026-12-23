@@ -805,6 +805,19 @@ gcloud run jobs execute hicoach-live-task --project hicoach-live --region asia-s
 
 **Step 10, coach.hicoach.app.** Run the workflow with **Publish coach.hicoach.app** ticked. First the test app needs its own address (`staging.md`, step 2, "An address of its own").
 
+## Making everybody update the app
+
+**App versions** in the admin panel does it, with one box for iPhones and one for Android phones: `joshua-steps.md`, K (2 minutes).
+
+| When | What to do |
+|---|---|
+| A normal new version | Nothing. Phones that update by themselves follow over days, and the server goes on answering the older app |
+| A part doesn't work in the older app, but there is a way round it | **The line on top of the app** says so. Nobody is stopped |
+| The older app does harm (a wrong amount, a lost message), or Claude says the server can't answer it any more | Raise **Oldest version allowed** in each box |
+
+Raise it only once the new version is in that store **for everyone**. Before that, people are told to get a version they can't. Clearing the box undoes it.
+It works only for v2's own versions, not for the old app.
+
 ## Going back to the version before
 
 **The site broke after a release (5 minutes).** GitHub → **Actions → Live**: open the last good run and copy the version from its

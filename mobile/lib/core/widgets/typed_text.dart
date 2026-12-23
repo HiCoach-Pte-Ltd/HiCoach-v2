@@ -21,6 +21,9 @@ class TypedText extends ChangeNotifier {
   /// Every page and sheet that holds something typed.
   static final _all = <TypedText>{};
 
+  /// Whether any of them does.
+  static bool get anywhere => _all.isNotEmpty;
+
   /// Whether the app may go elsewhere from outside the page, by the side menu
   /// or a tapped notice: asked over [context]'s screens with something typed
   /// on any of them. Answers at once with nothing typed.

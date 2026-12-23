@@ -739,7 +739,12 @@ review or in a staged rollout, people are told to update to a version they can't
    keeps working; 2.0.9 and older must update.
 5. Press **Save**, then **OK** on the question that pops up.
 6. What you should see: a green line, "iPhones need HiCoach 2.1.0 or newer.", and "Must update" beside each
-   older version in the list. It takes effect at once: a phone is told the next time the app is opened.
+   older version in the list. It takes effect at once: a phone is told the next time the app is opened. Someone who is
+   typing, booking or paying finishes that first, and is told the time after.
+
+**To ask everybody to update, do both boxes:** iPhones and Android phones each have their own. To ask without stopping anyone, write
+**The line on top of the app** on the same page instead: "Update HiCoach for the newest version." Type the last older version into
+**Up to version**, or phones that have updated see it too.
 
 If the page refuses with "No phone has HiCoach 2.1.0 or newer yet", nobody is signed in with that version
 or a newer one, so everyone would be locked out. Check the version number, or wait until the new version is
