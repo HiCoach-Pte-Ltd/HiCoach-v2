@@ -187,7 +187,7 @@ class _CloseAccountScreenState extends ConsumerState<CloseAccountScreen> {
           ),
           const SizedBox(height: HiCoachShape.space24),
         ],
-        _Lines(page.does),
+        _Lines(page.does, more: page.ownEventsLine),
         const SizedBox(height: HiCoachShape.space24),
         _Lines(page.kept),
         if (confirm != null) ...[
@@ -226,9 +226,12 @@ class _CloseAccountScreenState extends ConsumerState<CloseAccountScreen> {
 
 /// A heading and the API's sentences under it, one to a paragraph.
 class _Lines extends StatelessWidget {
-  const _Lines(this.section);
+  const _Lines(this.section, {this.more});
 
   final ClosureLines section;
+
+  /// One more sentence, after the section's own.
+  final String? more;
 
   @override
   Widget build(BuildContext context) {
@@ -238,7 +241,7 @@ class _Lines extends StatelessWidget {
       spacing: HiCoachShape.space8,
       children: [
         HcSectionLabel(section.title),
-        for (final line in section.lines)
+        for (final line in [...section.lines, ?more])
           Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
       ],
     );

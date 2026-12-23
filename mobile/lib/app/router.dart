@@ -515,6 +515,8 @@ const _stay = '/stays-where-it-was';
 /// What the server says happened on Google's page (`GoogleCalendar::RESULTS`).
 const _calendarResults = {
   'connected',
+  'connected_soon',
+  'connected_left',
   'cancelled',
   'not_allowed',
   'expired',

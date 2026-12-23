@@ -250,7 +250,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     final iphone = ref.watch(phoneCalendarProvider).available;
     final apple = iphone ? page?.apple : null;
     // "Connected" goes once the coach disconnects.
-    final result = widget.result == 'connected' && page?.connected == false
+    final result = calendarConnected(widget.result) && page?.connected == false
         ? null
         : calendarResultLine(widget.result);
     final problem = _problem;
