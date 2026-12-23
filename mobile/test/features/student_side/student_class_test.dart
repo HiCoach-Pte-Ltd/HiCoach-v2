@@ -567,6 +567,7 @@ void main() {
     app.container.read(routerProvider).pop();
     await t.pumpAndSettle();
     expect(app.requestsTo('GET', _path), hasLength(2));
+    expect(find.bySemanticsLabel('About this class'), findsOneWidget);
     await _tap(t, find.text('Message Daniel'));
     expect(sharing.opened, isEmpty);
     expect(
@@ -1064,6 +1065,7 @@ void main() {
         '00000000-0000-4000-8000-000000000602?return_to=%2Fg%2FK7QM4';
     for (final (code, url, button, screen) in [
       ('card_needed', cardUrl, 'Your card', Routes.studentCard),
+      ('card_declined', cardUrl, 'Change your card', Routes.studentCard),
       ('payment_owed', cardUrl, 'Your card', Routes.studentCard),
       (
         'card_needs_approval',

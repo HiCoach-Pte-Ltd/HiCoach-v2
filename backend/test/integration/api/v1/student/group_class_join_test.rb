@@ -157,6 +157,20 @@ class StudentGroupClassJoinTest < ActionDispatch::IntegrationTest
     assert_equal 1, group_class.reload.joined
   end
 
+  test "a declined card carries the card page too, and nobody has joined" do
+    group_class = make_class
+    join_chloe(group_class)
+    give_card(lisa)
+    with_payments do |fake|
+      fake.decline_with = "insufficient_funds"
+      send_join(group_class)
+      assert_response :conflict
+      assert_equal [ "card_declined", "Your card was declined, so nobody has joined. Change your card, then join again.",
+                     "https://hicoach.app/account/card?return_to=%2Fg%2F#{group_class.display_code}" ], error.values_at("code", "message", "web_url")
+    end
+    assert_equal 1, group_class.reload.joined
+  end
+
   test "money owed for a lesson is paid on hicoach.app first" do
     group_class = make_class
     join_chloe(group_class)

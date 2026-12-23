@@ -124,10 +124,10 @@ module Api
           (!myself || line.any? { _1.user_id == current_user.id }) && names.all? { |name| line.any? { _1.user_id.nil? && _1.name.casecmp?(name) } }
         end
 
-        # The service's own sentence. A card to add or a lesson to pay for first carries hicoach.app's card page as
+        # The service's own sentence. A card to add or change, or a lesson to pay for first, carries hicoach.app's card page as
         # web_url (the app's "Your card"), which comes back to the class's page.
         def refused(error)
-          web_url = WebAddress.url("account/card?#{{ return_to: page_path }.to_query}") if %w[card_needed payment_owed].include?(error.code)
+          web_url = WebAddress.url("account/card?#{{ return_to: page_path }.to_query}") if %w[card_needed card_declined payment_owed].include?(error.code)
           render json: { error: { code: error.code, message: error.message, web_url: web_url }.compact }, status: error.http_status
         end
 
