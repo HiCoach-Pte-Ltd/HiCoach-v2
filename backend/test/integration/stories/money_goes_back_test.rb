@@ -659,7 +659,7 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       taken_early
       dispute(%w[RFI ACCEPTED])
       refund_in_web_app(PRICE)
-      Lessons::Cancel.new(@lesson, by: sarah, now: Time.current).call
+      Lessons::CancelByStudent.new(sarah, @lesson.reload, scope: "this_lesson", now: Time.current).call
       CardHoldsJob.perform_now
       assert_equal [ "There is no refund to record for this one.", 0 ], [ record_refund, CardDispute.sole.refunded_cents ]
     end
@@ -747,7 +747,7 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       recorded, other = refund_in_web_app(4000), refund_in_web_app(2000)
       record_refund(tick: [ recorded ])
       @airwallex.transactions = [ recorded, other ].zip([ 4000, 2000 ]).map do |id, cents|
-        Payments::Transaction.new(id: "txn_#{id}", source_id: id, type: "REFUND", amount_cents: -cents, fee_cents: 0, currency: "SGD", at: Time.current)
+        Payments::Transaction.new(source_id: id, type: "REFUND", amount_cents: -cents, fee_cents: 0, currency: "SGD", at: Time.current)
       end
       said = Payments::CompareBooks.new(from: t("2026-12-17 12:00"), to: t("2026-12-18 12:00")).call[:differences]
       assert_equal [ "Airwallex has a refund of S$20.00 that HiCoach doesn't have like that (#{other})" ], said
@@ -1253,6 +1253,19 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
     @lesson = create_confirmed(learner: :sarah_koh, starts_at: t(START), ends_at: t(START) + 1.hour, **attributes)
     settle(@lesson.ends_at)
     travel_to t("2026-12-17 12:00")
+  end
+
+  # Airwallex's card screen took the S$80 five days before the lesson, where it was only to hold it.
+  def taken_early
+    travel_to t("2026-12-12 08:45")
+    give_card(sarah)
+    @lesson = create_confirmed(learner: :sarah_koh, starts_at: t(START), ends_at: t(START) + 1.hour)
+    intent = Payments::Approval.new(@lesson, sarah, now: Time.current).start.fetch(:intent_id)
+    @airwallex.approve(intent)
+    @airwallex.intent_becomes(intent, "SUCCEEDED")
+    @airwallex.captured << [ intent, PRICE ]
+    Payments::Sync.new(CardPayment.find_by!(intent_id: intent), now: Time.current).call
+    staff_read(t("2026-12-14 09:00"))
   end
 
   def teach_another(starts_at)

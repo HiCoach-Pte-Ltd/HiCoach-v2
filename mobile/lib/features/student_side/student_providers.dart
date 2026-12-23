@@ -1031,13 +1031,18 @@ class CardScreenController extends AsyncNotifier<CardScreen> with ReadsQuietly {
   late ApiClient _api;
 
   /// What Airwallex's card screen needs to save a card. Nothing is saved
-  /// until [save].
-  Future<CardSession> setup() async => CardSession.fromJson(
-    jsonMap(
-      await ref.read(apiClientProvider).post('$cardPath/setup', asks: true),
-      'session',
-    ),
-  );
+  /// until [save]. Null when the server found a card added before whose
+  /// answer was lost: it is saved now, and the screen shows it.
+  Future<CardSession?> setup() async {
+    final json = await ref
+        .read(apiClientProvider)
+        .post('$cardPath/setup', asks: true);
+    if (jsonOptMap(json, 'session') case final session?) {
+      return CardSession.fromJson(session);
+    }
+    _show(CardScreen.fromJson(jsonMap(json, 'screen')));
+    return null;
+  }
 
   /// Airwallex's screen finished: the server checks the card with Airwallex
   /// and keeps it, paying what is owed with it. Sent twice, it answers the

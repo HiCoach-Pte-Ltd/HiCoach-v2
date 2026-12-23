@@ -239,8 +239,8 @@ button[aria-busy]:not(.web-button) { opacity: 0.5; }
 }
 /* The middle of the screen, also straight inside a column that takes its parts' margins away (.web-booking > *). */
 .web-popover[popover] { margin: auto; }
-/* It takes the focus when it opens, so a screen reader reads its name; the ring stays for its controls. */
-.web-popover:focus-visible { outline: none; }
+/* A pop-up, a message or a payment form takes the focus so a screen reader reads it; the ring stays for controls. */
+[tabindex="-1"]:focus-visible { outline: none; }
 .web-popover::backdrop { background: rgb(0 0 0 / 0.4); }
 /* The sign-in pop-up ("Sign in to accept", "Sign in to book"): the sign-in box is the pop-up's own box. */
 .web-sign-in-pop { max-height: calc(100vh - 2 * var(--space-4)); max-height: calc(100dvh - 2 * var(--space-4)); overflow-y: auto; }
@@ -1529,6 +1529,7 @@ a.web-explore-banner:focus-visible { outline: 2px solid var(--emerald-700); outl
   .web-chat-row-side { flex: 1 0 100%; flex-direction: row; justify-content: flex-end; }
   .web-explore-card-words, .web-book-coach .web-person-words { order: 1; flex: 1 0 100%; }
   .web-place-picked { flex-direction: column; align-items: flex-start; }
+  .web-pick-value { white-space: normal; }
   .web h1, .web h2 { hyphens: auto; hyphenate-limit-chars: 12 4 4; overflow-wrap: anywhere; }
 }
 @media (min-width: 720px) and (max-width: 40em) {
