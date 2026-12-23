@@ -83,6 +83,36 @@ class PaymentsUnpaidTest < ActiveSupport::TestCase
     end
   end
 
+  test "a bank that wants an approval at the next try too: nothing is taken, and it stays owed" do
+    give_card(sarah)
+    ended = lesson
+    with_payments do |fake|
+      fake.decline_with = "issuer_declined"
+      end_unpaid(fake, ended)
+      fake.needs_action = true
+
+      assert_equal [ false, "needs_approval" ], pay.sole.then { [ _1.paid?, _1.reason ] }
+      assert_empty fake.captured
+      assert UnpaidCharge.owing_by?(sarah)
+    end
+  end
+
+  test "a declined try heard of after another has taken the money: nothing is owed, and she isn't told to pay" do
+    give_card(sarah)
+    ended = lesson
+    with_payments do |fake|
+      fake.decline_with = "issuer_declined"
+      declined = Payments::Charge.new(ended, now: ended_at).call
+      fake.decline_with = nil
+      Payments::Charge.new(ended, now: ended_at).call
+      assert_equal [ 8000 ], fake.captured.map(&:last)
+
+      assert_nil Payments::Unpaid.record(ended, declined, now: ended_at)
+      assert_not UnpaidCharge.owing_by?(sarah)
+      assert_empty Notification.where(user: sarah, kind: "lesson_unpaid")
+    end
+  end
+
   test "a bank that wanted an approval: that payment is let go and the next try starts afresh" do
     give_card(sarah)
     ended = lesson
