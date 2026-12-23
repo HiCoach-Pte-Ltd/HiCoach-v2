@@ -135,6 +135,21 @@ class Coach::HomeStudentsTest < ActiveSupport::TestCase
     assert_equal [ "2 students haven't booked in 30 days" ], students[:lines]
   end
 
+  test "a student who comes to the coach's group classes has booked" do
+    past_lesson(:sarah_koh, "2026-10-20 09:00")
+    assert_equal [ "1 student hasn't booked in 30 days" ], students[:lines]
+    class_on = lambda do |starts_at|
+      group_class = GroupClass.create!(coach_profile: coach, sport: sports(:tennis), starts_at: t(starts_at), ends_at: t(starts_at) + 1.hour, capacity: 4,
+                                       min_students: 2, location_name: "Kallang Tennis Centre", cancellation_window_hours: 24,
+                                       rates: [ 2, 3, 4 ].map { { students: _1, hourly_rate_cents: 6000 } })
+      GroupClassPlace.create!(group_class: group_class, learner: learners(:sarah_koh), payer: users(:sarah_koh), status: "confirmed")
+    end
+    class_on.("2026-11-01 09:00")
+    assert_equal [ "1 student hasn't booked in 30 days" ], students[:lines]
+    class_on.("2026-12-05 09:00")
+    assert_empty students[:lines]
+  end
+
   test "exactly 30 days ago is not yet more than 30 days" do
     lesson = past_lesson(:sarah_koh, "2026-11-12 08:45")
     assert_equal [], students[:lines]
@@ -168,24 +183,5 @@ class Coach::HomeStudentsTest < ActiveSupport::TestCase
     assert_equal [], card[:top]
     assert_equal 1, card[:lines].size
     assert_match(/\A\d+ students haven't booked in 30 days\z/, card[:lines].first)
-  end
-
-  test "a student who comes to group classes is quiet only once those are 30 days ago too" do
-    quiet = -> { Coach::StudentsToContact.new(coach, now: now).quiet_learner_ids }
-    ethan = Learner.create!(name: "Ethan", birth_year: 2019)
-    Lesson.create!(coach_profile: coach, sport: sports(:tennis), learner: ethan, payer: users(:lisa), starts_at: t("2026-10-01 16:00"),
-                   ends_at: t("2026-10-01 17:00"), status: "completed", created_via: "student_booking", rate_cents: 8000,
-                   cancellation_window_hours: 24, reserved_credit_minutes: 0)
-    assert_includes quiet.(), ethan.id
-
-    group_class = GroupClass.create!(coach_profile: coach, sport: sports(:tennis), starts_at: t("2026-12-05 08:00"), ends_at: t("2026-12-05 09:30"),
-                                     location_name: "Kallang Tennis Centre", capacity: 4, min_students: 2, title: "Beginners' clinic",
-                                     rates: { "2" => 6000, "3" => 5000, "4" => 5500 })
-    GroupClassPlace.create!(group_class: group_class, learner: ethan, payer: users(:lisa))
-    assert_not_includes quiet.(), ethan.id
-
-    group_class.update!(starts_at: t("2026-11-02 08:00"), ends_at: t("2026-11-02 09:30"))
-    row = Coach::StudentsToContact.new(coach, now: now).call.find { _1[:learner_id] == ethan.id }
-    assert_equal "Last lesson 2 Nov", row&.fetch(:line)
   end
 end

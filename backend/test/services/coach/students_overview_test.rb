@@ -41,6 +41,27 @@ class Coach::StudentsOverviewTest < ActiveSupport::TestCase
     assert_nil row(learners(:priya))[:payer_line]
   end
 
+  test "a group class they were in counts as a lesson, and one to come is their next" do
+    student(ethan, users(:lisa))
+    place = lambda do |starts_at, **attributes|
+      group_class = GroupClass.create!(coach_profile: coach, sport: sports(:tennis), starts_at: t(starts_at), ends_at: t(starts_at) + 1.hour, capacity: 4,
+                                       min_students: 2, location_name: "Kallang Tennis Centre", cancellation_window_hours: 24,
+                                       rates: [ 2, 3, 4 ].map { { students: _1, hourly_rate_cents: 6000 } }, **attributes)
+      GroupClassPlace.create!(group_class: group_class, learner: ethan, payer: users(:lisa), status: "confirmed")
+    end
+    figures = -> { row(ethan).values_at(:lessons_taught, :last_lesson, :next_lesson) }
+    place.("2026-12-08 10:00")
+    place.("2026-12-09 10:00", status: "cancelled", cancelled_reason: "too_few")
+    missed = place.("2026-12-10 10:00")
+    NoShowReport.create!(group_class_place: missed, reported_by: users(:lisa), reported_at: t("2026-12-10 10:15"), status: "accepted")
+    place.("2026-12-15 10:00")
+    assert_equal [ 1, "Tue 8 Dec", "Tue 15 Dec, 10:00 am" ], figures.call
+
+    lesson(ethan, "2026-12-11 10:00")
+    lesson(ethan, "2026-12-14 10:00", status: "confirmed")
+    assert_equal [ 2, "Fri 11 Dec", "Mon 14 Dec, 10:00 am" ], figures.call
+  end
+
   test "counts only taught lessons and their last date" do
     student(ethan, users(:lisa))
     lesson(ethan, "2026-11-07 10:00")
@@ -194,32 +215,5 @@ class Coach::StudentsOverviewTest < ActiveSupport::TestCase
     CoachStudent.create!(coach_profile: coach_profiles(:mei), payer: users(:nina), learner: learners(:nina), joined_on: Date.new(2026, 9, 1))
     assert_nil Coach::StudentsOverview.new(coach, now: now).row_for(learners(:nina).id)
     assert_nil Coach::StudentsOverview.new(coach, now: now).row_for("not-an-id")
-  end
-
-  def in_class(starts_at, learner: ethan, cents: nil, place: {}, **attributes)
-    group_class = GroupClass.create!({ coach_profile: coach, sport: sports(:tennis), starts_at: t(starts_at), ends_at: t(starts_at) + 90.minutes,
-                                       location_name: "Kallang Tennis Centre", capacity: 4, min_students: 2, title: "Beginners' clinic",
-                                       rates: { "2" => 6000, "3" => 5000, "4" => 5500 } }.merge(attributes))
-    GroupClassPlace.create!(group_class: group_class, learner: learner, payer: users(:lisa), **place).tap do |taken|
-      CoachEarning.create!(coach_profile: coach, group_class_place: taken, amount_cents: cents, source: "class_charge", earned_at: group_class.ends_at) if cents
-    end
-  end
-
-  test "group classes count with the lessons: taught, earned, the last and the next" do
-    student(ethan, users(:lisa))
-    in_class("2026-12-05 08:00", cents: 4_800)
-    in_class("2026-12-16 08:00")
-    in_class("2026-12-15 08:00", status: "cancelled", cancelled_reason: "coach")
-    assert_equal [ 1, "S$48", "Sat 5 Dec", "Wed 16 Dec, 8:00 am" ], row(ethan).values_at(:lessons_taught, :earned, :last_lesson, :next_lesson)
-
-    lesson(ethan, "2026-12-03 16:00")
-    lesson(ethan, "2026-12-14 16:00", status: "confirmed")
-    assert_equal [ 2, "Sat 5 Dec", "Mon 14 Dec, 4:00 pm" ], row(ethan).values_at(:lessons_taught, :last_lesson, :next_lesson)
-  end
-
-  test "a class the student gave up isn't one they came to" do
-    student(ethan, users(:lisa))
-    in_class("2026-12-05 08:00", place: { status: "cancelled", cancelled_at: t("2026-12-01 10:00") })
-    assert_equal [ 0, nil ], row(ethan).values_at(:lessons_taught, :last_lesson)
   end
 end

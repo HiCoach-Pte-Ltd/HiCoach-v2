@@ -66,7 +66,7 @@ module GroupClasses
       return "This class has ended" if attended?
 
       {
-        open: "#{@group_class.shown_title} with #{coach_name}",
+        open: "#{@group_class.every_week_title} with #{coach_name}",
         joined: my_names.one? ? "Your place is booked" : "Your places are booked",
         waiting: waiting_title,
         full: "This class is full",
@@ -78,7 +78,7 @@ module GroupClasses
 
     # The Ink band at the top of the page (the student pages' look, piece 6b): the class's name while it can be
     # joined, else the page's title, with the coach's photo and name under it and, beside a title, which class.
-    def band_title = state == :open ? @group_class.shown_title : title
+    def band_title = state == :open ? @group_class.every_week_title : title
     def about = coach_name
     def who_line = (@group_class.shown_title unless state == :open)
 
@@ -329,11 +329,13 @@ module GroupClasses
       ]
     end
 
-    # "2 students: S$90 each (S$60 an hour)", one line per class size.
+    # "2 students: S$90 each (S$60 an hour)", one line per class size. In a class of 1 hour the price is the rate, so
+    # the rate is only said with the distance charge, which adds to it.
     def price_lines
       rates.map do |row|
         distance = " and #{Copy.money(Price.share(@group_class.surcharge_cents, row[:students]))} for the distance" if @group_class.surcharge_cents.positive?
-        "#{row[:label]}: #{row[:price]} each (#{row[:hourly_rate]} an hour#{distance})"
+        rate = " (#{row[:hourly_rate]} an hour#{distance})" if distance || row[:price] != row[:hourly_rate]
+        "#{row[:label]}: #{row[:price]}#{' each' if row[:students] > 1}#{rate}"
       end
     end
 
@@ -439,6 +441,8 @@ module GroupClasses
 
     # Joining needs a saved card while payments are on, as confirming a lesson link does.
     def card = @user&.usable_card(@now.in_time_zone.to_date)
+    # Which card pays: beside the card page's "Change" on hicoach.app, a line of its own in the app.
+    def paying_with = ("Paying with #{card.label}" if Payments.on? && card)
     def card_missing? = Payments.on? && !@user.nil? && card.nil?
     def card_page = "/account/card?return_to=/g/#{@group_class.shared_code}"
 
@@ -482,8 +486,9 @@ module GroupClasses
     # For someone who isn't in it yet, who joins a weekly class every week.
     def spaces_for_new = @series ? [ spaces_here, @series.capacity - @reads.every_week(@series) ].min : spaces_here
 
-    # Ticked to start with, unless the account's own learner is already in.
-    def myself_ticked? = (my_places + my_members).none? { _1.learner.user_id == @user&.id }
+    # Ticked to start with, unless the family has a place already, or only its children wait for one: a parent
+    # there for a child would join the class themselves with one press.
+    def myself_ticked? = (my_places + my_members).empty? && (my_waits.empty? || my_waits.any? { own?(_1) })
 
     # The account's own learner has a place already, by the rule of the service its form is sent to (Join or
     # JoinWaitingList), so the form doesn't offer it again.
@@ -496,8 +501,8 @@ module GroupClasses
       Children.acting_for(@user).map { { name: _1.name, in: placed.include?(_1.id) } }
     end
 
-    # Whether the login is ticked on the waiting list form: not when they are in the class or in line already.
-    def myself_waits? = ((@series ? my_members : my_places) + my_waits).none? { own?(_1) }
+    # The same on the waiting list's form: not when anyone in the family is in the class or in line already.
+    def myself_waits? = ((@series ? my_members : my_places) + my_waits).empty?
 
     def child_fields = can_join? ? [ spaces_left, CHILD_FIELDS ].min : CHILD_FIELDS
     # Beside each child's name: a new child is added with a birth year (Children).
@@ -527,7 +532,7 @@ module GroupClasses
       message = "I've booked a place in #{coach_first_name}'s #{Share.what(@group_class)}: " \
                 "#{Share.time_of(@group_class)} at #{@group_class.location_name}. #{left}. See the details and join here: #{shown}"
       Invite.new(line: "#{left}. Send your friends the link and they can join the class themselves.",
-                 heading: "#{@group_class.shown_title} with #{coach_name}",
+                 heading: "#{@group_class.every_week_title} with #{coach_name}",
                  summary: "#{Share.time_of(@group_class).upcase_first} · #{@group_class.location_name}",
                  url: @group_class.url, shown: shown, message: message,
                  whatsapp_url: "https://wa.me/?text=#{ERB::Util.url_encode(message)}")
@@ -852,8 +857,21 @@ module GroupClasses
       return [ [ "When", Copy.day_time(@group_class.starts_at) ] ] unless @series
 
       [ [ "When", "Every #{@series.weekday_name}, #{Copy.time(@group_class.starts_at)}" ],
-        [ @one_week ? "This class" : "Next class", Copy.day(@group_class.starts_at) ],
+        [ @one_week || @group_class.starts_at <= @now ? "This class" : "Next class", Copy.day(@group_class.starts_at) ],
+        ([ "No class on", days_off.map { Copy.day(_1) }.to_sentence ] if days_off.any?),
         ([ "Until", @series.until_words ] if @series.ends_on) ].compact
+    end
+
+    # The days after this class, as far as the weeks are made, with no class: skipped (ExtendWeekly) or cancelled.
+    # None once it has started: they can be past by then.
+    def days_off
+      return [] if @group_class.starts_at <= @now
+
+      @days_off ||= begin
+        on = @series.group_classes.where(status: "open").where("starts_at > ?", @group_class.starts_at).map { _1.starts_at.in_time_zone.to_date }
+        first = @group_class.starts_at.in_time_zone.to_date.next_day
+        (first..(@series.weeks_created_until || first)).select { @series.runs_on?(_1) } - on
+      end
     end
 
     # "You're in Beginners' clinic on Wed 16 Dec, 8:00 am.", "You and Chloe are in ..."; for a weekly class,
@@ -863,7 +881,7 @@ module GroupClasses
       return if learners.empty?
 
       who = learners.map(&:user_id) == [ @user.id ] ? "You're" : "#{names_to_reader(learners)} #{learners.one? ? 'is' : 'are'}"
-      "#{who} in #{@group_class.shown_title} #{joined_when}."
+      "#{who} in #{@group_class.every_week_title} #{joined_when}."
     end
 
     # "You and Chloe" for the account and its child, "Chloe" for the child alone.

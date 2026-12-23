@@ -12,7 +12,7 @@ class StudentPage {
     required this.packagesOnOffer,
     required this.note,
     required this.comingUp,
-    this.comingUpClasses = const [],
+    required this.classesComingUp,
     required this.history,
     required this.nextPage,
   });
@@ -25,10 +25,10 @@ class StudentPage {
 
   final List<LessonCard> comingUp;
 
-  /// The group classes they are in that aren't over.
-  final List<ClassCard> comingUpClasses;
+  /// The group classes they are in, to come or under way.
+  final List<ClassCard> classesComingUp;
 
-  /// Finished lessons and group classes, newest first: the pages loaded so far.
+  /// Finished lessons, newest first: the pages loaded so far.
   final List<HistoryRow> history;
 
   /// The next page of history to ask for, or null on the last one.
@@ -42,7 +42,7 @@ class StudentPage {
       packagesOnOffer: jsonBool(json, 'packages_on_offer'),
       note: note == null ? null : StudentNote.fromJson(note),
       comingUp: jsonList(json, 'coming_up', LessonCard.fromJson),
-      comingUpClasses: ClassCard.listFromJson(json, 'coming_up_classes'),
+      classesComingUp: jsonList(json, 'coming_up_classes', ClassCard.fromJson),
       history: history.lessons,
       nextPage: history.nextPage,
     );
@@ -57,7 +57,7 @@ class StudentPage {
     packagesOnOffer: packagesOnOffer,
     note: note == null ? this.note : note(),
     comingUp: comingUp,
-    comingUpClasses: comingUpClasses,
+    classesComingUp: classesComingUp,
     history: history ?? this.history,
     nextPage: nextPage == null ? this.nextPage : nextPage(),
   );
@@ -98,20 +98,17 @@ class HistoryRow {
     required this.startsAt,
     required this.endsAt,
     required this.locationName,
+    required this.classTitle,
     required this.outcome,
-    this.groupClassId,
-    this.classTitle,
   });
 
   final String id;
-
-  /// The group class to open and its name; null for a lesson.
-  final String? groupClassId;
-  final String? classTitle;
-
   final DateTime startsAt;
   final DateTime endsAt;
   final String? locationName;
+
+  /// A group class's name, whose [id] it then is; null for a lesson.
+  final String? classTitle;
   final String outcome;
 
   factory HistoryRow.fromJson(Map<String, dynamic> json) => HistoryRow(
@@ -119,13 +116,7 @@ class HistoryRow {
     startsAt: jsonInstant(json, 'starts_at'),
     endsAt: jsonInstant(json, 'ends_at'),
     locationName: jsonOptString(json, 'location_name'),
+    classTitle: jsonOptString(json, 'class_title'),
     outcome: jsonString(json, 'outcome'),
-    // Not sent by a server from before history had group classes.
-    groupClassId: json.containsKey('group_class_id')
-        ? jsonOptString(json, 'group_class_id')
-        : null,
-    classTitle: json.containsKey('class_title')
-        ? jsonOptString(json, 'class_title')
-        : null,
   );
 }

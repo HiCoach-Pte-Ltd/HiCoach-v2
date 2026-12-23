@@ -123,7 +123,7 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
              "Your lesson with Daniel on Tue 15 Dec, 10:00 am is cancelled if there is no card by Mon 14 Dec, 10:00 am. " \
              "Your lesson with Daniel on Thu 17 Dec, 10:00 am is cancelled if there is no card by Wed 16 Dec, 10:00 am."
       assert_equal [ "Add your card for 2 lessons", body ], [ notice.title, notice.body ]
-      email = ReminderMailer.urgent(notice)
+      email = travel_to(now) { ReminderMailer.urgent(notice).message }
       assert_equal "Add your card for 2 lessons", email.subject
       assert_match "Thu 17 Dec, 10:00 am is cancelled if there is no card by Wed 16 Dec, 10:00 am.", email.text_part.decoded
       assert_equal [ near.id, far.id ].to_set, Payments::CardGrace.missing_ids([ near, far ], now: now)

@@ -2,69 +2,70 @@ module Coach
   # A student's finished lessons and group classes on their page (docs/superpowers/specs/2026-12-10-student-page-design.md),
   # newest first, 20 at a time, each with what happened in the words the app shows: "S$76.28 earned",
   # "Taught", "S$76.28 late cancel", "Rained off", "Cancelled by Lisa", "Cancelled by you",
-  # "Cancelled by HiCoach", "Cancelled", "Class cancelled" or "Declined". A lesson's money is its CoachEarnings after HiCoach's
-  # fee, a chargeback taking its amount off. A class's row has group_class_id, to open it with.
+  # "Cancelled by HiCoach", "Cancelled" or "Declined". A lesson's money is its CoachEarnings after HiCoach's fee, a chargeback
+  # taking its amount off. A group class has its name (class_title) and the same words for the student's own place,
+  # with "You didn't show up" and "Too few students" for what only a class can say.
   class StudentHistory
     PER_PAGE = 20
 
     def initialize(coach_profile, learner_id, page: 1, now: Time.current)
       @coach = coach_profile
+      @now = now
       @learner_id = learner_id
       @page = [ page.to_i, 1 ].max
-      @now = now
     end
 
     def call
       # One more than a page, to know whether there is a next page.
-      found = newest.drop((@page - 1) * PER_PAGE).first(PER_PAGE + 1)
-      ids = found.first(PER_PAGE).map(&:last)
-      lessons = Lesson.where(id: ids).includes(:payer, cancellation: :cancelled_by).index_by(&:id)
-      places = GroupClassPlace.where(id: ids).includes(:payer, :no_show_report, group_class: :sport).index_by(&:id)
-      @earned = %i[lesson_id group_class_place_id].map { |key| CoachEarning.where(key => ids).group(key).sum(:amount_cents) }.reduce(:merge)
-      { lessons: ids.map { lessons[_1] ? row(lessons[_1]) : class_row(places.fetch(_1)) }, next_page: (@page + 1 if found.size > PER_PAGE) }
+      found = latest(@page * PER_PAGE + 1).drop((@page - 1) * PER_PAGE)
+      { lessons: rows(found.first(PER_PAGE).map(&:last)), next_page: (@page + 1 if found.size > PER_PAGE) }
     end
 
     private
 
-    # [start, id] of every finished lesson and class place, the newest first.
-    def newest
+    # [ start, id ] of the latest so many lessons and places in classes together, the latest first.
+    def latest(count)
       lessons = Lesson.where(coach_profile: @coach, learner_id: @learner_id, status: %w[completed cancelled declined])
-      (lessons.pluck(:starts_at, :id) + class_places).sort.reverse
+                      .order(starts_at: :desc, id: :desc).limit(count).pluck(:starts_at, :id)
+      places = StudentClasses.past(@coach, @learner_id, @now)
+                             .order("group_classes.starts_at DESC", id: :desc).limit(count).pluck("group_classes.starts_at", :id)
+      (lessons + places).sort.reverse.first(count)
     end
 
-    # The places in classes that are over or cancelled, and those given up. One for each class: a child can have a row
-    # with each parent, and the one they came with, else the one paid for, else the latest given up, is what happened.
-    def class_places
-      GroupClassPlace.joins(:group_class).where(learner_id: @learner_id, group_classes: { coach_profile_id: @coach.id })
-                     .where("(group_class_places.status = 'confirmed' AND (group_classes.status = 'cancelled' OR group_classes.ends_at <= ?)) " \
-                            "OR (group_class_places.status = 'cancelled' AND group_class_places.cancelled_at IS NOT NULL)", @now)
-                     .order(Arel.sql("group_class_places.status = 'confirmed' DESC, group_class_places.late_charge_cents IS NOT NULL DESC, " \
-                                     "group_class_places.cancelled_at DESC"))
-                     .pluck(:group_class_id, "group_classes.starts_at", :id).uniq(&:first).map { _1.drop(1) }
+    def rows(ids)
+      lessons = Lesson.where(id: ids).includes(:payer, cancellation: :cancelled_by).index_by(&:id)
+      places = GroupClassPlace.where(id: ids).includes(:payer, :no_show_report, group_class: :started_by).index_by(&:id)
+      @earned = CoachEarning.where(lesson_id: ids).group(:lesson_id).sum(:amount_cents)
+                            .merge(CoachEarning.where(group_class_place_id: ids).group(:group_class_place_id).sum(:amount_cents))
+      ids.map { |id| lessons[id] ? row(lessons[id], outcome(lessons[id])) : class_row(places.fetch(id)) }
     end
 
-    def row(lesson)
-      { id: lesson.id, group_class_id: nil, class_title: nil, starts_at: LessonCard.iso(lesson.starts_at), ends_at: LessonCard.iso(lesson.ends_at),
-        location_name: lesson.location_name, outcome: outcome(lesson) }
+    # class_title: a group class's name, whose id it then is; nil for a lesson.
+    def row(lesson, outcome, class_title = nil)
+      { id: lesson.id, starts_at: LessonCard.iso(lesson.starts_at), ends_at: LessonCard.iso(lesson.ends_at),
+        location_name: lesson.location_name, class_title: class_title, outcome: outcome }
     end
 
-    def class_row(place)
-      group_class = place.group_class
-      { id: place.id, group_class_id: group_class.id, class_title: group_class.shown_title, starts_at: LessonCard.iso(group_class.starts_at),
-        ends_at: LessonCard.iso(group_class.ends_at), location_name: group_class.location_name, outcome: class_outcome(place) }
-    end
+    def class_row(place) = row(place.group_class, place_outcome(place), place.group_class.shown_title)
 
-    def class_outcome(place)
+    def place_outcome(place)
       earned = @earned.fetch(place.id, 0)
-      if place.status == "cancelled"
-        return "#{Copy.money(earned)} late cancel" if place.late? && earned.positive?
+      return class_cancelled(place.group_class) if place.group_class.status == "cancelled"
+      return "You didn't show up" if place.missed_by_coach?
+      return earned.positive? ? "#{Copy.money(earned)} earned" : "Taught" unless place.late?
 
-        return place.cancelled_reason ? "Cancelled" : "Cancelled by #{Copy.first_name(place.payer.name)}"
+      earned.positive? ? "#{Copy.money(earned)} late cancel" : "Cancelled by #{Copy.first_name(place.payer.name)}"
+    end
+
+    def class_cancelled(group_class)
+      case group_class.cancelled_reason
+      when "weather" then "Rained off"
+      when "coach", "holiday" then "Cancelled by you"
+      when "too_few" then "Too few students"
+      when "starter" then "Cancelled by #{Copy.first_name(group_class.started_by&.name)}"
+      when SwitchedOff::REASON then SwitchedOff::SHORT
+      else "Cancelled"
       end
-      return "Class cancelled" if place.group_class.status == "cancelled"
-      return "Cancelled" if place.missed_by_coach?
-
-      earned.positive? ? "#{Copy.money(earned)} earned" : "Taught"
     end
 
     def outcome(lesson)

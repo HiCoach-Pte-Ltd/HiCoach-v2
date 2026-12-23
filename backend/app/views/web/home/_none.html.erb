@@ -1,10 +1,11 @@
 <%# A tab with nothing in it. With no coach at all, the way to find one, as on Home and in the app
-    (Student::Home.find_coach?). Locals: title; line, for someone who has a coach. %>
+    (Student::Home.find_coach). Locals: title, or nil on Home, which has its own; line, for someone who has a coach. %>
+<% find = Student::Home.find_coach(current_user) %>
 <section class="web-empty">
-  <h2 class="web-empty-title"><%= title %></h2>
-  <% if Student::Home.find_coach?(current_user) %>
-    <p class="web-empty-text"><%= Student::Home::FIND_LINE %></p>
-    <a class="web-button" href="/explore"><%= Explore::Words::TITLE %></a>
+  <h2 class="web-empty-title"><%= title || find&.fetch(:title) || Student::Home::NEW_TITLE %></h2>
+  <% if find %>
+    <p class="web-empty-text"><%= find[:line] %></p>
+    <a class="web-button" href="/explore"><%= find[:button] %></a>
   <% else %>
     <p class="web-empty-text"><%= line %></p>
   <% end %>
