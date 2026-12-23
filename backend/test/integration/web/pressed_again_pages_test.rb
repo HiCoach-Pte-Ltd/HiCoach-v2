@@ -88,7 +88,7 @@ class WebPressedAgainPagesTest < ActionDispatch::IntegrationTest
       assert_refuses Copy.refusal("cant_disagree")
     end
   ensure
-    MediaStore.current = nil
+    MediaStore.current = MediaStore::Fake.new
   end
 
   test "a holiday set, and removed" do
