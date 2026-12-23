@@ -269,6 +269,10 @@ class GroupClasses::LateCancelTest < ActiveSupport::TestCase
       StudentHolidays::Set.new(users(:priya), learners: [ learners(:priya) ], starts_on: Date.new(2026, 12, 16), ends_on: Date.new(2026, 12, 17),
                                               now: late).call
       assert_equal 5000, place_of(group_class, :priya).late_charge_cents
+
+      StudentHolidays::Set.new(coach.user, learners: [ learners(:marcus) ], starts_on: Date.new(2026, 12, 16), ends_on: Date.new(2026, 12, 17),
+                                           now: late, coach: coach).call
+      assert_equal [ "cancelled", nil ], place_of(group_class, :marcus).then { [ _1.status, _1.late_charge_cents ] }
     end
   end
 

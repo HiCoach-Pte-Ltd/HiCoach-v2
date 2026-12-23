@@ -65,6 +65,11 @@ module Coach
       assert_equal [ [ "0.5", "hours taught" ], [ "1", "lesson given" ] ], figures.call
     end
 
+    test "a thousand hours or more has a comma" do
+      assert_equal [ "999", "1,000", "1,250.5" ], [ 999, 1000, 1250.5 ].map { TaughtTime.hours(_1 * 60) }
+      assert_equal "1,250 h 30 min", Copy.duration(1250 * 60 + 30)
+    end
+
     test "this month: earned, expected, hours and lessons, and the way to the month before" do
       taught("2026-11-10 17:00")
       taught("2026-12-01 17:00")

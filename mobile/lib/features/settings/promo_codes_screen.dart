@@ -41,10 +41,7 @@ class _PromoCodesScreenState extends ConsumerState<PromoCodesScreen> {
             onPressed: () => Navigator.of(context).pop(false),
             child: Text(words.no),
           ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: Text(words.yes),
-          ),
+          HcDangerAnswer(words.yes),
         ],
       ),
     );

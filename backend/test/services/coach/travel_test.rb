@@ -63,6 +63,13 @@ module Coach
       assert_equal [ [ @home, @kallang ], [ @kallang, @east ], [ @home, @east ] ].map { |pair| pair.map(&:google_place_id) }.sort, @asked.sort
     end
 
+    test "a gap of more than an hour is travelled to from home" do
+      lesson("2026-12-07 09:00", @kallang)
+      lesson("2026-12-07 11:01", @east)
+      travel
+      assert_equal [ [ @home, @kallang ], [ @home, @east ] ].map { |pair| pair.map(&:google_place_id) }.sort, @asked.sort
+    end
+
     test "a group class counts in the totals and under its place, and in no student's row" do
       group_class = GroupClass.create!(coach_profile: coach, sport: sports(:tennis), starts_at: t("2026-12-07 09:00"), ends_at: t("2026-12-07 10:30"),
                                        location_name: "Kallang", place: @kallang, capacity: 4, rates: (1..4).to_h { [ _1.to_s, 5000 ] })

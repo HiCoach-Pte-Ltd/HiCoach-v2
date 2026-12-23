@@ -60,10 +60,10 @@ class Fees::ChangeTest < ActiveSupport::TestCase
   end
 
   test "staff who don't approve payouts are refused, and so is someone not on staff" do
-    assert_equal "Only the staff who approve payouts can change the fee.", refusal(staff: joy)
-    assert_equal "Only the staff who approve payouts can change the fee.", refusal(staff: users(:daniel))
+    assert_equal "Only staff named to approve payouts can change the fee.", refusal(staff: joy)
+    assert_equal "Only staff named to approve payouts can change the fee.", refusal(staff: users(:daniel))
     fee = enter
-    assert_equal "Only the staff who approve payouts can change the fee.",
+    assert_equal "Only staff named to approve payouts can change the fee.",
                  assert_raises(Admin::Refused) { Fees::Change.cancel!(fee, staff: joy) }.message
     assert_equal [ 2, false ], [ Fee.count, fee.reload.cancelled? ]
   end
