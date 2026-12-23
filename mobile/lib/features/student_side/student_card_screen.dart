@@ -61,7 +61,7 @@ void _openWeb(WidgetRef ref, String url) {
 }
 
 /// The button pressed last, so its refusal is said under it.
-enum _At { pay, add }
+enum _At { pay, add, wallet }
 
 /// "Your card", from Account: what is owed with "Pay now" and each payment
 /// the bank wants to approve, the saved card or the line for none, and "Add
@@ -103,14 +103,19 @@ class _StudentCardScreenState extends ConsumerState<StudentCardScreen>
     _notice = null;
   }
 
-  Future<void> _run(_At at, Future<void> Function() action) async {
+  Future<void> _run(
+    _At at,
+    Future<void> Function() action, {
+    String? failed,
+  }) async {
     if (_busy != null) return;
     setState(() {
       _busy = at;
       _clear();
     });
     final messenger = ScaffoldMessenger.of(context);
-    final failedLine = ref.read(cardScreenProvider).value?.formFailedLine;
+    final failedLine =
+        failed ?? ref.read(cardScreenProvider).value?.formFailedLine;
     try {
       await keepUntilDone(context, cardScreenProvider, action);
     } on Object catch (e) {
@@ -134,7 +139,16 @@ class _StudentCardScreenState extends ConsumerState<StudentCardScreen>
 
   /// Airwallex's card screen, then the server checks and keeps the card.
   /// Closed halfway, nothing was saved and nothing is sent.
-  void _addCard(CardForm form) => _run(_At.add, () async {
+  void _addCard(CardForm form) => _run(_At.add, () => _save(form.open));
+
+  /// The same with a card picked in Apple Pay or Google Pay.
+  void _addWallet(WalletForm form, Wallet wallet) => _run(
+    _At.wallet,
+    () => _save((session) => form.open(session, wallet)),
+    failed: wallet.failedLine,
+  );
+
+  Future<void> _save(Future<CardFormEnd> Function(CardSession) open) async {
     final control = ref.read(cardScreenProvider.notifier);
     // As the screen said when the button was pressed: it can be read again
     // under Airwallex's.
@@ -144,7 +158,7 @@ class _StudentCardScreenState extends ConsumerState<StudentCardScreen>
       // Left while it was opening: no form over another screen.
       if (!stillOpen(this)) return;
       if (session != null) {
-        if (await form.open(session) == CardFormEnd.closed) return;
+        if (await open(session) == CardFormEnd.closed) return;
         _unanswered = session.intentId;
       }
     }
@@ -161,7 +175,7 @@ class _StudentCardScreenState extends ConsumerState<StudentCardScreen>
     }
     if (!mounted || !stillOpen(this) || !widget.closes) return;
     if (ref.read(cardScreenProvider).value?.owed == null) context.pop(true);
-  });
+  }
 
   Future<void> _refresh() async {
     setState(_clear);
@@ -226,6 +240,10 @@ class _StudentCardScreenState extends ConsumerState<StudentCardScreen>
     final state = ref.watch(cardScreenProvider);
     final screen = state.value;
     final form = ref.watch(cardFormProvider);
+    final walletForm = ref.watch(walletFormProvider);
+    final wallet = screen?.wallets
+        .where((w) => w.kind == walletForm?.kind)
+        .firstOrNull;
     final refusal = _refusal;
     Widget? refusalAt(_At at) => refusal != null && refusal.at == at
         ? StudentRefusal(refusal.message)
@@ -293,6 +311,14 @@ class _StudentCardScreenState extends ConsumerState<StudentCardScreen>
               onPressed: _busy == null ? () => _addCard(form) : null,
             ),
           ?refusalAt(_At.add),
+          if ((walletForm, wallet) case (final form?, final wallet?))
+            _AddButton(
+              label: wallet.label,
+              spinning: _busy == _At.wallet,
+              primary: false,
+              onPressed: _busy == null ? () => _addWallet(form, wallet) : null,
+            ),
+          ?refusalAt(_At.wallet),
           if (screen.factsLine case final line?)
             Text(line, style: HiCoachText.label.copyWith(color: c.grey)),
         ],

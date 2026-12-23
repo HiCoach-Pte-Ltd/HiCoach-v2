@@ -157,6 +157,62 @@ class StudentCardApiTest < ActionDispatch::IntegrationTest
     end
   end
 
+  def with_env(settings)
+    was = settings.keys.index_with { ENV[_1] }
+    ENV.update(settings)
+    yield
+  ensure
+    ENV.update(was)
+  end
+
+  test "Apple Pay and Google Pay are offered in the app each by its own switch, and hicoach.app's don't turn them on" do
+    wallets = lambda do |settings|
+      with_env({ "AIRWALLEX_APPLE_MERCHANT_ID" => nil, "AIRWALLEX_APP_GOOGLE_PAY" => nil }.merge(settings)) do
+        get CARD, headers: @headers ||= auth(:lisa)
+        body.fetch("wallets").map { _1["kind"] }
+      end
+    end
+    both = { "AIRWALLEX_APPLE_MERCHANT_ID" => "merchant.example.hicoach", "AIRWALLEX_APP_GOOGLE_PAY" => "1" }
+    with_payments do
+      assert_empty wallets.call({ "AIRWALLEX_APPLE_PAY" => "1", "AIRWALLEX_GOOGLE_PAY" => "1" })
+      assert_empty wallets.call({ "AIRWALLEX_APPLE_MERCHANT_ID" => "", "AIRWALLEX_APP_GOOGLE_PAY" => "0" })
+      assert_equal %w[google_pay], wallets.call({ "AIRWALLEX_APP_GOOGLE_PAY" => "1" })
+      assert_equal %w[apple_pay], wallets.call({ "AIRWALLEX_APPLE_MERCHANT_ID" => "merchant.example.hicoach" })
+      assert_equal %w[apple_pay google_pay], wallets.call(both)
+      assert_matches_example "student_card_wallets.json", body
+      apple = body["wallets"].first
+      assert_equal [ "merchant.example.hicoach", [ "SG" ] ], apple.values_at("merchant_id", "countries")
+    end
+    assert_empty wallets.call(both), "payments are off"
+  end
+
+  test "Google Pay saved in the app is the login's card: what is owed is held on it and then taken" do
+    owed = owed_lesson
+    with_payments do |fake|
+      headers = auth(:lisa)
+      intent = start(headers)["intent_id"]
+      fake.complete_setup(intent, wallet: "google_pay")
+      post CARD, params: { intent_id: intent, shown_cents: 8000 }, headers: headers, as: :json
+      assert_response :ok
+      assert_equal "Google Pay (Visa ending 4242)", body.dig("card", "label")
+      assert_equal [ 8000 ], fake.captured.map(&:last)
+      assert_predicate owed.reload, :paid?
+    end
+  end
+
+  test "a foreign card picked in Google Pay is refused with the sentence, and its permission is ended" do
+    with_payments do |fake|
+      headers = auth(:lisa)
+      intent = start(headers)["intent_id"]
+      consent = fake.complete_setup(intent, wallet: "google_pay", issuer_country: "MY")
+      finish(headers, intent)
+      assert_response :conflict
+      assert_equal [ "card_not_singapore", "HiCoach only takes cards issued in Singapore. Use a card from a Singapore bank." ], error
+      assert_equal 0, PaymentCard.count
+      assert_equal [ consent ], fake.disabled
+    end
+  end
+
   test "the same finish sent twice keeps one card, and ends no permission" do
     with_payments do |fake|
       headers = auth(:lisa)

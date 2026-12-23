@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:airwallex_payment_flutter/types/environment.dart';
 import 'package:airwallex_payment_flutter/types/merchant_trigger_reason.dart';
@@ -106,6 +107,24 @@ class FakeCardForm implements CardForm {
   }
 }
 
+/// Apple Pay's or Google Pay's sheet, faked as [FakeCardForm] is.
+class FakeWalletForm extends FakeCardForm implements WalletForm {
+  FakeWalletForm(this.kind, {super.end, super.error});
+
+  @override
+  final String kind;
+  final wallets = <Wallet>[];
+
+  @override
+  Future<CardFormEnd> open(CardSession session, [Wallet? wallet]) {
+    wallets.add(wallet!);
+    return super.open(session);
+  }
+}
+
+/// No card yet, with both wallets switched on at the server.
+Map<String, dynamic> get _wallets => _example('card_wallets');
+
 /// Records what the app asked to open.
 class _FakeSharing implements Sharing {
   @override
@@ -127,6 +146,7 @@ TestApp _app({
   FutureOr<ResponseBody>? Function(RequestOptions)? reply,
   Map<String, dynamic>? card,
   CardForm? form,
+  WalletForm? wallet,
   bool web = false,
   Sharing? sharing,
   Map<String, dynamic>? lesson,
@@ -137,6 +157,7 @@ TestApp _app({
     web: web,
     overrides: [
       if (!web) cardFormProvider.overrideWithValue(form ?? FakeCardForm()),
+      if (wallet != null) walletFormProvider.overrideWithValue(wallet),
       if (sharing != null) sharingProvider.overrideWithValue(sharing),
     ],
     reply: (o) {
@@ -1255,6 +1276,123 @@ void main() {
     });
   });
 
+  group('Apple Pay and Google Pay', () {
+    const google = 'Pay with Google Pay';
+    const apple = 'Pay with Apple Pay';
+    final failed = [
+      for (final w in _wallets['wallets'] as List) w['failed_line'] as String,
+    ];
+
+    testPhone('a phone shows only its own, under the card button', (t) async {
+      final form = FakeWalletForm(Wallet.googlePay);
+      await _open(t, _app(card: _wallets, wallet: form));
+      expect(_outlined(google), findsOneWidget);
+      expect(find.text(apple), findsNothing);
+      expect(_filled('Add a card'), findsOneWidget);
+    });
+
+    testPhone('an iPhone shows Apple Pay', (t) async {
+      final form = FakeWalletForm(Wallet.applePay);
+      await _open(t, _app(card: _wallets, wallet: form));
+      expect(_outlined(apple), findsOneWidget);
+      expect(find.text(google), findsNothing);
+    });
+
+    testPhone('switched off at the server, there is only the card', (t) async {
+      final form = FakeWalletForm(Wallet.googlePay);
+      await _open(t, _app(card: _none, wallet: form));
+      expect(find.text(google), findsNothing);
+      expect(_filled('Add a card'), findsOneWidget);
+    });
+
+    testPhone('in a browser there is neither', (t) async {
+      await _open(t, _app(card: _wallets, web: true));
+      expect(find.text(google), findsNothing);
+      expect(find.text(apple), findsNothing);
+      expect(find.text(_browserLine), findsOneWidget);
+    });
+
+    test('an iPhone build without Apple\'s permission has no sheet to '
+        'open', () {
+      WalletForm? on({required bool android, bool web = false}) {
+        final app = TestApp(
+          android: android,
+          web: web,
+          reply: (o) => errorReply(404, 'not_found'),
+        );
+        return app.container.read(walletFormProvider);
+      }
+
+      expect(on(android: true)?.kind, Wallet.googlePay);
+      expect(on(android: false), isNull);
+      expect(on(android: true, web: true), isNull);
+    });
+
+    testPhone('picking a card in the sheet saves it as a typed one', (t) async {
+      final form = FakeWalletForm(Wallet.googlePay);
+      final typed = FakeCardForm();
+      final app = _app(card: _wallets, form: typed, wallet: form);
+      await _open(t, app);
+      await _tap(t, _outlined(google));
+
+      final sent = form.sessions.single;
+      expect((sent.kind, sent.amount), ('save_card', 0.0));
+      expect(form.wallets.single.kind, Wallet.googlePay);
+      expect(typed.sessions, isEmpty);
+      expect(app.requestsTo('POST', _card).single.data, {
+        'intent_id': sent.intentId,
+        'shown_cents': 0,
+      });
+      expect(find.text('Visa ending 4242'), findsOneWidget);
+    });
+
+    testPhone('closed: nothing is sent and nothing is said', (t) async {
+      final form = FakeWalletForm(Wallet.googlePay, end: CardFormEnd.closed);
+      final app = _app(card: _wallets, wallet: form);
+      await _open(t, app);
+      await _tap(t, _outlined(google));
+      expect(_count(app, 'POST', _card), 0);
+      expect(find.text(failed.last), findsNothing);
+      expect(_outlined(google), findsOneWidget);
+    });
+
+    testPhone('a phone without the wallet: it says so, and the card form '
+        'still opens', (t) async {
+      final form = FakeWalletForm(
+        Wallet.googlePay,
+        error: const CardFormFailed(null),
+      );
+      final typed = FakeCardForm();
+      final app = _app(card: _wallets, form: typed, wallet: form);
+      await _open(t, app);
+      await _tap(t, _outlined(google));
+      expect(find.text(failed.last), findsOneWidget);
+      expect(_count(app, 'POST', _card), 0);
+      await _tap(t, _filled('Add a card'));
+      expect(typed.sessions, hasLength(1));
+      expect(find.text('Visa ending 4242'), findsOneWidget);
+    });
+
+    testPhone('a card from outside Singapore: the server\'s sentence', (
+      t,
+    ) async {
+      const sentence =
+          'HiCoach only takes cards issued in Singapore. Use a card from a '
+          'Singapore bank.';
+      final app = _app(
+        card: _wallets,
+        wallet: FakeWalletForm(Wallet.googlePay),
+        reply: (o) => o.method == 'POST' && o.path == _card
+            ? _refusal(409, 'card_not_singapore', sentence)
+            : null,
+      );
+      await _open(t, app);
+      await _tap(t, _outlined(google));
+      expect(find.text(sentence), findsOneWidget);
+      expect(find.text(_wallets['none_line'] as String), findsOneWidget);
+    });
+  });
+
   group('Airwallex\'s package is given', () {
     CardSession session(String name) =>
         CardSession.fromJson(_example(name)['session'] as Map<String, dynamic>);
@@ -1377,7 +1515,7 @@ void main() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, (call) async {
             calls.add(call);
-            if (call.method != 'presentCardPaymentFlow') return null;
+            if (call.method == 'initialize') return null;
             if (answer is Exception) throw answer;
             return answer;
           });
@@ -1424,6 +1562,79 @@ void main() {
               as Map<String, dynamic>;
       expect(sent['paymentIntentId'], 'int_sgpd9v3b7yh2k6');
       expect(sent['autoCapture'], isFalse);
+    });
+
+    group('a wallet\'s sheet', () {
+      Wallet wallet(int i) => Wallet.fromJson(
+        (_wallets['wallets'] as List)[i] as Map<String, dynamic>,
+      );
+
+      Future<Map<String, dynamic>> given(int i, String method) async {
+        answer({'status': 'success'});
+        final form = AirwallexWalletForm(wallet(i).kind);
+        expect(
+          await form.open(session('card_setup'), wallet(i)),
+          CardFormEnd.finished,
+        );
+        expect(calls.map((c) => c.method), ['initialize', method]);
+        return jsonDecode(
+          jsonEncode((calls.last.arguments as Map<String, dynamic>)['session']),
+        ) as Map<String, dynamic>;
+      }
+
+      test('Google Pay: the card screen\'s session, saved for HiCoach to '
+          'charge later', () async {
+        final sent = await given(1, 'startGooglePay');
+        expect(sent['type'], 'RecurringWithIntent');
+        expect(sent['amount'], 0);
+        expect(sent['nextTriggeredBy'], 'merchant');
+        expect(sent['merchantTriggerReason'], 'unscheduled');
+        expect(
+          sent['googlePayOptions'],
+          allOf(
+            containsPair('merchantName', 'HiCoach'),
+            containsPair('totalPriceLabel', 'HiCoach'),
+          ),
+        );
+        expect(sent['applePayOptions'], isNull);
+      });
+
+      test('Apple Pay: the same, with the Merchant ID, Singapore cards only '
+          'and lessons as pending', () async {
+        final sent = await given(0, 'startApplePay');
+        expect(sent['type'], 'RecurringWithIntent');
+        expect(sent['nextTriggeredBy'], 'merchant');
+        final options = sent['applePayOptions'] as Map<String, dynamic>;
+        expect(options['merchantIdentifier'], 'merchant.example.hicoach');
+        expect(options['supportedCountries'], ['SG']);
+        expect(options['totalPriceLabel'], 'HiCoach');
+        expect(options['additionalPaymentSummaryItems'], [
+          {'label': 'Lessons you book', 'amount': 0, 'type': 'pendingType'},
+        ]);
+        expect(sent['googlePayOptions'], isNull);
+      });
+
+      test('cancelled closes; a failure keeps the package\'s words from the '
+          'person', () async {
+        final form = AirwallexWalletForm(wallet(1).kind);
+        answer({'status': 'cancelled'});
+        expect(
+          await form.open(session('card_setup'), wallet(1)),
+          CardFormEnd.closed,
+        );
+        answer(
+          PlatformException(
+            code: 'payment_failure',
+            message: 'Google Pay failed with error 10: ',
+          ),
+        );
+        await expectLater(
+          form.open(session('card_setup'), wallet(1)),
+          throwsA(
+            isA<CardFormFailed>().having((e) => e.message, 'message', isNull),
+          ),
+        );
+      });
     });
 
     test('a PlatformException becomes CardFormFailed with its sentence', () {

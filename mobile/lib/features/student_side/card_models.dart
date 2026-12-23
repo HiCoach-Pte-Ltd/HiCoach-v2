@@ -95,7 +95,10 @@ class CardScreen {
       formFailedLine = jsonOptString(j, 'form_failed_line'),
       factsLine = jsonOptString(j, 'facts_line'),
       browserLine = jsonOptString(j, 'browser_line'),
-      webUrl = jsonOptString(j, 'web_url');
+      webUrl = jsonOptString(j, 'web_url'),
+      wallets = j['wallets'] == null
+          ? const []
+          : jsonList(j, 'wallets', Wallet.fromJson);
 
   final bool paymentsOn;
 
@@ -138,6 +141,46 @@ class CardScreen {
   /// hicoach.app ([webUrl]).
   final String? browserLine;
   final String? webUrl;
+
+  /// Apple Pay and Google Pay, each only while it is switched on at the
+  /// server; empty with neither.
+  final List<Wallet> wallets;
+}
+
+/// Apple Pay or Google Pay on "Your card", and what its sheet is told.
+class Wallet {
+  Wallet.fromJson(Map<String, dynamic> j)
+    : kind = jsonString(j, 'kind'),
+      label = jsonString(j, 'label'),
+      merchantName = jsonString(j, 'merchant_name'),
+      failedLine = jsonString(j, 'failed_line'),
+      apple = switch (jsonString(j, 'kind')) {
+        applePay => (
+          merchantId: jsonString(j, 'merchant_id'),
+          countries: jsonStrings(j, 'countries'),
+          laterLine: jsonString(j, 'later_line'),
+        ),
+        _ => null,
+      };
+
+  static const applePay = 'apple_pay';
+  static const googlePay = 'google_pay';
+
+  /// [applePay] or [googlePay].
+  final String kind;
+
+  /// "Pay with Google Pay".
+  final String label;
+
+  /// Who the sheet says is paid.
+  final String merchantName;
+
+  /// Said when the sheet can't open (no such wallet on this phone) or fails.
+  final String failedLine;
+
+  /// What only Apple's sheet takes: HiCoach's Merchant ID, the countries
+  /// cards are taken from, and the line that says lessons are paid later.
+  final ({String merchantId, List<String> countries, String laterLine})? apple;
 }
 
 /// The route's `extra` for "Your card" opened from something that needs a
