@@ -111,6 +111,8 @@ class _YourNameScreenState extends ConsumerState<YourNameScreen> {
           errorText: _error,
           onSubmitted: (_) => _save(),
         ),
+        // With the keyboard up the Spacer has nothing left.
+        const SizedBox(height: HiCoachShape.space24),
         const Spacer(),
         FilledButton(
           onPressed: _sending ? null : _save,

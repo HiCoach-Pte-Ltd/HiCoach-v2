@@ -1186,6 +1186,35 @@ void main() {
     expect(find.text('Your booking page'), findsWidgets);
   });
 
+  testPhone('New message that could not load has Try again', (t) async {
+    var down = true;
+    final app = chatApp(
+      replies: {
+        ('GET', '$_chats/people'): (_) => down
+            ? errorReply(500, 'server_error')
+            : jsonReply(200, {
+                'people': [
+                  {
+                    'id': 'p-alex',
+                    'name': 'Alex Tan',
+                    'line': null,
+                    'conversation_id': null,
+                  },
+                ],
+              }),
+      },
+    );
+    await openMessages(t, app);
+    await t.tap(find.byKey(const ValueKey('messages-new')));
+    await t.pumpAndSettle();
+    expect(find.text("Couldn't load your students."), findsOneWidget);
+    down = false;
+    await t.tap(find.text('Try again'));
+    await t.pumpAndSettle();
+    expect(find.text("Couldn't load your students."), findsNothing);
+    expect(find.text('Alex Tan'), findsOneWidget);
+  });
+
   testPhone('New message finds a person and opens their chat', (t) async {
     final alex = {
       'id': 'p-alex',

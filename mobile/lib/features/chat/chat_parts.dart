@@ -14,6 +14,7 @@ import '../../core/widgets/left_early.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/page_band.dart';
+import '../../core/widgets/phone_back.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/refusal.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber;
@@ -68,11 +69,14 @@ class ChatHeader extends StatelessWidget {
     final large = HcLayout.largeTextOf(context);
     final row = Row(
       children: [
-        IconButton(
-          tooltip: 'Back',
-          onPressed: onBack,
-          icon: Icon(Symbols.chevron_left_rounded, color: ink),
-          style: side,
+        HcPhoneBack(
+          onBack: onBack,
+          child: IconButton(
+            tooltip: 'Back',
+            onPressed: onBack,
+            icon: Icon(Symbols.chevron_left_rounded, color: ink),
+            style: side,
+          ),
         ),
         if (name != null) ...[
           HcAvatar(name: name, photoUrl: photoUrl, onDark: dark),
