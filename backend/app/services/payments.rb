@@ -24,6 +24,7 @@
 #                                 before (REQUEST_USED).
 #   refund(id)                 -> Refund, as it stands now
 #   find_refund(intent_id, request_id) -> Refund or nil: the one made for a request whose answer was lost
+#   refunds_of(intent_id)      -> RefundMade for each refund of a payment that Airwallex lists
 #   dispute(id)                -> Dispute: a student's dispute of a charge with their bank
 #   create_recipient(swift_code:, account_number:, account_name:)
 #                              -> Airwallex's id for a coach's bank account, saved there to pay out to.
@@ -116,6 +117,8 @@ module Payments
       new(id: id, status: status, state: state.to_s, failure_reason: failure_reason)
     end
   end
+  # One of a payment's refunds: how much, when, and the request_id of whoever asked for it.
+  RefundMade = Data.define(:refund, :request_id, :amount_cents, :made_at)
 
   CardSetup = Data.define(:intent_id, :client_secret)
   # status: "held", "needs_action" (the bank wants the student to approve it) or "declined", with

@@ -25,8 +25,12 @@ module Disagreements
     READS = [ :payer, :cancellation, :unpaid_charge, :promo_code, { credit_batches: :credit_uses,
                                                                     card_payments: %i[card_refunds card_disputes left_over_payment] } ].freeze
 
+    # by_hand_cents: what already went back at Airwallex without HiCoach (Payments::RefundedByHand). As with credit given
+    # back before, the minutes picked are the total, so it comes off what is sent. Whether the coach bears it isn't
+    # decided (M177), so nothing comes off the wallet for it.
     # still_to_charge: whether a card is about to pay for the lesson (still_to_charge?), when a list has asked for all of its lessons at once.
-    def initialize(lesson, now:, still_to_charge: nil)
+    def initialize(lesson, now:, still_to_charge: nil, by_hand_cents: 0)
+      @by_hand_cents = by_hand_cents
       @lesson = lesson
       @now = now
       @still_to_charge = still_to_charge
@@ -54,6 +58,11 @@ module Disagreements
     # Each length that can go back, all of the lesson first: [ minutes, "1 h (all of it): S$80 to Lisa's card" ].
     def choices
       problem ? [] : steps.reverse.map { [ _1, "#{Copy.duration(_1)}#{' (all of it)' if _1 == length}: #{say(amounts(_1))}" ] }
+    end
+
+    # What already went back at Airwallex, for staff; nil with nothing.
+    def by_hand_note
+      "#{Copy.money(@by_hand_cents)} of this payment already went back at Airwallex. It counts, so only the rest is sent." if @by_hand_cents.positive?
     end
 
     # What happens to credit given back for the lesson before, for staff; nil with none.
@@ -131,6 +140,7 @@ module Disagreements
       end
 
       cents = charged ? card_cents(from_card, whole: minutes == length, by_card: by_card) : 0
+      cents = [ cents - @by_hand_cents, 0 ].max
       Amounts.new(card_cents: cents, owed_cents: 0, credit_minutes: credit, coach_cents: cents)
     end
 

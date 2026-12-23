@@ -45,9 +45,12 @@ module Admin
     # POST /disagreements/:id/decide {choice, decision} (Disagreements::Decide)
     def decide
       disagreement = Disagreement.find(params[:id])
-      Disagreements::Decide.new(disagreement, choice: params[:choice], decision: params[:decision], by: current_staff, now: Time.current).call
+      decide = Disagreements::Decide.new(disagreement, choice: params[:choice], decision: params[:decision], by: current_staff, now: Time.current,
+                                                       by_hand_cents: params[:by_hand_cents].to_i)
+      decide.call
       redirect_to admin_disagreements_path, notice: "Decided: #{NOTICES.fetch(disagreement.outcome)} Both sides are told."
     rescue Refused => e
+      @by_hand_cents = decide&.by_hand_cents
       show_again(e.message, field: e.field)
     rescue Payments::Unavailable
       show_again("Airwallex can't be reached just now, so nothing is decided yet. Try again in a few minutes.")

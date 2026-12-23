@@ -24,7 +24,11 @@ module Disagreements
         *back.choices.map { |minutes, label| [ "Give back #{label}", "refunded-#{minutes}" ] } ].compact
     end
 
-    def initialize(disagreement, choice:, decision:, by:, now:)
+    # What went back at Airwallex without HiCoach: what the page said, and what Airwallex said once it was asked.
+    attr_reader :by_hand_cents
+
+    def initialize(disagreement, choice:, decision:, by:, now:, by_hand_cents: 0)
+      @seen_cents = @by_hand_cents = by_hand_cents
       @disagreement = disagreement
       @outcome, @minutes = choice.to_s.match(/\A(unchanged|charged|refunded)(?:-(\d{1,4}))?\z/)&.captures
       @decision = decision.to_s.strip
@@ -41,6 +45,7 @@ module Disagreements
         raise Admin::Refused.new("Type why, in up to 1,000 characters. The student and the coach both read it.", field: :decision)
       end
 
+      ask_what_went_back if @outcome == "refunded" && !@disagreement.decided?
       CoachLock.with(@disagreement.lesson.coach_profile) do
         @disagreement.with_lock do
           raise Admin::Refused, "That disagreement is decided already." if @disagreement.decided?
@@ -56,9 +61,21 @@ module Disagreements
 
     private
 
+    # Before staff's choice counts: the amounts they chose from may leave out a refund made in Airwallex's web app.
+    def ask_what_went_back
+      payment = @disagreement.lesson.card_payments.find_by(status: "charged")
+      return unless payment
+
+      @by_hand_cents = Payments::RefundedByHand.cents(payment)
+      return if @by_hand_cents == @seen_cents
+
+      raise Admin::Refused.new("Nothing is decided yet. #{Copy.money(@by_hand_cents)} of this payment already went back at Airwallex. Choose again: only the rest is sent.", field: :choice) if @by_hand_cents.positive?
+      raise Admin::Refused.new("Nothing is decided yet. What went back at Airwallex has changed. Choose again.", field: :choice)
+    end
+
     def carry_out(lesson)
       case @outcome
-      when "refunded" then GiveBack.new(lesson, now: @now).call(@disagreement, @minutes.to_i, by: @by)
+      when "refunded" then GiveBack.new(lesson, now: @now, by_hand_cents: @by_hand_cents).call(@disagreement, @minutes.to_i, by: @by)
       when "charged" then ChargeAfterAll.new(lesson, now: @now).call
       end
     end

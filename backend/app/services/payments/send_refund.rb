@@ -100,6 +100,11 @@ module Payments
         @refund.update!(status: "failed", failure_reason: DISPUTED)
         return
       end
+      if (by_hand = RefundedByHand.cents(@refund.paid, since: @refund.created_at)).positive?
+        @refund.update!(status: "failed", failure_reason: "#{Copy.money(by_hand)} of this payment went back at Airwallex after this was decided, so it wasn't sent: " \
+                                                          "the student could get it twice. Give back there what is still missing, then mark it settled by hand.")
+        return
+      end
 
       Payments.gateway.create_refund(intent_id, amount_cents: @refund.amount_cents, request_id: @refund.request_id)
     rescue RefundRefused => e

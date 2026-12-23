@@ -441,6 +441,90 @@ module Disagreements
       end
     end
 
+    # Somebody gave Sarah part of her S$80 in Airwallex's web app before staff decide.
+    def by_hand(fake, cents) = fake.refund_in_web_app(lesson.card_payments.sole.intent_id, cents)
+    def decide_seeing(cents, choice)
+      travel_to t("2026-12-15 15:00")
+      Decide.new(@disagreement.reload, choice: choice, decision: "The photos show it.", by: staff, now: Time.current, by_hand_cents: cents).call
+    end
+
+    def card_got(fake) = fake.refunds.values.reject { _1[:state] == "FAILED" }.sum { _1[:amount_cents] }
+
+    test "S$40 given back in Airwallex's web app before staff decide: they are told, and only the rest is offered and sent" do
+      with_payments do |fake|
+        teach
+        disagree
+        by_hand(fake, 4000)
+        assert_equal "Nothing is decided yet. S$40 of this payment already went back at Airwallex. Choose again: only the rest is sent.", refused { decide("refunded-30") }
+        assert_equal [ false, 0, 4000 ], [ @disagreement.reload.decided?, CardRefund.count, card_got(fake) ]
+
+        back = GiveBack.new(lesson.reload, now: Time.current, by_hand_cents: 4000)
+        assert_equal [ "1 h (all of it): S$40 to Sarah's card", 35 ], [ back.choices.first.last, back.choices.last.first ]
+        assert_equal "Pick how much of the lesson goes back.", refused { decide_seeing(4000, "refunded-30") }
+        assert_equal false, @disagreement.reload.decided?
+        decide_seeing(4000, "refunded-60")
+        2.times { CardRefundsJob.perform_now }
+        assert_equal [ 4000, 8000 ], [ refund.amount_cents, card_got(fake) ]
+        # The hand-made S$40 stays off the wallet until it is decided who bears it (M177).
+        assert_equal 7612 - 4000, wallet_cents
+      end
+    end
+
+    test "all of it given back by hand leaves nothing to send, and one that failed there doesn't count" do
+      with_payments do |fake|
+        teach
+        disagree
+        id = by_hand(fake, 8000)
+        refused { decide("refunded-60") }
+        assert_equal "There is nothing left to give back for this lesson.", GiveBack.new(lesson.reload, now: Time.current, by_hand_cents: 8000).problem
+        fake.refund_becomes(id, "FAILED")
+        decide("refunded-60")
+        CardRefundsJob.perform_now
+        assert_equal 8000, card_got(fake)
+      end
+    end
+
+    test "given back by hand after it was decided, or while it waits to be sent again: it isn't sent" do
+      with_payments do |fake|
+        teach
+        disagree
+        decide("refunded-30")
+        travel_to t("2026-12-15 15:10")
+        fake.refuse_refund = true
+        CardRefundsJob.perform_now
+        fake.refuse_refund = false
+        by_hand(fake, 4000)
+        Payments::SendRefund.again!(refund, by: staff)
+        CardRefundsJob.perform_now
+        assert_equal [ "failed", 4000 ], [ refund.status, card_got(fake) ]
+        assert_match(/\AS\$40 of this payment went back at Airwallex after this was decided, so it wasn't sent/, refund.failure_reason)
+      end
+    end
+
+    test "Airwallex can't be asked: nothing is decided, and leaving the lesson as it is still works" do
+      with_payments do |fake|
+        teach
+        disagree
+        fake.down = true
+        assert_raises(Payments::Unavailable) { decide("refunded-30") }
+        assert_equal [ false, 0 ], [ @disagreement.reload.decided?, CardRefund.count ]
+        decide("unchanged")
+        assert_predicate @disagreement.reload, :decided?
+      end
+    end
+
+    test "a distance charge that paid for nothing, given back by hand, takes nothing off the lesson's own money" do
+      with_payments do |fake|
+        teach
+        disagree
+        LeftOverPayment.create!(card_payment: lesson.card_payments.sole, amount_cents: 1000, why: LeftOverPayment::DISTANCE)
+        by_hand(fake, 1000)
+        decide("refunded-60")
+        CardRefundsJob.perform_now
+        assert_equal [ 7000, 8000 ], [ refund.amount_cents, card_got(fake) ]
+      end
+    end
+
     test "a refund whose answer was lost isn't sent twice" do
       with_payments do |fake|
         teach
