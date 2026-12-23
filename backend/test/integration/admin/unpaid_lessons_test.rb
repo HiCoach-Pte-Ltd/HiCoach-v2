@@ -24,7 +24,7 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     sign_in_staff
     get admin_unpaid_lessons_path
     assert_response :ok
-    assert_includes response.body, "Nothing is owed."
+    assert_select ".admin-empty", "Nothing is owed."
     assert_includes response.body, ">Unpaid</a>"
 
     owed = owed_lesson

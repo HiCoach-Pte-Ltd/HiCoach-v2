@@ -51,7 +51,7 @@ class AdminBannersTest < ActionDispatch::IntegrationTest
   test "a past banner is listed apart, as ended" do
     Banner.create!(image_key: "banners/old.png", alt_text: "November", starts_on: Date.new(2026, 11, 1), ends_on: Date.new(2026, 11, 30))
     get "/admin/banners"
-    assert_select "p", "None. Find a coach shows no banner."
+    assert_select ".admin-empty", "No banner is up. Find a coach shows none."
     assert_select "tr", text: /November.*Ended/m
   end
 end
