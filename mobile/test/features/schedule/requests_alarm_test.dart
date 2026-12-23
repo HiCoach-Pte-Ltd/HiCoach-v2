@@ -229,13 +229,12 @@ void main() {
   testPhone('a request that arrives while the app is open is on Home and on '
       'the Schedule tab once the alarm is closed', (t) async {
     var count = 0;
-    await alarmApp(
-      home: example('coach_home')..['requests_waiting'] = 0,
-      requests: () => waiting(count),
-    ).pump(t);
+    final home = example('coach_home')..['requests_waiting'] = 0;
+    await alarmApp(home: home, requests: () => waiting(count)).pump(t);
     final row = find.byKey(const ValueKey('home-requests-row'));
     expect(row, findsNothing);
-    count = 1;
+    // Home is read again as well, and counts it too.
+    home['requests_waiting'] = count = 1;
     await t.pump(const Duration(minutes: 1));
     await t.pumpAndSettle();
     await t.tap(inAlarm(find.byTooltip('Close for now')));
