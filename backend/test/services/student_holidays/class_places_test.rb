@@ -44,5 +44,32 @@ module StudentHolidays
       assert_equal [ t("2027-01-20 08:00") ], later.map(&:starts_at)
       assert_equal [ chloe ], later.first.places.confirmed.map(&:learner)
     end
+
+    test "joining gives no place in a later week Chloe is away for, and says so first" do
+      first = @weekly.group_classes.order(:starts_at).first
+      GroupClasses::Leave.new(first, lisa, learner_id: chloe.id, scope: "every_week", now: now).call
+      StudentHoliday.create!(learner: chloe, set_by: lisa, starts_on: "2026-12-21", ends_on: "2027-01-01")
+      page = GroupClasses::Page.new(first.reload, lisa, now: now)
+      assert_equal "Joining gives you a place in the class every week. Chloe is away on Wed 23 Dec and Wed 30 Dec, so Chloe gets no place on those days.",
+                   page.weekly_line
+
+      join = -> { GroupClasses::Join.new(first.reload, lisa, now: now, child_names: [ "Chloe" ]).call }
+      join.call
+      assert_equal [ t("2026-12-16 08:00"), t("2027-01-06 08:00") ], places.confirmed.map { _1.group_class.starts_at }
+
+      GroupClasses::Leave.new(first, lisa, learner_id: chloe.id, scope: "this_class", now: now).call
+      join.call
+      assert_equal 2, places.confirmed.count, "coming back to this week brings no week of the holiday either"
+    end
+
+    test "the week on the page is joined, also when they are away then, and removing the holiday gives the other weeks" do
+      holiday = StudentHoliday.create!(learner: learners(:marcus), set_by: users(:marcus), starts_on: "2026-12-16", ends_on: "2026-12-23")
+      GroupClasses::Join.new(@weekly.group_classes.order(:starts_at).first, users(:marcus), now: now, myself: true).call
+      assert_equal [ t("2026-12-16 08:00"), t("2026-12-30 08:00"), t("2027-01-06 08:00") ],
+                   GroupClassPlace.confirmed.where(learner: learners(:marcus)).map { _1.group_class.starts_at }.sort
+
+      Change.new(holiday, by: users(:marcus), now: now).call
+      assert_equal 4, GroupClassPlace.confirmed.where(learner: learners(:marcus)).count
+    end
   end
 end

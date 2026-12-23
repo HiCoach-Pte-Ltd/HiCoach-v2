@@ -386,7 +386,7 @@ module GroupClasses
         "Adding #{members.map { |m| Copy.first_name(m.learner.name) }.to_sentence} back is for #{Copy.day(@group_class.starts_at)} only: " \
           "you pay for that class, and #{Copy.first_name(payer.name)} still pays for the other weeks."
       end
-      [ every_week_line, *back ].join(" ")
+      [ every_week_line, *back, *holiday_lines ].join(" ")
     end
 
     # The learners that line says this week only for. The join form sends them (Join's one_week), so the line
@@ -605,6 +605,24 @@ module GroupClasses
 
       names = members_away.map { own?(_1) ? "you" : Copy.first_name(_1.learner.name) }
       "There's no place every week just now. Only #{names.to_sentence} can be added, for #{Copy.day(@group_class.starts_at)}."
+    end
+
+    # The later weeks someone who can join is away for, which joining gives them no place in (Join):
+    # "You're away on Thu 28 Jan, so you get no place that day."
+    def holiday_lines
+      return [] unless @user
+
+      days = @series.group_classes.where(status: "open").where("starts_at > ?", @group_class.starts_at).order(:starts_at)
+                    .map { _1.starts_at.in_time_zone.to_date }
+      (StudentHolidays.people(@user) - my_members.map(&:learner)).filter_map do |learner|
+        away = days.select { StudentHolidays.away_ids([ learner.id ], @coach, _1).any? }
+        next if away.empty?
+
+        name = Copy.first_name(learner.name)
+        mine = learner.user_id == @user.id
+        "#{mine ? "You're" : "#{name} is"} away on #{away.map { Copy.day(_1) }.to_sentence}, " \
+          "so #{mine ? 'you get' : "#{name} gets"} no place #{away.one? ? 'that day' : 'on those days'}."
+      end
     end
 
     # The account's members of a weekly class who come every week, but gave up this one. Not one who cancelled
