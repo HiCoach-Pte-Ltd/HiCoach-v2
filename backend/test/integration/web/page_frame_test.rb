@@ -65,6 +65,13 @@ class WebPageFrameTest < ActionDispatch::IntegrationTest
     ENV["APPLE_WEB_CLIENT_ID"] = before
   end
 
+  test "without JavaScript the sign-in box says what Google and Apple need, and nothing about them when they aren't set up" do
+    with_google { get "/home" }
+    assert_select ".web-sign-in noscript", text: /signing in with Google\? Turn on JavaScript in your browser\./
+    get "/home"
+    assert_select ".web-sign-in noscript", 0
+  end
+
   test "\"or\" stands between the buttons and the email row, and is gone when email is the only way in" do
     with_google { get "/home" }
     assert_select ".web-sign-in > .web-or + details.web-email:not([open])", 1
