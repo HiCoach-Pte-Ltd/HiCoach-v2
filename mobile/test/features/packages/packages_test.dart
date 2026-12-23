@@ -819,7 +819,7 @@ void main() {
     await t.enterText(search, 'zoe');
     await t.pump(const Duration(milliseconds: 400));
     await t.pumpAndSettle();
-    expect(find.text('No student with that name.'), findsOneWidget);
+    expect(find.text('No student or parent with that name.'), findsOneWidget);
     await t.enterText(search, '9');
     await t.pump(const Duration(milliseconds: 400));
     await t.pumpAndSettle();
@@ -911,7 +911,7 @@ void main() {
       await openPackages(t, it);
       await tapKey(t, 'packages-send');
       await type(t, 'qqq');
-      expect(find.text('No student with that name.'), findsOneWidget);
+      expect(find.text('No student or parent with that name.'), findsOneWidget);
       down = true;
       await type(t, 'qq');
       expect(find.text("Couldn't load your students."), findsOneWidget);
@@ -920,7 +920,7 @@ void main() {
       down = false;
       await tapText(t, 'Try again');
       expect(find.text("Couldn't load your students."), findsNothing);
-      expect(find.text('No student with that name.'), findsOneWidget);
+      expect(find.text('No student or parent with that name.'), findsOneWidget);
     });
 
     testPhone('opened from the card of a student past the first 50, they are '

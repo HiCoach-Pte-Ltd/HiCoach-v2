@@ -20,8 +20,6 @@ module Student
     Start = Data.define(:label, :value, :free, :span, :taken_line, :from, :to, :busy, :asked)
     BUSY_WORDS = BusyTimes::WORDS
     ASKED_WORDS = "You asked for this".freeze
-    # By the hour a lesson starts, as in "Lost to weather, by time of day".
-    PARTS = [ [ "Morning", 0...12 ], [ "Afternoon", 12...17 ], [ "Evening", 17...24 ] ].freeze
 
     attr_reader :coach, :length
 
@@ -318,9 +316,9 @@ module Student
     def first_free_day = days.find(&:free)
 
     def day(date, starts)
-      parts = PARTS.filter_map do |name, hours|
-        here = starts.select { |starts_at, _, _| hours.cover?(starts_at.hour) }
-        Part.new(name: name, starts: here.map { start(*_1) }) if here.any?
+      parts = DayParts::ALL.filter_map do |part|
+        here = starts.select { |starts_at, _, _| part.hours.cover?(starts_at.hour) }
+        Part.new(name: part.name, starts: here.map { start(*_1) }) if here.any?
       end
       Day.new(id: "day-#{date.iso8601}", label: Copy.day(date), name: date.strftime("%a"), number: date.day.to_s,
               parts: parts, free: parts.flat_map(&:starts).any?(&:free))

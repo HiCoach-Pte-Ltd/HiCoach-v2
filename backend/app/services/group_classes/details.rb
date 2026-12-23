@@ -263,6 +263,8 @@ module GroupClasses
     # "This class has ended. Each student pays S$50." weather_line says what they pay when weather stopped it, and
     # no_show_reports that one pays nothing.
     def self.ended_line(group_class, joined, places)
+      # One who cancelled late can still pay, so "Nobody joined" would be wrong.
+      return "This class has ended. Everyone who joined cancelled." if joined.zero? && group_class.shown_places.any?(&:late?)
       return "This class has ended. Nobody joined." if joined.zero?
       return "This class has ended." if group_class.weather_stopped_at || places.any?(&:monthly) || places.any?(&:missed_by_coach?)
 
