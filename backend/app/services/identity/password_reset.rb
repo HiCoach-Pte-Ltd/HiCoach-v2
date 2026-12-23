@@ -8,7 +8,7 @@ module Identity
   # either, and can't set a password.
   module PasswordReset
     PURPOSE = "password_reset".freeze
-    WRONG_CODE = "That code is not right or has run out. Ask for a new one.".freeze
+    WRONG_CODE = EmailCodes::WRONG
     # For a new password only. A password set before, or moved from v1, works as it is.
     PASSWORD_MIN = 8
     PASSWORD_MAX_BYTES = 72 # bcrypt reads no further
