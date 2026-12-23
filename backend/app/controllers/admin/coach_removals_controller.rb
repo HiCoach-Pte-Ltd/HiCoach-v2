@@ -17,7 +17,7 @@ module Admin
 
     # POST /admin/coaches/:coach_id/removal/refunds/:refund_id/again
     def refund_again
-      refund = CardRefund.failed.where(package_purchase_id: coach.package_purchases.select(:id)).find(params[:refund_id])
+      refund = CardRefund.where(package_purchase_id: coach.package_purchases.select(:id)).find(params[:refund_id])
       Payments::SendRefund.again!(refund, by: current_staff)
       redirect_to page, notice: "#{Copy.money(refund.amount_cents)} is being sent back to the card again."
     rescue Refused => e
