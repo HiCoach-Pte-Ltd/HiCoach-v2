@@ -415,6 +415,16 @@ void main() {
   });
 
   group('The times', () {
+    testPhone('two times say the price is for each', (t) async {
+      await _book(t, _app());
+      await _tapText(t, '7:00 am');
+      expect(find.text('1 h, S\$80'), findsOneWidget);
+      await _tapText(t, '5:00 pm');
+      expect(find.text('Chosen'), findsNWidgets(2));
+      expect(find.text('1 h, S\$80 each'), findsOneWidget);
+      expect(find.text('1 h, S\$80'), findsNothing);
+    });
+
     testPhone("open from Book on the coach's card, at the API's 1 h", (
       t,
     ) async {
@@ -537,7 +547,7 @@ void main() {
     testPhone('the price stays in sight whatever is picked and at large text', (
       t,
     ) async {
-      final price = find.text('1 h, S\$80').hitTestable();
+      final price = find.text('1 h, S\$80 each').hitTestable();
       await _book(t, _app());
       for (final start in ['7:00 am', '5:00 pm', '6:00 pm']) {
         await _tapText(t, start);
