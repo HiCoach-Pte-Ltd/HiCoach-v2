@@ -57,6 +57,7 @@ class PromoCodesTest < ActiveSupport::TestCase
       { value: "101" } => "The percentage is a whole number from 1 to 100.",
       { kind: "amount", value: "ten" } => "The amount is in dollars, like 10 or 10.50.",
       { kind: "amount", value: "0" } => "The amount is in dollars, like 10 or 10.50.",
+      { kind: "amount", value: "80.01" } => "HiCoach pays at most S$80 for each lesson. Type 80 or less.",
       { kind: "both" } => "Pick a percentage or an amount.",
       { weekly: "weeks", weeks: "0" } => "The number of weeks is from 1 to 52.",
       { weekly: nil } => "Pick which lessons of a weekly lesson get the discount.",
@@ -167,7 +168,10 @@ class PromoCodesTest < ActiveSupport::TestCase
   test "a percentage's part of a cent is dropped, and an amount takes off no more than the price" do
     third = PromoCode.new(percent_off: 33)
     assert_equal [ 2821, 5729 ], [ PromoCodes::Price.off_cents(third, 8550), PromoCodes::Price.after_cents(third, 8550) ]
-    assert_equal 0, PromoCodes::Price.after_cents(PromoCode.new(percent_off: 100), 8550)
+    assert_equal 0, PromoCodes::Price.after_cents(PromoCode.new(percent_off: 100, coach_profile: daniel), 8550)
+    # One of HiCoach's takes at most S$80, unless what was booked keeps no limit.
+    hicoach = PromoCode.new(percent_off: 100)
+    assert_equal [ 550, 0 ], [ PromoCodes::Price.after_cents(hicoach, 8550), PromoCodes::Price.after_cents(hicoach, 8550, most: nil) ]
     ten = PromoCode.new(amount_off_cents: 1000)
     assert_equal [ 7000, 0 ], [ PromoCodes::Price.after_cents(ten, 8000), PromoCodes::Price.after_cents(ten, 500) ]
     assert_equal 500, PromoCodes::Price.off_cents(ten, 500)

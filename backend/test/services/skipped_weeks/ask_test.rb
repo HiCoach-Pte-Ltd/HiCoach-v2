@@ -72,6 +72,15 @@ module SkippedWeeks
       assert_equal [ code, 4000 ], [ lesson.promo_code, PromoCodes::Price.after_cents(lesson.promo_code, lesson.price_cents) ]
     end
 
+    test "another time keeps the most a HiCoach code takes off the weekly lesson, or none when that was agreed" do
+      series.update!(promo_code: PromoCode.create!(code: "HALF50", percent_off: 50), promo_most_cents: nil)
+      lesson = ask(free_times(1))
+      assert_nil lesson.promo_most_cents
+      lesson.update!(status: "declined")
+      series.update!(promo_most_cents: 8000)
+      assert_equal 8000, ask(free_times(1), at: now + 1.minute).promo_most_cents
+    end
+
     test "a first-lesson-only code goes on another time only while no lesson has taken it" do
       code = PromoCode.create!(code: "FIRST50", coach_profile: coach, percent_off: 50, weekly_weeks: 1)
       series.update!(promo_code: code)

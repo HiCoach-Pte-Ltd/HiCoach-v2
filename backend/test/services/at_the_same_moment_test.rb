@@ -58,6 +58,28 @@ class AtTheSameMomentTest < ActiveSupport::TestCase
     assert_equal [ [], [] ], [ @bank.held, @bank.captured ]
   end
 
+  test "two calls at once for one lesson's hold, the second waiting as the first makes the payment: the card is asked once" do
+    travel_to t("2027-01-05 09:00")
+    ask(@ann, "2027-01-13 10:00")
+    accept(@ann, "2027-01-13 10:00")
+    travel_to t("2027-01-08 10:00")
+    @answers = Queue.new
+    arrived, go, asked = Queue.new, gate, Queue.new
+    @bank.singleton_class.define_method(:create_payment) do |**options|
+      arrived << true
+      go.pop
+      super(**options)
+    end
+    @bank.singleton_class.define_method(:confirm_hold) { |*args, **options| (asked << args.first) && super(*args, **options) }
+    calls = Array.new(2) { side { Payments::PlaceHold.new(anns, now: now).call } }
+    assert arrived.pop(timeout: 5)
+    wait_until("the other waits for the payment") { waiting_for_a_row.positive? }
+    go << true
+    assert_equal [ :done, :done ], answers(*calls)
+    assert_equal [ [ "held", asked.pop ] ], CardPayment.pluck(:status, :intent_id)
+    assert_equal [ 0, 1 ], [ asked.size, @bank.held.size ]
+  end
+
   test "two runs at once of the jobs that place the holds: her bank wants to approve them, and she is told once for each" do
     @bank.asks_first << @ann.airwallex_customer_id
     group_class = class_of_two("2027-01-13 14:00")

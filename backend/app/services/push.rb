@@ -87,15 +87,18 @@ module Push
   # a sign-in whose 30 days haven't run out. One phone is enough. "recorded only" (Push::Recorder: no
   # FCM_PROJECT, as on the test site) never left the server, so it doesn't count; nor does "failed", nor
   # a phone that has signed out since (its rows lose it).
-  def self.reached?(notification, now: Time.current)
+  # seen_since: only a phone that has opened HiCoach since then counts (Emails::Cancelled).
+  def self.reached?(notification, now: Time.current, seen_since: nil)
     PushMessage.where(notification_id: notification.id, user_id: notification.user_id, outcome: "sent",
-                      push_device_id: phones(notification.user, now: now).select(:id)).exists?
+                      push_device_id: phones(notification.user, now: now).where(last_seen_at: seen_since..).select(:id)).exists?
   end
 
   # Sends one notice to one phone and records the try (PushJob). Nothing goes to a phone that no longer
   # allows notifications or whose sign-in has run out. A phone Firebase no longer knows is removed;
   # its rows stay, without it. Raises Busy when Firebase should be tried again.
   def self.deliver(notification, device, now: Time.current)
+    return if notification.over?(now)
+
     message = Words.for(notification) or return
     return unless phones(notification.user, now: now).exists?(device.id)
 
