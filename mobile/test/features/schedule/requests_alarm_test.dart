@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/focus_ring.dart';
+import '../../support/slow_answer.dart';
 import 'schedule_support.dart';
 
 const snoozePath = '/api/v1/coach/requests/snooze';
@@ -433,5 +434,42 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byType(BottomSheet), findsNothing);
     expect(alarm, findsOneWidget);
+  });
+
+  // First week in the browser, 24 Dec 2026: Accept turns off while it sends
+  // and the focus goes to the button before it, which Enter then pressed.
+  testPhone('Enter pressed twice or held on Accept presses nothing else', (
+    t,
+  ) async {
+    final app = alarmApp(
+      requests: () {
+        final body = waiting(1);
+        // Nobody else asked for this time, so Accept sends at once.
+        ((body['requests'] as List).single as Map)['same_time'] = null;
+        return body;
+      },
+      post: (o) => jsonReply(200, example('coach_requests')),
+    );
+    await app.pump(t);
+    // Past it to Snooze and back, so Snooze had the focus before it.
+    for (var i = 0; i < 12 && focusedWords() != 'Snooze for 30 minutes'; i++) {
+      await pressTab(t);
+    }
+    await t.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await pressTab(t);
+    await t.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    expect(focusedWords(), 'Accept');
+    final answer = slow(app);
+    await t.sendKeyDownEvent(LogicalKeyboardKey.enter);
+    await t.pump();
+    await t.sendKeyRepeatEvent(LogicalKeyboardKey.enter);
+    await t.pump();
+    await t.sendKeyUpEvent(LogicalKeyboardKey.enter);
+    await t.sendKeyEvent(LogicalKeyboardKey.enter);
+    await t.pump();
+    answer();
+    await t.pumpAndSettle();
+    final sent = app.adapter.requests.where((r) => r.method == 'POST');
+    expect(sent.map((r) => r.path), [endsWith('/accept')]);
   });
 }

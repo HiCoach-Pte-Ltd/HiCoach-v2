@@ -15,6 +15,11 @@ import 'whole_text.dart';
 void leavePage(BuildContext context, String back) =>
     context.canPop() ? context.pop() : context.go(back);
 
+/// Opens [route] in this page's place, in the browser's history too: Back
+/// would come to this page, which goes on to [route] again.
+void replacePage(BuildContext context, String route, {Object? extra}) =>
+    Router.neglect(context, () => context.pushReplacement(route, extra: extra));
+
 /// The top of every page opened from another (docs/brand.md, "One kind of page
 /// top"): Back with an optional [trailing] at the right, then [title] as the
 /// heading, [about] under it and [below] last. Before the page has loaded only
@@ -358,7 +363,9 @@ class HcInnerPage extends StatelessWidget {
                 removeTop: true,
                 child: Column(
                   children: [
-                    Expanded(child: body),
+                    // Tab goes through the page before the button under it,
+                    // also when the page is longer than the window.
+                    Expanded(child: FocusTraversalGroup(child: body)),
                     if (footer case final footer?)
                       Padding(
                         padding: const EdgeInsets.fromLTRB(
@@ -367,7 +374,12 @@ class HcInnerPage extends StatelessWidget {
                           HiCoachShape.space20,
                           HiCoachShape.space16,
                         ),
-                        child: SizedBox(width: double.infinity, child: footer),
+                        child: FocusTraversalGroup(
+                          child: SizedBox(
+                            width: double.infinity,
+                            child: footer,
+                          ),
+                        ),
                       ),
                   ],
                 ),

@@ -18,6 +18,7 @@ import '../../core/widgets/avatar.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/focus_ring.dart';
 import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/leave_unsaved.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/page_band.dart';
 import '../../core/widgets/price_advice.dart';
@@ -546,7 +547,10 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         ..invalidate(requestsProvider)
         ..invalidate(homeControllerProvider)
         ..invalidate(studentsOverviewProvider);
-      if (mounted) context.go(Routes.lesson(lessonId));
+      if (mounted) {
+        typedIsSaved(context);
+        context.go(Routes.lesson(lessonId));
+      }
       // Told wherever the coach is now: the lesson is booked all the same.
       messenger.showSnackBar(SnackBar(content: Text(notice)));
     } on ApiError catch (e) {
@@ -596,6 +600,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
           ..invalidate(scheduleProvider)
           ..invalidate(homeControllerProvider);
         if (mounted && stillOpen(this)) {
+          typedIsSaved(context);
           context.canPop() ? context.pop() : context.go(Routes.chat(chatId));
         }
         return;
@@ -611,6 +616,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         ..invalidate(scheduleProvider)
         ..invalidate(homeControllerProvider);
       if (mounted) {
+        typedIsSaved(context);
         context.go(Routes.lessonShare(lessonId));
       } else {
         messenger.showSnackBar(
@@ -674,6 +680,18 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
               ),
       ),
       children: [
+        HcKeepTyped(
+          boxes: [_place, _title, _note, _private, _rate],
+          typed: () =>
+              !_sending &&
+              (_rateEdited ||
+                  [
+                    if (!_studentChoosesPlace) _place.name,
+                    _title.text,
+                    _note.text,
+                    _private.text,
+                  ].any((words) => words.trim().isNotEmpty)),
+        ),
         // One child holding both forms, each with a key, so the class form
         // keeps its place (and what was typed) when the lesson form comes and
         // goes above it.

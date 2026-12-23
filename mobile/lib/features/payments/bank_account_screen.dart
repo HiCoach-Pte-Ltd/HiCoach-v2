@@ -11,6 +11,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/leave_unsaved.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
@@ -110,7 +111,9 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
       messenger.showSnackBar(
         const SnackBar(content: Text('Bank account saved')),
       );
-      if (stillOpen(this)) _leave();
+      if (!mounted || !stillOpen(this)) return;
+      typedIsSaved(context);
+      _leave();
     } on ApiError catch (e) {
       if (saidOnceClosed(this, messenger, e)) return;
       setState(() {
@@ -180,6 +183,10 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
             )
           : null,
       children: [
+        HcKeepTyped(
+          boxes: [_number],
+          typed: () => !_busy && _number.text.trim().isNotEmpty,
+        ),
         if (current != null) ...[
           HcList(
             children: [

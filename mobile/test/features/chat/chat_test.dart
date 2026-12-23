@@ -426,6 +426,23 @@ void main() {
     expect(t.takeAnnouncements().map((a) => a.message), ['Sent']);
   });
 
+  // First week in the browser, 24 Dec 2026: Back lost a message half typed.
+  testPhone('a message half typed is there when the coach comes back', (
+    t,
+  ) async {
+    final app = chatApp();
+    await openLisa(t, app);
+    final box = find.byKey(const ValueKey('chat-text'));
+    await t.enterText(box, 'Shall we');
+    await t.tap(find.byTooltip('Back'));
+    await t.pumpAndSettle();
+    expect(box, findsNothing);
+    await t.tap(find.byKey(const ValueKey('chat-$_lisa')));
+    await t.pumpAndSettle();
+    expect(t.widget<TextField>(box).controller!.text, 'Shall we');
+    expect(app.requestsTo('POST', '$_chats/$_lisa/messages'), isEmpty);
+  });
+
   testPhone('a message the API refuses stays in the box with the reason', (
     t,
   ) async {

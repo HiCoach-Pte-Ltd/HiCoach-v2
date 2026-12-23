@@ -11,6 +11,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/leave_unsaved.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/refusal.dart';
 import '../home/home_controller.dart';
@@ -331,6 +332,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
         ..invalidate(requestsProvider)
         ..invalidate(homeControllerProvider);
       if (mounted && stillOpen(this)) {
+        typedIsSaved(context);
         context.go(Routes.groupClassShare(made.id));
       } else {
         messenger
@@ -360,7 +362,18 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
       spacing: HiCoachShape.space20,
       children: [
         ?widget.sportChoice,
-        LinkSection(title: 'When', children: _when(context)),
+        HcKeepTyped(
+          boxes: [_place, _title, _description, _prerequisite],
+          typed: () =>
+              !_sending &&
+              [
+                _place.name,
+                _title.text,
+                _description.text,
+                _prerequisite.text,
+              ].any((words) => words.trim().isNotEmpty),
+          child: LinkSection(title: 'When', children: _when(context)),
+        ),
         LinkSection(
           title: 'Place',
           children: [HcPlaceField(controller: _place)],

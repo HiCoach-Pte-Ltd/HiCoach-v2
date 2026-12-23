@@ -730,4 +730,33 @@ void main() {
       expect(find.text('2 of 6 done'), findsOneWidget);
     });
   });
+
+  // First week in the browser, 24 Dec 2026.
+  testPhone('Enter in the rate box saves it, and a rate typed is asked about '
+      'before Back loses it', (t) async {
+    final app = setupApp(
+      replies: {
+        ('GET', '/api/v1/coach/sports'): (_) => jsonReply(200, _oneUnrated()),
+        ('PATCH', '/api/v1/coach/sports/$_pickleball'): (_) =>
+            jsonReply(200, _oneUnrated()),
+      },
+    );
+    await open(t, app, Routes.setupRate);
+    await t.enterText(find.byType(TextField), '90');
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Back'));
+    await t.pumpAndSettle();
+    expect(find.text('Leave without saving?'), findsOneWidget);
+    await t.tap(find.text('Keep editing'));
+    await t.pumpAndSettle();
+
+    await t.showKeyboard(find.byType(TextField));
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.pumpAndSettle();
+    expect(
+      app.requestsTo('PATCH', '/api/v1/coach/sports/$_pickleball'),
+      hasLength(1),
+    );
+    expect(find.text('Leave without saving?'), findsNothing);
+  });
 }

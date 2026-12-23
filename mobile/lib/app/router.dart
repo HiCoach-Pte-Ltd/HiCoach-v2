@@ -44,6 +44,7 @@ import '../features/auth/sign_in_screen.dart';
 import '../features/auth/welcome_screen.dart';
 import '../features/auth/whatsapp_number_screen.dart';
 import '../features/auth/your_name_screen.dart';
+import '../core/widgets/leave_unsaved.dart';
 import '../core/widgets/page_band.dart';
 import '../core/widgets/tab_bar.dart';
 import '../features/chat/chat_screen.dart';
@@ -451,6 +452,9 @@ abstract final class Routes {
   ][index];
 }
 
+/// The screen a browser was refreshed at, kept in [Routes.starting]'s address.
+const _startingAt = 'to';
+
 /// Screens nobody sees once they are signed in, have given their number and
 /// have a side.
 const _beforeHome = {
@@ -587,6 +591,9 @@ GoRouter buildRouter({
   var refreshed = false;
   late final GoRouter router;
 
+  // In a browser the address follows a pushed screen too, so a refresh, a
+  // bookmark or a second tab opens that screen, not the one it came from.
+  GoRouter.optionURLReflectsImperativeAPIs = web;
   router = GoRouter(
     initialLocation: initialLocation,
     refreshListenable: refresh,
@@ -630,13 +637,27 @@ GoRouter buildRouter({
           _calendarScreens.contains(uri.path)) {
         afterSignIn = uri.toString();
         refreshed = false;
-      } else if (web && s is Restoring && uri.path != Routes.starting) {
-        afterSignIn = uri.toString();
-        refreshed = true;
+      } else if (web && s is Restoring) {
+        final at = uri.path == Routes.starting
+            ? uri.queryParameters[_startingAt]
+            : uri.toString();
+        if (at != null && at.startsWith('/')) {
+          afterSignIn = at;
+          refreshed = true;
+        }
       } else if (refreshed && s is SignedOut) {
         // Whoever signs in next may be someone else.
         afterSignIn = null;
         refreshed = false;
+      }
+      // In a browser, what follows a screen that is over (the one shown while
+      // the app starts, or signing in) takes its place in the history. Left
+      // there, Back only came to it, and it went on to Home.
+      if (web &&
+          (uri.path == Routes.starting ||
+              s is SignedIn && _beforeHome.contains(uri.path))) {
+        final open = router.routerDelegate.navigatorKey.currentContext;
+        if (open != null) Router.neglect(open, () {});
       }
       final waiting = afterSignIn;
       if (s is SignedIn && waiting != null) {
@@ -651,7 +672,12 @@ GoRouter buildRouter({
         // opens its own Home.
         if (uri.path == Routes.holding) afterSignIn = null;
       }
-      return sideFor(s, link ? Routes.home : uri.path);
+      final to = sideFor(s, link ? Routes.home : uri.path);
+      // The address keeps the screen while HiCoach can't be reached, so a
+      // refresh then still opens it.
+      return web && to == Routes.starting && waiting != null
+          ? '${Routes.starting}?$_startingAt=${Uri.encodeQueryComponent(waiting)}'
+          : to;
     },
     routes: [
       GoRoute(path: Routes.starting, builder: (_, _) => const RestoreScreen()),
@@ -905,6 +931,7 @@ GoRouter buildRouter({
       ),
       GoRoute(
         path: Routes.settingsBankAccount,
+        onExit: mayLeaveTyped,
         builder: (_, _) => const BankAccountScreen(),
       ),
       GoRoute(path: Routes.setup, builder: (_, _) => const SetupPathScreen()),
@@ -918,6 +945,7 @@ GoRouter buildRouter({
       ),
       GoRoute(
         path: Routes.setupRate,
+        onExit: mayLeaveTyped,
         builder: (_, _) => const RateStepScreen(),
       ),
       GoRoute(
@@ -952,6 +980,7 @@ GoRouter buildRouter({
       ),
       GoRoute(
         path: Routes.settingsPromoCodeNew,
+        onExit: mayLeaveTyped,
         builder: (_, _) => const PromoCodeFormScreen(),
       ),
       GoRoute(
@@ -975,6 +1004,7 @@ GoRouter buildRouter({
       ),
       GoRoute(
         path: Routes.packageNew,
+        onExit: mayLeaveTyped,
         builder: (_, _) => const PackageFormScreen(),
       ),
       GoRoute(
@@ -986,6 +1016,7 @@ GoRouter buildRouter({
       ),
       _ownScreen(
         path: '/settings/packages/:id',
+        onExit: mayLeaveTyped,
         builder: (_, state) =>
             PackageFormScreen(packageId: state.pathParameters['id']!),
       ),
@@ -1031,6 +1062,7 @@ GoRouter buildRouter({
       ),
       GoRoute(
         path: Routes.lessonLink,
+        onExit: mayLeaveTyped,
         builder: (_, state) => NewLessonScreen(
           tabIndex: _tabParam(state),
           learnerId: state.uri.queryParameters['learner'],
@@ -1045,6 +1077,7 @@ GoRouter buildRouter({
       ),
       _ownScreen(
         path: '/messages/chat/:id/lesson',
+        onExit: mayLeaveTyped,
         builder: (_, state) => NewLessonScreen(
           tabIndex: HcTabBar.messagesIndex,
           chatId: state.pathParameters['id'],
@@ -1120,6 +1153,7 @@ GoRouter buildRouter({
       ),
       _ownScreen(
         path: '/lessons/:id',
+        onExit: mayLeaveTyped,
         builder: (_, state) => LessonScreen(
           id: state.pathParameters['id']!,
           openShare: state.uri.queryParameters['share'] == '1',
