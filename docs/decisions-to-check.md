@@ -74,6 +74,7 @@ works, for the ones that have a recommendation.
 | M200 | A lesson that ends at midnight counts in the month of the lesson? | Yes |
 | Q5 | Count a small class in a coach's expected earnings once it can't be cancelled any more? | Yes |
 | Q6 | Email a receipt for each payment? | None: your choice |
+| Q12 | Anyone can read the code on GitHub. Make it private? | Yes, before the live server opens |
 | Q11 | Stop reading the Google calendar of a switched-off person? | Yes |
 | Q10 | Another time for a skipped week keeps the price that the student was shown? | Yes, as built |
 | P23 | May people change their own name? | Yes |
@@ -660,6 +661,14 @@ Nothing is waiting here now.
   of the day and the coach gets nothing for it. It can only happen with a coach whose free cancellation is longer
   than 6 days, or with a moved lesson in the first day (M117).
 
+- **Q12. The code on GitHub is public.** Anyone can read HiCoach-v2: the code, the plans, the guides and this list. No
+  password or key was found in today's files, and GitHub's own scan for secrets is on. The weaknesses found in v1 are kept
+  in the private v1 repository. The older history was not read in full. Did you mean it to be public?
+  Private: nobody outside can read or copy it. GitHub then charges for the automatic checks, roughly US$90 for a month as
+  busy as this December, less whatever your plan includes, and much less once building slows down. On GitHub's Free, Pro
+  and Team plans, the "approve before it goes live" button also works only for public repositories, so the live release
+  would need another safeguard. Claude would write that first. Public: nothing changes, and nothing is charged.
+  Recommended: private before the live server opens, because the pages describe how the live server is set up.
 - **Q11. The Google calendar of a switched-off person.** HiCoach reads a connected calendar every 15 minutes, to see when
   the person is busy. It keeps doing so when staff have switched the account off. Shall it stop until the account is
   switched on again? Yes: nothing is read in that time. No: it stays as it is. Recommended: yes.
@@ -1012,6 +1021,10 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   charge and who is told.
 - **S134. Refunds, disputes and failed payouts** (#827). The figures were compared in 20 made-up cases and agreed. Three
   sentences were corrected. "Renews automatically" is hidden while the bank holds that package's payment.
+- **S135. When Google ends access to a calendar** (#837). The person gets one notice, and another only after they have
+  connected again and lost it again. No email is sent.
+- **S136. Large text in the student app** (#833). Above 130% text, some rows stack and some spacing shrinks, so that no word is
+  cut. The list is in `docs/requirements.md`, "Large text in the student app".
 - **S60. Where to write to HiCoach.** Five messages said "write to HiCoach" and gave no address: an account that is
   switched off, one that is closed, unused credit that stops a student or a coach closing their account, and a wallet
   below zero. They now say "write to hello@hicoach.app", the address you gave for the emails on 21 Dec. The messages that
