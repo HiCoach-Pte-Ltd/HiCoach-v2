@@ -372,7 +372,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
         LinkSection(title: 'When', children: _when(context)),
         LinkSection(
           title: 'Place',
-          children: [HcPlaceField(controller: _place)],
+          children: [HcPlaceField(controller: _place, enabled: !_sending)],
         ),
         LinkSection(title: 'Class size', children: _size(context)),
         LinkSection(title: 'Rates', children: _rateBoxes(context)),
@@ -583,6 +583,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
       HcTextField(
         label: 'Title',
         controller: _title,
+        enabled: !_sending,
         maxLength: 60,
         textCapitalization: TextCapitalization.sentences,
       ),
@@ -593,6 +594,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
       HcTextField(
         label: 'What the class covers',
         controller: _description,
+        enabled: !_sending,
         maxLength: 600,
         maxLines: 5,
         textCapitalization: TextCapitalization.sentences,
@@ -609,6 +611,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
       HcTextField(
         label: 'What students need first',
         controller: _prerequisite,
+        enabled: !_sending,
         maxLength: 300,
         maxLines: 3,
         textCapitalization: TextCapitalization.sentences,

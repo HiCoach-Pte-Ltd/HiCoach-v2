@@ -160,7 +160,7 @@ module Student
     def price_lines = sports.map { |_, label| label }
 
     # What the signed-in login has left to book with, under the rate: "10 h of credit until 22 Dec 2027", as Home says it.
-    def credit_lines = @user && state != :own ? Agenda.new(@user, now: @now).credit_lines(@coach) : []
+    def credit_lines = @credit_lines ||= @user && state != :own ? Agenda.new(@user, now: @now).credit_lines(@coach) : []
 
     def verified? = @coach.verified?
 

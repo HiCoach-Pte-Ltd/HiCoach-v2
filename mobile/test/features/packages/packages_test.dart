@@ -222,7 +222,7 @@ void main() {
 
     final links = CoachPackages.fromJson(_example).links;
     expect(links.map((l) => l.id), [_waitingLink, _boughtLink]);
-    expect(links.map((l) => l.student), ['New student', 'Chloe']);
+    expect(links.map((l) => l.student), ['New student', 'Lisa Moh, for Chloe']);
     expect(links.map((l) => l.bought), [false, true]);
     expect(links.first.line, 'Sent Sat 12 Dec · not bought yet');
     expect(links.first.share!.shown, 'hicoach.app/p/K7QM4-XP2RD');
@@ -231,7 +231,7 @@ void main() {
       (readExample('coach_package_link')! as Map<String, dynamic>)['link']
           as Map<String, dynamic>,
     );
-    expect([sent.student, sent.status], ['Chloe', 'waiting']);
+    expect([sent.student, sent.status], ['Lisa Moh, for Chloe', 'waiting']);
 
     expect(PackagePreview.fromJson(_preview()).receiveLine, _receives);
     final suggestion = PackagePreview.fromJson(_preview()).suggestion!;
@@ -1159,7 +1159,8 @@ void main() {
     expect(find.text('Share the link again'), findsNothing);
 
     await tapKey(t, 'package-link-$_waitingLink');
-    expect(find.text('10 hours of tennis for New student'), findsOneWidget);
+    // On the row, and in the sheet over it.
+    expect(find.text('New student'), findsNWidgets(2));
     await tapText(t, 'Share the link again');
     expect(find.text('10 hours of tennis with Daniel Reyes'), findsOneWidget);
     await tapText(t, 'Copy');

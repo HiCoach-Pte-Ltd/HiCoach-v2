@@ -12,10 +12,10 @@ module Admin
       @current, @past = Banner.order(starts_on: :desc, created_at: :desc).partition { _1.ends_on >= @today }
     end
 
-    # POST /banners {image, alt_text, link, starts_on, ends_on}
+    # POST /banners {image, alt_text, link, starts_on, ends_on, press}
     def create
       ::Banners.create!(image: params[:image], alt_text: params[:alt_text], link: params[:link],
-                        starts_on: params[:starts_on], ends_on: params[:ends_on], staff: current_staff)
+                        starts_on: params[:starts_on], ends_on: params[:ends_on], staff: current_staff, press: text_param(:press))
       redirect_to admin_banners_path, notice: "The banner is saved."
     rescue Refused => e
       show_again(e.message, field: e.field)

@@ -33,8 +33,10 @@ TestApp alarmApp({
   Map<String, dynamic>? home,
   ResponseBody Function(RequestOptions)? post,
   DateTime Function()? clock,
+  bool web = false,
 }) => TestApp(
   token: 'tok',
+  web: web,
   alarm: true,
   overrides: [clockProvider.overrideWithValue(clock ?? () => saturdayMorning)],
   reply: (o) => switch (o.path) {
@@ -313,11 +315,35 @@ void main() {
     expect(alarm, findsNothing);
   });
 
-  testPhone('a closed alarm is back when the app is opened again', (t) async {
+  testPhone('a closed alarm is back when the app is opened again, not after '
+      "a question of the phone's own over it", (t) async {
     await alarmApp(requests: () => waiting(4)).pump(t);
     await t.tap(find.byKey(const ValueKey('alarm-close')));
     await t.pumpAndSettle();
     expect(alarm, findsNothing);
+    Future<void> away(List<AppLifecycleState> states) async {
+      states.forEach(t.binding.handleAppLifecycleStateChanged);
+      await t.pumpAndSettle();
+    }
+
+    await away([AppLifecycleState.inactive, AppLifecycleState.resumed]);
+    expect(alarm, findsNothing);
+    await away([
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]);
+    expect(alarm, findsOneWidget);
+  });
+
+  testPhone('in a browser a closed alarm is back when the window comes to the '
+      'front', (t) async {
+    await alarmApp(requests: () => waiting(4), web: true).pump(t);
+    await t.tap(find.byKey(const ValueKey('alarm-close')));
+    await t.pumpAndSettle();
     t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await t.pumpAndSettle();

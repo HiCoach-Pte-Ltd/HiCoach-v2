@@ -309,12 +309,10 @@ class _Band extends StatelessWidget {
               onBack: () => context.canPop()
                   ? context.pop()
                   : context.go(Routes.studentHome),
-              child: IconButton(
+              builder: (back) => IconButton(
                 tooltip: 'Back',
                 style: inkFocusRing(c),
-                onPressed: () => context.canPop()
-                    ? context.pop()
-                    : context.go(Routes.studentHome),
+                onPressed: back,
                 icon: Icon(Symbols.chevron_left_rounded, color: c.paper),
               ),
             ),
