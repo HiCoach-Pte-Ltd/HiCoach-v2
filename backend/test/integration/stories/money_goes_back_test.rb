@@ -73,7 +73,7 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       taught
       decide(disagree, "refunded-30")
       CardRefundsJob.perform_now
-      assert_equal "S$80 charged, S$40 given back", paid_as_staff_read
+      assert_equal "S$80 charged, S$40 being sent back", paid_as_staff_read
       @airwallex.refund_becomes(@airwallex.refunds.keys.sole, "FAILED", failure_reason: "Card closed")
       CardRefundsJob.perform_now
       assert_equal "S$80 charged", paid_as_staff_read
@@ -81,9 +81,14 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       assert_equal 0, Admin::Students::Page.new(sarah, now: Time.current).spent_cents
       Payments::SendRefund.again!(CardRefund.sole, by: @staff)
       CardRefundsJob.perform_now
-      assert_equal "S$80 charged, S$40 given back", paid_as_staff_read
+      assert_equal "S$80 charged, S$40 being sent back", paid_as_staff_read
       books_agree(t("2027-01-05 10:00"))
       assert_equal(-4000, Admin::Students::Page.new(sarah, now: Time.current).spent_cents)
+      @airwallex.refund_becomes(@airwallex.refunds.keys.last, "ACCEPTED")
+      CardRefundsJob.perform_now
+      assert_equal "S$80 charged, S$40 given back", paid_as_staff_read
+      assert_equal "HiCoach looked into it. S$40 went back to your card. The bank can take some days to show it.", student_lesson.dig("disagreement", "line")
+      assert_equal "HiCoach looked into it. S$40 went back to Sarah's card and came off your wallet.", coach_lesson.dig("disagreement", "line")
     end
   end
 
