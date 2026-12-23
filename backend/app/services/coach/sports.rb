@@ -30,12 +30,13 @@ module Coach
       call
     end
 
-    # Stops teaching a sport, unless a lesson or series for it is still open or a student still has
-    # credit for it. Its packages are deleted with it.
+    # Stops teaching a sport, unless a lesson, series or group class for it is still open or a student
+    # still has credit for it. Its packages are deleted with it.
     def remove!(id)
       coach_sport = find(id)
       CoachLock.with(@coach) do
         raise ::Requests::Refused.new("sport_in_use", Copy.sport_in_use(coach_sport.sport.name)) if in_use?(coach_sport.sport)
+        raise ::Requests::Refused.new("sport_in_use", Copy.sport_in_use(coach_sport.sport.name, "group classes")) if classes?(coach_sport.sport)
         raise ::Requests::Refused.new("sport_has_credit", Copy.sport_has_credit(coach_sport.sport.name)) if credit_left?(coach_sport.sport)
 
         @coach.packages.kept.where(sport: coach_sport.sport).update_all(status: "deleted", updated_at: @now)
@@ -74,6 +75,11 @@ module Coach
     def in_use?(sport)
       Lesson.where(coach_profile: @coach, sport: sport, status: Lesson::OPEN_STATUSES).where("ends_at > ?", @now).exists? ||
         RecurringSeries.where(coach_profile: @coach, sport: sport, status: %w[waiting_for_coach waiting_for_student active]).exists?
+    end
+
+    def classes?(sport)
+      @coach.group_classes.where(sport: sport, status: "open").where("ends_at > ?", @now).exists? ||
+        @coach.group_class_series.where(sport: sport, status: "active").exists?
     end
 
     def credit_left?(sport)

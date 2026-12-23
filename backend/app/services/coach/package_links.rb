@@ -38,7 +38,8 @@ module Coach
 
     private
 
-    # status: "waiting" (can be bought), "paused" (closed while its package is paused) or "bought".
+    # status: "waiting" (can be bought), "paused" (closed while its package is paused, or while HiCoach's fee is
+    # more than its price) or "bought".
     def shown(link)
       purchase = link.purchase
       status = "bought" if purchase
@@ -57,7 +58,9 @@ module Coach
         code = purchase.promo_code
         used = ". #{Copy.promo_used(purchase.payer.name, code.code, purchase.promo_off_cents)}" if code
         "Bought #{Copy.day(purchase.paid_at)} for #{Copy.money(purchase.due_cents)}#{used}"
-      when "paused" then "Sent #{Copy.day(link.created_at)} · closed while the package is paused"
+      when "paused"
+        why = link.package.active? ? "until you raise the package's price" : "while the package is paused"
+        "Sent #{Copy.day(link.created_at)} · closed #{why}"
       else "Sent #{Copy.day(link.created_at)} · not bought yet"
       end
     end

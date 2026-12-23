@@ -80,7 +80,7 @@ class PackageLinkSent {
   final String student;
 
   /// `waiting` (can be bought), `paused` (closed while its package is
-  /// paused) or `bought`.
+  /// paused or can't be bought at its price) or `bought`.
   final String status;
 
   /// "Sent Sat 12 Dec · not bought yet".

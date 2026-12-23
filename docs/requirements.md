@@ -858,6 +858,7 @@ Answers to the slice 2 plan's questions (`docs/superpowers/plans/2026-12-06-slic
     - The lesson's page now says "Daniel didn't answer in time. Nothing is charged." when a request ran out.
 - An active series holds its weekly time in every future week, not only the 4 weeks whose lessons are created (Decided, 6 Dec 2026). The booking page never offers that time to anyone else. A coach who tries to send a lesson link for that time is shown whose series it is, and must move or cancel that week's series lesson first. The one exception is a one-off lesson confirmed before the series existed: that week of the series is skipped, and the student can pick another time for that week.
 - A skipped week (Decided, 6 Dec 2026): a series week that can't happen at its time is skipped. It is not charged and uses no credit. The student is told and can pick another time for that week. Holidays, the exception above and the clashes below use it.
+  - Making a weekly lesson or class says why each of its first weeks is skipped (Recommended: Claude's choice, 23 Dec 2026): "Thu 24 Dec is taken, so that week is skipped.", or, in the coach's own holiday, "You're on holiday on Thu 24 Dec, so that week is skipped."
 - Changing a series for a period (Decided, 6 Dec 2026): the series change sheet offers "This lesson only", "From this lesson until…" (with an end date; after it the series goes back to its usual day and time) and "This and all future lessons". A week that is taken at the new time does not stop the change: before sending, the picker lists those weeks ("Wed 23 Dec is taken"); each is a skipped week unless another time is picked for it.
 - A weekly lesson moved for a period or for good is named by the day and time it has in that week: "Chloe's lesson repeats every Sun at 3:00 pm", "Every Sunday" on the student's page, the weekly mark on the coach's cards and the line that says what stops when it is cancelled. Price changes and "holds this time" name the day it goes on with once changes for a period are over (Recommended: Claude's choice, 23 Dec 2026).
 
@@ -1146,6 +1147,7 @@ Purpose: make HiCoach the operating system coaches run their business on.
 6. A confirmed lesson is added to the coach's Google Calendar.
 7. Once answered, the same link opens the booking details page.
 8. When links close (Decided, 5 Dec 2026): a lesson link closes at the lesson's end time if the student hasn't accepted it. A package link shows the package's current price, so a price change by the coach shows on links already sent; it closes when the coach deletes or pauses that package, or cancels the link. A closed link says so and suggests asking the coach for a new one.
+   - What the coach's own list says about a link that is closed (Recommended: Claude's choice, 23 Dec 2026): "Sent Sat 12 Dec · closed while the package is paused", or, when HiCoach's fee has passed the package's price, "Sent Sat 12 Dec · closed until you raise the package's price".
 
 Link addresses (Decided, 5 Dec 2026: secure but easy to read, following common practice):
 
@@ -2443,6 +2445,7 @@ Saving a card, the first piece built (Recommended details, 8 Dec 2026):
   - A saved package keeps its sport and its hours. The coach can change its price, its weeks and how it is paid, pause it, put it back on offer, and delete it. To sell different hours they add another package.
   - A change is for students who buy from then on. Credit already bought keeps its hours, its last day and its value to the coach. A deleted package can't be bought again; its credit stays.
   - A coach can have up to 20 packages, on offer or paused.
+  - A coach can't stop teaching a sport while a group class for it is still to come or a weekly class for it goes on, as with lessons (Recommended: Claude's choice, 23 Dec 2026): "You have Tennis group classes still to come. Cancel them, or let them finish, first."
   - A coach who stops teaching a sport has its packages deleted. They can't stop teaching a sport while a student still has credit for it that hasn't expired.
   - The set-up step shows the packages beside the rate once there are some: "S$80 an hour · 2 packages". Packages are optional: the step is done once every sport has a rate.
   - When HiCoach merges two sports, or moves a coach's listing to another sport, in the admin panel, the coach's packages and their students' credit move with it.

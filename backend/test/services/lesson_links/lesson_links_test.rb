@@ -90,10 +90,13 @@ module LessonLinks
       assert_equal [ nil, nil ], after.values_at(:refusal, :ends_on)
     end
 
-    test "a series: a later week that is taken is skipped, and said so" do
+    test "a series: a later week that is taken, or in the coach's own holiday, is skipped, and says which" do
       result = check(starts_at: "2026-12-17T09:00:00+08:00", repeats: true)
       assert_nil result[:refusal]
-      assert_equal [ "Outside your weekly hours.", "Thu 24 Dec is taken, so that week is skipped." ], result[:warnings]
+      assert_equal [ "Outside your weekly hours.", "You're on holiday on Thu 24 Dec, so that week is skipped." ], result[:warnings]
+
+      create_confirmed(learner: :marcus, starts_at: t("2026-12-23 09:00"), ends_at: t("2026-12-23 10:00"))
+      assert_equal [ "Wed 23 Dec is taken, so that week is skipped." ], check(starts_at: "2026-12-16T09:00:00+08:00", repeats: true)[:warnings]
     end
 
     test "what the form refuses" do
