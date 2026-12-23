@@ -202,7 +202,7 @@ module Requests
     test "a parent books for a child they pay for, or for themself" do
       for_chloe = book(t("2026-12-13 09:00"), by: :lisa, learner_id: learners(:chloe).id).lessons.sole
       assert_equal [ learners(:chloe), users(:lisa) ], [ for_chloe.learner, for_chloe.payer ]
-      assert_equal [ learners(:chloe) ], Book.children_of(users(:lisa))
+      assert_equal [ learners(:chloe) ], Children.of(users(:lisa))
 
       own = book(t("2026-12-16 07:00"), by: :lisa).lessons.sole
       assert_equal [ users(:lisa), "Lisa Moh" ], [ own.learner.user, own.learner.name ]
