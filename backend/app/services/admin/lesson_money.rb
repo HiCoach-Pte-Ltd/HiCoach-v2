@@ -65,9 +65,11 @@ module Admin
       Line.new("Charged to the card", Copy.money(payment.charged_cents)) if payment
     end
 
+    # Set aside while the lesson is booked, and used once it has been taught or cancelled late (Credits::Settle).
     def credit
       minutes = @lesson.reserved_credit_minutes
-      Line.new("Paid with credit", Copy.duration(minutes)) if minutes.positive?
+      label = Credits::Settle::BOOKED.include?(@lesson.status) ? "Credit held" : "Paid with credit"
+      Line.new(label, Copy.duration(minutes)) if minutes.positive?
     end
 
     def refunds
