@@ -134,16 +134,18 @@ class CardHoldsJob < ApplicationJob
   end
 
   # The bank wants to approve the hold with the student, who isn't there: they are told once for each
-  # payment that needs them (CardPayment#asked_since), with the time to approve it by (lesson_needs_approval;
+  # payment that needs them (CardPayment#first_asked_id), with the time to approve it by (lesson_needs_approval;
   # Payments::Approval is where they do it). A lesson that goes ahead whatever happens (at_once) has no such
   # time. The lesson is locked while it is looked up, so that two runs at once (one still waiting for Airwallex when
   # the next starts) tell them once.
   def ask_to_approve(lesson, payment, at_once: false)
     lesson.with_lock("FOR NO KEY UPDATE") do
-      next if Notification.exists?(user: lesson.payer, lesson: lesson, kind: "lesson_needs_approval", created_at: payment.asked_since..)
+      next if Notification.where(user: lesson.payer, lesson: lesson, kind: "lesson_needs_approval")
+                          .exists?([ "data->>'payment_id' = ?", payment.first_asked_id ])
 
       Notify.record(user: lesson.payer, kind: "lesson_needs_approval", lesson: lesson,
-                    data: { starts_at: lesson.starts_at.in_time_zone.iso8601, ends_at: lesson.ends_at.in_time_zone.iso8601,
+                    data: { payment_id: payment.first_asked_id,
+                            starts_at: lesson.starts_at.in_time_zone.iso8601, ends_at: lesson.ends_at.in_time_zone.iso8601,
                             amount_cents: payment.amount_cents, coach_name: lesson.coach_profile.user.name,
                             approve_by: (Payments::PlaceHold.deadline(lesson).in_time_zone.iso8601 unless at_once) })
     end
