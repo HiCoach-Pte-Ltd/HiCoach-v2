@@ -37,7 +37,7 @@ Future<void> changeStudentNoShow(
     // Refused: the lesson as it now stands comes from the API.
     container.invalidate(lessonDetailsProvider(lessonId));
   } on FormatException {
-    message = 'The server sent something the app does not understand.';
+    message = unreadableAnswer;
     container.invalidate(lessonDetailsProvider(lessonId));
   } finally {
     _sending.remove(lessonId);
