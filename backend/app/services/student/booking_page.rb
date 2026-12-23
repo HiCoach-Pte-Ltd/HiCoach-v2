@@ -161,6 +161,15 @@ module Student
     # What the signed-in login has left to book with, under the rate: "10 h of credit until 22 Dec 2027", as Home says it.
     def credit_lines = @user && state != :own ? Agenda.new(@user, now: @now).credit_lines(@coach) : []
 
+    # A coach's link opens this page, not Home: someone who signed in with another email than in the old app has a new,
+    # empty account, and would pay by card beside the credit they have. In the words of Home::OLD_APP_LINE, to the same people.
+    def old_app_line
+      return unless state == :open && Home.just_moved?(@now) && !HasCoach.call(@user)
+
+      "Used HiCoach before? If your credit with #{coach_first_name} isn't here, sign out and sign in with the email you used then, " \
+        "or write to #{Emails::HELP}."
+    end
+
     def verified? = @coach.verified?
 
     # nil unless HiCoach staff gave the coach one.
