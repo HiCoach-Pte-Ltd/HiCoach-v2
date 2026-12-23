@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -11,8 +10,8 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
-import '../../core/auth/session_controller.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/widgets/leave_unsaved.dart';
 import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/not_loaded.dart';
 import '../../core/widgets/page_band.dart';
@@ -124,50 +123,15 @@ void _say(BuildContext context, String message) => ScaffoldMessenger.of(context)
 
 /// Whether the student's page may close, however the coach leaves it (Back,
 /// the menu on a computer, a notice): with a note typed and not saved, they
-/// are asked first. Signed out, or on the login's student side, the page can't
-/// stay. Answers at once when there is nothing to ask: a move that waits a turn
-/// is lost to a `push` right after it.
-FutureOr<bool> mayLeaveStudent(BuildContext context, String learnerId) {
-  // In the middle of a build nobody is leaving: the window changed size, or
-  // the computer layout went from a tab to a page, and AppFrame's new router
-  // sets the same screens again. The context can't be used then either.
-  if (SchedulerBinding.instance.schedulerPhase ==
-      SchedulerPhase.persistentCallbacks) {
-    return true;
-  }
-  final container = ProviderScope.containerOf(context);
-  final session = container.read(sessionControllerProvider);
-  if (session is! SignedIn ||
-      session.side != Side.coach ||
-      !container.read(studentPageProvider(learnerId).notifier).noteUnsaved) {
-    return true;
-  }
-  // The menu on a computer can be tapped beside the question: the last place
-  // tapped is asked about, in place of the one before.
-  const question = 'leave-note';
-  Navigator.of(
-    context,
-    rootNavigator: true,
-  ).popUntil((route) => route.settings.name != question);
-  return showDialog<bool>(
-    context: context,
-    routeSettings: const RouteSettings(name: question),
-    builder: (context) => AlertDialog(
-      title: const Text('Leave without saving?'),
-      content: const Text("What you typed in your note isn't saved yet."),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Keep writing'),
-        ),
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(true),
-          child: const Text('Leave'),
-        ),
-      ],
-    ),
-  ).then((leave) => leave ?? false);
-}
+/// are asked first.
+FutureOr<bool> mayLeaveStudent(BuildContext context, String learnerId) =>
+    mayLeaveUnsaved(
+      context,
+      unsaved: (container) =>
+          container.read(studentPageProvider(learnerId).notifier).noteUnsaved,
+      what: "What you typed in your note isn't saved yet.",
+      stay: 'Keep writing',
+    );
 
 /// The coach's one note about the student. Save is on only once the text
 /// differs from what is saved; a failed save keeps the text and says why.

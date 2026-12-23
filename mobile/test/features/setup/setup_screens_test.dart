@@ -500,6 +500,70 @@ void main() {
       expect(find.text('Get set up'), findsOneWidget);
     });
 
+    testPhone('To is always an hour or more after From', (t) async {
+      final app = setupApp();
+      await open(t, app, Routes.setupHours);
+      await t.tap(find.text('Fri'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Add hours'));
+      await t.pumpAndSettle();
+      Future<void> pick(String was, String now) async {
+        await t.tap(find.text(was).last);
+        await t.pumpAndSettle();
+        await t.ensureVisible(find.text(now).last);
+        await t.pumpAndSettle();
+        await t.tap(find.text(now).last);
+        await t.pumpAndSettle();
+      }
+
+      // 9:00 am to 12:00 pm: a later From takes To along.
+      await pick('9:00 am', '12:30 pm');
+      expect(find.text('1:30 pm'), findsOneWidget);
+      await t.tap(find.text('1:30 pm'));
+      await t.pumpAndSettle();
+      expect(find.text('1:00 pm'), findsNothing);
+      await t.tap(find.text('2:00 pm').last);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Done'));
+      await t.pumpAndSettle();
+      expect(find.text('12:30 pm – 2:00 pm'), findsOneWidget);
+    });
+
+    testPhone('hours changed and not saved are asked about before leaving', (
+      t,
+    ) async {
+      final app = setupApp();
+      await open(t, app, Routes.setupHours);
+      // A day opened and left as it was is no change.
+      await t.tap(find.text('Mon'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Done'));
+      await t.pumpAndSettle();
+      await t.tap(find.byTooltip('Back'));
+      await t.pumpAndSettle();
+      expect(find.text('Get set up'), findsOneWidget);
+
+      await t.tap(find.text('Weekly hours'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Mon'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Day off').last);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Done'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Skip'));
+      await t.pumpAndSettle();
+      expect(find.text('Leave without saving?'), findsOneWidget);
+      await t.tap(find.text('Keep editing'));
+      await t.pumpAndSettle();
+      expect(find.text('Save and continue'), findsOneWidget);
+      await t.tap(find.byTooltip('Back'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Leave'));
+      await t.pumpAndSettle();
+      expect(find.text('Get set up'), findsOneWidget);
+    });
+
     testPhone('a day works from the keyboard and with a screen reader', (
       t,
     ) async {
