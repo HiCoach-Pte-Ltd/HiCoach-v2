@@ -60,7 +60,7 @@ class LessonPayment {
   final int creditMinutes;
   final int cardCents;
 
-  /// Ready-made by the backend ("1 h of credit reserved from Lisa's package").
+  /// Ready-made by the backend ("1 h of Lisa's credit reserved").
   final String? line;
 
   /// What is happening on the card when there is more to say than [line]
@@ -170,7 +170,7 @@ class UntilChoice {
 
 /// A week of the series the coach can skip.
 class SkipChoice {
-  const SkipChoice({required this.date, required this.label});
+  const SkipChoice({required this.date, required this.label, this.penaltyLine});
 
   /// The week's usual date (midnight UTC of the Singapore date).
   final DateTime date;
@@ -178,9 +178,16 @@ class SkipChoice {
   /// "Sat 19 Dec".
   final String label;
 
+  /// What skipping it does to the coach's penalty points, or null. An older
+  /// backend doesn't send it.
+  final String? penaltyLine;
+
   factory SkipChoice.fromJson(Map<String, dynamic> json) => SkipChoice(
     date: jsonDate(json, 'date'),
     label: jsonString(json, 'label'),
+    penaltyLine: json.containsKey('penalty_line')
+        ? jsonOptString(json, 'penalty_line')
+        : null,
   );
 }
 

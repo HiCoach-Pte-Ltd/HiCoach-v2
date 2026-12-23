@@ -65,6 +65,76 @@ class CardChargesJobTest < ActiveJob::TestCase
     end
   end
 
+  # Sarah's bank still wants to approve the S$80 on her old card as the lesson starts at 10, and she saves a new card
+  # at 10:30 (docs/decisions-to-check.md, M118). The lesson ends owed, and the new card isn't asked by itself.
+  def card_replaced_during(booked, fake)
+    give_card(sarah)
+    fake.needs_action = true
+    payment = travel_to(booked_at) { Payments::PlaceHold.new(booked.reload, now: booked_at).call }
+    fake.needs_action = false
+    travel_to(t("2026-12-15 10:30")) do
+      sarah.payment_cards.active.update_all(status: "replaced", replaced_at: Time.current)
+      give_card(sarah)
+    end
+    payment
+  end
+
+  def assert_ends_owed(booked, payment, fake)
+    2.times { run_at("2026-12-15 11:05") }
+    assert_equal [ "completed", 8000, "needs_approval" ],
+                 [ booked.reload.status, booked.unpaid_charge&.amount_cents, booked.unpaid_charge&.reason ]
+    assert_equal [ [ payment ], "needs_action" ], [ booked.card_payments.to_a, payment.reload.status ]
+    assert_equal [ [], [], 0 ], [ fake.held, fake.captured, CoachEarning.where(lesson: booked).count ]
+  end
+
+  test "a card replaced during the lesson, the old payment free to be let go: it ends owed, and Pay now charges the new card once" do
+    booked = lesson
+    with_payments do |fake|
+      assert_ends_owed(booked, card_replaced_during(booked, fake), fake)
+
+      travel_to(t("2026-12-15 12:00")) { Payments::Unpaid.pay(sarah, now: Time.current) }
+      assert_equal [ 8000 ], fake.captured.map(&:last)
+      assert_equal sarah.payment_cards.active.sole, booked.card_payments.find_by!(status: "charged").payment_card
+      assert_equal [ true, [ 7612 ] ], [ booked.unpaid_charge.reload.paid?, CoachEarning.where(lesson: booked).pluck(:amount_cents) ]
+    end
+  end
+
+  test "a card replaced during the lesson, the old payment one Airwallex won't let go: it ends owed" do
+    booked = lesson
+    with_payments do |fake|
+      payment = card_replaced_during(booked, fake)
+      fake.stub(:release, ->(*) { raise Payments::Unavailable, "not now" }) { assert_ends_owed(booked, payment, fake) }
+    end
+  end
+
+  test "a card replaced during the lesson, the money already taken on the old one: it ends owed, and that money pays it" do
+    booked = lesson
+    with_payments do |fake|
+      payment = card_replaced_during(booked, fake)
+      fake.intent_becomes(payment.intent_id, "SUCCEEDED")
+      assert_ends_owed(booked, payment, fake)
+
+      # Airwallex's message about it arrives.
+      Payments::Sync.new(payment, now: t("2026-12-15 11:10")).call
+      assert_equal [ "charged", true ], [ payment.reload.status, booked.unpaid_charge.reload.paid? ]
+      assert_equal [ [ 7612 ], [] ], [ CoachEarning.where(lesson: booked).pluck(:amount_cents), fake.held ]
+    end
+  end
+
+  test "a card replaced during the lesson while its old payment had no answer: the old card says no, and the new one isn't asked" do
+    booked = lesson
+    with_payments do |fake|
+      payment = card_replaced_during(booked, fake)
+      payment.update!(status: "starting")
+      fake.intent_becomes(payment.intent_id, "REQUIRES_PAYMENT_METHOD")
+      asked = []
+      declines = ->(id, **) { (asked << id) && Payments::Hold.new(status: "declined", failure_code: "consent_disabled") }
+      fake.stub(:confirm_hold, declines) { 2.times { run_at("2026-12-15 11:05") } }
+      assert_equal [ [ payment.intent_id ], "completed", "consent_disabled" ],
+                   [ asked, booked.reload.status, booked.unpaid_charge&.reason ]
+    end
+  end
+
   test "a lesson whose student says the coach didn't show up waits for the answer before it is charged" do
     give_card(sarah)
     taught = lesson

@@ -112,7 +112,8 @@ class ChatCard {
   /// booking page card.
   final String? status;
 
-  /// "Waiting for Lisa to confirm", "Confirmed" or "No longer open".
+  /// "Waiting for Lisa to confirm", "Confirmed", "Declined", "Cancelled" or "No
+  /// longer open".
   final String? statusLine;
 
   /// The lesson a lesson card opens; null once it is deleted.

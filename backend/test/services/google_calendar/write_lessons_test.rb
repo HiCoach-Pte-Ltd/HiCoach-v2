@@ -1,4 +1,5 @@
 require "test_helper"
+require "minitest/mock"
 
 # Lessons and group classes in the coach's "HiCoach" calendar at Google (spec, "Google Calendar
 # sync", 9 Dec 2026). Daniel's fixture lessons to come: Marcus at 9:00 today, Chloe's backhand at
@@ -141,12 +142,41 @@ class GoogleCalendarWriteLessonsTest < ActiveSupport::TestCase
     end
   end
 
+  test "Google makes the calendar and then fails: the next run shows and uses that one, and makes no second" do
+    google do |fake|
+      fake.stub(:show_calendar, ->(*) { raise GoogleCalendar::Unavailable, "Google answered 503" }) do
+        2.times { assert_raises(GoogleCalendar::Unavailable) { write } }
+      end
+      assert_empty fake.shown
+      write
+
+      assert_equal [ calendar ], fake.made.keys
+      assert_equal [ calendar ], fake.shown
+      assert_includes fake.titles(calendar), "[HiCoach] Tennis Lesson with Marcus"
+    end
+  end
+
   test "a lesson that is over keeps its event" do
     google do |fake|
       write
       write(t("2026-12-12 13:00"))
       assert_includes fake.titles(calendar), "[HiCoach] Tennis Lesson with Marcus"
       assert_nil connection.calendar_events.find_by(record_id: lessons(:marcus_today).id)
+    end
+  end
+
+  test "an event the coach makes repeat is put back as the one lesson, and the coach is told once" do
+    google do |fake|
+      write
+      before = fake.titles(calendar)
+      row = connection.calendar_events.find_by!(record_id: lessons(:marcus_today).id)
+      fake.coach_repeats(calendar, row.google_event_id)
+      2.times { write }
+
+      event = event_for(lessons(:marcus_today))
+      assert_equal [ false, "confirmed", t("2026-12-12 09:00") ], [ event.repeats, event.status, event.starts_at ]
+      assert_equal before, fake.titles(calendar)
+      assert_equal "Lessons can only be moved in HiCoach. We've put Tennis Lesson with Marcus back as it was.", notices.sole.data["line"]
     end
   end
 
@@ -180,6 +210,50 @@ class GoogleCalendarWriteLessonsTest < ActiveSupport::TestCase
       travel_to(now) { GoogleCalendar::Disconnect.new(daniel).call(now: now) }
       assert_empty fake.titles(made)
       assert_empty CalendarEvent.all
+    end
+  end
+
+  test "disconnecting takes several lessons away at a time, and asks again for one Google refused for asking too fast" do
+    google do |fake|
+      write
+      made = calendar
+      many = connection.calendar_events.count { _1.starts_at > now }
+      assert_operator many, :>, 4
+      asked = Queue.new
+      together = Concurrent::AtomicFixnum.new
+      most = Concurrent::AtomicFixnum.new
+      delete = fake.method(:delete_event)
+      slow = lambda do |*given|
+        most.update { |seen| [ seen, together.increment ].max }
+        sleep 0.05
+        raise GoogleCalendar::Unavailable, "Google answered 403" if asked.push(given.last).size == 2
+
+        delete.call(*given)
+      ensure
+        together.decrement
+      end
+      fake.stub(:delete_event, slow) { travel_to(now) { GoogleCalendar::Disconnect.new(daniel).call(now: now) } }
+
+      assert_equal 4, most.value
+      assert_equal many + 1, asked.size
+      assert_empty fake.titles(made)
+    end
+  end
+
+  test "disconnecting while Google never answers ends in time for the person waiting, and gives up the access" do
+    google do |fake|
+      write
+      limits = Queue.new
+      hangs = lambda do |*|
+        limits << GoogleCalendar.seconds_left
+        raise GoogleCalendar::Unavailable, "Google took too long"
+      end
+      fake.stub(:delete_event, hangs) { fake.stub(:revoke, hangs) { GoogleCalendar::Disconnect.new(daniel).call(now: now) } }
+
+      seen = Array.new(limits.size) { limits.pop }
+      assert_equal 5, seen.size, "each asks once, then the access"
+      assert(seen.all? { _1 && _1 <= 8 })
+      assert_not CalendarConnection.exists?(user: daniel)
     end
   end
 

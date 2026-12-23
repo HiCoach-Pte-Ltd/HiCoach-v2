@@ -196,6 +196,23 @@ class CoachCalendarApiTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a fault with one calendar is reported to staff, and the next one is read all the same" do
+    with_google_calendar do
+      travel_to(now) { connect }
+      first = daniel.calendar_connections.sole
+      other = first.dup.tap { _1.update!(user: coach_profiles(:mei).user) }
+      read = GoogleCalendar::BusyTimes.method(:new)
+      failing = ->(connection, **with) { connection == first ? raise(KeyError) : read.call(connection, **with) }
+
+      GoogleCalendar::BusyTimes.stub(:new, failing) do
+        assert_enqueued_with(job: CalendarEventsJob, args: [ other.id ]) do
+          reports = capture_error_reports(KeyError) { CalendarBusyJob.perform_now(now: now + 15.minutes) }
+          assert_equal [ "CalendarConnection #{first.id}" ], reports.map { _1.context[:calendar_not_brought_up_to_date] }
+        end
+      end
+    end
+  end
+
   test "a switched-off account's calendar isn't read until it is on again, and its cancelled lessons still leave it" do
     with_google_calendar do |google|
       google.busy_times = { MAIN => [ span("2026-12-14 10:00", "2026-12-14 11:00") ] }
