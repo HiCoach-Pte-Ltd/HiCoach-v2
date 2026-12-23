@@ -218,6 +218,24 @@ class CoachCalendarApiTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a morning without Google Calendar: staff are told once, after an hour, and the busy times are right again when it answers" do
+    with_google_calendar do |google|
+      travel_to(now) { connect }
+      google.down = true
+      told = 1.upto(24).select do |quarter|
+        at = now + (quarter * 15).minutes
+        travel_to(at) { capture_error_reports(GoogleCalendar::Unavailable) { CalendarBusyJob.perform_now } }.any?
+      end
+      assert_equal [ 5 ], told
+
+      google.down = false
+      google.busy_times = { MAIN => [ span("2026-12-15 10:00", "2026-12-15 11:00") ] }
+      travel_to(now + 7.hours) { CalendarBusyJob.perform_now }
+      assert_equal [ [ t("2026-12-15 10:00"), t("2026-12-15 11:00") ] ], busy
+      assert_nil JobRun.finished_at("told_down_google_calendar")
+    end
+  end
+
   test "a fault with one calendar is reported to staff, and the next one is read all the same" do
     with_google_calendar do
       travel_to(now) { connect }

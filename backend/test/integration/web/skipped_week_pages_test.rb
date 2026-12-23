@@ -86,7 +86,7 @@ class WebSkippedWeekPagesTest < ActionDispatch::IntegrationTest
       lesson = Lesson.find_by!(created_via: "skipped_week")
       assert_redirected_to "/home/lessons/#{lesson.id}"
       follow_redirect!
-      assert_includes response.body, "Daniel has your request. You&#39;ll be told when Daniel answers."
+      assert_includes response.body, "Daniel has your request. Daniel&#39;s answer shows here. To be told at once, get the HiCoach app."
       assert_select ".web-fact dt", "Times"
       assert_includes response.body, "Instead of Chloe&#39;s weekly lesson on Sat 26 Dec, which was skipped."
       assert_includes response.body, "Daniel picks one of the times offered, or declines."
@@ -163,7 +163,7 @@ class WebSkippedWeekPagesTest < ActionDispatch::IntegrationTest
       [ sent, sent.merge(times: sent[:times].reverse, note: "") ].each do |again|
         post page_path, params: again
         assert_redirected_to "/home/lessons/#{lesson.id}"
-        assert_equal "Daniel has your request. You'll be told when Daniel answers.", flash[:notice]
+        assert_equal "Daniel has your request. Daniel's answer shows here. To be told at once, get the HiCoach app.", flash[:notice]
       end
 
       [ sent[:times].first(1), sent[:times] + [ "not a time" ], [] ].each do |other|
@@ -245,5 +245,15 @@ class WebSkippedWeekPagesTest < ActionDispatch::IntegrationTest
       assert_response :not_found
     end
     assert_equal 0, Lesson.where(created_via: "skipped_week").count
+  end
+  test "a week of hers that can't be picked for any more says so, not that it isn't hers" do
+    page_path = path
+    travel_to(t("2027-03-01 09:00")) do
+      sign_in(lisa)
+      get page_path
+      assert_response :not_found
+      assert_select "h1", "Another time can't be picked for that week any more"
+      assert_not_includes response.body, "one of yours"
+    end
   end
 end

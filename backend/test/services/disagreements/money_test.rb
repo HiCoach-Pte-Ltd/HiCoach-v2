@@ -328,6 +328,18 @@ module Disagreements
       disagree(side: "coach", at: "2026-12-16 08:00")
     end
 
+    # The same, the lesson being paid with credit.
+    def miss_with_credit
+      travel_to t("2026-12-13 10:00")
+      book
+      assert_equal 60, lesson.reload.reserved_credit_minutes
+      travel_to t("2026-12-15 10:12")
+      NoShows::Report.new(sarah, lesson, now: Time.current).call
+      travel_to t("2026-12-16 00:00")
+      NoShows::AcceptUnanswered.new(now: Time.current).call
+      disagree(side: "coach", at: "2026-12-16 08:00")
+    end
+
     test "the charge-after-all choice names the price after the lesson's promo code" do
       with_payments do
         miss
@@ -345,6 +357,17 @@ module Disagreements
         decide("charged", at: "2026-12-16 10:00")
         CardChargesJob.perform_now
         assert_equal [ 60, [] ], [ lesson.reload.reserved_credit_minutes, fake.captured ]
+      end
+    end
+
+    test "charged after all, a lesson booked in time with credit past its last day since uses that credit, not the card" do
+      with_payments do |fake|
+        give_credit(sarah, 60, expires_on: Date.new(2026, 12, 14))
+        miss_with_credit
+        assert_equal "Charge it after all: S$80, from Sarah's credit first, then the card", choices["charged"]
+        decide("charged", at: "2026-12-16 10:00")
+        CardChargesJob.perform_now
+        assert_equal [ 60, [ "used" ], [] ], [ lesson.reload.reserved_credit_minutes, lesson.credit_uses.map(&:status), fake.captured ]
       end
     end
 
@@ -369,6 +392,8 @@ module Disagreements
         assert_equal "Charge it after all: S$80, from Sarah's credit first, then the card", choices["charged"]
         decide("charged", at: "2026-12-16 10:00")
         assert_nil lesson.reload.cancellation
+        step = Admin::LessonTimeline.new(lesson).rows.last
+        assert_equal [ "Back on (HiCoach decided to charge it after all)", staff.name ], [ step.what, step.who ], "no holiday brought it back"
         assert_includes line("coach"), "You're paid once Sarah's payment goes through."
         CardChargesJob.perform_now
         assert_equal [ "completed", [ 8000 ], before + 7612 ], [ lesson.reload.status, fake.captured.map(&:last), wallet_cents ]
@@ -406,6 +431,18 @@ module Disagreements
         assert_match(/how much/, refused { decide("refunded-61") })
         assert_match(/Pick a decision/, refused { decide("") })
         assert_equal [ false, 0 ], [ @disagreement.reload.decided?, CardRefund.count ]
+      end
+    end
+
+    test "a lesson Daniel cancelled for weather isn't one to charge after all: only a no-show is" do
+      with_payments do
+        book
+        Lessons::CancelByCoach.new(daniel, lesson, reason: "weather", scope: "this_lesson", now: t("2026-12-15 09:00")).call
+        lesson.reload
+        disagree
+        assert_not_includes choices.keys, "charged"
+        assert_match(/didn't show up/, refused { decide("charged") })
+        assert_equal "weather", lesson.reload.cancellation.reason
       end
     end
 

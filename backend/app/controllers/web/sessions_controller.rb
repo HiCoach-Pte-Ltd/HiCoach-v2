@@ -24,8 +24,11 @@ module Web
     end
 
     # Read before the action too, for the limit on password tries.
-    rescue_from Identity::InvalidToken, Identity::ProviderUnavailable do
+    rescue_from Identity::InvalidToken do
       refused "That sign-in didn't work. Try again."
+    end
+    rescue_from Identity::ProviderUnavailable do
+      refused Copy.provider_unavailable(action_name)
     end
 
     # POST /auth/password {email, password, return_to}
@@ -98,7 +101,8 @@ module Web
     # on to ask for a code (SignInCodesController).
     def social_sign_in(way)
       sign_in(yield, way: way)
-      render json: { ok: true }
+      # asks: their name or number is asked before the page they came for.
+      render json: { ok: true, asks: ask_first ? true : nil }.compact
     rescue Identity::SignInCode::Needed => e
       session[:sign_in_confirmation] = e.confirmation
       render json: { code_needed: true }

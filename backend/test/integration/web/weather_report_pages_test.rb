@@ -44,7 +44,7 @@ class WebWeatherReportPagesTest < ActionDispatch::IntegrationTest
       post "#{lesson_path}/weather"
       assert_redirected_to lesson_path
       follow_redirect!
-      assert_includes response.body, "Daniel has your weather report. You&#39;ll be told when Daniel answers."
+      assert_includes response.body, "Daniel has your weather report. Daniel&#39;s answer shows here. To be told at once, get the HiCoach app."
       assert_includes response.body, "You asked Daniel to cancel for the weather. Daniel can agree or say no until 1:00 pm. " \
                                      "If Daniel doesn&#39;t answer by then, the report is accepted."
       assert_not_includes response.body, "Report weather"
@@ -84,8 +84,8 @@ class WebWeatherReportPagesTest < ActionDispatch::IntegrationTest
   end
 
   test "Daniel's answers show on the lesson's page" do
-    Weather::StudentReport.new(users(:lisa), lesson, stopped_at: t("2026-12-12 11:20"), now: t("2026-12-12 11:25")).call
-    Weather::AnswerStudentReport.new(lesson, agree: true, now: t("2026-12-12 11:30"), by: users(:daniel)).call
+    travel_to(t("2026-12-12 11:25")) { Weather::StudentReport.new(users(:lisa), lesson, stopped_at: t("2026-12-12 11:20"), now: t("2026-12-12 11:25")).call }
+    travel_to(t("2026-12-12 11:30")) { Weather::AnswerStudentReport.new(lesson, agree: true, now: t("2026-12-12 11:30"), by: users(:daniel)).call }
     as_lisa("2026-12-12 11:40") { get lesson_path }
     assert_includes response.body, "Weather stopped play at 11:20 am: 30 min played. 0.5 credits refunded, 0.5 left for booked or new lessons with Daniel."
     assert_select ".web-chip", "Stopped by weather"
@@ -96,25 +96,25 @@ class WebWeatherReportPagesTest < ActionDispatch::IntegrationTest
   end
 
   test "Daniel saying no shows on the lesson's page" do
-    Weather::StudentReport.new(users(:lisa), lesson, stopped_at: t("2026-12-12 11:20"), now: t("2026-12-12 11:25")).call
-    Weather::AnswerStudentReport.new(lesson, agree: false, now: t("2026-12-12 11:30"), by: users(:daniel)).call
+    travel_to(t("2026-12-12 11:25")) { Weather::StudentReport.new(users(:lisa), lesson, stopped_at: t("2026-12-12 11:20"), now: t("2026-12-12 11:25")).call }
+    travel_to(t("2026-12-12 11:30")) { Weather::AnswerStudentReport.new(lesson, agree: false, now: t("2026-12-12 11:30"), by: users(:daniel)).call }
     as_lisa("2026-12-12 11:40") { get lesson_path }
     assert_includes response.body, "Daniel said no to the weather report, so 1 h of credit is used."
   end
 
   test "Daniel saying no before the lesson starts says it goes ahead as booked" do
-    Weather::StudentReport.new(users(:lisa), lesson, stopped_at: nil, now: t("2026-12-12 10:00")).call
-    Weather::AnswerStudentReport.new(lesson, agree: false, now: t("2026-12-12 10:10"), by: users(:daniel)).call
+    travel_to(t("2026-12-12 10:00")) { Weather::StudentReport.new(users(:lisa), lesson, stopped_at: nil, now: t("2026-12-12 10:00")).call }
+    travel_to(t("2026-12-12 10:10")) { Weather::AnswerStudentReport.new(lesson, agree: false, now: t("2026-12-12 10:10"), by: users(:daniel)).call }
     as_lisa("2026-12-12 10:20") { get lesson_path }
     assert_includes response.body, "Daniel said no to the weather report, so the lesson goes ahead as booked."
     assert_not_includes response.body, "credit is used"
   end
 
   test "a weather cancellation says what it costs and gives back" do
-    Weather::StudentReport.new(users(:lisa), lesson, stopped_at: nil, now: t("2026-12-12 10:00")).call
-    Weather::AnswerStudentReport.new(lesson, agree: true, now: t("2026-12-12 10:10"), by: users(:daniel)).call
+    travel_to(t("2026-12-12 10:00")) { Weather::StudentReport.new(users(:lisa), lesson, stopped_at: nil, now: t("2026-12-12 10:00")).call }
+    travel_to(t("2026-12-12 10:10")) { Weather::AnswerStudentReport.new(lesson, agree: true, now: t("2026-12-12 10:10"), by: users(:daniel)).call }
     as_lisa("2026-12-12 10:20") { get lesson_path }
-    assert_includes response.body, "Daniel cancelled this lesson for the weather on Sat 12 Dec. It is charged. " \
+    assert_includes response.body, "Daniel cancelled this lesson for the weather on Sat 12 Dec. Nothing is charged to your card. " \
                                    "1 credit refunded, 1 left for booked or new lessons with Daniel."
   end
 

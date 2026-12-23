@@ -136,11 +136,21 @@ class _PhotoStepScreenState extends ConsumerState<PhotoStepScreen> {
     final media = state.value;
     final notifier = ref.read(mediaProvider.notifier);
     final both = media?.photoUrl != null && media?.videoUrl != null;
+    final either = media?.photoUrl != null || media?.videoUrl != null;
+    final onPath = !openedFromSettings(context);
     return SetupStepScaffold(
       title: 'Photo and showcase video',
       line: 'What students see first when they choose a coach.',
-      action: media == null || !both
-          ? null
+      action: !both
+          ? either && onPath
+                // What was added is kept; "Skip" alone read as if it weren't.
+                ? FilledButton(
+                    onPressed: _busy
+                        ? null
+                        : () => leaveSetupStep(context, skipped: true),
+                    child: const Text('Continue'),
+                  )
+                : null
           : FilledButton(
               onPressed: _busy
                   ? null
@@ -206,7 +216,8 @@ class _PhotoStepScreenState extends ConsumerState<PhotoStepScreen> {
               Text(
                 'Show yourself coaching: up to 60 seconds and '
                 '${_megabytes(media.limitFor('video')?.maxBytes ?? 104857600)}'
-                ' MB, MP4 or MOV.',
+                ' MB, MP4 or MOV.'
+                '${onPath ? ' You can add it later.' : ''}',
                 style: HiCoachText.label.copyWith(color: c.grey),
               ),
               const SizedBox(height: HiCoachShape.space8),
