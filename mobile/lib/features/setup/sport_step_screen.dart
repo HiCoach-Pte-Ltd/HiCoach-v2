@@ -51,7 +51,7 @@ class _SportStepScreenState extends ConsumerState<SportStepScreen> {
       _removing = true;
       _error = null;
     });
-    final refusal = await stopTeaching(ref, s);
+    final refusal = await stopTeaching(this, s);
     if (!mounted) return;
     setState(() {
       _removing = false;

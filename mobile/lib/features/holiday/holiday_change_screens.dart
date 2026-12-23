@@ -11,6 +11,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/models/lesson_card.dart';
+import '../../core/widgets/left_early.dart';
 import '../../core/widgets/tab_bar.dart' show HcTabBar;
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/list_row.dart';
@@ -182,13 +183,24 @@ class _HolidayChangeReviewScreenState
       _sending = true;
       _error = null;
     });
+    final messenger = ScaffoldMessenger.of(context);
+    final controller = ref.read(holidayChangeControllerProvider.notifier);
     try {
-      await ref.read(holidayChangeControllerProvider.notifier).send();
-      if (mounted) {
+      final change = await keepUntilDone(
+        context,
+        holidayChangeControllerProvider,
+        controller.send,
+      );
+      if (mounted && stillOpen(this)) {
         context.pushReplacement(Routes.holidayChangeDone(widget.id));
+      } else {
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(change.done!.title)));
       }
     } on ApiError catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      if (saidOnceClosed(this, messenger, e)) return;
+      setState(() => _error = e.message);
     } finally {
       if (mounted) setState(() => _sending = false);
     }

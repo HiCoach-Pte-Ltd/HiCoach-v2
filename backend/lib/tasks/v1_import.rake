@@ -24,6 +24,24 @@ namespace :v1 do
     abort error.message
   end
 
+  # Before the import on the live server: deletes everything in v2 and builds its empty tables again. It refuses, and
+  # changes nothing, when anything is there that the night doesn't expect (Import::V1::Emptying): the jobs running, a
+  # person who joined v2 themselves, or real money.
+  #   bin/rails v1:empty
+  #   MONEY_ROWS=3 bin/rails v1:empty    after a no-go: the rows of money it named, once each is known to be a test
+  desc "Empty v2 before importing: only with the jobs off, and nobody and no money there that isn't expected"
+  task empty: :environment do
+    rows = Integer(ENV.fetch("MONEY_ROWS", "0"), 10, exception: false) || abort("MONEY_ROWS is a number. Nothing was deleted.")
+    Import::V1::Emptying.new(money_rows: rows).check!
+
+    # Rails refuses to load a schema over a production database unless told to. It is told here, after the check.
+    ENV["DISABLE_DATABASE_ENVIRONMENT_CHECK"] = "1"
+    Rake::Task["db:schema:load"].invoke
+    puts "v2 is empty. Put the staff list back next (bin/rails admin:payout_approver EMAIL=...)."
+  rescue Import::V1::Emptying::Refused => error
+    abort error.message
+  end
+
   # After a written import: v2 books each moved weekly lesson 4 weeks ahead, reserving credit as it
   # does for every weekly lesson, and tells nobody (Import::V1::FillForward). Prints counts only.
   #   bin/rails v1:fill_forward            a dry run: counts, nothing written

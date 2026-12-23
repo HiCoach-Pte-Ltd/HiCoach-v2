@@ -11,6 +11,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/sharing/sharing.dart';
+import '../../core/widgets/left_early.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../lesson/series_scope_sheet.dart' show showLessonSheet;
@@ -49,6 +50,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   bool _loadingEarlier = false;
   String? _error;
 
+  late final _provider = chatThreadProvider(widget.id);
+
   @override
   void dispose() {
     _text.dispose();
@@ -62,18 +65,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       _sending = true;
       _error = null;
     });
+    final messenger = ScaffoldMessenger.of(context);
+    final chat = ref.read(_provider.notifier);
     try {
-      await ref.read(chatThreadProvider(widget.id).notifier).send(text);
+      await keepUntilDone(context, _provider, () => chat.send(text));
       if (mounted) _text.clear();
-    } on ApiError catch (e) {
-      if (mounted) setState(() => _error = e.message);
-    } on FormatException {
-      if (mounted) {
-        setState(
-          () =>
-              _error = 'The server sent something the app does not understand.',
-        );
-      }
+    } on Object catch (e) {
+      if (saidOnceClosed(this, messenger, e)) return;
+      setState(() => _error = refusalMessage(e));
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -102,20 +101,16 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       ..showSnackBar(SnackBar(content: Text(message)));
   }
 
-  /// Runs something the API may refuse, showing its reason above the box.
+  /// Runs something the API may refuse, showing its reason above the box, or
+  /// over the page a coach who has left the chat is on.
   Future<void> _try(Future<void> Function() action) async {
     setState(() => _error = null);
+    final messenger = ScaffoldMessenger.of(context);
     try {
-      await action();
-    } on ApiError catch (e) {
-      if (mounted) setState(() => _error = e.message);
-    } on FormatException {
-      if (mounted) {
-        setState(
-          () =>
-              _error = 'The server sent something the app does not understand.',
-        );
-      }
+      await keepUntilDone(context, _provider, action);
+    } on Object catch (e) {
+      if (saidOnceClosed(this, messenger, e)) return;
+      setState(() => _error = refusalMessage(e));
     }
   }
 

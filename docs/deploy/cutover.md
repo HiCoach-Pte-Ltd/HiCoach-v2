@@ -107,7 +107,8 @@ the person's list at Apple.
 
    The list stays in Google Cloud and never goes into the repository or a chat. The last line names, by v2 login id, the
    people who still have no card: they are the ones who need to be asked. A second list, for cards added after Stripe's
-   export, is read the same way on any later day.
+   export, is read the same way on any later day. After a no-go, `v1:empty` counts these cards among its rows of cards: they are
+   safe to delete, because the same list gives them back at the next try.
 
 8. **The numbers of the go or no-go check.**
 

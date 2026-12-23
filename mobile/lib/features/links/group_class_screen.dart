@@ -11,6 +11,7 @@ import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/label_and_value.dart';
+import '../../core/widgets/left_early.dart';
 import '../../core/widgets/link_line.dart';
 import '../../core/widgets/not_loaded.dart';
 import '../places/open_in_maps.dart';
@@ -46,6 +47,9 @@ class _GroupClassScreenState extends ConsumerState<GroupClassScreen> {
   /// A change is on its way: the buttons are off until it lands.
   bool _sending = false;
 
+  /// The choice about a late cancel on its way: its button says so.
+  ({String cancel, bool counts})? _onItsWay;
+
   /// Asks which classes (a week of a weekly class has two answers) and why,
   /// cancels them, and says who was told.
   Future<void> _cancel(GroupClassDetails details) async {
@@ -68,11 +72,15 @@ class _GroupClassScreenState extends ConsumerState<GroupClassScreen> {
   }
 
   /// The choice about a student who cancelled late.
-  Future<void> _answerLateCancel(LateCancel cancel, bool counts) =>
-      _send((it) async {
-        await it.answerLateCancel(cancel.id, counts: counts);
-        return 'Saved.';
-      });
+  Future<void> _answerLateCancel(LateCancel cancel, bool counts) async {
+    if (_sending) return;
+    setState(() => _onItsWay = (cancel: cancel.id, counts: counts));
+    await _send((it) async {
+      await it.answerLateCancel(cancel.id, counts: counts);
+      return 'Saved.';
+    });
+    if (mounted) setState(() => _onItsWay = null);
+  }
 
   Future<void> _list(bool listed) => _send((it) async {
     await it.list(listed: listed);
@@ -101,16 +109,15 @@ class _GroupClassScreenState extends ConsumerState<GroupClassScreen> {
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(text)));
     setState(() => _sending = true);
+    final provider = groupClassProvider(widget.id);
+    final it = ref.read(provider.notifier);
     try {
-      say(await change(ref.read(groupClassProvider(widget.id).notifier)));
-    } on ApiError catch (e) {
-      if (e.status == 401) return;
-      say(e.message);
+      say(await keepUntilDone(context, provider, () => change(it)));
+    } on Object catch (e) {
+      if (_isSignOut(e)) return;
+      say(refusalMessage(e));
       // The class may have started or been cancelled meanwhile.
-      ref.invalidate(groupClassProvider(widget.id));
-    } on FormatException {
-      say('The server sent something the app does not understand.');
-      ref.invalidate(groupClassProvider(widget.id));
+      if (mounted) ref.invalidate(provider);
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -138,6 +145,7 @@ class _GroupClassScreenState extends ConsumerState<GroupClassScreen> {
                   ? _Body(
                       details: details,
                       sending: _sending,
+                      onItsWay: _onItsWay,
                       onCancel: details.canCancel && !_sending
                           ? () => _cancel(details)
                           : null,
@@ -228,6 +236,7 @@ class _Body extends StatelessWidget {
   const _Body({
     required this.details,
     required this.sending,
+    required this.onItsWay,
     required this.onCancel,
     required this.onReportWeather,
     required this.onAnswerLateCancel,
@@ -238,6 +247,9 @@ class _Body extends StatelessWidget {
 
   final GroupClassDetails details;
   final bool sending;
+
+  /// The choice about a late cancel on its way, null when none is.
+  final ({String cancel, bool counts})? onItsWay;
   final VoidCallback onReportWeather;
   final void Function(LateCancel cancel, bool counts) onAnswerLateCancel;
   final ValueChanged<bool> onList;
@@ -353,6 +365,9 @@ class _Body extends StatelessWidget {
                       LateCancelQuestion(
                         cancel: cancel,
                         sending: sending,
+                        onItsWay: onItsWay?.cancel == cancel.id
+                            ? onItsWay?.counts
+                            : null,
                         onAnswer: (counts) =>
                             onAnswerLateCancel(cancel, counts),
                       ),

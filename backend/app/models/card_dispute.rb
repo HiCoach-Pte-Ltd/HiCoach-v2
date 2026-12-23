@@ -38,6 +38,9 @@ class CardDispute < ApplicationRecord
     TAKEN_STAGES.include?(stage) || (stage == "PRE_CHARGEBACK" && CONCEDED_STATUSES.include?(status))
   end
 
+  # Whether it holds something of the coach's: money off their wallet, or a package's unused credit.
+  def off_coach? = credit_minutes.positive? || coach_earnings.sum(:amount_cents).negative?
+
   def over? = OVER_STATUSES.include?(status)
 
   # Who paid, and the coach they paid: the card payment's or the package purchase's.
