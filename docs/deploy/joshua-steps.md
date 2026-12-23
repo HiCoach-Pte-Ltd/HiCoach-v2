@@ -656,8 +656,9 @@ their answers for these forms. Copy theirs as well.
 | Gambling, contests, loot boxes, violence, sex, drugs, medical advice | None made by HiCoach |
 | Parental controls, checking a person's age | None. A parent books and pays for a child, and gives the child's year of birth |
 
-The terms and the app name no lowest age for having a sign-in of your own. Google's form asks which ages the app is
-for, so decide that first.
+The youngest age for having your own sign-in is 18 (you decided this on 23 Dec 2026). A child takes lessons through a
+parent's account. Google's form asks which ages the app is for. The terms don't say the age yet, and the app doesn't
+ask it.
 
 **Suggested words for the store pages**
 
