@@ -275,7 +275,7 @@ class LiveSetupTest < ActiveSupport::TestCase
 
   # PROJECT may be left over in that shell from something else, and hicoach-app is the test site, Firebase and the website.
   test "every command refuses another project, and asks Google nothing" do
-    words = SCRIPT.read[/^#   bash live\.sh make.*?^#$/m].scan(/bash live\.sh ([a-z-]+)/).flatten
+    words = SCRIPT.read[/^#   bash live\.sh make.*?^[#]$/m].scan(/bash live\.sh ([a-z-]+)/).flatten
     assert_operator words.size, :>=, 10
     (words + [ "" ]).product(%w[hicoach-app hicoach-rehearsal hicoach-livery hicoach-live-]).each do |word, project|
       said, well = run_it(*[ word ].compact_blank, typed: "yes\nDELETE HICOACH LIVE", PROJECT: project)
@@ -323,8 +323,9 @@ class LiveSetupTest < ActiveSupport::TestCase
       end
     end
     # These read a setting by a name they are given. The names, by hand:
-    assert_equal %w[client_ids.rb contact_scrub.rb files.rb server_settings.rb v1_import.rake], elsewhere.uniq.sort
-    read += %w[GOOGLE_CLIENT_IDS APPLE_CLIENT_IDS HICOACH_REHEARSAL_DATABASE V1_KEEP_EMAILS] + ServerSettings::EVERYWHERE + ServerSettings::LIVE
+    assert_equal %w[client_ids.rb contact_scrub.rb files.rb sandbox_checks.rb server_settings.rb v1_import.rake], elsewhere.uniq.sort
+    read += %w[GOOGLE_CLIENT_IDS APPLE_CLIENT_IDS HICOACH_REHEARSAL_DATABASE V1_KEEP_EMAILS HICOACH_STAGING AIRWALLEX_LIVE AIRWALLEX_CLIENT_ID AIRWALLEX_API_KEY] +
+            ServerSettings::EVERYWHERE + ServerSettings::LIVE
 
     assert_operator read.uniq.size, :>=, 50
     page = PAGE.read
