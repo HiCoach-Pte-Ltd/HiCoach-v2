@@ -389,7 +389,11 @@ class GroupClasses::PayingTest < ActiveSupport::TestCase
       assert series.members.confirmed.exists?(learner: learners(:marcus))
       run_job(t("2027-01-01 09:00"))
       assert_not series.members.confirmed.exists?(learner: learners(:marcus))
-      assert_equal [ false, false, true ], told(:marcus, "class_place_lost").order(:created_at).map { _1.data["weekly_ended"] }
+      assert_equal [ [ false, true ], [ false, true ], [ true, false ] ],
+                   told(:marcus, "class_place_lost").order(:created_at).map { _1.data.values_at("weekly_ended", "keeps_other_weeks") }
+      lines = told(:daniel, "class_place_lost").order(:created_at).map { Push::Words.for(_1).to_s }
+      assert_includes lines.first, "is given up. Marcus keeps the other weeks."
+      assert_includes lines.last, "is given up. It was the third time, so Marcus is out of the weekly class."
     end
   end
 

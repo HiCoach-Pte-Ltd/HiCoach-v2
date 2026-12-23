@@ -20,7 +20,8 @@ module Student
     # What the home says once a booking or weekly request is taken back.
     TAKEN_BACK_NOTICE = "You took your request back. Nothing is charged.".freeze
     # A booking or lesson link whose time went to another booking first.
-    TAKEN_LINE = "Someone else was confirmed for this time first. Nothing is charged.".freeze
+    # By another booking, or a class the coach made then.
+    TAKEN_LINE = "This time was taken first. Nothing is charged.".freeze
 
     attr_reader :lesson
 
@@ -298,8 +299,8 @@ module Student
     end
 
     # What a "no" to a weather report leaves: before the lesson starts it goes ahead as booked; once it
-    # has started or ended, it is charged in full (spec, "A student's weather report").
-    def declined_outcome = @now < @lesson.starts_at ? "the lesson goes ahead as booked" : "the lesson is charged in full"
+    # has started or ended, it is paid for in full (spec, "A student's weather report").
+    def declined_outcome = @now < @lesson.starts_at ? "the lesson goes ahead as booked" : Copy.full_charge(@lesson, now: @now, it: "the lesson")
 
     # The address of the page that says the coach didn't show up; nil when that can't be reported now
     # (from 10 minutes into the lesson until it ends).
@@ -316,7 +317,7 @@ module Student
         "#{who} reported that #{coach_first_name} didn't show up. #{coach_first_name} can answer until #{report.answer_by_words}. " \
           "If #{coach_first_name} doesn't, the lesson is cancelled and #{NoShowPage.money(@lesson)}."
       elsif report&.status == "declined" && !@lesson.refunded_by_hicoach?
-        charge = Cancellations::Rules.free?(@lesson) ? "" : ", so it is charged in full"
+        charge = Cancellations::Rules.free?(@lesson) ? "" : ", so #{Copy.full_charge(@lesson, now: @now)}"
         [ "#{coach_first_name} says the lesson went ahead#{charge}.", report_later_line ].compact.join(" ")
       end
     end

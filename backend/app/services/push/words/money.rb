@@ -77,11 +77,11 @@ module Push
         return unless @lesson
 
         old_cents, new_cents, count = @data.values_at("old_cents", "new_cents", "lessons").map(&:to_i)
-        later = " and #{count - 1} later #{count == 2 ? 'lesson' : 'lessons'}" if count > 1
+        to = " to #{changed_place}" if changed_place
         charge = new_cents.zero? ? "there is no distance charge now" : "the distance charge is now #{Copy.money(new_cents)} a lesson"
         was = " It was #{Copy.money(old_cents)}." if old_cents.positive?
         [ "Distance charge changed", "#{Copy.first_name(@data.fetch('coach_name'))} changed the place of #{whose} lesson on " \
-                                     "#{Copy.day_time(at('starts_at'))}#{later}, so #{charge}.#{was}", "/my/lessons/#{@lesson.id}" ]
+                                     "#{Copy.day_time(at('starts_at'))}#{later_lessons(count)}#{to}, so #{charge}.#{was}", "/my/lessons/#{@lesson.id}" ]
       end
 
       # With the coach's own promo code: "Lisa bought 10 hours of tennis for S$915. Lisa used your code SUMMER10: S$40 off."
