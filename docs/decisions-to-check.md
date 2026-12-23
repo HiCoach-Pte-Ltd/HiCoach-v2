@@ -46,7 +46,6 @@ works, for the ones that have a recommendation.
 
 | Number | The question | Recommended |
 |---|---|---|
-| M110 | In the old app, does "No Credits" mean that the student lost that hour? | None: only you know |
 | M116 | Keep moved lessons in the first 48 hours, not only 24, when there is no card? | Yes |
 | M114, M115 | A lesson under way at the move, and one whose payment can't be told | Staff settle the few by hand |
 
@@ -84,6 +83,7 @@ anything, look here and in `docs/requirements.md` first. A newer answer replaces
 | M36, the wallet when a coach closes | 21 Dec | "yes" to paying it on the next Sunday | As built |
 | Q1, block a list of offensive words | 23 Dec | "yes this is good" | A list of words is blocked in chats, reviews and profiles. Joshua approves the list. Not built yet |
 | Q2, the youngest age for having your own sign-in | 23 Dec | "Yes, make it 18" | 18. A child takes lessons through a parent's account. Not built yet, and the old app's students under 18 need a way to come under a parent |
+| M110, "No Credits" on a late cancellation in the old app | 23 Dec | "yes she would have 9 after the late cancel", for a student who had 10 hours | The student lost that hour. As built |
 | Q5, a small class in a coach's expected earnings | 8 Dec | "Approved I want it", to "say if you want it counted" | Count it once the class can't be cancelled any more. Not built yet |
 
 **Claude's suggestions that he took**
@@ -551,9 +551,8 @@ use 10 hours of tennis at S$955.
 
 - **M110. A lesson the student cancelled late in the old app.** Built (#687): it counts as charged only where the
   old app's own record says so. For a card, that is a payment that went through. For package credit, it is the note
-  "No Credits". Any other lesson says nothing was charged, and the coach can't give credit back for it. Please
-  confirm: does "No Credits" mean the student lost that hour? If it means something else, tell me before the move,
-  because a coach could then give back an hour the old app had already returned.
+  "No Credits". Any other lesson says nothing was charged, and the coach can't give credit back for it.
+  Answered, Joshua, 23 Dec 2026: "No Credits" means the student lost that hour. See "Already answered by Joshua" near the top.
 - **M111. Giving credit in the new app for a lesson paid for in the old one.** Built as before: for 2 weeks after such
   a lesson the coach can make an exception and give it back as credit. The student gets, say, 1 hour with that coach,
   and the coach's earnings don't change. The other choice is to switch this off for moved lessons.
