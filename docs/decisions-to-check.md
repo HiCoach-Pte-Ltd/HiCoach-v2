@@ -40,6 +40,7 @@ works, for the ones that have a recommendation.
 | M42 | Send money back when Airwallex took it and HiCoach only meant to hold it? | Yes |
 | Q7 | A late cancellation whose card is declined: is it owed? | Yes, as built |
 | M113 | A week charged because of a late holiday: does another time for it cost the full price again? | None: your money rule |
+| M123 | A student disputes a month of a weekly class at the bank: the same rule as for a lesson? | Yes |
 | M122 | A card that came across from the old app fails the first time: give the student until 24 hours before the lesson? | Yes |
 | M120 | A lesson partly refunded, then disputed: who bears the part that the student got twice? | HiCoach |
 | M121 | A weekly booking that needs two packages: buy both that day? | No, one at a time |
@@ -564,6 +565,13 @@ Nothing is waiting here now.
   money on a card from abroad, which HiCoach doesn't accept. Airwallex won't cancel a payment it has taken, so
   neither the student paying again nor staff marking the lesson paid works, and only the server's log says so.
   Nothing is charged twice. Recommended: send that money back too, and let the student pay with another card.
+- **M123. A month of a weekly class that the student disputes at the bank.** Mei pays S$160 for 4 classes. After 2 of them she
+  disputes the payment, and the bank takes the S$160 back. For a lesson, a single class or a package your rules say who
+  pays. For a month they don't. Being built now: the dispute is recorded and staff are told, and no money moves. So
+  HiCoach pays: S$75.87 for the 2 classes the coach has given, and S$151.74 if Mei goes on coming to the other 2.
+  The choices: HiCoach pays, as now; or the same rule as for a lesson, so the coach's part of the classes already given
+  comes off the coach's wallet and goes back if the dispute is won, and Mei can't join the other 2 until it is settled.
+  Recommended: the same rule as for a lesson.
 - **M122. A moved card that doesn't work the first time.** Say Lisa's saved card comes across from Stripe. HiCoach holds the
   money for her lesson 6 days before, and her bank says no. The usual rule cancels that lesson at once. In the 2 weeks after
   the move, a student whose card did not come across is treated more gently: a message each day, and the lesson is cancelled
@@ -1075,6 +1083,7 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S146. Photos that move** (#869). A coach's newest photo and intro video move. One that the coach added or removed in the
   new app stays that way. Students' photos don't move, because the new app has no place for them. Staff put the two
   banners in again by hand.
+- **S147. A new message while a chat is open** (#875). A screen reader reads it once, with who wrote it: "Lisa: See you at 11."
 - **S60. Where to write to HiCoach.** Five messages said "write to HiCoach" and gave no address: an account that is
   switched off, one that is closed, unused credit that stops a student or a coach closing their account, and a wallet
   below zero. They now say "write to hello@hicoach.app", the address you gave for the emails on 21 Dec. The messages that
