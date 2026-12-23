@@ -57,10 +57,10 @@
     </div>
   <% end %>
 
-  <% @page.waiting_for_bank.each do |waiting| %>
+  <% @page.payments_waiting.each do |waiting| %>
     <div class="web-ask">
       <p class="web-box-lead"><%= waiting.line %></p>
-      <a class="web-button" href="<%= "#{waiting.path}?#{{ return_to: request.path }.to_query}" %>"><%= waiting.button %></a>
+      <a class="web-button" href="<%= "#{waiting.path}?#{{ return_to: request.fullpath }.to_query}" %>"><%= waiting.button %></a>
     </div>
   <% end %>
 

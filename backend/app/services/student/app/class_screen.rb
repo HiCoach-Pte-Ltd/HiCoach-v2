@@ -63,10 +63,10 @@ module Student
       # Which class it is, where neither the title nor the sentences under it say ("This class is full").
       def class_line = ("#{@class.shown_title} with #{@page.coach_name}." if @page.attended? || %i[open joined].exclude?(@page.state))
 
-      # A payment for a place the bank wants approved, or a place that is lost without a card: hicoach.app's page for
-      # it, which the app opens as its own screen (piece A5).
+      # A payment for a place the bank wants approved, one that isn't paid, or a place that is lost without a card:
+      # hicoach.app's page for it, which the app opens as its own screen (piece A5).
       def approvals
-        @page.waiting_for_bank.map { { line: _1.line, button: _1.button, web_url: WebAddress.url(_1.path.delete_prefix("/")) } }
+        @page.payments_waiting.map { { line: _1.line, button: _1.button, web_url: WebAddress.url(_1.path.delete_prefix("/")) } }
       end
 
       def rows

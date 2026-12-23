@@ -424,6 +424,26 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a coach switched off while the bank's form is open: nothing is taken, and the page opens again without it" do
+    give_card(lisa)
+    with_payments do |fake|
+      at_sample_time do
+        sign_in
+        post "#{path}/setup", as: :json
+        intent_id = response.parsed_body.fetch("intent_id")
+        coach.user.update_columns(switched_off_at: Time.current)
+        fake.approve(intent_id)
+        post "#{path}/pay", params: { intent_id: intent_id }, as: :json
+        assert_response :unprocessable_entity
+        assert_equal true, response.parsed_body["reload"]
+        get path
+        assert_select "p.web-error", Copy.refusal("package_link_closed")
+        assert_select "#pay-start", 0
+        assert_equal [ [], [ intent_id ] ], [ fake.captured, fake.released ]
+      end
+    end
+  end
+
   test "a card from outside Singapore typed into the form is let go and buys nothing" do
     give_card(lisa)
     with_payments do |fake|

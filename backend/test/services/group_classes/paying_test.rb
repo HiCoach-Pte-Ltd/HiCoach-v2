@@ -149,7 +149,7 @@ class GroupClasses::PayingTest < ActiveSupport::TestCase
     card = give_card(users(:marcus))
     with_payments do |fake|
       join(weeks.first, :marcus)
-      ask = ->(at) { GroupClasses::Page.new(weeks.first.reload, users(:marcus), now: at).waiting_for_bank.map { [ _1.line, _1.button, _1.path ] } }
+      ask = ->(at) { GroupClasses::Page.new(weeks.first.reload, users(:marcus), now: at).payments_waiting.map { [ _1.line, _1.button, _1.path ] } }
       assert_empty ask.(now)
 
       # This week's money is held already, so the next one is named. An expired card is tried 6 days before.

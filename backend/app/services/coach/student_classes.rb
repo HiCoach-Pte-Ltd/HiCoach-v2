@@ -20,8 +20,10 @@ module Coach
       over.or(places(coach, learner_id).late.where.not(group_class_id: had.select(:group_class_id)))
     end
 
+    # learner_ids: nil for everyone's.
     def self.places(coach, learner_ids)
-      GroupClassPlace.joins(:group_class).where(learner_id: learner_ids, group_classes: { coach_profile_id: coach.id })
+      all = GroupClassPlace.joins(:group_class).where(group_classes: { coach_profile_id: coach.id })
+      learner_ids ? all.where(learner_id: learner_ids) : all
     end
     private_class_method :places
   end
