@@ -79,6 +79,9 @@ module LessonLinks
 
       # Not let_go: when one can't be let go, nothing is confirmed.
       leftovers(lesson).find_each do |payment|
+        # Money taken from this login, for less than the lesson costs now: it pays its part, and the hold is for the rest.
+        next Payments::TakenEarly.accept(payment, now: @now) if payment.taken_early_at && payment.payer_id == @user.id
+
         Payments::ReleaseHold.new(payment, now: @now).call
         MoneyBack.tell([ payment ]) unless payment.payer_id == @user.id
       end
@@ -127,7 +130,7 @@ module LessonLinks
       # A parent another parent removed since. A week of a weekly lesson they already have stays theirs (Series::WeekAsLink).
       Children.parent!(@user, lesson.learner) unless lesson.recurring_series_id && @link.recurring_series_id.nil?
       read_inputs(lesson)
-      refuse("link_price_changed") if Payments.on? && @shown && @shown != Lessons::Payment.new(lesson, now: @now, confirming: @user).card_cents.to_s
+      refuse("link_price_changed") if Payments.on? && @shown && @shown != Page.new(@link, @user, now: @now).shown_cents.to_s
     end
 
     def confirm(payment)

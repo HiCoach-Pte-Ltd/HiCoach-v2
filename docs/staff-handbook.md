@@ -231,10 +231,10 @@ the coach didn't come. The student is told that HiCoach gives it back. Refund th
 there. The lesson stays on the list after that, because HiCoach can't see Stripe.
 
 **Money taken that paid for nothing.** Sometimes this list is on the same page. Airwallex took money from a card and
-nobody has earned it or got credit for it: a distance charge when no trip was made, the part that a lesson made shorter
-no longer costs, what the two payments of a lesson made longer come to above its price, or a place in a class that was
-only to be held. "Why" says which. Ask Joshua what to do with it, settle it with the student, and only then press
-"Settled". The button moves no money.
+nobody has earned it or got credit for it: a distance charge when no trip was made, or for an earlier place when the
+place was changed since, the part that a lesson made shorter no longer costs, what the two payments of a lesson made
+longer come to above its price, or a place in a class that was only to be held. "Why" says which. Ask Joshua what to do
+with it, settle it with the student, and only then press "Settled". The button moves no money.
 
 ## 7. The bank took a payment back
 
