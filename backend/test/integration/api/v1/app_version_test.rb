@@ -96,4 +96,23 @@ class AppVersionApiTest < ActionDispatch::IntegrationTest
     assert_response :ok
     assert_equal true, response.parsed_body["update_required"]
   end
+
+  def notice(platform, words, to_version = nil)
+    AppVersion.write_notice(platform: platform, words: words, to_version: to_version, by: users(:daniel))
+  end
+
+  test "the line on top comes with the answer, for its own kind of phone and version" do
+    notice("ios", "Chat isn't working. Update HiCoach.", "2.1.0")
+    line = { "update_required" => false, "notice" => "Chat isn't working. Update HiCoach." }
+    assert_equal line, ask(platform: "ios", version: "2.1.0 (41)")
+    assert_equal NOT_REQUIRED, ask(platform: "ios", version: "2.1.1")
+    assert_equal NOT_REQUIRED, ask(platform: "ios", version: "unknown")
+    assert_equal NOT_REQUIRED, ask(platform: "android", version: "2.3.0")
+    # An app that must update shows that and nothing else.
+    assert_not ask(platform: "ios", version: "2.0.0").key?("notice")
+
+    notice("ios", "HiCoach is slow today.")
+    assert_equal "HiCoach is slow today.", ask(platform: "ios", version: "9.0")["notice"]
+    assert_equal "HiCoach is slow today.", ask(platform: "ios", version: "unknown")["notice"]
+  end
 end

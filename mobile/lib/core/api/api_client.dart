@@ -17,6 +17,7 @@ class ApiClient {
     required String baseUrl,
     required this.tokens,
     this.onUnauthorized,
+    this.onRefusedPage,
     Dio? dio,
   }) : _dio = (dio ?? Dio())..options.baseUrl = baseUrl;
 
@@ -27,6 +28,11 @@ class ApiClient {
   /// answer to an old request cannot sign out a newer session, and with what
   /// the API said.
   final void Function(String? sentToken, ApiError error)? onUnauthorized;
+
+  /// Called with the API's sentence when it refuses to load a page and marks
+  /// the sentence as meant for people (`"on_top": true`), as when a part of
+  /// HiCoach is switched off. Most screens say only that they couldn't load.
+  final void Function(String words)? onRefusedPage;
 
   final Dio _dio;
 
@@ -113,6 +119,9 @@ class ApiClient {
     final error = _toApiError(e, changes: changes);
     if (error.status == 401 && !_signInFailures.contains(error.code)) {
       onUnauthorized?.call(token, error);
+    }
+    if (!changes && error.details['on_top'] == true) {
+      onRefusedPage?.call(error.message);
     }
     return error;
   }

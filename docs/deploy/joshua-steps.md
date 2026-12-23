@@ -527,6 +527,10 @@ in the store and at least one phone has it.
 
 To undo it: clear the box and press **Save**. The page then says "Every version is allowed."
 
+**Telling people without locking anyone out (1 minute).** On the same page, under "The line on top of the app": write what isn't working and
+what to do instead, press **Put it up**, then **OK**. It shows on top of every screen the next time the app is opened. Do it for iPhones and
+for Android phones separately. Press **Take it down** when it is over.
+
 ### L. Reading what went wrong on the server (3 minutes, only when something looks wrong)
 
 When the server catches a problem and carries on, or a page or a job fails altogether, it writes one line to its log that starts with "Error
