@@ -38,10 +38,15 @@ module Disagreements
 
     private
 
-    # The lesson as it would be paid: booked again, with the credit there is now (Credits::Settle).
+    # The lesson as it would be paid: booked again, with the credit there is now, out of the batches it would take it from
+    # (Credits::Settle). Of the money taken early for it, that is what is still there and comes to it again.
     def as_charged
-      left = Credits.balance(payer_id: @lesson.payer_id, coach_profile_id: @lesson.coach_profile_id, sport_id: @lesson.sport_id, now: @now).minutes
-      Lessons::Payment.new(@lesson, now: @now, credit: [ Credits::Settle.wanted_minutes(@lesson), left ].min)
+      batches = Credits.open_batches(payer_id: @lesson.payer_id, coach_profile_id: @lesson.coach_profile_id, sport_id: @lesson.sport_id, now: @now)
+      shares = Credits::Settle.shares(@lesson, batches, Credits::Settle.wanted_minutes(@lesson))
+      early = shares.filter_map do |batch, minutes|
+        Lessons::Payment::Early.of(batch.package_purchase, minutes) if batch.package_purchase&.card_payment&.lesson_id == @lesson.id
+      end
+      Lessons::Payment.new(@lesson, now: @now, credit: shares.sum(&:last), early: early)
     end
   end
 end

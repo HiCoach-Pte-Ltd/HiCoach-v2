@@ -1,7 +1,7 @@
 module Coach
   # What a whole lesson pays the coach, after HiCoach's fee, in cents: the credit it holds at what an
-  # hour of it is worth to the coach, and the card for the rest with its distance charge (spec, "What a
-  # lost lesson is worth").
+  # hour of it is worth to the coach, and the card for the rest with its distance charge, with what HiCoach
+  # adds for one of its own codes (spec, "What a lost lesson is worth").
   class LessonWorth
     def initialize(lessons)
       @ids = lessons.map(&:id)
@@ -9,15 +9,18 @@ module Coach
 
     def cents(lesson)
       uses = credit_uses.fetch(lesson.id, [])
-      credit = uses.sum { hour_cents(_1.credit_batch, lesson) * _1.minutes / 60 }
-      card_minutes = [ lesson.duration_minutes - uses.sum(&:minutes), 0 ].max
-      # One of HiCoach's codes takes nothing off what the coach gets (rule 8).
-      code = lesson.promo_code unless lesson.promo_code&.hicoach?
-      card = ::PromoCodes::Price.after_cents(code, Lesson.price_cents_for(lesson.rate_cents, card_minutes))
-      credit + lesson.fee.coach_receives_cents(card + lesson.surcharge_cents)
+      credit = uses.sum { credit_cents(_1, lesson) }
+      minutes = [ uses.sum(&:minutes), lesson.duration_minutes ].min
+      credit + Lessons::Payment.new(lesson, now: Time.current, credit: minutes).coach_receives_cents
     end
 
     private
+
+    # All of a purchase used at once brings all of its money, with the cents an hour's rounding leaves (Packages::Earn).
+    def credit_cents(use, lesson)
+      purchase = use.credit_batch.package_purchase
+      purchase&.minutes == use.minutes ? purchase.coach_cents : hour_cents(use.credit_batch, lesson) * use.minutes / 60
+    end
 
     # What an hour of the credit is worth to the coach: a package's price after the fee over its
     # hours; for credit given back for an earlier lesson, what an hour of that lesson paid.
