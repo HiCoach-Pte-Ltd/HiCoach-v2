@@ -93,12 +93,23 @@ module Packages
       new(earlier, now: purchase.paid_at).tell_paid(purchase)
     end
 
+    # Opens only the packages in their last hour of credit that hasn't expired: call does nothing for any other, and
+    # checks each again.
     def self.sweep(now:)
-      PackagePurchase.paid.where(auto_renew: true, renewed_at: nil).find_each do |purchase|
+      PackagePurchase.paid.where(auto_renew: true, renewed_at: nil, id: last_hour(now).select(:package_purchase_id)).find_each do |purchase|
         new(purchase, now: now).call
       rescue Payments::Unavailable => e
         Rails.logger.warn("Package renewal #{purchase.id}: #{e.message}")
       end
+    end
+
+    # CreditBatch#left_minutes is NOTICE_MINUTES or less, asked of the database.
+    def self.last_hour(now)
+      CreditBatch.where(expires_on: Credits.today(now)..).where(<<~SQL.squish, NOTICE_MINUTES)
+        credit_batches.minutes - credit_batches.paid_back_minutes -
+          (SELECT COALESCE(SUM(credit_uses.minutes), 0) FROM credit_uses
+           WHERE credit_uses.credit_batch_id = credit_batches.id AND credit_uses.status <> 'returned') <= ?
+      SQL
     end
 
     # Every hour: a renewal that stopped in the middle, because the server died or Airwallex stopped answering. One the
