@@ -3,7 +3,7 @@ module Web
   # price, signing in, and accepting or declining; once answered, the booking details or why it closed.
   class LessonLinksController < BaseController
     self.tab = :lessons
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down }
+    limit_open_pages
 
     before_action :find_link
     before_action -> { ask_for_number(page_path) }
