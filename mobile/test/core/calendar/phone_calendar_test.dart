@@ -62,6 +62,7 @@ void main() {
         startsAt: DateTime(2026, 12, first).toUtc(),
         endsAt: end.toUtc(),
         allDay: true,
+        busy: true,
       );
       final saturday = BusySpan(
         DateTime.utc(2026, 12, 18, 16),
@@ -72,6 +73,21 @@ void main() {
       expect(_busy([days(19, DateTime(2026, 12, 20, 23, 59, 59))]), [
         BusySpan(saturday.startsAt, DateTime.utc(2026, 12, 20, 16)),
       ]);
+    });
+
+    test('an all-day event closes the day only when it is marked busy', () {
+      PhoneEvent birthday({bool free = false, bool busy = false}) => PhoneEvent(
+        calendarId: 'home',
+        startsAt: DateTime(2026, 12, 19).toUtc(),
+        endsAt: DateTime(2026, 12, 19, 23, 59, 59).toUtc(),
+        allDay: true,
+        free: free,
+        busy: busy,
+      );
+      expect(_busy([birthday(busy: true)]), hasLength(1));
+      expect(_busy([birthday(free: true)]), isEmpty);
+      // A calendar that can mark neither.
+      expect(_busy([birthday()]), isEmpty);
     });
 
     test('an event its organiser cancelled never counts', () {
@@ -234,6 +250,24 @@ void main() {
             'declined': false,
             'cancelled': true,
           },
+          for (final busy in [true, false])
+            {
+              'calendar': 'home',
+              'starts_at': DateTime(
+                2026,
+                12,
+                busy ? 19 : 25,
+              ).millisecondsSinceEpoch,
+              'ends_at': DateTime(
+                2026,
+                12,
+                busy ? 20 : 26,
+              ).millisecondsSinceEpoch,
+              'all_day': true,
+              'free': false,
+              'busy': busy,
+              'declined': false,
+            },
           {
             'calendar': 'hc',
             'starts_at': ten,
@@ -250,7 +284,13 @@ void main() {
         from: _at(0),
         to: _at(23),
       );
-      expect(spans, [BusySpan(_at(9), _at(10))]);
+      expect(spans, [
+        BusySpan(_at(9), _at(10)),
+        BusySpan(
+          DateTime.utc(2026, 12, 18, 16),
+          DateTime.utc(2026, 12, 19, 16),
+        ),
+      ]);
       final asked = calls.singleWhere((c) => c.method == 'events');
       expect(asked.arguments, {
         'calendars': ['home'],

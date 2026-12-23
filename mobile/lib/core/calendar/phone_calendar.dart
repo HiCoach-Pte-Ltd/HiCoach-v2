@@ -50,6 +50,7 @@ class PhoneEvent {
     required this.endsAt,
     this.allDay = false,
     this.free = false,
+    this.busy = false,
     this.declined = false,
     this.cancelled = false,
   });
@@ -61,6 +62,9 @@ class PhoneEvent {
 
   /// Marked "free" (Show As: Free).
   final bool free;
+
+  /// Marked "busy" (Show As: Busy). Some calendars can say neither.
+  final bool busy;
 
   /// The person declined the invitation.
   final bool declined;
@@ -118,8 +122,8 @@ List<BusySpan> inPieces(Iterable<BusySpan> spans) => [
 ];
 
 /// The busy times in [events] (spec, "Slice 9's choices", what counts as
-/// busy): events of the [chosen] calendars that aren't marked free, weren't
-/// declined and weren't cancelled by their organiser, never
+/// busy): events of the [chosen] calendars that aren't marked free (an
+/// all-day one only when it is marked busy), weren't declined and weren't cancelled by their organiser, never
 /// one of a [hicoach] calendar, in time order, with spans that touch or
 /// overlap made one.
 List<BusySpan> busySpansFrom(
@@ -134,6 +138,7 @@ List<BusySpan> busySpansFrom(
                 chosen.contains(e.calendarId) &&
                 !hicoach.contains(e.calendarId) &&
                 !e.free &&
+                (!e.allDay || e.busy) &&
                 !e.declined &&
                 !e.cancelled &&
                 e.endsAt.isAfter(e.startsAt),
@@ -422,6 +427,7 @@ class IosPhoneCalendar implements PhoneCalendar {
             endsAt: _time(e['ends_at']),
             allDay: e['all_day'] == true,
             free: e['free'] == true,
+            busy: e['busy'] == true,
             declined: e['declined'] == true,
             cancelled: e['cancelled'] == true,
           ),

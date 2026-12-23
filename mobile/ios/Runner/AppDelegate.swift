@@ -33,7 +33,7 @@ import UserNotifications
 ///   ask                    iOS's question for full access, then access
 ///   calendars              [{id, title, default, hicoach}]
 ///   events                 {calendars, from, to}: the chosen calendars' events,
-///                          [{calendar, starts_at, ends_at, all_day, free,
+///                          [{calendar, starts_at, ends_at, all_day, free, busy,
 ///                          declined, cancelled}]; never a title, place or note
 ///   findHiCoachCalendar    {make}: whether there is a HiCoach calendar (made
 ///                          first, with make)
@@ -177,6 +177,8 @@ final class PhoneCalendarChannel {
         "ends_at": Self.ms(event.endDate),
         "all_day": event.isAllDay,
         "free": event.availability == .free,
+        // Not the same as "not free": some calendars can mark neither (.notSupported).
+        "busy": event.availability == .busy,
         "declined": (event.attendees ?? []).contains(where: { $0.isCurrentUser && $0.participantStatus == .declined }),
         "cancelled": event.status == .canceled,
       ]
