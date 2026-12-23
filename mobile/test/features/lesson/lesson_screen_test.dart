@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/widgets.dart'
     show BoxDecoration, DecoratedBox, Size, Text, TextDecoration, ValueKey;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/app/theme/hicoach_colors.dart';
 
 import '../../support/fake_api.dart';
