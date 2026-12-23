@@ -151,6 +151,15 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     assert_equal [], weather_reports(for_coach: coach_profiles(:mei))
   end
 
+  test "an answer due after midnight, or on another day than the report, says the day" do
+    lesson = lessons(:chloe_today)
+    lesson.update!(starts_at: t("2026-12-12 22:30"), ends_at: t("2026-12-12 23:30"))
+    lisa_reports_weather(stopped_at: nil, at: t("2026-12-12 22:00"))
+    assert_equal "Answer by Sun 13 Dec, 12:30 am. If you don't, it is accepted.", weather_reports.sole[:answer_by_line]
+    lesson.update!(ends_at: t("2026-12-12 22:59"))
+    assert_equal "Answer by 11:59 pm. If you don't, it is accepted.", weather_reports.sole[:answer_by_line]
+  end
+
   test "it is still listed once the lesson has ended, and gone when answered" do
     lisa_reports_weather
     lessons(:chloe_today).reload.update!(status: "completed")
@@ -317,7 +326,7 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     series = recurring_series(:sarah_koh_wednesdays)
     assert_equal({ id: series.id, starts_at: "2026-12-16T19:00:00+08:00", ends_at: "2026-12-16T20:00:00+08:00",
                    learner_name: "Sarah Koh", learner_age: nil, payer_name: nil, location_name: "Condo court, Tiong Bahru", place_line: "Condo court, Tiong Bahru",
-                   private_note: nil, private_note_from: nil, status: "waiting_for_coach", late_cancellation: false, weather_stopped: false,
+                   private_note: nil, private_note_from: nil, status: "waiting_for_coach", late_cancellation: false, expired: false, new_student_title: nil, weather_stopped: false,
                    rain: nil, money: { line: "You earn S$76.12 per lesson paid by card", card_cents: 8000, coach_receives_cents: 7612 },
                    credit: nil, card_missing: false, series: { weekday: 3, starts_on: "2026-12-16" }, reschedule: nil },
                  sarah[:lesson])

@@ -108,7 +108,7 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
             .save(bank: _bank!, accountNumber: number, accountName: name),
       );
       messenger.showSnackBar(
-        const SnackBar(content: Text('Bank account saved')),
+        const SnackBar(content: Text('Bank account saved.')),
       );
       if (stillOpen(this)) _leave();
     } on ApiError catch (e) {

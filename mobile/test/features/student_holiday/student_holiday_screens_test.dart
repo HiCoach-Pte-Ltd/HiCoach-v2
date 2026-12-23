@@ -148,8 +148,10 @@ void main() {
           }.contains(o.path),
     );
     await openWho(t, app);
-    // One for the students, one for the holidays already set.
-    expect(find.text('Try again'), findsNWidgets(2));
+    // One for the coach's own holidays, one for the students, one for the
+    // holidays already set.
+    expect(find.text("Couldn't load your holidays."), findsOneWidget);
+    expect(find.text('Try again'), findsNWidgets(3));
     // Asked once: tried again on its own, it showed a spinner for 40 seconds.
     expect(app.requestsTo('GET', '/api/v1/coach/students'), hasLength(1));
     app.container.read(routerProvider).push(Routes.holidays);
@@ -160,6 +162,20 @@ void main() {
     await t.tap(find.text('Try again'));
     await t.pumpAndSettle();
     expect(find.text('Try again'), findsNothing);
+  });
+
+  testPhone("Try again brings the coach's own holidays back", (t) async {
+    var down = true;
+    final app = studentHolidayApp(
+      fails: (o) => down && o.path == '/api/v1/coach/holidays',
+    );
+    await openWho(t, app);
+    expect(find.text("Couldn't load your holidays."), findsOneWidget);
+    down = false;
+    await t.tap(find.text('Try again'));
+    await t.pumpAndSettle();
+    expect(find.text("Couldn't load your holidays."), findsNothing);
+    expect(app.requestsTo('GET', '/api/v1/coach/holidays'), hasLength(2));
   });
 
   testPhone('Daniel sets Chloe a holiday and waives the late charge', (

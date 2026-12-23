@@ -879,6 +879,37 @@ void main() {
       );
     });
 
+    testPhone('without a start for the trips there is a way to pick one', (
+      t,
+    ) async {
+      final app = await open(
+        t,
+        linksApp(
+          reply: (o) => switch ((o.method, o.path)) {
+            ('GET', '/api/v1/coach/lesson_links/check') => jsonReply(200, {
+              ...checkJson(),
+              'price_line': 'No distance charge: pick where your trips start.',
+              'price_line_opens': 'trips_start',
+            }),
+            ('GET', '/api/v1/coach/settings') => jsonReply(
+              200,
+              readExample('coach_settings'),
+            ),
+            _ => null,
+          },
+        ),
+        Routes.lessonLink,
+      );
+      int checks() =>
+          app.requestsTo('GET', '/api/v1/coach/lesson_links/check').length;
+      final before = checks();
+      await tapText(t, 'Pick where your trips start');
+      expect(find.text('Distance surcharges'), findsWidgets);
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(checks(), greaterThan(before));
+    });
+
     testPhone('a rate for this link only is checked and sent', (t) async {
       final app = await open(t, linksApp(), Routes.lessonLink);
       expect(find.text('80'), findsOneWidget);

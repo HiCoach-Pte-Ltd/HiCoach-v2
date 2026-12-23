@@ -44,10 +44,11 @@ module Coach
       purchase = link.purchase
       status = "bought" if purchase
       status ||= link.package.on_sale? ? "waiting" : "paused"
+      student = sent_to(link) || purchase&.payer&.name
       { id: link.id, package_id: link.package_id,
         title: Copy.package_title(purchase&.hours || link.package.hours, link.package.sport.name),
-        student: sent_to(link) || purchase&.payer&.name || "New student",
-        status: status, line: line(link, purchase, status),
+        student: student || "New student",
+        status: status, line: line(link, purchase, status, at: student.nil?),
         share: (::PackageLinks::Share.call(link) unless purchase) }
     end
 
@@ -59,7 +60,9 @@ module Coach
       "#{link.payer.name}, for #{link.learner.name}"
     end
 
-    def line(link, purchase, status)
+    # at: the time too, which tells apart the links sent to somebody new on one day.
+    def line(link, purchase, status, at:)
+      sent = "Sent #{Copy.past_day(link.created_at, @now)}#{", #{Copy.time(link.created_at)}" if at}"
       case status
       when "bought"
         # With the coach's promo code: "Bought Sat 12 Dec for S$915. Lisa used your code SUMMER10: S$40 off."
@@ -68,8 +71,8 @@ module Coach
         "Bought #{Copy.past_day(purchase.paid_at, @now)} for #{Copy.money(purchase.due_cents)}#{used}"
       when "paused"
         why = link.package.active? ? "until you raise the package's price" : "while the package is paused"
-        "Sent #{Copy.past_day(link.created_at, @now)} · closed #{why}"
-      else "Sent #{Copy.past_day(link.created_at, @now)} · not bought yet"
+        "#{sent} · closed #{why}"
+      else "#{sent} · not bought yet"
       end
     end
   end

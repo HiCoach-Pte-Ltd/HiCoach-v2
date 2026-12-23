@@ -59,7 +59,7 @@ Where this file asked for something the skill flags, Joshua decided (9 Dec 2026)
   weight 600, no tracking. Joshua chose this on 9 Dec 2026, over keeping the 12px size and over
   Ink for section names. Colour: Grey, or Emerald 700 when the label says something is done
   ("Booked", "Bought"). A label on a coloured fill keeps that fill's text colour, as before: Ink
-  on Emerald 500 ("Next" on a lesson card), Emerald 800 on Emerald 50 (an empty-state card).
+  on Emerald 500 ("Next" on a lesson card, "Now" once it has started: Recommended, Claude's choice, 24 Dec 2026), Emerald 800 on Emerald 50 (an empty-state card).
   Admin table headings and the "Admin" tag follow the same rule.
 - **Icons are Material Symbols Rounded, not Lucide.** The guidelines asked for Lucide-style line
   icons; the skill flags that set as a look many AI-made sites share. Joshua compared five styles
@@ -124,7 +124,7 @@ Where this file asked for something the skill flags, Joshua decided (9 Dec 2026)
   Amber soft fill with Amber deep small words for a lesson that waits for the coach's answer
   (Requested, Reschedule requested); Emerald 50 fill for a booked lesson that is today; no fill
   for a lesson booked for another day; no fill and Grey words for one that is over (completed,
-  cancelled, declined, stopped by weather). The Completed chip is green (Paper fill, Emerald 700
+  cancelled, expired, declined, stopped by weather). The Completed chip is green (Paper fill, Emerald 700
   border and text) because it says something is done; Stopped by weather keeps the grey chip.
   The weight is a fill across the whole row, never a stripe down one side. Which rows get which
   weight is Recommended: Claude's choice, 21 Dec 2026.

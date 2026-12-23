@@ -129,6 +129,28 @@ void main() {
     expect(find.text('Work out my travel'), findsNothing);
   });
 
+  testPhone('without a start for the trips there is a way to pick one', (
+    t,
+  ) async {
+    const line = 'To see this, pick where your trips start in Settings.';
+    final app = earningsApp(
+      travel: (_) => jsonReply(200, {
+        ..._status(ready: false, line: line),
+        'opens': 'trips_start',
+      }),
+    );
+    await open(t, app);
+    expect(find.text(line), findsOneWidget);
+    await tap(t, find.text('Pick where your trips start'));
+    // Opened with what is saved: Save sends every distance again.
+    expect(find.text('Distance surcharges'), findsWidgets);
+    expect(find.text('30'), findsOneWidget);
+    final before = app.requestsTo('GET', _path).length;
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(app.requestsTo('GET', _path).length, greaterThan(before));
+  });
+
   testPhone('when Google is down the coach can try again', (t) async {
     var down = true;
     final app = earningsApp(

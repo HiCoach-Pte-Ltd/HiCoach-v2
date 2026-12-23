@@ -492,7 +492,7 @@ void main() {
         );
         expect(find.byKey(const ValueKey('rule-surcharges')), findsOneWidget);
         expect(
-          refuses ? refused : find.text('Distance surcharges saved'),
+          refuses ? refused : find.text('Distance surcharges saved.'),
           findsOneWidget,
         );
       });
