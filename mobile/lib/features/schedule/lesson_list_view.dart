@@ -21,11 +21,13 @@ class LessonListView extends StatelessWidget {
     super.key,
     required this.kind,
     required this.state,
+    required this.now,
     required this.onMore,
   });
 
   final LessonListKind kind;
   final LessonListState state;
+  final DateTime now;
   final VoidCallback onMore;
 
   @override
@@ -40,7 +42,7 @@ class LessonListView extends StatelessWidget {
         if (lastDay != null) {
           children.add(const SizedBox(height: HiCoachShape.space12));
         }
-        children.add(HcSectionLabel(SgFormat.day(day)));
+        children.add(HcSectionLabel(SgFormat.pastDay(day, now)));
         children.add(const SizedBox(height: HiCoachShape.space8));
         lastDay = day;
       } else {

@@ -25,6 +25,7 @@ module Admin
       "link_declined" => "Lesson link declined",
       "link_taken" => "Lesson link closed",
       "link_expired" => "Lesson link not accepted in time",
+      "link_money_back" => "Money taken for a lesson link came back as credit",
       "lesson_changed_by_parent" => "Lesson changed by the other parent",
       # A booked lesson.
       "lesson_cancelled_by_coach" => "Lesson cancelled",
