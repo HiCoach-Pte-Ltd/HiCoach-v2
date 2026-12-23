@@ -131,14 +131,18 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     return _run((c) => c.read(calendarProvider.notifier).setBlocking(next));
   }
 
-  Future<void> _disconnect() async {
+  Future<void> _disconnect({required bool accessLost}) async {
     final sure = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Disconnect Google Calendar?'),
-        content: const Text(
-          'Times you\'re busy in it stop blocking lesson times. You can '
-          'connect again any time.',
+        content: Text(
+          accessLost
+              ? 'Google stopped HiCoach\'s access, so lessons already in this '
+                    'Google Calendar stay there. You can connect again any time.'
+              : 'Your coming lessons leave Google Calendar, and times you\'re '
+                    'busy in it stop blocking lesson times. You can connect '
+                    'again any time.',
         ),
         actions: [
           TextButton(
@@ -405,7 +409,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
       ],
       OutlinedButton(
         key: const ValueKey('calendar-disconnect'),
-        onPressed: _busy ? null : _disconnect,
+        onPressed: _busy
+            ? null
+            : () => _disconnect(accessLost: page.accessLost),
         child: const Text('Disconnect'),
       ),
     ];
