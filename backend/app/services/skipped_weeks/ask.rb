@@ -70,6 +70,15 @@ module SkippedWeeks
       Lessons::Payment.new(lesson, now: @now)
     end
 
+    # What the card pays for packages that renew because this uses up their credit, as Requests::Book#renewals; nil when
+    # it uses none. For the one who pays only: the other parent isn't told of it.
+    def renewals
+      return unless pays? && payment.credit_minutes.positive?
+
+      batches = Credits.open_batches(payer_id: @user.id, coach_profile_id: @coach.id, sport_id: @series.sport_id, now: @now)
+      Packages::Renewals.new(batches, Credits::Settle.wanted_minutes(Lesson.new(lesson_columns)), now: @now)
+    end
+
     # Whether the one asking is the one who pays.
     def pays? = @series.payer_id == @user.id
 

@@ -123,7 +123,9 @@ class WebSkippedWeekPagesTest < ActionDispatch::IntegrationTest
     with_payments do |fake|
       get page_path
       assert_equal [ "" ], css_select("form input[type=hidden][name=shown_cents]").map { _1["value"].to_s }, "nothing is picked yet"
-      first = amounts.call.first
+      late, first = amounts.call.first(2)
+      assert_equal "S$80 is held on your card, not taken. For a time less than 24 hours away: once Daniel accepts, you pay for the lesson " \
+                   "even if you cancel.", late["line"]
       assert_equal [ 8000, "S$80 is held on your card, not taken." ], first.values_at("shown_cents", "line")
       recurring_series(:chloe_saturdays).update!(rate_cents: 9000)
 
