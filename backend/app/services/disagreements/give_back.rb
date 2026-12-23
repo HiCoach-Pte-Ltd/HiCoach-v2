@@ -109,8 +109,8 @@ module Disagreements
     # A lesson being booked takes credit under the same lock.
     def lock_credit = CreditBatch.where(lesson_id: @lesson.id).lock.load
     def settle_credit = Credits::Settle.new(@lesson, now: @now).call
-    # What the card paid for it.
-    def paid_by_card_cents = charged&.charged_cents
+    # What the card paid for it, without what nobody earned: staff settle that by hand (LeftOverPayment).
+    def paid_by_card_cents = charged&.earned_from_cents
 
     def charged_for?
       @lesson.payer_id.present? && !Cancellations::Rules.free?(@lesson) &&

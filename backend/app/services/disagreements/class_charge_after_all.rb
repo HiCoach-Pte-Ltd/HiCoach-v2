@@ -33,9 +33,10 @@ module Disagreements
     def cents = @cents ||= share ? share.cents : GroupClasses::Price.final_cents(@lesson.group_class)
     def gone_back? = share.status == "back" && (share.refunded_at || share.taken_off_id).present?
 
+    # A refund that failed and that staff have settled by hand is over: the money is back with whoever paid.
     def month_in_doubt?
       months = ClassMonth.where(share.class_month.slice(:group_class_series_id, :learner_id, :payer_id))
-      CardDispute.where(class_month: months).any?(&:with_bank?) || CardRefund.failed.exists?(class_month: months)
+      CardDispute.where(class_month: months).any?(&:with_bank?) || CardRefund.waiting_for_staff.exists?(class_month: months)
     end
 
     def pay_again(disagreement)

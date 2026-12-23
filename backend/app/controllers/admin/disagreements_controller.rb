@@ -14,7 +14,7 @@ module Admin
     def index
       all = Disagreement.includes(:opened_by, :replied_by, :decided_by, :files,
                                   lesson: [ *Disagreements::GiveBack::READS, { learner: :user, coach_profile: :user } ],
-                                  group_class_place: [ :payer, :unpaid_charge, :no_show_report, :month_share, { card_payments: %i[card_refunds card_disputes] },
+                                  group_class_place: [ :payer, :unpaid_charge, :no_show_report, :month_share, { card_payments: %i[card_refunds card_disputes left_over_payment] },
                                                        { learner: :user, group_class: { coach_profile: :user } } ])
       @open = all.undecided.order(:opened_at)
       @decided_count = Disagreement.where.not(decided_at: nil).count

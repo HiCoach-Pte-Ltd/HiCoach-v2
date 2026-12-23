@@ -214,6 +214,32 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
     end
   end
 
+  # Lisa approved S$60, the most the place could cost, and the class ended at S$50 (Payments::Sync).
+  test "the bank took S$60 for a S$50 class: only the S$50 Daniel earned on goes back, and staff settle the other S$10" do
+    with_payments do |airwallex|
+      before = wallet_cents
+      everyone_joins
+      CardPayment.where(group_class_place: place).update_all(status: "released", settled_at: at("07:30"))
+      intent = travel_to(at("07:40")) { Payments::ClassApproval.new(place, lisa, now: Time.current).start.fetch(:intent_id) }
+      lisa.payment_cards.update_all(status: "replaced")
+      report
+      answer(false)
+      run_job(at("09:01"))
+      airwallex.intent_becomes(intent, "SUCCEEDED")
+      travel_to(at("09:05")) { Payments::Sync.new(CardPayment.find_by!(intent_id: intent), now: Time.current).call }
+      assert_equal [ 6000, [ 1000 ] ], [ charged["Chloe"], LeftOverPayment.open.pluck(:amount_cents) ]
+      assert_equal before + (3 * 4720), wallet_cents
+
+      write("student")
+      assert_equal [ "Give back 1 h (all of it): S$50 to Lisa's card", "Give back 30 min: S$25 to Lisa's card" ], choices.values_at("refunded-60", "refunded-30")
+      decide("refunded-60")
+      assert_equal [ 5000 ], CardRefund.pluck(:amount_cents)
+      assert_equal before + (3 * 4720) - 5000, wallet_cents
+      assert_equal [ 1000 ], LeftOverPayment.open.pluck(:amount_cents), "still staff's to settle"
+      assert_equal "HiCoach looked into it. S$50 goes back to your card. The bank can take some days to show it.", page("student").line
+    end
+  end
+
   test "part of it: each minute carries its share, and the distance charge goes back only with all of it" do
     with_payments do
       everyone_joins
@@ -444,6 +470,27 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
       assert_equal [ 3600 ], CardPayment.where(group_class_place: place, status: "charged").map(&:charged_cents)
       assert_equal before + 3370, wallet_cents
       assert_equal [ 3600 ], CardRefund.pluck(:amount_cents)
+    end
+  end
+
+  test "a month's refund that failed holds back charging the class after all until staff have settled it by hand" do
+    with_payments do |airwallex|
+      place = month_reported(agree: true)
+      run_job(t("2026-12-17 09:05"))
+      airwallex.refuse_refund = true
+      travel_to(t("2026-12-17 09:10")) { CardRefundsJob.perform_now }
+      write("coach", on: place, time: t("2026-12-17 10:00"))
+      time = t("2026-12-17 11:00")
+      assert_match(/a refund of it didn't go through/, refused { decide("charged", on: place, time: time) })
+      assert_not place.reload.disagreement.decided?
+
+      CardRefund.sole.update!(settled_by: staff, settled_at: time, settled_note: "Refunded in Airwallex.")
+      before = wallet_cents
+      decide("charged", on: place, time: time)
+      run_job(time + 5.minutes)
+      assert_equal [ 3600 ], CardPayment.where(group_class_place: place, status: "charged").map(&:charged_cents)
+      assert_equal before + 3370, wallet_cents
+      assert_equal 1, CardRefund.count
     end
   end
 
