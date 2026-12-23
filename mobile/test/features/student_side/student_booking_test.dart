@@ -1661,6 +1661,8 @@ void main() {
     group('no card yet:', () {
       const next = 'You add a card next. Nothing is taken when you add it.';
       const asking = 'Add a card and your booking goes to Daniel.';
+      const creditFirst =
+          'Lessons are paid by card, after any credit you have with Daniel.';
       const time = 'Sun 13 Dec, 7:00 to 8:00 am';
       const steps = ['Pick a time', 'Add a card', 'Book'];
 
@@ -1695,6 +1697,7 @@ void main() {
                     'asking': {
                       'steps': steps,
                       'line': asking,
+                      'none_line': creditFirst,
                       'times': [time],
                       'money_line': _held,
                       'shown_cents': 9000,
@@ -1718,9 +1721,10 @@ void main() {
         expect(find.text(next), findsOneWidget);
         await _ask(t);
         expect(_path(app), Routes.studentCard);
-        for (final words in [asking, time, _held]) {
+        for (final words in [asking, creditFirst, time, _held]) {
           expect(find.text(words), findsOneWidget);
         }
+        expect(find.text('Lessons are paid by card.'), findsNothing);
         expect(_steps(t), [
           'Pick a time, done',
           'Add a card, current step',
