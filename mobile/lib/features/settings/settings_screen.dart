@@ -13,6 +13,7 @@ import '../../core/calendar/phone_calendar.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
+import '../../core/widgets/page_list.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/sign_out_button.dart';
 import '../auth/whatsapp_number_screen.dart' show whatsappNumberLabel;
@@ -74,7 +75,7 @@ class SettingsScreen extends ConsumerWidget {
               ),
             ),
             Expanded(
-              child: ListView(
+              child: HcPageList(
                 padding: const EdgeInsets.fromLTRB(
                   HiCoachShape.space20,
                   HiCoachShape.space8,

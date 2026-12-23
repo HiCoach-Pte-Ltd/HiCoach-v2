@@ -20,6 +20,7 @@ import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/not_loaded.dart';
+import '../../core/widgets/page_list.dart';
 import '../../core/widgets/radio_row.dart';
 import '../../core/widgets/status_chip.dart';
 import '../home/home_controller.dart';
@@ -271,7 +272,7 @@ class _Body extends ConsumerWidget {
       ],
     );
 
-    return ListView(
+    return HcPageList(
       padding: const EdgeInsets.fromLTRB(
         HiCoachShape.space20,
         HiCoachShape.space8,

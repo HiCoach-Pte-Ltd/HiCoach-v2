@@ -9,6 +9,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/layout/wide_layout.dart';
+import '../../core/widgets/page_list.dart';
 import '../lesson/series_scope_sheet.dart' show showLessonSheet;
 import '../student_side/report_widgets.dart' show ReportSheet;
 import '../student_side/review_widgets.dart';
@@ -126,7 +127,7 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen> {
                     backgroundColor: c.paper,
                     onRefresh: () =>
                         ref.refresh(coachOwnReviewsProvider.future),
-                    child: ListView(
+                    child: HcPageList(
                       physics: const AlwaysScrollableScrollPhysics(),
                       padding: const EdgeInsets.fromLTRB(
                         HiCoachShape.space20,

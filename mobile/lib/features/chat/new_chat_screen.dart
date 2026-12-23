@@ -13,6 +13,7 @@ import '../../core/widgets/avatar.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
+import '../../core/widgets/page_list.dart';
 import 'chat_controller.dart';
 import 'chat_models.dart';
 
@@ -91,7 +92,7 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen> {
               ),
             ),
             Expanded(
-              child: ListView(
+              child: HcPageList(
                 padding: const EdgeInsets.fromLTRB(
                   HiCoachShape.space20,
                   HiCoachShape.space8,

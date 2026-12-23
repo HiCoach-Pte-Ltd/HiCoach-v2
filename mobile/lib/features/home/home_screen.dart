@@ -19,6 +19,7 @@ import '../../core/widgets/focus_ring.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/new_lesson_button.dart';
+import '../../core/widgets/page_list.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/label_and_value.dart';
 import '../../core/widgets/tab_bar.dart';
@@ -391,7 +392,7 @@ class _HomeBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = summary;
     final neverEarned = s.earnedCents == null;
-    return ListView(
+    return HcPageList(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.zero,
       children: [
@@ -572,7 +573,7 @@ class _WideHome extends StatelessWidget {
         child: Center(child: CircularProgressIndicator(color: c.emerald700)),
       );
     }
-    return ListView(
+    return HcPageList(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(HiCoachShape.space32),
       children: [
@@ -816,87 +817,94 @@ class _StudentsCard extends StatelessWidget {
         key: const ValueKey('home-students'),
         radius: BorderRadius.circular(HiCoachShape.radiusLg),
         onTap: () => context.go(Routes.earningsStudents),
-        builder: (context, pressed) => Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(HiCoachShape.space16),
-          decoration: BoxDecoration(
-            color: c.paper,
-            border: Border.all(color: pressed ? c.emerald600 : c.line),
-            borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (top.isNotEmpty) ...[
-                Row(
-                  children: [
-                    ExcludeSemantics(
-                      child: Icon(
-                        Symbols.emoji_events_rounded,
-                        size: 18,
-                        color: c.emerald700,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        students.heading,
-                        style: HiCoachText.labelStrong.copyWith(color: c.grey),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: HiCoachShape.space4),
-                for (var i = 0; i < top.length; i++) ...[
-                  const SizedBox(height: HiCoachShape.space4),
-                  _StudentBar(
-                    rank: i + 1,
-                    place: places[i],
-                    joint: places.where((p) => p == places[i]).length > 1,
-                    student: top[i],
-                    share: most > 0 ? top[i].earnedCents / most : 0.0,
-                    note: i == 0 ? _leaderNote(top, places) : null,
-                  ),
-                ],
-                if (lines.isNotEmpty) ...[
-                  const SizedBox(height: HiCoachShape.space16),
-                  Divider(color: c.line, height: 1),
-                  const SizedBox(height: HiCoachShape.space12),
-                ],
-              ],
-              for (var i = 0; i < lines.length; i++) ...[
-                if (i > 0) const SizedBox(height: HiCoachShape.space8),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(top: 7),
-                      child: Container(
-                        width: 6,
-                        height: 6,
-                        decoration: BoxDecoration(
-                          color: c.gold,
-                          shape: BoxShape.circle,
+        tapInBuilder: true,
+        // Each line where it stands; the last one carries the tap.
+        builder: (context, pressed) => Semantics(
+          explicitChildNodes: true,
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(HiCoachShape.space16),
+            decoration: BoxDecoration(
+              color: c.paper,
+              border: Border.all(color: pressed ? c.emerald600 : c.line),
+              borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (top.isNotEmpty) ...[
+                  Row(
+                    children: [
+                      ExcludeSemantics(
+                        child: Icon(
+                          Symbols.emoji_events_rounded,
+                          size: 18,
+                          color: c.emerald700,
                         ),
                       ),
-                    ),
-                    const SizedBox(width: HiCoachShape.space8),
-                    Expanded(
-                      child: Text(
-                        lines[i],
-                        style: HiCoachText.label.copyWith(color: c.ink),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          students.heading,
+                          style: HiCoachText.labelStrong.copyWith(
+                            color: c.grey,
+                          ),
+                        ),
                       ),
+                    ],
+                  ),
+                  const SizedBox(height: HiCoachShape.space4),
+                  for (var i = 0; i < top.length; i++) ...[
+                    const SizedBox(height: HiCoachShape.space4),
+                    _StudentBar(
+                      rank: i + 1,
+                      place: places[i],
+                      joint: places.where((p) => p == places[i]).length > 1,
+                      student: top[i],
+                      share: most > 0 ? top[i].earnedCents / most : 0.0,
+                      note: i == 0 ? _leaderNote(top, places) : null,
                     ),
                   ],
+                  if (lines.isNotEmpty) ...[
+                    const SizedBox(height: HiCoachShape.space16),
+                    Divider(color: c.line, height: 1),
+                    const SizedBox(height: HiCoachShape.space12),
+                  ],
+                ],
+                for (var i = 0; i < lines.length; i++) ...[
+                  if (i > 0) const SizedBox(height: HiCoachShape.space8),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(top: 7),
+                        child: Container(
+                          width: 6,
+                          height: 6,
+                          decoration: BoxDecoration(
+                            color: c.gold,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: HiCoachShape.space8),
+                      Expanded(
+                        child: Text(
+                          lines[i],
+                          style: HiCoachText.label.copyWith(color: c.ink),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: HiCoachShape.space16),
+                Semantics(
+                  button: true,
+                  onTap: () => context.go(Routes.earningsStudents),
+                  child: _SeeMore('See all rankings', color: c.emerald700),
                 ),
               ],
-              const SizedBox(height: HiCoachShape.space16),
-              Semantics(
-                button: true,
-                onTap: () => context.go(Routes.earningsStudents),
-                child: _SeeMore('See all rankings', color: c.emerald700),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -1564,39 +1572,36 @@ class _MonthBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Semantics(
-      container: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title, style: HiCoachText.label.copyWith(color: c.paper)),
-          const SizedBox(height: 2),
-          Text(sub, style: HiCoachText.caption.copyWith(color: c.greyOnDark)),
-          const SizedBox(height: HiCoachShape.space8),
-          ExcludeSemantics(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(HiCoachShape.radiusPill),
-              child: Container(
-                height: 6,
-                color: c.lineDark,
-                alignment: Alignment.centerLeft,
-                child: FractionallySizedBox(
-                  key: const ValueKey('milestone-bar-fill'),
-                  widthFactor: progress.clamp(0.0, 1.0),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: c.emerald500,
-                      borderRadius: BorderRadius.circular(
-                        HiCoachShape.radiusPill,
-                      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: HiCoachText.label.copyWith(color: c.paper)),
+        const SizedBox(height: 2),
+        Text(sub, style: HiCoachText.caption.copyWith(color: c.greyOnDark)),
+        const SizedBox(height: HiCoachShape.space8),
+        ExcludeSemantics(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(HiCoachShape.radiusPill),
+            child: Container(
+              height: 6,
+              color: c.lineDark,
+              alignment: Alignment.centerLeft,
+              child: FractionallySizedBox(
+                key: const ValueKey('milestone-bar-fill'),
+                widthFactor: progress.clamp(0.0, 1.0),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: c.emerald500,
+                    borderRadius: BorderRadius.circular(
+                      HiCoachShape.radiusPill,
                     ),
                   ),
                 ),
               ),
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

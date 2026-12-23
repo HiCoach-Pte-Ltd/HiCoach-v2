@@ -12,6 +12,7 @@ import '../../core/auth/session_controller.dart';
 import '../../core/push/push_devices.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
+import '../../core/widgets/page_list.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/whole_text.dart';
 
@@ -153,7 +154,7 @@ class _NotificationSettingsScreenState
               ),
             ),
             Expanded(
-              child: ListView(
+              child: HcPageList(
                 padding: const EdgeInsets.fromLTRB(
                   HiCoachShape.space20,
                   HiCoachShape.space8,

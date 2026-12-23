@@ -13,6 +13,7 @@ import '../../core/sharing/sharing.dart';
 import '../../core/widgets/label_and_value.dart';
 import '../../core/widgets/link_line.dart';
 import '../../core/widgets/not_loaded.dart';
+import '../../core/widgets/page_list.dart';
 import '../places/open_in_maps.dart';
 import '../rain/rain.dart';
 import 'cancel_class_sheet.dart';
@@ -255,7 +256,7 @@ class _Body extends StatelessWidget {
     final c = context.colors;
     final description = details.description;
     final prerequisite = details.prerequisite;
-    return ListView(
+    return HcPageList(
       padding: const EdgeInsets.fromLTRB(
         HiCoachShape.space20,
         HiCoachShape.space8,
