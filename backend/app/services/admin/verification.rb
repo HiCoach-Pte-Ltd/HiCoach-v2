@@ -14,8 +14,8 @@ module Admin
     def give!(note, id:, certificate:)
       record!(note, "Write what you checked, for example \"Saw passport and STA certificate\".") do
         raise Refused, "#{name} is already verified." if @coach.verified? && @coach.id_checked?
-        raise Refused, "Tick \"ID\". A certificate alone gives no badge." unless id || @coach.id_checked?
-        raise Refused, "Tick \"Coaching certificate\" too. #{name}'s #{@coach.verified? ? "badge needs both" : "ID is already checked"}." if
+        raise Refused.new("Tick \"ID\". A certificate alone gives no badge.", field: :id) unless id || @coach.id_checked?
+        raise Refused.new("Tick \"Coaching certificate\" too. #{name}'s #{@coach.verified? ? "badge needs both" : "ID is already checked"}.", field: :certificate) if
           !certificate && (@coach.verified? || @coach.id_checked?)
 
         @coach.update!(id_checked_at: @coach.id_checked_at || @now, verified_at: (@coach.verified_at || @now if certificate))
@@ -39,8 +39,8 @@ module Admin
     # The block changes the badge and returns the action to record.
     def record!(note, missing)
       note = note.to_s.strip
-      raise Refused, missing if note.empty?
-      raise Refused, "Keep the note under #{CoachVerification::NOTE_MAX} characters." if note.length > CoachVerification::NOTE_MAX
+      raise Refused.new(missing, field: :note) if note.empty?
+      raise Refused.new("Keep the note under #{CoachVerification::NOTE_MAX} characters.", field: :note) if note.length > CoachVerification::NOTE_MAX
 
       CoachLock.with(@coach) do
         @coach.reload

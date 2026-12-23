@@ -431,6 +431,9 @@ class _Cell extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final isToday = _sameDay(day, today);
+    // The first of a month also says the month, as the design draws it ("1 Jan",
+    // in the caption size). Not today: it doesn't fit in the circle.
+    final withMonth = day.day == 1 && !isToday;
     final label = [
       SgFormat.day(day),
       if (isToday) 'today',
@@ -464,17 +467,14 @@ class _Cell extends StatelessWidget {
                 // width is too narrow (200% text).
                 child: HcWholeText(
                   alignment: Alignment.center,
-                  // The first of a month also says the month, as the design
-                  // draws it ("1 Jan", in the caption size).
-                  day.day == 1
+                  withMonth
                       ? '1 ${SgFormat.day(day).split(' ').last}'
                       : '${day.day}',
-                  style:
-                      (day.day == 1 ? HiCoachText.caption : HiCoachText.label)
-                          .copyWith(
-                            color: holiday && !isToday ? c.grey : c.ink,
-                            fontWeight: FontWeight.w600,
-                          ),
+                  style: (withMonth ? HiCoachText.caption : HiCoachText.label)
+                      .copyWith(
+                        color: holiday && !isToday ? c.grey : c.ink,
+                        fontWeight: FontWeight.w600,
+                      ),
                 ),
               ),
               const SizedBox(height: 2),

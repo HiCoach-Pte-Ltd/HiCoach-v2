@@ -16,18 +16,28 @@
 #   credit above, which can be such money.
 # - What is left in a removed coach's wallet is asked to be paid, 14 days after the removal
 #   (Coach::RemovedPayout).
+#
+# A step that fails is reported, and the ones after it still run.
 class PackageCreditsJob < ApplicationJob
   queue_as :default
 
   def perform
     now = Time.current
-    Packages::Earn.expired(now: now)
+    step("expired_credit") { Packages::Earn.expired(now: now) }
     if Payments.on?
-      Packages::Renew.cut_short(now: now)
-      Packages::Buy.sweep(now: now)
+      step("renewals_cut_short") { Packages::Renew.cut_short(now: now) }
+      step("unfinished_purchases") { Packages::Buy.sweep(now: now) }
     end
-    Packages::Renew.sweep(now: now)
-    Identity::CloseAccount.sweep(now: now)
-    Coach::RemovedPayout.sweep(now: now)
+    step("renewals") { Packages::Renew.sweep(now: now) }
+    step("closed_accounts") { Identity::CloseAccount.sweep(now: now) }
+    step("removed_coaches") { Coach::RemovedPayout.sweep(now: now) }
+  end
+
+  private
+
+  def step(name)
+    yield
+  rescue StandardError => e
+    Rails.error.report(e, handled: true, context: { package_credits_step: name })
   end
 end

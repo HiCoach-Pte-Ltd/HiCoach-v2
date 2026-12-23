@@ -140,9 +140,9 @@ class _Money extends StatelessWidget {
         _Band(page: p, card: wide),
         Padding(
           padding: EdgeInsets.fromLTRB(
-            wide ? 0 : HiCoachShape.space16,
+            wide ? 0 : HiCoachShape.margin,
             HiCoachShape.space16,
-            wide ? 0 : HiCoachShape.space16,
+            wide ? 0 : HiCoachShape.margin,
             HiCoachShape.space32,
           ),
           child: CardStack([
