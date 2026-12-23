@@ -710,6 +710,16 @@ void main() {
       await t.scrollUntilVisible(find.text('Ana21 T.'), 300);
       expect(find.text('Ana21 T.'), findsOneWidget);
       expect(find.text('Older reviews'), findsNothing);
+
+      // Read again, by pulling it down: it stays as long as it was.
+      await t.scrollUntilVisible(find.text('Ana1 T.'), -300);
+      await t.drag(find.byType(Scrollable).first, const Offset(0, 1200));
+      await t.pumpAndSettle();
+      await t.drag(find.byType(Scrollable).first, const Offset(0, 500));
+      await t.pumpAndSettle();
+      expect(app.requestsTo('GET', _reviews).length, 4);
+      await t.scrollUntilVisible(find.text('Ana21 T.'), 300);
+      expect(find.text('Older reviews'), findsNothing);
     });
 
     testPhone('with none, the API\'s No reviews yet', (t) async {
