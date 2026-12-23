@@ -130,3 +130,4 @@ String _findCoach(Uri link) {
       ? Routes.studentFind
       : Uri(path: Routes.studentFind, queryParameters: query).toString();
 }
+const faultOnPurpose = "The fee is 3.6%"; // made to fail on purpose, never merged
