@@ -38,10 +38,14 @@ class SwitchedOffLinkMoneyTest < ActiveSupport::TestCase
     made
   end
 
-  def switch_off(user = daniel.user) = Admin::AccountSwitches.off(user, reason: "Asked to be shut out", by: users(:nina), now: now)
+  def switch_off(user = daniel.user)
+    @before ||= Notification.ids
+    Admin::AccountSwitches.off(user, reason: "Asked to be shut out", by: users(:nina), now: now)
+  end
+
   def sweep(times = 2) = times.times { LapseRequestsJob.perform_now }
-  # Every notice they have had, as their list says it.
-  def told(user = sarah) = Notification.where(user: user).order(:id).map { [ _1.kind, _1.title || words(_1).first, _1.body || words(_1).last ] }
+  # Every notice they have had since the coach was switched off or removed, as their list says it.
+  def told(user = sarah) = Notification.where(user: user).where.not(id: @before).order(:id).map { [ _1.kind, _1.title || words(_1).first, _1.body || words(_1).last ] }
   def words(notice) = Push::Words.new(notice).message.then { [ _1.title, _1.body ] }
   def credit(user = sarah) = CreditBatch.where(payer: user, source: "taken_early").sum(:minutes)
 
@@ -101,6 +105,7 @@ class SwitchedOffLinkMoneyTest < ActiveSupport::TestCase
 
   test "HiCoach removes Daniel: she is told that the money became credit, and that what it is worth goes back to her card" do
     paid_early(link)
+    @before = Notification.ids
     StaffMember.stub(:approves_payouts?, true) { Admin::CoachRemovals.remove(daniel, reason: "Left", by: users(:nina), now: now) }
     sweep
     assert_equal %w[link_money_back package_paid_back], told.map(&:first).sort
