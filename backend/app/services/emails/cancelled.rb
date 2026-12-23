@@ -140,13 +140,21 @@ module Emails
     def self.button(notice, words)
       case notice.kind
       when "lesson_cancelled_by_coach" then { button: "See the lesson", url: WebAddress.url("home/lessons/#{notice.lesson_id}") }
-      when "class_cancelled" then { button: "See the class", url: group_class(notice).url }
+      when "class_cancelled" then { button: "See the class", url: class_url(notice) }
       when "week_skipped"
         week = words.address[%r{\A/my/weeks/(.+)\z}, 1]
         week ? { button: "Pick another time", url: WebAddress.url("home/weeks/#{week}") } : LESSONS_BUTTON.call
       else LESSONS_BUTTON.call
       end
     end
-    private_class_method :subject, :lines, :button
+
+    # For one week of a weekly class the link names the week, so its page says that week is cancelled, not only when the
+    # next class is.
+    def self.class_url(notice)
+      group_class = group_class(notice)
+      one_week = group_class.weekly? && !notice.data["every_week"]
+      one_week ? WebAddress.url(GroupClasses::Page.week_path(group_class).delete_prefix("/")) : group_class.url
+    end
+    private_class_method :subject, :lines, :button, :class_url
   end
 end
