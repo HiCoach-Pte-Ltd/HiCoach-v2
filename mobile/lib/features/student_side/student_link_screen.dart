@@ -335,6 +335,7 @@ class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen>
         if (p.search)
           HcPlaceField(
             controller: place,
+            enabled: !_sending,
             label: p.label,
             withRecent: false,
             withDetail: false,

@@ -328,6 +328,7 @@ class _SendPackageFormState extends ConsumerState<SendPackageForm> {
           key: const ValueKey('send-student-search'),
           label: 'Search your students',
           controller: _query,
+          search: true,
           onChanged: _onQuery,
         ),
       if (students.isLoading)
