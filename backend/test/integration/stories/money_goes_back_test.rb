@@ -206,7 +206,9 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       disagreement = disagree
       assert_equal [ "unchanged" ], Disagreements::Decide.choices(disagreement, now: Time.current).map(&:last), "nothing is refunded while the bank has it"
       dispute(WON)
+      assert_equal "Sarah disputed this payment and the bank gave it back. S$80 is back in your wallet.", coach_lesson.dig("payment", "note")
       decide(disagreement, "refunded-30")
+      assert_equal "S$40 is going back to Sarah's card.", coach_lesson.dig("payment", "note")
       CardRefundsJob.perform_now
       assert_equal fee_taken - 4000, in_wallet(t("2026-12-17 14:00"))
       dispute(%w[PRE_ARBITRATION PENDING_DECISION])
