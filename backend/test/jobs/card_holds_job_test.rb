@@ -167,6 +167,23 @@ class CardHoldsJobTest < ActiveJob::TestCase
     end
   end
 
+  test "and an approval given in that time, but not heard of, is asked about for 30 minutes more" do
+    unreached do |booked, fake|
+      fake.down = false
+      fake.needs_action = true
+      travel_to(day_before + 5.hours) { CardHoldsJob.perform_now }
+      fake.needs_action = false
+      travel_to(day_before + 11.hours) { fake.approve(Payments::Approval.new(booked.reload, sarah, now: Time.current).start.fetch(:intent_id)) }
+
+      fake.down = true
+      travel_to(day_before + 12.hours + 5.minutes) { CardHoldsJob.perform_now }
+      assert_equal "confirmed", booked.reload.status
+      fake.down = false
+      travel_to(day_before + 12.hours + 25.minutes) { CardHoldsJob.perform_now }
+      assert_equal [ "confirmed", 1 ], [ booked.reload.status, fake.held.size ]
+    end
+  end
+
   test "Airwallex still out of reach 12 hours before: the coach decides, both are told once, and nobody reads that it was the card" do
     unreached(at: day_before + 12.hours - 5.minutes) do |booked, fake|
       assert_nil booked.reload.lost_hold

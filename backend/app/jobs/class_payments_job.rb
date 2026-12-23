@@ -64,7 +64,8 @@ class ClassPaymentsJob < ApplicationJob
       next unless place.payer.airwallex_customer_id && Payments::ClassHold.due?(place.group_class, now)
       # Got past the switching off: SwitchedOff.sweep gives it up free, not lost as a card that couldn't be held.
       next if Identity::Access.refused_now?(place.payer)
-      next if @asked.wait?(place, since: Payments::ClassHold.deadline(place.group_class))
+      waiting = place.card_payments.find_by(status: "needs_action")
+      next if waiting && @asked.wait?(place, since: Payments::ClassHold.approve_by(place.group_class, waiting))
 
       payment = trying("place #{place.id} not held yet") { Payments::ClassHold.new(place, now: now).call }
       next if payment&.held?
