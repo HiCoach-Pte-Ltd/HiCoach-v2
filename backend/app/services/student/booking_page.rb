@@ -434,6 +434,7 @@ module Student
     # The field of the form a refusal is about, by its element's id, so the page opens at it with the reason beside
     # it; the reason of any other refusal is at the top.
     REFUSED_FIELDS = { "child_name" => "book-child-name", "child_birth_year" => "book-child-year",
+                       **%w[book_times slot_not_offered].index_with("book-times"),
                        **%w[promo_code promo_class promo_no_card].index_with("book-promo"),
                        **%w[book_class_place detail_needs_place place_pick place_not_found places_unavailable link_distance_unmeasured
                             book_charge_changed].index_with("book-place") }.freeze
