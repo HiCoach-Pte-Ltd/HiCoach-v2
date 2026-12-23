@@ -752,7 +752,24 @@ module Disagreements
         2.times { CardRefundsJob.perform_now }
         assert_equal [ 6500, "failed", 3500 ], [ refund.amount_cents, refund.status, card_got(fake) ]
         assert_match(/\AS\$20 of this payment was given back at Airwallex by hand/, refund.failure_reason)
+        # A second run that had it on its list from before finds it stopped.
+        Payments::SendRefund.new(refund).call
         assert_empty Notification.where(kind: "refund_failed"), "staff look at it, and Sarah isn't told that it couldn't be sent"
+
+        line = ->(user) { Student::PaymentLine.new(Lesson.find(lesson.id), user).call }
+        why = "because money from this payment already went back another way"
+        page = -> { Page.new(Lesson.find(lesson.id), side: "student", viewer: sarah, now: Time.current).line }
+        coach_note = -> { Coach::LessonDetails.new(lesson.coach_profile, Lesson.find(lesson.id), now: Time.current).call.dig(:payment, :note) }
+        assert_includes page.call, "S$65 isn't sent to your card for now, #{why}. HiCoach checks what is still due to you."
+        assert_includes line.call(sarah), "S$80 charged to your card, S$65 isn't sent for now, #{why}"
+        assert_includes coach_note.call, "S$65 isn't sent to Sarah's card for now, #{why}. It stays off your wallet, for Sarah."
+        [ page.call, line.call(sarah), coach_note.call ].each { assert_no_match(/couldn't be sent back/, _1) }
+
+        travel 1.hour
+        Payments::SendRefund.by_hand!(refund, by: staff, note: "Gave the other S$45 back at Airwallex", now: Time.current)
+        assert_includes page.call, "S$65 was settled another way."
+        assert_includes line.call(sarah), "S$65 was settled another way"
+        assert_includes coach_note.call, "HiCoach settled S$65 for Sarah another way. It stays off your wallet."
       end
     end
 

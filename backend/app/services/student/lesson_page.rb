@@ -96,7 +96,7 @@ module Student
       when "waiting_for_coach" then "Waiting for #{coach_first_name}"
       when "waiting_for_student" then "Waiting for #{Family.payer_for(@user, @lesson)&.then { Copy.first_name(_1.name) } || 'you'}"
       when "completed" then "Completed"
-      when "cancelled" then "Cancelled"
+      when "cancelled" then @lesson.expired? ? "Not booked" : "Cancelled"
       when "declined" then "Not booked"
       when "class_made" then "Booked"
       end

@@ -182,14 +182,14 @@ class Coach::LessonCardMoneyTest < ActiveSupport::TestCase
     end
   end
 
-  test "cancelled because the card couldn't be held" do
+  test "cancelled because the payment couldn't be held" do
     give_card(sarah)
     booked = lesson
     with_payments do |fake|
       fake.decline_with = "issuer_declined"
       hold(booked)
       Payments::HoldFailed.new(booked, now: now).call
-      assert_equal [ "Nothing charged to Sarah's card", "The lesson was cancelled because Sarah's card couldn't be held." ], money(booked)
+      assert_equal [ "Nothing charged to Sarah's card", "The lesson was cancelled because Sarah's payment couldn't be held." ], money(booked)
     end
   end
 
