@@ -674,7 +674,7 @@ changes come by pull request (**Settings → Rules**), which on a private reposi
 
 ## How this was checked
 
-On Claude's machine, 23 and 24 Dec 2026:
+On Claude's machine, 23 Dec 2026:
 
 - The script ran from start to end against a stand-in for Google Cloud, GoDaddy, Airwallex and Amazon (`backend/test/support/fake_cloud`). It was stopped at every step in turn, before
   and after Google did the work, and started again each time: nothing was made twice and no key was replaced.
