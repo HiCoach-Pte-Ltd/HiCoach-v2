@@ -142,6 +142,17 @@
   <% else %>
     <p class="admin-muted">No credit left to book with.</p>
   <% end %>
+  <% if @page.past_credit.any? %>
+    <% newest, older = @page.past_credit.partition.with_index { |_, index| index < Admin::Students::PAST_CREDIT_SHOWN } %>
+    <h3 class="admin-table-title" id="credit-gone">Credit with nothing left to book</h3>
+    <%= render "past_credit", batches: newest, label: "Credit with nothing left to book" %>
+    <% if older.any? %>
+      <details>
+        <summary>Older credit (<%= older.size %>)</summary>
+        <%= render "past_credit", batches: older, label: "Older credit" %>
+      </details>
+    <% end %>
+  <% end %>
   <% if @page.extensions.any? %>
     <ul class="admin-list">
       <% @page.extensions.each do |ext| %>
