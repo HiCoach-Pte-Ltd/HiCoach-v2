@@ -59,6 +59,12 @@ module Disagreements
       [ standing, ("Your pay for it waits until then." if @side == "coach" && pay_waits?) ].compact.join(" ")
     end
 
+    # "S$80 couldn't be sent back to your card.", for the notice of a refund that failed; nil when none has.
+    def refund_failed_line
+      why = not_sent("your")
+      "#{Copy.money(@disagreement.refunded_cents)} #{why}" if why
+    end
+
     # The button that opens the form, or the form's title: for disagreeing, or for answering. The button
     # says "Report" (Joshua, 12 Dec 2026); what it opens is still called a disagreement everywhere else.
     def open_label = answering? ? "Send your side" : "Report"

@@ -415,6 +415,16 @@ void main() {
   });
 
   group('The times', () {
+    testPhone('two times say the price is for each', (t) async {
+      await _book(t, _app());
+      await _tapText(t, '7:00 am');
+      expect(find.text('1 h, S\$80'), findsOneWidget);
+      await _tapText(t, '5:00 pm');
+      expect(find.text('Chosen'), findsNWidgets(2));
+      expect(find.text('1 h, S\$80 each'), findsOneWidget);
+      expect(find.text('1 h, S\$80'), findsNothing);
+    });
+
     testPhone("open from Book on the coach's card, at the API's 1 h", (
       t,
     ) async {
@@ -537,7 +547,7 @@ void main() {
     testPhone('the price stays in sight whatever is picked and at large text', (
       t,
     ) async {
-      final price = find.text('1 h, S\$80').hitTestable();
+      final price = find.text('1 h, S\$80 each').hitTestable();
       await _book(t, _app());
       for (final start in ['7:00 am', '5:00 pm', '6:00 pm']) {
         await _tapText(t, start);
@@ -1701,6 +1711,8 @@ void main() {
     group('no card yet:', () {
       const next = 'You add a card next. Nothing is taken when you add it.';
       const asking = 'Add a card and your booking goes to Daniel.';
+      const creditFirst =
+          'Lessons are paid by card, after any credit you have with Daniel.';
       const time = 'Sun 13 Dec, 7:00 to 8:00 am';
       const steps = ['Pick a time', 'Add a card', 'Book'];
 
@@ -1735,6 +1747,7 @@ void main() {
                     'asking': {
                       'steps': steps,
                       'line': asking,
+                      'none_line': creditFirst,
                       'times': [time],
                       'money_line': _held,
                       'shown_cents': 9000,
@@ -1758,9 +1771,10 @@ void main() {
         expect(find.text(next), findsOneWidget);
         await _ask(t);
         expect(_path(app), Routes.studentCard);
-        for (final words in [asking, time, _held]) {
+        for (final words in [asking, creditFirst, time, _held]) {
           expect(find.text(words), findsOneWidget);
         }
+        expect(find.text('Lessons are paid by card.'), findsNothing);
         expect(_steps(t), [
           'Pick a time, done',
           'Add a card, current step',
