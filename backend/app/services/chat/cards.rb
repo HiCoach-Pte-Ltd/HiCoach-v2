@@ -2,7 +2,8 @@ module Chat
   # A message that is a card (spec, "Chat, 8 Dec 2026"), as a screen draws it:
   #   kind         "lesson" or "booking_page"
   #   title        "Chloe's serve" / "Book a lesson with Daniel"
-  #   lines        what sits under the title: the lesson's time, place and price, or the page's address
+  #   lines        what sits under the title: the lesson's time, place and price (none once a booked lesson is cancelled: its page
+  #                says what became of the money), or the page's address
   #   status       a lesson card's state: "open" (the student can still confirm), "confirmed" or
   #                "closed"; nil on a booking page card
   #   status_line  "Waiting for Lisa to confirm", "Confirmed", "Declined" (the student declined it, status
@@ -37,7 +38,7 @@ module Chat
       page = LessonLinks::Page.new(link, conversation.person, now: now)
       status = status_of(page.state)
       { kind: "lesson", title: Coach::LessonDetailLines.title(lesson),
-        lines: [ page.when_line, place(link, lesson, conversation, viewer), page.price_line ].compact,
+        lines: [ page.when_line, place(link, lesson, conversation, viewer), (page.price_line unless page.cancelled_once_booked?) ].compact,
         status: status, status_line: closed_line(page) || status_line(status, conversation, viewer),
         lesson_id: (lesson.id if viewer == "coach"), url: link.url }
     end

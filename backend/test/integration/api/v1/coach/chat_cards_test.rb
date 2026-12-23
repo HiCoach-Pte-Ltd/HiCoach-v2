@@ -91,7 +91,9 @@ class CoachChatCardsApiTest < ActionDispatch::IntegrationTest
       assert_broadcast_on(ChatChannel.broadcasting_for(@chat), { event: "card" }) { travel_to(t(NOW)) { cancel.call(Lesson.find(id)) } }
       message = @chat.messages.find_by!(lesson_link: LessonLink.find_by!(lesson_id: id))
       %w[coach student].each do |viewer|
-        assert_equal %w[closed Cancelled], Chat::Cards.json(message, @chat, viewer: viewer, now: t(NOW)).values_at(:status, :status_line), viewer
+        card = Chat::Cards.json(message, @chat, viewer: viewer, now: t(NOW))
+        assert_equal %w[closed Cancelled], card.values_at(:status, :status_line), viewer
+        assert_no_match(/S\$|credit/, card[:lines].join(" "), viewer)
       end
     end
   end
