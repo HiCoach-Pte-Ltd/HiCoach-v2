@@ -177,6 +177,15 @@ module Credits
       assert_equal [ 30, 60 ], [ lesson.reload.reserved_credit_minutes, left ]
     end
 
+    test "made shorter, a lesson keeps the credit that expires soonest and gives back what lasts longer" do
+      soon, later = credit(60, expires_on: Date.new(2027, 1, 31)), credit(60, expires_on: Date.new(2027, 6, 30))
+      lesson = book(minutes: 90)
+      assert_equal [ [ soon, 60, "reserved" ], [ later, 30, "reserved" ] ], uses(lesson)
+
+      lesson.move_to!(t("2026-12-16 10:00"), t("2026-12-16 11:00"))
+      assert_equal [ [ soon, 60, "reserved" ] ], uses(lesson)
+    end
+
     test "run again, it reserves credit added since the lesson was booked" do
       lesson = book
       credit(45)
