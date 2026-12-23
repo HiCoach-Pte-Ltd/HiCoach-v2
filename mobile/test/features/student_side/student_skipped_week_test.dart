@@ -416,10 +416,20 @@ void main() {
       expect(money(held), findsNothing);
       await _tap(t, _time('Suggested, Sat 2 Jan, 10:00 am'));
       expect(money(r'S$90 is paid by card.'), findsOneWidget);
-      await _tap(t, _time('Sun 13 Dec, 7:00 am'));
+      await _tap(t, _time('Sun 13 Dec, 9:00 am'));
       expect(money(held), findsOneWidget);
       expect(money(r'S$90 is paid by card.'), findsNothing);
+      // Less than 24 hours away: what the server says of cancelling is there.
+      await _tap(t, _time('Sun 13 Dec, 7:00 am'));
+      expect(
+        money(
+          '$held For a time less than 24 hours away: once Daniel accepts, '
+          'you pay for the lesson even if you cancel.',
+        ),
+        findsOneWidget,
+      );
       await _tap(t, _time('Sun 13 Dec, 7:00 am, chosen'));
+      await _tap(t, _time('Sun 13 Dec, 9:00 am, chosen'));
       await _tap(t, _ask);
       expect(_posts(app).single.data, containsPair('shown_cents', 9000));
     });

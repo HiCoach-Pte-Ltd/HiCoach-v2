@@ -70,6 +70,19 @@ class GroupClasses::MonthlyTest < ActiveSupport::TestCase
   def member = @series.members.find_by!(learner: marcus)
   def earned = CoachEarning.where(source: "class_month").order(:created_at).pluck(:amount_cents)
 
+  test "the coach's income statement has what a class took of the month Marcus paid for, not only what reached the coach" do
+    with_payments do
+      paid_december
+      december = ->(at) { Coach::IncomeStatement.new(coach, year: "2026", now: t(at)).months.last }
+      before = december["2026-12-16 07:00"]
+      run_job(t("2026-12-16 09:05"))
+      after = december["2026-12-16 09:10"]
+      # S$108 for 3 classes.
+      assert_equal [ 3_600, earned.sole ], [ after.paid - before.paid, after.received - before.received ]
+      assert_operator earned.sole, :<, 3_600
+    end
+  end
+
   test "nobody can start paying monthly: a monthly price isn't read from the coach, and joining pays for each class" do
     assert_nil make_weekly(starts_at: "2026-12-18T08:00:00+08:00", monthly_price_cents: 18_000).group_class_series.monthly_price_cents
     with_payments do |fake|

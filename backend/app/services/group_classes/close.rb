@@ -13,8 +13,10 @@ module GroupClasses
     # detail: why the coach can't make it (Cancellation::DETAILS), and note: the coach's own words;
     # both optional, kept on each class and sent to the students.
     # except: the places of the student who started the class and cancelled it, who isn't told.
+    # A block gets each payer and what the notice says, and returns true when it tells them itself (a holiday that
+    # takes their lessons too).
     # Returns the names of the payers told, in the order they joined.
-    def self.call(classes, reason:, now:, every_week: false, note: nil, detail: nil, except: [])
+    def self.call(classes, reason:, now:, every_week: false, note: nil, detail: nil, except: [], &told_with)
       classes = classes.select { _1.status == "open" }.sort_by(&:starts_at)
       return [] if classes.empty?
 
@@ -26,7 +28,7 @@ module GroupClasses
       end
       back = Subscriptions.give_back(classes, reason: reason, now: now)
       (seats(places) | paid_for_seats(classes, back, except)).group_by(&:payer).map do |payer, mine|
-        tell(payer, mine, classes, reason: reason, every_week: every_week, note: note, detail: detail, back_cents: back[payer.id])
+        tell(payer, mine, classes, reason: reason, every_week: every_week, note: note, detail: detail, back_cents: back[payer.id], &told_with)
         payer.name
       end
     end
@@ -46,7 +48,7 @@ module GroupClasses
             .map { Seat.new(payer: _1.class_month.payer, group_class_id: _1.group_class_id, learner: _1.class_month.learner) }
     end
 
-    def self.tell(payer, places, classes, reason:, every_week:, note:, detail:, back_cents:)
+    def self.tell(payer, places, classes, reason:, every_week:, note:, detail:, back_cents:, &told_with)
       mine = classes.select { |c| places.any? { _1.group_class_id == c.id } }
       data = { group_class_id: mine.first.id, title: every_week ? mine.first.every_week_title : mine.first.shown_title, reason: reason, every_week: every_week,
                starts_at: mine.map { _1.starts_at.in_time_zone.iso8601 },
@@ -54,7 +56,7 @@ module GroupClasses
       data[:note] = note if note
       data[:detail] = detail if detail
       data[:month_back_cents] = back_cents if back_cents
-      Notify.record(user: payer, kind: "class_cancelled", data: data)
+      Notify.record(user: payer, kind: "class_cancelled", data: data) unless told_with&.call(payer, data)
     end
 
     private_class_method :seats, :paid_for_seats, :tell
