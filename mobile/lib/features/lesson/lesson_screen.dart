@@ -230,8 +230,12 @@ class _Body extends ConsumerWidget {
     final student = _firstName(card.payerName ?? card.learnerName);
     final waiting = reschedule?.status == RescheduleStatus.waiting;
     final sent = waiting && reschedule!.requestedBy == RescheduleBy.coach;
-    // Fresh news only: once the lesson has started the banner is old.
+    // Who asked for the new time the coach answers: either parent.
+    final asker = reschedule?.requestedByName ?? student;
+    // Fresh news only: once the lesson has started the banner is old, and one
+    // cancelled since hasn't moved anywhere.
     final accepted =
+        card.status != LessonStatus.cancelled &&
         reschedule?.status == RescheduleStatus.accepted &&
         reschedule!.requestedBy == RescheduleBy.coach &&
         card.startsAt.isAfter(now);
@@ -241,7 +245,8 @@ class _Body extends ConsumerWidget {
         : accepted
         ? (
             Symbols.check_circle_rounded,
-            "$student accepted. ${_firstName(card.learnerName)}'s lesson has "
+            "${reschedule.answeredByName ?? student} accepted. "
+                "${_firstName(card.learnerName)}'s lesson has "
                 'moved.',
           )
         : null;
@@ -309,7 +314,7 @@ class _Body extends ConsumerWidget {
             if (waiting)
               _Proposal(
                 reschedule: reschedule!,
-                student: student,
+                student: sent ? student : asker,
                 booked: _range(card.startsAt, card.endsAt),
               ),
             // A request the student sent is answered here too, as on the
@@ -318,7 +323,7 @@ class _Body extends ConsumerWidget {
               _AnswerReschedule(
                 lessonId: card.id,
                 reschedule: reschedule!,
-                student: student,
+                student: asker,
               ),
             _Facts(
               details: details,
@@ -346,6 +351,7 @@ class _Body extends ConsumerWidget {
                 waiver: openWaiver,
               ),
             if (reschedule != null &&
+                card.status != LessonStatus.cancelled &&
                 reschedule.status == RescheduleStatus.accepted &&
                 reschedule.lines.isNotEmpty)
               _WhatChanged(lines: reschedule.lines),
@@ -744,7 +750,7 @@ class _AnswerReschedule extends ConsumerStatefulWidget {
   final String lessonId;
   final RescheduleInfo reschedule;
 
-  /// Who pays, by first name: the person told of the answer.
+  /// Who asked, by first name: the person told of the answer.
   final String student;
 
   @override
@@ -940,7 +946,7 @@ class _Facts extends StatelessWidget {
       _ => 'on ${SgFormat.day(at)}',
     };
     final who = switch (c.cancelledBy) {
-      'student' => _sentence('$student cancelled'),
+      'student' => _sentence('${c.cancelledByName ?? student} cancelled'),
       'coach' => 'You cancelled',
       _ => 'Cancelled',
     };

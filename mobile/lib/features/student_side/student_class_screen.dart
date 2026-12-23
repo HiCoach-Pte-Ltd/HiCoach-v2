@@ -88,7 +88,7 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
   /// hicoach.app takes a place in line back, and changes its way of waiting,
   /// without asking, so the app does too.
   Future<void> _changeWait(
-    Future<({String? notice, bool gone})> Function(GroupClassController) send,
+    Future<ClassAnswer> Function(GroupClassController) send,
   ) async {
     if (_busy) return;
     setState(() {
@@ -97,10 +97,17 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
     });
     final messenger = ScaffoldMessenger.of(context);
     final router = GoRouter.of(context);
+    final page = router.state.uri.path;
+    final groupClass = ref.read(_provider.notifier);
     try {
-      final answer = await send(ref.read(_provider.notifier));
-      _answered(answer, messenger, router);
+      final answer = await keepUntilDone(
+        context,
+        _provider,
+        () => send(groupClass),
+      );
+      _answered(answer, messenger, router, page);
     } on Object catch (e) {
+      if (saidOnceClosed(this, messenger, e)) return;
       if (!mounted || (e is ApiError && e.status == 401)) return;
       if (e is ApiError && e.status == 404) {
         return leaveGoneLesson(context, e.message);
@@ -227,20 +234,24 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
 
 typedef _Refusal = ({String message, String? webUrl});
 
-/// Says the API's notice, if any, and goes back to where the person came from
-/// when the class is no longer theirs to open.
+/// Says the API's notice, if any, and goes back from the class's [page] to
+/// where the person came from when the class is no longer theirs to open. With
+/// no notice (they joined), the page says it; to someone who left the page, how
+/// the class now stands is said over the one they are on.
 void _answered(
-  ({String? notice, bool gone}) answer,
+  ClassAnswer answer,
   ScaffoldMessengerState messenger,
   GoRouter router,
+  String page,
 ) {
+  final now = answer.now;
   if (answer.notice case final notice?) {
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(notice)));
+    sayNotice(messenger, notice);
+  } else if (now != null && router.state.uri.path != page) {
+    final more = now.approvals.firstOrNull?.line ?? now.lines.firstOrNull;
+    sayNotice(messenger, [now.title, ?more].join('\n'));
   }
-  if (!answer.gone) return;
-  router.canPop() ? router.pop() : router.go(Routes.studentLessons);
+  if (now == null) goBackFrom(router, page);
 }
 
 /// The bank wants to approve a place's payment, which its button opens in
@@ -417,12 +428,16 @@ class _LeaveSheetState extends ConsumerState<_LeaveSheet> {
     final messenger = ScaffoldMessenger.of(context);
     final router = GoRouter.of(context);
     final container = ProviderScope.containerOf(context);
+    final page = router.state.uri.path;
+    final groupClass = ref.read(provider.notifier);
     try {
-      final answer = await ref
-          .read(provider.notifier)
-          .leave(widget.learner.id, scope);
+      final answer = await keepUntilDone(
+        context,
+        provider,
+        () => groupClass.leave(widget.learner.id, scope),
+      );
       if (mounted) closeLessonSheet<_Refusal>(context);
-      _answered(answer, messenger, router);
+      _answered(answer, messenger, router, page);
     } on Object catch (e) {
       if (e is ApiError && e.status == 401) return;
       if (saidOnceClosed(this, messenger, refusalMessage(e))) {
@@ -601,12 +616,16 @@ class _JoinSheetState extends ConsumerState<_JoinSheet> {
     final messenger = ScaffoldMessenger.of(context);
     final router = GoRouter.of(context);
     final container = ProviderScope.containerOf(context);
+    final page = router.state.uri.path;
+    final groupClass = ref.read(provider.notifier);
     try {
-      final answer = await ref
-          .read(provider.notifier)
-          .join(widget.step.apiPath, _body);
+      final answer = await keepUntilDone(
+        context,
+        provider,
+        () => groupClass.join(widget.step.apiPath, _body),
+      );
       if (mounted) closeLessonSheet<_Refusal>(context);
-      _answered(answer, messenger, router);
+      _answered(answer, messenger, router, page);
     } on Object catch (e) {
       if (e is ApiError && e.status == 401) return;
       if (saidOnceClosed(this, messenger, refusalMessage(e))) {

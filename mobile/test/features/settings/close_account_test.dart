@@ -7,6 +7,8 @@ import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/app/theme/hicoach_colors.dart';
 import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:hi_coach/features/settings/close_account_models.dart';
+import 'package:hi_coach/features/student_side/student_lesson_screen.dart'
+    show StudentPageBand;
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart'
     show FilledButton, Text, TextField, ValueKey;
@@ -404,6 +406,8 @@ void main() {
       );
       expect(app.requestsTo('GET', _studentPath), hasLength(1));
       expect(app.requestsTo('GET', _path), isEmpty);
+      // The Ink band of every Account page.
+      expect(find.byType(StudentPageBand), findsOneWidget);
       expect(find.text('Finish these first'), findsOneWidget);
       expect(
         find.text('You still have 3 h of credit with Daniel Reyes.'),

@@ -61,6 +61,14 @@ class AnswerResult {
 class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
   @override
   Future<List<CoachRequest>> build() async {
+    // Home and Schedule bring their own count. When it isn't this list's, the
+    // list is old: read it again, so Requests never shows "All caught up"
+    // beside a badge that says 1.
+    ref.listen(requestsWaitingProvider, (_, count) {
+      final list = state.value;
+      if (list == null || state.isLoading || count == list.length) return;
+      ref.invalidateSelf();
+    });
     final json = await ref
         .watch(apiClientProvider)
         .get('/api/v1/coach/requests');

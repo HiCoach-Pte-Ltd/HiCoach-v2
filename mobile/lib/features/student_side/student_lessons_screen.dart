@@ -235,7 +235,7 @@ class _Past extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 2,
       children: [
-        Text(lesson.when, style: HiCoachText.bodyStrong.copyWith(color: c.ink)),
+        Text(lesson.when, style: HiCoachText.startTime.copyWith(color: c.ink)),
         Text(lesson.title, style: label),
         if (lesson.who case final who?)
           Text(who, style: label.copyWith(color: c.grey)),

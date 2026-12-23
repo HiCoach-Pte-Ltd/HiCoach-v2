@@ -1,5 +1,4 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -12,9 +11,8 @@ import '../../core/push/push_devices.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
-import '../../core/widgets/page_list.dart';
 import '../../core/widgets/section_label.dart';
-import '../../core/widgets/whole_text.dart';
+import 'rates_screen.dart' show SettingsPage;
 
 /// The coach's two switches (`GET /api/v1/me/notifications`): the daily
 /// briefing and the notice of a new review.
@@ -130,77 +128,37 @@ class _NotificationSettingsScreenState
     final c = context.colors;
     final web = ref.watch(isWebProvider);
     final coach = widget.side == Side.coach;
-    void leave() => context.canPop() ? context.pop() : context.go(widget.back);
-    return Scaffold(
-      backgroundColor: c.paper,
-      body: SafeArea(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                HiCoachShape.space8,
-                HiCoachShape.space4,
-                HiCoachShape.space8,
-                0,
-              ),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: IconButton(
-                  tooltip: 'Back',
-                  onPressed: leave,
-                  icon: Icon(Symbols.chevron_left_rounded, color: c.ink),
-                ),
-              ),
-            ),
-            Expanded(
-              child: HcPageList(
-                padding: const EdgeInsets.fromLTRB(
-                  HiCoachShape.space20,
-                  HiCoachShape.space8,
-                  HiCoachShape.space20,
-                  HiCoachShape.space32,
-                ),
-                children: [
-                  Semantics(
-                    header: true,
-                    child: HcWholeWords(
-                      'Notifications',
-                      style: HiCoachText.title1.copyWith(color: c.ink),
-                    ),
-                  ),
-                  const SizedBox(height: HiCoachShape.space24),
-                  if (web) ...[
-                    Text(
-                      'Notifications come through the HiCoach app on your '
-                      'phone. Open this screen in the app to check them.',
-                      key: const ValueKey('notifications-web'),
-                      style: HiCoachText.bodyText.copyWith(color: c.ink),
-                    ),
-                    if (coach) ...[
-                      const SizedBox(height: HiCoachShape.space24),
-                      const _Switches(briefing: false),
-                    ],
-                  ] else ...[
-                    _ThisPhone(coachSide: coach),
-                    if (coach) const _Switches(briefing: true),
-                  ],
-                  const SizedBox(height: HiCoachShape.space24),
-                  Text(
-                    coach
-                        ? 'Notifications about anything waiting for your '
-                              "answer can't be turned off."
-                        : 'Lesson reminders, and notifications about anything '
-                              "waiting for your answer, can't be turned off.",
-                    key: const ValueKey('notifications-always'),
-                    style: HiCoachText.label.copyWith(color: c.grey),
-                  ),
-                ],
-              ),
-            ),
+    return SettingsPage(
+      title: 'Notifications',
+      back: widget.back,
+      student: !coach,
+      children: [
+        if (web) ...[
+          Text(
+            'Notifications come through the HiCoach app on your '
+            'phone. Open this screen in the app to check them.',
+            key: const ValueKey('notifications-web'),
+            style: HiCoachText.bodyText.copyWith(color: c.ink),
+          ),
+          if (coach) ...[
+            const SizedBox(height: HiCoachShape.space24),
+            const _Switches(briefing: false),
           ],
+        ] else ...[
+          _ThisPhone(coachSide: coach),
+          if (coach) const _Switches(briefing: true),
+        ],
+        const SizedBox(height: HiCoachShape.space24),
+        Text(
+          coach
+              ? 'Notifications about anything waiting for your '
+                    "answer can't be turned off."
+              : 'Lesson reminders, and notifications about anything '
+                    "waiting for your answer, can't be turned off.",
+          key: const ValueKey('notifications-always'),
+          style: HiCoachText.label.copyWith(color: c.grey),
         ),
-      ),
+      ],
     );
   }
 }

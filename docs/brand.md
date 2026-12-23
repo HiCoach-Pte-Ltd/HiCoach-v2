@@ -96,7 +96,8 @@ Where this file asked for something the skill flags, Joshua decided (9 Dec 2026)
   example text inside a box is Grey too, not Grey 2 (3.04:1). Cards keep the Line border. The
   app's boxes have the same Grey edge and Grey example text (coach screens audit, finding 5,
   fixed 20 Dec 2026), and a switch that is off is a Paper 2 track with a Grey edge and a Grey
-  thumb, as on hicoach.app (finding 4).
+  thumb, as on hicoach.app (finding 4). The app's start times and day tiles have it too, and its boxes
+  are filled Paper (23 Dec 2026).
 - **Small text on the student pages** (audit 001, finding 14; Recommended: Claude's choice, 23 Dec 2026).
   A sentence that stands on its own, such as what a card pays or what cancelling costs, is `label` size,
   14/20. The 12px `caption` is for the short help inside a field, times and dates.

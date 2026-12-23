@@ -700,7 +700,7 @@ class _CardWords extends StatelessWidget {
           ),
         RatingLine(card.rating),
         for (final line in card.sportLines)
-          Text(line, style: HiCoachText.label.copyWith(color: c.ink)),
+          Text(line, style: HiCoachText.startTime.copyWith(color: c.ink)),
         if (card.distanceLine case final distance?)
           Row(
             mainAxisSize: MainAxisSize.min,

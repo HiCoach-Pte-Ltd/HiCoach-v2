@@ -105,6 +105,9 @@ class _StudentSkippedWeekScreenState
       _refusal = null;
     });
     final note = _note.text.trim();
+    final messenger = ScaffoldMessenger.of(context);
+    final router = GoRouter.of(context);
+    final container = ProviderScope.containerOf(context);
     try {
       final json = await ref
           .read(apiClientProvider)
@@ -113,8 +116,13 @@ class _StudentSkippedWeekScreenState
             body: {'times': times, if (note.isNotEmpty) 'note': note},
           );
       final sent = SkippedWeekSent.fromJson(json);
-      if (mounted) _sent(sent);
+      container
+        ..invalidate(studentHomeProvider)
+        ..invalidate(comingUpProvider);
+      sayNotice(messenger, [sent.notice, ?sent.approve?.line].join('\n'));
+      if (stillOpen(this)) _open(router, sent);
     } on Object catch (e) {
+      if (saidOnceClosed(this, messenger, e)) return;
       if (!mounted || (e is ApiError && e.status == 401)) return;
       final code = e is ApiError ? e.code : '';
       if (e is ApiError && (e.status == 404 || code == 'week_not_open')) {
@@ -158,17 +166,8 @@ class _StudentSkippedWeekScreenState
     });
   }
 
-  void _sent(SkippedWeekSent sent) {
-    final messenger = ScaffoldMessenger.of(context);
-    final router = GoRouter.of(context);
-    ref
-      ..invalidate(studentHomeProvider)
-      ..invalidate(comingUpProvider);
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text([sent.notice, ?sent.approve?.line].join('\n'))),
-      );
+  /// The request's own page, over Lessons.
+  void _open(GoRouter router, SkippedWeekSent sent) {
     router
       ..go(Routes.studentLessons)
       ..push(Routes.studentLesson(sent.lessonId));

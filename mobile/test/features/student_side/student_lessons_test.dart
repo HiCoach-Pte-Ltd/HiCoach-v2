@@ -8,6 +8,7 @@ import 'package:hi_coach/app/theme/hicoach_theme.dart';
 import 'package:hi_coach/core/format/sg_format.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/core/widgets/ink_band.dart';
+import 'package:hi_coach/core/widgets/status_chip.dart';
 import 'package:hi_coach/features/student_side/agenda_card.dart';
 import 'package:hi_coach/features/student_side/student_models.dart';
 import 'package:material_ui/material_ui.dart';
@@ -642,6 +643,7 @@ void main() {
         reply: _only('$_lessonsPath/$id', {
           ..._example('lesson'),
           'status': 'Cancelled',
+          'tone': 'cancelled',
           'booked': false,
           'lines': ['Daniel cancelled this lesson.'],
           'notes': [],
@@ -655,7 +657,15 @@ void main() {
       );
       await app.pump(t);
       await _open(t, app, Routes.studentLesson(id));
-      expect(find.text('Cancelled'), findsOneWidget);
+      // The status is a chip in its own colour, as on hicoach.app.
+      expect(
+        find.descendant(
+          of: find.byType(HcStatusChip),
+          matching: find.text('Cancelled'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byIcon(StatusChipKind.cancelled.icon), findsOneWidget);
       expect(find.text('Daniel cancelled this lesson.'), findsOneWidget);
       expect(find.text('Cancel lesson'), findsNothing);
       expect(find.text('Move lesson'), findsNothing);

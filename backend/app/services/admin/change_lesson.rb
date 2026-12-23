@@ -98,7 +98,7 @@ module Admin
     def change_this!(new_start, new_minutes)
       new_end = new_start + new_minutes.minutes
       free!(new_start, new_end, except_lesson: @lesson)
-      @lesson.move_to!(new_start, new_end)
+      @lesson.move_to!(new_start, new_end, by: @by)
       record_moved_week if @lesson.recurring_series && @lesson.series_usual_starts_at
       ::Requests::DeclineCompeting.call(coach, starts_at: new_start, ends_at: new_end, except: [ @lesson ], now: @now)
     end
@@ -112,7 +112,7 @@ module Admin
         free!(new_start, new_start + length, except_lesson: @lesson, except_series: series)
         request = RescheduleRequest.create!(lesson: @lesson, requested_by: @by, new_starts_at: new_start,
                                             new_ends_at: new_start + length, scope: "all_later")
-        result = Reschedules::ApplySeriesChange.call(request, now: @now)
+        result = Reschedules::ApplySeriesChange.call(request, by: @by, now: @now)
         request.update!(status: "accepted", answered_at: @now, answered_by: @by)
         @skipped = result.skipped_dates
       end

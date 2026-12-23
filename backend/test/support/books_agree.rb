@@ -1,7 +1,12 @@
+require "support/staff_totals"
+
 # The coach's money as each person reads it, compared to the cent: the wallet and Home in the coach app, the monthly
-# graph, "Earnings", the yearly income statement and its file, the money from each student, and HiCoach's staff's page
-# for the coach. Start from an empty wallet (empty_books), so every figure is the story's own.
+# graph, "Earnings", the yearly income statement and its file, the money from each student, HiCoach's staff's page
+# for the coach, and every sum on their other pages (StaffTotals). Start from an empty wallet (empty_books), so every
+# figure is the story's own.
 module BooksAgree
+  include StaffTotals
+
   def empty_books
     CoachEarning.delete_all
     Withdrawal.delete_all
@@ -41,6 +46,7 @@ module BooksAgree
     staff_read(at)
     get "/admin/coaches/#{coach.id}"
     assert_equal wallet.values_at("available_cents", "pending_cents"), css_select("#earnings dd").first(2).map { cents_of(_1.text) }, "staff's page of the coach"
+    staff_totals_agree(at, @airwallex, wallet)
     wallet
   end
 
