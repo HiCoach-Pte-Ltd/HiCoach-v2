@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/radio_row.dart';
@@ -592,6 +593,11 @@ class BookingRowHead extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final title = Text(
+      name,
+      style: HiCoachText.labelStrong.copyWith(color: c.ink),
+    );
+    final valueStyle = HiCoachText.label.copyWith(color: set ? c.ink : c.grey);
     return Semantics(
       button: true,
       expanded: open,
@@ -609,38 +615,40 @@ class BookingRowHead extends StatelessWidget {
             HiCoachShape.space12,
             HiCoachShape.space8,
           ),
-          child: LayoutBuilder(
-            builder: (context, box) => Row(
-              spacing: HiCoachShape.space8,
-              children: [
-                // Large text wraps the name rather than pushing the row off.
-                ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: box.maxWidth / 2),
-                  child: Text(
-                    name,
-                    style: HiCoachText.labelStrong.copyWith(color: c.ink),
+          child: Row(
+            spacing: HiCoachShape.space8,
+            children: [
+              // Beside its name, large text would cut the value off.
+              if (HcLayout.largeTextOf(context))
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      title,
+                      Text(value, style: valueStyle),
+                    ],
                   ),
-                ),
+                )
+              else ...[
+                title,
                 Expanded(
                   child: Text(
                     value,
                     textAlign: TextAlign.end,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: HiCoachText.label.copyWith(
-                      color: set ? c.ink : c.grey,
-                    ),
+                    style: valueStyle,
                   ),
                 ),
-                Icon(
-                  open
-                      ? Symbols.expand_less_rounded
-                      : Symbols.chevron_right_rounded,
-                  size: 20,
-                  color: c.grey,
-                ),
               ],
-            ),
+              Icon(
+                open
+                    ? Symbols.expand_less_rounded
+                    : Symbols.chevron_right_rounded,
+                size: 20,
+                color: c.grey,
+              ),
+            ],
           ),
         ),
       ),
