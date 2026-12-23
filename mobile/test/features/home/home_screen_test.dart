@@ -218,7 +218,7 @@ void main() {
     final app = appWith(home());
     await app.pump(t);
     for (final s in [
-      'Saturday 12 December',
+      'Sat 12 Dec',
       'Morning, Daniel',
       '2 lessons',
       'Marcus Tan',
@@ -946,6 +946,17 @@ void main() {
       expect(find.text('Free today'), findsNothing);
     });
 
+    testPhone('a class weather stopped is never Next', (t) async {
+      await appWith(
+        home({
+          'today.lessons': <Object?>[],
+          'today.group_classes': [classCard(ended: 'stopped_by_weather')],
+        }),
+      ).pump(t);
+      expect(find.text('Stopped by weather'), findsOneWidget);
+      expect(find.text('Next'), findsNothing);
+    });
+
     testPhone('a free day shows the class that is next', (t) async {
       await appWith(
         home({
@@ -1003,7 +1014,7 @@ void main() {
       }
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
       expect(find.text('Home'), findsOneWidget);
-      expect(find.text('Saturday 12 December'), findsOneWidget);
+      expect(find.text('Sat 12 Dec'), findsOneWidget);
       expect(find.text('Couldn\'t load your day.'), findsNothing);
 
       answer.complete(jsonReply(200, home()));

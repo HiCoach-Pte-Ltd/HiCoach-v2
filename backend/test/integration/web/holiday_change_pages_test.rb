@@ -82,7 +82,7 @@ class WebHolidayChangePagesTest < ActionDispatch::IntegrationTest
       assert_redirected_to PATH
       follow_redirect!
       assert_includes response.body, "The holiday is removed. 3 weekly lessons are back on. Daniel has been told."
-      assert_includes response.body, "No holidays set."
+      assert_includes response.body, "No holidays set"
       assert_equal 0, StudentHoliday.count
       assert_equal %w[confirmed confirmed], [ dec_19.reload.status, jan_2.reload.status ]
       assert Notification.exists?(user: users(:daniel), kind: "student_holiday_removed")

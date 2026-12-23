@@ -434,9 +434,9 @@ class _DayPick extends StatelessWidget {
           height: math.max(52, MediaQuery.textScalerOf(context).scale(52)),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: picked || pressed ? c.emerald50 : Colors.white,
+            color: picked || pressed ? c.emerald50 : c.paper,
             border: Border.all(
-              color: picked || pressed ? c.emerald600 : c.line,
+              color: picked || pressed ? c.emerald600 : c.grey,
             ),
             borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
           ),

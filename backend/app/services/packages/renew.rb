@@ -156,9 +156,11 @@ module Packages
     end
 
     def tell_soon
-      return unless @purchase.renew_notice_at.nil? && package.on_sale?
+      return unless package.on_sale?
+      # Each lesson that takes some of the last hours starts a job that comes here, so two can come at once: the
+      # one that writes the time is the one that tells.
+      return if PackagePurchase.where(id: @purchase.id, renew_notice_at: nil).update_all(renew_notice_at: @now, updated_at: @now).zero?
 
-      @purchase.update!(renew_notice_at: @now)
       tell("package_renews_soon", price_cents: package.price_cents)
     end
 

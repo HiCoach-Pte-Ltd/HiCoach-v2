@@ -478,14 +478,26 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
       },
       ...form.body(weekly: custom == null),
     };
+    final messenger = ScaffoldMessenger.of(context);
+    final container = ProviderScope.containerOf(context);
     try {
       final json = await ref
           .read(apiClientProvider)
           .post(bookingPath(widget.slug), body: body);
       final sent = BookingSent.fromJson(json);
-      if (!mounted) return;
-      _sent(screen, sent);
+      container
+        ..invalidate(studentHomeProvider)
+        ..invalidate(comingUpProvider);
+      if (stillOpen(this)) return _sent(screen, sent);
+      // They went to another page meanwhile: said there, and nothing opens
+      // over it. The lesson's page has the bank's step.
+      final (:title, :line) = sent.sent;
+      sayNotice(
+        messenger,
+        [title, if (line.isNotEmpty) line, ?sent.approve?.line].join('\n'),
+      );
     } on Object catch (e) {
+      if (saidOnceClosed(this, messenger, e)) return;
       if (!mounted || (e is ApiError && e.status == 401)) return;
       final code = e is ApiError ? e.code : '';
       if (e is ApiError && code == 'book_custom_off') return _customOff(e);
@@ -564,9 +576,6 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
   void _sent(BookingScreen screen, BookingSent sent) {
     final messenger = ScaffoldMessenger.of(context);
     final router = GoRouter.of(context);
-    ref
-      ..invalidate(studentHomeProvider)
-      ..invalidate(comingUpProvider);
     messenger.hideCurrentSnackBar();
     // The bank's step belongs to the other parent: no screen opens for it here.
     if (sent.approve case (:final line, lessonId: null)?) {

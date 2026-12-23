@@ -20,7 +20,7 @@ class StudentPackages {
   final String title;
   final List<PackageCoach> coaches;
 
-  /// "You have no packages or credit yet.", only with no coach listed.
+  /// "No packages or credit yet", only with no coach listed.
   final String? noneLine;
 
   /// With [noneLine], the way on: "Packages with Daniel Reyes", "Book a lesson

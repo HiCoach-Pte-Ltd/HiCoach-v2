@@ -65,6 +65,7 @@ Map<String, dynamic> _shownReview(int n) => {
 Map<String, dynamic> _taught(String label) => {
   ..._example('lesson'),
   'status': 'Done',
+  'tone': 'done',
   'booked': false,
   'buttons': {
     'move': null,
@@ -731,6 +732,8 @@ void main() {
       await _open(t, app, Routes.studentReviews('daniel-reyes'));
       expect(find.text('No reviews yet'), findsOneWidget);
       expect(find.text('Older reviews'), findsNothing);
+      await _tap(t, find.text('Book a lesson'));
+      expect(_path(app), Routes.studentBook('daniel-reyes'));
     });
   });
 }

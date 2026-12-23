@@ -118,7 +118,7 @@ class _Day extends StatelessWidget {
               ? c.emerald500
               : day.today
               ? c.ink
-              : c.paper;
+              : c.grey;
           final picked = selected && !pressed && !day.off;
           final dayStyle = HiCoachText.caption.copyWith(
             color: picked ? c.ink : c.grey,

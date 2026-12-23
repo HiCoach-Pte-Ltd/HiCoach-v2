@@ -8,6 +8,7 @@ import 'package:hi_coach/app/theme/hicoach_theme.dart';
 import 'package:hi_coach/core/format/sg_format.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/core/widgets/ink_band.dart';
+import 'package:hi_coach/core/widgets/status_chip.dart';
 import 'package:hi_coach/features/student_side/agenda_card.dart';
 import 'package:hi_coach/features/student_side/student_models.dart';
 import 'package:material_ui/material_ui.dart';
@@ -405,6 +406,40 @@ void main() {
       await app.pump(t);
       await _open(t, app, Routes.studentLessons);
       expect(find.text('Nothing coming up'), findsOneWidget);
+      expect(
+        find.text(
+          "To book a lesson, tap Book on your coach's card on Home, or open "
+          "your coach's link.",
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Find a coach'), findsNothing);
+    });
+
+    testPhone('with no coach at all, leads to Find a coach', (t) async {
+      final app = _app(
+        reply: (o) => switch (o.path) {
+          _homePath => jsonReply(200, {
+            ..._example('home'),
+            'find_coach': {
+              'title': 'No lessons yet',
+              'line': "Find a coach, or open your coach's link.",
+              'button': 'Find a coach',
+            },
+          }),
+          _lessonsPath => jsonReply(200, {'lessons': <Object?>[]}),
+          _ => null,
+        },
+      );
+      await app.pump(t);
+      await _open(t, app, Routes.studentLessons);
+      expect(
+        find.text("Find a coach, or open your coach's link."),
+        findsOneWidget,
+      );
+      await t.tap(find.text('Find a coach'));
+      await t.pumpAndSettle();
+      expect(_path(app), Routes.studentFind);
     });
 
     testPhone('opens only what has a page in the app', (t) async {
@@ -608,6 +643,7 @@ void main() {
         reply: _only('$_lessonsPath/$id', {
           ..._example('lesson'),
           'status': 'Cancelled',
+          'tone': 'cancelled',
           'booked': false,
           'lines': ['Daniel cancelled this lesson.'],
           'notes': [],
@@ -621,7 +657,15 @@ void main() {
       );
       await app.pump(t);
       await _open(t, app, Routes.studentLesson(id));
-      expect(find.text('Cancelled'), findsOneWidget);
+      // The status is a chip in its own colour, as on hicoach.app.
+      expect(
+        find.descendant(
+          of: find.byType(HcStatusChip),
+          matching: find.text('Cancelled'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byIcon(StatusChipKind.cancelled.icon), findsOneWidget);
       expect(find.text('Daniel cancelled this lesson.'), findsOneWidget);
       expect(find.text('Cancel lesson'), findsNothing);
       expect(find.text('Move lesson'), findsNothing);

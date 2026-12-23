@@ -9,6 +9,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/auth/session_controller.dart' show Side;
 import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/left_early.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
 import '../../core/widgets/refusal.dart';
@@ -63,27 +64,22 @@ class _CloseAccountScreenState extends ConsumerState<CloseAccountScreen> {
       _wordError = null;
       _error = null;
     });
+    final messenger = ScaffoldMessenger.of(context);
     try {
       await ref.read(_provider.notifier).close(_word.text);
       // Signed out: the router leaves for the sign-in screen.
-    } on ApiError catch (e) {
-      if (!mounted) return;
+    } on Object catch (e) {
+      if (saidOnceClosed(this, messenger, e)) return;
+      final code = e is ApiError ? e.code : '';
       setState(() {
-        if (e.code == 'close_word') {
-          _wordError = e.message;
+        if (code == 'close_word') {
+          _wordError = refusalMessage(e);
         } else {
-          _error = e.message;
+          _error = refusalMessage(e);
         }
       });
       // Something became outstanding: the screen now lists it.
-      if (e.code == 'close_outstanding') ref.invalidate(_provider);
-    } on FormatException {
-      if (mounted) {
-        setState(
-          () =>
-              _error = 'The server sent something the app does not understand.',
-        );
-      }
+      if (code == 'close_outstanding') ref.invalidate(_provider);
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -105,6 +101,7 @@ class _CloseAccountScreenState extends ConsumerState<CloseAccountScreen> {
       return SettingsPage(
         title: CloseAccountScreen.title,
         back: widget.back,
+        student: widget.side == Side.student,
         children: [
           if (state.hasError)
             _Failed(onRetry: () => ref.invalidate(_provider))
@@ -127,6 +124,7 @@ class _CloseAccountScreenState extends ConsumerState<CloseAccountScreen> {
     return SettingsPage(
       title: page.title,
       back: widget.back,
+      student: widget.side == Side.student,
       action: confirm == null
           ? null
           : FilledButton(

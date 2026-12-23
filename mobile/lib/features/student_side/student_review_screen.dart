@@ -9,6 +9,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/widgets/avatar.dart';
+import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/ink_band.dart';
 import '../lesson/series_scope_sheet.dart' show showLessonSheet;
@@ -71,17 +72,26 @@ class _ReviewState extends ConsumerState<StudentReviewScreen> {
       _notice = null;
       _refusal = null;
     });
+    final messenger = ScaffoldMessenger.of(context);
+    final reviews = ref.read(provider.notifier);
     try {
-      final answer = await send(ref.read(provider.notifier));
-      if (!mounted) return;
+      final answer = await keepUntilDone(
+        context,
+        provider,
+        () => send(reviews),
+      );
+      final open = stillOpen(this);
+      if (!open || answer.gone) sayNotice(messenger, answer.notice);
+      if (!open) return;
       // The coach's screens are gone: back, with the API's notice.
-      if (answer.gone) return _leave(answer.notice);
+      if (answer.gone) return _leave();
       setState(() {
         _notice = answer.notice;
         if (ref.read(provider).value case final screen?) _fill(screen);
       });
     } on Object catch (e) {
-      if (!mounted || (e is ApiError && e.status == 401)) return;
+      if (saidOnceClosed(this, messenger, e)) return;
+      if (e is ApiError && e.status == 401) return;
       setState(() => _refusal = refusalMessage(e));
     } finally {
       if (mounted) setState(() => _sending = false);
@@ -109,12 +119,8 @@ class _ReviewState extends ConsumerState<StudentReviewScreen> {
     await _send((c) => c.delete());
   }
 
-  void _leave(String notice) {
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(notice)));
-    context.canPop() ? context.pop() : context.go(Routes.studentHome);
-  }
+  void _leave() =>
+      context.canPop() ? context.pop() : context.go(Routes.studentHome);
 
   @override
   Widget build(BuildContext context) {
@@ -374,7 +380,15 @@ class _ReviewsState extends ConsumerState<StudentReviewsScreen> {
               ),
             ]
           : [
-              RatingLine(page.rating),
+              if (page.reviews.isEmpty)
+                HcEmptyStateCard(
+                  title: page.rating.line,
+                  text: '',
+                  actionLabel: 'Book a lesson',
+                  onAction: () => context.push(Routes.studentBook(widget.slug)),
+                )
+              else
+                RatingLine(page.rating),
               for (final review in page.reviews)
                 ReportableReview(review, slug: widget.slug, words: page.report),
               if (_moreFailed case final failed?) StudentRefusal(failed),

@@ -12,7 +12,7 @@ module Student
 
       def call
         approve_line, lost_hold_line, booking_line = @page.approve_line, @page.lost_hold_line, @page.approve_booking_line
-        { id: @lesson.id, status: @page.status_word, booked: @page.booked?, when: @page.heading, title: @page.about,
+        { id: @lesson.id, status: @page.status_word, tone: @page.status_tone, booked: @page.booked?, when: @page.heading, title: @page.about,
           who: @page.who_line,
           coach: { id: coach.id, slug: coach.slug, name: @page.coach_name, first_name: @page.coach_first_name, photo_url: @page.coach_photo_url },
           alerts: [ approve_line, lost_hold_line, booking_line, @page.add_card_line ].compact,

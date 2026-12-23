@@ -45,6 +45,7 @@ class WebCalendarPagesTest < ActionDispatch::IntegrationTest
       follow_redirect!
       assert_includes response.body, "Google Calendar connected. Your lessons appear in it within a minute."
       assert_includes response.body, "Connected to daniel.reyes@gmail.example."
+      assert_select ".web-box > a[href='#{Student::CalendarPage::APPLE_SYNC}']", "Open Google's page"
       assert tom.calendar_connections.readable.exists?
 
       get "/calendar/google/return", params: { error: "access_denied", state: state }

@@ -111,15 +111,17 @@ class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen> {
       _refusal = null;
     });
     final messenger = ScaffoldMessenger.of(context);
+    final link = ref.read(_provider.notifier);
     try {
-      final notice = await ref
-          .read(_provider.notifier)
-          .accept(_body(accept, place));
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(notice)));
+      final notice = await keepUntilDone(
+        context,
+        _provider,
+        () => link.accept(_body(accept, place)),
+      );
+      sayNotice(messenger, notice);
       if (mounted) setState(() => _sending = false);
     } on Object catch (e) {
+      if (saidOnceClosed(this, messenger, e)) return;
       if (!mounted || (e is ApiError && e.status == 401)) return;
       if (e is ApiError && e.status == 404) {
         return leaveGoneLesson(context, e.message);
@@ -533,13 +535,13 @@ class _DeclineSheetState extends ConsumerState<_DeclineSheet> {
     final messenger = ScaffoldMessenger.of(context);
     final router = GoRouter.of(context);
     final container = ProviderScope.containerOf(context);
+    final page = router.state.uri.path;
+    final link = ref.read(provider.notifier);
     try {
-      final notice = await ref.read(provider.notifier).decline();
+      final notice = await keepUntilDone(context, provider, link.decline);
       if (mounted) closeLessonSheet<String>(context);
-      messenger
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(notice)));
-      router.canPop() ? router.pop() : router.go(Routes.studentLessons);
+      sayNotice(messenger, notice);
+      goBackFrom(router, page);
     } on Object catch (e) {
       if (e is ApiError && e.status == 401) return;
       if (saidOnceClosed(this, messenger, refusalMessage(e))) {

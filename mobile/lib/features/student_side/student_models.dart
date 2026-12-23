@@ -1,4 +1,5 @@
 import '../../core/models/json_fields.dart';
+import '../../core/widgets/status_chip.dart' show StatusChipKind;
 import '../lesson/lesson_details.dart' show DisagreeForm, DisagreementInfo;
 import '../links/link_models.dart' show LinkShare;
 import 'card_models.dart' show ApproveLink;
@@ -288,6 +289,14 @@ class StudentLesson {
   /// [notice] is what the API said about a change just made to it.
   StudentLesson.fromJson(Map<String, dynamic> j, {this.notice})
     : status = jsonString(j, 'status'),
+      chip = switch (jsonString(j, 'tone')) {
+        'booked' => StatusChipKind.confirmed,
+        'waiting' => StatusChipKind.waitingForConfirmation,
+        'ask' => StatusChipKind.waitingForYou,
+        'stopped' => StatusChipKind.stoppedByWeather,
+        'cancelled' => StatusChipKind.cancelled,
+        _ => StatusChipKind.completed,
+      },
       booked = jsonBool(j, 'booked'),
       when = jsonString(j, 'when'),
       title = jsonString(j, 'title'),
@@ -387,6 +396,9 @@ class StudentLesson {
   /// "The lesson is cancelled. Daniel has been told."
   final String? notice;
   final String status;
+
+  /// How the chip with [status] is drawn, as on hicoach.app.
+  final StatusChipKind chip;
 
   /// Still to come, and booked.
   final bool booked;

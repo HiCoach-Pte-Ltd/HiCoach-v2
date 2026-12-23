@@ -75,10 +75,10 @@ void main() {
   test('text boxes have an edge and example text a coach can see', () {
     final input = buildHiCoachTheme().inputDecorationTheme;
     final edge = (input.enabledBorder! as OutlineInputBorder).borderSide.color;
-    expect(contrast(edge, Colors.white), greaterThanOrEqualTo(3));
+    expect(input.fillColor, c.paper);
     expect(contrast(edge, c.paper), greaterThanOrEqualTo(3));
     expect(
-      contrast(input.hintStyle!.color!, Colors.white),
+      contrast(input.hintStyle!.color!, c.paper),
       greaterThanOrEqualTo(4.5),
     );
   });

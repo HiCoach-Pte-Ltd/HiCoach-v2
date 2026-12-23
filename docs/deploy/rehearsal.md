@@ -458,6 +458,9 @@ It lists what it will delete and asks you to type `hicoach-rehearsal`. Anything 
 deletes the site, the database machine with both databases, the bucket, the key pair, the rehearsal
 secrets and the private network. It doesn't touch the test site, the live v2 or anything on AWS.
 
+The same script has a way for cutover night on the live server, `bash rehearsal.sh live ...`, with its own names, keys and
+bucket. It is in `docs/deploy/live.md`, "The night". Without the word `live` the script never touches the live project.
+
 What `destroy` leaves behind:
 
 - **No backup of the data.** The database machine takes no backups while it exists, takes no last backup when it is deleted, and keeps none afterwards (`--no-backup`, `--no-final-backup`, `--no-retain-backups-on-delete`). `destroy` sets the last two again just before it deletes the machine. Those options are in `gcloud` 570.0.0's help; what Google does with them has not been seen on the real project. To check after `destroy`: in the Google Cloud console, Cloud SQL, "Backups" should list nothing for `hicoach-rehearsal` (to confirm on screen).
