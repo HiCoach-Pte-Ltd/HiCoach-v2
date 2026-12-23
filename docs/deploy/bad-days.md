@@ -36,11 +36,13 @@ any money, so it can stop anywhere and carry on without doing it twice. The dang
 - **What you do.** Run the live workflow again with the jobs `on` (`live.md`, step 8). If they stop again, go back a version.
 - **What to expect.** Other notices that waited go out all at once when the jobs start, at whatever hour. If you start them at 3 am, phones ring at 3 am.
   Start them all the same: a lesson not charged is worse.
+- **Not longer than a day.** After about 25 hours a lesson can be taught with nobody paying, and HiCoach doesn't say so (`cutover.md`, "The jobs off for longer").
 
 ## The site or the database is down
 
 - **What you see.** The `/up` alert if the site is down. **If only the database is gone, `/up` stays green**: you get the "Error report:" email and
   the `/up/jobs` alert instead. People read "Something went wrong at HiCoach. Try again in a minute. If you were booking or paying, look at your lessons first: it may have gone through."
+  If the database is there but frozen, that page comes after 35 to 45 seconds, and the app says so itself after 15.
 - **What HiCoach does.** When the database is back, pages work at once and the jobs start again within seconds. A booking cut off in the middle
   lapses, and the student is told.
 - **What you do.** If it began with a release, go back a version. If not, look at Google Cloud's status page, then send Claude the lines.

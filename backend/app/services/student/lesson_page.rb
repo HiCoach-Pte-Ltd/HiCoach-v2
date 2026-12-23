@@ -92,7 +92,7 @@ module Student
       case @lesson.status
       when "confirmed" then @lesson.ends_at > @now ? "Booked" : "Ended"
       when "waiting_for_coach" then "Waiting for #{coach_first_name}"
-      when "waiting_for_student" then "Waiting for you"
+      when "waiting_for_student" then "Waiting for #{Family.payer_for(@user, @lesson)&.then { Copy.first_name(_1.name) } || 'you'}"
       when "completed" then "Completed"
       when "cancelled" then "Cancelled"
       when "declined" then "Not booked"
@@ -274,7 +274,7 @@ module Student
       return unless @lesson.make_up?
 
       whose = @lesson.learner.user_id == @user.id ? "your" : "#{Copy.first_name(@lesson.learner.name)}'s"
-      "Instead of #{whose} weekly lesson on #{Copy.day(@lesson.make_up_usual_starts_at)}, which was skipped."
+      "Instead of #{whose} weekly lesson on #{Copy.day(SkippedWeeks.made_up_starts_at(@lesson))}, which was skipped."
     end
 
     # The address of the page that reports weather; nil when it can't be reported now (from 1.5

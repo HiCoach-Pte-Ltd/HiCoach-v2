@@ -66,8 +66,6 @@ class User < ApplicationRecord
   end
 
   # Brought over from the old app by the v1 import (Import::V1::People records each one).
-  # shortcut: v1_imports has no index on v2_id; this reads the whole table, which holds one row per
-  # moved record. Add an index on (v2_table, v2_id) if a check that calls this becomes slow.
   def moved_from_v1?
     V1Import.exists?(v2_table: "users", v2_id: id)
   end

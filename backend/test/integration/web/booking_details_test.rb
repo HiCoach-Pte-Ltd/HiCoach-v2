@@ -59,6 +59,15 @@ class WebBookingDetailsTest < ActionDispatch::IntegrationTest
     assert_equal FREE, line(times: [ SUNDAY ])
   end
 
+  # Seen in a browser, 23 Dec 2026: someone with 10 h of credit read that the price is held on the card.
+  test "with credit and nothing picked, only what the credit doesn't cover is held" do
+    with_payments do
+      at_sample_time { sign_in_as_lisa }
+      give_credit(users(:lisa), 60)
+      assert_equal "What your credit doesn't cover of a lesson in the next 6 days is held on your card, not taken. #{FREE}", line
+    end
+  end
+
   test "a child who is away, or has a lesson with another coach then, is said first, and Lisa can still book" do
     GuardianLink.create!(parent: lisa, learner: learners(:chloe))
     StudentHoliday.create!(learner: learners(:chloe), set_by: lisa, starts_on: "2026-12-13", ends_on: "2026-12-14")
@@ -240,6 +249,24 @@ class WebBookingDetailsTest < ActionDispatch::IntegrationTest
       give_credit(lisa, 90, expires_on: Date.new(2027, 10, 1))
       get PAGE
       assert_select ".web-book-coach .web-book-coach-line", text: "1 h 30 min of credit until 1 Oct 2027"
+    end
+  end
+
+  test "with all their credit on booked lessons, the page says so where it says the card pays, but not for a class" do
+    coach.coach_sports.sole.update!(class_rates: { "2" => 6000 })
+    on_booked = " Your 1 h of credit is on lessons you've booked."
+    with_payments do
+      at_sample_time do
+        sign_in_as_lisa
+        give_card(lisa)
+        give_credit(lisa, 60)
+        lesson = create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-28 10:00"), ends_at: t("2026-12-28 11:00"))
+        Credits::Settle.new(lesson, now: Time.current).call
+        get PAGE
+        assert_select ".web-money-line, .web-hint, p", text: /is held on your card, not taken\..*#{on_booked}/
+      end
+      assert_equal held(8000) + on_booked, line(times: [ WEDNESDAY ])
+      assert_equal held(8000), line(times: [ WEDNESDAY ], class_size: "2")
     end
   end
 
