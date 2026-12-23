@@ -47,6 +47,36 @@ final requestsProvider =
       ScheduleController.new,
     );
 
+/// The mark that comes with the requests and changes with each new notice for
+/// the login (docs/api/README.md, `news_mark`): how the app in a browser, which
+/// has no push, knows that something happened. RequestsAlarm looks at it once a
+/// minute. Null when the server sends none.
+final coachNewsProvider =
+    NotifierProvider<CoachNews, ({String? screens, String? latest})>(
+      CoachNews.new,
+    );
+
+/// `screens` is the mark the open screens were last read with, `latest` the
+/// newest one. They are kept apart because Requests is also read on its own,
+/// by pulling it down or with another count, and the rest is then still old.
+/// `readLessonsAgain` starts this afresh, as it reads them all: the next mark
+/// is then the screens' own, so a push isn't followed by a second read.
+class CoachNews extends Notifier<({String? screens, String? latest})> {
+  @override
+  ({String? screens, String? latest}) build() => (screens: null, latest: null);
+
+  void came(String? mark) =>
+      state = (screens: state.screens ?? mark, latest: mark);
+
+  /// Whether there is news the open screens don't have yet.
+  bool get waiting =>
+      state.screens != null &&
+      state.latest != null &&
+      state.screens != state.latest;
+
+  void screensRead() => state = (screens: state.latest, latest: state.latest);
+}
+
 /// How an accept or decline ended: [message] is what to tell the coach. On a
 /// failure ([ok] false) it is the API's own message, and the list was read
 /// again.
@@ -73,14 +103,18 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
         .watch(apiClientProvider)
         .get('/api/v1/coach/requests');
     final requests = CoachRequest.listFromJson(json);
-    // Newer than the rest: a backend from before it sends none.
+    // Newer than the rest: a backend from before them sends none.
     final snoozed = json.containsKey('snoozed_until')
         ? jsonOptInstant(json, 'snoozed_until')
+        : null;
+    final mark = json.containsKey('news_mark')
+        ? jsonOptString(json, 'news_mark')
         : null;
     final rain = RainNotice.listFromJson(json);
     if (ref.mounted) {
       ref.read(requestsSnoozeProvider.notifier).set(snoozed);
       ref.read(rainNoticesProvider.notifier).set(rain);
+      ref.read(coachNewsProvider.notifier).came(mark);
       // The badges and Home's row count this list, so one taken back or
       // arriving between two reads of Home or Schedule changes them too.
       ref.read(requestsWaitingProvider.notifier).set(requests.length);

@@ -15,6 +15,8 @@ import '../../core/layout/wide_layout.dart';
 import '../../core/api/api_error.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/models/json_fields.dart';
+import '../notices/notices.dart';
+import '../settings/coach_reviews.dart';
 import 'requests_view.dart';
 import 'schedule_controller.dart';
 import 'schedule_models.dart';
@@ -80,9 +82,11 @@ class _RequestsAlarmState extends ConsumerState<RequestsAlarm>
     _tick = Timer.periodic(const Duration(minutes: 1), (_) => _everyMinute());
   }
 
-  /// Reads the requests again. When others wait than before (one came in on
-  /// the web, which has no push, or one was taken back, which sends none), the
-  /// other screens about them are read again too.
+  /// Reads the requests again. When others wait than before (one was taken
+  /// back, which sends no notice), or there is a new notice (the app in a
+  /// browser gets no push), the coach's other screens are read again too, and
+  /// for a notice also what a push reads: the bell, the list of notices, the
+  /// list of lessons and Reviews.
   Future<void> _everyMinute() async {
     if (!mounted || !_on) return;
     final before = ref.read(requestsProvider).value;
@@ -94,12 +98,25 @@ class _RequestsAlarmState extends ConsumerState<RequestsAlarm>
       // Not read: the next minute tries again.
       return;
     }
-    if (!mounted || !_on || before == null) return;
+    if (!mounted || !_on) return;
     Set<String> ids(List<CoachRequest> list) => {for (final r in list) r.id};
-    if (setEquals(ids(before), ids(now))) return;
+    final others = before != null && !setEquals(ids(before), ids(now));
+    final news = ref.read(coachNewsProvider.notifier);
+    if (!others && !news.waiting) return;
+    if (news.waiting) {
+      ref.read(unreadNoticesProvider.notifier).refresh();
+      ref
+        ..invalidate(noticesProvider)
+        ..invalidate(lessonListProvider)
+        ..invalidate(coachOwnReviewsProvider);
+    }
     readLessonsAgain((open) {
-      if (open != requestsProvider) ref.invalidate(open);
+      // Both were read just now.
+      if (open != requestsProvider && open != coachNewsProvider) {
+        ref.invalidate(open);
+      }
     }, student: false);
+    news.screensRead();
   }
 
   /// Reads the requests again, and looks at the clock again for a snooze
