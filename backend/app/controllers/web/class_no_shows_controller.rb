@@ -20,7 +20,7 @@ module Web
     # POST /home/classes/:id/no-show
     def create
       ::NoShows::Report.new(current_user, @place, now: Time.current).call
-      back_to_class ::Student::ClassNoShowPage.done_notice(@place)
+      back_to_class ::Student::ClassNoShowPage.done_notice(@place, phone: told_on_phone?)
     rescue Requests::Refused => e
       back_to_class e.message, :error
     end

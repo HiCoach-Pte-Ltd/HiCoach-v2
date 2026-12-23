@@ -68,6 +68,21 @@ class WebChatPagesTest < ActionDispatch::IntegrationTest
     assert_response :moved_permanently
   end
 
+  # Joshua, 22 Dec 2026: a new chat message is a push only, with no email.
+  test "with no phone to tell them, the page says a message sends no email; with one, it doesn't" do
+    at_sample_time do
+      sign_in_as(:lisa)
+      get PATH
+      assert_select ".web-chat-foot .web-hint", "HiCoach doesn't email you about new messages. Daniel's replies show here. " \
+                                                "To be told at once, get the HiCoach app."
+      assert_select ".web-chat-foot .web-hint a[href='https://hicoach.app/get']"
+
+      give_phone(lisa)
+      get PATH
+      assert_select ".web-chat-foot .web-hint", false
+    end
+  end
+
   test "someone without a WhatsApp number is asked for it before the chat" do
     lisa.update!(whatsapp_number: nil)
     at_sample_time do

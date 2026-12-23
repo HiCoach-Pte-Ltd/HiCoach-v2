@@ -6,9 +6,9 @@ module Student
     TAKEN_BACK_NOTICE = "Your report is taken back. The lesson goes on as booked.".freeze
 
     # After the report is made.
-    def self.done_notice(lesson)
+    def self.done_notice(lesson, phone: true)
       coach = Copy.first_name(lesson.coach_profile.user.name)
-      "#{coach} has your report. You'll be told when #{coach} answers."
+      "#{coach} has your report. #{AnswerLine.words(coach, phone: phone)}"
     end
 
     # What the lesson's money does when the coach agrees or doesn't answer, on this page and on the lesson's.

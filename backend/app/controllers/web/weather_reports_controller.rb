@@ -20,7 +20,7 @@ module Web
     def create
       stopped_at = ::Student::WeatherPage.stopped_at_sent(params[:stopped_at])
       ::Weather::StudentReport.new(current_user, @lesson, stopped_at: stopped_at, now: Time.current).call
-      flash[:notice] = ::Student::WeatherPage.done_notice(@lesson)
+      flash[:notice] = ::Student::WeatherPage.done_notice(@lesson, phone: told_on_phone?)
       redirect_to lesson_path
     rescue Requests::Refused => e
       flash[:error] = e.message

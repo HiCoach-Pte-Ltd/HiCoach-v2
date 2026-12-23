@@ -21,6 +21,10 @@ module Student
     # iPhone opens it in the app.
     def self.lesson_link = new(coach_slug: nil, again: "On an iPhone, tap the link again once the app is installed, and this lesson opens in it.")
 
+    # A lesson's own page, and Home after a booking, for someone whose phone can't be told of the coach's answer.
+    def self.lesson_page = new(coach_slug: nil, again: nil)
+
+    # nil when there is nothing more to do once the app is installed.
     attr_reader :again_line
 
     def initialize(coach_slug:, again:)

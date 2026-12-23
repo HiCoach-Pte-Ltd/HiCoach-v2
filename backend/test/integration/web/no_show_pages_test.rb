@@ -39,7 +39,7 @@ class WebNoShowPagesTest < ActionDispatch::IntegrationTest
       post "#{lesson_path}/no-show"
       assert_redirected_to lesson_path
       follow_redirect!
-      assert_includes response.body, "Daniel has your report. You&#39;ll be told when Daniel answers."
+      assert_includes response.body, "Daniel has your report. Daniel&#39;s answer shows here. To be told at once, get the HiCoach app."
       assert_includes response.body, "You reported that Daniel didn&#39;t show up. Daniel can answer until midnight. " \
                                      "If Daniel doesn&#39;t, the lesson is cancelled and nothing is charged."
       assert_includes response.body, "Daniel is here now"

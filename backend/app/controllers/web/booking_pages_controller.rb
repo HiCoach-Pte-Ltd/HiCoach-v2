@@ -162,7 +162,8 @@ module Web
                                                           shown_cents: params[:shown_cents])
       result = book.call
       made = result.lessons + result.series
-      flash[:sent] = ::Student::BookingPage.sent(@coach, made, weekly: result.series.any?, card: params[:card_added].present?)
+      flash[:sent] = ::Student::BookingPage.sent(@coach, made, weekly: result.series.any?, card: params[:card_added].present?,
+                                                                phone: told_on_phone?, at: result.lessons.one? ? "here and on Home" : "here")
       flash[:calendar_offer] = true if ::Student::CalendarPage.offer?(current_user, made)
       # The bank wants to approve a hold with them: that page first (which keeps the flash), then the lesson's own page.
       if result.approve

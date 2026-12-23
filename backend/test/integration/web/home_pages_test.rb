@@ -44,6 +44,21 @@ class WebHomePagesTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, ">Your children"
   end
 
+  test "a request Daniel declined is under Not booked, which says how long it stays" do
+    at_sample_time do
+      sign_in_as_lisa
+      get "/home"
+      assert_not_includes response.body, "Shown here for 7 days"
+
+      [ Lesson, RecurringSeries ].each { _1.update_all(created_at: 1.day.ago) } # nothing newer is booked with Daniel
+      asked = create_request(learner: :chloe, payer: users(:lisa), starts_at: t("2026-12-16 07:00"), ends_at: t("2026-12-16 08:00"), created_at: 1.minute.ago)
+      Requests::DeclineBooking.new(coach, asked, now: Time.current).call
+      get "/home"
+      assert_select "h2:contains('Not booked') + p", "Shown here for 7 days, or until you next book with the same coach."
+      assert_includes response.body, "Daniel couldn&#39;t take this time."
+    end
+  end
+
   test "Lessons leads to the lesson history, and a past lesson leads back to it" do
     get "/home/history"
     assert_includes response.body, "Sign in to see your past lessons."

@@ -44,7 +44,7 @@ class WebWeatherReportPagesTest < ActionDispatch::IntegrationTest
       post "#{lesson_path}/weather"
       assert_redirected_to lesson_path
       follow_redirect!
-      assert_includes response.body, "Daniel has your weather report. You&#39;ll be told when Daniel answers."
+      assert_includes response.body, "Daniel has your weather report. Daniel&#39;s answer shows here. To be told at once, get the HiCoach app."
       assert_includes response.body, "You asked Daniel to cancel for the weather. Daniel can agree or say no until 1:00 pm. " \
                                      "If Daniel doesn&#39;t answer by then, the report is accepted."
       assert_not_includes response.body, "Report weather"
