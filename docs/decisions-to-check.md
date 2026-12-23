@@ -44,7 +44,6 @@ works, for the ones that have a recommendation.
 | M124 | May staff give a lesson's money back after the 48 hours, and who pays? | Yes, and HiCoach pays |
 | M123 | A student disputes a month of a weekly class at the bank: the same rule as for a package? | Yes |
 | M122 | A card that came across from the old app fails the first time: give the student until 24 hours before the lesson? | Yes |
-| P20 | Can a parent remove someone added by a parent they removed? | Yes |
 | P22 | Only people who approve payouts can switch off someone who approves payouts? | Yes |
 | P21 | Keep the names staff search for out of web addresses? | Yes |
 | P24 | Show the terms sentence on hicoach.app's sign-in box, as the app does? | Yes |
@@ -760,6 +759,7 @@ Nothing is waiting here now.
 - **P20. A parent added by a parent who was removed.** Lisa adds Tom, and Tom adds Mei. Lisa then removes Tom. Mei stays,
   and Lisa has no button to remove Mei. Nothing is changed. Recommended: yes, Lisa can remove Mei too. Nobody is removed
   without Lisa pressing it. Reply "P20: yes" or "P20: no".
+  Answered: yes, as recommended. Built.
 - **P21. Names in the admin panel's web addresses.** When staff search, the name, email or phone number they type is in
   the page's address, so it stays in the browser's history and the server's log. Recommended: keep them out. Reply
   "P21: keep them out" or "P21: leave it".
