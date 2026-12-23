@@ -11,10 +11,12 @@ module GroupClasses
   # The payer and the coach are each told (class_place_lost).
   #
   # out_of_reach: Airwallex couldn't be reached to hold the money, so nobody is told it was the card.
+  # unsure: Airwallex couldn't say whether the payer had approved it, so nobody is told that they hadn't.
   class PlaceLost
-    def initialize(place, now:, out_of_reach: false)
+    def initialize(place, now:, out_of_reach: false, unsure: false)
       @place = place
       @out_of_reach = out_of_reach
+      @unsure = unsure
       @now = now
       @class = place.group_class
       @coach = @class.coach_profile
@@ -26,7 +28,8 @@ module GroupClasses
         # Its bank approved the payment in the same moment.
         next if @place.card_payments.exists?(status: "held", payer_id: @place.payer_id)
 
-        give_up(@place, @out_of_reach ? "out_of_reach" : "card")
+        @not_approved = !@out_of_reach && !@unsure && CardPayment.waited_for_approval?(@place, now: @now)
+        give_up(@place, if @out_of_reach then "out_of_reach" elsif @not_approved then "not_approved" else "card" end)
         ended = member.present? && times_lost >= Payments::HoldFailed::SERIES_LIMIT
         leave_weekly_class if ended
         tell(ended)
@@ -56,7 +59,7 @@ module GroupClasses
 
     def tell(weekly_ended)
       data = GroupClasses.place_data(@place).merge(payer_name: @place.payer.name, coach_name: @coach.user.name, weekly_ended: weekly_ended,
-                                                   keeps_other_weeks: member.present? && !weekly_ended, out_of_reach: @out_of_reach,
+                                                   keeps_other_weeks: member.present? && !weekly_ended, out_of_reach: @out_of_reach, not_approved: @not_approved,
                                                    joined: @class.joined, capacity: @class.capacity)
       [ @place.payer, @coach.user ].each { Notify.record(user: _1, kind: "class_place_lost", data: data) }
     end
