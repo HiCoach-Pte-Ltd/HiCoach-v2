@@ -17,7 +17,7 @@ the old app.
 | 1 | Answer the open questions. "All as recommended" is an answer. Four have no recommendation: Live 4, Q3, M146, and Q33, which row 2 answers | `docs/decisions-to-check.md`, "Start here". If you only have a few minutes: Live 1 to 8, Q1, Q9 and Q23 | 15 minutes | Live 1 to 8: making the live server. Q1 and Q23: the stores' reviews. Q23 also crash reports (N). Q9: Apple's key (P) |
 | 2 | See whether Airwallex has approved the real account. Once it has, ask Airwallex and Stripe to move the saved cards, at least 5 weeks before the night | Q, step 1, then steps 2 and 3 on one day | 10 minutes, and 30 for the cards | The live server and every real payment. The cards are the longest wait before the night |
 | 3 | Send Airwallex the four emails, number 2 first | J | 15 minutes | The first real payment and the first payout wait for its written yes |
-| 4 | The test build on your phones, then the tries | A, from step 4 | 15 minutes, then 30 | You find what is wrong on a phone before Apple and Google do |
+| 4 | The test build on your phones, then the tries. It takes the place of today's HiCoach on that phone | A, "Before you start", then from step 4. After the build, Apple can need 30 minutes more | 15 minutes, then 30 | You find what is wrong on a phone before Apple and Google do |
 | 5 | Google Calendar | E, items 1 and 2 | 20 minutes | Asking Google for its approval (E, item 3) |
 
 **Also today, 2 minutes:** put the website's repairs on hicoach.app, as you decided on 23 Dec (T).
