@@ -97,6 +97,20 @@ void main() {
     expect(find.textContaining('New books'), findsNothing);
   });
 
+  testPhone('with no place agreed yet, the page says so and who books the '
+      'court', (t) async {
+    await pumpLesson(
+      t,
+      change: (j) {
+        (j['lesson'] as Map)['location_name'] = null;
+        j['court_booker'] = 'coach';
+      },
+    );
+    expect(find.text('Not agreed yet'), findsOneWidget);
+    expect(find.textContaining('You book the court'), findsOneWidget);
+    expect(find.text('Open in Google Maps'), findsNothing);
+  });
+
   testPhone("Chloe's lesson, as the Lesson-details board", (t) async {
     await pumpLesson(t);
     for (final s in [
