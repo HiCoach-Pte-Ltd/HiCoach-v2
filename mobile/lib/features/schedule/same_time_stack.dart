@@ -328,8 +328,6 @@ Future<SameTimeAnswer?> showSameTimeConfirm(
   (_) => _SameTimeConfirm(request: request),
 );
 
-String _first(String name) => name.trim().split(RegExp(r'\s+')).first;
-
 class _SameTimeConfirm extends StatefulWidget {
   const _SameTimeConfirm({required this.request});
 
@@ -349,7 +347,7 @@ class _SameTimeConfirmState extends State<_SameTimeConfirm> {
         '${joinNames(others)} also asked for this time. You don\'t '
         'need to do anything else: HiCoach';
     if (others.length == 1) {
-      final other = _first(others.first);
+      final other = firstNameOf(others.first);
       return "$also declines $other's request, tells $other the time is "
           'taken and suggests your other open times.';
     }
@@ -360,7 +358,7 @@ class _SameTimeConfirmState extends State<_SameTimeConfirm> {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final first = _first(widget.request.learnerName);
+    final first = firstNameOf(widget.request.learnerName);
     return SafeArea(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(

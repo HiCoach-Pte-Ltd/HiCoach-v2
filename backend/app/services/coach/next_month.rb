@@ -36,7 +36,7 @@ module Coach
       names = weeks.away.map { Copy.first_name(_1.learner.name) }.uniq.sort
       return if names.empty?
 
-      "#{names.to_sentence(two_words_connector: ' and ', last_word_connector: ' and ')} #{names.one? ? 'is' : 'are'} away for part of #{month}."
+      Copy.sentences("#{names.to_sentence(two_words_connector: ' and ', last_word_connector: ' and ')} #{names.one? ? 'is' : 'are'} away for part of #{month}.")
     end
   end
 end

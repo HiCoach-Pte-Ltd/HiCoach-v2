@@ -79,7 +79,7 @@ module Coach
       open = named.select { |_, batch| used_minutes(batch).positive? && batch.expires_on >= @now.to_date }
       open.sort_by { |_, batch| bought_on(batch) }.last(GOING).reverse.map do |name, batch|
         weeks = [ ((@now.to_date - bought_on(batch)).to_i / 7.0).ceil, 1 ].max
-        "#{Copy.first_name(name)}: #{hours(used_minutes(batch))} of #{hours(batch.minutes)} hours in #{weeks} #{weeks == 1 ? 'week' : 'weeks'}"
+        "#{Copy.first_name(name).upcase_first}: #{hours(used_minutes(batch))} of #{hours(batch.minutes)} hours in #{weeks} #{weeks == 1 ? 'week' : 'weeks'}"
       end
     end
 

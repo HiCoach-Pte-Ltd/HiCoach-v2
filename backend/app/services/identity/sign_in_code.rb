@@ -78,7 +78,7 @@ module Identity
       user = User.find_by(id: user_id)
       return if user.nil? || user[:"#{provider}_uid"].present? || Access.refused?(user) || Emails.sample?(user)
 
-      EmailCodes.send_to(user.email, purpose: "sign_in_#{provider}", name: Copy.first_name(user.name))
+      EmailCodes.send_to(user.email, purpose: "sign_in_#{provider}", name: user.name)
     end
 
     # Where the code went, for the person at the door. They hold a Google or Apple account that v1

@@ -229,7 +229,7 @@ module Coach
 
     # "Alex's lessons already use 45 min of it, so you can't give back less."
     def self.waiver_taken(minutes, payer:)
-      "#{payer}'s lessons already use #{Copy.duration(minutes)} of it, so you can't give back less."
+      Copy.sentences("#{payer}'s lessons already use #{Copy.duration(minutes)} of it, so you can't give back less.")
     end
 
     # "Waived Sat 12 Dec: 1 credit refunded to James." (the date of the latest change).
@@ -315,9 +315,9 @@ module Coach
     # penalty point."
     def self.lost_hold(payment)
       payer = payment.payer_first_name
-      "#{payer}'s card can't be held for this lesson any more (#{Copy.money(payment.card_cents)}). If you teach it, the card " \
+      Copy.sentences("#{payer}'s card can't be held for this lesson any more (#{Copy.money(payment.card_cents)}). If you teach it, the card " \
         "is tried again at the end, and you're paid once the money arrives. If you call it off, #{payer} isn't charged and " \
-        "you get no penalty point."
+        "you get no penalty point.")
     end
 
     # "Answer by Sat 12 Dec, 11:00 am. If you don't, the lesson stays on."

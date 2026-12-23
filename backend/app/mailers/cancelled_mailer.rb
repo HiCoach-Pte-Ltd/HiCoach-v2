@@ -5,7 +5,7 @@ class CancelledMailer < ApplicationMailer
   def cancelled(notifications)
     @message = Emails::Cancelled.message(notifications) or return
     user = notifications.first.user
-    @name = Copy.first_name(user.name)
+    @hi = Copy.hi(user.name)
     mail(to: user.email, subject: @message.subject)
   end
 end

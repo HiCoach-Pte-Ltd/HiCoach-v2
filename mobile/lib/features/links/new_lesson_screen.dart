@@ -13,6 +13,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/models/line_names.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/focus_ring.dart';
 import '../../core/widgets/hc_text_field.dart';
@@ -255,7 +256,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
   /// Who the messages and labels name: the payer's first name, "the student"
   /// for a new student.
   String get _who {
-    if (_chosen != null) return _chosen!.name.trim().split(' ').first;
+    if (_chosen != null) return firstNameOf(_chosen!.name);
     return 'the student';
   }
 
@@ -1021,7 +1022,9 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         textCapitalization: TextCapitalization.sentences,
       ),
       Text(
-        _chosen == null ? 'The student sees this.' : '$_who sees this.',
+        _chosen == null
+            ? 'The student sees this.'
+            : '${sentenceCase(_who)} sees this.',
         style: HiCoachText.caption.copyWith(color: c.grey),
       ),
       HcTextField(
@@ -1102,7 +1105,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
           _chosen == null
               ? 'The student sees the price before they confirm.'
               : check.confirm?.priceNote ??
-                    '$_who sees the price before confirming.',
+                    '${sentenceCase(_who)} sees the price before confirming.',
           style: HiCoachText.caption.copyWith(color: c.grey),
         ),
         if (check.refusal != null)

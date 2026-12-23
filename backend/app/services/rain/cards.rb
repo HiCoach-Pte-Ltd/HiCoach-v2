@@ -143,8 +143,8 @@ module Rain
     def ask(lesson)
       return nil unless lesson.is_a?(Lesson) && lesson.payer
 
-      name = Copy.first_name(lesson.payer.name)
-      { label: Copy.rain_ask_label(name), message: Copy.rain_ask_message(name, lesson.location_name, lesson.starts_at) }
+      name = lesson.payer.name
+      { label: Copy.rain_ask_label(Copy.first_name(name)), message: Copy.rain_ask_message(name, lesson.location_name, lesson.starts_at) }
     end
 
     # The ids of the stations within NEAR_KM of the place, or of the nearest one when none is.

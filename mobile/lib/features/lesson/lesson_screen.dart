@@ -12,6 +12,7 @@ import '../../core/layout/wide_layout.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/models/lesson_card.dart' show LessonStatus;
+import '../../core/models/line_names.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/section_label.dart';
@@ -126,25 +127,13 @@ class _LessonScreenState extends ConsumerState<LessonScreen> {
 
 bool _isSignOut(Object? error) => error is ApiError && error.status == 401;
 
-/// "Lisa" from "Lisa Moh". A lesson link's "New student" is a placeholder,
-/// not a name: it reads "the student" (issue #258), so a line that starts
-/// with it goes through [_sentence].
-String _firstName(String name) => name == 'New student'
-    ? 'the student'
-    : name.trim().split(RegExp(r'\s+')).first;
-
-/// [text] with a capital first letter: "the student books the court" reads
-/// "The student books the court".
-String _sentence(String text) =>
-    text.isEmpty ? text : text[0].toUpperCase() + text.substring(1);
-
 /// Who a link's message is for, by first name: the payer, or null for a new
 /// student (no payer yet).
 String? _recipient(LessonDetails details) {
   final payer = details.card.payerName;
-  if (payer != null) return _firstName(payer);
+  if (payer != null) return firstNameOf(payer);
   final learner = details.card.learnerName;
-  return learner == 'New student' ? null : _firstName(learner);
+  return learner == 'New student' ? null : firstNameOf(learner);
 }
 
 /// "Sat 12 Dec, 9:00 to 10:00 am"; past midnight it says the day it ends.
@@ -183,7 +172,7 @@ class _Body extends ConsumerWidget {
         ? waiver
         : null;
     // The person the lesson is for (who pays, else the learner), by first name.
-    final student = _firstName(card.payerName ?? card.learnerName);
+    final student = firstNameOf(card.payerName ?? card.learnerName);
     final waiting = reschedule?.status == RescheduleStatus.waiting;
     final sent = waiting && reschedule!.requestedBy == RescheduleBy.coach;
     // Who asked for the new time the coach answers: either parent.
@@ -202,7 +191,7 @@ class _Body extends ConsumerWidget {
         ? (
             Symbols.check_circle_rounded,
             "${reschedule.answeredByName ?? student} accepted. "
-                "${_firstName(card.learnerName)}'s lesson has "
+                "${sentenceCase(firstNameOf(card.learnerName))}'s lesson has "
                 'moved.',
           )
         : null;
@@ -850,7 +839,7 @@ class _Facts extends StatelessWidget {
   /// "James cancelled at 8:30 am today".
   String _cancelledLine(CancellationInfo c) {
     if (c.noShow) {
-      return _sentence("$student reported that you didn't show up");
+      return sentenceCase("$student reported that you didn't show up");
     }
     final at = SgFormat.toSingapore(c.cancelledAt);
     final today = SgFormat.toSingapore(now);
@@ -866,7 +855,7 @@ class _Facts extends StatelessWidget {
       _ => 'on ${SgFormat.day(at)}',
     };
     final who = switch (c.cancelledBy) {
-      'student' => _sentence('${c.cancelledByName ?? student} cancelled'),
+      'student' => sentenceCase('${c.cancelledByName ?? student} cancelled'),
       'coach' => 'You cancelled',
       _ => 'Cancelled',
     };
@@ -883,7 +872,7 @@ class _Facts extends StatelessWidget {
         : null;
     final whenLines = [?details.makeUpLine, ?moved];
     final booker = switch (details.courtBooker) {
-      CourtBooker.student => _sentence('$student books the court'),
+      CourtBooker.student => sentenceCase('$student books the court'),
       CourtBooker.coach => 'You book the court',
       null => null,
     };
@@ -1075,14 +1064,14 @@ class _Notes extends StatelessWidget {
               ? 'Note for $student'
               : 'Previous note for $student',
           who2: notes.forStudentFrom == null
-              ? _sentence('$student sees this')
+              ? sentenceCase('$student sees this')
               : '${notes.forStudentFrom} · $student sees this',
           text: notes.forStudent!,
         ),
       if (notes.fromStudent != null && !onRequest)
         _NoteRow(
           icon: Symbols.chat_bubble_rounded,
-          who: _sentence("$student's note"),
+          who: sentenceCase("$student's note"),
           who2: 'From $student',
           text: notes.fromStudent!,
         ),

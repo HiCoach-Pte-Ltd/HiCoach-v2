@@ -33,7 +33,7 @@ module Identity
     def self.send_code(email)
       user = User.find_by(email: EmailCodes.normal(email))
       if user&.encrypted_password.present? && !Access.refused?(user) && !Emails.sample?(user)
-        EmailCodes.send_to(user.email, purpose: PURPOSE, name: Copy.first_name(user.name))
+        EmailCodes.send_to(user.email, purpose: PURPOSE, name: user.name)
       else
         EmailCodes.decoy(email, purpose: PURPOSE)
       end

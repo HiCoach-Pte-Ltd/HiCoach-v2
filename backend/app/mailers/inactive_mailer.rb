@@ -3,7 +3,7 @@
 class InactiveMailer < ApplicationMailer
   def closing(user, closes_at:)
     day = Copy.day_year(closes_at.in_time_zone("Asia/Singapore").to_date)
-    @name = Copy.first_name(user.name)
+    @hi = Copy.hi(user.name)
     @lines = [ "Nobody has signed in to your HiCoach account for 3 years, so it will be closed on #{day}.",
                "To keep it, sign in before then, in the HiCoach app or at the address below. There is nothing else to do.",
                "If you don't sign in, the account closes and can't be opened again.",
