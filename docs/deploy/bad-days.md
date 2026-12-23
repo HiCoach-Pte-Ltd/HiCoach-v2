@@ -36,7 +36,8 @@ any money, so it can stop anywhere and carry on without doing it twice. The dang
 - **What you do.** Run the live workflow again with the jobs `on` (`live.md`, step 8). If they stop again, go back a version.
 - **What to expect.** Other notices that waited go out all at once when the jobs start, at whatever hour. If you start them at 3 am, phones ring at 3 am.
   Start them all the same: a lesson not charged is worse.
-- **Not longer than a day.** After about 25 hours a lesson can be taught with nobody paying, and HiCoach doesn't say so (`cutover.md`, "The jobs off for longer").
+- **Not longer than 20 hours,** and back on before the first class of the day. After that a lesson can be taught with nobody paying, or a class
+  charged that should have been cancelled, and HiCoach doesn't say so (`cutover.md`, "The jobs off for longer").
 
 ## The site or the database is down
 
