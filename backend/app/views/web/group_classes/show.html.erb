@@ -1,6 +1,6 @@
 <% content_for :title, "#{@page.title} · HiCoach" %>
 <%# A class only people with the link can see names nobody in its preview. %>
-<% content_for :preview_title, @group_class.anyone? ? "#{@group_class.shown_title} with #{@page.coach_name}" : "A group class on HiCoach" %>
+<% content_for :preview_title, @group_class.anyone? ? "#{@group_class.every_week_title} with #{@page.coach_name}" : "A group class on HiCoach" %>
 <% content_for :preview_line, "Open it to see the class, the price and the places left." %>
 <% content_for :main_class, "web-main-detail" %>
 <% state = @page.state %>
@@ -203,14 +203,16 @@
     </div>
   <% end %>
   <% leavers.each do |learner| %>
-    <div id="leave-<%= learner.id %>" popover role="dialog" tabindex="-1" autofocus class="web-popover" aria-labelledby="leave-<%= learner.id %>-title">
+    <div id="leave-<%= learner.id %>" popover role="dialog" tabindex="-1" autofocus class="web-popover" aria-labelledby="leave-<%= learner.id %>-title" aria-describedby="leave-<%= learner.id %>-lines leave-<%= learner.id %>-after">
       <h2 class="web-popover-title" id="leave-<%= learner.id %>-title"><%= learner.question %></h2>
-      <% if learner.note %>
-        <p class="web-intro"><%= learner.note %></p>
-      <% end %>
-      <% if learner.cost %>
-        <p class="web-error"><%= learner.cost %></p>
-      <% end %>
+      <div id="leave-<%= learner.id %>-lines">
+        <% if learner.note %>
+          <p class="web-intro"><%= learner.note %></p>
+        <% end %>
+        <% if learner.cost %>
+          <p class="web-error"><%= learner.cost %></p>
+        <% end %>
+      </div>
       <%= form_with url: "/g/#{@group_class.shared_code}/leave", method: :post, class: "web-form" do %>
         <%= hidden_field_tag :learner_id, learner.id, id: nil %>
         <% if @week %><%= hidden_field_tag :week, params[:week], id: nil %><% end %>
@@ -219,7 +221,7 @@
         <% end %>
       <% end %>
       <button type="button" class="web-link-button web-popover-close" popovertarget="leave-<%= learner.id %>" popovertargetaction="hide"><%= @page.keep_button(learner) %></button>
-      <p class="web-hint web-center"><%= @page.leave_line(learner) %></p>
+      <p class="web-hint web-center" id="leave-<%= learner.id %>-after"><%= @page.leave_line(learner) %></p>
     </div>
   <% end %>
 </div>

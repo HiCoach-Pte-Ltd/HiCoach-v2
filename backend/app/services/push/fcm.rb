@@ -23,7 +23,7 @@ module Push
   # data is what the app reads (mobile/lib/core/push/push_phone.dart, PushNotice): the kind, the
   # address it opens, the alarm, the channel, and the login it is for, so a notice still on a phone
   # that another login has signed in on since opens only Home. A chat message's push also carries the
-  # conversation's id.
+  # conversation's id, and a notice's the notice's.
   class Fcm
     SCOPE = "https://www.googleapis.com/auth/firebase.messaging".freeze
     # How long Firebase keeps an Android alarm for a phone that is off (a protobuf Duration).
@@ -58,21 +58,24 @@ module Push
       aps = { sound: "default" }
       aps["interruption-level"] = "time-sensitive" if message.alarm
       data = { kind: message.kind, address: message.address, alarm: message.alarm.to_s, channel: message.channel,
-               user: device.user_id }
+               user: device.user_id, notice: message.notice }.compact
       if message.alarm && device.platform == "android"
         return { token: device.token, data: data.merge(title: message.title, body: message.body), android: { priority: "high", ttl: ALARM_TTL } }
       end
 
       android = { channel_id: message.channel }
       apns = { payload: { aps: aps } }
+      # Shown once on the phone: Android replaces the notice with the same tag, the iPhone the one with the
+      # same apns-collapse-id (64 bytes at most). For a chat that is its newest message, and the iPhone groups
+      # by thread-id; for a notice, a push sent again because Firebase's first answer never came.
+      once = message.chat ? "chat-#{message.chat}" : (message.notice && "notice-#{message.notice}")
+      if once
+        android[:tag] = once
+        apns[:headers] = { "apns-collapse-id" => once }
+      end
       if message.chat
-        # One notice for each chat, the newest: Android replaces the notice with the same tag, the iPhone
-        # the one with the same apns-collapse-id (64 bytes at most), and groups by thread-id.
-        group = "chat-#{message.chat}"
         data[:conversation] = message.chat
-        android[:tag] = group
-        aps["thread-id"] = group
-        apns[:headers] = { "apns-collapse-id" => group }
+        aps["thread-id"] = once
       end
       { token: device.token, notification: { title: message.title, body: message.body }, data: data,
         android: { notification: android }, apns: apns }

@@ -359,11 +359,31 @@ void main() {
     await t.tap(find.byKey(const ValueKey('calendar-disconnect')));
     await t.pumpAndSettle();
     expect(find.text('Disconnect Google Calendar?'), findsOneWidget);
+    expect(
+      find.textContaining('Your coming lessons leave Google Calendar'),
+      findsOneWidget,
+    );
     await t.tap(find.byKey(const ValueKey('calendar-disconnect-sure')));
     await t.pumpAndSettle();
 
     expect(app.requestsTo('DELETE', '/api/v1/coach/calendar'), hasLength(1));
     expect(find.byKey(const ValueKey('calendar-connect')), findsOneWidget);
+    expect(find.byKey(const ValueKey('lessons-left')), findsNothing);
+  });
+
+  testPhone('disconnected with lessons still in Google Calendar, the coach is '
+      'told', (t) async {
+    const said = 'Your lessons may still be in it. Delete the calendar.';
+    final after = _calendar(connected: false)
+      ..['notice'] = said
+      ..['lessons_left'] = true;
+    await _open(t, _app(_calendar(), after: after));
+    await t.tap(find.byKey(const ValueKey('calendar-disconnect')));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('calendar-disconnect-sure')));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('lessons-left')), findsOneWidget);
+    expect(find.text(said), findsOneWidget);
   });
 
   testPhone('when Google stopped HiCoach\'s access, the coach is asked to '
@@ -373,6 +393,15 @@ void main() {
     expect(find.byKey(const ValueKey('calendar-access-lost')), findsOneWidget);
     expect(find.text('Connect again'), findsOneWidget);
     expect(find.byKey(const ValueKey('calendar-$_main')), findsNothing);
+
+    await t.tap(find.byKey(const ValueKey('calendar-disconnect')));
+    await t.pumpAndSettle();
+    expect(
+      find.textContaining('lessons already in this Google Calendar stay there'),
+      findsOneWidget,
+    );
+    await t.tap(find.text('Keep it'));
+    await t.pumpAndSettle();
   });
 
   testPhone('once lessons are written, the screen says where they go and '

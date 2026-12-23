@@ -5,11 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import '../api/api_error.dart';
 import '../media/bucket_upload.dart' show UploadFailed;
 
-const _notUnderstood = 'The server sent something the app does not understand.';
-
 /// The API's words for a refusal, or why a file didn't arrive; words are said as
 /// they are, and anything else is a fault of the app's, said as [other].
-String refusalMessage(Object error, {String other = _notUnderstood}) =>
+String refusalMessage(Object error, {String other = unreadableAnswer}) =>
     switch (error) {
       ApiError(:final message) || UploadFailed(:final message) => message,
       final String words => words,
@@ -42,7 +40,7 @@ bool saidOnceClosed(
   State state,
   ScaffoldMessengerState messenger,
   Object said, {
-  String other = _notUnderstood,
+  String other = unreadableAnswer,
 }) {
   if (stillOpen(state)) return false;
   if (said is ApiError && said.status == 401) return true;

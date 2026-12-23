@@ -25,8 +25,6 @@ import 'price_controller.dart';
 import 'price_models.dart';
 import 'rates_screen.dart' show SettingsPage;
 
-const _notUnderstood = 'The server sent something the app does not understand.';
-
 /// The price sheet: a new rate for one of the coach's sports (spec, "New
 /// prices, Joshua's answers of 8 Dec 2026"). The coach types the rate, sees
 /// what it does to each recurring class, picks which classes it reaches and,
@@ -109,7 +107,7 @@ class _PriceChangeScreenState extends ConsumerState<PriceChangeScreen> {
     } on ApiError catch (e) {
       if (mounted) setState(() => _rateError = e.message);
     } on FormatException {
-      if (mounted) setState(() => _rateError = _notUnderstood);
+      if (mounted) setState(() => _rateError = unreadableAnswer);
     } finally {
       if (mounted) setState(() => _checking = false);
     }

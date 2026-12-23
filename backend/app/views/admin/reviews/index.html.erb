@@ -31,7 +31,7 @@
           <td><%= link_to review.coach_profile.user.name, admin_coach_path(review.coach_profile, anchor: "reviews"), class: "admin-review-author" %></td>
           <td class="admin-review"><%= render "admin/reviews/review", review: review %></td>
           <td>
-            <%= sg_time(report.created_at) %>, by <%= render "admin/shared/person", user: report.reporter %>
+            <%= sg_time(report.created_at) %>, by <%= person_link report.reporter, class: "admin-review-author" %>
             <p class="admin-text admin-review-reason"><%= report.reason || "No reason given" %></p>
           </td>
           <td>
@@ -47,4 +47,5 @@
     </tbody>
   </table>
   </div>
+  <%= cut_short @reports, "last", link_to("Show all", admin_reviews_path(view: @view, all: 1)) if @view == "dealt_with" %>
 <% end %>
