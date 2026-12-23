@@ -358,6 +358,14 @@ class PaymentsAirwallexTest < ActiveSupport::TestCase
     assert_raises(Payments::Unavailable) { @gateway.refund("../accounts") }
   end
 
+  test "a payment's refunds are read with how much, when and whose request each was" do
+    @replies.push(signed_in, reply(200, items: [ { id: "rfd_1", status: "SETTLED", request_id: "web-1", amount: 39.99, created_at: "2026-12-17T04:00:00+0000" },
+                                                 { id: "rfd_2", status: "RECEIVED", request_id: "req-2", amount: 40 } ]))
+    first, second = @gateway.refunds_of("int_1")
+    assert_equal [ "rfd_1", "done", "web-1", 3999, t("2026-12-17 12:00") ], [ first.refund.id, first.refund.status, first.request_id, first.amount_cents, first.made_at ]
+    assert_equal [ "sent", 4000, nil ], [ second.refund.status, second.amount_cents, second.made_at ]
+  end
+
   test "a payout is a local transfer in Singapore dollars to a saved bank account, made once for its request" do
     @replies.push(signed_in, reply(201, id: "tfr-1", status: "SCHEDULED", request_id: "req-1"))
     transfer = @gateway.send_payout(recipient_id: "ben-1", amount_cents: 140_972, request_id: "req-1", reference: "HiCoach payout")
