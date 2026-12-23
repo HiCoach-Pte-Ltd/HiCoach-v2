@@ -1,0 +1,242 @@
+require "test_helper"
+require "support/at_once"
+
+# Ann buys Mia's 10 hours of tennis for S$955. Airwallex takes the money and its answer is lost, so HiCoach tells her to try
+# again. Whichever way she does, on hicoach.app or in the app, she pays once (Packages::Buy). Mia sent her the package
+# twice, so she has two links for it. Tue 5 Jan 2027.
+class PackagePaidOnceTest < ActionDispatch::IntegrationTest
+  include AtOnce
+
+  TRY_AGAIN = "Your card couldn't be checked right now. Try again in a minute.".freeze
+
+  setup do
+    @ann.update!(password: "correct-horse", whatsapp_number: "+6591239998")
+    @package = Package.create!(coach_profile: @mia, sport: @tennis, hours: 10, price_cents: 95_500)
+    @one, @two = link(1.minute.ago), link(Time.current)
+  end
+
+  def link(at, package: @package, payer: @ann) = PackageLink.create!(coach_profile: @mia, package: package, payer: payer, created_at: at)
+  def purchases = PackagePurchase.where(payer: @ann)
+  def hours(user = @ann) = CreditBatch.where(payer: user).sum(:minutes) / 60
+  def told_mia = Notification.where(user: @mia.user, kind: "package_bought").count
+
+  # Someone signed in to the app, on a phone of their own.
+  def phone(user = @ann)
+    open_session.tap do |s|
+      s.post "/api/v1/sessions", params: { email: user.email, password: "correct-horse" }, as: :json
+      s.instance_variable_set(:@headers, bearer(s.response.parsed_body.fetch("token")))
+    end
+  end
+
+  def send_to(phone, path, **more)
+    phone.post "/api/v1/student/#{path}", params: more, headers: phone.instance_variable_get(:@headers), as: :json
+    phone.response.parsed_body
+  end
+
+  def buy(phone, link, **more) = send_to(phone, "package_links/#{link.display_code}/buy", **more)
+
+  def browser
+    open_session.tap { _1.post "/auth/password", params: { email: @ann.email, password: "correct-horse", return_to: "/" } }
+  end
+
+  # Airwallex takes the money, once, and nobody hears.
+  def answer_lost
+    take, lost = @bank.method(:capture), false
+    @bank.stub(:capture, lambda { |*args|
+      take.call(*args)
+      next if lost
+
+      lost = true
+      raise Payments::Unavailable, "the answer was lost"
+    }) { yield }
+    assert lost, "nothing was taken"
+  end
+
+  # The database hangs up once, as the credit is handed to the lessons already booked.
+  def hung_up
+    give, lost = Credits::TopUp.method(:call), false
+    Credits::TopUp.stub(:call, lambda { |whose|
+      unless lost
+        lost = true
+        ActiveRecord::Base.connection.execute("SELECT pg_terminate_backend(pg_backend_pid())")
+      end
+      give.call(whose)
+    }) { yield }
+  rescue ActiveRecord::ActiveRecordError
+    nil # An error page.
+  ensure
+    assert lost, "it never hung up"
+  end
+
+  def first_press_unheard(link = @two)
+    refused = nil
+    answer_lost { refused = buy(phone, link).dig("error", "message") }
+    assert_equal TRY_AGAIN, refused
+    assert_equal [ [ [ "starting", nil ] ], 1 ], [ purchases.pluck(:status, :told_at), @bank.captured.size ]
+  end
+
+  # Now, and after the hourly job.
+  def assert_paid_once(link)
+    2.times do
+      assert_equal [ 95_500 ], @bank.captured.map(&:last)
+      assert_equal [ [ link.id, "paid", 95_500 ] ], purchases.where.not(status: "failed").pluck(:package_link_id, :status, :charged_cents)
+      assert_equal [ 10, 1, 0 ], [ hours, told_mia, CardRefund.count ]
+      travel 61.minutes
+      PackageCreditsJob.perform_now
+    end
+  end
+
+  test "through the same link, in the app and on hicoach.app" do
+    first_press_unheard
+    assert_match "You now have 10 h of tennis credit", buy(phone, @two)["notice"]
+    browser.post "/p/#{@two.display_code}/buy"
+    assert_paid_once @two
+  end
+
+  test "in the app, through the other link: it answers as bought, reads so afterwards, and the first is free again" do
+    first_press_unheard
+    again = phone
+    answer = buy(again, @one, shown_cents: "95500")
+    assert_match "You now have 10 h of tennis credit", answer["notice"]
+    assert_equal "bought", answer.dig("package_link", "state")
+    again.get "/api/v1/student/package_links/#{@one.display_code}", headers: again.instance_variable_get(:@headers)
+    assert_equal "bought", again.response.parsed_body["state"]
+    assert_equal [ @ann, nil ], [ @one.reload.claimed_by, @two.reload.claimed_by ]
+    assert_paid_once @one
+  end
+
+  test "with the app started again, picking the package from Mia's page gives the other link" do
+    first_press_unheard
+    again = phone
+    code = send_to(again, "coaches/#{@mia.slug}/packages/#{@package.id}/pick").fetch("code")
+    assert_equal @one.display_code, code
+    assert_match "You now have 10 h", buy(again, @one)["notice"]
+    assert_paid_once @one
+  end
+
+  test "on hicoach.app, through the other link in another browser" do
+    first_press_unheard
+    other = browser
+    other.post "/p/#{@one.display_code}/buy", params: { shown_cents: "95500" }
+    other.follow_redirect!
+    assert_includes other.response.body, "Your package is bought"
+    assert_paid_once @one
+  end
+
+  test "Airwallex's message comes first: the other link still answers with what was paid" do
+    first_press_unheard
+    Packages::Buy.settle(purchases.sole, now: now)
+    assert_equal [ "paid", nil ], purchases.pick(:status, :told_at)
+    assert_match "You now have 10 h", buy(phone, @one)["notice"]
+    assert_paid_once @one
+  end
+
+  test "the hourly job comes first" do
+    first_press_unheard
+    travel 61.minutes
+    PackageCreditsJob.perform_now
+    buy(phone, @one)
+    assert_paid_once @one
+  end
+
+  test "the database hung up as the purchase was saved" do
+    hung_up { buy(phone, @two) }
+    assert_equal [ [ "starting" ], 1 ], [ purchases.pluck(:status), @bank.captured.size ]
+    buy(phone, @one)
+    assert_paid_once @one
+  end
+
+  test "the price went up meanwhile: she has it at the price she paid" do
+    first_press_unheard
+    @package.update!(price_cents: 99_900)
+    buy(phone, @one, shown_cents: "99900")
+    assert_paid_once @one
+  end
+
+  test "a promo code typed on the other link stays unused" do
+    promo = PromoCode.create!(code: "SUMMER10", coach_profile: @mia, amount_off_cents: 4000, packages: true, created_by: @mia.user)
+    first_press_unheard
+    buy(phone, @one, promo_code: "SUMMER10", shown_cents: "91500")
+    assert_empty PromoCodeUse.where(promo_code: promo)
+    assert_paid_once @one
+  end
+
+  test "Airwallex can't say what became of the first payment: nothing is charged, and it says try again" do
+    first_press_unheard
+    @bank.stub(:intent, ->(*) { raise Payments::Unavailable, "down" }) do
+      assert_equal TRY_AGAIN, buy(phone, @one).dig("error", "message")
+    end
+    buy(phone, @one)
+    assert_paid_once @one
+  end
+
+  test "both links pressed at the same moment" do
+    in_bank, go, hold = Queue.new, gate, @bank.method(:confirm_hold)
+    @bank.define_singleton_method(:confirm_hold) do |*args, **more|
+      in_bank << true
+      go.pop
+      hold.call(*args, **more)
+    end
+    answers = Queue.new
+    presses = [ @one, @two ].map do |link|
+      on_its_own_connection do
+        Packages::Buy.new(PackageLink.find(link.id), ann, now: now).call
+        answers << :bought
+      end
+    end
+    in_bank.pop
+    assert_empty in_bank, "the second waits for the first"
+    2.times { go << true }
+    presses.each(&:value)
+    assert_equal 2, answers.size
+    assert_equal [ [ 95_500, 95_500 ], 20 ], [ @bank.captured.map(&:last), hours ], "each press was answered: she bought two"
+  end
+
+  test "bought, and told so: the other link buys a second one" do
+    buy(phone, @two)
+    buy(phone, @one)
+    assert_equal [ [ 95_500, 95_500 ], 20, 2 ], [ @bank.captured.map(&:last), hours, told_mia ]
+  end
+
+  test "answered with the first, she presses once more on a fresh link: that is a second one" do
+    first_press_unheard
+    buy(phone, @one)
+    buy(phone, @two)
+    assert_equal [ 2, 20 ], [ @bank.captured.size, hours ]
+  end
+
+  test "a day later the other link buys, though she was never told" do
+    first_press_unheard
+    Packages::Buy.settle(purchases.sole, now: now)
+    travel 25.hours
+    buy(phone, @one)
+    assert_equal [ 2, 20 ], [ @bank.captured.size, hours ]
+  end
+
+  test "another package, or another login, is another purchase" do
+    first_press_unheard
+    five = Package.create!(coach_profile: @mia, sport: @tennis, hours: 5, price_cents: 50_000)
+    buy(phone, link(Time.current, package: five))
+    @ben.update!(password: "correct-horse", whatsapp_number: "+6591239997")
+    buy(phone(@ben), link(Time.current, payer: @ben))
+    assert_equal [ 95_500, 50_000, 95_500 ], @bank.captured.map(&:last)
+    assert_equal [ 5, 10 ], [ hours, hours(@ben) ]
+  end
+
+  test "a link that has closed is refused, and leaves the bank's form of the first alone" do
+    open = Packages::Buy.new(@two, ann, now: now).start
+    @one.update!(cancelled_at: now)
+    assert_equal "package_link_closed", buy(phone, @one).dig("error", "code")
+    @bank.approve(open[:intent_id])
+    assert_predicate Packages::Buy.new(@two, ann, now: now).finish(open[:intent_id]), :paid?
+    assert_paid_once @two
+  end
+
+  test "the bank's form open for one link is closed when she pays through the other, and its promo code is free for it" do
+    PromoCode.create!(code: "SUMMER10", coach_profile: @mia, amount_off_cents: 4000, packages: true, created_by: @mia.user)
+    open = Packages::Buy.new(@two, ann, now: now, promo_code: "SUMMER10").start
+    buy(phone, @one, promo_code: "SUMMER10", shown_cents: "91500")
+    assert_equal [ [ 91_500 ], "CANCELLED" ], [ @bank.captured.map(&:last), @bank.intent(open[:intent_id]).status ]
+    assert_equal [ [ "other_link", @two.id ] ], purchases.where(status: "failed").pluck(:failure_code, :package_link_id)
+  end
+end
