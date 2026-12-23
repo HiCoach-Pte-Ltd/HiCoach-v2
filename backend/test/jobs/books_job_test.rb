@@ -109,6 +109,95 @@ class BooksJobTest < ActiveSupport::TestCase
     quiet
   end
 
+  test "a refund the bank refused and staff sent again is known by both tries, twice over too, and only for its own amount" do
+    staff = StaffMember.create!(email: "nina@hicoach.app", user: users(:nina), approves_payouts: true).user
+    refund = @payment.card_refunds.create!(amount_cents: 3000, status: "failed", airwallex_id: "rfd_1", request_id: "r-1")
+    Payments::SendRefund.again!(refund, by: staff)
+    refund.update!(status: "failed", airwallex_id: "rfd_2")
+    Payments::SendRefund.again!(refund, by: staff)
+    refund.update!(status: "done", airwallex_id: "rfd_3")
+    tries = %w[r-1 rfd_2].flat_map { [ line(_1, type: "REFUND", cents: -3000, fee: 0), line(_1, type: "REFUND_FAILURE", cents: 3000, fee: 0) ] }
+    airwallex_has line, *tries, line("rfd_3", type: "REFUND", cents: -3000, fee: 0)
+    on 17
+    quiet
+
+    JobRun.finished!(BooksJob::DAYS, at: t("2026-12-15 00:00"))
+    airwallex_has line, line("rfd_1", type: "REFUND", cents: -3100, fee: 0), line("rfd_3", type: "REFUND", cents: -3000, fee: 0)
+    assert_equal "A refund of S$30.00 failed in HiCoach, and it was sent again. Airwallex's list has S$31.00 that left for it and didn't come back (rfd_1)", told
+  end
+
+  # S$30 leaves on Tue 15 Dec, and HiCoach hears on the day given that it failed.
+  def refund_fails(day)
+    travel_to(t("2026-12-#{day} 08:00")) { @payment.card_refunds.create!(amount_cents: 3000, status: "failed", airwallex_id: "rfd_1", request_id: "r-1") }
+  end
+  def ops = StaffMember.find_or_create_by!(email: "nina@hicoach.app") { _1.user = users(:nina); _1.approves_payouts = true }.user
+  def sent_again(refund, day)
+    travel_to(t("2026-12-#{day} 09:00")) do
+      Payments::SendRefund.again!(refund, by: ops)
+      refund.update!(status: "done", airwallex_id: "rfd_2")
+    end
+  end
+  def left(id = "rfd_1", at = "2026-12-15 11:30") = line(id, type: "REFUND", cents: -3000, fee: 0, at: t(at))
+  def came_back(at, id = "rfd_1") = line(id, type: "REFUND_FAILURE", cents: 3000, fee: 0, at: t(at))
+  def kept(since) = "A refund of S$30.00 failed in HiCoach#{since}. Airwallex's list has S$30.00 that left for it and didn't come back (rfd_1)"
+
+  test "a refund sent again is told, once, when Airwallex paid the first one after all" do
+    sent_again(refund_fails(15), 15)
+    airwallex_has line, left, left("rfd_2", "2026-12-15 12:00")
+    on 17
+    assert_equal kept(", and it was sent again"), told
+    on 18
+    quiet
+  end
+
+  test "a refund that failed and wasn't sent again is told, once, when Airwallex paid it after all, also when staff settled it by hand" do
+    refund = refund_fails(15)
+    airwallex_has line, left
+    on 17
+    assert_equal kept(""), told
+    Payments::SendRefund.by_hand!(refund, note: "Paid by PayNow", by: ops, now: Time.current)
+    [ 18, 19 ].each { |day| on(day) && quiet }
+
+    JobRun.finished!(BooksJob::DAYS, at: t("2026-12-15 00:00"))
+    on 17
+    assert_equal kept(", and it was settled by hand"), told
+  end
+
+  test "a refund that failed the next day and came back is known, sent again or not, also when the list says so late, by either id" do
+    refund = refund_fails(16)
+    airwallex_has line, left
+    on 17
+    quiet
+    sent_again(refund, 17)
+    %w[rfd_1 r-1].each do |id|
+      JobRun.finished!(BooksJob::DAYS, at: t("2026-12-16 00:00"))
+      airwallex_has line, left, came_back("2026-12-16 08:00", id), left("rfd_2", "2026-12-17 09:00")
+      on 19
+      quiet
+    end
+  end
+
+  test "a refund that failed days after it left is told when it never came back" do
+    airwallex_has line, left
+    refund = @payment.card_refunds.create!(amount_cents: 3000, status: "sent", airwallex_id: "rfd_1")
+    on 17
+    quiet
+    refund.update!(status: "failed")
+    on 18
+    quiet
+    on 19
+    assert_equal kept(""), told
+  end
+
+  test "a refund that came back and was then paid after all is told" do
+    sent_again(refund_fails(15), 15)
+    airwallex_has line, left, came_back("2026-12-15 12:00"), left("rfd_2", "2026-12-15 12:30"), left("rfd_1", "2026-12-18 10:00")
+    on 17
+    quiet
+    on 20
+    assert_equal kept(", and it was sent again"), told
+  end
+
   test "a list that can't be read is told when three days wait for it, then once a week" do
     JobRun.where(name: BooksJob::DAYS).delete_all
     @bank.down = true

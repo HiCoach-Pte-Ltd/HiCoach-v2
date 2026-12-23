@@ -30,6 +30,8 @@ class CardRefund < ApplicationRecord
   validates :request_id, presence: true, uniqueness: true
 
   before_validation { self.request_id ||= SecureRandom.uuid }
+  # Kept when it is sent again: the try that failed still has to have come back (Payments::CompareBooks).
+  before_save { self.failed_at = Time.current if will_save_change_to_status?(to: "failed") }
   # An earlier refund of the payment that staff gave back at Airwallex and marked as settled is known already.
   before_create { self.by_hand_cents = paid.card_refunds.settled_by_hand.maximum(:by_hand_cents).to_i if by_hand_cents.zero? }
 
@@ -43,6 +45,9 @@ class CardRefund < ApplicationRecord
   def done? = status == "done"
   def under_way? = !failed? && !done?
   def settled_by_hand? = settled_at.present?
+
+  # What Airwallex's list can call each try that failed: its own id and the request_id it was asked for with.
+  def failed_tries = earlier_ids.each_slice(2).to_a + (failed? ? [ [ airwallex_id, request_id ] ] : [])
 
   # The payment at Airwallex the money goes back from.
   def intent_id = paid.intent_id

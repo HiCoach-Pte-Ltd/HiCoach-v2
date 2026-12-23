@@ -36,6 +36,61 @@ class Import::V1::ChecksTest < ActiveSupport::TestCase
     assert_match "NO-GO: 1 check failed.", result.to_s
   end
 
+  # What it prints after the made-up v1 was changed, inside this test's own transaction.
+  def check_after(*changes)
+    own = ActiveRecord::Base.connection
+    in_v1 = lambda do |sql|
+      own.transaction(requires_new: true) do
+        own.execute("SET LOCAL search_path TO v1")
+        found = own.select_all(sql).to_a
+        own.execute("SET LOCAL search_path TO public")
+        found
+      end
+    end
+    changes.each { own.execute(_1) }
+    Import::V1::Source.stub(:rows, in_v1) { check }
+  end
+
+  def noted(result) = result.lines.drop_while { !_1.start_with?("The four numbers") }.first(5).drop(1).map(&:strip)
+
+  test "it gives the four numbers to compare with the old app, which a copy taken too early or with rows missing doesn't match" do
+    before = noted(check)
+    assert_equal [ "people: 19, or 20 with the deleted ones", "bookings: 53, or 54 with the deleted ones" ], before.last(2).map { _1.split(". ").first }
+    assert_equal noted(check_after), before, "read the other way, the same"
+
+    # The old app went on for an hour after the copy: one booking, one message and one person more.
+    id = SecureRandom.uuid
+    later = noted(check_after(
+      "INSERT INTO v1.bookings (id, student_id, coach_id, status, sub_total, short_id, created_at, updated_at) VALUES ('#{id}', '#{id}', '#{id}', 'upcoming', 80, 'HC1234', '2027-03-25 03:42', '2027-03-25 03:42')",
+      "INSERT INTO v1.messages SELECT '#{id}', conversation_id, sender_id, 'See you', '2027-03-25 03:50', '2027-03-25 03:50' FROM v1.messages LIMIT 1",
+      "INSERT INTO v1.users (id, email, created_at, updated_at) VALUES ('#{id}', 'new@oldapp.example', now(), now())"
+    ))
+    assert_equal [ "newest booking made: #{Copy.day_time(Time.utc(2027, 3, 25, 3, 42).in_time_zone)} 2027 (HC1234)", "newest message: #{Copy.day_time(Time.utc(2027, 3, 25, 3, 50).in_time_zone)} 2027",
+                   "people: 20, or 21 with the deleted ones", "bookings: 54, or 55 with the deleted ones" ], later.map { _1.split(". ").first }
+    before.zip(later).each { |one, other| assert_not_equal one, other }
+
+    # An old booking that got lost on the way: the newest is the same, and the count isn't.
+    lost = noted(check_after("DELETE FROM v1.bookings WHERE id = '#{V1Database.id('booking-lisa_single')}'"))
+    assert_equal later.first(3), lost.first(3)
+    assert_not_equal later.last, lost.last
+  end
+
+  test "it fails when the copy has a person or a past lesson the import never saw" do
+    accounted = "0 not accounted for"
+    result = check
+    assert_match(/\Aok  v1's people: 20 in v1, 10 in v2, 10 left out with a reason, #{accounted}/, line(result, "v1's people"))
+    assert_match(/\Aok  v1's lessons, past ones too: \d+ in v1, \d+ in v2, \d+ left out with a reason, #{accounted}/, line(result, "v1's lessons"))
+
+    id = SecureRandom.uuid
+    result = check_after(
+      "INSERT INTO v1.bookings (id, student_id, coach_id, status, sub_total, start_at, created_at, updated_at) VALUES ('#{id}', '#{id}', '#{id}', 'completed', 80, '2027-02-28', now(), now())",
+      "INSERT INTO v1.users (id, email, created_at, updated_at) VALUES ('#{id}', 'new@oldapp.example', now(), now())"
+    )
+    assert_match(/\ANO  v1's people: 21 in v1, .* 1 not accounted for/, line(result, "v1's people"))
+    assert_match(/\ANO  v1's lessons, .* 1 not accounted for/, line(result, "v1's lessons"))
+    assert_equal 3, result.failed, "with the refund v1 still owes"
+  end
+
   test "it says how many lessons are cancelled with nobody asked, and by when the jobs must run" do
     words = "lessons with no card that are cancelled with nobody asked"
     Lesson.where(status: "confirmed").update_all(status: "declined")

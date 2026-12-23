@@ -8,12 +8,15 @@ module Import
     # Each line passes or fails:
     #   - every booking v1 holds for the next 4 weeks is a lesson in v2 with the same coach and start, or
     #     was left out for a reason the import recorded
+    #   - every login and every lesson booked in v1, past ones too, is in v2 or was left out for a reason: a
+    #     copy loaded after the import that knows more than the one imported fails here
     #   - every week of the next 4 of a moved weekly lesson is a lesson or a skipped week
     #   - no moved weekly lesson has two lessons on one Singapore date
     #   - every week attached to a moved weekly lesson is one v2 recognises (its usual start)
     #   - no moved credit has more reserved or used than it holds (the import itself stops unless every
     #     balance equals v1's)
     #   - v1 owes no refund (wait_refund: settled in v1 before cutover night)
+    # First come the four numbers to compare with the old app itself (Noted), which a person does.
     # Under the bookings, the reasons of those left out. After the lines come notes that fail nothing: what the import left
     # for a person to settle by hand, the coaches with other hours on a date to come (ChangedHours), the credit it left
     # behind, what v1 had taken for lessons it left behind, credit below zero, WhatsApp numbers to ask about, coaches with
@@ -37,6 +40,8 @@ module Import
         SELECT id, coach_id, start_at FROM bookings
         WHERE lesson_package_id IS NULL AND deleted_at IS NULL AND status IN ('waiting_for_confirmation', 'upcoming', 'cancellation_pending')
       SQL
+      # The import looks at neither a deleted booking nor the purchase of a package.
+      EVERYTHING = { "users" => "SELECT id FROM users", "bookings" => "SELECT id FROM bookings WHERE lesson_package_id IS NULL AND deleted_at IS NULL" }.freeze
       REFUNDS_OWED = "SELECT count(*) AS n FROM bookings WHERE wait_refund AND deleted_at IS NULL".freeze
       BELOW_ZERO = "SELECT count(*) AS n, round(coalesce(-sum(available_credits), 0) * 60)::bigint AS minutes FROM wallets WHERE available_credits < 0".freeze
       NO_PRICE = "SELECT id FROM bookings WHERE payment_type = 'card' AND sub_total <= 0 AND deleted_at IS NULL".freeze
@@ -52,11 +57,12 @@ module Import
       def initialize(now)
         @now = now
         @until = (now.in_time_zone.to_date + Series::Extend::AHEAD_DAYS).in_time_zone
-        @lines = []
+        @lines = Noted.lines
         @failed = 0
       end
 
       def call
+        everything
         bookings
         weeks
         one_lesson_a_day
@@ -73,6 +79,16 @@ module Import
         @failed += 1 unless passed
         @lines << "#{passed ? 'ok' : 'NO'}  #{text}"
         @lines << "    v2 coach ids: #{coaches.uniq.sort.join(', ')}" if coaches.any?
+      end
+
+      def everything
+        EVERYTHING.each do |table, sql|
+          ids = Source.rows(sql).pluck("id").to_set
+          left_out, moved = V1Import.where(v1_table: table).pluck(:v1_id, :v2_id).select { ids.include?(_1.first) }.uniq(&:first).partition { _1.last.nil? }
+          missing = ids.size - moved.size - left_out.size
+          line missing.zero?, "v1's #{table == 'users' ? 'people' : 'lessons, past ones too'}: #{ids.size} in v1, #{moved.size} in v2, " \
+                              "#{left_out.size} left out with a reason, #{missing} not accounted for"
+        end
       end
 
       def bookings

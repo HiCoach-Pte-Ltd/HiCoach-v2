@@ -194,10 +194,7 @@ class _SkipWeekSheetState extends State<_SkipWeekSheet> {
             ),
             TextButton(
               onPressed: _sending ? null : () => Navigator.of(context).pop(),
-              child: Text(
-                'Go back',
-                style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-              ),
+              child: const Text('Go back'),
             ),
           ],
         ),

@@ -22,6 +22,7 @@ import '../holiday/date_range_grid.dart';
 import '../holiday/holiday_dates_screen.dart'
     show HolidayRangePill, holidayBand;
 import '../holiday/holiday_done_screen.dart' show backToSchedule;
+import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import '../links/link_models.dart';
 import '../schedule/week_view.dart' show sgDay;
 import 'student_holiday_controller.dart';
@@ -236,56 +237,50 @@ Future<void> _showHolidayActions(
   BuildContext context,
   WidgetRef ref,
   StudentHoliday h,
-) => showModalBottomSheet<void>(
-  context: context,
-  showDragHandle: true,
-  builder: (sheet) {
-    final c = sheet.colors;
-    final controller = ref.read(studentHolidayProvider.notifier);
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: _pagePadding,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: HiCoachShape.space8,
-          children: [
-            Text(
+) => showLessonSheet<void>(context, (sheet) {
+  final c = sheet.colors;
+  final controller = ref.read(studentHolidayProvider.notifier);
+  return SafeArea(
+    child: SingleChildScrollView(
+      padding: _pagePadding,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: HiCoachShape.space8,
+        children: [
+          const SheetGrabber(),
+          Semantics(
+            header: true,
+            child: Text(
               sentenceCase(
                 "${firstNameOf(h.learnerName)}'s holiday, ${h.dates}",
               ),
               style: HiCoachText.title2.copyWith(color: c.ink),
             ),
-            const SizedBox(height: HiCoachShape.space8),
-            FilledButton(
-              onPressed: () {
-                controller.startChange(h);
-                Navigator.of(sheet).pop();
-                context.push(Routes.studentHolidayDates);
-              },
-              child: const Text('Change dates'),
-            ),
-            OutlinedButton(
-              onPressed: () {
-                controller.startRemove(h);
-                Navigator.of(sheet).pop();
-                context.push(Routes.studentHolidayReview);
-              },
-              style: OutlinedButton.styleFrom(foregroundColor: c.danger)
-                  .copyWith(
-                    side: hcButtonSide(
-                      c,
-                      rest: BorderSide(color: c.danger, width: 1.5),
-                    ),
-                  ),
-              child: const Text('Remove holiday'),
-            ),
-          ],
-        ),
+          ),
+          const SizedBox(height: HiCoachShape.space8),
+          FilledButton(
+            onPressed: () {
+              controller.startChange(h);
+              Navigator.of(sheet).pop();
+              context.push(Routes.studentHolidayDates);
+            },
+            child: const Text('Change dates'),
+          ),
+          OutlinedButton(
+            onPressed: () {
+              controller.startRemove(h);
+              Navigator.of(sheet).pop();
+              context.push(Routes.studentHolidayReview);
+            },
+            style: dangerButtonStyle(c),
+            child: const Text('Remove holiday', textAlign: TextAlign.center),
+          ),
+        ],
       ),
-    );
-  },
-);
+    ),
+  );
+});
 
 /// Something couldn't load: the reason and "Try again".
 class _Problem extends StatelessWidget {
