@@ -238,7 +238,8 @@ class DisagreementStoryTest < ActionDispatch::IntegrationTest
         travel_to(t("2026-12-17 13:30")) do
           line = "HiCoach looked into it. #{Copy.money(half_cents)} goes back to Lisa's card and comes off your wallet."
           get "/api/v1/coach/lessons/#{lesson.id}", headers: daniel_headers
-          assert_equal line, response.parsed_body.dig("disagreement", "line")
+          assert_equal "HiCoach looked into it. #{Copy.money(half_cents)} went back to Lisa's card and came off your wallet.",
+                       response.parsed_body.dig("disagreement", "line"), "the card has it by now"
           told = [ "Disagreement decided", "The lesson with Chloe on Wed 16 Dec, 9:00 am: #{line}" ]
           assert_includes pushed(push, daniel.user), told + [ "/lessons/#{lesson.id}" ]
           assert_includes notices(daniel_headers), told + [ "coach" ]
