@@ -788,7 +788,7 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     end
     travel_to(@class.ends_at + 1.day) do
       get path
-      assert_select "h1", "This class has started"
+      assert_select "h1", "This class has ended"
       assert_no_match(/Ask Daniel/, response.body)
     end
   end
