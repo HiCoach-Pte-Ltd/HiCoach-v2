@@ -22,8 +22,19 @@ module Student
       [ FIND_LINE, (OLD_APP_LINE if moved_at && now < moved_at + OLD_APP_SHOWN) ].compact.join(" ")
     end
 
-    # Whether Home offers "Find a coach": only to someone who has no coach yet (HasCoach).
-    def self.find_coach?(user) = !HasCoach.call(user)
+    # The same for someone whose coaches are all gone (Recommended: Claude's choice, 23 Dec 2026). Never why.
+    GONE_LINE = "Find a coach, or open another coach's link.".freeze
+
+    # What Home says with its "Find a coach" button: only to someone who has no coach (HasCoach); else nil.
+    def self.find_coach(user, now: Time.current)
+      return if HasCoach.call(user)
+
+      gone = HasCoach.gone(user)
+      return { title: NEW_TITLE, line: find_line(now: now), button: Explore::Words::TITLE } if gone.empty?
+
+      who = gone.one? ? "#{Copy.first_name(gone.first.user.name)} is" : "Your coaches are"
+      { title: "#{who} no longer on HiCoach", line: GONE_LINE, button: Explore::Words::TITLE }
+    end
 
     # A weekly class's week opens a page of its own for someone who doesn't come every week, and for everyone once it
     # has started: the class's own link shows the next one then.
