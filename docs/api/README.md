@@ -796,6 +796,7 @@ The coach's Home screen. Needs a signed-in user with the `coach` role. `403 forb
   "learner_age": "9 this year",
   "payer_name": "Lisa Moh",
   "location_name": "Condo court, East Coast",
+  "place_line": "Condo court, East Coast · Court 2",
   "private_note": "Unit #12-04, tell the guard it's the tennis coach",
   "private_note_from": null,
   "status": "confirmed",
@@ -809,7 +810,7 @@ The coach's Home screen. Needs a signed-in user with the `coach` role. `403 forb
 }
 ```
 
-`payer_name` is null when the learner pays for themselves. `learner_age` is the age a child reaches this year, from the birth year the parent gave (there is no birthday): `"9 this year"` in 2026 for a child born in 2017. It is `null` for an adult, and for a child whose birth year hasn't been given. `private_note`, `location_name` and `reschedule` are null when there is none. `reschedule.requested_by` is `student` for a request the coach has to answer and `coach` for one the coach sent. On Home, Schedule, the lesson lists and lesson details, a lesson still to come with no private note of its own carries the one from the student's previous lesson; `private_note_from` then holds that lesson's day (`"Sat 5 Dec"`) and the card says "Previous". It is `null` everywhere else. `late_cancellation` is true when the student cancelled inside the cancellation window and was charged. `series` is null for a one-off lesson and for a lesson of a series that has ended (`weekday`: 1 = Monday .. 7 = Sunday). `reschedule` shows the proposed new time while a reschedule request is waiting for an answer.
+`payer_name` is null when the learner pays for themselves. `place_line` is the place with its "Court or meeting point", for showing; `null` with no place. `learner_age` is the age a child reaches this year, from the birth year the parent gave (there is no birthday): `"9 this year"` in 2026 for a child born in 2017. It is `null` for an adult, and for a child whose birth year hasn't been given. `private_note`, `location_name` and `reschedule` are null when there is none. `reschedule.requested_by` is `student` for a request the coach has to answer and `coach` for one the coach sent. On Home, Schedule, the lesson lists and lesson details, a lesson still to come with no private note of its own carries the one from the student's previous lesson; `private_note_from` then holds that lesson's day (`"Sat 5 Dec"`) and the card says "Previous". It is `null` everywhere else. `late_cancellation` is true when the student cancelled inside the cancellation window and was charged. `series` is null for a one-off lesson and for a lesson of a series that has ended (`weekday`: 1 = Monday .. 7 = Sunday). `reschedule` shows the proposed new time while a reschedule request is waiting for an answer.
 
 `weather_stopped` is true once weather stopped the lesson: the coach's report, or a student's report the coach accepted. `status` is unchanged by it: `confirmed`, then `completed` once the lesson is charged at its end time. The app's chip says "Stopped by weather" for both (Joshua, 11 Dec 2026).
 
@@ -862,6 +863,7 @@ NEA's data requires a visible credit wherever it shows (spec, "Weather on the le
   "starts_at": "2026-12-16T08:00:00+08:00",
   "ends_at": "2026-12-16T09:30:00+08:00",
   "location_name": "Kallang Tennis Centre",
+  "place_line": "Kallang Tennis Centre · Court 3",
   "capacity": 4,
   "joined": 2,
   "joined_line": "2 of 4 joined",
@@ -871,7 +873,7 @@ NEA's data requires a visible credit wherever it shows (spec, "Weather on the le
 }
 ```
 
-`ended` is how a class that is over ended, in the words of a lesson card's chip: `completed`, or `stopped_by_weather`. It is null until the class ends or weather stops it.
+`place_line` is as on a lesson card. `ended` is how a class that is over ended, in the words of a lesson card's chip: `completed`, or `stopped_by_weather`. It is null until the class ends or weather stops it.
 
 `rain` is what the card says about rain, in the shape a lesson card's has ("Rain on a lesson card" above), for an open class whose place was picked from Google Maps, from 24 hours before it starts until it ends; else null. Its `check` never has an `ask`: a class has several students and a chat is with one. It is filled on Schedule and on Home (`group_classes` and `next_class`), and null on the holiday preview.
 

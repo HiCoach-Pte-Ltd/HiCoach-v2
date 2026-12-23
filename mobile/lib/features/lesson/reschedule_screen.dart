@@ -402,7 +402,7 @@ class _Picker extends ConsumerWidget {
     final days = options.days;
     final shown = days.isEmpty ? null : _shown;
     final booked = SgFormat.toSingapore(lesson.startsAt);
-    final place = lesson.locationName;
+    final place = lesson.placeLine;
     final today = () {
       final t = SgFormat.toSingapore(ref.watch(clockProvider)());
       return DateTime.utc(t.year, t.month, t.day);
