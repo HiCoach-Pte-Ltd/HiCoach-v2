@@ -250,9 +250,12 @@ class RemindersRunTest < ActiveSupport::TestCase
     failing = ->(things, user) { user.id == lisa.id ? raise(ArgumentError) : words.call(things, user) }
 
     with_push do |fake|
-      Reminders::Words.stub(:message, failing) do
-        travel_to(t("2026-12-14 13:00")) { perform_enqueued_jobs(only: ReminderPushJob) { Reminders::Run.new(now: Time.current).call } }
+      reports = Reminders::Words.stub(:message, failing) do
+        capture_error_reports(ArgumentError) do
+          travel_to(t("2026-12-14 13:00")) { perform_enqueued_jobs(only: ReminderPushJob) { Reminders::Run.new(now: Time.current).call } }
+        end
       end
+      assert_equal [ "User #{lisa.id}" ], reports.map { _1.context[:not_reminded] }, "staff hear of it"
       assert_equal [ daniel.id ], fake.sent.map { _1.first.user_id }
       assert_not Reminder.exists?(user: lisa)
 
@@ -270,8 +273,10 @@ class RemindersRunTest < ActiveSupport::TestCase
       super(kind, record, *rest)
     end
 
+    things = nil
+    assert_error_reported(ArgumentError) { things = waiting.things }
     assert_equal [ lessons(:priya_request).id, recurring_series(:sarah_koh_wednesdays).id ].sort,
-                 waiting.things.select { _1.user_id == daniel.id }.map(&:record_id).sort
+                 things.select { _1.user_id == daniel.id }.map(&:record_id).sort
   end
 
   test "weekly lesson links find their first lessons in one query, however many there are" do
