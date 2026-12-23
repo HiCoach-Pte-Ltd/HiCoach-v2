@@ -254,6 +254,17 @@ module Student
       end
     end
 
+    test "a lesson no one cancelled says why, under the lesson" do
+      book
+      lesson.update!(status: "cancelled")
+      cancellation = Cancellation.create!(lesson: lesson, reason: "coach_no_show", inside_window: true)
+      travel_to t("2026-12-15 11:01")
+      assert_equal [ "Daniel didn't show up", true ], [ item(lesson).cost, item(lesson).cost_under? ]
+      cancellation.update!(reason: "failed_hold")
+      assert_equal [ "Your card couldn't be held", true ], [ item(lesson).cost, item(lesson).cost_under? ]
+      assert_equal "Sarah's card couldn't be held", cost(lesson.reload, users(:lisa))
+    end
+
     test "a request taken back, declined, or inside a holiday was never a lesson" do
       times = { starts_at: t("2026-12-15 13:00"), ends_at: t("2026-12-15 14:00") }
       taken_back = create_request(learner: :sarah_koh, **times)

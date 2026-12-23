@@ -56,9 +56,9 @@ module Student
     end
 
     # After the report is made.
-    def self.done_notice(lesson)
+    def self.done_notice(lesson, phone: true)
       coach = Copy.first_name(lesson.coach_profile.user.name)
-      "#{coach} has your weather report. You'll be told when #{coach} answers."
+      "#{coach} has your weather report. #{AnswerLine.words(coach, phone: phone)}"
     end
 
     # "12:00 pm" today, or "Sun 13 Dec, 12:30 am" on another day.
