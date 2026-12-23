@@ -66,6 +66,9 @@ class WebCustomTimePagesTest < ActionDispatch::IntegrationTest
     assert_equal "Daniel needs 24 hours' notice. Pick a later time.", said
     at_sample_time { get CUSTOM, params: { day: "2027-01-10", starts: "09:00", minutes: "60" } }
     assert_equal "Daniel takes bookings up to Sat 9 Jan. Pick an earlier day.", said
+    coach.update!(minimum_notice_hours: 0)
+    travel_to(t("2026-12-12 10:05")) { get CUSTOM, params: { day: "2026-12-12", starts: "10:00", minutes: "60" } }
+    assert_equal "That time has passed. Pick a later one.", said
   end
 
   test "with no time picked it opens at 9:00 am on the day asked for, for the length picked" do

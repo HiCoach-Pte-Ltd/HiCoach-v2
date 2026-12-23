@@ -434,7 +434,10 @@ module GroupClasses
     def card_missing? = Payments.on? && !@user.nil? && card.nil?
     def card_page = "/account/card?return_to=/g/#{@group_class.shared_code}"
 
-    # Someone who owes for something they had can't join until it is paid.
+    CARD_LINE = "Classes are paid by card. Nothing is taken when you add it.".freeze
+
+    # Someone who owes for something can't join until it is paid.
+    OWES_LINE = "#{Copy::OWES} Pay it before you join.".freeze
     def owes? = Payments.on? && UnpaidCharge.owing_by?(@user)
 
     # A payment for a place this account has that needs them: the bank wants to approve it. line: whose

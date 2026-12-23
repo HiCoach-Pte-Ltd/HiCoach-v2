@@ -261,7 +261,7 @@ module Requests
 
         UnpaidCharge.create!(lesson: lessons(:marcus_today), payer: users(:marcus), amount_cents: 8000, reason: "issuer_declined")
         error = refusal(t("2026-12-16 07:00"))
-        assert_equal [ "payment_owed", "A lesson you've had isn't paid for yet. Pay for it on Your card, then book." ], [ error.code, error.message ]
+        assert_equal [ "payment_owed", "You still have something to pay. Pay it on Your card, then book." ], [ error.code, error.message ]
       end
     end
 

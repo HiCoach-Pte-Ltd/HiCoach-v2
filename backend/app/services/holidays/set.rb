@@ -57,6 +57,9 @@ module Holidays
       end
     end
 
+    # The day of each lesson, soonest first, for a notice.
+    def self.days(times) = times.sort.map { _1.in_time_zone.to_date.iso8601 }
+
     # A series week goes through SkipWeek, which cancels its lesson and gives its point; a lesson with
     # no series cancels the same way, so the rules are one.
     def self.skip_or_cancel(item, holiday, now)
@@ -71,13 +74,14 @@ module Holidays
     private
 
     # One notification per payer, whatever they lost: the dates, when lessons resume (the earliest of
-    # their learners') and the dates skipped.
+    # their learners') and the dates skipped, and the same for each learner.
     def tell(payer, rows, holiday)
       mine = rows.select { _1.payer == payer }
       Notify.record(user: payer, kind: "coach_holiday", holiday: holiday,
                     data: { starts_on: @starts_on.iso8601, ends_on: @ends_on.iso8601,
                             resume_on: mine.filter_map(&:date).min&.iso8601,
-                            skipped_dates: mine.flat_map(&:items).map { _1.starts_at.in_time_zone.to_date.iso8601 }.uniq.sort })
+                            skipped_dates: mine.flat_map(&:items).map { _1.starts_at.in_time_zone.to_date.iso8601 }.uniq.sort,
+                            learners: mine.map { { name: _1.learner.name, cancelled: Set.days(_1.items.map(&:starts_at)), resume_on: _1.date&.iso8601 } } })
     end
   end
 end

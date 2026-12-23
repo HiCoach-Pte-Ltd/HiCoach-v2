@@ -204,7 +204,7 @@ the person's list at Apple.
    sample of credit balances, a test card, a test payout.
    **Look at the note "lessons with no card that are cancelled with nobody asked" before "Go".** It gives how
    many would be cancelled at the first run of the jobs, how many more in the day after the import, and the
-   time the jobs must be running by. No saved card has moved, and a lesson must have its card held 24 hours
+   time the jobs must be running by. A student whose saved card didn't move has none yet, and a lesson must have its card held 24 hours
    before it starts, or by the end of its free cancellation if that is earlier. The first run of the jobs
    cancels, free, every lesson already past that time, and its student was never asked for a card. For
    example: the import runs at 1 am, the jobs start at 5 am, and a lesson at 4 am the next day is cancelled.

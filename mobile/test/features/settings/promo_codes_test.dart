@@ -133,7 +133,7 @@ Future<void> _scrollTo(WidgetTester t, Finder target) async {
     // The page's own list, not a text box's.
     scrollable: find
         .descendant(
-          of: find.byType(SingleChildScrollView).last,
+          of: find.byType(CustomScrollView).last,
           matching: find.byType(Scrollable),
         )
         .first,

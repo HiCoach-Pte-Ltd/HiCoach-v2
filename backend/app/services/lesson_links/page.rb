@@ -232,12 +232,14 @@ module LessonLinks
     # The signed-in person's card, when it can still be charged.
     def card = @user&.usable_card(@now.in_time_zone("Asia/Singapore").to_date)
 
+    CARD_LINE = "Lessons are paid by card. Nothing is taken when you add it.".freeze
     def card_missing? = card_needed? && !@user.nil? && card.nil?
 
     # A login HiCoach's staff stopped from booking (BookingStop).
     def stopped? = BookingStop.stopped?(@user)
 
-    # Someone with a lesson that is still unpaid can't book until it is paid.
+    # Someone who still owes for something can't book until it is paid.
+    OWES_LINE = "#{Copy::OWES} Pay it before you book another lesson.".freeze
     def owes? = Payments.on? && UnpaidCharge.owing_by?(@user)
     def card_page = "/account/card?return_to=/l/#{@link.display_code}"
 
