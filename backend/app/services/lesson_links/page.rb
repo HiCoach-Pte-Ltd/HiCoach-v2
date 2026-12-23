@@ -99,7 +99,7 @@ module LessonLinks
         other_account: "#{coach_first_name} sent this lesson to another HiCoach account. Sign out, then sign in with " \
                        "the account it was sent to.",
         booked: "Sign in with the account that booked it to see the details.",
-        taken: "Someone else booked this time before it was confirmed. Pick a new time on #{coach_first_name}'s " \
+        taken: "This time was taken before it was confirmed. Pick a new time on #{coach_first_name}'s " \
                "booking page.",
         expired: "It wasn't confirmed before the lesson's end. Ask #{coach_first_name} for a new link.",
         declined: declined_intro,
@@ -160,6 +160,12 @@ module LessonLinks
       @still_booked ||= @link.recurring_series.lessons.where(status: "confirmed").where("ends_at > ?", @now).order(:starts_at).to_a
     end
 
+    # The page of a lesson this login accepted here and that was cancelled since: it has the reason and what
+    # became of the money. A weekly lesson's page says what is still booked instead.
+    def cancelled_lesson_path
+      "/home/lessons/#{@lesson.id}" if state == :cancelled && @user && @link.claimed_by_id == @user.id && !@link.recurring_series
+    end
+
     # The court or meeting point (it can be a home's unit number) is for the people the link is for, once signed in:
     # anyone the link was passed on to can open the page.
     def place_line
@@ -197,6 +203,14 @@ module LessonLinks
 
     def note_for_student = @lesson.coach_note_for_student.presence
     def note_label = "From #{coach_first_name}"
+
+    # Whether it had been booked and all of it is cancelled now, as its card in a chat says. A link taken back
+    # before anyone confirmed it was never booked.
+    def cancelled_once_booked?
+      return false unless state == :cancelled && still_booked.empty?
+
+      LessonEvent.exists?(lesson_id: @link.recurring_series ? @link.recurring_series.lessons.select(:id) : @lesson.id, kind: "accepted")
+    end
 
     # Shown under the confirm button: the credit the signed-in person has with the coach pays first
     # (spec, "Charging and credits", 2 and 3), then the card. While payments are on, the part paid by

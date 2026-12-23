@@ -55,7 +55,7 @@ module Push
     # Who each kind is recorded for, as its Notify.record calls send it: only the coach, both sides, or
     # (every other kind) only the student's side: the student, a parent of the child, the one who pays.
     COACH_ONLY = %w[booking_requested series_requested reschedule_requested student_weather_reported no_show_reported
-                    rain_before_lesson link_confirmed link_taken link_declined class_joined class_taken class_left
+                    rain_before_lesson link_confirmed link_taken link_declined link_expired class_joined class_taken class_left
                     class_too_few lesson_cancelled_by_student lesson_charge_disputed lesson_dispute_returned lesson_dispute_lost payout_paid
                     payout_failed package_bought no_show_withdrawn review_left week_sent_as_link package_charge_disputed
                     package_dispute_returned package_dispute_lost fee_change fee_change_cancelled].freeze
@@ -106,7 +106,8 @@ module Push
       title, body = @notification.title, @notification.body if @notification.title
       request = coach? && COACH_ALARMS.include?(@kind)
       # A request that doesn't ring (at night, snoozed) still waits on the coach: it keeps its channel.
-      Message.new(kind: @kind, title: title, body: body, address: address, alarm: request && ring?, channel: channel(request))
+      Message.new(kind: @kind, title: title, body: body, address: address, alarm: request && ring?, channel: channel(request),
+                  notice: @notification.id)
     end
 
     # "coach" or "student": the side of the app the notice is for, as its address is.
@@ -342,10 +343,12 @@ module Push
     end
 
     def class_place_lost
-      [ "Class place given up",
-        "#{Copy.first_name(@data.fetch('payer_name'))}'s payment couldn't be held, so #{Copy.first_name(@data.fetch('learner_name'))}'s " \
-        "place in #{@data.fetch('title')} on #{Copy.day_time(Time.zone.parse(@data.fetch('starts_at')))} is given up.",
-        "/classes/#{@data.fetch('group_class_id')}" ]
+      name = Copy.first_name(@data.fetch("learner_name"))
+      line = "#{Copy.first_name(@data.fetch('payer_name'))}'s payment couldn't be held, so #{name}'s " \
+             "place in #{@data.fetch('title')} on #{Copy.day_time(Time.zone.parse(@data.fetch('starts_at')))} is given up."
+      line += " It was the third time, so #{name} is out of the weekly class." if @data["weekly_ended"]
+      line += " #{name} keeps the other weeks." if @data["keeps_other_weeks"]
+      [ "Class place given up", line, "/classes/#{@data.fetch('group_class_id')}" ]
     end
 
     def class_month_lost

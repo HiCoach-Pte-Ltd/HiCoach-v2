@@ -219,11 +219,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_200000) do
     t.datetime "updated_at", null: false
     t.uuid "class_month_id"
     t.uuid "package_purchase_id"
+    t.uuid "settled_by_id"
+    t.datetime "settled_at"
+    t.string "settled_note"
     t.index ["airwallex_id"], name: "index_card_refunds_on_airwallex_id", unique: true
     t.index ["card_payment_id"], name: "index_card_refunds_on_card_payment_id"
     t.index ["class_month_id"], name: "index_card_refunds_on_class_month_id"
     t.index ["package_purchase_id"], name: "index_card_refunds_on_package_purchase_id"
     t.index ["request_id"], name: "index_card_refunds_on_request_id", unique: true
+    t.index ["settled_by_id"], name: "index_card_refunds_on_settled_by_id"
     t.index ["status"], name: "index_card_refunds_on_status"
   end
 
@@ -1667,6 +1671,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_200000) do
   add_foreign_key "card_refunds", "card_payments"
   add_foreign_key "card_refunds", "class_months"
   add_foreign_key "card_refunds", "package_purchases"
+  add_foreign_key "card_refunds", "users", column: "settled_by_id"
   add_foreign_key "chat_openings", "conversations"
   add_foreign_key "chat_openings", "users", column: "staff_id"
   add_foreign_key "chat_reports", "conversations"

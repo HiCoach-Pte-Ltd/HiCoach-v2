@@ -145,13 +145,6 @@ class _AppFrameState extends ConsumerState<AppFrame>
             ..invalidate(studentChatProvider)
             // Find a coach: a coach may have paused or changed their price.
             ..invalidate(findCoachProvider);
-          // Not a second time at the next look for news, unless there was no
-          // connection.
-          asked.then((answered) {
-            if (answered && mounted) {
-              ref.read(newsProvider.notifier).screensRead();
-            }
-          });
         } else {
           ref
             ..invalidate(chatListProvider)

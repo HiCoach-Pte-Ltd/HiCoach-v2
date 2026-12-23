@@ -23,6 +23,9 @@
       <div class="web-empty">
         <p class="web-empty-title"><%= @page.none_line %></p>
         <p class="web-empty-text"><%= @page.people.empty? ? @page.nobody_line : @page.none_hint %></p>
+        <% if @page.people.empty? %>
+          <a class="web-button" href="/explore"><%= Explore::Words::TITLE %></a>
+        <% end %>
       </div>
     <% else %>
       <%# Each holiday is a row with its dates and who is away; tapping it opens "Change dates" and
