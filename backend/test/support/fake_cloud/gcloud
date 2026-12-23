@@ -116,6 +116,7 @@ case "$kind $verb" in
   "compute_url-maps import") for a in "$@"; do case "$a" in --source=*) cp "${a#*=}" "$FAKE/$name.yaml" ;; esac; done; : > "$thing" ;;
   "services_api-keys get-key-string") need; echo AIzaMadeUpMapsKey ;;
   "sql_users_"*" list") names ;;
+  "sql_backups list") echo "${BACKUP_AT-$(date -u -d '20 hours ago' +%Y-%m-%dT%H:%M:%S.123Z)}" ;;
   "sql_instances list" | "monitoring_channels list" | "monitoring_uptime list-configs" | "monitoring_policies list" | "billing_budgets list") names ;;
   "sql_instances describe")
     need
