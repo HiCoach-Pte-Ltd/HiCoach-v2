@@ -74,6 +74,10 @@ class StudentMessagesScreen extends ConsumerWidget {
     final c = context.colors;
     final state = ref.watch(studentChatListProvider);
     final list = state.value;
+    // With no coach at all, the way to find one, as on Home.
+    final find = list != null && list.chats.isEmpty
+        ? ref.watch(studentHomeProvider).value?.findCoach
+        : null;
     const padding = EdgeInsets.fromLTRB(
       HiCoachShape.space20,
       HiCoachShape.space16,
@@ -98,11 +102,14 @@ class StudentMessagesScreen extends ConsumerWidget {
                     onRetry: () => ref.invalidate(studentChatListProvider),
                   )
                 else if (list.chats.isEmpty)
-                  const HcEmptyStateCard(
+                  HcEmptyStateCard(
                     title: 'No messages yet',
                     text:
+                        find?.line ??
                         'To write to a coach, tap Message on one of your '
-                        'lessons or on their card on Home.',
+                            'lessons or on their card on Home.',
+                    actionLabel: find?.button,
+                    onAction: () => context.push(Routes.studentFind),
                   )
                 else
                   HcList(

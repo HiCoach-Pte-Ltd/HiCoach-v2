@@ -55,7 +55,10 @@ Map<String, dynamic> _kid(
 Map<String, dynamic> _screenWith(List<Map<String, dynamic>> children) => {
   ..._screen,
   'children': children,
-  'none_line': children.isEmpty ? "You haven't added a child yet." : null,
+  'none_line': children.isEmpty ? "You haven't added a child yet" : null,
+  'none_hint': children.isEmpty
+      ? 'Add one below, and you can then book lessons for them.'
+      : null,
 };
 
 Map<String, dynamic> get _mia => _kid(_ethan, {
@@ -172,7 +175,7 @@ void main() {
       final rows = [
         ('Your card', 'Visa ending 4242'),
         ('Your children', 'Chloe'),
-        ('Holidays', 'No holidays set.'),
+        ('Holidays', 'No holidays set'),
         ('Google Calendar', 'Connected to lisa.moh@gmail.example'),
         ('WhatsApp', '+65 9123 4567'),
         ('Find a coach', null),
@@ -242,7 +245,7 @@ void main() {
       answer.complete();
       app.adapter.hold = null;
       await t.pumpAndSettle();
-      expect(find.text('No holidays set.'), findsOneWidget);
+      expect(find.text('No holidays set'), findsOneWidget);
     });
 
     testPhone('Sign out goes to Sign in without reading the account again', (
@@ -278,7 +281,7 @@ void main() {
       fail = false;
       await _tap(t, find.text('Try again'));
       expect(find.text("Couldn't load your account."), findsNothing);
-      expect(find.text('No holidays set.'), findsOneWidget);
+      expect(find.text('No holidays set'), findsOneWidget);
       expect(app.requestsTo('GET', _accountPath), hasLength(2));
     });
 
@@ -571,7 +574,11 @@ void main() {
               : null,
         ),
       );
-      expect(find.text("You haven't added a child yet."), findsOneWidget);
+      expect(find.text("You haven't added a child yet"), findsOneWidget);
+      expect(
+        find.text('Add one below, and you can then book lessons for them.'),
+        findsOneWidget,
+      );
       expect(find.text('Add a child'), findsOneWidget);
       expect(find.byType(TextField), findsOneWidget);
     });

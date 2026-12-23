@@ -35,7 +35,7 @@ class WebHolidayPagesTest < ActionDispatch::IntegrationTest
       get PATH
     end
     assert_response :ok
-    assert_includes response.body, "No holidays set."
+    assert_includes response.body, "No holidays set"
     assert_includes response.body, "Add a holiday"
     assert_includes response.body, %(type="date" name="starts_on" min="2026-12-12")
     assert_includes response.body, %(type="date" name="ends_on" min="2026-12-12")
@@ -94,7 +94,7 @@ class WebHolidayPagesTest < ActionDispatch::IntegrationTest
       follow_redirect!
       assert_includes response.body, "Your holiday, Sat 19 Dec – Sat 9 Jan, is set. Daniel has been told."
       assert_includes response.body, "Chloe</span>"
-      assert_not_includes response.body, "No holidays set."
+      assert_not_includes response.body, "No holidays set"
       holiday = StudentHoliday.sole
       assert_equal [ chloe, lisa ], [ holiday.learner, holiday.set_by ]
       assert_equal "cancelled", dec_19.reload.status

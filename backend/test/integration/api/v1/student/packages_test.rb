@@ -191,7 +191,7 @@ class StudentPackagesApiTest < ActionDispatch::IntegrationTest
     give_card(lisa)
 
     get PACKAGES, headers: lisa_headers
-    assert_equal [ [], "You have no packages or credit yet." ], [ body["coaches"], body["none_line"] ]
+    assert_equal [ [], "No packages or credit yet" ], [ body["coaches"], body["none_line"] ]
     assert_equal [ { "label" => "Packages with Daniel Reyes", "address" => "/my/coaches/daniel-reyes/packages" } ], body["next"]
 
     # Nothing to buy from Daniel: booking a lesson with them is the way on.
@@ -208,7 +208,7 @@ class StudentPackagesApiTest < ActionDispatch::IntegrationTest
     newcomer = User.create!(email: "new@example.sg", name: "Nur Aisyah", roles: [ "student" ], password: "correct-horse")
     post "/api/v1/sessions", params: { email: newcomer.email, password: "correct-horse" }, as: :json
     get PACKAGES, headers: bearer(body.fetch("token"))
-    assert_equal [ "You have no packages or credit yet.", [ { "label" => "Find a coach", "address" => "/my/find" } ] ],
+    assert_equal [ "No packages or credit yet", [ { "label" => "Find a coach", "address" => "/my/find" } ] ],
                  body.values_at("none_line", "next")
   end
 

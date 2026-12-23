@@ -9,6 +9,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/layout/wide_layout.dart';
+import '../../core/widgets/empty_state_card.dart';
 import '../lesson/series_scope_sheet.dart' show showLessonSheet;
 import '../student_side/report_widgets.dart' show ReportSheet;
 import '../student_side/review_widgets.dart';
@@ -166,17 +167,16 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen> {
   List<Widget> _list(CoachReviewsPage page) {
     final c = context.colors;
     return [
-      // With none, the empty line below says so itself.
-      if (page.reviews.isNotEmpty) ...[
+      if (page.reviews.isEmpty)
+        HcEmptyStateCard(
+          key: const ValueKey('reviews-empty'),
+          title: page.rating.line,
+          text: page.emptyLine,
+        )
+      else ...[
         RatingLine(page.rating),
         const SizedBox(height: HiCoachShape.space16),
       ],
-      if (page.reviews.isEmpty)
-        Text(
-          page.emptyLine,
-          key: const ValueKey('reviews-empty'),
-          style: HiCoachText.bodyText.copyWith(color: c.ink),
-        ),
       for (final review in page.reviews) ...[
         ReviewCard(
           review.review,

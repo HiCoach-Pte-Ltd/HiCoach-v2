@@ -170,6 +170,27 @@ void main() {
       expect(_at(app), Routes.studentChat('daniel-reyes'));
     });
 
+    testPhone('with no chats and no coach, leads to Find a coach', (t) async {
+      final app = _app(
+        replies: {
+          ('GET', '/api/v1/student/home'): (_) => jsonReply(200, {
+            ..._example('home'),
+            'find_coach': {
+              'title': 'No lessons yet',
+              'line': "Find a coach, or open your coach's link.",
+              'button': 'Find a coach',
+            },
+          }),
+          ('GET', _chats): (_) =>
+              jsonReply(200, {'chats': <Object?>[], 'unread': 0}),
+        },
+      );
+      await _openMessages(t, app);
+      await t.tap(find.text('Find a coach'));
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.studentFind);
+    });
+
     testPhone('with no chats, says how one starts', (t) async {
       final app = _app(
         replies: {

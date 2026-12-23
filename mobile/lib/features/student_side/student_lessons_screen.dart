@@ -123,10 +123,17 @@ class _ComingUp extends ConsumerWidget {
         ),
       ];
     } else if (cards.isEmpty) {
-      children = const [
+      // With no coach at all, the way to find one, as on Home.
+      final find = ref.watch(studentHomeProvider).value?.findCoach;
+      children = [
         HcEmptyStateCard(
           title: 'Nothing coming up',
-          text: "To book a lesson, open your coach's link.",
+          text:
+              find?.line ??
+              "To book a lesson, tap Book on your coach's card on Home, or "
+                  "open your coach's link.",
+          actionLabel: find?.button,
+          onAction: () => context.push(Routes.studentFind),
         ),
       ];
     } else {

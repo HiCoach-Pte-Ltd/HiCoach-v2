@@ -26,7 +26,7 @@ class MyHolidays {
   final String intro;
   final List<MyHoliday> holidays;
 
-  /// "No holidays set.", only with none.
+  /// "No holidays set", only with none.
   final String? noneLine;
 
   /// What to do with none, for a login that has someone to set one for.
