@@ -94,15 +94,22 @@ production:
     password: <%= ENV["HICOACH_DATABASE_PASSWORD"] %>
     # On Cloud Run, the Cloud SQL socket folder, /cloudsql/<project>:<region>:<instance>. Unset: this machine.
     host: <%= ENV["DATABASE_HOST"] %>
+  # One each for the cache, the jobs queue and the chats: a server uses them for a millisecond at a time. With 12 of
+  # each, four busy servers and the four that replace them in a release would open more than the 200 the database
+  # allows (tried 23 Dec 2026; test/config/connections_test.rb does the sum). The jobs worker (bin/jobs) needs more for
+  # the queue: one for each job it runs, and two of its own.
   cache:
     <<: *primary_production
     database: hicoach_production_cache
+    max_connections: <%= ENV["SOLID_QUEUE_IN_PUMA"] ? 10 : 1 %>
     migrations_paths: db/cache_migrate
   queue:
     <<: *primary_production
     database: hicoach_production_queue
+    max_connections: <%= ENV["SOLID_QUEUE_IN_PUMA"] ? 10 : ENV["JOBS_WORKER"] ? 12 : 1 %>
     migrations_paths: db/queue_migrate
   cable:
     <<: *primary_production
     database: hicoach_production_cable
+    max_connections: <%= ENV["SOLID_QUEUE_IN_PUMA"] ? 10 : 1 %>
     migrations_paths: db/cable_migrate
