@@ -60,6 +60,32 @@ class GroupClasses::PayingTest < ActiveSupport::TestCase
     end
   end
 
+  test "once the class is over, the page of someone in it says that a late canceller still counted" do
+    group_class = make_class
+    %i[marcus priya sarah_koh].each { give_card(users(_1)) }
+    notes = lambda do |user, at|
+      Student::App::ClassScreen.new(group_class.reload, users(user), now: at).call.then { |screen| [ screen[:title], screen[:notes].first&.fetch(:lines) ] }
+    end
+    with_payments do
+      %i[marcus priya sarah_koh].each { join(group_class, _1) }
+      travel_to(t("2026-12-16 07:00")) do
+        GroupClasses::Leave.new(group_class, users(:marcus), learner_id: learners(:marcus).id, scope: "this_class", now: Time.current).call
+      end
+      ends = t("2026-12-16 09:00")
+      line = "1 student cancelled late and still counted, so the price is the one for 3 students."
+      assert_not_includes notes.(:priya, ends - 1.minute).last, line
+      run_job(ends)
+      assert_includes notes.(:priya, ends).last, line
+      assert_not_includes notes.(:priya, ends).last, "You pay the price for the number of students in the class when it starts."
+      # The one who cancelled late, and anyone with the link.
+      assert_equal "This class has started", notes.(:marcus, ends - 1.minute).first
+      assert_equal "This class has ended", notes.(:marcus, ends).first
+
+      place_of(group_class, :marcus).update!(still_counts: false)
+      assert_not_includes notes.(:priya, ends).last.join, "cancelled late"
+    end
+  end
+
   test "once the class is over its page says so, and what was charged for each place" do
     group_class = make_class
     %i[lisa priya].each { give_card(users(_1)) }

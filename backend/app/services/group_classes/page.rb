@@ -70,7 +70,7 @@ module GroupClasses
         joined: my_names.one? ? "Your place is booked" : "Your places are booked",
         waiting: waiting_title,
         full: "This class is full",
-        started: "This class has started",
+        started: @group_class.ends_at <= @now ? "This class has ended" : "This class has started",
         taken: "This time has been taken",
         cancelled: cancelled_title
       }.fetch(state)
@@ -350,11 +350,24 @@ module GroupClasses
     end
 
     def price_note
-      note = if @series then "Each week you pay the price for the number of students in that week's class."
+      note = if (counted = counted_line) then counted
+      elsif @series then "Each week you pay the price for the number of students in that week's class."
       else "You pay the price for the number of students in the class when it starts."
       end
       [ note, Price.least_line(@group_class) ].compact.join(" ")
     end
+
+    # "1 student cancelled late and still counted, so the price is the one for 4 students.", once a class this account
+    # was in is over, or nil: the page shows only those who were in it (LateCancel).
+    def counted_line
+      return unless attended?
+      counted = @group_class.counted
+      late = counted - @joined
+      return unless late.positive?
+
+      "#{late} #{'student'.pluralize(late)} cancelled late and still counted, so the price is the one for #{counted} students."
+    end
+    private :counted_line
 
     # "This class needs at least 3 students. If fewer have joined by 8 pm the night before, it is
     # cancelled and nobody is charged.", or nil when one student is enough. Once the class has had its last
