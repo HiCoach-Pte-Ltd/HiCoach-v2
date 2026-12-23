@@ -63,6 +63,9 @@ module PackageLinks
       end
     end
 
+    # Seen by the coach who sent it.
+    def by_coach? = !@user.nil? && @user.id == @coach.user_id
+
     # Closed because the coach's account is switched off: the page offers other coaches.
     def coach_off? = !Identity::Access.bookable?(@coach)
 
@@ -102,8 +105,11 @@ module PackageLinks
         "#{coach_first_name} sent this package to another HiCoach account. Sign out, then sign in with the account it was sent to."
       when :yours then "This is what your student sees. They sign in and buy it here."
       when :bought then "#{coach_first_name} has been told. #{credit_line}"
-      when :bought_other then "Sign in with the account that bought it to see the details."
+      when :bought_other
+        by_coach? ? "Your student bought it. Their credit is in your coach app." : "Sign in with the account that bought it to see the details."
       when :closed
+        return "Nobody can buy through it. You can send a new one from your coach app." if by_coach?
+
         coach_off? ? Copy.refusal("coach_off") : "Ask #{coach_first_name} for a new link if you'd like to buy a package."
       end
     end

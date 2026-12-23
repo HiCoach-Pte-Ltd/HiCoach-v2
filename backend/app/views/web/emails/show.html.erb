@@ -3,6 +3,9 @@
 
 <%# The question, or that reminders are off, in the band; what the emails are for, the warning in a box, then the
     page's one button. Opened from an email, so there is nowhere to go back to. %>
+<% someone_elses = capture do %>
+  <% if @someone_elses %><p>This is about the emails of the account this link was sent to, not the one you're signed in with.</p><% end %>
+<% end %>
 <% if @user.reminder_emails_stopped_at %>
   <%= render "web/shared/head", title: "Reminder emails are off", sheet: false %>
   <div class="web-detail">
@@ -10,6 +13,7 @@
       <p role="status">You won't get reminder emails from HiCoach any more. We still email you about
         your sign-in and your account, about money HiCoach pays back to you, and when your coach cancels
         a lesson or class and our notice didn't reach your phone.</p>
+      <%= someone_elses %>
     </div>
     <div class="web-alert">
       <p>You may miss important news: a lesson can be cancelled because its payment didn't go through, or
@@ -26,6 +30,7 @@
       <p>These emails come when a lesson, class or package needs you: your bank wants to approve a
         payment, a payment didn't go through, or a place opened in a class you're waiting for. They also
         come when your coach's price changes.</p>
+      <%= someone_elses %>
     </div>
     <div class="web-alert">
       <p>If you stop these emails, you may miss important news: a lesson can be cancelled because its payment

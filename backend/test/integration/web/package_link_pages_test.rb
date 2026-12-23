@@ -739,4 +739,18 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
       assert_select "main a[href='/home']", "Your lessons"
     end
   end
+  test "Daniel, opening a package link of his that is bought or closed, isn't sent to sign in or to ask himself" do
+    users(:daniel).update!(password: "correct-horse", whatsapp_number: "+6591234567")
+    at_sample_time do
+      Packages::Buy.new(@link, lisa, now: Time.current, auto_renew: false).call
+      sign_in(users(:daniel))
+      get path
+      assert_includes css_select("main").text, "Your student bought it. Their credit is in your coach app."
+      assert_select ".web-detail .web-button", count: 0
+
+      get "/p/#{PackageLink.create!(coach_profile: coach, package: @link.package, cancelled_at: Time.current).display_code}"
+      assert_select "h1", "This link has closed"
+      assert_includes css_select("main").text, "Nobody can buy through it. You can send a new one from your coach app."
+    end
+  end
 end

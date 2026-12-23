@@ -43,4 +43,20 @@ class WebEmailPagesTest < ActionDispatch::IntegrationTest
     end
     assert_nil marcus.reload.reminder_emails_stopped_at
   end
+  test "opened by someone signed in to another account, it says whose emails it is not, and names nobody" do
+    other = /not the one you're signed in with/
+    get path
+    assert_no_match other, CGI.unescapeHTML(response.body)
+    users(:lisa).update!(password: "correct-horse")
+    post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: "/home" }
+    get path
+    assert_match other, CGI.unescapeHTML(response.body)
+    assert_no_match(/#{marcus.name}|#{Regexp.escape(marcus.email)}/, response.body)
+    post path
+    follow_redirect!
+    assert_match other, CGI.unescapeHTML(response.body)
+
+    get "/emails/stop/nonsense"
+    assert_includes response.body, "Open it from the email again."
+  end
 end
