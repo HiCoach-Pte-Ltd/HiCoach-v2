@@ -951,6 +951,15 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     owed = UnpaidCharge.find_by!(group_class_place: place)
     assert_equal 5000, owed.amount_cents
 
+    # Heard of before the class was settled, all of it was left over. Staff have already sent it back in one case.
+    early = LeftOverPayment.record(place.card_payments.sole, 8000, "nothing was owed for it: the money was only to be held")
+    @bank.intent_becomes(intent, "SUCCEEDED")
+    early.update!(settled_at: Time.current)
+    hear(intent)
+    assert_not owed.reload.paid?
+    assert_empty daniel.coach_earnings.where(group_class_place: place)
+    early.update!(settled_at: nil)
+
     @bank.intent_becomes(intent, "SUCCEEDED")
     2.times { hear(intent) }
     assert owed.reload.paid?
