@@ -103,6 +103,10 @@ void testPhone(String name, Future<void> Function(WidgetTester t) body) {
   });
 }
 
+final _box = find.byKey(const ValueKey('chat-text'));
+
+String _typed(WidgetTester t) => t.widget<TextField>(_box).controller!.text;
+
 /// From Home to the Messages tab.
 Future<void> openMessages(WidgetTester t, TestApp app) async {
   await app.pump(t);
@@ -385,6 +389,63 @@ void main() {
           .text,
       'Hello',
     );
+  });
+
+  testPhone('what is typed while a message is on its way stays in the box', (
+    t,
+  ) async {
+    final app = chatApp(
+      replies: {
+        ('POST', '$_chats/$_lisa/messages'): (_) =>
+            jsonReply(201, {'message': _message('m-new', 'On my way.')}),
+      },
+    );
+    await openLisa(t, app);
+    await t.enterText(_box, 'On my way.');
+    await t.pump();
+    final answer = slow(app);
+    await t.tap(find.byKey(const ValueKey('chat-send')));
+    await t.pump();
+    await t.enterText(_box, 'On my way. Bring water');
+    answer();
+    await t.pumpAndSettle();
+    expect(find.text('On my way.'), findsOneWidget);
+    expect(_typed(t), 'Bring water');
+  });
+
+  testPhone('a message that got there though its answer was lost leaves the '
+      'box', (t) async {
+    var taken = false;
+    final app = chatApp(
+      replies: {
+        ('GET', '$_chats/$_lisa'): (_) {
+          final json = _thread();
+          if (taken) {
+            (json['messages'] as List).add(_message('m-new', 'On my way.'));
+          }
+          return jsonReply(200, json);
+        },
+        ('POST', '$_chats/$_lisa/messages'): (_) =>
+            errorReply(500, 'server_error'),
+      },
+    );
+    await openLisa(t, app);
+    await t.enterText(_box, 'On my way.');
+    await t.pump();
+    await t.tap(find.byKey(const ValueKey('chat-send')));
+    await t.pumpAndSettle();
+    // Not known yet: it stays, to send again.
+    app.live.signal(_lisa);
+    await t.pumpAndSettle();
+    expect(_typed(t), 'On my way.');
+    expect(find.text('test message for server_error'), findsOneWidget);
+
+    taken = true;
+    app.live.signal(_lisa);
+    await t.pumpAndSettle();
+    expect(find.text('On my way.'), findsOneWidget);
+    expect(_typed(t), isEmpty);
+    expect(find.text('test message for server_error'), findsNothing);
   });
 
   testPhone('earlier messages load above the ones shown', (t) async {
