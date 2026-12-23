@@ -4,7 +4,7 @@ module Web
   # else's place, and one given up, is "not found".
   class ClassNoShowsController < BaseController
     self.tab = :lessons
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down }
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { connection }, with: -> { slow_down }
 
     before_action -> { ask_for_number("/home/classes/#{params[:id]}/no-show") }
     before_action :find_place
@@ -44,7 +44,7 @@ module Web
       return go_sign_in unless current_user
 
       @place = Family.places(current_user).confirmed.includes(:learner, group_class: { coach_profile: :user }).find_by(id: params[:id])
-      not_found unless @place
+      not_yours("class") unless @place
     end
 
     def class_path = ::Student::ClassNoShowPage.class_path(@place)

@@ -108,6 +108,8 @@ module Admin
 
       def cards = @cards ||= user.payment_cards.order(created_at: :desc)
 
+      def payments = @payments ||= StudentPayments.new(user)
+
       def owed
         @owed ||= UnpaidCharge.owing.where(payer: user).includes(:lesson, :package_purchase, group_class_place: :group_class).order(:created_at)
       end

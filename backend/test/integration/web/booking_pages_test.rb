@@ -103,7 +103,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       sign_in_as_lisa
       post "#{PAGE}/book", params: { length: "60", times: [ "2026-12-13T10:00:00+08:00", "2026-12-16T17:00:00+08:00" ] }
       follow_redirect!
-      assert_select ".web-error", Copy.refusal("slot_not_offered")
+      assert_select "#book-times [role=alert]", Copy.refusal("slot_not_offered")
       assert suggested.first.start_with?("Sun 13 Dec, "), "near the one that is gone, not the one still free: #{suggested.inspect}"
       assert_empty suggested.grep(/Wed 16 Dec, 5:00/)
 
@@ -319,7 +319,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       get "/home/lessons/#{lesson.id}"
       assert_redirected_to class_path
       follow_redirect!
-      [ "You started this class.", "Invite a friend", "1 of 4 taken", "1 student: S$80 each (S$80 an hour)", "Cancel this class?",
+      [ "You started this class.", "Invite a friend", "1 of 4 taken", "1 student: S$80", "Cancel this class?",
         "You started it, so it&#39;s cancelled for everyone.", "Keep the class" ].each { assert_includes response.body, _1 }
 
       reset!
@@ -512,19 +512,20 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "a time that has gone goes back to the page with the reason, and nothing is asked" do
+  test "a time that has gone, or none picked, goes back to the times with the reason, and nothing is asked" do
     at_sample_time do
       sign_in_as_lisa
       post "#{PAGE}/book", params: { times: [ "2026-12-13T08:00:00+08:00" ] }
-      assert_redirected_to "#{PAGE}?#{{ wanted: [ "2026-12-13T08:00:00+08:00" ] }.to_query}"
+      assert_redirected_to "#{PAGE}?#{{ wanted: [ "2026-12-13T08:00:00+08:00" ] }.to_query}#book-times"
       follow_redirect!
       assert_includes response.body, %(role="alert")
       post "#{PAGE}/book", params: { times: [ "not a time" ] }
-      assert_redirected_to PAGE
+      assert_redirected_to "#{PAGE}#book-times"
       follow_redirect!
-      assert_includes response.body, "Pick at least one time, and no more than 12."
+      assert_select "form #book-times [role=alert]", "Pick at least one time, and no more than 12."
+      assert_select "[role=alert]", 1
       post "#{PAGE}/book"
-      assert_redirected_to PAGE
+      assert_redirected_to "#{PAGE}#book-times"
     end
     assert_empty Lesson.where(payer: lisa, status: "waiting_for_coach")
   end
@@ -646,7 +647,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     assert_equal [ "Verified coach", "Verified Coach" ], [ badge.css(".web-sr").text, badge.css("span[aria-hidden=true]").text ]
     line = welcome.css("##{badge['aria-describedby']}").sole
     assert_equal [ "HiCoach has checked this coach's ID and coaching certificate.", "false" ], [ line.text, badge["aria-expanded"] ]
-    assert_equal [ "Balls Provided", "Kid-Friendly", "Court Booking Required" ], welcome.css(".web-book-tags li").map(&:text)
+    assert_equal [ "Balls provided", "Kid-friendly", "Court booking required" ], welcome.css(".web-book-tags li").map(&:text)
 
     # The signed link runs out (Coach::Media::READ_LINK, 6 hours), and only the button and its fallback link
     # carry it: no player, and nothing the browser would fetch, until the button is pressed.
@@ -683,7 +684,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     at_sample_time { get PAGE }
     assert_response :ok, "the link works for a coach who took themselves out of Find a coach"
     assert_select ".web-book-verified", 0, "tags alone don't make the coach verified"
-    assert_equal [ "Court Provided" ], css_select(".web-book-tags li").map(&:text)
+    assert_equal [ "Court provided" ], css_select(".web-book-tags li").map(&:text)
   end
 
   test "signed in, the badge, the tags and the video are in the Ink band with the coach" do
@@ -694,7 +695,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     end
     head = css_select("header.web-head").sole
     assert_equal 1, head.css("button.web-book-verified").size
-    assert_equal [ "Kid-Friendly" ], head.css(".web-book-tags li").map(&:text)
+    assert_equal [ "Kid-friendly" ], head.css(".web-book-tags li").map(&:text)
     assert_equal "https://storage.example.test/coaches/#{coach.id}/video/rally.mov?expires_in=21600", head.css("button.web-book-play").sole["data-src"]
   end
 
@@ -762,7 +763,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
         sign_in_as_lisa
         post "#{PAGE}/book", params: { times: [ "2026-12-13T08:00:00+08:00" ] }
         follow_redirect!
-        assert_select ".web-error", Copy.refusal("slot_not_offered")
+        assert_select "#book-times [role=alert]", Copy.refusal("slot_not_offered")
         get "#{PAGE}/book"
         assert_redirected_to PAGE
       end
@@ -792,7 +793,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
 
         UnpaidCharge.create!(lesson: lessons(:chloe_today), payer: lisa, amount_cents: 8000, reason: "issuer_declined")
         get PAGE
-        assert_includes response.body, "A lesson you&#39;ve had isn&#39;t paid for yet. Pay for it on Your card, then book."
+        assert_includes response.body, "You still have something to pay. Pay it on Your card, then book."
         assert_not_includes response.body, %(name="times[]")
       end
     end
@@ -976,7 +977,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       assert_select ".web-actions a.web-action[href='/daniel-reyes']", text: "Daniel's page"
       assert_includes response.body, "Waiting for Daniel"
       assert_select "button[data-busy='Taking it back…']", "Take back request"
-      assert_includes response.body, "Tennis lesson with Daniel Reyes"
+      assert_select ".web-head-what", "Tennis with Daniel"
       assert_includes response.body, "Wednesdays at 7:00 am"
       assert_includes response.body, "Wed 16 Dec"
       assert_includes response.body, "S$80 a lesson"

@@ -282,6 +282,7 @@ void main() {
     (cancelled['cancellation'] as Map)
       ..['reason'] = 'coach_no_show'
       ..['cancelled_by'] = 'student'
+      ..['reason_line'] = null
       ..['charged_line'] = null;
     var answered = false;
     final app = lessonApp(

@@ -79,16 +79,11 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       adultNeeded = e;
     } on ApiError catch (e) {
       message = switch (e.code) {
-        // The second and third come from asking for an emailed code.
-        'sign_in_another_way' ||
-        'too_many_tries' ||
-        'sign_in_again' ||
-        'account_switched_off' => e.message,
         'provider_unavailable' =>
           "$name sign-in isn't available right now. Try again in a minute.",
         'invalid_token' => "$name sign-in didn't work. Try again.",
-        'network_error' => e.message,
-        _ => 'Something went wrong. Try again.',
+        // The server's own sentence, also for a refusal added after this app was built.
+        _ => e.message,
       };
     } on Object {
       // The plugin failed before reaching the API (no Google account on the

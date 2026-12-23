@@ -17,7 +17,7 @@ leaves out the waiting. Rows 1 to 5 can all start today, in any order.
 | 1 | Answer the open questions, and the eight about the live server | `docs/decisions-to-check.md`, "Start here"; `live.md`, "Questions for Joshua" | However long you like. "All as recommended" is an answer | Nobody |
 | 2 | Start the move of the saved cards, at least 5 weeks before the night | Q | 30 minutes | Airwallex and Stripe, about 4 weeks |
 | 3 | Send Airwallex the four other emails | J | 15 minutes | Claude, for the drafts |
-| 4 | A test build on your phones, and the tries | A | 10 minutes, then the tries | Codemagic, about 40 minutes |
+| 4 | A test build on your phones, and the tries | A | 15 minutes, then 30 for the tries | Codemagic, about 45 minutes |
 | 5 | The test site: Airwallex's messages, Apple Pay, Google Calendar | D, D2, E | 40 minutes | Google's approval, usually within 10 days |
 | **Weeks before the night** | | | | |
 | 6 | Make the live server, with its jobs off | `live.md`, steps 1 to 6 | About 2 hours | Row 1, and Airwallex's approval of the real account |
@@ -44,7 +44,7 @@ looks wrong on the server), M (the fee changes). **Done:** B, C and D3.
 ## The steps, each under its letter
 
 The letters are names, not an order. Every step has its clicks written out, here or in the page it points to. Steps 1 to 5 of
-the older list further down are done; step 1b's status isn't known, so A below checks it.
+the older list further down are done, step 1b too: Codemagic signed the iPhone app twice on 18 Dec 2026.
 
 ### Q. Move the saved cards from Stripe to Airwallex (30 minutes of yours, then about 4 weeks of waiting)
 
@@ -262,30 +262,90 @@ gives the names of the files. Only coaches' photos and intro videos are copied: 
 4. Tell Claude the two numbers. Putting the files into v2 is `docs/deploy/cutover.md`, step 9b. After it has worked, delete
    the copies: `gcloud storage rm -r gs://hicoach-live-v1-files`.
 
-### A. A test build on your phones (10 minutes, then about 40 minutes of waiting)
+### A. A test build on your phones (15 minutes of yours, about 45 minutes of waiting, then 30 minutes of tries)
 
-Why Claude can't do the try itself: it runs in a cloud machine with no phone, and notifications with the app
-closed, Apple Calendar and links that open the app only happen on a real phone in a hand. Claude can start
-the build when its session runs in the Default environment (the Codemagic token is there); this session
-doesn't, so either start it yourself (steps 1 to 4) or open a new session in the Default environment and
-ask Claude to start it.
+You press one button on Codemagic. It builds the app for both phones and sends the iPhone app to TestFlight and the Android
+app to Google Play's internal testing. Nothing goes to the public. Claude has no phone, so the tries are yours.
 
-1. Open `https://codemagic.io/apps` and sign in.
-2. Open the HiCoach-v2 app, press **Start new build**, choose the branch `main` and the workflow
-   **Release candidate → TestFlight + Play internal testing**, and press **Start new build**.
-3. Wait for it to finish (about 40 minutes). If it stops at "Build iOS app (IPA)" with a message that the
-   profile "doesn't include" something, do step 1b below (renew the signing profile), then start it again.
-   Any other red step: send Claude the step's name and its last few lines.
-4. Install it:
-   - iPhone: open the **TestFlight** app (from the App Store if you don't have it). HiCoach shows there
-     within about 30 minutes of the build ending; press **Install**.
-   - Android: Play Console → HiCoach → **Testing → Internal testing**. The build waits there as a draft (see
-     section 7 below for why): open it, press **Save**, then **Start rollout to Internal testing**, then on
-     the phone open the testers' link shown on that page under **Testers → Copy link**, and install.
-5. The tries themselves are in the roadmap's "The tries on a test build", step by step: allow notifications, then have
-   Daniel get a booking request with the app closed (sound on, then on silent); Apple Calendar as Daniel and
-   as Lisa; tap a booking page link and a lesson link; the six card tries. Write down what you see for each
-   and send it to Claude.
+**What is known (23 Dec 2026).** Both apps built and were signed on Codemagic on 18 Dec (its builds 9 and 11). Build 12, on
+19 Dec, reached Google Play. Nobody wrote down whether its iPhone app arrived in TestFlight, or any try on a phone. Since
+then the icon, the name, the launch screen, one notice icon, Apple's privacy file and one small library have changed.
+Claude checked those files by reading them. Codemagic, App Store Connect and Play Console need your sign-in, so **the
+names of the buttons there were not checked on the screen**. If one isn't there, send Claude a screenshot.
+
+**Before you start**
+
+- **It takes the place of the HiCoach you have now.** The test app is the same app to your phone, so today's HiCoach goes
+  from that phone. Your account and lessons there are safe. To get it back: delete the app, then install HiCoach from the
+  App Store. On Android, open the testers' link from step 5 and leave the test first. If you need today's app every day,
+  use another phone.
+- **The test app talks to the test site**, with made-up people and no real money. Your own HiCoach sign-in doesn't work
+  there. You need the sample people's password, the one you chose for Daniel. If you don't have it:
+  `https://console.cloud.google.com` → project `hicoach-app` → search for **Secret Manager** →
+  `staging-sample-coach-password` → the three dots beside the version → **View secret value**. Don't send it to anyone.
+- **Do the tries between 8 am and 10 pm.** At night a new request comes without the alarm, on purpose.
+- **Start when the code is resting.** Open
+  `https://github.com/HiCoach-Pte-Ltd/HiCoach-v2/actions/workflows/mobile.yml?query=branch%3Amain`. The top row should have
+  a green tick. A yellow circle is still running: wait about 15 minutes. If it has a red cross, ask Claude to mend it
+  first, because the build would stop at the same place. A grey row was cancelled by a newer one: ask Claude which to use.
+
+**The steps**
+
+1. On a computer, open `https://codemagic.io/apps` and sign in.
+2. Open **HiCoach-v2** and press **Start new build**. Choose the branch **main** and the workflow **Release candidate →
+   TestFlight + Play internal testing**, then press **Start new build**.
+   - What you should see: a list of steps that turn green one by one. You can close the page. Codemagic emails
+     hicoachpteltd@gmail.com when it ends.
+3. Wait about 45 minutes. If a step turns red, find it in "If a step turns red" below.
+4. **The iPhone.**
+   1. On the computer, open `https://appstoreconnect.apple.com` → **Apps** → **HiCoach** → **TestFlight**. The new build is
+      under **2.0.0**. "Processing" is normal for up to 30 minutes.
+   2. If it says **Missing Compliance**, press **Manage** beside it and answer Apple's question about encryption. Until you
+      do, the build can't be installed. It is your declaration to Apple. The facts: HiCoach has no encryption of its own
+      making, it uses https, and it keeps the sign-in in the phone's own locked storage. If you answered this for the old
+      app, the same facts applied. If you aren't sure, send Claude a screenshot of the choices before you answer.
+   3. In the menu on the left, open **Internal Testers**. Your Apple Account's email must be in the list. If it isn't, press
+      **+** beside **Testers** and tick yourself. The new build should be in the group's list too. If it isn't, add it
+      with **+** beside **Builds**.
+   4. On the iPhone, install **TestFlight** from the App Store, sign in with that same Apple Account and open it. Press
+      **Install** (or **Update**) beside HiCoach. It should say version 2.0.0 and the build's number.
+5. **The Android phone.**
+   1. On the computer, open `https://play.google.com/console` → **HiCoach** → **Testing → Internal testing**. The new build
+      waits there as a draft. Open it with **Edit release**.
+   2. Press **Next**. Google shows an error about the **advertising ID**. It is about the old app, and you skipped it on
+      19 Dec: press **Release without permission**. Then press **Save and publish** and confirm.
+   3. Open the **Testers** tab. The Google account of your phone must be on a ticked list. Press **Copy link** and send the
+      link to the phone.
+   4. On the phone, open the link, accept, and follow it to Google Play. Press **Install** or **Update**. The test version
+      can take some minutes to show. If Play offers only **Open**, wait and look again.
+6. Do the tries: `docs/roadmap.md`, "The tries on a test build". They take about 30 minutes. Send Claude what you saw.
+
+**If a step turns red**
+
+Nothing is broken: the build stopped before it sent anything, unless the red step is **Publishing**. Click the red step to
+see its last lines. Send Claude the step's name and those lines whenever the table doesn't help.
+
+| The red step | What it most likely means | What you do |
+|---|---|---|
+| Before the first of our steps, with "signing", "certificate" or "profile" | Codemagic can't find what it signs the iPhone app with | Step 1b, near the end of this page, then start again |
+| Check app settings are present | The test site's address is missing in Codemagic | Codemagic → **Teams → Global variables and secrets** → group `hicoach_app_config`: `API_BASE_URL` must be `https://hicoach-backend-staging-139369729295.asia-southeast1.run.app`. Then start again |
+| Check code, or Run tests | The code changed while it was being worked on, or one test failed by chance. That happened once in December and the next try passed | Look at the GitHub page above. If its top row is green, start again once. If it is red, or the same step fails twice, tell Claude |
+| Work out the next build number, with "agreement" | Apple wants a new agreement accepted | `https://developer.apple.com/account` and App Store Connect → **Business**: read and accept what waits there. Then start again |
+| Work out the next build number, anything else | Apple's or Google's key in Codemagic was refused | Start again once, then tell Claude |
+| Build Android App Bundle | Something in the Android files. Claude couldn't build them here | Send Claude the last 30 lines |
+| Build iOS app (IPA), with "doesn't include" | The signing profile is older than what the app asks for | Step 1b, then start again |
+| Build iOS app (IPA), anything else | Something in the iPhone files | Send Claude the last 30 lines |
+| Publishing | One store said no. The other may still have the app | Look at both stores first (steps 4 and 5). With "full-screen intent": G, then start again. Anything else: send Claude the lines |
+
+Two more things can happen after a green build:
+
+- **An email from Apple with "ITMS-" and a number.** Apple found something in the iPhone app, and it won't show in
+  TestFlight. Send Claude the whole email.
+- **A line about "beta review" that failed.** Codemagic also asks Apple to look at the app for testers outside HiCoach. You
+  are an internal tester, so you don't need it.
+
+Each try uses about 45 of the 500 free minutes a month. Claude can also start the build, and read what went wrong, in a
+session that runs in the Default environment: the Codemagic token is only there.
 
 ### B. Let the test bucket accept "don't replace a file" (2 minutes)
 
@@ -377,7 +437,7 @@ Done, 23 Dec 2026: Google Pay and PayNow are on, and Joshua tried Google Pay (`d
 5. Press **Publish** at the top right. It is the busy times the iPhone app sends HiCoach from Apple
    Calendar (slice 9).
 
-This is one row of what Apple has to be told. The whole list is "The data table" in section O: do them together.
+This is one row of what Apple has to be told. The whole list is in `docs/deploy/store/privacy-forms.md`: do them together.
 
 ### G. Google Play: the full-screen notice form (5 minutes, only if Play asks)
 
@@ -387,7 +447,7 @@ app uses any full-screen intent permissions":
 1. Play Console → HiCoach → **Policy → App content** (or **App content → Needs attention**).
 2. Open **Full-screen intent** → **Start** (or **Manage**).
 3. Answer that the app uses it, for the coach's new lesson request alarm, and that HiCoach is **not** a
-   calling or alarm-clock app. **Save**, then **Submit**.
+   calling or alarm-clock app. The words are at the end of `docs/deploy/store/reviewer-notes.md`. **Save**, then **Submit**.
 
 ### H. A new copy of v1 for the rehearsal (10 minutes, when Claude asks)
 
@@ -581,12 +641,18 @@ What has to be true first. Each is Claude's to build or yours to decide, not a f
 - The two sign-ins for the reviewers are on the live server (item 3).
 - A, "A test build on your phones", went well, with the new app icon and name showing.
 
+**What to paste is ready**, as drafts to read and change first, in the folder `docs/deploy/store/`. Each step below names
+its file. `guidelines.md` there compares the app with both stores' rules. Two things could get the app refused at once: the
+list of offensive words isn't on the live server yet, and the privacy policy doesn't say how long data is kept or how to
+be deleted. Step 9 has you check both.
+
 **The order**
 
 1. Codemagic: start a build (A, steps 1 to 3).
 2. The build number needs nothing from you: Codemagic takes the higher of the two stores' latest numbers and
    adds 1. The version is 2.0.0, above v1's 1.1.3. If a 2.0.0 was ever released to the public, ask Claude to
    raise it first: the App Store doesn't take the same version twice.
+   Every later release needs a higher version too, and Claude raises it: `releases.md`, "Each store release".
 3. **The reviewers' sign-ins.** Both stores need an email and password that work, because a person can't see the
    app without signing in, and new people can only join with Google or Apple. One is a coach with a few lessons
    and a package on sale; the other is a student with those lessons and a chat with that coach. A command makes
@@ -603,44 +669,41 @@ What has to be true first. Each is Claude's to build or yours to decide, not a f
      the move on cutover night, because the move starts from an empty v2 (`docs/deploy/cutover.md`, step 9).
    - It stops and changes nothing if a real card or payment, or another person, is on either sign-in.
    Then type them into the two store pages:
-   - App Store Connect → HiCoach → the 2.0.0 version → **App Review Information**: tick **Sign-in required**,
-     type the student's email and password, and put the coach's in **Notes**.
-   - Play Console → HiCoach → **Policy → App content → App access**: "All or some functionality is restricted",
-     then add both sign-ins.
-   Text for the notes, if you agree with it: "HiCoach is for tennis lessons in Singapore, given in person on a
-   court. Students pay by card for these lessons, which take place outside the app. Use the first sign-in for the
-   student side and the second for the coach side. Booking a new lesson asks for a card first; the student already has
-   lessons to look at. An account with lessons or credit still open can't be closed until they are used or cancelled:
-   to try closing one, make a new account with Sign in with Apple or Google."
-4. **App Privacy** (App Store Connect → HiCoach → **App Privacy → Data Types → Edit**): make the ticks match "The
-   data table" below. The answers there today are v1's.
-5. **Data safety** (Play Console → **Policy → App content → Data safety → Manage**): the same table. It also asks:
-   - Is data encrypted while it is sent? The app only talks to the server over https.
-   - Can people ask for their data to be deleted? Yes, by closing the account.
-   - A web address where people can delete their account: `https://hicoach.app/account/close` once v2 is live on
-     hicoach.app. Signed out, it opens the Account page with the sign-in buttons. Before v2 is live the address
-     doesn't work, so don't save it earlier.
-   In the app it is at the bottom of **Settings** (coach) and of **Account** (student): "Close your account".
+   - App Store Connect → HiCoach → the 2.0.0 version → **App Review Information**: paste each field from
+     `store/reviewer-notes.md`, "Apple". Type the two passwords there yourself.
+   - Play Console → HiCoach → **Policy → App content → App access**: the same file, "Google: App access".
+4. **App Privacy** (App Store Connect → HiCoach → **App Privacy → Data Types → Edit**): tick what
+   `store/privacy-forms.md`, "Apple", says, group by group. Read its "Questions for Joshua" first. The answers
+   there today are v1's.
+5. **Data safety** (Play Console → **Policy → App content → Data safety → Manage**): the same file, "Google". The web
+   address for deleting an account, `https://hicoach.app/account/close`, works only once v2 is live on hicoach.app, so don't
+   save it earlier.
 6. **Age rating**: App Store Connect → HiCoach → **App Information → Age Rating → Edit**, and Play Console →
-   **Policy → App content → Content ratings** and **Target audience and content**. Use "Facts for the age forms"
-   below.
+   **Policy → App content → Content ratings** and **Target audience and content**. Answer from `store/age-forms.md`.
 7. **Encryption** (App Store Connect may show "Missing compliance" beside a build, in **TestFlight**): press
    **Manage** and answer. It is a declaration to Apple, so it is yours. The facts: HiCoach has no encryption of its
    own making. It uses https, and the phone's own locked storage for the sign-in. The card screens are
    Airwallex's. If you answered this for v1 the same facts applied. Tell Claude the answer and it can go into the
    app, so Apple stops asking for each build.
-8. **Pictures and words.** The store pictures are still v1's, and they have to show v2. Claude made new ones from the
-   app itself with made-up people (23 Dec 2026, `mobile/tool/store_pictures.py`): 6 of the student side and 4 of the
-   coach side, in each size below, and Google's wide banner. Ask Claude for the files, and for new ones after a
-   change to a screen they show.
-   - App Store Connect → the 2.0.0 version → **Previews and Screenshots**: `iphone-6.3-inch`, `iphone-6.9-inch` and
-     `ipad-13-inch`. Apple takes up to 10 of each. From April 2027 it also asks for iPhone Duo pictures with apps
-     built with its newest tools.
-   - Play Console → **Grow → Store presence → Main store listing**: `android-phone` and `google-feature-graphic.png`.
-     Google takes 8 phone pictures at most, so leave two out. Suggested: the student's "Keep all your lessons in
-     one list" and the coach's "Send a student a lesson link".
-   - The words: "Suggested words for the store pages" below.
-9. **Send both, and hold the release.**
+8. **Pictures and words.** The store pictures are still v1's, and they have to show v2. The new ones are in
+   `store/pictures/`, a folder for each size, made from the app in a browser with made-up people. Compare them with your
+   phone before you send them. Ask Claude for new ones after a change to a screen they show.
+   - App Store Connect → the 2.0.0 version → **Previews and Screenshots**: the folders `iphone-6.3-inch`,
+     `iphone-6.9-inch` and `ipad-13-inch`. From April 2027 Apple also asks for iPhone Duo pictures with apps built with its
+     newest tools.
+   - Play Console → **Grow → Store presence → Main store listing**: `android-phone`, `android-tablet` (in both the 7-inch and
+     the 10-inch box), `google-feature-graphic.png` and `google-icon.png`. Google takes 8 pictures in each box at most, so
+     leave out `student-4` and `coach-4`.
+   - The words, field by field: `store/texts.md`. Read "Before you paste" at its top.
+9. **Send both, and hold the release.** First check three things, because the reviewers will look for them:
+   - The list of offensive words is on the live server (`docs/deploy/live.md`, `live-blocked-words`). `live.md` says it can
+     wait; for the stores' review it can't. The list never goes in the repository, which is public.
+   - The privacy policy on `hicoach.app/privacy` says how long data is kept and how to be deleted.
+   - A real coach shows in Find a coach, or the reviewer finds it empty. A coach who joins before cutover night is deleted
+     that night, when the server is emptied for the move, and has to join again (`docs/deploy/live.md`). So pick someone you
+     can tell. If nobody is listed, the notes already send the reviewer to "Your coach" on Home instead.
+
+   Then:
    - App Store Connect → HiCoach: press **+** beside **iOS App** and type `2.0.0` (if it isn't there from item 3).
      Under **Build**, choose the build from item 1. Under **App Store Version Release**, choose **Manually release
      this version**. Then **Add for Review** and **Submit**.
@@ -652,103 +715,6 @@ What has to be true first. Each is Claude's to build or yours to decide, not a f
     **Release This Version**; Play Console → **Publishing overview → Publish changes**. A release can take some
     hours to reach every phone.
 11. Then section 7 below: the advertising ID and location answers.
-
-**The data table**
-
-What the app sends to HiCoach, read from the code on 23 Dec 2026. These are facts, not legal text. For every row:
-it is linked to the person, it is used to make the app work, it isn't used for tracking or advertising, and it is
-kept on the server. The Google names are from memory: pick the nearest on the page.
-
-| What, in HiCoach | Apple's name | Google's name |
-| --- | --- | --- |
-| Name on the account; a child's name | Name | Name |
-| Email | Email Address | Email address |
-| WhatsApp number | Phone Number | Phone number |
-| The place of a lesson and where a coach's trips start, picked by name or address | Physical Address | Address |
-| HiCoach's number for the account; Google's or Apple's sign-in ID | User ID | User IDs |
-| A coach's bank account: the number goes through HiCoach to Airwallex, and HiCoach keeps the bank and the last 4 digits. A card: typed into Airwallex's screen, and HiCoach keeps its kind, last 4 digits and expiry | Payment Info | User payment info |
-| Lessons, packages, payments and refunds | Purchase History | Purchase history |
-| Chat messages between a student and a coach | Emails or Text Messages | Other in-app messages |
-| A coach's profile photo and showcase video; a photo sent with a disagreement | Photos or Videos | Photos, Videos |
-| A PDF sent with a disagreement | Other User Content | Files and docs |
-| Reviews, notes, reports, a coach's profile | Other User Content | Other user-generated content |
-| Busy times from Apple Calendar: start and end only, iPhone only | Other Data Types | (the Android app doesn't read the calendar) |
-| A child's year of birth | Other Data Types | Other info |
-| When the person last used HiCoach | Product Interaction | App interactions |
-| The phone's address for notices (Firebase's token), its kind and the app's version | Device ID | Device or other IDs |
-| Crash reports, only once N item 7 is done; not linked to the person | Crash Data | Crash logs |
-
-Not collected: the phone's location (the app never asks for it), contacts, sound recordings, what calendar events
-are called, web browsing, an advertising ID. The app has no ads and no analytics library.
-
-Who else gets some of it: Airwallex (cards, bank accounts, payments), Google (notices through Firebase, looking up
-places and travel distance, Google Calendar for people who connect it, storage), Apple (notices). A coach's
-profile and reviews can be seen by anyone, and a student's name and WhatsApp number by the coaches they have a
-lesson or a chat with. Google's form asks what is "shared" and leaves out companies that only work for you;
-whether each of these counts is yours to answer.
-
-Not checked: what Airwallex's and Google's own parts of the app collect for themselves. Both publish a page with
-their answers for these forms. Copy theirs as well.
-
-**Facts for the age forms**
-
-| Asked about | In HiCoach |
-| --- | --- |
-| Chat between people | Yes: a student or parent with a coach, one to one, text only. HiCoach staff can read it |
-| Things people write that others see | Yes: coaches' profiles, photos and videos, and reviews of coaches |
-| Reporting and blocking | A chat can be reported and the other person blocked, by a coach or a student. A coach, a student or a parent can report a review. A student or a parent can report a coach's profile |
-| A filter that stops bad words | None |
-| Sharing where you are | No live location. A lesson's place is shown to the coach and the student |
-| Ads | None from other companies. HiCoach's own banner can show at the top of Find a coach |
-| Open web browsing | No |
-| Gambling, contests, loot boxes, violence, sex, drugs, medical advice | None made by HiCoach |
-| Parental controls, checking a person's age | None. A parent books and pays for a child, and gives the child's year of birth |
-
-The youngest age for having your own sign-in is 18 (you decided this on 23 Dec 2026). A child takes lessons through a
-parent's account. Google's form asks which ages the app is for. The terms don't say the age yet, and the app doesn't
-ask it.
-
-**Suggested words for the store pages**
-
-These are Claude's suggestions (23 Dec 2026), for you to change or refuse. Nothing here is on a store page yet. The
-number is the most the store takes.
-
-| Field | Suggestion |
-| --- | --- |
-| Name (30, both stores) | HiCoach |
-| Subtitle (30, Apple) | Book lessons with a coach |
-| Short description (80, Google) | Find a coach in Singapore, book lessons, and run your coaching in one app. |
-| Keywords (100, Apple) | tennis,pickleball,padel,badminton,lesson,booking,court,student,schedule,singapore |
-
-Description (4,000, both stores):
-
-> HiCoach is for sports lessons in Singapore, for students, parents and coaches.
->
-> Students and parents
-> - Find a coach by sport and area, and see their rate before you book.
-> - Pick from the times your coach has open, for yourself or your child.
-> - Pay by card, or buy a package of hours and use it lesson by lesson.
-> - See your coming lessons, and ask to move one or cancel it.
-> - Message your coach.
->
-> Coaches
-> - See your lessons, requests and earnings on one screen.
-> - Set your weekly hours, and let students book the times you have open.
-> - Send a student a link for a lesson, a group class or a package.
-> - Connect Google Calendar, so your busy times can't be booked.
-> - Mark a holiday, and see which lessons it changes before you set it.
-> - Withdraw your earnings to your bank account.
->
-> Lessons take place in person, in Singapore. Cancelling late can cost the price of the lesson; the app shows your
-> coach's rule before you book. Prices are in Singapore dollars.
-
-What's new in 2.0.0 (both stores; keep it under 500 characters):
-
-> HiCoach is rebuilt from the start. Coaches get a new schedule, earnings and packages. Students and parents can
-> find a coach, book open times, buy packages and message their coach. Your account and lessons come with you.
-
-Check before you use them: keep a sport in the keywords only if a coach teaches it on the day, and "Your account and
-lessons come with you" is true only once the move on cutover night has gone well.
 
 ### P. Ending Sign in with Apple when an account closes: Apple's key (15 minutes, before the store release)
 
@@ -853,6 +819,9 @@ to the app after the App ID was last changed.)
 
 ## 1b. Renew the signing profile Codemagic keeps (5 minutes)
 
+Done by 18 Dec 2026: Codemagic builds 9 and 11 both made the signed iPhone app. Do it again only if a build says the profile
+"doesn't include" something, or can't find a profile. The profile also ends by itself after a year.
+
 Found 16 Dec 2026 from the iOS build's log: `Provisioning profile "hicoach_app_store_profile" doesn't include
 the Time Sensitive Notifications capability`. The profile was made before the ticks in step 1.
 
@@ -862,7 +831,7 @@ the Time Sensitive Notifications capability`. The profile was made before the ti
    `hicoach_app_store_profile` and upload the downloaded file with the same reference name (or press **Fetch
    profiles**, which gets it from Apple through the App Store Connect key).
 
-Then tell Claude; it starts the build.
+Then start the build again (section A above).
 
 ## 1c. Google Play: the full-screen notice declaration (5 minutes)
 
@@ -982,8 +951,7 @@ Verification centre (Claude writes the reasons and the video script; ask).
 
 ## 6. On the test build, once it is on your phones
 
-The roadmap's "The tries on a test build" lists the tries: notifications with the app closed, Apple Calendar
-as Daniel and as Lisa, and the links that open the app. Each needs a real phone in your hand.
+The tries are in the roadmap, "The tries on a test build", the most important first.
 
 ## 7. Before and after the first store release with v2
 

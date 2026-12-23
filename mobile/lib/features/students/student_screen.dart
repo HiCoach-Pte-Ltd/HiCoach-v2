@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
@@ -14,9 +13,9 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/format/sg_format.dart';
-import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/lesson_card.dart';
-import '../../core/widgets/page_list.dart';
+import '../../core/widgets/not_loaded.dart';
+import '../../core/widgets/page_band.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/section_label.dart';
 import 'student_card.dart';
@@ -37,86 +36,31 @@ class StudentScreen extends ConsumerWidget {
     final provider = studentPageProvider(learnerId);
     final state = ref.watch(provider);
     final page = state.value;
-    final wide = HcLayout.wideOf(context);
-
-    final List<Widget> children;
-    if (page != null) {
-      children = _page(context, ref, page, ref.watch(clockProvider)().year);
-    } else if (state.hasError) {
-      children = [
-        const SizedBox(height: HiCoachShape.space40),
-        Text(
-          "Couldn't load this student.",
-          textAlign: TextAlign.center,
-          style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-        ),
-        const SizedBox(height: HiCoachShape.space16),
-        Center(
-          child: OutlinedButton(
-            onPressed: () => ref.invalidate(provider),
-            child: const Text('Try again'),
-          ),
-        ),
-      ];
-    } else {
-      children = [
-        const SizedBox(height: HiCoachShape.space40),
-        Center(child: CircularProgressIndicator(color: c.emerald700)),
-      ];
-    }
-
-    return Scaffold(
-      backgroundColor: c.paper2,
-      body: SafeArea(
-        bottom: false,
-        child: Align(
-          // On a computer the page keeps the Students list's width.
-          alignment: wide ? Alignment.topLeft : Alignment.topCenter,
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxWidth: wide ? 440 + 2 * HiCoachShape.space32 : double.infinity,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    wide ? HiCoachShape.space24 : HiCoachShape.space8,
-                    wide ? HiCoachShape.space16 : HiCoachShape.space4,
-                    HiCoachShape.space8,
-                    0,
-                  ),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: IconButton(
-                      tooltip: 'Back',
-                      onPressed: () => _back(context),
-                      icon: Icon(Symbols.chevron_left_rounded, color: c.ink),
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: RefreshIndicator(
-                    color: c.emerald700,
-                    backgroundColor: c.paper,
-                    onRefresh: () => ref.refresh(provider.future),
-                    child: HcPageList(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      padding: EdgeInsets.fromLTRB(
-                        wide ? HiCoachShape.space32 : HiCoachShape.margin,
-                        HiCoachShape.space8,
-                        wide ? HiCoachShape.space32 : HiCoachShape.margin,
-                        HiCoachShape.space40,
-                      ),
-                      children: children,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
+    return HcInnerPage(
+      onRefresh: () => ref.refresh(provider.future),
+      band: HcPageBand(
+        onBack: () => leavePage(context, Routes.students),
+        title: page?.student.name,
+        about: page?.student.whoLine,
       ),
+      fill: page != null
+          ? null
+          : state.hasError
+          ? Padding(
+              padding: const EdgeInsets.all(HiCoachShape.margin),
+              child: HcNotLoaded(
+                error: state.error,
+                failed: "Couldn't load this student.",
+                onRetry: () => ref.invalidate(provider),
+                wayOnLabel: 'Go to your students',
+                wayOn: Routes.students,
+              ),
+            )
+          : CircularProgressIndicator(color: c.emerald700),
+      children: [
+        if (page != null)
+          ..._page(context, ref, page, ref.watch(clockProvider)().year),
+      ],
     );
   }
 
@@ -177,9 +121,6 @@ class StudentScreen extends ConsumerWidget {
 void _say(BuildContext context, String message) => ScaffoldMessenger.of(context)
   ..hideCurrentSnackBar()
   ..showSnackBar(SnackBar(content: Text(message)));
-
-void _back(BuildContext context) =>
-    context.canPop() ? context.pop() : context.go(Routes.students);
 
 /// Whether the student's page may close, however the coach leaves it (Back,
 /// the menu on a computer, a notice): with a note typed and not saved, they
@@ -323,7 +264,7 @@ class _NoteBoxState extends ConsumerState<_NoteBox>
     return PopScope(
       canPop: !unsaved,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) _back(context);
+        if (!didPop) leavePage(context, Routes.students);
       },
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

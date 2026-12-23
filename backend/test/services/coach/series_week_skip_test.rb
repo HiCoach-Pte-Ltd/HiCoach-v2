@@ -68,7 +68,8 @@ module Coach
     end
 
     test "test_skip_within_24_hours_gives_a_point" do
-      skip(chloe, "2026-12-12")
+      said = skip(chloe, "2026-12-12")[:line]
+      assert said.end_with?("can pick another time for that week. You got 1 penalty point."), said
       point = lessons(:chloe_today).reload.penalty_point
       assert_equal [ coach, "cancelled_within_24_hours", now ], [ point.coach_profile, point.reason, point.given_at ]
     end

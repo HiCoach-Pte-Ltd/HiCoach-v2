@@ -232,7 +232,11 @@ class SessionController extends Notifier<SessionState> {
   Future<PasswordCodeRules> askForPasswordCode(String email) async {
     final answer = await ref
         .read(apiClientProvider)
-        .post('/api/v1/password_resets', body: {'email': email.trim()});
+        .post(
+          '/api/v1/password_resets',
+          body: {'email': email.trim()},
+          asks: true,
+        );
     return (
       codeDigits: answer['code_digits'] as int,
       codeLastsMinutes: answer['code_lasts_minutes'] as int,
@@ -303,7 +307,11 @@ class SessionController extends Notifier<SessionState> {
   Future<SignInCodeRules> askForSignInCode(String confirmation) async {
     final answer = await ref
         .read(apiClientProvider)
-        .post('/api/v1/sign_in_codes', body: {'confirmation': confirmation});
+        .post(
+          '/api/v1/sign_in_codes',
+          body: {'confirmation': confirmation},
+          asks: true,
+        );
     return (
       sentTo: answer['sent_to'] as String,
       codeDigits: answer['code_digits'] as int,
@@ -351,7 +359,9 @@ class SessionController extends Notifier<SessionState> {
   }
 
   Future<void> _signIn(String path, Map<String, dynamic> body) async {
-    final answer = await ref.read(apiClientProvider).post(path, body: body);
+    final answer = await ref
+        .read(apiClientProvider)
+        .post(path, body: body, asks: true);
     // Read the whole answer before saving anything.
     final token = answer['token'] as String;
     final user = _userIn(answer);

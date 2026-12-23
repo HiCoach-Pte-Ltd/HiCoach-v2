@@ -18,3 +18,9 @@ class ApiError implements Exception {
   @override
   String toString() => 'ApiError($code, $message, $status)';
 }
+
+/// Whether the server gave no answer to [error]'s request, or one that can't be
+/// read: what was asked may have been done all the same, so the page is read
+/// again.
+bool answerLost(Object error) =>
+    error is! ApiError || error.status < 400 || error.status >= 500;

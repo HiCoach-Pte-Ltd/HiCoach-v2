@@ -27,10 +27,13 @@ class WebExplorePagesTest < ActionDispatch::IntegrationTest
       assert_nil response.headers["X-Robots-Tag"], path
       assert_select "meta[name=robots]", 0
       assert_select "link[rel=canonical][href=?]", plain
+      assert_select "meta[property='og:url'][content=?]", plain
+      assert_equal css_select("meta[property='og:description']").sole["content"], css_select("meta[name=description]").sole["content"]
     end
     %w[/ada-low/reviews /ada-low/packages].each do |path|
       get path
       assert closed_to_search?, path
+      assert_select "meta[name=description], meta[property='og:url']", 0
     end
 
     ada.update!(in_find_a_coach: false)
@@ -69,7 +72,7 @@ class WebExplorePagesTest < ActionDispatch::IntegrationTest
     assert_select ada, ".web-explore-verified .web-sr", "Verified coach"
     assert_select ada, ".web-explore-seal.is-outline", 0
     assert_equal [ "Pickleball, S$60 an hour", "Tennis, S$80 an hour" ], css_select(ada, ".web-explore-line").map(&:text)
-    assert_equal [ "Balls Provided", "Kid-Friendly" ], css_select(ada, ".web-explore-tags li").map(&:text)
+    assert_equal [ "Balls provided", "Kid-friendly" ], css_select(ada, ".web-explore-tags li").map(&:text)
     assert_select ada, ".web-explore-distance", 0
     assert_select cards.last, ".web-explore-verified", 0
 
