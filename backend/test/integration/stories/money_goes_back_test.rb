@@ -116,8 +116,8 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       before = books_agree(t("2026-12-17 12:30"))["pending_cents"]
       decide(disagree, "refunded-60")
       assert_equal before, books_agree(t("2026-12-17 13:00"))["pending_cents"]
-      assert_equal "HiCoach looked into it. 1 credit refunded to book with Daniel.", student_lesson.dig("disagreement", "line")
-      assert_equal "HiCoach looked into it. 1 credit refunded to Sarah to book with you. You keep what you were paid for it, " \
+      assert_equal "HiCoach looked into it. 1 credit refunded for booked or new lessons with Daniel.", student_lesson.dig("disagreement", "line")
+      assert_equal "HiCoach looked into it. 1 credit refunded to Sarah for booked or new lessons with you. You keep what you were paid for it, " \
                    "so the new lesson pays nothing more.", coach_lesson.dig("disagreement", "line")
       teach_another(t("2026-12-22 10:00"))
       books_agree(t("2026-12-22 12:00"))
