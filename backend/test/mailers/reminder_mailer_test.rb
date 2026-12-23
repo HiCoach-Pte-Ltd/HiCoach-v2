@@ -56,7 +56,7 @@ class ReminderMailerTest < ActionMailer::TestCase
 
   # Ink on a mail app's own dark background can't be read, so every email brings its own.
   test "every email sets its background with its text's colours, for a mail app in dark mode" do
-    [ email_for("lesson_unpaid", amount_cents: 8000), CodeMailer.code("a@example.sg", "Marcus", "482913", EmailCodes::PURPOSES["password_reset"]) ].each do |mail|
+    [ email_for("lesson_unpaid", amount_cents: 8000), CodeMailer.code("a@example.sg", "Marcus", "482913", EmailCodes::PURPOSES["password_reset"], t("2026-12-12 09:00")) ].each do |mail|
       page = Nokogiri::HTML5(mail.html_part.body.to_s)
       assert_select page, "meta[name=color-scheme][content=light]"
       assert_select page, "body > div[style*='overflow-wrap: anywhere']"
@@ -276,6 +276,22 @@ class ReminderMailerTest < ActionMailer::TestCase
     assert_includes mail.text_part.body.to_s.squish, "This lesson needs one: Your lesson with Daniel on Mon 14 Dec, 9:00 am is cancelled if there is no card by"
     assert_not_includes mail.text_part.body.to_s, Copy.day_time(lesson.starts_at)
     assert_not sent_after?(notice) { paid_for("held", lesson: other) }
+  end
+
+  test "a card asked for by a time that has passed when the email is sent: it says now" do
+    ask = { add_by: "2026-12-10T10:00:00+08:00" }
+    lesson.update_columns(starts_at: t("2026-12-11 10:00"), ends_at: t("2026-12-11 11:00"))
+    one = record("lesson_card_missing", **ask)
+    several = record("lesson_card_missing", **ask, lessons: [ { id: lesson.id, **ask } ])
+    said = -> { [ one, several ].map { |notice| sent_after?(notice) { } && words(ActionMailer::Base.deliveries.last) } }
+    before = said.call
+    assert_includes before.first, "Add your card by Thu 10 Dec, 10:00 am, or the lesson is cancelled."
+    assert_includes before.last, "is cancelled if there is no card by Thu 10 Dec, 10:00 am."
+
+    travel_to t("2026-12-10 10:01")
+    late = said.call
+    assert_includes late.first, "Add your card now, or the lesson is cancelled."
+    assert_includes late.last, "Your lesson with Daniel on Fri 11 Dec, 10:00 am is cancelled unless you add a card now."
   end
 
   test "the same for a class: a place approved, paid for or given up, a free place that is taken, and a month that is paid" do
