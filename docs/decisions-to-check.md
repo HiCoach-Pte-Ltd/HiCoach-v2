@@ -653,13 +653,12 @@ use 10 hours of tennis at S$955.
 
 Nothing is waiting here now.
 
-## Money questions with nothing built
+## Money questions that were left open
 
 - **M42. Money Airwallex's card screen took that HiCoach only meant to hold.** Decided, Joshua, 23 Dec 2026: HiCoach keeps
   it as the lesson's payment, and a cancelled lesson gives the student credit with that coach. The rule is in
-  `docs/requirements.md`, "Money taken early". Not built yet: today nothing is recorded as paid, and only the server's
-  log says so. One more case, found 22 Dec 2026: a lesson is unpaid, and the screen takes the money on a card from
-  abroad. That money is kept too (Recommended: Claude's choice, 23 Dec 2026).
+  `docs/requirements.md`, "Money taken early". Built (#899). One more case, found 22 Dec 2026: a lesson is unpaid, and the
+  screen takes the money on a card from abroad. That money is kept too (Recommended: Claude's choice, 23 Dec 2026).
 - **M128. An hour given back, and then a bank dispute.** Lisa paid S$80 for a lesson. Afterwards her coach gave her 1 h of credit
   back. Then she disputes the S$80, and the bank takes it from the coach. Today the coach loses the S$80 and still owes
   her the hour. For money refunded twice you decided that HiCoach bears the double part (M120). Credit isn't covered by
