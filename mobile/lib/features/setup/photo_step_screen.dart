@@ -7,6 +7,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/media/media_picker.dart';
 import '../../core/sharing/sharing.dart';
+import '../../core/widgets/avatar.dart' show shownPixels;
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/section_label.dart';
@@ -316,6 +317,7 @@ class _PhotoPreview extends StatelessWidget {
                     child: Image.network(
                       url!,
                       fit: BoxFit.cover,
+                      cacheWidth: shownPixels(context, 96),
                       semanticLabel: 'Your photo',
                       webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
                       errorBuilder: (_, _, _) => const SizedBox.shrink(),
