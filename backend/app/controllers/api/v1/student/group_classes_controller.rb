@@ -94,7 +94,7 @@ module Api
 
           @group_class = ::GroupClasses::Linked.find(params[:id], current_user, week: params[:week], now: now)
           # A notice, or a screen left open, for a class whose place was given up since.
-          return not_found(action_name == "show" && place_gone?(now) ? "class_place_gone" : "group_class_not_found") unless @group_class
+          return not_found(action_name == "show" && place_gone?(now) ? "class_place_gone" : "class_not_yours") unless @group_class
 
           not_found("class_gone") if ::GroupClasses::Hiding.hidden_from?(@group_class, current_user, now: now)
         end

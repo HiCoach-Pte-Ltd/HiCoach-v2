@@ -148,6 +148,9 @@ class StudentPackagesApiTest < ActionDispatch::IntegrationTest
           assert_equal "Your 10 hours of tennis renews automatically. The next package is being bought now for S$955.", body["notice"]
         end
       end
+      # Read again before it is bought, it doesn't promise a later charge as well.
+      get PACKAGES, headers: lisa_headers
+      assert_equal "Your 10 hours of tennis renews automatically.", packages.sole["line"]
       perform_enqueued_jobs(only: RenewPackageJob)
       assert_equal 95_500, PackagePurchase.paid.find_by!(renewed_from: @purchase).price_cents
 
@@ -168,6 +171,11 @@ class StudentPackagesApiTest < ActionDispatch::IntegrationTest
     assert_equal 0, @purchase.credit_batch.reload.left_minutes
     get PACKAGES, headers: lisa_headers
     assert_nil packages.sole["renew_now_line"]
+    # On, it still says what the last hour takes: his yes is what books it.
+    @purchase.update!(auto_renew: true)
+    with_payments { get PACKAGES, headers: lisa_headers }
+    assert_match(/once that is booked, S\$955 is taken from your card\.\z/, packages.sole["line"])
+    @purchase.update!(auto_renew: false)
 
     Lesson.where(status: "waiting_for_coach").update_all(status: "confirmed")
     with_payments do
@@ -224,7 +232,7 @@ class StudentPackagesApiTest < ActionDispatch::IntegrationTest
       [ off_path, on_path, "#{PACKAGES}/#{SecureRandom.uuid}/auto_renew_off" ].each do |path|
         post path, headers: headers, as: :json
         assert_response :not_found
-        assert_equal "not_found", body.dig("error", "code")
+        assert_equal [ "not_found", "That package isn't one of yours." ], body["error"].values_at("code", "message")
       end
     end
     assert @purchase.reload.auto_renew

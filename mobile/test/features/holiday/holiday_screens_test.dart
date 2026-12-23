@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/widgets/class_card.dart';
 import 'package:hi_coach/core/widgets/lesson_card.dart';
 import 'package:hi_coach/features/holiday/holiday_preview.dart';
@@ -565,6 +566,32 @@ void main() {
     expect(find.text('Series resume after your holiday'), findsNothing);
     expect(find.text('Your hours are blocked'), findsOneWidget);
   });
+
+  // On the web the address can be typed or bookmarked: no Schedule is behind
+  // the holiday screens then, and leaving them left an empty page.
+  for (final (button, lands) in [
+    ('Back to schedule', 'Upcoming'),
+    ('See your holidays', 'Your holidays'),
+  ]) {
+    testPhone('"$button" leads on when the app opened at Set a holiday', (
+      t,
+    ) async {
+      final app = holidayApp();
+      await openSchedule(t, app);
+      app.container.read(routerProvider).go(Routes.holiday);
+      await t.pumpAndSettle();
+      await pickDays(t, 'Thu 24 Dec', 'Sun 27 Dec');
+      await t.tap(find.text('Continue'));
+      await t.pumpAndSettle();
+      await t.tap(setButton());
+      await t.pumpAndSettle();
+      await t.tap(find.text(button));
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      expect(find.text(lands), findsWidgets);
+      expect(find.text('Holiday set'), findsNothing);
+    });
+  }
 
   testPhone('button disabled while sending', (t) async {
     final gate = Completer<void>();
