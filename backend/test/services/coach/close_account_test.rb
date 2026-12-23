@@ -115,6 +115,13 @@ module Coach
       assert_equal "/students", address("credit")
       assert_equal %w[credit], codes
       assert_not_closed
+
+      # A package on offer is bought, or renews by itself, while the coach waits for the credit to be used.
+      package = Package.create!(coach_profile: ben, sport: sports(:tennis), hours: 5, price_cents: 37_500)
+      assert_equal "Students. To leave before the credit is used, write to hello@hicoach.app. " \
+                   "Pause your packages too (Settings, Packages), so nobody buys or renews one.", item("credit").last
+      package.update!(status: "paused")
+      assert_no_match(/Pause/, item("credit").last)
     end
 
     test "credit that is used up, past its last day or paid back as money is not outstanding" do

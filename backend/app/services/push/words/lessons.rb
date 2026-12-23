@@ -7,16 +7,25 @@ module Push
       private
 
       # The lesson page's line for a cancelled lesson: "Daniel cancelled this lesson on Sat 12 Dec. Nothing
-      # is charged. Daniel's reason: Sick." Cancelling from a lesson on cancels the later ones too.
+      # is charged. Daniel's reason: Sick." Cancelling from a lesson on cancels the later ones too, and the weekly lessons
+      # stop: said even when only one is on the calendar yet, or the family would wait for the next.
       def lesson_cancelled_by_coach
         return unless @lesson
 
         later = Array(@data["lessons"]).size - 1
         day = Copy.day(@lesson.starts_at)
-        title = later.positive? ? "#{whose.upcase_first} lessons from #{day} are cancelled" : "#{whose.upcase_first} lesson on #{day} is cancelled"
+        stopped = @data["scope"] == "all_later"
+        title = if stopped then "#{whose.upcase_first} weekly lessons stop from #{day}"
+        elsif later.positive? then "#{whose.upcase_first} lessons from #{day} are cancelled" # A weekly lesson link taken back.
+        else "#{whose.upcase_first} lesson on #{day} is cancelled"
+        end
         line = page_intro || "#{coach_first} cancelled #{whose} lesson on #{Copy.day_time(@lesson.starts_at)}. Nothing is charged."
-        line += " The #{later} later #{later == 1 ? 'lesson is' : 'lessons are'} cancelled too." if later.positive?
-        line = [ line, Credits.moved_line(cancelled_together, user, now: Time.current) ].compact.join(" ")
+        more = [ ("The #{later} later #{later == 1 ? 'lesson is' : 'lessons are'} cancelled too." if later.positive?),
+                 ("The weekly lessons have stopped." if stopped),
+                 Credits.moved_line(cancelled_together, user, now: Time.current) ].compact
+        # The coach's reason ends the line without a full stop.
+        line = "#{line}." if more.any? && !line.end_with?(".")
+        line = [ line, *more ].join(" ")
         [ title, line, "/my/lessons/#{@lesson.id}" ]
       end
 
