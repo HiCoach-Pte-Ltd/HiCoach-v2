@@ -58,7 +58,8 @@ class ApiClient {
       _send('GET', path, query: query);
 
   /// [asks]: it changes nothing a screen shows (a search whose words stay out
-  /// of the address, a chat marked as read), so asking again is always right.
+  /// of the address, a chat marked as read), or a step of signing up, which has
+  /// nowhere to check, so asking again is always right.
   Future<Map<String, dynamic>> post(
     String path, {
     Map<String, dynamic>? body,
@@ -68,7 +69,8 @@ class ApiClient {
   Future<Map<String, dynamic>> patch(
     String path, {
     Map<String, dynamic>? body,
-  }) => _send('PATCH', path, body: body);
+    bool asks = false,
+  }) => _send('PATCH', path, body: body, asks: asks);
 
   Future<Map<String, dynamic>> put(String path, {Map<String, dynamic>? body}) =>
       _send('PUT', path, body: body);

@@ -4,7 +4,7 @@ module Web
   # else's place, and one given up, is "not found".
   class ClassNoShowsController < BaseController
     self.tab = :lessons
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { connection }, with: -> { slow_down }
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down }
 
     before_action -> { ask_for_number("/home/classes/#{params[:id]}/no-show") }
     before_action :find_place
