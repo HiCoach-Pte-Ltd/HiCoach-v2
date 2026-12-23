@@ -26,11 +26,20 @@ module Web
     # GET /account/card?return_to=/l/CODE
     def show
       @return_to = safe_return_path(params[:return_to])
-      @page = Student::CardPage.new(current_user, now: Time.current) if current_user
+      return unless current_user
+
+      Student::CardPage.find_lost_on_opening(current_user, now: Time.current)
+      @page = Student::CardPage.new(current_user, now: Time.current)
     end
 
-    # POST /account/card/setup: what Airwallex's card form needs to start.
+    # POST /account/card/setup: what Airwallex's card form needs to start; or saved, when a card added before was
+    # found and no form is needed. next: this page, when something is owed that the card can now pay.
     def setup
+      if Student::CardPage.find_lost(current_user, now: Time.current)
+        flash[:card_paid] = Student::CardPage::SAVED
+        return render json: { saved: true, next: (card_page_path if UnpaidCharge.owing_by?(current_user)) }
+      end
+
       render json: Payments::StartCard.new(current_user).call
     rescue Payments::Unavailable => e
       unavailable(e)

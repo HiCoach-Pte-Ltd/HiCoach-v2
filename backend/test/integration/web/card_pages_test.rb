@@ -589,4 +589,45 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
     assert_select "section.web-ask p", text: /S\$80 for Chloe's lesson on Thu 10 Dec, 10:00 am isn't paid: your card was declined\./
     assert_select "section.web-ask form[action='/account/card/pay'] button.web-button", text: "Pay S$80 now"
   end
+
+  test "the answer about a card was lost: opening the page again shows the card, and nothing is asked twice" do
+    with_payments do |fake|
+      at_sample_time do
+        sign_in_lisa
+        post "/account/card/setup", as: :json
+        fake.complete_setup(response.parsed_body["intent_id"])
+        get "/account/card"
+        assert_includes response.body, "Visa ending 4242"
+        assert_includes response.body, "Use a different card"
+        assert_equal 1, lisa.payment_cards.count
+      end
+    end
+  end
+
+  test "the page was still open: Add a card finds the card and opens no form" do
+    with_payments do |fake|
+      at_sample_time do
+        sign_in_lisa
+        post "/account/card/setup", as: :json
+        fake.complete_setup(response.parsed_body["intent_id"])
+        post "/account/card/setup", as: :json
+        assert_equal({ "saved" => true, "next" => nil }, response.parsed_body)
+        get "/account/card"
+        assert_includes response.body, "Your card is saved."
+      end
+    end
+  end
+
+  test "Airwallex can't be asked: the page opens as before" do
+    with_payments do |fake|
+      at_sample_time do
+        sign_in_lisa
+        post "/account/card/setup", as: :json
+        fake.down = true
+        get "/account/card"
+        assert_response :ok
+        assert_includes response.body, "Add a card"
+      end
+    end
+  end
 end
