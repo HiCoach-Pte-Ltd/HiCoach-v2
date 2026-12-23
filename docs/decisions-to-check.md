@@ -170,6 +170,12 @@ Each is built as the "Built" line says and can be changed.
 - **M15. An amount off.** Built: a coach can type from S$1 to S$1,000.
 - **M16. The coach's yearly income statement.** Built: HiCoach's part is counted under "Students paid" and "You
   received". Recommended: its own column, "HiCoach paid".
+- **M131. HiCoach's part, when credit pays the lesson later.** Lisa's card fails for a lesson with HiCoach's code SUMMER, so
+  the coach has HiCoach's part already (M10). Then the lesson's package renews and its credit pays that lesson in full.
+  Until 23 Dec the coach kept both, so HiCoach paid for a lesson that was paid. Built (#916): HiCoach's part comes off the
+  coach's wallet again, in its own row, "Taken back for SUMMER, credit paid the lesson, Lisa Tan". If that takes the wallet
+  below zero, the rest comes off a withdrawal that hasn't been sent yet, as for a payment a bank takes back. The other
+  choice is that the coach keeps it.
 - **M17. "Paid to coaches" in the admin panel.** Built: the sum HiCoach paid coaches for each code, which is a
   little less than what students saved, because the fee is smaller on a smaller card payment.
 
@@ -1476,6 +1482,15 @@ The next ones (S200 to S299) come from 23 Dec 2026, when many agents worked at o
 - **S274. How many crash reports the server sends** (#901). At most 3 an hour of the same error and 20 in all, for each running
   copy of the server, so that one error that repeats doesn't use up the month's allowance at Sentry. The server's log keeps
   every one.
+- **S275. News in a student's browser** (#919). The student app in a browser asks once a minute whether there is news, as the
+  coach app does (S263), only while its tab is in view. When there is, the open screens are read again. Nothing pops up.
+- **S276. A new chat message isn't news there** (#919). The number on Messages waits until the student comes back to the tab.
+  A chat that is open is live, as before.
+- **S277. A long list of reviews keeps its length** (#919) when it is read again, for students and for the coach.
+- **S278. A cancelled lesson says the credit came back, whoever cancelled it** (#923): "Nothing is charged. 1 h of credit went
+  back to your credits." Before, it said so only when the student cancelled. The credit itself was always right.
+- **S279. A request for a child's lesson names the parent** (#923) as the one who wrote the note and offered the times:
+  "Lisa's note". Before, it said "Chloe's note".
 
 ## Design findings
 
@@ -1528,8 +1543,9 @@ Still open from earlier:
 ## Not tried for real
 
 Everything above has run in tests, and most screens were clicked through in a browser on this machine. None of
-it has run on the test site, in Airwallex's test system, or on a real phone, and no screen reader has read it.
-The list is in `docs/roadmap.md` under "Not tried for real yet".
+it has run on a real phone, and no screen reader has read it. On 23 Dec 2026 the eight main stories were walked on the
+test site as the sample people, as far as they go without a new card, a finished lesson or staff. How far each got is in
+`docs/roadmap-history.md` under "The eight stories", and what is left is in `docs/roadmap.md` under "Not tried for real yet".
 
 - **A student or parent closing their account.** The page on hicoach.app and the admin panel were clicked
   through on this machine at 390 and 1280 wide. The screen in the student app has run in widget tests only,

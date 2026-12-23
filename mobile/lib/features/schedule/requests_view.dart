@@ -327,6 +327,9 @@ class _RequestCard extends StatelessWidget {
     final lesson = request.lesson;
     final name = nameOf(lesson.learnerName);
     final age = lesson.learnerAge;
+    // Who wrote the note and offered the times: a child's parent, not the
+    // child.
+    final asker = _firstName(lesson.payerName ?? lesson.learnerName);
     final start = SgFormat.toSingapore(lesson.startsAt);
     final large = HcLayout.largeTextOf(context);
     final length = SgFormat.length(lesson.duration);
@@ -472,8 +475,7 @@ class _RequestCard extends StatelessWidget {
                   fresh: null,
                 ),
                 Text(
-                  'Pick one of the times ${_firstName(lesson.learnerName)} '
-                  'offered · $length',
+                  'Pick one of the times $asker offered · $length',
                   style: HiCoachText.label.copyWith(color: c.grey),
                 ),
                 for (final t in request.times!)
@@ -490,8 +492,7 @@ class _RequestCard extends StatelessWidget {
               ] else if (reschedule == null && request.times != null) ...[
                 // A booking offering several times: the coach books one.
                 Text(
-                  'Pick one of the times ${_firstName(lesson.learnerName)} '
-                  'offered · $length',
+                  'Pick one of the times $asker offered · $length',
                   style: HiCoachText.label.copyWith(color: c.grey),
                 ),
                 for (final t in request.times!)
@@ -519,10 +520,7 @@ class _RequestCard extends StatelessWidget {
                 ),
               ],
               if (note != null && note.isNotEmpty)
-                _Words(
-                  label: "${_firstName(lesson.learnerName)}'s note",
-                  text: note,
-                ),
+                _Words(label: "$asker's note", text: note),
               if (request.alsoRequestedBy.isNotEmpty && !inStack)
                 Text(
                   _sameTime,
