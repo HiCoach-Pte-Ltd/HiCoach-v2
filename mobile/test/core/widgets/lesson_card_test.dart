@@ -34,6 +34,27 @@ void main() {
     expect(find.text('Every Sat'), findsOneWidget);
   });
 
+  testWidgets('two new students are told apart by the title typed', (t) async {
+    final mei = lesson({
+      'learner_name': 'New student',
+      'new_student_title': "Mei's first lesson",
+    });
+    await t.pumpWidget(wrap(HcLessonCard(lesson: mei)));
+    expect(find.text("New student · Mei's first lesson"), findsOneWidget);
+  });
+
+  testWidgets('the next lesson says Next, and Now once it has started', (
+    t,
+  ) async {
+    await t.pumpWidget(wrap(HcLessonCard(lesson: chloe, next: true)));
+    expect(find.text('Next'), findsOneWidget);
+    await t.pumpWidget(
+      wrap(HcLessonCard(lesson: chloe, next: true, underWay: true)),
+    );
+    expect(find.text('Now'), findsOneWidget);
+    expect(find.text('Next'), findsNothing);
+  });
+
   testWidgets('the court or meeting point is on the card', (t) async {
     final court = lesson({'place_line': 'Farrer Park Tennis Centre · Court 3'});
     await t.pumpWidget(wrap(HcLessonCard(lesson: court)));
@@ -249,6 +270,19 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Send a package link'), findsOneWidget);
+  });
+
+  testWidgets('a lesson credit pays for in part says both parts', (t) async {
+    const part = 'Paid with 30 min of credit, then by card';
+    final card = lesson({
+      'credit': {
+        ...credit('After this lesson: 3 of 10 hours done', 3),
+        'part_line': part,
+      },
+    });
+    await t.pumpWidget(wrap(HcLessonCard(lesson: card)));
+    expect(find.text(part), findsOneWidget);
+    expect(find.text('After this lesson: 3 of 10 hours done'), findsOneWidget);
   });
 
   testWidgets('credit that came from no package has a line and no bar', (

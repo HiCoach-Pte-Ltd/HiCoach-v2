@@ -124,6 +124,14 @@ module PhoneCalendars
     user.calendar_connections.iphone.destroy_all.any?
   end
 
+  # Tells each person whose iPhone's connection goes with these sign-ins, once (calendar_access_lost, as when Google stops
+  # HiCoach's access): the times they're busy no longer count, and nothing else would say so.
+  def self.tell_ended(sign_ins)
+    CalendarConnection.iphone.where(allowlisted_jwt_id: sign_ins.select(:id)).includes(user: :coach_profile).find_each do |connection|
+      Notify.record(user: connection.user, kind: "calendar_access_lost", data: { to_coach: connection.user.coach_profile.present?, iphone: true })
+    end
+  end
+
   def self.decide_and_save(sign_in, phone_id, replace)
     user = sign_in.user
     mine = user.calendar_connections

@@ -6,6 +6,7 @@ module Admin
     VIEWS = %w[all credit owes].freeze
     LIST_SIZE = 100
     PAST_SHOWN = 20
+    PAST_CREDIT_SHOWN = 5
     # Lessons cancelled before they were ever booked: they count neither as booked nor as cancelled.
     NEVER_BOOKED = %w[request_withdrawn no_answer_from_coach no_answer_from_student another_booking_accepted link_declined].freeze
     # Cancellations that were the student's own choice.
@@ -72,6 +73,18 @@ module Admin
       batch.source == "package" ? "#{Copy.duration(batch.minutes)} package" : ORIGINS.fetch(batch.source, batch.source)
     end
 
+    # What became of a batch with nothing left to book with: [ "2 h used", "1 h ended" ].
+    # Minutes taken back are a dispute's (Packages::Chargeback), or went back when the coach was removed (Packages::PayBack).
+    def self.gone_to(batch, today)
+      used, booked = batch.credit_uses.reject(&:returned?).partition { _1.status == "used" }.map { |uses| uses.sum(&:minutes) }
+      by_bank = batch.package_purchase&.card_disputes.to_a.sum(&:credit_minutes)
+      { "used by lessons" => used, "kept for booked lessons" => booked,
+        "ended, not used" => (batch.expires_on < today ? batch.left_minutes : 0),
+        "taken when their bank took the payment back" => by_bank,
+        "turned back into money, see Payments" => batch.paid_back_minutes - by_bank }
+        .filter_map { |what, minutes| "#{Copy.duration(minutes)} #{what}" if minutes.positive? }
+    end
+
     # One student's page.
     class Page
       def initialize(user, now:)
@@ -93,6 +106,15 @@ module Admin
       def coaches = @coaches ||= CoachStudent.where(payer: user).includes(:learner, coach_profile: :user).order(:joined_on)
 
       def credit = @credit ||= Students.with_credit(@today).where(payer: user).includes(:sport, :credit_uses, coach_profile: :user)
+
+      # The rest of it, with nothing left to book with, the newest first: used, kept for booked lessons, ended or taken back.
+      def past_credit
+        @past_credit ||= CreditBatch.where(payer: user).where.not(id: Students.with_credit(@today).select(:id))
+                                    .includes(:sport, :credit_uses, coach_profile: :user, package_purchase: :card_disputes)
+                                    .order(added_at: :desc, id: :desc).to_a
+      end
+
+      def gone_to(batch) = Students.gone_to(batch, @today)
 
       # The stop standing now, if any, and every stop, newest first.
       def stop = stops.find { _1.lifted_at.nil? }
@@ -190,7 +212,10 @@ module Admin
       private
 
       # Lessons they pay for, their children's included, and their own.
-      def theirs = Lesson.where(payer: user).or(Lesson.where(learner_id: user.learners.select(:id)))
+      # Their own learners are looked up first, as Family.lessons does: asked inside this query, PostgreSQL reads
+      # everybody's lessons.
+      def theirs = Lesson.where(payer: user).or(Lesson.where(learner_id: own_learners))
+      def own_learners = @own_learners ||= user.learners.ids
 
       def lessons
         theirs.includes(:learner, :sport, :cancellation, :unpaid_charge, :credit_batches, card_payments: %i[card_refunds card_disputes], coach_profile: :user)

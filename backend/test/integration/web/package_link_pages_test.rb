@@ -53,7 +53,7 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
       sign_in
       post "#{path}/buy"
       get path
-      assert_includes response.body, "You now have 8 h of tennis credit, expires 11 Dec 2027. Another 5 h is kept for your coming lessons."
+      assert_includes response.body, "You now have 8 h of tennis credit. It expires on 11 Dec 2027. Another 5 h is kept for your coming lessons."
     end
   end
 
@@ -101,7 +101,7 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
       assert_redirected_to path
       get path
       assert_includes response.body, "Your package is bought"
-      assert_includes response.body, "Daniel has been told. You now have 10 h of tennis credit, expires 11 Dec 2027."
+      assert_includes response.body, "Daniel has been told. You now have 10 h of tennis credit. It expires on 11 Dec 2027."
       assert_includes response.body, %(href="/#{coach.slug}")
 
       # Sent again (a second click): the page she bought it on, with nothing refused.
@@ -646,7 +646,8 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
         first.credit_batch.update!(minutes: 60)
         sign_in
         get path
-        line = "You already have this package, and it renews automatically. It is down to its last hour: once that is booked, S$955 is taken from your card."
+        line = "You already have this package, and it renews automatically. It is down to its last hour: once that is booked, S$955 is taken from your card. " \
+               "Your weekly lesson can book it by itself, as soon as Sun 13 Dec."
         assert_select "#buy p.web-money", text: line, count: 1
         assert_operator response.body.index("You already have this package"), :<, response.body.index('id="paynow-start"')
         assert_operator response.body.index("You already have this package"), :<, response.body.index('id="buy-pay"')

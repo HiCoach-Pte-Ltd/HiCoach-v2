@@ -32,6 +32,12 @@ class Api::V1::CalendarPhoneTest < ActionDispatch::IntegrationTest
   def span(from, to) = { starts_at: t(from).iso8601, ends_at: t(to).iso8601 }
   def busy_of(name) = users(name).calendar_busy_blocks.order(:starts_at).pluck(:starts_at, :ends_at)
 
+  # The one notice that Apple Calendar is off: its side, title, words and the screen it opens.
+  def told_off(name)
+    notice = Notification.where(user: users(name), kind: "calendar_access_lost").sole
+    [ notice.side, notice.title, notice.body, Push::Words.for(notice).address ]
+  end
+
   def assert_error(status, code)
     assert_equal [ status, code ], [ response.status, body.dig("error", "code") ]
   end
@@ -229,6 +235,7 @@ class Api::V1::CalendarPhoneTest < ActionDispatch::IntegrationTest
     assert_response :no_content
     assert_empty users(:new_coach).calendar_connections
     assert_empty CalendarBusyBlock.where(user: users(:new_coach))
+    assert_empty Notification.where(kind: "calendar_access_lost"), "they signed out themself"
   end
 
   test "switching the account off ends it, and its busy times with it" do
@@ -251,9 +258,24 @@ class Api::V1::CalendarPhoneTest < ActionDispatch::IntegrationTest
   test "the sweep of sign-ins whose 30 days have run out ends it" do
     travel_to(t("2026-11-10 09:00")) { turn_on(sign_in(:new_coach)) }
 
-    travel_to(t("2026-12-10 09:01")) { AllowlistedJwt.sweep }
+    travel_to(t("2026-12-10 09:01")) { 2.times { AllowlistedJwt.sweep } }
 
     assert_empty users(:new_coach).calendar_connections
+    assert_equal [ "coach", "Apple Calendar is off",
+                   "Your iPhone was signed out of HiCoach. Busy times there no longer block bookings, and new lessons don't go into it. " \
+                   "Turn it on again on your iPhone to fix this.", "/settings/calendar" ], told_off(:new_coach)
+  end
+
+  test "signing in again after the 30 days, before the night: it is off and they are told, not on another iPhone" do
+    travel_to(t("2026-11-10 09:00")) { turn_on(sign_in(:lisa), replace: true) }
+
+    travel_to(t("2026-12-10 09:01")) do
+      get "/api/v1/student/calendar", headers: bearer(sign_in(:lisa))
+      assert_equal [ false, nil ], body["apple"].values_at("on", "other_iphone")
+      assert_equal [ "student", "Apple Calendar is off",
+                     "Your iPhone was signed out of HiCoach. \"Busy for you\" no longer shows when you book, and new lessons don't go into it. " \
+                     "Turn it on again on your iPhone to fix this.", "/my/account/calendar" ], told_off(:lisa)
+    end
   end
 
   test "input the app should never send is refused, says what is wrong, and changes nothing" do
@@ -340,6 +362,7 @@ class Api::V1::CalendarPhoneTest < ActionDispatch::IntegrationTest
     assert_response :created
     assert_empty users(:new_coach).calendar_connections
     assert_empty CalendarBusyBlock.where(user: users(:new_coach))
+    assert_equal "Apple Calendar is off", told_off(:new_coach).second
   end
 
   test "signing out ends it even when it has events in its HiCoach calendar" do

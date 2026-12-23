@@ -9,6 +9,11 @@ class Cancellation < ApplicationRecord
   # Why, when the coach cancels because the student asked or because they can't make it themselves
   # (Lessons::CancelByCoach): optional, one of these (Copy.cancel_detail words them).
   DETAILS = %w[cant_make_it family_emergency unwell].freeze
+  # The detail of failed_hold, and of series_cancelled when it was the last of the 3: Airwallex couldn't be reached to
+  # hold the money (Payments::OutOfReach), so it wasn't the card's fault.
+  OUT_OF_REACH = "out_of_reach".freeze
+  # The same two, when the bank asked the payer to approve the payment and they hadn't by the deadline.
+  NOT_APPROVED = "not_approved".freeze
 
   belongs_to :lesson
   belongs_to :cancelled_by, class_name: "User", optional: true
@@ -23,6 +28,9 @@ class Cancellation < ApplicationRecord
                                                                                             data: { reason: reason, detail: detail }.compact)
   end
 
+  def out_of_reach? = detail == OUT_OF_REACH
+  def not_approved? = detail == NOT_APPROVED
+
   # An open chat with the lesson's card then says it was cancelled.
   # shortcut: not for a weekly lesson's card, which would hear it once for each week; tell it from
   # Lessons::CancelByCoach and CancelByStudent if coaches miss it.
@@ -31,7 +39,7 @@ class Cancellation < ApplicationRecord
   validates :reason, inclusion: { in: REASONS }
   validates :inside_window, inclusion: { in: [ true, false ] }
   validates :lesson_id, uniqueness: true
-  validates :detail, inclusion: { in: DETAILS }, allow_nil: true
+  validates :detail, inclusion: { in: [ *DETAILS, OUT_OF_REACH, NOT_APPROVED ] }, allow_nil: true
   # Credit a waiver gave back, in minutes (60 = 1 credit).
   validates :waived_minutes, numericality: { only_integer: true, greater_than: 0 }, allow_nil: true
 

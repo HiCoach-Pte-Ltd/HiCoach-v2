@@ -13,6 +13,9 @@ module AdminPeopleHelper
     " Ask #{who.to_sentence(two_words_connector: " or ", last_word_connector: " or ")}." if who.any?
   end
 
+  # "tell them in WhatsApp" for someone the app doesn't tell; by email while HiCoach has no number of theirs.
+  def tell_them(user) = "tell them #{user.whatsapp_number.present? ? "in WhatsApp" : "by email"}"
+
   private
 
   def person_path(user)

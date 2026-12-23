@@ -148,11 +148,20 @@ class _RequestsAlarmState extends ConsumerState<RequestsAlarm>
     return true;
   }
 
+  /// The app left the screen and hasn't come back to the front yet.
+  bool _wasHidden = false;
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.hidden) _wasHidden = true;
     if (state != AppLifecycleState.resumed) return;
-    // Opening the app again shows what still waits, even if it was closed.
-    ref.read(requestsAlarmClosedProvider.notifier).open();
+    // Opening the app again shows what still waits, even if it was closed. A
+    // question of the phone's own ("Allow notifications?") only covers the
+    // app. In a browser, a window that comes back to the front counts too.
+    if (_wasHidden || ref.read(isWebProvider)) {
+      ref.read(requestsAlarmClosedProvider.notifier).open();
+    }
+    _wasHidden = false;
     _again();
   }
 
@@ -162,6 +171,15 @@ class _RequestsAlarmState extends ConsumerState<RequestsAlarm>
     _tick?.cancel();
     super.dispose();
   }
+
+  static ThemeData _noMessages(ThemeData theme) => theme.copyWith(
+    snackBarTheme: theme.snackBarTheme.copyWith(
+      backgroundColor: Colors.transparent,
+      elevation: 0,
+      contentTextStyle: const TextStyle(color: Colors.transparent),
+      actionTextColor: Colors.transparent,
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -196,7 +214,13 @@ class _RequestsAlarmState extends ConsumerState<RequestsAlarm>
                 _appHandlesBack = n.canHandlePop;
                 return _shown;
               },
-              child: widget.child,
+              // The alarm's own Scaffold shows every message, so the page's
+              // copy under it isn't drawn as well. The page still has it when
+              // the alarm goes.
+              child: Theme(
+                data: show ? _noMessages(Theme.of(context)) : Theme.of(context),
+                child: widget.child,
+              ),
             ),
           ),
         ),
@@ -252,7 +276,7 @@ class _AlarmPanelState extends ConsumerState<_AlarmPanel> {
     try {
       final json = await ref
           .read(apiClientProvider)
-          .post('/api/v1/coach/requests/snooze');
+          .post('/api/v1/coach/requests/snooze', asks: true);
       snooze.set(jsonOptInstant(json, 'snoozed_until'));
     } on ApiError catch (e) {
       if (e.status != 401) _failed(messenger, e.message);

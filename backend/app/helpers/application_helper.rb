@@ -29,6 +29,10 @@ module ApplicationHelper
     [ "methods: #{methods.inspect}", *sheets.map { |name, sheet| "#{name}: #{json_escape(sheet.to_json)}" } ].join(", ").html_safe
   end
 
+  # A sentence with an email address in it, which at large text breaks after the "@" or a dot in the name before it,
+  # not before its last letter ("hello@hicoach.ap|p").
+  def break_addresses(text) = h(text).gsub(/\S+@/) { _1.gsub(/[.@]/) { |mark| "#{mark}<wbr>" } }.html_safe
+
   # A chat message's words with its links (Chat::Links.json). Another site opens in a new tab once the person
   # says so (web/chats/show's script), and is told nothing about where they came from.
   def message_with_links(parts)

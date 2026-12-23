@@ -25,7 +25,10 @@ import 'court_rally.dart';
 /// Sign in or create an account: Google, Apple, or email for existing users.
 /// Once signed in, the router moves the person on.
 class SignInScreen extends ConsumerStatefulWidget {
-  const SignInScreen({super.key});
+  const SignInScreen({super.key, this.linkWaits = false});
+
+  /// A hicoach.app link was tapped, and its page opens after signing in.
+  final bool linkWaits;
 
   @override
   ConsumerState<SignInScreen> createState() => _SignInScreenState();
@@ -110,8 +113,9 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
           : "$name's sign-in is still loading. Try again in a moment.";
     } on Object {
       // The plugin failed before reaching the API (no Google account on the
-      // phone, the system sheet was unavailable, ...).
-      message = "$name sign-in didn't work. Try again.";
+      // phone, no signal, the system sheet was unavailable, ...).
+      message =
+          "$name sign-in didn't work. Check your connection and try again.";
     }
     if (!mounted) return;
     setState(() {
@@ -206,6 +210,15 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                                     color: c.paper,
                                   ),
                                 ),
+                                if (widget.linkWaits) ...[
+                                  const SizedBox(height: HiCoachShape.space4),
+                                  Text(
+                                    'Your link opens once you sign in.',
+                                    style: HiCoachText.bodyText.copyWith(
+                                      color: c.paper,
+                                    ),
+                                  ),
+                                ],
                                 const SizedBox(height: HiCoachShape.space4),
                                 Text(
                                   'New student or coach? Start with Google or '
@@ -554,28 +567,35 @@ class _Hero extends StatelessWidget {
                 const SizedBox(height: HiCoachShape.space40),
                 Semantics(
                   header: true,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Your lessons.',
-                        style: HiCoachText.displayLarge.copyWith(
-                          color: c.paper,
+                  // Three whole lines of one size: with very large text on a
+                  // small phone they are drawn smaller, never broken inside
+                  // a word ("Your bu / siness.").
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Your lessons.',
+                          style: HiCoachText.displayLarge.copyWith(
+                            color: c.paper,
+                          ),
                         ),
-                      ),
-                      Text(
-                        'Your business.',
-                        style: HiCoachText.displayLarge.copyWith(
-                          color: c.paper,
+                        Text(
+                          'Your business.',
+                          style: HiCoachText.displayLarge.copyWith(
+                            color: c.paper,
+                          ),
                         ),
-                      ),
-                      Text(
-                        'Full control.',
-                        style: HiCoachText.displayLarge.copyWith(
-                          color: c.emerald400,
+                        Text(
+                          'Full control.',
+                          style: HiCoachText.displayLarge.copyWith(
+                            color: c.emerald400,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
                 const SizedBox(height: HiCoachShape.space12),

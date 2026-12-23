@@ -12,6 +12,7 @@ import '../students/students_screen_test.dart' show loadAppFonts;
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
 import '../../support/slow_sheet.dart';
+import '../../support/small_large.dart';
 
 // Changing a lesson from its page (piece A4): cancel, move, answering the
 // coach's request and taking a request back, on the API's example answers
@@ -363,7 +364,7 @@ void main() {
               ? jsonReply(
                   200,
                   _changed(
-                    'You took your request back. Nothing is charged.',
+                    'Your request is taken back.',
                     _lesson({
                       'status': 'Cancelled',
                       'tone': 'cancelled',
@@ -378,10 +379,7 @@ void main() {
       expect(find.text('Move lesson'), findsNothing);
       await _tap(t, find.text('Take back request'));
       expect(_posts(app, 'take_back'), hasLength(1));
-      expect(
-        find.text('You took your request back. Nothing is charged.'),
-        findsOneWidget,
-      );
+      expect(find.text('Your request is taken back.'), findsOneWidget);
       expect(find.text('Take back request'), findsNothing);
     });
 
@@ -558,6 +556,7 @@ void main() {
     });
 
     testPhone('a weekly lesson asks what to cancel first', (t) async {
+      await t.runAsync(loadAppFonts);
       final app = await _openLesson(
         t,
         _app(
@@ -620,6 +619,9 @@ void main() {
       await _tap(t, find.text('Cancel lesson'));
       expect(find.textContaining('Do you want to cancel just'), findsOneWidget);
       expect(find.text('Tell Daniel why (optional)'), findsNothing);
+      // Taller than the phone, the question scrolls; the way out stays.
+      await smallPhoneLargeText(t);
+      expect(find.text('Keep the lesson').hitTestable(), findsOneWidget);
       await _tap(t, find.text('This and all future lessons'));
       expect(
         app.requestsTo('GET', '$_lessonPath/cancel').last.queryParameters,

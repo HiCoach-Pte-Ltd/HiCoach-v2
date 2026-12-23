@@ -365,6 +365,7 @@ void main() {
         app.requestsTo('PATCH', '/api/v1/coach/calendar').single.data
             as Map<String, dynamic>;
     expect(sent['blocking_ids'], [_main, _family]);
+    expect(sent['changed'], [_family]);
   });
 
   // Coach screens audit, finding 19: no heading over an empty list.
@@ -374,7 +375,13 @@ void main() {
       final calendar = _calendar()..['calendars'] = <Object?>[];
       await _open(t, _app(calendar));
       expect(find.text('Connected as $_main'), findsOneWidget);
-      expect(find.byKey(const ValueKey('calendar-none')), findsOneWidget);
+      expect(
+        find.text(
+          'This Google account has no calendars of its own, so no busy times '
+          'block lesson times.',
+        ),
+        findsOneWidget,
+      );
       expect(find.text('Calendars that block lesson times'), findsNothing);
       expect(
         find.text('Busy times are checked every 15 minutes.'),
@@ -441,7 +448,21 @@ void main() {
     final app = _app(_calendar(), sharing: sharing);
     await _open(t, app);
 
-    expect(find.textContaining('a calendar called HiCoach'), findsOneWidget);
+    expect(
+      find.text(
+        'Your lessons and group classes go into a calendar called HiCoach in '
+        'your Google Calendar. Move or cancel them here in HiCoach: a lesson '
+        'deleted or moved there is put back.',
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.text(
+        "Using Apple's Calendar app on an iPhone? Switch the HiCoach calendar "
+        "on once, on Google's page.",
+      ),
+      findsOneWidget,
+    );
     await t.ensureVisible(find.byKey(const ValueKey('calendar-apple')));
     await t.tap(find.byKey(const ValueKey('calendar-apple')));
     await t.pumpAndSettle();

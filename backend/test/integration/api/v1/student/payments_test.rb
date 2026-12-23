@@ -84,9 +84,9 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
 
       waiting = home.call(auth(:lisa))
       assert_equal "2 payments to approve", waiting["title"]
-      assert_equal "Your bank wants to approve the payment for your lesson on Tue 15 Dec, 10:00 am. " \
+      assert_equal "Your bank wants to approve the payment for Chloe's lesson on Tue 15 Dec, 10:00 am. " \
                    "Approve it by Mon 14 Dec, 10:00 am, or the lesson is cancelled.", waiting["payments"].first["line"]
-      assert_match(/payment for your class on Wed 16 Dec, 8:00 am\. Approve it by .*, or the place is given up\./, waiting["payments"].last["line"])
+      assert_match(/payment for Chloe's class on Wed 16 Dec, 8:00 am\. Approve it by .*, or the place is given up\./, waiting["payments"].last["line"])
       assert_equal [ path(lesson), place_path(place) ], waiting["payments"].map { _1["approve"]["api_path"] }
       assert_equal [ "Approve the payment" ], waiting["payments"].map { _1["approve"]["label"] }.uniq
       get place_path(place), headers: auth(:lisa)
@@ -107,7 +107,7 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
       get "/api/v1/student/home", headers: headers
       body.fetch("to_approve")
     end
-    line = "We can't hold the payment for your lesson on Tue 15 Dec, 10:00 am any more. "
+    line = "We can't hold the payment for Chloe's lesson on Tue 15 Dec, 10:00 am any more. "
     with_payments do
       assert_equal({ "title" => "1 payment to fix", "payments" => [
                      { "line" => "#{line}Fix it now: until it's held, Daniel can call the lesson off.",
@@ -187,7 +187,7 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
                      "rows" => [ { "label" => "When", "value" => "Tue 15 Dec, 10:00 am" }, { "label" => "For", "value" => "Chloe" },
                                  { "label" => "Amount", "value" => "S$80" } ],
                      "nothing_line" => nil,
-                     "money_line" => "Your bank wants to approve this payment with you. S$80 is held on your card, not taken. " \
+                     "money_line" => "Your bank wants to approve this payment with you. Once it has, S$80 is held on your card, not taken. " \
                                      "It is charged when the lesson ends.",
                      "button" => "Approve with your bank", "shown_cents" => 8000, "opening_label" => "Opening the payment form",
                      "failed_line" => "The payment wasn't approved. Try again, or use a different card.",
@@ -278,7 +278,8 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
     lesson = create_confirmed(learner: :chloe, payer: lisa, status: "completed", starts_at: t("2026-12-10 10:00"), ends_at: t("2026-12-10 11:00"))
     UnpaidCharge.create!(lesson: lesson, payer: lisa, amount_cents: 8000, reason: "issuer_declined")
     with_payments { get "/api/v1/student/lessons/#{lesson.id}", headers: auth(:lisa) }
-    assert_equal [ [ "This lesson isn't paid yet: your card was declined. Pay it on Your card." ], nil ], body.values_at("alerts", "approve")
+    assert_equal [ [ "This lesson isn't paid yet: your card was declined. Pay it on Your card." ],
+                   { "label" => "See what's owed", "api_path" => "/api/v1/student/card" } ], body.values_at("alerts", "approve")
   end
 
   test "two lessons whose payments wait for the bank: approving the first goes on to the second, as hicoach.app's page does" do
@@ -601,6 +602,8 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
       lost = Notification.where(kind: "class_place_lost")
       assert_equal 7000, lost.find_by!(user: lisa).data["taken_cents"]
       assert_nil lost.find_by!(user: daniel.user).data["taken_cents"]
+      # The payment still waits for the bank as HiCoach has it, but they did approve it: neither reads that they didn't.
+      assert_equal [ "card", [ false, false ] ], [ place.cancelled_reason, lost.map { _1.data["not_approved"] } ]
       assert_empty fake.captured
 
       LeftOverPayment.sole.update!(settled_at: Time.current)

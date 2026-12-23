@@ -107,16 +107,16 @@ class CardChargesJobTest < ActiveJob::TestCase
     end
   end
 
-  test "a card replaced during the lesson, the money already taken on the old one: it ends owed, and that money pays it" do
+  test "a card replaced during the lesson, the money already taken on the old one: that money pays it, and it is never owed" do
     booked = lesson
     with_payments do |fake|
       payment = card_replaced_during(booked, fake)
       fake.intent_becomes(payment.intent_id, "SUCCEEDED")
-      assert_ends_owed(booked, payment, fake)
+      run_at("2026-12-15 11:05")
+      assert_equal [ "completed", "charged", nil ], [ booked.reload.status, payment.reload.status, booked.unpaid_charge ]
 
-      # Airwallex's message about it arrives.
+      # Airwallex's message about it arrives after all.
       Payments::Sync.new(payment, now: t("2026-12-15 11:10")).call
-      assert_equal [ "charged", true ], [ payment.reload.status, booked.unpaid_charge.reload.paid? ]
       assert_equal [ [ 7612 ], [] ], [ CoachEarning.where(lesson: booked).pluck(:amount_cents), fake.held ]
     end
   end
@@ -132,6 +132,48 @@ class CardChargesJobTest < ActiveJob::TestCase
       fake.stub(:confirm_hold, declines) { 2.times { run_at("2026-12-15 11:05") } }
       assert_equal [ [ payment.intent_id ], "completed", "consent_disabled" ],
                    [ asked, booked.reload.status, booked.unpaid_charge&.reason ]
+    end
+  end
+
+  # The hold was never placed, so the card is asked at the lesson's end, and says no a moment later. The block runs in between.
+  def asked_and_refused(fake)
+    refused = lambda do |*, **|
+      yield
+      Payments::Hold.new(status: "declined", failure_code: "issuer_declined")
+    end
+    fake.stub(:confirm_hold, refused) { run_at("2026-12-15 11:05") }
+  end
+
+  test "Daniel agrees that he didn't show up while the card is being asked: the lesson stays cancelled and Sarah owes nothing" do
+    give_card(sarah)
+    missed = lesson
+    with_payments do |fake|
+      asked_and_refused(fake) do
+        # Sent in the lesson's last minute, and saved once the job had its list of lessons.
+        NoShows::Report.new(sarah, Lesson.find(missed.id), now: t("2026-12-15 10:59")).call
+        NoShows::Answer.new(Lesson.find(missed.id), agree: true, now: Time.current, by: daniel.user).call
+      end
+      assert_equal [ "cancelled", "coach_no_show" ], [ missed.reload.status, missed.cancellation.reason ]
+      assert_nil missed.unpaid_charge
+      assert_empty Notification.where(user: sarah, kind: "lesson_unpaid")
+      assert_empty CoachEarning.where(lesson: missed)
+    end
+  end
+
+  test "staff cover a lesson while its card is being asked: Daniel is paid once, and Sarah owes it once" do
+    give_card(sarah)
+    taught = lesson
+    nina = users(:nina)
+    StaffMember.create!(email: "nina@hicoach.app", user: nina, approves_payouts: true)
+    with_payments do |fake|
+      asked_and_refused(fake) do
+        User.where(id: sarah.id).update_all(switched_off_at: Time.current)
+        SwitchedOff.cover(Lesson.find(taught.id), by: nina, now: Time.current)
+      end
+      assert_equal [ [ "lesson_charge", taught.fee.coach_receives_cents(8000) ] ], CoachEarning.where(lesson: taught).pluck(:source, :amount_cents)
+      assert_equal [ "completed", 8000, "account_switched_off", nina ],
+                   [ taught.reload.status, *UnpaidCharge.where(lesson: taught).sole.then { [ _1.amount_cents, _1.reason, _1.covered_by ] } ]
+      assert_empty Notification.where(user: sarah, kind: "lesson_unpaid")
     end
   end
 
@@ -271,6 +313,25 @@ class CardChargesJobTest < ActiveJob::TestCase
       assert_equal t("2026-12-16 09:05"), booked.unpaid_charge.reload.paid_at
       assert_equal %w[failed charged], booked.card_payments.order(:created_at).map(&:status)
       assert_equal 7612, daniel.coach_earnings.find_by!(lesson: booked).amount_cents
+    end
+  end
+
+  test "a late payment that can't be taken is reported to staff, and the next one is taken all the same" do
+    give_card(sarah)
+    ended = [ lesson, lesson(starts_at: t("2026-12-15 14:00")) ]
+    with_payments do |fake|
+      fake.decline_with = "issuer_declined"
+      run_at("2026-12-15 15:05")
+      fake.decline_with = nil
+      travel_to(t("2026-12-16 09:00")) { ended.each { Payments::PlaceHold.new(_1, now: Time.current).call } }
+      first = UnpaidCharge.owing.where(lesson: ended).min_by(&:id)
+      settle = Payments::Unpaid.method(:settle)
+      failing = ->(charge, **with) { charge == first ? raise(KeyError) : settle.call(charge, **with) }
+
+      reports = Payments::Unpaid.stub(:settle, failing) { capture_error_reports(KeyError) { run_at("2026-12-16 09:05") } }
+      assert_equal [ "Lesson #{first.lesson_id}" ], reports.map { _1.context[:late_payment_not_taken] }
+      assert_equal [ first ], UnpaidCharge.owing.where(lesson: ended)
+      assert_equal 1, fake.captured.size
     end
   end
 

@@ -72,7 +72,12 @@ class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen>
   /// anything else on hicoach.app.
   Future<void> _open(String url) async {
     setState(() => _refusal = null);
-    await openFix(GoRouter.of(context), ref.read(sharingProvider), url);
+    await openFix(
+      GoRouter.of(context),
+      ref.read(sharingProvider),
+      url,
+      messenger: ScaffoldMessenger.of(context),
+    );
     if (mounted) ref.invalidate(_provider);
   }
 
@@ -256,6 +261,12 @@ class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen>
                     for (final note in link.notes)
                       StudentNote(label: note.label, text: note.text),
                   ],
+                ),
+              if (link.lesson case final lesson?)
+                FilledButton(
+                  onPressed: () =>
+                      context.push(Routes.studentLesson(lesson.id)),
+                  child: Text(lesson.label),
                 ),
               HcLessonActionBar(
                 actions: [
@@ -629,7 +640,6 @@ class _DeclineSheetState extends ConsumerState<_DeclineSheet> {
             ),
             TextButton(
               onPressed: _sending ? null : () => Navigator.of(context).pop(),
-              style: TextButton.styleFrom(foregroundColor: c.ink),
               child: Text(decline.keep),
             ),
           ],

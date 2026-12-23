@@ -95,7 +95,7 @@ class _SeriesScopeSheet extends StatelessWidget {
     };
     void answer(SeriesScope scope) => Navigator.of(context).pop(scope);
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(
           HiCoachShape.space20,
           HiCoachShape.space8,
@@ -139,10 +139,7 @@ class _SeriesScopeSheet extends StatelessWidget {
                 ),
                 TextButton(
                   onPressed: () => Navigator.of(context).pop(),
-                  child: Text(
-                    'Go back',
-                    style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-                  ),
+                  child: const Text('Go back'),
                 ),
               ],
             ),
