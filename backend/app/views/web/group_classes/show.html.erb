@@ -21,7 +21,10 @@
   <% [ flash[:leave_error], flash[:join_error], flash[:error] ].compact.each do |refusal| %>
     <p class="web-error" role="alert"><%= refusal %></p>
   <% end %>
-  <% [ flash[:left_notice], flash[:wait_notice], flash[:notice], @other_week_line ].compact.each do |notice| %>
+  <% if flash[:join_card_declined] %>
+    <a class="web-button web-button-secondary" href="<%= card_page_path(return_to: request.fullpath) %>">Change your card</a>
+  <% end %>
+  <% [ flash[:card_paid], flash[:left_notice], flash[:wait_notice], flash[:notice], @other_week_line ].compact.each do |notice| %>
     <p class="web-notice" role="status"><%= notice %></p>
   <% end %>
 
