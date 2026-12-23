@@ -88,7 +88,8 @@
               what the code takes off, or why it can't be used, so it is read before paying and without JavaScript.
               It is the form's first button, so Enter in the field applies the code and never pays. %>
           <% refusal = @page.promo_refusal %>
-          <% content_for :answer, "refused" if refusal %>
+          <%# The new price is the answer to "Apply": it takes the focus, so a screen reader says it (shared/answer_script). %>
+          <% content_for :answer, "promo code" if refusal || @page.promo_code %>
           <details class="web-pick"<%= " open" if @page.promo_code || refusal %>>
             <summary>
               <span class="web-pick-name"><%= PackageLinks::Page::PROMO_ROW %></span>
@@ -115,7 +116,7 @@
         <% if @page.paynow? %>
           <%= render "paynow", page: @page %>
         <% end %>
-        <p class="web-money"><%= [ @page.promo_line, @page.paynow_refusal, @page.by_card_line ].compact.join(" ") %></p>
+        <p class="web-money"<%= " data-answer" if @page.promo_code %>><%= [ @page.promo_line, @page.paynow_refusal, @page.by_card_line ].compact.join(" ") %></p>
         <% if @page.charges? %>
           <p class="web-hint web-pay-card"><%= @page.paying_with %> · <button type="submit" class="web-link-button" formaction="<%= @page.path %>/card">Change</button></p>
         <% end %>

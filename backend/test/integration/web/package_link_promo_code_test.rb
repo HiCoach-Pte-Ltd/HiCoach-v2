@@ -127,6 +127,9 @@ class WebPackageLinkPromoCodeTest < ActionDispatch::IntegrationTest
       assert_select "#package-promo[value=SUMMER]"
       assert_select "#package-promo-error", count: 0
       assert_equal "This package is S$915 (S$40 off with SUMMER). S$915 is taken from your card now.", money_line
+      # The new price takes the focus, so a screen reader says it.
+      assert_select "#buy p.web-money[data-answer]", text: money_line
+      assert css_select("body > script").any? { _1.text.include?("shown.focus()") }
       assert_select "#buy button[type=submit]:not([formaction])", text: "Pay S$915"
       assert_select "#buy input[type=checkbox][name=auto_renew]:not([checked])"
       # Open money point 3: a renewal is at the package's own price, said before paying.

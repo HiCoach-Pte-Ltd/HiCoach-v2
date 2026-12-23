@@ -11,7 +11,7 @@
 
     var page = pop || document;
     var shown = Array.from(page.querySelectorAll('input[aria-invalid="true"], select[aria-invalid="true"], textarea[aria-invalid="true"]'))
-      .concat(Array.from(page.querySelectorAll('[role="alert"], .web-notice, .web-sent')))
+      .concat(Array.from(page.querySelectorAll('[role="alert"], .web-notice, .web-sent, [data-answer]')))
       .find(function (item) { return item.offsetParent && (item.matches("[aria-invalid]") || item.textContent.trim()); });
     if (!shown) return;
     if (!shown.matches("[aria-invalid]")) shown.tabIndex = -1;
