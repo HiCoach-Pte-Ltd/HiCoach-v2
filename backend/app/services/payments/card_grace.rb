@@ -91,17 +91,24 @@ module Payments
     # once the first time, then on each later day at 10 am. A lesson that comes to need one in between waits for the
     # next of those, unless it is one to pay now or would be cancelled before then or within a day of it. A card that was
     # declined since is said at once too. One at a time for each payer, so that two runs of CardHoldsJob at once tell
-    # them once.
+    # them once. Nobody is woken for it: between 10 pm and 8 am it waits, unless one of the lessons has to be paid for
+    # before then (Q13).
     def self.remind(payer, asks, now) = payer.with_lock("FOR NO KEY UPDATE") { remind_if_due(payer, asks, now) }
 
     def self.remind_if_due(payer, asks, now)
       told = Notification.where(user: payer, kind: KIND).order(:created_at).to_a
       last_told = told.each_with_object({}) { |notice, last| lesson_ids(notice).each { last[_1] = notice.created_at } }
       asks = asks.select { |lesson, ask| ask[:pay_now] || last_told[lesson.id] || on?(now) }
-      return if asks.empty?
+      return if asks.empty? || waits_for_morning?(asks, now)
 
       tell(payer, asks) if told.empty? || daily?(told.last, now) ||
                            asks.any? { |lesson, ask| urgent?(lesson, ask, last_told[lesson.id], next_reminder(told.last, now)) }
+    end
+
+    # Until 8 am, when no lesson is cancelled for want of a card, or starts, by then.
+    def self.waits_for_morning?(asks, now)
+      morning = Reminders::Schedule.morning(now)
+      morning && asks.none? { |lesson, ask| (ask[:pay_now] ? lesson.starts_at : Time.zone.parse(ask[:add_by])) <= morning }
     end
 
     # The lessons a notice asked for a card for.
@@ -129,7 +136,7 @@ module Payments
                     data: { starts_at: lesson.starts_at.in_time_zone.iso8601, ends_at: lesson.ends_at.in_time_zone.iso8601,
                             coach_name: lesson.coach_profile.user.name, **ask, lessons: lessons }.compact)
     end
-    private_class_method :remind_if_due, :lesson_ids, :daily?, :next_reminder, :urgent?, :tell
+    private_class_method :remind_if_due, :waits_for_morning?, :lesson_ids, :daily?, :next_reminder, :urgent?, :tell
 
     # Under "Card missing" on the coach's lesson screen: what to do, and what happens to the lesson.
     def self.coach_line(lesson)

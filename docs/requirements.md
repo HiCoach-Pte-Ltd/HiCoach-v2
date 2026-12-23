@@ -3567,7 +3567,7 @@ Cutover is the moment users switch from the old system on AWS to v2 on Google Cl
 Cards that don't transfer (Decided): a recurring student whose card didn't transfer has no card when their first Airwallex hold is due, and the rules would cancel the lesson. For 2 weeks after cutover:
 
 - The lesson is not cancelled when the hold can't be placed.
-- The student gets a push notification and email at once, then daily: "Add your card to keep your lesson on \[date\]".
+- The student gets a push notification and email at once, then daily: "Add your card to keep your lesson on \[date\]". One that would go between 10 pm and 8 am waits until 8 am, unless one of the lessons has to be paid for before then (Joshua's question Q13).
 - The coach sees a "card missing" flag on that lesson, so they can remind the student.
 - If the card is added at least 24 hours before the lesson starts, the hold and charge run as normal. As soon as a card is added, the add-card reminders stop and the coach's "card missing" flag is cleared (Decided).
 - If the card is still missing 24 hours before the lesson starts, the lesson is cancelled.
