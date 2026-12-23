@@ -147,7 +147,7 @@ class _Body extends StatelessWidget {
     for (final d in days) {
       if (d.date == day) return d;
     }
-    return days.firstWhere((d) => !d.dayOff, orElse: () => days.first);
+    return days.firstWhere((d) => d.offWord == null, orElse: () => days.first);
   }
 
   @override
@@ -215,15 +215,16 @@ class _Body extends StatelessWidget {
                         name: SgFormat.day(d.date).split(' ').first,
                         date: '${d.date.day}',
                         label: SgFormat.day(d.date),
-                        off: d.dayOff,
+                        off: d.offWord != null,
+                        offWord: d.offWord ?? '',
                       ),
                   ],
                   selectedIndex: days.indexWhere((d) => d.date == shown.date),
                   onSelected: (i) => onDay(days[i].date),
                 ),
-                if (shown.hoursLine != null)
+                if (shown.offWord ?? shown.hoursLine case final line?)
                   Text(
-                    shown.hoursLine!,
+                    line,
                     style: HiCoachText.caption.copyWith(color: c.grey),
                   ),
                 if (shown.noFreeLine != null)

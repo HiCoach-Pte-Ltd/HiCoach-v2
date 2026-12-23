@@ -24,8 +24,8 @@ class PushTest < ActiveSupport::TestCase
 
       assert_equal [ iphone, android ].map(&:id).sort, fake.sent.map { _1.first.id }.sort
       message = fake.sent.first.last
-      assert_equal [ "booking_requested", "Booking request", "Priya Lim asked for a lesson on Tue 15 Dec, 6:00 pm.", "/schedule?show=requests", true ],
-                   [ message.kind, message.title, message.body, message.address, message.alarm ]
+      assert_equal [ "booking_requested", "Booking request", "Priya Lim asked for a lesson on Tue 15 Dec, 6:00 pm.", "/schedule?show=requests", true, notification.id ],
+                   [ message.kind, message.title, message.body, message.address, message.alarm, message.notice ]
 
       rows = PushMessage.where(notification: notification).order(:created_at).to_a
       assert_equal [ iphone, android ].map(&:id).sort, rows.map(&:push_device_id).sort

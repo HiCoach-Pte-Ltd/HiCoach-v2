@@ -119,6 +119,26 @@ module Coach
                    [ lesson.title, lesson.coach_note_for_student, lesson.coach_private_note, lesson.location_name, lesson.court_booker ]
     end
 
+    test "whoever pays for a booked lesson is told once where it is now, and not when the place stays or nobody has accepted" do
+      told = -> { Notification.where(kind: "lesson_place_changed").order(:created_at).to_a }
+      edit = ->(lesson, **params) { Lessons::EditDetails.new(coach, lesson, ActionController::Parameters.new(params), now: now).call }
+      lesson = lessons(:marcus_today)
+      edit.(lesson, title: "Serve", location_name: lesson.location_name)
+      assert_empty told.call, "the same place sent again"
+
+      edit.(lesson, location_name: "Kallang Tennis Centre", location_detail: "Court 3")
+      notice = told.call.sole
+      assert_equal [ users(:marcus), lesson, "Kallang Tennis Centre", "Court 3" ],
+                   [ notice.user, notice.lesson, *notice.data.values_at("location_name", "location_detail") ]
+
+      changed = edit.(lessons(:chloe_dec_19), location_name: "Kallang Tennis Centre", scope: "all_later")
+      assert_operator changed.size, :>, 1
+      assert_equal [ [ users(:lisa), changed.size ] ], (told.call - [ notice ]).map { [ _1.user, _1.data["lessons"] ] }
+
+      link = create_confirmed(learner: :marcus, starts_at: t("2026-12-20 07:00"), ends_at: t("2026-12-20 08:00"), status: "waiting_for_student")
+      assert_no_difference(-> { told.call.size }) { edit.(link, location_name: "Kallang Tennis Centre") }
+    end
+
     test "editing all later lessons of a series changes them and the series; a lesson that has ended can't be changed" do
       params = ActionController::Parameters.new(title: "Chloe's serve", scope: "all_later")
       changed = Lessons::EditDetails.new(coach, lessons(:chloe_dec_19), params, now: now).call

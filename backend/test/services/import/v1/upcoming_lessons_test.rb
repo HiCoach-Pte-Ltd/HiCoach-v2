@@ -148,6 +148,16 @@ class Import::V1::UpcomingLessonsTest < ActiveSupport::TestCase
     assert_equal({ "status" => "confirmed", "created_via" => "student_booking" }, event.data)
   end
 
+  test "moved credit of somebody who never was in v1, such as the store reviewers' student, doesn't stop the run" do
+    reviewer = User.create!(name: "Sam", email: "student@app-review.example", password: "old-password-1", roles: %w[student])
+    theirs = CreditBatch.create!(payer: reviewer, coach_profile: coach_profiles(:daniel), sport: sports(:tennis),
+                                 source: "moved", minutes: 480, expires_on: 1.year.from_now.to_date, added_at: Time.current)
+
+    import
+
+    assert_equal 480, theirs.reload.minutes
+  end
+
   test "the run stops, and writes nothing, when a moved student's credit left is one minute off v1's" do
     off_by_one = Object.new
     def off_by_one.call(_report) = CreditBatch.where(source: "moved").limit(1).update_all("minutes = minutes + 1")

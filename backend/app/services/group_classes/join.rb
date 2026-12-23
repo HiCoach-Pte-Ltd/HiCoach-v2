@@ -267,7 +267,7 @@ module GroupClasses
     # every_week: they all joined the weekly class, not one week of it.
     def tell_coach(learners, joined, every_week:)
       Notify.record(user: @coach.user, kind: "class_joined",
-                    data: class_data.merge(learner_names: learners.map(&:name), payer_name: @user.name, joined: joined,
+                    data: class_data.merge(title: every_week ? @class.every_week_title : @class.shown_title, learner_names: learners.map(&:name), payer_name: @user.name, joined: joined,
                                            capacity: @class.capacity, every_week: every_week))
     end
 

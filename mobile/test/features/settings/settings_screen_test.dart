@@ -690,6 +690,46 @@ void main() {
     expect(find.text('Distance surcharges saved'), findsOneWidget);
   });
 
+  testPhone('a refusal of the distance surcharges goes once what it was about '
+      'is changed', (t) async {
+    await openSettings(t, settingsApp());
+    await t.tap(find.byKey(const ValueKey('rule-surcharges')));
+    await t.pumpAndSettle();
+    Finder field(String key) => find.descendant(
+      of: find.byKey(ValueKey(key)),
+      matching: find.byType(TextField),
+    );
+    final refusal = find.text('Use a different distance for each charge.');
+    Future<void> refused() async {
+      await t.enterText(field('tier-1-km'), '5');
+      await t.tap(find.text('Save'));
+      await t.pumpAndSettle();
+      expect(refusal, findsOneWidget);
+    }
+
+    await refused();
+    // Reading on, or looking at the place, changes nothing.
+    await t.showKeyboard(field('surcharge-start'));
+    await t.pumpAndSettle();
+    expect(refusal, findsOneWidget);
+
+    for (final (key, text) in [
+      ('tier-1-km', '10'),
+      ('tier-1-dollars', '45'),
+      ('surcharge-start', '238801'),
+    ]) {
+      await refused();
+      await t.enterText(field(key), text);
+      await t.pumpAndSettle();
+      expect(refusal, findsNothing, reason: key);
+    }
+
+    await refused();
+    await t.tap(find.byTooltip('Remove this distance').last);
+    await t.pumpAndSettle();
+    expect(refusal, findsNothing, reason: 'the distance taken away');
+  });
+
   test(
     'where trips start: a picked place, a typed one, and an older answer',
     () {
