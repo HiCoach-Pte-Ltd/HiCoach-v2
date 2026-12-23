@@ -91,7 +91,7 @@ module Payments
         else
           "It is charged when the lesson ends."
         end
-        "Your bank wants to approve this payment with you. #{money} is held on your card, not taken. #{rest}"
+        "Your bank wants to approve this payment with you. Once it has, #{money} is held on your card, not taken. #{rest}"
       end
     end
 
@@ -100,6 +100,8 @@ module Payments
 
       "Approve it by #{Copy.day_time(approve_by)}, or the #{noun == "class" ? "place is given up" : "lesson is cancelled"}."
     end
+
+    def gone_line = ("This lesson is cancelled." if @lesson.status == "cancelled")
 
     # For Home: which payment waits for the bank, and until when; or whose hold was lost, and what can happen.
     def home_line

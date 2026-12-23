@@ -110,7 +110,7 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
         # The Ink band: the page's name, then the coach and the class under it.
         assert_select "header.web-head h1", "Approve your payment"
         assert_select "header.web-head .web-head-about", text: /Daniel Reyes\s*Beginners' clinic/
-        assert_includes shown, "S$60 is held on your card, not taken. It is the most this place can cost."
+        assert_includes shown, "Once it has, S$60 is held on your card, not taken. It is the most this place can cost."
 
         first = approve_on(fake, page.path)
         assert_equal 0, @class.joined
@@ -255,6 +255,12 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
         get path
         assert_includes shown, "Your place is booked"
         assert_includes shown, "December is paid for. From 1 January you pay for each class."
+        # The email's link, opened once it is paid or too late.
+        get page
+        assert_select "main p", "December is paid for."
+        month.update_columns(status: "failed")
+        get page
+        assert_select "main p", "December can't be paid for any more."
 
         month.update!(payer: users(:marcus))
         get page

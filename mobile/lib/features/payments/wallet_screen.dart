@@ -150,11 +150,8 @@ class _WalletBody extends StatelessWidget {
                 ),
                 const SizedBox(height: HiCoachShape.space12),
               ],
-              if (w.notice != null)
-                Text(
-                  w.notice!,
-                  style: HiCoachText.caption.copyWith(color: c.grey),
-                ),
+              for (final line in [?w.movedCreditLine, ?w.notice])
+                Text(line, style: HiCoachText.caption.copyWith(color: c.grey)),
               if (w.withdrawals.isNotEmpty) ...[
                 const SizedBox(height: HiCoachShape.space24),
                 const HcSectionLabel('Withdrawals'),

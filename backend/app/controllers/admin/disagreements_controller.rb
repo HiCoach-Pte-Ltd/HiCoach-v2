@@ -10,13 +10,14 @@ module Admin
 
     helper_method :decided_words
 
-    # GET /disagreements, and ?decided=all for every decided one
+    # GET /disagreements, and ?decided=all&page=2 for every decided one, a page at a time
     def index
       all = Disagreement.includes(:opened_by, :replied_by, :decided_by, :files,
                                   lesson: [ *Disagreements::GiveBack::READS, { learner: :user, coach_profile: :user } ])
       @open = all.undecided.order(:opened_at)
       @decided_count = Disagreement.where.not(decided_at: nil).count
-      @decided = all.where.not(decided_at: nil).order(decided_at: :desc).limit(params[:decided] == "all" ? nil : DECIDED_SHOWN)
+      decided = all.where.not(decided_at: nil).order(decided_at: :desc, id: :desc)
+      @decided = params[:decided] == "all" ? in_pages(decided) : decided.limit(DECIDED_SHOWN)
       @failed = CardRefund.waiting_for_staff.includes(card_payment: { card_disputes: :coach_earnings },
                                            class_month: [ :payer, :card_disputes, { group_class_series: { coach_profile: :user } } ],
                                            package_purchase: [ :payer, :card_disputes, { coach_profile: :user } ],
@@ -53,9 +54,11 @@ module Admin
       show_again("Airwallex can't be reached just now, so nothing is decided yet. Try again in a few minutes.")
     end
 
-    # POST /disagreements/:id/refund_again: a refund that didn't go through.
+    # POST /disagreements/:id/refund_again: a refund that didn't go through. One sent or settled since the page was
+    # opened is found too, here and below: SendRefund then says that it isn't waiting any more.
     def refund_again
-      refund = CardRefund.failed.joins(:card_payment).find_by!(card_payments: { lesson_id: Disagreement.find(params[:id]).lesson_id })
+      refunds = CardRefund.joins(:card_payment).where(card_payments: { lesson_id: Disagreement.find(params[:id]).lesson_id })
+      refund = refunds.failed.first || refunds.first!
       Payments::SendRefund.again!(refund, by: current_staff)
       redirect_to admin_disagreements_path, notice: "#{Copy.money(refund.amount_cents)} is being sent back to the card again."
     rescue Refused => e
@@ -64,7 +67,7 @@ module Admin
 
     # POST /disagreements/months/:refund_id/refund_again: the same for a class the coach cancelled, paid monthly.
     def month_refund_again
-      refund = CardRefund.failed.where.not(class_month_id: nil).find(params[:refund_id])
+      refund = CardRefund.where.not(class_month_id: nil).find(params[:refund_id])
       Payments::SendRefund.again!(refund, by: current_staff)
       redirect_to admin_disagreements_path, notice: "#{Copy.money(refund.amount_cents)} is being sent back to the card again."
     rescue Refused => e
@@ -73,7 +76,7 @@ module Admin
 
     # POST /disagreements/refunds/:refund_id/by_hand {note}: any of them, settled another way. Moves no money.
     def by_hand
-      refund = CardRefund.failed.find(params[:refund_id])
+      refund = CardRefund.find(params[:refund_id])
       Payments::SendRefund.by_hand!(refund, note: text_param(:note), by: current_staff, now: Time.current)
       redirect_to admin_disagreements_path, notice: "#{Copy.money(refund.amount_cents)} is marked as settled by hand. It won't be sent from here."
     rescue Refused => e

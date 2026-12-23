@@ -5,8 +5,9 @@ module Payments
   #
   # Nothing is ever charged here: a card found is only kept, as if its form had just finished.
   class LostPermissions
-    # A card form is good for 60 minutes. A permission younger than this may still be on its way to SaveCard.
-    FORM_LASTS = 1.hour
+    # A permission younger than this may still be on its way to SaveCard: a bank's page can stay open for longer
+    # than the hour a card form is good for. Waiting costs nothing, as HiCoach never charges one it doesn't know.
+    ENDED_AFTER = 1.day
     # Statuses in which Airwallex may not charge: ended already, or the person never finished.
     NO_PERMISSION = %w[DISABLED REQUIRES_PAYMENT_METHOD REQUIRES_CUSTOMER_ACTION].freeze
 
@@ -16,15 +17,15 @@ module Payments
     end
 
     # With no card saved, the newest permission that came from HiCoach's own card step becomes the login's card
-    # (SaveCard, with all its checks). Every other one HiCoach doesn't know is ended, once it is older than a
-    # form lasts. Returns the PaymentCard found, or nil. Raises Unavailable.
+    # (SaveCard, with all its checks). Every other one HiCoach doesn't know is ended, once it is a day
+    # old. Returns the PaymentCard found, or nil. Raises Unavailable.
     def find_card
       return if @user.airwallex_customer_id.blank?
 
       card = nil
       unknown.each do |permission|
         card ||= keep(permission) unless @user.payment_cards.active.exists?
-        end_one(permission) if permission.created_at && permission.created_at < @now - FORM_LASTS
+        end_one(permission) if permission.created_at && permission.created_at < @now - ENDED_AFTER
       end
       card
     end

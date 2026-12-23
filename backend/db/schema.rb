@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_24_011837) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_24_020000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -1459,6 +1459,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_011837) do
     t.index ["recurring_series_id", "usual_starts_at"], name: "index_series_weeks_on_recurring_series_id_and_usual_starts_at", unique: true
   end
 
+  create_table "single_date_hours", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "coach_profile_id", null: false
+    t.date "on", null: false
+    t.integer "start_minute", null: false
+    t.integer "end_minute", null: false
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["coach_profile_id", "on", "start_minute"], name: "idx_on_coach_profile_id_on_start_minute_1f992e40b3", unique: true
+  end
+
   create_table "sports", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.string "name", null: false
     t.datetime "created_at", null: false
@@ -1889,6 +1899,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_011837) do
   add_foreign_key "series_weeks", "coach_holidays"
   add_foreign_key "series_weeks", "lessons"
   add_foreign_key "series_weeks", "recurring_series"
+  add_foreign_key "single_date_hours", "coach_profiles", on_delete: :cascade
   add_foreign_key "staff_actions", "coach_profiles"
   add_foreign_key "staff_actions", "users", column: "staff_id"
   add_foreign_key "staff_members", "users"
