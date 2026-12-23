@@ -54,7 +54,8 @@ module Coach
         assert_raises(Trips::NoneLeft) { once.look! }
         assert_empty google.asked
       end
-      assert once.call[:ready]
+      # Later than an answer that never arrived can be asked for again, and for another period.
+      assert once("2026-12-12 09:00", period: "2026-11").call[:ready]
     end
 
     test "with no trip to measure it says why, and nothing is used" do

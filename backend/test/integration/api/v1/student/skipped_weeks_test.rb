@@ -72,7 +72,8 @@ class StudentSkippedWeeksApiTest < ActionDispatch::IntegrationTest
     with_payments { screen(week) }
     assert_response :ok
     assert_matches_example "student_skipped_week.json", body
-    assert_equal [ [ "2026-12-12T10:00:00+08:00", 8000, "S$80 is held on your card, not taken." ], [ "2026-12-19T07:00:00+08:00", 8000, "S$80 is paid by card." ] ],
+    assert_equal [ [ "2026-12-12T10:00:00+08:00", 8000, "S$80 is held on your card, not taken. For a time less than 24 hours away: once Daniel accepts, you pay for the lesson even if you cancel." ],
+                   [ "2026-12-13T09:00:00+08:00", 8000, "S$80 is held on your card, not taken." ], [ "2026-12-19T07:00:00+08:00", 8000, "S$80 is paid by card." ] ],
                  body["amounts"].map { _1.values_at("from", "shown_cents", "line") }
     assert_equal "Chloe's weekly lesson with Daniel has no lesson on Sat 2 Jan at 11:00 am: Daniel skipped this week.", body["intro_lines"].first
     assert_equal [ "Suggested", [ "Sat 2 Jan, 10:00 am", "Sat 2 Jan, 9:00 am", "Sat 2 Jan, 8:00 am" ] ],
@@ -167,13 +168,15 @@ class StudentSkippedWeeksApiTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "Tom's screen has the price his page says and no line about Lisa's card or credit; his ask is compared with it" do
+  test "Tom's screen has the price his page says and nothing about Lisa's card or credit; his ask is compared with it" do
     give_card(lisa)
     give_credit(lisa, 60)
     headers = tom_headers
     with_payments do
-      amount = screen(headers: headers)["amounts"].first
-      assert_equal [ 8000, nil ], amount.values_at("shown_cents", "line")
+      amount, free = screen(headers: headers)["amounts"].first(2)
+      assert_equal [ 8000, "For a time less than 24 hours away: once Daniel accepts, Lisa pays for the lesson even if you cancel." ],
+                   amount.values_at("shown_cents", "line")
+      assert_equal [ 8000, nil ], free.values_at("shown_cents", "line")
       assert_not_includes response.body, "credit"
       time = body["days"].first["slots"].first["value"]
       post path, params: { times: [ time ], shown_cents: 7000 }, headers: headers, as: :json

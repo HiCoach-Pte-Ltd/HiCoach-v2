@@ -3,8 +3,6 @@ module Coach
   # the months the graphs draw, because one month has too few lessons to show a pattern. Month by month
   # is on "Earnings", among what was lost.
   class WeatherHours
-    PARTS = [ [ "Morning", "before 12 pm", 0...12 ], [ "Afternoon", "12 pm to 5 pm", 12...17 ], [ "Evening", "after 5 pm", 17...24 ] ].freeze
-
     def initialize(coach_profile, period:)
       @coach = coach_profile
       @months = period.months
@@ -14,10 +12,10 @@ module Coach
     # nil when weather took nothing. percent is beside the largest amount, for the bar.
     def call
       range = @months.first.in_time_zone...(@months.last >> 1).in_time_zone
-      lost = LostLessons.new(@coach, range: range).call.select { _1.reason == "weather" }
+      lost = LostLessons.new(@coach, range: range, weather_only: true).call
       return if lost.empty?
 
-      split = PARTS.map { |label, note, hours| [ label, note, lost.select { hours.cover?(_1.starts_at.hour) } ] }
+      split = DayParts::ALL.map { |part| [ part.name, part.note, lost.select { part.hours.cover?(_1.starts_at.hour) } ] }
       most = split.map { |_, _, list| list.sum(&:cents) }.max
       rows = split.map do |label, note, list|
         cents = list.sum(&:cents)

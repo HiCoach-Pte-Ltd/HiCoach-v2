@@ -30,7 +30,10 @@ module Web
 
     def find_user
       @user = ::Emails.user_for(params[:token])
-      not_found unless @user
+      return not_found(line: "Open it from the email again.") unless @user
+
+      # Opened from an email somebody passed on. Never whose: the page is for anyone with the link.
+      @someone_elses = current_user && current_user.id != @user.id
     end
   end
 end

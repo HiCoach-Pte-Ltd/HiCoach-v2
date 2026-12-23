@@ -28,6 +28,39 @@ module Student
       assert_nil RequestCard.for(today, users(:lisa), now: t("2026-12-12 11:00"))
     end
 
+    LATE = "The new time is less than 24 hours away: once you accept, you pay for the lesson even if you cancel."
+
+    # The lesson of Sat 19 Dec, a week away, asked to be on Sat 12 or Sun 13 Dec.
+    def late_line(*times, user: users(:lisa))
+      dec_19 = lessons(:chloe_dec_19).reload
+      asked = RescheduleRequest.create!(lesson: dec_19, requested_by: users(:daniel), scope: "this_lesson",
+                                        new_starts_at: t(times.first), new_ends_at: t(times.first) + 1.hour)
+      times.each { asked.reschedule_request_times.create!(starts_at: t(_1), ends_at: t(_1) + 1.hour) } if times.many?
+      RequestCard.for(dec_19, user, now: now).lines.last
+    ensure
+      asked&.destroy!
+    end
+
+    test "a new time past free cancelling says that cancelling is then paid for" do
+      assert_equal LATE, late_line("2026-12-12 18:00")
+      assert_equal "Moving a lesson is free.", late_line("2026-12-13 09:00")
+      assert_equal LATE.sub("The new time is", "For a time"), late_line("2026-12-12 18:00", "2026-12-14 18:00")
+      GuardianLink.create!(parent: users(:marcus), learner: learners(:chloe))
+      assert_equal LATE.sub("you pay", "Lisa pays"), late_line("2026-12-12 18:00", user: users(:marcus))
+    end
+
+    test "nothing about paying for a lesson that costs nothing, or one that can't be cancelled free already" do
+      lessons(:chloe_dec_19).update!(rate_cents: 0)
+      assert_equal "Moving a lesson is free.", late_line("2026-12-12 18:00")
+      request(new_starts_at: t("2026-12-12 18:00"), new_ends_at: t("2026-12-12 19:00"))
+      assert_equal "Moving a lesson is free.", card.lines.last
+    end
+
+    test "a coach whose free cancelling ends the night before has it said that way" do
+      lessons(:chloe_dec_19).update!(cancellation_night_before_minute: 20 * 60)
+      assert_equal LATE.sub("less than 24 hours away", "past free cancelling, 8 pm the night before"), late_line("2026-12-12 18:00")
+    end
+
     test "a change until a date says when the lessons go back, and names the weeks left out or moved" do
       r = request(scope: "until", until_on: Date.new(2027, 1, 2))
       r.reschedule_request_weeks.create!(usual_starts_at: t("2026-12-19 11:00"), choice: "skip")

@@ -444,6 +444,44 @@ void main() {
       expect((body['sport_id'], body['capacity']), (pickleballId, 3));
     });
 
+    testPhone('a class whose answer is lost is made once, and opens Share the '
+        'link', (t) async {
+      var made = false;
+      final app = await open(
+        t,
+        classApp(
+          reply: (o) {
+            if (o.path == '/api/v1/coach/schedule' &&
+                o.queryParameters['from'] == '2026-12-13') {
+              return jsonReply(200, {
+                ...readExample('coach_schedule')! as Map<String, dynamic>,
+                'group_classes': [
+                  if (made)
+                    {
+                      ...classExample()['group_class'] as Map<String, dynamic>,
+                      'starts_at': '2026-12-13T09:00:00+08:00',
+                      'ends_at': '2026-12-13T10:00:00+08:00',
+                    },
+                ],
+              });
+            }
+            if (o.method == 'POST' && o.path == classesPath) {
+              made = true;
+              return noAnswer(o);
+            }
+            return null;
+          },
+        ),
+        Routes.lessonLink,
+      );
+      await tapText(t, 'Group class');
+      await typeIn(t, 'Place', 'Kallang Tennis Centre');
+      await tapText(t, 'Create class link');
+      expect(app.requestsTo('POST', classesPath), hasLength(1));
+      expect(find.text('Create a group class'), findsNothing);
+      expect(app.requestsTo('GET', '$classesPath/$classId'), isNotEmpty);
+    });
+
     testPhone('rates typed for the class stay when the sport changes', (
       t,
     ) async {
@@ -886,7 +924,8 @@ void main() {
       expect(sentBody(app, 'POST', '$classesPath/$classId/cancel'), {
         'scope': 'this_class',
       });
-      expect(find.text('Class cancelled.'), findsOneWidget);
+      // Said once: the page says it, so no bar does.
+      expect(find.text('Class cancelled.'), findsNothing);
       expect(find.text(youCancelled), findsOneWidget);
       expect(find.text('Cancel class'), findsNothing);
       expect(find.text('Share the link'), findsNothing);
@@ -936,7 +975,8 @@ void main() {
         'reason': 'other',
         'detail': 'unwell',
       });
-      expect(find.text(said), findsOneWidget);
+      expect(find.text(youCancelled), findsOneWidget);
+      expect(find.text(said), findsNothing);
     });
 
     testPhone('weather sends no why, even after one was picked', (t) async {

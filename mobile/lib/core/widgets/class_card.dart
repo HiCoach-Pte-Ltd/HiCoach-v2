@@ -99,6 +99,12 @@ class HcClassCard extends StatelessWidget {
             border: Border.all(color: pressed ? c.emerald600 : c.line),
             borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
           ),
+          // Drawn again over the time block, whose square corners would hide
+          // the border's round ones.
+          foregroundDecoration: BoxDecoration(
+            border: Border.all(color: pressed ? c.emerald600 : c.line),
+            borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
+          ),
           // With large text the time goes above the class, as on a lesson card.
           child: IntrinsicHeight(
             child: Flex(
@@ -145,7 +151,7 @@ class HcClassCard extends StatelessWidget {
                         ),
                         HcIconLine(
                           icon: Symbols.location_on_rounded,
-                          text: groupClass.locationName,
+                          text: groupClass.placeLine,
                           textColor: c.grey,
                         ),
                         if (rain != null) HcRainLine(rain: rain),

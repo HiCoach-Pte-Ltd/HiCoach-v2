@@ -35,11 +35,16 @@ class CardRefund < ApplicationRecord
   scope :settled_by_hand, -> { where.not(settled_at: nil) }
 
   def failed? = status == "failed"
+  def done? = status == "done"
+  def under_way? = !failed? && !done?
   def settled_by_hand? = settled_at.present?
 
   # The payment at Airwallex the money goes back from.
   def intent_id = paid.intent_id
   def paid = card_payment || class_month || package_purchase
+
+  # Staff read "given back" only once it is: "standing" says how far it has come.
+  def label = done? ? "Given back to the card" : "To go back to the card"
 
   # Where it stands, in the words staff read.
   def standing

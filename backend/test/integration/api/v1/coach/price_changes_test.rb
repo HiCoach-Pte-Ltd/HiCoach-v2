@@ -41,6 +41,9 @@ class CoachPriceChangesApiTest < ActionDispatch::IntegrationTest
                  "Only a lesson already inside your cancellation window is still charged.",
                  body["lines"].first
     assert_equal "Lesson links already sent keep their price.", body["lines"].last
+    count = Lesson.where(coach_profile: coach_profiles(:daniel), recurring_series_id: nil, status: %w[waiting_for_coach confirmed])
+                  .where("starts_at > ?", t("2026-12-12 08:45")).count
+    assert_includes body["lines"], "#{count} one-off lessons booked or asked for keep their price. Their students are told the new rate is for new bookings."
 
     at_sample_time do
       get "/api/v1/coach/sports/#{@tennis.id}/price_change", params: { hourly_rate_cents: 7000, starts_on: "2027-01-04" }, headers: auth(:daniel)
@@ -141,6 +144,20 @@ class CoachPriceChangesApiTest < ActionDispatch::IntegrationTest
     assert_equal 8000, lessons(:alex_next_sunday).reload.rate_cents
     assert_equal 3, Notification.where(kind: "price_drop").count
     assert_equal 0, Notification.where(kind: "rate_rise_for_new_bookings").count
+  end
+
+  test "a drop reaches only lessons still to come, and never raises one that costs less already" do
+    lessons(:ravi_nair_dec_28).update!(rate_cents: 6000)
+    travel_to(t("2026-12-12 11:30")) { change_rate(7000, applies_to: "all_series") }   # Chloe's lesson has started
+    assert_response :ok
+    assert_equal [ 8000, 7000, 6000 ], rates(:chloe_today, :chloe_dec_19, :ravi_nair_dec_28)
+  end
+
+  test "calling a rise off leaves a lesson at the price it was given another way" do
+    at_sample_time { change_rate(9000, applies_to: "all_series") }
+    lessons(:ravi_nair_dec_28).update!(rate_cents: 6000)
+    at_sample_time { change_rate(8000, applies_to: "all_series") }
+    assert_equal [ 8000, 6000 ], rates(:chloe_jan_2, :ravi_nair_dec_28)
   end
 
   test "a new rate for new bookings only leaves every recurring class as it is" do

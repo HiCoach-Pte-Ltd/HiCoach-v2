@@ -91,6 +91,14 @@ module Coach
       assert_equal "Your open hours in total", stats("all")[:hours][:title]
     end
 
+    test "an afternoon ends at 5 pm in busy and empty hours, as in lost to weather" do
+      coach.weekly_availabilities.create!(weekday: 1, start_minute: 960, end_minute: 1080) # Mondays, 4 pm to 6 pm
+      lesson("2026-12-07 17:00")
+      busy = stats[:busy_hours]
+      assert_equal "Fullest on Monday evenings, emptiest on Monday afternoons.", busy[:summary]
+      assert_equal [ [ "4 pm" ], "Monday, 4 pm to 6 pm: booked 50% of the time" ], [ busy[:rows].map { _1[:label] }, busy[:rows][0][:cells][0][:line] ]
+    end
+
     test "busy and empty hours, over 12 weeks for a month" do
       open_mondays
       coach.weekly_availabilities.create!(weekday: 6, start_minute: 1020, end_minute: 1200) # Saturdays, 5 pm to 8 pm
@@ -165,6 +173,13 @@ module Coach
       page = stats
       assert_equal [ [ "You usually answer requests in", "45 min" ], [ "Requests not answered in time", "1" ] ], page[:lessons][:rows].first(2).map(&:values)
       assert_equal "10 pm to 10 am doesn't count in your answer time, unless you answer at night.", page[:lessons][:note]
+    end
+
+    test "credit that ends within 30 days is a reason to get in touch, credit that ends later isn't" do
+      travel_to now
+      credit(users(:priya), 60, "2027-01-11")
+      credit(users(:marcus), 60, "2027-01-12")
+      assert_equal [ [ "Priya Lim", "1 h of credit, ends 11 Jan" ] ], stats[:contacts].map { _1.values_at(:name, :line) }
     end
 
     test "students to get in touch with, the most urgent first and each once" do

@@ -112,11 +112,13 @@ module StudentHolidays
 
     test "Daniel removes it: the weeks come back, and Lisa is told, not Daniel" do
       holiday = set
+      give_credit(lisa, 60)
       done = change(holiday, by: daniel).call
       assert_equal 3, done.back.size
       assert_equal [ "confirmed", "confirmed" ], [ dec_19.reload.status, jan_2.reload.status ]
       note = told("student_holiday_removed").sole
       assert_equal [ lisa, "Daniel Reyes" ], [ note.user, note.data["changed_by_name"] ]
+      assert_match(/ Your 3 h of credit pays for them\.\z/, note.body)
     end
 
     test "Daniel shortens it, only his weeks are looked at" do

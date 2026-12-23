@@ -14,7 +14,7 @@ import 'package:hi_coach/core/push/firebase_push_phone.dart'
 import 'package:hi_coach/core/push/push_phone.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/features/notices/notices.dart';
-import 'package:material_ui/material_ui.dart' show SnackBar;
+import 'package:material_ui/material_ui.dart' show SnackBar, TextField;
 
 import '../features/links/links_test.dart' show FakeSharing;
 import '../support/fake_api.dart';
@@ -352,6 +352,28 @@ void main() {
       phone.tap(_notice('/lessons/$_coachLesson', channel: 'other'));
       await t.pumpAndSettle();
       expect(_at(app), Routes.lesson(_coachLesson));
+    });
+
+    testPhone('asks first over something typed', (t) async {
+      final phone = FakePushPhone(asked: true);
+      final app = _app(phone);
+      await app.pump(t);
+      app.container.read(routerProvider).go(Routes.lessonLinkFrom(0));
+      await t.pumpAndSettle();
+      await t.enterText(find.byType(TextField).last, '85');
+      await t.pump();
+
+      phone.tap(_bookingRequest);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Keep writing'));
+      await t.pumpAndSettle();
+      expect(find.text('85'), findsOneWidget);
+
+      phone.tap(_bookingRequest);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Leave'));
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.scheduleRequests);
     });
 
     testPhone('is marked read, and the bell takes the new number', (t) async {
@@ -796,6 +818,19 @@ void main() {
 
       await _signIn(t, app);
       expect(_at(app), Routes.lesson(_coachLesson));
+    });
+
+    testPhone('signed out, and it names no login: only Home, as it may be '
+        "someone else's", (t) async {
+      final phone = FakePushPhone(
+        asked: true,
+        openedBy: _notice('/lessons/$_coachLesson', login: null),
+      );
+      final app = _app(phone, token: null);
+      await app.pump(t);
+      await _signIn(t, app);
+      expect(phone.openingReads, 1);
+      expect(_at(app), Routes.home);
     });
   });
 

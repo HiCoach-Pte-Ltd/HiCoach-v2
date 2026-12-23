@@ -368,6 +368,20 @@ class GoogleCalendarWriteLessonsTest < ActiveSupport::TestCase
     end
   end
 
+  test "another Google account: connecting says where the lessons in the first one are" do
+    google do |fake|
+      write
+      lisa_shares_it
+      fake.calendar_list = [ GoogleCalendar::Calendar.new(id: "daniel.work@example", name: "Work", main: true) ]
+      fake.stub(:delete_event, ->(*) { raise GoogleCalendar::Unavailable, "down" }) do
+        assert_equal "connected_soon", GoogleCalendar::Connect.new(daniel, code: "c", now: now).call
+      end
+      # Nothing of Daniel's was in the second yet.
+      fake.calendar_list = [ GoogleCalendar::Calendar.new(id: "daniel.third@example", name: "Third", main: true) ]
+      assert_equal "connected", GoogleCalendar::Connect.new(daniel, code: "c", now: now).call
+    end
+  end
+
   test "Google's access already gone: the lessons are left; the calendar deleted at Google: they are gone" do
     google do |fake|
       write

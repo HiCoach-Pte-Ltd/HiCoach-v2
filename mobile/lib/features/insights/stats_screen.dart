@@ -89,9 +89,9 @@ class _Stats extends StatelessWidget {
         _Band(page: page, card: wide),
         Padding(
           padding: EdgeInsets.fromLTRB(
-            wide ? 0 : HiCoachShape.space16,
+            wide ? 0 : HiCoachShape.margin,
             HiCoachShape.space16,
-            wide ? 0 : HiCoachShape.space16,
+            wide ? 0 : HiCoachShape.margin,
             HiCoachShape.space32,
           ),
           child: CardStack([
@@ -330,7 +330,7 @@ class _ContactsCardState extends ConsumerState<_ContactsCard> {
     } on ApiError catch (e) {
       _say(e.message);
     } on FormatException {
-      _say('The server sent something the app does not understand.');
+      _say(unreadableAnswer);
     } finally {
       _opening = false;
     }

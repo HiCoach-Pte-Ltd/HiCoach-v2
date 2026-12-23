@@ -15,6 +15,7 @@ import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/page_band.dart';
 import '../../core/widgets/page_list.dart';
 import '../../core/widgets/tab_bar.dart';
+import '../links/link_models.dart' show noStudentFound;
 import 'students_controller.dart';
 import 'student_card.dart';
 import 'students_models.dart';
@@ -168,7 +169,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
             vertical: HiCoachShape.space8,
           ),
           child: Text(
-            'No student called “${_query.trim()}”.',
+            noStudentFound,
             style: HiCoachText.label.copyWith(color: c.grey),
           ),
         ),
@@ -213,26 +214,34 @@ class _NoStudents extends StatelessWidget {
             style: HiCoachText.bodyText.copyWith(color: c.emerald800),
           ),
           const SizedBox(height: HiCoachShape.space16),
-          Wrap(
-            spacing: HiCoachShape.space8,
-            runSpacing: HiCoachShape.space8,
-            children: [
-              FilledButton.icon(
-                onPressed: () =>
-                    context.push(Routes.lessonLinkFrom(HcTabBar.studentsIndex)),
-                icon: const Icon(Symbols.add_rounded, size: 18),
-                label: const Text('New lesson'),
-              ),
-              OutlinedButton.icon(
-                onPressed: () =>
-                    context.push(Routes.inviteFrom(HcTabBar.studentsIndex)),
-                icon: const Icon(Symbols.person_add_rounded, size: 18),
-                label: const Text('Invite students'),
-              ),
-            ],
-          ),
+          const FirstStudentButtons(tabIndex: HcTabBar.studentsIndex),
         ],
       ),
     );
   }
+}
+
+/// The two ways to get a first student. [tabIndex] is the tab both lead back to.
+class FirstStudentButtons extends StatelessWidget {
+  const FirstStudentButtons({super.key, required this.tabIndex});
+
+  final int tabIndex;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: HiCoachShape.space8,
+    runSpacing: HiCoachShape.space8,
+    children: [
+      FilledButton.icon(
+        onPressed: () => context.push(Routes.lessonLinkFrom(tabIndex)),
+        icon: const Icon(Symbols.add_rounded, size: 18),
+        label: const Text('New lesson'),
+      ),
+      OutlinedButton.icon(
+        onPressed: () => context.push(Routes.inviteFrom(tabIndex)),
+        icon: const Icon(Symbols.person_add_rounded, size: 18),
+        label: const Text('Invite students'),
+      ),
+    ],
+  );
 }

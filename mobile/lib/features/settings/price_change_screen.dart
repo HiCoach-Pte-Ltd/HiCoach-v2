@@ -189,13 +189,24 @@ class _PriceChangeScreenState extends ConsumerState<PriceChangeScreen> {
         children: [
           if (sports.isLoading)
             Center(child: CircularProgressIndicator(color: c.emerald700))
-          else
+          else ...[
             Text(
               sports.hasError
                   ? "Couldn't load your sports."
                   : "This sport isn't one you teach.",
               style: HiCoachText.bodyStrong.copyWith(color: c.ink),
             ),
+            if (sports.hasError) ...[
+              const SizedBox(height: HiCoachShape.space8),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: OutlinedButton(
+                  onPressed: () => ref.invalidate(sportsProvider),
+                  child: const Text('Try again'),
+                ),
+              ),
+            ],
+          ],
         ],
       );
     }
