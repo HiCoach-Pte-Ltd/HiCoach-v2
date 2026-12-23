@@ -11,6 +11,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/left_early.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
 import '../../core/widgets/refusal.dart';
@@ -99,16 +100,19 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _busy = true);
     try {
-      await ref
-          .read(bankAccountProvider.notifier)
-          .save(bank: _bank!, accountNumber: number, accountName: name);
-      if (!mounted) return;
+      await keepUntilDone(
+        context,
+        bankAccountProvider,
+        () => ref
+            .read(bankAccountProvider.notifier)
+            .save(bank: _bank!, accountNumber: number, accountName: name),
+      );
       messenger.showSnackBar(
         const SnackBar(content: Text('Bank account saved')),
       );
-      _leave();
+      if (stillOpen(this)) _leave();
     } on ApiError catch (e) {
-      if (!mounted) return;
+      if (saidOnceClosed(this, messenger, e)) return;
       setState(() {
         switch (e.code) {
           case 'bank_unknown':
@@ -121,13 +125,9 @@ class _BankAccountScreenState extends ConsumerState<BankAccountScreen> {
             _error = e.message;
         }
       });
-    } on FormatException {
-      if (mounted) {
-        setState(
-          () =>
-              _error = 'The server sent something the app does not understand.',
-        );
-      }
+    } on FormatException catch (e) {
+      if (saidOnceClosed(this, messenger, e)) return;
+      setState(() => _error = refusalMessage(e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }

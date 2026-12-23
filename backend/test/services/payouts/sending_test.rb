@@ -137,6 +137,18 @@ class PayoutsSendingTest < ActiveSupport::TestCase
     end
   end
 
+  test "a withdrawal stays paid on the day it was paid, however often Airwallex is asked after" do
+    with_payments do |fake|
+      payout = approved
+      send_job(payout)
+      fake.payout_becomes(payout.reload.airwallex_id, "PAID")
+      # Early in the morning in Singapore, when it is still the day before in UTC.
+      every_five_minutes(t("2026-12-15 00:05"))
+      every_five_minutes(t("2026-12-16 09:00"))
+      assert_equal [ "paid", Date.new(2026, 12, 15) ], payout.withdrawal.reload.values_at(:status, :paid_on)
+    end
+  end
+
   test "a chargeback that came while the transfer was with Airwallex comes off the withdrawal when it fails" do
     with_payments do |fake|
       payout = approved

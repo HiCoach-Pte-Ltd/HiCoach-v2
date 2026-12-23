@@ -56,7 +56,8 @@ module Payouts
 
     def follow(withdrawal, status)
       case status
-      when "paid" then withdrawal.update!(status: "paid", paid_on: @now.to_date)
+      # The day it was first said to be paid: it is asked about for 3 days after (PayoutsJob).
+      when "paid" then withdrawal.update!(status: "paid", paid_on: @payout.paid_at.in_time_zone.to_date)
       when "failed", "requested"
         withdrawal.update!(status: status)
         Payments::Chargeback.recover(withdrawal.coach_profile, @now)
