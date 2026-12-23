@@ -18,7 +18,7 @@ class Student::HasCoachTest < ActiveSupport::TestCase
     assert_not Student::HasCoach.call(tom)
     GuardianLink.create!(parent: tom, learner: tom_junior)
     assert_not Student::HasCoach.call(tom)
-    assert Student::Home.find_coach?(tom)
+    assert_equal "No lessons yet", Student::Home.find_coach(tom)[:title]
   end
 
   # Buying from a coach's booking page (PackageLinks::Offered): picking a package makes a link nobody sent.
@@ -26,7 +26,7 @@ class Student::HasCoachTest < ActiveSupport::TestCase
     link = PackageLink.create!(coach_profile: daniel, package: Package.create!(**tennis, hours: 10, price_cents: 95_500),
                                payer: tom, from_booking_page: true)
     assert_not Student::HasCoach.call(tom)
-    assert Student::Home.find_coach?(tom)
+    assert_equal "No lessons yet", Student::Home.find_coach(tom)[:title]
 
     Packages::Buy.new(link, tom, now: Time.current).call
     assert Student::HasCoach.call(tom)
@@ -64,7 +64,65 @@ class Student::HasCoachTest < ActiveSupport::TestCase
     test "#{what} is having a coach, and Home offers no Find a coach" do
       instance_exec(&make)
       assert Student::HasCoach.call(tom)
-      assert_not Student::Home.find_coach?(tom)
+      assert_nil Student::Home.find_coach(tom)
     end
+  end
+
+  def students_of(coach) = CoachStudent.create!(coach_profile: coach, payer: tom, learner: tom_junior, joined_on: Date.new(2026, 12, 1))
+
+  def remove(coach)
+    coach.user.update!(switched_off_at: t("2026-12-10 09:00"))
+    coach.update!(removed_at: t("2026-12-10 09:00"))
+  end
+
+  # Seen in a browser, 23 Dec 2026: with their only coach removed, Home said "No lessons yet" and led nowhere.
+  test "a coach who was removed, or closed their account, is no longer a coach: Home says so and offers Find a coach" do
+    travel_to t("2026-12-12 09:00")
+    lessons(:james_wong_cancelled).update!(payer: tom)
+    says = { title: "Daniel is no longer on HiCoach", line: "Find a coach, or open another coach's link.", button: "Find a coach" }
+    remove(daniel)
+    assert_equal says, Student::Home.find_coach(tom)
+
+    # Staff switch the account on again, and the coach is back (Admin::AccountSwitches).
+    daniel.user.update!(switched_off_at: nil)
+    daniel.update!(removed_at: nil)
+    assert_nil Student::Home.find_coach(tom)
+
+    daniel.user.update!(closed_at: t("2026-12-11 09:00"))
+    assert_equal says, Student::Home.find_coach(tom)
+  end
+
+  test "a coach whose account is only switched off can come back, and still counts" do
+    students_of(daniel)
+    daniel.user.update!(switched_off_at: t("2026-12-10 09:00"))
+    assert_nil Student::Home.find_coach(tom)
+  end
+
+  test "with another coach still here, or credit or a lesson to come with the one who is gone, there is no Find a coach" do
+    travel_to t("2026-12-12 09:00")
+    students_of(daniel)
+    remove(daniel)
+    assert Student::Home.find_coach(tom)
+
+    batch = give_credit(tom, 60)
+    assert_nil Student::Home.find_coach(tom)
+    batch.destroy!
+    lessons(:chloe_dec_19).update!(payer: tom)
+    assert_nil Student::Home.find_coach(tom)
+    lessons(:chloe_dec_19).update!(status: "cancelled")
+    assert Student::Home.find_coach(tom)
+
+    students_of(coach_profiles(:mei))
+    assert_nil Student::Home.find_coach(tom)
+    remove(coach_profiles(:mei))
+    assert_equal "Your coaches are no longer on HiCoach", Student::Home.find_coach(tom)[:title]
+  end
+
+  # A class's coach is the class's, so its places and waiting list are asked another way.
+  test "a class of a coach who is gone doesn't count either" do
+    GroupClassPlace.create!(group_class: group_class, learner: learners(:chloe), payer: tom)
+    GroupClassWait.create!(group_class: group_class, learner: learners(:chloe), payer: tom)
+    remove(daniel)
+    assert_equal "Daniel is no longer on HiCoach", Student::Home.find_coach(tom)[:title]
   end
 end
