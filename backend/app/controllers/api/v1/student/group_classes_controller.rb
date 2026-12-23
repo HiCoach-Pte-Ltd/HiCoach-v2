@@ -85,7 +85,7 @@ module Api
 
         private
 
-        def way_notice(way) = ::GroupClasses::WaitingList.way_notice(way, current_user, params[:learner_id])
+        def way_notice(way) = ::GroupClasses::WaitingList.way_notice(@group_class, way, current_user, params[:learner_id])
 
         # A login whose family only had a place or a place in line may send leave and stop_waiting again. A class its
         # coach hid from this login says only that it is no longer available, as its link does on hicoach.app.

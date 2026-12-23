@@ -438,7 +438,7 @@ class StudentGroupClassJoinTest < ActionDispatch::IntegrationTest
         body
       end
       assert_equal answers.first, answers.last
-      assert_equal [ "joined", [] ], body["group_class"].values_at("state", "waits")
+      assert_equal [ nil, "joined", [] ], [ body["notice"], *body["group_class"].values_at("state", "waits") ]
       assert_equal [ held + 1, tom ], [ fake.held.size, CardPayment.open.find_by!(group_class_place: group_class.places.find_by!(learner: chloe)).payer ]
       assert_equal [ 1, 0 ], [ tom, lisa ].map { Notification.where(user: _1, kind: "class_place_given").count }
       assert_empty CardPayment.where(payer: lisa)
@@ -457,6 +457,21 @@ class StudentGroupClassJoinTest < ActionDispatch::IntegrationTest
       assert_equal [ "card_needed", "https://hicoach.app/account/card?return_to=%2Fg%2F#{group_class.display_code}" ], error.values_at("code", "web_url")
     end
     assert_equal "tell", GroupClassWait.sole.way
+  end
+
+  test "changing to automatic with a place open and a declined card says that, not that they join later" do
+    group_class = make_class(capacity: 2)
+    [ lisa, users(:marcus), users(:priya) ].each { give_card(_1) }
+    with_payments do |fake|
+      %i[marcus priya].each { GroupClasses::Join.new(group_class, users(_1), now: Time.current, myself: true).call }
+      GroupClasses::JoinWaitingList.new(group_class, lisa, way: "tell", now: Time.current, child_names: [ "Chloe" ]).call
+      GroupClasses::Leave.new(group_class, users(:marcus), learner_id: learners(:marcus).id, scope: "this_class", now: Time.current).call
+      fake.decline_with = "insufficient_funds"
+      send_way(group_class, chloe, "automatic")
+      assert_response :ok
+      assert_equal "A place was open, but the payment couldn't be held, so Chloe didn't get it. Check your card, then join again.", body["notice"]
+      assert_equal [ "missed", 1 ], [ GroupClassWait.sole.status, group_class.reload.joined ]
+    end
   end
 
   # Chloe comes every week to a weekly class Lisa pays for, and Lisa gave up this week's place. Tom, Chloe's
