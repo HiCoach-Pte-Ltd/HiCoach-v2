@@ -10,6 +10,7 @@ import 'account_models.dart';
 import 'booking_models.dart';
 import 'card_models.dart';
 import 'find_coach_models.dart';
+import 'follows_others.dart';
 import 'holiday_models.dart';
 import 'package_models.dart';
 import 'review_models.dart';
@@ -150,7 +151,8 @@ final lessonLinkProvider = AsyncNotifierProvider.autoDispose
       retry: (_, _) => null,
     );
 
-class LessonLinkController extends AsyncNotifier<LessonLinkPage> {
+class LessonLinkController extends AsyncNotifier<LessonLinkPage>
+    with ReadsQuietly {
   LessonLinkController(this.code);
 
   final String code;
@@ -158,8 +160,17 @@ class LessonLinkController extends AsyncNotifier<LessonLinkPage> {
   String get _path => '/api/v1/student/lesson_links/$code';
 
   @override
-  Future<LessonLinkPage> build() async =>
-      LessonLinkPage.fromJson(await ref.watch(apiClientProvider).get(_path));
+  Future<LessonLinkPage> build() {
+    ref.watch(apiClientProvider);
+    return _read();
+  }
+
+  Future<LessonLinkPage> _read() async =>
+      LessonLinkPage.fromJson(await ref.read(apiClientProvider).get(_path));
+
+  /// The link as it stands now ([readQuietly]).
+  Future<({LessonLinkPage before, LessonLinkPage now})?> follow() =>
+      readQuietly(_read);
 
   /// Declines it and gives the API's notice. Sent twice, the API answers as
   /// the first time. Home and Lessons are read again. Throws the API's
@@ -473,8 +484,18 @@ class FindCoachController extends AsyncNotifier<FindCoachPage> {
 
   final FindCoachQuery query;
 
+  /// Read again, the list keeps as many coaches as were shown.
   @override
-  Future<FindCoachPage> build() => _page(1);
+  Future<FindCoachPage> build() async {
+    final shown = state.value?.coaches.length ?? 0;
+    var list = await _page(1);
+    while (list.coaches.length < shown) {
+      final next = list.nextPage;
+      if (next == null) break;
+      list = list.followedBy(await _page(next));
+    }
+    return list;
+  }
 
   /// "Show more coaches": adds the next 20 under the ones shown.
   Future<void> showMore() async {
@@ -562,8 +583,19 @@ final pastLessonsProvider =
     );
 
 class PastLessonsController extends AsyncNotifier<PastLessons> {
+  /// Read again, the list keeps as many lessons as were shown, so someone
+  /// further down stays where they were.
   @override
-  Future<PastLessons> build() => _page(1);
+  Future<PastLessons> build() async {
+    final shown = state.value?.count ?? 0;
+    var list = await _page(1);
+    while (list.count < shown) {
+      final next = list.nextPage;
+      if (next == null) break;
+      list = list.followedBy(await _page(next));
+    }
+    return list;
+  }
 
   /// Adds the next 20 to the ones shown.
   Future<void> showMore() async {
@@ -681,7 +713,8 @@ final studentPackagesProvider =
 /// notice and the whole screen, shown as it comes; Home is read again, as its
 /// coach card links here only while there is a switch. Throws the API's
 /// refusal, and the screen stays as it was.
-class StudentPackagesController extends AsyncNotifier<StudentPackages> {
+class StudentPackagesController extends AsyncNotifier<StudentPackages>
+    with ReadsQuietly {
   @override
   Future<StudentPackages> build() {
     ref.watch(apiClientProvider);
@@ -705,6 +738,10 @@ class StudentPackagesController extends AsyncNotifier<StudentPackages> {
     ref.invalidate(studentHomeProvider);
     return notice;
   }
+
+  /// The packages as they stand now ([readQuietly]).
+  Future<({StudentPackages before, StudentPackages now})?> follow() =>
+      readQuietly(_read);
 
   /// The packages as they stand after an answer that was lost. Null while the
   /// server still can't be reached.
@@ -909,11 +946,18 @@ final cardScreenProvider =
       retry: (_, _) => null,
     );
 
-class CardScreenController extends AsyncNotifier<CardScreen> {
+class CardScreenController extends AsyncNotifier<CardScreen> with ReadsQuietly {
   @override
-  Future<CardScreen> build() async => CardScreen.fromJson(
-    await (_api = ref.watch(apiClientProvider)).get(cardPath),
-  );
+  Future<CardScreen> build() {
+    _api = ref.watch(apiClientProvider);
+    return _read();
+  }
+
+  Future<CardScreen> _read() async =>
+      CardScreen.fromJson(await _api.get(cardPath));
+
+  /// The card and what is owed as they stand now ([readQuietly]).
+  Future<({CardScreen before, CardScreen now})?> follow() => readQuietly(_read);
 
   /// Kept, so [save] still reaches the server when the screen was left while
   /// Airwallex's was open.
@@ -972,15 +1016,24 @@ final paymentScreenProvider = AsyncNotifierProvider.autoDispose
       retry: (_, _) => null,
     );
 
-class PaymentScreenController extends AsyncNotifier<PaymentScreen> {
+class PaymentScreenController extends AsyncNotifier<PaymentScreen>
+    with ReadsQuietly {
   PaymentScreenController(this.path);
 
   final String path;
 
   @override
-  Future<PaymentScreen> build() async => PaymentScreen.fromJson(
-    await (_api = ref.watch(apiClientProvider)).get(path),
-  );
+  Future<PaymentScreen> build() {
+    _api = ref.watch(apiClientProvider);
+    return _read();
+  }
+
+  Future<PaymentScreen> _read() async =>
+      PaymentScreen.fromJson(await _api.get(path));
+
+  /// The payment as it stands now ([readQuietly]).
+  Future<({PaymentScreen before, PaymentScreen now})?> follow() =>
+      readQuietly(_read);
 
   /// Kept, so [finish] still reaches the server when the screen was left while
   /// Airwallex's was open.
@@ -1036,7 +1089,8 @@ final packageLinkProvider = AsyncNotifierProvider.autoDispose
       retry: (_, _) => null,
     );
 
-class PackageLinkController extends AsyncNotifier<PackageLinkPage> {
+class PackageLinkController extends AsyncNotifier<PackageLinkPage>
+    with ReadsQuietly {
   PackageLinkController(this.code);
 
   final String code;
@@ -1063,6 +1117,10 @@ class PackageLinkController extends AsyncNotifier<PackageLinkPage> {
   /// Kept, so [finishApproval] still reaches the server when the page was left
   /// while Airwallex's screen was open.
   late ApiClient _api;
+
+  /// The link as it stands now, with the code typed so far ([readQuietly]).
+  Future<({PackageLinkPage before, PackageLinkPage now})?> follow() =>
+      readQuietly(_read);
 
   /// Reads the link again with [promo] typed: the API says what the code
   /// takes off or why it can't be used. An answer about a code that has

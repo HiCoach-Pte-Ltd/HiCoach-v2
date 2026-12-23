@@ -223,6 +223,9 @@ class PastLessons {
   final List<PastMonth> months;
   final int? nextPage;
 
+  /// How many lessons it holds.
+  int get count => months.fold(0, (sum, month) => sum + month.lessons.length);
+
   /// With the next page under it. A month that goes on there stays one month,
   /// and a lesson already shown is left out: one that ended since the last
   /// page was read moves the rest down.
