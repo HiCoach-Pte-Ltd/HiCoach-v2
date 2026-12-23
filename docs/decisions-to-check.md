@@ -40,6 +40,7 @@ works, for the ones that have a recommendation.
 | M42 | Send money back when Airwallex took it and HiCoach only meant to hold it? | Yes |
 | Q7 | A late cancellation whose card is declined: is it owed? | Yes, as built |
 | M113 | A week charged because of a late holiday: does another time for it cost the full price again? | None: your money rule |
+| M122 | A card that came across from the old app fails the first time: give the student until 24 hours before the lesson? | Yes |
 | M120 | A lesson partly refunded, then disputed: who bears the part that the student got twice? | HiCoach |
 | M121 | A weekly booking that needs two packages: buy both that day? | No, one at a time |
 | P20 | Can a parent remove someone added by a parent they removed? | Yes |
@@ -82,6 +83,7 @@ works, for the ones that have a recommendation.
 | Q10 | Another time for a skipped week keeps the price that the student was shown? | Yes, as built |
 | P23 | May people change their own name? | Yes |
 | D1 to D6 | Six design changes that are a matter of taste ("Design findings waiting for your pick") | Yes to all six |
+| D7 to D12 | Six more, from looking at every screen side by side (same section) | Yes to D7, D8 and D11 |
 
 ## Money decisions, built and merged
 
@@ -562,6 +564,11 @@ Nothing is waiting here now.
   money on a card from abroad, which HiCoach doesn't accept. Airwallex won't cancel a payment it has taken, so
   neither the student paying again nor staff marking the lesson paid works, and only the server's log says so.
   Nothing is charged twice. Recommended: send that money back too, and let the student pay with another card.
+- **M122. A moved card that doesn't work the first time.** Say Lisa's saved card comes across from Stripe. HiCoach holds the
+  money for her lesson 6 days before, and her bank says no. The usual rule cancels that lesson at once. In the 2 weeks after
+  the move, a student whose card did not come across is treated more gently: a message each day, and the lesson is cancelled
+  only if there is no working card 24 hours before. Shall a moved card that fails in those 2 weeks get the same? If
+  something is wrong with all the moved cards, the usual rule would cancel many lessons at once. Recommended: yes.
 - **M120. A lesson partly refunded, and then disputed at the bank.** A lesson cost S$80 and HiCoach refunded S$40. The
   student then disputes the payment, and the bank takes the full S$80. The student has had S$120 back for S$80. Today
   the coach's wallet goes down by both, S$120. Who should bear the extra S$40? The coach, as now; HiCoach; or HiCoach
@@ -1048,6 +1055,26 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   video, then invite.
 - **S139. Messages to send a week before the move** (#843). Drafts for you to change and send, in
   `docs/deploy/announcement.md`.
+- **S140. One look for the same thing everywhere** (#835, #847, #850, #851, #853, #861). Every empty place is the same card
+  with a next step. The student's Account screens share the dark band. hicoach.app uses the app's icons, chips and
+  initials. Status chips, times and rates look the same in both. The admin panel's buttons and boxes match too.
+- **S141. Safety on the night of the move** (#846, #854). The live server can be emptied only when its timed jobs have been off for
+  5 minutes, nobody besides the reviewers and staff has joined, and the count of payments is the number you typed. You
+  type "EMPTY LIVE" before it empties and "WRITE LIVE" before the old data goes in.
+- **S142. The test version of the coach app** (#862). It can move to an address of its own, so that it never takes the place of the
+  live one at coach.hicoach.app. Nothing changes until you make that address (`docs/deploy/staging.md`, step 2).
+- **S143. What staff and coaches see when money goes wrong** (#849, #857). A failed payout keeps its record when a dispute then
+  takes all of it. A coach gets one notice when a dispute is lost. Staff are warned when a student has had more back than
+  they paid. That warning stays off the page that is sent to the bank.
+- **S144. A weekly booking that renews a package more than once** (#852). Before it is sent, the page says how many times and the
+  sum: "renews it twice: 2 x S$160 is then taken from your card". Your answer to M121 may change this.
+- **S145. Saved cards that move from the old app** (#858, not merged yet). Only a person's default card moves, and only if it was still
+  switched on, hasn't expired, was issued in Singapore and passed Airwallex's check. With two default cards, the one
+  changed last moves. A card that somebody has already added in the new app stays. Anyone without a moved card is asked to
+  add one.
+- **S146. Photos that move** (#869). A coach's newest photo and intro video move. One that the coach added or removed in the
+  new app stays that way. Students' photos don't move, because the new app has no place for them. Staff put the two
+  banners in again by hand.
 - **S60. Where to write to HiCoach.** Five messages said "write to HiCoach" and gave no address: an account that is
   switched off, one that is closed, unused credit that stops a student or a coach closing their account, and a wallet
   below zero. They now say "write to hello@hicoach.app", the address you gave for the emails on 21 Dec. The messages that
@@ -1244,6 +1271,20 @@ all six. Reply "D1 to D6 yes", or only the numbers you want.
 - **D5. The leaderboard** tints the first two places green. Keep it on first place only.
 - **D6. The bottom of hicoach.app's student pages** says "Coach more. Chase less.", which speaks to coaches. Show only
   "HiCoach".
+
+Six more are from looking at every screen side by side (23 Dec). Claude recommends D7, D8 and D11, and would leave the others.
+
+- **D7. The coach's inner screens are white,** such as a lesson or a holiday, and the tabs are pale grey. Give the inner
+  screens the same pale grey, as the student app has. Recommended: yes.
+- **D8. The coach app has three kinds of page top:** a dark band, a large title, and a small title in the middle. Use the
+  student app's dark band on every inner screen. Recommended: yes. It goes with D3.
+- **D9. Student Home has a green Book button for each coach,** so no one button stands out. Keep green on the first coach
+  only. Recommended: leave it, because a student with two coaches books both.
+- **D10. A lesson's details have small icons on hicoach.app and none in the app.** Make them the same. Recommended: leave it.
+- **D11. "New lesson" floats over the coach's cards** and hides some words until the page is scrolled. Move it to the top of
+  the page. Recommended: yes.
+- **D12. Find a coach has a dark band in the app and none on hicoach.app.** Recommended: leave it, because the website has a
+  menu bar there.
 
 Left as it is unless you say otherwise: on a laptop, hicoach.app's detail pages stay one narrow column, which is easy to
 read.
