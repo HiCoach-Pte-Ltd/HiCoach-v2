@@ -1052,6 +1052,11 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S140. One look for the same thing everywhere** (#835, #847, #850, #851, #853, #861). Every empty place is the same card
   with a next step. The student's Account screens share the dark band. hicoach.app uses the app's icons, chips and
   initials. Status chips, times and rates look the same in both. The admin panel's buttons and boxes match too.
+- **S141. Safety on the night of the move** (#846, #854). The live server can be emptied only when its timed jobs have been off for
+  5 minutes, nobody besides the reviewers and staff has joined, and the count of payments is the number you typed. You
+  type "EMPTY LIVE" before it empties and "WRITE LIVE" before the old data goes in.
+- **S142. The test version of the coach app** (#862). It can move to an address of its own, so that it never takes the place of the
+  live one at coach.hicoach.app. Nothing changes until you make that address (`docs/deploy/staging.md`, step 2).
 - **S60. Where to write to HiCoach.** Five messages said "write to HiCoach" and gave no address: an account that is
   switched off, one that is closed, unused credit that stops a student or a coach closing their account, and a wallet
   below zero. They now say "write to hello@hicoach.app", the address you gave for the emails on 21 Dec. The messages that
