@@ -529,6 +529,11 @@ module Copy
   # minimum charge"). fee: the lesson's own, or Fees.now for one still to be made.
   def self.least_payment(fee) = "HiCoach doesn't allow a payment below #{money(fee.minimum_charge_cents)}"
 
+  # The same, for a lesson asked for that costs less (Lessons::Payment).
+  def self.least_line(payment)
+    "#{least_payment(payment.fee)}, so a lesson that costs less takes #{money(payment.card_cents)} from your card."
+  end
+
   # What a code would do to the lesson it comes off, on the booking page before asking.
   def self.promo_lesson(payment, first_of_several:)
     "#{first_of_several ? 'Your first lesson is' : 'This lesson is'} #{promo_price_of(payment)}." \

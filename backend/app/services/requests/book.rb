@@ -320,7 +320,7 @@ module Requests
       return unless Payments.on?
 
       raised = planned.map { Lessons::Payment.new(_1, now: @now) }.find { _1.raised? && (@repeat || _1.promo_off_cents.zero?) } or return
-      "#{Copy.least_payment(raised.fee)}, so a lesson that costs less takes #{Copy.money(raised.card_cents)} from your card."
+      Copy.least_line(raised)
     rescue Refused
       nil
     end
