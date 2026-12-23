@@ -359,7 +359,8 @@ module Packages
       recorded = dispute(purchase, "CHARGEBACK", "REQUIRES_RESPONSE", amount_cents: 30_000)
       assert recorded.money_taken?
       assert_equal [ 30_000, before, 540, nil ], [ recorded.amount_cents, wallet, left(purchase), owed(purchase) ]
-      assert_equal "part of the payment: nothing is taken, settle it by hand", Chargeback.note(recorded)
+      assert_equal "part of the payment: nothing is taken, settle it by hand once the dispute is over", Chargeback.note(recorded)
+      assert_equal "part of the payment: nothing is taken, settle it by hand", Chargeback.note(dispute(purchase, "CHARGEBACK", "LOST", amount_cents: 30_000))
     end
 
     test "two disputes of one purchase: its credit and what she owes follow whichever has the money, in any order" do

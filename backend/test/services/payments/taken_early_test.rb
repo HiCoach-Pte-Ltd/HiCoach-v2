@@ -529,7 +529,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 8000)
     dispute = Payments::Chargeback.new("dst_1", now: Time.current).call
     assert_equal [ payment, 8000 ], [ dispute.card_payment, dispute.amount_cents ]
-    assert_equal "settle it by hand. It was taken before the lesson: the lesson hasn't been charged yet, and the coach earns for it as usual. " \
+    assert_equal "wait until the dispute is over, then settle it by hand. It was taken before the lesson: the lesson hasn't been charged yet, and the coach earns for it as usual. " \
                  "Nothing is off the coach's wallet", Payments::Chargeback.note(dispute)
     assert_empty earnings
     finish
