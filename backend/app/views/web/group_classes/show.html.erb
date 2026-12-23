@@ -177,14 +177,17 @@
     <p class="web-hint web-center"><%= @page.booking_page_shown %></p>
   <% end %>
 
-  <%# Message and, with a place, cancelling it, as the app's action tiles (the coach's own page has neither
-      Message nor a place). Each Cancel opens a pop-up that asks first (HTML popover, no script). %>
+  <%# Message, the coach's page and, with a place, cancelling it, as the app's action tiles (the coach's own
+      page has none of them). Each Cancel opens a pop-up that asks first (HTML popover, no script). %>
   <% leavers = state == :joined ? @page.my_learners : [] %>
-  <% chat_path = @page.chat_path unless current_user && current_user.id == @page.coach.user_id %>
-  <% if chat_path || leavers.any? %>
+  <% chat_path, coach_page_path = @page.chat_path, @page.coach_page_path unless current_user && current_user.id == @page.coach.user_id %>
+  <% if chat_path || coach_page_path || leavers.any? %>
     <div class="web-actions" role="group" aria-label="About this class">
       <% if chat_path %>
         <a class="web-action" href="<%= chat_path %>"><%= @page.message_label %><%= icon(:messages) %></a>
+      <% end %>
+      <% if coach_page_path %>
+        <a class="web-action" href="<%= coach_page_path %>"><%= @page.coach_page_label %><%= icon(:person) %></a>
       <% end %>
       <% leavers.each do |learner| %>
         <button type="button" class="web-action web-action-danger" popovertarget="leave-<%= learner.id %>"><%= learner.button %><%= icon(:cancel) %></button>

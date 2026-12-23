@@ -607,6 +607,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       get PAGE
     end
     empty = css_select(".web-empty.web-book-none").sole
+    assert_includes empty.css("a.web-book-custom").sole["class"], "web-button-secondary", "a button here, the only way on"
     assert_includes empty.text, "Daniel has no free 1 h times before Sun 10 Jan."
     assert_equal "/daniel-reyes/custom?minutes=60", empty.css("a.web-book-custom").sole["href"]
     assert_equal "Message Daniel", css_select("a.web-book-message").sole.text.strip
@@ -971,6 +972,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
 
       get page
       assert_response :ok
+      assert_select ".web-actions a.web-action[href='/daniel-reyes']", text: "Daniel's page"
       assert_includes response.body, "Waiting for Daniel"
       assert_select "button[data-busy='Taking it back…']", "Take back request"
       assert_includes response.body, "Tennis lesson with Daniel Reyes"

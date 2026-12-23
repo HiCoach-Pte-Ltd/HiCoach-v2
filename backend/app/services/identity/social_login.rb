@@ -86,6 +86,8 @@ module Identity
       if kept.empty?
         raise InvalidToken, "no email on first sign-in" if email.blank?
 
+        # The app and the page send Apple's name themselves, so it is tidied like any name typed.
+        name = name.is_a?(String) ? name.squish.first(User::NAME_MAX) : ""
         return User.create!(uid_column => uid, email: email, name: name.presence || email.split("@").first, roles: [])
       end
 

@@ -333,7 +333,7 @@ Map<String, dynamic> _lastBody(TestApp app) =>
     _requests(app, 'POST', _booking).last.data as Map<String, dynamic>;
 
 Future<void> _toCustom(WidgetTester t) =>
-    _tap(t, find.widgetWithText(OutlinedButton, 'Custom time'));
+    _tap(t, find.text('Set a custom time'));
 
 /// Opens the custom time's [row] (`day`, `starts`, `minutes`) and picks
 /// [label] from its list.
@@ -439,7 +439,8 @@ void main() {
             .onPressed,
         isNull,
       );
-      expect(find.widgetWithText(OutlinedButton, 'Custom time'), findsOne);
+      // A text link: a wide button here was taken for the one that goes on.
+      expect(find.widgetWithText(TextButton, 'Set a custom time'), findsOne);
     });
 
     testPhone("the coach's group classes are over the times, one until "
@@ -485,12 +486,12 @@ void main() {
       );
     });
 
-    testPhone('no "Custom time" when the coach has custom times off', (
+    testPhone('no "Set a custom time" when the coach has custom times off', (
       t,
     ) async {
       await _book(t, _app(screen: _screen(changes: {'custom_label': null})));
       expect(find.text('7:00 am'), findsOneWidget);
-      expect(find.text('Custom time'), findsNothing);
+      expect(find.text('Set a custom time'), findsNothing);
     });
 
     testPhone('picking a length reads the screen again and clears the starts', (
@@ -542,7 +543,8 @@ void main() {
       expect(find.text('7:00 am'), findsNothing);
     });
 
-    testPhone('none_line when nothing is free at the length', (t) async {
+    testPhone('none_line when nothing is free at the length, with the custom '
+        'time as a button', (t) async {
       await _book(
         t,
         _app(
@@ -555,6 +557,10 @@ void main() {
         ),
       );
       expect(find.text('Daniel has no free time for 2 h.'), findsOneWidget);
+      expect(
+        find.widgetWithText(OutlinedButton, 'Set a custom time'),
+        findsOneWidget,
+      );
     });
 
     testPhone('a coach that takes no bookings: the line in place of the form', (
@@ -1219,7 +1225,7 @@ void main() {
       expect(_steps(t), ['Pick a time, done', 'Book, current step']);
       await _tapText(t, '7:00 am');
       expect(_steps(t), ['Pick a time, current step', 'Book']);
-      await _tapText(t, 'Custom time');
+      await _tapText(t, 'Set a custom time');
       await _tap(t, find.byTooltip('Back'));
       await _toDetails(t);
       expect(t.getTopLeft(find.byType(BookingSteps)).dy, greaterThan(0));
@@ -1986,7 +1992,7 @@ void main() {
       await _pickCustom(t, 'starts', '7:00 am');
       expect(find.text('test message for book_custom_off'), findsOneWidget);
       expect(find.text('Morning'), findsOneWidget);
-      expect(find.text('Custom time'), findsNothing);
+      expect(find.text('Set a custom time'), findsNothing);
       expect(_requests(app, 'GET', _booking), hasLength(2));
     });
 
@@ -2041,7 +2047,7 @@ void main() {
           reply: (o) => o.path == _custom && fail ? offline(o) : null,
         ),
       );
-      await t.tap(find.widgetWithText(OutlinedButton, 'Custom time'));
+      await t.tap(find.text('Set a custom time'));
       await t.pump();
       await t.pump(const Duration(milliseconds: 500));
       expect(find.bySemanticsLabel('Loading'), findsOneWidget);
@@ -2394,7 +2400,7 @@ void main() {
       );
       await _tap(t, find.byTooltip('Back'));
       await t.scrollUntilVisible(
-        find.text('Custom time'),
+        find.text('Set a custom time'),
         200,
         scrollable: find.byType(Scrollable).first,
       );

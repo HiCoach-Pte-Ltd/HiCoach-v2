@@ -967,12 +967,27 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
         ),
       if (screen.busyLine case final line? when anyBusy)
         Text(line, style: HiCoachText.label.copyWith(color: c.grey)),
-      // Under the starts, only while the coach takes custom times.
+      // Only while the coach takes custom times. Under the starts it is a text
+      // link, so it is never taken for the button that goes on with the start
+      // picked (Joshua, 23 Dec 2026); with no free start it is a button.
       if (screen.customLabel case final label?)
-        OutlinedButton(
-          onPressed: _sending ? null : () => _openCustom(screen),
-          child: Text(label),
-        ),
+        if (days.isEmpty)
+          OutlinedButton(
+            onPressed: _sending ? null : () => _openCustom(screen),
+            child: Text(label),
+          )
+        else
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              style: TextButton.styleFrom(
+                padding: EdgeInsets.zero,
+                alignment: Alignment.centerLeft,
+              ),
+              onPressed: _sending ? null : () => _openCustom(screen),
+              child: Text(label),
+            ),
+          ),
       if (_refusal case (:final message, at: BookingAt.times))
         StudentRefusal(message),
     ];

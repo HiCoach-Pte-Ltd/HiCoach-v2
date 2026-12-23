@@ -67,6 +67,7 @@
     "join": null,
     "wait": "Join the waiting list",
     "message": "Message Daniel",
+    "coach_page": "Daniel's page",
     "booking_page": null
   },
   "invite": null,
