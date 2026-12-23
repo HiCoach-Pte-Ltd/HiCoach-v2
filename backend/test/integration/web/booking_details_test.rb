@@ -243,6 +243,24 @@ class WebBookingDetailsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "with all their credit on booked lessons, the page says so where it says the card pays, but not for a class" do
+    coach.coach_sports.sole.update!(class_rates: { "2" => 6000 })
+    on_booked = " Your 1 h of credit is on lessons you've booked."
+    with_payments do
+      at_sample_time do
+        sign_in_as_lisa
+        give_card(lisa)
+        give_credit(lisa, 60)
+        lesson = create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-28 10:00"), ends_at: t("2026-12-28 11:00"))
+        Credits::Settle.new(lesson, now: Time.current).call
+        get PAGE
+        assert_select ".web-money-line, .web-hint, p", text: /is held on your card, not taken\..*#{on_booked}/
+      end
+      assert_equal held(8000) + on_booked, line(times: [ WEDNESDAY ])
+      assert_equal held(8000), line(times: [ WEDNESDAY ], class_size: "2")
+    end
+  end
+
   test "a custom time and a group class say what they hold too" do
     coach.coach_sports.sole.update!(class_rates: { "2" => 6000 })
     with_payments do
