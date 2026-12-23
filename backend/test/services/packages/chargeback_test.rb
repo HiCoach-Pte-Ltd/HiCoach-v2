@@ -363,6 +363,59 @@ module Packages
       assert_equal "part of the payment: nothing is taken, settle it by hand", Chargeback.note(dispute(purchase, "CHARGEBACK", "LOST", amount_cents: 30_000))
     end
 
+    # The bank takes the S$955 in two parts, S$500 and then S$455 (M221).
+    PARTS = { "dst_a" => 50_000, "dst_b" => 45_500 }.freeze
+    def part(purchase, id, status, at:) = dispute(purchase, "CHARGEBACK", status, id: id, at: at, amount_cents: PARTS.fetch(id))
+    # [ what she owes, her unused minutes, what is off the wallet ].
+    def taken_of(purchase) = [ owed(purchase), left(purchase), off_wallet(purchase).sum(&:last) ]
+
+    { "upfront" => -54_908, "per_lesson" => 0 }.each do |payout, off|
+      test "a payment taken back in two parts (#{payout}) counts as if it had been taken at once, and comes back when one part does" do
+        purchase = buy(payout: payout)
+        %w[2026-12-02 2026-12-03 2026-12-04 2026-12-05].each { play("#{_1} 13:00") }
+        first = part(purchase, "dst_a", "REQUIRES_RESPONSE", at: now)
+        assert_equal [ nil, 360, 0 ], taken_of(purchase)
+
+        second = part(purchase, "dst_b", "REQUIRES_RESPONSE", at: now + 1.hour)
+        assert_equal [ 36_604, 0, off ], taken_of(purchase)
+        assert_equal [ 360, 0 ], [ first, second ].map { _1.reload.credit_minutes }
+        assert_equal [ 1, 1 ], [ told(sarah, "package_payment_taken_back").count, told(daniel.user, "package_charge_disputed").count ]
+        together = "counted with the bank's other disputes of this payment, which make up all of it; "
+        assert_equal [ true, true ], [ first, second ].map { Chargeback.note(_1.reload).start_with?(together) }
+
+        # Either message again, and credit that is settled, change nothing.
+        part(purchase, "dst_a", "CHALLENGED", at: now + 2.hours)
+        Chargeback.follow([ purchase.id ], now: Time.current)
+        assert_equal [ 36_604, 0, off ], taken_of(purchase)
+
+        # HiCoach wins the second: the bank has a part again, and that is for staff.
+        part(purchase, "dst_b", "WON", at: now + 3.hours)
+        assert_equal [ nil, 360, 0 ], taken_of(purchase)
+        assert_equal "part of the payment: nothing is taken, settle it by hand once the dispute is over", Chargeback.note(first.reload)
+        assert_equal [ 1, 1 ], [ told(sarah, "package_payment_given_back").count, told(daniel.user, "package_dispute_returned").count ]
+      end
+    end
+
+    test "two parts that don't make up the payment, or of which the bank only asks about one, take nothing" do
+      purchase = buy(payout: "upfront")
+      dispute(purchase, "CHARGEBACK", "REQUIRES_RESPONSE", id: "dst_a", amount_cents: 50_000)
+      dispute(purchase, "CHARGEBACK", "REQUIRES_RESPONSE", id: "dst_b", amount_cents: 45_499)
+      dispute(purchase, "RFI", "REQUIRES_RESPONSE", id: "dst_c", amount_cents: 45_500)
+      assert_equal [ nil, 600, 0 ], taken_of(purchase)
+      assert_empty Notification.where(kind: %w[package_charge_disputed package_payment_taken_back])
+    end
+
+    test "two parts: the coach reads that it doesn't come back once both are lost, and not before" do
+      purchase = buy(payout: "upfront")
+      PARTS.each_key { |id| part(purchase, id, "REQUIRES_RESPONSE", at: now) }
+      assert_includes said(told(daniel.user, "package_charge_disputed").sole).second, "goes back if the dispute is won"
+      part(purchase, "dst_a", "LOST", at: now + 1.hour)
+      assert_empty told(daniel.user, "package_dispute_lost")
+      2.times { part(purchase, "dst_b", "LOST", at: now + 2.hours) }
+      assert_equal [ 91_512, 600 ], told(daniel.user, "package_dispute_lost").sole.data.values_at("amount_cents", "minutes")
+      assert_equal [ nil, 0, -91_512 ], taken_of(purchase)
+    end
+
     test "two disputes of one purchase: its credit and what she owes follow whichever has the money, in any order" do
       purchase = buy(payout: "upfront")
       %w[2026-12-02 2026-12-03 2026-12-04 2026-12-05].each { play("#{_1} 13:00") }

@@ -225,7 +225,7 @@ module Payments
       CoachLock.with(coach) do
         # Asked again under the lock: the first answer only said whose lock to take. Of two messages
         # about one dispute, whichever writes last then writes what Airwallex said last, not an older answer.
-        told = told_it_may_come_back?
+        told = purchase ? ::Packages::Chargeback.may_come_back(purchase) : told_it_may_come_back?
         dispute = record(Payments.gateway.dispute(@airwallex_id), payment || purchase || month)
         next dispute if month || dispute.nothing_bought?
 
@@ -236,7 +236,11 @@ module Payments
           # The others too: one that goes back can leave more for another to take.
           [ dispute, *payment.card_disputes.where.not(id: dispute.id) ].each { settle(_1, payment, coach) }
         end
-        tell_lost(dispute, coach) if told && dispute.over? && dispute.money_taken?
+        if purchase
+          tell_lost(told.reload, coach) if told&.reload&.off_coach? && !::Packages::Chargeback.may_come_back(purchase)
+        elsif told && dispute.over? && dispute.money_taken?
+          tell_lost(dispute, coach)
+        end
         dispute
       end
     end

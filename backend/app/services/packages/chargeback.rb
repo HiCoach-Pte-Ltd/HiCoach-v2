@@ -33,7 +33,9 @@ module Packages
   #   and is taken at once (follow, from Credits::Settle).
   # - Credit past its last day is the coach's, as always (Earn.expired): nothing is paid back for it and
   #   the student isn't asked for it.
-  # - A dispute of only part of the payment takes nothing: staff settle it by hand.
+  # - A dispute of only part of the payment takes nothing: staff settle it by hand. Once the parts the bank has make up the
+  #   whole payment they count together, as if it had been taken at once (M221): the first of them holds what is taken, and
+  #   it all goes back when one part does.
   # - Money already refunded to the card (PayBack, a removed coach) is in nothing here: staff are told
   #   on the Disputes page (note) and settle it by hand.
   # - The package doesn't renew while the bank has its money (Renew).
@@ -67,11 +69,22 @@ module Packages
       used_minutes >= purchase.minutes ? purchase.coach_cents : purchase.hour_cents * used_minutes / 60
     end
 
-    # The whole payment is disputed. Part of one is left to staff.
-    def self.whole?(dispute) = dispute.amount_cents >= dispute.package_purchase.charged_cents
+    # Whether these disputes of a purchase are of its whole payment, alone or together. Part of one is left to staff.
+    def self.whole?(purchase, disputes) = disputes.sum(&:amount_cents) >= purchase.charged_cents
 
-    # Whether the package's credit and money are taken for this dispute now.
-    def self.taking?(dispute) = dispute.money_taken? && whole?(dispute)
+    # Whether the package's credit and money are taken for this dispute now: it has the money, and with the others that have
+    # it that is the whole payment.
+    def self.taking?(dispute)
+      purchase = dispute.package_purchase
+      dispute.money_taken? && whole?(purchase, purchase.card_disputes.select(&:money_taken?))
+    end
+
+    # The dispute that holds what was taken, while the coach can still get it back: the bank hasn't ruled for good on the whole
+    # payment. Nil when there is none.
+    def self.may_come_back(purchase)
+      disputes = CardDispute.where(package_purchase: purchase).order(:opened_at, :id).to_a
+      disputes.find(&:off_coach?) unless whole?(purchase, disputes.select { _1.over? && _1.money_taken? })
+    end
 
     # Makes the purchase's credit, the coach's wallet and what the student owes match its disputes.
     # Safe to run again, at any time: it takes or gives back only the difference, and tells people
@@ -85,11 +98,13 @@ module Packages
         # One record of the purchase for all that follows, read under its lock.
         batch.package_purchase = purchase
         # Those that give back go first, so a dispute that still has the money takes what another lets go.
-        giving, taking = CardDispute.lock.where(package_purchase_id: purchase.id).order(:opened_at, :id)
-                                    .each { _1.package_purchase = purchase }.partition { !taking?(_1) }
+        disputes = CardDispute.lock.where(package_purchase_id: purchase.id).order(:opened_at, :id).each { _1.package_purchase = purchase }
+        taking = disputes.select(&:money_taken?)
+        taking = [] unless whole?(purchase, taking)
+        giving = disputes - taking
         minutes = cents = 0
         (giving + taking).each do |dispute|
-          minutes += taking?(dispute) ? take(dispute, purchase, batch, now) : -give_back(dispute, purchase, batch)
+          minutes += taking.include?(dispute) ? take(dispute, purchase, batch, now) : -give_back(dispute, purchase, batch)
           cents += move_wallet(dispute, purchase, now)
         end
         change, owing = owe(purchase, taking.any? ? split(batch, now: now).owed_cents : 0)
@@ -116,14 +131,17 @@ module Packages
     # For HiCoach's staff, beside the disputed amount: what the dispute has done. Nil when nothing.
     def self.note(dispute)
       once = " once the dispute is over" unless dispute.over?
-      return "part of the payment: nothing is taken, settle it by hand#{once}" unless whole?(dispute)
-
       purchase = dispute.package_purchase
+      unless whole?(purchase, [ dispute ])
+        return "part of the payment: nothing is taken, settle it by hand#{once}" unless taking?(dispute)
+
+        together = "counted with the bank's other disputes of this payment, which make up all of it"
+      end
       taken = if dispute.credit_minutes.positive?
         "#{Copy.duration(dispute.credit_minutes)} of unused credit taken from the student, #{Copy.money(dispute.credit_cents)} " \
           "#{purchase.upfront? ? "off the coach's wallet" : 'the coach is not paid'}"
       end
-      [ taken, *owed_notes(dispute, purchase.unpaid_charges), refunded_note(dispute, purchase),
+      [ together, taken, *owed_notes(dispute, purchase.unpaid_charges), refunded_note(dispute, purchase),
         (Payments::Chargeback.by_hand_note(purchase.card_refunds.select(&:settled_by_hand?)) if dispute.money_taken?) ].compact.join("; ").presence
     end
 
