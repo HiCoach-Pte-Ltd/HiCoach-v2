@@ -25,7 +25,7 @@ module Push
 
       address = side == :coach ? "/messages/chat/#{conversation.id}" : "/my/chat/#{coach.slug}"
       Message.new(kind: KIND, title: title(message, side), body: body(message), address: address, alarm: false,
-                  channel: "messages", chat: conversation.id)
+                  channel: "messages", expires_at: message.created_at + USEFUL_FOR, chat: conversation.id)
     end
 
     def self.title(message, side)
