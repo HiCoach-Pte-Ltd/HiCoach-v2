@@ -116,8 +116,13 @@ module SkippedWeeks
 
         # As it is now, under the lock: what is compared is what the lesson keeps.
         @series = open.series
-        refuse("book_price_changed") if Payments.on? && @shown && @shown != shown_cents.to_s
-        make_lesson
+        compare = Payments.on? && @shown
+        refuse("book_price_changed") if compare && @shown != shown_cents.to_s
+        credit = payment.credit_minutes if compare && pays?
+        made = make_lesson
+        # The credit the page counted ended, or went to another lesson, before this one was saved (as Requests::Book).
+        refuse("book_price_changed") if credit && credit != made.reserved_credit_minutes
+        made
       end
       # Outside the coach's lock: Airwallex can take seconds.
       approve = ::Requests::BookingHolds.place!([ lesson ], coach: @coach, now: @now)

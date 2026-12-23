@@ -197,9 +197,14 @@ module Requests
         lesson_for_code(code, planned) if code && !@repeat
         # Last, so whoever is sent to add a card has a request that can go out once it is saved.
         refuse("card_needed", "book_card_needed") if Payments.on? && @user.usable_card(@now.in_time_zone("Asia/Singapore").to_date).nil?
-        refuse("book_price_changed") if Payments.on? && @shown && @shown != shown_cents.to_s
+        compare = Payments.on? && @shown
+        refuse("book_price_changed") if compare && @shown != shown_cents.to_s
+        credit = planned.map(&:reserved_credit_minutes) if compare && !@repeat
         records = runs.map { |starts_at, ends_at| @repeat ? make_series(coach_sport, learner, starts_at, ends_at) : make_lesson(coach_sport, learner, starts_at, ends_at) }
         use_code!(code, records) if code
+        # A lesson takes its credit as it is saved (Credits::Settle). By then the credit's last day can be over, or
+        # another lesson have it: the card would pay what the page said credit pays.
+        refuse("book_price_changed") if credit && credit != records.map(&:reserved_credit_minutes)
         records
       end
       return made_already(waiting) if waiting
