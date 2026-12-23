@@ -341,6 +341,15 @@ class WebChatPagesTest < ActionDispatch::IntegrationTest
     assert_select "script", text: /addEventListener\("submit", function \(\) \{ leaving = true.*if \(leaving\) return;/m, count: 1
   end
 
+  # What this does in a browser was tried with a connection that goes silent without closing; the words here only
+  # keep it from being taken out.
+  test "the open page gives up on a live connection that has gone silent" do
+    chat_with([ "coach", "Hi Lisa.", "2026-12-11 18:00" ])
+    sign_in_as(:lisa)
+    get PATH
+    assert_select "script", text: /setTimeout\(lost, 10000\).*socket\.onclose = lost;/m, count: 1
+  end
+
   test "Block stops both sides until the one who blocked unblocks" do
     conversation = chat_with([ "coach", "Hi Lisa.", "2026-12-11 18:00" ])
     at_sample_time do

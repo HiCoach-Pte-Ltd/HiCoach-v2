@@ -145,6 +145,7 @@ jobs:
         if: ${{ !cancelled() && steps.gems.outcome == 'success' }}
         env:
           RAILS_ENV: test
+          RUBY_YJIT_ENABLE: "1" # Ruby's compiler, which Rails turns on in production but not in tests
           DATABASE_URL: postgres://postgres:postgres@localhost:5432
           TESTS: ${{ steps.needed.outputs.tests }}
         run: bin/rails db:test:prepare test $TESTS

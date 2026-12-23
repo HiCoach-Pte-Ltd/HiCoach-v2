@@ -21,6 +21,9 @@ Check these on the day you send. The drafts are wrong if one of them has changed
   photos have been copied, or when a dry run says they will be (`cutover.md`, "The night, in order").
 - **Weekly lessons the import sets aside.** A few don't move, and `cutover.md` ("Before the night", item 6) lists them.
   Write to those coaches yourself, with the name and time of each lesson.
+- **Credit that stays behind.** A few students have credit that doesn't move, for example with a coach who closed their
+  account (`cutover.md`, "Before the night"). The drafts say credit moves by itself, which isn't true for them. Write to each
+  of them yourself.
 
 **Which version a student or parent gets**
 
@@ -100,7 +103,8 @@ Where a line starts with *CARDS* or *PHOTOS*, keep the one that is true, delete 
 > 1. Update the app and sign in as you do now.
 > 2. Check your lessons for the next 4 weeks.
 > 3. Add your bank account in Wallet, before your first withdrawal.
-> 4. *PHOTOS, not moved:* Add your photo and video again.
+> 4. Add your WhatsApp number when the app asks for it.
+> 5. *PHOTOS, not moved:* Add your photo and video again.
 >
 > *CARDS, moved:* Most of your students' cards move too, and we tell the few whose card didn't.
 >
