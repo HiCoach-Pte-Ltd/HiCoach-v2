@@ -178,7 +178,7 @@ void main() {
         ('Your children', 'Chloe'),
         ('Holidays', 'No holidays set'),
         ('Google Calendar', 'Connected to lisa.moh@gmail.example'),
-        ('WhatsApp', '+65 9123 4567'),
+        ('WhatsApp number', '+65 9123 4567'),
         ('Find a coach', null),
         ('Start coaching on HiCoach', null),
       ];
@@ -207,7 +207,7 @@ void main() {
       );
       expect(find.text('Google Calendar'), findsNothing);
       expect(find.text('Holidays'), findsOneWidget);
-      expect(find.text('WhatsApp'), findsOneWidget);
+      expect(find.text('WhatsApp number'), findsOneWidget);
     });
 
     testPhone('with no child or number, the rows have no line or ask for one', (
@@ -218,7 +218,7 @@ void main() {
         _app(
           account: () => {
             ..._accountWith(null),
-            'whatsapp': {'label': 'WhatsApp', 'line': null},
+            'whatsapp': {'label': 'WhatsApp number', 'line': null},
           },
         ),
       );
@@ -226,7 +226,7 @@ void main() {
       expect(find.text('Chloe'), findsNothing);
       expect(
         find.descendant(
-          of: _row('WhatsApp'),
+          of: _row('WhatsApp number'),
           matching: find.text('Add your number'),
         ),
         findsOneWidget,
@@ -442,7 +442,7 @@ void main() {
         t,
         _app(
           account: () => _account({
-            'whatsapp': {'label': 'WhatsApp', 'line': line},
+            'whatsapp': {'label': 'WhatsApp number', 'line': line},
           }),
           reply: (o) {
             if (o.method != 'PATCH' || o.path != '/api/v1/me') return null;
@@ -456,7 +456,7 @@ void main() {
           },
         ),
       );
-      await _tap(t, _row('WhatsApp'));
+      await _tap(t, _row('WhatsApp number'));
       expect(_at(app), Routes.studentNumber);
       // The Ink band of every Account page.
       expect(find.byType(HcPageBand), findsOneWidget);
@@ -469,7 +469,7 @@ void main() {
       expect(_at(app), Routes.studentAccount);
       expect(
         find.descendant(
-          of: _row('WhatsApp'),
+          of: _row('WhatsApp number'),
           matching: find.text('+65 8000 0001'),
         ),
         findsOneWidget,
@@ -489,7 +489,7 @@ void main() {
               : null,
         ),
       );
-      await _tap(t, _row('WhatsApp'));
+      await _tap(t, _row('WhatsApp number'));
       await t.enterText(find.byType(TextField), '12');
       await _tap(t, find.text('Save'));
       expect(

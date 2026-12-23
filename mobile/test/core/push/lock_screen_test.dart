@@ -132,9 +132,16 @@ void main() {
     expect(alarm, findsNothing);
     expect(find.text(_cover), findsOneWidget);
 
-    // Opening it again brings the alarm back; this time, Snooze.
-    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-    t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    // Opening it again, after the screen went off, brings the alarm back; this
+    // time, Snooze.
+    [
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ].forEach(t.binding.handleAppLifecycleStateChanged);
     await t.pumpAndSettle();
     await t.tap(find.byKey(const ValueKey('alarm-snooze')));
     await t.pumpAndSettle();

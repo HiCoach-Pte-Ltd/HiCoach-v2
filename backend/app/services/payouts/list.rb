@@ -34,6 +34,13 @@ module Payouts
 
     def with_airwallex = Payout.open.includes(:staff, withdrawal: { coach_profile: :user }).order(:created_at)
 
+    # Withdrawals with more than one payout that hasn't failed: one called failed was made after all (Outcome), and
+    # another had been sent for it. Each matches its own transfer at Airwallex, so nothing else tells staff.
+    def sent_twice
+      Withdrawal.where(id: Payout.where.not(status: "failed").group(:withdrawal_id).having("COUNT(*) > 1").select(:withdrawal_id))
+                .includes(:payouts, coach_profile: :user).order(:requested_at)
+    end
+
     def finished(most: false)
       Payout.where(status: %w[paid failed]).includes(:staff, withdrawal: [ :payouts, { coach_profile: :user } ])
             .order(updated_at: :desc).limit(most ? FINISHED_MOST : FINISHED_SHOWN)

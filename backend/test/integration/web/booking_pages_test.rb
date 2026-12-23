@@ -308,6 +308,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, %(name="learner_id" value="#{learners(:chloe).id}")
     assert_equal "A new child", css_select("input[name=learner_id][value=new]:not([checked]) + span").sole.text
     assert_includes response.body, %(name="child_name")
+    assert_select "[data-book-child] noscript", 'Only if you chose "A new child".', "the page's script hides these fields until then"
     assert_includes response.body, %(<select id="book-child-year" name="child_birth_year">)
     assert_includes response.body, %(<option value="2009">2009</option>)
     assert_includes response.body, "Daniel books the court"
