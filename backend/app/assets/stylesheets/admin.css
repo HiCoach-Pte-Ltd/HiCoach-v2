@@ -7,6 +7,13 @@
 /* Nothing typed (a long name, a note without spaces) widens the page. */
 body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: var(--ink); font: 400 15px/1.5 var(--font-body); overflow-wrap: break-word; }
 
+/* The first stop for the keyboard: straight to the page's own content, past the bar's links. */
+.admin-skip {
+  position: absolute; z-index: 20; left: var(--space-2); top: var(--space-2); padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md); background: var(--paper); color: var(--ink); font-weight: 600; transform: translateY(-200%);
+}
+.admin-skip:focus { transform: none; }
+
 .admin-bar {
   display: flex; align-items: center; gap: var(--space-6); flex-wrap: wrap;
   padding: var(--space-3) var(--space-6); background: var(--ink); color: var(--white);
@@ -163,7 +170,6 @@ body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: va
 .admin-field { max-width: 100%; }
 .admin-field input[type="file"] { min-width: 0; max-width: 100%; }
 .admin-field textarea { width: 100%; min-width: 0; resize: vertical; }
-.admin-field input:focus, .admin-field textarea:focus { outline: 2px solid var(--emerald-500); outline-offset: 1px; }
 /* On a phone there is less than 320px: the box takes the page's width, or its card's. */
 @media (max-width: 640px) {
   .admin-field { width: 100%; }

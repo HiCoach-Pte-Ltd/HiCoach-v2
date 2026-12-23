@@ -59,6 +59,7 @@
     </tbody>
   </table>
   </div>
+  <%= cut_short @removed, "last" %>
 <% end %>
 
 <h2 class="admin-subtitle" id="actions">Also done by staff</h2>
@@ -82,4 +83,5 @@
     </tbody>
   </table>
   </div>
+  <%= cut_short @actions, "last", "One about a coach is on the coach's page too." %>
 <% end %>

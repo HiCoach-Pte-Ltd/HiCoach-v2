@@ -141,7 +141,7 @@ class AdminChatsTest < ActionDispatch::IntegrationTest
 
     ChatReport.update_all(dealt_with_at: t(NOW), dealt_with_by_id: @sam.id)
     at_sample_time { get "/admin/chats", params: { view: "dealt_with" } }
-    assert_includes response.body, "The last 100 are shown."
+    assert_includes response.body, "The last 100 of 102 are shown. An older one is on its chat&#39;s page."
   end
 
   test "a report two staff mark at once keeps the first one's name and time" do

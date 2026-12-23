@@ -61,6 +61,8 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
           "Daniel Reyes", "DBS / POSB account ending 4321", "Ready", "Approve and send S$1,399.56 in 1 payout" ].each do |text|
           assert_includes body, text
         end
+        assert_select "a[href='#send']", "Go to Approve"
+        assert_select "form#send button", /Approve and send/
 
         assert_enqueued_with(job: SendPayoutJob) do
           assert_includes approve(count: 1, total_cents: 139_956), "Approved. 1 payout is being sent: S$1,399.56 in all."
