@@ -7,7 +7,8 @@
 # - giving: it is being given to them from the waiting list while their card is held
 #   (GroupClasses::GivePlaces). It doesn't take up space either.
 # - cancelled: given up, or never had; cancelled_reason "card" when it was given up because the
-#   payment couldn't be held, "out_of_reach" when that was because Airwallex couldn't be reached
+#   payment couldn't be held, "out_of_reach" when that was because Airwallex couldn't be reached, "not_approved" when
+#   the payer hadn't approved it with their bank in time
 #   (GroupClasses::PlaceLost). cancelled_at is empty for one never had.
 #
 # A place given up after free cancellation ended (late?) is still paid for (GroupClasses::LateCancel):
@@ -31,8 +32,9 @@ class GroupClassPlace < ApplicationRecord
   include WritesToCalendar
 
   STATUSES = %w[confirmed paying giving cancelled].freeze
-  # Given up because its payment couldn't be held: the card, or Airwallex couldn't be reached to hold it.
-  LOST = %w[card out_of_reach].freeze
+  # Given up because its payment couldn't be held: the card, Airwallex couldn't be reached to hold it, or the payer hadn't
+  # approved it with their bank in time.
+  LOST = %w[card out_of_reach not_approved].freeze
   CANCEL_REASONS = LOST
 
   belongs_to :group_class

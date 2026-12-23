@@ -74,18 +74,22 @@ module Emails
 
     def place_lost
       ours, taken = @data.values_at("out_of_reach", "taken_cents")
+      not_the_card = ours || @data["not_approved"]
       place = "#{whose} place in #{title} on #{day_time}"
-      lost = ours ? "HiCoach couldn't reach the bank to hold the payment for #{place}, so it's given up." : "We couldn't hold the payment for #{place}, so the place is given up."
+      lost = if @data["not_approved"] then "You didn't approve the payment for #{place} in time, so it's given up."
+      elsif ours then "HiCoach couldn't reach the bank to hold the payment for #{place}, so it's given up."
+      else "We couldn't hold the payment for #{place}, so the place is given up."
+      end
       money = if taken then "But #{Copy.money(taken)} was taken from your card for it. HiCoach is sorting it out."
       elsif !@data["taken_settled"] then ours ? "Nothing was charged, and nothing is wrong with your card." : "Nothing was charged."
       end
       lines = [ [ lost, money ].compact.join(" ") ]
       if @data["weekly_ended"]
-        lines << "It was the third time#{" a payment couldn't be held" if ours}, so the later weeks are given up too."
+        lines << "It was the third time#{" a payment couldn't be held" if not_the_card}, so the later weeks are given up too."
       end
       lines << "#{whose == "your" ? "You keep" : "#{Copy.first_name(@place.learner.name)} keeps"} the other weeks." if @data["keeps_other_weeks"]
-      lines << (ours ? "You can join again if there is still space." : "Check your card, then join again if there is still space.") unless taken
-      button, path = ours ? [ "See the class", "g/#{@class.shared_code}" ] : [ "Check your card", "account/card?return_to=/g/#{@class.shared_code}" ]
+      lines << (not_the_card ? "You can join again if there is still space." : "Check your card, then join again if there is still space.") unless taken
+      button, path = not_the_card ? [ "See the class", "g/#{@class.shared_code}" ] : [ "Check your card", "account/card?return_to=/g/#{@class.shared_code}" ]
       Message.new(subject: "#{whose.upcase_first} place in the class on #{day} is given up", lines: lines, button: button, url: WebAddress.url(path))
     end
 
