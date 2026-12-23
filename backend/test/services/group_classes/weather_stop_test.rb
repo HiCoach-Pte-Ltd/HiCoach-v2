@@ -84,6 +84,26 @@ class GroupClasses::WeatherStopTest < ActiveSupport::TestCase
     end
   end
 
+  # Airwallex won't cancel a payment whose money it took early (staff see it on Unpaid).
+  test "nothing played, and one hold can't be let go: the others are, and the class is tried again until that one is settled" do
+    with_payments do |fake|
+      group_class = class_of_three
+      stuck = group_class.places.find_by!(learner: learners(:marcus)).card_payments.sole.intent_id
+      fake.intent_becomes(stuck, "SUCCEEDED")
+      report(group_class, at: t("2026-12-16 08:00"), now: t("2026-12-16 08:03"))
+      2.times { run_job(t("2026-12-16 09:00")) }
+
+      assert_equal 2, fake.released.uniq.size
+      assert_empty fake.held
+      assert_empty fake.captured
+      assert_nil group_class.reload.settled_at
+
+      fake.intent_becomes(stuck, "REQUIRES_CAPTURE")
+      run_job(t("2026-12-16 09:05"))
+      assert_equal t("2026-12-16 09:05"), group_class.reload.settled_at
+    end
+  end
+
   # Joshua, 12 Dec 2026: nothing is charged to a switched-off account. Letting a hold go is no charge.
   test "nothing played, and one of them is switched off: their hold is let go with the others', and the class is settled" do
     with_payments do |fake|

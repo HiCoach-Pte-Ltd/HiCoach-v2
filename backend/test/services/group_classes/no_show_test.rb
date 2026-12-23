@@ -56,6 +56,20 @@ class GroupClasses::NoShowTest < ActiveSupport::TestCase
     end
   end
 
+  test "agreed, and that place's hold can't be let go: the others are still charged, once" do
+    with_payments do |fake|
+      everyone_joins
+      report(place(:marcus), by: users(:marcus))
+      answer(true, place(:marcus))
+      fake.intent_becomes(place(:marcus).card_payments.sole.intent_id, "SUCCEEDED")
+
+      2.times { run_job(at("09:00")) }
+      assert_equal({ "Priya" => 5000, "Chloe" => 5000 }, charged)
+      assert_equal 2, CoachEarning.where(group_class_place: @class.places).count
+      assert_nil @class.reload.settled_at
+    end
+  end
+
   test "while it waits only that place isn't charged; unanswered at midnight it is settled for the family" do
     with_payments do
       everyone_joins
