@@ -93,7 +93,7 @@ void main() {
       'Full control.',
       'Book more lessons, get paid for every one, and grow what you earn.',
       'Sign in or create an account',
-      'New to HiCoach? Start with Google or Apple.',
+      'New student or coach? Start with Google or Apple.',
       'Continue with Google',
       'Continue with Apple',
       'Already use an email and password?',

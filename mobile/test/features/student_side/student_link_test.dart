@@ -341,7 +341,9 @@ void main() {
 
       expect(app.requestsTo('POST', '$_path/accept'), hasLength(1));
       expect(_sent(app), {'shown_cents': 8000});
-      expect(find.text(_accepted), findsWidgets);
+      // Said once, by the page, and not again in the bar at the bottom.
+      expect(find.text(_accepted), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
       expect(find.text('Your lesson is booked'), findsOneWidget);
       expect(find.text('Accept this lesson?'), findsNothing);
       expect(_at(app), Routes.studentLink(_code));
