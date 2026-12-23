@@ -76,6 +76,21 @@ class Push::NightTest < ActiveSupport::TestCase
     end
   end
 
+  test "a push that would expire before 8 am goes in the night, and one that expires after it waits" do
+    chat = Conversation.create!(coach_profile: coach_profiles(:daniel), person: lisa)
+    { "2026-12-14 08:00" => "2026-12-15 03:00", "2026-12-14 08:01" => "2026-12-15 08:00" }.each do |made_at, rings_at|
+      { "notice" => -> { Notify.record(user: lisa, kind: "lesson_cancelled_by_coach", lesson: lesson) },
+        "chat message" => -> { Chat::Post.new(chat, sender: daniel, as: "coach", text: "Bring water.").call } }.each do |what, made|
+        tell = lambda do
+          travel_to t(made_at)
+          made.call
+        end
+        assert_equal [ rings_at ], rang("2026-12-15 03:00", "2026-12-15 08:00", tell: tell), "#{what} of #{made_at}"
+      end
+      Lesson.where(payer: lisa).update_all(status: "cancelled")
+    end
+  end
+
   test "a payment to approve by 7 am is asked for in the night; by 8 am it would be too late to ask" do
     tell = -> { Notify.record(user: lisa, kind: "lesson_needs_approval", lesson: lesson("2026-12-16 07:00"), data: { approve_by: t("2026-12-15 07:00").iso8601, amount_cents: 8000 }) }
     assert_equal [ "2026-12-15 03:00" ], rang("2026-12-15 03:00", "2026-12-15 08:00", tell: tell)
