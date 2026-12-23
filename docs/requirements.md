@@ -3337,6 +3337,19 @@ Cards that don't transfer (Decided): a recurring student whose card didn't trans
   - The words for several lessons (Recommended: Claude's choice, 23 Dec 2026): "Add your card for 3 lessons", then "Your card didn't move over from the old HiCoach app. These lessons need one:" and a line for each, soonest first: "Your lesson with Daniel on Tue 15 Dec, 10:00 am is cancelled if there is no card by Mon 14 Dec, 10:00 am.", or for one that goes ahead "Your lesson with Daniel on Sun 13 Dec, 7:00 am goes ahead, and S$80 is taken when it ends."
   - The coach's flag is on the lesson card in Home, Schedule, the lesson lists and the student's page, and on the lesson's own screen. In the coach app (built 21 Dec 2026) the card has a line with a crossed-out card: "Card missing. Remind Lisa Moh to add one." (the payer, or the student who pays for themselves). The lesson's screen has a "Card missing" row under the price: "Remind Lisa Moh to add a card. Without one the lesson is cancelled.", then "Their card didn't move over from the old HiCoach app."
 
+### Closed for a short while (waits for Joshua, Q29)
+
+For the night of the move and for a serious fault. Every line is Recommended: Claude's choice, 23 Dec 2026, until Joshua answers.
+
+- One switch in the admin panel, "Close HiCoach". Off by default. Only staff who approve payouts can press it, with a reason. Each time is kept: who, why, from when until when. The other staff can read the page.
+- While it is on, nothing new starts, in the app or on hicoach.app: no booking, class place or waiting list, package, saved card, coach's lesson or package link, or new account. A package doesn't renew and a waiting list gives no place; both are taken up within the hour after it opens.
+- What is booked goes on. People see, move and cancel their lessons, answer requests that were sent before, and write in chats. A payment or a bank's approval that was under way is finished, and Airwallex's messages are taken in.
+- Second choice, "Nobody can sign in either", for the night of the move. Whoever is signed in stays signed in.
+- Third choice, "Hold and charge no card for what is booked". Recommended off: a lesson without its hold isn't safely paid, and one whose card says no within a day of it is cancelled. It is for when the amounts themselves are wrong. What waited is held and charged once HiCoach opens.
+- HiCoach's staff, and up to 10 people whose emails staff type in, use HiCoach as usual.
+- What people read: "HiCoach is closed for a short while, so nothing was booked, bought or saved. Try again later." At sign-in: "HiCoach is closed for a short while. You can sign in again once it is open." On top of every page of hicoach.app: "HiCoach is closed for a short while. You can see what is booked, but not book, buy or save a card." The app shows the first two when somebody presses the button, versions already on phones too; it has no line on top of its screens.
+- The admin panel and the health checks work as always. Emptying v2 (`v1:empty`) keeps it closed.
+
 ### Building the apps from Windows (Decided: Codemagic's individual plan)
 
 - Build the Flutter app with Codemagic, which compiles the iOS app on its own Mac machines (macOS M2) in the cloud, so no Mac is needed. The current mobile repo already has Codemagic pipelines (codemagic.yaml) that build iOS and Android and ship them to TestFlight and Google Play internal testing.

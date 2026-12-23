@@ -435,4 +435,5 @@ email address can't be changed by them or by you, so tell Joshua. To have their 
 | **Sports** | Coaches type their own sports. "Rename" corrects a misspelling, and "Merge" puts a double one into the right one. | A merge can't be undone. If a coach has both, the page asks which of the two to keep. |
 | **Banners** | The picture at the top of Find a coach, with its first and last day. | Everybody sees it from the first day. Agree it with Joshua first. |
 | **App versions** | The oldest version of the app that still works. | Older phones can't use HiCoach until they update. Only when Joshua asks for it. |
+| **Close HiCoach** | Stops everything new for a short while: bookings, class places, packages, cards and new accounts. | Only for a serious fault, and only when Joshua asks for it. People who approve payouts can press it. |
 | **Staff** | Who can sign in. Add a new colleague by their @hicoach.app address. | Press "Remove" the day somebody leaves: it signs them out at their next click. |
