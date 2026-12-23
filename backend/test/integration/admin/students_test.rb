@@ -79,6 +79,25 @@ class AdminStudentsPagesTest < ActionDispatch::IntegrationTest
     assert_equal "1 h of credit", paid.find { |day, _| day.to_s.include?("13 Dec") }.last
   end
 
+  test "With unused credit lists only students whose credit can still be booked with" do
+    travel_to(t("2026-12-12 12:00")) do
+      give_credit(lisa, 60, expires_on: Date.new(2026, 12, 12)) # its last day
+      give_credit(users(:priya), 60, expires_on: Date.new(2026, 12, 11))
+      give_credit(users(:sarah_koh), 60, paid_back_minutes: 60)
+      give_credit(users(:marcus), 60)
+      booked = create_confirmed(learner: :chloe, payer: users(:marcus), starts_at: t("2026-12-20 10:00"), ends_at: t("2026-12-20 11:00"))
+      assert_equal 60, booked.reload.reserved_credit_minutes
+
+      sign_in_staff
+      get admin_students_path(view: "credit")
+      assert_equal [ admin_student_path(lisa) ], css_select("a.admin-row-link").map { _1["href"] }
+
+      Lessons::CancelByStudent.new(users(:marcus), booked, scope: "this_lesson", now: Time.current).call
+      get admin_students_path(view: "credit")
+      assert_equal [ lisa, users(:marcus) ].map { admin_student_path(_1) }.sort, css_select("a.admin-row-link").map { _1["href"] }.sort
+    end
+  end
+
   test "the views and the search narrow the list" do
     lisa_with_everything
     sign_in_staff

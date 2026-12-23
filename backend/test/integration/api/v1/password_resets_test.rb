@@ -48,7 +48,8 @@ class Api::V1::PasswordResetsTest < ActionDispatch::IntegrationTest
   end
 
   test "the right code sets the password, signs the person in and ends every session they had" do
-    old_token = sign_in(:daniel)
+    # On two phones.
+    old_tokens = Array.new(2) { sign_in(:daniel) }
     assert_equal [ 202, { "code_digits" => 8, "code_lasts_minutes" => 15, "password_min_length" => 8 } ], ask("  Daniel@Example.SG ")
     assert_emails 1
 
@@ -58,8 +59,10 @@ class Api::V1::PasswordResetsTest < ActionDispatch::IntegrationTest
     get "/api/v1/me", headers: bearer(response.parsed_body.fetch("token"))
     assert_response :ok
 
-    get "/api/v1/me", headers: bearer(old_token)
-    assert_response :unauthorized
+    old_tokens.each do |old_token|
+      get "/api/v1/me", headers: bearer(old_token)
+      assert_response :unauthorized
+    end
     refute signs_in?("correct-horse")
     assert signs_in?("new-horse-battery")
   end
