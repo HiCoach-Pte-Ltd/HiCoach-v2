@@ -80,11 +80,6 @@ module Admin
 
       attr_reader :user
 
-      # "Google, password": how they can sign in.
-      def sign_in_ways
-        [ ("Google" if user.google_uid), ("Apple" if user.apple_uid), ("password" if user.encrypted_password.present?) ].compact
-      end
-
       def children = @children ||= GuardianLink.where(parent: user).includes(:learner).map(&:learner).uniq
 
       # The children's other parents, by child.

@@ -71,6 +71,7 @@ class AdminStaffTest < ActionDispatch::IntegrationTest
     mine.update!(approves_payouts: true)
     get "/admin/staff"
     assert_includes response.body, "Let them approve"
+    assert_includes response.body, "Let lee@hicoach.app send payouts, decide disagreements, remove coaches and change the fee?"
     assert_not_includes response.body, "you aren't one of them"
     post "/admin/staff/#{lee.id}/approver"
     assert_equal "lee@hicoach.app can now approve payouts.", flash[:notice]

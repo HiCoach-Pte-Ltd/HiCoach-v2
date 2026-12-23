@@ -181,7 +181,7 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
 
         body = page
         [ "Payouts (1)", "Failed", "90101: Invalid account name/number", "to the DBS / POSB account ending 4321",
-          "Send again now", "Approve and send S$1,399.56 in 1 payout" ].each { assert_includes body, _1 }
+          "Send again now", "Approve and send S$1,399.56 in 1 payout", "hasn&#39;t changed their bank account since" ].each { assert_includes body, _1.sub("&#39;", "'") }
       end
 
       # The coach puts their bank account right, and staff send it again.
@@ -191,7 +191,7 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
                                           headers: auth(:daniel), as: :json
         assert_response :ok
         # It asks first, with the amount and the account, and sends only the amount it asked about.
-        page
+        assert_not_includes page, "changed their bank account since"
         again = css_select("form[action='#{send_again_admin_payout_path(withdrawal)}']").sole
         assert_includes again["onsubmit"].delete("\\"), "Send S$1,399.56 again, to Daniel Reyes's UOB account ending 7890? This can't be taken back"
         assert_includes css_select("#approve form[action='#{approve_admin_payouts_path}']").sole["onsubmit"].delete("\\"), "Send S$1,399.56 in 1 payout?"
