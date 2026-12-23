@@ -442,10 +442,12 @@ class CardChargesJobTest < ActiveJob::TestCase
     with_payments do
       late_cancellation_between_holds
       now = t("2026-12-14 12:02")
+      travel_to now
       assert_includes Student::CloseAccount.new(sarah, now: now).outstanding.map(&:code), "my_settling"
       assert_includes Coach::CloseAccount.new(daniel, now: now).outstanding.map(&:code), "settling"
       assert_equal 1, Payments::Charge.still_to_charge(payer_id: sarah.id, now: now).size
       run_at("2026-12-14 12:05")
+      travel_to t("2026-12-14 12:06")
       assert_not_includes Student::CloseAccount.new(sarah, now: now).outstanding.map(&:code), "my_settling"
     end
   end
@@ -648,6 +650,7 @@ class CardChargesJobTest < ActiveJob::TestCase
   end
 
   test "a late cancellation leaves the job's list when credit pays for all of it, and only then" do
+    travel_to t("2026-12-14 12:05")
     give_card(sarah)
     with_payments do
       hour = ->(clock) { t("2026-12-15 #{clock}") }
