@@ -462,6 +462,21 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
     assert_select "a.web-button.web-button-secondary[href=?]", "#{path}/decline", text: "Decline"
   end
 
+  test "the open link says when Chloe is away then, and only to who may accept it" do
+    at = @link.lesson.starts_at
+    GuardianLink.create!(parent: users(:lisa), learner: learners(:chloe))
+    StudentHoliday.create!(learner: learners(:chloe), set_by: users(:lisa), starts_on: at.in_time_zone.to_date, ends_on: at.in_time_zone.to_date)
+    away = "Chloe is away on #{at.in_time_zone.strftime('%-d %b')}."
+    at_sample_time do
+      get path
+      assert_not_includes response.body, away
+      sign_in_lisa
+      get path
+      assert_select "#link-ask ~ p", text: away
+      assert_select "button.web-button", text: "Accept"
+    end
+  end
+
   test "Decline asks once, then the page reads as declined with Message Daniel, and Daniel is told" do
     at_sample_time do
       sign_in_lisa
