@@ -86,11 +86,18 @@ class CalendarController extends AsyncNotifier<CalendarPage> {
     return Uri.parse(json['url'] as String);
   }
 
-  /// The calendars whose busy times block lesson times.
-  Future<void> setBlocking(List<String> ids) async {
+  /// The calendars whose busy times block lesson times. Only [changed] is
+  /// changed: the others may be newer on the server.
+  Future<void> setBlocking(List<String> ids, {required String changed}) async {
     final json = await ref
         .read(apiClientProvider)
-        .patch('/api/v1/coach/calendar', body: {'blocking_ids': ids});
+        .patch(
+          '/api/v1/coach/calendar',
+          body: {
+            'blocking_ids': ids,
+            'changed': [changed],
+          },
+        );
     if (!ref.mounted) return;
     state = AsyncData(CalendarPage.fromJson(json));
   }
