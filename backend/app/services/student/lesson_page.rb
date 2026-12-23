@@ -402,7 +402,8 @@ module Student
     # "SUMMER10: S$40 off". Nil with no code, or when the code took nothing off.
     def promo_row
       payment = Lessons::Payment.new(@lesson, now: @now)
-      "#{payment.promo_code.code}: #{Copy.money(payment.promo_off_cents)} off" if payment.promo_off_cents.positive?
+      off = payment.promo_off_in_all_cents
+      "#{payment.promo_code.code}: #{Copy.money(off)} off" if off.positive?
     end
 
     def note_for_student = @lesson.coach_note_for_student.presence

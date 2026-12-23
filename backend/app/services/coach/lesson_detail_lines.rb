@@ -106,10 +106,11 @@ module Coach
     # With one of HiCoach's codes it also says what HiCoach paid for it (the wallet's own row, rule 16), or
     # what HiCoach pays while the lesson is still to come. A lesson that brought nothing says neither.
     def self.promo_note(payment)
-      return unless payment.promo_off_cents.positive?
+      off = payment.promo_off_in_all_cents
+      return unless off.positive?
 
       code = payment.promo_code
-      used = "#{payment.payer_first_name} used #{code.hicoach? ? "HiCoach's" : 'your'} code #{code.code}: #{Copy.money(payment.promo_off_cents)} off."
+      used = "#{payment.payer_first_name} used #{code.hicoach? ? "HiCoach's" : 'your'} code #{code.code}: #{Copy.money(off)} off."
       return used unless code.hicoach?
 
       paid = ::PromoCodes::HicoachPays.paid_cents(payment.lesson)
