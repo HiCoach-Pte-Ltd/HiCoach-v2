@@ -20,6 +20,7 @@ class User {
     required this.sides,
     this.whatsappNumber,
     this.nameNeeded = false,
+    this.hasPassword = false,
   });
 
   factory User.fromJson(Map<String, dynamic> json) => User(
@@ -31,6 +32,7 @@ class User {
     ],
     whatsappNumber: json['whatsapp_number'] as String?,
     nameNeeded: json['name_needed'] == true,
+    hasPassword: json['has_password'] == true,
   );
 
   final String id;
@@ -49,6 +51,10 @@ class User {
   /// signing in, before the WhatsApp number. Read leniently, so an older
   /// server that doesn't send it asks nothing.
   final bool nameNeeded;
+
+  /// False for a login with Google or Apple only, which has no password to
+  /// change.
+  final bool hasPassword;
 
   /// "Lisa" for "Lisa Moh", to greet them with.
   String get firstName => shortName(name);
@@ -454,6 +460,17 @@ class SessionController extends Notifier<SessionState> {
     final now = state;
     if (now is SignedIn) state = SignedIn(user, last: now.side);
   }
+
+  /// Sets a new password with the [current] one. This phone stays signed in
+  /// and every other phone and browser is signed out. Throws [ApiError]
+  /// (`wrong_password`, `invalid_password`, `too_many_tries`). The passwords
+  /// are never logged.
+  Future<void> changePassword(String current, String password) => ref
+      .read(apiClientProvider)
+      .post(
+        '/api/v1/me/password',
+        body: {'current_password': current, 'password': password},
+      );
 
   /// Saves the name asked of a login moved from the old app without one.
   Future<void> saveName(String typed) async {

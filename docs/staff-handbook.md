@@ -462,7 +462,7 @@ The panel has no button that makes a copy. The privacy policy sends such questio
 2. Write down who asked, the day, and what they want: a copy, a correction, or to have something deleted.
 3. Tell Joshua the same day. Don't send screenshots of the panel or anybody's chat: other people are in them.
 
-**What they can do themselves.** They change their WhatsApp number under Account, or Settings for a coach. A name or an
+**What they can do themselves.** They change their WhatsApp number and their password under Account, or Settings for a coach. A name or an
 email address can't be changed by them or by you, so tell Joshua. To have their account deleted, they close it: see [section 10](#10-someone-asks-us-to-delete-their-account).
 
 **Not settled, ask Joshua:** what a copy holds, who makes it, and by when.

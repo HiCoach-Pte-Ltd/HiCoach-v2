@@ -87,7 +87,7 @@ module Api
 
       def user_json(user)
         { id: user.id, name: user.name, roles: user.roles, sides: ::Identity::Sides.of(user), whatsapp_number: user.whatsapp_number,
-          name_needed: user.name_needed }
+          name_needed: user.name_needed, has_password: user.password_set? }
       end
     end
   end

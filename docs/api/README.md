@@ -167,7 +167,7 @@ Match on `code`; `message` is for people and can change. A few errors carry one 
 
 ## Endpoints
 
-The user object everywhere is `{"id": "<uuid>", "name": "...", "roles": ["coach"], "sides": ["coach"], "whatsapp_number": "+6591234567"}`. `roles` is a list of `student`, `coach`, `parent`, `admin`; it is empty for a brand-new Google or Apple login until the person picks a role. `sides` says which screens the login gets, `coach` first when it has both: `coach` with a coach profile, `student` when it is a student or parent (it has a lesson, a request, a child, credit, a class place, a link or a chat with a coach, or it answered "I'm a student or parent"). `[]` means a new person: the app asks once and sends `POST /api/v1/coach/profile` or `POST /api/v1/student/profile`. Go by `sides`, not `roles`: someone who has only asked for a lesson on a booking page has no role. `whatsapp_number` is `null` until the person gives one; the coach app asks for it before showing anything else (spec, Chat, 8 Dec 2026). `name_needed` is `true` for a login without a name, moved from the old app or new with Google or Apple (it was given the start of its email); the app asks for a name before anything else, before the WhatsApp number, and sends `PATCH /api/v1/me {"name": ...}`.
+The user object everywhere is `{"id": "<uuid>", "name": "...", "roles": ["coach"], "sides": ["coach"], "whatsapp_number": "+6591234567", "has_password": true}`. `has_password` is `false` for someone who signs in with Google or Apple only (no "Change password" then). `roles` is a list of `student`, `coach`, `parent`, `admin`; it is empty for a brand-new Google or Apple login until the person picks a role. `sides` says which screens the login gets, `coach` first when it has both: `coach` with a coach profile, `student` when it is a student or parent (it has a lesson, a request, a child, credit, a class place, a link or a chat with a coach, or it answered "I'm a student or parent"). `[]` means a new person: the app asks once and sends `POST /api/v1/coach/profile` or `POST /api/v1/student/profile`. Go by `sides`, not `roles`: someone who has only asked for a lesson on a booking page has no role. `whatsapp_number` is `null` until the person gives one; the coach app asks for it before showing anything else (spec, Chat, 8 Dec 2026). `name_needed` is `true` for a login without a name, moved from the old app or new with Google or Apple (it was given the start of its email); the app asks for a name before anything else, before the WhatsApp number, and sends `PATCH /api/v1/me {"name": ...}`.
 
 ### GET /api/v1/app_version
 
@@ -318,6 +318,15 @@ The signed-in user. The app calls this on launch to restore a saved session: `20
 Sets the signed-in user's WhatsApp number. Body: `{"whatsapp_number": "9123 4567"}`, as the person typed it: 8 digits are taken as a Singapore number; any other number needs its country code (`"+60 12 345 6789"`). Spaces, dashes and brackets are ignored. It is stored as `+` and 8 to 15 digits (`"+6591234567"`). `200` `{"user": {...}}` with the stored number; `422 invalid_number` when it can't be read as a number, with a message to show as it is; `401 unauthorized` without a valid token.
 
 With `{"name": "Lisa Moh"}` instead, it sets the name and `name_needed` becomes `false`. Spaces are tidied; up to 80 characters. `422 invalid_name` for an empty or longer name, with a message to show as it is.
+
+### POST /api/v1/me/password
+
+"Change password", for a login with `has_password`. Body: `{"current_password": "...", "password": "..."}`. `200` `{"user": {...}}`: this sign-in goes on with its token, and every other phone and browser has to sign in again. The account's address is told by email.
+
+- `422 wrong_password`: `current_password` isn't right. Show the message under that field. It is no `401`, which signs the app out.
+- `422 invalid_password`: the new one is under 8 characters or over 72 bytes. Show it under the new password.
+- `422 no_password`: the login signs in with Google or Apple only.
+- `429 too_many_tries`: counted together with tries at signing in (`POST /api/v1/sessions`).
 
 ### Notification settings: GET /api/v1/me/notifications, PATCH /api/v1/me/notifications
 
