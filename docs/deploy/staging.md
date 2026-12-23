@@ -571,24 +571,24 @@ Store them in Google Cloud. Open Cloud Shell as in step 1, paste this block and 
 for the two values, which don't show while you paste them:
 
 ```sh
+(
 PROJECT=hicoach-app
 RUN_SA=hicoach-staging-run@$PROJECT.iam.gserviceaccount.com
-gcloud config set project $PROJECT
-unset GCAL_ID GCAL_SECRET
 read -r -s -p "Paste the Client ID and press Enter: " GCAL_ID; echo
 read -r -s -p "Paste the Client secret and press Enter: " GCAL_SECRET; echo
 
-# the key, kept in Secret Manager
-printf %s "$GCAL_ID" | gcloud secrets create staging-google-calendar-client-id --data-file=- --replication-policy=automatic
-printf %s "$GCAL_SECRET" | gcloud secrets create staging-google-calendar-client-secret --data-file=- --replication-policy=automatic
-unset GCAL_ID GCAL_SECRET
-
-# the test backend may read it
-for s in staging-google-calendar-client-id staging-google-calendar-client-secret; do
-  gcloud secrets add-iam-policy-binding $s --member="serviceAccount:$RUN_SA" --role=roles/secretmanager.secretAccessor
-done
-
+# the key, kept in Secret Manager, for the test backend to read. Pasted again, the newer one counts
+keep() {
+  gcloud secrets describe "$1" --project $PROJECT > /dev/null 2>&1 ||
+    gcloud secrets create "$1" --project $PROJECT --replication-policy=automatic
+  gcloud secrets versions add "$1" --project $PROJECT --data-file=- &&
+  gcloud secrets add-iam-policy-binding "$1" --project $PROJECT --member="serviceAccount:$RUN_SA" \
+    --role=roles/secretmanager.secretAccessor > /dev/null
+}
+printf %s "$GCAL_ID" | keep staging-google-calendar-client-id &&
+printf %s "$GCAL_SECRET" | keep staging-google-calendar-client-secret &&
 echo "Done."
+)
 ```
 
 Then tell GitHub the key is there: in the HiCoach-v2 repository, **Settings → Secrets and variables →
