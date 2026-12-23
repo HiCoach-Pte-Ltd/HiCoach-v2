@@ -39,9 +39,11 @@ class Api::V1::Coach::SendLimitsTest < ActionDispatch::IntegrationTest
 
   test "the 31st report of a chat in a minute waits" do
     chat = Conversation.create!(coach_profile: coach_profiles(:daniel), person: users(:lisa))
+    sent = 0
     with_counting do
       assert_slowed(:created, auth(:daniel)) do |to|
-        post "/api/v1/coach/conversations/#{chat.id}/report", params: { reason: "Rude." }, headers: to, as: :json
+        # Each in its own words: the same words again are the same report.
+        post "/api/v1/coach/conversations/#{chat.id}/report", params: { reason: "Rude, #{sent += 1}." }, headers: to, as: :json
       end
       assert_equal 30, chat.reports.count
     end

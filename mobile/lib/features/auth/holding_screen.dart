@@ -57,52 +57,64 @@ class _HoldingScreenState extends ConsumerState<HoldingScreen> {
     final failure = _failure;
     return Scaffold(
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(HiCoachShape.margin),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const SizedBox(height: HiCoachShape.space8),
-              const Align(
-                alignment: Alignment.centerLeft,
-                child: HiCoachLockup(),
+        // Fills the screen, and scrolls when large text needs more.
+        child: LayoutBuilder(
+          builder: (context, box) => SingleChildScrollView(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(minHeight: box.maxHeight),
+              child: IntrinsicHeight(
+                child: Padding(
+                  padding: const EdgeInsets.all(HiCoachShape.margin),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const SizedBox(height: HiCoachShape.space8),
+                      const Align(
+                        alignment: Alignment.centerLeft,
+                        child: HiCoachLockup(),
+                      ),
+                      const Spacer(),
+                      Text(
+                        failure == null
+                            ? 'Setting up your coach account'
+                            : "Couldn't set up your coach account",
+                        style: HiCoachText.title1,
+                      ),
+                      const SizedBox(height: HiCoachShape.space12),
+                      if (failure != null)
+                        Text(
+                          failure,
+                          style: HiCoachText.bodyText.copyWith(color: c.grey),
+                        )
+                      else if (name != null)
+                        Text(
+                          'Signed in as $name.',
+                          style: HiCoachText.bodyText.copyWith(color: c.grey),
+                        ),
+                      const SizedBox(height: HiCoachShape.space32),
+                      if (_working)
+                        Center(
+                          child: CircularProgressIndicator(color: c.emerald700),
+                        )
+                      else if (failure != null) ...[
+                        FilledButton(
+                          onPressed: _become,
+                          child: const Text('Try again'),
+                        ),
+                        const SizedBox(height: HiCoachShape.space12),
+                        // Home sends each person where they came from: the
+                        // question, or the student side.
+                        OutlinedButton(
+                          onPressed: () => context.go(Routes.home),
+                          child: const Text('Go back'),
+                        ),
+                      ],
+                      const SizedBox(height: HiCoachShape.space16),
+                    ],
+                  ),
+                ),
               ),
-              const Spacer(),
-              Text(
-                failure == null
-                    ? 'Setting up your coach account'
-                    : "Couldn't set up your coach account",
-                style: HiCoachText.title1,
-              ),
-              const SizedBox(height: HiCoachShape.space12),
-              if (failure != null)
-                Text(
-                  failure,
-                  style: HiCoachText.bodyText.copyWith(color: c.grey),
-                )
-              else if (name != null)
-                Text(
-                  'Signed in as $name.',
-                  style: HiCoachText.bodyText.copyWith(color: c.grey),
-                ),
-              const SizedBox(height: HiCoachShape.space32),
-              if (_working)
-                Center(child: CircularProgressIndicator(color: c.emerald700))
-              else if (failure != null) ...[
-                FilledButton(
-                  onPressed: _become,
-                  child: const Text('Try again'),
-                ),
-                const SizedBox(height: HiCoachShape.space12),
-                // Home sends each person where they came from: the question,
-                // or the student side.
-                OutlinedButton(
-                  onPressed: () => context.go(Routes.home),
-                  child: const Text('Go back'),
-                ),
-              ],
-              const SizedBox(height: HiCoachShape.space16),
-            ],
+            ),
           ),
         ),
       ),

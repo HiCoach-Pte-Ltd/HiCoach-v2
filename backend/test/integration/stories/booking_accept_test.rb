@@ -106,14 +106,14 @@ class BookingAcceptStoryTest < ActionDispatch::IntegrationTest
           assert_equal [], request["also_requested_by"]
         end
 
-        # 3. Daniel accepts in the coach app. A second accept is refused, and nothing else happens.
+        # 3. Daniel accepts in the coach app. A second accept, its first answer lost, is answered as the first, and nothing else happens.
         travel_to(t("2026-12-12 09:10")) do
           perform_enqueued_jobs { post "/api/v1/coach/bookings/#{lesson.id}/accept", headers: daniel_headers }
           assert_response :ok, "Daniel couldn't accept: #{response.body}"
 
           perform_enqueued_jobs { post "/api/v1/coach/bookings/#{lesson.id}/accept", headers: daniel_headers }
-          assert_response :conflict
-          assert_equal "That request isn't waiting for an answer any more.", response.parsed_body.dig("error", "message")
+          assert_response :ok, "Daniel's second press was refused: #{response.body}"
+          assert_not_includes response.parsed_body["requests"].map { _1.dig("lesson", "id") }, lesson.id
         end
         # Lisa's notice, push and hold below are checked after the second accept, so a duplicate would show.
         assert_equal [ charge_cents ], fake.held.map(&:first).select { fake.intent(_1).consent_id == lisa_card }.map { fake.intent(_1).amount_cents },
