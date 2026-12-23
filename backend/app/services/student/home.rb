@@ -159,7 +159,7 @@ module Student
 
     # { coach id => the packages that can still renew }, read once for every coach: Home has a card for each.
     def still_to_renew
-      @still_to_renew ||= PackagePurchase.paid.where(payer_id: @user.id, renewed_at: nil).includes(:package, :credit_batch, :card_disputes).order(:paid_at)
+      @still_to_renew ||= PackagePurchase.packages.paid.where(payer_id: @user.id, renewed_at: nil).includes(:package, :credit_batch, :card_disputes).order(:paid_at)
                                          .select { Packages::Renew.switchable?(_1, now: @now) }.group_by(&:coach_profile_id)
     end
 

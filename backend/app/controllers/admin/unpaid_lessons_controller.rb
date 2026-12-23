@@ -2,8 +2,9 @@ module Admin
   # Lessons that went ahead and aren't paid for (spec, "A lesson that is still unpaid", decided
   # 9 Dec 2026): how HiCoach's staff are told. The Unpaid link in the bar shows how many are owed.
   # Staff named to approve payouts can have HiCoach cover the coach, or mark a lesson paid outside
-  # the app (decided 9 Dec 2026); everyone else sees the page. Money the old app took for a lesson whose
-  # coach didn't show up is on the same page, for staff to give back in Stripe.
+  # the app (decided 9 Dec 2026); everyone else sees the page. Money taken from a card that paid for
+  # nothing is listed here too (LeftOverPayment, LeftOverPaymentsController), and money the old app took
+  # for a lesson whose coach didn't show up, for staff to give back in Stripe.
   class UnpaidLessonsController < BaseController
     PAID_SHOWN = 50
 
@@ -15,6 +16,9 @@ module Admin
       @owing = charges.owing.order(:created_at)
       @paid_count = UnpaidCharge.where.not(paid_at: nil).count
       @paid = charges.where.not(paid_at: nil).order(paid_at: :desc).limit(params[:paid] == "all" ? nil : PAID_SHOWN)
+      @left_over = LeftOverPayment.open.order(:created_at)
+                                  .includes(card_payment: [ :payer, { lesson: [ :learner, { coach_profile: :user } ],
+                                                                      group_class_place: [ :learner, { group_class: { coach_profile: :user } } ] } ])
       @to_give_back = Lesson.old_app_to_give_back.includes(:payer, :cancellation, coach_profile: :user).order(:starts_at)
       @approver = StaffMember.approves_payouts?(current_staff)
     end
