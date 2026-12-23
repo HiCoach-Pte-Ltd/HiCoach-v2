@@ -29,7 +29,7 @@
       "unplayed_minutes": 60,
       "button": "Weather stop at 9:00 am",
       "lines": [
-        "Nothing played. Marcus gets 1 h of credit to book with you again.",
+        "Nothing played. Marcus gets 1 h of credit for booked or new lessons with you.",
         "Marcus's card is charged in full.",
         "Your earnings for this lesson don't change."
       ]
@@ -41,7 +41,7 @@
       "unplayed_minutes": 45,
       "button": "Weather stop at 9:05 am",
       "lines": [
-        "15 min played. Marcus gets 45 min of credit to book with you again.",
+        "15 min played. Marcus gets 45 min of credit for booked or new lessons with you.",
         "Marcus's card is charged in full.",
         "Your earnings for this lesson don't change."
       ]
@@ -53,7 +53,7 @@
       "unplayed_minutes": 45,
       "button": "Weather stop at 9:10 am",
       "lines": [
-        "15 min played. Marcus gets 45 min of credit to book with you again.",
+        "15 min played. Marcus gets 45 min of credit for booked or new lessons with you.",
         "Marcus's card is charged in full.",
         "Your earnings for this lesson don't change."
       ]
@@ -65,7 +65,7 @@
       "unplayed_minutes": 45,
       "button": "Weather stop at 9:15 am",
       "lines": [
-        "15 min played. Marcus gets 45 min of credit to book with you again.",
+        "15 min played. Marcus gets 45 min of credit for booked or new lessons with you.",
         "Marcus's card is charged in full.",
         "Your earnings for this lesson don't change."
       ]
@@ -77,7 +77,7 @@
       "unplayed_minutes": 30,
       "button": "Weather stop at 9:20 am",
       "lines": [
-        "30 min played. Marcus gets 30 min of credit to book with you again.",
+        "30 min played. Marcus gets 30 min of credit for booked or new lessons with you.",
         "Marcus's card is charged in full.",
         "Your earnings for this lesson don't change."
       ]
@@ -89,7 +89,7 @@
       "unplayed_minutes": 30,
       "button": "Weather stop at 9:25 am",
       "lines": [
-        "30 min played. Marcus gets 30 min of credit to book with you again.",
+        "30 min played. Marcus gets 30 min of credit for booked or new lessons with you.",
         "Marcus's card is charged in full.",
         "Your earnings for this lesson don't change."
       ]

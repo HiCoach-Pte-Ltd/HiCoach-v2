@@ -35,6 +35,8 @@
 #                                 and Unavailable when that request_id was used before (REQUEST_USED).
 #   payout(id)                 -> Transfer, as it stands now
 #   find_payout(request_id)    -> Transfer or nil: the transfer made for a request whose answer was lost
+#   transactions(from:)        -> [Transaction]: what Airwallex's own list says moved in HiCoach's account since then
+#   attempt_id(intent_id)      -> Airwallex's id for the last try of a payment, or nil
 #   balance_cents              -> what HiCoach's Airwallex account has available, in Singapore dollars
 #
 # Only cards issued in Singapore are taken (decided 9 Dec 2026; card_allowed?). Airwallex's test
@@ -120,6 +122,10 @@ module Payments
       new(id: id, status: status, state: state.to_s, failure_reason: failure_reason)
     end
   end
+
+  # A line of Airwallex's list of what moved. type is its word for what happened ("PAYMENT", "REFUND", "PAYOUT_FAILURE");
+  # source_id is the id of what it is about. fee_cents is what Airwallex kept, when it says.
+  Transaction = Data.define(:source_id, :type, :amount_cents, :fee_cents, :currency, :at)
 
   CardSetup = Data.define(:intent_id, :client_secret)
   # status: "held", "needs_action" (the bank wants the student to approve it) or "declined", with

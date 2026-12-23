@@ -28,6 +28,20 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     assert_nil details(:marcus_today).dig(:payment, :credit_left)
   end
 
+  test "a lesson paid with credit from the old app says why the wallet doesn't grow" do
+    note = -> { details(@lesson.reload).dig(:payment, :note) }
+    batch = give_credit(users(:sarah_koh), 60, source: "refund")
+    @lesson = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-15 10:00"), ends_at: t("2026-12-15 11:00"))
+    Credits::TopUp.call(batch)
+    assert_equal [ 60, nil ], [ @lesson.reload.reserved_credit_minutes, note.call ]
+
+    batch.update!(source: "moved")
+    assert_equal "Credit from the old app adds nothing to your wallet.", note.call
+
+    Lessons::CancelByStudent.new(users(:sarah_koh), @lesson, scope: "this_lesson", now: now).call
+    assert_nil note.call, "it went back to the student"
+  end
+
   # Two figures for "left" under one another would say the same twice, or disagree once more credit is used.
   test "a payment line that says what was left has no second line with what is left today" do
     CreditBatch.create!(payer: users(:lisa), coach_profile: coach, sport: sports(:tennis), source: "package", minutes: 150,
@@ -163,6 +177,8 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     assert_equal "For Chloe's holiday. Lisa isn't charged.", line.call
     cancellation.update!(reason: "coach_holiday", cancelled_by: users(:daniel), coach_holiday: CoachHoliday.create!(coach_profile: coach, set_at: now, **dates))
     assert_equal "For your holiday, Sat 12 – Mon 14 Dec. Lisa isn't charged.", line.call
+    cancellation.coach_holiday.update!(starts_on: "2026-12-13")
+    assert_equal "For your holiday. Lisa isn't charged.", line.call
   end
 
   test "a code that takes the whole price says there is nothing to pay, and whose code it was" do

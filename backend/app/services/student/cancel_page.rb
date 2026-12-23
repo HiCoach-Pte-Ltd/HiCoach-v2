@@ -70,9 +70,10 @@ module Student
     def keep_label = all_later? ? "Keep the lessons" : "Keep the lesson"
 
     # What the lesson's page says once it is done. scope: what was cancelled, this_lesson or all_later.
-    def self.done_notice(lessons, coach_first_name, scope:)
+    def self.done_notice(lessons, coach_first_name, scope:, user:, now:)
       done = lessons.size == 1 ? "The lesson is cancelled" : "#{lessons.size} lessons are cancelled"
-      "#{done}#{', and the weekly lesson has stopped' if scope == 'all_later'}. #{coach_first_name} has been told."
+      [ "#{done}#{', and the weekly lesson has stopped' if scope == 'all_later'}. #{coach_first_name} has been told.",
+        Credits.moved_line(lessons, user, now: now) ].compact.join(" ")
     end
 
     private

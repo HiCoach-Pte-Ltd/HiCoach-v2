@@ -46,6 +46,16 @@ module Admin
       LessonMoney.new(fresh).lines.map { "#{_1.label}: #{_1.value}" }
     end
 
+    test "a lesson on credit from the old app says so, as its coach has no earning for it" do
+      book
+      batch = give_credit(sarah, 60, source: "moved")
+      Credits::TopUp.call(batch)
+      credit = ->(label) { LessonMoney.new(lesson.reload).lines.find { _1.label == label }&.value }
+      assert_equal "1 h, from the old app", credit.("Credit held")
+      batch.update!(source: "refund")
+      assert_equal "1 h", credit.("Credit held")
+    end
+
     test "a lesson charged at its end shows the charge and the coach's earning after the fee" do
       with_payments do
         teach
