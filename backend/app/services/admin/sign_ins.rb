@@ -15,6 +15,16 @@ module Admin
       "Signs in with #{ways.to_sentence.presence || 'nothing yet'}"
     end
 
+    # What signing up asked and this person hasn't answered yet (they stopped there, or came from the old app
+    # without it), for staff; nil when nothing is missing, or the account can't be used.
+    def self.unanswered_line(user)
+      return if ::Identity::Access.refused?(user)
+
+      line = [ ("No name typed yet: this one is the start of their email." if user.name_needed),
+               ("No WhatsApp number yet: write to them by email." if user.whatsapp_number.blank?) ].compact.join(" ")
+      "#{line} HiCoach asks for it when they next sign in." if line.present?
+    end
+
     def self.of(user) = SecurityEvent.where(user: user).order(created_at: :desc, id: :desc).limit(SHOWN)
   end
 end

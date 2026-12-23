@@ -116,7 +116,7 @@ class AdminFeesTest < ActionDispatch::IntegrationTest
     Fees::Change.cancel!(fee, staff: sign_in_approver("ann@hicoach.app", name: "Ann Staff"))
     sign_in_staff("joy@hicoach.app", name: "Joy Staff")
     get "/admin/fees"
-    assert_select "p", "Only the staff who approve payouts can change the fee."
+    assert_select "p", "Only the staff who approve payouts can change the fee. Ask Ann Staff."
     get "/admin/fees/new", params: TYPED
     assert_equal "Only the staff who approve payouts can change the fee.", flash[:alert]
     post "/admin/fees", params: TYPED

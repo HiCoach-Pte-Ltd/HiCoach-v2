@@ -98,6 +98,32 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a lesson the coach cancelled offers other times, on hicoach.app and in the app; not when the student asked, or while it is owed for" do
+    lesson = create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-16 15:00"), ends_at: t("2026-12-16 16:00"))
+    cancellation = Cancellation.create!(lesson: lesson, cancelled_by: coach.user, reason: "coach", inside_window: false, cancelled_at: t("2026-12-12 08:00"))
+    lesson.update!(status: "cancelled")
+    query = "length=60&wanted=2026-12-16T15%3A00%3A00%2B08%3A00"
+    app = -> { Student::App::LessonScreen.new(Student::LessonPage.new(Lesson.find(lesson.id), lisa, now: Time.current), lisa, now: Time.current).call[:other_times] }
+    with_payments do
+      at_sample_time do
+        sign_in_as_lisa
+        %w[coach weather coach_holiday].each do |reason|
+          cancellation.update!(reason: reason)
+          get "/home/lessons/#{lesson.id}"
+          assert_select "a.web-button[href=?]", "/daniel-reyes?#{query}", { text: "Pick another time" }, reason
+          assert_equal({ label: "Pick another time", address: "/my/coaches/daniel-reyes/book?#{query}" }, app.call, reason)
+        end
+        owed = UnpaidCharge.create!(lesson: lesson, payer: lisa, amount_cents: 8000, reason: "issuer_declined")
+        assert_nil app.call, "nothing can be booked until it is paid"
+        owed.destroy!
+        cancellation.update!(reason: "student")
+        assert_nil app.call
+        get "/home/lessons/#{lesson.id}"
+        assert_select "a.web-button", text: "Pick another time", count: 0
+      end
+    end
+  end
+
   test "a start taken meanwhile brings the page back with times near it, and one sent twice is one request" do
     at_sample_time do
       sign_in_as_lisa
@@ -308,7 +334,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       post "#{PAGE}/book", params: wanted.merge(location_name: "Kallang Tennis Centre")
       lesson = Lesson.find_by!(payer: lisa, status: "waiting_for_coach", starts_at: t("2026-12-16 07:00"))
       get "/home/lessons/#{lesson.id}"
-      [ "Tennis group class with Daniel", "Up to 4 students. You get a link to send your friends once Daniel accepts.",
+      [ "Tennis with Daniel", "Up to 4 students. You get a link to send your friends once Daniel accepts.",
         "Each student pays S$80 with 1 in the class, S$60 with 2, S$50 with 3 or S$55 with 4." ].each { assert_includes response.body, _1 }
 
       post "/api/v1/coach/bookings/#{lesson.id}/accept", headers: auth(:daniel)
