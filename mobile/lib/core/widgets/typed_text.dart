@@ -1,9 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/scheduler.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'danger_answer.dart';
+import 'leave_page_stub.dart'
+    if (dart.library.js_interop) 'leave_page_web.dart';
 
 /// How many boxes of a page or sheet hold something typed that isn't sent.
 /// Each [HcTextField] counts itself; [HcPhoneBack] and [HcTypedSheet] ask
@@ -23,6 +26,9 @@ class TypedText extends ChangeNotifier {
   /// Every page and sheet that holds something typed.
   static final _all = <TypedText>{};
 
+  /// Whether any of them does.
+  static bool get anywhere => _all.isNotEmpty;
+
   /// Whether the app may go elsewhere from outside the page, by the side menu
   /// or a tapped notice: asked over [context]'s screens with something typed
   /// on any of them. Answers at once with nothing typed.
@@ -37,6 +43,25 @@ class TypedText extends ChangeNotifier {
     );
   }
 
+  /// The path in the browser's address, which a test sets.
+  @visibleForTesting
+  static String? Function() address = browserPath;
+
+  /// The `onExit` of a page with boxes on it, or on a sheet over it, for the
+  /// browser's own Back and Forward. They change the address first; a move of
+  /// the app's changes it last, and has asked by then where it should.
+  static FutureOr<bool> mayExit(BuildContext context, GoRouterState state) {
+    final path = address();
+    // In the middle of a build nobody is leaving (mayLeaveUnsaved).
+    if (path == null ||
+        path == state.uri.path ||
+        SchedulerBinding.instance.schedulerPhase ==
+            SchedulerPhase.persistentCallbacks) {
+      return true;
+    }
+    return mayGo(context);
+  }
+
   int _boxes = 0;
   bool _asking = false;
 
@@ -45,6 +70,7 @@ class TypedText extends ChangeNotifier {
   void _count(int by) {
     _boxes += by;
     any ? _all.add(this) : _all.remove(this);
+    askBeforeClosing(_all.isNotEmpty);
     // A box can come or go in the middle of a build.
     if (SchedulerBinding.instance.schedulerPhase ==
         SchedulerPhase.persistentCallbacks) {

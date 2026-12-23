@@ -493,7 +493,8 @@ void main() {
       await t.tap(find.text('Use a different card'));
       await t.pumpAndSettle();
       expect(_at(app), Routes.studentLink(_code));
-      expect(_accept, findsOneWidget);
+      expect(find.text('Your card is saved.'), findsOneWidget);
+      expect(_accept.hitTestable(), findsOneWidget);
       expect(app.requestsTo('POST', '$_path/accept'), isEmpty);
     });
 

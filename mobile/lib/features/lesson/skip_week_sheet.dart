@@ -118,10 +118,7 @@ class _SkipWeekSheetState extends State<_SkipWeekSheet> {
       if (e.status == 401) return;
       _failed(messenger, e.message);
     } on FormatException {
-      _failed(
-        messenger,
-        'The server sent something the app does not understand.',
-      );
+      _failed(messenger, unreadableAnswer);
     }
   }
 

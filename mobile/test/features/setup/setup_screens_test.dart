@@ -506,6 +506,29 @@ void main() {
   });
 
   group('Weekly hours', () {
+    testPhone('a date with its own hours can have the usual ones again', (
+      t,
+    ) async {
+      const address = '/api/v1/coach/weekly_hours/other_dates/2027-02-01';
+      final app = setupApp(
+        replies: {
+          ('DELETE', address): (_) => jsonReply(200, {
+            ...readExample('coach_weekly_hours')! as Map<String, dynamic>,
+            'other_dates': <Object?>[],
+          }),
+        },
+      );
+      await open(t, app, Routes.setupHours);
+      await t.scrollUntilVisible(find.text('Use usual hours'), 200);
+      expect(find.text('Mon 1 Feb'), findsOneWidget);
+      expect(find.text('9:00 am – 10:00 am'), findsOneWidget);
+      await t.tap(find.text('Use usual hours'));
+      await t.pumpAndSettle();
+      expect(app.requestsTo('DELETE', address), hasLength(1));
+      expect(find.text('Other hours on one date'), findsNothing);
+      expect(find.text('Mon 1 Feb has your usual hours again'), findsOneWidget);
+    });
+
     testPhone('shows each day; a changed day is saved with the whole week', (
       t,
     ) async {
@@ -784,5 +807,34 @@ void main() {
       expect(find.text('test message for invalid_hours'), findsOneWidget);
       expect(find.text('2 of 6 done'), findsOneWidget);
     });
+  });
+
+  // First week in the browser, 24 Dec 2026.
+  testPhone('Enter in the rate box saves it, and a rate typed is asked about '
+      'before Back loses it', (t) async {
+    final app = setupApp(
+      replies: {
+        ('GET', '/api/v1/coach/sports'): (_) => jsonReply(200, _oneUnrated()),
+        ('PATCH', '/api/v1/coach/sports/$_pickleball'): (_) =>
+            jsonReply(200, _oneUnrated()),
+      },
+    );
+    await open(t, app, Routes.setupRate);
+    await t.enterText(find.byType(TextField), '90');
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Back'));
+    await t.pumpAndSettle();
+    expect(find.text('Leave without saving?'), findsOneWidget);
+    await t.tap(find.text('Keep writing'));
+    await t.pumpAndSettle();
+
+    await t.showKeyboard(find.byType(TextField));
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.pumpAndSettle();
+    expect(
+      app.requestsTo('PATCH', '/api/v1/coach/sports/$_pickleball'),
+      hasLength(1),
+    );
+    expect(find.text('Leave without saving?'), findsNothing);
   });
 }

@@ -38,6 +38,23 @@ class Import::V1::UglyTest < ActiveSupport::TestCase
     assert_match "bookings v1 still owes a refund on: #{@v1.rows['bookings'].count { _1[:wait_refund] && !_1[:deleted_at] }} ", failed.first
   end
 
+  # The table is written from the old rows alone: what each wallet shows, and what each unfinished credit lesson took from one.
+  test "every minute of credit v1 shows or took for a lesson to come is in v2, or in the list of what stayed behind" do
+    minutes = @v1.rows["booking_items"].group_by { _1[:booking_id] }.transform_values { |items| items.sum { _1[:duration_minutes] } }
+    shown = @v1.rows["wallets"].sum { [ (_1[:available_credits].to_d * 60).round, 0 ].max }
+    taken = @v1.rows["bookings"].select do |b|
+      %w[waiting_for_confirmation upcoming cancellation_pending].include?(b[:status]) && b[:payment_type] != "card" && !b[:deleted_at]
+    end.sum { [ minutes[_1[:id]].to_i, 0 ].max }
+    before = CreditBatch.ids
+
+    Run.call(write: true)
+
+    moved = CreditBatch.where.not(id: before).sum(:minutes)
+    behind = Import::V1::CreditLeft.wallets + Import::V1::CreditLeft.taken.select { Import::V1::CreditLeft.by_credit?(_1) }
+    assert_operator moved, :>, 0
+    assert_equal shown + taken, moved + behind.sum { _1["minutes"].to_i }
+  end
+
   test "the rehearsal's contact scrub takes them too" do
     scrub = Import::V1::ContactScrub.new(env: { Import::V1::ContactScrub::SITE => ActiveRecord::Base.connection.current_database })
 
