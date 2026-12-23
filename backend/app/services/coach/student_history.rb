@@ -2,7 +2,7 @@ module Coach
   # A student's finished lessons and group classes on their page (docs/superpowers/specs/2026-12-10-student-page-design.md),
   # newest first, 20 at a time, each with what happened in the words the app shows: "S$76.28 earned",
   # "Taught", "S$76.28 late cancel", "Rained off", "Cancelled by Lisa", "Cancelled by you",
-  # "Cancelled by HiCoach", "You didn't show up", "Lisa's card couldn't be held", "You skipped this week", what ended a
+  # "Cancelled by HiCoach", "You didn't show up", "Lisa's payment couldn't be held", "You skipped this week", what ended a
   # booking nobody had agreed to (LessonDetailLines::NEVER_AGREED) or "Declined". A lesson's money is its CoachEarnings after HiCoach's fee, a chargeback
   # taking its amount off. A group class has its name (class_title) and the same words for the student's own place,
   # with "Too few students" for what only a class can say.
@@ -90,7 +90,7 @@ module Coach
       when "student", "student_holiday" then "Cancelled by #{Copy.first_name(asked_by(cancellation, lesson)&.name)}"
       when "coach", "coach_holiday" then "Cancelled by you"
       when "coach_no_show" then "You didn't show up"
-      when "failed_hold", "series_cancelled" then "#{Copy.first_name(lesson.payer.name)}'s card couldn't be held"
+      when "failed_hold", "series_cancelled" then "#{Copy.first_name(lesson.payer.name)}'s payment couldn't be held"
       when "week_skipped" then cancellation.cancelled_by_id == @coach.user_id ? "You skipped this week" : "Cancelled"
       when *LessonDetailLines::NEVER_AGREED.keys then LessonDetailLines::NEVER_AGREED[cancellation.reason]
       when "link_declined" then "Declined"

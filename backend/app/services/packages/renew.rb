@@ -218,11 +218,15 @@ module Packages
       package.price_cents if batch.left_minutes.positive? || waiting_for_coach?(batch)
     end
 
-    # The sentence for that, before the last hour is booked: on Home, and where the same package is bought by hand
-    # (PackageLinks::Page).
+    # The sentence for that, before the last hour is booked, or while the last of it waits for the coach's answer: on
+    # Home, and where the same package is bought by hand (PackageLinks::Page).
     def last_hour_line
       cents = price_soon_cents
       return unless cents
+      unless @purchase.credit_batch.left_minutes.positive?
+        coach = Copy.first_name(@purchase.coach_profile.user.name)
+        return "All of its credit is booked or asked for: once #{coach} accepts what you asked for, #{Copy.money(cents)} is taken from your card."
+      end
 
       [ "It is down to its last hour: once that is booked, #{Copy.money(cents)} is taken from your card.", weekly_line ].compact.join(" ")
     end
@@ -232,8 +236,6 @@ module Packages
     # week, or with none before the credit's last day. Recommended: Claude's choice, 23 Dec 2026.
     def weekly_line
       batch = @purchase.credit_batch
-      return unless batch.left_minutes.positive?
-
       day = RecurringSeries.where(status: "active", payer: payer, coach_profile: @purchase.coach_profile, sport_id: batch.sport_id)
                            .filter_map { Series::Extend.new(_1, now: @now).next_made_on(before: batch.expires_on) }.min
       "Your weekly lesson can book it by itself, as soon as #{Copy.day(day)}." if day

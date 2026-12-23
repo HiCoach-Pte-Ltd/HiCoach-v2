@@ -65,7 +65,7 @@ module Packages
     # What the page says under "Renew automatically" before she buys, against what her card then pays.
     test "the page says she is asked first once the price is raised, and booking the last hour then takes nothing" do
       link = PackageLink.create!(coach_profile: daniel, package: @package)
-      assert_match(/at Daniel's price then\. If Daniel has raised it, we ask you first\./, PackageLinks::Page.new(link, sarah, now: now).auto_renew_hint)
+      assert_match(/again, if Daniel's price is the same or lower\. If it has gone up, we ask you first\./, PackageLinks::Page.new(link, sarah, now: now).auto_renew_hint)
       with_payments do |fake|
         buy(fake)
         @package.update!(price_cents: 99_000)

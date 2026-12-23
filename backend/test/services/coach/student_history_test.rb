@@ -69,8 +69,8 @@ class Coach::StudentHistoryTest < ActiveSupport::TestCase
       outcome(gone).tap { gone.cancellation.destroy!; gone.destroy! }
     end
     assert_equal "You didn't show up", said.call("coach_no_show", by: users(:lisa))
-    assert_equal "Lisa's card couldn't be held", said.call("failed_hold")
-    assert_equal "Lisa's card couldn't be held", said.call("series_cancelled")
+    assert_equal "Lisa's payment couldn't be held", said.call("failed_hold")
+    assert_equal "Lisa's payment couldn't be held", said.call("series_cancelled")
     assert_equal "You skipped this week", said.call("week_skipped", by: users(:daniel))
     assert_equal "You didn't answer in time", said.call("no_answer_from_coach")
     assert_equal "Another booking took this time", said.call("another_booking_accepted")

@@ -97,7 +97,8 @@ module SkippedWeeks
     def call
       raise ArgumentError, "only the weekly lesson's family picks another time for its week" unless Family.member?(@user, @series)
 
-      refuse("book_times") if @times.empty? || @times.size > MAX_TIMES || @times.any?(&:nil?)
+      refuse("book_times", Copy.refusal("book_times_most")) if @times.size > MAX_TIMES
+      refuse("book_times") if @times.empty? || @times.any?(&:nil?)
       limit = self.class.limit(@coach)
       refuse("too_many_times", Copy.too_many_times(limit)) if @times.size > limit
       refuse("text_too_long") if @note && @note.length > NOTE_MAX

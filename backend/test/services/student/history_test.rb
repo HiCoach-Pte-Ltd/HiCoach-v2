@@ -261,8 +261,8 @@ module Student
       travel_to t("2026-12-15 11:01")
       assert_equal [ "Daniel didn't show up", true ], [ item(lesson).cost, item(lesson).cost_under? ]
       cancellation.update!(reason: "failed_hold")
-      assert_equal [ "Your card couldn't be held", true ], [ item(lesson).cost, item(lesson).cost_under? ]
-      assert_equal "Sarah's card couldn't be held", cost(lesson.reload, users(:lisa))
+      assert_equal [ "Your payment couldn't be held", true ], [ item(lesson).cost, item(lesson).cost_under? ]
+      assert_equal "Sarah's payment couldn't be held", cost(lesson.reload, users(:lisa))
     end
 
     test "a request taken back, declined, or inside a holiday was never a lesson" do
