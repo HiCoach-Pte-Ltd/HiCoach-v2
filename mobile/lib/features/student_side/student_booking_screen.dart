@@ -20,6 +20,7 @@ import '../../core/sharing/sharing.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/day_strip.dart';
 import '../../core/widgets/ink_band.dart';
+import '../../core/widgets/phone_back.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/segmented_control.dart';
 import '../../core/widgets/slot_chip.dart';
@@ -759,7 +760,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
     final details = _step == _Step.details ? _details : null;
     final custom = _step == _Step.custom ? _custom : null;
     return PopScope(
-      canPop: _step == _Step.times,
+      canPop: _step == _Step.times && !nothingUnder(context),
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && !_sending) _back();
       },
@@ -933,7 +934,11 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
                 },
                 _Step.times => _NextFooter(
                   spans: [for (final p in _picked) p.span],
-                  priceLines: screen.lengthPriceLines,
+                  // The price is one lesson's.
+                  priceLines: [
+                    for (final line in screen.lengthPriceLines)
+                      _picked.length > 1 ? '$line each' : line,
+                  ],
                   label: 'Next',
                   onNext: _picked.isEmpty ? null : () => _next(screen),
                 ),
