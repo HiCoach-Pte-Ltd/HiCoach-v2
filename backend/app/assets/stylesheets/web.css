@@ -16,7 +16,9 @@
   --tabs-height: calc(17px + max(52px, 34px + var(--tab-text) * 4 / 3) + env(safe-area-inset-bottom));
 }
 * { box-sizing: border-box; }
-body.web { margin: 0; font-size: 16px; min-height: 100vh; display: flex; flex-direction: column; background: var(--paper-2); }
+/* A name, title or note with no space to break at goes on to the next line, so nothing typed widens the page. */
+body.web { margin: 0; font-size: 16px; min-height: 100vh; display: flex; flex-direction: column; background: var(--paper-2); overflow-wrap: break-word; }
+.web-band-title, .web-button, .web-check, .web-toggle, .web-switch-item, .web-head-back { overflow-wrap: anywhere; }
 /* Every control shows it can be pressed; a switched-off one shows it can't. */
 .web a[href], .web button, .web summary, .web select, .web label:has(input[type=checkbox]), .web label:has(input[type=radio]),
 .web input[type=checkbox], .web input[type=radio] { cursor: pointer; }
@@ -708,7 +710,7 @@ button.web-head-back { background: none; border: 0; }
   display: flex; flex-direction: column-reverse; align-items: center; justify-content: center; gap: var(--space-1);
   min-width: 0; min-height: 64px; padding: 10px var(--space-1); background: var(--paper); border: 1px solid var(--line);
   border-radius: var(--radius-md); color: var(--ink); font: 600 12px/16px var(--font-body); letter-spacing: 0.01em;
-  text-align: center; text-decoration: none; overflow-wrap: break-word;
+  text-align: center; text-decoration: none; overflow-wrap: anywhere;
 }
 .web-action .web-icon { width: 22px; height: 22px; }
 .web-action:hover { border-color: var(--grey); }
@@ -1071,7 +1073,7 @@ a.web-time { text-decoration: none; }
 .web-who { margin: 0; padding: 0; border: 0; min-width: 0; }
 .web-who > legend { padding: 0; margin-bottom: var(--space-2); }
 .web-who-choices { flex-wrap: wrap; margin-top: 0; }
-.web-who-choices .web-switch-item { position: relative; flex: 1 0 auto; }
+.web-who-choices .web-switch-item { position: relative; flex: 1 0 auto; max-width: 100%; }
 .web-who-choices input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .web-who-choices .web-switch-item:has(input:checked) { background: var(--paper); border-color: var(--grey); color: var(--ink); }
 .web-who-choices .web-switch-item:has(input:focus-visible) { outline: 2px solid var(--emerald-700); outline-offset: 2px; }
