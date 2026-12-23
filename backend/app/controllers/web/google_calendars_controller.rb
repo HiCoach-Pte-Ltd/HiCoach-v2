@@ -57,7 +57,7 @@ module Web
       return :finish_in_app if @in_app
       return "other_login" unless current_user == @on_web
 
-      GoogleCalendar::Connect.new(@on_web, code: params[:code].to_s, now: Time.current).call
+      GoogleCalendar.connect(@on_web, code: params[:code].to_s, now: Time.current)
     end
   end
 end

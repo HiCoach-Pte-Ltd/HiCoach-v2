@@ -695,9 +695,17 @@ bash rehearsal.sh live import empty
 It asks you to type `EMPTY LIVE`, makes a backup, and then checks before it deletes. It refuses, with nothing deleted, when:
 
 - the jobs are on. If they were cut off rather than stopped, it can say so for up to 5 minutes more: wait and run it again;
-- anybody is there besides the reviewers, the staff list and people an earlier try brought from v1. That is a stranger who joined: tell Claude;
-- there is any payment, saved card, bank account or payout. After a night that ended in a no-go there are the cards that moved and your own test payment: once
-  Claude has said that every row is one of those, run it again with the number it named, for example `bash rehearsal.sh live import empty 42`.
+- anybody is there besides the reviewers, the staff list and people an earlier try brought from v1. It gives the admin page of each;
+- there is any payment, saved card, bank account or payout. It names each payment that is still held, taken or sent at Airwallex.
+
+What to do with each is in `cutover.md`, "If it is a no-go", step 3. Once that is done, and Claude has read it, run it again with what it
+named, for example:
+
+```sh
+bash rehearsal.sh live import empty rows=42 people=1 settled=int_a,int_b
+```
+
+A payment goes through by its own id only, never by a number.
 
 **What you should see:** "v2 is empty." Then put yourself on the staff list again, with your own address:
 
@@ -772,12 +780,12 @@ It prints the one line that deletes the copies of v1's photos and videos, if the
 | `import write`, `import fill` | Before the go only: `import empty` | Nothing extra |
 | `cards-list` | Run it again with the right file; `live remove` deletes it | Cents a month. Whoever has it and HiCoach's keys could charge those cards, so don't leave it |
 | `cards-lookup` | Nothing to undo: it only asks | Nothing |
-| `import cards-write` | Before the go only: `import empty` with the number it names | Nothing extra |
+| `import cards-write` | Before the go only: `import empty` with what it names | Nothing extra |
 | `import files-write` | Nothing takes them out in one go. A coach changes their own photo or video in the app | Cents a month in storage |
 
 After the go nothing here can be undone without losing what people did since.
 
-**Step 9, go.** First the old app's holds and timed jobs (`cutover.md`, step 9). Then run the workflow with the jobs `on`. The first emails go out within 5 minutes. `https://api.hicoach.app/up/jobs` must say "Jobs are running." Then the reviewers' two sign-ins, if a
+**Step 9, go.** First the old app's holds (`cutover.md`, step 9). Its timed jobs stay until the morning after the release. Then run the workflow with the jobs `on`. The first emails go out within 5 minutes. `https://api.hicoach.app/up/jobs` must say "Jobs are running." Then the reviewers' two sign-ins, if a
 store may still look at the app:
 
 ```sh
@@ -797,6 +805,9 @@ before → **Manage traffic → 100%** **(not checked)**. Do the full way after:
 
 **What doesn't go back:** the database. A change that adds something does no harm to the older version. One that removes or renames
 something can, so Claude says so in the pull request, and that one is released in two parts.
+
+**The apps don't go back either.** After cutover night, tick **Publish coach.hicoach.app** too, and never go back past the version the app in the stores was built
+from: `releases.md`, "Going back to an older server".
 
 **When not to go back.** A version can also start to keep something the one before can't read. From the release that keeps money Airwallex took
 early as credit (pull request #899), the older version breaks once one student has such credit: their Home doesn't open, and once some of it is

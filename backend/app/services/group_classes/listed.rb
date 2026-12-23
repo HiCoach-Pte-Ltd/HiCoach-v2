@@ -38,7 +38,7 @@ module GroupClasses
 
     def self.item(page)
       group_class = page.group_class
-      Item.new(title: group_class.shown_title, when_line: "#{Share.time_of(group_class).upcase_first} · #{Copy.duration(group_class.duration_minutes)}",
+      Item.new(title: group_class.every_week_title, when_line: "#{Share.time_of(group_class).upcase_first} · #{Copy.duration(group_class.duration_minutes)}",
                location_name: group_class.location_name, places_line: places_line(page), price_line: page.price_line,
                first_line: ("What you need first: #{page.prerequisite}" if page.prerequisite), path: "/g/#{group_class.shared_code}")
     end

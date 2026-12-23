@@ -44,6 +44,12 @@ class _AppFrameState extends ConsumerState<AppFrame>
     with WidgetsBindingObserver {
   GoRouter? _router;
 
+  /// The app's screens, so they move as they are when the menu comes or goes
+  /// (a computer signing back in, a window resized). Built anew, the router
+  /// would open the address it was last given again: Home, for a browser
+  /// refreshed on another screen.
+  final _screens = GlobalKey();
+
   /// The app left the screen and hasn't come back to the front yet.
   bool _wasHidden = false;
 
@@ -145,13 +151,6 @@ class _AppFrameState extends ConsumerState<AppFrame>
             ..invalidate(studentChatProvider)
             // Find a coach: a coach may have paused or changed their price.
             ..invalidate(findCoachProvider);
-          // Not a second time at the next look for news, unless there was no
-          // connection.
-          asked.then((answered) {
-            if (answered && mounted) {
-              ref.read(newsProvider.notifier).screensRead();
-            }
-          });
         } else {
           ref
             ..invalidate(chatListProvider)
@@ -226,6 +225,7 @@ class _AppFrameState extends ConsumerState<AppFrame>
         _hasMenu(uri.path);
     final signedIn = _hasMenu(uri.path);
     final briefing = uri.path == Routes.briefing;
+    final screens = KeyedSubtree(key: _screens, child: widget.child);
     if (!wide) {
       return HcLayout(
         wide: false,
@@ -234,7 +234,7 @@ class _AppFrameState extends ConsumerState<AppFrame>
           child: LockScreenCover(
             alarm: briefing,
             child: PhoneFrame(
-              child: RainNoticeFrame(active: signedIn, child: widget.child),
+              child: RainNoticeFrame(active: signedIn, child: screens),
             ),
           ),
         ),
@@ -244,9 +244,9 @@ class _AppFrameState extends ConsumerState<AppFrame>
     // app keeps Tab inside its screens, so the menu was out of the keyboard's
     // reach.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final screens = router.routerDelegate.navigatorKey.currentContext;
-      if (screens == null) return;
-      FocusScope.of(screens, createDependency: false).traversalEdgeBehavior =
+      final shown = router.routerDelegate.navigatorKey.currentContext;
+      if (shown == null) return;
+      FocusScope.of(shown, createDependency: false).traversalEdgeBehavior =
           TraversalEdgeBehavior.parentScope;
     });
     return HcLayout(
@@ -257,7 +257,7 @@ class _AppFrameState extends ConsumerState<AppFrame>
           alarm: briefing,
           child: RainNoticeFrame(
             active: signedIn,
-            child: _WideShell(uri: uri, onGo: router.go, child: widget.child),
+            child: _WideShell(uri: uri, onGo: router.go, child: screens),
           ),
         ),
       ),
@@ -344,7 +344,9 @@ class _WideShell extends ConsumerWidget {
             onInvite: () => onGo(Routes.inviteFrom(current ?? 0)),
             onSettings: () => onGo(Routes.settings),
             settingsSelected:
-                uri.path == Routes.settings ||
+                // Its rows' screens too. New lesson opens packageSend.
+                (uri.path.startsWith(Routes.settings) &&
+                    uri.path != Routes.packageSend) ||
                 uri.queryParameters['from'] == 'settings',
           ),
           Expanded(

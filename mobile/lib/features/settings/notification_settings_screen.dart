@@ -416,12 +416,11 @@ class _SwitchState extends State<_Switch> {
       _error = null;
     });
     final messenger = ScaffoldMessenger.of(context);
-    const other = "Couldn't save. Check your connection and try again.";
     try {
       await widget.save(on);
     } on Object catch (e) {
-      if (saidOnceClosed(this, messenger, e, other: other)) return;
-      setState(() => _error = refusalMessage(e, other: other));
+      if (saidOnceClosed(this, messenger, e)) return;
+      setState(() => _error = refusalMessage(e));
     } finally {
       if (mounted) setState(() => _sending = null);
     }

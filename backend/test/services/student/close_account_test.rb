@@ -316,7 +316,7 @@ module Student
       assert_equal %w[my_disputes], codes
       assert_not_closed
 
-      dispute.update!(status: CardDispute::OVER_STATUSES.first)
+      dispute.update!(status: CardDispute::ENDED_STATUSES.first)
       assert_empty codes
     end
 
@@ -666,6 +666,18 @@ module Student
       with_payments do
         assert_equal [ [ sarah, "S$80 for a lesson or class isn't charged, and won't be. HiCoach can pay the coach: open their page, under Account." ] ],
                      CloseAccount.for_staff(now: Time.current).map { [ _1.user, _1.line ] }
+      end
+    end
+
+    test "a place in a class that ended and nothing charges any more is on staff's list too" do
+      give_card(sarah)
+      with_payments do
+        group_class = make_class
+        GroupClasses::Join.new(group_class, sarah, now: Time.current, myself: true).call
+        travel_to group_class.ends_at + 1.minute
+        sarah.update_columns(closed_at: Time.current)
+        assert_includes CloseAccount.for_staff(now: Time.current).map(&:line),
+                        "S$60 for a lesson or class isn't charged, and won't be. HiCoach can pay the coach: open their page, under Account."
       end
     end
 
