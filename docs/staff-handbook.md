@@ -42,7 +42,8 @@ no, someone on the team adds your address on the **Staff** page.
 HiCoach's timed work has stopped. Tell Joshua at once. You can't fix it from the panel.
 
 **Two kinds of staff.** Some people are marked "Approves payouts" on the Staff page. This handbook calls them
-approvers. A few buttons are only for them, and other staff see the page without the buttons.
+approvers. A few buttons are only for them, and other staff see the page without the buttons, with the names of
+the people to ask.
 
 | Only an approver | Anyone on the staff list |
 |---|---|
@@ -88,6 +89,7 @@ that question before you press OK.
 |---|---|
 | No withdrawal, and money is available | Tell the coach to press "Withdraw" by Saturday 11:59 pm. It is paid on Sunday. |
 | To be paid on Sun 27 Dec | Nothing. Tell them the day. |
+| Waiting for HiCoach's approval | Its Sunday has passed and nobody approved it. Open **Payouts** and deal with it: see [the payouts](#2-it-is-sunday-the-payouts). |
 | On its way to your bank | Open **Payouts** and press "Check with Airwallex now". The bank can take some days. |
 | Couldn't be paid | See [A payout failed](#3-a-payout-failed). |
 | On hold while HiCoach checks it | Payouts says who holds it and why. Ask that person. |
@@ -95,6 +97,11 @@ that question before you press OK.
 
 **A lesson is missing from Earnings.** Look at the lesson on **Lessons**. If the student's card didn't pay, it is
 on **Unpaid**: see [A lesson wasn't paid for](#6-a-lesson-wasnt-paid-for).
+
+**"I taught 8 lessons and my wallet says S$0."** Open one of those lessons on **Lessons**. If it says
+"Paid with credit: 1 h, from the old app", that is why: credit from the old app adds nothing to the wallet. Tell the coach
+so. If they say they were never paid for those hours, don't argue and don't promise anything: note the student and the
+hours, and ask Joshua.
 
 **What the coach hears.** They get a notice when a withdrawal is paid or fails. A hold gives no notice.
 
@@ -135,6 +142,11 @@ is safe: it stays on this list, not in the coach's wallet.
   or change it. Never ask for it in a chat.
 - When that line is gone, an approver presses "Send again now", or leaves it for Sunday's list. The question names
   the new account.
+- If the row says **"Can be sent again from 4:35 pm"**, wait until then. HiCoach first makes sure that Airwallex didn't
+  make the payout after all. If Airwallex did, "Nothing was sent" names the coach, and the page then shows that
+  payout under "With Airwallex" or "Lately".
+- If the reason is **"Airwallex says it had this before, but shows nothing for it"**, look in Airwallex under
+  Transfers first. Send it again only when it isn't there. Ask Joshua if you aren't sure.
 
 **Can't be undone:** a payout sent again to the wrong account. Wait for the new one.
 
@@ -176,7 +188,7 @@ they never get to.
 2. Type why. **Both sides read this**, so write it politely and to both.
 3. Press the button and read the question.
 
-**You aren't an approver?** The page shows you no buttons. The **Staff** page says who approves. Tell one of them which lesson it
+**You aren't an approver?** The page shows you no buttons, and names who to ask. Tell one of them which lesson it
 is, and what both sides said. Write to the student and the coach that HiCoach is looking at it, and promise nothing.
 
 **What they hear.** Both get "Disagreement decided", with your choice and your reason.
@@ -290,6 +302,8 @@ until 14 days after the last one. Staff can add or remove a point on the coach's
 | What you see | What to tell them |
 |---|---|
 | Nobody with that email | They signed up with another one. Search their name or WhatsApp number. |
+| "No WhatsApp number yet" | They stopped halfway through signing up, or haven't opened the new app yet. Signing in again goes on from there. |
+| Two people with the same name or number | They signed up twice, often once with "Hide My Email" from Apple. Look which one has the lessons, and tell them how that one signs in. |
 | "Closed" beside their name | The account was closed and can't be opened again. |
 | "Switched off" beside their name | Read why on the page. See [section 12](#12-an-account-must-be-switched-off). |
 | "Signs in with Google" | Press "Continue with Google" and pick that same address. There is no password. |

@@ -7,7 +7,7 @@ module Payouts
     FINISHED_MOST = 300
 
     # problem: why this one isn't sent with the list ("On hold", "Waits", "No bank account"), or nil. waits_for: what a
-    # removed coach's payout waits for (Coach::RemovedPayout), or nil.
+    # removed coach's payout waits for (Coach::RemovedPayout), or one that has just failed (Payout#waits_until), or nil.
     Row = Data.define(:withdrawal, :bank_account, :problem, :waits_for) do
       def ready? = problem.nil?
     end
@@ -68,11 +68,17 @@ module Payouts
 
     private
 
+    def just_failed(payout)
+      return unless (from = payout&.waits_until(@now))
+
+      "Can be sent again from #{Copy.time(from)}. HiCoach first makes sure that Airwallex didn't make this payout after all."
+    end
+
     def rows(withdrawals)
       loaded = withdrawals.includes(:payouts, :held_by, coach_profile: %i[user bank_accounts]).to_a
       loaded.sort_by { [ _1.coach_profile.user.name.downcase, _1.requested_at ] }.map do |withdrawal|
         account = withdrawal.coach_profile.bank_accounts.find { _1.replaced_at.nil? }
-        waits_for = Coach::RemovedPayout.new(withdrawal.coach_profile, now: @now).waits_for
+        waits_for = Coach::RemovedPayout.new(withdrawal.coach_profile, now: @now).waits_for || just_failed(withdrawal.latest_payout)
         problem = if withdrawal.held? then "On hold"
         elsif waits_for then "Waits"
         elsif account.nil? then "No bank account"
