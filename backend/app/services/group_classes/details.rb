@@ -68,8 +68,9 @@ module GroupClasses
 
     # A class with fewer students than it needs and no check left to cancel it, such as one made for the same day:
     # "This class runs with however many join. With fewer than 2 students, each pays S$60." nil for any other class,
-    # and once it is over.
+    # once it is over, and when it needs only one student.
     def self.any_number_line(group_class, now:)
+      return if group_class.min_students == 1
       return unless group_class.runs_with_any? && group_class.ends_at > now && group_class.counted < group_class.min_students
 
       which = group_class.weekly? ? "The class on #{Copy.day(group_class.starts_at)}" : "This class"
@@ -183,16 +184,24 @@ module GroupClasses
 
       point = " You got 1 penalty point." if group_class.penalty_point
       back = monthly_back_line(group_class)
+      told = told_line(group_class.shown_places.size)
       case group_class.cancelled_reason
-      when "holiday" then "Cancelled for your holiday. The students were told, and nobody was charged.#{back}#{point}"
+      when "holiday" then "Cancelled for your holiday. #{told}#{back}#{point}"
       when "too_few" then "#{too_few_line(group_class)}#{back}"
       when "starter" then starter_line(group_class)
       when SwitchedOff::REASON then "#{SwitchedOff::CLASS_LINE}#{back}"
-      when "weather" then "You cancelled this class for the weather. The students were told, and nobody was charged.#{back}"
+      when "weather" then "You cancelled this class for the weather. #{told}#{back}"
       else
         why = " Your reason: #{group_class.cancelled_why}." if group_class.cancelled_why
-        "You cancelled this class. The students were told, and nobody was charged.#{back}#{point}#{why}"
+        "You cancelled this class. #{told}#{back}#{point}#{why}"
       end
+    end
+
+    # students: those who were in it, and those who had cancelled late and then paid nothing.
+    def self.told_line(students)
+      return "Nobody was in it." if students.zero?
+
+      "#{students == 1 ? 'Its student was' : 'The students were'} told, and nobody was charged."
     end
 
     # "Priya, who started this class, cancelled it. The other students were told, and nobody else pays."
@@ -232,10 +241,15 @@ module GroupClasses
     # or, for the second check, "Cancelled: fewer than 3 students were in it when your cancellation
     # window closed. Nobody was charged."
     def self.too_few_line(group_class)
-      fewer = "fewer than #{group_class.min_students == 1 ? '1 student' : "#{group_class.min_students} students"}"
-      return "Cancelled: #{fewer} were in it when your cancellation window closed. Nobody was charged." if group_class.window_checked_at
+      "Cancelled: #{too_few(group_class.min_students, window: group_class.window_checked_at.present?)}. Nobody was charged."
+    end
 
-      "Cancelled: #{fewer} had joined by #{MINIMUM_CHECK} the night before. Nobody was charged."
+    # Why a check cancelled it, also in the coach's notice. A class that needs one student is only cancelled with
+    # nobody in it.
+    def self.too_few(minimum, window:)
+      return "#{minimum > 1 ? "fewer than #{minimum} students were" : 'nobody was'} in it when your cancellation window closed" if window
+
+      "#{minimum > 1 ? "fewer than #{minimum} students" : 'nobody'} had joined by #{MINIMUM_CHECK} the night before"
     end
 
     # Once it has started nobody can join, so what is said while it fills goes; once it has ended, only that is said.
@@ -286,6 +300,6 @@ module GroupClasses
         ("Needs at least #{minimum} students each week. A week with fewer by #{MINIMUM_CHECK} the night before is " \
          "cancelled, and nobody is charged for it.#{again}" if minimum > 1) ]
     end
-    private_class_method :one, :student, :no_show_reports, :waiting_line, :shown_lines, :ended_line, :lines, :weekly_lines, :cancel_choices, :cancel_choice, :cancel_line, :cancelled_line, :monthly_back_line, :too_few_line, :started_lines, :starter_note, :starter_line
+    private_class_method :one, :student, :no_show_reports, :waiting_line, :shown_lines, :ended_line, :lines, :weekly_lines, :cancel_choices, :cancel_choice, :cancel_line, :cancelled_line, :monthly_back_line, :told_line, :too_few_line, :started_lines, :starter_note, :starter_line
   end
 end

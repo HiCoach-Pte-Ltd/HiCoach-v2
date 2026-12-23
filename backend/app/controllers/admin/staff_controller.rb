@@ -16,7 +16,7 @@ module Admin
       staff = StaffList.new(by: current_staff).add!(params[:email])
       redirect_to admin_staff_index_path, notice: "#{staff.email} can now sign in."
     rescue StaffList::Refused => e
-      redirect_to admin_staff_index_path, alert: e.message
+      redirect_to admin_staff_index_path, **refusal(e)
     end
 
     # DELETE /admin/staff/:id
@@ -25,7 +25,7 @@ module Admin
       StaffList.new(by: current_staff).remove!(staff)
       redirect_to admin_staff_index_path, notice: "#{staff.email} can no longer sign in."
     rescue StaffList::Refused => e
-      redirect_to admin_staff_index_path, alert: e.message
+      redirect_to admin_staff_index_path, **refusal(e)
     end
 
     # POST /admin/staff/:id/approver: names them to approve payouts. Only for someone who already does.
@@ -33,7 +33,7 @@ module Admin
       staff = StaffList.new(by: current_staff).approves_payouts!(StaffMember.active.find(params[:id]), true)
       redirect_to admin_staff_index_path, notice: "#{staff.email} can now approve payouts."
     rescue StaffList::Refused => e
-      redirect_to admin_staff_index_path, alert: e.message
+      redirect_to admin_staff_index_path, **refusal(e)
     end
 
     # DELETE /admin/staff/:id/approver
@@ -41,7 +41,7 @@ module Admin
       staff = StaffList.new(by: current_staff).approves_payouts!(StaffMember.active.find(params[:id]), false)
       redirect_to admin_staff_index_path, notice: "#{staff.email} can no longer approve payouts."
     rescue StaffList::Refused => e
-      redirect_to admin_staff_index_path, alert: e.message
+      redirect_to admin_staff_index_path, **refusal(e)
     end
   end
 end

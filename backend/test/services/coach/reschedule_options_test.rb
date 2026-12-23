@@ -143,6 +143,13 @@ module Coach
       assert_nil days.find { _1[:date] == "2026-12-25" }[:no_free_line]   # Friday, a day off
     end
 
+    test "a holiday is said as a holiday, on a day with hours and on a day off" do
+      CoachHoliday.create!(coach_profile: coach, starts_on: Date.new(2026, 12, 17), ends_on: Date.new(2026, 12, 18))
+      days = options_for(:chloe_today, from: Date.new(2026, 12, 13))[:days].index_by { _1[:date] }
+      assert_equal [ [ false, true ], [ true, true ], [ false, false ] ],
+                   days.values_at("2026-12-17", "2026-12-18", "2026-12-16").map { _1.values_at(:day_off, :holiday) }
+    end
+
     test "during a period the series stays on the period's day and time (Task 8 note)" do
       SeriesPeriod.create!(recurring_series: recurring_series(:chloe_saturdays), from_on: Date.new(2026, 12, 12), until_on: Date.new(2027, 1, 2), offset_minutes: 22 * 60)
       assert_equal "The series stays on Sundays at 9:00 am.", options_for(:chloe_today)[:scope_line]

@@ -24,7 +24,7 @@
       "title": "S$80 to pay",
       "lines": [
         {
-          "line": "S$80 for your lesson on Thu 10 Dec, 10:00 am isn't paid: your bank wanted to approve the payment.",
+          "line": "S$80 for Chloe's lesson on Thu 10 Dec, 10:00 am isn't paid: your bank wanted to approve the payment.",
           "approve": {
             "kind": "lesson",
             "id": "00000000-0000-4000-8000-000000000310",
@@ -37,6 +37,7 @@
       "pay_button": "Pay S$80 now",
       "help": null
     },
+    "last_failed": null,
     "shown_cents": 8000,
     "add_button": "Use a different card",
     "opening_label": "Opening the card form",

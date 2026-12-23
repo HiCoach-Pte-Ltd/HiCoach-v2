@@ -71,6 +71,8 @@ class PackagePurchase < ApplicationRecord
   # A payment that failed or was given up gives the use of its promo code back.
   after_save -> { PromoCodes::Uses.settle_purchase(self) }, if: :saved_change_to_status?
 
+  # What Airwallex took for it, also for a try that failed after its money was taken.
+  def taken_cents = paid? ? charged_cents : due_cents
   def paid? = status == "paid"
   def upfront? = payout == "upfront"
   def package? = card_payment_id.nil?

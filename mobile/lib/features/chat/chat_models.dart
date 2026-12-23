@@ -113,7 +113,8 @@ class ChatCard {
   /// booking page card.
   final String? status;
 
-  /// "Waiting for Lisa to confirm", "Confirmed" or "No longer open".
+  /// "Waiting for Lisa to confirm", "Confirmed", "Declined", "Cancelled" or "No
+  /// longer open".
   final String? statusLine;
 
   /// The lesson a lesson card opens; null once it is deleted.
@@ -178,10 +179,15 @@ class ChatMessage {
     required this.day,
     required this.seen,
     required this.card,
+    this.parts = const [],
   });
 
   final String id;
   final String text;
+
+  /// [text] cut at its links; empty when it has none. The server says what is
+  /// a link.
+  final List<({String text, bool link})> parts;
   final ChatSender sender;
   final bool mine;
 
@@ -213,6 +219,13 @@ class ChatMessage {
       null => null,
       final card => ChatCard.fromJson(card),
     },
+    parts: [
+      for (final part in j['parts'] as List? ?? const [])
+        (
+          text: jsonString(part as Map<String, dynamic>, 'text'),
+          link: jsonBool(part, 'link'),
+        ),
+    ],
   );
 }
 

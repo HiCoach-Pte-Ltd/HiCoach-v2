@@ -135,6 +135,38 @@ class Coach::HomeStudentsTest < ActiveSupport::TestCase
     assert_equal [ "2 students haven't booked in 30 days" ], students[:lines]
   end
 
+  # Puts Sarah in a class of the coach's at that time.
+  def class_with_sarah
+    lambda do |starts_at|
+      group_class = GroupClass.create!(coach_profile: coach, sport: sports(:tennis), starts_at: t(starts_at), ends_at: t(starts_at) + 1.hour, capacity: 4,
+                                       min_students: 2, location_name: "Kallang Tennis Centre", cancellation_window_hours: 24,
+                                       rates: [ 2, 3, 4 ].map { { students: _1, hourly_rate_cents: 6000 } })
+      GroupClassPlace.create!(group_class: group_class, learner: learners(:sarah_koh), payer: users(:sarah_koh), status: "confirmed")
+    end
+  end
+
+  test "a student who comes to the coach's group classes has booked" do
+    past_lesson(:sarah_koh, "2026-10-20 09:00")
+    assert_equal [ "1 student hasn't booked in 30 days" ], students[:lines]
+    class_on = class_with_sarah
+    class_on.("2026-11-01 09:00")
+    assert_equal [ "1 student hasn't booked in 30 days" ], students[:lines]
+    class_on.("2026-12-05 09:00")
+    assert_empty students[:lines]
+  end
+
+  test "a student who only ever came to group classes gets a line too, with the day of the last class" do
+    contact = -> { Coach::StudentsToContact.new(coach, now: t("2026-12-12 08:45")).call.find { _1[:learner_id] == learners(:sarah_koh).id } }
+    class_on = class_with_sarah
+    class_on.("2026-11-01 09:00")
+    assert_equal [ "1 student hasn't booked in 30 days" ], students[:lines]
+    assert_equal "Last lesson 1 Nov", contact.()&.fetch(:line)
+    past_lesson(:sarah_koh, "2026-10-20 09:00")
+    assert_equal "Last lesson 1 Nov", contact.()[:line], "the class came after the lesson"
+    class_on.("2026-12-19 09:00")
+    assert_nil contact.(), "in a class still to come"
+  end
+
   test "exactly 30 days ago is not yet more than 30 days" do
     lesson = past_lesson(:sarah_koh, "2026-11-12 08:45")
     assert_equal [], students[:lines]

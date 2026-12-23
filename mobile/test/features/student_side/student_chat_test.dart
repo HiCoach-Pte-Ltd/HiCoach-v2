@@ -284,6 +284,32 @@ void main() {
       expect(_at(app), Routes.studentLink('K7QM4-XP2RD'));
     });
 
+    testPhone("a link to a coach's page opens it in the app", (t) async {
+      const link = 'https://hicoach.app/daniel-reyes';
+      final app = _app(
+        replies: {
+          ('GET', _daniel): (_) => jsonReply(
+            200,
+            _chat({
+              'messages': [
+                {
+                  ...(_example('chat')['messages'] as List).first as Map,
+                  'text': link,
+                  'parts': [
+                    {'text': link, 'link': true},
+                  ],
+                },
+              ],
+            }),
+          ),
+        },
+      );
+      await _openDaniel(t, app);
+      await t.tap(find.text(link));
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.studentBook('daniel-reyes'));
+    });
+
     testPhone('back from the lesson a card opened, the card no longer asks '
         'for an answer already given', (t) async {
       final answered = [
@@ -541,6 +567,7 @@ void main() {
                 'blocked': 'by_them',
                 'blocked_line': line,
                 'can_block': false,
+                'can_book': false,
                 'can_write': false,
               }),
             ),
@@ -549,6 +576,7 @@ void main() {
         await _openDaniel(t, app);
         expect(find.text(line), findsOneWidget);
         expect(_box, findsNothing);
+        expect(find.byKey(const ValueKey('chat-book')), findsNothing);
         await t.tap(find.byKey(const ValueKey('chat-menu')));
         await t.pumpAndSettle();
         expect(find.byKey(const ValueKey('menu-report')), findsOneWidget);
@@ -556,6 +584,29 @@ void main() {
         expect(find.byKey(const ValueKey('menu-unblock')), findsNothing);
       },
     );
+
+    testPhone("Book at the top opens the app's booking screen", (t) async {
+      final app = _app();
+      await _openDaniel(t, app);
+      expect(
+        find.bySemanticsLabel('Book a lesson with Daniel Reyes'),
+        findsOneWidget,
+      );
+      await t.tap(find.text('Book'));
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.studentBook('daniel-reyes'));
+    });
+
+    testPhone('with large text on a small phone Book is an icon and nothing '
+        'overflows', (t) async {
+      t.view.physicalSize = const Size(320, 700);
+      t.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      await _openDaniel(t, _app());
+      expect(find.byTooltip('Book a lesson with Daniel Reyes'), findsOneWidget);
+      expect(find.text('Book'), findsNothing);
+      expect(t.takeException(), isNull);
+    });
 
     testPhone('Block from the menu asks first, then shows the blocked line', (
       t,

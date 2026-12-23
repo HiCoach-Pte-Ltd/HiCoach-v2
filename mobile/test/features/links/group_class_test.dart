@@ -536,7 +536,7 @@ void main() {
       // The coach's hourly rate for one student; the other sizes are empty.
       expect(find.text('80'), findsOneWidget);
       expect(
-        find.text('The class runs with any number of students, up to 4.'),
+        find.textContaining('If nobody has joined by 8 pm'),
         findsOneWidget,
       );
 
@@ -886,7 +886,8 @@ void main() {
       expect(sentBody(app, 'POST', '$classesPath/$classId/cancel'), {
         'scope': 'this_class',
       });
-      expect(find.text('Class cancelled.'), findsOneWidget);
+      // Said once: the page says it, so no bar does.
+      expect(find.text('Class cancelled.'), findsNothing);
       expect(find.text(youCancelled), findsOneWidget);
       expect(find.text('Cancel class'), findsNothing);
       expect(find.text('Share the link'), findsNothing);
@@ -936,7 +937,8 @@ void main() {
         'reason': 'other',
         'detail': 'unwell',
       });
-      expect(find.text(said), findsOneWidget);
+      expect(find.text(youCancelled), findsOneWidget);
+      expect(find.text(said), findsNothing);
     });
 
     testPhone('weather sends no why, even after one was picked', (t) async {

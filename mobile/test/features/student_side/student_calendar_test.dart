@@ -31,6 +31,10 @@ const _google = 'https://accounts.google.com/o/oauth2/v2/auth?state=s';
 const _results = {
   'connected':
       'Google Calendar connected. Your lessons appear in it within a minute.',
+  'connected_left':
+      'Google Calendar connected, but your coming lessons may still be in the '
+      'Google account you used before too. To remove them, delete the calendar '
+      "called HiCoach in that account's Google Calendar.",
   'cancelled': 'Nothing was connected. You can connect any time.',
 };
 
@@ -227,6 +231,14 @@ void main() {
     expect(find.text(_results['connected']!), findsOneWidget);
   });
 
+  testPhone('another Google account with lessons still in the first: opened '
+      'from Google\'s return, the screen says so', (t) async {
+    final app = await _onCalendar(t, _app());
+    await _openAppLink(t, app, 'my/account/calendar?calendar=connected_left');
+    expect(_reads(app).last, 'connected_left');
+    expect(find.text(_results['connected_left']!), findsOneWidget);
+  });
+
   testPhone('nothing connected: the status as the heading and the connect '
       'button', (t) async {
     await _onCalendar(t, _app(screen: () => _notConnected));
@@ -374,6 +386,32 @@ void main() {
     // Back on Account, its line is read again.
     await _tap(t, find.byTooltip('Back'));
     expect(account(), greaterThan(reads));
+  });
+
+  testPhone('disconnected with lessons still in Google Calendar: it stays '
+      'on the screen, not in passing', (t) async {
+    const said = 'Your lessons may still be in it. Delete the calendar.';
+    var screen = _connected;
+    await _onCalendar(
+      t,
+      _app(
+        screen: () => screen,
+        reply: (o) {
+          if (o.method != 'DELETE') return null;
+          screen = _notConnected;
+          return jsonReply(200, {
+            'notice': said,
+            'lessons_left': true,
+            'screen': _notConnected,
+          });
+        },
+      ),
+    );
+    await _tap(t, _disconnect);
+    await _tap(t, _sure);
+    expect(find.byType(SnackBar), findsNothing);
+    expect(find.byKey(const ValueKey('lessons-left')), findsOneWidget);
+    expect(find.text(said), findsOneWidget);
   });
 
   testPhone('a refused disconnect says why under the button', (t) async {

@@ -85,7 +85,7 @@ module Reschedules
       n = Notification.find_by!(kind: "reschedule_requested")
       assert_equal [ users(:daniel), "all_later", nil ], [ n.user, n.data["scope"], n.data["until_on"] ]
       entry = Coach::Requests.new(coach).call(now: now)[:requests].find { _1[:id] == r.id }
-      assert_equal "From Sun 20 Dec, every Sun at 9:00 am.", entry[:change][:line]
+      assert_equal "From Sun 20 Dec, every Sun at 9:00 am. Skipped: Sat 2 Jan.", entry[:change][:line]
 
       Answer.new(r, by: users(:daniel), accept: true, now: now).call
       assert_equal t("2026-12-20 09:00"), lesson.reload.starts_at

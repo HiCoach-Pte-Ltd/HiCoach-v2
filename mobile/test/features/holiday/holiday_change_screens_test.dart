@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/features/holiday/coach_holidays.dart';
 import 'package:hi_coach/features/holiday/holiday_change.dart';
 import 'package:hi_coach/features/holiday/holidays_screen.dart';
@@ -412,12 +413,9 @@ void main() {
       isEmpty,
     );
     expect(find.text('Remove this holiday?'), findsOneWidget);
-    expect(
-      find.text(
-        '2 lessons are back on: Sarah, Thu 24 Dec and Chloe, Sat 26 Dec.',
-      ),
-      findsOneWidget,
-    );
+    // The rows under "Back on" say which, so no sentence does as well.
+    expect(find.text('Back on'), findsOneWidget);
+    expect(find.textContaining('are back on'), findsNothing);
     expect(find.text('Sarah Chen'), findsWidgets);
     expect(find.text('Thu 24 Dec, 6:00 pm'), findsOneWidget);
     expect(find.text('Lisa Moh, for Chloe'), findsOneWidget);
@@ -686,6 +684,43 @@ void main() {
     await t.tap(removeButton());
     await t.pumpAndSettle();
     expect(find.text('test message for holiday_over'), findsOneWidget);
+    expect(find.text('Remove this holiday?'), findsOneWidget);
+  });
+
+  // The page reloaded in the browser: which holiday, and what was being done
+  // with it, are gone.
+  for (final address in [
+    Routes.holidayChangeDates(christmasId),
+    Routes.holidayChangeReview(christmasId),
+  ]) {
+    testPhone('$address opened by its address leads to "Your holidays"', (
+      t,
+    ) async {
+      final app = changeApp();
+      await openSchedule(t, app);
+      app.container.read(routerProvider).go(address);
+      await t.pumpAndSettle();
+      await t.tap(find.text('See your holidays'));
+      await t.pumpAndSettle();
+      expect(find.byType(HolidaysScreen), findsOneWidget);
+      expect(removeOnList(), findsOneWidget);
+    });
+  }
+
+  testPhone("a review that couldn't be read can be asked for again", (t) async {
+    var down = true;
+    final app = changeApp(
+      previewReply: (_) => down
+          ? errorReply(503, 'unavailable')
+          : jsonReply(200, removePreview()),
+    );
+    await openHoliday(t, app);
+    await t.tap(removeOnList());
+    await t.pumpAndSettle();
+    expect(find.text('Remove this holiday?'), findsNothing);
+    down = false;
+    await t.tap(find.text('Try again'));
+    await t.pumpAndSettle();
     expect(find.text('Remove this holiday?'), findsOneWidget);
   });
 

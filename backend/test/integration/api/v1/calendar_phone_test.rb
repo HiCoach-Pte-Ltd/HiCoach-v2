@@ -51,7 +51,7 @@ class Api::V1::CalendarPhoneTest < ActionDispatch::IntegrationTest
     turn_on(token)
 
     assert_response :ok
-    assert_equal({ "phone_calendar" => { "busy_read_at" => nil } }, body)
+    assert_equal({ "phone_calendar" => { "busy_read_at" => nil }, "notice" => nil }, body)
     connection = users(:new_coach).calendar_connections.sole
     assert_equal [ "iphone", PHONE, users(:new_coach).allowlisted_jwts.sole.id, nil ],
                  [ connection.provider, connection.phone_id, connection.allowlisted_jwt_id, connection.google_account ]
@@ -82,6 +82,22 @@ class Api::V1::CalendarPhoneTest < ActionDispatch::IntegrationTest
     assert_response :ok
     assert_equal [ "iphone" ], users(:daniel).calendar_connections.pluck(:provider)
     assert_empty busy_of(:daniel), "Google's busy times went with Google"
+  end
+
+  test "in place of Google Calendar while Google is down, it says the lessons may still be there" do
+    travel_to now
+    connection = calendar_connections(:daniel)
+    connection.update!(access_token: "acc", refresh_token: "ref", token_expires_at: 1.year.from_now)
+    token = sign_in(:daniel)
+    with_google_calendar do |google|
+      GoogleCalendar::WriteLessons.new(connection, now: now).call
+      google.down = true
+      turn_on(token, replace: true)
+    end
+    assert_response :ok
+    assert_equal "Apple Calendar is on, but your coming lessons may still be in Google Calendar too. To remove them, delete the calendar " \
+                 "called HiCoach in Google Calendar.", body["notice"]
+    assert_equal [ "iphone" ], users(:daniel).calendar_connections.pluck(:provider)
   end
 
   test "another iPhone of the same person takes it over only with replace, and the first one's busy times go" do

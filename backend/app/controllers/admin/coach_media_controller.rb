@@ -11,7 +11,7 @@ module Admin
       keep_action("Removed the #{kind == 'video' ? 'showcase video' : 'photo'}", coach: coach) if there
       redirect_to admin_coach_path(coach, anchor: "media"), notice: "#{coach.user.name}'s #{kind} is removed."
     rescue ::Requests::Refused => e
-      redirect_to admin_coach_path(coach, anchor: "media"), alert: e.message
+      redirect_to admin_coach_path(coach, anchor: "media"), **refusal(e)
     end
   end
 end

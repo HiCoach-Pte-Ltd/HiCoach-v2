@@ -239,6 +239,19 @@ void main() {
       semantics.dispose();
     });
 
+    testWidgets('the five stars stay on one line on a small phone', (t) async {
+      t.view.physicalSize = const Size(320, 640);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final app = _app();
+      await app.pump(t);
+      await _open(t, app, Routes.studentReview('daniel-reyes'));
+      final stars = find.byType(StarButton);
+      expect(stars, findsNWidgets(5));
+      expect(t.getTopLeft(stars.last).dy, t.getTopLeft(stars.first).dy);
+      expect(t.getSize(stars.last).width, greaterThanOrEqualTo(48));
+    });
+
     testPhone('saving sends the stars and words and shows the API\'s notice', (
       t,
     ) async {

@@ -4,11 +4,13 @@ class JobsHealthTest < ActionDispatch::IntegrationTest
   # The jobs' tables are in a database of their own, which the tests don't have. They are made here, inside the
   # test's transaction, and are gone after it.
   setup do
-    travel_to t("2026-12-23 10:00")
     ActiveRecord::Schema.verbose = false
+    # Before the clock is set: loading refuses when a migration is dated a day or more after "now".
     load Rails.root.join("db/queue_schema.rb")
+    travel_to t("2026-12-23 10:00")
     SolidQueue::Process.reset_column_information
     SolidQueue::ReadyExecution.reset_column_information
+    SolidQueue::RecurringExecution.reset_column_information
     %w[Supervisor(fork) Dispatcher Scheduler Worker].each_with_index { |kind, n| part(kind, n) }
   end
 
@@ -46,7 +48,23 @@ class JobsHealthTest < ActionDispatch::IntegrationTest
     assert_response :service_unavailable
   end
 
+  test "the jobs are just back for 15 minutes after a stop of half an hour, not after a short one or while they run" do
+    now = Time.current
+    { "never ran" => [ [], false ], "running" => [ (0..60).to_a, false ], "back 3 minutes after 5 hours" => [ [ *0..3, *300..330 ], true ],
+      "back 14 minutes after half an hour" => [ [ *0..14, *45..60 ], true ], "back 20 minutes" => [ [ *0..20, *300..330 ], false ],
+      "stopped for 5 minutes" => [ [ *0..3, *9..60 ], false ], "running for the first time" => [ [ 0 ], true ] }.each do |what, (minutes_ago, back)|
+      SolidQueue::RecurringExecution.delete_all
+      minutes_ago.each { ran(now - _1.minutes) }
+      ActiveJob::Base.stub(:queue_adapter_name, "solid_queue") { assert_equal back, JobsHealth.just_back?, what }
+    end
+  end
+
   private
+    def ran(at)
+      job = SolidQueue::Job.insert!({ queue_name: "default", class_name: "LapseRequestsJob", created_at: at, updated_at: at })
+      SolidQueue::RecurringExecution.insert!({ job_id: job.first["id"], task_key: "lapse_requests", run_at: at, created_at: at })
+    end
+
     def part(kind, number)
       SolidQueue::Process.create!(kind: kind, name: "#{kind}-#{number}", pid: number, last_heartbeat_at: Time.current)
     end

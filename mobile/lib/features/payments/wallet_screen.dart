@@ -74,8 +74,6 @@ class WalletScreen extends ConsumerWidget {
 bool _largeText(BuildContext context) =>
     MediaQuery.textScalerOf(context).scale(1) > 1.2;
 
-/// SGD from cents, with a minus sign when the amount is below zero (a wallet
-/// can go below zero once chargebacks exist).
 class _WalletBody extends StatelessWidget {
   const _WalletBody({required this.wallet, required this.wide});
 
@@ -120,6 +118,12 @@ class _WalletBody extends StatelessWidget {
                       'withdrawals are paid on Sundays.',
                 ),
                 const SizedBox(height: HiCoachShape.space16),
+                // The first lesson can be the unpaid one: it is why there are
+                // no earnings yet.
+                if (w.unpaidLine case final line?) ...[
+                  Text(line, style: HiCoachText.label.copyWith(color: c.ink)),
+                  const SizedBox(height: HiCoachShape.space12),
+                ],
               ],
               if (w.owedLine != null) ...[
                 Row(
@@ -146,11 +150,8 @@ class _WalletBody extends StatelessWidget {
                 ),
                 const SizedBox(height: HiCoachShape.space12),
               ],
-              if (w.notice != null)
-                Text(
-                  w.notice!,
-                  style: HiCoachText.caption.copyWith(color: c.grey),
-                ),
+              for (final line in [?w.movedCreditLine, ?w.notice])
+                Text(line, style: HiCoachText.caption.copyWith(color: c.grey)),
               if (w.withdrawals.isNotEmpty) ...[
                 const SizedBox(height: HiCoachShape.space24),
                 const HcSectionLabel('Withdrawals'),

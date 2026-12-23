@@ -7,6 +7,7 @@
     "learner_age": "9 this year",
     "payer_name": "Lisa Moh",
     "location_name": "Condo court, East Coast",
+    "place_line": "Condo court, East Coast",
     "private_note": "Unit #12-04, tell the guard it's the tennis coach",
     "private_note_from": null,
     "status": "confirmed",
@@ -29,6 +30,7 @@
     {
       "date": "2026-12-13",
       "day_off": false,
+      "holiday": false,
       "hours": [
         {
           "starts_at": "2026-12-13T07:00:00+08:00",
@@ -76,6 +78,7 @@
     {
       "date": "2026-12-14",
       "day_off": false,
+      "holiday": false,
       "hours": [
         {
           "starts_at": "2026-12-14T07:00:00+08:00",
@@ -151,6 +154,7 @@
     {
       "date": "2026-12-15",
       "day_off": false,
+      "holiday": false,
       "hours": [
         {
           "starts_at": "2026-12-15T17:00:00+08:00",
@@ -198,6 +202,7 @@
     {
       "date": "2026-12-16",
       "day_off": false,
+      "holiday": false,
       "hours": [
         {
           "starts_at": "2026-12-16T07:00:00+08:00",
@@ -273,6 +278,7 @@
     {
       "date": "2026-12-17",
       "day_off": false,
+      "holiday": false,
       "hours": [
         {
           "starts_at": "2026-12-17T17:00:00+08:00",
@@ -320,6 +326,7 @@
     {
       "date": "2026-12-18",
       "day_off": true,
+      "holiday": false,
       "hours": [],
       "hours_line": null,
       "slots": [],
@@ -329,6 +336,7 @@
     {
       "date": "2026-12-19",
       "day_off": false,
+      "holiday": false,
       "hours": [
         {
           "starts_at": "2026-12-19T07:00:00+08:00",

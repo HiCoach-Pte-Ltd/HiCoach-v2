@@ -7,6 +7,7 @@ import '../core/auth/session_controller.dart';
 import '../core/calendar/phone_calendar_sync.dart';
 import '../core/push/push_devices.dart';
 import '../core/push/push_phone.dart';
+import '../core/widgets/typed_text.dart';
 import '../features/chat/chat_controller.dart';
 import '../features/home/earnings_trend.dart';
 import '../features/home/home_controller.dart';
@@ -227,10 +228,16 @@ class PushOpening {
     // Signing up isn't finished: nothing opens, and nothing is kept.
     if (session.side == null) return;
     final router = _ref.read(routerProvider);
+    if (!overList) {
+      final screens = router.routerDelegate.navigatorKey;
+      final may = TypedText.mayGo(screens.currentContext);
+      if (!(may is bool ? may : await may)) return;
+    }
     if (notice.login == null ? waited : _otherLogin(notice, session)) {
       router.go(Routes.home);
       return;
     }
+    if (notice.id != null) unawaited(_markRead(notice.id!));
     final uri = Uri.tryParse(notice.address);
     if (uri == null) {
       router.go(Routes.home);
@@ -266,6 +273,17 @@ class PushOpening {
         // A page the app doesn't show.
         _ref.read(openInBrowserProvider)(uri);
       }
+    }
+  }
+
+  /// A tapped push has been opened, as a row of the list is: the bell stops
+  /// counting it. If the server doesn't hear of it, it stays unread.
+  Future<void> _markRead(String id) async {
+    try {
+      await _ref.read(unreadNoticesProvider.notifier).markRead(id);
+      _ref.invalidate(noticesProvider);
+    } on Object {
+      // The list still has it, unread.
     }
   }
 

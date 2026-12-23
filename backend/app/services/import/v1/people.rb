@@ -109,14 +109,17 @@ module Import
       # A login with no name is asked for one at its first sign-in (name_needed; findings 9.14). Until then it is
       # "New student", so nobody is shown a part of its email. A coach's can't be: their page and its address
       # are made from it, so theirs is still the start of the email, and the check lists them to be named in v1 first.
+      # A name longer than v2 takes is cut.
       def user(person, now)
         { id: SecureRandom.uuid, email: person["email"],
           switched_off_at: (person["deactivate_at"] || now if switched_off?(person)),
-          name: name(person).presence || (coaches.include?(person["id"]) ? person["email"].split("@").first : LessonLinks::Create::NEW_STUDENT), name_needed: name(person).blank?,
+          name: (name(person).presence || no_name(person)).first(User::NAME_MAX).strip, name_needed: name(person).blank?,
           encrypted_password: person["encrypted_password"].to_s[BCRYPT],
           v1_google_uid: person["google_uid"].presence, v1_apple_uid: person["apple_uid"].presence,
           roles: [], created_at: person["created_at"], updated_at: person["updated_at"] }
       end
+
+      def no_name(person) = coaches.include?(person["id"]) ? person["email"].split("@").first : LessonLinks::Create::NEW_STUDENT
 
       def coaches = @coaches ||= Source.rows(COACHES).to_set { _1["user_id"] }
 
