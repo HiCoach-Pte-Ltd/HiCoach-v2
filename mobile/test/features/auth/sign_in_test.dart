@@ -7,7 +7,6 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart'
     show
         AutofillHints,
-        BackButton,
         CustomPaint,
         FilledButton,
         Focus,
@@ -19,6 +18,7 @@ import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/features/auth/court_rally.dart';
 
 import '../../support/fake_api.dart';
+import '../../support/page_band.dart';
 
 /// The phone's browser: what was opened, and whether it opens anything.
 class _Pages implements Sharing {
@@ -236,7 +236,8 @@ void main() {
 
       // Going to the email form and back leaves the ball at rest.
       await _openEmail(t);
-      await t.tap(find.byType(BackButton));
+      expectPageBand('Sign in with email');
+      await t.tap(find.byTooltip('Back'));
       await t.pumpAndSettle();
       expect(painter().rally.isAnimating, isFalse);
       expect(rallyBallAt(painter().rally.value), rallyBallAt(1));
@@ -766,7 +767,8 @@ void main() {
         reply: googleReply(() => jsonReply(201, sessionJson())),
       );
       await openPasswordScreen(t, app);
-      await t.tap(find.byType(BackButton));
+      expectPageBand('Enter your HiCoach password');
+      await t.tap(find.byTooltip('Back'));
       await t.pumpAndSettle();
       expect(find.text('Continue with Google'), findsOneWidget);
       expect(find.text('Enter your HiCoach password'), findsNothing);

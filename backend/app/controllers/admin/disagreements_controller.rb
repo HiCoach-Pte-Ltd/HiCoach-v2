@@ -13,8 +13,7 @@ module Admin
     # GET /disagreements, and ?decided=all for every decided one
     def index
       all = Disagreement.includes(:opened_by, :replied_by, :decided_by, :files,
-                                  lesson: [ :payer, :cancellation, :unpaid_charge, { card_payments: %i[card_refunds card_disputes] },
-                                            { learner: :user, coach_profile: :user } ])
+                                  lesson: [ *Disagreements::GiveBack::READS, { learner: :user, coach_profile: :user } ])
       @open = all.undecided.order(:opened_at)
       @decided_count = Disagreement.where.not(decided_at: nil).count
       @decided = all.where.not(decided_at: nil).order(decided_at: :desc).limit(params[:decided] == "all" ? nil : DECIDED_SHOWN)
@@ -28,6 +27,8 @@ module Admin
       @approver = StaffMember.approves_payouts?(current_staff)
       @earned = CoachEarning.where(lesson_id: @open.map(&:lesson_id), card_dispute_id: nil).group(:lesson_id).sum(:amount_cents)
       lessons = @open.map(&:lesson)
+      cancelled = lessons.select { _1.status == "cancelled" }.map(&:id)
+      @still_to_charge = Payments.on? && @approver && cancelled.any? ? Payments::Charge.still_to_charge(id: cancelled, now: @now).map(&:id).to_set : Set.new
       @chats = Conversation.where(coach_profile_id: lessons.map(&:coach_profile_id), person_id: lessons.map(&:payer_id))
                            .index_by { [ _1.coach_profile_id, _1.person_id ] }
     end
@@ -47,7 +48,7 @@ module Admin
       Disagreements::Decide.new(disagreement, choice: params[:choice], decision: params[:decision], by: current_staff, now: Time.current).call
       redirect_to admin_disagreements_path, notice: "Decided: #{NOTICES.fetch(disagreement.outcome)} Both sides are told."
     rescue Refused => e
-      show_again(e.message)
+      show_again(e.message, field: e.field)
     rescue Payments::Unavailable
       show_again("Airwallex can't be reached just now, so nothing is decided yet. Try again in a few minutes.")
     end
@@ -58,7 +59,7 @@ module Admin
       Payments::SendRefund.again!(refund, by: current_staff)
       redirect_to admin_disagreements_path, notice: "#{Copy.money(refund.amount_cents)} is being sent back to the card again."
     rescue Refused => e
-      redirect_to admin_disagreements_path, alert: e.message
+      redirect_to admin_disagreements_path, **refusal(e)
     end
 
     # POST /disagreements/months/:refund_id/refund_again: the same for a class the coach cancelled, paid monthly.
@@ -67,7 +68,7 @@ module Admin
       Payments::SendRefund.again!(refund, by: current_staff)
       redirect_to admin_disagreements_path, notice: "#{Copy.money(refund.amount_cents)} is being sent back to the card again."
     rescue Refused => e
-      redirect_to admin_disagreements_path, alert: e.message
+      redirect_to admin_disagreements_path, **refusal(e)
     end
 
     # POST /disagreements/refunds/:refund_id/by_hand {note}: any of them, settled another way. Moves no money.

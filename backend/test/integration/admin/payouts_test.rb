@@ -122,6 +122,36 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "while a long list is being approved the page says who is at it, and how many are with Airwallex" do
+    with_payments do
+      withdrawal = asked
+      sign_in_approver
+      travel_to t(SUNDAY) do
+        get "/admin/payouts"
+        assert_select "form#send [role=status][data-working^='Approving 1 payout.']", ""
+        assert_not_includes response.body, "may still be getting shorter"
+
+        other = coach_profiles(:mei).withdrawals.create!(amount_cents: 5000, status: "sending", requested_at: 1.day.ago, paid_on: Date.current)
+        payout = other.payouts.create!(staff: users(:lisa), amount_cents: 5000, recipient_id: "ben_1", bank: "dbs", last4: "4321", request_id: "r1")
+        page = -> { get("/admin/payouts") && CGI.unescapeHTML(css_select("main").text).squish }
+        assert_includes page.call, "Lisa Moh approved 1 payout in the last 10 seconds, so this list may still be getting shorter."
+        assert_includes page.call, "1 approved payout, S$50 in all: 0 with Airwallex, 1 not with Airwallex yet."
+        payout.update!(status: "sent", created_at: 11.seconds.ago)
+        assert_not_includes page.call, "may still be getting shorter"
+        assert_includes page.call, "1 with Airwallex, 0 not with Airwallex yet."
+
+        payout.update!(status: "starting", created_at: 29.minutes.ago)
+        assert_not_includes page.call, "Waiting too long"
+        payout.update!(created_at: 31.minutes.ago)
+        assert_includes page.call, "1 payout approved more than 30 minutes ago isn't confirmed by Airwallex."
+        assert_includes page.call, "Not with Airwallex yet Waiting too long"
+        payout.update!(status: "sent")
+        assert_not_includes page.call, "Waiting too long"
+      end
+      assert_equal "requested", withdrawal.reload.status
+    end
+  end
+
   test "while Airwallex doesn't answer, the check says so, and a payout it hasn't confirmed is said to be tried again" do
     with_payments do |fake|
       asked

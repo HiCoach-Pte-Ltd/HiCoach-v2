@@ -136,6 +136,8 @@ module Student
 
     # "Your card" for a request that waits for one: what goes out once it is saved. asked: Requests::Book#asked.
     def asking_line = "Add a card and your booking goes to #{coach_first_name}."
+    # For CardPage#none_line under it, which would otherwise contradict "Paid with your credit."
+    def credit_with = (coach_first_name if credit_lines.any?)
 
     def asking_times(asked, weekly:)
       asked.runs.map { |starts_at, ends_at| "#{WEEKLY_FROM if weekly}#{Copy.day(starts_at)}, #{Copy.times(starts_at, ends_at)}" }
