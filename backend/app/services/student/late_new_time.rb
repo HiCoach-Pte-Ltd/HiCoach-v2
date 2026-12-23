@@ -13,15 +13,7 @@ module Student
 
       which = late.size == starts.size ? "The new time is" : "For a time"
       pays = user.id == lesson.payer_id ? "you pay" : "#{Copy.first_name(lesson.payer.name)} pays"
-      "#{which} #{late_words(lesson)}: once #{accepts}, #{pays} for the lesson even if you cancel."
+      "#{which} #{CancelLine.late_words(lesson)}: once #{accepts}, #{pays} for the lesson even if you cancel."
     end
-
-    def self.late_words(lesson)
-      minute = lesson.cancellation_night_before_minute
-      return "past free cancelling, #{CancellationWindow.clock(minute)} the night before" if minute
-
-      "less than #{lesson.cancellation_window_hours} #{'hour'.pluralize(lesson.cancellation_window_hours)} away"
-    end
-    private_class_method :late_words
   end
 end
