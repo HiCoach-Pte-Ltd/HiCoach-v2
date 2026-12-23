@@ -35,7 +35,8 @@ tell Joshua, so this can be corrected.
 ## Before you start
 
 **Signing in.** Open the admin panel and press "Sign in with Google" with your @hicoach.app account. If it says
-no, someone on the team adds your address on the **Staff** page.
+no, someone on the team adds your address on the **Staff** page. If it says "Google sign-in isn't available right now", nobody
+can sign in until Google is back. Whoever is signed in already can go on: don't sign out or close that browser.
 
 **Start with the numbers.** The links at the top carry a number when something waits: "Payouts (3)",
 "Disagreements (1)". On a phone they are behind "Menu". Go through them each day, in this order:
@@ -233,6 +234,10 @@ If you did give the money back another way (in Airwallex's web app, or by PayNow
 way?" under the refund, writes what they checked at Airwallex, and presses "Mark as settled by hand". It leaves the list,
 and HiCoach never sends it. **Can't be undone.** An answered or unanswered enquiry may never get an end from Airwallex:
 the page then says to ask them first.
+
+**If it says "Airwallex may still have made this refund"**, wait until the time it names before you pay the student
+another way: they could get the money twice. If it then says that Airwallex made the refund after all, there is nothing
+left to do.
 
 **Not settled:** how to judge a case, for example how many minutes late is worth how much. That is Joshua's.
 Until he writes a rule, look at how the last ones were decided, further down the page.

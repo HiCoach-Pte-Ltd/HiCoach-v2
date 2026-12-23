@@ -864,6 +864,15 @@ void main() {
       expect(find.text('What each student pays'), findsNothing);
     });
 
+    testPhone('a class of an earlier year says its year', (t) async {
+      final old = classExample();
+      (old['group_class'] as Map<String, dynamic>)
+        ..['starts_at'] = '2025-12-10T08:00:00+08:00'
+        ..['ends_at'] = '2025-12-10T09:30:00+08:00';
+      await open(t, classApp(details: old), Routes.groupClass(classId));
+      expect(find.text('Wed 10 Dec 2025, 8:00 to 9:30 am'), findsOneWidget);
+    });
+
     testPhone('a class whose time was booked first has no link to share', (
       t,
     ) async {
