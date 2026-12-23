@@ -18,6 +18,19 @@ class PackageCreditsJobTest < ActiveJob::TestCase
     assert_equal [ "package_credit_expired", 91_512, t("2026-12-30 00:05") ], [ earning.source, earning.amount_cents, earning.earned_at ]
   end
 
+  test "a step that fails is reported to staff, and the ones after it still run" do
+    swept = []
+    reports = Packages::Earn.stub(:expired, ->(**) { raise KeyError }) do
+      Packages::Renew.stub(:sweep, ->(**) { swept << "renewals" }) do
+        Coach::RemovedPayout.stub(:sweep, ->(**) { swept << "removed coaches" }) do
+          capture_error_reports(KeyError) { PackageCreditsJob.perform_now }
+        end
+      end
+    end
+    assert_equal [ [ "expired_credit" ], [ "renewals", "removed coaches" ] ],
+                 [ reports.map { _1.context[:package_credits_step] }, swept ]
+  end
+
   test "runs every hour in development and production" do
     config = YAML.load_file(Rails.root.join("config/recurring.yml"))
     %w[development production].each do |env|

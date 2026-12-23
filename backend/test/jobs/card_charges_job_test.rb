@@ -40,6 +40,31 @@ class CardChargesJobTest < ActiveJob::TestCase
     end
   end
 
+  test "a lesson that fails is reported to staff and left for the next run, and the rest are charged all the same" do
+    give_card(sarah)
+    taught = [ lesson, lesson(starts_at: t("2026-12-15 14:00")) ]
+    late = [ lesson(starts_at: t("2026-12-15 16:00")), lesson(starts_at: t("2026-12-15 18:00")) ]
+    with_payments do |fake|
+      [ *taught, *late ].each { Payments::PlaceHold.new(_1, now: booked_at).call }
+      late.each { Lessons::CancelByStudent.new(sarah, _1, scope: "this_lesson", now: t("2026-12-15 09:00")).call }
+      # Of each kind, the first the job comes to.
+      bad = [ taught, late ].map { |pair| pair.min_by(&:id) }
+      charge = Payments::Charge.method(:new)
+      failing = ->(about, **with) { bad.include?(about) ? raise(KeyError) : charge.call(about, **with) }
+
+      reports = Payments::Charge.stub(:new, failing) { capture_error_reports(KeyError) { run_at("2026-12-15 15:05") } }
+      assert_equal [ [ "Lesson #{bad.first.id}" ], [ "Lesson #{bad.last.id}" ] ],
+                   %i[lesson_not_charged cancellation_not_charged].map { |key| reports.filter_map { _1.context[key] } }
+      assert_equal %w[completed confirmed], taught.map { _1.reload.status }.sort
+      charged = ->(lessons) { lessons.map { _1.card_payments.sole.status }.sort }
+      assert_equal [ %w[charged held] ] * 2, [ taught, late ].map(&charged)
+
+      run_at("2026-12-15 15:10")
+      assert_equal [ %w[charged charged] ] * 2, [ taught, late ].map(&charged)
+      assert_equal 4, fake.captured.size, "nothing is charged twice"
+    end
+  end
+
   test "a lesson whose student says the coach didn't show up waits for the answer before it is charged" do
     give_card(sarah)
     taught = lesson
