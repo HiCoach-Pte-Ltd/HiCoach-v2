@@ -374,6 +374,27 @@ module Packages
       end
     end
 
+    # The cent the rounding leaves goes with the last of the credit.
+    { "per_lesson" => 13_406, "upfront" => 13_405 }.each do |payout, kept|
+      test "removed on the credit's last day (#{payout}), a lesson running that doesn't count: its hour is the coach's, an hour booked for later isn't paid back twice" do
+        purchase = buy(at: "2026-11-16 10:00", hours: 3, price_cents: 41_926, expiry_weeks: 4, payout: payout)
+        assert_equal Date.new(2026, 12, 14), purchase.credit_batch.expires_on
+        running = book("2026-12-14 08:30")
+        book("2026-12-20 13:00")
+        travel_to t("2026-12-14 08:46")
+        NoShows::Report.new(sarah, running, now: Time.current).call
+        remove(at: t("2026-12-14 08:50"))
+        jobs
+        travel_to t("2026-12-15 00:01")
+        NoShows::AcceptUnanswered.new(now: Time.current).call
+        assert_equal "coach_no_show", running.reload.cancellation.reason
+        travel 1.hour
+        jobs
+        assert_equal [ 120, 40_216 - kept ], [ purchase.credit_batch.reload.paid_back_minutes, sent.sum(&:last) ]
+        assert_equal kept, CoachEarning.where(package_purchase: purchase).sum(:amount_cents)
+      end
+    end
+
     test "a lesson that has started keeps its credit and pays the coach, and one the student had cancelled before stays the coach's" do
       purchase = three_hours
       cancelled = book("2026-12-13 13:00")

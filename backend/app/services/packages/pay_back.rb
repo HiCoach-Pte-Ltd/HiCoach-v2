@@ -177,11 +177,11 @@ module Packages
         minutes = unused_minutes(batch, now)
         next unless minutes.positive?
 
-        booked = booked_uses(batch) if expired?(batch, now)
+        booked = booked_uses(batch)
         row = row_for(batch, minutes, now)
         settled = purchase.settled_at || (now if last?(batch, minutes))
         batch.update!(paid_back_minutes: batch.paid_back_minutes + minutes)
-        booked&.each { _1.update!(paid_back_at: now) }
+        booked.each { _1.update!(paid_back_at: now) }
         purchase.update!(paid_back_cents: purchase.paid_back_cents + row.cents, settled_at: settled)
         send_back(coach, row, now) if row.cents.positive?
         row.with(notice: tell(row))
