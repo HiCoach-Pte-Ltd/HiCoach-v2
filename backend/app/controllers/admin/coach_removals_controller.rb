@@ -9,6 +9,8 @@ module Admin
       back = if paid.empty? then "No student had unused package credit to pay back."
       else "#{Copy.money(paid.sum(&:cents))} is going back to #{students == 1 ? '1 student' : "#{students} students"}."
       end
+      waits = paid.select(&:waits).sum(&:cents)
+      back += " #{Copy.money(waits)} of it isn't sent yet, because of a dispute with the bank: see below." if waits.positive?
       left = SwitchedOff::Booked.new(coach.user, now: Time.current).left_line
       redirect_to page, **(left ? { alert: "#{name} is removed. #{back} #{AccountSwitchesController::LEFT}" } : { notice: "#{name} is removed. #{back}" })
     rescue Refused => e

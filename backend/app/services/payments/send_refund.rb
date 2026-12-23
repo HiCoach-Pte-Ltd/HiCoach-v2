@@ -31,6 +31,7 @@ module Payments
 
         refund.update!(settled_by: by, settled_at: now, settled_note: note)
       end
+      ::Packages::PayBack.follow_up(refund)
       refund
     end
 
@@ -57,6 +58,7 @@ module Payments
         when "sent" then record(Payments.gateway.refund(@refund.airwallex_id))
         end
       end
+      ::Packages::PayBack.follow_up(@refund)
       @refund
     end
 
