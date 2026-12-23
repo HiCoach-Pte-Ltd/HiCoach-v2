@@ -216,7 +216,7 @@ class StudentWeatherApiTest < ActionDispatch::IntegrationTest
     assert_response :ok
     travel_to t("2026-12-12 10:20")
     assert_equal "Cancelled", lesson_screen["status"]
-    assert_includes body["lines"], "Daniel cancelled this lesson for the weather on Sat 12 Dec. It is charged. " \
+    assert_includes body["lines"], "Daniel cancelled this lesson for the weather on Sat 12 Dec. Nothing is charged to your card. " \
                                    "1 credit refunded, 1 left for booked or new lessons with Daniel."
   end
 
