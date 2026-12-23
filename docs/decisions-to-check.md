@@ -40,7 +40,7 @@ works, for the ones that have a recommendation.
 | M42 | Send money back when Airwallex took it and HiCoach only meant to hold it? | Yes |
 | Q7 | A late cancellation whose card is declined: is it owed? | Yes, as built |
 | M113 | A week charged because of a late holiday: does another time for it cost the full price again? | None: your money rule |
-| M123 | A student disputes a month of a weekly class at the bank: the same rule as for a lesson? | Yes |
+| M123 | A student disputes a month of a weekly class at the bank: the same rule as for a package? | Yes |
 | M122 | A card that came across from the old app fails the first time: give the student until 24 hours before the lesson? | Yes |
 | M120 | A lesson partly refunded, then disputed: who bears the part that the student got twice? | HiCoach |
 | M121 | A weekly booking that needs two packages: buy both that day? | No, one at a time |
@@ -569,9 +569,14 @@ Nothing is waiting here now.
   disputes the payment, and the bank takes the S$160 back. For a lesson, a single class or a package your rules say who
   pays. For a month they don't. Being built now: the dispute is recorded and staff are told, and no money moves. So
   HiCoach pays: S$75.87 for the 2 classes the coach has given, and S$151.74 if Mei goes on coming to the other 2.
-  The choices: HiCoach pays, as now; or the same rule as for a lesson, so the coach's part of the classes already given
-  comes off the coach's wallet and goes back if the dispute is won, and Mei can't join the other 2 until it is settled.
-  Recommended: the same rule as for a lesson.
+  Your two rules for other payments differ. For a lesson, the coach pays. For a package, which is paid ahead as a month
+  is, you decided on 21 Dec that the coach keeps the money for what was used and gives back only what is left, and the
+  student owes for what they used. The choices for a month:
+  1. As for a package: the coach keeps S$75.87 for the 2 classes given and isn't paid for the other 2. Mei owes S$80 for
+     the 2 she came to, and can't come to the others until it is settled.
+  2. As for a lesson: S$75.87 comes off the coach's wallet, and goes back if the dispute is won.
+  3. HiCoach pays, as now.
+  Recommended: 1.
 - **M122. A moved card that doesn't work the first time.** Say Lisa's saved card comes across from Stripe. HiCoach holds the
   money for her lesson 6 days before, and her bank says no. The usual rule cancels that lesson at once. In the 2 weeks after
   the move, a student whose card did not come across is treated more gently: a message each day, and the lesson is cancelled
