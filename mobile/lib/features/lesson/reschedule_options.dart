@@ -117,6 +117,7 @@ class PickerDay {
   const PickerDay({
     required this.date,
     required this.dayOff,
+    required this.holiday,
     required this.hoursLine,
     required this.slots,
     required this.noFreeLine,
@@ -126,6 +127,17 @@ class PickerDay {
   /// Midnight UTC of the Singapore date.
   final DateTime date;
   final bool dayOff;
+
+  /// In one of the coach's holidays, whatever their hours that weekday: it is
+  /// said once, for the day, and [slots] is empty.
+  final bool holiday;
+
+  /// Why no time can be picked that day, in a word or two; null when one may.
+  String? get offWord => holiday
+      ? 'Holiday'
+      : dayOff
+      ? 'Day off'
+      : null;
 
   /// "Your Sunday hours: 7:00 am – 11:00 am"; null on a day off.
   final String? hoursLine;
@@ -140,11 +152,16 @@ class PickerDay {
     final next = json.containsKey('next_free')
         ? jsonOptMap(json, 'next_free')
         : null;
+    // Newer than the rest: a backend from before it sends none.
+    final holiday = json.containsKey('holiday') && jsonBool(json, 'holiday');
     return PickerDay(
       date: jsonDate(json, 'date'),
       dayOff: jsonBool(json, 'day_off'),
+      holiday: holiday,
       hoursLine: jsonOptString(json, 'hours_line'),
-      slots: jsonList(json, 'slots', RescheduleSlot.fromJson),
+      slots: holiday
+          ? const []
+          : jsonList(json, 'slots', RescheduleSlot.fromJson),
       noFreeLine: jsonOptString(json, 'no_free_line'),
       nextFree: next == null ? null : NextFreeDay.fromJson(next),
     );
@@ -177,6 +194,10 @@ class RescheduleOptions {
   /// "1-hour lessons".
   final String lengthLine;
   final List<PickerDay> days;
+
+  /// The coach has set no weekly hours: they repeat, so a whole week of days
+  /// off means none at all.
+  bool get noHours => days.length == 7 && days.every((d) => d.dayOff);
 
   /// When none of the days has a free time, the first later date that has one.
   final DateTime? nextFreeDate;

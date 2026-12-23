@@ -145,6 +145,14 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     assert_equal "For your holiday, Sat 12 – Mon 14 Dec. Lisa isn't charged.", line.call
   end
 
+  test "a code that takes the whole price says there is nothing to pay, and whose code it was" do
+    lesson = lessons(:priya_next_sunday)
+    lesson.update!(promo_code: PromoCode.create!(code: "FREEHIT", percent_off: 100, coach_profile: coach))
+    assert_equal [ "Nothing to pay", "Priya used your code FREEHIT: S$80 off." ], details(lesson)[:payment].values_at(:line, :note)
+    lesson.update!(promo_code: nil, rate_cents: 0)
+    assert_nil details(lesson).dig(:payment, :line)
+  end
+
   def cancelled_by_coach(reason, inside_window:, detail: nil, note: nil)
     lesson = lessons(:priya_next_sunday)
     lesson.update!(status: "cancelled")
@@ -247,7 +255,9 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     assert_equal({ id: reschedule_requests(:alex_moves_sunday).id, requested_by: "student", requested_by_name: "Alex",
                    new_starts_at: "2026-12-13T07:00:00+08:00", new_ends_at: "2026-12-13T08:00:00+08:00",
                    scope: "this_lesson", until_on: nil, skipped_dates: [], times: nil, status: "waiting", answered_at: nil,
-                   answered_by_name: nil, lines: [] }, r)
+                   answered_by_name: nil, lines: [ "Alex's note: Family lunch came up, sorry." ] }, r)
+    reschedule_requests(:alex_moves_sunday).update!(status: "declined", answered_at: t("2026-12-12 09:00"), answered_by: users(:daniel))
+    assert_equal [], details(Lesson.find(lessons(:alex_next_sunday).id)).dig(:reschedule, :lines)
   end
 
   test "a coach request for one series lesson says the series stays" do

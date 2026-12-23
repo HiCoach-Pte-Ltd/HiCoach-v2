@@ -235,7 +235,8 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       assert_select "[data-book-picked-list][data-weekly='Every week from ']"
     end
     assert_select "[data-book-form][data-sending='Sending your booking']"
-    assert_equal [ "me", "Chloe", "a new child" ], css_select("input[name=learner_id]").map { _1["data-for"] }
+    assert_equal [ "Chloe", "me", "a new child" ], css_select("input[name=learner_id]").map { _1["data-for"] }
+    assert_equal [ learners(:chloe).id ], css_select("input[name=learner_id][checked]").map { _1["value"] }, "whose lesson was the last"
   end
 
   test "the classes anyone can join are above the free times, three of them and the rest behind a line" do
@@ -460,6 +461,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       assert_equal [ "Lisa Moh" ], lessons.map { _1.learner.name }.uniq
       follow_redirect!
       assert_select ".web-sent h2", "2 bookings sent"
+      assert_select ".web-sent + .web-home-columns", 1, "right after it, which is what keeps them apart"
       assert_select ".web-sent p", "Daniel has to accept before each lesson is confirmed. You'll be told when Daniel answers."
     end
   end
@@ -1119,5 +1121,14 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       get PAGE
     end
     assert_select "section.web-app-offer", count: 0
+  end
+
+  test "an address typed with capitals goes to the same one in small letters, with its query" do
+    get "/Daniel-Reyes?length=90"
+    assert_redirected_to "/daniel-reyes?length=90"
+    follow_redirect!
+    assert_response :ok
+    get "/Explore"
+    assert_redirected_to "/explore"
   end
 end

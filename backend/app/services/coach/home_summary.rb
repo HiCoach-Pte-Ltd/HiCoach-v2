@@ -3,7 +3,6 @@ module Coach
   class HomeSummary
     TODAY_STATUSES = %w[confirmed completed waiting_for_student].freeze
     NEXT_STATUSES = %w[confirmed waiting_for_student].freeze
-    SATURDAY = 6 # Date#cwday, Monday = 1
 
     def initialize(coach_profile, now: Time.current)
       @coach = coach_profile
@@ -12,7 +11,7 @@ module Coach
 
     def call
       {
-        coach: { first_name: @coach.user.name.split.first, photo_url: @coach.photo_link },
+        coach: { first_name: Copy.first_name(@coach.user.name), photo_url: @coach.photo_link },
         today: { date: today.iso8601, lessons: LessonCard.for_list(todays_lessons.to_a, now: @now),
                  group_classes: GroupClasses::Card.between(@coach, day_start, day_start + 1.day, now: @now),
                  next_lesson: next_lesson_card, next_class: next_class_card },
@@ -38,7 +37,7 @@ module Coach
     # pending beside it. can_withdraw is false when there is nothing to withdraw, so Home drops its
     # Withdraw prompt (issue #249).
     def money
-      withdraw_on = today + ((SATURDAY - today.cwday) % 7)
+      withdraw_on = Wallet.withdraw_on(@now)
       available = Wallet.available_cents(@coach, @now)
       {
         wallet_cents: available,
@@ -55,7 +54,9 @@ module Coach
         name: @now.strftime("%B"),
         earned_cents: earned_cents,
         booked_cents: booked_cents,
-        best_month_cents: best_month_cents
+        best_month_cents: best_month_cents,
+        # Their months in the old app aren't in it, and the app says so.
+        best_since_moving: !@coach.moved_on.nil?
       }
     end
 

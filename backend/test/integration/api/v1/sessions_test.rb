@@ -266,6 +266,18 @@ class Api::V1::SessionsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a new Apple or Google sign-in that gives no name is asked for one; one that gives a name isn't" do
+    { "Mei Lim" => false, "  " => true, nil => true }.each_with_index do |(name, asked), i|
+      Identity::AppleToken.stub(:verify, { uid: "a-#{i}", email: "x7k2m9#{i}@privaterelay.appleid.com" }) do
+        post "/api/v1/sessions/apple", params: { identity_token: "x", name: name, adult: true }, as: :json
+        assert_response :created
+        assert_equal asked, response.parsed_body.dig("user", "name_needed"), name.inspect
+      end
+    end
+    google_sign_in({ uid: "g-77", email: "ana.lim1990@gmail.com", name: nil }, adult: true)
+    assert response.parsed_body.dig("user", "name_needed")
+  end
+
   test "Apple sign-in creates a login with the name the app sends, and finds it the next time without an email" do
     Identity::AppleToken.stub(:verify, { uid: "a-1", email: "relay@privaterelay.appleid.com" }) do
       post "/api/v1/sessions/apple", params: { identity_token: "x", name: "Mei Lim", adult: true }, as: :json

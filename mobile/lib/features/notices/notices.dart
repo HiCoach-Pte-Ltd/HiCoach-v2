@@ -84,6 +84,12 @@ class UnreadNotices extends Notifier<int> {
     if (ref.mounted && count >= 0) state = count;
   }
 
+  /// Tells the server a notice was opened, and takes the number it leaves.
+  Future<void> markRead(String id) async {
+    final answer = await ref.read(apiClientProvider).post('$_notices/$id/read');
+    set(jsonInt(answer, 'unread'));
+  }
+
   /// Asks the API again, and tells [newsProvider] the mark that comes along
   /// and, on the student's side, the Messages tab its number (a coach's comes
   /// with the requests).
@@ -232,10 +238,8 @@ class NoticesController extends AsyncNotifier<NoticeList> {
       );
     }
     final unread = ref.read(unreadNoticesProvider.notifier);
-    final api = ref.read(apiClientProvider);
     try {
-      final answer = await api.post('$_notices/${notice.id}/read');
-      unread.set(jsonInt(answer, 'unread'));
+      await unread.markRead(notice.id);
     } on Object {
       if (ref.mounted) ref.invalidateSelf();
       await unread.refresh();

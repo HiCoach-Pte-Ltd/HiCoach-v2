@@ -36,7 +36,7 @@ module Student
 
       def lines
         [ @page.intro, (@page.confirmed_line if @page.state == :confirmed), *([ *@page.weeks_off.map(&:line), @page.ends_line, @page.surcharge_line ] if details?),
-          (@page.hold_line if waiting?) ].compact
+          *([ @page.other_plans_line, @page.hold_line ] if waiting?) ].compact
       end
 
       # The website shows the lesson's details only while it is open, or booked for this login.
@@ -67,14 +67,14 @@ module Student
         { label: @page.name_label, hint: @page.name_hint, value: @page.default_name, max_length: NAME_MAX }
       end
 
-      def birth_year = { label: "Your child's birth year", years: @page.birth_years }
+      def birth_year = { label: LessonLinks::Page::BIRTH_YEAR_LABEL, years: @page.birth_years }
 
       # search: pick from Google's suggestions (GET /api/v1/places, then place_path); otherwise type it as location_name.
       def place
         picked = @page.picked_place
-        { label: "Where would you like the lesson?", search: @page.place_search?, hint: (@page.place_hint if picked.nil?),
+        { label: LessonLinks::Page::PLACE_LABEL, search: @page.place_search?, hint: (@page.place_hint if picked.nil?),
           picked: (picked && { name: @lesson.location_name, address: picked.address }),
-          type_hint: "For example, Condo court, East Coast", detail_label: "Court or meeting point (optional)",
+          type_hint: "For example, Condo court, East Coast", detail_label: Places::Choice::DETAIL_LABEL,
           detail_max_length: Places::Choice::DETAIL_MAX, place_path: "/api/v1/student/lesson_links/#{@link.display_code}/place" }
       end
 

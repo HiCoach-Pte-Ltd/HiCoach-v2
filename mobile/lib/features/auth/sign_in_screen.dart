@@ -200,6 +200,16 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                                     color: c.greyOnDark,
                                   ),
                                 ),
+                                const SizedBox(height: HiCoachShape.space4),
+                                // For the first three months after the move
+                                // (docs/requirements.md, "Coach welcome screen").
+                                Text(
+                                  'Had the old HiCoach app? Sign in the same way '
+                                  'as before.',
+                                  style: HiCoachText.label.copyWith(
+                                    color: c.greyOnDark,
+                                  ),
+                                ),
                                 const SizedBox(height: HiCoachShape.space16),
                                 FilledButton(
                                   onPressed: _busy

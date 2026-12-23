@@ -201,7 +201,8 @@ void main() {
         isA<ApiError>().having(
           (e) => e.message,
           'message',
-          'The server sent something the app does not understand.',
+          "The app couldn't read HiCoach's answer. Check that the app is up to "
+              'date, then look again.',
         ),
       ),
     );

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/app/theme/hicoach_colors.dart';
@@ -533,6 +534,29 @@ void main() {
       expect(find.text('Sun 13 Dec, 5:00 pm'), findsNothing);
     });
 
+    testPhone('the price stays in sight whatever is picked and at large text', (
+      t,
+    ) async {
+      final price = find.text('1 h, S\$80').hitTestable();
+      await _book(t, _app());
+      for (final start in ['7:00 am', '5:00 pm', '6:00 pm']) {
+        await _tapText(t, start);
+      }
+      t.view.physicalSize = const Size(390, 300);
+      await t.pumpAndSettle();
+      expect(price, findsOneWidget);
+
+      t.view.physicalSize = const Size(320, 700);
+      t.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      await t.pumpAndSettle();
+      expect(price, findsOneWidget);
+      final next = find.widgetWithText(FilledButton, 'Next');
+      expect(next.hitTestable(), findsOneWidget);
+      // The button is under the words, which have the whole width.
+      expect(t.getRect(price).bottom, lessThan(t.getRect(next).top));
+    });
+
     testPhone('opens on the first day; another day shows its starts', (
       t,
     ) async {
@@ -762,6 +786,22 @@ void main() {
       }
       // The note and the promo code, neither set.
       expect(find.text('Add'), findsNWidgets(2));
+    });
+
+    testPhone('large text shows the whole value of each row', (t) async {
+      await _book(t, _app());
+      await _toDetails(t);
+      t.view.physicalSize = const Size(320, 4000);
+      t.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      await t.pumpAndSettle();
+      for (final value in ['Agree with Daniel', 'Not sure yet']) {
+        expect(
+          t.renderObject<RenderParagraph>(find.text(value)).didExceedMaxLines,
+          isFalse,
+          reason: value,
+        );
+      }
     });
 
     testPhone('the money line is read again as the request changes', (t) async {
@@ -1298,6 +1338,17 @@ void main() {
         await _tapToSend(t, 'Just this lesson');
       });
     }
+
+    testPhone('waits for a new child to have a name and a birth year', (
+      t,
+    ) async {
+      final app = await _book(t, _app(details: _details(weekly: true)));
+      await _toDetails(t);
+      await _tapText(t, 'A new child');
+      await _ask(t);
+      expect(find.text('Make this a weekly lesson?'), findsNothing);
+      expect(_requests(app, 'POST', _booking), hasLength(1));
+    });
 
     testPhone('is not asked when the API has none to ask', (t) async {
       final app = await _book(t, _app(details: _details()));
