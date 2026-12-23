@@ -368,6 +368,17 @@ class GroupClasses::MonthlyTest < ActiveSupport::TestCase
     end
   end
 
+  test "what goes back is never more than the month took from the card" do
+    with_payments do
+      # An earlier class that was cancelled had come off this month: two classes were paid for, not three.
+      paid = paid_december
+      paid.update!(amount_cents: 7200)
+      %w[2026-12-16 2026-12-23 2026-12-30].each { cancel(week(_1), at: t("2026-12-14 10:00")) }
+      run_job(t("2026-12-14 10:05"))
+      assert_equal 7200, paid.card_refunds.sum(:amount_cents)
+    end
+  end
+
   test "weather gives nothing back, before the class or during it" do
     with_payments do
       paid_december
@@ -392,6 +403,17 @@ class GroupClasses::MonthlyTest < ActiveSupport::TestCase
       start_january
       assert_equal [ "cancelled", 1, [] ], [ member.status, fake.captured.size, fake.held ]
       assert_not week("2027-01-13").places.confirmed.exists?(learner: marcus)
+    end
+  end
+
+  test "someone who cancelled the entire series is in the class through the last day they paid for" do
+    with_payments do
+      paid_december
+      stop
+      run_job(t("2026-12-31 20:00"))
+      assert_equal "confirmed", member.status
+      run_job(t("2027-01-01 00:05"))
+      assert_equal "cancelled", member.status
     end
   end
 

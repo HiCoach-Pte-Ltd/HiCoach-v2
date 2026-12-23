@@ -10,6 +10,7 @@ import 'package:hi_coach/features/packages/package_models.dart';
 import 'package:material_ui/material_ui.dart'
     show Scrollable, Size, TextField, ValueKey;
 
+import '../../support/button_look.dart';
 import '../../support/fake_api.dart';
 import '../../support/focus_ring.dart';
 import '../../support/parse_example.dart';
@@ -771,6 +772,8 @@ void main() {
     await openSaved(t, app);
     await tapText(t, 'Delete this package');
     expect(find.text('Delete this package?'), findsOneWidget);
+    expectWayOut(t, 'Keep it');
+    expectDangerButton(t, 'Delete');
     expect(find.textContaining('it stops renewing by itself'), findsOneWidget);
     await tapText(t, 'Keep it');
     expect(
