@@ -20,6 +20,14 @@
       <input id="parent-name" type="text" name="name" required autocomplete="name" maxlength="<%= User::NAME_MAX %>"
              value="<%= flash[:name_typed] %>"<%= %( aria-describedby="parent-error").html_safe if error %>>
     </div>
+    <% if ask[:new_password] %>
+      <label class="web-field">
+        <span class="web-label">New password</span>
+        <input type="password" name="password" required autocomplete="new-password" aria-describedby="password-rule"
+               minlength="<%= Identity::PasswordReset::PASSWORD_MIN %>" maxlength="<%= Identity::PasswordReset::PASSWORD_MAX_BYTES %>">
+        <span class="web-hint" id="password-rule"><%= ask[:new_password] %></span>
+      </label>
+    <% end %>
     <label class="web-check"><input type="checkbox" name="adult" value="1" required> <span><%= ask[:tick] %></span></label>
     <button type="submit" class="web-button">Continue</button>
   <% end %>

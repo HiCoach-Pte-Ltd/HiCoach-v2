@@ -3,7 +3,8 @@ module Admin
   # lists them.
   module SignIns
     SHOWN = 10
-    WAYS = { "google" => "Google", "apple" => "Apple", "password" => "Email and password", "password_reset" => "A code sent by email" }.freeze
+    WAYS = { "google" => "Google", "apple" => "Apple", "password" => "Email and password", "password_reset" => "A code sent by email",
+             "parent" => "A parent took the account over" }.freeze
     PLACES = { "app" => "The app", "web" => "hicoach.app", "admin" => "The admin panel" }.freeze
     KINDS = { "sign_in" => "Signed in", "password_changed" => "Set a new password" }.freeze
 

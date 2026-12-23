@@ -20,10 +20,11 @@ module Api
         render json: { user: user_json(current_user) }
       end
 
-      # POST /api/v1/me/parent {name, adult}: the answer to `parent_question` (Identity::ParentTakesOver).
+      # POST /api/v1/me/parent {name, adult, password}: the answer to `parent_question` (Identity::ParentTakesOver). With
+      # a notice, every sign-in has ended, this one too.
       def parent
-        ::Identity::ParentTakesOver.call(current_user, name: params[:name], adult: params[:adult] == true)
-        render json: { user: user_json(current_user) }
+        notice = ::Identity::ParentTakesOver.call(current_user, name: params[:name], adult: params[:adult] == true, password: text_param(:password), place: "app")
+        render json: { user: user_json(current_user), notice: notice }
       rescue ::Requests::Refused => e
         render_error :unprocessable_entity, e.code, e.message
       end

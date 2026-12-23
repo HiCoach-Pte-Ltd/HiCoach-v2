@@ -11,6 +11,7 @@ const _question = {
     'The old app says that Tom Lee is under 18.',
     'A parent takes this account over.',
   ],
+  'new_password': "8 characters or more. The old one stops working.",
   'tick': "I'm Tom Lee's parent, and I'm 18 or over",
   'help': {
     'line': 'Is something here not right? HiCoach can help.',
@@ -21,7 +22,10 @@ const _question = {
 
 /// One of the old app's students under 18, who has given no name or number
 /// either; the parent's answer gets [parent].
-TestApp _app({ResponseBody Function(RequestOptions)? parent}) => TestApp(
+TestApp _app({
+  ResponseBody Function(RequestOptions)? parent,
+  Map<String, dynamic> question = _question,
+}) => TestApp(
   token: 'tok',
   reply: (o) => switch ((o.method, o.path)) {
     ('GET', '/api/v1/me') => jsonReply(200, {
@@ -29,13 +33,14 @@ TestApp _app({ResponseBody Function(RequestOptions)? parent}) => TestApp(
         sides: ['student'],
         whatsappNumber: null,
         nameNeeded: true,
-        parentQuestion: _question,
+        parentQuestion: question,
       ),
     }),
     ('POST', '/api/v1/me/parent') =>
       parent?.call(o) ??
           jsonReply(200, {
             'user': userJson(sides: ['student'], whatsappNumber: null),
+            'notice': "This is May Lee's account now.",
           }),
     _ => errorReply(404, 'not_found'),
   },
@@ -64,7 +69,8 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text("This becomes a parent's account"), findsOneWidget);
 
-    await t.enterText(find.byType(TextField), ' May Lee ');
+    await t.enterText(find.byType(TextField).first, ' May Lee ');
+    await t.enterText(find.byType(TextField).last, 'tennis-on-sunday');
     await t.pump();
     expect(_continue(t).onPressed, isNull, reason: 'not ticked yet');
     await t.tap(find.text("I'm Tom Lee's parent, and I'm 18 or over"));
@@ -74,9 +80,27 @@ void main() {
     expect(app.requestsTo('POST', '/api/v1/me/parent').single.data, {
       'name': 'May Lee',
       'adult': true,
+      'password': 'tennis-on-sunday',
     });
-    // Asked next, as of anyone without a number.
-    expect(find.text('Your WhatsApp number'), findsOneWidget);
+    // Signed out, and told how to go on.
+    expect(find.text("This is May Lee's account now."), findsOneWidget);
+    expect(find.text('Continue with Google'), findsOneWidget);
+    expect(await app.tokens.read(), isNull);
+  });
+
+  testWidgets('a login with no password is asked for none', (t) async {
+    final app = _app(question: {..._question, 'new_password': null});
+    await _open(t, app);
+    expect(find.text('New password'), findsNothing);
+    await t.enterText(find.byType(TextField), 'May Lee');
+    await t.tap(find.text("I'm Tom Lee's parent, and I'm 18 or over"));
+    await t.pump();
+    await t.tap(find.text('Continue'));
+    await t.pumpAndSettle();
+    expect(app.requestsTo('POST', '/api/v1/me/parent').single.data, {
+      'name': 'May Lee',
+      'adult': true,
+    });
   });
 
   testWidgets('a refused name says why; Sign out leaves it unanswered', (
@@ -98,7 +122,7 @@ void main() {
     expect(find.text("Type the parent's name."), findsOneWidget);
     expect(app.requestsTo('POST', '/api/v1/me/parent'), isEmpty);
 
-    await t.enterText(find.byType(TextField), 'May');
+    await t.enterText(find.byType(TextField).first, 'May');
     await t.tap(find.text('Continue'));
     await t.pumpAndSettle();
     expect(find.text('Type your name, up to 80 characters.'), findsOneWidget);

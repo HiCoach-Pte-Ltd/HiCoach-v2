@@ -14,7 +14,7 @@ import '../../core/widgets/sign_out_button.dart';
 /// Asked once, right after signing in, of one of the old app's students under
 /// 18: a parent gives their name, ticks that they are 18 or over, and the
 /// login is theirs (docs/requirements.md, "Sign-in"). The words are the
-/// server's. The router moves on once it is done.
+/// server's. Everyone is then signed out, and the parent signs in again.
 class ParentTakesOverScreen extends ConsumerStatefulWidget {
   const ParentTakesOverScreen({super.key});
 
@@ -25,36 +25,44 @@ class ParentTakesOverScreen extends ConsumerStatefulWidget {
 
 class _ParentTakesOverScreenState extends ConsumerState<ParentTakesOverScreen> {
   final _name = TextEditingController();
+  final _password = TextEditingController();
   bool _adult = false;
   bool _sending = false;
   String? _nameError;
+  String? _passwordError;
   String? _error;
 
   @override
   void dispose() {
     _name.dispose();
+    _password.dispose();
     super.dispose();
   }
 
-  Future<void> _send() async {
+  Future<void> _send(ParentQuestion ask) async {
     if (_name.text.trim().isEmpty) {
       setState(() => _nameError = "Type the parent's name.");
       return;
     }
     setState(() {
       _sending = true;
-      _nameError = _error = null;
+      _nameError = _passwordError = _error = null;
     });
     try {
       await ref
           .read(sessionControllerProvider.notifier)
-          .takeOverAsParent(_name.text);
+          .takeOverAsParent(
+            _name.text,
+            password: ask.newPassword == null ? null : _password.text,
+          );
     } on ApiError catch (e) {
       if (mounted) {
         setState(
-          () => e.code == 'invalid_name'
-              ? _nameError = e.message
-              : _error = e.message,
+          () => switch (e.code) {
+            'invalid_name' => _nameError = e.message,
+            'invalid_password' => _passwordError = e.message,
+            _ => _error = e.message,
+          },
         );
       }
     } on FormatException {
@@ -121,10 +129,24 @@ class _ParentTakesOverScreenState extends ConsumerState<ParentTakesOverScreen> {
               keyboardType: TextInputType.name,
               autofillHints: const [AutofillHints.name],
               textCapitalization: TextCapitalization.words,
-              textInputAction: TextInputAction.done,
+              textInputAction: TextInputAction.next,
               maxLength: 80,
               errorText: _nameError,
             ),
+            if (ask.newPassword case final rule?) ...[
+              const SizedBox(height: HiCoachShape.space16),
+              HcTextField(
+                label: 'New password',
+                controller: _password,
+                enabled: !_sending,
+                obscureText: true,
+                textInputAction: TextInputAction.done,
+                autofillHints: const [AutofillHints.newPassword],
+                errorText: _passwordError,
+              ),
+              const SizedBox(height: HiCoachShape.space4),
+              Text(rule, style: HiCoachText.caption.copyWith(color: c.grey)),
+            ],
             const SizedBox(height: HiCoachShape.space12),
             CheckboxListTile(
               value: _adult,
@@ -154,7 +176,7 @@ class _ParentTakesOverScreenState extends ConsumerState<ParentTakesOverScreen> {
             ],
             const SizedBox(height: HiCoachShape.space24),
             FilledButton(
-              onPressed: _adult && !_sending ? _send : null,
+              onPressed: _adult && !_sending ? () => _send(ask) : null,
               child: const Text('Continue'),
             ),
             const SizedBox(height: HiCoachShape.space24),

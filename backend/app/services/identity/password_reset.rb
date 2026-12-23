@@ -45,9 +45,7 @@ module Identity
     # raises Access::Refused: the code is spent and the password stays as it was. place: where it was done, for the
     # security log (SecurityEvent::PLACES).
     def self.finish(email:, code:, password:, place:)
-      raise Refused.new("invalid_password", "Use a password of #{PASSWORD_MIN} characters or more.") if password.length < PASSWORD_MIN
-      raise Refused.new("invalid_password", "That password is too long. Use a shorter one.") if password.bytesize > PASSWORD_MAX_BYTES
-
+      check!(password)
       user = User.transaction do
         next unless EmailCodes.redeem(email, code, purpose: PURPOSE)
 
@@ -69,7 +67,13 @@ module Identity
       user
     end
 
-    # Closes the chats open in the sign-ins that just ended. The reset already stands, so one that can't be
+    # Refused for a new password that is too short or too long.
+    def self.check!(password)
+      raise Refused.new("invalid_password", "Use a password of #{PASSWORD_MIN} characters or more.") if password.length < PASSWORD_MIN
+      raise Refused.new("invalid_password", "That password is too long. Use a shorter one.") if password.bytesize > PASSWORD_MAX_BYTES
+    end
+
+    # Closes the chats open in the sign-ins that just ended. What ended them already stands, so one that can't be
     # closed is reported and stops nothing.
     def self.cut_live(user)
       Chat::Live.cut(user)
@@ -84,6 +88,6 @@ module Identity
     rescue StandardError => e
       Rails.logger.error("PasswordReset: the password-changed email wasn't queued (#{e.class})")
     end
-    private_class_method :cut_live, :tell
+    private_class_method :tell
   end
 end

@@ -67,6 +67,7 @@ class ParentQuestion {
   const ParentQuestion({
     required this.title,
     required this.lines,
+    required this.newPassword,
     required this.tick,
     required this.helpLine,
     required this.helpLabel,
@@ -78,6 +79,7 @@ class ParentQuestion {
     return ParentQuestion(
       title: json['title'] as String,
       lines: (json['lines'] as List).cast<String>(),
+      newPassword: json['new_password'] as String?,
       tick: json['tick'] as String,
       helpLine: help['line'] as String,
       helpLabel: help['label'] as String,
@@ -87,6 +89,9 @@ class ParentQuestion {
 
   final String title;
   final List<String> lines;
+
+  /// Under the new password; null for a login that has no password.
+  final String? newPassword;
 
   /// Beside the box to tick.
   final String tick;
@@ -483,12 +488,18 @@ class SessionController extends Notifier<SessionState> {
   }
 
   /// A parent, by the name [typed], takes over the login of a student under
-  /// 18, having ticked that they are 18 or over ([User.parentQuestion]).
-  /// Throws [ApiError] (`invalid_name`).
-  Future<void> takeOverAsParent(String typed) async {
+  /// 18, having ticked that they are 18 or over ([User.parentQuestion]). The
+  /// API ends every sign-in, so this phone goes to Sign in with its words.
+  /// [password] is the parent's new one, for a login that has a password.
+  /// Throws [ApiError] (`invalid_name`, `invalid_password`).
+  Future<void> takeOverAsParent(String typed, {String? password}) async {
     final answer = await ref
         .read(apiClientProvider)
-        .post('/api/v1/me/parent', body: {'name': typed.trim(), 'adult': true});
+        .post(
+          '/api/v1/me/parent',
+          body: {'name': typed.trim(), 'adult': true, 'password': ?password},
+        );
+    if (answer['notice'] case final String notice) return closed(notice);
     await _changed(answer);
   }
 
@@ -539,9 +550,9 @@ class SessionController extends Notifier<SessionState> {
     notice: error.code == 'account_switched_off' ? error.message : null,
   );
 
-  /// The coach closed their account (`POST /api/v1/coach/account_closure`):
-  /// the API has ended every sign-in, so this phone forgets its token and the
-  /// sign-in screen says the API's [notice].
+  /// The API has ended every sign-in (the account was closed, or a parent took
+  /// it over), so this phone forgets its token and the sign-in screen says the
+  /// API's [notice].
   Future<void> closed(String notice) async {
     String? token;
     try {
