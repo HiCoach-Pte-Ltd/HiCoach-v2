@@ -733,13 +733,17 @@ ol.web-lines { margin: 0; padding-left: var(--space-5); }
 .web-action-danger { color: var(--danger); }
 .web-action-danger:hover, .web-action-danger:active { background: var(--paper); border-color: var(--danger); }
 
-/* The facts as rows in one Paper box: an icon and the name in Grey, the value at the right. */
+/* The facts as rows in one Paper box: an icon and the name in Grey, the value at the right. A value too long for that
+   goes under its name and starts where the name starts, as on Account, and never breaks inside a word ("Kallan g"). */
 .web-facts { margin: 0; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius-lg); overflow: hidden; }
-.web-fact { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-4); padding: var(--space-3) var(--space-4); font: 500 14px/20px var(--font-body); }
+.web-fact {
+  position: relative; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 2px var(--space-4);
+  padding: var(--space-3) var(--space-4) var(--space-3) calc(var(--space-4) + 18px + var(--space-2)); font: 500 14px/20px var(--font-body);
+}
 .web-fact + .web-fact { border-top: 1px solid var(--line); }
-.web-fact dt { display: flex; align-items: center; gap: var(--space-2); flex: none; color: var(--grey); }
-.web-fact dt .web-icon { width: 18px; height: 18px; }
-.web-fact dd { margin: 0; min-width: 0; text-align: right; overflow-wrap: anywhere; }
+.web-fact dt { display: flex; align-items: center; flex: 1 0 auto; max-width: 100%; color: var(--grey); }
+.web-fact dt .web-icon { position: absolute; left: var(--space-4); width: 18px; height: 18px; }
+.web-fact dd { margin: 0; min-width: 0; overflow-wrap: break-word; }
 .web-map { display: inline-flex; align-items: center; min-height: 44px; margin: -12px 0; color: var(--emerald-700); font-weight: 600; }
 /* A package priced as a discount: an Emerald 50 box above the facts, the label in Emerald 800 on Emerald 100,
    the rate's price crossed out in Grey, the price in Sora and the saving in Emerald 800 (Joshua, 20 Dec 2026). */
@@ -1320,9 +1324,6 @@ button.web-action { cursor: pointer; }
 .web-ask a:not(.web-button) { color: var(--amber-deep); font-weight: 600; text-decoration: underline; }
 /* The card as the drawing's one fact row: its name in Ink beside the card icon, when it expires at the right. */
 .web-card-fact dt { color: var(--ink); }
-/* At large text a fact's value goes under its name rather than breaking inside a word ("Kallan g Tenni s"). */
-.web-fact { flex-wrap: wrap; }
-.web-fact dd { margin-left: auto; overflow-wrap: break-word; }
 .web-card-page .web-card-form, .web-box .web-card-form { margin: 0; }
 /* Once Airwallex's form is drawn the page's script hides the button that opened it. */
 .web-detail .web-button[hidden], .web-detail .web-keep[hidden] { display: none; }
