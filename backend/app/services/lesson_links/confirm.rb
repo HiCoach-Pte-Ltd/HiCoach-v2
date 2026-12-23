@@ -126,11 +126,12 @@ module LessonLinks
       refuse("coach_off") unless Identity::Access.bookable?(@coach)
       refuse("account_stopped") if BookingStop.stopped?(@user)
       refuse("payment_owed") if Payments.on? && UnpaidCharge.owing_by?(@user)
-      refuse("card_needed") if Page.card_needed?(lesson, @now, @user) && @user.usable_card(@now.in_time_zone("Asia/Singapore").to_date).nil?
+      page = Page.new(@link, @user, now: @now)
+      refuse("card_needed") if page.card_missing?
       # A parent another parent removed since. A week of a weekly lesson they already have stays theirs (Series::WeekAsLink).
       Children.parent!(@user, lesson.learner) unless lesson.recurring_series_id && @link.recurring_series_id.nil?
       read_inputs(lesson)
-      refuse("link_price_changed") if Payments.on? && @shown && @shown != Page.new(@link, @user, now: @now).shown_cents.to_s
+      refuse("link_price_changed") if Payments.on? && @shown && @shown != page.shown_cents.to_s
     end
 
     def confirm(payment)
