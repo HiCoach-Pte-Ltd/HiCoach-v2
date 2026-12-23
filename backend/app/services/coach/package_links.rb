@@ -56,7 +56,7 @@ module Coach
         # With the coach's promo code: "Bought Sat 12 Dec for S$915. Lisa used your code SUMMER10: S$40 off."
         code = purchase.promo_code
         used = ". #{Copy.promo_used(purchase.payer.name, code.code, purchase.promo_off_cents)}" if code
-        "Bought #{Copy.day_with_year(purchase.paid_at, @now)} for #{Copy.money(purchase.due_cents)}#{used}"
+        "Bought #{Copy.past_day(purchase.paid_at, @now)} for #{Copy.money(purchase.due_cents)}#{used}"
       when "paused" then "#{sent(link)} · closed while the package is paused"
       else "#{sent(link)} · not bought yet"
       end
@@ -65,7 +65,7 @@ module Coach
     # A link for a payer and no student is the one HiCoach made when their package didn't renew (Packages::Renew). The
     # coach isn't told why, as they aren't told that it renews (LessonCredit).
     def sent(link)
-      day = Copy.day_with_year(link.created_at, @now)
+      day = Copy.past_day(link.created_at, @now)
       link.payer_id && link.learner_id.nil? ? "Sent by HiCoach #{day}" : "Sent #{day}"
     end
   end

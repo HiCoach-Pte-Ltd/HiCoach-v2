@@ -655,10 +655,10 @@ module Copy
     date_or_time.in_time_zone.to_date.strftime("%a %-d %b")
   end
 
-  # The same with the year when it isn't this year's: "Thu 24 Dec 2026".
-  def self.day_with_year(date_or_time, now)
+  # The same for a day that can be long ago: one of an earlier year than now says its year, "Fri 12 Dec 2025".
+  def self.past_day(date_or_time, now)
     date = date_or_time.in_time_zone.to_date
-    date.year == now.in_time_zone.to_date.year ? day(date) : "#{day(date)} #{date.year}"
+    date.year < now.in_time_zone.year ? "#{day(date)} #{date.year}" : day(date)
   end
 
   # "8 Dec 2027", from a date.

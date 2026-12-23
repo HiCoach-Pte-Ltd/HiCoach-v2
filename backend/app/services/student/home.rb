@@ -286,7 +286,7 @@ module Student
       renew = Packages::Renew.new(purchase, now: @now)
       coach = Copy.first_name(purchase.coach_profile.user.name)
       [ "Your #{title} renews automatically.",
-        ("It last renewed on #{Copy.day_with_year(purchase.paid_at, @now)}#{" for #{Copy.money(purchase.charged_cents)}" if purchase.charged_cents.positive?}." if purchase.renewed_from_id),
+        ("It last renewed on #{Copy.past_day(purchase.paid_at, @now)}#{" for #{Copy.money(purchase.charged_cents)}" if purchase.charged_cents.positive?}." if purchase.renewed_from_id),
         renew.last_hour_line,
         case renew.why_not
         when "price_changed" then "#{coach} has changed it since, so you are asked before anything is bought."
