@@ -89,6 +89,14 @@ class ReviewerSignInsTest < ActionDispatch::IntegrationTest
     assert_empty CardPayment.where(payer: student)
   end
 
+  test "a review a month later still finds a lesson ahead and a request to answer" do
+    reset(**BOTH)
+    travel_to t("2027-01-12 08:45")
+    LapseRequestsJob.perform_now
+    assert lessons.where(status: "confirmed").where("starts_at > ?", Time.current).exists?
+    assert lessons.where(status: "waiting_for_coach").exists?
+  end
+
   test "the coach is not in Find a coach, but the student's screens reach their page" do
     reset(**BOTH)
     assert Requests::Book.open?(coach), "a coach who could be booked"

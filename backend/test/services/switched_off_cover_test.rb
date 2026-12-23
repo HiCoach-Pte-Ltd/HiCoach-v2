@@ -198,10 +198,24 @@ class SwitchedOffCoverTest < ActiveJob::TestCase
       lesson = taught_while_off
       give_credit(lisa, 60)
 
+      assert_empty SwitchedOff.not_charged(lisa, now: Time.current)
       assert_raises(Admin::Refused) { cover(lesson) }
       assert_equal "confirmed", lesson.reload.status
       assert_empty UnpaidCharge.where(lesson: lesson)
       assert_empty earnings(lesson)
+    end
+  end
+
+  test "credit Lisa got since the last charging run pays for half: staff read the half that is owed before HiCoach pays, and that is what is recorded" do
+    give_card(lisa)
+    with_payments do
+      lesson = taught_while_off
+      give_credit(lisa, 30)
+      listed = SwitchedOff.not_charged(lisa, now: Time.current).map { _1.values_at(:lesson, :cents) }
+
+      assert_equal [ [ lesson, 4000 ] ], listed
+      assert_equal 0, lesson.reload.reserved_credit_minutes, "reading the list takes no credit"
+      assert_equal 4000, cover(lesson).amount_cents
     end
   end
 
