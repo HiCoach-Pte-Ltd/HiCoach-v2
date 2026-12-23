@@ -10,7 +10,7 @@ import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/core/widgets/ink_band.dart';
 import 'package:hi_coach/features/chat/chat_models.dart';
 import 'package:material_ui/material_ui.dart'
-    show FilledButton, TextField, ValueKey;
+    show FilledButton, Focus, TextField, ValueKey;
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
@@ -664,12 +664,13 @@ void main() {
         isSemantics(label: site, isLink: true, hasTapAction: true),
       );
       expect(find.bySemanticsLabel(RegExp('Lisa: See')), findsOneWidget);
-      for (var i = 0; i < 12; i++) {
+      final link = Focus.of(t.element(find.text(site)));
+      for (var i = 0; i < 12 && !link.hasPrimaryFocus; i++) {
         await t.sendKeyEvent(LogicalKeyboardKey.tab);
-        await t.sendKeyEvent(LogicalKeyboardKey.enter);
-        await t.pumpAndSettle();
-        if (find.text('Open this link?').evaluate().isNotEmpty) break;
+        await t.pump();
       }
+      await t.sendKeyEvent(LogicalKeyboardKey.enter);
+      await t.pumpAndSettle();
       expect(find.text('Open this link?'), findsOneWidget);
       semantics.dispose();
     });
