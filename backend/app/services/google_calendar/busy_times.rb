@@ -32,14 +32,15 @@ module GoogleCalendar
       ids = @connection.blocking_calendar_ids.first(MOST_CALENDARS)
       return [] if ids.empty?
 
-      token = Access.new(@connection, now: @now).token
       starts = []
       start = from
       while start < to
         starts << start
         start += SPAN_PER_QUESTION
       end
-      spans = starts.flat_map { GoogleCalendar.client.busy(token, ids: ids, from: _1, to: [ _1 + SPAN_PER_QUESTION, to ].min) }
+      spans = Access.new(@connection, now: @now).use do |token|
+        starts.flat_map { GoogleCalendar.client.busy(token, ids: ids, from: _1, to: [ _1 + SPAN_PER_QUESTION, to ].min) }
+      end
       merge(spans.select { _1.ends_at > _1.starts_at })
     end
 
