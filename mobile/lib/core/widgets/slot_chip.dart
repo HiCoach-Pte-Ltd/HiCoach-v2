@@ -99,7 +99,9 @@ class HcSlotChip extends StatelessWidget {
                           ? c.emerald600
                           : chosen
                           ? c.emerald700
-                          : c.line,
+                          : off
+                          ? c.line
+                          : c.grey,
                       width: chosen ? 2 : 1,
                     ),
               borderRadius: radius,

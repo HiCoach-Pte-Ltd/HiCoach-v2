@@ -180,7 +180,7 @@ ThemeData buildHiCoachTheme() {
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: Colors.white,
+      fillColor: c.paper,
       // A box's edge and its example text are Grey, not Line and Grey 2: a
       // control's edge needs 3:1 (docs/brand.md, "Boxes to type or pick in
       // have a Grey edge"; coach screens audit, finding 5).
@@ -227,7 +227,7 @@ ThemeData buildHiCoachTheme() {
       }),
     ),
     cardTheme: CardThemeData(
-      color: Colors.white,
+      color: c.paper,
       elevation: 0,
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(

@@ -19,6 +19,9 @@ enum StatusChipKind {
     Symbols.hourglass_empty_rounded,
   ),
 
+  /// The student side: the coach asked, and this person has to answer.
+  waitingForYou('Waiting for you', Symbols.hourglass_empty_rounded),
+
   /// The student asked to move the lesson: the coach has to answer, so it is
   /// amber (docs/brand.md, "Amber").
   rescheduleRequested('Reschedule requested', Symbols.edit_calendar_rounded),
@@ -105,7 +108,7 @@ class HcStatusChip extends StatelessWidget {
         true,
         c.grey,
       ),
-      StatusChipKind.rescheduleRequested => (
+      StatusChipKind.waitingForYou || StatusChipKind.rescheduleRequested => (
         c.amberSoft,
         c.amberDeep,
         c.amber,
