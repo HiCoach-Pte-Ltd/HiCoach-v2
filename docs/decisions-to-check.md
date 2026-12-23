@@ -521,15 +521,21 @@ on for the test site only, so nothing under M108 touches real money yet.
   - A card added while the amount owed has changed is saved, but pays nothing until "Pay now" is pressed.
   - A weekly booking compares the price of each lesson. Every other booking compares the total for the card.
   - A distance charge that went down is still simply taken as it is now.
+- **M162. The same when asking for another time for a skipped week** (#1018). Chloe's weekly lesson is skipped and Lisa picks another
+  time. Above "Ask Daniel" she now reads "S$80 is held on your card, not taken." If Daniel's price has become S$90, nothing is asked
+  or held, and the screen shows S$90 first. Several times offered are still one lesson, at what the earliest of them costs.
+  - If Tom asks and Lisa pays, Tom sees the lesson's price only, never what credit Lisa has.
 
 ### Two that stop a surprise charge (23 Dec)
 
-- **M135. Staff's change stands.** Lisa asked to move Chloe's lesson, and before Daniel answers, your staff make it 2 hours long,
+The numbers jump from M134 to M160, because M135 to M159 are for questions other agents wrote the same evening.
+
+- **M160. Staff's change stands.** Lisa asked to move Chloe's lesson, and before Daniel answers, your staff make it 2 hours long,
   S$160. Built (#957): a new day, time or length set by staff closes the waiting request to move it, whichever side sent it, so
   accepting it later can't take the lesson back to 1 hour and S$80. The coach, whoever pays and the parent who asked are told
   in one notice. For "This and later lessons" every request that would change those lessons closes. A new place alone closes
   nothing. Staff read which requests will close before they save.
-- **M136. A removed parent's places in line.** Lisa removes Tom as Chloe's parent while Tom has Chloe on a class's waiting list.
+- **M161. A removed parent's places in line.** Lisa removes Tom as Chloe's parent while Tom has Chloe on a class's waiting list.
   Built (#946): Tom's places in line for Chloe are given up and nothing is charged. Before, a place that opened went to Chloe
   and Tom's card paid. Tom's own places in line stay. A coach can't send Tom a lesson for Chloe any more, but can still send
   him a package. A weekly lesson he already has stays his.
@@ -1565,7 +1571,7 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   own, and the Google button always says "Continue with Google". Google's own version showed the name and email of the
   account signed in to the browser; people now see that only after they press it.
 
-The next ones (S200 to S299) come from 23 Dec 2026, when many agents worked at once.
+The next ones (S200 to S304) come from 23 Dec 2026, when many agents worked at once.
 
 - **S200. Crash reports** (#683, #688). Built and switched off: nothing is sent until you fill in Sentry's address
   (`docs/deploy/joshua-steps.md`, section N). A report says where in the code it broke. It never holds the error's own
@@ -1758,6 +1764,14 @@ The next ones (S200 to S299) come from 23 Dec 2026, when many agents worked at o
   coach is told.
 - **S299. Leaving a holiday page opened from a bookmark** (#1058) goes to Schedule. Before, the page went empty until it was
   loaded again.
+- **S300. Before staff make a lesson longer** (#1093), the page says what can happen: "S$80 is held on Lisa's card now. A longer
+  lesson that costs more needs a bigger hold. If the card says no, the lesson is cancelled." From 24 hours before the lesson
+  the coach is asked instead, and the page says that. Only words: what happens is as before.
+- **S301. When staff change a lesson, the child's other parent isn't told.** The coach, whoever pays and a parent whose request it
+  closes are. Left as it is; say "S301: tell them too" to change it.
+- **S302. "New message" in the coach app** (#1113) looks for a name once typing pauses, not at every letter.
+- **S303. A refusal on the coach's distance surcharges** (#1113) goes once a distance, a charge or the place is changed.
+- **S304. "Day off" on a phone** (#1114) is drawn slightly smaller when it has to be, so it keeps clear of the edge of its day.
 
 ## Design findings
 
