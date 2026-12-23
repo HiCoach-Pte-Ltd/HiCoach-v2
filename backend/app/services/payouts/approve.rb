@@ -9,8 +9,8 @@ module Payouts
   # the account named in the question before one is sent again).
   #
   # A new Payout has a new request_id, which Airwallex would pay as well. So Airwallex is first asked once more whether it
-  # made the last one, if that failed without a word of a transfer (Payout#never_confirmed?); List keeps such a one back
-  # for its first half hour.
+  # made an earlier one that failed without a word of a transfer (Payout#never_confirmed?); List keeps the withdrawal
+  # back for the first half hour.
   class Approve
     CHANGED = "The list changed while you were looking at it. Check it and approve again.".freeze
 
@@ -35,7 +35,7 @@ module Payouts
         raise Admin::Refused, CHANGED
       end
 
-      check_last_ones!(rows.map(&:withdrawal))
+      check_earlier_ones!(rows.map(&:withdrawal))
       check_balance!(total)
       payouts = rows.filter_map { start(_1.withdrawal, bank_account_id) }
       raise Admin::Refused, CHANGED if payouts.empty?
@@ -46,14 +46,13 @@ module Payouts
 
     private
 
-    def check_last_ones!(withdrawals)
+    def check_earlier_ones!(withdrawals)
       made = withdrawals.filter_map do |withdrawal|
-        last = withdrawal.latest_payout
-        withdrawal.coach_profile.user.name if last&.never_confirmed? && Sync.new(last, now: @now).call.airwallex_id
+        withdrawal.coach_profile.user.name if withdrawal.payouts.select(&:never_confirmed?).map { Sync.new(_1, now: @now).call }.any?(&:airwallex_id)
       end
       return if made.empty?
 
-      raise Admin::Refused, "Nothing was sent: Airwallex already had the last payout to #{made.to_sentence}. " \
+      raise Admin::Refused, "Nothing was sent: Airwallex already had a payout to #{made.to_sentence}. " \
                             "The page now shows where it stands. Check the list and approve again."
     rescue Payments::Unavailable
       raise Admin::Refused, "Airwallex couldn't be reached to check that a payout that failed wasn't made after all. " \

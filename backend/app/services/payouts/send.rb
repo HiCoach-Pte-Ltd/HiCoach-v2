@@ -63,6 +63,11 @@ module Payouts
       Rails.logger.warn("Payout #{@payout.id} refused: #{e.message}")
       Outcome.new(@payout, now: @now).refused("Airwallex wouldn't make the transfer (#{e.message})")
       nil
+    rescue Payments::Unavailable => e
+      raise unless Payments.nothing_shown?(e, since: @payout.created_at)
+
+      Outcome.new(@payout, now: @now).refused(Payments::NOTHING_SHOWN)
+      nil
     end
   end
 end

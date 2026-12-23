@@ -290,11 +290,44 @@ class PayoutsSendingTest < ActiveSupport::TestCase
           fake.stub(:find_payout, ->(_) { raise Payments::Unavailable, "down" }) do
             assert_match(/\AAirwallex couldn't be reached to check .+ Nothing was sent/, assert_raises(Admin::Refused, &approve).message)
           end
-          assert_match(/\ANothing was sent: Airwallex already had the last payout to Daniel Reyes\./, assert_raises(Admin::Refused, &approve).message)
+          assert_match(/\ANothing was sent: Airwallex already had a payout to Daniel Reyes\./, assert_raises(Admin::Refused, &approve).message)
         end
         assert_equal [ [ payout.id ], "sent", "sending", [ 139_956 ] ],
                      [ Payout.pluck(:id), payout.reload.status, payout.withdrawal.reload.status, paid_out(fake) ]
       end
+    end
+  end
+
+  test "an earlier payout that was made after all counts, also with a failed one after it" do
+    with_payments do |fake|
+      first = approved
+      fake.refuse_payout = true
+      send_job(first)
+      second = travel_to(sunday + 1.hour) { Payouts::Approve.new(staff: approver, now: Time.current).call.sole }
+      send_job(second, at: sunday + 1.hour)
+      fake.refuse_payout = false
+      made = fake.send_payout(recipient_id: "r", amount_cents: 139_956, request_id: first.request_id, reference: "x")
+
+      travel_to(sunday + 2.hours) do
+        assert_raises(Admin::Refused) { Payouts::Approve.new(staff: approver, now: Time.current).call }
+        assert_equal [ %w[sent failed], "sending", 0 ], [ [ first, second ].map { _1.reload.status }, first.withdrawal.reload.status, Payouts::List.due_count(Time.current) ]
+      end
+      fake.payout_becomes(made.id, "PAID")
+      every_five_minutes(sunday + 3.hours)
+      assert_equal [ "paid", "paid", [ 139_956 ] ], [ first.reload.status, first.withdrawal.reload.status, paid_out(fake) ]
+    end
+  end
+
+  test "a number Airwallex calls used, with nothing to show for it after a day, is for staff to look at" do
+    with_payments do |fake|
+      payout = approved
+      fake.define_singleton_method(:send_payout) { |**| raise Payments::Unavailable.new("used", code: "request_id_duplicate", status: 400) }
+      send_job(payout)
+      every_five_minutes(sunday + 23.hours)
+      assert_equal "starting", payout.reload.status
+      2.times { every_five_minutes(sunday + 25.hours) }
+      assert_equal [ "failed", Payments::NOTHING_SHOWN, 1 ], [ *payout.reload.values_at(:status, :failure_reason), told("payout_failed") ]
+      assert_equal 1, Payouts::List.due_count(sunday + 25.hours)
     end
   end
 
