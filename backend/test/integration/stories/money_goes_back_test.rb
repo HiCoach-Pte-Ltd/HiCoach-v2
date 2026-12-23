@@ -365,6 +365,25 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
     end
   end
 
+  { PRICE => "The bank gave Sarah S$80 of this payment back, which is all of it, so the S$40 isn't sent any more.",
+    4000 => "The bank gave Sarah S$40 of this payment back, and HiCoach accepted an enquiry about it too, so S$40 can't be sent from here. " \
+            "Check in Airwallex's web app what Sarah got, then settle by hand what is still Sarah's." }.each do |cents, why|
+    test "an enquiry HiCoach accepted beside a dispute of S$#{cents / 100} the bank won: staff aren't told to refund what Sarah has" do
+      story do
+        taught
+        decide(disagree, "refunded-30")
+        dispute(%w[RFI ACCEPTED])
+        CardRefundsJob.perform_now
+        CardDispute.sole.update!(airwallex_id: "dst_accepted")
+        dispute(LOST, cents)
+        assert_equal 2, CardDispute.count
+        assert_equal [ why, false ], staff_read_of_refund
+        assert_equal why, assert_raises(Admin::Refused) { Payments::SendRefund.again!(CardRefund.sole, by: @staff) }.message
+        assert_empty @airwallex.refunds
+      end
+    end
+  end
+
   test "a refund decided after HiCoach accepted the enquiry isn't sent from here either" do
     story do
       taught
