@@ -1,0 +1,47 @@
+require "test_helper"
+require_relative "admin_test_helper"
+
+# "Are you sure?" on the staff panel (admin/shared/_ask): a form carries its question in data-ask, and {name} in it stands
+# for what the form's box of that name says when the button is pressed.
+class AdminQuestionsTest < ActionDispatch::IntegrationTest
+  include AdminTestHelper
+
+  setup { sign_in_staff }
+
+  test "the oldest version is asked about with the version typed, and otherwise when none is" do
+    get "/admin/app_versions"
+    form = css_select("form[action='/admin/app_versions/ios']").sole
+    assert_equal "Change the oldest version allowed for iPhones to {version}? Older phones must update before they can use HiCoach.", form["data-ask"]
+    assert_equal "Let iPhones on every version use HiCoach?", form["data-ask-empty"]
+    assert_boxes_named
+  end
+
+  test "a line in the app is asked about with its words, and shown as it is typed" do
+    get "/admin/app_versions"
+    assert_equal "Show this on top of every screen on iPhones?\n\n{words}", css_select("form[action='/admin/app_versions/ios/notice']").sole["data-ask"]
+    assert_select "textarea[data-shown-in]" do |boxes|
+      boxes.each { |box| assert_select "##{box["data-shown-in"]}", count: 1 }
+    end
+  end
+
+  test "a merge is asked about with the sport chosen, also for a name with an apostrophe" do
+    kids = Sport.create!(name: "Kids' tennis")
+    get "/admin/sports"
+    assert_equal "Merge Kids' tennis into {into_id}? Kids' tennis will be gone.", css_select("form[action='/admin/sports/#{kids.id}/merge']").sole["data-ask"]
+    assert_boxes_named
+  end
+
+  test "every page of the panel carries the script that asks" do
+    get "/admin/sports"
+    assert_select "script", text: /getAttribute\("data-ask"\)/, count: 1
+  end
+
+  private
+
+  # A question naming a box its form doesn't have would show staff "{version}".
+  def assert_boxes_named
+    css_select("form[data-ask]").each do |form|
+      form["data-ask"].scan(/\{(\w+)\}/).flatten.each { |name| assert form.at_css("[name='#{name}']"), "#{form["action"]} has no box #{name}" }
+    end
+  end
+end
