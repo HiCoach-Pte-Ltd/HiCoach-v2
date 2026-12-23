@@ -24,13 +24,14 @@ for him.
 **The easiest way to answer: tap.** The same questions, each with its answers and an example, are on the page "HiCoach decisions explained", among
 your artifacts in Claude. Tap an answer to each, press "Copy my answers" and paste that into the chat. Only you can open it.
 
-**163 answers are needed, and 27 of them hold something up.** Those come first. Then come money, the move from the old app,
+**162 answers are needed, and 27 of them hold something up.** Those come first. Then come money, the move from the old app,
 people's details, and small things. The rest of this file can wait.
 
-**One message, "all as recommended", settles 151 of the 163.** The other twelve need something of your own.
+**One message, "all as recommended", settles 149 of the 162.** Twelve of the others need something of your own. And Q58 needs its own yes, because it
+also changes a sentence on the privacy page.
 
-**66 of the 163 are built already and wait only for your yes.** Each is a finished pull request, "Waits for Joshua": M116 (#1199),
-M122 (#1197), M123 (#1170, only its words), M124 (#1258), M126 (#1135), M127 (#1158), M128 (#1257), M129 (#979), M130 (#1118),
+**65 of the 162 are built already and wait only for your yes.** Each is a finished pull request, "Waits for Joshua": M116 (#1199),
+M122 (#1197), M124 (#1258), M126 (#1135), M127 (#1158), M128 (#1257), M129 (#979), M130 (#1118),
 M133 (#1198), M135 with M4 (#1126), M141 (#1134), M145 (#1115), M147 (#1159), M155 (#1442), M157 part 1 (#1129), M158 parts 1 and
 2 (#1217, #1237), M159 (#1292), M163 with M164 (#1303), M166 (#1356), M168 (#1488), M170 (#1429), M171 (#1430), M172 (#1319), M179
 (#1318), P1 with M211 (#1337), P40 (#1336), P48 (#1392), P51 (#1391), P20 (#993), P21 (#1036), P22 (#1027), P23 (#1151), P24
@@ -144,7 +145,6 @@ charged in full."
 | M221 | A bank takes one payment back in two parts, S$50 and then S$40 of S$90. Each part counts alone today, so nothing is taken: count them together? | Yes |
 | M128 | A coach gave an hour of credit back, then the student disputes the same payment at the bank: take the unused hour back? | Yes |
 | M224 | S$110 is held, then the place gets nearer and the lesson costs S$80: keep the larger hold, or hold S$80 anew? | Keep it. Only S$80 is taken |
-| M123 | A student disputes a month of a weekly class at the bank: the same rule as for a package? | Yes |
 
 **Credit, codes and giving money back**
 
@@ -900,9 +900,6 @@ M149, M150 and M156 are not merged yet. The others are.
   Unpaid page with both amounts and the reason. Nothing goes back by itself. It is the rule for a lesson made shorter that was there already.
 - **M229. "Charge it after all" when money was taken early** (#1511, not merged yet). The button names what was already taken and what the card still pays: S$40
   taken early for a lesson of S$80, so S$40 more. Before, the lesson could end half paid.
-- **M230. Money for a paid month that somebody sent back at Airwallex by hand** (#937, a draft, waits for your yes). Your staff decide for Lisa about one class of a month
-  she paid ahead. If some of that month's money already went back in Airwallex's own pages, HiCoach doesn't send more on top by itself. The refund
-  waits for your staff, because a month pays for more classes than that one.
 - **M137. Money for a package that Airwallex holds and never takes** (#951). HiCoach lets it go after one day, tells the
   student and emails staff.
 
@@ -967,7 +964,8 @@ M149, M150 and M156 are not merged yet. The others are.
   he didn't answer counts as agreed: nobody in the class pays, and he gets nothing for it.
   Best answered before the first real classes: a class charged under today's rule keeps the money on the day the new rule comes, although its page would
   then say that nothing is charged.
-- **M123. A month of a weekly class that the student disputes at the bank.** Mei pays S$160 for 4 classes. After 2 of them she
+- **M123. A month of a weekly class that the student disputes at the bank.** Nothing to decide any more: you dropped monthly payments for classes on 11 Dec, they were taken out on
+  16 Dec, and nobody on the live server can have one. The question as it was: Mei pays S$160 for 4 classes. After 2 of them she
   disputes the payment, and the bank takes the S$160 back. For a lesson, a single class or a package your rules say who
   pays. For a month they don't. Built: the dispute is recorded and staff are told, and no money moves. So
   HiCoach pays: S$75.87 for the 2 classes the coach has given, and S$151.74 if Mei goes on coming to the other 2.
@@ -1753,7 +1751,7 @@ M149, M150 and M156 are not merged yet. The others are.
 - **Q59. An iPhone that has stopped sending.** Daniel's iPhone tells HiCoach when he is busy. If he doesn't open the app, takes the permission away or gets a new
   iPhone, that stops, and Lisa can book over his dentist.
   - Yes: after 3 days he gets one notice: "Your iPhone last sent your busy times on Wed 9 Dec. Times you've added to its calendar since can still be
-    booked. Opening HiCoach there sends them." The next one comes only after the iPhone has sent and stopped again.
+    booked. Open HiCoach there, then check under Calendar that they were sent today." The next one comes only after the iPhone has sent and stopped again.
   - No: he finds out when two things are at the same time.
   Recommended: yes.
   It is built and waits for your yes (#1527).
@@ -2589,17 +2587,14 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   what the card would pay.
 - **S447. A class place of somebody whose account is off** (#937, waits). Staff and both sides read the same words as about a lesson: "Lisa's account is switched off, so S$50
   can't be charged now."
-- **S448. A paid month's refund that failed** (#937, waits) reads the same after staff's decision as anywhere else: "S$36 of what you paid for your place in Tennis group class
-  in December couldn't be sent back to your card."
-- **S449. Any refund that fails for good** (#1452). Whoever paid gets one notice, whatever the money was for. A package's notice opens Packages. A month's opens the class
-  that was cancelled, or Home when there is none.
-- **S450. A lesson cancelled in the old app** says who cancelled it and when, and nothing about money.
-- **S451. A failed refund, and a new place set by staff** (#1268). When staff change the place, everybody gets one notice, and only the person who pays reads
+- **S448. Any refund that fails for good** (#1452). Whoever paid gets one notice, whatever the money was for. A package's notice opens Packages.
+- **S449. A lesson cancelled in the old app** says who cancelled it and when, and nothing about money.
+- **S450. A failed refund, and a new place set by staff** (#1268). When staff change the place, everybody gets one notice, and only the person who pays reads
   the new charge. Nobody reads that a refund failed while the payer's bank is what stops it.
-- **S452. A lesson link is told at once** (#1325), also for one week of a weekly lesson. No second notice comes for a card in the chat, and none for a new
+- **S451. A lesson link is told at once** (#1325), also for one week of a weekly lesson. No second notice comes for a card in the chat, and none for a new
   student's link.
-- **S453. The bank's approval, asked again** (#1502): the student is told again when the time is new or the price is higher, and not when it is lower.
-- **S454. Not told, and left so.** The coach isn't told that a student turned "Renew automatically" off. The student isn't told that the coach chose "Teach it" after a lost
+- **S452. The bank's approval, asked again** (#1502): the student is told again when the time is new or the price is higher, and not when it is lower.
+- **S453. Not told, and left so.** The coach isn't told that a student turned "Renew automatically" off. The student isn't told that the coach chose "Teach it" after a lost
   hold. The others in a class aren't told that a price changed because the coach let somebody off, or who books the court, or a new title or note. Penalty points,
   a badge, a removed photo and a listing under another sport are only seen in the app.
 - **S60. Where to write to HiCoach.** Five messages said "write to HiCoach" and gave no address: an account that is
