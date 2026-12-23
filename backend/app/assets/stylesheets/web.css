@@ -645,7 +645,7 @@ a.web-past:active, a.web-chat-row:active, a.web-row-link:active { background: va
   padding: var(--space-2) var(--gutter) var(--space-6); background: var(--ink); color: var(--paper);
   border-radius: 0 0 var(--radius-lg) var(--radius-lg);
 }
-.web-head-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.web-head-top { display: flex; flex-wrap: wrap; align-items: center; min-height: 48px; justify-content: space-between; gap: var(--space-2); }
 /* The arrow sits on the text's edge, as in the drawing; the 48px target reaches past it. */
 .web-head-back {
   display: inline-flex; align-items: center; gap: 2px; min-height: 48px; margin-left: -10px; padding: 0 var(--space-3) 0 var(--space-1);
@@ -1108,12 +1108,12 @@ a.web-time { text-decoration: none; }
   .web-toggle input::before { transition: left 0.15s ease; }
 }
 
-.web-book-picked ul { max-height: 4.5rem; margin: 0; padding: 0; overflow-y: auto; list-style: none; font: 600 16px/24px var(--font-display); }
+.web-book-picked ul { max-height: 5.25rem; margin: 0; padding: 0; overflow-y: auto; list-style: none; font: 600 16px/24px var(--font-display); }
 .web-book-ask { display: flex; flex-direction: column; gap: var(--space-3); }
 .web-book-ask .web-button { margin-top: 0; }
 /* With a start picked, a bar at the foot of the screen, above the tabs on a phone; on a short screen (a phone
    turned sideways, or zoomed in) it stays in its place at the end of the form, as the chat's box does. More
-   than three starts scroll inside it. What the keyboard moves to is scrolled clear of it. */
+   than three starts scroll inside it, with half of the fourth in view to show there are more. What the keyboard moves to is scrolled clear of it. */
 .web-book-ask:has(> .web-book-picked:not([hidden])) {
   gap: var(--space-2); margin: 0 calc(-1 * var(--gutter)); padding: var(--space-3) var(--gutter); background: var(--paper); border-block: 1px solid var(--line);
 }
@@ -1229,7 +1229,7 @@ a.web-time { text-decoration: none; }
 .web-field input[aria-invalid="true"], .web-field select[aria-invalid="true"] { border-color: var(--danger); }
 .web-box .web-who > legend { margin-bottom: 0; }
 
-/* "Remove Ethan?": what it does, the Danger button, then "Keep it". */
+/* "Remove Ethan?": what it does, the Danger button, then "Keep Ethan". */
 .web-sure p { margin: 0 0 var(--space-2); }
 
 /* Google Calendar: connected says so with a tick; switched off, the empty card leads on to Lessons. */
@@ -1490,7 +1490,7 @@ a.web-explore-banner:focus-visible { outline: 2px solid var(--emerald-700); outl
 .web-review-stars .web-icon { width: 20px; height: 20px; }
 .web-review-words { color: var(--ink); white-space: pre-line; overflow-wrap: anywhere; }
 .web-reviews .web-reviews-all { margin-top: var(--space-1); }
-.web-reviews-page .web-empty .web-button { margin-top: var(--space-3); }
+.web-detail > .web-empty .web-button { margin-top: var(--space-3); }
 /* "Report" under a review and "Report this coach" at the page's foot: quiet, and 44px tall to press. */
 .web-report-link {
   display: inline-flex; align-items: center; align-self: flex-start; min-height: 44px;

@@ -734,6 +734,29 @@ void main() {
       expect(find.textContaining('of your best month'), findsNothing);
     });
 
+    testPhone('a coach moved from the old app reads which months it means', (
+      t,
+    ) async {
+      await appWith(home({'month.best_since_moving': true})).pump(t);
+      expect(
+        find.text('S\$1,598.52 of your best month in the new app, S\$4,683.36'),
+        findsOneWidget,
+      );
+      await appWith(
+        home({
+          'month.best_since_moving': true,
+          'month.best_month_cents': 100000,
+        }),
+      ).pump(t);
+      expect(
+        find.text(
+          'Your best month in the new app so far. The best before it was '
+          'S\$1,000',
+        ),
+        findsOneWidget,
+      );
+    });
+
     testPhone('no best month: no milestone', (t) async {
       await appWith(home({'month.best_month_cents': null})).pump(t);
       expect(find.text('December to date'), findsNothing);
@@ -1252,7 +1275,6 @@ void main() {
         app.container.read(routerProvider).state.uri.path,
         Routes.students,
       );
-      expect(find.text('Students is coming in a later update.'), findsNothing);
       expect(find.text('Home'), findsOneWidget, reason: 'tab bar on Students');
     });
 

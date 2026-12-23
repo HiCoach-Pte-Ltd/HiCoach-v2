@@ -67,6 +67,7 @@ class AdminGroupClassPagesTest < ActionDispatch::IntegrationTest
       assert_equal [ [ "Marcus Tan", "Marcus Tan", "Has a place", "Held on the card: S$60" ],
                      [ "Priya Lim", "Priya Lim", "Has a place", "Held on the card: S$60" ],
                      [ "Sarah Koh", "Sarah Koh", "Has a place", "Held on the card: S$60" ] ], rows("places")
+      assert_includes response.body, "Wed 16 Dec 2026, 8:00 am to 9:00 am"
       assert_select "#places .admin-hint", "3 of 3 joined"
       assert_select "#places a[href=?]", admin_student_path(users(:priya)), "Priya Lim"
       assert_equal [ [ "Lisa Moh", "Asked to be told" ], [ "Alex Tan", "Joins automatically" ] ], rows("waiting-list").map { _1.values_at(0, 2) }
@@ -95,6 +96,15 @@ class AdminGroupClassPagesTest < ActionDispatch::IntegrationTest
       assert_equal [ "Gave the place up late", "Charged to the card: S$50; Coach's earning: #{earned}" ], rows("places").first.last(2)
       assert_equal [ "Has a place", "Charged to the card: S$50; Coach's earning: #{earned}" ], rows("places").second.last(2)
     end
+  end
+
+  test "a place lost because the money couldn't be held stays on the page and says so" do
+    group_class = make_class(starts_at: "2026-12-14T08:00:00+08:00")
+    group_class.places.create!(learner: learners(:marcus), payer: users(:marcus), status: "confirmed")
+    travel_to(now) { GroupClasses::PlaceLost.new(group_class.places.sole, now: now).call }
+    sign_in_staff
+    open_page(group_class)
+    assert_equal [ [ "Marcus Tan", "Marcus Tan", "Lost the place: the money couldn't be held" ] ], rows("places").map { _1.first(3) }
   end
 
   test "a card that said no, and money given back" do

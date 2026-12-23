@@ -23,6 +23,11 @@ class Cancellation < ApplicationRecord
                                                                                             data: { reason: reason, detail: detail }.compact)
   end
 
+  # An open chat with the lesson's card then says it was cancelled.
+  # shortcut: not for a weekly lesson's card, which would hear it once for each week; tell it from
+  # Lessons::CancelByCoach and CancelByStudent if coaches miss it.
+  after_create { Chat::Live.card(lesson.lesson_link) if lesson.lesson_link }
+
   validates :reason, inclusion: { in: REASONS }
   validates :inside_window, inclusion: { in: [ true, false ] }
   validates :lesson_id, uniqueness: true

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/core/auth/session_controller.dart';
@@ -85,6 +86,76 @@ void main() {
     expect(find.text('Continue with Google'), findsOneWidget);
     expect(store.clears, 1);
     expect(app.adapter.requests, isEmpty);
+  });
+
+  // The old app had this app's id, so its storage is still on the phone.
+  group('something else kept under the names the app reads:', () {
+    for (final junk in [
+      '',
+      '{"a":1}',
+      '[1]',
+      'null',
+      'old\nvalue',
+      '\u4ee4\u724c',
+    ]) {
+      Future<TestApp> start(
+        WidgetTester t,
+        ResponseBody Function(RequestOptions) reply, {
+        String? token,
+      }) async {
+        final app = TestApp(
+          token: token ?? junk,
+          android: true,
+          appVersion: '2.0.0',
+          reply: reply,
+        );
+        for (final store in [
+          app.lastSide,
+          app.lastArea,
+          app.lastLogin,
+          app.lastHome,
+          app.lastSchedule,
+          app.referrerRead,
+          app.fullScreenAsked,
+        ]) {
+          await store.write(junk);
+        }
+        await app.pump(t);
+        return app;
+      }
+
+      testWidgets('${jsonEncode(junk)} shows Sign in, once', (t) async {
+        final app = await start(t, (_) => errorReply(401, 'unauthorized'));
+        expect(find.text('Continue with Google'), findsOneWidget);
+        expect(await app.tokens.read(), isNull);
+      });
+
+      testWidgets('${jsonEncode(junk)} beside a good sign-in opens Home, and '
+          'with no signal offers a retry', (t) async {
+        var online = false;
+        await start(
+          t,
+          token: 'saved',
+          (o) => online ? jsonReply(200, {'user': userJson()}) : offline(o),
+        );
+        expect(find.text("Can't reach HiCoach right now."), findsOneWidget);
+        online = true;
+        await t.tap(find.text('Try again'));
+        await t.pumpAndSettle();
+        expect(find.text('Home'), findsOneWidget);
+      });
+    }
+
+    testWidgets(
+      "a token no request can carry isn't kept, and nothing is sent",
+      (t) async {
+        final app = TestApp(token: 'old\ntoken', reply: offline);
+        await app.pump(t);
+        expect(find.text('Continue with Google'), findsOneWidget);
+        expect(await app.tokens.read(), isNull);
+        expect(app.adapter.requests, isEmpty);
+      },
+    );
   });
 
   testWidgets('a 401 while restoring clears the token once', (t) async {

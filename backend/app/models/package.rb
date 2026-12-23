@@ -62,7 +62,6 @@ class Package < ApplicationRecord
   def discounted? = !discount_percent.nil?
 
   def active? = status == "active"
-  def paused? = status == "paused"
 
   # HiCoach's fee has changed since the price was set, and is now more than the price: a sale would cost
   # the coach money.
