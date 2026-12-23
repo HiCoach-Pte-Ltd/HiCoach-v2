@@ -11,16 +11,26 @@ module Student
     # The app's Home for someone with no coach at all (HasCoach; slice 11, gap choice 3), with the button to
     # Find a coach (Recommended: Claude's choice, 14 Dec 2026).
     FIND_LINE = "Find a coach, or open your coach's link.".freeze
+    # Said to everyone with no coach for some weeks after the move from the old app: somebody whose account didn't move,
+    # or who signed in with another email, gets a new, empty one. It is the same for every email, so it tells nobody
+    # who the old app knew. It ends by itself.
+    OLD_APP_LINE = "Used HiCoach before? If your lessons aren't here, sign in with the email you used then, or write to #{Emails::HELP}.".freeze
+    OLD_APP_SHOWN = 8.weeks
+
+    def self.find_line(now: Time.current)
+      moved_at = V1Import.pick(:created_at)
+      [ FIND_LINE, (OLD_APP_LINE if moved_at && now < moved_at + OLD_APP_SHOWN) ].compact.join(" ")
+    end
 
     # The same for someone whose coaches are all gone (Recommended: Claude's choice, 23 Dec 2026). Never why.
     GONE_LINE = "Find a coach, or open another coach's link.".freeze
 
     # What Home says with its "Find a coach" button: only to someone who has no coach (HasCoach); else nil.
-    def self.find_coach(user)
+    def self.find_coach(user, now: Time.current)
       return if HasCoach.call(user)
 
       gone = HasCoach.gone(user)
-      return { title: NEW_TITLE, line: FIND_LINE, button: Explore::Words::TITLE } if gone.empty?
+      return { title: NEW_TITLE, line: find_line(now: now), button: Explore::Words::TITLE } if gone.empty?
 
       who = gone.one? ? "#{Copy.first_name(gone.first.user.name)} is" : "Your coaches are"
       { title: "#{who} no longer on HiCoach", line: GONE_LINE, button: Explore::Words::TITLE }
@@ -32,7 +42,7 @@ module Student
       group_class.weekly? && (!every_week || group_class.starts_at <= Time.current) ? GroupClasses::Page.week_path(group_class) : "/g/#{group_class.shared_code}"
     end
     # One of the student's coaches: where to book and to message them, and the credit the student
-    # has with them ("3 h of credit until 1 Oct"; Agenda#credit_lines).
+    # has with them ("3 h of credit until 1 Oct"; Agenda#coach_credit_lines).
     # closed_line: said in place of "Book" and "Message" for a coach who can't be booked now.
     # not_renewed: the packages of theirs that didn't renew lately (NotRenewed).
     # review: "Rate Daniel" or "Change your review" (ReviewPage.link), once a lesson has been taught; or nil.
@@ -120,10 +130,18 @@ module Student
                            @agenda.coach_moves.map { cards.coach_move(_1) }
     end
 
+    # Lessons sent to the child's other parent, under who they wait for: { "Waiting for Lisa" => cards }.
+    def waiting_for_parent
+      @waiting_for_parent ||= @agenda.other_parents_links.map { cards.other_parents_link(_1) }.group_by { _1[:status] }
+    end
+
     # The student's own requests the coach hasn't answered: bookings, weekly lessons, new times.
     def waiting_for_coach
       @waiting_for_coach ||= @agenda.requests.map { cards.request(_1) } + @agenda.own_moves.map { cards.own_move(_1) }
     end
+
+    # What they asked for that wasn't booked lately. The app says it in a notice, which the website doesn't have.
+    def not_booked = @not_booked ||= @agenda.not_booked.map { |notice, record| cards.not_booked(notice, record) }
 
     # The skipped weeks of the weekly lessons that another time can be picked for (SkippedWeeks),
     # earliest first.
@@ -136,7 +154,7 @@ module Student
         found.map do |coach|
           name = coach.user.name
           CoachCard.new(name: name, first_name: Copy.first_name(name), photo_url: coach.photo_link,
-                        booking_path: "/#{coach.slug}", chat_path: "/chat/#{coach.slug}", credit_lines: @agenda.credit_lines(coach),
+                        booking_path: "/#{coach.slug}", chat_path: "/chat/#{coach.slug}", credit_lines: @agenda.coach_credit_lines(coach),
                         renewals: renewals(coach), not_renewed: not_renewed(coach), closed_line: (Copy.refusal("coach_off") unless Identity::Access.bookable?(coach)),
                         review: reviews[coach.id])
         end
@@ -150,7 +168,8 @@ module Student
 
     # Nothing booked, nothing waiting and no coach yet.
     def empty?
-      waiting_lists.empty? && @agenda.upcoming.empty? && waiting_for_you.empty? && waiting_for_coach.empty? && skipped_weeks.empty? && coaches.empty?
+      waiting_lists.empty? && @agenda.upcoming.empty? && waiting_for_you.empty? && waiting_for_parent.empty? && waiting_for_coach.empty? &&
+        not_booked.empty? && skipped_weeks.empty? && coaches.empty?
     end
 
     # Their packages with this coach that can still renew (Packages::Renew), with the switch for it.

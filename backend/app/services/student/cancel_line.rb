@@ -41,6 +41,7 @@ module Student
       "#{hours(window)} before"
     end
 
+    # Also said of a new time for a booked lesson (LateNewTime).
     def self.late_words(window)
       return "past free cancelling, #{before(window)}" if window.cancellation_night_before_minute
 
@@ -48,6 +49,6 @@ module Student
     end
 
     def self.hours(window) = "#{window.cancellation_window_hours} #{'hour'.pluralize(window.cancellation_window_hours)}"
-    private_class_method :late_words, :hours
+    private_class_method :hours
   end
 end

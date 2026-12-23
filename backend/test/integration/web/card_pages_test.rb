@@ -132,7 +132,7 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
       at_sample_time do
         sign_in_lisa
         get "/account/card"
-        assert_includes response.body, "S$80 for your lesson on"
+        assert_includes response.body, "S$80 for Chloe&#39;s lesson on"
         assert_includes response.body, "Thu 10 Dec, 10:00 am isn&#39;t paid: your card was declined."
         assert_select "section.web-ask .web-hint", text: "You can't book another lesson until this is paid. Pay now with your card, " \
                                                          "or use a different card: it is taken from the card you add."
@@ -195,7 +195,7 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
       at_sample_time do
         sign_in_lisa
         get "/account/card"
-        assert_includes response.body, "S$80 for your lesson on"
+        assert_includes response.body, "S$80 for Chloe&#39;s lesson on"
         assert_includes response.body, "Thu 10 Dec, 10:00 am isn&#39;t paid: it wasn&#39;t charged at the time."
         assert_select "section.web-ask .web-hint", text: /\AYou can't book another lesson until this is paid\./
 
@@ -524,7 +524,7 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
       end
     end
     assert_select "section.web-ask h2", text: "S$80 to pay"
-    assert_select "section.web-ask p", text: /S\$80 for your lesson on Thu 10 Dec, 10:00 am isn't paid: your card was declined\./
+    assert_select "section.web-ask p", text: /S\$80 for Chloe's lesson on Thu 10 Dec, 10:00 am isn't paid: your card was declined\./
     assert_select "section.web-ask form[action='/account/card/pay'] button.web-button", text: "Pay S$80 now"
   end
 end
