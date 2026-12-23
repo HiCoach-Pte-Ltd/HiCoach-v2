@@ -264,6 +264,15 @@ class CoachLessonPlacesApiTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "the place box lists 5 places at most" do
+    places = (1..6).map { |n| Place.create!(google_place_id: "ChIJcourt0#{n}", address: "#{n} Court Road") }
+    places.each_with_index do |place, n|
+      create_confirmed(learner: :chloe, payer: users(:lisa), starts_at: t("2026-12-16 08:00") + n.days, ends_at: t("2026-12-16 09:00") + n.days,
+                       place: place, location_name: "Court #{n + 1}", created_at: t("2026-12-10 09:00") + n.hours)
+    end
+    assert_equal [ "Court 6", "Court 5", "Court 4", "Court 3", "Court 2" ], Places::Recent.call(coach).pluck(:name)
+  end
+
   def create_link_now(**overrides)
     post "/api/v1/coach/lesson_links", params: link_body(**overrides), headers: auth(:daniel), as: :json
     assert_response :created
