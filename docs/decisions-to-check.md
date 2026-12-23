@@ -1675,6 +1675,13 @@ The next ones (S200 to S299) come from 23 Dec 2026, when many agents worked at o
 - **S295. Words in the student app** (#972). "Your packages" says "No credit left to book with" to someone whose credit is all
   booked or used. The button that keeps a child on the list says "Keep Ethan", not "Keep it".
 - **S296. A link to past lessons** (#955) opens History, also when Lessons is already open.
+- **S297. A child who is away then** (#1074). Before "Book now", and before "Accept" on a coach's link, the page says "Chloe is
+  away 14 to 15 Jan." It never stops the booking. A weekly lesson is looked at on its first day only.
+- **S298. A child who has another lesson then** (#1074). In the same place: "Chloe also has a lesson with Mia on Thu 14 Jan,
+  4:30 pm." Only a login that already sees that lesson reads it. It never gives the other coach's price or place, and no
+  coach is told.
+- **S299. Leaving a holiday page opened from a bookmark** (#1058) goes to Schedule. Before, the page went empty until it was
+  loaded again.
 
 ## Design findings
 
@@ -1706,6 +1713,20 @@ Six more are from looking at every screen side by side (23 Dec). Claude recommen
   the page. Recommended: yes.
 - **D12. Find a coach has a dark band in the app and none on hicoach.app.** Recommended: leave it, because the website has a
   menu bar there.
+
+Six more are from a walk through both apps (23 Dec), not built. Reply with the numbers you want, for example "D14, D15".
+
+- **D13. "Evening, Daniel" wraps to two lines** on a phone. Make it a little smaller so that a short name stays on one line.
+  Recommended: leave it, because a long name wraps at any size.
+- **D14. "Who is it for?" starts on "Me",** also for a parent who only ever books for a child. Start on the child when every
+  lesson so far was for that child. Recommended: yes.
+- **D15. A cancelled class still lists "What each student pays".** Hide it once the class is cancelled. Recommended: yes.
+- **D16. "Block Marcus" is a solid red button,** and "Delete review" and "Remove holiday" are red outlines. Make all three the
+  same outline. Recommended: yes.
+- **D17. A package's page says the coach's name and "10 hours of tennis" three times.** Say each once at the top and once by
+  the button. Recommended: yes.
+- **D18. The coach's list of banks opens over its own field,** so the field is hidden while picking. Open it under the field.
+  Recommended: leave it, because Android lists open that way.
 
 Left as it is unless you say otherwise: on a laptop, hicoach.app's detail pages stay one narrow column, which is easy to
 read.
