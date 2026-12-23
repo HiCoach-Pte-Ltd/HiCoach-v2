@@ -174,8 +174,12 @@ The page says why, and what to do once the dispute is over. **While a dispute is
 
 If you did give the money back another way (in Airwallex's web app, or by PayNow), an approver presses "Settled another
 way?" under the refund, writes what they checked at Airwallex, and presses "Mark as settled by hand". It leaves the list,
-and HiCoach never sends it. **Can't be undone.** An answered or unanswered enquiry may never get an end from Airwallex:
-the page then says to ask them first.
+and HiCoach never sends it. **Can't be undone.**
+
+An answered or unanswered enquiry may never get an end from Airwallex, and the refund waits. Ask Airwallex first. Once
+they say the bank won't take the money, an approver opens **Disputes**, "End this enquiry", writes what Airwallex said,
+and presses "End the enquiry". Then the refund can be sent, the student can close their account and a removed coach can be
+paid out. **If the bank takes the money after all, HiCoach can lose it.**
 
 **Not settled:** how to judge a case, for example how many minutes late is worth how much. That is Joshua's.
 Until he writes a rule, look at how the last ones were decided, further down the page.
