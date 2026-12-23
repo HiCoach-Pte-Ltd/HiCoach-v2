@@ -108,6 +108,11 @@ body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: va
 .admin-table th, .admin-table td { text-align: left; padding: var(--space-3) var(--space-4); border-bottom: 1px solid var(--line); vertical-align: top; }
 .admin-table th { font-size: 14px; font-weight: 600; color: var(--grey); background: var(--paper-2); }
 .admin-table tr:last-child td { border-bottom: 0; }
+/* The line on top of the phone apps, as the app draws it (App versions). */
+.admin-app-line {
+  max-width: 390px; min-height: 44px; margin: var(--space-2) 0; padding: var(--space-3) var(--space-4);
+  background: var(--gold-tint); border-bottom: 1px solid var(--gold-soft); font-weight: 600; overflow-wrap: anywhere;
+}
 .admin-table-title { font: 600 15px var(--font-body); margin: 0; }
 .admin-table + .admin-hint, .admin-table-scroll + .admin-hint, .admin-table-scroll + form { margin-top: var(--space-3); }
 /* A second table in the same card (Phone notices: the phones, then the pushes) starts clear of the first. */

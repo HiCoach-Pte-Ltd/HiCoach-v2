@@ -5,6 +5,9 @@ require "test_helper"
 class PushTest < ActiveSupport::TestCase
   include ActiveJob::TestHelper
 
+  # Before Priya's request runs out: a push about one that has isn't sent.
+  setup { travel_to t("2026-12-12 08:45") }
+
   def daniel = users(:daniel)
   def request = lessons(:priya_request)
 
@@ -67,6 +70,21 @@ class PushTest < ActiveSupport::TestCase
         assert_equal [ pushes, emails ], [ fake.sent.size, ActionMailer::Base.deliveries.size ], what
         clear_enqueued_jobs
       end
+    end
+  end
+
+  test "a push that stopped being useful before it could go isn't sent: the push log says so, the notice stays, and no try follows" do
+    phone = give_phone(daniel)
+    with_push do |fake|
+      notice = booking_requested
+      travel_to notice.lesson.answer_by
+      perform_enqueued_jobs(only: PushJob)
+
+      assert_empty fake.sent
+      assert_equal [ [ notice.id, phone.id, "expired", nil ] ], PushMessage.pluck(:notification_id, :push_device_id, :outcome, :answer)
+      assert_not Push.reached?(notice)
+      assert Notification.exists?(notice.id)
+      assert_no_enqueued_jobs only: PushJob
     end
   end
 

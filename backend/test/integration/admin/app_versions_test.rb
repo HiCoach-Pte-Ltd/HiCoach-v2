@@ -90,4 +90,39 @@ class AdminAppVersionsTest < ActionDispatch::IntegrationTest
     assert_redirected_to "/admin/sign_in"
     assert_equal 0, OldestAppVersion.count
   end
+
+  test "staff put a line in the app, see who wrote it, and take it down" do
+    words = "Chat isn't working on iPhones. <b>Use</b> hicoach.app."
+    put "/admin/app_versions/ios/notice", params: { words: " #{words} ", to_version: "2.0.0" }
+    assert_redirected_to "/admin/app_versions"
+    get "/admin/app_versions"
+    assert_select "section", text: /iPhones/ do
+      assert_select ".admin-app-line", text: words
+      assert_select "p", text: /Up for version 2\.0\.0 and older\.\s+Written by Sam Staff on/
+      assert_select "button", text: "Take it down"
+    end
+    assert_select "button", text: "Take it down", count: 1
+
+    # A new line takes the place of the old one.
+    put "/admin/app_versions/ios/notice", params: { words: "Chat works again.", to_version: "" }
+    assert_equal [ [ "ios", "Chat works again.", nil ] ], AppNotice.pluck(:platform, :words, :to_version)
+
+    delete "/admin/app_versions/ios/notice"
+    assert_equal 0, AppNotice.count
+    delete "/admin/app_versions/ios/notice"
+    assert_equal [ "Put a line in the app on iPhones up to 2.0.0: #{words}", "Put a line in the app on iPhones: Chat works again.",
+                   "Took down the line in the app on iPhones: Chat works again." ], StaffAction.order(:created_at).pluck(:words)
+  end
+
+  test "a line that is empty or too long, or a version that isn't one, is refused and changes nothing" do
+    { { words: "  " } => "Write the line first.",
+      { words: "a" * 141 } => "Keep the line to 140 characters. It has 141.",
+      { words: "Hello", to_version: "2.x" } => "Type the version as numbers and dots, for example 2.1.0." }.each do |sent, why|
+      put "/admin/app_versions/ios/notice", params: sent
+      assert_equal why, flash[:alert]
+    end
+    put "/admin/app_versions/web/notice", params: { words: "Hello" }
+    assert_equal "Pick iPhone or Android.", flash[:alert]
+    assert_equal 0, AppNotice.count + StaffAction.count
+  end
 end

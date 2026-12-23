@@ -12,7 +12,7 @@ class Notification < ApplicationRecord
     lesson_hold_lost lesson_card_missing
     lesson_cancelled_by_student series_cancelled_by_student reschedule_requested booking_requested series_requested
     lesson_charge_disputed lesson_dispute_returned lesson_dispute_lost payout_paid payout_failed distance_charge_changed
-    package_bought package_renews_soon package_renewed package_renewal_stopped package_renewal_declined package_renewal_waiting
+    package_bought package_not_bought package_renews_soon package_renewed package_renewal_stopped package_renewal_declined package_renewal_waiting
     package_renewal_needs_approval package_paid_back parent_joined parent_removed lesson_credit_given lesson_changed_by_parent student_holiday_set
     student_holiday_removed student_holiday_changed calendar_event_restored calendar_access_lost credit_extended lesson_changed_by_hicoach
     student_weather_reported weather_report_accepted weather_report_declined
@@ -38,8 +38,11 @@ class Notification < ApplicationRecord
   # What it asks can't be done any more, or what it warns of has begun: a payment to approve by a time that has passed,
   # rain before a lesson that has started. Sent late, after the jobs or Firebase were down, it would be wrong, so it
   # isn't pushed or emailed then. It stays in the list.
-  def over?(now = Time.current)
+  def over?(now = Time.current) = over_at.present? && over_at <= now
+
+  # When that is; nil for a notice that is never over.
+  def over_at
     till = data["approve_by"] || (data["starts_at"] if kind == Rain::Notices::KIND)
-    till.present? && Time.zone.parse(till) <= now
+    Time.zone.parse(till) if till
   end
 end
