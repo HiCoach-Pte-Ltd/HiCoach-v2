@@ -431,6 +431,8 @@ module GroupClasses
 
     # Joining needs a saved card while payments are on, as confirming a lesson link does.
     def card = @user&.usable_card(@now.in_time_zone.to_date)
+    # Which card pays: beside the card page's "Change" on hicoach.app, a line of its own in the app.
+    def paying_with = ("Paying with #{card.label}" if Payments.on? && card)
     def card_missing? = Payments.on? && !@user.nil? && card.nil?
     def card_page = "/account/card?return_to=/g/#{@group_class.shared_code}"
 
@@ -471,8 +473,9 @@ module GroupClasses
     # For someone who isn't in it yet, who joins a weekly class every week.
     def spaces_for_new = @series ? [ spaces_here, @series.capacity - @reads.every_week(@series) ].min : spaces_here
 
-    # Ticked to start with, unless the account's own learner is already in.
-    def myself_ticked? = (my_places + my_members).none? { _1.learner.user_id == @user&.id }
+    # Ticked to start with, unless the family has a place already, or only its children wait for one: a parent
+    # there for a child would join the class themselves with one press.
+    def myself_ticked? = (my_places + my_members).empty? && (my_waits.empty? || my_waits.any? { own?(_1) })
 
     # The account's own learner has a place already, by the rule of the service its form is sent to (Join or
     # JoinWaitingList), so the form doesn't offer it again.
@@ -485,8 +488,8 @@ module GroupClasses
       Children.acting_for(@user).map { { name: _1.name, in: placed.include?(_1.id) } }
     end
 
-    # Whether the login is ticked on the waiting list form: not when they are in the class or in line already.
-    def myself_waits? = ((@series ? my_members : my_places) + my_waits).none? { own?(_1) }
+    # The same on the waiting list's form: not when anyone in the family is in the class or in line already.
+    def myself_waits? = ((@series ? my_members : my_places) + my_waits).empty?
 
     def child_fields = can_join? ? [ spaces_left, CHILD_FIELDS ].min : CHILD_FIELDS
     # Beside each child's name: a new child is added with a birth year (Children).
