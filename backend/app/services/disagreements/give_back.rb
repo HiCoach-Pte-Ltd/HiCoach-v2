@@ -14,9 +14,10 @@ module Disagreements
   # - A lesson still unpaid isn't owed any more; only all of it can be let go.
   class GiveBack
     # card_cents: back to the card. owed_cents: not owed any more. credit_minutes: new credit.
-    # coach_cents: off the coach's wallet.
-    Amounts = Data.define(:card_cents, :owed_cents, :credit_minutes, :coach_cents) do
-      def none? = card_cents.zero? && owed_cents.zero? && credit_minutes.zero?
+    # coach_cents: off the coach's wallet. by_hand_cents: what went back at Airwallex already and is part of it.
+    Amounts = Data.define(:card_cents, :owed_cents, :credit_minutes, :coach_cents, :by_hand_cents) do
+      def initialize(by_hand_cents: 0, **rest) = super(by_hand_cents: by_hand_cents, **rest)
+      def none? = card_cents.zero? && owed_cents.zero? && credit_minutes.zero? && by_hand_cents.zero?
     end
 
     CHANGED = "This lesson's payment changed a moment ago. Look at it again, then decide.".freeze
@@ -87,7 +88,7 @@ module Disagreements
       disagreement.update!(refunded_minutes: minutes, refunded_cents: back.card_cents, refunded_credit_minutes: back.credit_minutes,
                            credit_taken_back_minutes: given_batches.sum(&:minutes) - already_used)
       Credits::Settle.new(@lesson, now: @now).call
-      charged.card_refunds.create!(amount_cents: back.card_cents) if back.card_cents.positive?
+      charged.card_refunds.create!(amount_cents: back.card_cents, by_hand_cents: @by_hand_cents) if back.card_cents.positive?
       let_go_of_what_is_owed(by, minutes, back) if back.owed_cents.positive?
       take_off_wallet(back.coach_cents) if back.coach_cents.positive?
     end
@@ -140,8 +141,10 @@ module Disagreements
       end
 
       cents = charged ? card_cents(from_card, whole: minutes == length, by_card: by_card) : 0
+      # Fewer minutes than what went back by hand was for aren't offered: that can't be undone.
+      by_hand = cents >= @by_hand_cents ? @by_hand_cents : 0
       cents = [ cents - @by_hand_cents, 0 ].max
-      Amounts.new(card_cents: cents, owed_cents: 0, credit_minutes: credit, coach_cents: cents)
+      Amounts.new(card_cents: cents, owed_cents: 0, credit_minutes: credit, coach_cents: cents, by_hand_cents: by_hand)
     end
 
     # The price of those minutes, never more than was charged. With the whole lesson, also what was
@@ -157,6 +160,8 @@ module Disagreements
 
     # "S$40 to Lisa's card and 30 min of credit"
     def say(back)
+      return "nothing more to send, #{Copy.money(back.by_hand_cents)} went back already" if back.with(by_hand_cents: 0).none?
+
       [ ("#{Copy.money(back.card_cents)} to #{payer_name}'s card" if back.card_cents.positive?),
         ("#{payer_name} no longer owes #{Copy.money(back.owed_cents)}" if back.owed_cents.positive?),
         ("#{Copy.credits(back.credit_minutes)} for #{payer_name}" if back.credit_minutes.positive?) ].compact.join(", and ")

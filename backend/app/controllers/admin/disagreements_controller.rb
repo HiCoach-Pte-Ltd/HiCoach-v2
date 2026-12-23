@@ -87,11 +87,12 @@ module Admin
 
     # "Stays as it is", "Charged after all", or "Gave back 30 min: S$40 to the card (sent to the card)".
     def decided_words(disagreement)
-      return "Stays as it is" if disagreement.outcome == "unchanged"
+      by_hand = "#{Copy.money(disagreement.by_hand_cents)} given back at Airwallex before" if disagreement.by_hand_cents.positive?
+      return [ "Stays as it is", by_hand ].compact.join(", ") if disagreement.outcome == "unchanged"
       return "Charged after all" if disagreement.charged?
 
       refund = disagreement.lesson.card_payments.flat_map(&:card_refunds).first
-      parts = [ ("#{Copy.money(refund.amount_cents)} to the card (#{refund.standing})" if refund),
+      parts = [ ("#{Copy.money(refund.amount_cents)} to the card (#{refund.standing})" if refund), by_hand,
                 ("no longer owed" if disagreement.lesson.unpaid_charge&.paid_to == UnpaidCharge::NOBODY),
                 (Copy.credits(disagreement.refunded_credit_minutes) if disagreement.refunded_credit_minutes.positive?) ].compact
       "Gave back #{Copy.duration(disagreement.refunded_minutes)}: #{parts.join(', ')}"

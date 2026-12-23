@@ -28,7 +28,7 @@ module Disagreements
     attr_reader :by_hand_cents
 
     def initialize(disagreement, choice:, decision:, by:, now:, by_hand_cents: 0)
-      @seen_cents = @by_hand_cents = by_hand_cents
+      @seen_cents = @by_hand_cents = [ by_hand_cents, 0 ].max
       @disagreement = disagreement
       @outcome, @minutes = choice.to_s.match(/\A(unchanged|charged|refunded)(?:-(\d{1,4}))?\z/)&.captures
       @decision = decision.to_s.strip
@@ -50,7 +50,7 @@ module Disagreements
         @disagreement.with_lock do
           raise Admin::Refused, "That disagreement is decided already." if @disagreement.decided?
 
-          @disagreement.update!(outcome: @outcome, decision: @decision, decided_by: @by, decided_at: @now)
+          @disagreement.update!(outcome: @outcome, decision: @decision, decided_by: @by, decided_at: @now, by_hand_cents: @by_hand_cents)
           carry_out(@disagreement.lesson)
           tell(@disagreement.lesson)
         end
@@ -65,6 +65,11 @@ module Disagreements
     def ask_what_went_back
       payment = @disagreement.lesson.card_payments.find_by(status: "charged")
       return unless payment
+
+      sending = Payments::RefundedByHand.still_sending_cents(payment)
+      if sending.positive?
+        raise Admin::Refused.new("Nothing is decided yet. Airwallex is still sending #{Copy.money(sending)} that somebody gave back there. Try again once it shows as accepted.", field: :choice)
+      end
 
       @by_hand_cents = Payments::RefundedByHand.cents(payment)
       return if @by_hand_cents == @seen_cents

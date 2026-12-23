@@ -32,6 +32,7 @@ module Payments
       to_settle(refund, by) { nil }
       ask_once_more!(refund, now) if refund.airwallex_id.nil?
       to_settle(refund, by) { refund.update!(settled_by: by, settled_at: now, settled_note: note) }
+      RefundedByHand.count_settled(refund)
       refund
     end
 
@@ -111,8 +112,9 @@ module Payments
         @refund.update!(status: "failed", failure_reason: DISPUTED)
         return
       end
-      if (by_hand = RefundedByHand.cents(@refund.paid, since: @refund.created_at)).positive?
-        @refund.update!(status: "failed", failure_reason: "#{Copy.money(by_hand)} of this payment went back at Airwallex after this was decided, so it wasn't sent: " \
+      # Sums, not times: one made there while HiCoach was still saving this one counts too.
+      if (by_hand = RefundedByHand.cents(@refund.paid) - @refund.by_hand_cents).positive?
+        @refund.update!(status: "failed", failure_reason: "#{Copy.money(by_hand)} of this payment was given back at Airwallex by hand and wasn't counted here, so this wasn't sent: " \
                                                           "the student could get it twice. Give back there what is still missing, then mark it settled by hand.")
         return
       end

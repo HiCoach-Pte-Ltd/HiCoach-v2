@@ -223,13 +223,14 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
         card = "#disagreement-#{disagreement.id}"
         assert_select "#{card} textarea", text: "The chat shows half."
         assert_select "#{card} p", "S$40 of this payment already went back at Airwallex. It counts, so only the rest is sent."
-        assert_select "#{card} option[value=refunded-30]", count: 0
+        assert_select "#{card} option[value=refunded-25]", count: 0
         assert_select "#{card} option", "Give back 1 h (all of it): S$40 to Lisa's card"
+        assert_select "#{card} option[value=refunded-30]", "Give back 30 min: nothing more to send, S$40 went back already"
         seen = css_select("#{card} input[name=by_hand_cents]").sole["value"]
 
         # Nothing typed: the page still offers only the rest.
         post decide_admin_disagreement_path(disagreement), params: { choice: "refunded-60", decision: "", by_hand_cents: seen }
-        assert_select "#{card} option[value=refunded-30]", count: 0
+        assert_select "#{card} option[value=refunded-25]", count: 0
         post decide_admin_disagreement_path(disagreement), params: { choice: "refunded-60", decision: "All of it.", by_hand_cents: seen }
         assert_redirected_to admin_disagreements_path
       end
