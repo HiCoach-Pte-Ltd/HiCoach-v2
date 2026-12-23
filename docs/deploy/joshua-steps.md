@@ -232,7 +232,7 @@ ask Claude to start it.
    - Android: Play Console → HiCoach → **Testing → Internal testing**. The build waits there as a draft (see
      section 7 below for why): open it, press **Save**, then **Start rollout to Internal testing**, then on
      the phone open the testers' link shown on that page under **Testers → Copy link**, and install.
-5. The tries themselves are in the roadmap's "Things only Joshua can do": allow notifications, then have
+5. The tries themselves are in the roadmap's "The tries on a test build", step by step: allow notifications, then have
    Daniel get a booking request with the app closed (sound on, then on silent); Apple Calendar as Daniel and
    as Lisa; tap a booking page link and a lesson link; the six card tries. Write down what you see for each
    and send it to Claude.
@@ -656,8 +656,9 @@ their answers for these forms. Copy theirs as well.
 | Gambling, contests, loot boxes, violence, sex, drugs, medical advice | None made by HiCoach |
 | Parental controls, checking a person's age | None. A parent books and pays for a child, and gives the child's year of birth |
 
-The terms and the app name no lowest age for having a sign-in of your own. Google's form asks which ages the app is
-for, so decide that first.
+The youngest age for having your own sign-in is 18 (you decided this on 23 Dec 2026). A child takes lessons through a
+parent's account. Google's form asks which ages the app is for. The terms don't say the age yet, and the app doesn't
+ask it.
 
 **Suggested words for the store pages**
 
@@ -933,7 +934,7 @@ Verification centre (Claude writes the reasons and the video script; ask).
 
 ## 6. On the test build, once it is on your phones
 
-The roadmap's "Things only Joshua can do" lists the tries: notifications with the app closed, Apple Calendar
+The roadmap's "The tries on a test build" lists the tries: notifications with the app closed, Apple Calendar
 as Daniel and as Lisa, and the links that open the app. Each needs a real phone in your hand.
 
 ## 7. Before and after the first store release with v2

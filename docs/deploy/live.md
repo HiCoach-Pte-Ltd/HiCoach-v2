@@ -389,8 +389,8 @@ Email Communication**, check that `hicoach.app` is registered as a sender. Witho
    Now nothing goes live without your press, and only from `main`.
 
    **This works only while the repository is public.** On GitHub's Free, Pro and Team plans, "Required reviewers" is for public repositories
-   only (GitHub's own documentation, read through a search on 23 Dec 2026, not opened). Whether to make it private is question Q12. If
-   you do, skip steps 1 and 2 here and tell Claude: the workflow then uses "If the repository is private", the second draft at the end of this page.
+   only (GitHub's own documentation, read through a search on 23 Dec 2026, not opened). You decided on 23 Dec 2026 to make it private
+   before the live server opens. Once you have, skip steps 1 and 2 here and tell Claude: the workflow then uses "If the repository is private", the second draft at the end of this page.
 3. In the same page, **Environment variables → Add**:
 
    | Name | Value |

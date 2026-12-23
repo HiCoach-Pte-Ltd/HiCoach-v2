@@ -29,6 +29,18 @@ blanks to fill in and what to check first, are in `docs/deploy/announcement.md`.
 
 Neither stops the night. Both can still be done on a later day, and a card or photo someone added in v2 by then stays.
 
+**When Airwallex's list is back: look each card up.** On a server with the live Airwallex keys, well before the night. It
+only asks Airwallex, writes nothing and prints counts: how many cards were found, belong to the customer in the list, may
+be charged without the person there, have expired, and aren't from Singapore.
+
+```bash
+V1_CARDS_LIST=/path/list.csv bin/rails v1:cards_lookup
+```
+
+First compare "rows in the list" with the number of rows Airwallex says it sent, because a list with whole rows missing
+looks right in every other way. Then "ready" should be close to that number. If it isn't, send Claude what it printed. The
+people who aren't ready are asked for a new card, so the sooner this runs, the sooner they can be told.
+
 Settle these in v1, by hand, in the week before. The import leaves each of them out and counts it,
 and `v1:check` fails while v1 still owes a refund.
 
@@ -106,6 +118,37 @@ the person's list at Apple.
    WRITE=1 bin/rails v1:fill_forward
    ```
 
+   **Then the saved cards**, if Airwallex has sent its list back (`docs/deploy/joshua-steps.md`, Q). A dry run, then the
+   real run, on a server with the live Airwallex keys: v2 asks Airwallex about each card first, and writes only those
+   Airwallex says it may charge. About 60 cards should take less than a minute **(not measured: Airwallex can't be reached
+   from Claude's machine)**. Read every "left out" line before the real one, and compare "cards in Airwallex's list" with the number of
+   rows Airwallex says it sent: a list with whole rows missing looks right in every other way.
+
+   ```bash
+   V1_DATABASE_URL=postgres://... V1_CARDS_LIST=/path/list.csv bin/rails v1:cards
+   ```
+
+   ```bash
+   V1_DATABASE_URL=postgres://... V1_CARDS_LIST=/path/list.csv WRITE=1 bin/rails v1:cards
+   ```
+
+   - `airwallex_not_asked`: Airwallex didn't answer about those cards. Run the same command again. Cards already written stay.
+   - "Airwallex can't be asked about any card now": nothing was written. Run it again later, on another day if need be. It
+     is no reason to stop the night: until then those people are asked for a card like anyone whose card didn't move.
+   - "stopped and nothing was written": run it again once. If it says so again, tell Claude.
+
+   The list stays in Google Cloud and never goes into the repository or a chat. The last line names, by v2 login id, the
+   people who still have no card: they are the ones who need to be asked. A second list, for cards added after Stripe's
+   export, is read the same way on any later day. After a no-go, `v1:empty` counts these cards among its rows of cards: they are
+   safe to delete, because the same list gives them back at the next try.
+
+   **Then one real card, your own, before the go.** With the jobs still off, sign in to v2 as a student whose card moved
+   just now: yourself, if you had one in v1. Ask a coach who is helping you for a lesson in 2 to 5 days that is paid by
+   card. What you should see: v2 takes the request without asking for your card or for your bank's approval, and
+   Airwallex's dashboard shows the lesson's price as held, not taken **(not checked: what the dashboard calls it)**. Then
+   cancel the request in v2, and cancel the held payment in the dashboard: v2 lets a hold go by itself only once its jobs
+   run. A bank that says no here is a reason to stop and look before anyone else's card is tried.
+
 8. **The numbers of the go or no-go check.**
 
    ```bash
@@ -160,9 +203,8 @@ the person's list at Apple.
     - To check: sign in as a student at coach.hicoach.app and land on hicoach.app/home. Sign in as someone
       who is both a coach and a student and stay. To undo it, publish again without the value.
 
-Files (photos and videos) and saved cards are pieces 10 and 11 of the import plan. Files are step 9b.
-Cards need the list Airwallex returns, and the step that reads it is written and waits for its money review
-(pull request #858).
+Files (photos and videos) and saved cards are pieces 10 and 11 of the import plan. Files are step 9b. Cards need the list
+Airwallex returns, which step 7 reads.
 
 ## What the check's lines mean
 
