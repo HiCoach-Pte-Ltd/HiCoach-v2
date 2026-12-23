@@ -27,6 +27,8 @@ class CreditBatch < ApplicationRecord
   # The purchase it was bought in, whose money pays the coach as it is used; nil for credit given back, and for
   # credit from before purchases were recorded. Credit for money taken early has one too (PackagePurchase#card_payment).
   belongs_to :package_purchase, optional: true
+  # The purchase an hour that came back was first bought in (Packages::Kept). Its money pays the coach nothing more.
+  belongs_to :kept_from, class_name: "PackagePurchase", optional: true
   has_many :credit_uses, dependent: :destroy
   # Each time staff extended its expiry (Admin::ExtendCredit).
   has_many :credit_extensions, dependent: :destroy

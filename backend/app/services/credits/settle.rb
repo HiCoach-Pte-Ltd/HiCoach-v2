@@ -134,40 +134,41 @@ module Credits
     # coach is paid for the hour once, as expired (Packages::Earn.expired). While the payer's bank has the package's money
     # it can't be booked with (Packages::Kept).
     #
+    # One for each package the hours came from, so each follows its own.
+    #
     # shortcut: a lesson cancelled, on again and cancelled again gives it once, unless none of it was used in between.
-    # Matters only when other expired credit paid for it the second time.
+    # Matters only when other expired credit of the same package paid for it the second time.
     def keep_expired
-      return unless cancellation && Credits::KEPT_REASONS.include?(cancellation.reason) && kept.nil?
+      return unless cancellation && Credits::KEPT_REASONS.include?(cancellation.reason)
 
       day = Credits.today(cancellation.cancelled_at)
-      gone = uses.select { _1.returned? && _1.credit_batch.expires_on < day }
-      minutes = gone.sum(&:minutes)
-      return if minutes.zero?
-
-      CreditBatch.create!(payer_id: @lesson.payer_id, coach_profile_id: @lesson.coach_profile_id, sport_id: @lesson.sport_id, lesson: @lesson,
-                          source: Credits::KEPT_SOURCE, minutes: minutes, added_at: cancellation.cancelled_at,
-                          expires_on: Credits.kept_until(cancellation.cancelled_at),
-                          paid_back_minutes: gone.select { Credits.taken_by_bank?(_1) }.sum(&:minutes))
-      @freed = true
+      gone = uses.select { _1.returned? && _1.credit_batch.expires_on < day }.group_by { Packages::Kept.purchase_id(_1.credit_batch) }
+      gone.except(*kept.map(&:kept_from_id)).each do |purchase_id, parts|
+        minutes = parts.sum(&:minutes)
+        CreditBatch.create!(payer_id: @lesson.payer_id, coach_profile_id: @lesson.coach_profile_id, sport_id: @lesson.sport_id, lesson: @lesson,
+                            source: Credits::KEPT_SOURCE, kept_from_id: purchase_id, minutes: minutes, added_at: cancellation.cancelled_at,
+                            expires_on: Credits.kept_until(cancellation.cancelled_at),
+                            paid_back_minutes: Packages::Kept.with_bank?(purchase_id) ? minutes : 0)
+        @freed = true
+      end
     end
 
-    def kept = CreditBatch.find_by(lesson_id: @lesson.id, source: Credits::KEPT_SOURCE)
+    def kept = CreditBatch.where(lesson_id: @lesson.id, source: Credits::KEPT_SOURCE).to_a
 
-    # The lesson is on again: the credit it gave ends, and the lesson has what it was booked with. False when another
-    # lesson has taken it: then this one doesn't get it a second time.
-    def keep_no_more
-      batch = kept or return true
-      return false if batch.booked_minutes.positive?
-
-      batch.destroy!
-      true
+    # The lesson is on again: the credit it gave ends, and the lesson has what it was booked with. Not what another lesson
+    # has taken: this one doesn't get that a second time.
+    def take_again
+      taken, free = kept.partition { _1.booked_minutes.positive? }
+      free.each(&:destroy!)
+      self.class.still_booked(uses, now: @now).reject { |use| taken.any? { _1.kept_from_id == Packages::Kept.purchase_id(use.credit_batch) } }
+          .each { _1.update!(status: "reserved") }
     end
 
     def reserve
       return if uses.empty? && @lesson.reserved_credit_minutes.positive?
 
       # Credit that went back while the lesson was cancelled is reserved afresh, if it is still there.
-      self.class.still_booked(uses, now: @now).each { _1.update!(status: "reserved") } if keep_no_more
+      take_again
       uses.select(&:returned?).each(&:destroy!)
       uses.reject!(&:destroyed?)
       wanted = self.class.wanted_minutes(@lesson)

@@ -43,9 +43,10 @@ module Disagreements
     # or not at all once another lesson has it.
     # shortcut: two small questions to the database for each such lesson on the Disagreements page; load them for the page when hundreds wait.
     def as_charged
-      kept = @lesson.credit_batches.find_by(source: Credits::KEPT_SOURCE)
-      again = Credits::Settle.still_booked(@lesson.credit_uses, now: @now).sum(&:minutes)
-      again = kept.booked_minutes.positive? ? 0 : again - kept.left_minutes if kept
+      taken, free = @lesson.credit_batches.select { _1.source == Credits::KEPT_SOURCE }.partition { _1.booked_minutes.positive? }
+      again = Credits::Settle.still_booked(@lesson.credit_uses, now: @now)
+                             .reject { |use| taken.any? { _1.kept_from_id == Packages::Kept.purchase_id(use.credit_batch) } }.sum(&:minutes) -
+              free.sum(&:left_minutes)
       left = Credits.balance(payer_id: @lesson.payer_id, coach_profile_id: @lesson.coach_profile_id, sport_id: @lesson.sport_id, now: @now).minutes + again
       Lessons::Payment.new(@lesson, now: @now, credit: [ Credits::Settle.wanted_minutes(@lesson), left ].min)
     end

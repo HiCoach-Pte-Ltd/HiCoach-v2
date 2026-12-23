@@ -259,4 +259,67 @@ class CreditsKeptWhenCoachCancelsTest < ActiveSupport::TestCase
     dispute("WON")
     assert_equal 0, bookable
   end
+
+  test "the coach cancels twice: the second hour still follows the package" do
+    cancel(@lesson, at: "2026-12-12 13:00")
+    again = book("2027-01-08 13:00").tap { |lesson| lesson.update!(starts_at: t("2027-01-20 13:00"), ends_at: t("2027-01-20 14:00")) }
+    cancel(again, at: "2027-01-19 13:00")
+    dispute
+    assert_equal [ 0, 0 ], [ bookable, owed ]
+    dispute("WON")
+    assert_equal 60, bookable
+    teach(book("2027-01-25 13:00"))
+    dispute("LOST")
+    assert_equal 13_405, owed
+  end
+
+  test "another lesson took the hour and the holiday came off: taught, then disputed, she owes it" do
+    travel_to t("2026-12-12 08:45")
+    Holidays::Set.new(daniel, starts_on: Date.new(2026, 12, 14), ends_on: Date.new(2026, 12, 14), now: Time.current).call
+    other = book("2026-12-20 13:00")
+    @lesson.reload.cancellation.destroy!
+    @lesson.reload.update!(status: "confirmed")
+    assert_equal 0, @lesson.reload.reserved_credit_minutes
+    teach(other)
+    dispute
+    assert_equal 13_405, owed
+  end
+
+  # The lesson's hour, half from the package and half from other credit that has expired too.
+  def half_from(batch)
+    CreditUse.where(lesson: @lesson).sole.update!(minutes: 30)
+    batch.credit_uses.create!(lesson: @lesson, minutes: 30, status: "reserved")
+  end
+
+  test "half of the hour was credit for weather: only the package's half follows its dispute" do
+    half_from(give_credit(sarah, 30, source: "weather", expires_on: Date.new(2026, 12, 1)))
+    cancel(@lesson, at: "2026-12-12 13:00")
+    assert_equal 60, bookable
+    dispute
+    assert_equal 30, bookable
+    dispute("WON")
+    teach(book("2026-12-20 13:00"))
+    dispute("LOST")
+    assert_equal 6_702, owed
+  end
+
+  test "half of the hour from each of two packages: each half follows its own dispute" do
+    other = PackagePurchase.create!(@purchase.attributes.except("id", "package_link_id").merge("intent_id" => "int_other"))
+    half_from(give_credit(sarah, 180, expires_on: Date.new(2026, 11, 30), package_purchase: other))
+    travel_to t("2026-12-12 08:45")
+    dispute
+    cancel(@lesson, at: "2026-12-12 13:00")
+    assert_equal 30, bookable
+    dispute("WON")
+    assert_equal 60, bookable
+    # On again, and off again: the hour is there once.
+    @lesson.reload.cancellation.destroy!
+    @lesson.reload.update!(status: "confirmed")
+    assert_equal [ 60, 0 ], [ @lesson.reload.reserved_credit_minutes, bookable ]
+    cancel(@lesson, at: "2026-12-13 13:00")
+    assert_equal 60, bookable
+    teach(book("2026-12-20 13:00"))
+    dispute("LOST")
+    assert_equal 6_702, owed
+  end
 end
