@@ -17,8 +17,42 @@ Never paste a password or a key into a chat, an email or the repository. The rep
 - It runs exactly the code the test site runs. You start each release by hand and approve it.
 - It is built and switched on **before** the stores review the app, with only the two reviewers' sign-ins on it.
   On cutover night it is emptied, then v1's data goes in ("How it can be both full and empty", below).
-- Three things still have to be built by Claude before the night ("Not built yet").
-- Eight questions need your answer first (the end of this page).
+- Your own time is about 3 hours, in ten steps, plus the night. The steps don't have to be on one day:
+
+  | Step | Your time | Who else it waits on |
+  |---|---|---|
+  | 1. Project and database | 20 minutes, mostly waiting | Nobody. **Costs start here** |
+  | 2. Keys, bucket and accounts | 20 minutes | Airwallex, if the real account isn't approved yet |
+  | 3. Google and Apple sign-in, Google Calendar | 20 minutes | Google's approval of the calendar takes days. The rest goes on without it |
+  | 4. GitHub | 10 minutes | Claude, for the pull request that adds the workflow |
+  | 5. Front door | 20 minutes | The certificate, up to an hour after the GoDaddy records |
+  | 6. First release | 15 minutes | Nobody |
+  | 7. hicoach.app moves | 10 minutes | The certificate from step 5 |
+  | 8. Jobs, reviewers, wallets | 20 minutes | Airwallex, for Apple Pay and Google Pay on hicoach.app. Amazon, if your email account there is still limited to test addresses |
+  | 9. Watching | 15 minutes | Nobody |
+  | 10. A test restore | 30 minutes, mostly waiting | Nobody |
+
+- Something started and not wanted after all: "Taking it away again" has one paste for everything.
+- What Claude still has to build before the night is in "Not built yet".
+- The eight questions below need your answer first.
+
+## Questions for Joshua
+
+1. **A project of its own, `hicoach-live`?** Recommended: yes ("Why a project of its own").
+2. **A load balancer, about US$18 a month, so hicoach.app can serve both the website and the student pages?** Recommended: yes. The other
+   way is to put the student pages on an address of their own, which you decided against ("not `student.hicoach.app/home`").
+3. **One database machine, or a second one that takes over by itself if the first fails?** The second doubles the database's cost, about
+   US$50 more a month. Without it, a failed machine means the site is down until Google restarts it. Recommended: one to start, two once coaches
+   depend on it daily.
+4. **Is about US$130 to US$200 a month right, with an alert at US$250?**
+5. **Who gets the alerts, besides you?** Recommended: one more person who can call you.
+6. **hicoach.app moves before the stores' reviews, so a stranger could join early and be deleted on the night. Is that all right?**
+   Recommended: yes, with the check that counts them first. No page links there until the night.
+7. **Real card payments on during the stores' reviews?** Recommended: yes, so the reviewers see the app people will get. Nobody but them has a sign-in
+   with lessons.
+8. **Backups reach back 14 days, but to an exact second only for the last 7**, the most this kind of database allows. `docs/data-retention.md`
+   says "14 days (point-in-time recovery inside that)". Is that all right? Recommended: yes. All 14 days to the second needs Google's
+   dearer edition.
 
 ## What is made
 
@@ -131,7 +165,7 @@ Compared with every setting the code reads (`backend/app`, `config`, `lib`, `db/
 | `live-review-coach-password`, `live-review-student-password` | `REVIEW_COACH_PASSWORD`, `REVIEW_STUDENT_PASSWORD` | You: two new passwords (`joshua-steps.md`, O, item 3). Only the one-off job reads them |
 | `live-google-calendar-client-id`, `live-google-calendar-client-secret` | `GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET` | You: a new client in `hicoach-app` (step 3). Can wait: without it the Google Calendar row isn't shown |
 | `live-apple-sign-in-key` | `APPLE_SIGN_IN_KEY` | You: `joshua-steps.md`, P. Can wait: accounts still close without it |
-| `live-v1-database-url` | `V1_DATABASE_URL` | Cutover night only, then deleted ("Not built yet") |
+| `live-v1-database-url` | `V1_DATABASE_URL` | Cutover night only, then deleted ("The night") |
 
 `DATA_GOV_SG_API_KEY` (the weather) is optional and left out: the weather service answers without a key.
 
@@ -220,6 +254,9 @@ echo "Step 1 is done."
 
 19:00 is 3 am in Singapore: Google writes these times in UTC. The backup is daily; Google's own maintenance is on Wednesdays
 from 3 am. Going back to a point in time reaches 7 days, the most this kind of database allows; a daily backup reaches 14.
+
+**To undo it:** "Taking it away again". Forgotten, it costs about US$60 a month or more, nearly all of it the database, from this minute and
+whether anyone uses it or not.
 
 ### 2. The keys, the bucket and the accounts (20 minutes)
 
@@ -320,6 +357,9 @@ there is never changed.
 
 **Stop if** the list is shorter, or the last line isn't there.
 
+**To undo it:** "Taking it away again". It also takes back the four things this paste allows in `hicoach-app`. Delete the webhook in
+Airwallex and the login in Amazon by hand. Forgotten, it costs about US$1 a month for the keys. The empty bucket costs nothing.
+
 ### 3. Sign-in with Google and Apple, and Google Calendar (20 minutes)
 
 In `https://console.cloud.google.com`, project **`hicoach-app`** (not the new one): **APIs & Services → Credentials → Create
@@ -345,6 +385,10 @@ Email Communication**, check that `hicoach.app` is registered as a sender. Witho
 1. The HiCoach-v2 repository → **Settings → Environments → New environment**, name `live`.
 2. Tick **Required reviewers** and add yourself. Under **Deployment branches and tags** choose **Selected branches** and add `main`.
    Now nothing goes live without your press, and only from `main`.
+
+   **This works only while the repository is public.** On GitHub's Free, Pro and Team plans, "Required reviewers" is for public repositories
+   only (GitHub's own documentation, read through a search on 23 Dec 2026, not opened). Whether to make it private is question Q12. If
+   you do, skip steps 1 and 2 here and tell Claude: the workflow then uses "If the repository is private", the second draft at the end of this page.
 3. In the same page, **Environment variables → Add**:
 
    | Name | Value |
@@ -482,6 +526,18 @@ echo "Step 5 is done."; gcloud certificate-manager certificates describe hicoach
 The website's own pictures and the server's styles both live under `/assets/`. They don't clash today: the website's are all in
 the six folders listed, the server's are in none. A seventh folder on the website has to be added here.
 
+**To undo the first paste:** delete the four CNAME records and the `api` and `admin` records at GoDaddy, then "Taking it away again".
+Forgotten, the address on its own costs about US$7 a month while nothing uses it **(not checked)**.
+
+**To undo the second paste:** this stops its cost at once. The rest of the front door is free while it waits **(not checked)**.
+
+```sh
+gcloud compute forwarding-rules delete hicoach-live-https hicoach-live-http --global --project hicoach-live
+```
+
+To bring it back, run the two `forwarding-rules create` lines of the second paste. Forgotten, it costs US$18 a month.
+**After step 7, never delete it before hicoach.app's records are back as they were**: the website goes through it.
+
 ### 6. The first release (15 minutes)
 
 1. GitHub → **Actions → Live → Run workflow**, on `main`. Leave **Which version** empty. **The jobs**: `off`. Leave the last box
@@ -499,6 +555,13 @@ the six folders listed, the server's are in none. A seventh folder on the websit
 6. **The visitor's address.** Search "what is my IP" on the same computer. Then `https://console.cloud.google.com`, project
    `hicoach-live` → **Logs Explorer**, search `"Started GET"` and press **Run query**. The newest line has `for` and then an address.
    It must be **yours**. **Stop if** it is the fixed address from step 5: everybody would share one limit. Tell Claude.
+
+**To undo it:** the paste below takes the web server away; running the workflow again makes it again. The data stays in the database. Take a person off
+the staff list in the admin panel, **Staff**. Forgotten, the web server costs US$13 a month when quiet.
+
+```sh
+gcloud run services delete hicoach-live-web --project hicoach-live --region asia-southeast1
+```
 
 ### 7. hicoach.app moves to the front door (10 minutes; visitors see nothing)
 
@@ -544,6 +607,9 @@ Claude then changes the website's "Sign in" link from the test site to `/home`, 
 Codemagic, for the build that goes to the stores: `API_BASE_URL` is `https://api.hicoach.app` and `APPLE_REDIRECT_URI` is
 `https://api.hicoach.app/api/v1/sessions/apple/callback`.
 
+**To undo it:** run the workflow with the jobs `off`. Forgotten, the jobs worker costs US$36 a month, and on the live server it charges cards and
+sends notices to whoever is there. The two sign-ins cost nothing, and the night's emptying removes them.
+
 ### 9. Watching it (15 minutes)
 
 In `https://console.cloud.google.com`, project `hicoach-live`. The button names are from memory **(not checked)**.
@@ -586,45 +652,93 @@ gcloud sql instances delete hicoach-restore-test --project hicoach-live
 
 Read the name twice before you press `y`: it must say `hicoach-restore-test`.
 
+**That delete is the undo.** Forgotten, the copy costs as much as the live database, about US$1.80 a day or US$55 a month, and it holds everybody's
+details. To check that none is left: `gcloud sql instances list --project hicoach-live` shows only `hicoach-live`.
+
 ## The night: the pastes for the live server
 
 These go with `cutover.md`. Do them only when Claude has read the last dress rehearsal.
 
 **Step 3, jobs off.** Run the workflow with the jobs `off`. `https://api.hicoach.app/up/jobs` must say "Jobs are not running."
 
-**Step 5, is anyone there?** Before emptying:
+**Get the script.** In Cloud Shell. It is the rehearsal's own script, with `live` as the first word. If the first line says 404, the repository is
+private: get it the way `rehearsal.md` says.
 
 ```sh
-gcloud run jobs execute hicoach-live-task --project hicoach-live --region asia-southeast1 --wait \
-  --args='^|^runner|puts "People besides the reviewers: #{User.where.not("email LIKE ?", "%@app-review.example").count}, card payments: #{CardPayment.count}, package purchases: #{PackagePurchase.count}"'
-sleep 20
-gcloud logging read 'resource.type="cloud_run_job" AND textPayload:"People besides"' --project hicoach-live --limit=1 --format='value(textPayload)'
+curl -fsSL https://raw.githubusercontent.com/HiCoach-Pte-Ltd/HiCoach-v2/main/deploy/rehearsal/setup.sh -o rehearsal.sh
+bash rehearsal.sh live setup
 ```
 
-**What you should see:** only you and your staff counted as people (the ones who signed in to the admin panel), and `0` and `0`. **Stop if** there are more, or any
-payment: that is a real person or real money. Tell Claude, and don't empty.
+This makes a private bucket, a key pair and a read-only login in the live project. It can be done the day before. **What you should see:** a block that starts
+`BEGIN PGP PUBLIC KEY BLOCK`. Paste it to Claude: it can only lock a file, not open one.
+
+**Step 4, v1's last copy.** The AWS side is `rehearsal.md`, "Loading a copy of v1", with this key instead of the rehearsal's. Then:
+
+```sh
+bash rehearsal.sh live load
+```
+
+**What you should see:** "Loaded." and a list of counts. **Stop if** it says STOPPED.
 
 **Step 5, empty it.** This deletes everything on the live server. It is for the night, before the import, and never after.
 
 ```sh
-(
-set -euo pipefail
-read -r -p "This DELETES everything on the live server. Type EMPTY LIVE: " A
-[ "$A" = "EMPTY LIVE" ] || { echo "Nothing was done."; exit 1; }
-gcloud sql backups create --instance=hicoach-live --project hicoach-live --description="before emptying"
-gcloud run jobs execute hicoach-live-task --project hicoach-live --region asia-southeast1 --wait \
-  --args=db:schema:load --update-env-vars=DISABLE_DATABASE_ENVIRONMENT_CHECK=1
-echo "The live server is empty."
-)
+bash rehearsal.sh live import empty
 ```
 
-Then the staff list again (step 6, item 4).
+It asks you to type `EMPTY LIVE`, makes a backup, and then checks before it deletes. It refuses, with nothing deleted, when:
 
-**Steps 6 to 8, the import and its check.** Not possible yet: see "Not built yet", 1.
+- the jobs are on, or stopped less than 5 minutes ago. Wait 5 minutes and run it again;
+- anybody is there besides the reviewers, the staff list and people an earlier try brought from v1. That is a stranger who joined: tell Claude;
+- there is any payment, saved card, bank account or payout. After a night that ended in a no-go there is your test card's: once
+  Claude has said that every row is yours, run it again with the number it named, for example `bash rehearsal.sh live import empty 3`.
+
+**What you should see:** "v2 is empty." Then the staff list again (step 6, item 4).
+
+**Steps 6 to 8, the import and its check.** One at a time, each only after Claude has read what the one before printed:
+
+```sh
+bash rehearsal.sh live import dry
+```
+
+```sh
+bash rehearsal.sh live import write
+```
+
+```sh
+bash rehearsal.sh live import fill-dry
+```
+
+```sh
+bash rehearsal.sh live import fill
+```
+
+```sh
+bash rehearsal.sh live import check
+```
+
+`write` and `fill` ask you to type `WRITE LIVE`. The last one must end "Every number passes."
+
+**After the go or the no-go, take v1's copy away.** It isn't needed once the check has passed:
+
+```sh
+bash rehearsal.sh live remove
+```
+
+**To undo each of these:**
+
+| Paste | How to undo it | If you forget it |
+|---|---|---|
+| `live setup` | `live remove` | Cents a month |
+| `live load` | `live remove` | Cents a month, but it is a second copy of everybody's details, so don't leave it. After `remove`, the database's own backups still hold it for up to 14 days |
+| `import empty` | The backup it made just before, with Claude beside you. It puts the whole database back as it was | The backup costs cents |
+| `import write`, `import fill` | Before the go only: `import empty` | Nothing extra |
+
+After the go nothing here can be undone without losing what people did since.
 
 **Step 9, go.** Run the workflow with the jobs `on`, then `reviewers:reset` as in step 8.
 
-**Step 10, coach.hicoach.app.** Run the workflow with **Publish coach.hicoach.app** ticked. "Not built yet", 2, has to be done first.
+**Step 10, coach.hicoach.app.** Run the workflow with **Publish coach.hicoach.app** ticked. "Not built yet", 1, has to be done first.
 
 ## Going back to the version before
 
@@ -642,35 +756,50 @@ something can, so Claude says so in the pull request, and that one is released i
 command, with another name) and the server is then pointed at it. Everything written after that time is lost, and card payments made
 after it stay taken at Airwallex, so it is the last thing to try and never done alone.
 
+## Taking it away again
+
+**Only before the night.** After it, this would delete the real HiCoach. If hicoach.app has moved (step 7), first put GoDaddy's records back as in your
+picture and wait an hour, or the website goes down.
+
+```sh
+(
+set -uo pipefail
+P=hicoach-live; REGION=asia-southeast1
+read -r -p "This DELETES the live server and everything in it. Type DELETE HICOACH LIVE: " A
+[ "$A" = "DELETE HICOACH LIVE" ] || { echo "Nothing was done."; exit 1; }
+RUN=serviceAccount:hicoach-live-run@$P.iam.gserviceaccount.com
+DEPLOY=serviceAccount:github-live-deploy@$P.iam.gserviceaccount.com
+AGENT=serviceAccount:service-$(gcloud projects describe $P --format='value(projectNumber)')@serverless-robot-prod.iam.gserviceaccount.com
+# what it was allowed to do in hicoach-app
+gcloud projects remove-iam-policy-binding hicoach-app --member="$RUN" --role=roles/firebasecloudmessaging.admin --condition=None > /dev/null
+for m in "$DEPLOY" "$AGENT"; do
+  gcloud artifacts repositories remove-iam-policy-binding hicoach --project hicoach-app --location=$REGION --member="$m" --role=roles/artifactregistry.reader > /dev/null
+done
+gcloud run services remove-iam-policy-binding hicoach-backend-staging --project hicoach-app --region=$REGION --member="$DEPLOY" --role=roles/run.viewer > /dev/null
+# the database, then the project with all the rest
+gcloud sql instances patch hicoach-live --project $P --no-deletion-protection --quiet
+gcloud sql instances delete hicoach-live --project $P
+gcloud projects delete $P
+)
+```
+
+It asks `y` twice, for the database and for the project. A line that says something isn't there is fine when that step was never done. Then delete by hand: the GoDaddy records,
+the environment `live` in GitHub, the two clients in `hicoach-app` (step 3), the webhook in Airwallex and the login in Amazon.
+
+Costs stop the same day. Google keeps a deleted project's name for 30 days, so making it again sooner means bringing the old one back
+(`gcloud projects undelete hicoach-live`), without its database **(not checked)**.
+
 ## Not built yet
 
-1. **v1's last copy, where the live server can read it.** The rehearsal's copy sits in another project on a private network that the
-   live server can't reach. Smallest way: load the last copy into the live database machine as a second database, `v1_copy`, with the
-   read-only login, and delete it after the check. `deploy/rehearsal/setup.sh` needs a "live" way of doing it, and one dress rehearsal of the
-   whole night on the empty live server before the real one. Files and saved cards are pieces 10 and 11 of the import plan.
-2. **coach.hicoach.app.** The test site publishes there after every merge. Before the live app goes there, the test app needs an
-   address of its own (a third Firebase site), or the next merge puts the test app back in front of real coaches.
-3. **The workflow itself**, from the draft below.
+1. **coach.hicoach.app.** The test site publishes there after every merge. Before the live app goes there, the test app needs an
+   address of its own, a third Firebase site, or the next merge puts the test app back in front of real coaches.
+2. **The workflow itself**, from the drafts below. It needs steps 1 to 4 first.
+3. **Files and saved cards** from v1: pieces 10 and 11 of the import plan.
+4. **One dress rehearsal of the whole night** on the empty live server, before the real one.
 
-Built for this on 23 Dec 2026: whether the jobs are running (`/up/jobs`, #839) and the visitor's address behind the load balancer (#840).
-
-## Questions for Joshua
-
-1. **A project of its own, `hicoach-live`?** Recommended: yes ("Why a project of its own").
-2. **A load balancer, about US$18 a month, so hicoach.app can serve both the website and the student pages?** Recommended: yes. The other
-   way is to put the student pages on an address of their own, which you decided against ("not `student.hicoach.app/home`").
-3. **One database machine, or a second one that takes over by itself if the first fails?** The second doubles the database's cost, about
-   US$50 more a month. Without it, a failed machine means the site is down until Google restarts it. Recommended: one to start, two once coaches
-   depend on it daily.
-4. **Is about US$130 to US$200 a month right, with an alert at US$250?**
-5. **Who gets the alerts, besides you?** Recommended: one more person who can call you.
-6. **hicoach.app moves before the stores' reviews, so a stranger could join early and be deleted on the night. Is that all right?**
-   Recommended: yes, with the check that counts them first. No page links there until the night.
-7. **Real card payments on during the stores' reviews?** Recommended: yes, so the reviewers see the app people will get. Nobody but them has a sign-in
-   with lessons.
-8. **Backups reach back 14 days, but to an exact second only for the last 7**, the most this kind of database allows. `docs/data-retention.md`
-   says "14 days (point-in-time recovery inside that)". Is that all right? Recommended: yes. All 14 days to the second needs Google's
-   dearer edition.
+Built for this on 23 Dec 2026: whether the jobs are running (`/up/jobs`, #839), the visitor's address behind the load balancer (#840), an
+emptying that refuses when somebody or money is there (#846), and v1's last copy on the live server (#854). The last two were tried on
+Claude's machine with a made-up v1 and a stand-in for Google Cloud, not on Google Cloud.
 
 ## The workflow, a draft
 
@@ -898,3 +1027,49 @@ jobs:
       - name: Publish
         run: npx --yes firebase-tools@15.38.1 deploy --only hosting --project hicoach-app --non-interactive
 ```
+
+### If the repository is private
+
+The second draft. "Required reviewers" doesn't work then, so three other things have to be true at once: it runs from `main`, the words
+`RELEASE LIVE` were typed, and the GitHub user who pressed the button is the one named in a repository variable, `LIVE_RELEASER`. If that
+variable is missing, nobody can release. A run that doesn't pass shows as "skipped", and nothing has happened.
+
+Everything else is the first draft. Four changes:
+
+1. Under `inputs:`, one more:
+
+   ```yaml
+         confirm:
+           description: "Type RELEASE LIVE"
+           type: string
+           required: true
+   ```
+
+2. In the job `backend`, this `if:` in place of the first draft's. `triggering_actor` is whoever pressed "Re-run", so nobody else can repeat your run:
+
+   ```yaml
+       if: >-
+         github.ref == 'refs/heads/main' && inputs.confirm == 'RELEASE LIVE' &&
+         github.actor == vars.LIVE_RELEASER && github.triggering_actor == vars.LIVE_RELEASER
+   ```
+
+3. Take the line `environment: live` out of both jobs. The `LIVE_` names of step 4 are then added under **Settings → Secrets and variables → Actions →
+   Variables**. `coach-app` needs no `if:` of its own for this: it waits for `backend`, and is skipped with it.
+4. Google must accept `main` and not the environment. Without this change, any branch that names the environment could release:
+
+   ```sh
+   (
+   set -euo pipefail
+   P=hicoach-live; SA=github-live-deploy@$P.iam.gserviceaccount.com
+   POOL=projects/$(gcloud projects describe hicoach-app --format='value(projectNumber)')/locations/global/workloadIdentityPools/github
+   WHO=principal://iam.googleapis.com/$POOL/subject/repo:HiCoach-Pte-Ltd/HiCoach-v2
+   gcloud iam service-accounts add-iam-policy-binding $SA --project $P --role=roles/iam.workloadIdentityUser --member="$WHO:ref:refs/heads/main" > /dev/null
+   gcloud iam service-accounts remove-iam-policy-binding $SA --project $P --role=roles/iam.workloadIdentityUser --member="$WHO:environment:live" > /dev/null
+   echo "Only main can release now."
+   )
+   ```
+
+   To undo it, swap the words `add` and `remove`. It costs nothing.
+
+**It is weaker than the first draft.** It stops a slip and another person's press. It doesn't stop somebody who can change `main`, because the check is
+in a file on `main`. So `main` needs a rule that changes come by pull request (**Settings → Rules**), which on a private repository needs a paid plan **(not checked)**.

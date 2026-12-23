@@ -65,11 +65,12 @@ the person's list at Apple.
    are saved, `CardHoldsJob`, `CardChargesJob`, `ExtendSeriesJob`, `PayoutsJob` and `LapseRequestsJob`
    would hold and charge cards, book weeks, pay coaches and lapse requests.
 4. **Restore the copy and give it the read-only login** (`v1_reader`), as the rehearsal does
-   (`docs/deploy/rehearsal.md`, "Loading a copy of v1"). The import refuses a login that can write.
-5. **v2 is empty.** It holds the store reviewers' two sign-ins, and an earlier try's import if there was one. Check that
-   nobody else is there, then build its database again (`bin/rails db:schema:load` with
-   `DISABLE_DATABASE_ENVIRONMENT_CHECK=1`, then the staff list; the pastes are in `docs/deploy/live.md`, "The night").
-   Not `db:drop`: the database refuses it while the web server is connected (tried 23 Dec 2026). There is no command that
+   (`docs/deploy/rehearsal.md`, "Loading a copy of v1"). The import refuses a login that can write. On the live server:
+   `bash rehearsal.sh live load`. The commands of steps 6 to 8 have a live form too (`docs/deploy/live.md`, "The night").
+5. **v2 is empty.** It holds the store reviewers' two sign-ins, and an earlier try's import if there was one. Empty it with
+   `bash rehearsal.sh live import empty` (`docs/deploy/live.md`, "The night"), then put the staff list back. It runs
+   `bin/rails v1:empty`, which refuses when the jobs are on, or a person or money is there that this night doesn't expect.
+   Not `db:drop`: the database refuses it while the web server is connected (tried 23 Dec 2026). No command
    removes only imported rows. A copy imported before 23 Dec 2026 (pull request #723) needs importing
    again too: it didn't write down which lessons came as booked, so a lesson within 24 hours of the import
    is cancelled there instead of going ahead.
