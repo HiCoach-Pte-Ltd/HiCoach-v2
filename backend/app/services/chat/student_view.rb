@@ -31,6 +31,10 @@ module Chat
     # (Joshua, 21 Dec 2026).
     def closed? = Identity::Access.closed?(@coach.user)
 
+    # Whether the top of the chat has "Book", which opens the coach's booking page: for as long as they are on
+    # HiCoach (spec, "Booking from chat").
+    def can_book? = !closed?
+
     # "by_you" (the person blocked the coach, and can unblock), "by_them", or nil. A closed coach's
     # chat reads as "by_them" on every screen: a line in place of the box to write in, and nothing
     # to unblock.

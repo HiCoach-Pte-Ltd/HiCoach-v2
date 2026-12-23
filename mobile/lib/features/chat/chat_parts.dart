@@ -41,6 +41,7 @@ class ChatHeader extends StatelessWidget {
     required this.line,
     required this.onBack,
     required this.onMenu,
+    this.onBook,
   });
 
   final String? name;
@@ -53,12 +54,17 @@ class ChatHeader extends StatelessWidget {
   /// Null while there is no menu to open.
   final VoidCallback? onMenu;
 
+  /// "Book" on the student's side; null when the coach can't be booked.
+  final VoidCallback? onBook;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final name = this.name;
-    // Large text gives the name and the line a second row before cutting.
+    // Large text gives the name and the line a second row before cutting, and
+    // so does "Book" beside the line. With large text "Book" is an icon.
     final large = HcLayout.largeTextOf(context);
+    final bookLabel = 'Book a lesson with $name';
     return Container(
       color: c.paper,
       padding: const EdgeInsets.fromLTRB(
@@ -93,13 +99,29 @@ class ChatHeader extends StatelessWidget {
                   if (line case final line?)
                     Text(
                       line,
-                      maxLines: large ? 2 : 1,
+                      maxLines: large || onBook != null ? 2 : 1,
                       overflow: TextOverflow.ellipsis,
                       style: HiCoachText.caption.copyWith(color: c.grey),
                     ),
                 ],
               ),
             ),
+            if (onBook != null && large)
+              IconButton(
+                key: const ValueKey('chat-book'),
+                tooltip: bookLabel,
+                onPressed: onBook,
+                icon: Icon(
+                  Symbols.calendar_add_on_rounded,
+                  color: c.emerald700,
+                ),
+              )
+            else if (onBook != null)
+              TextButton(
+                key: const ValueKey('chat-book'),
+                onPressed: onBook,
+                child: Text('Book', semanticsLabel: bookLabel),
+              ),
             if (onMenu != null)
               IconButton(
                 key: const ValueKey('chat-menu'),
