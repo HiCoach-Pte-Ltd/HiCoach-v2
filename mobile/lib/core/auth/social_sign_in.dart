@@ -212,7 +212,7 @@ class PluginSocialSignIn implements SocialSignIn {
       nonce = newNonce();
       state = newNonce();
       // Apple's window hands its answer to this page only, and refuses an
-      // address that isn't registered with it (docs/deploy/joshua-steps.md, U).
+      // address that isn't registered with it (docs/deploy/joshua-steps.md, X).
       options = WebAuthenticationOptions(
         clientId: serviceId,
         redirectUri: Uri.base.resolve('/'),

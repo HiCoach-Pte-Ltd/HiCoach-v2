@@ -19,7 +19,10 @@ module Api
 
         # POST /api/v1/coach/holidays {starts_on, ends_on}
         def create
-          render json: ::Holidays::Set.new(coach_profile, **dates, now: Time.current).call, status: :created
+          asked = dates.merge(now: Time.current)
+          set = nil
+          answer = once(done: -> { set = sent_again.holiday(**asked) }) { ::Holidays::Set.new(coach_profile, **asked).call }
+          render json: answer || set, status: :created
         rescue ::Requests::Refused => e
           render_error e.http_status, e.code, e.message
         end

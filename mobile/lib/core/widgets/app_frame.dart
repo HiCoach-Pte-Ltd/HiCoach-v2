@@ -226,7 +226,10 @@ class _AppFrameState extends ConsumerState<AppFrame>
       final asked = ref.read(unreadNoticesProvider.notifier).refresh();
       // And the list of notices, if it is open.
       ref.invalidate(noticesProvider);
-      if (wasHidden) _readScreens(asked, chats: true);
+      if (wasHidden) {
+        _readScreens(asked, chats: true);
+        ref.read(sessionControllerProvider.notifier).readAgain();
+      }
     }
   }
 

@@ -19,8 +19,8 @@ module Api
         # POST /api/v1/coach/lessons/:lesson_id/cancellation
         def create
           now = Time.current
-          ::Lessons::CancelByCoach.new(coach_profile, @lesson, reason: text_param(:reason), scope: scope_param, note: text_param(:note),
-                                                              detail: text_param(:detail), now: now).call
+          asked = { reason: text_param(:reason), scope: scope_param, note: text_param(:note), detail: text_param(:detail) }
+          once(done: -> { sent_again.cancellation?(@lesson, **asked) }) { ::Lessons::CancelByCoach.new(coach_profile, @lesson, **asked, now: now).call }
           render json: ::Coach::LessonDetails.new(coach_profile, @lesson.reload, now: now).call
         rescue ::Requests::Refused => e
           render_error e.http_status, e.code, e.message

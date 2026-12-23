@@ -5,7 +5,7 @@ module Web
     self.tab = :account
     WHATSAPP_PATH = "/account/whatsapp".freeze
 
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { connection }, with: -> { slow_down }
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down }
 
     # POST /account/whatsapp_number {whatsapp_number, return_to}
     def whatsapp_number

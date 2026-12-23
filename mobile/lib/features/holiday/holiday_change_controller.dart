@@ -181,10 +181,18 @@ class HolidayChangeController extends Notifier<HolidayChangeDraft> {
 
   Future<HolidayChange> _send() async {
     final api = ref.read(apiClientProvider);
-    final json = state.removing
-        ? await api.delete(_path())
-        : await api.patch(_path(), body: _dates());
-    final done = _parse(json);
+    final removing = state.removing;
+    HolidayChange done;
+    try {
+      done = _parse(
+        removing
+            ? await api.delete(_path())
+            : await api.patch(_path(), body: _dates()),
+      );
+    } on ApiError catch (e) {
+      if (!removing || e.code != 'not_found') rethrow;
+      done = HolidayChange.removed(state.holiday!);
+    }
     if (done.done == null) throw unexpectedAnswer;
     if (ref.mounted) {
       state = state.copy(done: done);

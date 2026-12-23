@@ -201,7 +201,10 @@ module Student
         link = links_to_buy_again[link_code(notice)]
         link = nil if link && link.package_id != purchase.package_id
         open = link && PackageLinks::Page.open?(link)
-        NotRenewed.new(line: Push::Words.for(notice).body, button: (NOT_RENEWED_KINDS.fetch(notice.kind) if open), path: ("/p/#{link.display_code}" if open))
+        button, path = NOT_RENEWED_KINDS.fetch(notice.kind), "/p/#{link.display_code}" if open
+        # The package's page takes nothing while something is owed (to_pay), and the line says so.
+        button, path = to_pay[:button], "/#{CardPage::WEB_PATH}" if button && to_pay
+        NotRenewed.new(line: Push::Words.new(notice).message(as_sent: false).body, button: button, path: path)
       end
     end
 
@@ -229,7 +232,7 @@ module Student
     # [the notice, the purchase that didn't renew], the oldest first.
     def not_renewed_notices
       @not_renewed_notices ||= begin
-        notices = Notification.where(user_id: @user.id, kind: NOT_RENEWED_KINDS.keys, created_at: (@now - NOT_RENEWED_SHOWN)..).order(:created_at).to_a
+        notices = Notification.where(user_id: @user.id, kind: NOT_RENEWED_KINDS.keys, created_at: (@now - NOT_RENEWED_SHOWN)..).order(:created_at).includes(:user).to_a
         bought = PackagePurchase.where(status: %w[paid failed], payer_id: @user.id, id: notices.map { _1.data["purchase_id"] })
                                 .includes(:package, coach_profile: :user).index_by(&:id)
         found = notices.filter_map { |notice| (purchase = bought[notice.data["purchase_id"]]) && [ notice, purchase ] }
@@ -289,7 +292,7 @@ module Student
       renew = Packages::Renew.new(purchase, now: @now)
       coach = Copy.first_name(purchase.coach_profile.user.name)
       [ "Your #{title} renews automatically.",
-        ("It last renewed on #{Copy.day(purchase.paid_at)}#{" for #{Copy.money(purchase.charged_cents)}" if purchase.charged_cents.positive?}." if purchase.renewed_from_id),
+        ("It last renewed on #{Copy.past_day(purchase.paid_at, @now)}#{" for #{Copy.money(purchase.charged_cents)}" if purchase.charged_cents.positive?}." if purchase.renewed_from_id),
         renew.last_hour_line,
         case renew.why_not
         when "price_changed" then "#{coach} has changed it since, so you are asked before anything is bought."
