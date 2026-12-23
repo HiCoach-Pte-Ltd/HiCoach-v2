@@ -109,7 +109,7 @@ class FamilyMoneyStoryTest < ActionDispatch::IntegrationTest
       book :adam_2, mei, @adam, "2026-12-21 16:00", 60, at: "2026-12-18 09:00", held: "S$60"
       travel_to t("2026-12-20 18:00")
       cancel :adam_2, "It's less than 24 hours before the lesson, so you pay S$60 and get no credit."
-      @costs[:adam_2] = [ "Cancelled, not charged yet", "Not charged yet", "" ]
+      @costs[:adam_2] = [ "Cancelled, not charged yet", "Not charged yet", "S$60 held" ]
       everyone_reads spent: 13_000, held: 6000
       after_lesson "2026-12-20 18:06"
       @costs[:adam_2] = [ "Cancelled, S$60", "S$60 charged to your card", "S$60 charged" ]
@@ -141,7 +141,7 @@ class FamilyMoneyStoryTest < ActionDispatch::IntegrationTest
       assert_response :ok
       told "for the weather. It is charged. 1 credit refunded, 1 left", email: true
       @credit["Mei Tan"] = "1 h"
-      @costs[:adam_3] = [ "Cancelled, not charged yet. 1 credit refunded, 1 left", "Not charged yet, 1 credit refunded, 1 left", "1 h of credit given back" ]
+      @costs[:adam_3] = [ "Cancelled, not charged yet. 1 credit refunded, 1 left", "Not charged yet, 1 credit refunded, 1 left", "S$60 held, 1 h of credit given back" ]
       everyone_reads spent: 52_750, held: 6000
       after_lesson "2026-12-28 15:06"
       @costs[:adam_3] = [ "Cancelled, S$60. 1 credit refunded, 1 left", "S$60 charged to your card, 1 credit refunded, 1 left", "S$60 charged, 1 h of credit given back" ]
