@@ -64,8 +64,21 @@ working days left on it when it gets it: send it on as soon as you have it.
    Stripe's references, whether the card passed, and the reason if it didn't. It has no names and no card numbers.
    - Keep it on your computer. **Don't send the list to Claude and don't put it in the code.** Open it and send Claude
      only its first line, the headings, and how many rows it has.
-   - Claude checks that HiCoach can read those headings. On the night the list is read into v2 (`docs/deploy/cutover.md`,
-     step 7).
+   - Claude checks that HiCoach can read those headings.
+   - Then put it in the live Google project, once that is made (`docs/deploy/live.md`, steps 1, 2 and 6) and has
+     Airwallex's real keys. Open Google's Cloud Shell (as in B, step 1), press the three dots → **Upload** and choose the
+     file. Get the script (`docs/deploy/live.md`, "Get the script") and run these, with the file's own name:
+
+     ```bash
+     bash rehearsal.sh live cards-list ~/list.csv
+     rm ~/list.csv
+     bash rehearsal.sh live cards-lookup
+     ```
+
+     What you should see: "The list is kept", then counts. Compare "rows in the list" with the number Airwallex says it
+     sent, and send Claude the counts. This writes nothing in HiCoach and charges nobody.
+   - Keep the file on your computer until the night has gone well, then delete it: after a no-go, taking v1's copy away
+     deletes the list in Google Cloud too. On the night it is read into v2 (`docs/deploy/cutover.md`, step 7).
 6. **Ask for a second copy 3 weeks before the night**, for cards people added after the first one. Send the same two emails
    again, with the date of the first copy. Anyone who adds a card after that second copy adds it again in the new app.
 
@@ -208,7 +221,9 @@ gives the names of the files. Only coaches' photos and intro videos are copied: 
    What you should see: the last number is the number from step 1. If a line says `AccessDenied` or names `KMS`, send
    Claude that line without the key.
 3. AWS console → the user's **Security credentials** → **Access keys** → **Actions → Deactivate**. On the night, do part 2
-   once more for files added since, with the key made active again, then delete the user.
+   once more for files added since, with the key made active again, then delete the user. That night the names come from
+   the live server: `bash rehearsal.sh live import files | tee ~/v1-files.txt`, after the import. The line that makes the
+   bucket then says it is there already, which is fine.
 4. Tell Claude the two numbers. Putting the files into v2 is `docs/deploy/cutover.md`, step 9b. After it has worked, delete
    the copies: `gcloud storage rm -r gs://hicoach-live-v1-files`.
 
