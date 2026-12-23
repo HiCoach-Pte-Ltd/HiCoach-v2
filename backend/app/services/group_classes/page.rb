@@ -490,6 +490,14 @@ module GroupClasses
     # there for a child would join the class themselves with one press.
     def myself_ticked? = (my_places + my_members).empty? && (my_waits.empty? || my_waits.any? { own?(_1) })
 
+    # The one child ticked to start with: when another of the family's children has a place or is in line, and only
+    # this one hasn't. A place costs money, so with several left the page doesn't guess.
+    def child_left(service)
+      done = service.in_ids(@group_class) | my_waits.map(&:learner_id)
+      placed, left = Children.acting_for(@user).partition { done.include?(_1.id) }
+      left.first.name if placed.any? && left.one?
+    end
+
     # The account's own learner has a place already, by the rule of the service its form is sent to (Join or
     # JoinWaitingList), so the form doesn't offer it again.
     def myself_in?(service) = service.in_ids(@group_class).include?(Learner.find_by(user: @user)&.id)

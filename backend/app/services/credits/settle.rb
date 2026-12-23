@@ -51,6 +51,15 @@ module Credits
       lesson.status == "declined" || (lesson.status == "cancelled" && !lesson.cancellation&.charged?)
     end
 
+    # The credit past its last day that the lesson was booked with in time and gets back when it is booked again: a
+    # holiday that cancelled it was removed. Not what is no longer in its batch, or goes to the payer's bank.
+    def self.still_booked(uses, now:)
+      uses.select do |use|
+        batch = use.credit_batch
+        use.returned? && batch.expires_on < Credits.today(now) && batch.left_minutes >= use.minutes && !Credits.taken_by_bank?(use)
+      end
+    end
+
     # What the payer can still book with right after the lesson's credit was used or given back, kept with the lesson
     # because it says so from then on ("1 credit used, 9 left"; Credits::Said) and later changes must not move it. It is
     # before the credit that came free goes to the payer's other lessons (TopUp).
@@ -122,6 +131,7 @@ module Credits
       return if uses.empty? && @lesson.reserved_credit_minutes.positive?
 
       # Credit that went back while the lesson was cancelled is reserved afresh, if it is still there.
+      self.class.still_booked(uses, now: @now).each { _1.update!(status: "reserved") }
       uses.select(&:returned?).each(&:destroy!)
       uses.reject!(&:destroyed?)
       wanted = self.class.wanted_minutes(@lesson)
