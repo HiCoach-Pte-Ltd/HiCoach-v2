@@ -342,6 +342,11 @@ void main() {
       expect(app.requestsTo('POST', '$_path/accept'), hasLength(1));
       expect(_sent(app), {'shown_cents': 8000});
       expect(find.text(_accepted), findsOneWidget);
+      expect(
+        t.getSemantics(find.text(_accepted)).flagsCollection.isLiveRegion,
+        isTrue,
+        reason: 'a screen reader reads the answer out',
+      );
       expect(find.text('Your lesson is booked'), findsOneWidget);
       expect(find.text('Accept this lesson?'), findsNothing);
       expect(_at(app), Routes.studentLink(_code));
