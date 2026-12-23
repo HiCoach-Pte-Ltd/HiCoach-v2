@@ -413,12 +413,9 @@ void main() {
       isEmpty,
     );
     expect(find.text('Remove this holiday?'), findsOneWidget);
-    expect(
-      find.text(
-        '2 lessons are back on: Sarah, Thu 24 Dec and Chloe, Sat 26 Dec.',
-      ),
-      findsOneWidget,
-    );
+    // The rows under "Back on" say which, so no sentence does as well.
+    expect(find.text('Back on'), findsOneWidget);
+    expect(find.textContaining('are back on'), findsNothing);
     expect(find.text('Sarah Chen'), findsWidgets);
     expect(find.text('Thu 24 Dec, 6:00 pm'), findsOneWidget);
     expect(find.text('Lisa Moh, for Chloe'), findsOneWidget);

@@ -180,6 +180,7 @@ class LessonCredit {
     required this.line,
     required this.doneMinutes,
     required this.totalMinutes,
+    this.partLine,
     required this.walletLine,
     required this.offerLine,
     required this.unlockLine,
@@ -194,6 +195,11 @@ class LessonCredit {
   /// both null for credit that came from no package.
   final int? doneMinutes;
   final int? totalMinutes;
+
+  /// "Paid with 30 min of credit, then by card", for a package's lesson that
+  /// a card pays for too; null otherwise, and from a server older than
+  /// 24 Dec 2026.
+  final String? partLine;
 
   /// "S$92.15 to your wallet", "Paid upfront", or null.
   final String? walletLine;
@@ -224,6 +230,7 @@ class LessonCredit {
       line: _string(json, 'line'),
       doneMinutes: _optInt(json, 'done_minutes'),
       totalMinutes: _optInt(json, 'total_minutes'),
+      partLine: _optString(json, 'part_line', required: false),
       walletLine: _optString(json, 'wallet_line'),
       offerLine: _optString(json, 'offer_line'),
       unlockLine: _optString(json, 'unlock_line'),

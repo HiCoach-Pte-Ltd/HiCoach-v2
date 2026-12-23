@@ -92,11 +92,10 @@ module Push
       # min played. 30 min of credit comes back for booked or new lessons with Daniel."
       def weather_reported
         report = @lesson&.weather_report or return
-        played = report.played_minutes.zero? ? "nothing played" : "#{Copy.duration(report.played_minutes)} played"
         back = report.rules_credit_back_minutes
         [ "Weather stopped play",
           [ "#{coach_first} reported that weather stopped play at #{Copy.time(report.stopped_at)} in #{whose} lesson on " \
-            "#{Copy.day(@lesson.starts_at)}: #{played}.",
+            "#{Copy.day(@lesson.starts_at)}#{Weather.played_words(report.played_minutes, report.unplayed_minutes)}",
             ("#{Copy.credits(back).upcase_first} comes back for booked or new lessons with #{coach_first}." if back.positive?) ].compact.join(" "),
           "/my/lessons/#{@lesson.id}" ]
       end
@@ -147,14 +146,15 @@ module Push
       end
 
       # The family's: the lesson page's "This lesson was cancelled because Daniel didn't show up. Nothing is
-      # charged." The coach is told only when they didn't answer, as the Requests list warned.
+      # charged. 1 credit refunded, 4 left." The coach is told only when they didn't answer, as the Requests list warned.
       def no_show_accepted
         return class_no_show_accepted unless @lesson
 
         late = "#{coach_first} didn't answer in time. " unless @data["answered"]
         unless coach?
+          money = Student::LessonPage.new(@lesson, user, now: Time.current).no_show_money
           return [ "No-show report accepted", "#{late}#{whose.upcase_first} lesson on #{Copy.day_time(@lesson.starts_at)} was cancelled " \
-                                              "because #{coach_first} didn't show up. #{Copy.no_show_money(@lesson)}", "/my/lessons/#{@lesson.id}" ]
+                                              "because #{coach_first} didn't show up. #{money}", "/my/lessons/#{@lesson.id}" ]
         end
 
         paid = Coach::LessonDetailLines.no_show_unpaid(@lesson, on: @lesson.cancellation&.cancelled_at || Time.current)

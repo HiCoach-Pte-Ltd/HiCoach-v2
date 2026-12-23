@@ -7,7 +7,8 @@
 # - giving: it is being given to them from the waiting list while their card is held
 #   (GroupClasses::GivePlaces). It doesn't take up space either.
 # - cancelled: given up, or never had; cancelled_reason "card" when it was given up because the
-#   payment couldn't be held (GroupClasses::PlaceLost). cancelled_at is empty for one never had.
+#   payment couldn't be held, "out_of_reach" when that was because Airwallex couldn't be reached
+#   (GroupClasses::PlaceLost). cancelled_at is empty for one never had.
 #
 # A place given up after free cancellation ended (late?) is still paid for (GroupClasses::LateCancel):
 # - late_charge_cents: what it costs, for the whole class. nil when it was given up in time.
@@ -30,7 +31,9 @@ class GroupClassPlace < ApplicationRecord
   include WritesToCalendar
 
   STATUSES = %w[confirmed paying giving cancelled].freeze
-  CANCEL_REASONS = %w[card].freeze
+  # Given up because its payment couldn't be held: the card, or Airwallex couldn't be reached to hold it.
+  LOST = %w[card out_of_reach].freeze
+  CANCEL_REASONS = LOST
 
   belongs_to :group_class
   delegate :fee, to: :group_class
@@ -110,7 +113,7 @@ class GroupClassPlace < ApplicationRecord
 
   # HiCoach, not the payer, gives up a place whose payment couldn't be held.
   def record_step(kind)
-    LessonEvent.record!(group_class, kind, user: (payer unless cancelled_reason == "card"),
+    LessonEvent.record!(group_class, kind, user: (payer unless LOST.include?(cancelled_reason)),
                                            data: { learner: learner_id, reason: cancelled_reason, late_charge_cents: late_charge_cents }.compact)
   end
 end

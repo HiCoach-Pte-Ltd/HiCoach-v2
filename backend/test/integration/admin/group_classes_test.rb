@@ -107,6 +107,15 @@ class AdminGroupClassPagesTest < ActionDispatch::IntegrationTest
     assert_equal [ [ "Marcus Tan", "Marcus Tan", "Lost the place: the money couldn't be held" ] ], rows("places").map { _1.first(3) }
   end
 
+  test "a place lost because Airwallex couldn't be reached says that" do
+    group_class = make_class(starts_at: "2026-12-14T08:00:00+08:00")
+    group_class.places.create!(learner: learners(:marcus), payer: users(:marcus), status: "confirmed")
+    travel_to(now) { GroupClasses::PlaceLost.new(group_class.places.sole, now: now, out_of_reach: true).call }
+    sign_in_staff
+    open_page(group_class)
+    assert_equal [ "Lost the place: Airwallex couldn't be reached to hold the money" ], rows("places").map { _1[2] }
+  end
+
   test "a card that said no, and money given back" do
     group_class = make_class(starts_at: "2026-12-14T08:00:00+08:00")
     owing, back = %i[marcus priya].map { |name| group_class.places.create!(learner: learners(name), payer: users(name), status: "confirmed") }

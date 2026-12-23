@@ -604,6 +604,12 @@ class LessonLinkPage {
         final a? => LinkAccept.fromJson(a),
         null => null,
       },
+      lesson = switch (j.containsKey('lesson')
+          ? jsonOptMap(j, 'lesson')
+          : null) {
+        final l? => (id: jsonString(l, 'id'), label: jsonString(l, 'label')),
+        null => null,
+      },
       coachSlug = jsonString(jsonMap(j, 'coach'), 'slug');
 
   /// "Wed 16 Dec, 8:00 am", or "Wednesdays at 8:00 am, from Wed 16 Dec".
@@ -631,6 +637,10 @@ class LessonLinkPage {
   /// What Accept asks for first, or why it can't be accepted yet; null
   /// unless the link waits for this login.
   final LinkAccept? accept;
+
+  /// "See the lesson", once this login accepted it: the lesson it opens, the
+  /// next one of a weekly lesson.
+  final ({String id, String label})? lesson;
 
   /// The coach's address, which opens the chat with them ("Message Daniel").
   final String coachSlug;

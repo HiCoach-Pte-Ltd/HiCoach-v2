@@ -126,6 +126,7 @@
   <h2 class="admin-subtitle">Penalty points: <%= points %> now</h2>
   <p class="admin-hint">Points reset 14 days after the last one. With <%= PenaltyPoint::HIDDEN_AT %> or more the coach is hidden from search, and shows again as soon as they have fewer.</p>
   <%= form_with url: admin_coach_penalty_points_path(@coach), method: :post, class: "admin-inline-form" do %>
+    <%= press_field %>
     <label class="admin-field">
       <span class="admin-label">Add a point: why?</span>
       <input type="text" name="note" required maxlength="<%= PenaltyPoint::NOTE_MAX %>">

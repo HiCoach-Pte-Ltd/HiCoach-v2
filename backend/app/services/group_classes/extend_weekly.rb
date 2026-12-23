@@ -4,7 +4,8 @@ module GroupClasses
   # always made, however far ahead it is. A week whose time is not free when it is made (a confirmed
   # lesson, another class, a series' hold or a coach holiday) is skipped: it has no row and holds
   # nothing (spec, "Weekly classes", Recommended). Every member has a place in each week made,
-  # except a member who is on holiday that day.
+  # except a member who is on holiday that day. A week that falls in a holiday the coach set before it was made
+  # is made and cancelled at once, so its students are told as they are of a week made already (Close).
   # A class a student started has no week while they are away, after its first (StudentHolidays): they
   # cancel it for everyone (GiveUp).
   # Weeks already started are left alone. Idempotent; never a second class for a week.
@@ -35,12 +36,18 @@ module GroupClasses
 
     private
 
-    # The class made for that date, or nil when it has started, exists or its time is not free.
+    # The class made for that date, or nil when it has started, exists, its time is not free or the coach is away.
     def make_week(date)
       starts_at = @series.starts_at_on(date)
       ends_at = starts_at + @series.duration_minutes.minutes
-      return if starts_at <= @now || @series.group_classes.exists?(starts_at: starts_at) || !free?(starts_at, ends_at)
-      return if starter_away?(date)
+      return if starts_at <= @now || @series.group_classes.exists?(starts_at: starts_at) || starter_away?(date)
+
+      # Its first weeks are made with the class itself, before anyone comes every week.
+      coach_away = @series.weeks_created_until && @series.coach_away_on(date)
+      return unless coach_away || free?(starts_at, ends_at)
+
+      coming = there_on(date)
+      return if coach_away && coming.empty?
 
       week = GroupClass.create!(
         coach_profile: @coach, sport_id: @series.sport_id, group_class_series: @series, starts_at: starts_at, ends_at: ends_at,
@@ -52,11 +59,17 @@ module GroupClasses
         weather_step_minutes: @series.weather_step_minutes, started_by_id: @series.started_by_id,
         surcharge_cents: @series.surcharge_cents, surcharge_km: @series.surcharge_km, surcharge_when_no_trip: @series.surcharge_when_no_trip
       )
-      # A member who is away that day (StudentHolidays) has no place in that week, and keeps the later ones.
+      coming.each { week.places.create!(learner_id: _1.learner_id, payer_id: _1.payer_id, status: "confirmed") }
+      return week unless coach_away
+
+      Close.call([ week ], reason: "holiday", now: @now)
+      nil
+    end
+
+    # A member who is away that day (StudentHolidays) has no place in that week, and keeps the later ones.
+    def there_on(date)
       away = StudentHolidays.away_ids(members.map(&:learner_id), @coach, date)
       members.select { _1.there_on?(date) && !away.include?(_1.learner_id) }
-             .each { week.places.create!(learner_id: _1.learner_id, payer_id: _1.payer_id, status: "confirmed") }
-      week
     end
 
     def starter_away?(date)

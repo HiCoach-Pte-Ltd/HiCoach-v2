@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/features/packages/package_form_screen.dart'
-    show packageLiveDelay, packageWorkingOut;
+    show packageLiveDelay;
 import 'package:hi_coach/features/packages/package_models.dart';
 import 'package:material_ui/material_ui.dart'
     show Scrollable, Size, TextField, ValueKey;
@@ -222,7 +222,7 @@ void main() {
 
     final links = CoachPackages.fromJson(_example).links;
     expect(links.map((l) => l.id), [_waitingLink, _boughtLink]);
-    expect(links.map((l) => l.student), ['New student', 'Chloe']);
+    expect(links.map((l) => l.student), ['New student', 'Lisa Moh, for Chloe']);
     expect(links.map((l) => l.bought), [false, true]);
     expect(links.first.line, 'Sent Sat 12 Dec · not bought yet');
     expect(links.first.share!.shown, 'hicoach.app/p/K7QM4-XP2RD');
@@ -231,7 +231,7 @@ void main() {
       (readExample('coach_package_link')! as Map<String, dynamic>)['link']
           as Map<String, dynamic>,
     );
-    expect([sent.student, sent.status], ['Chloe', 'waiting']);
+    expect([sent.student, sent.status], ['Lisa Moh, for Chloe', 'waiting']);
 
     expect(PackagePreview.fromJson(_preview()).receiveLine, _receives);
     final suggestion = PackagePreview.fromJson(_preview()).suggestion!;
@@ -399,6 +399,56 @@ void main() {
     expect(find.text('New package'), findsNothing);
   });
 
+  testPhone('a package whose answer is lost is made once', (t) async {
+    var made = false;
+    final app = packagesApp(
+      replies: {
+        ('GET', '/api/v1/coach/packages'): (_) => jsonReply(
+          200,
+          made ? packagesWith() : packagesWith({'packages': <Object?>[]}),
+        ),
+        ('POST', '/api/v1/coach/packages'): (o) {
+          made = true;
+          return noAnswer(o);
+        },
+      },
+    );
+    await openNew(t, app);
+    await tapKey(t, 'package-hours-10');
+    await t.enterText(box('package-price'), '750');
+    await tapText(t, 'Continue');
+    await tapText(t, 'Add package');
+    expect(app.requestsTo('POST', '/api/v1/coach/packages'), hasLength(1));
+    // Back on the list, with it.
+    expect(find.text('New package'), findsNothing);
+    expect(find.text('10 hours of tennis'), findsOneWidget);
+  });
+
+  testPhone('a package link whose answer is lost is made once, and can be '
+      'shared', (t) async {
+    var made = false;
+    final app = packagesApp(
+      replies: {
+        ('GET', '/api/v1/coach/packages'): (_) => jsonReply(
+          200,
+          packagesWith({
+            'links': [if (made) _links.first],
+          }),
+        ),
+        ('POST', '/api/v1/coach/package_links'): (o) {
+          made = true;
+          return noAnswer(o);
+        },
+      },
+    );
+    await openPackages(t, app);
+    await tapKey(t, 'packages-send');
+    await tapKey(t, 'send-student-l1');
+    await tapKey(t, 'send-package');
+    expect(app.requestsTo('POST', '/api/v1/coach/package_links'), hasLength(1));
+    expect(find.text('10 hours of tennis with Daniel Reyes'), findsOneWidget);
+  });
+
   testPhone('on a phone, Continue scrolls to what the package says', (t) async {
     await openNew(t, packagesApp());
     await tapKey(t, 'package-hours-10');
@@ -429,11 +479,11 @@ void main() {
     expect(previews(app), isEmpty);
     await t.pump(packageLiveDelay);
     expect(previews(app).single.queryParameters['price_cents'], '75000');
-    expect(find.text(packageWorkingOut), findsOneWidget);
+    expect(find.text('Working out what you receive…'), findsOneWidget);
 
     answer.complete(jsonReply(200, _preview()));
     await t.pumpAndSettle();
-    expect(find.text(packageWorkingOut), findsNothing);
+    expect(find.text('Working out what you receive…'), findsNothing);
     expect(find.text(_receives), findsOneWidget);
   });
 
@@ -819,7 +869,7 @@ void main() {
     await t.enterText(search, 'zoe');
     await t.pump(const Duration(milliseconds: 400));
     await t.pumpAndSettle();
-    expect(find.text('No student with that name.'), findsOneWidget);
+    expect(find.text('No student or parent with that name.'), findsOneWidget);
     await t.enterText(search, '9');
     await t.pump(const Duration(milliseconds: 400));
     await t.pumpAndSettle();
@@ -911,7 +961,7 @@ void main() {
       await openPackages(t, it);
       await tapKey(t, 'packages-send');
       await type(t, 'qqq');
-      expect(find.text('No student with that name.'), findsOneWidget);
+      expect(find.text('No student or parent with that name.'), findsOneWidget);
       down = true;
       await type(t, 'qq');
       expect(find.text("Couldn't load your students."), findsOneWidget);
@@ -920,7 +970,7 @@ void main() {
       down = false;
       await tapText(t, 'Try again');
       expect(find.text("Couldn't load your students."), findsNothing);
-      expect(find.text('No student with that name.'), findsOneWidget);
+      expect(find.text('No student or parent with that name.'), findsOneWidget);
     });
 
     testPhone('opened from the card of a student past the first 50, they are '
@@ -1109,7 +1159,8 @@ void main() {
     expect(find.text('Share the link again'), findsNothing);
 
     await tapKey(t, 'package-link-$_waitingLink');
-    expect(find.text('10 hours of tennis for New student'), findsOneWidget);
+    // On the row, and in the sheet over it.
+    expect(find.text('New student'), findsNWidgets(2));
     await tapText(t, 'Share the link again');
     expect(find.text('10 hours of tennis with Daniel Reyes'), findsOneWidget);
     await tapText(t, 'Copy');

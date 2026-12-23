@@ -22,6 +22,14 @@ module Weather
     [ (elapsed.fdiv(step_minutes).ceil * step_minutes), lesson.duration_minutes ].min
   end
 
+  # What counts as played, after the time weather stopped play: ": 30 min played.", ": nothing played.", or for a coach who
+  # counts the whole lesson ". The whole lesson counts as played.", as nobody played an hour by 9:20 am.
+  def self.played_words(played_minutes, unplayed_minutes)
+    return ". The whole lesson counts as played." if unplayed_minutes.zero?
+
+    ": #{played_minutes.zero? ? 'nothing' : Copy.duration(played_minutes)} played."
+  end
+
   # How time played is rounded, for the coach: what is "lesson" or "class".
   def self.step_line(step_minutes, what)
     return "You count the whole #{what} as played when weather stops it." if step_minutes == WeatherReport::WHOLE_LESSON

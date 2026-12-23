@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -12,7 +13,9 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/api/api_error.dart';
+import '../../core/api/send_once.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/models/lesson_card.dart' show LessonStatus;
 import '../../core/models/short_name.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/empty_state_card.dart';
@@ -99,6 +102,8 @@ class NewLessonScreen extends ConsumerStatefulWidget {
 }
 
 class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
+  final _once = SendOnce();
+
   final _query = TextEditingController();
   final _place = PlaceFieldController();
   final _title = TextEditingController();
@@ -600,10 +605,24 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         }
         return;
       }
-      final json = await container
-          .read(apiClientProvider)
-          .post('/api/v1/coach/lesson_links', body: form);
-      final lessonId = json['lesson_id'];
+      final api = container.read(apiClientProvider);
+      final lessonId = await _once(
+        jsonEncode(form),
+        before: null,
+        now: () => scheduledAt(
+          api,
+          form['starts_at'] as String,
+          (s) => [
+            for (final l in s.lessons)
+              if (l.status == LessonStatus.waitingForStudent)
+                (l.id, l.startsAt),
+          ],
+        ),
+        send: () async => (await api.post(
+          '/api/v1/coach/lesson_links',
+          body: form,
+        ))['lesson_id'],
+      );
       if (lessonId is! String) {
         throw const FormatException('lesson_id is missing');
       }
@@ -1010,7 +1029,8 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         onChanged: (i) =>
             _setTime(() => _studentChoosesPlace = i == 1, picksTime: false),
       ),
-      if (!_studentChoosesPlace) HcPlaceField(controller: _place),
+      if (!_studentChoosesPlace)
+        HcPlaceField(controller: _place, enabled: !_sending),
       Text(
         'Who books the court',
         style: HiCoachText.label.copyWith(color: c.ink),
@@ -1039,6 +1059,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       HcTextField(
         label: 'Title',
         controller: _title,
+        enabled: !_sending,
         maxLength: 60,
         textCapitalization: TextCapitalization.sentences,
       ),
@@ -1049,6 +1070,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       HcTextField(
         label: _chosen == null ? 'Note for the student' : 'Note for $_who',
         controller: _note,
+        enabled: !_sending,
         maxLength: 300,
         textCapitalization: TextCapitalization.sentences,
       ),
@@ -1059,6 +1081,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       HcTextField(
         label: 'Your private note',
         controller: _private,
+        enabled: !_sending,
         maxLength: 300,
         textCapitalization: TextCapitalization.sentences,
       ),
@@ -1082,6 +1105,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
           HcTextField(
             label: r'Hourly rate (S$)',
             controller: _rate,
+            enabled: !_sending,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             errorText: _rateError,
             onChanged: _onRate,

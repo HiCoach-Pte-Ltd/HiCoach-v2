@@ -9,6 +9,9 @@
 # calendar alone, read at once when their account is switched on again (Admin::AccountSwitches).
 class CalendarBusyJob < ApplicationJob
   queue_as :default
+  queue_with_priority AFTER_THE_OTHERS
+  # With Google slow, one run can take longer than the 15 minutes to the next. Two at once would only take the other jobs' threads.
+  limits_concurrency to: 1, key: ->(options = {}) { "calendar-busy-#{options[:user_id] || 'all'}" }, duration: 30.minutes, on_conflict: :discard
 
   def perform(now: Time.current, user_id: nil)
     return unless GoogleCalendar.on?
@@ -22,9 +25,14 @@ class CalendarBusyJob < ApplicationJob
       end
 
       GoogleCalendar::BusyTimes.new(connection, now: now).call
+      Outage.over("google_calendar")
       CalendarEventsJob.perform_later(connection.id)
     rescue GoogleCalendar::Unavailable, GoogleCalendar::AccessLost => e
       Rails.logger.warn("Calendar connection #{connection.id} not brought up to date: #{e.class}: #{e.message}")
+      if e.is_a?(GoogleCalendar::Unavailable)
+        Outage.failed("google_calendar", e, after: 1.hour, what_it_means: "No coach's Google Calendar has been read for an hour: Google doesn't answer. " \
+                                                                         "A coach can be booked over something of their own")
+      end
     rescue StandardError => e
       Rails.error.report(e, handled: true, context: { calendar_not_brought_up_to_date: "CalendarConnection #{connection.id}" })
     end

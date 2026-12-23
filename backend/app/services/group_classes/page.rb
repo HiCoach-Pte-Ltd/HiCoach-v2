@@ -651,6 +651,7 @@ module GroupClasses
 
     # The form can show when nobody new fits every week: one of theirs gave up this class and can have it back.
     def every_week_line
+      return "#{Copy.day(@group_class.starts_at)} is the last class." if last_class?
       return "Joining gives you a place in the class every week." if members_away.empty? || WaitingList.spaces_every_week(@series).positive?
 
       names = members_away.map { own?(_1) ? "you" : Copy.first_name(_1.learner.name) }
@@ -744,6 +745,8 @@ module GroupClasses
           [ "Cancel #{whose} place on #{day}?", nil, [ [ "this_class", "Yes, cancel the place" ] ] ]
         elsif @series.nil?
           [ "Cancel #{whose} place in this class?", nil, [ [ "this_class", "Yes, cancel the place" ] ] ]
+        elsif place && last_class? && earlier_places(learner).empty?
+          [ "Cancel #{whose} place on #{day}?", "It's the last class.", [ [ "this_class", "Yes, cancel the place" ] ] ]
         elsif place
           [ "Do you want to cancel just this class, or the entire series?",
             "Just this class is #{day}. The entire series is every #{@series.weekday_name} from #{series_from(learner)}.",
@@ -829,6 +832,9 @@ module GroupClasses
                        .includes(:payer, :group_class).sort_by { _1.group_class.starts_at }
     end
 
+    # The weekly class ends with this one.
+    def last_class? = @series.last_class_on.present? && @group_class.starts_at.in_time_zone.to_date >= @series.last_class_on
+
     # "then on", or the nearer week the entire series starts with.
     def series_from(learner) = earlier_places(learner).first&.then { Copy.day(_1.group_class.starts_at) } || "then on"
 
@@ -900,11 +906,10 @@ module GroupClasses
     def coach_away_still? = CoachHoliday.overlapping(@group_class.coach_profile_id, @group_class.starts_at, @group_class.ends_at).present?
 
     # "The class is back on Wed 6 Jan, 9:00 am.", for a cancelled week of a weekly class that goes on.
-    # shortcut: weeks are made 4 weeks ahead, so a longer holiday finds none, work the date out if coaches take those.
     def next_week_line
       return unless @series
 
-      later = @series.group_classes.where(status: "open").where("starts_at > ?", [ @now, @group_class.starts_at ].max).minimum(:starts_at)
+      later = @series.group_classes.where(status: "open").where("starts_at > ?", [ @now, @group_class.starts_at ].max).minimum(:starts_at) || @series.next_unmade_week(@now)
       "The class is back on #{Copy.day_time(later)}." if later
     end
 

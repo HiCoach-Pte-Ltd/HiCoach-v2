@@ -48,7 +48,7 @@ module Push
                        "lesson_hold_lost" => "lost_hold" }.freeze
     URGENT = (Emails::Urgent::KINDS + Emails::UrgentClass::KINDS + Emails::Urgent::PACKAGE_KINDS).freeze
     # Not alarms, but each asks this person for an answer.
-    ANSWER = %w[lesson_disagreed reschedule_proposed].freeze
+    ANSWER = %w[lesson_disagreed reschedule_proposed lesson_link_sent].freeze
     KINDS = (Notification::KINDS - NEVER).freeze
     CHANNELS = %w[requests reminders messages other].freeze
 
@@ -142,6 +142,7 @@ module Push
       when "student_weather_reported" then (@lesson || class_place).student_weather_report.answer_by
       when "no_show_reported" then (@lesson || class_place).no_show_report.answer_by
       when "lesson_hold_lost" then (@lesson.starts_at if coach?)
+      when "lesson_link_sent" then @lesson.starts_at
       end
     end
 
@@ -224,8 +225,8 @@ module Push
     # What to do about a request that came to nothing, and where: "Pick another time on Daniel's booking page.". Another
     # time for a skipped week is picked on that week's page, while it still can be.
     def pick_again(which, wanted)
-      week = @lesson&.make_up? && SeriesWeek.find_by(recurring_series_id: @lesson.make_up_series_id, usual_starts_at: @lesson.make_up_usual_starts_at)
-      return [ "Pick #{which} time for the skipped week.", "/my/weeks/#{week.id}" ] if week && SkippedWeeks.week(week, Time.current)
+      week = SkippedWeeks.instead_of(@lesson, user, now: Time.current) if @lesson
+      return [ "Pick #{which} time for the skipped week.", "/my/weeks/#{week.id}" ] if week
 
       [ "Pick #{which} time on #{coach_first}'s booking page.", booking_page(wanted) ]
     end
@@ -263,7 +264,7 @@ module Push
       end
       instead = " instead of the skipped #{Copy.day(Date.iso8601(@data['skipped_date']))} lesson" if @data["skipped_date"]
       what = @lesson.for_class? ? "a group class of up to #{@lesson.capacity}" : "a lesson"
-      [ "Booking request", "#{@lesson.learner.name} asked for #{what} #{when_line}#{instead}.",
+      [ "Booking request", "#{asked_for(what, @lesson, Family.asker(@lesson))} #{when_line}#{instead}.",
         answer_screen(@lesson.status == "waiting_for_coach") ]
     end
 
@@ -278,8 +279,16 @@ module Push
       end
       what = series.for_class? ? "a weekly group class of up to #{series.capacity}" : "weekly lessons"
       [ series.for_class? ? "Weekly class request" : "Weekly lesson request",
-        "#{series.learner.name} asked for #{what}, #{Copy.weekday_plural(first.to_date.cwday)} at #{Copy.time(first)}, " \
+        "#{asked_for(what, series, series.payer)}, #{Copy.weekday_plural(first.to_date.cwday)} at #{Copy.time(first)}, " \
         "from #{Copy.day(first)}.", address ]
+    end
+
+    # "Lisa Moh asked for a lesson for Chloe": who asked, and whose it is when that is someone else.
+    def asked_for(what, record, asker)
+      learner = record.learner
+      return "#{learner.name} asked for #{what}" if asker.nil? || learner.user_id == asker.id
+
+      "#{asker.name} asked for #{what} for #{Copy.first_name(learner.name)}"
     end
 
     def reschedule_requested
@@ -313,11 +322,12 @@ module Push
     end
 
     # What a no-show report is about, for the coach: "the lesson on Sat 12 Dec, 11:00 am", or "Mira's place in Saturday
-    # beginners on Sat 12 Dec, 9:00 am".
+    # beginners on Sat 12 Dec, 9:00 am", or the class alone when it is the reporter's own place.
     def no_show_of
       return "the lesson on #{Copy.day_time(@lesson.starts_at)}" if @lesson
 
-      "#{Copy.first_name(@data.fetch('learner_name'))}'s place in #{class_title} on #{Copy.day_time(class_starts)}"
+      whose = "#{Copy.first_name(@data.fetch('learner_name'))}'s place in " unless class_place&.no_show_report&.about_own_place?
+      "#{whose}#{class_title} on #{Copy.day_time(class_starts)}"
     end
 
     def no_show_screen(report)
@@ -363,19 +373,28 @@ module Push
 
     # The coach's side of the urgent kinds a coach is told of too.
 
+    # Why a hold failed: Airwallex couldn't be reached (Payments::OutOfReach), or anything else.
+    def not_held(name)
+      @data["out_of_reach"] ? "HiCoach couldn't reach the bank to hold #{name}'s payment" : "#{name}'s payment couldn't be held"
+    end
+
+    def our_fault(name) = (", and nothing is wrong with #{name}'s card" if @data["out_of_reach"])
+    def third_time = "It was the third time#{" a payment couldn't be held" if @data["out_of_reach"]}"
+
     def lesson_hold_failed
-      why = @data["no_card"] && !@data["card_failed"] ? "#{payer} has no card saved" : "#{payer}'s payment couldn't be held"
+      why = @data["no_card"] && !@data["card_failed"] ? "#{payer} has no card saved" : not_held(payer)
       line = "#{why}, so the lesson with #{@lesson.learner.name} on #{Copy.day_time(@lesson.starts_at)} " \
-             "is cancelled. Nothing was charged."
-      line += " It was the third time, so the weekly lessons have stopped too." if @data["series_ended"]
+             "is cancelled. Nothing was charged#{our_fault(payer)}."
+      line += " #{third_time}, so the weekly lessons have stopped too." if @data["series_ended"]
       [ "Lesson cancelled", line, "/lessons/#{@lesson.id}" ]
     end
 
     def class_place_lost
       name = Copy.first_name(@data.fetch("learner_name"))
-      line = "#{Copy.first_name(@data.fetch('payer_name'))}'s payment couldn't be held, so #{name}'s " \
+      line = "#{not_held(payer = Copy.first_name(@data.fetch('payer_name')))}, so #{name}'s " \
              "place in #{@data.fetch('title')} on #{Copy.day_time(Time.zone.parse(@data.fetch('starts_at')))} is given up."
-      line += " It was the third time, so #{name} is out of the weekly class." if @data["weekly_ended"]
+      line += " Nothing was charged#{our_fault(payer)}." if @data["out_of_reach"]
+      line += " #{third_time}, so #{name} is out of the weekly class." if @data["weekly_ended"]
       line += " #{name} keeps the other weeks." if @data["keeps_other_weeks"]
       [ "Class place given up", line, "/classes/#{@data.fetch('group_class_id')}" ]
     end

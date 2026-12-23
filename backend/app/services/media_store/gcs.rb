@@ -79,7 +79,7 @@ module MediaStore
 
     def sign(text)
       uri = URI("https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/#{@signer}:signBlob")
-      response = api(Net::HTTP::Post, uri, { payload: Base64.strict_encode64(text) }.to_json)
+      response = api(Net::HTTP::Post, uri, { payload: Base64.strict_encode64(text) }.to_json, read_timeout: 5)
       check!(response)
       Base64.decode64(JSON.parse(response.body).fetch("signedBlob"))
     end
@@ -88,7 +88,7 @@ module MediaStore
       URI("https://#{HOST}/storage/v1/b/#{escape(@bucket)}/o/#{escape(key)}")
     end
 
-    def api(request_class, uri, body = nil, content_type: "application/json", headers: {})
+    def api(request_class, uri, body = nil, content_type: "application/json", headers: {}, read_timeout: 15)
       request = request_class.new(uri)
       request["Authorization"] = credentials.apply({})[:authorization]
       headers.each { |name, value| request[name] = value }
@@ -96,7 +96,7 @@ module MediaStore
         request["Content-Type"] = content_type
         request.body = body
       end
-      Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: 5, read_timeout: 15) { _1.request(request) }
+      Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: 3, read_timeout: read_timeout, max_retries: 0) { _1.request(request) }
     rescue SocketError, SystemCallError, Timeout::Error, OpenSSL::SSL::SSLError, Signet::AuthorizationError => e
       raise Unavailable, "#{e.class}: #{e.message}"
     end

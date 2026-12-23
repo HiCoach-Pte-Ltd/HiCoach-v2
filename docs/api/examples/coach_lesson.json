@@ -40,7 +40,8 @@
     "for_student": "Two-handed backhand today. Bring water.",
     "from_student": "Chloe has school team trials in January.",
     "private_from": null,
-    "for_student_from": null
+    "for_student_from": null,
+    "for_student_hidden": false
   },
   "original_starts_at": null,
   "make_up_line": null,
@@ -53,11 +54,6 @@
       {
         "date": "2026-12-19",
         "label": "Sat 19 Dec",
-        "caption": "After it, Chloe's lessons go back to Saturdays at 11:00 am."
-      },
-      {
-        "date": "2026-12-26",
-        "label": "Sat 26 Dec",
         "caption": "After it, Chloe's lessons go back to Saturdays at 11:00 am."
       },
       {

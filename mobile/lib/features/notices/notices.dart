@@ -90,7 +90,9 @@ class UnreadNotices extends Notifier<int> {
 
   /// Tells the server a notice was opened, and takes the number it leaves.
   Future<void> markRead(String id) async {
-    final answer = await ref.read(apiClientProvider).post('$_notices/$id/read');
+    final answer = await ref
+        .read(apiClientProvider)
+        .post('$_notices/$id/read', asks: true);
     set(jsonInt(answer, 'unread'));
   }
 

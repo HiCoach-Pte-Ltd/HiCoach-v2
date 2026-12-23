@@ -297,13 +297,12 @@ module Coach
     # Who asked to move the lesson, by first name: either parent of a child can. nil for any other request.
     def asked_by(entry) = (Copy.first_name(entry.request.requested_by.name) if entry.kind == "reschedule")
 
-    # OUTSIDE_HOURS for a booking whose time isn't inside one block of the coach's weekly hours as
-    # they are now; nil for any other request.
+    # OUTSIDE_HOURS for a booking whose time isn't inside one block of the coach's hours on that
+    # date as they are now; nil for any other request.
     def outside_hours_line(entry)
       return unless entry.kind == "booking"
 
-      @hours ||= @coach.weekly_availabilities.to_a
-      OUTSIDE_HOURS if ::Requests::CustomTime.outside_hours?(@hours, entry.starts_at, entry.ends_at)
+      OUTSIDE_HOURS if ::Requests::CustomTime.outside_hours?(@coach, entry.starts_at, entry.ends_at)
     end
 
     # For a request that competes with others, what the app needs to show them as one stack of cards
@@ -348,21 +347,24 @@ module Coach
     end
 
     # Against the other request that earns the most: what the coach earns, when a card alone pays for
-    # both ("S$7.72 more than Priya"); else how each pays, when one uses credit and the other
-    # doesn't. Earnings are compared only between card-paid lessons, because what a credit lesson earns
-    # isn't on the card (LessonMoney). nil when neither can be said, such as for a series request.
+    # both ("S$7.72 more than Priya"); else how each pays, when one uses credit alone and the other a
+    # card alone. Earnings are compared only between card-paid lessons, because what a credit lesson earns
+    # isn't on the card (LessonMoney). nil when neither can be said, such as for a series request
+    # or one that credit pays for in part.
     def compare_line(entry, members)
       other = (members - [ entry ]).max_by { earns(_1) || -1 }
       name = Copy.first_name(other.learner.name)
       mine, theirs = earns(entry), earns(other)
-      if mine && theirs && !credit?(entry) && !credit?(other)
+      return if both?(entry) || both?(other)
+
+      if mine && theirs
         difference = mine - theirs
         return "Earns the same as #{name}" if difference.zero?
 
         "#{Copy.money(difference.abs)} #{difference.positive? ? 'more' : 'less'} than #{name}"
-      elsif credit?(entry) && !credit?(other) && theirs
+      elsif credit?(entry) && theirs
         "Paid with credit; #{name} pays by card"
-      elsif !credit?(entry) && credit?(other) && mine
+      elsif credit?(other) && mine
         "Pays by card; #{name} pays with credit"
       end
     end
@@ -371,6 +373,9 @@ module Coach
     def earns(entry) = (entry.card.dig(:money, :coach_receives_cents) unless entry.kind == "series")
 
     def credit?(entry) = entry.card[:credit].present?
+
+    # Paid partly with credit and partly by card: its own card says both parts (LessonCredit).
+    def both?(entry) = credit?(entry) && !earns(entry).nil?
 
     # For a booking in place of a skipped week, as on the lesson's page; nil for any other request.
     def make_up_line(entry) = (LessonDetailLines.make_up(entry.request) if entry.kind == "booking")

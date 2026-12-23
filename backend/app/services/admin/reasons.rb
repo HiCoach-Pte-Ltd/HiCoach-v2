@@ -15,6 +15,8 @@ module Admin
       "too_few" => "too few students", "starter" => "the student who started it cancelled"
     }.freeze
 
+    OUT_OF_REACH = "Airwallex couldn't be reached".freeze
+
     # How a lesson came to be (Lesson::CREATED_VIA), after "Lesson made".
     MADE = {
       "student_booking" => "booked by the student", "chat_card" => "from a card in the chat", "payment_link" => "from a lesson link",
@@ -26,7 +28,7 @@ module Admin
 
     # "at the student's request: Feeling unwell"; "" for a class from before reasons were kept.
     def self.cancelled(reason, detail = nil)
-      [ CANCELLED[reason], Copy.cancel_detail(reason, detail) ].compact.join(": ")
+      [ CANCELLED[reason], (detail == Cancellation::OUT_OF_REACH ? OUT_OF_REACH : Copy.cancel_detail(reason, detail)) ].compact.join(": ")
     end
 
     # "Waiting for coach", "Cancelled"

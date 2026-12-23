@@ -126,6 +126,12 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
                  longer["days"].find { _1["date"] == "2026-12-14" }["parts"].flat_map { _1["starts"] }.find { _1["starts_at"] == "2026-12-14T18:00:00+08:00" }["taken_line"]
   end
 
+  test "the screen has the credit left with the coach, in the words of hicoach.app's booking page" do
+    assert_equal [], ask["credit_lines"]
+    give_credit(lisa, 90, expires_on: Date.new(2027, 10, 1))
+    assert_equal [ "1 h 30 min of credit until 1 Oct 2027" ], ask["credit_lines"]
+  end
+
   test "the coach's classes anyone can join, one to show and the rest behind a line; not one hidden from the login" do
     classes = (1..5).map do |n|
       GroupClasses::Create.new(daniel, ActionController::Parameters.new(
@@ -470,6 +476,11 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
       assert_equal [ "S$80 is held on your card, not taken. #{FREE}", "2 lessons", "30 min of tennis with Daniel, S$40 each" ],
                    two.values_at("money_line", "title", "line")
       assert_equal "Make these weekly lessons?", two.dig("weekly", "question")
+
+      # Two Wednesdays at one time would be one weekly lesson.
+      same = ask("/details", params: { times: [ WEDNESDAY, "2026-12-23T07:00:00+08:00" ] })
+      assert_equal [ "2 lessons", "Make this a weekly lesson?", details.dig("weekly", "lines"), "Just these lessons" ],
+                   [ same["title"], *same["weekly"].values_at("question", "lines", "no_label") ]
 
       weekly = ask("/details", params: { times: [ WEDNESDAY ], repeat: true })
       assert_equal [ FREE, nil ], weekly.values_at("money_line", "weekly")
