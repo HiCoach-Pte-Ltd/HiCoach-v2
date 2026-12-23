@@ -291,14 +291,14 @@ module Payments
         cents = chosen.sum(&:amount_cents)
         dispute.update!(refunded_cents: dispute.refunded_cents + cents, recorded_refund_ids: dispute.recorded_refund_ids + chosen.map { _1.refund.id },
                         stood_in_cents: dispute.stood_in_cents + stands_in(dispute.card_payment, cents, by_hand),
-                        refund_recorded_by: by, refund_recorded_at: @now)
+                        refund_recorded_by: by, refund_recorded_at: @now, no_refund_by: nil, no_refund_at: nil)
         settle_all(dispute, dispute.card_payment, dispute.coach_profile)
       end
       dispute
     end
 
     # Staff looked at Airwallex and no refund, or no other one, is made for the enquiry: a removed coach's last payout needn't
-    # wait for it. One that is made after all can still be recorded.
+    # wait for it. One that is made after all can still be recorded, and staff are then asked again whether that was all.
     def no_refund(by:)
       raise Admin::Refused, "Only staff named to approve payouts can say that." unless StaffMember.approves_payouts?(by)
 

@@ -796,8 +796,12 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       assert_nil waits.call
       follow_redirect!
       assert_select "td", /No other refund made, says #{@staff.name}/
-      # One made after all is still recorded.
-      refund_in_web_app(4000)
+      # One made after all is still recorded, and whether that was all is asked again.
+      refund_in_web_app(1000)
+      record_refund
+      assert waits.call
+      assert_select "td", text: /No other refund made/, count: 0
+      refund_in_web_app(3000)
       assert_equal "S$80 is recorded as refunded for the bank's enquiry.", record_refund
     end
   end
