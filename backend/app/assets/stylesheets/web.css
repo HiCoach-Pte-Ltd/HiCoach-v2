@@ -879,6 +879,8 @@ button.web-head-back { background: none; border: 0; }
 .web-msg-from { display: block; margin-bottom: 2px; color: var(--emerald-800); font: 700 12px/16px var(--font-body); }
 /* Typed lines stay as typed, and a long unbroken word breaks rather than widening the page. */
 .web-msg-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+/* The address reads left to right, whatever is written around it. */
+.web-msg-link { color: var(--emerald-800); text-decoration: underline; direction: ltr; unicode-bidi: isolate; }
 .web-msg-time { margin: 0; color: var(--grey); font: 500 12px/16px var(--font-body); letter-spacing: 0.01em; }
 /* A card: a lesson (calendar) or the coach's booking page (link), its lines, its state and what it offers. */
 .web-msg-card {
