@@ -6,7 +6,8 @@ require "test_helper"
 class WebNoShowPagesTest < ActionDispatch::IntegrationTest
   def lesson = lessons(:chloe_today)
   def lesson_path = "/home/lessons/#{lesson.id}"
-  LINK = "My coach didn't show up".freeze
+  # As the page's HTML writes it.
+  LINK = CGI.escapeHTML(Student::LessonPage::NO_SHOW_LABEL).freeze
 
   def as_lisa(at, &)
     travel_to(t(at)) do

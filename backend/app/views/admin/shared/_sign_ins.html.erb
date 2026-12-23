@@ -1,6 +1,6 @@
 <%# A person's last sign-ins and new passwords (Admin::SignIns), on a coach's and on a student's page. user: the
     login the page is about. %>
-<% events = Admin::SignIns.of(user).to_a %>
+<% events = Admin::SignIns.of(user).load %>
 <section class="admin-card" id="sign-ins">
   <h2 class="admin-subtitle" id="sign-ins-title">Sign-ins</h2>
   <% if events.any? %>
@@ -19,7 +19,8 @@
         </tbody>
       </table>
     </div>
-    <p class="admin-hint">The last <%= Admin::SignIns::SHOWN %>. Each is kept for 1 year.</p>
+    <%= cut_short events, "last" %>
+    <p class="admin-hint">Each is kept for 1 year.</p>
   <% else %>
     <p class="admin-muted">No sign-in in the last year, or none since this was first recorded.</p>
   <% end %>

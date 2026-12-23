@@ -10,8 +10,8 @@ module Payouts
 
     def hold!(reason)
       reason = reason.to_s.squish
-      raise Admin::Refused, "Type why this payout is held back." if reason.blank?
-      raise Admin::Refused, "Keep the reason to #{Withdrawal::HELD_REASON_MAX} characters." if reason.length > Withdrawal::HELD_REASON_MAX
+      raise Admin::Refused.new("Type why this payout is held back.", field: :reason) if reason.blank?
+      raise Admin::Refused.new("Keep the reason to #{Withdrawal::HELD_REASON_MAX} characters.", field: :reason) if reason.length > Withdrawal::HELD_REASON_MAX
 
       change do
         # The first hold's name and reason stay.
