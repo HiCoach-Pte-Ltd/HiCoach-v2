@@ -105,6 +105,19 @@ module Requests
       assert_no_card_touched
     end
 
+    test "the credit's last day ends while the request is being sent: nothing is booked, and a card is asked for with the new amount" do
+      batch = credit(60, until_on: Date.new(2026, 12, 13))
+      travel_to t("2026-12-13 23:59:59")
+      asked = request(WEDNESDAY, shown_cents: "0")
+      assert_equal [ false, 0, true ], [ asked.card_needed?, asked.shown_cents, asked.credit_pays? ]
+      travel_to t("2026-12-14 00:00:01")
+      refused = assert_no_difference([ "Lesson.count", "Notification.count", "CreditUse.count" ]) { assert_raises(Refused) { asked.call } }
+      assert_equal "card_needed", refused.code
+      assert_equal [ true, 8000, false ], [ asked.card_needed?, asked.shown_cents, asked.credit_pays? ], "Your card says what is held"
+      assert_equal 60, batch.reload.left_minutes
+      assert_no_card_touched
+    end
+
     test "the last hour asked for twice: the first has it, and the second asks for a card and says what it holds" do
       credit(60)
       first, second = request(SUNDAY), request(WEDNESDAY, shown_cents: "0")

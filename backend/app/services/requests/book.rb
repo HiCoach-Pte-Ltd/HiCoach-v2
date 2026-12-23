@@ -196,6 +196,7 @@ module Requests
         refuse("book_price_changed") if Payments.on? && @shown && @shown != shown_cents.to_s
         records = runs.map { |starts_at, ends_at| @repeat ? make_series(coach_sport, learner, starts_at, ends_at) : make_lesson(coach_sport, learner, starts_at, ends_at) }
         use_code!(code, records) if code
+        check_credit_taken!(records) if no_card? && !@repeat
         records
       end
       return made_already(waiting) if waiting
@@ -210,7 +211,7 @@ module Requests
     # for all of it. A lesson link that credit covers needs none either (LessonLinks::Page.card_needed?). The credit is
     # kept for the lesson from the moment it is asked for (Credits::Settle), so it can't be used up or run out before
     # the coach answers. A distance charge, a class and a weekly request always need a card, also with credit.
-    def card_needed? = Payments.on? && @user.usable_card(Credits.today(@now)).nil? && !credit_pays?
+    def card_needed? = no_card? && !credit_pays?
 
     # What the card pays for what is asked for, in cents: all the lessons together, held now or later, after credit
     # and the promo code and with the distance charge shown; for a weekly request weekly_lesson_cents, as each of its
@@ -388,6 +389,17 @@ module Requests
     end
 
     private
+
+    def no_card? = Payments.on? && @user.usable_card(Credits.today(@now)).nil?
+
+    # A lesson takes its credit by the time it is saved (Lesson#settle_credit), and the credit's last day can end after
+    # the request began: then a card is needed after all, and what is said from here on goes by the new day.
+    def check_credit_taken!(lessons)
+      return if lessons.all? { Lessons::Payment.new(_1, now: @now).card_cents.zero? }
+
+      @now = Time.current
+      refuse("card_needed", "book_card_needed")
+    end
 
     # Each lesson asked for, with the weeks a weekly request from it makes first once the coach accepts it; without
     # those the coach can't accept, because something else weekly has the time.
