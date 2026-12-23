@@ -33,6 +33,39 @@ class Import::V1::UpcomingLessonsTest < ActiveSupport::TestCase
     assert_nil single.recurring_series_id
   end
 
+  test "a card lesson with no price in v1 moves as free: no card asked for, no credit used, nothing charged or paid" do
+    v1 = Import::V1::Source.method(:rows)
+    booking = V1Database.id("booking-lisa_single")
+    free = lambda do |sql|
+      v1.call(sql).each { |row| row["sub_total"] = "0.00" if sql == Import::V1::UpcomingLessons::BOOKINGS && row["id"] == booking }
+    end
+    report = Import::V1::Source.stub(:rows, free) { import }
+    assert_match "free_in_old_app: 1", report.to_s
+
+    single = lesson(:lisa_single)
+    assert_equal [ 0, "confirmed" ], [ single.rate_cents, single.status ]
+    travel_to(NOW) do
+      give_credit(moved(:lisa), 600, coach_profile: single.coach_profile)
+      Import::V1::FillForward.call(write: true)
+    end
+    assert_equal 0, single.reload.reserved_credit_minutes
+
+    with_payments do
+      # Two days before, and past the time a lesson with no card is cancelled.
+      [ NOW, t("2027-03-02 11:05") ].each { |at| travel_to(at) { CardHoldsJob.perform_now } }
+      assert_equal "confirmed", single.reload.status
+      assert_not_includes Notification.where(kind: "lesson_card_missing").pluck(:lesson_id), single.id
+      travel_to(t("2027-03-03 12:05")) do
+        CardChargesJob.perform_now
+        assert_equal "Free", Student::LessonPage.new(single.reload, moved(:lisa), now: Time.current).payment_line
+      end
+    end
+    assert_equal "completed", single.status
+    assert_empty single.card_payments
+    assert_nil single.unpaid_charge
+    assert_empty CoachEarning.where(lesson: single)
+  end
+
   test "a week of a weekly lesson joins its series at the usual start v2 works out, so v2 never books that week again" do
     import
 

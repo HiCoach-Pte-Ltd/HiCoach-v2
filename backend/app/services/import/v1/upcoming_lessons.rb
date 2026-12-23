@@ -6,7 +6,8 @@ module Import
     #
     # Each v1 booking that is still open (waiting for the coach, or upcoming) and ends after the run becomes a
     # lesson: waiting_for_coach or confirmed, its length the sum of its items, its rate worked out from its
-    # price (the coach's rate now where v1 priced it at nothing), v1's one cancellation window, the booking's
+    # price (nothing for a card lesson v1 priced at nothing, which stays free: M216; the coach's rate now for a credit
+    # lesson, which v1 keeps no price for), v1's one cancellation window, the booking's
     # own address. v1 takes a card lesson's money 30 minutes after it starts, so a card lesson is charged by v2 at its
     # end, as every v2 lesson is. One v1 has taken the money for already, such as a lesson under way at the move, says so
     # (paid_in_old_app, read as PastLessons reads it), and v2 uses no credit and no card for it.
@@ -122,10 +123,11 @@ module Import
 
       def credit?(row) = row["payment_type"].to_s != "card"
 
-      # The hourly rate v1's price works out to; the coach's rate now where v1 priced it at nothing (a credit lesson).
+      # The hourly rate v1's price works out to: S$0 for a card lesson v1 priced at nothing. A credit lesson has no price in
+      # v1, and gets the coach's rate now.
       def rate(row, coach)
         cents = (BigDecimal(row["sub_total"].to_s) * 100 * 60 / row["minutes"].to_i).round
-        cents.positive? ? cents : @rates[coach.id]
+        cents.positive? || !credit?(row) ? cents : @rates[coach.id]
       end
 
       # The pair's moved batch, or one made for a wallet piece 5 left out as empty; nil where v1's wallet has
@@ -148,7 +150,7 @@ module Import
         coach = coach_for(row)
         learner = @learners[row["student_id"]]
         @notes["paid_in_old_app"] += 1 if truthy?(row["charged"])
-        @notes["rate_from_coach"] += 1 unless BigDecimal(row["sub_total"].to_s).positive?
+        @notes[credit?(row) ? "rate_from_coach" : "free_in_old_app"] += 1 unless BigDecimal(row["sub_total"].to_s).positive?
         { id: SecureRandom.uuid, coach_profile_id: coach.id, sport_id: @tennis, learner_id: learner, payer_id: @payers[learner],
           starts_at: row["start_at"], ends_at: ends_at(row), status: STATUSES.fetch(row["status"]), created_via: "student_booking",
           rate_cents: rate(row, coach), **coach.booked_settings, cancellation_window_hours: @window, cancellation_night_before_minute: nil,

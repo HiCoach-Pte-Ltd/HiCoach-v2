@@ -115,7 +115,7 @@ class Import::V1::ChecksTest < ActiveSupport::TestCase
     assert_match "one coach: 1", line(result, "pairs of lessons to come")
     assert_includes result.lines, "    v2 coach ids: #{daniel.id}"
     assert_match "in v2: 0 balances, 0 minutes", line(result, "credit below zero")
-    assert_match "rate in v2: 0", line(result, "card lessons to come with no price")
+    assert_match "free in v2: 0", line(result, "card lessons to come with no price")
 
     lesson = Lesson.find(V1Import.find_by!(v1_table: "bookings", v1_id: V1Database.id("booking-lisa_single")).v2_id)
     booking = V1Database.id("booking-lisa_single")
@@ -130,7 +130,7 @@ class Import::V1::ChecksTest < ActiveSupport::TestCase
     result = Import::V1::Source.stub(:rows, rows) { check }
 
     assert_match "in v2: 1 balance, 120 minutes", line(result, "credit below zero")
-    assert_includes result.lines, "    v2 lesson ids: #{lesson.id} (S$80)"
+    assert_includes result.lines, "    v2 lesson ids: #{lesson.id}"
   end
 
   test "it gives the reason of each booking left out, and the credit in v1 that didn't move" do
