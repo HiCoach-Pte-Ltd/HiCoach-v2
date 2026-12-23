@@ -176,7 +176,10 @@ class CableChatLive implements ChatLive {
       if (stopped) return;
       final String ticket;
       try {
-        ticket = jsonString(await api.post('/api/v1/live_ticket'), 'ticket');
+        ticket = jsonString(
+          await api.post('/api/v1/live_ticket', asks: true),
+          'ticket',
+        );
       } on ApiError {
         tryAgain();
         return;

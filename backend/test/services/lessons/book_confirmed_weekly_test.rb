@@ -230,6 +230,13 @@ module Lessons
                      "It was sent to Lisa as a lesson link to accept and pay.", "/lessons/#{second.id}" ],
                    [ message.title, message.body, message.address ]
 
+      told = Notification.where(kind: "lesson_link_sent").sole
+      assert_equal [ lisa, second, series, "student" ], [ told.user, told.lesson, told.recurring_series, told.side ]
+      message = Push::Words.new(told).message
+      assert_equal [ "Daniel sent you a lesson to accept",
+                     "Your credit doesn't cover Chloe's lesson on Wed 23 Dec, 8:00 am, and you have no saved card. " \
+                     "Accept it and pay to keep it.", link.url ], [ message.title, message.body, message.address ]
+
       # Lisa finds it under "Waiting for you" and is reminded of it, as of any lesson link.
       at = t("2026-12-17 09:06")
       assert_equal [ link ], Student::Agenda.new(lisa, now: at).open_links
