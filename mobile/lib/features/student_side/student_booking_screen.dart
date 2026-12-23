@@ -1360,9 +1360,12 @@ class _Band extends StatelessWidget {
                         // Under the heading, as on hicoach.app's booking page.
                         if (screen.reviews case final reviews?)
                           RatingLine(reviews.rating, onDark: true),
-                        for (final price in screen.priceLines)
+                        for (final line in [
+                          ...screen.priceLines,
+                          ...screen.creditLines,
+                        ])
                           Text(
-                            price,
+                            line,
                             style: HiCoachText.label.copyWith(
                               color: c.greyOnDark,
                             ),
