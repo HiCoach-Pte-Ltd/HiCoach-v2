@@ -18,15 +18,19 @@ class ShiftedWeeksTest < ActiveSupport::TestCase
 
   test "the coach's lists of weeks to skip and of dates to change until name the new days" do
     said = details(:chloe_dec_19)[:series]
-    assert_equal({ date: "2026-12-19", label: "Fri 18 Dec" }, said[:skip_choices].first)
-    assert_includes said[:skip_choices], { date: "2027-01-02", label: "Fri 1 Jan" }
+    assert_equal({ date: "2026-12-19", label: "Fri 18 Dec", penalty_line: nil }, said[:skip_choices].first)
+    assert_includes said[:skip_choices], { date: "2027-01-02", label: "Fri 1 Jan", penalty_line: nil }
     assert_equal({ date: "2026-12-26", label: "Fri 25 Dec", caption: "After it, Chloe's lessons go back to Fridays at 4:30 pm." },
                  said[:until_choices].first)
   end
 
   test "a week moved by itself is named by its own day" do
     lesson(:chloe_jan_2).update!(starts_at: t("2026-12-30 10:00"), ends_at: t("2026-12-30 11:00"))
-    assert_includes details(:chloe_dec_19)[:series][:skip_choices], { date: "2027-01-02", label: "Wed 30 Dec" }
+    assert_includes details(:chloe_dec_19)[:series][:skip_choices], { date: "2027-01-02", label: "Wed 30 Dec", penalty_line: nil }
+
+    lesson(:chloe_jan_2).update!(starts_at: t("2026-12-13 08:00"), ends_at: t("2026-12-13 09:00"))
+    assert_includes details(:chloe_dec_19)[:series][:skip_choices],
+                    { date: "2027-01-02", label: "Sun 13 Dec", penalty_line: "You get 1 penalty point for Sun 13 Dec, because the lesson is less than 24 hours away." }
   end
 
   test "the student's page for moving until a date names them too" do
