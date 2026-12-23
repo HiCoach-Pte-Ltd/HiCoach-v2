@@ -227,7 +227,10 @@ class _StudentCardScreenState extends ConsumerState<StudentCardScreen>
         : null;
     return StudentBandPage(
       onRefresh: _refresh,
-      band: StudentPageBand(when: screen?.title, back: Routes.studentAccount),
+      band: StudentPageBand(
+        when: screen?.title ?? 'Your card',
+        back: Routes.studentAccount,
+      ),
       children: switch (screen) {
         null => [
           StudentNotLoaded(

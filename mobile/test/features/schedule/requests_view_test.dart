@@ -93,6 +93,26 @@ void main() {
     );
   });
 
+  testPhone('a request to move every week says so, and who asked', (t) async {
+    final body = example('coach_requests');
+    final alex = (body['requests'] as List).firstWhere(
+      (r) => r['id'] == alexRequest,
+    ) as Map<String, dynamic>;
+    alex['change'] = {
+      'scope': 'all_later',
+      'until_on': null,
+      'line': 'From Fri 15 Jan, every Fri at 4:30 pm. Skipped: Sat 30 Jan.',
+    };
+    alex['asked_by'] = 'Adam';
+    alex['student_note'] = 'Football on Saturdays';
+    await openRequests(t, scheduleApp(requests: body));
+    expect(
+      find.text('From Fri 15 Jan, every Fri at 4:30 pm. Skipped: Sat 30 Jan.'),
+      findsOneWidget,
+    );
+    expect(find.text("Adam's note"), findsOneWidget);
+  });
+
   testPhone('Accept is live and posts to the booking', (t) async {
     final handle = t.ensureSemantics();
     var scheduleLoads = 0;
@@ -426,6 +446,7 @@ void main() {
       final request = (body['requests'] as List).cast<Map>().singleWhere(
         (r) => r['id'] == alexRequest,
       );
+      request['asked_by'] = 'Lisa';
       (request['lesson'] as Map)
         ..['learner_name'] = 'Chloe'
         ..['payer_name'] = 'Lisa Moh';
@@ -537,6 +558,26 @@ void main() {
       expect(post.path, '/api/v1/coach/bookings/$james/accept');
       expect(post.data, {'starts_at': '2026-12-28T09:00:00+08:00'});
     });
+  });
+
+  testPhone('a request says who books the court, and which sport', (t) async {
+    final body = example('coach_requests');
+    final request = (body['requests'] as List).cast<Map>().singleWhere(
+      (r) => r['id'] == james,
+    );
+    request['sport_line'] = 'Pickleball';
+    request['place_line'] = 'You book the court';
+    await openRequests(t, scheduleApp(requests: body));
+    expect(find.text('Pickleball'), findsOneWidget);
+    expect(find.text('You book the court'), findsOneWidget);
+
+    (request['lesson'] as Map)['location_name'] = null;
+    request['place_line'] = 'No place agreed yet. You book the court';
+    await openRequests(t, scheduleApp(requests: body));
+    expect(
+      find.text('No place agreed yet. You book the court'),
+      findsOneWidget,
+    );
   });
 
   // Spec, "A custom time, 11 Dec 2026".

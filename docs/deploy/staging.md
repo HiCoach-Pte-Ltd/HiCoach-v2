@@ -7,10 +7,13 @@ Hosting, connected to a test backend with made-up data, for Joshua and testers o
 
 | Part | Where | Notes |
 | --- | --- | --- |
-| Coach app in the browser | Firebase Hosting, site `hicoach-coach` in the `hicoach-app` project, at coach.hicoach.app | Published by `.github/workflows/staging.yml` on every push to `main`; each pull request that changes the app gets a preview address |
+| Coach app in the browser | Firebase Hosting, site `hicoach-coach` in the `hicoach-app` project, at coach.hicoach.app | Published by `.github/workflows/staging.yml` on every push to `main`; a pull request that changes the app gets a preview address when it has the label `preview` (add it on the pull request's page, under Labels; the address is in the run's summary) |
 | Test backend | Cloud Run service `hicoach-backend-staging`, Singapore (`asia-southeast1`) | Switches off when idle, so the first tap after a quiet spell takes a few seconds. One copy at most, with the processor on the whole time it is awake, so timed jobs run on time (11 Dec 2026) |
 | Test database | Cloud SQL for PostgreSQL, instance `hicoach-staging`, the smallest machine | Holds made-up data only: the sample week for daniel@example.sg. Takes up to 100 connections (set 11 Dec 2026; see below) |
 | Keys and passwords | Secret Manager, names starting `staging-` | Made inside Google Cloud by the script below; nobody copies them anywhere |
+
+When a file in `.github/workflows/` changes on `main`, an open pull request gets it with its next push, whatever that
+push holds. **Re-run** starts the old checks again, with the old file (both tried 23 Dec 2026).
 
 Cost, roughly: the smallest Cloud SQL machine is the only part that runs all the time, about US$10 a
 month in Singapore (check Billing in the console after the first week). Artifact Registry and
@@ -222,8 +225,8 @@ If it says the bucket name is taken, change `BUCKET=` to another name (for examp
 with the bucket's name, as in step 3, and run **Actions → Staging → Run workflow**.
 
 **If the bucket was made before 21 Dec 2026**, paste the block below once: it adds
-`x-goog-if-generation-match`, which an upload link that refuses to replace a file sends
-(`docs/deploy/joshua-steps.md`, B). Made before 11 Dec 2026, students' pages can't send files to it at all yet (photos and PDFs on
+`x-goog-if-generation-match`, which an upload link that refuses to replace a file sends. Joshua did
+this for the test site on 21 Dec 2026. Made before 11 Dec 2026, students' pages can't send files to it at all yet (photos and PDFs on
 a disagreement). Open Cloud Shell and paste this once; change `BUCKET=` if yours has another name:
 
 ```sh
@@ -593,7 +596,8 @@ Actions → Variables → New repository variable**, name `STAGING_GOOGLE_CALEND
 "Staging" workflow again (or merge anything). Add the variable only after the block has run: with the
 variable set and nothing stored, the test backend can't start.
 
-To try it: in the coach app, open **Settings → Google Calendar → Connect Google Calendar**.
+To try it: in the coach app, open **Settings → Google Calendar**. Daniel starts as connected to a made-up account: press
+**Disconnect**, then **Connect Google Calendar**.
 
 **Before Google approves HiCoach**, Google shows a "Google hasn't verified this app" warning on its
 page (choose **Advanced**, then **Go to HiCoach**). How many people can connect depends on
@@ -604,10 +608,8 @@ page (choose **Advanced**, then **Go to HiCoach**). How many people can connect 
 - **Testing**: only the accounts listed there as test users, and each connection stops working after 7
   days (connect again).
 
-**Asking Google to approve HiCoach** (once connecting works on the test site): in **Google Auth
-Platform → Verification centre**, submit the app. Google asks for a reason for each permission and a
-short unlisted YouTube video of a coach connecting a calendar; both will be written for you. Google
-says the review can take up to 10 days.
+**Asking Google to approve HiCoach:** `google-calendar-approval.md` has the text, the script for the video
+and when to send it. This key is taken out of the project before that.
 
 ### 12. Push to phones (so the test backend's pushes reach Firebase)
 

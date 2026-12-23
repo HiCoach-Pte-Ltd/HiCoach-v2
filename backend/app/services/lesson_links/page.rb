@@ -37,6 +37,13 @@ module LessonLinks
       true
     end
 
+    # The one who pays, when the link is for a child of this login's and waits for the child's other parent; else nil.
+    def self.other_parent(link, lesson, user)
+      return if user.nil? || user.id == link.coach_profile.user_id || for_user?(link, lesson, user)
+
+      lesson.payer if lesson.payer_id && Family.child_ids(user).include?(lesson.learner_id)
+    end
+
     attr_reader :link, :lesson, :coach
 
     def initialize(link, user, now:)
@@ -71,7 +78,7 @@ module LessonLinks
       {
         waiting: heading,
         yours: "Your lesson link",
-        other_account: "This link is for another account",
+        other_account: other_parent ? "Waiting for #{other_parent}" : "This link is for another account",
         confirmed: @link.recurring_series ? "Your weekly lesson is booked" : "Your lesson is booked",
         booked: "This lesson is booked",
         taken: "This time has been taken",
@@ -96,15 +103,21 @@ module LessonLinks
     def intro
       {
         yours: "This is what your student sees. They sign in and accept or decline it here.",
-        other_account: "#{coach_first_name} sent this lesson to another HiCoach account. Sign out, then sign in with " \
-                       "the account it was sent to.",
+        other_account: other_account_line,
         booked: "Sign in with the account that booked it to see the details.",
-        taken: "Someone else booked this time before it was confirmed. Pick a new time on #{coach_first_name}'s " \
+        taken: "This time was taken before it was confirmed. Pick a new time on #{coach_first_name}'s " \
                "booking page.",
         expired: "It wasn't confirmed before the lesson's end. Ask #{coach_first_name} for a new link.",
         declined: declined_intro,
         cancelled: cancelled_intro
       }[state]
+    end
+
+    # "Lisa", when it waits for the child's other parent; else nil.
+    def other_parent
+      return @other_parent if defined?(@other_parent)
+
+      @other_parent = self.class.other_parent(@link, @lesson, @user)&.then { Copy.first_name(_1.name) }
     end
 
     # Label and value pairs for the lesson.
@@ -158,6 +171,12 @@ module LessonLinks
       return [] unless state == :cancelled && mine? && @link.recurring_series
 
       @still_booked ||= @link.recurring_series.lessons.where(status: "confirmed").where("ends_at > ?", @now).order(:starts_at).to_a
+    end
+
+    # The page of a lesson this login accepted here and that was cancelled since: it has the reason and what
+    # became of the money. A weekly lesson's page says what is still booked instead.
+    def cancelled_lesson_path
+      "/home/lessons/#{@lesson.id}" if state == :cancelled && @user && @link.claimed_by_id == @user.id && !@link.recurring_series
     end
 
     # The court or meeting point (it can be a home's unit number) is for the people the link is for, once signed in:
@@ -257,6 +276,7 @@ module LessonLinks
     def needs_name? = @lesson.payer_id.nil? && @link.claimed_by_id.nil?
     def child? = @link.for_child
     # A new child is added with a birth year (spec, "Parents and children", 9 Dec 2026).
+    BIRTH_YEAR_LABEL = "Your child's birth year".freeze
     def needs_birth_year? = needs_name? && child?
     def birth_years = Children.years(@now)
     def needs_place? = @link.place_chosen_by == "student" && state == :waiting
@@ -272,6 +292,7 @@ module LessonLinks
 
     # The place picked so far, with its address; nil before one is picked.
     def picked_place = (@lesson.place if needs_place?)
+    PLACE_LABEL = "Where would you like the lesson?".freeze
     def types_place? = needs_place? && !place_search? && picked_place.nil?
 
     # Under the search box when the coach charges for far places: "Daniel adds a distance charge for
@@ -458,6 +479,14 @@ module LessonLinks
 
       series = @link.recurring_series
       @ending = series && Series::Ending.summary(series, from: series.first_starts_at)
+    end
+
+    def other_account_line
+      if other_parent
+        "#{coach_first_name} sent this #{noun} to #{other_parent}. Only #{other_parent} can accept or decline it, because #{other_parent} pays for it."
+      else
+        "#{coach_first_name} sent this lesson to another HiCoach account. Sign out, then sign in with the account it was sent to."
+      end
     end
 
     def find_state

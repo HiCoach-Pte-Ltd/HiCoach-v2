@@ -8,7 +8,8 @@ any money, so it can stop anywhere and carry on without doing it twice. The dang
 
 ## Never, on any of these days
 
-- **Never charge, refund or pay anyone in Airwallex's own pages.** HiCoach may not know you did it, and can do it again.
+- **Never charge, refund or pay anyone in Airwallex's own pages.** HiCoach may not know you did it, and can do it again. The exception is
+  money that a page of the admin panel tells you to settle there (Disagreements, Unpaid): mark it as settled on that page straight after.
 - **Never ask a student to pay again** because a payment looks stuck. Wait until the service is back and an hour has passed.
 - **Never mark a lesson paid or a payment settled** on Unpaid unless you know the money arrived.
 - **Never delete or edit anything in the database**, and never go back to an older copy of it alone (`live.md`).
@@ -31,15 +32,17 @@ any money, so it can stop anywhere and carry on without doing it twice. The dang
 - **What you see.** The `/up/jobs` alert, within about 10 minutes. On every admin page, after half an hour: "Card holds last checked 40 min ago: lessons may go
   unheld." The site itself works, so nobody else notices.
 - **What HiCoach does.** Nothing until they run again: no charge, no hold, no reminder, no payout. Then it catches up in some minutes. A
-  job cut off in the middle runs again within about 15 minutes. "Your lesson is tomorrow" isn't sent once it is wrong, nor is "approve by 8:00 am" after 8:00.
+  job cut off in the middle runs again within about 20 minutes. "Your lesson is tomorrow" isn't sent once it is wrong, nor is "approve by 8:00 am" after 8:00.
 - **What you do.** Run the live workflow again with the jobs `on` (`live.md`, step 8). If they stop again, go back a version.
 - **What to expect.** Other notices that waited go out all at once when the jobs start. Start them at 3 am and most wait until 8 am: only one about
   something in the next 12 hours rings in the night. So start them at once, at any hour.
+- **Not longer than a day.** After about 25 hours a lesson can be taught with nobody paying, and HiCoach doesn't say so (`cutover.md`, "The jobs off for longer").
 
 ## The site or the database is down
 
 - **What you see.** The `/up` alert if the site is down. **If only the database is gone, `/up` stays green**: you get the "Error report:" email and
   the `/up/jobs` alert instead. People read "Something went wrong at HiCoach. Try again in a minute. If you were booking or paying, look at your lessons first: it may have gone through."
+  If the database is there but frozen, that page comes after 35 to 45 seconds, and the app says so itself after 15.
 - **What HiCoach does.** When the database is back, pages work at once and the jobs start again within seconds. A booking cut off in the middle
   lapses, and the student is told.
 - **What you do.** If it began with a release, go back a version. If not, look at Google Cloud's status page, then send Claude the lines.
