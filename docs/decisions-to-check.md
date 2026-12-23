@@ -40,6 +40,7 @@ works, for the ones that have a recommendation.
 | M42 | Send money back when Airwallex took it and HiCoach only meant to hold it? | Yes |
 | Q7 | A late cancellation whose card is declined: is it owed? | Yes, as built |
 | M113 | A week charged because of a late holiday: does another time for it cost the full price again? | None: your money rule |
+| M124 | May staff give a lesson's money back after the 48 hours, and who pays? | Yes, and HiCoach pays |
 | M123 | A student disputes a month of a weekly class at the bank: the same rule as for a package? | Yes |
 | M122 | A card that came across from the old app fails the first time: give the student until 24 hours before the lesson? | Yes |
 | M120 | A lesson partly refunded, then disputed: who bears the part that the student got twice? | HiCoach |
@@ -48,6 +49,7 @@ works, for the ones that have a recommendation.
 | P22 | Only people who approve payouts can switch off someone who approves payouts? | Yes |
 | P21 | Keep the names staff search for out of web addresses? | Yes |
 | P24 | Show the terms sentence on hicoach.app's sign-in box, as the app does? | Yes |
+| P27 | Only people who approve payouts can take one of them off the staff list? | Yes |
 | P26 | Add a sentence about the camera to the iPhone app, in case Apple asks? | Yes |
 | P25 | Put the court or meeting point in the message a coach shares? | For a lesson link yes, for a class no |
 
@@ -79,6 +81,7 @@ works, for the ones that have a recommendation.
 | Q5 | Count a small class in a coach's expected earnings once it can't be cancelled any more? | Yes |
 | Q6 | Email a receipt for each payment? | None: your choice |
 | Q13 | Hold messages about a missing card from 10 pm until 8 am? | Yes |
+| Q15 | Shall Claude draft the rules that staff need for disagreements, unpaid lessons and switching accounts off? | Yes |
 | Q14 | How do coaches see what they earned in the old app? | One statement each, before the move |
 | Q12 | Anyone can read the code on GitHub. Make it private? | Yes, before the live server opens |
 | Q11 | Stop reading the Google calendar of a switched-off person? | Yes |
@@ -566,6 +569,10 @@ Nothing is waiting here now.
   money on a card from abroad, which HiCoach doesn't accept. Airwallex won't cancel a payment it has taken, so
   neither the student paying again nor staff marking the lesson paid works, and only the server's log says so.
   Nothing is charged twice. Recommended: send that money back too, and let the student pay with another card.
+- **M124. Giving a lesson's money back after 48 hours.** A student writes on Friday about Monday's lesson. The 48 hours for
+  disagreeing are over, the coach has been paid, and staff have no button to give the money back. Shall staff who
+  approve payouts be able to? If so, who pays: HiCoach, or the coach? Recommended: yes, and HiCoach pays, because the coach
+  was told that the money was theirs.
 - **M123. A month of a weekly class that the student disputes at the bank.** Mei pays S$160 for 4 classes. After 2 of them she
   disputes the payment, and the bank takes the S$160 back. For a lesson, a single class or a package your rules say who
   pays. For a month they don't. Being built now: the dispute is recorded and staff are told, and no money moves. So
@@ -632,6 +639,8 @@ Nothing is waiting here now.
 - **P24. The terms on hicoach.app's sign-in box.** The app says "By continuing you agree to our terms and privacy
   policy." under its sign-in buttons. hicoach.app's sign-in box says nothing. Recommended: the same sentence there, with
   both words as links. It is legal text, so nothing is changed. Reply "P24: yes" or "P24: no".
+- **P27. Who can take someone off the staff list.** Any staff member can remove a person who approves payouts. P22 asks this
+  about switching off an account only. Recommended: only people who approve payouts.
 - **P26. A sentence about the camera, for Apple.** HiCoach never opens the camera, but the part that picks photos could, and
   Apple may refuse an app that has such a part and no sentence saying why. Apple shows the sentence only if the camera is
   asked for, which HiCoach doesn't do. Suggested: "HiCoach uses the camera only when you choose to take a photo to add."
@@ -698,6 +707,10 @@ Nothing is waiting here now.
   so moved students would be woken by it. Shall a message that would go between 10 pm and 8 am wait until 8 am? It would
   not wait when the lesson has to be paid for before then. Recommended: yes. Until you answer, starting the timed jobs
   after 8 am on the day of the move avoids it.
+- **Q15. Four rules that your staff will need in writing.** The staff handbook leaves these open: how to judge when a coach and
+  a student disagree; when HiCoach pays for a student who doesn't; what gets an account switched off; and what to do with
+  a copy of an identity card that somebody sends in. Shall Claude draft them for you to change? Recommended: yes for the
+  first three. The last one is about privacy law, so ask your lawyer.
 - **Q14. Coaches' earnings from the old app.** They don't move, so on the first day a coach's Earnings page starts at nothing.
   The plan doesn't say where coaches can see the old figures after the old app is switched off. The choices: send each
   coach one statement of everything they earned in the old app, before the move; have them ask HiCoach when they need
@@ -1097,6 +1110,11 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S148. Four small screen details** (#880). On "Buy a package" each button says "See package", and two packages with the same
   hours show their price. A cancelled lesson in History reads "Cancelled. Your 1 h of credit came back". Switches have a
   clearer edge. The three holiday links stay on one line, or one below the other on a small phone.
+- **S149. What staff see in the admin panel** (#876). A coach's page lists the last 5 withdrawals and how the coach signs in. A
+  failed payout says when the bank account hasn't changed since. Reported chats are counted in the menu. The Staff and
+  Disagreements pages say who may do what.
+- **S150. The wording of four messages** (#878), and the roadmap cut to what is still open (#881). The older part is in
+  `docs/roadmap-history.md`.
 - **S60. Where to write to HiCoach.** Five messages said "write to HiCoach" and gave no address: an account that is
   switched off, one that is closed, unused credit that stops a student or a coach closing their account, and a wallet
   below zero. They now say "write to hello@hicoach.app", the address you gave for the emails on 21 Dec. The messages that
