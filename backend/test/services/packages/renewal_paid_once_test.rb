@@ -314,7 +314,7 @@ module Packages
 
     # --- What she reads and hears ---------------------------------------------------------------------------
 
-    LATE = "A payment for this package is still being checked with the bank. Until we know what became of it, nothing more is taken from your card. " \
+    LATE = "A payment for this package is still being checked with the bank. Until we know what became of it, nothing more is taken for this package. " \
            "We tell you then.".freeze
     LATE_NOTICE = "A payment for your 2 hours of tennis with Daniel is still being checked with the bank. Until we know what became of it, " \
                   "nothing more is taken for this package. We tell you then.".freeze
