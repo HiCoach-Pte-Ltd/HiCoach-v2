@@ -3,7 +3,7 @@
 For Joshua, and for the next Claude Code session. Read `CLAUDE.md` first. This covers everything merged since the
 hand-over of slice 7 (`2026-12-17-slice-7-handover.md`), and a few pieces merged the night before it that no hand-over
 names. `2026-12-23-build-loop-handover.md` was written halfway. It keeps more about the walk through the night, and where
-the two differ, this one is newer. Brought up to date on 24 Dec 2026 at 4:35 am, Singapore time.
+the two differ, this one is newer. Brought up to date on 24 Dec 2026 at 4:30 am, Singapore time.
 
 ## 1. Where things stand
 
