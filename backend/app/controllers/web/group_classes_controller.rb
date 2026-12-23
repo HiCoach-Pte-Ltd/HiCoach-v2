@@ -138,14 +138,18 @@ module Web
       @week = @group_class if series && @group_class != series.class_to_show(now)
     end
 
-    # Said when ?week= names a week they have no place in (an email's link, once the place was given up), as the page
-    # then shows another class. Not after giving that place up just now, which is said already.
+    # Said when ?week= names a week they have no place in (an email's link, once the place was given up), or one that was
+    # cancelled, as the page then shows another class. Not after giving that place up just now, which is said already.
     def other_week_line
       return if flash[:left_notice] || params[:week].blank? || !current_user || !@group_class.weekly?
 
       week = Date.iso8601(params[:week].to_s)
       shown = @group_class.starts_at.in_time_zone.to_date
-      "You don't have a place on #{Copy.day(week)}, so this page shows the class on #{Copy.day(shown)}." unless week == shown
+      return if week == shown
+
+      series = @group_class.group_class_series
+      off = series.group_classes.exists?(starts_at: series.starts_at_on(week), status: "cancelled")
+      "#{off ? "The class on #{Copy.day(week)} is cancelled" : "You don't have a place on #{Copy.day(week)}"}, so this page shows the class on #{Copy.day(shown)}."
     rescue Date::Error
       nil
     end

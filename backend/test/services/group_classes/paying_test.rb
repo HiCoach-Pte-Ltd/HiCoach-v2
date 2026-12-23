@@ -296,6 +296,8 @@ class GroupClasses::PayingTest < ActiveSupport::TestCase
       fake.decline_with = "issuer_declined"
       run_job(t("2026-12-18 09:00"))
       assert_equal %w[confirmed cancelled confirmed confirmed], weeks.map { place_of(_1, :marcus).status }
+      assert_includes GroupClasses::Page.new(weeks.second.reload, users(:marcus), now: t("2026-12-18 09:00")).intro,
+                      "The payment for your place on Wed 23 Dec couldn't be held, so you don't have that place. You keep the other weeks."
       run_job(t("2026-12-25 09:00"))
       assert series.members.confirmed.exists?(learner: learners(:marcus))
       run_job(t("2027-01-01 09:00"))

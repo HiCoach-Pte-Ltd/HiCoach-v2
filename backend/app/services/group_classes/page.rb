@@ -516,6 +516,8 @@ module GroupClasses
 
       shown = WebAddress.shown(@group_class.url)
       left = spaces_for_new == 1 ? "1 place is left" : "#{spaces_for_new} places are left"
+      # The page's "2 of 4 taken" is this week's: a friend joins for every week, which can have fewer places.
+      left += " every week" if spaces_for_new < spaces_here
       message = "I've booked a place in #{coach_first_name}'s #{Share.what(@group_class)}: " \
                 "#{Share.time_of(@group_class)} at #{@group_class.location_name}. #{left}. See the details and join here: #{shown}"
       Invite.new(line: "#{left}. Send your friends the link and they can join the class themselves.",
@@ -748,18 +750,43 @@ module GroupClasses
       "#{hours} #{'hour'.pluralize(hours)} before"
     end
 
-    # For a weekly class: who has cancelled this week's class but keeps the later weeks. "Chloe has
-    # cancelled Wed 16 Dec and keeps the weeks after it."
+    # For a weekly class: who comes every week but not to this one, and why. "Chloe has cancelled Wed 16 Dec
+    # and keeps the other weeks.", "You are away on Wed 16 Dec and keep the other weeks.", or for a card that was
+    # declined "The payment for your place on Wed 16 Dec couldn't be held, so you don't have that place. You keep
+    # the other weeks."
     def away_line
       return unless @series
 
       in_class = my_places.map(&:learner_id)
-      away = my_members.map(&:learner).reject { in_class.include?(_1.id) }.map(&:name)
-      return if away.empty?
+      gone = my_members.map(&:learner).reject { in_class.include?(_1.id) }
+      return if gone.empty?
 
-      "#{away.to_sentence} #{away.one? ? 'has' : 'have'} cancelled #{Copy.day(@group_class.starts_at)} and " \
-        "#{away.one? ? 'keeps' : 'keep'} the weeks after it."
+      day = Copy.day(@group_class.starts_at)
+      unpaid, gone = gone.partition { lost_to_card.include?(_1.id) }
+      holiday_ids = StudentHolidays.away_ids(gone.map(&:id), @coach, @group_class.starts_at.in_time_zone.to_date)
+      on_holiday, cancelled = gone.partition { holiday_ids.include?(_1.id) }
+      lines = unpaid.map do |learner|
+        mine = learner.user_id == @user.id
+        name = Copy.first_name(learner.name)
+        "The payment for #{mine ? 'your' : "#{name}'s"} place on #{day} couldn't be held, so #{mine ? "you don't" : "#{name} doesn't"} " \
+          "have that place. #{mine ? 'You keep' : "#{name} keeps"} the other weeks."
+      end
+      lines << "#{names_to_reader(on_holiday)} #{is_or_are(on_holiday)} away on #{day} and #{keeps(on_holiday)} the other weeks." if on_holiday.any?
+      lines << "#{names_to_reader(cancelled)} #{has_or_have(cancelled)} cancelled #{day} and #{keeps(cancelled)} the other weeks." if cancelled.any?
+      lines.join(" ")
     end
+
+    # The learners whose last place in this class went because the card couldn't be held for it.
+    def lost_to_card
+      places = GroupClassPlace.where(group_class: @group_class, id: Family.places(@user).select(:id)).where.not(cancelled_at: nil)
+      places.group_by(&:learner_id).select { |_, mine| mine.max_by(&:cancelled_at).cancelled_reason == "card" }.keys
+    end
+
+    # "Chloe", alone, takes "is", "has" and "keeps"; "You" and several people don't.
+    def child_alone?(learners) = learners.one? && learners.first.user_id != @user.id
+    def is_or_are(learners) = child_alone?(learners) ? "is" : "are"
+    def has_or_have(learners) = child_alone?(learners) ? "has" : "have"
+    def keeps(learners) = child_alone?(learners) ? "keeps" : "keep"
 
     # Whether one of this account's learners started the class.
     def mine? = my_names.any? && (my_places + my_members).any? { _1.learner_id == @group_class.started_by_id }
@@ -866,18 +893,18 @@ module GroupClasses
       guests = my_places.map(&:learner) - my_members.map(&:learner)
       return if guests.empty?
 
-      has = guests.one? && guests.first.user_id != @user.id
-      "#{names_to_reader(guests)} #{has ? 'has' : 'have'} a place in #{@group_class.shown_title} on " \
+      "#{names_to_reader(guests)} #{has_or_have(guests)} a place in #{@group_class.shown_title} on " \
         "#{Copy.day_time(@group_class.starts_at)}, for that week only."
     end
 
     # "on Wed 16 Dec, 8:00 am", or "every Wednesday, 8:00 am. The next class is on Wed 16 Dec" (the
-    # next class is left out when none of the account's learners is in it: away_line says so).
+    # next class is left out when none of the account's learners is in it: away_line says so; and on the
+    # page of another week, which isn't the next class: its row says which week it is).
     def joined_when
       return "on #{Copy.day_time(@group_class.starts_at)}" unless @series
 
       every = "every #{@series.weekday_name}, #{Copy.time(@group_class.starts_at)}"
-      (my_places.map(&:learner_id) & my_members.map(&:learner_id)).any? ? "#{every}. The next class is on #{Copy.day(@group_class.starts_at)}" : every
+      !@one_week && (my_places.map(&:learner_id) & my_members.map(&:learner_id)).any? ? "#{every}. The next class is on #{Copy.day(@group_class.starts_at)}" : every
     end
 
     def find_state
