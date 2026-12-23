@@ -73,6 +73,9 @@ TestApp _app({
   ResponseBody? Function(RequestOptions)? reply,
 }) => TestApp(
   token: 'saved',
+  // On a quarter of an hour: a tab left open reads its screens again just
+  // after each one, which is not what is counted here.
+  now: DateTime.utc(2026, 12, 12, 0, 45),
   alarm: alarm,
   lastSide: InMemoryTokenStore()..write('coach'),
   reply: (o) =>
