@@ -134,7 +134,9 @@ module Emails
 
     def self.message(notification)
       if PACKAGE_KINDS.include?(notification.kind)
-        return notification.kind == "package_renewal_declined" ? package_declined(notification.data) : package_approve(notification.data)
+        about = notification.kind == "package_renewal_declined" ? package_declined(notification.data) : package_approve(notification.data)
+        owed = Student::CardPage.owed_before_buying(notification.user)
+        return owed ? owed_first(about, owed, notification.data) : about
       end
 
       return UrgentCard.new(notification).message if notification.kind == Payments::CardStopped::KIND
@@ -161,6 +163,13 @@ module Emails
                            "Open the package, pay, and approve it with your bank." ],
                   button: "Approve the payment", url: data.fetch("link_url"))
     end
+
+    # The package's page takes no payment while they owe something, so the email leads to what is owed.
+    def self.owed_first(message, owed, data)
+      Message.new(subject: "Your package with #{Copy.first_name(data.fetch('coach_name'))} didn't renew", lines: [ message.lines.first, owed ],
+                  button: Student::CardPage::OWED_BUTTON, url: WebAddress.url(Student::CardPage::WEB_PATH))
+    end
+    private_class_method :owed_first
 
     def initialize(notification)
       @notification = notification
