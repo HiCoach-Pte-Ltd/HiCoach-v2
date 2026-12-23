@@ -129,6 +129,17 @@ P=$(gcloud secrets versions access latest --secret=staging-database-password --p
    records. Add them where hicoach.app's DNS is managed (the same place the website's records were
    added). Firebase checks them and issues the HTTPS certificate, which can take up to a day.
 
+**An address of its own, before the live app takes coach.hicoach.app** (10 minutes; built 23 Dec 2026, not switched on). Do it in the week
+before cutover night, and tell the testers the new address. Until the last step nothing changes.
+
+1. Firebase → `hicoach-app` → **Hosting** → **Add another site**. Site ID: `hicoach-coach-test`, or another that is free. It costs nothing, and its
+   address is `https://hicoach-coach-test.web.app`. No domain is needed.
+2. In the bucket's paste in step 5 below, add the address to the list beside `https://coach.hicoach.app`, and paste it again. Photos can't be sent otherwise.
+3. GitHub → **Settings → Secrets and variables → Actions → Variables**: name `STAGING_COACH_SITE`, value the site ID. Then **Actions → Staging → Run workflow**.
+
+**What you should see:** the run's summary gives the new address, and it opens the test app. coach.hicoach.app keeps the last test version until the live app
+is published there. **To undo it:** delete the variable and run the workflow again.
+
 ### 3. Tell GitHub, and start it
 
 1. On github.com, open the HiCoach-v2 repository: **Settings → Secrets and variables → Actions →

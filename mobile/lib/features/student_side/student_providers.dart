@@ -69,9 +69,9 @@ class StudentLessonController extends AsyncNotifier<StudentLesson> {
   /// `/requests/:id/accept`...) and shows its answer: the API's notice and the
   /// lesson as it now is. Home and Lessons are read again. Throws the API's
   /// refusal; the lesson stays as it was ([readAgain] says how it stands
-  /// after one). [put] sends a PUT (adding files to
-  /// a disagreement).
-  Future<void> change(
+  /// after one). [put] sends a PUT (adding files to a disagreement). Answers
+  /// the notice.
+  Future<String?> change(
     String path, {
     Map<String, dynamic>? body,
     bool put = false,
@@ -85,7 +85,7 @@ class StudentLessonController extends AsyncNotifier<StudentLesson> {
   /// before then can land after it and show the lesson as it was.
   Future<void>? changing;
 
-  Future<void> _send(
+  Future<String?> _send(
     String path, {
     required Map<String, dynamic>? body,
     required bool put,
@@ -95,8 +95,8 @@ class StudentLessonController extends AsyncNotifier<StudentLesson> {
         ? await api.put('$_path/$path', body: body)
         : await api.post('$_path/$path', body: body);
     final lesson = _changed(json);
-    if (!ref.mounted) return;
-    _show(lesson);
+    if (ref.mounted) _show(lesson);
+    return lesson.notice;
   }
 
   /// The lesson as it stands after a change that wasn't answered, or was
@@ -207,6 +207,10 @@ final groupClassProvider = AsyncNotifierProvider.autoDispose
       retry: (_, _) => null,
     );
 
+/// What a change of a class answers: the API's notice, if any, and the class as
+/// it [now] reads, null once this login can't read it any more.
+typedef ClassAnswer = ({String? notice, GroupClassPage? now});
+
 class GroupClassController extends AsyncNotifier<GroupClassPage> {
   GroupClassController(this.key);
 
@@ -226,48 +230,40 @@ class GroupClassController extends AsyncNotifier<GroupClassPage> {
   );
 
   /// Cancels [learnerId]'s place, for [scope] (`this_class` or `every_week`).
-  Future<({String? notice, bool gone})> leave(String learnerId, String scope) =>
+  Future<ClassAnswer> leave(String learnerId, String scope) =>
       _send('$_path/leave', {'learner_id': learnerId, 'scope': scope});
 
   /// Takes [learnerId] off the waiting list.
-  Future<({String? notice, bool gone})> stopWaiting(String learnerId) =>
+  Future<ClassAnswer> stopWaiting(String learnerId) =>
       _send('$_path/stop_waiting', {'learner_id': learnerId});
 
   /// Changes [learnerId], in line, to the other [way] of waiting.
-  Future<({String? notice, bool gone})> changeWay(
-    String apiPath,
-    String learnerId,
-    String way,
-  ) => _send(apiPath, {'learner_id': learnerId, 'way': way});
+  Future<ClassAnswer> changeWay(String apiPath, String learnerId, String way) =>
+      _send(apiPath, {'learner_id': learnerId, 'way': way});
 
   /// Joins the class or its waiting list at the step's [apiPath], for who
   /// [body] names.
-  Future<({String? notice, bool gone})> join(
-    String apiPath,
-    Map<String, dynamic> body,
-  ) => _send(apiPath, body);
+  Future<ClassAnswer> join(String apiPath, Map<String, dynamic> body) =>
+      _send(apiPath, body);
 
-  /// Sends a change and gives the API's notice, if any; [gone] when this
-  /// login can't read the class any more. Otherwise the page shows as it now
-  /// reads. Sent twice, the API answers as the first time. Home and Lessons
-  /// are read again. Throws the API's refusal; the page stays as it was.
-  Future<({String? notice, bool gone})> _send(
-    String path,
-    Map<String, dynamic> body,
-  ) async {
+  /// Sends a change and gives the API's notice, if any, and the class as it
+  /// now reads, which the page shows. Sent twice, the API answers as the
+  /// first time. Home and Lessons are read again. Throws the API's refusal;
+  /// the page stays as it was.
+  Future<ClassAnswer> _send(String path, Map<String, dynamic> body) async {
     final json = await ref.read(apiClientProvider).post(path, body: body);
     final notice = jsonOptString(json, 'notice');
-    final page = switch (jsonOptMap(json, 'group_class')) {
+    final now = switch (jsonOptMap(json, 'group_class')) {
       final p? => GroupClassPage.fromJson(p),
       null => null,
     };
-    if (!ref.mounted) return (notice: notice, gone: page == null);
-    if (page != null) state = AsyncData(page);
+    if (!ref.mounted) return (notice: notice, now: now);
+    if (now != null) state = AsyncData(now);
     ref
       ..invalidate(studentHomeProvider)
       ..invalidate(comingUpProvider)
       ..invalidate(pastLessonsProvider);
-    return (notice: notice, gone: page == null);
+    return (notice: notice, now: now);
   }
 }
 
@@ -687,8 +683,13 @@ final studentPackagesProvider =
 /// refusal, and the screen stays as it was.
 class StudentPackagesController extends AsyncNotifier<StudentPackages> {
   @override
-  Future<StudentPackages> build() async => StudentPackages.fromJson(
-    await ref.watch(apiClientProvider).get('/api/v1/student/packages'),
+  Future<StudentPackages> build() {
+    ref.watch(apiClientProvider);
+    return _read();
+  }
+
+  Future<StudentPackages> _read() async => StudentPackages.fromJson(
+    await ref.read(apiClientProvider).get('/api/v1/student/packages'),
   );
 
   /// Posts the package's `api_path`, with the price its button named when it
@@ -703,6 +704,20 @@ class StudentPackagesController extends AsyncNotifier<StudentPackages> {
     state = AsyncData(screen);
     ref.invalidate(studentHomeProvider);
     return notice;
+  }
+
+  /// The packages as they stand after an answer that was lost. Null while the
+  /// server still can't be reached.
+  Future<StudentPackages?> readAgain() async {
+    try {
+      final screen = await _read();
+      if (!ref.mounted) return screen;
+      state = AsyncData(screen);
+      ref.invalidate(studentHomeProvider);
+      return screen;
+    } on Object {
+      return null;
+    }
   }
 }
 
@@ -1107,6 +1122,24 @@ class PackageLinkController extends AsyncNotifier<PackageLinkPage> {
   /// takes the money and gives the credit. The notice, as [buy].
   Future<String> finishApproval(PackageApproval step, String intentId) async =>
       _bought(await _api.post(step.payPath, body: {'intent_id': intentId}));
+
+  /// How the link stands after an answer that was lost: bought, it was a yes.
+  /// Null while the server still can't be reached.
+  Future<PackageLinkPage?> readAgain() async {
+    try {
+      final page = await _read();
+      if (!ref.mounted) return page;
+      state = AsyncData(page);
+      if (page.bookButton != null) {
+        ref
+          ..invalidate(studentHomeProvider)
+          ..invalidate(studentPackagesProvider);
+      }
+      return page;
+    } on Object {
+      return null;
+    }
+  }
 
   /// The package bought, as the API answers it.
   String _bought(Map<String, dynamic> json) {

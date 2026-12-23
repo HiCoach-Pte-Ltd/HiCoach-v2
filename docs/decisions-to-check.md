@@ -74,6 +74,9 @@ works, for the ones that have a recommendation.
 | M200 | A lesson that ends at midnight counts in the month of the lesson? | Yes |
 | Q5 | Count a small class in a coach's expected earnings once it can't be cancelled any more? | Yes |
 | Q6 | Email a receipt for each payment? | None: your choice |
+| Q13 | Hold messages about a missing card from 10 pm until 8 am? | Yes |
+| Q14 | How do coaches see what they earned in the old app? | One statement each, before the move |
+| Q12 | Anyone can read the code on GitHub. Make it private? | Yes, before the live server opens |
 | Q11 | Stop reading the Google calendar of a switched-off person? | Yes |
 | Q10 | Another time for a skipped week keeps the price that the student was shown? | Yes, as built |
 | P23 | May people change their own name? | Yes |
@@ -660,6 +663,22 @@ Nothing is waiting here now.
   of the day and the coach gets nothing for it. It can only happen with a coach whose free cancellation is longer
   than 6 days, or with a moved lesson in the first day (M117).
 
+- **Q13. The first message about a missing card, at night.** Your rule says "at once, then daily". The move ends at about 5 am,
+  so moved students would be woken by it. Shall a message that would go between 10 pm and 8 am wait until 8 am? It would
+  not wait when the lesson has to be paid for before then. Recommended: yes. Until you answer, starting the timed jobs
+  after 8 am on the day of the move avoids it.
+- **Q14. Coaches' earnings from the old app.** They don't move, so on the first day a coach's Earnings page starts at nothing.
+  The plan doesn't say where coaches can see the old figures after the old app is switched off. The choices: send each
+  coach one statement of everything they earned in the old app, before the move; have them ask HiCoach when they need
+  it; or show the old months in the new app. Recommended: one statement each, because a coach may need it for tax.
+- **Q12. The code on GitHub is public.** Anyone can read HiCoach-v2: the code, the plans, the guides and this list. No
+  password or key was found in today's files, and GitHub's own scan for secrets is on. The weaknesses found in v1 are kept
+  in the private v1 repository. The older history was not read in full. Did you mean it to be public?
+  Private: nobody outside can read or copy it. GitHub then charges for the automatic checks, roughly US$90 for a month as
+  busy as this December, less whatever your plan includes, and much less once building slows down. On GitHub's Free, Pro
+  and Team plans, the "approve before it goes live" button also works only for public repositories, so the live release
+  would need another safeguard. Claude would write that first. Public: nothing changes, and nothing is charged.
+  Recommended: private before the live server opens, because the pages describe how the live server is set up.
 - **Q11. The Google calendar of a switched-off person.** HiCoach reads a connected calendar every 15 minutes, to see when
   the person is busy. It keeps doing so when staff have switched the account off. Shall it stop until the account is
   switched on again? Yes: nothing is read in that time. No: it stays as it is. Recommended: yes.
@@ -1012,6 +1031,17 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   charge and who is told.
 - **S134. Refunds, disputes and failed payouts** (#827). The figures were compared in 20 made-up cases and agreed. Three
   sentences were corrected. "Renews automatically" is hidden while the bank holds that package's payment.
+- **S135. When Google ends access to a calendar** (#837). The person gets one notice, and another only after they have
+  connected again and lost it again. No email is sent.
+- **S136. Large text in the student app** (#833). Above 130% text, some rows stack and some spacing shrinks, so that no word is
+  cut. The list is in `docs/requirements.md`, "Large text in the student app".
+- **S137. Reminders to add a card after the move** (#836). One push and one email a day for each person, with every lesson and
+  its date in it. Before, it was one for each lesson. A lesson to pay for now, one close to its last day, or a declined
+  card is told at once.
+- **S138. A moved coach's first steps** (#842). Home shows "Finish your move": sport, rate, hours, bank account, photo and
+  video, then invite.
+- **S139. Messages to send a week before the move** (#843). Drafts for you to change and send, in
+  `docs/deploy/announcement.md`.
 - **S60. Where to write to HiCoach.** Five messages said "write to HiCoach" and gave no address: an account that is
   switched off, one that is closed, unused credit that stops a student or a coach closing their account, and a wallet
   below zero. They now say "write to hello@hicoach.app", the address you gave for the emails on 21 Dec. The messages that
@@ -1067,6 +1097,8 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S95. Booking in the app.** A declined card has "Change your card" right there. With no free time at the length picked,
   the app says so and lets the student pick the day. "Your card" closes by itself after a card is saved, unless money
   is owed.
+- **S96. Leaving a payment in the app before it answers** (23 Dec 2026). The payment is still sent, once. If it was refused, or
+  the bank wants to approve it, the app says so on whatever page they are on. Before, nobody was told.
 - **S70. The sign-in box on hicoach.app** (23 Dec 2026). You asked for it centred, with a better Google button. The
   choices made for you: Google and Apple are a pair of the same size and shape, email sits under "or" with no box of its
   own, and the Google button always says "Continue with Google". Google's own version showed the name and email of the

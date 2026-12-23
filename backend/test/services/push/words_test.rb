@@ -165,6 +165,14 @@ class Push::WordsTest < ActiveSupport::TestCase
                  said(words(lisa, "reschedule_declined", lesson: lesson, data: asked))
     assert_equal [ "Lesson not moved", "Lisa declined the new time, so the lesson with Chloe stays on Sat 19 Dec, 9:00 am.", coach_side, false ],
                  said(words(daniel, "reschedule_declined", lesson: lesson, data: asked))
+    # A student of their own: the one who answered isn't named twice.
+    own = create_confirmed(learner: :marcus, starts_at: t("2026-12-21 09:00"), ends_at: t("2026-12-21 10:00"))
+    RescheduleRequest.create!(lesson: own, requested_by: daniel, answered_by: users(:marcus), scope: "this_lesson", status: "accepted",
+                              new_starts_at: t("2026-12-20 10:00"), new_ends_at: t("2026-12-20 11:00"), answered_at: t("2026-12-12 08:00"))
+    assert_equal "Marcus accepted the new time for the lesson: Sun 20 Dec, 10:00 am.",
+                 words(daniel, "reschedule_accepted", lesson: own, data: asked).then { said(_1)[1] }
+    assert_equal "Marcus declined the new time, so the lesson stays on Mon 21 Dec, 9:00 am.",
+                 words(daniel, "reschedule_declined", lesson: own, data: asked).then { said(_1)[1] }
     assert_equal [ "Lesson not moved", "Daniel didn't answer in time, so Chloe's lesson stays on Sat 19 Dec, 9:00 am.", family, false ],
                  said(words(lisa, "reschedule_lapsed", lesson: lesson, data: asked))
     assert_equal [ "Lesson not moved", "Lisa didn't answer in time, so the lesson with Chloe stays on Sat 19 Dec, 9:00 am.", coach_side, false ],

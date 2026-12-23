@@ -279,6 +279,7 @@ class RescheduleInfo {
   const RescheduleInfo({
     required this.id,
     required this.requestedBy,
+    this.requestedByName,
     required this.newStartsAt,
     required this.newEndsAt,
     required this.scope,
@@ -286,12 +287,17 @@ class RescheduleInfo {
     required this.skippedDates,
     required this.status,
     required this.answeredAt,
+    this.answeredByName,
     required this.lines,
     this.times,
   });
 
   final String id;
   final RescheduleBy requestedBy;
+
+  /// The first name of whoever asked: either parent, for a child's lesson.
+  /// Null from a backend from before it.
+  final String? requestedByName;
   final DateTime newStartsAt;
   final DateTime newEndsAt;
   final RescheduleScope scope;
@@ -301,6 +307,9 @@ class RescheduleInfo {
   final List<DateTime> skippedDates;
   final RescheduleStatus status;
   final DateTime? answeredAt;
+
+  /// The first name of whoever answered, as [requestedByName].
+  final String? answeredByName;
 
   /// What the request covers and what happens next, written by the backend.
   final List<String> lines;
@@ -312,6 +321,9 @@ class RescheduleInfo {
   factory RescheduleInfo.fromJson(Map<String, dynamic> json) => RescheduleInfo(
     id: jsonString(json, 'id'),
     requestedBy: RescheduleBy.fromWire(jsonString(json, 'requested_by')),
+    requestedByName: json.containsKey('requested_by_name')
+        ? jsonOptString(json, 'requested_by_name')
+        : null,
     newStartsAt: jsonInstant(json, 'new_starts_at'),
     newEndsAt: jsonInstant(json, 'new_ends_at'),
     scope: RescheduleScope.fromWire(jsonString(json, 'scope')),
@@ -322,6 +334,9 @@ class RescheduleInfo {
     ],
     status: RescheduleStatus.fromWire(jsonString(json, 'status')),
     answeredAt: jsonOptInstant(json, 'answered_at'),
+    answeredByName: json.containsKey('answered_by_name')
+        ? jsonOptString(json, 'answered_by_name')
+        : null,
     lines: jsonStrings(json, 'lines'),
     times: switch (json['times']) {
       null => null,
@@ -425,6 +440,7 @@ class CancellationInfo {
     this.detailLabel,
     required this.cancelledAt,
     required this.cancelledBy,
+    this.cancelledByName,
     this.reasonLine,
     required this.insideWindow,
     required this.windowHours,
@@ -448,6 +464,10 @@ class CancellationInfo {
 
   /// `student`, `coach`, or null when nobody did.
   final String? cancelledBy;
+
+  /// The first name of whoever cancelled: either parent, for a child's lesson.
+  /// Null when nobody did, and from a backend from before it.
+  final String? cancelledByName;
 
   /// When the coach cancelled because the student asked or for their own
   /// reason: whose cancellation it counts as ("Lisa asked to cancel: Feeling
@@ -473,6 +493,9 @@ class CancellationInfo {
       detailLabel: jsonOptString(json, 'detail_label'),
       cancelledAt: jsonInstant(json, 'cancelled_at'),
       cancelledBy: jsonOptString(json, 'cancelled_by'),
+      cancelledByName: json.containsKey('cancelled_by_name')
+          ? jsonOptString(json, 'cancelled_by_name')
+          : null,
       reasonLine: jsonOptString(json, 'reason_line'),
       insideWindow: jsonBool(json, 'inside_window'),
       windowHours: jsonInt(json, 'window_hours'),

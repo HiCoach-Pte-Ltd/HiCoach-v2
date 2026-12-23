@@ -738,7 +738,7 @@ After the go nothing here can be undone without losing what people did since.
 
 **Step 9, go.** Run the workflow with the jobs `on`, then `reviewers:reset` as in step 8.
 
-**Step 10, coach.hicoach.app.** Run the workflow with **Publish coach.hicoach.app** ticked. "Not built yet", 1, has to be done first.
+**Step 10, coach.hicoach.app.** Run the workflow with **Publish coach.hicoach.app** ticked. First the test app needs its own address (`staging.md`, step 2, "An address of its own").
 
 ## Going back to the version before
 
@@ -791,8 +791,8 @@ Costs stop the same day. Google keeps a deleted project's name for 30 days, so m
 
 ## Not built yet
 
-1. **coach.hicoach.app.** The test site publishes there after every merge. Before the live app goes there, the test app needs an
-   address of its own, a third Firebase site, or the next merge puts the test app back in front of real coaches.
+1. **coach.hicoach.app.** The test site publishes there after every merge. Before the live app goes there, the test app needs an address of its
+   own, or the next merge puts it back in front of real coaches. It is built and waits for you: `staging.md`, step 2, "An address of its own".
 2. **The workflow itself**, from the drafts below. It needs steps 1 to 4 first.
 3. **Files and saved cards** from v1: pieces 10 and 11 of the import plan.
 4. **One dress rehearsal of the whole night** on the empty live server, before the real one.

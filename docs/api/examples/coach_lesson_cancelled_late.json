@@ -49,6 +49,7 @@
     "detail_label": null,
     "cancelled_at": "2026-12-12T08:30:00+08:00",
     "cancelled_by": "student",
+    "cancelled_by_name": "James",
     "reason_line": null,
     "inside_window": true,
     "window_hours": 24,

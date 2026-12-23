@@ -129,21 +129,22 @@ module Push
         request = answered("accepted")
         moved = request ? moved_time(request) : Copy.day_time(at("starts_at"))
         skipped = Array(@data["skipped_dates"]).map { Copy.day(Date.iso8601(_1)) }
-        [ "Lesson moved", [ "#{answerer(request)} accepted the new time for #{lesson_ref}: #{moved}.",
+        [ "Lesson moved", [ "#{answerer(request)} accepted the new time for #{answered_ref(request)}: #{moved}.",
                             ("Skipped: #{skipped.join(', ')}." if skipped.any?) ].compact.join(" "), lesson_screen ]
       end
 
       def reschedule_declined
         return unless @lesson
 
-        [ "Lesson not moved", "#{answerer(answered('declined'))} declined the new time, so #{lesson_ref} stays on " \
+        request = answered("declined")
+        [ "Lesson not moved", "#{answerer(request)} declined the new time, so #{answered_ref(request)} stays on " \
                               "#{Copy.day_time(@lesson.starts_at)}.", lesson_screen ]
       end
 
       def reschedule_lapsed
         return unless @lesson
 
-        [ "Lesson not moved", "#{answerer(nil)} didn't answer in time, so #{lesson_ref} stays on " \
+        [ "Lesson not moved", "#{answerer(nil)} didn't answer in time, so #{answered_ref(nil)} stays on " \
                               "#{Copy.day_time(at('lesson_starts_at'))}.", lesson_screen ]
       end
 
@@ -165,6 +166,12 @@ module Push
         return coach_first unless coach?
 
         Copy.first_name((request&.answered_by || @lesson.payer).name)
+      end
+
+      # The lesson an answer is about. The coach reads "the lesson" when its student is the one who answered, so the
+      # sentence doesn't name them twice.
+      def answered_ref(request)
+        coach? && (request&.answered_by || @lesson.payer)&.id == learner.user_id ? "the lesson" : lesson_ref
       end
 
       def moved_time(request) = with_later(Copy.day_time(request.new_starts_at), request.scope, request.until_on)

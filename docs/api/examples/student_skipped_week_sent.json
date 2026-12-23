@@ -3,6 +3,7 @@
   "lesson": {
     "id": "00000000-0000-4000-8000-000000000041",
     "status": "Waiting for Daniel",
+    "tone": "waiting",
     "booked": false,
     "when": "Today, 10:00 am",
     "title": "Tennis with Daniel",

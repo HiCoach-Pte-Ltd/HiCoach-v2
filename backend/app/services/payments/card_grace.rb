@@ -72,8 +72,11 @@ module Payments
     # Tells payer about their lessons that need a card (asks: { lesson => pay_now or add_by }), all in one notice: at
     # once the first time, then on each later day at 10 am. A lesson that comes to need one in between waits for the
     # next of those, unless it is one to pay now or would be cancelled before then or within a day of it. A card that was
-    # declined since is said at once too.
-    def self.remind(payer, asks, now)
+    # declined since is said at once too. One at a time for each payer, so that two runs of CardHoldsJob at once tell
+    # them once.
+    def self.remind(payer, asks, now) = payer.with_lock("FOR NO KEY UPDATE") { remind_if_due(payer, asks, now) }
+
+    def self.remind_if_due(payer, asks, now)
       told = Notification.where(user: payer, kind: KIND).order(:created_at).to_a
       last_told = told.each_with_object({}) { |notice, last| lesson_ids(notice).each { last[_1] = notice.created_at } }
       asks = asks.select { |lesson, ask| ask[:pay_now] || last_told[lesson.id] || on?(now) }
@@ -108,7 +111,7 @@ module Payments
                     data: { starts_at: lesson.starts_at.in_time_zone.iso8601, ends_at: lesson.ends_at.in_time_zone.iso8601,
                             coach_name: lesson.coach_profile.user.name, **ask, lessons: lessons }.compact)
     end
-    private_class_method :lesson_ids, :daily?, :next_reminder, :urgent?, :tell
+    private_class_method :remind_if_due, :lesson_ids, :daily?, :next_reminder, :urgent?, :tell
 
     # Under "Card missing" on the coach's lesson screen: what to do, and what happens to the lesson.
     def self.coach_line(lesson)

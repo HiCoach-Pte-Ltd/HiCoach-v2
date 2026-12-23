@@ -18,6 +18,8 @@ import '../../core/widgets/refusal.dart';
 import '../../core/widgets/tab_bar.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber;
 import 'card_models.dart' show closeOnceSaved;
+import 'student_models.dart' show StudentLesson;
+import 'student_providers.dart' show StudentLessonController;
 
 export '../../core/widgets/left_early.dart';
 
@@ -63,29 +65,64 @@ void openPage(BuildContext context, Sharing sharing, String url) {
   }
 }
 
-/// A change found the lesson gone (`404`): says so in the API's [message] and
-/// goes back to Lessons, which no longer lists it. From a sheet, the sheet
-/// closes first.
+/// A lesson was found gone (`404`): says so in the API's [message] and goes
+/// back to Lessons, which no longer lists it. From a sheet, the sheet closes
+/// first. Does nothing once the page or sheet was left.
 void leaveGoneLesson(
   BuildContext context,
   String message, {
   bool fromSheet = false,
 }) {
+  if (!(ModalRoute.of(context)?.isActive ?? false)) return;
   final messenger = ScaffoldMessenger.of(context);
   final router = GoRouter.of(context);
   if (fromSheet) closeLessonSheet<Object>(context);
-  messenger
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(message)));
+  sayNotice(messenger, message);
   router.go(Routes.studentLessons);
 }
 
-/// Says a refusal over the page that is left on the screen, when what was
-/// refused can't be tried again.
-void sayRefusal(BuildContext context, Object error) =>
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(refusalMessage(error))));
+/// Says [notice] in the bar at the bottom, over whichever page is on the
+/// screen.
+void sayNotice(ScaffoldMessengerState messenger, String notice) => messenger
+  ..hideCurrentSnackBar()
+  ..showSnackBar(SnackBar(content: Text(notice)));
+
+/// Goes back from the page at [page], unless the person already left it.
+void goBackFrom(GoRouter router, String page) {
+  if (router.state.uri.path != page) return;
+  router.canPop() ? router.pop() : router.go(Routes.studentLessons);
+}
+
+/// Runs [change] on a lesson to its end, even if the person leaves [state]'s
+/// page or closes its sheet meanwhile. True once it is done with that still
+/// open; its refusals are then thrown for it to say. Left before the answer,
+/// false: the notice or the refusal is said over the page on the screen,
+/// except a notice on the lesson's own page ([lessonPage]), which shows it.
+Future<bool> changeLesson(
+  ConsumerState state,
+  AsyncNotifierProvider<StudentLessonController, StudentLesson> provider,
+  String lessonPage,
+  Future<String?> Function(StudentLessonController lesson) change,
+) {
+  final context = state.context;
+  final messenger = ScaffoldMessenger.of(context);
+  final router = GoRouter.of(context);
+  final lesson = state.ref.read(provider.notifier);
+  return keepUntilDone(context, provider, () async {
+    try {
+      final notice = await change(lesson);
+      if (stillOpen(state)) return true;
+      if (notice != null && router.state.uri.path != lessonPage) {
+        sayNotice(messenger, notice);
+      }
+    } on Object catch (e) {
+      if (!saidOnceClosed(state, messenger, e)) rethrow;
+      // A lost answer may have been a yes.
+      await lesson.readAgain();
+    }
+    return false;
+  });
+}
 
 /// Whether the server gave no answer to [error]'s request, or one that can't be
 /// read: what was asked may have been done all the same, so the page is read

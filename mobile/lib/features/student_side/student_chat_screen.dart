@@ -10,12 +10,12 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/sharing/sharing.dart';
+import '../../core/widgets/left_early.dart';
 import '../chat/chat_models.dart';
 import '../chat/chat_parts.dart';
 import '../lesson/series_scope_sheet.dart' show showLessonSheet;
 import 'student_chat_controller.dart';
 import 'student_chat_models.dart';
-import 'student_page.dart' show refusalMessage;
 
 /// The chat with a coach (design/student, Chat; spec, "The student's chat in
 /// the app"), opened by the coach's address so it works before there is a
@@ -60,8 +60,14 @@ class _StudentChatScreenState extends ConsumerState<StudentChatScreen> {
       _sending = true;
       _error = null;
     });
+    final messenger = ScaffoldMessenger.of(context);
+    final chat = _chat;
     try {
-      await _chat.send(text);
+      await keepUntilDone(
+        context,
+        studentChatProvider(widget.slug),
+        () => chat.send(text),
+      );
       if (!mounted) return;
       _text.clear();
       // The message showing up in the chat isn't read out by itself.
@@ -71,11 +77,12 @@ class _StudentChatScreenState extends ConsumerState<StudentChatScreen> {
         TextDirection.ltr,
       );
     } on Object catch (e) {
-      if (!mounted || (e is ApiError && e.status == 401)) return;
+      if (saidOnceClosed(this, messenger, e)) return;
+      if (e is ApiError && e.status == 401) return;
       setState(() => _error = refusalMessage(e));
       // Blocked, no number or the coach switched off meanwhile: show the chat
       // as it now stands. What was typed stays.
-      if (e is ApiError && e.status == 409) await _chat.reload();
+      if (e is ApiError && e.status == 409) await chat.reload();
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -120,10 +127,12 @@ class _StudentChatScreenState extends ConsumerState<StudentChatScreen> {
   /// Runs something the API may refuse, showing its sentence above the box.
   Future<void> _try(Future<void> Function() action) async {
     setState(() => _error = null);
+    final messenger = ScaffoldMessenger.of(context);
     try {
-      await action();
+      await keepUntilDone(context, studentChatProvider(widget.slug), action);
     } on Object catch (e) {
-      if (!mounted || (e is ApiError && e.status == 401)) return;
+      if (saidOnceClosed(this, messenger, e)) return;
+      if (e is ApiError && e.status == 401) return;
       setState(() => _error = refusalMessage(e));
     }
   }

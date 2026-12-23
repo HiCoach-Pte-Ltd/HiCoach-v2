@@ -70,14 +70,18 @@ ResponseBody _reply(
     'device': {'platform': 'android'},
   }),
   ('DELETE', '/api/v1/devices') => ResponseBody.fromString('', 204),
-  ('GET', '/api/v1/coach/home') => jsonReply(200, readExample('coach_home')),
+  // No request waits, and Home and Schedule count what the list has.
+  ('GET', '/api/v1/coach/home') => jsonReply(200, {
+    ...readExample('coach_home')! as Map<String, dynamic>,
+    'requests_waiting': 0,
+  }),
   ('GET', '/api/v1/coach/requests') => jsonReply(200, {
     'requests': <Object?>[],
   }),
-  ('GET', '/api/v1/coach/schedule') => jsonReply(
-    200,
-    readExample('coach_schedule'),
-  ),
+  ('GET', '/api/v1/coach/schedule') => jsonReply(200, {
+    ...readExample('coach_schedule')! as Map<String, dynamic>,
+    'requests_waiting': 0,
+  }),
   ('GET', '/api/v1/coach/lessons/$_coachLesson') => jsonReply(
     200,
     readExample('coach_lesson'),

@@ -65,6 +65,7 @@ Map<String, dynamic> _shownReview(int n) => {
 Map<String, dynamic> _taught(String label) => {
   ..._example('lesson'),
   'status': 'Done',
+  'tone': 'done',
   'booked': false,
   'buttons': {
     'move': null,
