@@ -145,7 +145,7 @@ class WebChildrenPagesTest < ActionDispatch::IntegrationTest
     assert_equal "Chloe M", chloe.reload.name
   end
 
-  test "removing a child who has had a lesson is refused, and someone else's child is not found" do
+  test "removing a child who has had a lesson is refused, and someone else's child is not found or removed" do
     at_sample_time do
       sign_in_as_lisa
       assert_no_difference("Learner.count") { post "#{PAGE}/#{chloe.id}/remove" }
@@ -156,8 +156,13 @@ class WebChildrenPagesTest < ActionDispatch::IntegrationTest
       assert_response :not_found
       assert_select "h1", "This child isn't on your list"
       assert_select "main a.web-button[href='#{PAGE}']", "Your children"
-      assert_no_difference("Learner.count") { post "#{PAGE}/#{learners(:marcus).id}/remove" }
-      assert_response :not_found
+      # Removing one leads to the list, in the same words whoever's it is, or if it never was.
+      [ learners(:marcus).id, "no-such-child" ].each do |id|
+        assert_no_difference("Learner.count") { post "#{PAGE}/#{id}/remove" }
+        assert_redirected_to PAGE
+        follow_redirect!
+        assert_select ".web-notice", "That child isn't on your list."
+      end
     end
     assert_equal "Marcus Tan", learners(:marcus).reload.name
   end

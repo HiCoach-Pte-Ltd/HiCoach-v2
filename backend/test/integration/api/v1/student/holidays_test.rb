@@ -117,7 +117,7 @@ class StudentHolidaysApiTest < ActionDispatch::IntegrationTest
     assert_equal [ "2026-12-19", "2027-01-09", [ chloe.id ] ], body.values_at("starts_on", "ends_on", "learner_ids")
   end
 
-  test "Lisa sets it: the lessons are cancelled, and the answer has the notice and the screen; sent again, it is refused and no lesson changes" do
+  test "Lisa sets it: the lessons are cancelled, and the answer has the notice and the screen; sent again, it answers as set and nothing changes" do
     post HOLIDAYS, params: AWAY, headers: auth(:lisa), as: :json
     assert_response :created
     assert_equal "Your holiday, Sat 19 Dec – Sat 9 Jan, is set. Daniel has been told.", body["notice"]
@@ -129,10 +129,15 @@ class StudentHolidaysApiTest < ActionDispatch::IntegrationTest
     assert_equal %w[confirmed cancelled cancelled], statuses
     assert_equal 1, Notification.where(kind: "student_holiday_set", user: users(:daniel)).count
 
-    assert_no_changes -> { booked } do
-      post HOLIDAYS, params: AWAY, headers: auth(:lisa), as: :json
-    end
-    assert_response :conflict
+    assert_same_when_sent_again(except: %w[notice])
+    assert_equal "Your holiday, Sat 19 Dec – Sat 9 Jan, is set.", body["notice"]
+    # Other days, or the same days from Chloe's other parent, are another holiday.
+    post HOLIDAYS, params: AWAY.merge(ends_on: "2027-01-08"), headers: auth(:lisa), as: :json
+    assert_equal [ "holiday_overlaps", "Chloe already has a holiday in those dates." ], error
+    tom = User.create!(email: "tom@example.sg", name: "Tom Lee", roles: %w[parent], password: "correct-horse")
+    GuardianLink.create!(parent: tom, learner: learners(:chloe), invited_by: users(:lisa))
+    post "/api/v1/sessions", params: { email: tom.email, password: "correct-horse" }, as: :json
+    post HOLIDAYS, params: AWAY, headers: bearer(body.fetch("token")), as: :json
     assert_equal [ "holiday_overlaps", "Chloe already has a holiday in those dates." ], error
   end
 
@@ -157,11 +162,9 @@ class StudentHolidaysApiTest < ActionDispatch::IntegrationTest
       released = fake.released.size
 
       assert_no_changes -> { booked } do
-        post HOLIDAYS, params: dates, headers: auth(:lisa), as: :json
-        assert_response :conflict
+        assert_same_when_sent_again(except: %w[notice])
         CardHoldsJob.perform_now
       end
-      assert_equal [ "holiday_overlaps", "Chloe already has a holiday in those dates." ], error
       assert_equal released, fake.released.size
     end
   end

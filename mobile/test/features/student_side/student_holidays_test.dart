@@ -375,6 +375,52 @@ void main() {
     expect(find.text('Tap a day'), findsNWidgets(2));
   });
 
+  testPhone('set again after a lost answer: sent as confirmed, without a new '
+      'review, and other days are refused', (t) async {
+    const said = 'Chloe already has a holiday in those dates.';
+    var set = false;
+    final app = await _onHolidays(
+      t,
+      _app(
+        screen: () => _none,
+        reply: (o) {
+          if (o.path == '$_path/preview' && set) {
+            return _refused(409, 'holiday_overlaps', said);
+          }
+          if (o.method == 'POST' && o.path == _path && !set) {
+            set = true;
+            return noAnswer(o);
+          }
+          return null;
+        },
+      ),
+    );
+    await _tap(t, _day('Sat 19 Dec'));
+    await _tap(t, find.byTooltip('Next month'));
+    await _tap(t, _day('Sat 9 Jan'));
+    await _tap(t, _see);
+    await _tap(t, _inSheet(find.widgetWithText(FilledButton, 'Set holiday')));
+    expect(app.requestsTo('POST', _path), hasLength(1));
+
+    // Other days than those sent are a holiday of their own.
+    await _pickDays(t, 'Mon 11 Jan', 'Tue 12 Jan');
+    await _tap(t, _see);
+    expect(find.text(said), findsOneWidget);
+    expect(app.requestsTo('POST', _path), hasLength(1));
+
+    await _tap(t, find.byTooltip('Previous month'));
+    await _tap(t, _day('Sat 19 Dec'));
+    await _tap(t, find.byTooltip('Next month'));
+    await _tap(t, _day('Sat 9 Jan'));
+    await _tap(t, _see);
+    expect(_sheet, findsNothing);
+    final sent = app.requestsTo('POST', _path).map((o) => o.data).toList();
+    expect(sent, hasLength(2));
+    expect(sent.last, sent.first);
+    expect(find.textContaining('Sat 19 Dec – Sat 9 Jan, is set.'), findsOne);
+    expect(find.text('Tap a day'), findsNWidgets(2));
+  });
+
   testPhone('a long holiday shows the server\'s warning, and a late lesson '
       'its charge', (t) async {
     const warning = 'This holiday is 3 months long. Is that right?';
@@ -727,6 +773,37 @@ void main() {
     expect(find.text(gone), findsOneWidget);
     expect(_card(_id), findsNothing);
     expect(find.text('No holidays set'), findsOneWidget);
+  });
+
+  testPhone('removed again after a lost answer: says it is removed', (t) async {
+    // The list can't be read either, so the card stays to press again.
+    var sent = 0;
+    var offline = false;
+    await _onHolidays(
+      t,
+      _app(
+        screen: () => sent > 0 ? _none : _screen,
+        reply: (o) {
+          if (o.method == 'DELETE') {
+            sent++;
+            offline = true;
+            return noAnswer(o);
+          }
+          if (offline && o.path == _path) return noAnswer(o);
+          return o.path.startsWith('$_path/$_id') && sent > 0
+              ? _refused(404, 'not_found', "That holiday isn't there any more.")
+              : null;
+        },
+      ),
+    );
+    await _tap(t, _inCard(find.text('Remove holiday')));
+    await _tap(t, _inSheet(find.text('Remove holiday')));
+    expect(find.text('The holiday is removed.'), findsNothing);
+    offline = false;
+    await _tap(t, _inCard(find.text('Remove holiday')));
+    expect(find.text('The holiday is removed.'), findsOneWidget);
+    expect(_card(_id), findsNothing);
+    expect(sent, 1);
   });
 
   testPhone('a screen reader hears which holiday each button is for', (

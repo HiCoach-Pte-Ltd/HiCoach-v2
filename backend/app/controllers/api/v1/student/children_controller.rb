@@ -16,8 +16,10 @@ module Api
 
         # POST /api/v1/student/children {name, birth_year}
         def create
-          child = ::Children.add(current_user, name: text_param(:name), birth_year: params[:birth_year], now: Time.current)
-          answer(::Student::ChildrenPage.added_notice(child), :created)
+          asked = { name: text_param(:name), birth_year: params[:birth_year], now: Time.current }
+          again = nil
+          child = once(done: -> { again = sent_again.child_added(**asked) }) { ::Children.add(current_user, **asked) }
+          answer(::Student::ChildrenPage.added_notice(child || again), :created)
         end
 
         # PATCH /api/v1/student/children/:id {name, birth_year}: what isn't sent stays as it is now.
@@ -45,8 +47,11 @@ module Api
         # DELETE /api/v1/student/children/:id/parents/:parent_id: removes a parent who joined through the
         # login's link.
         def remove_parent
-          parent = ::ParentLinks.remove(current_user, @child, params[:parent_id])
-          answer(::Student::ChildrenPage.parent_removed_notice(parent, @child))
+          again = nil
+          parent = once(done: -> { again = sent_again.parent_removed(@child, params[:parent_id]) }) do
+            ::ParentLinks.remove(current_user, @child, params[:parent_id])
+          end
+          answer(::Student::ChildrenPage.parent_removed_notice(parent || again, @child))
         end
 
         private

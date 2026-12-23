@@ -236,16 +236,21 @@ class StudentDisagreementApiTest < ActionDispatch::IntegrationTest
     assert_equal [ "Photo 1", "court-booking.pdf" ], body.dig("disagreement", "messages", 0, "files").pluck("label")
   end
 
-  test "sent twice by a bad connection: the second is refused, and nothing is written or told twice" do
+  test "sent twice by a bad connection: it answers as the first time, and nothing is written or told twice" do
     travel_to t("2026-12-12 12:30")
     pdf = upload("court-booking.pdf", "application/pdf")
     write("Daniel left at 11:30.", file_ids: [ pdf ])
     assert_response :ok
+    assert_same_when_sent_again
+    tom = tom_headers
     before = changed
 
-    write("Daniel left at 11:30.", file_ids: [ pdf ])
+    # Other words, another file, or the other parent: refused.
+    write("Daniel left at 11:40.", file_ids: [])
     assert_equal CANT_DISAGREE, [ response.status, *error ]
-    write("Daniel left at 11:30.")
+    write("Daniel left at 11:30.", file_ids: [ SecureRandom.uuid ])
+    assert_equal CANT_DISAGREE, [ response.status, *error ]
+    write("Daniel left at 11:30.", headers: tom)
     assert_equal CANT_DISAGREE, [ response.status, *error ]
     assert_equal before, changed
   end
@@ -261,9 +266,10 @@ class StudentDisagreementApiTest < ActionDispatch::IntegrationTest
     assert_equal "Added. Daniel is told.", body["notice"]
     assert_equal [ "Photo 1" ], body.dig("lesson", "disagreement", "messages", 0, "files").pluck("label")
     assert_equal 1, Notification.where(user: users(:daniel), kind: "lesson_disagreement_files_added").count
+    assert_same_when_sent_again
     before = changed
 
-    add_files([ photo ])
+    add_files([ photo, SecureRandom.uuid ])
     assert_equal MEDIA_MISSING, [ response.status, *error ]
     assert_equal before, changed
     assert_equal 4, screen.dig("disagreement", "add_files", "left")

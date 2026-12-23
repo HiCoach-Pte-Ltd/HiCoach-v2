@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,6 +13,7 @@ import '../../core/sharing/sharing.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
 import '../holiday/date_range_grid.dart';
+import '../lesson/reschedule_options.dart' show isoDate;
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import '../student_holiday/student_holiday_screens.dart'
     show HolidayNote, HolidayReviewLines;
@@ -82,6 +84,13 @@ class _StudentHolidaysScreenState extends ConsumerState<StudentHolidaysScreen> {
   /// The refusal and where it belongs: [_dates], [_who] or a holiday's id.
   ({String at, String message})? _refusal;
 
+  /// The review whose button was pressed and whose answer was lost: the
+  /// holiday may be set by now.
+  MyHolidayReview? _lost;
+
+  /// The holiday whose removal was sent and whose answer was lost.
+  String? _lostRemoval;
+
   MyHolidaysController get _holidays => ref.read(myHolidaysProvider.notifier);
 
   /// Asks first with [review]; true when the person pressed its button.
@@ -109,22 +118,34 @@ class _StudentHolidaysScreenState extends ConsumerState<StudentHolidaysScreen> {
     var confirmed = false;
     try {
       final asked = await review();
-      if (!stillOpen(this) || !await _confirmed(asked) || !mounted) return;
+      if (!stillOpen(this)) return;
+      // One sent before was confirmed then.
+      if (!identical(asked, _lost) && !await _confirmed(asked)) return;
+      if (!mounted) return;
       confirmed = true;
+      if (at == null) _lost = asked;
       final notice = await keepUntilDone(
         context,
         myHolidaysProvider,
         () => send(asked),
       );
+      if (at == null) _lost = null;
       sayNotice(messenger, notice);
       if (mounted) done?.call();
     } on Object catch (e) {
+      final removedBefore = at != null && at == _lostRemoval;
+      if (confirmed && at == null && !answerLost(e)) _lost = null;
+      if (confirmed && at != null && answerLost(e)) _lostRemoval = at;
       if (confirmed && saidOnceClosed(this, messenger, e)) return;
       if (!mounted || _signedOut(e)) return;
       // Gone already (removed on another phone): say so and read the list
-      // again, so its card does not stay.
+      // again, so its card does not stay. When this screen asked for it, that
+      // is what it did.
       if (e is ApiError && e.status == 404) {
-        sayNotice(messenger, refusalMessage(e));
+        sayNotice(
+          messenger,
+          removedBefore ? 'The holiday is removed.' : refusalMessage(e),
+        );
         ref.invalidate(myHolidaysProvider);
         return;
       }
@@ -136,19 +157,39 @@ class _StudentHolidaysScreenState extends ConsumerState<StudentHolidaysScreen> {
     }
   }
 
+  /// What the form asks for, reviewed. The server says what a missing day or
+  /// nobody ticked means. When the same was sent before and its answer lost,
+  /// the server refuses a new review for the holiday it set: the one sent is
+  /// sent again, and answered as the first time.
+  Future<MyHolidayReview> _reviewed(
+    MyHolidayForm form,
+    Set<String> ticked,
+  ) async {
+    final (from, to) = (_days.from, _days.to);
+    final who = [
+      for (final p in form.people)
+        if (!form.askWho || ticked.contains(p.id)) p.id,
+    ];
+    try {
+      return await _holidays.preview(from, to, form.askWho ? who : null);
+    } on ApiError catch (e) {
+      final lost = _lost;
+      if (e.code != 'holiday_overlaps' ||
+          lost == null ||
+          from == null ||
+          to == null ||
+          lost.startsOn != isoDate(from) ||
+          lost.endsOn != isoDate(to) ||
+          !setEquals(lost.learnerIds.toSet(), who.toSet())) {
+        rethrow;
+      }
+      return lost;
+    }
+  }
+
   void _add(MyHolidayForm form, Set<String> ticked) => _run(
     at: null,
-    // The server says what a missing day or nobody ticked means.
-    review: () => _holidays.preview(
-      _days.from,
-      _days.to,
-      form.askWho
-          ? [
-              for (final p in form.people)
-                if (ticked.contains(p.id)) p.id,
-            ]
-          : null,
-    ),
+    review: () => _reviewed(form, ticked),
     send: _holidays.set,
     done: () => setState(() {
       _days = (from: null, to: null);

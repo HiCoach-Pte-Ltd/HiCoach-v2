@@ -156,7 +156,7 @@ module Coach
       lost = money[:lost]
       assert_equal "Lost this month: S$361.57", lost[:title]
       assert_equal [ [ "Weather", "S$95.15" ], [ "Student cancelled in time", "S$76.12" ], [ "You cancelled or were away", "S$76.12" ],
-                     [ "Card couldn't be held", "S$76.12" ], [ "Late cancellation you waived", "S$38.06" ] ],
+                     [ "Payment couldn't be held", "S$76.12" ], [ "Late cancellation you waived", "S$38.06" ] ],
                    lost[:reasons].map { _1.values_at(:label, :line) }
       assert_equal [ { label: "Nov", long_label: "November 2026", cents: LESSON, by_reason: { "weather" => LESSON } },
                      { label: "Dec", long_label: "December 2026", cents: 36_157,

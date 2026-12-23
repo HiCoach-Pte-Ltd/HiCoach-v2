@@ -190,8 +190,13 @@ class WebHolidayChangePagesTest < ActionDispatch::IntegrationTest
       post "/auth/password", params: { email: alex.email, password: "correct-horse", return_to: PATH }
       get "#{PATH}/#{holiday.id}/remove"
       assert_response :not_found
-      post "#{PATH}/#{holiday.id}/remove"
-      assert_response :not_found
+      # Removing it leads to the list, in the same words for one that never was.
+      [ holiday.id, "no-such-holiday" ].each do |id|
+        post "#{PATH}/#{id}/remove"
+        assert_redirected_to PATH
+        follow_redirect!
+        assert_select ".web-notice", "That holiday isn't on your list any more."
+      end
       post "#{PATH}/#{holiday.id}/change", params: { starts_on: "2026-12-19", ends_on: "2026-12-20" }
       assert_response :not_found
       get "#{PATH}/no-such-holiday/remove"

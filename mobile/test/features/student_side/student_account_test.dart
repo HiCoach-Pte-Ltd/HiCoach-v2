@@ -822,7 +822,7 @@ void main() {
       expect(find.text('Keep Tom Lee'), findsOneWidget);
       expect(
         find.textContaining(
-          "Tom Lee can no longer book for Chloe or see the lessons others book for Chloe.",
+          "Tom Lee can no longer book for Chloe or see the lessons and classes others book for Chloe.",
         ),
         findsOneWidget,
       );
@@ -1016,6 +1016,51 @@ void main() {
         expect(find.text(said), findsOneWidget);
         expect(_card(_ethan), findsNothing);
         expect(_card(_chloe), findsOneWidget);
+      });
+
+      testPhone('a child removed again after a lost answer: says that the '
+          'child is removed', (t) async {
+        var sent = 0;
+        var offline = false;
+        await _onChildren(
+          t,
+          _app(
+            reply: (o) {
+              if (o.method == 'DELETE') {
+                offline = ++sent == 1;
+                return offline
+                    ? noAnswer(o)
+                    : _refused(
+                        404,
+                        'not_found',
+                        "That child isn't on your list.",
+                      );
+              }
+              if (o.path != _childrenPath) return null;
+              return offline
+                  ? noAnswer(o)
+                  : jsonReply(
+                      200,
+                      _screenWith(sent > 0 ? [_kids.first] : _kids),
+                    );
+            },
+          ),
+        );
+        for (var press = 1; press <= 2; press++) {
+          expect(find.text('Ethan is removed.'), findsNothing);
+          await _tap(t, _inCard(_ethan, find.text('Remove Ethan')));
+          offline = false;
+          await _tap(
+            t,
+            find.descendant(
+              of: find.byType(BottomSheet),
+              matching: find.text('Remove Ethan'),
+            ),
+          );
+        }
+        expect(find.text('Ethan is removed.'), findsOneWidget);
+        expect(_card(_ethan), findsNothing);
+        expect(sent, 2);
       });
 
       testPhone('a parent already removed, who then goes from the card', (
