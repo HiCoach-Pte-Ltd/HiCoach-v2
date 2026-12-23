@@ -70,6 +70,24 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a disagreement about a lesson paid with a package: the hour comes back, and the coach keeps the money for it" do
+    story do
+      package_used_once("per_lesson")
+      before = books_agree(t("2026-12-17 12:30"))["pending_cents"]
+      decide(disagree, "refunded-60")
+      assert_equal before, books_agree(t("2026-12-17 13:00"))["pending_cents"]
+      assert_equal "HiCoach looked into it. 1 h of credit comes back to book with Daniel again.", student_lesson.dig("disagreement", "line")
+      assert_equal "HiCoach looked into it. Sarah gets 1 h of credit back to book with you again. You keep what you were paid for it, " \
+                   "so the new lesson pays nothing more.", coach_lesson.dig("disagreement", "line")
+      teach_another(t("2026-12-22 10:00"))
+      books_agree(t("2026-12-22 12:00"))
+      travel_to(t("2027-12-30 09:00")) { Packages::Earn.expired(now: Time.current) }
+      books_agree(t("2027-12-30 10:00"))
+      purchase = PackagePurchase.last
+      assert_equal purchase.charged_cents - purchase.coach_cents, hicoach_keeps(@airwallex), "the coach is paid for 10 hours, not 11"
+    end
+  end
+
   # --- A bank dispute ---
 
   test "a bank dispute of a lesson, won: off the wallet, then back" do
