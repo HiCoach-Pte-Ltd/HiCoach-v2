@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/core/api/api_client.dart';
 import 'package:hi_coach/core/auth/token_store.dart';
@@ -52,6 +53,7 @@ Map<String, Object?> _signal(String event, String by) => {
 Future<void> _settle() => pumpEventQueue(times: 50);
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late List<FakeSocket> sockets;
   late FakeAdapter adapter;
   late bool ticketsFail;
@@ -92,6 +94,22 @@ void main() {
           ? errorReply(500, 'server_error')
           : jsonReply(200, {'ticket': 't${++tickets}', 'expires_in': 60}),
     );
+  });
+
+  test('in the background it closes, and nothing is asked for', () async {
+    listen(fallback: Duration.zero);
+    await _settle();
+    final binding = TestWidgetsFlutterBinding.instance;
+    addTearDown(binding.resetInternalState);
+    binding
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    final before = changes;
+    await _settle();
+    expect(sockets.single.closed, isTrue);
+    expect(adapter.requests, hasLength(1));
+    expect(changes, before);
   });
 
   test('a ticket opens the socket, and the chat is subscribed to', () async {

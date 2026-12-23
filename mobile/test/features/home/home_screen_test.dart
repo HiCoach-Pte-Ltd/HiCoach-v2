@@ -195,16 +195,22 @@ void main() {
     await t.pump(const Duration(minutes: 2));
     await t.pumpAndSettle();
     final afterStart = loads;
+    // Only with the other open screens, on each quarter of an hour.
     await t.pump(const Duration(minutes: 30));
-    expect(loads, afterStart);
+    await t.pumpAndSettle();
+    expect(loads, lessThanOrEqualTo(afterStart + 2));
   });
 
   testPhone('Home opened earlier loads again when the hour before the lesson '
       'begins', (t) async {
+    final start = t.binding.clock.now();
     var loads = 0;
     final app = appWith(
       null,
-      now: saturdayMorning.subtract(const Duration(minutes: 75)), // 7:30 am
+      clock: () =>
+          saturdayMorning // From 7:30 am.
+              .subtract(const Duration(minutes: 75))
+              .add(t.binding.clock.now().difference(start)),
       homeReply: (_) {
         loads++;
         return jsonReply(200, homeWithRain());
@@ -212,10 +218,11 @@ void main() {
       requests: requestsExample(),
     );
     await app.pump(t);
+    // Counted without the reading on each quarter of an hour.
     await t.pump(const Duration(minutes: 29));
-    expect(loads, 1);
+    final before = loads;
     await t.pump(const Duration(minutes: 1));
-    expect(loads, 2);
+    expect(loads, before + 1);
   });
 
   testPhone('Home draws the example', (t) async {
