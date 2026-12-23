@@ -6,12 +6,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/providers.dart';
 import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
-import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/milestone_row.dart';
+import '../../core/widgets/page_band.dart';
 import '../../core/widgets/tab_bar.dart';
 import 'chat_controller.dart';
 import 'chat_models.dart';
@@ -39,19 +39,10 @@ class MessagesScreen extends ConsumerWidget {
       body = Center(child: CircularProgressIndicator(color: c.emerald700));
     }
 
-    final title = Semantics(
-      header: true,
-      child: Text('Messages', style: HiCoachText.title1.copyWith(color: c.ink)),
-    );
-    final newMessage = TextButton.icon(
-      key: const ValueKey('messages-new'),
-      onPressed: () => context.push(Routes.newChat),
-      icon: const Icon(Symbols.edit_rounded, size: 20),
-      label: const Text('New message'),
-    );
     return Scaffold(
       backgroundColor: c.paper2,
       body: SafeArea(
+        top: false,
         bottom: false,
         child: Align(
           alignment: Alignment.topCenter,
@@ -62,26 +53,14 @@ class MessagesScreen extends ConsumerWidget {
             ),
             child: Column(
               children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    HiCoachShape.space20,
-                    HiCoachShape.space16,
-                    HiCoachShape.space12,
-                    HiCoachShape.space8,
+                HcTabBand(
+                  title: 'Messages',
+                  trailing: HcBandButton(
+                    'New message',
+                    key: const ValueKey('messages-new'),
+                    icon: Symbols.edit_rounded,
+                    onPressed: () => context.push(Routes.newChat),
                   ),
-                  // With large text New message goes under the title rather
-                  // than past the edge.
-                  child: HcLayout.largeTextOf(context)
-                      ? Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [title, newMessage],
-                        )
-                      : Row(
-                          children: [
-                            Expanded(child: title),
-                            newMessage,
-                          ],
-                        ),
                 ),
                 Expanded(
                   child: RefreshIndicator(
@@ -140,7 +119,7 @@ class _ChatsState extends ConsumerState<_Chats> {
     final list = widget.list;
     const padding = EdgeInsets.fromLTRB(
       HiCoachShape.space20,
-      HiCoachShape.space8,
+      HiCoachShape.space20,
       HiCoachShape.space20,
       HiCoachShape.space32,
     );

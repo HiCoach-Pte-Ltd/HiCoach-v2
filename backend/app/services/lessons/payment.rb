@@ -76,8 +76,16 @@ module Lessons
     def promo_code = lesson.for_class? ? nil : lesson.promo_code
 
     # What the code takes off (spec, "Promo codes", rules 2 and 3): off the lesson's price only, never the
-    # distance charge, and only off the part a card pays, so nothing when credit covers the lesson.
-    def promo_off_cents = PromoCodes::Price.off_cents(promo_code, lesson_part_cents, most: lesson.promo_most_cents)
+    # distance charge, and only off the part a card pays, so nothing when credit covers the lesson. Once for the
+    # lesson: when part of it was paid by card before (taken_early), the code comes off both parts together, less
+    # what it took off then.
+    def promo_off_cents
+      off = PromoCodes::Price.off_cents(promo_code, lesson_part_cents + taken_early.sum(&:price), most: lesson.promo_most_cents)
+      (off - taken_early.sum(&:off)).clamp(0, lesson_part_cents)
+    end
+
+    # The same with what it took off the part the card paid before: for whoever reads what the code took off the lesson.
+    def promo_off_in_all_cents = promo_off_cents + taken_early.sum(&:off)
 
     # What the card pays for the lesson itself, after the code.
     def card_lesson_cents = lesson_part_cents - promo_off_cents
@@ -85,11 +93,13 @@ module Lessons
     # What HiCoach pays the coach for a lesson with one of HiCoach's own codes (rules 8, 10 and 17): what
     # the card's part before the code would bring the coach after the fee, less what it brings after the
     # code. 0 with no code, or with one of the coach's own. no_trip: for a cancellation that is charged.
+    # The same for a part the card paid before (taken_early), whose own payment brings the coach what it did after the code.
     def hicoach_pays_cents(no_trip: false)
       return 0 unless promo_code&.hicoach?
 
       trip = no_trip ? no_trip_surcharge_cents : surcharge_cents
-      fee.coach_receives_cents(lesson_part_cents + trip) - fee.coach_receives_cents(card_lesson_cents + trip)
+      fee.coach_receives_cents(lesson_part_cents + trip) - fee.coach_receives_cents(card_lesson_cents + trip) +
+        taken_early.sum { fee.coach_receives_cents(_1.price) - fee.coach_receives_cents(_1.paid) }
     end
 
     # The card is held 6 days before a confirmed lesson (or at booking when closer than that); a lesson
@@ -118,6 +128,29 @@ module Lessons
     end
 
     private
+
+    # A part of the lesson its payer's card paid before the lesson came to cost more, which is credit used for it now
+    # (Payments::TakenEarly.split): its price before the promo code, and what was paid for it. Only read for a lesson
+    # with a code. Never more than the credit counted here. Of a lesson that was called off: what of it is still there
+    # to book with, as when HiCoach charges the lesson after all.
+    EarlyPart = Data.define(:price, :paid) do
+      def off = price - paid
+    end
+
+    def taken_early
+      return [] unless promo_code && lesson.reserved_credit_minutes.positive?
+
+      @taken_early ||= begin
+        left = credit_minutes
+        Payments::TakenEarly.split_uses(lesson.id).includes(credit_batch: :package_purchase).order(:id).map do |use|
+          minutes = [ use.minutes, left, (use.credit_batch.left_minutes if use.returned?) ].compact.min
+          left -= minutes
+          purchase = use.credit_batch.package_purchase
+          price = Lesson.price_cents_for(lesson.rate_cents, minutes)
+          EarlyPart.new(price: price, paid: [ purchase.charged_cents * minutes / purchase.minutes, price ].min)
+        end
+      end
+    end
 
     def credit_on_confirming
       return 0 unless @confirming && lesson.status == "waiting_for_student" && lesson.rate_cents.positive?
