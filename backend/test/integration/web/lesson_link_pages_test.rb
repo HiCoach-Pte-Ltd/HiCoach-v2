@@ -24,6 +24,8 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Chloe&#39;s serve with Daniel Reyes"
     assert_includes response.body, "S$80"
     assert_includes response.body, "Sign in to accept"
+    with_payments { at_sample_time { get path } }
+    assert_select ".web-ask p.web-money", text: /\ALessons are paid by card, after any credit you have with Daniel. S\$80 is held on your card when you accept./
     assert_equal "noindex, nofollow", response.headers["X-Robots-Tag"]
     assert_equal "strict-origin", response.headers["Referrer-Policy"]
   end
@@ -462,6 +464,21 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
     assert_select "a.web-button.web-button-secondary[href=?]", "#{path}/decline", text: "Decline"
   end
 
+  test "the open link says when Chloe is away then, and only to who may accept it" do
+    at = @link.lesson.starts_at
+    GuardianLink.create!(parent: users(:lisa), learner: learners(:chloe))
+    StudentHoliday.create!(learner: learners(:chloe), set_by: users(:lisa), starts_on: at.in_time_zone.to_date, ends_on: at.in_time_zone.to_date)
+    away = "Chloe is away on #{at.in_time_zone.strftime('%-d %b')}."
+    at_sample_time do
+      get path
+      assert_not_includes response.body, away
+      sign_in_lisa
+      get path
+      assert_select "#link-ask ~ p", text: away
+      assert_select "button.web-button", text: "Accept"
+    end
+  end
+
   test "Decline asks once, then the page reads as declined with Message Daniel, and Daniel is told" do
     at_sample_time do
       sign_in_lisa
@@ -555,6 +572,11 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
       get path
     end
     assert_select "h1", text: "Daniel cancelled this lesson"
+    assert_select "a.web-button[href='/home/lessons/#{@link.lesson.id}']", "See the lesson"
+    delete "/auth"
+    get path
+    assert_select "h1", text: "Daniel cancelled this lesson"
+    assert_select "a[href^='/home/lessons/']", 0
   end
 
   test "a weekly link names the week with no lesson before and after accepting, and links to pick another time" do

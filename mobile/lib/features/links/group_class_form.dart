@@ -177,14 +177,16 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
 
   /// What "Needs at least" means at this time.
   String _minimumLine() {
-    if (_minimum == 1) {
-      return 'The class runs with any number of students, up to $_capacity.';
-    }
+    // A class for 1 or more is checked too: with nobody in it, it is cancelled.
+    final few = _minimum == 1
+        ? 'nobody has joined'
+        : 'fewer than $_minimum have joined';
+    final free = _minimum == 1 ? '' : ' and nobody is charged';
     final check = _check?.value;
     final by = check == null ? '8 pm the night before' : check.tooFewCheck;
     if (_repeats) {
-      return 'Each week, if fewer than $_minimum have joined by 8 pm the '
-          "night before, that week's class is cancelled and nobody is charged."
+      return 'Each week, if $few by 8 pm the night before, '
+          "that week's class is cancelled$free."
           '${by == null ? " It's too late to check the first class, so it runs "
                     'with however many join.' : ''}';
     }
@@ -192,8 +194,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
       return "It's too late to check for too few students, so this class runs "
           'with however many join.';
     }
-    return 'If fewer than $_minimum have joined by $by, the class is '
-        'cancelled and nobody is charged.';
+    return 'If $few by $by, the class is cancelled$free.';
   }
 
   /// Reads what the API says about the time (a refusal, warnings).

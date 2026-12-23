@@ -93,7 +93,7 @@ module Coach
       case cancellation.reason
       when *NEVER_BOOKED then nil
       when "weather" then "weather"
-      when "failed_hold" then "card"
+      when "failed_hold", "series_cancelled" then "card" # the weekly lesson ended because its card kept failing
       when SwitchedOff::REASON then "account"
       when "student", "student_holiday" then "student"
       when "coach", "coach_holiday", "coach_no_show" then "coach"

@@ -26,6 +26,7 @@ import '../../core/widgets/tab_bar.dart';
 import '../../core/models/class_card.dart';
 import '../../core/models/day_item.dart';
 import '../../core/models/lesson_card.dart';
+import '../../core/models/short_name.dart';
 import '../../core/offline/last_loaded.dart';
 import '../../core/widgets/last_updated_strip.dart';
 import '../notices/notice_bell.dart';
@@ -760,7 +761,7 @@ class _RequestsState extends ConsumerState<_Requests> {
 String? _leaderNote(List<TopStudent> top, List<int> places) {
   if (top.length < 2) return null;
   if (places[1] == 1) return 'Tied for the top spot';
-  final next = top[1].name.trim().split(' ').first;
+  final next = shortName(top[1].name);
   final gap = SgFormat.money(top[0].earnedCents - top[1].earnedCents);
   return '$gap ahead of $next';
 }
@@ -1294,12 +1295,12 @@ class _MoneyBand extends StatelessWidget {
   /// Shown once the coach has earned something or has money in the wallet;
   /// before that, Home shows "Invite a student" instead.
   static bool shows(HomeSummary s) =>
-      s.earnedCents != null || s.walletCents > 0 || s.pendingCents > 0;
+      s.earnedCents != null || s.walletCents != 0 || s.pendingCents != 0;
 
   /// "S$76.12 pending" under the wallet, so Home's figure reads as the
   /// Wallet tab's available amount; null with nothing pending.
-  String? get _pendingLine => summary.pendingCents > 0
-      ? '${SgFormat.money(summary.pendingCents)} pending'
+  String? get _pendingLine => summary.pendingCents != 0
+      ? '${SgFormat.signedMoney(summary.pendingCents)} pending'
       : null;
 
   /// The Wallet's words, "Withdraw by Sat 19 Dec, 11:59 pm to be paid on Sun
@@ -1320,8 +1321,9 @@ class _MoneyBand extends StatelessWidget {
     final c = context.colors;
     final earned = summary.earnedCents;
     final best = summary.bestMonthCents;
-    final showMonth = earned != null && best != null && best > 0;
-    final wallet = SgFormat.money(summary.walletCents);
+    final showMonth = earned != null && earned >= 0 && best != null && best > 0;
+    final since = summary.bestSinceMoving ? ' in the new app' : '';
+    final wallet = SgFormat.signedMoney(summary.walletCents);
     final large = HcLayout.largeTextOf(context);
     return Container(
       width: double.infinity,
@@ -1370,7 +1372,7 @@ class _MoneyBand extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         first: _Figure(
                           label: 'Month to date',
-                          amount: SgFormat.money(earned),
+                          amount: SgFormat.signedMoney(earned),
                           big: true,
                           caption: summary.bookedCents > 0
                               ? '${SgFormat.money(summary.bookedCents)} expected from booked lessons'
@@ -1388,10 +1390,10 @@ class _MoneyBand extends StatelessWidget {
                         _MonthBar(
                           title: '${summary.monthName} to date',
                           sub: earned > best
-                              ? 'Your best month so far. The best before it '
-                                    'was ${SgFormat.money(best)}'
-                              : '${SgFormat.money(earned)} of your best month, '
-                                    '${SgFormat.money(best)}',
+                              ? 'Your best month$since so far. The best before '
+                                    'it was ${SgFormat.money(best)}'
+                              : '${SgFormat.money(earned)} of your best '
+                                    'month$since, ${SgFormat.money(best)}',
                           progress: earned / best,
                         ),
                       ],

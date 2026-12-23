@@ -191,6 +191,7 @@ module Coach
       elsif withdrawal.held? then [ 4, "", "is on hold while HiCoach checks it" ]
       elsif withdrawal.status == "requested" && withdrawal.paid_on >= @now.to_date
         [ 2, withdrawal.paid_on.iso8601, "is to be paid on #{Copy.day(withdrawal.paid_on)}" ]
+      elsif withdrawal.status == "requested" then [ 3, "", "is waiting for HiCoach's approval" ]
       else [ 3, "", "is waiting to be paid" ]
       end
     end
@@ -218,7 +219,11 @@ module Coach
       when "sending" then "On its way to your bank"
       when "failed"
         new_account?(withdrawal) ? "Couldn't be paid. HiCoach will send it again, to your new bank account" : BANK_FAILED
-      else withdrawal.held? ? "On hold while HiCoach checks it" : "To be paid on #{Copy.day(withdrawal.paid_on)}"
+      else
+        if withdrawal.held? then "On hold while HiCoach checks it"
+        elsif withdrawal.paid_on < @now.to_date then "Waiting for HiCoach's approval"
+        else "To be paid on #{Copy.day(withdrawal.paid_on)}"
+        end
       end
     end
 
@@ -243,15 +248,11 @@ module Coach
       end
     end
 
-    # Money taken when a lesson or class ends: its row shows that lesson's day (Singapore), not the
-    # charge's, which can be after midnight (issue #254).
-    AT_LESSON_END = %w[lesson_charge class_charge package_credit_used].freeze
-
-    # The day a row shows. Everything else (a cancellation charge, a chargeback, a refund, package
-    # money) shows the day it happened, so the dates follow the list's order.
+    # The day a row shows. Money taken when a lesson or class ends shows that lesson's day (Singapore), not the
+    # charge's, which can be after midnight (issue #254). Everything else (a cancellation charge, a chargeback, a
+    # refund, package money) shows the day it happened, so the dates follow the list's order.
     def dated_on(earning)
-      at_end = AT_LESSON_END.include?(earning.source) || (earning.source == "promo_code" && earning.lesson&.status == "completed")
-      at = at_end && earning.occasion ? earning.occasion.starts_at : earning.earned_at
+      at = earning.at_end? && earning.occasion ? earning.occasion.starts_at : earning.earned_at
       at.in_time_zone.to_date
     end
 

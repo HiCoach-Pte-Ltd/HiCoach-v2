@@ -74,7 +74,8 @@ module GoogleCalendar
     end
 
     def events(_access_token, calendar_id, from:, to:)
-      calendar(calendar_id).values.select { _1.ends_at > from && _1.starts_at < to }
+      calendar(calendar_id).values.flat_map { _1.repeats ? days_of(calendar_id, _1) : [ _1 ] }.uniq(&:id)
+                           .select { _1.ends_at > from && _1.starts_at < to }
     end
 
     def event(_access_token, calendar_id, id) = calendar(calendar_id)[id]
@@ -87,20 +88,25 @@ module GoogleCalendar
     end
 
     def update_event(_access_token, calendar_id, id, draft)
-      calendar(calendar_id)[id] = from_draft(id, draft)
+      calendar(calendar_id)[id] = from_draft(id, draft).with(repeats: calendar(calendar_id).fetch(id).repeats)
       @writes << [ :update, draft.summary ]
       nil
     end
 
     def delete_event(_access_token, calendar_id, id)
-      calendar(calendar_id).delete(id)
+      day = events(nil, calendar_id, from: Time.at(0), to: 10.years.from_now).find { _1.id == id && _1.repeat_of }
+      day ? calendar(calendar_id)[id] = day.with(status: "cancelled") : calendar(calendar_id).delete(id)
       @writes << [ :delete, id ]
+      nil
+    rescue CalendarGone
       nil
     end
 
     # What the coach does in Google Calendar.
     def coach_deletes(calendar_id, id) = (@made.fetch(calendar_id)[id] = @made.fetch(calendar_id)[id].with(status: "cancelled"))
     def coach_moves(calendar_id, id, by) = (@made.fetch(calendar_id)[id] = @made.fetch(calendar_id)[id].then { _1.with(starts_at: _1.starts_at + by, ends_at: _1.ends_at + by) })
+    # It then happens every week, 3 times in all.
+    def coach_repeats(calendar_id, id) = (@made.fetch(calendar_id)[id] = @made.fetch(calendar_id)[id].with(repeats: true))
     def coach_deletes_calendar(calendar_id) = @made.delete(calendar_id)
 
     # The events in a calendar HiCoach made, not deleted, by title.
@@ -111,6 +117,15 @@ module GoogleCalendar
     def calendar(id)
       reachable!
       @made[id] || raise(CalendarGone, "no calendar #{id}")
+    end
+
+    # A repeating event as Google lists it: each day of it, a day changed on its own as it now is.
+    def days_of(calendar_id, event)
+      Array.new(3) do |week|
+        id = "#{event.id}_#{week}"
+        @made[calendar_id][id] || event.with(id: id, repeats: false, repeat_of: event.id, starts_at: event.starts_at + week.weeks,
+                                             ends_at: event.ends_at + week.weeks)
+      end
     end
 
     def from_draft(id, draft)
