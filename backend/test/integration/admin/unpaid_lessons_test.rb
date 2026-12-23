@@ -222,6 +222,16 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     assert_not_nil left.reload.settled_by
   end
 
+  test "while the lesson is still owed for, the question at Settled says so" do
+    left = left_over
+    owed = UnpaidCharge.create!(lesson: left.card_payment.lesson, payer: lisa, amount_cents: 8000, reason: "needs_approval")
+    sign_in_approver
+    question = -> { page; css_select("form[action='#{settle_admin_left_over_payment_path(left)}']").attr("onsubmit").value.delete("\\") }
+    assert_includes question.call, "S$80 is still owed for this lesson. If this money paid it, press Cancel and mark that paid to HiCoach first, or the student is asked for it again."
+    owed.update!(paid_at: Time.current)
+    assert_not_includes question.call, "still owed"
+  end
+
   test "staff who don't approve payouts see it, and can't mark it" do
     left = left_over
     sign_in_staff

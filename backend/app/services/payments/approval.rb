@@ -132,6 +132,10 @@ module Payments
 
       @lesson.card_payments.open.find_each { ReleaseHold.new(_1, now: @now, keep_held: true).call }
       refuse("nothing_to_approve") if @lesson.card_payments.exists?(status: "held")
+      # Letting go of one whose money the bank had taken can have paid it.
+      if @lesson.card_payments.exists?(status: "charged")
+        raise ::Requests::Refused.new("nothing_to_approve", "Your payment went through: this #{noun} is paid.")
+      end
       payment = CardPayment.create!(payer: @user, payment_card: card, status: "needs_action", amount_cents: amount_cents, **paid_for)
       setup = Payments.gateway.start_payment(customer_id: @user.airwallex_customer_id, amount_cents: amount_cents,
                                              order_id: "#{noun}-#{payment.id}")

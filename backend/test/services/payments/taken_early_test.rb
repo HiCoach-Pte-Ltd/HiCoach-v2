@@ -938,6 +938,92 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
 
   # The jobs were stopped from before the deadline until the class was over, with the bank's screen still open for the most
   # the place could cost.
+  # Sarah's place in a class of two that is over: S$80 was taken before it, S$50 is owed. Heard of only before it was owed.
+  def owed_after_taken
+    CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
+    params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 2,
+               min_students: 1, title: "Clinic", rates: [ { students: 1, hourly_rate_cents: 8000 }, { students: 2, hourly_rate_cents: 5000 } ] }
+    group_class = GroupClasses::Create.new(daniel, ActionController::Parameters.new(params), now: Time.current).call
+    place = group_class.places.create!(learner: learners(:sarah_koh), payer: sarah, status: "confirmed")
+    group_class.places.create!(learner: learners(:chloe), payer: users(:lisa), status: "confirmed")
+    intent = Payments::ClassApproval.new(place, sarah, now: Time.current).start.fetch(:intent_id)
+    @bank.intent_becomes(intent, "SUCCEEDED")
+    hear(intent)
+    travel_to group_class.ends_at + 1.minute
+    ClassPaymentsJob.perform_now
+    UnpaidCharge.find_by!(group_class_place: place)
+  end
+
+  def earned_for(owed) = daniel.coach_earnings.where(group_class_place: owed.group_class_place).pluck(:amount_cents)
+
+  test "a class owed for though its money was taken before it: paying uses that money, whoever presses first" do
+    owed = owed_after_taken
+    assert_equal [ 5000, false ], [ owed.amount_cents, owed.paid? ]
+    presses = { "Pay now" => ->(owed) { Payments::Unpaid.settle(owed, now: Time.current) },
+                "Paid to HiCoach" => ->(owed) { Payments::Unpaid.mark_paid(owed, to: "hicoach", by: approver, now: Time.current) } }
+    presses.each do |button, press|
+      ActiveRecord::Base.transaction do
+        owed = UnpaidCharge.find(owed.id)
+        begin
+          press.call(owed)
+        rescue Admin::Refused => e
+          assert_equal "That class is paid already.", e.message, button
+        end
+        assert owed.reload.paid?, button
+        assert_equal [ [ "charged", 8000 ] ], owed.group_class_place.card_payments.pluck(:status, :charged_cents), button
+        assert_equal [ [ 3000, nil ] ], LeftOverPayment.pluck(:amount_cents, :settled_at), button
+        assert_equal [ 4720 ], earned_for(owed), button
+        assert_empty @bank.captured
+        raise ActiveRecord::Rollback
+      end
+    end
+  end
+
+  test "a lesson owed for, whose approval the bank took the money at unheard: starting again pays it and asks for no second payment" do
+    lesson = create_confirmed(learner: :sarah_koh, status: "completed", starts_at: t("2026-12-13 10:00"), ends_at: t("2026-12-13 11:00"))
+    owed = UnpaidCharge.create!(lesson: lesson, payer: sarah, amount_cents: 8000, reason: "needs_approval")
+    start = -> { Payments::Approval.new(Lesson.find(lesson.id), sarah, now: Time.current).start }
+    @bank.intent_becomes(start.call.fetch(:intent_id), "SUCCEEDED")
+    refused = assert_raises(Requests::Refused, &start)
+    assert_equal [ "nothing_to_approve", "Your payment went through: this lesson is paid." ], [ refused.code, refused.message ]
+    assert owed.reload.paid?
+    assert_equal [ [ "charged", 8000 ] ], lesson.card_payments.pluck(:status, :charged_cents)
+  end
+
+  test "a place given up while the bank's screen was open, then taken, and no message comes: staff are told by the next run, once" do
+    CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
+    params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 2,
+               min_students: 1, title: "Clinic", rates: [ { students: 1, hourly_rate_cents: 8000 }, { students: 2, hourly_rate_cents: 5000 } ] }
+    group_class = GroupClasses::Create.new(daniel, ActionController::Parameters.new(params), now: Time.current).call
+    place = group_class.places.create!(learner: learners(:sarah_koh), payer: sarah, status: "confirmed")
+    intent = Payments::ClassApproval.new(place, sarah, now: Time.current).start.fetch(:intent_id)
+    place.update!(status: "cancelled", cancelled_at: Time.current)
+    @bank.intent_becomes(intent, "SUCCEEDED")
+    2.times { ClassPaymentsJob.perform_now }
+    assert_left_over 8000, "nothing was owed for it: the money was only to be held"
+    assert_equal "needs_action", place.card_payments.sole.status
+  end
+
+  test "once staff have settled that money, what is owed is paid another way, once" do
+    owed = owed_after_taken
+    LeftOverPayment.sole.update!(settled_at: Time.current)
+    ActiveRecord::Base.transaction do
+      Payments::Unpaid.mark_paid(owed, to: "hicoach", by: approver, now: Time.current)
+      assert_equal [ true, [ 4720 ] ], [ owed.reload.paid?, earned_for(owed) ]
+      raise ActiveRecord::Rollback
+    end
+
+    2.times { Payments::Unpaid.settle(owed.reload, now: Time.current) unless owed.reload.paid? }
+    assert_equal [ true, [ 4720 ] ], [ owed.reload.paid?, earned_for(owed) ]
+    assert_equal [ 5000 ], @bank.captured.map(&:last)
+    assert_equal [ [ "charged", 5000 ], [ "released", nil ] ], owed.group_class_place.card_payments.order(:status).pluck(:status, :charged_cents)
+  end
+
+  def approver
+    StaffMember.create!(email: "lisa@hicoach.app", user: users(:lisa), approves_payouts: true) unless StaffMember.approves_payouts?(users(:lisa))
+    users(:lisa)
+  end
+
   test "a class that ended for less than the bank's screen asked: what is owed is paid from it, and the rest is staff's to settle" do
     CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
     params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 2,

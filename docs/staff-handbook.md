@@ -202,6 +202,11 @@ first. The rest is for an approver, one button for each thing that really happen
 
 **Not settled:** when HiCoach pays for a student who doesn't. Ask Joshua each time.
 
+**The same class or lesson is also under "Money taken that paid for nothing".** Its money was taken from the card
+already. If that money is to pay for it, press "Paid to HiCoach" first: HiCoach uses it, and only what is over stays on the
+list. Then settle the rest. If you have sent all of it back, press "Settled": the student can then pay from "Your card".
+"Settled" itself moves no money.
+
 **To give back by hand.** Sometimes this list is first on the page. The old app took the money for these lessons, and
 the coach didn't come. The student is told that HiCoach gives it back. Refund the payment in Stripe, and check the amount
 there. The lesson stays on the list after that, because HiCoach can't see Stripe.
