@@ -43,7 +43,8 @@ module Payments
         check("S$4 is sent back to the card, and asked for twice", "one refund, and no to the second (#{REFUNDED_ALREADY})") { refund_twice },
         check("S$10 is paid out to a bank account, and asked for twice", "one payout, and no to the second (#{SENT_ALREADY})") { pay_out_twice },
         check("All S$10 of a new payment is sent back, and asked for twice", "one refund, and no to the second because it was asked before (#{REFUNDED_ALREADY})") { refund_all_twice },
-        check("The payout of number 4 is asked for again, for more than the account holds", "no because it was asked before (#{SENT_ALREADY})") { pay_out_too_much }
+        check("The payout of number 4 is asked for again, for more than the account holds", "no because it was asked before (#{SENT_ALREADY}). " \
+              "Close to the real case, not the same: there the amount stays and the account has less") { pay_out_too_much }
       ]
       wrong = results.each_index.reject { results[_1] }.map { _1 + 1 }
       @out.puts wrong.empty? ? "All #{results.size} are right. Nothing more to do." : "Not right yet: #{wrong.join(', ')}. Send Claude everything above."

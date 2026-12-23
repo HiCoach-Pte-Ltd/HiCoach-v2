@@ -103,6 +103,7 @@ class PaymentsSandboxChecksTest < ActiveSupport::TestCase
     assert right, said
     assert_equal %w[right] * 6, verdicts(said)
     assert_includes said, "All 6 are right."
+    assert_match(/^   Should come out: no because .*Close to the real case, not the same/, said)
     [ "the-key", "the-client", "the-token", "4242", "cst_", "cus_", users(:lisa).name, users(:lisa).email ].each { assert_not_includes said, _1 }
     assert_equal [ "api.sandbox.airwallex.com" ], @site.requests.map { _1.uri.host }.uniq
     assert_empty @site.recipients, "the made-up bank account is still saved"
