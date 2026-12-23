@@ -960,7 +960,8 @@ class _StudentBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final amount = SgFormat.money(student.earnedCents);
-    final top = place == 1;
+    // The first row alone, as its crown, also when two students tie for it.
+    final top = rank == 1;
     final placeWords = joint ? 'Joint ${_ordinal(place)}' : _ordinal(place);
     final large = HcLayout.largeTextOf(context);
     final still = MediaQuery.disableAnimationsOf(context);
