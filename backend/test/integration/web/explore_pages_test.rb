@@ -298,4 +298,17 @@ class WebExplorePagesTest < ActionDispatch::IntegrationTest
     assert_response :too_many_requests
     assert_select "h1", "Try again in a minute"
   end
+
+  test "one home's IPv6 addresses count as one, and the home next door isn't held up" do
+    store = ActiveSupport::Cache::MemoryStore.new
+    from = ->(address) { get "/explore", env: { "REMOTE_ADDR" => address } }
+    ActionController::Base.cache_store.stub(:increment, ->(*args, **options) { store.increment(*args, **options) }) do
+      Web::BaseController::REQUESTS_A_MINUTE.times { from.("2001:db8:1:1::#{(_1 + 1).to_s(16)}") }
+      assert_response :ok
+      from.("2001:db8:1:1::ffff")
+      assert_response :too_many_requests
+      from.("2001:db8:1:2::1")
+      assert_response :ok
+    end
+  end
 end
