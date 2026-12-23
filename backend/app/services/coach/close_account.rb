@@ -245,7 +245,7 @@ module Coach
                     GroupClass.where(coach_profile: @coach, status: "open", settled_at: nil, ends_at: ..@now).exists?
 
       Item.new("settling", "A lesson or class that ended, or was cancelled late, is still being charged.",
-               "Nothing to do. This takes a few minutes, or longer while a report about the lesson waits. Then try again.")
+               "Nothing to do. This takes a few minutes, or longer while a report about it waits. Then try again.")
     end
 
     # Everything the Requests screen counts: bookings, weekly requests, lessons to move, weather and

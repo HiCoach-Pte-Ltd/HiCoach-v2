@@ -4,6 +4,7 @@ import '../../app/providers.dart';
 import '../../core/models/json_fields.dart';
 import '../home/home_controller.dart';
 import '../schedule/schedule_controller.dart';
+import 'class_no_show.dart';
 import 'group_class_models.dart';
 import 'late_cancel.dart';
 
@@ -54,6 +55,18 @@ class GroupClassController extends AsyncNotifier<GroupClassDetails> {
       classId: id,
       placeId: placeId,
       counts: counts,
+    );
+    _show(json);
+  }
+
+  /// Agrees that the coach didn't show up for the student whose place it is,
+  /// or says they were there.
+  Future<void> answerNoShow(String placeId, {required bool agree}) async {
+    final json = await sendClassNoShowAnswer(
+      ref.read(apiClientProvider),
+      classId: id,
+      placeId: placeId,
+      agree: agree,
     );
     _show(json);
   }

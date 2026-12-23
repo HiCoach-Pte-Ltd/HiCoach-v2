@@ -57,6 +57,27 @@ module Student
       assert_equal "This lesson was cancelled because the weekly lessons stopped: the payment couldn't be held 3 times. Nothing is charged.", said
     end
 
+    # The coach's cancelling and what a coach's holiday does say it as the student's own cancelling does, also in
+    # the notice, whose words are this page's.
+    test "a lesson paid with credit that someone else cancels says the credit went back" do
+      give_credit(users(:lisa), 60)
+      booked = create_confirmed(learner: :chloe, payer: users(:lisa), starts_at: t("2026-12-17 09:00"), ends_at: t("2026-12-17 10:00"))
+      travel_to(now) { Lessons::CancelByCoach.new(daniel, booked, reason: "other", note: "Sick", scope: "this_lesson", now: now).call }
+
+      intro = ->(user) { LessonPage.new(booked.reload, user, now: now).intro }
+      assert_equal "Daniel cancelled this lesson on Sat 12 Dec. Nothing is charged. 1 h of credit went back to your credits. Daniel's reason: Sick",
+                   intro.(users(:lisa))
+      tom = User.create!(name: "Tom Moh", email: "tom.moh@example.sg")
+      assert_includes intro.(tom), "Nothing is charged. 1 h of credit went back to Lisa's credits."
+      { "coach_no_show" => "This lesson was cancelled because Daniel didn't show up.",
+        "coach_holiday" => "This lesson was cancelled for Daniel's holiday.", "week_skipped" => "This week was skipped.",
+        "failed_hold" => "This lesson was cancelled because the payment for it couldn't be held.",
+        "series_cancelled" => "This lesson was cancelled because the weekly lessons stopped: the payment couldn't be held 3 times." }.each do |reason, why|
+        booked.cancellation.update_columns(reason: reason, note: nil)
+        assert_equal "#{why} Nothing is charged. 1 h of credit went back to your credits.", intro.(users(:lisa)), reason
+      end
+    end
+
     test "a lesson link nobody answered, or whose time someone else took" do
       cancel("no_answer_from_student")
       assert_equal "Nobody accepted this lesson before it ended. Nothing is charged.", said
