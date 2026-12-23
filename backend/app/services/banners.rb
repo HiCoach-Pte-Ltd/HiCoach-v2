@@ -9,8 +9,9 @@ module Banners
   # A page on hicoach.app, typed as its whole address or as its path.
   SITE = %r{\Ahttps://(www\.)?hicoach\.app(?=/|\z)}
 
-  # image: the uploaded file (anything with read). Returns the banner.
-  def self.create!(image:, alt_text:, link:, starts_on:, ends_on:, staff:, store: MediaStore.current)
+  # image: the uploaded file (anything with read). press: the form's own id (AdminFormsHelper#press_field), which
+  # becomes the banner's: the same form sent twice puts up one. Returns the banner.
+  def self.create!(image:, alt_text:, link:, starts_on:, ends_on:, staff:, press: nil, store: MediaStore.current)
     alt_text = alt_text.to_s.squish
     raise Admin::Refused.new("Add the image.", field: :image) unless image.respond_to?(:read)
     raise Admin::Refused.new("Write what the image shows, for people who can't see it.", field: :alt_text) if alt_text.empty?
@@ -30,7 +31,11 @@ module Banners
 
     key = "banners/#{SecureRandom.uuid}.#{extension}"
     store.write(key, data, content_type: content_type)
-    Banner.create!(image_key: key, alt_text: alt_text, link_path: path, starts_on: first, ends_on: last, created_by: staff)
+    Banner.create!(id: press, image_key: key, alt_text: alt_text, link_path: path, starts_on: first, ends_on: last, created_by: staff)
+  rescue ActiveRecord::RecordNotUnique
+    # The first press's banner stands; this one's copy of the image goes.
+    drop_image(key, store)
+    Banner.find(press)
   rescue MediaStore::Unavailable => e
     Rails.error.report(e, handled: true)
     raise Admin::Refused, "Images can't be saved right now. Try again later."
@@ -39,9 +44,7 @@ module Banners
   # Takes the banner down and deletes its image; a file that can't be deleted now is left in the bucket.
   def self.remove!(banner, store: MediaStore.current)
     banner.destroy!
-    store&.delete(banner.image_key)
-  rescue MediaStore::Unavailable => e
-    Rails.error.report(e, handled: true)
+    drop_image(banner.image_key, store)
   end
 
   # "https://hicoach.app/explore?sport=tennis" or "/explore?sport=tennis" -> "/explore?sport=tennis"; blank -> nil.
@@ -63,5 +66,11 @@ module Banners
   rescue Date::Error
     raise Admin::Refused.new("Pick the #{which} day.", field: field)
   end
-  private_class_method :day
+
+  def self.drop_image(key, store)
+    store&.delete(key)
+  rescue MediaStore::Unavailable => e
+    Rails.error.report(e, handled: true)
+  end
+  private_class_method :day, :drop_image
 end

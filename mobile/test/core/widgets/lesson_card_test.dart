@@ -34,6 +34,12 @@ void main() {
     expect(find.text('Every Sat'), findsOneWidget);
   });
 
+  testWidgets('the court or meeting point is on the card', (t) async {
+    final court = lesson({'place_line': 'Farrer Park Tennis Centre · Court 3'});
+    await t.pumpWidget(wrap(HcLessonCard(lesson: court)));
+    expect(find.text('Farrer Park Tennis Centre · Court 3'), findsOneWidget);
+  });
+
   // Coach screens audit, finding 25: Emerald words read as a link.
   testWidgets('the series mark is grey', (t) async {
     await t.pumpWidget(wrap(HcLessonCard(lesson: chloe)));
@@ -243,6 +249,19 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Send a package link'), findsOneWidget);
+  });
+
+  testWidgets('a lesson credit pays for in part says both parts', (t) async {
+    const part = 'Paid with 30 min of credit, then by card';
+    final card = lesson({
+      'credit': {
+        ...credit('After this lesson: 3 of 10 hours done', 3),
+        'part_line': part,
+      },
+    });
+    await t.pumpWidget(wrap(HcLessonCard(lesson: card)));
+    expect(find.text(part), findsOneWidget);
+    expect(find.text('After this lesson: 3 of 10 hours done'), findsOneWidget);
   });
 
   testWidgets('credit that came from no package has a line and no bar', (

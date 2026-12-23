@@ -68,6 +68,8 @@ module Coach
 
     # The coach's two notes are the lesson's own, or else the notes from the student's previous
     # lesson (PreviousNotes); private_from and for_student_from then say which lesson's ("Sat 5 Dec").
+    # for_student_hidden: whoever pays can't open that lesson, so their page leaves its note out (Student::LessonPage):
+    # someone no longer the child's parent, about a lesson the other parent booked.
     def notes
       private_before = previous_notes.private_note
       for_student_before = previous_notes.note_for_student
@@ -75,7 +77,8 @@ module Coach
         for_student: @lesson.coach_note_for_student.presence || for_student_before&.text,
         from_student: @lesson.student_note_for_coach.presence,
         private_from: private_before && Copy.day(private_before.from),
-        for_student_from: for_student_before && Copy.day(for_student_before.from) }
+        for_student_from: for_student_before && Copy.day(for_student_before.from),
+        for_student_hidden: for_student_before.present? && @lesson.payer.present? && !Family.member?(@lesson.payer, for_student_before.lesson) }
     end
 
     def previous_notes
@@ -176,7 +179,7 @@ module Coach
     # The dates a change for a period can end on, each with what follows it (the next week's pattern).
     def until_choices
       name = Copy.first_name(@lesson.learner.name)
-      SeriesChangeOptions.until_choices(@lesson).map do |date|
+      SeriesChangeOptions.until_offered(@lesson).map do |date|
         { date: date.iso8601, label: Copy.day(RescheduleLines.week_start(@lesson, date)),
           caption: RescheduleLines.until_caption(name, RescheduleLines.week_start(@lesson, date + 7)) }
       end
@@ -426,11 +429,8 @@ module Coach
     def happened_words(cancellation)
       case cancellation.reason
       when "weather" then "For the weather"
-      when "no_answer_from_coach" then "You didn't answer in time"
-      when "no_answer_from_student" then "Nobody accepted this lesson before it ended"
-      when "another_booking_accepted" then "Another booking took this time"
-      when "request_withdrawn" then "The request was taken back"
       when "link_declined" then "The lesson was declined"
+      when *LessonDetailLines::NEVER_AGREED.keys then LessonDetailLines::NEVER_AGREED[cancellation.reason]
       when "series_cancelled" then "The weekly lessons stopped: the payment couldn't be held #{Payments::HoldFailed::SERIES_LIMIT} times"
       end
     end
@@ -440,11 +440,11 @@ module Coach
       cancellation.charged? ? "Counts as #{payer}'s late cancellation." : "#{payer} isn't charged."
     end
 
-    # A holiday removed since leaves no dates to say.
+    # A holiday removed since, or whose dates no longer have the lesson in them, leaves no dates to say.
     def holiday_words(cancellation)
       yours = cancellation.reason == "coach_holiday"
       holiday = yours ? cancellation.coach_holiday : cancellation.student_holiday
-      dates = ", #{HolidayLines.range(holiday.starts_on, holiday.ends_on)}" if holiday
+      dates = ", #{HolidayLines.range(holiday.starts_on, holiday.ends_on)}" if holiday&.covers?(@lesson.starts_at, @lesson.ends_at)
       "For #{yours ? 'your' : "#{Copy.first_name(@lesson.learner.name)}'s"} holiday#{dates}"
     end
 

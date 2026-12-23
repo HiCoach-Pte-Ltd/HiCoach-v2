@@ -13,6 +13,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/api/api_error.dart';
+import '../../core/app_in_view.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/models/json_fields.dart';
 import '../notices/notices.dart';
@@ -29,7 +30,7 @@ import 'schedule_models.dart';
 /// time). Closing hides it on this device until a new request arrives or the
 /// app comes back to the front.
 ///
-/// While the app is open it asks again every minute and whenever the app
+/// While the app is in view it asks again every minute and whenever the app
 /// comes back to the front, so a request that arrives meanwhile brings the
 /// pop-up up, and a snooze that runs out brings it back.
 class RequestsAlarm extends ConsumerStatefulWidget {
@@ -97,7 +98,7 @@ class _RequestsAlarmState extends ConsumerState<RequestsAlarm>
   /// for a notice also what a push reads: the bell, the list of notices, the
   /// list of lessons and Reviews.
   Future<void> _everyMinute() async {
-    if (!mounted || !_on) return;
+    if (!mounted || !_on || !appInView) return;
     final before = ref.read(requestsProvider).value;
     _again();
     final List<CoachRequest> now;
@@ -147,11 +148,20 @@ class _RequestsAlarmState extends ConsumerState<RequestsAlarm>
     return true;
   }
 
+  /// The app left the screen and hasn't come back to the front yet.
+  bool _wasHidden = false;
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.hidden) _wasHidden = true;
     if (state != AppLifecycleState.resumed) return;
-    // Opening the app again shows what still waits, even if it was closed.
-    ref.read(requestsAlarmClosedProvider.notifier).open();
+    // Opening the app again shows what still waits, even if it was closed. A
+    // question of the phone's own ("Allow notifications?") only covers the
+    // app. In a browser, a window that comes back to the front counts too.
+    if (_wasHidden || ref.read(isWebProvider)) {
+      ref.read(requestsAlarmClosedProvider.notifier).open();
+    }
+    _wasHidden = false;
     _again();
   }
 
@@ -251,7 +261,7 @@ class _AlarmPanelState extends ConsumerState<_AlarmPanel> {
     try {
       final json = await ref
           .read(apiClientProvider)
-          .post('/api/v1/coach/requests/snooze');
+          .post('/api/v1/coach/requests/snooze', asks: true);
       snooze.set(jsonOptInstant(json, 'snoozed_until'));
     } on ApiError catch (e) {
       if (e.status != 401) _failed(messenger, e.message);

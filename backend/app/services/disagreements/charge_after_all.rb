@@ -38,12 +38,14 @@ module Disagreements
 
     private
 
-    # The lesson as it would be paid: booked again, with the credit there is now, out of the batches it would take it from
-    # (Credits::Settle). Of the money taken early for it, that is what is still there and comes to it again.
+    # The lesson as it would be paid: booked again, with what it was booked with and the credit there is now, out of the
+    # batches it would take it from (Credits::Settle). What it was booked with is past its last day, so it is in no open
+    # batch and nothing counts twice. Of the money taken early for it, that is what is still there and comes to it again.
     # shortcut: a few small questions to the database for each such lesson on the Disagreements page; load them for the page when hundreds wait.
     def as_charged
-      batches = Credits.open_batches(payer_id: @lesson.payer_id, coach_profile_id: @lesson.coach_profile_id, sport_id: @lesson.sport_id, now: @now)
-      shares = Credits::Settle.shares(@lesson, batches, Credits::Settle.wanted_minutes(@lesson))
+      kept = Credits::Settle.still_booked(@lesson.credit_uses, now: @now).map { [ _1.credit_batch, _1.minutes ] }
+      open = Credits.open_batches(payer_id: @lesson.payer_id, coach_profile_id: @lesson.coach_profile_id, sport_id: @lesson.sport_id, now: @now)
+      shares = kept + Credits::Settle.shares(@lesson, open, Credits::Settle.wanted_minutes(@lesson) - kept.sum(&:last))
       early = shares.filter_map do |batch, minutes|
         Lessons::Payment::Early.of(batch.package_purchase, minutes) if batch.package_purchase&.card_payment&.lesson_id == @lesson.id
       end

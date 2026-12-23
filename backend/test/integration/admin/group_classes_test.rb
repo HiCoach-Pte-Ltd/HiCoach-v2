@@ -107,6 +107,15 @@ class AdminGroupClassPagesTest < ActionDispatch::IntegrationTest
     assert_equal [ [ "Marcus Tan", "Marcus Tan", "Lost the place: the money couldn't be held" ] ], rows("places").map { _1.first(3) }
   end
 
+  test "a place lost because Airwallex couldn't be reached says that" do
+    group_class = make_class(starts_at: "2026-12-14T08:00:00+08:00")
+    group_class.places.create!(learner: learners(:marcus), payer: users(:marcus), status: "confirmed")
+    travel_to(now) { GroupClasses::PlaceLost.new(group_class.places.sole, now: now, out_of_reach: true).call }
+    sign_in_staff
+    open_page(group_class)
+    assert_equal [ "Lost the place: Airwallex couldn't be reached to hold the money" ], rows("places").map { _1[2] }
+  end
+
   test "a card that said no, and money given back" do
     group_class = make_class(starts_at: "2026-12-14T08:00:00+08:00")
     owing, back = %i[marcus priya].map { |name| group_class.places.create!(learner: learners(name), payer: users(name), status: "confirmed") }
@@ -118,6 +127,10 @@ class AdminGroupClassPagesTest < ActionDispatch::IntegrationTest
     open_page(group_class, at: t("2026-12-15 08:00"))
     assert_equal [ "Owed: S$60 (the card was declined, Airwallex says: issuer declined)", "Charged to the card: S$60; Given back to the card: S$60, sent to the card" ],
                  rows("places").map(&:last)
+
+    CardDispute.create!(card_payment: payment, airwallex_id: "dst_1", stage: "RFI", status: "REQUIRES_RESPONSE", amount_cents: 6000, opened_at: t("2026-12-15 07:00"))
+    open_page(group_class, at: t("2026-12-15 08:00"))
+    assert_match(/; Disputed with their bank: S\$60\. The bank is asking for information$/, rows("places").last.last)
   end
 
   test "a month paid before covers a place, and a class nobody is in says so" do
