@@ -63,6 +63,9 @@ module Admin
     end
 
     # The Google web client id the sign-in button uses; the button is hidden while it isn't set.
+    # Keeps who did something that no other record says (StaffAction). words: "Removed the photo".
+    def keep_action(words, coach: nil) = StaffAction.create!(staff: current_staff, coach_profile: coach, words: words)
+
     def google_client_id = ENV["GOOGLE_WEB_CLIENT_ID"].presence
 
     # While payments are on and the card holds check hasn't finished a run for HOLDS_LATE_AFTER:
