@@ -292,7 +292,8 @@ class _NoteBoxState extends ConsumerState<_NoteBox>
     return PopScope(
       canPop: !unsaved,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) leavePage(context, Routes.students);
+        // With nothing under the page its band answers Back (HcPhoneBack).
+        if (!didPop && context.canPop()) leavePage(context, Routes.students);
       },
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
