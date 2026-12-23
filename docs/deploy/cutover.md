@@ -4,6 +4,7 @@ The order of work on the night v2 replaces v1, for the data only. The whole plan
 switch, the weeks before and after) is "Cutover plan" in `docs/requirements.md`. What v1 must stop
 doing, and why, is "Cutover night: what to stop, in what order" in `docs/migration/v1-findings.md`,
 section 5. The import itself is `docs/superpowers/plans/2026-12-12-v1-import.md`.
+What Joshua does before and after the night is in one table at the top of `joshua-steps.md`.
 
 **Walked once from start to end, on made-up data (23 Dec 2026).** Claude ran every v2 command of the night in this page's order on its
 own machine, then a no-go, then the first two days. Nothing touched v1, Google Cloud or Airwallex.

@@ -48,14 +48,10 @@ that nobody builds it twice. Take a row out when it merges.
 | Piece | Branch |
 | --- | --- |
 | Money taken early is kept as the lesson's payment (M42) | `claude/money-taken-early` |
-| HiCoach bears what a student got twice, after a part refund and a dispute (M120) | `claude/refund-then-dispute` |
 | At most S$80 from HiCoach for each use of its own promo codes (M8) | `claude/promo-code-cap` |
-| A small class counts in expected earnings once it can't be cancelled any more (Q5) | `claude/small-class-earnings` |
-| Moved credit pays for moved lessons booked on a card (M119) | `claude/moved-credit-pays` |
 | "1 credit used, 9 left" on a lesson and in the credit history | `claude/credit-used-words` |
 | An email when the coach cancels and no notice reached the student's phone (Q4) | `claude/cancelled-email` |
-| A list of offensive words, off until Joshua approves it (Q1) | `claude/word-filter` |
-| No calendar reading for a switched-off account (Q11) | `claude/calendar-switched-off` |
+| A list of offensive words (Q1) | Built and off. Waits for Joshua to approve the list |
 | A student reports that the coach didn't come to a class, or that it rained | `claude/class-reports` |
 | Design changes D1 to D8 and D11 | `claude/design-d7-d8-d11`, then `claude/design-d1-to-d6` |
 | A lesson that ends at midnight counts in the month of the lesson (M200) | `claude/midnight-month` |

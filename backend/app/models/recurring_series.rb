@@ -29,6 +29,8 @@ class RecurringSeries < ApplicationRecord
   # The promo code the weekly lesson was asked for with, and the payer's use of it.
   belongs_to :promo_code, optional: true
   has_one :promo_code_use, dependent: :destroy
+  # The most one of HiCoach's codes takes off each of its lessons, as on a Lesson.
+  attribute :promo_most_cents, default: -> { PromoCodes::HICOACH_MOST_CENTS }
   has_one :lesson_link, dependent: :destroy
   has_many :series_periods, dependent: :destroy
   has_many :series_weeks, dependent: :destroy

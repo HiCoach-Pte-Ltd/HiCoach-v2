@@ -101,7 +101,7 @@ class _RequestsAlarmState extends ConsumerState<RequestsAlarm>
     if (!mounted || !_on) return;
     Set<String> ids(List<CoachRequest> list) => {for (final r in list) r.id};
     final others = before != null && !setEquals(ids(before), ids(now));
-    final news = ref.read(coachNewsProvider.notifier);
+    final news = ref.read(newsProvider.notifier);
     if (!others && !news.waiting) return;
     if (news.waiting) {
       ref.read(unreadNoticesProvider.notifier).refresh();
@@ -112,7 +112,7 @@ class _RequestsAlarmState extends ConsumerState<RequestsAlarm>
     }
     readLessonsAgain((open) {
       // Both were read just now.
-      if (open != requestsProvider && open != coachNewsProvider) {
+      if (open != requestsProvider && open != newsProvider) {
         ref.invalidate(open);
       }
     }, student: false);

@@ -451,8 +451,18 @@ class CoachReviewsController extends AsyncNotifier<ReviewsPage> {
 
   final String slug;
 
+  /// Read again, the list keeps as many reviews as were shown.
   @override
-  Future<ReviewsPage> build() => _page(1);
+  Future<ReviewsPage> build() async {
+    final shown = state.value?.reviews.length ?? 0;
+    var list = await _page(1);
+    while (list.reviews.length < shown) {
+      final next = list.nextPage;
+      if (next == null) break;
+      list = list.followedBy(await _page(next));
+    }
+    return list;
+  }
 
   /// "Older reviews": adds the next 20 to the ones shown.
   Future<void> showMore() async {

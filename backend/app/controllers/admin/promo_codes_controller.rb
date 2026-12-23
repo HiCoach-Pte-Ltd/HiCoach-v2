@@ -11,8 +11,8 @@ module Admin
       @approver = StaffMember.approves_payouts?(current_staff)
       @codes = PromoCode.hicoach.order(created_at: :desc)
       @used = PromoCodeUse.counted.where(promo_code_id: @codes.map(&:id)).group(:promo_code_id).count
-      # What HiCoach has paid coaches for each code so far: the wallet's own rows, added up (rule 16).
-      @paid = CoachEarning.where(source: "promo_code").joins(:lesson).where(lessons: { promo_code_id: @codes.map(&:id) })
+      # What HiCoach has paid coaches for each code so far: the wallet's own rows, less what came off again (rule 16).
+      @paid = CoachEarning.where(source: ::PromoCodes::HicoachPays::SOURCES).joins(:lesson).where(lessons: { promo_code_id: @codes.map(&:id) })
                           .group("lessons.promo_code_id").sum(:amount_cents)
       @sports = Sport.order(:name)
     end
