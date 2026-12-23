@@ -56,12 +56,12 @@
         <p class="web-error" role="alert"><%= Copy.refusal("account_stopped") %></p>
         <div class="web-box-buttons"><%= render "web/shared/message_hicoach" %><%= decline %></div>
       <% elsif @page.owes? %>
-        <p class="web-error" role="alert">A lesson you've had isn't paid for yet. Pay for it before you book another.</p>
+        <p class="web-error" role="alert"><%= LessonLinks::Page::OWES_LINE %></p>
         <div class="web-box-buttons">
-          <a class="web-button" href="<%= @page.card_page %>">Pay for it</a><%= decline %>
+          <a class="web-button" href="<%= @page.card_page %>"><%= Student::CardPage::OWED_BUTTON %></a><%= decline %>
         </div>
       <% elsif @page.card_missing? %>
-        <p class="web-money">Lessons are paid by card. Nothing is taken when you add it.</p>
+        <p class="web-money"><%= LessonLinks::Page::CARD_LINE %></p>
         <div class="web-box-buttons">
           <a class="web-button" href="<%= @page.card_page %>"><%= @page.add_card_button %></a><%= decline %>
         </div>

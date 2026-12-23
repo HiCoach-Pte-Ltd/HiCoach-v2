@@ -1,0 +1,236 @@
+import 'package:go_router/go_router.dart';
+import 'package:material_symbols_icons/symbols.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/theme/hicoach_colors.dart';
+import '../../app/theme/hicoach_text.dart';
+import '../../app/theme/hicoach_theme.dart';
+import '../layout/wide_layout.dart';
+import 'ink_band.dart';
+import 'page_list.dart';
+import 'whole_text.dart';
+
+/// Goes back from a page, or to [back] when it was opened by its address.
+void leavePage(BuildContext context, String back) =>
+    context.canPop() ? context.pop() : context.go(back);
+
+/// The top of every page opened from another (docs/brand.md, "One kind of page
+/// top"): Back with an optional [trailing] at the right, then [title] as the
+/// heading, [about] under it and [below] last. Before the page has loaded only
+/// Back shows. Dark on a phone; on a computer the menu beside it is the dark
+/// area, so it is drawn on the page.
+class HcPageBand extends StatelessWidget {
+  const HcPageBand({
+    super.key,
+    required this.onBack,
+    this.close = false,
+    this.lead,
+    this.trailing,
+    this.title,
+    this.about,
+    this.below,
+    this.joined = false,
+  });
+
+  /// Null while leaving is off (something is being sent).
+  final VoidCallback? onBack;
+
+  /// A cross that says Close, for a step that is given up rather than left.
+  final bool close;
+
+  /// Stands where Back does, on a page there is no way back from.
+  final Widget? lead;
+  final Widget? trailing;
+  final String? title;
+  final String? about;
+  final Widget? below;
+
+  /// The dark area carries on under it, so its lower corners are square.
+  final bool joined;
+
+  /// Whether the band is dark here, for what goes in [trailing] and [below].
+  static bool darkOf(BuildContext context) => !HcLayout.wideOf(context);
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final dark = darkOf(context);
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            lead ??
+                // The arrow's own space lines it up with the edge.
+                Transform.translate(
+                  offset: const Offset(-HiCoachShape.space12, 0),
+                  child: IconButton(
+                    tooltip: close ? 'Close' : 'Back',
+                    onPressed: onBack,
+                    icon: Icon(
+                      close
+                          ? Symbols.close_rounded
+                          : Symbols.chevron_left_rounded,
+                    ),
+                    color: dark ? c.paper : c.ink,
+                    disabledColor: c.grey,
+                    style: ButtonStyle(side: hcButtonSide(c, onDark: dark)),
+                  ),
+                ),
+            if (trailing case final trailing?)
+              Expanded(
+                child: Align(alignment: Alignment.centerRight, child: trailing),
+              ),
+          ],
+        ),
+        if (title case final title?) ...[
+          const SizedBox(height: HiCoachShape.space8),
+          Semantics(
+            header: true,
+            child: HcWholeWords(
+              title,
+              style: HiCoachText.title1.copyWith(color: dark ? c.paper : c.ink),
+            ),
+          ),
+        ],
+        if (about case final about?) ...[
+          const SizedBox(height: HiCoachShape.space4),
+          Text(
+            about,
+            style: HiCoachText.bodyText.copyWith(
+              color: dark ? c.greyOnDark : c.grey,
+            ),
+          ),
+        ],
+        if (below case final below?) ...[
+          const SizedBox(height: HiCoachShape.space12),
+          below,
+        ],
+      ],
+    );
+    const padding = EdgeInsets.fromLTRB(
+      HiCoachShape.space20,
+      HiCoachShape.space12,
+      HiCoachShape.space20,
+      HiCoachShape.space20,
+    );
+    return dark
+        ? HcInkBand(padding: padding, joined: joined, child: content)
+        : Padding(padding: padding.copyWith(bottom: 0), child: content);
+  }
+}
+
+/// A word to tap in a page's top, as Skip and Done.
+class HcBandButton extends StatelessWidget {
+  const HcBandButton(this.label, {super.key, required this.onPressed});
+
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final dark = HcPageBand.darkOf(context);
+    return TextButton(
+      onPressed: onPressed,
+      style: TextButton.styleFrom(
+        foregroundColor: dark ? c.emerald400 : c.emerald700,
+        disabledForegroundColor: c.grey,
+      ).copyWith(side: hcButtonSide(c, onDark: dark)),
+      child: Text(label, softWrap: false),
+    );
+  }
+}
+
+/// A coach's page opened from another: the [band], then [children], which
+/// scroll away together, and [footer] (the page's main button) fixed at the
+/// bottom. [fill] takes the rest of the page instead of [children] while there
+/// is nothing to list yet.
+class HcInnerPage extends StatelessWidget {
+  const HcInnerPage({
+    super.key,
+    required this.band,
+    this.children = const [],
+    this.spacing = 0,
+    this.fill,
+    this.footer,
+    this.onRefresh,
+  });
+
+  final HcPageBand band;
+  final List<Widget> children;
+  final double spacing;
+  final Widget? fill;
+  final Widget? footer;
+  final Future<void> Function()? onRefresh;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final onRefresh = this.onRefresh;
+    Widget body = CustomScrollView(
+      physics: onRefresh == null ? null : const AlwaysScrollableScrollPhysics(),
+      slivers: [
+        SliverToBoxAdapter(child: band),
+        if (fill case final fill?)
+          SliverFillRemaining(hasScrollBody: false, child: Center(child: fill))
+        else
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                HiCoachShape.space20,
+                HiCoachShape.space20,
+                HiCoachShape.space20,
+                HiCoachShape.space32,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: spacing,
+                children: inReadingOrder(children),
+              ),
+            ),
+          ),
+      ],
+    );
+    if (onRefresh != null) {
+      body = RefreshIndicator(
+        color: c.emerald700,
+        backgroundColor: c.paper,
+        onRefresh: onRefresh,
+        child: body,
+      );
+    }
+    return Scaffold(
+      backgroundColor: c.paper2,
+      body: Column(
+        children: [
+          const HcClockStrip(),
+          Expanded(
+            child: SafeArea(
+              top: false,
+              child: MediaQuery.removePadding(
+                context: context,
+                removeTop: true,
+                child: Column(
+                  children: [
+                    Expanded(child: body),
+                    if (footer case final footer?)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          HiCoachShape.space20,
+                          HiCoachShape.space8,
+                          HiCoachShape.space20,
+                          HiCoachShape.space16,
+                        ),
+                        child: SizedBox(width: double.infinity, child: footer),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

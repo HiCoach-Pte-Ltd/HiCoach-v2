@@ -792,7 +792,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
 
         UnpaidCharge.create!(lesson: lessons(:chloe_today), payer: lisa, amount_cents: 8000, reason: "issuer_declined")
         get PAGE
-        assert_includes response.body, "A lesson you&#39;ve had isn&#39;t paid for yet. Pay for it on Your card, then book."
+        assert_includes response.body, "You still have something to pay. Pay it on Your card, then book."
         assert_not_includes response.body, %(name="times[]")
       end
     end

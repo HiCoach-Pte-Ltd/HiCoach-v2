@@ -11,11 +11,10 @@ module Push
       def coach_holiday
         return unless coach_profile
 
-        skipped = Array(@data["skipped_dates"]).map { Date.iso8601(_1) }
         [ "#{coach_first} is away",
           [ "#{coach_first} is away #{Coach::HolidayLines.range(on('starts_on'), on('ends_on'))}.",
-            ("#{Coach::HolidayLines.changed(back: [], cancelled: skipped)} Nothing is charged." if skipped.any?),
-            ("Lessons resume #{Copy.day(on('resume_on'))}." if @data["resume_on"]) ].compact.join(" "), "/my/lessons" ]
+            ("#{holiday_dates_line(cancelled: 'skipped_dates')} Nothing is charged." if @data["skipped_dates"].present?),
+            *resume_lines ].join(" "), "/my/lessons" ]
       end
 
       # The review's line for a told student: "Back on Thu 24 Dec.", "Cancelled Thu 31 Dec.", or both.
@@ -38,9 +37,29 @@ module Push
         Copy.first_name(name) if name
       end
 
-      def holiday_dates_line
-        Coach::HolidayLines.changed(back: dates("back_dates"), cancelled: dates("cancelled_dates"))
+      # "Back on Thu 24 Dec. Cancelled Thu 31 Dec." for someone's own lessons. With a child's among them, whose each is:
+      # "Chloe's lesson on Thu 24 Dec is back on. Max's lessons on Thu 31 Dec and Fri 1 Jan are cancelled."
+      def holiday_dates_line(cancelled: "cancelled_dates")
+        return Coach::HolidayLines.changed(back: dates("back_dates"), cancelled: dates(cancelled)) unless holiday_children?
+
+        @data["learners"].flat_map { [ lessons_line(_1, "back", "back on"), lessons_line(_1, "cancelled", "cancelled") ] }.compact.join(" ")
       end
+
+      def lessons_line(learner, key, now)
+        days = Array(learner[key]).map { Copy.day(Date.iso8601(_1)) }
+        return if days.empty?
+
+        "#{named(learner['name']).upcase_first} #{days.one? ? 'lesson' : 'lessons'} on #{days.uniq.to_sentence} #{days.one? ? 'is' : 'are'} #{now}."
+      end
+
+      def resume_lines
+        return [ ("Lessons resume #{Copy.day(on('resume_on'))}." if @data["resume_on"]) ].compact unless holiday_children?
+
+        @data["learners"].select { _1["resume_on"] }
+                         .map { "#{named(_1['name']).upcase_first} lessons resume #{Copy.day(Date.iso8601(_1['resume_on']))}." }
+      end
+
+      def holiday_children? = Array(@data["learners"]).any? { _1["name"] != user.name }
 
       # Google stopped HiCoach's access (GoogleCalendar::Access). It opens the screen with "Connect again".
       def calendar_access_lost

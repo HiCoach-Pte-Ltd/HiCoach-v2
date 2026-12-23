@@ -80,6 +80,8 @@ class WebNoShowPagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "the lesson is cancelled and HiCoach gives back what was paid for it in the old app."
 
     NoShows::Report.new(users(:lisa), lesson, now: t("2026-12-12 11:12")).call
+    as_lisa("2026-12-12 11:15") { get lesson_path }
+    assert_includes response.body, "If Daniel doesn&#39;t, the lesson is cancelled and HiCoach gives back what was paid for it in the old app."
     report = lesson.reload.no_show_report
     assert_includes Coach::LessonDetailLines.no_show(report, payer: "Lisa"), "and HiCoach gives Lisa back what was paid for it in the old app."
     assert_not_includes Coach::LessonDetailLines.no_show_answer_by(report), "you aren't paid"
