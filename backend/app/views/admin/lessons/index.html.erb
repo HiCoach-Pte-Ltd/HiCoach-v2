@@ -3,7 +3,7 @@
 <p class="admin-hint">Find a coach's or a student's lessons and classes, then open one to see each step with its time.
   <%= link_to "Response times", admin_response_times_path %> shows how long people take to answer.</p>
 
-<%= form_with url: admin_lessons_path, method: :get, class: "admin-inline-form" do %>
+<%= form_with url: admin_lessons_path, class: "admin-inline-form" do %>
   <label class="admin-field">
     <span class="admin-label">Coach or student</span>
     <input type="search" name="q" value="<%= @query %>" placeholder="Name, email or WhatsApp number">

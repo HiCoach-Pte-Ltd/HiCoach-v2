@@ -19,7 +19,7 @@ module Admin
 
     before_action :keep_private
     before_action :require_staff
-    helper_method :current_staff, :google_client_id, :sg_time, :sg_day, :holds_warning, :list_as_left
+    helper_method :current_staff, :google_client_id, :sg_time, :sg_day, :holds_warning
 
     # The card holds check runs every 5 minutes; this late, staff are warned on every page.
     HOLDS_LATE_AFTER = 30.minutes
@@ -99,17 +99,6 @@ module Admin
       render :index, status: :unprocessable_entity
     end
 
-    # A list page keeps its tab, search and day for the "←" link on the pages opened from it.
-    def keep_list
-      typed = params.permit(:view, :q, :day).to_h.compact_blank.transform_values { _1.to_s.first(100) }
-      session[:admin_lists] = (session[:admin_lists] || {}).merge(controller_name => typed)
-    end
-
-    # list_as_left("coaches") => { q: "daniel", view: "verified" }
-    def list_as_left(list) = session.dig(:admin_lists, list).to_h.symbolize_keys
-
-    # ?as_left=1 opens the list as it was left without what staff typed being in the address.
-    def reopen_list = (params.merge!(list_as_left(controller_name)) if params[:as_left])
 
     # "Tue 8 Dec, 3:05 pm" in Singapore time.
     def sg_time(time)

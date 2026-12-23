@@ -391,6 +391,7 @@ Rails.application.routes.draw do
         end
       end
       resources :chats, only: %i[index show] do
+        post "/", action: :search, on: :collection
         resources :messages, only: :create, controller: "chat_messages"
       end
       resources :chat_openings, only: :index
@@ -414,6 +415,7 @@ Rails.application.routes.draw do
         post :leave, on: :member
       end
       resources :coaches, only: %i[index show] do
+        post "/", action: :search, on: :collection
         resource :verification, only: %i[create destroy], controller: "coach_verifications"
         resources :penalty_points, only: %i[create destroy]
         delete "media/:kind", to: "coach_media#destroy", as: :media, constraints: { kind: /photo|video/ }
@@ -451,6 +453,7 @@ Rails.application.routes.draw do
       # The oldest app version allowed, for iPhone and Android (Admin::AppVersionsController); :id is the platform.
       resources :app_versions, only: %i[index update]
       resources :students, only: %i[index show] do
+        post "/", action: :search, on: :collection
         resource :booking_stop, only: %i[create destroy]
       end
       # Switching a whole account off and on again, from a coach's or a student's page.
@@ -464,6 +467,7 @@ Rails.application.routes.draw do
         resource :extension, only: :create, controller: "credit_extensions"
       end
       resources :lessons, only: %i[index show] do
+        post "/", action: :search, on: :collection
         resource :change, only: %i[new create], controller: "lesson_changes"
       end
       # Place search for changing a lesson's place (a POST: what was typed stays out of the address).

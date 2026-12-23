@@ -1,6 +1,6 @@
 <% user = @page.user %>
 <% content_for :title, user.name %>
-<p class="admin-back"><%= link_to "← Students", admin_students_path(list_as_left("students")) %></p>
+<p class="admin-back"><%= link_to "← Students", admin_students_path(as_left: 1) %></p>
 <h1 class="admin-title"><%= user.name %>
   <% if Identity::Access.closed?(user) %><span class="admin-pill admin-pill-danger">Closed</span>
   <% elsif user.switched_off_at %><span class="admin-pill admin-pill-danger">Switched off</span><% end %>
@@ -198,7 +198,7 @@
       </table>
       </div>
       <% if title == "Past lessons" && lessons.size == Admin::Students::PAST_SHOWN %>
-        <p class="admin-hint">The last <%= Admin::Students::PAST_SHOWN %> are shown. <%= link_to "Find an older one", admin_lessons_path(q: user.email) %></p>
+        <p class="admin-hint">The last <%= Admin::Students::PAST_SHOWN %> are shown. <%= link_to "Find an older one", admin_lessons_path(person: user.id) %></p>
       <% end %>
     <% else %>
       <p class="admin-muted"><%= none %></p>

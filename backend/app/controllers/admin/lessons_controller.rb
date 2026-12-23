@@ -4,9 +4,9 @@ module Admin
   class LessonsController < BaseController
     SHOWN = 50
 
-    before_action :keep_list, only: :index
+    include SearchedList
 
-    # GET /lessons?q=&day=: the lessons and classes whose coach or student matches, on that day in Singapore
+    # GET /lessons, searched by {q, day}: the lessons and classes whose coach or student matches, on that day in Singapore
     # (in time order) or, with no day, the latest made. A day alone lists everyone's.
     def index
       @query = params[:q].to_s.strip
