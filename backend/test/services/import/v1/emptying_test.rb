@@ -11,9 +11,10 @@ class Import::V1::EmptyingTest < ActiveSupport::TestCase
   # The live server as the night finds it: the reviewers, two of the staff, and nothing else. The jobs' tables are in a
   # database of their own, which the tests don't have: they are made inside the test's transaction.
   def setup
-    travel_to NOW
     ActiveRecord::Schema.verbose = false
+    # Before the clock is set: loading refuses when a migration is dated a day or more after "now".
     load Rails.root.join("db/queue_schema.rb")
+    travel_to NOW
     SolidQueue::Process.reset_column_information
     ApplicationRecord.connection.execute("TRUNCATE users, sports, fees CASCADE")
     ReviewerSignIns.reset!(coach_password: "courtside-1", student_password: "courtside-2")

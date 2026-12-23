@@ -190,6 +190,7 @@ module Requests
         coach_sport = coach_sport!
         @class_rates = class_rates!(coach_sport)
         code = promo_code!(coach_sport, runs)
+        lesson_for_code(code, planned) if code && !@repeat
         # Last, so whoever is sent to add a card has a request that can go out once it is saved.
         refuse("card_needed", "book_card_needed") if Payments.on? && @user.usable_card(@now.in_time_zone("Asia/Singapore").to_date).nil?
         refuse("book_price_changed") if Payments.on? && @shown && @shown != shown_cents.to_s
@@ -461,9 +462,17 @@ module Requests
 
     # Counts the use and puts the code on the record that takes it.
     def use_code!(code, records)
-      on = @repeat ? records.first : takes_code(records) || refuse("promo_no_card")
-      PromoCodes::Find.check_time!(code, on.starts_at) unless @repeat
+      on = @repeat ? records.first : lesson_for_code(code, records)
       PromoCodes::Uses.count!(code, payer: @user, on: on)
+    rescue PromoCodes::Refused => e
+      raise Refused.new("promo_code", e.message)
+    end
+
+    # The one of these lessons the code comes off; refuses when credit pays for them all, or the code isn't for its time.
+    def lesson_for_code(code, lessons)
+      on = takes_code(lessons) || refuse("promo_no_card")
+      PromoCodes::Find.check_time!(code, on.starts_at)
+      on
     rescue PromoCodes::Refused => e
       raise Refused.new("promo_code", e.message)
     end

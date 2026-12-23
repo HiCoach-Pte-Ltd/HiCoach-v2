@@ -110,7 +110,7 @@ module Student
       # What "Your card" says for a request that only waits for a card: the app sends it again once one is saved.
       # none_line: in place of the card screen's own.
       def self.asking(page, book, weekly:, card:)
-        { steps: page.steps, line: page.asking_line, none_line: card.none_line(credit_with: page.credit_with), times: page.asking_times(book.asked, weekly: weekly),
+        { steps: page.steps, line: page.asking_line, none_line: card.none_line(credit_with: page.credit_with(book)), times: page.asking_times(book.asked, weekly: weekly),
           money_line: [ book.promo_line, page.request_money_line(book) ].compact.join(" "), shown_cents: book.shown_cents }
       end
 
