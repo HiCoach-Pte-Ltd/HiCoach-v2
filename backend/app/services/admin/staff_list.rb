@@ -11,10 +11,14 @@ module Admin
 
     def add!(email)
       staff = StaffMember.new(email: email, added_by: @by)
-      raise Refused.new("#{staff.email} is already on the staff list.", field: :email) if StaffMember.active.exists?(email: staff.email)
+      already = "#{staff.email} is already on the staff list."
+      raise Refused.new(already, field: :email) if StaffMember.active.exists?(email: staff.email)
       raise Refused.new("Add a @#{StaffMember.domain} email.", field: :email) unless staff.save
 
       staff
+    rescue ActiveRecord::RecordNotUnique
+      # Added twice at the same moment, by a second press or by someone else.
+      raise Refused.new(already, field: :email)
     end
 
     # Who approves payouts (Decided, Joshua, 9 Dec 2026): only someone who does can name another or

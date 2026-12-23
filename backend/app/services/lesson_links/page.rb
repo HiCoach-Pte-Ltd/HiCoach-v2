@@ -276,6 +276,7 @@ module LessonLinks
     def needs_name? = @lesson.payer_id.nil? && @link.claimed_by_id.nil?
     def child? = @link.for_child
     # A new child is added with a birth year (spec, "Parents and children", 9 Dec 2026).
+    BIRTH_YEAR_LABEL = "Your child's birth year".freeze
     def needs_birth_year? = needs_name? && child?
     def birth_years = Children.years(@now)
     def needs_place? = @link.place_chosen_by == "student" && state == :waiting
@@ -291,6 +292,7 @@ module LessonLinks
 
     # The place picked so far, with its address; nil before one is picked.
     def picked_place = (@lesson.place if needs_place?)
+    PLACE_LABEL = "Where would you like the lesson?".freeze
     def types_place? = needs_place? && !place_search? && picked_place.nil?
 
     # Under the search box when the coach charges for far places: "Daniel adds a distance charge for

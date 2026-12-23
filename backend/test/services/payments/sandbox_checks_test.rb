@@ -1,0 +1,160 @@
+require "test_helper"
+require "rake"
+
+class PaymentsSandboxChecksTest < ActiveSupport::TestCase
+  ENV_ON_TEST_SITE = { "HICOACH_STAGING" => "1", "AIRWALLEX_CLIENT_ID" => "the-client", "AIRWALLEX_API_KEY" => "the-key" }.freeze
+
+  # Airwallex's test site, as its documentation describes it. says: another code than the documented one, by what was
+  # asked twice. repeats: what it does a second time instead of saying no.
+  class Site
+    attr_reader :requests, :recipients
+    attr_accessor :says, :repeats, :balance, :asks_first
+
+    def initialize
+      @requests = []
+      @says = {}
+      @repeats = []
+      @balance = 500
+      @asks_first = []
+      @payments = {}
+      @refunds = []
+      @transfers = []
+      @recipients = []
+    end
+
+    def call(request)
+      @requests << request
+      code, body = answer(request.method, request.path, request.body.present? ? JSON.parse(request.body) : {})
+      Net::HTTPResponse::CODE_TO_OBJ.fetch(code.to_s).new("1.1", code.to_s, "").tap do |response|
+        response.instance_variable_set(:@read, true)
+        response.instance_variable_set(:@body, body.to_json)
+      end
+    end
+
+    private
+
+    def answer(verb, path, sent)
+      case [ verb, path ]
+      in [ "POST", "/api/v1/authentication/login" ] then [ 201, { token: "the-token", expires_at: 30.minutes.from_now.iso8601 } ]
+      in [ "POST", "/api/v1/pa/payment_intents/create" ]
+        id = "int_#{@payments.size + 1}"
+        [ 201, @payments[id] = { id: id, status: "REQUIRES_PAYMENT_METHOD", amount: sent["amount"], captured_amount: 0 } ]
+      in [ "POST", %r{/payment_intents/(\w+)/confirm} ]
+        [ 200, @payments[$1].merge!(status: asks_first.include?(sent["payment_consent_id"]) ? "REQUIRES_CUSTOMER_ACTION" : "REQUIRES_CAPTURE") ]
+      in [ "POST", %r{/payment_intents/(\w+)/cancel} ] then [ 200, @payments[$1].merge!(status: "CANCELLED") ]
+      in [ "POST", %r{/payment_intents/(\w+)/capture} ]
+        payment = @payments[$1]
+        return no(says[:capture] || "invalid_status_for_operation") if payment[:status] == "SUCCEEDED" && repeats.exclude?(:capture)
+
+        [ 200, payment.merge!(status: "SUCCEEDED", captured_amount: payment[:captured_amount] + sent["amount"]) ]
+      in [ "GET", %r{/payment_intents/(\w+)\z} ] then [ 200, @payments[$1] ]
+      in [ "POST", "/api/v1/pa/refunds/create" ] then once(@refunds, sent, :refund, "duplicate_request", "RECEIVED")
+      in [ "GET", %r{/pa/refunds\?} ] then [ 200, { items: @refunds } ]
+      in [ "GET", "/api/v1/balances/current" ] then [ 200, [ { currency: "SGD", available_amount: balance } ] ]
+      in [ "POST", "/api/v1/beneficiaries/create" ] then [ 201, { id: "ben_1" }.tap { recipients << "ben_1" } ]
+      in [ "POST", %r{/beneficiaries/(\w+)/delete} ] then [ 200, {}.tap { recipients.delete($1) } ]
+      in [ "POST", "/api/v1/transfers/create" ] then once(@transfers, sent, :payout, "request_id_duplicate", "SCHEDULED")
+      in [ "GET", %r{/transfers\?request_id=} ] then [ 200, { items: @transfers } ]
+      end
+    end
+
+    def once(made, sent, what, code, status)
+      return no(says[what] || code) if made.any? { _1[:request_id] == sent["request_id"] } && repeats.exclude?(what)
+
+      made << { id: "#{what}_#{made.size + 1}", request_id: sent["request_id"], status: status }
+      [ 201, made.last ]
+    end
+
+    def no(code) = [ 400, { code: code, message: "about the-key and card 4242" } ]
+  end
+
+  setup do
+    @site = Site.new
+    PaymentCard.delete_all
+    @card = card(users(:lisa), "cst_first")
+  end
+
+  def card(user, consent, **more)
+    user.update_columns(airwallex_customer_id: "cus_#{consent}")
+    PaymentCard.create!(user: user, consent_id: consent, payment_method_id: "mtd_#{consent}", brand: "visa", last4: "4242", expiry_month: 12, expiry_year: 2040, status: "active", **more)
+  end
+
+  # What it printed, and whether all four were right.
+  def run_checks(env = ENV_ON_TEST_SITE)
+    out = StringIO.new
+    right = Payments::SandboxChecks.new(env: env, out: out, http: @site.method(:call)).call
+    [ out.string, right ]
+  end
+
+  # "right", "tell Claude" or "Not tried", for each check.
+  def verdicts(said) = said.split(/^\d\. /).drop(1).map { _1[/^   (right|tell Claude|Not tried)/, 1] }
+
+  test "with the documented answers all four are right, and nothing private is printed" do
+    said, right = run_checks
+    assert right, said
+    assert_equal %w[right] * 4, verdicts(said)
+    assert_includes said, "All 4 are right."
+    [ "the-key", "the-client", "the-token", "4242", "cst_", "cus_", users(:lisa).name, users(:lisa).email ].each { assert_not_includes said, _1 }
+    assert_equal [ "api.sandbox.airwallex.com" ], @site.requests.map { _1.uri.host }.uniq
+    assert_empty @site.recipients, "the made-up bank account is still saved"
+  end
+
+  test "another code for a payment taken already is told, and only number 2 is wrong" do
+    @site.says[:capture] = "already_captured"
+    said, right = run_checks
+    assert_not right
+    assert_equal [ "right", "tell Claude", "right", "right" ], verdicts(said)
+    assert_includes said, "Airwallex said no (already_captured), and S$10.00 taken in all"
+    assert_includes said, "Not right yet: 2. Send Claude everything above."
+  end
+
+  test "money that moves twice is told each time" do
+    @site.repeats = %i[capture refund payout]
+    said, right = run_checks
+    assert_not right
+    assert_equal [ "right", "tell Claude", "tell Claude", "tell Claude" ], verdicts(said)
+    [ "S$20.00 taken in all", "2 refunds made", "2 payouts made" ].each { assert_includes said, _1 }
+  end
+
+  test "other codes for a refund and a payout asked twice are told" do
+    @site.says = { refund: "resource_already_exists", payout: "duplicate_request" }
+    said, = run_checks
+    assert_equal [ "right", "right", "tell Claude", "tell Claude" ], verdicts(said)
+  end
+
+  test "a card whose bank asks first is passed over, and with no other the one step is said" do
+    @site.asks_first = [ "cst_newest" ]
+    travel(1.minute) { card(users(:marcus), "cst_newest") }
+    assert run_checks.last
+
+    @card.update!(status: "replaced")
+    said, = run_checks
+    assert_equal [ "Not tried", "Not tried", "Not tried", "right" ], verdicts(said)
+    assert_includes said, "save Airwallex's test card 4035 5010 0000 0008"
+  end
+
+  test "a card behind Apple Pay is never used: it can be a real one" do
+    @card.update!(wallet: "apple_pay")
+    assert_equal "Not tried", verdicts(run_checks.first).first
+    assert @site.requests.none? { _1.path.include?("confirm") }
+  end
+
+  test "a payout waits until the test account has the money" do
+    @site.balance = 9
+    said, = run_checks
+    assert_equal [ "right", "right", "right", "Not tried" ], verdicts(said)
+  end
+
+  test "it never starts where payments are live, off the test server or without keys" do
+    [ { "AIRWALLEX_LIVE" => "1" }, { "AIRWALLEX_LIVE" => "0" }, { "HICOACH_STAGING" => nil }, { "AIRWALLEX_API_KEY" => "" } ].each do |change|
+      assert_raises(Payments::SandboxChecks::Refused, change.to_s) { run_checks(ENV_ON_TEST_SITE.merge(change)) }
+    end
+    assert_empty @site.requests
+  end
+
+  test "the command says why it didn't run" do
+    Rails.application.load_tasks unless Rake::Task.task_defined?("airwallex:checks")
+    _, said = capture_io { assert_raises(SystemExit) { Rake::Task["airwallex:checks"].invoke } }
+    assert_includes said, "Not run: This only runs on the test server"
+  end
+end
