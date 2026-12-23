@@ -6,6 +6,7 @@ import 'package:hi_coach/app/providers.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:hi_coach/features/lesson/lesson_screen.dart';
 import 'package:hi_coach/features/schedule/requests_view.dart';
 import 'package:hi_coach/features/schedule/same_time_stack.dart';
 import 'package:hi_coach/features/schedule/schedule_controller.dart';
@@ -275,7 +276,9 @@ void main() {
     );
   });
 
-  testPhone("a request for a child shows the child's age", (t) async {
+  testPhone("a request for a child shows the child's age and who pays", (
+    t,
+  ) async {
     final body = example('coach_requests');
     (((body['requests'] as List).first as Map<String, dynamic>)['lesson']
           as Map<String, dynamic>)
@@ -284,6 +287,7 @@ void main() {
       ..['payer_name'] = 'Lisa Moh';
     await openRequests(t, scheduleApp(requests: body));
     expect(find.text('Chloe, 9 this year'), findsOneWidget);
+    expect(find.text('Paid by Lisa Moh'), findsOneWidget);
     // Nobody else in the example is a child.
     expect(find.textContaining('this year'), findsOneWidget);
     expect(find.text('Sarah Koh'), findsOneWidget);
@@ -653,7 +657,7 @@ void main() {
     await t.pump();
     expect(app.adapter.requests.where((r) => r.method == 'POST'), hasLength(1));
     await t.pumpAndSettle(const Duration(milliseconds: 50));
-    expect(find.text('Lesson'), findsNothing);
+    expect(find.byType(LessonScreen), findsNothing);
     expect(app.requestsTo('GET', '/api/v1/coach/lessons/$james'), isEmpty);
     reply.complete(answered({james}));
     await t.pumpAndSettle();
@@ -713,7 +717,7 @@ void main() {
     await openRequests(t, app);
     await t.tap(find.widgetWithText(OutlinedButton, 'Decline').first);
     await t.pumpAndSettle();
-    expect(find.text('Lesson'), findsNothing); // the lesson screen's title
+    expect(find.byType(LessonScreen), findsNothing);
     expect(find.text('Requests'), findsOneWidget);
     expect(app.requestsTo('GET', '/api/v1/coach/lessons/$james'), isEmpty);
   });

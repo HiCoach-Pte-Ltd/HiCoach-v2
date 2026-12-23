@@ -88,11 +88,20 @@ class ClassNoShowTest < ActionDispatch::IntegrationTest
     get page
     assert_redirected_to "/g/#{@class.shared_code}"
     post api, params: { learner_id: chloe.id }, headers: auth(:lisa), as: :json
-    assert_equal [ "not_reportable", "You can report that your coach didn't show up once for each place, from 10 minutes into the class until it ends." ],
+    assert_equal [ "not_reportable", "You can report once for each place that your coach didn't show up, from 10 minutes into the class until it ends." ],
                  body["error"].values_at("code", "message")
     place.update_columns(status: "cancelled", cancelled_at: Time.current)
     post api, params: { learner_id: chloe.id }, headers: auth(:lisa), as: :json
     assert_response :not_found
+  end
+
+  test "one home's IPv6 addresses count as one, as on every page" do
+    store = ActiveSupport::Cache::MemoryStore.new
+    ActionController::Base.cache_store.stub(:increment, ->(*args, **options) { store.increment(*args, **options) }) do
+      Web::BaseController::REQUESTS_A_MINUTE.times { get page, env: { "REMOTE_ADDR" => "2001:db8:1:1::#{(_1 + 1).to_s(16)}" } }
+      get page, env: { "REMOTE_ADDR" => "2001:db8:1:1::ffff" }
+      assert_response :too_many_requests
+    end
   end
 
   test "in the app Lisa reports it, and Daniel agrees from his requests" do

@@ -103,15 +103,11 @@ module Student
         buttons.map { { learner_id: _1.learner_id, label: _1.label, api_path: "#{api_path}/#{path}" } }
       end
 
-      # The lines hicoach.app's class page writes in its own view (web/group_classes), in the same words.
-      OWES_LINE = "A lesson you've had isn't paid for yet. Pay for it before you join.".freeze
-      CARD_LINE = "Classes are paid by card. Nothing is taken when you add it.".freeze
-
       # The join form: who, the lines under it (what is held on the card, and when), and its button. one_week: the
       # learners the lines say this week only for, and one_week_class that week's class: the app sends both back.
       def join_step
         { api_path: "#{api_path}/join", who: who("Who is joining?", @page.myself_ticked?, GroupClasses::Join),
-          one_week: @page.one_week_ids, one_week_class: @page.group_class.id, lines: [ @page.weekly_line, @page.payment_line ].compact, ways: nil, button: @page.join_button,
+          one_week: @page.one_week_ids, one_week_class: @page.group_class.id, lines: [ @page.weekly_line, @page.payment_line, *paying_with ].compact, ways: nil, button: @page.join_button,
           blocked: blocked("Add a card to join") }
       end
 
@@ -123,7 +119,7 @@ module Student
 
       # The waiting list's form, with what joining it means first, and the two ways to pick from (sent as way).
       def wait_step
-        { api_path: "#{api_path}/wait", who: who("Who is joining the waiting list?", @page.myself_waits?, GroupClasses::JoinWaitingList), lines: @page.wait_lines,
+        { api_path: "#{api_path}/wait", who: who("Who is joining the waiting list?", @page.myself_waits?, GroupClasses::JoinWaitingList), lines: [ *@page.wait_lines, *paying_with ],
           ways: { label: GroupClasses::Page::WAY_QUESTION,
                   options: @page.wait_ways.map { |way, label, line| { way: way, label: label, line: line } } },
           one_week: [], one_week_class: nil, # only joining the class has these, but the app reads both steps alike
@@ -155,11 +151,14 @@ module Student
           most_children: @page.child_fields }
       end
 
+      # "Paying with Visa ending 4242.": the card is changed under Account.
+      def paying_with = @page.paying_with&.then { "#{_1}." }
+
       # What stops this login joining for now, with the hicoach.app page that fixes it; nil when nothing does.
       def blocked(card_button)
         card_url = WebAddress.url(@page.card_page.delete_prefix("/"))
-        if @page.owes? then { line: OWES_LINE, button: "Pay for it", web_url: card_url }
-        elsif @page.card_missing? then { line: CARD_LINE, button: card_button, web_url: card_url }
+        if @page.owes? then { line: GroupClasses::Page::OWES_LINE, button: CardPage::OWED_BUTTON, web_url: card_url }
+        elsif @page.card_missing? then { line: GroupClasses::Page::CARD_LINE, button: card_button, web_url: card_url }
         end
       end
 

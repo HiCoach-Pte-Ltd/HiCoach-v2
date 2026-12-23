@@ -160,6 +160,10 @@ class Coach::LessonCardMoneyTest < ActiveSupport::TestCase
       assert_equal [ "0.5 credits used, S$40 not paid yet",
                      "Sarah's bank wanted Sarah to approve the payment. Sarah can't book again until it's paid, " \
                      "and you're paid once the money arrives." ], money(waiting, at: ended_at)
+
+      # Settled with nobody paying the card's part: the credit was still used.
+      waiting.unpaid_charge.update!(paid_at: ended_at, paid_to: UnpaidCharge::NOBODY)
+      assert_equal [ "0.5 credits used, nothing charged to the card", nil ], money(waiting, at: ended_at)
     end
   end
 
@@ -228,7 +232,7 @@ class Coach::LessonCardMoneyTest < ActiveSupport::TestCase
       freed.update!(status: "cancelled")
       Cancellation.create!(lesson: freed, reason: "coach", inside_window: false)
       assert_equal [ "Nothing charged to Sarah's card", nil ], money(freed)
-      assert_equal [ "1 h of credit reserved from Sarah's package", nil ], money(credit)
+      assert_equal [ "1 h of Sarah's credit reserved", nil ], money(credit)
     end
   end
 end

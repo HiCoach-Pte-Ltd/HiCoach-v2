@@ -1,6 +1,7 @@
 #!/usr/bin/env ruby
 
 require_relative "../config/environment"
+ServerSettings.check! if Rails.env.production?
 require "solid_queue/cli"
 
 SolidQueue::Cli.start(ARGV)

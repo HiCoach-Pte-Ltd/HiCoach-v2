@@ -84,7 +84,9 @@ class UnreadNotices extends Notifier<int> {
     if (ref.mounted && count >= 0) state = count;
   }
 
-  /// Asks the API again, and tells [newsProvider] the mark that comes along.
+  /// Asks the API again, and tells [newsProvider] the mark that comes along
+  /// and, on the student's side, the Messages tab its number (a coach's comes
+  /// with the requests).
   /// A failure keeps the last number and gives false. Called without waiting
   /// (resume, a push), so it lets no error out.
   Future<bool> refresh() async {
@@ -94,6 +96,14 @@ class UnreadNotices extends Notifier<int> {
       // Newer than the number: a backend from before it sends none.
       if (ref.mounted && answer.containsKey('news_mark')) {
         ref.read(newsProvider.notifier).came(jsonString(answer, 'news_mark'));
+      }
+      if (ref.mounted && answer.containsKey('unread_messages')) {
+        final session = ref.read(sessionControllerProvider);
+        if (session is SignedIn && session.side == Side.student) {
+          ref
+              .read(unreadMessagesProvider.notifier)
+              .set(jsonInt(answer, 'unread_messages'));
+        }
       }
       return true;
     } on Object {

@@ -27,7 +27,7 @@ module Coach
       assert_equal [ "Sarah Chen", "Lisa Moh, for Chloe" ], p[:students].map { _1[:name] }
       assert_equal "No penalty: every lesson is more than 24 hours away.", p[:what_happens].first
       assert_equal [ "Sarah isn't charged. Nothing is taken from the card." ], p[:lessons].first[:outcome]
-      assert_equal [ "1 h of credit goes back to Lisa's package." ], p[:lessons].last[:outcome]
+      assert_equal [ "1 h of credit goes back to Lisa's credits." ], p[:lessons].last[:outcome]
       assert_equal [ false, false ], p[:lessons].map { _1[:within_24_hours] }
       assert_equal [ "No penalty: every lesson is more than 24 hours away.",
                      "The lessons leave your Google Calendar and your students'.",
@@ -40,7 +40,7 @@ module Coach
       create_confirmed(learner: :chloe, payer: users(:lisa), starts_at: t("2026-12-16 08:00"), ends_at: t("2026-12-16 09:00"), reserved_credit_minutes: 60)
       p = preview("2026-12-14", "2026-12-16", now: t("2026-12-13 20:00"))
       assert_equal [ "Ravi gets the lesson back as 1 h of credit.", "You get 1 penalty point." ], p[:lessons].first[:outcome]
-      assert_equal [ "1 h of credit goes back to Lisa's package.", "No penalty: more than 24 hours away." ], p[:lessons].last[:outcome]
+      assert_equal [ "1 h of credit goes back to Lisa's credits.", "No penalty: more than 24 hours away." ], p[:lessons].last[:outcome]
       assert_equal [ true, false ], p[:lessons].map { _1[:within_24_hours] }
       assert_equal [ "Lessons resume Mon 21 Dec.", "Chloe's lessons carry on Sat 19 Dec." ], p[:students].map { _1[:line] }
       assert_equal "2 requests in these dates are declined: James Wu and Priya Lim.", p.dig(:requests, :line)

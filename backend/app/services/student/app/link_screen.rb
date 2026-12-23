@@ -54,9 +54,6 @@ module Student
         [ { label: @page.note_label, text: @page.note_for_student } ]
       end
 
-      # The two lines hicoach.app's link page writes in its own view, in the same words.
-      CARD_LINE = "Lessons are paid by card. Nothing is taken when you add it.".freeze
-      OWES_LINE = "A lesson you've had isn't paid for yet. Pay for it before you book another.".freeze
       NAME_MAX = LessonLinks::Confirm::NAME_MAX
 
       # The confirm form's inputs, each nil when the page doesn't ask for it, as the website's form shows them.
@@ -86,8 +83,8 @@ module Student
       def blocked
         if @page.stopped?
           { line: Copy.refusal("account_stopped"), button: WhatsappNumber::MESSAGE_HICOACH, web_url: WhatsappNumber.hicoach_url }
-        elsif @page.owes? then { line: OWES_LINE, button: "Pay for it", web_url: card_url }
-        elsif @page.card_missing? then { line: CARD_LINE, button: @page.add_card_button, web_url: card_url }
+        elsif @page.owes? then { line: LessonLinks::Page::OWES_LINE, button: CardPage::OWED_BUTTON, web_url: card_url }
+        elsif @page.card_missing? then { line: LessonLinks::Page::CARD_LINE, button: @page.add_card_button, web_url: card_url }
         end
       end
 

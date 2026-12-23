@@ -46,6 +46,22 @@ class AdminLessonChangesTest < ActionDispatch::IntegrationTest
     assert_select "#staff-changes li", text: /#{Regexp.escape(changed)}/
   end
 
+  test "the form says which requests to move wait and that a new time closes them, before anything is saved" do
+    sign_in_staff
+    at_sample_time { get new_admin_lesson_change_path(lesson) }
+    assert_not_includes page, "waiting"
+
+    [ [ lesson, "2026-12-20 11:00" ], [ lessons(:chloe_jan_2), "2027-01-03 11:00" ] ].each do |moved, to|
+      RescheduleRequest.create!(lesson: moved, requested_by: lisa, scope: "this_lesson", new_starts_at: t(to), new_ends_at: t(to) + 1.hour)
+    end
+    at_sample_time { get new_admin_lesson_change_path(lesson) }
+    assert_select "h2", "Requests to move are waiting"
+    items = css_select("section.admin-card li").map { _1.text.squish }
+    assert_equal [ "Lisa Moh asked to move this lesson to Sun 20 Dec 2026, 11:00 am.",
+                   "Lisa Moh asked to move the lesson on Sat 2 Jan 2027, 11:00 am to Sun 3 Jan 2027, 11:00 am. It closes only if you change this and later lessons." ], items
+    assert_includes page, "A new place alone closes nothing."
+  end
+
   test "a refusal says why and keeps what was typed, and nothing changes" do
     sign_in_staff
     at_sample_time do
