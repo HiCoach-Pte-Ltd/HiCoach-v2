@@ -82,7 +82,7 @@ class GroupClasses::PayingTest < ActiveSupport::TestCase
       assert_equal [ t("2026-12-22 19:00") ], told(:marcus, "class_needs_approval").map { Time.zone.parse(_1.data["approve_by"]) }
       assert_equal "confirmed", place_of(group_class, :marcus).status
       run_job(t("2026-12-22 19:00"))
-      assert_equal [ "cancelled", "card" ], place_of(group_class, :marcus).values_at(:status, :cancelled_reason)
+      assert_equal [ "cancelled", "not_approved" ], place_of(group_class, :marcus).values_at(:status, :cancelled_reason)
     end
   end
 

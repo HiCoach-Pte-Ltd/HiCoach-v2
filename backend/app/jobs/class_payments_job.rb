@@ -69,7 +69,8 @@ class ClassPaymentsJob < ApplicationJob
       next if payment&.held?
 
       if payment&.status == "failed" || now >= Payments::ClassHold.deadline(place.group_class)
-        GroupClasses::PlaceLost.new(place, now: now, out_of_reach: @out_of_reach).call
+        GroupClasses::PlaceLost.new(place, now: now, out_of_reach: @out_of_reach || @asked.out_of_reach?(place),
+                                          unsure: @asked.unsure?(place)).call
       elsif payment&.status == "needs_action"
         ask_to_approve(place, payment)
       end
