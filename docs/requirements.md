@@ -1351,6 +1351,14 @@ Chargebacks:
   4. The same for a group class, though HiCoach can't refund a class's card payment yet. A package follows its own rules (below), and a month of a weekly class is M123.
   5. The coach reads what comes off the wallet for the dispute, never the bank's sum: "S$40 is off your wallet, and goes back if the dispute is won." When nothing more comes off, the lesson says so and no notice is sent. The Disputes page says "S$80 (S$40 of it off the coach's wallet; S$40 of this payment was already refunded to the card, so the student gets S$120 back for the S$80 they paid; HiCoach bears S$40)".
   6. The yearly statement follows the wallet: "Students paid" goes down by S$80 in all, never S$120.
+- Credit given back for a lesson, and then a dispute (Decided, Joshua, M128). Lisa paid S$80 for a lesson and Mei gave her 1 hour of credit back. Then her bank takes the S$80 back. The hour is taken from Lisa if she hasn't used it, and comes back if the dispute is won or dropped. The S$80 comes off Mei as for any lesson. What the answer leaves to the build (Recommended: Claude's choice, 23 Dec 2026):
+  1. It is taken when the money is: while the bank has the payment, not while the bank only asks. A message that arrives twice changes nothing.
+  2. All credit given back for the lesson counts: by the coach, for weather, or by HiCoach. Credit given after the dispute was opened stays with the student.
+  3. Used credit stays used, and the student owes nothing for it. Credit a booked lesson already holds stays with that lesson; if that lesson is cancelled free, the credit is taken then.
+  4. For a lesson paid partly with credit, what was given back counts first as that credit. Example: 30 minutes of credit and S$40 paid for an hour, and Mei gave 1 hour back. The bank takes the S$40: 30 minutes are taken and 30 stay.
+  5. A dispute of only part of the payment takes no credit, as for a package.
+  6. Credit that comes back keeps its last day, and goes first to the student's lessons already booked.
+  7. The student is told both times, in the app and on their phone: "Your bank took back the S$80 you paid for the lesson on Tue 8 Dec, 10:00 am with Mei. Your 1 h of unused credit given back for it can't be booked." The Disputes page says how much was taken.
 - The amount is recovered from the coach's next payouts. If those aren't enough, the coach's balance goes negative and payouts pause until it is cleared. Coaches agree to this in the terms (Decided).
 - "HICOACH" shows clearly on card statements, so students recognise the charge instead of disputing it (Decided).
 - Evidence is kept for every lesson: booking, acceptance, calendar events, chat and reports. HiCoach submits it to fight the dispute (Decided).

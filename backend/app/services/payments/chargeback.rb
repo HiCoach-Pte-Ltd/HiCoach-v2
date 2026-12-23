@@ -12,6 +12,8 @@ module Payments
   # - Never more than was charged, with what came off the coach for a refund of the same payment: what the
   #   student gets twice is HiCoach's to bear (Joshua, 23 Dec 2026).
   # - When the dispute is won or dropped, the amount goes back (chargeback_returned).
+  # - Credit the student was given back for the lesson, and hasn't used, is taken while the bank has the money
+  #   (CreditGivenBack; Joshua, M128).
   #
   # The coach is told each time money moves. A dispute of a payment HiCoach doesn't know is left
   # alone.
@@ -68,7 +70,8 @@ module Payments
       end
       return [ by_hand, ("#{twice}: look at it by hand" if twice) ].compact.join("; ") if by_hand
 
-      [ wallet_note(dispute), twice, *shared_note(dispute, failed) ].compact.join("; ")
+      hour = "#{Copy.duration(dispute.credit_minutes)} of credit given back for the lesson taken from the student" if dispute.credit_minutes.positive?
+      [ wallet_note(dispute), hour, twice, *shared_note(dispute, failed) ].compact.join("; ")
     end
 
     # Money taken before a lesson (TakenEarly) that the coach has been paid nothing for: nothing comes off their wallet.
@@ -157,6 +160,8 @@ module Payments
         else
           # The others too: one that goes back can leave more for another to take.
           [ dispute, *payment.card_disputes.where.not(id: dispute.id) ].each { settle(_1, payment, coach) }
+          CreditGivenBack.settle(payment, now: @now)
+          dispute.reload
         end
         tell_lost(dispute, coach) if told && dispute.over? && dispute.money_taken?
         dispute

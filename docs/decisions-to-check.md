@@ -42,7 +42,6 @@ Q21 (#1065), Q22 (#1067), Q24 (#1066), Q26 (#1130), Q27 (#1139), M135 with M4 (#
 |---|---|---|
 | M129 | One student reports that the coach didn't come to a class, and the coach agrees: does every student in it pay nothing? | Yes |
 | M130 | A student reports that rain stopped a class: does the coach's "yes" stop it for every student? | Yes |
-| M128 | A coach gave an hour of credit back, then the student disputes the same payment at the bank: take the unused hour back? | Yes |
 | M126 | Money taken too early included a S$10 distance charge that wasn't due: give the S$10 back? | Yes |
 | M127 | Money taken too early for a place in a class, then cancelled: what does the student get? | A refund to the card |
 | M124 | May staff give a lesson's money back after the 48 hours, and who pays? | Yes, and HiCoach pays |
@@ -704,11 +703,6 @@ use 10 hours of tennis at S$955.
   it as the lesson's payment, and a cancelled lesson gives the student credit with that coach. The rule is in
   `docs/requirements.md`, "Money taken early". Built (#899). One more case, found 22 Dec 2026: a lesson is unpaid, and the
   screen takes the money on a card from abroad. That money is kept too (Recommended: Claude's choice, 23 Dec 2026).
-- **M128. An hour given back, and then a bank dispute.** Lisa paid S$80 for a lesson. Afterwards her coach gave her 1 h of credit
-  back. Then she disputes the S$80, and the bank takes it from the coach. Today the coach loses the S$80 and still owes
-  her the hour. For money refunded twice you decided that HiCoach bears the double part (M120). Credit isn't covered by
-  that. The choices: take the hour back if she hasn't used it, and give it back to her if the dispute is won, as you
-  decided for a package's unused credit; or leave it with her. Recommended: take it back.
 - **M125. Money taken too early, then the lesson is cancelled: is the coach paid when the credit is used?** You decided on 23 Dec
   that Lisa gets credit for the S$80. Your words don't say whether Mei is paid when Lisa uses it. Being built: yes, Mei earns what
   the cancelled lesson would have earned. Otherwise she would teach an hour for nothing and HiCoach would keep the S$80.
