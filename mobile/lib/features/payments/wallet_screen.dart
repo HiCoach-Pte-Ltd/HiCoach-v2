@@ -55,10 +55,11 @@ class WalletScreen extends ConsumerWidget {
     return WalletFrame(
       part: WalletPart.balance,
       joined: wallet != null && _Balance.shows(wallet),
-      // On a computer the balance is a card of its own, at a column's width.
+      // On a computer the balance is a card of its own, at a column's width in
+      // the middle, as every page that is one column.
       child: wide
           ? Align(
-              alignment: Alignment.topLeft,
+              alignment: Alignment.topCenter,
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 680),
                 child: list,

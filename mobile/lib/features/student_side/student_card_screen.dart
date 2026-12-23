@@ -599,6 +599,7 @@ class _StudentPaymentScreenState extends ConsumerState<StudentPaymentScreen>
   }
 
   Future<void> _askBank(PaymentScreen screen, CardForm form) async {
+    final messenger = ScaffoldMessenger.of(context);
     final control = ref.read(_provider.notifier);
     if (_unanswered == null) {
       final session = await control.setup(shownCents: screen.shownCents);
@@ -608,10 +609,11 @@ class _StudentPaymentScreenState extends ConsumerState<StudentPaymentScreen>
       _unanswered = session.intentId;
     }
     if (mounted) setState(() => _finishing = true);
-    final next = await control.finish(_unanswered!);
+    final (:notice, :next) = await control.finish(_unanswered!);
     _unanswered = null;
-    // Another place joined with this one: its approval first, then back from
-    // both.
+    if (notice != null) sayNotice(messenger, notice);
+    // Another lesson or place waits for the bank: its approval first, then
+    // back from both.
     if (next != null && mounted && stillOpen(this)) await context.push(next);
     if (stillOpen(this)) _back();
   }

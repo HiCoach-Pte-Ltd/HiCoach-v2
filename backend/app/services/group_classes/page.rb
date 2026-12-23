@@ -264,20 +264,28 @@ module GroupClasses
       return [] if my_waits.empty?
 
       gives = WaitingList.gives?(@group_class, @now)
-      line = WaitingList.line(@group_class)
+      line = @reads.line(@group_class)
       automatic = line.select(&:automatic?).map(&:learner_id)
-      # A place nobody is given: whoever in line could take it can have it now.
-      free = gives && @joined < @group_class.capacity && !WaitingList.next_for(@group_class, line) ? WaitingList.takers(@group_class, line) : []
       my_waits.map do |wait|
         other = (GroupClassWait::WAYS - [ wait.way ]).first
-        words = if !gives then told_line(wait, stopped: wait.automatic?)
+        stopped = !gives && wait.automatic?
+        words = if place_free_for?(wait) then place_now_line(wait, stopped: stopped)
+        elsif !gives then told_line(wait, stopped: stopped)
         elsif wait.automatic? then stands(wait, automatic.index(wait.learner_id).to_i)
-        elsif free.include?(wait) then place_now_line(wait)
         else told_line(wait)
         end
         MyWait.new(learner_id: wait.learner_id, line: words, other_way: other, other_button: other_button(wait, other),
                    button: own?(wait) ? "Leave the waiting list" : "Take #{Copy.first_name(wait.learner.name)} off the waiting list")
       end
+    end
+
+    # Whether there is a place nobody is given, which this one in line could take now. In the last 3 hours nobody
+    # is given one, so only where the class can be joined.
+    def place_free_for?(wait)
+      return false unless @joined < @group_class.capacity && (WaitingList.gives?(@group_class, @now) || can_join?)
+
+      line = @reads.line(@group_class)
+      !WaitingList.ahead?(@group_class, @now, line) && WaitingList.takers(@group_class, line).include?(wait)
     end
 
     # The two ways to wait, as the form offers them: [way, label, what it means].
@@ -321,11 +329,13 @@ module GroupClasses
       ]
     end
 
-    # "2 students: S$90 each (S$60 an hour)", one line per class size.
+    # "2 students: S$90 each (S$60 an hour)", one line per class size. In a class of 1 hour the price is the rate, so
+    # the rate is only said with the distance charge, which adds to it.
     def price_lines
       rates.map do |row|
         distance = " and #{Copy.money(Price.share(@group_class.surcharge_cents, row[:students]))} for the distance" if @group_class.surcharge_cents.positive?
-        "#{row[:label]}: #{row[:price]} each (#{row[:hourly_rate]} an hour#{distance})"
+        rate = " (#{row[:hourly_rate]} an hour#{distance})" if distance || row[:price] != row[:hourly_rate]
+        "#{row[:label]}: #{row[:price]}#{' each' if row[:students] > 1}#{rate}"
       end
     end
 
@@ -570,15 +580,17 @@ module GroupClasses
 
     # "We'll tell you when there's a place for Chloe Moh." stopped: they had picked to join automatically.
     def told_line(wait, stopped: false)
-      line = "We'll tell you when there's a place#{" for #{wait.learner.name}" unless own?(wait)}."
-      stopped ? "Automatic joining has stopped. #{line}" : line
+      "#{STOPPED if stopped}We'll tell you when there's a place#{" for #{wait.learner.name}" unless own?(wait)}."
     end
+
+    STOPPED = "Automatic joining has stopped. ".freeze
+    private_constant :STOPPED
 
     # A place is open and nobody is given it: joining the class takes it, as for anyone. Where the
     # form doesn't show (a weekly class with no place every week), changing to automatic does.
-    def place_now_line(wait)
+    def place_now_line(wait, stopped: false)
       how = can_join? ? "Join the class" : "Choose \"#{WAY_LABELS.fetch('automatic')}\""
-      "There's a place now#{" for #{wait.learner.name}" unless own?(wait)}. #{how} to take it."
+      "#{STOPPED if stopped}There's a place now#{" for #{wait.learner.name}" unless own?(wait)}. #{how} to take it."
     end
 
     # "Change to "Tell me when there's a place"", with " for Chloe" for a child.

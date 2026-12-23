@@ -33,7 +33,7 @@ module Student
     BAND_ROWS = %w[When Length For].freeze
 
     def heading = rows.assoc("When").last
-    def about = title
+    def about = App::Words.lesson(@series)
     def who_line = [ App::Words.who(@series.learner, @user), rows.assoc("Length").last ].compact.join(", ")
     def fact_rows = rows.reject { BAND_ROWS.include?(_1.first) }
 

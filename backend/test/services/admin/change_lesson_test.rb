@@ -107,6 +107,55 @@ class AdminChangeLessonTest < ActiveSupport::TestCase
     assert_equal 60, series.reload.duration_minutes
   end
 
+  # Tom, Chloe's other parent, asks to move the lesson; Lisa pays for it.
+  def tom = @tom ||= User.create!(email: "tom@example.sg", name: "Tom Lee", roles: []).tap { |tom| [ lisa, tom ].each { GuardianLink.create!(parent: _1, learner: learners(:chloe)) } }
+
+  def ask(lesson, starts_at, by: tom, scope: "this_lesson", **columns)
+    RescheduleRequest.create!(lesson: lesson, requested_by: by, scope: scope, new_starts_at: t(starts_at), new_ends_at: t(starts_at) + 1.hour, **columns)
+  end
+
+  def accept(request) = Reschedules::Answer.new(request, by: users(:daniel), accept: true, now: t(NOW)).call
+
+  test "a new time or length closes a waiting request to move the lesson, tells both sides and whoever asked, and stays" do
+    request = ask(one_off, "2026-12-17 10:00")
+    change(one_off, minutes: 120)
+
+    assert_equal "withdrawn", request.reload.status
+    assert_equal "not_waiting", assert_raises(Requests::Refused) { accept(request) }.code
+    assert_equal [ t("2026-12-16 10:00"), t("2026-12-16 12:00"), 16_000 ], [ one_off.reload.starts_at, one_off.ends_at, one_off.price_cents ]
+    told = Notification.where(lesson: one_off)
+    assert_equal [ [ "lesson_changed_by_hicoach" ], [ users(:daniel), lisa, tom ].to_set ], [ told.map(&:kind).uniq, told.map(&:user).to_set ]
+    assert_equal "HiCoach changed Chloe's lesson on Wed 16 Dec, 10:00 am: it is now 2 h long. The request to move it is closed.",
+                 Push::Words.for(told.find_by!(user: tom)).body
+
+    # Moved to the very time that was asked for: still closed, not declined as taken by someone else.
+    coachs = ask(one_off, "2026-12-18 09:00", by: users(:daniel))
+    change(one_off, starts_at: t("2026-12-18 09:00"))
+    assert_equal "withdrawn", coachs.reload.status
+    assert_not Notification.exists?(kind: %w[time_taken reschedule_declined reschedule_withdrawn])
+  end
+
+  test "a new place, or a change that is refused, leaves a waiting request as it is" do
+    request = ask(one_off, "2026-12-17 10:00")
+    with_places { change(one_off, place_ticket: Places::Ticket.for(Places.suggest("kallang tennis").first), place_session: "typing-1") }
+    refused(one_off, starts_at: t("2026-12-13 08:30"))
+    assert_equal "waiting", request.reload.status
+    assert_not_includes Push::Words.for(Notification.find_by!(user: lisa, kind: "lesson_changed_by_hicoach")).body, "request"
+  end
+
+  test "this and later lessons close every request that would change them; this lesson only closes its own" do
+    earlier = ask(lessons(:chloe_today), "2026-12-12 15:00", scope: "all_later")
+    before = ask(lessons(:chloe_today), "2026-12-12 16:00", scope: "until", until_on: Date.new(2026, 12, 12))
+    later = ask(lessons(:chloe_jan_2), "2027-01-03 11:00")
+    change(lessons(:chloe_dec_19), minutes: 90)
+    assert_equal %w[waiting waiting waiting], [ earlier, before, later ].map { _1.reload.status }
+
+    change(lessons(:chloe_dec_19), starts_at: t("2026-12-18 11:00"), scope: "all_later")
+    assert_equal %w[withdrawn waiting withdrawn], [ earlier, before, later ].map { _1.reload.status }
+    assert_match(/The later lessons change with it\. The requests to move them are closed\.\z/,
+                 Push::Words.for(Notification.where(user: tom, kind: "lesson_changed_by_hicoach").sole).body)
+  end
+
   test "a place picked on the map is saved with its distance charge worked out again" do
     home = Place.create!(google_place_id: "ChIJhome00", address: "1 Home Rd, Singapore")
     coach_profiles(:daniel).update!(trips_start_from: "1 Home Rd", trips_start_place: home)
