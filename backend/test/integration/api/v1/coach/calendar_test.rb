@@ -253,6 +253,29 @@ class CoachCalendarApiTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "with Google slow a round ends before the next is due, and the next one begins with the calendars it left out" do
+    with_google_calendar do
+      travel_to(now) { connect }
+      first = daniel.calendar_connections.sole
+      other = first.dup.tap { _1.update!(user: coach_profiles(:mei).user, busy_read_at: now + 1.minute) }
+      asked = []
+      slow = lambda do |connection, **|
+        asked << connection.id
+        assert_operator GoogleCalendar.seconds_left, :<=, 60
+        travel 11.minutes
+        connection.update!(busy_read_at: Time.current)
+        -> { }
+      end
+
+      travel_to(now + 15.minutes)
+      GoogleCalendar::BusyTimes.stub(:new, slow) { CalendarBusyJob.perform_now }
+      assert_equal [ first.id ], asked
+
+      GoogleCalendar::BusyTimes.stub(:new, slow) { CalendarBusyJob.perform_now }
+      assert_equal [ first.id, other.id ], asked
+    end
+  end
+
   test "a switched-off account's calendar isn't read until it is on again, and its cancelled lessons still leave it" do
     with_google_calendar do |google|
       google.busy_times = { MAIN => [ span("2026-12-14 10:00", "2026-12-14 11:00") ] }

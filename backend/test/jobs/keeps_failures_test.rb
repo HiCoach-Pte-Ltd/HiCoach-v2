@@ -163,9 +163,29 @@ class KeepsFailuresTest < ActiveJob::TestCase
       failing_for(Payments::SendRefund, refunds.first) { runs(CardRefundsJob) }
       assert_equal [ "1 of 2 refunds failed", [ [ "CardRefund", refunds.first.id ] ] ], [ said("Refunds"), failing ]
 
+      # Airwallex gives no answer: the run stops at the first one it asks about, in any order.
       fake.down = true
       runs(CardRefundsJob, at: now + 10.minutes)
+      assert_equal "1 of 1 refund failed, and part of the work stopped before it was done", said("Refunds")
       assert_includes failing, [ "CardRefund", refunds.first.id ]
+    end
+  end
+
+  test "a run that stopped early forgets the failures of what it did, and keeps those of what it didn't come to" do
+    give_card(sarah)
+    with_payments do
+      booked = lesson("15")
+      runs(CardHoldsJob)
+      mended, down = [ 1000, 2000 ].map { booked.card_payments.sole.card_refunds.create!(amount_cents: _1) }
+      failing_for(Payments::SendRefund, mended) { runs(CardRefundsJob) }
+
+      send = Payments::SendRefund.method(:new)
+      out_of_reach = ->(refund) { refund == down ? raise(Payments::OutOfReach, "down") : send.call(refund) }
+      down.update_columns(status: "starting", airwallex_id: nil)
+      Payments::SendRefund.stub(:new, out_of_reach) { runs(CardRefundsJob, at: now + 10.minutes) }
+      assert_includes failing, [ "CardRefund", down.id ]
+      # The order is by chance: the run came to it before it stopped, or not.
+      assert_equal mended.reload.status == "starting", failing.include?([ "CardRefund", mended.id ])
     end
   end
 
@@ -180,7 +200,7 @@ class KeepsFailuresTest < ActiveJob::TestCase
 
       fake.down = true
       runs(PayoutsJob, at: sunday + 10.minutes)
-      assert_equal "1 of 1 payout failed", said("Payouts")
+      assert_equal "1 of 1 payout failed, and part of the work stopped before it was done", said("Payouts")
       fake.down = false
       runs(PayoutsJob, at: sunday + 15.minutes)
       assert_equal [ nil, [] ], [ said("Payouts"), failing ]

@@ -30,7 +30,7 @@ module KeepsFailures
   included { around_perform { |job, run| job.keeping_failures(&run) } }
 
   # One of the records this run has something to do for.
-  def take_up(words) = taken_up << KeepsFailures.record(words)
+  def take_up(words) = KeepsFailures.record(words)&.then { taken_up << _1 }
 
   # A payer's account that is switched off isn't a failure: it waits for a person.
   def not_done(words, error)
@@ -41,15 +41,18 @@ module KeepsFailures
   # What was reported while it ran. A step names no record: everything it was still to do is left.
   def reported(error, context)
     context.each { |key, value| not_done("#{key} #{value}", error) }
-    @stopped = true if context.key?(:package_credits_step)
+    stop_early if context.key?(:package_credits_step)
   end
 
+  # The rest is left for the next run, so nothing is known about the records this one didn't come to.
+  def stop_early = @stopped = true
+
   def keeping_failures
-    yield
-  rescue StandardError
-    @stopped = @cut_short = true
-    raise
+    result = yield
+    finished = true
+    result
   ensure
+    stop_early unless finished
     # Asked for one record only (GiveClassPlacesJob), it says nothing about the others.
     keep_failures if arguments.empty?
   end
@@ -70,9 +73,9 @@ module KeepsFailures
     now = Time.current
     name = self.class.name
     failures.each { |(type, id), why| JobRun.keep!(JobRun.failing_name(name, type, id), at: now, details: { type: type, id: id, why: why }) }
-    done = JobRun.failing(name).where.not(name: failures.keys.map { |type, id| JobRun.failing_name(name, type, id) })
-    # A run that broke off didn't come to all of them.
-    done.delete_all unless @cut_short || @stopped
+    done = JobRun.failing(name).where.not(name: rows_of(failures.keys))
+    done = done.where(name: rows_of(taken_up)) if @stopped
+    done.delete_all
 
     failed = { failed_at: now.iso8601, counts: counts, stopped: @stopped.present? } if failures.any? || @stopped
     JobRun.keep!(JobRun.run_name(name), at: now, details: failed || JobRun.run_of(name)&.details || {})
@@ -80,10 +83,12 @@ module KeepsFailures
     Rails.error.report(e, handled: true, context: { failures_not_kept: self.class.name })
   end
 
+  def rows_of(records) = records.map { |type, id| JobRun.failing_name(self.class.name, type, id) }
+
   # { "Lesson" => [ 12, 14 ] }: 12 of 14 lessons. [ 12 ] for a kind of record this job doesn't count (take_up).
   def counts
     failures.keys.group_by(&:first).to_h do |type, failed|
-      taken = taken_up.select { _1&.first == type }
+      taken = taken_up.select { _1.first == type }
       [ type, [ failed.size, (taken | failed).size ].first(taken.any? ? 2 : 1) ]
     end
   end
