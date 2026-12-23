@@ -117,13 +117,15 @@ body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: va
 .admin-table-title { font: 600 15px var(--font-body); margin: 0; }
 .admin-table + .admin-hint, .admin-table-scroll + .admin-hint, .admin-table-scroll + form { margin-top: var(--space-3); }
 /* A second table in the same card (Phone notices: the phones, then the pushes) starts clear of the first. */
-.admin-table-scroll + .admin-table-title { margin-top: var(--space-5); }
+.admin-table-scroll + .admin-table-title, #credit-gone { margin-top: var(--space-5); }
 /* A table wider than its card on a narrow screen scrolls inside the card instead of being cut off. */
 .admin-table-scroll { overflow-x: auto; }
 /* What people wrote, or a sentence of HiCoach's, keeps a readable width in there: squeezed further, its words break in the middle. */
 .admin-table-scroll .admin-text, .admin-table-scroll .admin-words { min-width: 14rem; }
 /* A day and time in a list with many columns: two lines, not five. */
 .admin-table-scroll .admin-when { min-width: 9.5rem; }
+/* A list whose last column is an id of Airwallex's: it goes onto a second line before it goes out of sight. */
+.admin-table-scroll .admin-table-id-last td:last-child { min-width: 7rem; overflow-wrap: anywhere; }
 /* On a phone a row of a list is a block of its own, one line for each column with the column's name beside it, so what to do
    and by when is seen without scrolling sideways. The layout's script names the cells (is-stacked); without it, and on
    paper, the table scrolls as before. */

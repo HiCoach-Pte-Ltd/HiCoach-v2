@@ -83,6 +83,19 @@ class CreditsGoneLineTest < ActiveSupport::TestCase
                  told(sarah, "coach_holiday_changed").first
   end
 
+  test "the bank couldn't be reached, or the coach didn't come: the page says it too" do
+    expiring
+    lesson = booked("2026-12-14 13:00")
+    travel_to t("2026-12-12 08:45")
+    cancel(lesson)
+    gone = "Your 1 h of credit for the lesson doesn't come back: #{GONE}"
+    lesson.reload.cancellation.update!(reason: "failed_hold", detail: Cancellation::OUT_OF_REACH)
+    assert_equal "HiCoach couldn't reach the bank to hold the payment for this lesson, so it's cancelled. Nothing was charged, and " \
+                 "nothing is wrong with your card. #{gone}", page(lesson)
+    lesson.cancellation.update!(reason: "coach_no_show", detail: nil)
+    assert_equal "This lesson was cancelled because Daniel didn't show up. Nothing is charged. #{gone}", page(lesson)
+  end
+
   test "HiCoach switches the coach off: the student reads it, the coach doesn't" do
     expiring
     lesson = booked("2026-12-14 13:00")

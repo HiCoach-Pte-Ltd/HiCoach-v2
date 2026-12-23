@@ -24,6 +24,28 @@ module Student
       assert_equal "#{lesson.location_name} · Court 3", place.call
     end
 
+    # Chloe's lesson of Sat 19 Dec, 1 h at S$80.
+    test "a lesson cancelled for the weather says what the card pays, and that the hour comes back as credit" do
+      { 60 => "Nothing is charged to your card.", 30 => "S$40 is charged to your card.", 0 => "S$80 is charged to your card." }.each do |credit, card|
+        Cancellation.transaction(requires_new: true) do
+          lesson.reload.update_columns(reserved_credit_minutes: credit)
+          cancel("weather")
+          assert_equal "Daniel cancelled this lesson for the weather on Sat 12 Dec. #{card} 1 credit refunded", said[/.*refunded/], "#{credit} min of credit"
+          raise ActiveRecord::Rollback
+        end
+      end
+    end
+
+    test "once the card has paid for a lesson cancelled for the weather, it says that it did, and to the other parent whose card" do
+      cancel("weather")
+      CardPayment.create!(lesson: lesson, payer: users(:lisa), payment_card: give_card(users(:lisa)), amount_cents: 8000, charged_cents: 8000,
+                          status: "charged", settled_at: now)
+      assert_match "12 Dec. S$80 was charged to your card. 1 credit refunded", said
+      tom = User.create!(email: "tom@example.sg", name: "Tom Lee", roles: [])
+      GuardianLink.create!(parent: tom, learner: lesson.learner)
+      assert_match "12 Dec. S$80 was charged to Lisa's card. 1 of Lisa's credits refunded", LessonPage.new(lesson.reload, tom, now: now).intro
+    end
+
     test "a lesson under way at the move that the old app was paid for says so, not a price" do
       price = -> { LessonPage.new(lesson.reload, users(:lisa), now: now).rows.to_h["Price"] }
       assert_equal "S$80", price.call
@@ -88,6 +110,19 @@ module Student
       assert_equal "Daniel skipped this week. Nothing is charged.", said
       SeriesWeek.find_by!(lesson: lesson).update!(reason: "taken")
       assert_equal "Daniel's time was taken. Nothing is charged.", said
+    end
+
+    test "a late cancellation says it is charged, unless a promo code took off the whole price" do
+      cancel("student", cancelled_by: users(:lisa))
+      lesson.cancellation.update_columns(inside_window: true)
+      assert_equal "You cancelled this lesson on Sat 12 Dec. It was a late cancellation, so the lesson is charged.", said
+      code = PromoCode.create!(code: "SUMMER10", coach_profile: daniel, percent_off: 50)
+      lesson.update_columns(promo_code_id: code.id)
+      assert_equal "You cancelled this lesson on Sat 12 Dec. It was a late cancellation, so the lesson is charged.", said
+      code.update_columns(percent_off: 100)
+      assert_equal "You cancelled this lesson on Sat 12 Dec. It was a late cancellation. SUMMER10 took off the whole price, so nothing is charged.", said
+      lesson.update_columns(reserved_credit_minutes: 60)
+      assert_equal "You cancelled this lesson on Sat 12 Dec. It was a late cancellation, so the lesson is charged.", said, "its credit is used"
     end
 
     test "a payment that couldn't be held, and the third one that stops the weekly lessons" do

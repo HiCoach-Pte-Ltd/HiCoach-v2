@@ -94,6 +94,7 @@ class _WhoIsAwayScreenState extends ConsumerState<WhoIsAwayScreen> {
         HcTextField(
           label: 'Find a student',
           controller: _query,
+          search: true,
           textInputAction: TextInputAction.search,
           onChanged: (_) => setState(() {}),
         ),
@@ -168,7 +169,7 @@ class _Students extends ConsumerWidget {
                 query.isEmpty
                     ? 'No students yet. They show here once they book with '
                           'you.'
-                    : 'No student matches "$query".',
+                    : noStudentFound,
                 style: HiCoachText.label.copyWith(color: c.grey),
               ),
             )
@@ -242,7 +243,7 @@ Future<void> _showHolidayActions(
     final c = sheet.colors;
     final controller = ref.read(studentHolidayProvider.notifier);
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: _pagePadding,
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -412,7 +413,8 @@ class _StudentHolidayReviewScreenState
       messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(e.message)));
-      _load();
+      // Done perhaps, its answer lost: pressing again finds out.
+      if (!answerLost(e)) _load();
     } finally {
       if (mounted) setState(() => _sending = false);
     }

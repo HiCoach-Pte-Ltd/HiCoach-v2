@@ -155,6 +155,10 @@ void main() {
     expect(find.text('Add another sport'), findsOneWidget);
     expect(find.text('S\$80 an hour'), findsOneWidget);
     expect(find.text('Rate not set yet'), findsOneWidget);
+    // Tennis has a rate, so it has both rows; Pickleball has only its own.
+    expect(find.text('Private lesson'), findsNWidgets(2));
+    expect(find.text('Group class'), findsOneWidget);
+    expect(find.byTooltip('Stop teaching Tennis'), findsOneWidget);
     expect(
       find.text('A rise to S\$90 an hour starts on Sun 27 Dec.'),
       findsOneWidget,
@@ -471,9 +475,28 @@ void main() {
           {'students': 3, 'hourly_rate_cents': 5000},
           {'students': 4, 'hourly_rate_cents': 5550},
         ],
+        'changed': [4],
       });
       // Back on Sports and rates.
       expect(find.text('Add another sport'), findsOneWidget);
+    });
+
+    testPhone('say which sizes were changed or taken away', (t) async {
+      final app = ratesApp();
+      await openClassRates(t, app);
+      await t.enterText(classRateBox(2), '65');
+      await t.tap(find.byType(DropdownButtonFormField<int>));
+      await t.pumpAndSettle();
+      await t.tap(find.text('2').last);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Save rates'));
+      await t.pumpAndSettle();
+      expect(app.requestsTo('PUT', _classRatesPath).single.data, {
+        'rates': [
+          {'students': 2, 'hourly_rate_cents': 6500},
+        ],
+        'changed': [2, 3],
+      });
     });
 
     testPhone('start with one empty box, from an older server too', (t) async {

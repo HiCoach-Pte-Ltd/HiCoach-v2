@@ -184,12 +184,36 @@ module Packages
       send_refunds
       refund = refunds(purchase).sole
       assert_equal [ "failed", "Airwallex wouldn't make the refund (refused)" ], [ refund.status, refund.failure_reason ]
+      not_sent = -> { Notification.where(kind: "refund_failed").map { [ _1.user, _1.title, _1.body, Push::Words.for(_1).address ] } }
+      once = [ [ sarah, "Refund didn't go through",
+                 "S$915.12 for what wasn't used of your 10 hours of tennis with Daniel couldn't be sent back to the card you paid with.", "/my/packages" ] ]
+      assert_equal once, not_sent.call
 
       @fake.refuse_refund = false
       Payments::SendRefund.again!(refund, by: nina)
       send_refunds
       assert_equal "sent", refund.reload.status
       assert_equal [ [ purchase.intent_id, 91_512 ] ], sent
+      @fake.refund_becomes(refund.airwallex_id, "FAILED", failure_reason: "insufficient balance")
+      CardRefundsJob.perform_now
+      assert_equal [ "failed", once ], [ refund.reload.status, not_sent.call ], "not told again when it fails again"
+    end
+
+    # The first refund got there without HiCoach hearing it, and somebody then gave the second one back in the web app.
+    test "of two refunds one's answer is lost and the other is given back by hand: neither goes a second time" do
+      purchase = buy
+      first, second = 2.times.map { CardRefund.create!(package_purchase: purchase, amount_cents: 3600, status: "starting") }
+      @fake.lose_answer = true
+      assert_raises(Payments::Unavailable) { Payments::SendRefund.new(first).call }
+      @fake.lose_answer = false
+      assert_equal [ "starting", nil, 1 ], [ first.reload.status, first.airwallex_id, @fake.refunds.size ]
+      @fake.refund_in_web_app(purchase.intent_id, 3600)
+      assert_equal 3600, Payments::RefundedByHand.cents(purchase)
+
+      Payments::SendRefund.new(second).call
+      Payments::SendRefund.new(first).call
+      assert_equal [ "sent", "failed", 7200 ], [ first.reload.status, second.reload.status, @fake.refunds.values.sum { _1[:amount_cents] } ]
+      assert_empty Notification.where(kind: "refund_failed"), "the money is on the card already, so nobody reads that it couldn't be sent"
     end
 
     test "a wallet with less than the credit is worth: the student still gets all of it, HiCoach pays the rest and the coach owes it" do

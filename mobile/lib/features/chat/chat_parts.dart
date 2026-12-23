@@ -77,9 +77,9 @@ class ChatHeader extends StatelessWidget {
       children: [
         HcPhoneBack(
           onBack: onBack,
-          child: IconButton(
+          builder: (back) => IconButton(
             tooltip: 'Back',
-            onPressed: onBack,
+            onPressed: back,
             icon: Icon(Symbols.chevron_left_rounded, color: ink),
             style: side,
           ),
@@ -657,21 +657,26 @@ class ChatComposer extends StatelessWidget {
                   icon: Icon(Symbols.add_circle_rounded, color: c.ink),
                 ),
               Expanded(
-                child: TextField(
-                  key: const ValueKey('chat-text'),
-                  controller: controller,
-                  minLines: 1,
-                  maxLines: 5,
-                  textCapitalization: TextCapitalization.sentences,
-                  inputFormatters: [
-                    LengthLimitingTextInputFormatter(chatMessageMaxLength),
-                  ],
-                  style: HiCoachText.bodyText.copyWith(color: c.ink),
-                  cursorColor: c.emerald700,
-                  onChanged: (_) => onChanged(),
-                  decoration: const InputDecoration(
-                    isDense: true,
-                    hintText: 'Message',
+                // The box's name for a screen reader once something is typed:
+                // the example text, read until then, is gone.
+                child: Semantics(
+                  label: controller.text.isEmpty ? null : 'Message',
+                  child: TextField(
+                    key: const ValueKey('chat-text'),
+                    controller: controller,
+                    minLines: 1,
+                    maxLines: 5,
+                    textCapitalization: TextCapitalization.sentences,
+                    inputFormatters: [
+                      LengthLimitingTextInputFormatter(chatMessageMaxLength),
+                    ],
+                    style: HiCoachText.bodyText.copyWith(color: c.ink),
+                    cursorColor: c.emerald700,
+                    onChanged: (_) => onChanged(),
+                    decoration: const InputDecoration(
+                      isDense: true,
+                      hintText: 'Message',
+                    ),
                   ),
                 ),
               ),
@@ -764,7 +769,7 @@ class ChatSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SafeArea(
-    child: Padding(
+    child: SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
         HiCoachShape.space20,
         HiCoachShape.space8,
@@ -942,6 +947,7 @@ class _ChatReportSheetState extends State<ChatReportSheet> {
         HcTextField(
           label: 'What happened?',
           controller: _reason,
+          enabled: !_sending,
           maxLength: 500,
           maxLines: 4,
           textCapitalization: TextCapitalization.sentences,
@@ -952,7 +958,7 @@ class _ChatReportSheetState extends State<ChatReportSheet> {
           child: Text(_sending ? 'Sending…' : 'Send to HiCoach'),
         ),
         TextButton(
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: () => Navigator.of(context).maybePop(),
           child: Text(
             'Go back',
             style: HiCoachText.bodyStrong.copyWith(color: c.ink),

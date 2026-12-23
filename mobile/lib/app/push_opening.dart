@@ -7,7 +7,9 @@ import '../core/auth/session_controller.dart';
 import '../core/calendar/phone_calendar_sync.dart';
 import '../core/push/push_devices.dart';
 import '../core/push/push_phone.dart';
+import '../core/widgets/typed_text.dart';
 import '../features/chat/chat_controller.dart';
+import '../features/holiday/coach_holidays.dart';
 import '../features/home/earnings_trend.dart';
 import '../features/home/home_controller.dart';
 import '../features/insights/earnings_models.dart';
@@ -21,6 +23,11 @@ import '../features/packages/package_controller.dart';
 import '../features/payments/wallet_controller.dart';
 import '../features/schedule/schedule_controller.dart';
 import '../features/settings/coach_reviews.dart';
+import '../features/settings/notification_settings_screen.dart';
+import '../features/settings/settings_controller.dart';
+import '../features/settings/promo_codes.dart';
+import '../features/setup/setup_controller.dart' show weeklyHoursProvider;
+import '../features/student_holiday/student_holiday_controller.dart';
 import '../features/student_side/follows_others.dart';
 import '../features/student_side/student_chat_controller.dart';
 import '../features/student_side/student_providers.dart';
@@ -104,8 +111,37 @@ void readLessonsAgain(
           incomeStatementProvider,
           statsPageProvider,
           packagesProvider,
+          // Settings changed on the coach's other phone or computer.
+          settingsProvider,
+          weeklyHoursProvider,
+          notificationSettingsProvider,
         ];
   open.forEach(invalidate);
+}
+
+/// The answer to a change was lost, and the server may have made it: the
+/// lessons on show are read again, on the coach's side as after a push, and
+/// the lists a change is made on. A student's lesson, card and payment screens
+/// read themselves again after a lost answer, and what they book or pay on
+/// must keep what was sent, so those are not read here.
+void readAfterLostAnswer(ProviderContainer app) {
+  final session = app.read(sessionControllerProvider);
+  if (session is! SignedIn) return;
+  if (session.side == Side.student) {
+    app
+      ..invalidate(studentHomeProvider)
+      ..invalidate(comingUpProvider)
+      ..invalidate(childrenProvider)
+      ..invalidate(myHolidaysProvider)
+      ..invalidate(studentAccountProvider);
+  } else {
+    readLessonsAgain(app.invalidate, student: false);
+    app
+      ..invalidate(coachHolidaysProvider)
+      ..invalidate(studentHolidaysProvider)
+      ..invalidate(promoCodesProvider)
+      ..invalidate(notificationSettingsProvider);
+  }
 }
 
 /// Pushes while the app runs (slice 8, piece 4). In front, the phone shows
@@ -227,6 +263,11 @@ class PushOpening {
     // Signing up isn't finished: nothing opens, and nothing is kept.
     if (session.side == null) return;
     final router = _ref.read(routerProvider);
+    if (!overList) {
+      final screens = router.routerDelegate.navigatorKey;
+      final may = TypedText.mayGo(screens.currentContext);
+      if (!(may is bool ? may : await may)) return;
+    }
     if (notice.login == null ? waited : _otherLogin(notice, session)) {
       router.go(Routes.home);
       return;

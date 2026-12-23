@@ -83,15 +83,15 @@ class Api::V1::PasswordResetsTest < ActionDispatch::IntegrationTest
     assert signs_in?("new-horse-battery")
   end
 
-  test "the email holds the code, how long it lasts and what to do if it wasn't asked for, and no link" do
-    ask(DANIEL)
+  test "the email holds the code, until when it works and what to do if it wasn't asked for, and no link" do
+    travel_to(t("2026-12-12 08:45")) { ask(DANIEL) }
     mail = ActionMailer::Base.deliveries.last
     assert_equal [ "Your code to set a new HiCoach password", "HiCoach <no-reply@hicoach.app>" ], [ mail.subject, mail[:from].value ]
     [ mail.text_part, mail.html_part ].each do |part|
       text = part.body.to_s
       assert_includes text, "Hi Daniel,"
       assert_includes text, emailed_code
-      assert_includes text, "It lasts 15 minutes and works once. HiCoach will never ask you for this code."
+      assert_includes text, "It works once, until 9:00 am. If you asked more than once, only the code from the newest email works. HiCoach will never ask you for this code."
       assert_includes text, "If you didn't ask for this, ignore this email."
       refute_match(%r{https?://|href}, text)
     end
@@ -159,7 +159,7 @@ class Api::V1::PasswordResetsTest < ActionDispatch::IntegrationTest
     ask(DANIEL)
     finish(wrong_code)
     assert_refused "invalid_code"
-    assert_equal "That code is not right or has run out. Ask for a new one.", response.parsed_body.dig("error", "message")
+    assert_equal "That code is not right or has run out. Type the one from the newest email, or ask for a new one.", response.parsed_body.dig("error", "message")
     assert signs_in?("correct-horse")
   end
 
@@ -259,19 +259,19 @@ class Api::V1::PasswordResetsTest < ActionDispatch::IntegrationTest
       [ DANIEL, "nobody@example.sg" ].each do |email|
         5.times { assert_equal 202, ask(email).first }
         assert_equal [ 429, "too_many_tries" ], [ ask(email).first, response.parsed_body.dig("error", "code") ]
-        assert_equal "That is the most codes for one email in a day. Try again tomorrow.", response.parsed_body.dig("error", "message")
+        assert_equal "That is the most codes for one email in a day. The newest one works for 15 minutes. After that, try again tomorrow.", response.parsed_body.dig("error", "message")
       end
       assert_emails 5
     end
   end
 
-  test "one connection can ask 20 times an hour and try 30 times an hour" do
+  test "one connection can ask 200 times an hour and try 400 times an hour" do
     with_counting do
-      20.times { |i| assert_equal 202, ask("person#{i}@example.sg").first }
-      assert_equal 429, ask("person20@example.sg").first
+      200.times { |i| assert_equal 202, ask("person#{i}@example.sg").first }
+      assert_equal 429, ask("person200@example.sg").first
       assert_equal "Too many tries from this connection. Try again in an hour.", response.parsed_body.dig("error", "message")
 
-      30.times { finish("00000000", email: "nobody@example.sg") }
+      400.times { finish("00000000", email: "nobody@example.sg") }
       assert_refused "invalid_code"
       finish("00000000", email: "nobody@example.sg")
       assert_response :too_many_requests
@@ -280,8 +280,8 @@ class Api::V1::PasswordResetsTest < ActionDispatch::IntegrationTest
 
   test "the app and hicoach.app share one count for a connection" do
     with_counting do
-      10.times { |i| post "/api/v1/password_resets", params: { email: "app#{i}@example.sg" }, as: :json }
-      10.times { |i| post "/auth/forgot", params: { email: "page#{i}@example.sg" } }
+      100.times { |i| post "/api/v1/password_resets", params: { email: "app#{i}@example.sg" }, as: :json }
+      100.times { |i| post "/auth/forgot", params: { email: "page#{i}@example.sg" } }
       assert_redirected_to "/auth/reset?return_to=%2Fhome"
 
       post "/api/v1/password_resets", params: { email: "one-more@example.sg" }, as: :json
@@ -306,7 +306,7 @@ class Api::V1::PasswordResetsTest < ActionDispatch::IntegrationTest
 
   test "every address in one IPv6 /64 is one connection, and another /64 is another" do
     with_counting do
-      30.times { |i| finish("00000000", email: "nobody@example.sg", from: "2001:db8:1:2::#{i + 1}") }
+      400.times { |i| finish("00000000", email: "nobody@example.sg", from: "2001:db8:1:2::#{(i + 1).to_s(16)}") }
       assert_refused "invalid_code"
       finish("00000000", email: "nobody@example.sg", from: "2001:db8:1:2:ffff::9")
       assert_response :too_many_requests
