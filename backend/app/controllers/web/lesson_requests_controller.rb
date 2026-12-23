@@ -48,7 +48,7 @@ module Web
 
       @lesson = ::Student::LessonPage.find(current_user, params[:id])
       @request = @lesson && @lesson.reschedule_requests.where(requested_by_id: @lesson.coach_profile.user_id).find_by(id: params[:request_id])
-      not_found unless @request
+      not_yours("request") unless @request
     end
 
     # The time picked, or nil when none was sent or it can't be read.

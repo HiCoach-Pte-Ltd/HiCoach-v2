@@ -149,6 +149,13 @@ module Copy
     # Chat
     "message_empty" => "Type a message.",
     "message_too_long" => "Keep a message to 2,000 characters.",
+    # A student's or parent's, for something of another login: their app has no "schedule", as the coach's has.
+    "lesson_not_yours" => "That lesson isn't one of yours.",
+    "class_not_yours" => "That class isn't one of yours.",
+    "request_not_yours" => "That request isn't one of yours.",
+    "package_not_yours" => "That package isn't one of yours.",
+    "payment_not_yours" => "That payment isn't one of yours.",
+    "holiday_gone" => "That holiday isn't on your list any more.",
     "chat_not_found" => "That chat isn't one of yours.",
     "review_not_found" => "That review isn't there any more.",
     "coach_not_found" => "That coach's page isn't open.",
