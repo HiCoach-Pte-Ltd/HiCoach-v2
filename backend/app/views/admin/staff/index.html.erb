@@ -29,17 +29,17 @@
           <% if @approver && staff.user_id != current_staff.id %>
             <% if staff.approves_payouts? %>
               <%= button_to "Take away", approver_admin_staff_path(staff), method: :delete, class: "admin-link-button admin-danger",
-                            form: { onsubmit: "return confirm('Take away the approval from #{j staff.email}? They can no longer send payouts, decide disagreements, remove coaches or change the fee.')" } %>
+                            form: { data: { ask: "Take away the approval from #{staff.email}? They can no longer send payouts, decide disagreements, remove coaches or change the fee." } } %>
             <% else %>
               <%= button_to "Let them approve", approver_admin_staff_path(staff), method: :post, class: "admin-link-button",
-                            form: { onsubmit: "return confirm('Let #{j staff.email} send payouts, decide disagreements, remove coaches and change the fee?')" } %>
+                            form: { data: { ask: "Let #{staff.email} send payouts, decide disagreements, remove coaches and change the fee?" } } %>
             <% end %>
           <% end %>
         </td>
         <td class="admin-actions">
           <% unless staff.user_id == current_staff.id %>
             <%= button_to "Remove", admin_staff_path(staff), method: :delete, class: "admin-link-button admin-danger",
-                          form: { onsubmit: "return confirm('Remove #{j staff.email}?')" } %>
+                          form: { data: { ask: "Remove #{staff.email}?" } } %>
           <% end %>
         </td>
       </tr>
