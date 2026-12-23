@@ -5,10 +5,10 @@ module Payments
   #
   # - The lesson isn't cancelled at once: CardHoldsJob already waits for the hold's deadline when there
   #   is no card, and cancels it then (24 hours before, or when free cancellation ends if earlier).
-  # - The person paying is told at once, then each later day at 10 am, until a card is added or the
-  #   lesson is cancelled: "Add your card to keep your lesson on Sat 26 Dec" (lesson_card_missing, an
-  #   urgent kind, pushed and emailed both; Emails::Urgent). One notice a day for each person, which lists
-  #   every lesson of theirs that needs the card (remind).
+  # - The person paying is told at once (between 10 pm and 8 am only when it can't wait for 8 am: remind), then each
+  #   later day at 10 am, until a card is added or the lesson is cancelled: "Add your card to keep your lesson on
+  #   Sat 26 Dec" (lesson_card_missing, an urgent kind, pushed and emailed both; Emails::Urgent). One notice a day for
+  #   each person, which lists every lesson of theirs that needs the card (remind).
   # - The coach sees "card missing" on the lesson (missing_ids).
   #
   # A lesson that came over as booked and starts within 24 hours of the import, so already past its hold's

@@ -584,8 +584,8 @@ already paid for card lessons (pull request #904). Without that, more people are
 
 | When | What | How many on the made-up data |
 |---|---|---|
-| Within 5 minutes of the jobs starting, at any hour | "Add your card" by email and in the app, to people with a lesson in the next 6 days or so that needs a card, and none saved | 6 people |
-| The same minute | The price of each lesson in the next 6 days held on a moved card. Held, not taken | 4 lessons, 3 people, S$283 |
+| 8 am. Within 5 minutes of the jobs starting for somebody who needs the card by 8 am, or whose lesson of the first day starts by then | "Add your card" by email and in the app, to people with a lesson in the next 6 days or so that needs a card, and none saved | 6 people |
+| Within 5 minutes of the jobs starting, at any hour | The price of each lesson in the next 6 days held on a moved card. Held, not taken | 4 lessons, 3 people, S$283 |
 | At each lesson's deadline, 24 hours before it starts | A lesson with no card by then is cancelled, free. The student gets an email, the coach a notice in the app | 2 lessons: one at 8 am the first morning, one the next afternoon |
 | When a lesson ends | The held price is taken, or the credit used | 3 cards charged, S$210. 2 lessons on credit |
 | When a lesson that started within 24 hours of the move ends without a card | "Your lesson isn't paid for yet". The student can't book until it is | 1 person, S$74 |
@@ -595,9 +595,11 @@ already paid for card lessons (pull request #904). Without that, more people are
 Nobody else hears anything: 13 emails to 6 people in two days, out of 771 logins. Nobody gets a push until they have
 opened the new app. No coach is paid until they add a bank account.
 
-- **The jobs' first emails go out at night.** With the jobs on at 1:30 am, a student with a lesson at 8 am the next day had
-  until 8 am that morning to add a card, and slept through it. The check's note counts these lessons. Ring or message those students and
-  coaches yourself before the go.
+- **Some are asked for a card too late to answer.** With the jobs on at 1:30 am, a student with a lesson at 8 am the next day had
+  until 8 am that morning to add a card. Theirs is the only "Add your card" that still goes out at night, and they slept through it.
+  Everybody else is told at 8:00 am. Somebody with a lesson at 8:30 am the next day then has 30 minutes. So ring or message
+  everybody without a card whose lesson starts before 9:00 am the next day, and their coaches, yourself before the go. The check's note
+  says how many lessons need a card within a day of the import, and by when the first one does.
 
 ## The first 24 hours: what staff see
 
