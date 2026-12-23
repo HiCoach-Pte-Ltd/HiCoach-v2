@@ -37,6 +37,16 @@ class Api::V1::Coach::SendLimitsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "the 31st report of a chat in a minute waits" do
+    chat = Conversation.create!(coach_profile: coach_profiles(:daniel), person: users(:lisa))
+    with_counting do
+      assert_slowed(:created, auth(:daniel)) do |to|
+        post "/api/v1/coach/conversations/#{chat.id}/report", params: { reason: "Rude." }, headers: to, as: :json
+      end
+      assert_equal 30, chat.reports.count
+    end
+  end
+
   test "the 31st upload started in a minute waits" do
     with_counting do
       assert_slowed(:unprocessable_entity, auth(:daniel)) do |to|
