@@ -12,6 +12,9 @@ Hosting, connected to a test backend with made-up data, for Joshua and testers o
 | Test database | Cloud SQL for PostgreSQL, instance `hicoach-staging`, the smallest machine | Holds made-up data only: the sample week for daniel@example.sg. Takes up to 100 connections (set 11 Dec 2026; see below) |
 | Keys and passwords | Secret Manager, names starting `staging-` | Made inside Google Cloud by the script below; nobody copies them anywhere |
 
+When a file in `.github/workflows/` changes on `main`, an open pull request gets it with its next push that takes
+`main` in. **Re-run** starts the old checks again, with the old file (tried 23 Dec 2026).
+
 Cost, roughly: the smallest Cloud SQL machine is the only part that runs all the time, about US$10 a
 month in Singapore (check Billing in the console after the first week). Artifact Registry and
 Firebase Hosting stay within or close to their free allowances for a test server.

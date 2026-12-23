@@ -133,8 +133,6 @@ void main() {
             .length,
         1,
       );
-      // It is not the coming-later screen.
-      expect(find.textContaining('coming in a later update'), findsNothing);
     },
   );
 

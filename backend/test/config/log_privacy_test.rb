@@ -20,6 +20,19 @@ class LogPrivacyTest < ActionDispatch::IntegrationTest
     assert_equal KEPT, filter.filter(KEPT)
   end
 
+  test "the logs hide what opens a calendar file, a private file or Google Calendar's way back" do
+    log = logged do
+      get "/calendar/lesson?t=opens-a-lesson"
+      get "/calendar/google/return?state=sealed-note"
+    end
+    assert_includes log, "/calendar/lesson?t=[FILTERED]"
+    assert_no_match(/opens-a-lesson|sealed-note/, log)
+    # Rails writes the address a page sends the browser on to through the same list.
+    filter = ActiveSupport::ParameterFilter.new(Rails.application.config.filter_parameters)
+    assert_equal({ "X-Goog-Signature" => "[FILTERED]", "X-Goog-Expires" => "300" },
+                 filter.filter("X-Goog-Signature" => "ab12", "X-Goog-Expires" => "300"))
+  end
+
   test "a message from Airwallex is logged without what it is about" do
     log = logged do
       post "/webhooks/airwallex", params: { id: "evt_1", data: { object: { phone_number: "+6590000001", card: { last4: "4242" } } } }, as: :json
