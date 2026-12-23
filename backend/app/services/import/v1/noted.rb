@@ -2,7 +2,7 @@ module Import
   module V1
     # Four things a person can read on the old app's own admin pages once it is stopped, and the same four from the copy.
     # v1:check compares v2 with the copy, so it can't see that the copy itself was taken too early or lacks rows. These
-    # can (docs/deploy/cutover.md, "The four numbers"). Counts, times and one booking's reference, never a name.
+    # can (docs/deploy/cutover.md, "The night, in order", step 2). Counts, times and one booking's reference, never a name.
     class Noted
       NEWEST_BOOKING = "SELECT created_at, short_id FROM bookings ORDER BY created_at DESC, id LIMIT 1".freeze
       NEWEST_MESSAGE = "SELECT max(created_at) AS created_at FROM messages".freeze
