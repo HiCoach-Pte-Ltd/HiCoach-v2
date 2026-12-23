@@ -13,8 +13,10 @@ class CodeMailer < ApplicationMailer
     mail(to: email, subject: purpose.fetch(:subject))
   end
 
-  # After a forgotten-password reset (Identity::PasswordReset), to the account's address.
-  def password_changed(user)
+  # After a forgotten-password reset (Identity::PasswordReset), or a change with the old password
+  # (Identity::ChangePassword), to the account's address.
+  def password_changed(user, with_code: true)
+    @with_code = with_code
     @name = Copy.first_name(user.name)
     # Someone who knew the old password could have connected their own, and it outlives every sign-in.
     @calendar = user.calendar_connections.readable.order(:created_at).last&.google_account

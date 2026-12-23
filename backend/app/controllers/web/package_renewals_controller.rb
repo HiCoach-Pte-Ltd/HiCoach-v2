@@ -2,7 +2,7 @@ module Web
   # Turning a package's auto-renew off or on from the student's home page (Packages::AutoRenew).
   # Only the student who bought it can.
   class PackageRenewalsController < BaseController
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { connection }, with: -> { slow_down }
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down }
 
     before_action :find_purchase
 
