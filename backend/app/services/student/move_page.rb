@@ -23,11 +23,16 @@ module Student
     # (SkippedWeekPage), or the ones around the lesson (this page). Every time stays in the form.
     FIRST_DAYS = 3
 
-    # What folds a long list of days, for the app; nil when they all show.
-    def self.fold(days)
+    # What folds a long list of days, for the app; nil when they all show. first: the index of the first day that
+    # shows (first_shown), with the days before it behind earlier_label and the ones after behind later_label, each
+    # nil when it has none. more_label counts both, for an app from before 23 Dec 2026: it starts at the first day.
+    def self.fold(days, first: 0)
       return if days.size <= FIRST_DAYS
 
-      { first_days: FIRST_DAYS, more_label: more_days_label(days.size - FIRST_DAYS), fewer_label: FEWER_DAYS_LABEL }
+      later = days.size - first - FIRST_DAYS
+      { first_shown: first, first_days: FIRST_DAYS, earlier_label: (earlier_days_label(first) if first.positive?),
+        later_label: (more_days_label(later) if later.positive?), more_label: more_days_label(days.size - FIRST_DAYS),
+        fewer_label: FEWER_DAYS_LABEL }
     end
 
     # "Show 1 more day", "Show 18 more days".

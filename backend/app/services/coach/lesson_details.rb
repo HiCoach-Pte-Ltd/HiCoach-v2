@@ -25,6 +25,7 @@ module Coach
         surcharge: LessonDetailLines.surcharge(@lesson),
         notes: notes,
         original_starts_at: (iso(@lesson.original_starts_at) if @lesson.original_starts_at),
+        make_up_line: LessonDetailLines.make_up(@lesson),
         series: series,
         reschedule: reschedule,
         cancellation: cancellation,

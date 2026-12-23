@@ -18,13 +18,14 @@ module GroupClasses
     end
 
     # What the coach receives for a class from the students who pay monthly: for a month not paid for
-    # yet, what one class of it would be.
+    # yet, what one class of it would be. For what a screen shows: a list loads places and month_shares for all its classes at once.
     def self.coach_cents(group_class)
       return 0 unless group_class.weekly?
 
-      shares = group_class.month_shares.joins(:class_month).where.not(status: "back").where(class_months: { status: %w[paid unpaid] })
-                          .pluck("class_months.learner_id", "class_month_shares.coach_cents").to_h
-      to_pay = group_class.places.confirmed.where(monthly: true).where.not(learner_id: shares.keys).count
+      ActiveRecord::Associations::Preloader.new(records: [ group_class ], associations: { month_shares: :class_month }).call
+      shares = group_class.month_shares.select { _1.status != "back" && _1.class_month.status.in?(%w[paid unpaid]) }
+                          .to_h { [ _1.class_month.learner_id, _1.coach_cents ] }
+      to_pay = group_class.places.count { _1.status == "confirmed" && _1.monthly && !shares.key?(_1.learner_id) }
       shares.values.sum + (to_pay.positive? ? to_pay * usual_coach_cents(group_class) : 0)
     end
 
