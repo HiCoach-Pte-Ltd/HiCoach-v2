@@ -208,9 +208,12 @@ module Push
                 ("#{Copy.duration(((ends - starts) / 60).round)} long" if ends - starts != at("was_ends_at") - was),
                 ("at #{changed_place}" if changed_place != changed_place("was_")) ].compact
         skipped = Array(@data["skipped_dates"]).map { Copy.day(Date.iso8601(_1)) }
+        them = @data["scope"] == "all_later" ? "them" : "it"
+        closed = @data["closed_requests"].to_i
         line = [ "HiCoach changed #{lesson_ref} on #{Copy.day_time(was)}#{": it is now #{now.to_sentence}" if now.any?}.",
                  ("The later lessons change with it." if @data["scope"] == "all_later"),
-                 ("Skipped: #{skipped.join(', ')}." if skipped.any?) ].compact.join(" ")
+                 ("Skipped: #{skipped.join(', ')}." if skipped.any?),
+                 ("The request#{'s' if closed > 1} to move #{them} #{closed > 1 ? 'are' : 'is'} closed." if closed.positive?) ].compact.join(" ")
         [ "Lesson changed by HiCoach", line, lesson_screen ]
       end
 

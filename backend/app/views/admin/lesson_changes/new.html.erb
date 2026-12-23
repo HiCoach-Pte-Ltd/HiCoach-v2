@@ -8,6 +8,20 @@
   <%= sg_time(@lesson.starts_at) %>, <%= Copy.duration(@lesson.duration_minutes) %>, at <%= @lesson.location_name.presence || "no place set" %>.
   <%= Copy.money(@lesson.rate_cents) %> an hour<% if @lesson.surcharge_cents.positive? %>, plus <%= Copy.money(@lesson.surcharge_cents) %> for the distance<% end %>.</p>
 
+<% if @closing.any? %>
+  <section class="admin-card">
+    <h2 class="admin-subtitle"><%= @closing.one? ? "A request to move is waiting" : "Requests to move are waiting" %></h2>
+    <ul>
+      <% @closing.each do |request| %>
+        <% this = request.lesson_id == @lesson.id %>
+        <li><%= request.requested_by.name %> asked to move <%= this ? "this lesson" : "the lesson on #{sg_time(request.lesson.starts_at)}" %>
+          to <%= request.times.map { sg_time(_1.starts_at) }.to_sentence(two_words_connector: " or ", last_word_connector: " or ") %><%= ", with the later lessons" if request.scope == "all_later" %><%= ", with the later lessons until #{Copy.day(request.until_on)}" if request.until_on %>.<%= " It closes only if you change this and later lessons." unless this %></li>
+      <% end %>
+    </ul>
+    <p class="admin-hint">A new day, time or length closes a waiting request, and both sides are told. Nobody can accept it afterwards, so what you set stays. A new place alone closes nothing.</p>
+  </section>
+<% end %>
+
 <section class="admin-card">
   <%= form_with url: admin_lesson_change_path(@lesson), method: :post, id: "lesson-change", class: "admin-stack-form" do %>
     <% if weekly %>
