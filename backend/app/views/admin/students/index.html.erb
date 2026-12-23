@@ -2,9 +2,9 @@
 <h1 class="admin-title">Students</h1>
 
 <nav class="admin-tabs" aria-label="Student lists">
-  <%= link_to "All students", admin_students_path(q: @query.presence), class: ("is-current" if @view == "all") %>
-  <%= link_to "With unused credit", admin_students_path(view: "credit", q: @query.presence), class: ("is-current" if @view == "credit") %>
-  <%= link_to "Owes money", admin_students_path(view: "owes", q: @query.presence), class: ("is-current" if @view == "owes") %>
+  <%= link_to "All students", admin_students_path(q: @query.presence), open_tab(@view == "all") %>
+  <%= link_to "With unused credit", admin_students_path(view: "credit", q: @query.presence), open_tab(@view == "credit") %>
+  <%= link_to "Owes money", admin_students_path(view: "owes", q: @query.presence), open_tab(@view == "owes") %>
 </nav>
 
 <%= form_with url: admin_students_path, method: :get, class: "admin-inline-form" do %>
