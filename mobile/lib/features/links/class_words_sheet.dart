@@ -8,8 +8,7 @@ import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/radio_row.dart';
 import '../../core/widgets/refusal.dart';
-import '../lesson/series_scope_sheet.dart'
-    show SheetGrabber, closeLessonSheet, showLessonSheet;
+import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import 'group_class_controller.dart';
 import 'group_class_models.dart';
 

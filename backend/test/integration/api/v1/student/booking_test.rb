@@ -455,6 +455,30 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # Four weeks take credit as soon as the coach accepts: an hour of the old package, then 2 hours of the next one,
+  # so a package this small renews twice that day. "Each time" is what the student read.
+  test "the weekly question says the package renews each time it is used up, and the card pays that each time" do
+    with_payments do |airwallex|
+      give_card(lisa)
+      package = Package.create!(coach_profile: daniel, sport: sports(:tennis), hours: 2, price_cents: 16_000)
+      travel_to(t("2026-12-12 08:45")) do
+        Packages::Buy.new(PackageLink.create!(coach_profile: daniel, package: package), lisa, now: Time.current, auto_renew: true).call
+      end
+      package.package_purchases.sole.credit_batch.update!(minutes: 60)
+      airwallex.captured.clear
+      renews = "Your package renews each time its credit is used up: S$160 is then taken from your card."
+      assert_equal renews, ask("/details", params: { times: [ WEDNESDAY ] }).dig("weekly", "lines").second
+      weekly = Requests::Book.new(lisa, daniel, times: [ WEDNESDAY ], length: "60", repeat: true, learner_id: learners(:chloe).id, now: t("2026-12-12 08:45"))
+      travel_to(t("2026-12-12 08:45")) do
+        series = weekly.call.series.sole
+        assert_empty airwallex.captured
+        perform_enqueued_jobs(only: RenewPackageJob) { post "/api/v1/coach/series/#{series.id}/accept", headers: auth(:daniel) }
+        assert_response :ok
+      end
+      assert_equal [ 16_000, 16_000 ], airwallex.captured.map(&:last)
+    end
+  end
+
   test "a promo code: the details step says what it takes off, the request keeps it, and a wrong one is refused in words" do
     with_payments do
       give_card(lisa)

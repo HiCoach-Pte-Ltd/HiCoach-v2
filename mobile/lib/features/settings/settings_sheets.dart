@@ -11,8 +11,7 @@ import '../../core/widgets/left_early.dart';
 import '../../core/widgets/radio_row.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/segmented_control.dart';
-import '../lesson/series_scope_sheet.dart'
-    show SheetGrabber, closeLessonSheet, showLessonSheet;
+import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import '../places/place_field.dart';
 import 'settings_controller.dart';
 import 'settings_models.dart';

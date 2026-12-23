@@ -42,6 +42,17 @@ module Api
         rescue ::Requests::Refused => e
           render_error e.http_status, e.code, e.message
         end
+
+        # POST /api/v1/coach/lessons/:id/place_charge {location_name, place_id, scope}: what changing to that place would
+        # do to the distance charge. It changes nothing (a POST: the place stays out of the address).
+        def place_charge
+          lesson = Lesson.find_by(id: params[:id], coach_profile: coach_profile)
+          return render_error(:not_found, "not_found", Copy.refusal("not_found")) unless lesson
+
+          render json: { line: ::Lessons::EditDetails.new(coach_profile, lesson, params, now: Time.current).charge_line }
+        rescue ::Requests::Refused => e
+          render_error e.http_status, e.code, e.message
+        end
       end
     end
   end

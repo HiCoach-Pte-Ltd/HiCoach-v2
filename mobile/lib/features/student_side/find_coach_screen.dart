@@ -9,6 +9,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../app/web_links.dart';
+import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/ink_band.dart';
@@ -670,66 +671,67 @@ class _CardWords extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final avatar = HcAvatar(name: card.name, photoUrl: card.photoUrl, size: 56);
+    final words = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 2,
+      children: [
+        Text(card.name, style: HiCoachText.bodyStrong.copyWith(color: c.ink)),
+        if (card.badge case final badge?)
+          Semantics(
+            label: badge.spoken,
+            child: ExcludeSemantics(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 6,
+                children: [
+                  BadgeSeal(filled: badge.seal, size: 20, color: c.emerald700),
+                  Flexible(
+                    child: Text(
+                      badge.label,
+                      style: HiCoachText.labelStrong.copyWith(
+                        color: c.emerald700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        RatingLine(card.rating),
+        for (final line in card.sportLines)
+          Text(line, style: HiCoachText.label.copyWith(color: c.ink)),
+        if (card.distanceLine case final distance?)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: HiCoachShape.space4,
+            children: [
+              Icon(Symbols.location_on_rounded, size: 16, color: c.grey),
+              Flexible(
+                child: Text(
+                  distance,
+                  style: HiCoachText.label.copyWith(color: c.grey),
+                ),
+              ),
+            ],
+          ),
+        if (card.tags.isNotEmpty) CoachTagChips(tags: card.tags),
+      ],
+    );
+    // Large text puts the photo above the words, which then keep whole.
+    if (HcLayout.largeTextOf(context)) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: HiCoachShape.space8,
+        children: [avatar, words],
+      );
+    }
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: HiCoachShape.space12,
       children: [
-        HcAvatar(name: card.name, photoUrl: card.photoUrl, size: 56),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            spacing: 2,
-            children: [
-              Text(
-                card.name,
-                style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-              ),
-              if (card.badge case final badge?)
-                Semantics(
-                  label: badge.spoken,
-                  child: ExcludeSemantics(
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      spacing: 6,
-                      children: [
-                        BadgeSeal(
-                          filled: badge.seal,
-                          size: 20,
-                          color: c.emerald700,
-                        ),
-                        Flexible(
-                          child: Text(
-                            badge.label,
-                            style: HiCoachText.labelStrong.copyWith(
-                              color: c.emerald700,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              RatingLine(card.rating),
-              for (final line in card.sportLines)
-                Text(line, style: HiCoachText.label.copyWith(color: c.ink)),
-              if (card.distanceLine case final distance?)
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: HiCoachShape.space4,
-                  children: [
-                    Icon(Symbols.location_on_rounded, size: 16, color: c.grey),
-                    Flexible(
-                      child: Text(
-                        distance,
-                        style: HiCoachText.label.copyWith(color: c.grey),
-                      ),
-                    ),
-                  ],
-                ),
-              if (card.tags.isNotEmpty) CoachTagChips(tags: card.tags),
-            ],
-          ),
-        ),
+        avatar,
+        Expanded(child: words),
       ],
     );
   }

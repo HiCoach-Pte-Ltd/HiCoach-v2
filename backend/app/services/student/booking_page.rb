@@ -465,8 +465,15 @@ module Student
     end
 
     def renewal_line(book)
+      return weekly_renewal_line(book) if book.weekly?
+
       cents = book.renewal_cents or return
       "This uses the last of your package's credit, so it renews once #{coach_first_name} accepts: #{Copy.money(cents)} is then taken from your card."
+    end
+
+    def weekly_renewal_line(book)
+      cents = book.weekly_renewal_cents or return
+      "Your package renews each time its credit is used up: #{Copy.money(cents)} is then taken from your card."
     end
 
     # "S$80 a lesson." in front of hicoach.app's money line while the request is weekly, as nothing is held yet to

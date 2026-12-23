@@ -9,6 +9,8 @@ module Web
     # The page here for the app's screen an outstanding thing's row opens (Item#address). The coach's screens
     # are only in the app, so a coach's row has none.
     PAGES = { "/my/home" => "/home", "/my/lessons" => "/lessons", "/my/account/card" => "/account/card" }.freeze
+    # One lesson's: a request that keeps credit.
+    def self.page_for(address) = PAGES[address] || address&.[](%r{\A/my(/lessons/[\w-]+)\z}, 1)&.then { "/home#{_1}" }
 
     rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down }
 

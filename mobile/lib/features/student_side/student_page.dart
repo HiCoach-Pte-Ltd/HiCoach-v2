@@ -73,7 +73,7 @@ void leaveGoneLesson(
 }) {
   final messenger = ScaffoldMessenger.of(context);
   final router = GoRouter.of(context);
-  if (fromSheet) Navigator.of(context).pop();
+  if (fromSheet) closeLessonSheet<Object>(context);
   messenger
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(content: Text(message)));

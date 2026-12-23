@@ -60,18 +60,6 @@ Future<T?> showLessonSheet<T>(BuildContext context, WidgetBuilder builder) {
   );
 }
 
-/// Closes the sheet [context] is in, answering [result], if it is still open.
-/// The coach can close a sheet by hand while its call is on its way; a plain
-/// `pop` when the answer lands would then close the page under it.
-void closeLessonSheet<T>(BuildContext context, [T? result]) {
-  final sheet = ModalRoute.of(context);
-  if (sheet == null || !sheet.isActive) return;
-  final navigator = Navigator.of(context);
-  sheet.isCurrent
-      ? navigator.pop(result)
-      : navigator.removeRoute(sheet, result);
-}
-
 /// The small bar at the top of a sheet.
 class SheetGrabber extends StatelessWidget {
   const SheetGrabber({super.key});
