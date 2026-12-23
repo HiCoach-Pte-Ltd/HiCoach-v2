@@ -20,10 +20,24 @@ module Coach
       series && Series::Occurrences.new(series).pattern_start(lesson.series_usual_starts_at)
     end
 
-    # A change for a period: "From Sat 12 Dec until Sat 2 Jan. After that, back to Saturdays at 11:00 am."
-    # from_on and until_on are usual dates; back_at: the first week after the period, in the pattern.
-    def self.period(from_on, until_on, back_at)
-      "From #{Copy.day(from_on)} until #{Copy.day(until_on)}. #{back(back_at)}"
+    # The start, in the pattern, of the lesson's weekly lesson in the week of a usual date: Fri 5 Feb, 4:30 pm for
+    # Sat 6 Feb once the weekly lesson has moved to Fridays for good. The usual dates never change, so this
+    # is how a week is named.
+    def self.week_start(lesson, usual_on)
+      series = lesson.recurring_series
+      Series::Occurrences.new(series).pattern_start(usual_on.in_time_zone + series.start_minute.minutes)
+    end
+
+    # The lesson a week of a change (RescheduleRequestWeek) names. While the change waits, it is on the day the pattern
+    # has now; once it is accepted the pattern has the new day, so it keeps its usual date.
+    def self.changed_week(request, week)
+      request.status == "waiting" ? week_start(request.lesson, week.usual_starts_at.in_time_zone.to_date) : week.usual_starts_at
+    end
+
+    # A change for a period, from the lesson's week: "From Sat 12 Dec until Sat 2 Jan. After that, back to
+    # Saturdays at 11:00 am." until_on is a usual date; the days said are the ones the lessons are on now.
+    def self.period(lesson, until_on)
+      "From #{Copy.day(pattern_start(lesson))} until #{Copy.day(week_start(lesson, until_on))}. #{back(week_start(lesson, until_on + 7))}"
     end
 
     def self.back(back_at) = "After that, back to #{Copy.weekday_plural(back_at.to_date.cwday)} at #{Copy.time(back_at)}."

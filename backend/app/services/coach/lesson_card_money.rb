@@ -41,17 +41,17 @@ module Coach
     def records = @records ||= @lesson.card_payments.to_a
 
     # Charged, with what the student's bank has done since if they disputed it (the latest dispute), or else
-    # what HiCoach has sent back to the card.
+    # what HiCoach has sent back to the card, also after the bank gave the payment back.
     def charged_money(charged)
       dispute = charged.card_disputes.max_by(&:opened_at)
+      returned = dispute&.coach_earnings&.select { _1.source == "chargeback_returned" }&.max_by(&:earned_at)
       note = if dispute.nil? then nil
       elsif dispute.money_taken? && dispute.taken_cents.zero? then :dispute_no_more
       elsif dispute.money_taken? then dispute.over? ? :dispute_lost : :dispute_taken
-      elsif dispute.coach_earnings.any? then :dispute_returned
+      elsif returned then (:dispute_returned if charged.card_refunds.none? { _1.created_at > returned.earned_at })
       elsif !dispute.over? then :dispute_asked
       end
       if note
-        returned = dispute.coach_earnings.select { _1.source == "chargeback_returned" }.max_by(&:earned_at)
         cents = note == :dispute_returned ? returned.amount_cents : dispute.taken_cents
         return Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: cents)
       end

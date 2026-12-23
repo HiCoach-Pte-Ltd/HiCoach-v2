@@ -16,6 +16,7 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
   end
 
   test "a lesson the old app was paid for, whose coach didn't show up, is listed with what to give back by hand" do
+    travel_to t("2026-12-12 08:45") # the bar counts the last 14 days
     sign_in_staff
     lesson = create_confirmed(learner: :chloe, payer: lisa, paid_in_old_app: true, starts_at: t("2026-12-10 10:00"), ends_at: t("2026-12-10 11:00"))
     get admin_unpaid_lessons_path

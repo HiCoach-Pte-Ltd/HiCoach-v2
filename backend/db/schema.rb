@@ -952,6 +952,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_221500) do
     t.string "title"
     t.text "body"
     t.index ["coach_holiday_id"], name: "index_notifications_on_coach_holiday_id"
+    t.index ["created_at"], name: "index_notifications_on_created_at"
     t.index ["lesson_id"], name: "index_notifications_on_lesson_id"
     t.index ["recurring_series_id"], name: "index_notifications_on_recurring_series_id"
     t.index ["user_id", "created_at"], name: "index_notifications_on_user_id_and_created_at"
@@ -1587,6 +1588,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_221500) do
     t.index ["v1_table", "v1_id", "v2_table"], name: "index_v1_imports_on_v1_table_and_v1_id_and_v2_table", unique: true
     t.index ["v1_table", "v1_id"], name: "index_v1_imports_on_v1_table_and_v1_id", unique: true, where: "(v2_table IS NULL)"
     t.index ["v2_id"], name: "index_v1_imports_on_booked_lesson", where: "(booked_for IS NOT NULL)"
+    t.index ["v2_table", "v2_id"], name: "index_v1_imports_on_v2_table_and_v2_id"
     t.check_constraint "(v2_table IS NULL) = (v2_id IS NULL) AND (v2_id IS NULL) <> (skip_reason IS NULL)", name: "v1_imports_written_or_skipped"
   end
 
