@@ -95,6 +95,12 @@ class ChildrenTest < ActiveSupport::TestCase
     assert_equal [ chloe ], Children.of(lisa)
   end
 
+  test "a child with only a holiday set can still be removed, and the holiday goes too" do
+    ethan = add(lisa, "Ethan", "2019")
+    StudentHoliday.create!(learner: ethan, set_by: lisa, starts_on: "2026-12-20", ends_on: "2026-12-27")
+    assert_difference([ "Learner.count", "StudentHoliday.count" ], -1) { Children.remove(lisa, ethan) }
+  end
+
   test "with another parent linked, removing takes away only this parent's link" do
     mia = add(tom, "Mia", "2018")
     GuardianLink.create!(parent: lisa, learner: mia)
