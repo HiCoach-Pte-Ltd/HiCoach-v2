@@ -387,6 +387,25 @@ class PaymentsAirwallexTest < ActiveSupport::TestCase
     assert_equal 0, @gateway.balance_cents
   end
 
+  test "Airwallex's list of what moved is read page by page, in cents, with a time without a zone as UTC" do
+    item = { source_id: "int_1", source_type: "PAYMENT_ATTEMPT", transaction_type: "PAYMENT", amount: 80.1, fee: 3.14, currency: "SGD",
+             status: "PENDING", created_at: "2026-12-15T03:02:00" }
+    @replies.push(signed_in, reply(200, has_more: true, items: [ item, item.merge(status: "CANCELLED") ]),
+                  reply(200, has_more: false, items: [ item.merge(source_id: "rfd_1", transaction_type: "REFUND", amount: -30, fee: nil, created_at: "2026-12-15T11:02:00+0800") ]))
+    first, second = @gateway.transactions(from: t("2026-12-14 00:00"))
+    assert_equal [ "int_1", "PAYMENT", 8010, 314, "SGD", t("2026-12-15 11:02") ], first.deconstruct
+    assert_equal [ "rfd_1", "REFUND", -3000, nil, t("2026-12-15 11:02") ], second.deconstruct.values_at(0, 1, 2, 3, 5)
+    assert_equal "/api/v1/financial_transactions?from_created_at=2026-12-13T16:00:00Z&page_num=1&page_size=1000", @requests.last.path
+
+    @replies.push(reply(200, []))
+    assert_raises(Payments::Unavailable) { @gateway.transactions(from: t("2026-12-14 00:00")) }
+  end
+
+  test "the id of a payment's last try is read" do
+    @replies.push(signed_in, reply(200, id: "int_1", latest_payment_attempt: { id: "att_1" }), reply(200, id: "int_2"))
+    assert_equal [ "att_1", nil ], [ @gateway.attempt_id("int_1"), @gateway.attempt_id("int_2") ]
+  end
+
   test "payments are off without keys" do
     assert_nil Payments.build
   end

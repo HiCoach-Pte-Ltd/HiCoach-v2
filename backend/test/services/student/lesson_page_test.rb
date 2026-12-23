@@ -90,6 +90,16 @@ module Student
       assert_equal "This lesson was cancelled for Daniel's holiday, Fri 18 – Sun 20 Dec. Nothing is charged.", said
     end
 
+    test "back early, less than 24 hours before the lesson: its page doesn't give dates it isn't in, and the week isn't 'away'" do
+      travel_to(now) { Holidays::Set.new(daniel, starts_on: Date.new(2026, 12, 16), ends_on: Date.new(2026, 12, 20), now: now).call }
+      back = lesson.reload.starts_at - 20.hours
+      travel_to(back) { Holidays::Change.new(daniel.coach_holidays.find_by!(starts_on: "2026-12-16"), now: back).call }
+      assert_equal "cancelled", lesson.reload.status
+      assert_equal "This lesson was cancelled for Daniel's holiday. Nothing is charged.", said
+      week = SkippedWeeks.for_user(lesson.payer, now: back).find { _1.starts_at == lesson.starts_at }
+      assert_equal "Daniel had planned to be away.", SkippedWeekPage.reason(week, lesson.payer)
+    end
+
     test "a holiday removed since leaves no dates to say" do
       cancel("coach_holiday")
       assert_equal "This lesson was cancelled for Daniel's holiday. Nothing is charged.", said

@@ -189,6 +189,11 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
         get "/home"
         assert_includes response.body, "Your 10 hours of tennis bought Sat 12 Dec, 8:45 am doesn&#39;t renew automatically."
         assert_includes response.body, "Your 10 hours of tennis bought Sat 12 Dec, 9:45 am renews automatically."
+        # Each "Turn off", "Book" and "Message" says which package or coach it is about to a screen reader.
+        assert_select "button[aria-describedby='renewal-#{renewing.id}']", "Turn off"
+        assert_select "#renewal-#{renewing.id}", 1
+        assert_select "a[aria-describedby='home-coach-0']", 2
+        assert_select "#home-coach-0", "Daniel Reyes"
         post "/account/packages/#{renewing.id}/auto_renew_off"
         assert_redirected_to "/home"
         assert_not renewing.reload.auto_renew

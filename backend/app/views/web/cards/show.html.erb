@@ -13,7 +13,7 @@
   <% if current_user.nil? %>
     <p>Lessons are paid by card. Sign in to add yours.</p>
     <div class="web-sign-in-box">
-      <%= render "web/shared/sign_in", heading: "Sign in", return_to: "/account/card" %>
+      <%= render "web/shared/sign_in", heading: "Sign in", return_to: card_page_path({ return_to: @return_to }.compact) %>
     </div>
   <% else %>
     <% if flash[:card_error] %><p class="web-error" role="alert"><%= flash[:card_error] %></p><% end %>
