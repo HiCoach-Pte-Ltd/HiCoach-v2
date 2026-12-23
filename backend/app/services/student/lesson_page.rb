@@ -497,6 +497,9 @@ module Student
       when "no_answer_from_student" then "Nobody accepted this lesson before it ended. Nothing is charged."
       when "failed_hold"
         return out_of_reach_line(cancellation) if cancellation.out_of_reach?
+        if cancellation.not_approved?
+          return "This lesson was cancelled because #{other_payer ? Copy.first_name(other_payer.name) : "you"} didn't approve the payment in time. #{not_charged(cancellation)}"
+        end
 
         why = Payments::HoldFailed.no_card?(@lesson) ? "no card was saved" : "the payment for it couldn't be held"
         "This lesson was cancelled because #{why}. #{not_charged(cancellation)}"

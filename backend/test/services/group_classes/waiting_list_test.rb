@@ -99,6 +99,23 @@ class GroupClasses::WaitingListTest < ActiveSupport::TestCase
     end
   end
 
+  test "the email about a place, sent hours late, says what cancelling costs by then and names no time that has passed" do
+    with_payments do
+      group_class = full_class
+      queue_up(group_class, :lisa, at: now + 1.minute)
+      five = t("2026-12-16 05:00")
+      leave(group_class, :marcus, at: five)
+      give(group_class, at: five)
+      last_lines = ->(at) { travel_to(at) { Emails::Urgent.message(told(:lisa, "class_place_given").sole).lines.last } }
+
+      assert_equal "If it doesn't suit any more, cancel it on the class's page. That's free until Wed 16 Dec, 6:00 am.", last_lines.(t("2026-12-16 05:30"))
+      late = t("2026-12-16 07:00")
+      assert_equal 5000, GroupClasses::LateCancel.cost_cents(place_of(group_class, :lisa), now: late)
+      assert_equal "If it doesn't suit any more, cancel it on the class's page. It's too late to cancel the class on Wed 16 Dec for free, " \
+                   "so you still pay for that one.", last_lines.(late)
+    end
+  end
+
   test "while someone is in line a place that opens isn't there for anyone else" do
     with_payments do
       group_class = full_class

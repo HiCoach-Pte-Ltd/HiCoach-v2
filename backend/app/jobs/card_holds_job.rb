@@ -123,7 +123,7 @@ class CardHoldsJob < ApplicationJob
       elsif @out_of_reach
         Payments::AskCoach.new(lesson, lesson.card_payments.open.last).call if now >= Payments::PlaceHold.last_try(lesson)
       elsif payment&.status == "failed" || now >= decided_at(lesson, payment)
-        Payments::HoldFailed.new(lesson, now: now).call
+        Payments::HoldFailed.new(lesson, now: now, out_of_reach: @asked.out_of_reach?(lesson), unsure: @asked.unsure?(lesson)).call
       elsif payment&.status == "needs_action"
         ask_to_approve(lesson, payment)
       elsif payment.nil?

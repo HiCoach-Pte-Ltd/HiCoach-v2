@@ -93,7 +93,8 @@ module Push
       @data = notification.data
     end
 
-    def message
+    # as_sent: false gives them as they would be written now, for a page that says how things stand (Student::Home).
+    def message(as_sent: true)
       words = URGENT.include?(@kind) && !coach? ? email : send(@kind)
       return unless words
 
@@ -103,7 +104,7 @@ module Push
       # The words as they were sent (Notify.record keeps them): a lesson or class moved since, or a price
       # or report changed, doesn't change what an earlier notice said. Older rows have none and read as
       # what they are about is now. The address still opens what the notice is about as it is now.
-      title, body = @notification.title, @notification.body if @notification.title
+      title, body = @notification.title, @notification.body if as_sent && @notification.title
       request = coach? && COACH_ALARMS.include?(@kind)
       # A request that doesn't ring (at night, snoozed) still waits on the coach: it keeps its channel.
       Message.new(kind: @kind, title: title, body: body, address: address, alarm: request && ring?, channel: channel(request),
@@ -240,7 +241,7 @@ module Push
     # The urgent email's subject, its lines and the page its button opens, for the person paying.
     def email
       message = Emails::Urgent.message(@notification)
-      address = if Emails::Urgent::PACKAGE_KINDS.include?(@kind) then package_link_screen(message.url)
+      address = if Emails::Urgent::PACKAGE_KINDS.include?(@kind) && message.url == @data["link_url"] then package_link_screen(message.url)
       # The week it names, by the class's id: the link in the email opens the next class once that place is gone.
       elsif @kind == "class_place_given" then "/my/classes/#{@data.fetch('group_class_id')}"
       else message.url
@@ -371,18 +372,23 @@ module Push
 
     # The coach's side of the urgent kinds a coach is told of too.
 
-    # Why a hold failed: Airwallex couldn't be reached (Payments::OutOfReach), or anything else.
+    # Why a hold failed: Airwallex couldn't be reached (Payments::OutOfReach), the payer hadn't approved it with their
+    # bank, or anything else.
     def not_held(name)
-      @data["out_of_reach"] ? "HiCoach couldn't reach the bank to hold #{name}'s payment" : "#{name}'s payment couldn't be held"
+      if @data["out_of_reach"] then "HiCoach couldn't reach the bank to hold #{name}'s payment"
+      elsif @data["not_approved"] then "#{name}'s payment wasn't approved in time"
+      else "#{name}'s payment couldn't be held"
+      end
     end
 
     def our_fault(name) = (", and nothing is wrong with #{name}'s card" if @data["out_of_reach"])
+    def third_time = "It was the third time#{" a payment couldn't be held" if @data["not_approved"]}"
 
     def lesson_hold_failed
-      why = @data["no_card"] && !@data["card_failed"] ? "#{payer} has no card saved" : not_held(payer)
+      why = @data["no_card"] && !@data["card_failed"] && !@data["not_approved"] ? "#{payer} has no card saved" : not_held(payer)
       line = "#{why}, so the lesson with #{@lesson.learner.name} on #{Copy.day_time(@lesson.starts_at)} " \
              "is cancelled. Nothing was charged#{our_fault(payer)}."
-      line += " It was the third time, so the weekly lessons have stopped too." if @data["series_ended"]
+      line += " #{third_time}, so the weekly lessons have stopped too." if @data["series_ended"]
       [ "Lesson cancelled", line, "/lessons/#{@lesson.id}" ]
     end
 
@@ -391,7 +397,7 @@ module Push
       line = "#{not_held(payer = Copy.first_name(@data.fetch('payer_name')))}, so #{name}'s " \
              "place in #{@data.fetch('title')} on #{Copy.day_time(Time.zone.parse(@data.fetch('starts_at')))} is given up."
       line += " Nothing was charged#{our_fault(payer)}." if @data["out_of_reach"]
-      line += " It was the third time, so #{name} is out of the weekly class." if @data["weekly_ended"]
+      line += " #{third_time}, so #{name} is out of the weekly class." if @data["weekly_ended"]
       line += " #{name} keeps the other weeks." if @data["keeps_other_weeks"]
       [ "Class place given up", line, "/classes/#{@data.fetch('group_class_id')}" ]
     end

@@ -156,6 +156,7 @@ module Coach
 
     def hold_failed(cancellation)
       return :out_of_reach if cancellation.out_of_reach?
+      return :not_approved if cancellation.not_approved?
 
       Payments::HoldFailed.no_card?(@lesson) ? :hold_no_card : :hold_failed
     end
