@@ -333,6 +333,25 @@ class GroupClasses::PayingTest < ActiveSupport::TestCase
     end
   end
 
+  test "a place given up at its deadline because Airwallex couldn't be reached: nobody reads that it was the card, and it counts as before" do
+    series = make_class(repeats: true).group_class_series
+    weeks = series.group_classes.order(:starts_at).to_a
+    give_card(users(:marcus))
+    with_payments do |fake|
+      join(weeks.first, :marcus)
+      fake.down = true
+      weeks[1..3].each { run_job(Payments::ClassHold.deadline(_1)) }
+      assert_equal [ "out_of_reach" ] * 3, weeks[1..3].map { place_of(_1, :marcus).cancelled_reason }
+
+      student, coach = %i[marcus daniel].map { |name| told(name, "class_place_lost").order(:created_at).map(&:body) }
+      assert_match(/\AHiCoach couldn't reach the bank to hold the payment for your place in .+, so it's given up\. Nothing was charged, and nothing is wrong with your card\. You keep the other weeks\. You can join again if there is still space\.\z/, student.first)
+      assert_match(/\AHiCoach couldn't reach the bank to hold Marcus's payment, so Marcus's place in .+ is given up\. Nothing was charged, and nothing is wrong with Marcus's card\. Marcus keeps the other weeks\.\z/, coach.first)
+      assert_match "It was the third time a payment couldn't be held, so the later weeks are given up too.", student.last
+      assert_match "It was the third time a payment couldn't be held, so Marcus is out of the weekly class.", coach.last
+      assert_not series.members.confirmed.exists?(learner: learners(:marcus))
+    end
+  end
+
   test "the bank wants to approve a later class: the student is told once, and the place goes at the deadline" do
     group_class = make_class(starts_at: "2026-12-23T08:00:00+08:00")
     give_card(users(:marcus))

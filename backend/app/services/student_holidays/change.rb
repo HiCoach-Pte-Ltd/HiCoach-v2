@@ -410,7 +410,7 @@ module StudentHolidays
                             back_classes: classes.map { class_data(_1.group_class) },
                             lessons: added.flat_map { _1[:lessons] }, skipped_dates: added.flat_map { _1[:skipped_dates] }.uniq.sort,
                             classes: added.flat_map { _1[:classes] } }.merge(@coach ? { waived: @waive } : {})
-                                                                      .merge(coach&.user_id == user.id ? { to_coach: true } : {}))
+                                                                      .merge(coach&.user_id == user.id ? { to_coach: true } : { back_lessons: Lesson.back_on(back).map(&:id) }))
     end
 
     def class_data(group_class)

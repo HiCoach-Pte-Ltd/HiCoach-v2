@@ -261,7 +261,7 @@ class _AlarmPanelState extends ConsumerState<_AlarmPanel> {
     try {
       final json = await ref
           .read(apiClientProvider)
-          .post('/api/v1/coach/requests/snooze');
+          .post('/api/v1/coach/requests/snooze', asks: true);
       snooze.set(jsonOptInstant(json, 'snoozed_until'));
     } on ApiError catch (e) {
       if (e.status != 401) _failed(messenger, e.message);

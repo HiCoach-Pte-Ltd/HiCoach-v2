@@ -1282,6 +1282,43 @@ void main() {
       app.container.read(routerProvider).pop();
       await t.pumpAndSettle();
       expect(app.requestsTo('GET', _path), hasLength(2));
+      expect(find.byType(BottomSheet), findsNothing);
+    });
+
+    testPhone('a card saved to join comes back to the sheet, with the join '
+        'button left to tap', (t) async {
+      var saved = false;
+      final app = await _open(
+        t,
+        _app(
+          reply: (options) => _page(
+            _class({
+              'join': step(
+                saved
+                    ? const {}
+                    : {
+                        'blocked': {
+                          'line': 'Classes are paid by card.',
+                          'button': 'Add a card to join',
+                          'web_url': cardUrl,
+                        },
+                      },
+              ),
+            }),
+          )(options),
+        ),
+      );
+      await openSheet(t);
+      await _tap(t, sheetButton('Add a card to join'));
+      expect(_at(app), Routes.studentCard);
+      // As "Your card" does once Airwallex has the card.
+      saved = true;
+      app.container.read(routerProvider).pop(true);
+      await t.pumpAndSettle();
+      expect(send, findsOneWidget);
+      expect(app.requestsTo('POST', joinPath), isEmpty);
+      await _tap(t, send);
+      expect(app.requestsTo('POST', joinPath), hasLength(1));
     });
 
     testPhone('a class that is gone says so and goes to Lessons', (t) async {

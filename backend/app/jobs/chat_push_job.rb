@@ -3,6 +3,7 @@
 # push token or message text sits in the job queue.
 class ChatPushJob < ApplicationJob
   queue_as :default
+  queue_with_priority AFTER_THE_OTHERS
 
   # As PushJob: Firebase busy or failing is tried again, 4 tries in all, each one recorded.
   retry_on Push::Busy, wait: :polynomially_longer, attempts: 4 do |job, error|

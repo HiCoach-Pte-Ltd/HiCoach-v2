@@ -3,6 +3,7 @@
 # for a connection, so an event is never written twice.
 class CalendarEventsJob < ApplicationJob
   queue_as :default
+  queue_with_priority AFTER_THE_OTHERS
   limits_concurrency to: 1, key: ->(connection_id, *) { "calendar-events-#{connection_id}" }, duration: 10.minutes
 
   def perform(connection_id, now: Time.current)
