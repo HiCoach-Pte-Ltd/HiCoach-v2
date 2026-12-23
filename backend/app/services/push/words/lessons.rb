@@ -198,6 +198,14 @@ module Push
         [ "Disagreement decided", "#{lesson_ref.upcase_first} on #{Copy.day_time(@lesson.starts_at)}: #{line}", disagreement_screen ]
       end
 
+      # The refund a decided notice promised failed: the lesson page's "S$80 couldn't be sent back to your card."
+      def refund_failed
+        return unless @lesson&.disagreement&.decided?
+
+        said = Disagreements::Page.new(@lesson, side: "student", viewer: user, now: Time.current).refund_failed_line or return
+        [ "Refund didn't go through", "#{lesson_ref.upcase_first} on #{Copy.day_time(@lesson.starts_at)}: #{said}", disagreement_screen ]
+      end
+
       def disagreement_screen = coach? ? "/lessons/#{@lesson.id}" : "/my/lessons/#{@lesson.id}/disagreement"
 
       # HiCoach's staff moved a lesson, changed its length or its place (Admin::ChangeLesson), for both sides.
