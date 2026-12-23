@@ -134,6 +134,26 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "the lesson's own page says it isn't paid and leads here, for the one who pays and until it is paid" do
+    owed = owed_lesson
+    tom = User.create!(email: "tom@example.sg", name: "Tom Lee", roles: [], password: "correct-horse")
+    ParentLinks.accept(ParentLinks.create(lisa, learners(:chloe), now: Time.current), tom, now: Time.current)
+    page = "/home/lessons/#{owed.lesson_id}"
+    at_sample_time do
+      with_payments do
+        post "/auth/password", params: { email: lisa.email, password: "correct-horse", return_to: page }
+        get page
+        assert_select ".web-alert p", "This lesson isn't paid yet: your card was declined. Pay it on Your card."
+        assert_select ".web-alert a[href='/account/card']", "See what's owed"
+        owed.update!(paid_at: Time.current)
+        get page
+        assert_select ".web-alert", 0
+        owed.update!(paid_at: nil)
+        assert_nil Student::LessonPage.new(owed.lesson, tom, now: Time.current).owed_line
+      end
+    end
+  end
+
   test "a lesson that isn't paid for is shown, and Pay now pays it with the saved card" do
     give_card(lisa)
     owed = owed_lesson
