@@ -46,6 +46,16 @@ class AdminReviewsTest < ActionDispatch::IntegrationTest
     assert_select "nav.admin-nav a[href='/admin/reviews']", "Reviews (2)"
   end
 
+  test "a review's author on the staff list is named with no link, as they have no page" do
+    review = make_review(daniel, name: "Ana Lim", words: "Late twice.")
+    report(review)
+    StaffMember.create!(email: "ana@hicoach.app", user: review.author)
+
+    get "/admin/reviews"
+    assert_includes rows.sole.text, "Ana Lim"
+    assert_select "a[href='/admin/students/#{review.author_id}']", count: 0
+  end
+
   test "the coach's page shows every open report of a review with who sent it, and Leave it closes them all" do
     review = make_review(daniel, words: "Rude.")
     report(review, reason: "Not true.", at: NOW - 2.hours)

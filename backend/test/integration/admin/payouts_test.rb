@@ -61,6 +61,8 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
           "Daniel Reyes", "DBS / POSB account ending 4321", "Ready", "Approve and send S$1,399.56 in 1 payout" ].each do |text|
           assert_includes body, text
         end
+        assert_select "a[href='#send']", "Go to Approve"
+        assert_select "form#send button", /Approve and send/
 
         assert_enqueued_with(job: SendPayoutJob) do
           assert_includes approve(count: 1, total_cents: 139_956), "Approved. 1 payout is being sent: S$1,399.56 in all."
@@ -79,6 +81,9 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
           assert_includes body, text
         end
         assert_not_includes body, "Approve and send"
+        fake.payout_becomes(payout.airwallex_id, "IN_APPROVAL")
+        post check_admin_payouts_path
+        assert_includes back_on_the_page, "Waiting for approval in Airwallex"
         shown = wallet
         assert_equal "On its way to your bank", shown[:withdrawals].first[:line]
         assert_equal "S$1,399.56 is on its way to your bank.", shown.dig(:on_the_way, :line)

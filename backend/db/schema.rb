@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_23_200000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_23_210000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -219,11 +219,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_200000) do
     t.datetime "updated_at", null: false
     t.uuid "class_month_id"
     t.uuid "package_purchase_id"
+    t.uuid "settled_by_id"
+    t.datetime "settled_at"
+    t.string "settled_note"
     t.index ["airwallex_id"], name: "index_card_refunds_on_airwallex_id", unique: true
     t.index ["card_payment_id"], name: "index_card_refunds_on_card_payment_id"
     t.index ["class_month_id"], name: "index_card_refunds_on_class_month_id"
     t.index ["package_purchase_id"], name: "index_card_refunds_on_package_purchase_id"
     t.index ["request_id"], name: "index_card_refunds_on_request_id", unique: true
+    t.index ["settled_by_id"], name: "index_card_refunds_on_settled_by_id"
     t.index ["status"], name: "index_card_refunds_on_status"
   end
 
@@ -946,6 +950,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_200000) do
     t.string "title"
     t.text "body"
     t.index ["coach_holiday_id"], name: "index_notifications_on_coach_holiday_id"
+    t.index ["created_at"], name: "index_notifications_on_created_at"
     t.index ["lesson_id"], name: "index_notifications_on_lesson_id"
     t.index ["recurring_series_id"], name: "index_notifications_on_recurring_series_id"
     t.index ["user_id", "created_at"], name: "index_notifications_on_user_id_and_created_at"
@@ -1241,7 +1246,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_200000) do
     t.index ["notification_id"], name: "index_push_messages_on_notification_id"
     t.index ["push_device_id"], name: "index_push_messages_on_push_device_id"
     t.index ["user_id", "created_at"], name: "index_push_messages_on_user_id_and_created_at"
-    t.check_constraint "outcome::text = ANY (ARRAY['sent'::character varying, 'recorded_only'::character varying, 'failed'::character varying]::text[])", name: "push_messages_outcome"
+    t.check_constraint "outcome::text = ANY (ARRAY['sent'::character varying, 'recorded_only'::character varying, 'expired'::character varying, 'failed'::character varying]::text[])", name: "push_messages_outcome"
   end
 
   create_table "recurring_series", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1581,6 +1586,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_200000) do
     t.index ["v1_table", "v1_id", "v2_table"], name: "index_v1_imports_on_v1_table_and_v1_id_and_v2_table", unique: true
     t.index ["v1_table", "v1_id"], name: "index_v1_imports_on_v1_table_and_v1_id", unique: true, where: "(v2_table IS NULL)"
     t.index ["v2_id"], name: "index_v1_imports_on_booked_lesson", where: "(booked_for IS NOT NULL)"
+    t.index ["v2_table", "v2_id"], name: "index_v1_imports_on_v2_table_and_v2_id"
     t.check_constraint "(v2_table IS NULL) = (v2_id IS NULL) AND (v2_id IS NULL) <> (skip_reason IS NULL)", name: "v1_imports_written_or_skipped"
   end
 
@@ -1667,6 +1673,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_200000) do
   add_foreign_key "card_refunds", "card_payments"
   add_foreign_key "card_refunds", "class_months"
   add_foreign_key "card_refunds", "package_purchases"
+  add_foreign_key "card_refunds", "users", column: "settled_by_id"
   add_foreign_key "chat_openings", "conversations"
   add_foreign_key "chat_openings", "users", column: "staff_id"
   add_foreign_key "chat_reports", "conversations"
