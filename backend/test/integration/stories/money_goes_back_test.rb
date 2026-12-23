@@ -452,7 +452,7 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       # Staff still read what it was for, that it failed and what took it.
       get "/admin/payouts"
       row = css_select("[aria-label='Payouts lately'] tbody tr").sole
-      assert_match(/S\$76\.12.*Failed .*Invalid account\s+Not sent again: it covers money that went back to students\. Since the coach asked for it:\s+S\$80, disputed payment, Sarah Koh \(dispute dispute\)/m, row.text)
+      assert_match(/S\$76\.12.*Failed .*Invalid account\s+Not sent again: what came off the wallet took all of it\. Since the coach asked for it:\s+S\$80, disputed payment, Sarah Koh \(dispute dispute\)/m, row.text)
       assert_select row, "a[href=?]", evidence_admin_dispute_path(CardDispute.sole)
       assert_includes response.body, "Nothing to send."
     end

@@ -12,7 +12,7 @@ module Api
 
         # GET /api/v1/coach/group_classes: the classes that haven't ended, soonest first.
         def index
-          classes = coach_profile.group_classes.where(status: "open").where("ends_at > ?", Time.current).order(:starts_at)
+          classes = coach_profile.group_classes.where(status: "open").where("ends_at > ?", Time.current).order(:starts_at, :id)
           render json: { group_classes: ::GroupClasses::Details.list(classes.to_a) }
         end
 

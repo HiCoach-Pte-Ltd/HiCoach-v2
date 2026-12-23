@@ -158,7 +158,8 @@ module Books
       next [] if card.zero? && lesson.payer && Identity::Access.refused?(lesson.payer)
 
       free = %w[declined expired].include?(lesson.status) || (lesson.status == "cancelled" && !lesson.cancellation.charged?)
-      due = free ? 0 : Lesson.price_cents_for(lesson.rate_cents, lesson.duration_minutes - credit)
+      # A promo code comes off what the card pays, down to the lowest card payment.
+      due = free ? 0 : lesson.fee.charge_cents(PromoCodes::Price.after_cents(lesson.promo_code, Lesson.price_cents_for(lesson.rate_cents, lesson.duration_minutes - credit)))
       wrong = []
       wrong << "#{title(lesson)} is #{lesson.status}, and it is over" unless %w[completed cancelled declined expired].include?(lesson.status)
       wrong << "#{title(lesson)} (#{lesson.status}, #{credit} min of credit) should cost the card #{due}: #{card} charged, #{owed} owed, #{outside} settled outside" if card + owed + outside != due
