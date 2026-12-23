@@ -13,8 +13,9 @@ import '../../core/widgets/left_early.dart';
 import '../../core/widgets/sign_out_button.dart';
 import '../settings/rates_screen.dart' show SettingsPage;
 
-/// "Your name": asked once of a login moved from the old app without a name
-/// (v1 findings, 9.14), right after signing in and before the WhatsApp number.
+/// "Your name": asked once of a login without a name, moved from the old app
+/// (v1 findings, 9.14) or new with Google or Apple, right after signing in and
+/// before the WhatsApp number.
 /// The router moves on once it is saved. The server checks the name and says
 /// why it refuses one. With [edit], it is opened from Settings or the student's
 /// Account to change the name, and goes back there ([back] when there is
@@ -149,7 +150,7 @@ class _YourNameScreenState extends ConsumerState<YourNameScreen> {
         ),
         const SizedBox(height: HiCoachShape.space8),
         Text(
-          'HiCoach moved your account from the old app without a name. '
+          "HiCoach doesn't have your name yet. "
           'Coaches and students see it on lessons and in chat.',
           style: HiCoachText.bodyText.copyWith(color: c.grey),
         ),

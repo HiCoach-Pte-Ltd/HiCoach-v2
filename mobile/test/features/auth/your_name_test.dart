@@ -40,7 +40,7 @@ void main() {
     final app = nameApp();
     await app.pump(t);
     expect(find.text('Your name'), findsOneWidget);
-    expect(find.textContaining('from the old app'), findsOneWidget);
+    expect(find.textContaining('have your name yet'), findsOneWidget);
     // Going elsewhere comes back here.
     app.container.read(routerProvider).go(Routes.schedule);
     await t.pumpAndSettle();
@@ -127,7 +127,7 @@ void main() {
     await t.pumpAndSettle();
     await t.tap(find.byKey(const ValueKey('settings-name')));
     await t.pumpAndSettle();
-    expect(find.textContaining('from the old app'), findsNothing);
+    expect(find.textContaining('have your name yet'), findsNothing);
     expect(find.textContaining('booking page stays the same'), findsOneWidget);
     // The box starts with the name kept.
     final box = t.widget<TextField>(find.byType(TextField));

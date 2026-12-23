@@ -73,7 +73,7 @@ class WebYourNameTest < ActionDispatch::IntegrationTest
     assert_select "a.web-row-link[href='/account/name'] .web-row-value", "Lisa Moh"
     get "/account/name"
     assert_select "input[name=name][value='Lisa Moh']"
-    assert_no_match "old app", response.body
+    assert_no_match "name yet", response.body
 
     post "/account/name", params: { name: "x" * 81, change: "1" }
     assert_redirected_to "/account/name"
