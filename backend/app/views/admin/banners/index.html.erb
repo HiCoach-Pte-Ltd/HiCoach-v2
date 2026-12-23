@@ -53,7 +53,7 @@
             <td><%= banner.ends_on < @today ? "Ended" : shows(banner) %></td>
             <td class="admin-actions">
               <%= button_to "Take down", admin_banner_path(banner), method: :delete, class: "admin-link-button admin-danger",
-                            form: { onsubmit: "return confirm('Take this banner down and delete its image?')" } %>
+                            form: { data: { ask: "Take this banner down and delete its image?" } } %>
             </td>
           </tr>
         <% end %>
