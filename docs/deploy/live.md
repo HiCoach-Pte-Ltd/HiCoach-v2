@@ -76,6 +76,8 @@ Where the prices come from: Google's pages for
 [monitoring](https://cloud.google.com/stackdriver/pricing), read on 23 Dec 2026, for a month of 730 hours, before the free
 amounts. The pages show Claude one price and not Singapore's own. For Cloud Run, Singapore was about 20% more on 11 Dec
 (`staging.md`). To see the exact figure: `https://cloud.google.com/products/calculator`, region **Singapore**.
+A chat kept open counts as a request that never ends, so long open chats keep a web server at its busy price instead of its
+quiet one. That is a reading of Google's price page, not measured.
 
 ### Why a project of its own
 
@@ -165,6 +167,7 @@ Compared with every setting the code reads (`backend/app`, `config`, `lib`, `db/
 | `live-review-coach-password`, `live-review-student-password` | `REVIEW_COACH_PASSWORD`, `REVIEW_STUDENT_PASSWORD` | You: two new passwords (`joshua-steps.md`, O, item 3). Only the one-off job reads them |
 | `live-google-calendar-client-id`, `live-google-calendar-client-secret` | `GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET` | You: a new client in `hicoach-app` (step 3). Can wait: without it the Google Calendar row isn't shown |
 | `live-apple-sign-in-key` | `APPLE_SIGN_IN_KEY` | You: `joshua-steps.md`, P. Can wait: accounts still close without it |
+| `live-blocked-words` | `BLOCKED_WORDS` | You: the list of offensive words you approved, one on each line. Can wait: without it no word is blocked. It isn't in this repository, which is public |
 | `live-v1-database-url` | `V1_DATABASE_URL` | Cutover night only, then deleted ("The night") |
 
 `DATA_GOV_SG_API_KEY` (the weather) is optional and left out: the weather service answers without a key.
@@ -688,14 +691,19 @@ bash rehearsal.sh live import empty
 
 It asks you to type `EMPTY LIVE`, makes a backup, and then checks before it deletes. It refuses, with nothing deleted, when:
 
-- the jobs are on, or stopped less than 5 minutes ago. Wait 5 minutes and run it again;
+- the jobs are on. If they were cut off rather than stopped, it can say so for up to 5 minutes more: wait and run it again;
 - anybody is there besides the reviewers, the staff list and people an earlier try brought from v1. That is a stranger who joined: tell Claude;
-- there is any payment, saved card, bank account or payout. After a night that ended in a no-go there is your test card's: once
-  Claude has said that every row is yours, run it again with the number it named, for example `bash rehearsal.sh live import empty 3`.
+- there is any payment, saved card, bank account or payout. After a night that ended in a no-go there are the cards that moved and your own test payment: once
+  Claude has said that every row is one of those, run it again with the number it named, for example `bash rehearsal.sh live import empty 42`.
 
-**What you should see:** "v2 is empty." Then the staff list again (step 6, item 4).
+**What you should see:** "v2 is empty." Then put yourself on the staff list again, with your own address:
 
-**Steps 6 to 8, the import and its check.** One at a time, each only after Claude has read what the one before printed:
+```sh
+gcloud run jobs execute hicoach-live-task --project hicoach-live --region asia-southeast1 --wait \
+  --args=admin:payout_approver --update-env-vars=EMAIL=YOU@hicoach.app
+```
+
+**Steps 6 to 8, the import, the cards and the check.** One at a time, each only after Claude has read what the one before printed:
 
 ```sh
 bash rehearsal.sh live import dry
@@ -713,17 +721,43 @@ bash rehearsal.sh live import fill-dry
 bash rehearsal.sh live import fill
 ```
 
+Then the saved cards, if Airwallex's list is in Google Cloud (`joshua-steps.md`, Q, step 5). Without it, leave these two out:
+
+```sh
+bash rehearsal.sh live import cards-dry
+```
+
+```sh
+bash rehearsal.sh live import cards-write
+```
+
 ```sh
 bash rehearsal.sh live import check
 ```
 
-`write` and `fill` ask you to type `WRITE LIVE`. The last one must end "Every number passes."
+`write`, `fill` and `cards-write` ask you to type `WRITE LIVE`. The last one must end "Every number passes."
 
-**After the go or the no-go, take v1's copy away.** It isn't needed once the check has passed:
+**Step 9b, photos and videos**, if the copies are in Google Cloud (`joshua-steps.md`, R):
+
+```sh
+bash rehearsal.sh live import files-dry
+```
+
+```sh
+bash rehearsal.sh live import files-write
+```
+
+The cards and the files may also be done on a later day, with the jobs on. The other steps refuse then.
+
+**Take v1's copy away, once nothing more has to come from it.** After it no card, photo or video can be moved. So wait for the
+second list of cards and for the photos. After a no-go do it straight away. It deletes Airwallex's list too, so before the next try run
+`cards-list` again:
 
 ```sh
 bash rehearsal.sh live remove
 ```
+
+It prints the one line that deletes the copies of v1's photos and videos, if they are still there.
 
 **To undo each of these:**
 
@@ -733,10 +767,19 @@ bash rehearsal.sh live remove
 | `live load` | `live remove` | Cents a month, but it is a second copy of everybody's details, so don't leave it. After `remove`, the database's own backups still hold it for up to 14 days |
 | `import empty` | The backup it made just before, with Claude beside you. It puts the whole database back as it was | The backup costs cents |
 | `import write`, `import fill` | Before the go only: `import empty` | Nothing extra |
+| `cards-list` | Run it again with the right file; `live remove` deletes it | Cents a month. Whoever has it and HiCoach's keys could charge those cards, so don't leave it |
+| `cards-lookup` | Nothing to undo: it only asks | Nothing |
+| `import cards-write` | Before the go only: `import empty` with the number it names | Nothing extra |
+| `import files-write` | Nothing takes them out in one go. A coach changes their own photo or video in the app | Cents a month in storage |
 
 After the go nothing here can be undone without losing what people did since.
 
-**Step 9, go.** Run the workflow with the jobs `on`, then `reviewers:reset` as in step 8.
+**Step 9, go.** First the old app's holds and timed jobs (`cutover.md`, step 9). Then run the workflow with the jobs `on`. The first emails go out within 5 minutes. `https://api.hicoach.app/up/jobs` must say "Jobs are running." Then the reviewers' two sign-ins, if a
+store may still look at the app:
+
+```sh
+gcloud run jobs execute hicoach-live-task --project hicoach-live --region asia-southeast1 --wait --args=reviewers:reset
+```
 
 **Step 10, coach.hicoach.app.** Run the workflow with **Publish coach.hicoach.app** ticked. First the test app needs its own address (`staging.md`, step 2, "An address of its own").
 
@@ -794,13 +837,11 @@ Costs stop the same day. Google keeps a deleted project's name for 30 days, so m
 1. **coach.hicoach.app.** The test site publishes there after every merge. Before the live app goes there, the test app needs an address of its
    own, or the next merge puts it back in front of real coaches. It is built and waits for you: `staging.md`, step 2, "An address of its own".
 2. **The workflow itself**, from the drafts below. It needs steps 1 to 4 first.
-3. **The pastes for files and saved cards** from v1. The commands are written (pieces 10 and 11 of the import plan), but `bash rehearsal.sh live
-   import` doesn't run them yet: the job needs the folder with the copies and v2's storage, and Airwallex's list as a file.
-4. **One dress rehearsal of the whole night** on the empty live server, before the real one.
+3. **One dress rehearsal of the whole night** on the empty live server, before the real one.
 
 Built for this on 23 Dec 2026: whether the jobs are running (`/up/jobs`, #839), the visitor's address behind the load balancer (#840), an
-emptying that refuses when somebody or money is there (#846), and v1's last copy on the live server (#854). The last two were tried on
-Claude's machine with a made-up v1 and a stand-in for Google Cloud, not on Google Cloud.
+emptying that refuses when somebody or money is there (#846), v1's last copy on the live server (#854), and the saved cards, photos and videos
+there. The last three were tried on Claude's machine with a made-up v1 and a stand-in for Google Cloud, not on Google Cloud.
 
 ## The workflow, a draft
 
@@ -895,6 +936,7 @@ jobs:
           PAYNOW: ${{ vars.LIVE_PAYNOW || '0' }}
           SENTRY_DSN: ${{ vars.LIVE_SENTRY_DSN }}
           GOOGLE_CALENDAR: ${{ vars.LIVE_GOOGLE_CALENDAR }}
+          BLOCKED_WORDS: ${{ vars.LIVE_BLOCKED_WORDS }}
           APPLE_TEAM_ID: ${{ vars.LIVE_APPLE_TEAM_ID }}
           APPLE_SIGN_IN_KEY_ID: ${{ vars.LIVE_APPLE_SIGN_IN_KEY_ID }}
         run: |
@@ -920,6 +962,7 @@ jobs:
           if [ "$GOOGLE_CALENDAR" = "1" ]; then
             secrets="$secrets,GOOGLE_CALENDAR_CLIENT_ID=live-google-calendar-client-id:latest,GOOGLE_CALENDAR_CLIENT_SECRET=live-google-calendar-client-secret:latest"
           fi
+          [ "$BLOCKED_WORDS" != "1" ] || secrets="$secrets,BLOCKED_WORDS=live-blocked-words:latest"
           if [ -n "$APPLE_SIGN_IN_KEY_ID" ]; then
             settings="$settings|APPLE_TEAM_ID=$APPLE_TEAM_ID|APPLE_SIGN_IN_KEY_ID=$APPLE_SIGN_IN_KEY_ID"
             secrets="$secrets,APPLE_SIGN_IN_KEY=live-apple-sign-in-key:latest"

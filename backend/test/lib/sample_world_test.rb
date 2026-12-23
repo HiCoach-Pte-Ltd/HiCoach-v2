@@ -46,8 +46,9 @@ class SampleWorldTest < ActiveSupport::TestCase
     SampleWorld.load!(anchor_saturday: DESIGN_SATURDAY)
     now = t("2026-12-12 08:45")
     assert_equal without_ids(example("coach_schedule.json")), without_ids(as_json_text(Coach::Schedule.new(daniel, now: now).call))
-    # The endpoint adds the rain notices and the snooze of the alarm, which nobody has pressed.
-    assert_equal without_ids(example("coach_requests.json")),
+    # The endpoint adds the rain notices, the snooze of the alarm, which nobody has pressed, and the news
+    # mark, which is made from the login's id.
+    assert_equal without_ids(example("coach_requests.json").except("news_mark")),
                  without_ids(as_json_text(Coach::Requests.new(daniel).call.merge(rain_notices: [], snoozed_until: nil)))
   end
 

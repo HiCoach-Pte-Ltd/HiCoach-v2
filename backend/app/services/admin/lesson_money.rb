@@ -9,7 +9,8 @@ module Admin
 
     EARNING_LABELS = {
       "lesson_charge" => "Coach's earning", "cancellation_charge" => "Coach's earning for the late cancellation",
-      "package_credit_used" => "Coach's earning from the package", "refund" => "Off the coach for what went back to the card",
+      "package_credit_used" => "Coach's earning from the package", "class_charge" => "Coach's earning",
+      "class_month" => "Coach's earning from the month's payment", "refund" => "Off the coach for what went back to the card",
       "chargeback" => "Taken from the coach for a disputed payment", "chargeback_returned" => "Returned to the coach after a dispute",
       "promo_code" => "Paid to the coach by HiCoach for its promo code"
     }.freeze
@@ -92,8 +93,10 @@ module Admin
       Line.new("Given back as credit", Copy.duration(minutes)) if minutes.positive?
     end
 
+    def earned = CoachEarning.where(lesson: @lesson).to_a
+
     def earnings
-      rows = CoachEarning.where(lesson: @lesson).order(:earned_at, :id).to_a
+      rows = earned.sort_by { [ _1.earned_at, _1.id ] }
       lines = rows.map { Line.new(EARNING_LABELS.fetch(_1.source, _1.source.tr("_", " ").capitalize), Copy.signed_money(_1.amount_cents)) }
       lines << Line.new("Coach's earning in all", Copy.signed_money(rows.sum(&:amount_cents))) if rows.size > 1
       lines

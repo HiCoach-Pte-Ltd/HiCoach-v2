@@ -6,7 +6,9 @@ module Api
       before_action :authenticate_user!
 
       def create
-        render json: { ticket: ::Chat::Live.ticket_for(current_user), expires_in: ::Chat::Live::TICKET_LIFE.to_i }
+        # nil when the sign-in ended in this very moment.
+        sign_in = current_sign_in or return render_error(:unauthorized, "unauthorized", "Sign in to continue.")
+        render json: { ticket: ::Chat::Live.ticket_for(current_user, sign_in: sign_in), expires_in: ::Chat::Live::TICKET_LIFE.to_i }
       end
     end
   end

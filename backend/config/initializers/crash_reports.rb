@@ -5,7 +5,8 @@
 # A report says what kind of error it was and where in the code, and nothing about anybody: an error's sentence can
 # hold a name, an email or what an outside service answered, and what it was about can be an account's id. Both are
 # in the server's log, found by the report's time.
-# shortcut: every report is sent, so an error that repeats each minute can use up the Sentry plan; set sample_rate then.
+#
+# Only so many leave in an hour (Limit), so an error that repeats doesn't use up the month's.
 class CrashReports
   SAYS = %i[os runtime].freeze
 
@@ -18,7 +19,8 @@ class CrashReports
       config.environment = ENV["HICOACH_STAGING"] == "1" ? "staging" : Rails.env
       config.release = ENV["K_REVISION"] # the name Cloud Run gives each deploy
       config.sdk_logger = Rails.logger
-      config.before_send = ->(event, _hint) { plain(event) }
+      limit = Limit.new
+      config.before_send = ->(event, _hint) { limit.let_through(event) && plain(event) }
       # Nothing else of Sentry's: no headers added to HiCoach's calls to other services, no visits counted, no
       # trail of what happened before, no list of gems, no server name, no source lines.
       config.enabled_patches = []
@@ -33,6 +35,58 @@ class CrashReports
     Rails.error.subscribe(new)
   rescue URI::InvalidURIError
     Rails.logger.error("Crash reports are off: SENTRY_DSN isn't an address from Sentry.")
+  end
+
+  # What one process sends in an hour. The first report sent after some were left out says how many, in its
+  # "left_out" tag. The log has every one of them.
+  # shortcut: each process counts for itself, so four servers can send four times this; count in the database if
+  # the month's reports still run out.
+  class Limit
+    # Of the same error: the same kind, from the same line of HiCoach's code.
+    SAME = 3
+    # Of all errors together, as many as one run of the app sends (mobile/lib/core/crash_reports.dart).
+    ALL = 20
+
+    def initialize
+      @lock = Mutex.new
+      @sent = Hash.new(0)
+      @left_out = Hash.new(0)
+    end
+
+    # The event, or nil when it has to stay behind.
+    def let_through(event)
+      error = same(event)
+      left_out = @lock.synchronize { count(error) } or return
+      event.tags = event.tags.merge(left_out: left_out) if left_out.positive?
+      event
+    end
+
+    private
+
+    # How many of this error were left out since the last one sent; nil when this one is left out too.
+    def count(error)
+      now = Time.current
+      if @ends_at.nil? || now >= @ends_at
+        @sent.clear
+        @ends_at = now + 1.hour
+      end
+      if @sent[error] < SAME && @sent.values.sum < ALL
+        @sent[error] += 1
+        return @left_out.delete(error).to_i
+      end
+
+      @left_out[error] += 1
+      Rails.logger.warn("Crash reports: enough sent this hour, so #{error} is only in this log until #{@ends_at.in_time_zone.iso8601}.") if @left_out[error] == 1
+      nil
+    end
+
+    # "KeyError at app/services/credits/settle.rb:41"
+    def same(event)
+      error = event.exception.values.last
+      frames = error.stacktrace&.frames.to_a
+      frame = frames.reverse.find(&:in_app) || frames.last
+      "#{error.type} at #{frame&.filename}:#{frame&.lineno}"
+    end
   end
 
   # The last step before a report leaves. If it fails, Sentry's library drops the report.

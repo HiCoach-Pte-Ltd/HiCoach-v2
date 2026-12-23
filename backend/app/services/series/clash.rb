@@ -40,9 +40,8 @@ module Series
     Stop = Data.define(:class_series, :ends_on)
 
     # The Stop a weekly class gives the series' weeks from `from` on (the ones that still happen), or
-    # nil when it meets none. Checked far enough to meet a class that hasn't started yet.
-    def self.stop_for_class(coach_profile, occurrences, from:)
-      checker = GroupClasses::WeeklyHolds.checker(coach_profile)
+    # nil when it meets none. Checked far enough to meet a class that hasn't started yet. checker: as class_ahead's.
+    def self.stop_for_class(coach_profile, occurrences, from:, checker: GroupClasses::WeeklyHolds.checker(coach_profile))
       return unless checker.any?
 
       last = checker.check_until([ occurrences.settled_on, from.in_time_zone.to_date ].max)

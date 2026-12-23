@@ -380,6 +380,20 @@ class GroupClasses::PayingTest < ActiveSupport::TestCase
     end
   end
 
+  # HiCoach can't refund a class's payment yet; the rule is the lesson's for when it can.
+  test "a class payment partly refunded, then disputed: the coach gives back no more than was charged" do
+    group_class = make_class
+    give_card(users(:marcus))
+    with_payments do |fake|
+      join(group_class, :marcus)
+      run_job(t("2026-12-16 09:00"))
+      payment = place_of(group_class, :marcus).card_payments.sole
+      payment.card_refunds.create!(amount_cents: 2000, status: "done")
+      fake.dispute_becomes("dst_9", intent_id: payment.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 6000)
+      assert_equal 4000, Payments::Chargeback.new("dst_9", now: t("2026-12-18 10:00")).call.taken_cents
+    end
+  end
+
   test "a class's hold doesn't stop lessons getting theirs" do
     group_class = make_class
     %i[marcus sarah_koh].each { give_card(users(_1)) }

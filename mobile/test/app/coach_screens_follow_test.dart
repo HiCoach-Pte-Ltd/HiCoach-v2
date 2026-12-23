@@ -1,9 +1,10 @@
 import 'package:dio/dio.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/auth/token_store.dart';
 import 'package:hi_coach/core/push/push_phone.dart';
+import 'package:hi_coach/features/schedule/schedule_controller.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../support/fake_api.dart';
 import '../support/fake_push.dart';
@@ -253,6 +254,173 @@ void main() {
     await t.pumpAndSettle();
     expect(_asked(app, path), before + 1);
     expect(_asked(app, '$_api/requests'), requests + 1);
+  });
+
+  // The app in a browser has no push: the mark that comes with the requests
+  // once a minute says that something happened.
+  group('the news mark that comes with the requests', () {
+    /// The server's answers, with [mark] as its news mark now ('' for a server
+    /// from before it) and [unread] notices.
+    late String mark;
+    late int unread;
+    setUp(() {
+      mark = 'one';
+      unread = 0;
+    });
+
+    TestApp server({FakePushPhone? phone, bool requestsWait = false}) => _app(
+      alarm: true,
+      phone: phone,
+      reply: (o) => switch (o.path) {
+        '$_api/requests' => jsonReply(
+          200,
+          {
+            ..._example('coach_requests'),
+            if (!requestsWait) 'requests': <Object>[],
+            'news_mark': mark,
+          }..removeWhere((_, v) => v == ''),
+        ),
+        '/api/v1/notifications/unread' => jsonReply(200, {'unread': unread}),
+        _ => null,
+      },
+    );
+
+    Future<void> aMinute(WidgetTester t) async {
+      await t.pump(const Duration(minutes: 1));
+      await t.pumpAndSettle();
+    }
+
+    for (final (name, address, paths) in _screens) {
+      // Requests is what is asked for every minute.
+      if (address == Routes.scheduleRequests) continue;
+      // A chat message isn't a notice.
+      if (address == Routes.messages) continue;
+      _testPhone('$name is read again once when the mark changes, and only '
+          'then', (t) async {
+        final app = server();
+        await _open(t, app, address);
+        Map<String, int> asked() => {for (final p in paths) p: _asked(app, p)};
+        final before = asked();
+        await aMinute(t);
+        expect(asked(), before, reason: 'nothing happened');
+
+        mark = 'two';
+        await aMinute(t);
+        expect(asked(), {for (final p in paths) p: before[p]! + 1});
+        await aMinute(t);
+        expect(asked(), {for (final p in paths) p: before[p]! + 1});
+        expect(t.takeException(), isNull);
+      });
+    }
+
+    _testPhone('the bell counts it, and nothing pops up over the app', (
+      t,
+    ) async {
+      final app = server(requestsWait: true);
+      await _open(t, app, Routes.home);
+      final alarm = find.byKey(const ValueKey('requests-alarm'));
+      await t.tap(find.byKey(const ValueKey('alarm-close')));
+      await t.pumpAndSettle();
+      expect(find.bySemanticsLabel('Notifications, 1 unread'), findsNothing);
+
+      mark = 'two';
+      unread = 1;
+      await aMinute(t);
+      expect(find.bySemanticsLabel('Notifications, 1 unread'), findsOneWidget);
+      expect(alarm, findsNothing, reason: 'the same requests wait');
+      expect(find.byType(SnackBar), findsNothing);
+    });
+
+    _testPhone('a push about it is not followed by a second read', (t) async {
+      final phone = FakePushPhone(asked: true);
+      final app = server(phone: phone);
+      await _open(t, app, Routes.schedule);
+      final before = _asked(app, '$_api/schedule');
+      mark = 'two';
+      phone.arrive(_buys);
+      await t.pumpAndSettle();
+      expect(_asked(app, '$_api/schedule'), before + 1);
+      await aMinute(t);
+      expect(_asked(app, '$_api/schedule'), before + 1);
+      // And news without one still is.
+      mark = 'three';
+      await aMinute(t);
+      expect(_asked(app, '$_api/schedule'), before + 2);
+    });
+
+    _testPhone('coming back from the background is not followed by a second '
+        'read either', (t) async {
+      final app = server();
+      await _open(t, app, Routes.schedule);
+      mark = 'two';
+      await _awayAndBack(t);
+      final before = _asked(app, '$_api/schedule');
+      await aMinute(t);
+      expect(_asked(app, '$_api/schedule'), before);
+    });
+
+    _testPhone('Requests read on its own leaves the others to the next check', (
+      t,
+    ) async {
+      final app = server();
+      await _open(t, app, Routes.lesson(_lesson));
+      final before = _asked(app, '$_api/lessons/$_lesson');
+      mark = 'two';
+      app.container.invalidate(requestsProvider);
+      await t.pumpAndSettle();
+      expect(_asked(app, '$_api/lessons/$_lesson'), before);
+      await aMinute(t);
+      expect(_asked(app, '$_api/lessons/$_lesson'), before + 1);
+    });
+
+    _testPhone('a server that sends none works as before', (t) async {
+      mark = '';
+      final app = server();
+      await _open(t, app, Routes.schedule);
+      final before = _asked(app, '$_api/schedule');
+      await aMinute(t);
+      await aMinute(t);
+      expect(_asked(app, '$_api/schedule'), before);
+      expect(t.takeException(), isNull);
+      // It starts to: the first one says nothing happened.
+      mark = 'one';
+      await aMinute(t);
+      expect(_asked(app, '$_api/schedule'), before);
+      mark = 'two';
+      await aMinute(t);
+      expect(_asked(app, '$_api/schedule'), before + 1);
+    });
+
+    _testPhone('a note typed and not saved stays', (t) async {
+      final app = server();
+      await _open(t, app, Routes.student(_learner));
+      await t.enterText(find.byType(EditableText), 'Serve is better');
+      final before = _asked(app, '$_api/students/$_learner');
+      mark = 'two';
+      await aMinute(t);
+      expect(_asked(app, '$_api/students/$_learner'), before + 1);
+      expect(find.text('Serve is better'), findsOneWidget);
+    });
+
+    _testPhone('an open sheet and the place on the page stay', (t) async {
+      t.view.physicalSize = const Size(390, 700);
+      final app = server();
+      await _open(t, app, Routes.lesson(_lesson));
+      final page = find.byType(Scrollable).first;
+      await t.drag(page, const Offset(0, -150));
+      await t.pumpAndSettle();
+      final place = t.state<ScrollableState>(page).position.pixels;
+      expect(place, greaterThan(0));
+      await t.tap(find.text('Cancel'));
+      await t.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsOneWidget);
+      final before = _asked(app, '$_api/lessons/$_lesson');
+      mark = 'two';
+      await aMinute(t);
+      expect(_asked(app, '$_api/lessons/$_lesson'), before + 1);
+      expect(find.byType(BottomSheet), findsOneWidget);
+      expect(t.state<ScrollableState>(page).position.pixels, place);
+    });
   });
 
   group('what the coach is in the middle of stays', () {

@@ -83,15 +83,20 @@ module Payments
                                                         order_id: "#{name}-#{payment.id}"))
     end
 
-    # Asks for the hold, unless Airwallex already has it: an earlier call may have asked and never heard the answer,
-    # or stopped, or be the one that got in between the two steps above. Nil when Airwallex took the money in place of
-    # holding it: the lesson keeps it, and nothing is asked for.
+    # Asks for the hold, unless Airwallex already has its answer: an earlier call may have asked and never heard it,
+    # or stopped, or be the one that got in between the two steps above. A payment that waits for the student's
+    # approval isn't asked for again: Airwallex may refuse that, and the student would never be told to approve it.
+    # Nil when Airwallex took the money in place of holding it: the lesson keeps it, and nothing is asked for.
     def ask(payment)
       intent = gateway.intent(payment.intent_id)
-      return Hold.new(status: "held", failure_code: nil) if intent.status == "REQUIRES_CAPTURE"
-      if intent.status == "SUCCEEDED" && TakenEarly.for?(@lesson)
-        TakenEarly.record(payment, intent.amount_cents, now: @now)
-        return
+      case intent.status
+      when "REQUIRES_CAPTURE" then return Hold.new(status: "held", failure_code: nil)
+      when "REQUIRES_CUSTOMER_ACTION" then return Hold.new(status: "needs_action", failure_code: nil)
+      when "SUCCEEDED"
+        if TakenEarly.for?(@lesson)
+          TakenEarly.record(payment, intent.amount_cents, now: @now)
+          return
+        end
       end
 
       gateway.confirm_hold(payment.intent_id, customer_id: payment.payer.airwallex_customer_id, consent_id: payment.payment_card.consent_id)

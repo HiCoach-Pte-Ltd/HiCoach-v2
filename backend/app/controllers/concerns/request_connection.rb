@@ -1,5 +1,5 @@
 # Who is counted as one connection by the limits on codes and passwords (EmailCodeLimits,
-# PasswordTryLimits): an IPv4 address, or an IPv6 /64. A home or a phone is handed a whole /64, so
+# PasswordTryLimits) and on hicoach.app's pages (Web::BaseController): an IPv4 address, or an IPv6 /64. A home or a phone is handed a whole /64, so
 # counting each IPv6 address apart would let one person try without end.
 module RequestConnection
   private

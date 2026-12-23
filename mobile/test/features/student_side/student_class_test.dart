@@ -66,6 +66,7 @@ Map<String, dynamic> _closed(String state, String title, List<String> lines) =>
         'join': null,
         'wait': null,
         'message': 'Message Daniel',
+        'coach_page': "Daniel's page",
         'booking_page': null,
       },
     });
@@ -178,6 +179,7 @@ void main() {
       'Bring a racket.',
       'Add to the class',
       'Message Daniel',
+      "Daniel's page",
       "Cancel Chloe's place",
     ]) {
       expect(find.text(text), findsWidgets, reason: text);
@@ -572,6 +574,12 @@ void main() {
       Routes.studentChat('daniel-reyes'),
     );
     expect(app.adapter.requests.where((r) => r.method == 'POST'), isEmpty);
+  });
+
+  testPhone("the coach's page opens from the class", (t) async {
+    final app = await _open(t, _app());
+    await _tap(t, find.text("Daniel's page"));
+    expect(_at(app), Routes.studentBook('daniel-reyes'));
   });
 
   testPhone('the place opens its map', (t) async {

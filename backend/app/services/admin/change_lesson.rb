@@ -19,6 +19,8 @@ module Admin
     SCOPES = %w[this_lesson all_later].freeze
     LENGTHS = LessonLinks::Form::LENGTHS
     REASON_MAX = 500
+    # What the notice says about the lesson before and after.
+    TOLD = %w[starts_at ends_at location_name location_detail].freeze
 
     # starts_at: the new start or nil; minutes: the new length or nil; place_ticket and place_session:
     # a place picked from the suggestions (Places::Ticket), or nil to keep the place.
@@ -172,13 +174,12 @@ module Admin
 
     def snapshot(lesson)
       { starts_at: lesson.starts_at.in_time_zone.iso8601, ends_at: lesson.ends_at.in_time_zone.iso8601,
-        location_name: lesson.location_name, surcharge_cents: lesson.surcharge_cents }
+        location_name: lesson.location_name, location_detail: lesson.location_detail, surcharge_cents: lesson.surcharge_cents }
     end
 
     def tell(record)
       data = { scope: @scope, lessons: @lessons, skipped_dates: @skipped.map(&:iso8601),
-               starts_at: record.became["starts_at"], ends_at: record.became["ends_at"], location_name: record.became["location_name"],
-               was_starts_at: record.was["starts_at"], was_ends_at: record.was["ends_at"], was_location_name: record.was["location_name"] }
+               **record.became.slice(*TOLD).symbolize_keys, **record.was.slice(*TOLD).to_h { |key, value| [ :"was_#{key}", value ] } }
       [ coach.user, @lesson.payer ].compact.uniq.each do |user|
         Notify.record(user: user, kind: "lesson_changed_by_hicoach", lesson: @lesson, series: (series if all_later?), data: data)
       end

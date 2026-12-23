@@ -23,6 +23,15 @@ class WebYourNameTest < ActionDispatch::IntegrationTest
     assert_select "h1", "Your WhatsApp number"
   end
 
+  test "invisible marks that turn text around are taken out of a name, on the page and in the app; Arabic stays" do
+    post "/account/name", params: { name: "\u202EnaT\u2067 Lisa", return_to: "/home" }
+    assert_equal "naT Lisa", users(:lisa).reload.name
+
+    patch "/api/v1/me", params: { name: "\u2066دانيال\u202B Tan" }, headers: auth(:lisa), as: :json
+    assert_response :ok
+    assert_equal "دانيال Tan", users(:lisa).reload.name
+  end
+
   test "an empty or too long name is refused with the reason, and the typed text stays" do
     [ "   ", "x" * (User::NAME_MAX + 1) ].each do |typed|
       post "/account/name", params: { name: typed, return_to: "/home" }
