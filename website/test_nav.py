@@ -98,6 +98,19 @@ class NavMenuTest(unittest.TestCase):
         self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'), 390, 'no sideways scroll')
         page.close()
 
+    def test_on_a_small_phone_zoomed_in_the_menu_button_is_on_the_screen(self):
+        for width in (319, 240):  # a phone 360px wide, zoomed to 150%, has a page of 240px
+            page = self.browser.new_page(viewport={'width': width, 'height': 500})
+            for name in ('', 'sign-in'):
+                page.goto(self.url + name, wait_until='networkidle')
+                button = page.eval_on_selector('.nav__toggle', 'b => b.getBoundingClientRect().right')
+                self.assertLessEqual(button, width, f'/{name} at {width}px: the menu button is off the screen')
+                self.assertLessEqual(page.evaluate('document.documentElement.scrollWidth'), width, f'/{name} at {width}px scrolls sideways')
+                page.click('.nav__toggle')
+                self.assertTrue(page.is_visible('.nav__item--signin > .nav__link'))
+                self.assertTrue(page.is_visible('.nav__actions .btn--primary'), 'Get the app is in the open menu')
+            page.close()
+
 
 if __name__ == '__main__':
     unittest.main()

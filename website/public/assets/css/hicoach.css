@@ -53,6 +53,15 @@ html[data-radius] { --r-btn: 13px; }
   .nav .nav__item.is-dismissed > .nav__link .chev { transform: none; }
 }
 
+/* narrower than 320px (a small phone zoomed in to read): the name, "Get the app" and the menu button don't fit on
+   one line, and the menu, the only way to Sign in, was off the screen. "Get the app" is in the menu and on the page. */
+@media (max-width: 319px) {
+  .nav:not(.is-open) .nav__actions { display: none; }
+  .nav:not(.is-open) .nav__actions + .nav__toggle { margin-left: auto; }
+  .nav.is-open .nav__actions .btn { min-width: 0; padding-inline: var(--s-2); }
+  .close__word { font-size: 19vw; }
+}
+
 /* "Sign in" sits at the right end of the header's words, beside "Find a coach"; its menu lines up under it.
    In the phone menu it is the last row, opening to Coach and Student or parent. */
 @media (min-width: 1024px) {
