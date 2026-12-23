@@ -109,7 +109,9 @@ hours, and ask Joshua.
 
 **Who may do it:** an approver. Any staff can hold one back.
 
-1. Open **Payouts** and read "To send now". Each row is one coach, the amount and the bank account.
+1. Open **Payouts** and read "To send now". Each row is one coach, the amount and the bank account. "None yet" under
+   "Bank account" means that this one isn't sent with the rest. Write to the coach: they add their account in the app,
+   Settings, "Bank account", and it goes with the next list.
 2. If something looks wrong, type why and press "Hold back". The coach's wallet then says "On hold while HiCoach
    checks it". Nobody is told, so write to the coach. "Release" puts it back on the list.
 3. Compare the total with "Airwallex has S$… available". If Airwallex has less, the list can't be sent. Tell
@@ -302,6 +304,8 @@ until 14 days after the last one. Staff can add or remove a point on the coach's
 | What you see | What to tell them |
 |---|---|
 | Nobody with that email | They signed up with another one. Search their name or WhatsApp number. |
+| "No WhatsApp number yet" | They stopped halfway through signing up, or haven't opened the new app yet. Signing in again goes on from there. |
+| Two people with the same name or number | They signed up twice, often once with "Hide My Email" from Apple. Look which one has the lessons, and tell them how that one signs in. |
 | "Closed" beside their name | The account was closed and can't be opened again. |
 | "Switched off" beside their name | Read why on the page. See [section 12](#12-an-account-must-be-switched-off). |
 | "Signs in with Google" | Press "Continue with Google" and pick that same address. There is no password. |
@@ -373,7 +377,7 @@ were "verified" in the old app must be checked again. They keep the mark until h
 
 1. Open the person's page. **Read how many lessons will be cancelled.**
 2. Type why. Only staff read it.
-3. Press the button and read the question.
+3. Press the button and read the question. For "Remove this coach" it says "Remove coach and pay students back".
 
 **What they hear.** The person isn't told by any of the three: write to them in WhatsApp. The people whose lessons
 are cancelled are told in the app. When a coach is removed, each student is also emailed what goes back.
@@ -402,11 +406,11 @@ and both are told again.
 the code and its limit with Joshua first.
 
 1. Open **Promo codes** and fill in the word, the discount and which lessons it works on.
-2. Always fill in how many times it can be used, and a last day. HiCoach pays at most S$80 for each lesson, but without
+2. Always fill in "Most uses in total" and "Last day it can be typed". HiCoach pays at most S$80 for each lesson, but without
    them there is no limit to how many lessons.
 3. Save it, then try it on a coach's page before you share it.
 
-It works on lessons booked from a coach's page, once for each person. It doesn't work on packages, lesson links or
+It works on lessons booked from a coach's page, once for each login. It doesn't work on packages, lesson links or
 group classes.
 
 **To end it,** press "Stop". Nobody new can use it. Lessons already booked with it keep the discount.
@@ -425,7 +429,8 @@ coach, in the app, and the coach pays for those.
 **What they hear.** Every coach gets a notice in the app and an email that day. Students aren't told.
 
 **What it changes.** Only lessons, classes and packages booked from that day on. Anything booked before keeps the old
-fee.
+fee. A weekly lesson or class booked before is different: each new week that HiCoach adds from that day takes the new
+fee, so it reaches them about 4 weeks later. Coaches will ask about this one.
 
 **Undo:** "Cancel this change", until an hour before it starts. Every coach is then told a second time. After that, the
 only way back is another change, 14 days later.
@@ -474,7 +479,8 @@ email address can't be changed by them or by you, so tell Joshua. To have their 
 | **Sports** | Coaches type their own sports. "Rename" corrects a misspelling, and "Merge" puts a double one into the right one. | A merge can't be undone. If a coach has both, the page asks which of the two to keep. |
 | **Banners** | The picture at the top of Find a coach, with its first and last day. | Everybody sees it from the first day. Agree it with Joshua first. |
 | **App versions** | The oldest version of the app that still works. | Older phones can't use HiCoach until they update. Only when Joshua asks for it. It asks before it saves, and the Staff page keeps who changed it. |
-| **Staff** | Who can sign in. Add a new colleague by their @hicoach.app address. | Press "Remove" the day somebody leaves: it signs them out at their next click. |
+| **App versions**, "The line on top of the app" | A sentence on every screen of the app, to say that something isn't working and what to do instead. iPhones and Android phones each have their own. "Put it up" shows it. | Everybody with the app reads it. Say only what you are sure of, and press "Take it down" when it works again. hicoach.app doesn't show it. |
+| **Staff** | Who can sign in. Add a new colleague by their @hicoach.app address. An approver makes them an approver too with "Let them approve", and ends it with "Take away". | An approver can send money, so agree it with Joshua first. Press "Remove" the day somebody leaves: it signs them out at their next click. |
 
 ## 19. The first week after the move
 

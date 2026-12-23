@@ -32,7 +32,7 @@ module Admin
     end
 
     # Lines in the order staff read them; empty when no money is recorded for the lesson.
-    def lines = [ *payer_lines, *earnings ]
+    def lines = [ *payer_lines, *disputes, *earnings ]
 
     # Only what the payer paid, owes and got back: for a page the bank reads, where the coach's wallet has no place.
     def payer_lines
@@ -119,6 +119,13 @@ module Admin
     def credit_back
       minutes = CreditBatch.where(lesson_id: @lesson.id).sum(:minutes)
       Line.new("Given back as credit", Copy.duration(minutes)) if minutes.positive?
+    end
+
+    # Not among the payer's lines: a dispute's evidence page says it itself, above the lesson's money.
+    def disputes
+      @lesson.card_payments.flat_map(&:card_disputes).sort_by(&:opened_at).map do |dispute|
+        Line.new(label: "Disputed with their bank", value: "#{Copy.money(dispute.amount_cents)}. #{dispute.standing}", at: dispute.opened_at, word: "since")
+      end
     end
 
     def earned = CoachEarning.where(lesson: @lesson).to_a
