@@ -21,6 +21,9 @@
       <a class="web-button web-button-secondary" href="<%= card_page_path(return_to: page_with(@page.promo_code)) %>">Change your card</a>
     <% end %>
   <% end %>
+  <% if flash[:card_paid] %>
+    <p class="web-notice" role="status"><%= flash[:card_paid] %></p>
+  <% end %>
   <% if approving %>
     <%= render "approve" %>
   <% end %>

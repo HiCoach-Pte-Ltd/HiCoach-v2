@@ -70,6 +70,19 @@ class WebSignInPagesTest < ActionDispatch::IntegrationTest
     assert_select "#sign-in-error", 0
   end
 
+  # The number's page is shorter: the browser would open it where the sign-in button was, past its title.
+  test "a Google sign-in says when a name or number is asked first, so the page opens at its top" do
+    google(password: "correct-horse")
+    assert_equal({ "ok" => true }, response.parsed_body)
+
+    delete "/auth"
+    users(:lisa).update!(whatsapp_number: nil)
+    google
+    assert_equal({ "ok" => true, "asks" => true }, response.parsed_body)
+    get "/account"
+    assert_select "h1", "Your WhatsApp number"
+  end
+
   # Spec, "Linking Google sign-in to an existing account": not a Gmail address, so the password is asked once.
   test "Google for an account with a password asks for it once, then opens the account every time" do
     google
