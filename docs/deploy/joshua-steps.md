@@ -6,10 +6,45 @@ handed to Claude. Since 16 Dec 2026, Claude can use Codemagic itself (a Codemagi
 Default cloud environment): it fills the `hicoach_app_config` group, starts test builds and reads their logs.
 Only a session that runs in the Default environment has that token.
 
-## Left to do, 21 Dec 2026, in this order
+## The order, from today to the week after the move
 
-Every item below has all its steps written out, here or in the section it points to. Steps 1 to 5 of the
-older list further down are done; step 1b's status isn't known, so A below checks it.
+Read this table first. It is the only place with the whole order: each row sends you to the page with the clicks. "Your time"
+leaves out the waiting. Rows 1 to 5 can all start today, in any order.
+
+| | What | Where | Your time | It waits on |
+|---|---|---|---|---|
+| **Now** | | | | |
+| 1 | Answer the open questions, and the eight about the live server | `docs/decisions-to-check.md`, "Start here"; `live.md`, "Questions for Joshua" | However long you like. "All as recommended" is an answer | Nobody |
+| 2 | Start the move of the saved cards, at least 5 weeks before the night | Q | 30 minutes | Airwallex and Stripe, about 4 weeks |
+| 3 | Send Airwallex the four other emails | J | 15 minutes | Claude, for the drafts |
+| 4 | A test build on your phones, and the tries | A | 10 minutes, then the tries | Codemagic, about 40 minutes |
+| 5 | The test site: Airwallex's messages, Apple Pay, Google Calendar | D, D2, E | 40 minutes | Google's approval, usually within 10 days |
+| **Weeks before the night** | | | | |
+| 6 | Make the live server, with its jobs off | `live.md`, steps 1 to 6 | About 2 hours | Row 1, and Airwallex's approval of the real account |
+| 7 | Crash reports, and Apple's key for closed accounts | N, P | 35 minutes | Row 6, and your sentence in the privacy policy for N |
+| 8 | Rehearse the night on the live server while it is empty, then empty it. The old app keeps running, and v2's jobs stay off the whole time | H, then `cutover.md`, "The night on one page" | An evening | Row 6, and Claude beside you |
+| 9 | hicoach.app moves, jobs on, the reviewers' sign-ins, watching | `live.md`, steps 7 to 10 | About 1 hour 15 minutes | Row 8 |
+| 10 | Send the app to both stores, and hold the release | O (F is part of it) | About 1 hour | Rows 4, 7 and 9, then the stores |
+| 11 | Put Airwallex's list of cards in, and look each card up | Q, step 5 | 15 minutes | Rows 2 and 6 |
+| 12 | Copy the coaches' photos and videos | R | 20 minutes | Row 6 |
+| **The week before** | | | | |
+| 13 | Choose the night, and tell everyone a week ahead | `announcement.md` | An evening | Both stores' approval. Row 11 says who gets which message |
+| 14 | Settle what the old app still has open | `cutover.md`, "Before the night" | Depends on the counts | Nobody |
+| **The night, and after** | | | | |
+| 15 | The night | `cutover.md`, "The night on one page" | 1 am to 5 am is the plan | Rows 6 to 14. Without the cards or the photos it can still go ahead |
+| 16 | The first two days: look at what the jobs did | `cutover.md`, "The first two days" | A few minutes, morning and evening | |
+| 17 | The first Sunday: approve the payouts | `docs/staff-handbook.md`, 2 | 10 minutes | |
+| 18 | A week after: take the rehearsal copy down, and correct two answers on Google Play | I, and section 7 near the end of this page | 30 minutes | Claude, saying that the check is finished |
+
+The times in rows 1, 3, 8, 13, 16 and 17 are guesses. The others are the ones the pages themselves give.
+
+**Only if it is needed:** G (Google Play asks about full-screen notices), K (make old versions of the app update), L (something
+looks wrong on the server), M (the fee changes). **Done:** B, C and D3.
+
+## The steps, each under its letter
+
+The letters are names, not an order. Every step has its clicks written out, here or in the page it points to. Steps 1 to 5 of
+the older list further down are done; step 1b's status isn't known, so A below checks it.
 
 ### Q. Move the saved cards from Stripe to Airwallex (30 minutes of yours, then about 4 weeks of waiting)
 
@@ -419,8 +454,8 @@ To undo it: clear the box and press **Save**. The page then says "Every version 
 ### L. Reading what went wrong on the server (3 minutes, only when something looks wrong)
 
 Nothing to do now. When the server catches a problem and carries on (a photo that couldn't be deleted, a
-notice that couldn't be sent, a closed coach who couldn't be paid), it writes one line to its log that
-starts with "Error report:". Google keeps this log for 30 days. Until crash reports are set up (N below), it is
+notice that couldn't be sent, a closed coach who couldn't be paid), or a page or a job fails altogether, it writes one
+line to its log that starts with "Error report:". Google keeps this log for 30 days. Until crash reports are set up (N below), it is
 the only place those lines go; after that it is still where the words are, because a crash report holds none.
 Not tried on the test site yet.
 
@@ -431,7 +466,7 @@ Not tried on the test site yet.
 4. At the top right, press the time (it says "Last 1 hour") and choose **Last 7 days**.
 5. What you should see: one line for each problem, the newest first. Each says what kind of problem it was,
    a sentence about it, and what it was about (for example `"coach_profile_id":"..."`). No lines means
-   nothing was caught in that time.
+   nothing went wrong in that time.
 6. Copy the lines into a chat with Claude and ask what they mean. The "context" part of a line holds ids,
    not names, emails or phone numbers. Read the sentence before it once before you paste: it is whatever
    the outside service (Google, Airwallex) answered.

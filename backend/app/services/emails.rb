@@ -1,3 +1,5 @@
+require "net/smtp"
+
 # Email from HiCoach (spec, "Notifications", 9 Dec 2026). Email is used for password changes, for the
 # few reminders a student loses a lesson without (Emails::Urgent), for a coach's price rises
 # (Emails::PriceChange), for a change to HiCoach's fee, to every coach (Fees::Told; spec, "Changing the
@@ -12,6 +14,8 @@ module Emails
   FROM = "HiCoach <no-reply@hicoach.app>".freeze
   # Where a person writes for help, at the foot of every email (Joshua, 21 Dec 2026): no-reply isn't read.
   HELP = "hello@hicoach.app".freeze
+  # The mail server is busy, or can't be reached at all: worth another try. A refusal isn't one of these.
+  UNREACHABLE = [ Net::SMTPServerBusy, Timeout::Error, SocketError, SystemCallError, OpenSSL::SSL::SSLError, EOFError ].freeze
   STOP_PURPOSE = :reminder_emails
   # ".example" is kept free by the internet's own rules, so nobody can own an address that ends so.
   REVIEWERS = "@app-review.example".freeze

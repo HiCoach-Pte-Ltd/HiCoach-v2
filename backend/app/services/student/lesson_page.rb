@@ -447,19 +447,19 @@ module Student
       when "link_declined" then "#{who_did(cancellation.cancelled_by)} declined #{this_lesson(on)}. Nothing is charged."
       when "student_holiday" then holiday_line(cancellation)
       when "weather" then weather_cancelled_line(cancellation)
-      when "coach_no_show" then "This lesson was cancelled because #{coach_first_name} didn't show up. Nothing is charged."
-      when "coach_holiday" then "This lesson was cancelled for #{coach_first_name}'s holiday#{dates_of(cancellation.coach_holiday)}. Nothing is charged."
-      when "week_skipped" then "#{week_skipped_reason} Nothing is charged."
+      when "coach_no_show" then "This lesson was cancelled because #{coach_first_name} didn't show up. #{not_charged(cancellation)}"
+      when "coach_holiday" then "This lesson was cancelled for #{coach_first_name}'s holiday#{dates_of(cancellation.coach_holiday)}. #{not_charged(cancellation)}"
+      when "week_skipped" then "#{week_skipped_reason} #{not_charged(cancellation)}"
       when "another_booking_accepted" then TAKEN_LINE
       when "no_answer_from_student" then "Nobody accepted this lesson before it ended. Nothing is charged."
-      when "failed_hold" then "This lesson was cancelled because the payment for it couldn't be held. Nothing is charged."
+      when "failed_hold" then "This lesson was cancelled because the payment for it couldn't be held. #{not_charged(cancellation)}"
       when "series_cancelled"
         "This lesson was cancelled because the weekly lessons stopped: the payment couldn't be held " \
-        "#{Payments::HoldFailed::SERIES_LIMIT} times. Nothing is charged."
+        "#{Payments::HoldFailed::SERIES_LIMIT} times. #{not_charged(cancellation)}"
       when SwitchedOff::REASON then SwitchedOff::LINE
       when "coach"
         why = [ Copy.cancel_detail("coach", cancellation.detail), cancellation.note.presence ].compact
-        [ "#{coach_first_name} cancelled #{this_lesson(on)}. Nothing is charged.",
+        [ "#{coach_first_name} cancelled #{this_lesson(on)}. #{not_charged(cancellation)}",
           ("#{coach_first_name}'s reason: #{why.join('. ')}" if why.any?) ].compact.join(" ")
       end
     end
@@ -477,14 +477,16 @@ module Student
     end
 
     # "It was a late cancellation, so the lesson is charged." and, when the coach gave credit back
-    # afterwards (Waivers::Set), "Daniel gave back 1 h 30 min of credit."; or "Nothing is charged." and, for a
-    # lesson paid with credit, "1 h of credit went back to your credits."
+    # afterwards (Waivers::Set), "Daniel gave back 1 h 30 min of credit."; or not_charged.
     def late_charge(cancellation)
-      return [ "Nothing is charged.", credit_back(cancellation) ].compact.join(" ") unless cancellation.charged?
+      return not_charged(cancellation) unless cancellation.charged?
 
       gave = " #{coach_first_name} gave back #{Copy.credits(cancellation.waived_minutes)}." if cancellation.waived_minutes.to_i.positive?
       "It was a late cancellation, so the lesson is charged.#{gave}"
     end
+
+    # "Nothing is charged." and, for a lesson paid with credit, "1 h of credit went back to your credits."
+    def not_charged(cancellation) = [ "Nothing is charged.", credit_back(cancellation) ].compact.join(" ")
 
     def credit_back(cancellation)
       minutes = Credits.back_minutes(@lesson, on: Credits.today(cancellation.cancelled_at))
