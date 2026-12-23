@@ -84,7 +84,7 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
 
       waiting = home.call(auth(:lisa))
       assert_equal "2 payments to approve", waiting["title"]
-      assert_equal "Your bank wants to approve the payment for your lesson on Tue 15 Dec, 10:00 am. " \
+      assert_equal "Your bank wants to approve the payment for Chloe's lesson on Tue 15 Dec, 10:00 am. " \
                    "Approve it by Mon 14 Dec, 10:00 am, or the lesson is cancelled.", waiting["payments"].first["line"]
       assert_match(/payment for your class on Wed 16 Dec, 8:00 am\. Approve it by .*, or the place is given up\./, waiting["payments"].last["line"])
       assert_equal [ path(lesson), place_path(place) ], waiting["payments"].map { _1["approve"]["api_path"] }
@@ -107,7 +107,7 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
       get "/api/v1/student/home", headers: headers
       body.fetch("to_approve")
     end
-    line = "We can't hold the payment for your lesson on Tue 15 Dec, 10:00 am any more. "
+    line = "We can't hold the payment for Chloe's lesson on Tue 15 Dec, 10:00 am any more. "
     with_payments do
       assert_equal({ "title" => "1 payment to fix", "payments" => [
                      { "line" => "#{line}Fix it now: until it's held, Daniel can call the lesson off.",

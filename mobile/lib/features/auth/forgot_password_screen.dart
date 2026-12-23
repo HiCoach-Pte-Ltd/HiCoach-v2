@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../app/providers.dart' show isWebProvider;
+import '../../app/providers.dart' show isWebProvider, socialSignInProvider;
 import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
@@ -154,6 +154,27 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     ];
   }
 
+  /// Where somebody whose account is with Google or Apple signs in. The sign-in
+  /// page in the browser shows each only once this build has its id
+  /// (sign_in_screen.dart); without it, that is the app on a phone.
+  String _withoutPassword() {
+    final social = ref.watch(socialSignInProvider);
+    final web = ref.watch(isWebProvider);
+    return switch ((
+      !web || social.googleConfigured,
+      !web || social.appleConfigured,
+    )) {
+      (true, true) => 'Go back and continue with Google or Apple.',
+      (true, false) =>
+        'Go back and continue with Google. With Apple, sign in on the '
+            'HiCoach app on your phone.',
+      (false, true) =>
+        'Go back and continue with Apple. With Google, sign in on the '
+            'HiCoach app on your phone.',
+      (false, false) => 'Sign in on the HiCoach app on your phone.',
+    };
+  }
+
   List<Widget> _codeStep(PasswordCodeRules asked) {
     final c = context.colors;
     final ready = !_busy && _code.text.isNotEmpty && _password.text.isNotEmpty;
@@ -170,8 +191,7 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       const SizedBox(height: HiCoachShape.space8),
       Text(
         'Signed up with Google or Apple? There is no password to set. '
-        // The browser build has neither (sign_in_screen.dart).
-        '${ref.watch(isWebProvider) ? 'Sign in on the HiCoach app on your phone.' : 'Go back and continue with Google or Apple.'}',
+        '${_withoutPassword()}',
         style: HiCoachText.label.copyWith(color: c.grey),
       ),
       const SizedBox(height: HiCoachShape.space24),

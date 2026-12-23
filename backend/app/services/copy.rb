@@ -667,6 +667,9 @@ module Copy
     date.year < now.in_time_zone.year ? "#{day(date)} #{date.year}" : day(date)
   end
 
+  # "Fri 12 Dec 2025, 11:00 am": past_day with its time.
+  def self.past_day_time(time, now) = "#{past_day(time, now)}, #{time(time)}"
+
   # "8 Dec 2027", from a date.
   def self.day_year(date)
     date.strftime("%-d %b %Y")

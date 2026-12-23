@@ -33,6 +33,7 @@ module Student
 
       def initialize(group_class, user, now:)
         @class = group_class
+        @now = now
         @user = user
         @series = group_class.group_class_series
         @week = !@series.nil? && group_class != @series.class_to_show(now)
@@ -41,7 +42,7 @@ module Student
 
       def call
         coach = @page.coach
-        { id: @class.id, state: @page.state.to_s, weekly: @class.weekly?, title: @page.title, when: Copy.day_time(@class.starts_at),
+        { id: @class.id, state: @page.state.to_s, weekly: @class.weekly?, title: @page.title, when: Copy.past_day_time(@class.starts_at, @now),
           coach: { id: coach.id, slug: coach.slug, name: @page.coach_name, first_name: @page.coach_first_name, photo_url: @page.coach_photo_url },
           lines: [ class_line, @page.intro, @page.weather_line, *@page.no_show_lines, *@page.given_lines, *@page.late_lines ].compact,
           waits: @page.my_wait_rows.map { wait_row(_1) },
