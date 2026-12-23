@@ -57,7 +57,7 @@ How the deep links were built (13 Dec 2026), where the line above is silent. Eac
 
 Leaving a page or sheet of the app with something typed (Recommended: Claude's choice, 23 Dec 2026):
 
-- The app asks "Leave without saving?", with "What you typed isn't saved yet." and the buttons "Keep writing" and "Leave". It asks for the page's arrow, Android's Back, the iPhone's edge swipe, a sheet's "Go back", a tap beside it or a quick drag down, the menu beside the page on a tablet or computer, and a tapped notice.
+- The app asks "Leave without saving?", with "What you typed isn't saved yet." and the buttons "Keep writing" and "Leave". It asks for the page's arrow, Android's Back, a sheet's "Go back", a tap beside it or a quick drag down, the menu beside the page on a tablet or computer, and a tapped notice. On an iPhone the swipe from the edge does nothing while something is typed: the page's arrow asks.
 - It doesn't ask when nothing was typed, when the words are as they were or already saved, while they are being sent, or for a search box, the word that closes an account and the sign-in pages. Only typed words count, not a day or a choice picked. A chat keeps its unsent message instead.
 - With no page under it (New lesson, or a page opened from a link), Android's Back goes where the page's arrow goes. It leaves the app only from a tab or a first screen.
 
