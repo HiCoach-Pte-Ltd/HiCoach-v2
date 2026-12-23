@@ -34,7 +34,13 @@ module Push
       end
 
       # The lesson's payment note for the coach (Coach::LessonDetailLines.payment_note).
-      def lesson_charge_disputed = dispute(@data["over"] ? :dispute_lost : :dispute_taken, "disputed")
+      def lesson_charge_disputed
+        note = if @data["refunded"] then :dispute_refunded
+        else @data["over"] ? :dispute_lost : :dispute_taken
+        end
+        dispute(note, "disputed")
+      end
+
       def lesson_dispute_returned = dispute(:dispute_returned, "back")
 
       # A dispute the coach read of while it was open, over and not won: what it took stays off.

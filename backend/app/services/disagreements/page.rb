@@ -141,8 +141,8 @@ module Disagreements
         ("The #{Copy.credits(taken)} given back for this lesson earlier is taken back." if taken.positive?) ].compact
     end
 
-    # The card has all of what HiCoach gave back (CardRefund, done).
-    def sent_back? = refunds.any? && refunds.all?(&:done?)
+    # The card has all of what HiCoach gave back (CardRefund, done), or HiCoach refunded one that failed at Airwallex (not_sent).
+    def sent_back? = refunds.any? && refunds.all? { _1.done? || _1.failed? }
 
     def refunds = @lesson.card_payments.flat_map(&:card_refunds)
 
@@ -150,7 +150,12 @@ module Disagreements
     def not_sent(whose)
       refund = refunds.find(&:failed?) or return
 
-      refund.settled_by_hand? ? "was settled another way." : "couldn't be sent back to #{whose} card."
+      return "was settled another way." if refund.settled_by_hand?
+
+      left = refund.amount_cents - refund.card_payment.card_disputes.sum(&:refunded_cents)
+      if left == refund.amount_cents then "couldn't be sent back to #{whose} card."
+      elsif left.positive? then "didn't all go back to #{whose} card: #{Copy.money(left)} couldn't be sent back."
+      end
     end
 
     # An unpaid lesson HiCoach let go.

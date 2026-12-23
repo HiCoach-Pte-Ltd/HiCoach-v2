@@ -350,7 +350,7 @@ module Payments
                            source: taken ? "chargeback" : "chargeback_returned", amount_cents: change)
       self.class.recover(coach, @now) if taken
       Notify.record(user: coach.user, kind: taken ? "lesson_charge_disputed" : "lesson_dispute_returned", lesson: payment.lesson,
-                    data: lesson_data(payment, change.abs).merge(over: dispute.over? || dispute.refunded_cents.positive?))
+                    data: lesson_data(payment, change.abs).merge(over: dispute.over? || dispute.refunded_cents.positive?, refunded: dispute.refunded_by_hicoach?))
     end
 
     # What of the charge the coach hasn't given back yet, for a refund or another dispute. A refund came off the wallet

@@ -61,6 +61,9 @@ class CardDispute < ApplicationRecord
   # What of refunded_cents wasn't off the coach already for a refund that didn't go through, which it stands in for.
   def newly_refunded_cents = [ refunded_cents - paid.card_refunds.select(&:failed?).sum(&:amount_cents), 0 ].max
 
+  # Whether HiCoach refunded the student and the bank hasn't got the money.
+  def refunded_by_hicoach? = refunded_cents.positive? && !money_taken?
+
   # What it holds of the coach's wallet: less than the disputed amount when some of the payment had been refunded.
   def taken_cents = -coach_earnings.sum(&:amount_cents)
 

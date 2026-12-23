@@ -434,7 +434,7 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
 
       assert_equal "S$80 is recorded as refunded at Airwallex.", record_refund
       assert_equal fee_taken - PRICE, in_wallet(t("2026-12-17 14:00"))
-      lost = "Sarah disputed this payment and the bank took it back. S$80 is off your wallet."
+      lost = "Sarah disputed this payment, so HiCoach gave money back. S$80 is off your wallet."
       assert_equal [ lost, [ lost ] ], [ coach_lesson.dig("payment", "note"), notices ]
       assert_equal "S$80 charged to your card, S$80 went back", student_payment
       assert_equal "S$80 (off the coach's wallet)", staff_read_of_dispute
@@ -478,12 +478,13 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
         assert_equal fee_taken - PRICE, in_wallet(t("2026-12-17 14:00"))
         assert_equal "S$80 (off the coach's wallet; S$#{refunded / 100} of this payment was already refunded to the card, so the student gets " \
                      "S$#{(refunded + PRICE) / 100} back for the S$80 they paid; HiCoach bears S$#{refunded / 100})", staff_read_of_dispute("Open disputes")
+        assert_match(/ and the bank took it back/, coach_lesson.dig("payment", "note"))
         assert_no_match(/goes back if the dispute is won/, [ *notices, coach_lesson.dig("payment", "note") ].join)
         assert_equal fee - refunded, hicoach_keeps(@airwallex)
 
         dispute(WON)
         assert_equal fee_taken - stays_off, in_wallet(t("2026-12-17 15:00")), "Sarah keeps what HiCoach refunded"
-        assert_equal "Sarah disputed this payment and the bank took it back. S$#{stays_off / 100} is off your wallet.", coach_lesson.dig("payment", "note")
+        assert_equal "Sarah disputed this payment, so HiCoach gave money back. S$#{stays_off / 100} is off your wallet.", coach_lesson.dig("payment", "note")
         assert_equal fee, hicoach_keeps(@airwallex)
       end
     end
@@ -532,6 +533,29 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       assert_equal fee_taken - PRICE, in_wallet(t("2026-12-17 15:00"))
       assert_equal "Sarah already got all of this payment back, so the S$40 isn't sent any more.", Payments::Chargeback.why_no_refund(CardRefund.sole)
       assert_equal fee, hicoach_keeps(@airwallex)
+    end
+  end
+
+  test "S$80 HiCoach had decided on failed, then S$40 of it is refunded at Airwallex, then the rest: Sarah and Daniel read what went back" do
+    story do
+      taught
+      decide(disagree, "refunded-60")
+      dispute(%w[RFI ACCEPTED])
+      CardRefundsJob.perform_now
+      assert_equal "S$80 charged to your card, S$80 couldn't be sent back", student_payment
+      refund_in_web_app(4000)
+      record_refund
+      assert_equal "S$80 charged to your card, S$40 went back, S$40 couldn't be sent back", student_payment
+      assert_equal "HiCoach looked into it. S$80 didn't all go back to your card: S$40 couldn't be sent back.", student_lesson.dig("disagreement", "line")
+      assert_equal "HiCoach looked into it. S$80 didn't all go back to Sarah's card: S$40 couldn't be sent back.", coach_lesson.dig("disagreement", "line")
+      assert_equal "Sarah disputed this payment, so HiCoach gave money back. Nothing more comes off your wallet.", coach_lesson.dig("payment", "note")
+      assert_equal fee_taken - PRICE, in_wallet(t("2026-12-17 14:00"))
+      refund_in_web_app(4000)
+      record_refund
+      assert_equal "S$80 charged to your card, S$80 went back", student_payment
+      assert_equal "HiCoach looked into it. S$80 went back to your card. The bank can take some days to show it.", student_lesson.dig("disagreement", "line")
+      assert_equal "HiCoach looked into it. S$80 went back to Sarah's card and came off your wallet.", coach_lesson.dig("disagreement", "line")
+      assert_equal [ fee_taken - PRICE, fee ], [ in_wallet(t("2026-12-17 15:00")), hicoach_keeps(@airwallex) ]
     end
   end
 
