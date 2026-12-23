@@ -236,6 +236,28 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     assert_not_waiting refund_again_admin_coach_removal_path(daniel, refund.id)
   end
 
+  test "a refund for the package credit a lesson used, with a coach who has left, says so and is sent again" do
+    with_payments do |fake|
+      daniel = coach_profiles(:daniel)
+      package = Package.create!(coach_profile: daniel, sport: sports(:tennis), hours: 3, price_cents: 41_926, payout: "per_lesson")
+      intent_id = fake.create_payment(customer_id: "cus_lisa", amount_cents: 41_926, order_id: "package")
+      purchase = PackagePurchase.create!(package: package, coach_profile: daniel, sport: package.sport, payer: users(:lisa), hours: 3, price_cents: 41_926,
+                                         charged_cents: 41_926, payout: "per_lesson", expiry_weeks: 52, status: "paid", intent_id: intent_id, paid_at: 1.day.ago)
+      disagreement.update!(outcome: "refunded", decision: "Sorry.", decided_by: users(:nina), decided_at: Time.current, refunded_minutes: 60, refunded_cents: 13_405)
+      refund = purchase.card_refunds.create!(amount_cents: 13_405, disagreement: disagreement, status: "failed", failure_reason: "insufficient balance")
+
+      sign_in_approver
+      assert_includes Nokogiri::HTML(page).text.squish, "S$134.05 to Lisa Moh's card, for package credit used for the lesson with Daniel Reyes on"
+      again = refund_again_admin_disagreement_path(disagreement, refund_id: refund.id)
+      assert_asks again, "Send S$134.05 back to Lisa Moh's card again? It can't be taken back."
+      assert_includes Nokogiri::HTML(page).text.squish, "Gave back 1 h: S$134.05 to the card (didn't go through: insufficient balance)"
+      post again
+      assert_equal "S$134.05 is being sent back to the card again.", flash[:notice]
+      assert_equal "starting", refund.reload.status
+      assert_not_waiting again
+    end
+  end
+
   test "staff open the photos and PDFs each side sent" do
     MediaStore.current = MediaStore::Fake.new
     files = Disagreements::Files.new(lesson, user: users(:lisa), side: "student", now: t("2026-12-12 12:30"))

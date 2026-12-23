@@ -1,0 +1,189 @@
+require "test_helper"
+
+# HiCoach decides for the student about a lesson that credit paid for, and the coach has left, so nobody can use credit
+# with them: what a package paid for goes back as money (M175). Sarah Koh bought Daniel's 3 hours of tennis for S$419.26:
+# HiCoach's fee is S$17.10, so Daniel gets S$402.16, S$134.05 an hour, and 1 cent more with the last hour.
+module Disagreements
+  class CoachLeftTest < ActiveJob::TestCase
+    def sarah = users(:sarah_koh)
+    def daniel = coach_profiles(:daniel)
+    def lesson = @lesson.reload
+    # Long after every pending day, so what the wallet holds then is the whole of it.
+    def wallet = Coach::Wallet.available_cents(daniel, t("2027-06-30 10:00"))
+    def refunds = CardRefund.where(package_purchase: @purchase)
+    def back = GiveBack.new(Lesson.find(@lesson.id), now: Time.current)
+    def choices = Decide.choices(@disagreement.reload, now: Time.current).to_h(&:reverse)
+    def line(side) = Page.new(lesson, side: side, viewer: side == "coach" ? daniel.user : sarah, now: Time.current).line
+    def paid_line(short: false) = Student::PaymentLine.new(lesson, sarah).public_send(short ? :short : :call)
+    def staff = @staff ||= users(:nina)
+
+    setup do
+      @fake = Payments::Fake.new
+      Payments.gateway = @fake
+      StaffMember.create!(email: "nina@hicoach.app", user: staff, approves_payouts: true)
+    end
+    teardown { Payments.gateway = nil }
+
+    # Bought through Airwallex's form, as Packages::Buy takes it.
+    def buy(payout: "per_lesson")
+      travel_to t("2026-12-01 10:00")
+      package = Package.create!(coach_profile: daniel, sport: sports(:tennis), hours: 3, price_cents: 41_926, payout: payout)
+      run = Packages::Buy.new(PackageLink.create!(coach_profile: daniel, package: package), sarah, now: Time.current)
+      intent = run.start[:intent_id]
+      @fake.approve(intent)
+      @purchase = run.finish(intent)
+    end
+
+    # Tue 15 Dec, 10:00 am, taught, and Sarah disagrees at noon.
+    def teach(minutes: 60)
+      travel_to t("2026-12-14 08:00")
+      give_card(sarah)
+      @lesson = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-15 10:00"), ends_at: t("2026-12-15 10:00") + minutes.minutes)
+      Payments::PlaceHold.new(@lesson, now: Time.current).call if Payments::PlaceHold.due?(@lesson, Time.current)
+      travel_to @lesson.ends_at + 1.minute
+      CardChargesJob.perform_now
+      travel_to t("2026-12-15 12:30")
+      @disagreement = Write.new(lesson, user: sarah, side: "student", text: "Nobody came.", now: Time.current).call
+    end
+
+    def leave(how = :off)
+      if how == :removed then Admin::CoachRemovals.remove(daniel, reason: "Left", by: staff, now: Time.current)
+      else Admin::AccountSwitches.off(daniel.user, reason: "Left", by: staff, now: Time.current)
+      end
+      daniel.reload
+    end
+
+    def decide(choice)
+      travel_to t("2026-12-15 15:00")
+      Decide.new(@disagreement.reload, choice: choice, decision: "The lesson didn't happen.", by: staff, now: Time.current).call
+      3.times { CardRefundsJob.perform_now }
+    end
+
+    { "per_lesson" => 13_405, "upfront" => 40_216 }.each do |payout, received|
+      test "#{payout}, coach switched off: S$134.05 goes back to the card once and comes off the wallet, and no credit comes back" do
+        before = wallet
+        buy(payout: payout)
+        teach
+        leave
+        assert_equal "Give back 1 h (all of it): S$134.05 to Sarah's card for the credit used", choices["refunded-60"]
+        assert_equal "Daniel's account is switched off, so Sarah can't book with credit you give back here. What a package paid for goes back as money " \
+                     "instead: what Daniel got for it, without HiCoach's fee. It comes off Daniel's wallet.", back.no_booking_note
+
+        decide("refunded-60")
+        assert_equal [ 13_405, 0 ], @disagreement.reload.values_at(:refunded_cents, :refunded_credit_minutes)
+        assert_equal [ [ @purchase.intent_id, 13_405 ] ], @fake.refunds.values.map { _1.values_at(:intent_id, :amount_cents) }
+        assert_equal before + received - 13_405, wallet
+        assert_empty CreditBatch.where(lesson: lesson)
+        # The two hours she didn't use are as they were.
+        assert_equal 120, @purchase.credit_batch.reload.left_minutes
+      end
+    end
+
+    test "both sides, the lesson's page, History and staff read what went back" do
+      buy
+      teach
+      leave
+      decide("refunded-60")
+      assert_equal "HiCoach looked into it. S$134.05 goes back to your card. The bank can take some days to show it.", line("student")
+      assert_equal "HiCoach looked into it. S$134.05 goes back to Sarah's card and comes off your wallet.", line("coach")
+      assert_equal [ "1 credit used, 2 left, S$134.05 is going back", "1 credit used, 2 left, S$134.05 back" ], [ paid_line, paid_line(short: true) ]
+      refunds.sole.update!(status: "done")
+      assert_equal "HiCoach looked into it. S$134.05 went back to Sarah's card and came off your wallet.", line("coach")
+      assert_equal "1 credit used, 2 left, S$134.05 went back", paid_line
+      assert_includes Admin::LessonMoney.new(lesson).lines.map(&:value), "S$134.05, sent to the card"
+    end
+
+    test "half of the hour: half of its value" do
+      buy
+      teach
+      leave
+      assert_equal "Give back 30 min: S$67.02 to Sarah's card for the credit used", choices["refunded-30"]
+      decide("refunded-30")
+      assert_equal [ 6702 ], refunds.pluck(:amount_cents)
+    end
+
+    test "a coach HiCoach removed: the hours not used go back by the removal and this one by the decision, never more than Daniel got" do
+      before = wallet
+      buy
+      teach
+      leave(:removed)
+      decide("refunded-60")
+      2.times { Packages::PayBack.sweep(now: Time.current) }
+      assert_equal [ 13_405, 26_811 ], refunds.pluck(:amount_cents).sort
+      assert_equal [ 40_216, before ], [ refunds.sum(:amount_cents), wallet ]
+    end
+
+    test "the coach is still here: the hour comes back as credit, and Daniel keeps the pay" do
+      before = wallet
+      buy
+      teach
+      assert_equal "Give back 1 h (all of it): 1 h of credit for Sarah", choices["refunded-60"]
+      decide("refunded-60")
+      assert_equal [ [], before + 13_405, 60 ], [ refunds.to_a, wallet, CreditBatch.find_by!(lesson: lesson).minutes ]
+    end
+
+    test "credit nobody paid for has no price: it still comes back as credit, beside the part a package paid for" do
+      buy
+      give_credit(sarah, 30, source: "weather", expires_on: Date.new(2026, 12, 31))
+      teach
+      leave
+      assert_equal "Give back 1 h (all of it): S$67.02 to Sarah's card for the credit used, and 30 min of credit for Sarah", choices["refunded-60"]
+      assert_includes back.no_booking_note, "Credit nobody paid for still comes back as credit"
+      decide("refunded-60")
+      assert_equal [ 6702, 30 ], @disagreement.reload.values_at(:refunded_cents, :refunded_credit_minutes)
+    end
+
+    test "half on the card and half with a package: each goes back to its own payment" do
+      before = wallet
+      buy
+      @purchase.update!(paid_back_cents: 40_216 - 6702)
+      @purchase.credit_batch.update!(paid_back_minutes: 150)
+      teach
+      leave
+      assert_equal "Give back 1 h (all of it): S$40 to Sarah's card, and S$67.02 to Sarah's card for the credit used", choices["refunded-60"]
+      decide("refunded-60")
+      assert_equal [ 4000, 6702 ], @fake.refunds.values.map { _1[:amount_cents] }.sort
+      # Paid S$37.56 and S$67.02 for it, less S$107.02.
+      assert_equal before + 3756 + 6702 - 10_702, wallet
+      assert_equal "HiCoach looked into it. S$40 goes back to Sarah's card and comes off your wallet. S$67.02 goes back to Sarah's card and comes off your wallet.", line("coach")
+      assert_equal "S$40, S$107.02 back", paid_line(short: true).split(", ").last(2).join(", ")
+    end
+
+    test "while the bank has the package's money, or is asked about it, nothing goes back as money" do
+      buy
+      teach
+      leave
+      @purchase.card_disputes.create!(airwallex_id: "dst_1", stage: "RFI", status: "REQUIRES_RESPONSE", amount_cents: 41_926, opened_at: Time.current, reason: "x")
+      assert_equal "Give back 1 h (all of it): 1 h of credit for Sarah", choices["refunded-60"]
+    end
+
+    test "Airwallex refuses it: staff and Sarah read of the lesson, and it can be sent again" do
+      buy
+      teach
+      leave
+      @fake.refuse_refund = true
+      decide("refunded-60")
+      told = Notification.where(kind: "refund_failed").sole
+      assert_equal [ sarah, "Your lesson on Tue 15 Dec, 10:00 am: S$134.05 couldn't be sent back to your card." ], [ told.user, told.body ]
+      assert_equal "1 credit used, 2 left, S$134.05 couldn't be sent back", paid_line
+
+      @fake.refuse_refund = false
+      Payments::SendRefund.again!(refunds.sole, by: staff)
+      CardRefundsJob.perform_now
+      assert_equal [ 13_405 ], @fake.refunds.values.map { _1[:amount_cents] }
+    end
+
+    test "the bank takes the whole package back after that: Sarah owes the hour, once, and staff aren't told to ask for it again" do
+      buy
+      teach
+      leave
+      decide("refunded-60")
+      @fake.dispute_becomes("dst_1", intent_id: @purchase.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 41_926)
+      Payments::Chargeback.new("dst_1", now: Time.current).call
+      dispute = @purchase.card_disputes.sole
+      assert_equal [ 13_405 ], @purchase.unpaid_charges.pluck(:amount_cents)
+      assert_equal 26_811, dispute.credit_cents
+      assert_no_match(/already refunded/, Packages::Chargeback.note(dispute))
+    end
+  end
+end

@@ -2,7 +2,8 @@
 # the student (Disagreements::GiveBack), or to the card a month of a weekly class was paid with,
 # because the coach cancelled a class of it and no later month is left to take it off
 # (GroupClasses::Subscriptions), or to the card a package was paid with, because its coach was
-# removed with some of its credit unused (Packages::PayBack). Payments::SendRefund asks Airwallex for it.
+# removed with some of its credit unused (Packages::PayBack), or because HiCoach decided a disagreement about a lesson
+# that credit had paid for, with a coach who has left (disagreement). Payments::SendRefund asks Airwallex for it.
 #
 # - starting: decided; Airwallex hasn't been heard to accept it yet.
 # - sent: Airwallex has it (airwallex_status is its own word, RECEIVED).
@@ -25,6 +26,7 @@ class CardRefund < ApplicationRecord
   belongs_to :card_payment, optional: true
   belongs_to :class_month, optional: true
   belongs_to :package_purchase, optional: true
+  belongs_to :disagreement, optional: true
   belongs_to :settled_by, class_name: "User", optional: true
   has_one :lesson, through: :card_payment
 
@@ -70,6 +72,9 @@ class CardRefund < ApplicationRecord
   # The payment at Airwallex the money goes back from.
   def intent_id = paid.intent_id
   def paid = card_payment || class_month || package_purchase
+
+  # Where it goes back to: PayNow has no card.
+  def goes_to = package_purchase&.paynow? ? "bank account" : "card"
 
   # Staff read "given back" only once it is: "standing" says how far it has come.
   def label = done? ? "Given back to the card" : "To go back to the card"

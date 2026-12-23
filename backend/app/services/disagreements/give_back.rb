@@ -7,6 +7,9 @@ module Disagreements
   # - What credit paid comes back as new credit with the coach, lasting as long as any credit given
   #   back (Credits::Settle). The coach keeps what the first credit paid them, and the new credit
   #   pays nothing more, so nothing comes off the wallet.
+  # - With a coach whose account is switched off or closed nobody can use that credit, so what was bought goes back as
+  #   money (M175): what the coach got for it, as when a coach is removed (Packages::PayBack), to the card the package
+  #   was paid with, and off the wallet. HiCoach's fee isn't returned. Credit nobody paid for has no price, and stays credit.
   # - In a lesson paid with both, the card's part goes back first.
   # - Credit given back for the lesson before (by the coach, or the rules for weather) is taken back:
   #   the minutes picked are the total. What the student has already used or booked with comes off
@@ -15,9 +18,11 @@ module Disagreements
   class GiveBack
     # card_cents: back to the card. owed_cents: not owed any more. credit_minutes: new credit.
     # coach_cents: off the coach's wallet. by_hand_cents: what went back at Airwallex already and is part of it.
-    Amounts = Data.define(:card_cents, :owed_cents, :credit_minutes, :coach_cents, :by_hand_cents) do
-      def initialize(by_hand_cents: 0, **rest) = super(by_hand_cents: by_hand_cents, **rest)
-      def none? = card_cents.zero? && owed_cents.zero? && credit_minutes.zero? && by_hand_cents.zero?
+    # bought: [[ PackagePurchase, cents ]], credit that goes back as money.
+    Amounts = Data.define(:card_cents, :owed_cents, :credit_minutes, :coach_cents, :by_hand_cents, :bought) do
+      def initialize(by_hand_cents: 0, bought: [], **rest) = super(by_hand_cents: by_hand_cents, bought: bought, **rest)
+      def bought_cents = bought.sum(&:last)
+      def none? = card_cents.zero? && owed_cents.zero? && credit_minutes.zero? && by_hand_cents.zero? && bought.empty?
     end
 
     CHANGED = "This lesson's payment changed a moment ago. Look at it again, then decide.".freeze
@@ -76,15 +81,21 @@ module Disagreements
     end
 
     # That credit given back can't be booked with, because the coach's account or the payer's is switched off or closed,
-    # for staff before they pick it; nil when it can be, or when no credit would go back.
+    # for staff before they pick it; nil when it can be, or when no credit would go back. Credit that goes back as
+    # money for the coach's account is said too.
     def no_booking_note
       coach, payer = @lesson.coach_profile, @lesson.payer
-      return if (Identity::Access.bookable?(coach) && !Identity::Access.refused?(payer)) || problem || steps.none? { amounts(_1).credit_minutes.positive? }
-      return payer_shut_note(payer) if Identity::Access.bookable?(coach)
+      return if (Identity::Access.bookable?(coach) && !Identity::Access.refused?(payer)) || problem
+
+      credit, bought = steps.map { amounts(_1) }.then { |all| [ all.any? { _1.credit_minutes.positive? }, all.any? { _1.bought.any? } ] }
+      return (payer_shut_note(payer) if credit) if Identity::Access.bookable?(coach)
+      return unless credit || bought
 
       name = Copy.first_name(coach.user.name)
-      "#{name}'s account is #{Identity::Access.shut_how(coach.user)}, so #{payer_name} can't book with credit you give back here. " \
-        "It is listed on #{name}'s page, under \"Credit that is not paid back\", to settle by hand."
+      [ "#{name}'s account is #{Identity::Access.shut_how(coach.user)}, so #{payer_name} can't book with credit you give back here.",
+        ("What a package paid for goes back as money instead: what #{name} got for it, without HiCoach's fee. It comes off #{name}'s wallet." if bought),
+        ("Credit nobody paid for still comes back as credit, and is listed on #{name}'s page, under \"Credit that is not paid back\", to settle by hand." if credit && bought),
+        ("It is listed on #{name}'s page, under \"Credit that is not paid back\", to settle by hand." if credit && !bought) ].compact.join(" ")
     end
 
     # Records what goes back on the disagreement and moves it. Call it inside CoachLock, with the
@@ -97,10 +108,11 @@ module Disagreements
       raise Admin::Refused.new("Pick how much of the lesson goes back.", field: :choice) unless steps.include?(minutes)
 
       back = amounts(minutes)
-      disagreement.update!(refunded_minutes: minutes, refunded_cents: back.card_cents, refunded_credit_minutes: back.credit_minutes,
+      disagreement.update!(refunded_minutes: minutes, refunded_cents: back.card_cents + back.bought_cents, refunded_credit_minutes: back.credit_minutes,
                            credit_taken_back_minutes: given_batches.sum(&:minutes) - already_used)
       Credits::Settle.new(@lesson, now: @now).call
       charged.card_refunds.create!(amount_cents: back.card_cents, by_hand_cents: @by_hand_cents) if back.card_cents.positive?
+      back.bought.each { |purchase, cents| purchase.card_refunds.create!(amount_cents: cents, disagreement: disagreement) }
       let_go_of_what_is_owed(by, minutes, back) if back.owed_cents.positive?
       take_off_wallet(back.coach_cents) if back.coach_cents.positive?
     end
@@ -155,14 +167,44 @@ module Disagreements
       return Amounts.new(card_cents: 0, owed_cents: 0, credit_minutes: 0, coach_cents: 0) if back.zero? || (owing && already_used.positive?)
       if owing
         covered = owing.covered? ? owing.fee.coach_receives_cents(owing.amount_cents) : 0
-        return Amounts.new(card_cents: 0, owed_cents: owing.amount_cents, credit_minutes: credit, coach_cents: covered)
+        return as_money(Amounts.new(card_cents: 0, owed_cents: owing.amount_cents, credit_minutes: credit, coach_cents: covered))
       end
 
       cents = charged ? card_cents(from_card, whole: minutes == length, by_card: by_card) : 0
       # Fewer minutes than what went back by hand was for aren't offered: that can't be undone.
       by_hand = cents >= @by_hand_cents ? @by_hand_cents : 0
       cents = [ cents - @by_hand_cents, 0 ].max
-      Amounts.new(card_cents: cents, owed_cents: 0, credit_minutes: credit, coach_cents: cents, by_hand_cents: by_hand)
+      as_money(Amounts.new(card_cents: cents, owed_cents: 0, credit_minutes: credit, coach_cents: cents, by_hand_cents: by_hand))
+    end
+
+    # The same, with the credit that was bought as money when nobody can book the coach any more.
+    def as_money(back)
+      left = back.credit_minutes
+      return back if left.zero? || Identity::Access.bookable?(@lesson.coach_profile)
+
+      bought = bought_uses.filter_map do |use, worth|
+        minutes = [ left, use.minutes ].min
+        left -= minutes
+        cents = worth * minutes / use.minutes
+        [ use.credit_batch.package_purchase, cents ] if cents.positive?
+      end
+      back.with(credit_minutes: left, bought: bought, coach_cents: back.coach_cents + bought.sum(&:last))
+    end
+
+    # The lesson's credit that money can go back for, and what the coach got for it: [[ CreditUse, cents ]]. Not while
+    # the package's payment is disputed, or was taken back: then it comes back as credit, which staff settle by hand.
+    def bought_uses
+      @bought_uses ||= CreditUse.where(lesson_id: @lesson.id, status: "used").includes(credit_batch: { package_purchase: :card_disputes })
+                                .order(:created_at, :id).filter_map do |use|
+        purchase = use.credit_batch.package_purchase
+        next unless purchase&.paid? && purchase.intent_id.present? &&
+                    Payments::Chargeback.why_no_refund(CardRefund.new(package_purchase: purchase, amount_cents: 1)).nil?
+
+        # More than the hour's value for a package's last credit, which has the cents the rounding leaves.
+        got = purchase.coach_earnings.where(lesson_id: @lesson.id, source: "package_credit_used").sum(:amount_cents)
+        worth = [ got, purchase.hour_cents * use.minutes / 60 ].max
+        [ use, worth ] if worth.positive?
+      end
     end
 
     # The price of those minutes, never more than was charged. With the whole lesson, also what was
@@ -181,6 +223,7 @@ module Disagreements
       return "nothing more to send, #{Copy.money(back.by_hand_cents)} went back already" if back.with(by_hand_cents: 0).none?
 
       [ ("#{Copy.money(back.card_cents)} to #{payer_name}'s card" if back.card_cents.positive?),
+        *back.bought.map { |purchase, cents| "#{Copy.money(cents)} to #{payer_name}'s #{purchase.paynow? ? 'bank account' : 'card'} for the credit used" },
         ("#{payer_name} no longer owes #{Copy.money(back.owed_cents)}" if back.owed_cents.positive?),
         ("#{Copy.credits(back.credit_minutes)} for #{payer_name}" if back.credit_minutes.positive?) ].compact.join(", and ")
     end

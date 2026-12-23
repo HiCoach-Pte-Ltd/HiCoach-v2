@@ -135,9 +135,10 @@ module Packages
     end
 
     # Money that went back to the card before the bank took the whole payment (PayBack, a removed
-    # coach): the student has it twice, and it is in nothing this settles.
+    # coach): the student has it twice, and it is in nothing this settles. Not what went back for a lesson HiCoach decided
+    # on (Disagreements::GiveBack): that credit counts as used, so the student owes it again.
     def self.refunded_note(dispute, purchase)
-      refunded = purchase.card_refunds.reject(&:failed?).sum(&:amount_cents)
+      refunded = purchase.card_refunds.reject { _1.failed? || _1.disagreement_id }.sum(&:amount_cents)
       return unless dispute.money_taken? && refunded.positive?
 
       "#{Copy.money(refunded)} of this payment was already refunded to the card: it is not in what the student owes, settle it by hand"

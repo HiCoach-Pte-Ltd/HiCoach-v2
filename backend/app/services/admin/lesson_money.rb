@@ -130,7 +130,9 @@ module Admin
     end
 
     def refunds
-      @lesson.card_payments.flat_map(&:card_refunds).sort_by(&:created_at).map do |refund|
+      # A class place has no disagreement.
+      packages = @lesson.disagreement&.card_refunds if @lesson.is_a?(Lesson)
+      [ *@lesson.card_payments.flat_map(&:card_refunds), *packages ].sort_by(&:created_at).map do |refund|
         Line.new(label: refund.label, value: "#{Copy.money(refund.amount_cents)}, #{refund.standing}", at: refund.created_at, word: "decided")
       end
     end

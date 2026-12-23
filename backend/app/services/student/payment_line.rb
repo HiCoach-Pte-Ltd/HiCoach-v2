@@ -7,8 +7,8 @@ module Student
   # still pays: "30 min of credit reserved, S$40 not charged yet".
   class PaymentLine
     # The records call reads, to load with a list of lessons or places.
-    LESSON_RECORDS = [ :payer, :cancellation, :unpaid_charge, :credit_batches, :lost_hold, :disagreement,
-                       { card_payments: %i[card_refunds card_disputes], credit_uses: Credits::FREED_READS } ].freeze
+    LESSON_RECORDS = [ :payer, :cancellation, :unpaid_charge, :credit_batches, :lost_hold,
+                       { disagreement: :card_refunds, card_payments: %i[card_refunds card_disputes], credit_uses: Credits::FREED_READS } ].freeze
     PLACE_RECORDS = [ :payer, :unpaid_charge, :no_show_report, { month_share: { class_month: :card_refunds } }, { card_payments: %i[card_refunds card_disputes] } ].freeze
 
     # subject: a Lesson or a GroupClassPlace.
@@ -94,15 +94,20 @@ module Student
     # What the card paid and what went back to it, or what is owed.
     def short_card
       unpaid = @subject.unpaid_charge
-      if charged
-        back = charged.refunded_cents + charged.card_disputes.select(&:money_taken?).sum(&:amount_cents)
-        [ Copy.money(charged.charged_cents), ("#{Copy.money(back)} back" if back.positive?) ]
-      elsif unpaid.nil? then []
-      elsif !unpaid.paid? then [ "#{Copy.money(unpaid.amount_cents)} to pay" ]
-      elsif unpaid.paid_to == UnpaidCharge::NOBODY then [ "nothing to pay" ]
-      else [ Copy.money(unpaid.amount_cents) ]
+      back = credit_refunds.reject(&:failed?).sum(&:amount_cents)
+      cost = if charged
+        back += charged.refunded_cents + charged.card_disputes.select(&:money_taken?).sum(&:amount_cents)
+        Copy.money(charged.charged_cents)
+      elsif unpaid.nil? then nil
+      elsif !unpaid.paid? then "#{Copy.money(unpaid.amount_cents)} to pay"
+      elsif unpaid.paid_to == UnpaidCharge::NOBODY then "nothing to pay"
+      else Copy.money(unpaid.amount_cents)
       end
+      [ cost, ("#{Copy.money(back)} back" if back.positive?) ].compact
     end
+
+    # Money for the credit the lesson used, because its coach has left (Disagreements::GiveBack).
+    def credit_refunds = lesson? ? @subject.disagreement&.card_refunds.to_a : []
 
     def lesson? = @subject.is_a?(Lesson)
     def yours? = @subject.payer_id == @user.id
@@ -181,15 +186,19 @@ module Student
     # What was charged, then what went back: sent by HiCoach, or taken back by the payer's bank. A refund that failed
     # hasn't gone back.
     def card
-      return [] unless charged
+      return went_back(credit_refunds) unless charged
 
-      failed, refunds = charged.card_refunds.partition(&:failed?)
-      back = refunds.sum(&:amount_cents)
       disputed = charged.card_disputes.select(&:money_taken?).sum(&:amount_cents)
       [ "#{Copy.money(charged.charged_cents)} charged to #{yours? ? 'your' : "#{payer_name}'s"} card",
-        ("#{Copy.money(back)} #{refunds.all? { _1.status == 'done' } ? 'went' : 'is going'} back" if back.positive?),
-        *failed.group_by { CardRefund.not_sent([ _1 ]) }.map { |why, those| "#{Copy.money(those.sum(&:amount_cents))} #{why}" },
+        *went_back(charged.card_refunds + credit_refunds),
         ("#{Copy.money(disputed)} taken back by the bank" if disputed.positive?) ]
+    end
+
+    def went_back(all)
+      failed, refunds = all.partition(&:failed?)
+      back = refunds.sum(&:amount_cents)
+      [ ("#{Copy.money(back)} #{refunds.all?(&:done?) ? 'went' : 'is going'} back" if back.positive?),
+        *failed.group_by { CardRefund.not_sent([ _1 ]) }.map { |why, those| "#{Copy.money(those.sum(&:amount_cents))} #{why}" } ]
     end
 
     def owed

@@ -215,6 +215,8 @@ still fail: wait until Airwallex shows it as accepted.
 
 1. Pick one: "Leave it as it is", "Give back 1 h (all of it): S$80 to Lisa's card", or part of it in steps of
    5 minutes. If the lesson was cancelled because the coach didn't come, "Charge it after all" is there too.
+   For a lesson a package's credit paid for, with a coach whose account is switched off or closed, the choice says
+   "S$134.05 to Lisa's card for the credit used": money, because she can't book that coach any more.
 2. Type why. **Both sides read this**, so write it politely and to both.
 3. Press the button and read the question.
 
