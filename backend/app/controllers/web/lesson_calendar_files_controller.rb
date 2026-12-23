@@ -1,6 +1,6 @@
 module Web
   # The calendar file behind "Add to calendar" on a lesson or a group class (LessonCalendarFile). A
-  # link that is wrong or more than a day old, or a lesson or class that is no longer on, is not found.
+  # link that is wrong or more than an hour old, or a lesson or class that is no longer on, is not found.
   class LessonCalendarFilesController < BaseController
     def show
       record = LessonCalendarFile.find(params[:kind], params[:t])
