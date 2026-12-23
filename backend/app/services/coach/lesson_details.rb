@@ -380,7 +380,7 @@ module Coach
       if by == "student"
         return "#{Copy.first_name(cancellation.cancelled_by.name)}'s reason: #{why}" if why.present?
 
-        return ("Inside your #{@lesson.cancellation_window_name}" if cancellation.inside_window)
+        return ("Inside your #{@lesson.cancellation_window_name}" if cancellation.inside_window && cancellation.reason == "student")
       end
       return Copy.sentences("You skipped this week. #{charge_words(cancellation)}") if by == "coach" && cancellation.reason == "week_skipped"
       return unless by == "coach" && %w[student coach].include?(cancellation.reason)

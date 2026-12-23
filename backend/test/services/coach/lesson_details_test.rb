@@ -196,6 +196,9 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     assert_equal "The request was taken back", line.call("request_withdrawn", by: lesson.payer)
     assert_equal "The lesson was declined", line.call("link_declined", by: lesson.payer)
     assert_equal "For the weather", line.call("weather", by: users(:daniel))
+    # The coach didn't come: never the student's late cancellation. The app says there is no penalty point.
+    cancellation.update!(inside_window: true)
+    assert_nil line.call("coach_no_show", by: lesson.payer)
   end
 
   test "what the cancel sheet offers: weather from 2 hours before the start, and for one lesson only" do
