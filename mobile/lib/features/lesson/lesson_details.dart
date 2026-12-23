@@ -117,6 +117,7 @@ class LessonNotes {
     required this.fromStudent,
     this.privateFrom,
     this.forStudentFrom,
+    this.forStudentHidden = false,
   });
 
   /// Only the coach sees it.
@@ -134,8 +135,11 @@ class LessonNotes {
   /// The same for [forStudent].
   final String? forStudentFrom;
 
-  // The two "from" days are read only when sent, so a response from before
-  // they existed still loads.
+  /// Whether the student's page leaves that previous note out.
+  final bool forStudentHidden;
+
+  // The two "from" days and forStudentHidden are read only when sent, so a
+  // response from before they existed still loads.
   factory LessonNotes.fromJson(Map<String, dynamic> json) => LessonNotes(
     private: jsonOptString(json, 'private'),
     forStudent: jsonOptString(json, 'for_student'),
@@ -146,6 +150,9 @@ class LessonNotes {
     forStudentFrom: json.containsKey('for_student_from')
         ? jsonOptString(json, 'for_student_from')
         : null,
+    forStudentHidden:
+        json.containsKey('for_student_hidden') &&
+        jsonBool(json, 'for_student_hidden'),
   );
 }
 

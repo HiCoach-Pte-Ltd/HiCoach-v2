@@ -1110,7 +1110,8 @@ class _Notes extends StatelessWidget {
               : 'Previous note for $student',
           who2: notes.forStudentFrom == null
               ? _sentence('$student sees this')
-              : '${notes.forStudentFrom} · $student sees this',
+              : '${notes.forStudentFrom} · $student '
+                    "${notes.forStudentHidden ? "doesn't see" : 'sees'} this",
           text: notes.forStudent!,
         ),
       if (notes.fromStudent != null && !onRequest)
