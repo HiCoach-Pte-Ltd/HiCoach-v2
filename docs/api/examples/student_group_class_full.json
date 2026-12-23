@@ -49,7 +49,7 @@
     {
       "label": "What each student pays",
       "lines": [
-        "2 students: S$60 each (S$60 an hour)",
+        "2 students: S$60 each",
         "You pay the price for the number of students in the class when it starts.",
         "This class needs at least 2 students. If fewer have joined by 8 pm the night before, it is cancelled and nobody is charged.",
         "Free to cancel until Tue 15 Dec, 8:00 am. After that you pay for your place."

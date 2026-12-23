@@ -43,10 +43,15 @@ module Copy
     # invalid_date, for the reschedule picker's date
     "picker_date" => "Pick a date the picker shows.",
     "not_cancellable" => "That lesson can't be cancelled: it has started, or it isn't booked.",
+    # not_cancellable, not_reschedulable and not_editable, once the lesson is cancelled (lesson_refusal)
+    "already_cancelled" => "This lesson is already cancelled.",
     "cancel_cost_changed" => "What cancelling costs has changed, so nothing is cancelled yet. Check it and press again.",
     # invalid_scope, for the cancel sheet
     "cancel_scope" => "That isn't one of the ways to cancel this lesson.",
     "not_reportable" => "Weather can't be reported for that lesson: it isn't booked, it hasn't started, it has ended, or weather is already reported.",
+    # not_reportable, for a coach whose student's own report came in first
+    "answer_weather_first" => "Your student has already reported the weather. Answer that report instead.",
+    "answer_no_show_first" => "Your student reported that you didn't show up. Answer that report first.",
     "invalid_time" => "Weather can't be reported at that time. Pick one of the times shown.",
     # not_reportable, for a student's report (Weather::StudentReport)
     "student_not_reportable" => "Weather can be reported once for a lesson, from 1.5 hours before it starts until it ends.",
@@ -150,6 +155,13 @@ module Copy
     # Chat
     "message_empty" => "Type a message.",
     "message_too_long" => "Keep a message to 2,000 characters.",
+    # A student's or parent's, for something of another login: their app has no "schedule", as the coach's has.
+    "lesson_not_yours" => "That lesson isn't one of yours.",
+    "class_not_yours" => "That class isn't one of yours.",
+    "request_not_yours" => "That request isn't one of yours.",
+    "package_not_yours" => "That package isn't one of yours.",
+    "payment_not_yours" => "That payment isn't one of yours.",
+    "holiday_gone" => "That holiday isn't on your list any more.",
     "chat_not_found" => "That chat isn't one of yours.",
     "review_not_found" => "That review isn't there any more.",
     "coach_not_found" => "That coach's page isn't open.",
@@ -291,6 +303,9 @@ module Copy
     REFUSALS.fetch(code).sub(LOWEST_RATE) { money(CoachSport.rate_range.min) }
   end
 
+  # Why a lesson can't be cancelled, moved or changed now. The other person may have cancelled it a moment ago.
+  def self.lesson_refusal(code, lesson) = refusal(lesson.status == "cancelled" ? "already_cancelled" : code)
+
   # A package's price is at least its own fee and at most S$1,000 for each of its hours (package_price).
   def self.package_price(min_cents, max_cents)
     "Set a price from #{money(min_cents)} to #{money(max_cents)}."
@@ -351,6 +366,11 @@ module Copy
 
   # Children (spec, "Parents and children", 9 Dec 2026).
   def self.child_birth_year(name) = "Choose #{name}'s birth year."
+  # The other parent already asked for that time for the same child (book_asked_already).
+  def self.other_parent_asked(parent, child)
+    "#{first_name(parent)} already asked for that time for #{child}. It is on Home, under \"Waiting for your coach\"."
+  end
+
   def self.child_twice(name) = "You already have a child called #{name}."
   def self.child_in_use(name) = "#{name} has had a lesson or class booked, so #{name} can't be removed."
 
@@ -538,6 +558,11 @@ module Copy
   # minimum charge"). fee: the lesson's own, or Fees.now for one still to be made.
   def self.least_payment(fee) = "HiCoach doesn't allow a payment below #{money(fee.minimum_charge_cents)}"
 
+  # The same, for a lesson asked for that costs less (Lessons::Payment).
+  def self.least_line(payment)
+    "#{least_payment(payment.fee)}, so a lesson that costs less takes #{money(payment.card_cents)} from your card."
+  end
+
   # What a code would do to the lesson it comes off, on the booking page before asking.
   def self.promo_lesson(payment, first_of_several:)
     "#{first_of_several ? 'Your first lesson is' : 'This lesson is'} #{promo_price_of(payment)}." \
@@ -585,6 +610,15 @@ module Copy
   # HiCoach gives that money back (Lesson.old_app_to_give_back).
   def self.no_show_money(lesson)
     lesson.paid_in_old_app ? "It was paid for in the old app, so HiCoach gives the money back." : "Nothing is charged."
+  end
+
+  # What a lesson that went ahead costs, as part of a sentence: "it is charged in full" (it: what the sentence calls the
+  # lesson), "1 h of credit is used", or "30 min of credit is used and S$40 is charged".
+  def self.full_charge(lesson, now:, it: "it")
+    payment = Lessons::Payment.new(lesson, now: now)
+    return "#{it} is charged in full" if payment.credit_minutes.zero?
+
+    "#{credits(payment.credit_minutes)} is used#{" and #{money(payment.card_cents)} is charged" if payment.card_cents.positive?}"
   end
 
   # Credit is always shown in hours and minutes, and takes a singular verb ("is used", "goes back"):
@@ -754,8 +788,9 @@ module Copy
   BUSY_LABELS = { "google" => "Busy · Google Calendar", "iphone" => "Busy · Apple Calendar" }.freeze
   def self.busy_label(connection) = (BUSY_LABELS[connection.provider] if connection)
 
-  # The warning on New lesson when the coach's calendar is busy then.
-  def self.calendar_busy(google:) = "Your #{calendar_name(google)} is busy then."
+  # The warning on New lesson, and on a request, when the coach's calendar is busy then. at: of several times or
+  # weeks, the ones it is busy at: "Your Google Calendar is busy on Wed 20 Jan and Wed 27 Jan."
+  def self.calendar_busy(google:, at: nil) = "Your #{calendar_name(google)} is busy #{at ? "on #{at.to_sentence}" : 'then'}."
 
   # The line saying which calendars the lesson leaves, or nil when nobody has connected one.
   # students: the first names of the students whose calendars are connected. google: every calendar

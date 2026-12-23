@@ -48,7 +48,10 @@ class Api::V1::AnotherAccountsIdsTest < ActionDispatch::IntegrationTest
   end
 
   test "another coach and another student find nothing by someone else's id, and change nothing" do
-    User.create!(name: "Tom Lee", email: "tom@example.sg", roles: [ "student" ], password: "correct-horse")
+    # Tom was Chloe's parent too, until Lisa removed him.
+    tom = User.create!(name: "Tom Lee", email: "tom@example.sg", roles: [ "student" ], password: "correct-horse")
+    ParentLinks.accept(ParentLinks.create(users(:lisa), learners(:chloe), now: Time.current), tom, now: Time.current)
+    ParentLinks.remove(users(:lisa), learners(:chloe), tom.id)
     CoachProfile.create!(user: users(:daniel_two), slug: "daniel-reyes-2")
     signed_in = { "coach" => auth(:daniel_two), "student" => bearer(token_of("tom@example.sg")) }
     # Their own pages open, so a "not found" below is about the id.

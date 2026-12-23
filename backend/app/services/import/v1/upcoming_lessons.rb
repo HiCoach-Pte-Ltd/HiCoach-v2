@@ -243,7 +243,8 @@ module Import
         moved = V1Import.where(v1_table: "wallets", v2_table: "credit_batches").pluck(:v1_id, :v2_id).to_h
         @wallets.each { expected[moved[_1["id"]]] += _1["minutes"].to_i if moved.key?(_1["id"]) }
         reserved = CreditUse.where(status: "reserved").group(:credit_batch_id).sum(:minutes)
-        CreditBatch.where(source: "moved").pluck(:id, :minutes).each do |id, minutes|
+        # Only people from v1: the store reviewers' sample student holds moved credit too, when it was made before the import.
+        CreditBatch.where(source: "moved", payer_id: @payers.values).pluck(:id, :minutes).each do |id, minutes|
           raise CreditCheckFailed, "a moved student's credit left differs from v1's" unless minutes - reserved.fetch(id, 0) == expected[id]
         end
       end

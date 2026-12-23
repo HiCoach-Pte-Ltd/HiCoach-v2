@@ -40,7 +40,7 @@ module Payments
     # (an Unavailable) for a payer whose account is switched off: their card is never held.
     def call
       Identity::Access.check_payer!(@payer)
-      payment = open_payment || start
+      payment = on_card_now(open_payment) || start
       return payment if payment.nil? || payment.status != "starting"
 
       # Two steps, the payment's id at Airwallex saved before the hold is asked for: a server that stops in the
@@ -48,7 +48,10 @@ module Payments
       # the rest, and the card was held a second time (23 Dec 2026).
       payment.with_lock { make(payment) if payment.status == "starting" && payment.intent_id.nil? }
       payment.with_lock { (hold = ask(payment)) && finish(payment, hold) if payment.status == "starting" }
-      payment
+      # The card was replaced while its bank said no, or another call let this payment go for the new card meanwhile: the
+      # new one is asked. This can't go round: a payment is always started on the card there is, so each round needs the
+      # card to have been replaced once more.
+      %w[failed released].include?(payment.status) && on_old_card?(payment) ? call : payment
     rescue AccountOff
       raise
     rescue Unavailable => e
@@ -63,7 +66,38 @@ module Payments
 
     def open_payment = @lesson.card_payments.open.first
 
-    # What a class's hold does differently (ClassHold): what it is for, how much, and its name.
+    # The payment follows the card its payer has now (23 Dec 2026). One still waiting on a card they have replaced is let
+    # go, and nil is returned so the new card is asked; before, the old card was declined, or never approved, and the
+    # lesson was cancelled although the new card is good. Airwallex is asked first: money it already holds stays held,
+    # whichever card it is on, so there are never two holds. When it can't be asked, or won't let go, it raises and
+    # nothing new is started.
+    #
+    # Not once the lesson or class has started: the payment is then left as it is, so what isn't paid at the end is owed,
+    # and Pay now charges the new card (Unpaid.settle). Charging it here by itself, or waiting here for an old payment
+    # Airwallex won't let go, left the coach unpaid with nothing owed (docs/decisions-to-check.md, M118).
+    def on_card_now(payment)
+      return payment if payment.nil? || payment.held? || !on_old_card?(payment)
+
+      Sync.new(payment, now: @now).call
+      return payment if payment.held?
+
+      ReleaseHold.new(payment, now: @now, keep_held: true).call
+      # Taken early for less than the lesson costs now, so it is credit that pays its part (TakenEarly.split): the new card
+      # is asked for the rest.
+      @lesson.reload if payment.status == "credited"
+      payment unless %w[released failed credited].include?(payment.status)
+    end
+
+    # Whether the payer has another card now, with the lesson still to start.
+    def on_old_card?(payment)
+      return false if occasion.starts_at <= @now
+
+      card = self.class.card_for(@payer) if payment.payer_id == @payer&.id
+      card.present? && card.id != payment.payment_card_id
+    end
+
+    # What a class's hold does differently (ClassHold): when it is, what it is for, how much, and its name.
+    def occasion = @lesson
     def what_for = { lesson: @lesson, amount_cents: Lessons::Payment.new(@lesson, now: @now, confirming: @payer).card_cents }
     def name = "lesson"
 

@@ -1,6 +1,7 @@
 module Weather
   # A student's weather report the coach hasn't answered an hour after the lesson's or class's end is accepted
-  # (spec, "Reports and contests", Joshua, 10 Dec 2026). Run every minute (LapseRequestsJob).
+  # (spec, "Reports and contests", Joshua, 10 Dec 2026). Run every minute (LapseRequestsJob). One that fails is
+  # reported and doesn't stop the others.
   class AcceptUnanswered
     def initialize(now:)
       @now = now
@@ -13,6 +14,9 @@ module Weather
         AnswerStudentReport.new(report.subject, agree: true, now: @now).call
       rescue Requests::Refused
         # Answered in the meantime.
+        nil
+      rescue StandardError => e
+        Rails.error.report(e, handled: true, context: { weather_report_not_accepted: "#{report.subject.class} #{report.subject.id}" })
         nil
       end
     end

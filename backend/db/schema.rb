@@ -219,11 +219,15 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_214500) do
     t.datetime "updated_at", null: false
     t.uuid "class_month_id"
     t.uuid "package_purchase_id"
+    t.uuid "settled_by_id"
+    t.datetime "settled_at"
+    t.string "settled_note"
     t.index ["airwallex_id"], name: "index_card_refunds_on_airwallex_id", unique: true
     t.index ["card_payment_id"], name: "index_card_refunds_on_card_payment_id"
     t.index ["class_month_id"], name: "index_card_refunds_on_class_month_id"
     t.index ["package_purchase_id"], name: "index_card_refunds_on_package_purchase_id"
     t.index ["request_id"], name: "index_card_refunds_on_request_id", unique: true
+    t.index ["settled_by_id"], name: "index_card_refunds_on_settled_by_id"
     t.index ["status"], name: "index_card_refunds_on_status"
   end
 
@@ -1441,6 +1445,16 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_214500) do
     t.index "lower((name)::text)", name: "index_sports_on_lower_name", unique: true
   end
 
+  create_table "staff_actions", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.uuid "staff_id", null: false
+    t.uuid "coach_profile_id"
+    t.string "words", null: false
+    t.datetime "created_at", null: false
+    t.index ["coach_profile_id"], name: "index_staff_actions_on_coach_profile_id"
+    t.index ["created_at"], name: "index_staff_actions_on_created_at"
+    t.index ["staff_id"], name: "index_staff_actions_on_staff_id"
+  end
+
   create_table "staff_members", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.string "email", null: false
     t.uuid "user_id"
@@ -1660,6 +1674,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_214500) do
   add_foreign_key "card_refunds", "card_payments"
   add_foreign_key "card_refunds", "class_months"
   add_foreign_key "card_refunds", "package_purchases"
+  add_foreign_key "card_refunds", "users", column: "settled_by_id"
   add_foreign_key "chat_openings", "conversations"
   add_foreign_key "chat_openings", "users", column: "staff_id"
   add_foreign_key "chat_reports", "conversations"
@@ -1853,6 +1868,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_214500) do
   add_foreign_key "series_weeks", "coach_holidays"
   add_foreign_key "series_weeks", "lessons"
   add_foreign_key "series_weeks", "recurring_series"
+  add_foreign_key "staff_actions", "coach_profiles"
+  add_foreign_key "staff_actions", "users", column: "staff_id"
   add_foreign_key "staff_members", "users"
   add_foreign_key "staff_members", "users", column: "added_by_id"
   add_foreign_key "staff_members", "users", column: "removed_by_id"

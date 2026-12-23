@@ -22,7 +22,7 @@ module Api
 
         def find_series
           @series = ::Student::WeeklyRequestPage.find(current_user, params[:id])
-          not_found if @series.nil? || @series.status == "class_made"
+          not_found("request_not_yours") if @series.nil? || @series.status == "class_made"
         end
 
         def screen = ::Student::App::WeeklyRequestScreen.new(::Student::WeeklyRequestPage.new(@series, current_user), current_user).call

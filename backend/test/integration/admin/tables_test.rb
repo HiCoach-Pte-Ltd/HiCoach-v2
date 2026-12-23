@@ -14,4 +14,12 @@ class AdminTablesTest < ActiveSupport::TestCase
     end
     assert_empty open.map { _1.relative_path_from(root).to_s }
   end
+
+  # On a phone a row stacks, one line for each column with the column's name beside it, read from the table's head
+  # (the admin layout's script): a table without one would be values with no names.
+  test "every table on the staff pages names its columns" do
+    root = Rails.root.join("app/views/admin")
+    nameless = root.glob("**/*.html.erb").select { |view| view.read.then { _1.scan(/<table/).size != _1.scan(/<thead>/).size } }
+    assert_empty nameless.map { _1.relative_path_from(root).to_s }
+  end
 end
