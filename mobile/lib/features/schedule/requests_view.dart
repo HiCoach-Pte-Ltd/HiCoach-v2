@@ -214,6 +214,7 @@ class _RequestCardListState extends ConsumerState<RequestCardList> {
         ? lineNames([
             for (final r in widget.requests) ...[
               r.learnerName,
+              if (r.groupClass == null) ?r.lesson.payerName,
               ...r.alsoRequestedBy,
             ],
           ])
@@ -405,6 +406,14 @@ class _RequestCard extends StatelessWidget {
                               ),
                             ),
                           ),
+                          // Which parent it is, for a child.
+                          if (lesson.payerName case final payer?)
+                            Text(
+                              'Paid by ${nameOf(payer)}',
+                              style: HiCoachText.caption.copyWith(
+                                color: c.grey,
+                              ),
+                            ),
                           if (sameTime != null)
                             Text(
                               sameTime.historyLine,

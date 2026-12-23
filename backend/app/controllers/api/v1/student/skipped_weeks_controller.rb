@@ -15,11 +15,11 @@ module Api
           render json: ::Student::App::SkippedWeekScreen.new(page, current_user).call
         end
 
-        # POST /api/v1/student/skipped_weeks/:id {times: [ISO 8601], note}
+        # POST /api/v1/student/skipped_weeks/:id {times: [ISO 8601], note, shown_cents}
         def create
           times = ::Student::SkippedWeekPage.times_sent(params[:times])
           note = text_param(:note)
-          result = ::SkippedWeeks::Ask.new(current_user, @week, times: times, note: note, now: Time.current).call
+          result = ::SkippedWeeks::Ask.new(current_user, @week, times: times, note: note, shown_cents: params[:shown_cents], now: Time.current).call
           render json: ::Student::App::SkippedWeekScreen.sent(result, current_user, now: Time.current)
         end
 

@@ -187,7 +187,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
 
     # The coach's own page of it, and staff's.
     sees = Coach::LessonDetails.new(daniel, Lesson.find(lesson.id), now: Time.current).call[:payment].to_s
-    assert_includes sees, "S$80 charged to Sarah's card"
+    assert_includes sees, "S$80 charged to Sarah's card, 1 credit refunded, 1 left"
     assert_includes sees, "It was taken before the lesson, so it came back to Sarah as credit with you."
     lines = Admin::LessonMoney.new(Lesson.find(lesson.id)).lines.map { [ _1.label, _1.value ] }
     assert_equal [ [ "Taken from the card before the lesson", "S$80" ], [ "Given back as credit", "1 h" ] ], lines
@@ -276,6 +276,10 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     jobs
     assert_equal [ [ "taken_early", 30 ], [ "waiver", 30 ] ], batches.map { _1.first(2) }.sort
     assert_equal 30, batch.reload.left_minutes
+    # The coach and the student read the same: none of it was used.
+    sees = Coach::LessonDetails.new(daniel, Lesson.find(lesson.id), now: Time.current).call[:payment][:line]
+    assert_equal "S$40 charged to Sarah's card, 1 credit refunded, 1 left", sees
+    assert_includes Student::PaymentLine.new(Lesson.find(lesson.id), sarah).call, "1 credit refunded, 1 left"
   end
 
   test "the lesson moved to another day keeps its money, however far ahead" do
@@ -692,6 +696,8 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal [ "credited", 60 ], [ payment.reload.status, lesson.reserved_credit_minutes ]
     assert_equal "Payment for Thu 17 Dec, 10:00 am approved. S$80 was taken from your card. It is 1 h of credit with Daniel now, and pays for part of this lesson.",
                  Payments::Approval.new(lesson, sarah, now: Time.current).approved_line(payment)
+    # Staff read the same, though the lesson goes ahead.
+    assert_equal "Taken before the lesson, and became credit", Admin::StudentPayments.new(sarah).rows.find { _1.record == payment }.what
     2.times { jobs }
     assert_equal [ 8000 ], @bank.held.map(&:last)
     finish
@@ -746,6 +752,36 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     jobs
     lesson.reload
     assert_paid_in_two
+  end
+
+  # Joshua, 23 Dec 2026: a lesson's money is its month's, and a late cancellation's is the day's it was cancelled.
+  { "given in January, made longer" => [ "2027-01-01 10:00", 120, nil, [ 0, 16_000 ] ],
+    "given from 11:00 pm on 31 December, made longer, and charged in January" => [ "2026-12-31 23:00", 120, nil, [ 16_000, 0 ] ],
+    "given from 11:00 pm on 31 December, and charged in January" => [ "2026-12-31 23:00", 60, nil, [ 8000, 0 ] ],
+    "for January, cancelled late in December" => [ "2027-01-01 10:00", 60, "2026-12-31 22:00", [ 8000, 0 ] ],
+    "for January, made longer, and cancelled late in December" => [ "2027-01-01 10:00", 120, "2026-12-31 22:00", [ 16_000, 0 ] ] }.each do |how, (start, minutes, cancelled, paid)|
+    test "taken in December for a lesson #{how}: it counts in one year, the same everywhere" do
+      travel_to t("2026-12-30 09:00")
+      lesson(starts_at: t(start))
+      minutes == 60 ? taken : taken_after(minutes: minutes)
+      jobs
+      cancelled ? cancel(at: t(cancelled)) : finish
+      jobs
+      assert_equal cancelled ? "cancelled" : "completed", lesson.reload.status
+      assert_equal minutes == 60 ? 1 : 2, earnings.size, "the credit's part and the card's"
+      travel_to t("2027-01-02 09:00")
+      daniel.coach_earnings.where("lesson_id IS DISTINCT FROM ?", lesson.id).delete_all
+
+      received = paid.map { _1 / 8000 * expected(8000) }
+      # A year before the first money isn't offered.
+      statements = [ 2026, 2027 ].map { |year| Coach::IncomeStatement.new(daniel, year: year).then { _1 if _1.year == year } }
+      assert_equal paid.zip(received), statements.map { [ _1&.paid.to_i, _1&.received.to_i ] }, "the yearly statements"
+      months = [ "2026-12-01", "2027-01-01" ].map { t("#{_1} 00:00").all_month }
+      by_student = months.map { Coach::StudentEarnings.new(daniel).by_learner(range: _1) }
+      assert_equal received, by_student.map { _1.fetch(lesson.learner_id, 0) }, "what each student brought"
+      money = %w[2026-12 2027-01].map { Coach::MoneyPage.new(daniel, period: _1, now: Time.current).call[:headline][:line] }
+      assert_equal received.map { Copy.money(_1) }, money, "Earnings"
+    end
   end
 
   # What she paid by card for the lesson, early and at its end, and all the coach got for it.

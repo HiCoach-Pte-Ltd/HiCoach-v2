@@ -59,11 +59,10 @@ module Coach
       }
     end
 
-    # Earnings of every source that reached the wallet this calendar month (Singapore), by when
-    # they were earned. null for a coach who has never earned, so the app shows no figure, not S$0.
+    # Earnings of every source that count in this calendar month (Singapore; CoachEarning::COUNTS_AT). null for a coach who has never earned, so the app shows no figure, not S$0.
     def earned_cents
       return nil unless @coach.coach_earnings.exists?
-      @coach.coach_earnings.where(earned_at: month_start...(month_start + 1.month)).sum(:amount_cents)
+      @coach.coach_earnings.counted_in(month_start...(month_start + 1.month)).sum(:amount_cents)
     end
 
     # What the lessons and classes still to come this month would pay (ExpectedEarnings).
@@ -73,8 +72,8 @@ module Coach
 
     # The highest total of any earlier calendar month (Singapore); null when none has earnings.
     def best_month_cents
-      @coach.coach_earnings.where(earned_at: ...month_start)
-            .group(Arel.sql("date_trunc('month', earned_at AT TIME ZONE 'UTC' AT TIME ZONE 'Asia/Singapore')"))
+      @coach.coach_earnings.counted_in(...month_start)
+            .group(Arel.sql("date_trunc('month', #{CoachEarning::COUNTS_AT_LOCAL})"))
             .sum(:amount_cents).values.max
     end
 
