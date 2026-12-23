@@ -96,7 +96,7 @@ class PackageDisputePagesTest < ActionDispatch::IntegrationTest
     assert_operator body.index("Can I buy the 10 hours?"), :<, body.index("See you on Wednesday"), "oldest first"
     # A package has no history, calendars or reports of its own: each lesson's are on the lesson's page.
     %w[History Calendars Reports].each { assert_select "h2", { text: _1, count: 0 } }
-    assert_select "button[onclick='window.print()']", "Print or save as PDF"
+    assert_select "button[data-print]", "Print or save as PDF"
     assert_equal [ [ staff.id, chat.id ] ], ChatOpening.pluck(:staff_id, :conversation_id)
   end
 
@@ -144,7 +144,7 @@ class PackageDisputePagesTest < ActionDispatch::IntegrationTest
     body = page(admin_unpaid_lessons_path)
     [ "Unpaid (1)", "Credit used from 10 hours of tennis, bought Tue 1 Dec 2026, 10:00 am", sarah.name, sarah.email, "Daniel Reyes",
       "S$366.04", "the bank took back the payment for the package", "Paid to HiCoach",
-      "confirm('Mark Sarah Koh\\'s S\\$366.04 as paid to HiCoach? Daniel Reyes was paid already.')" ].each { assert_includes body, _1 }
+      "Mark Sarah Koh's S$366.04 as paid to HiCoach? Daniel Reyes was paid already." ].each { assert_includes body, _1 }
     assert_not_includes body, "Paid the coach directly</button>"
     assert_not_includes body, "HiCoach pays the coach</button>"
     assert_select "div.admin-table-scroll[role=region][tabindex='0'] table.admin-table", count: 1

@@ -63,6 +63,7 @@ module Identity
       files = CoachProfile.where.not(photo_key: nil).or(CoachProfile.where.not(video_key: nil))
       closed.where(id: CalendarConnection.select(:user_id)).or(closed.where(id: PaymentCard.permitted.select(:user_id)))
             .or(closed.where(id: files.select(:user_id)))
+            .or(closed.where(id: Payments::LostPermissions.left(closed).select(:id)))
             .or(closed.where(id: AppleLinks.on? ? AppleLink.select(:user_id) : AppleLink.none.select(:user_id)))
     end
 
@@ -172,9 +173,15 @@ module Identity
     def does
       spoken = sides.select { student? || _1.is_a?(Coach::CloseAccount) }
       [ *spoken.flat_map(&:does),
-        "Your #{[ *spoken.flat_map(&:deleted), 'password', 'calendar connection' ].to_sentence(last_word_connector: ' and ')} are deleted at once.",
+        deleted_line(spoken),
         "You are signed out on every phone and browser, and can't sign in again.",
         ("You are on HiCoach's staff list: you can't open the admin panel any more either." if StaffMember.active_user?(@user)) ].compact
+    end
+
+    # Only what the login has: somebody who signs in with Google or Apple has no password. Nil with nothing to name.
+    def deleted_line(spoken)
+      deleted = [ *spoken.flat_map(&:deleted), ("password" if @user.encrypted_password.present?), ("calendar connection" if @user.calendar_connections.any?) ].compact
+      "Your #{deleted.to_sentence(last_word_connector: ' and ')} #{deleted.one? ? 'is' : 'are'} deleted at once." if deleted.any?
     end
 
     # Beside what closing does, with Apple Calendar on: its HiCoach calendar goes from the iPhone, and events the

@@ -66,6 +66,7 @@ module Coach
       # A lesson has one refund. One that failed hasn't gone back, though it is off the coach's wallet.
       refunds = charged.card_refunds.to_a
       note = if refunds.any?(&:settled_by_hand?) then :settled_by_hand
+      elsif refunds.any?(&:back_by_hand?) then :not_back_by_hand
       elsif refunds.any?(&:failed?) then :not_back
       elsif refunds.any? then refunds.all? { _1.status == "done" } ? :went_back : :going_back
       end

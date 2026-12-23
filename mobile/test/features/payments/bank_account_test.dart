@@ -205,7 +205,7 @@ void main() {
       'account_number': '123-456 7890',
       'account_name': 'Mei Tan',
     });
-    expect(find.text('Bank account saved'), findsOneWidget);
+    expect(find.text('Bank account saved.'), findsOneWidget);
     // Back on the Wallet tab, loaded again.
     expect(app.requestsTo('GET', _wallet), hasLength(2));
     expect(find.text(added), findsOneWidget);
@@ -389,7 +389,7 @@ void main() {
       'account_number': '1234567890',
       'account_name': 'Mei Ling Tan',
     });
-    expect(find.text('Bank account saved'), findsOneWidget);
+    expect(find.text('Bank account saved.'), findsOneWidget);
   });
 
   testPhone("a refusal shows at its field, or under the form when it isn't "
@@ -406,7 +406,7 @@ void main() {
     await t.enterText(_field('bank-account-number'), '12345');
     await _save(t);
     expect(find.text('test message for bank_account_number'), findsOneWidget);
-    expect(find.text('Bank account saved'), findsNothing);
+    expect(find.text('Bank account saved.'), findsNothing);
     // Still on the screen, with what was typed.
     expect(
       t.widget<TextField>(_field('bank-account-number')).controller!.text,

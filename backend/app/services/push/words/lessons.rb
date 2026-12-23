@@ -241,9 +241,21 @@ module Push
         closed = @data["closed_requests"].to_i
         line = [ "HiCoach changed #{lesson_ref} on #{Copy.day_time(was)}#{": it is now #{now.to_sentence}" if now.any?}.",
                  ("The later lessons change with it." if @data["scope"] == "all_later"),
+                 new_distance_charge,
                  ("Skipped: #{skipped.join(', ')}." if skipped.any?),
                  ("The request#{'s' if closed > 1} to move #{them} #{closed > 1 ? 'are' : 'is'} closed." if closed.positive?) ].compact.join(" ")
         [ "Lesson changed by HiCoach", line, lesson_screen ]
+      end
+
+      # For whoever pays: "The distance charge is now S$30. It was S$10."
+      def new_distance_charge
+        old_cents, new_cents = @data.values_at("was_surcharge_cents", "surcharge_cents")
+        return if new_cents.nil? || @lesson.payer_id != user.id
+
+        later = " for the later lessons" if @data["surcharge_later_only"]
+        each = " a lesson" if @data["scope"] == "all_later"
+        [ new_cents.zero? ? "There is no distance charge#{later} now." : "The distance charge#{later} is now #{Copy.money(new_cents)}#{each}.",
+          ("It was #{Copy.money(old_cents)}." if old_cents.positive?) ].compact.join(" ")
       end
 
       # The coach set, changed or took away the place of a booked lesson, or its court or meeting point.

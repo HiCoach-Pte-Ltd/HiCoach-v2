@@ -20,7 +20,7 @@ class DisposalTest < ActiveSupport::TestCase
 
   test "so do the other daily clean-ups of people's data" do
     AllowlistedJwt.create!(user: users(:lisa), jti: "ended", exp: now - 1.minute)
-    AllowlistedJwt.create!(user: users(:lisa), jti: "open", exp: now + 1.day)
+    AllowlistedJwt.create!(user: users(:daniel), jti: "open", exp: now + 1.day)
     InvitedStudent.create!(coach_profile: coach_profiles(:daniel), name: "Marcus Tan", mobile: "91234567", created_at: now - 90.days)
     EmailCode.create!(purpose: "password_reset", email: "lisa@example.sg", code_digest: "x", expires_at: now - 1.minute)
     google = CalendarConnection.create!(user: users(:lisa), provider: "google", google_account: "lisa@gmail.example", refresh_token: "r")

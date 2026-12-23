@@ -58,7 +58,10 @@ module Admin
         raise Refused, "Payouts can't be checked here: this site has no Airwallex keys." unless Payments.on?
 
         airwallex_answers!
-        PayoutsJob.new.perform
+        unless PayoutsJob.new.perform
+          raise Refused, "HiCoach couldn't check every payout with Airwallex. It asks again by itself every 5 minutes."
+        end
+
         "Checked with Airwallex."
       end
     end
