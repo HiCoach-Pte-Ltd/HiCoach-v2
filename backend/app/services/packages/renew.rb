@@ -100,6 +100,9 @@ module Packages
         new(purchase, now: now).call
       rescue Payments::Unavailable => e
         Rails.logger.warn("Package renewal #{purchase.id}: #{e.message}")
+      rescue StandardError => e
+        # Whatever is wrong with one package, the rest still renew.
+        Rails.error.report(e, handled: true, context: { package_not_renewed: purchase.id })
       end
     end
 
@@ -222,7 +225,21 @@ module Packages
     # (PackageLinks::Page).
     def last_hour_line
       cents = price_soon_cents
-      "It is down to its last hour: once that is booked, #{Copy.money(cents)} is taken from your card." if cents
+      return unless cents
+
+      [ "It is down to its last hour: once that is booked, #{Copy.money(cents)} is taken from your card.", weekly_line ].compact.join(" ")
+    end
+
+    # A weekly lesson's next week is made by itself, 4 weeks ahead, and takes that hour without anybody booking:
+    # "Your weekly lesson can book it by itself, as soon as Wed 10 Mar." The day that week is made. Nil with no such
+    # week, or with none before the credit's last day. Recommended: Claude's choice, 23 Dec 2026.
+    def weekly_line
+      batch = @purchase.credit_batch
+      return unless batch.left_minutes.positive?
+
+      day = RecurringSeries.where(status: "active", payer: payer, coach_profile: @purchase.coach_profile, sport_id: batch.sport_id)
+                           .filter_map { Series::Extend.new(_1, now: @now).next_made_on(before: batch.expires_on) }.min
+      "Your weekly lesson can book it by itself, as soon as #{Copy.day(day)}." if day
     end
 
     # The price of the first of these packages that renews once its credit is used up, in cents, or nil.

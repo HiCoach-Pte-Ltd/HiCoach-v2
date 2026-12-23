@@ -13,6 +13,7 @@ module Student
     # "Lisa pays S$80".
     def initialize(lesson, scope:, now:, user: nil)
       @lesson = lesson
+      @user = user
       @payer_name = Copy.first_name(Family.payer_for(user, lesson)&.name) if user
       @scope = scope.presence
       @scope = "this_lesson" if @scope.nil? && !series?
@@ -46,7 +47,8 @@ module Student
     def intro_lines
       return [ cost_line(@lesson), free_until_line ].compact unless all_later?
 
-      [ "Your #{weekly_time} lessons with #{coach_first_name} stop, and #{coach_first_name} can give the time to someone else." ]
+      whose = @user.nil? || @lesson.learner.user_id == @user.id ? "Your" : "#{Copy.first_name(@lesson.learner.name)}'s"
+      [ "#{whose} #{weekly_time} lessons with #{coach_first_name} stop, and #{coach_first_name} can give the time to someone else." ]
     end
 
     # For this and all future lessons: each lesson with what it costs.

@@ -31,6 +31,7 @@ module Push
       # A lesson, or weekly lessons, cancelled because an account was switched off (SwitchedOff::Close).
       # Never pushed: only the list of notices shows it. Like SwitchedOff::LINE, it never says whose
       # account: "HiCoach cancelled the lesson with Marcus Tan on Sat 19 Dec, 9:00 am. Nothing is charged."
+      # line: what became of the payer's money that was taken early for a weekly lesson.
       def lesson_cancelled_account_off
         weekly = @data["weekly"] == true
         what = if coach? then "the #{weekly ? 'weekly lessons' : 'lesson'} with #{@data.fetch('learner_name')}"
@@ -41,7 +42,9 @@ module Push
         address = if @lesson then lesson_screen
         else coach? ? "/schedule" : "/my/lessons"
         end
-        [ weekly ? "Weekly lessons cancelled" : "Lesson cancelled", "HiCoach cancelled #{what} #{when_line}. Nothing is charged.", address ]
+        body = "HiCoach cancelled #{what} #{when_line}. Nothing is charged."
+        body = Payments::TakenEarly.in_place(body, @data["line"]) if @data["line"]
+        [ weekly ? "Weekly lessons cancelled" : "Lesson cancelled", body, address ]
       end
 
       # The coach's words for whose cancellation it is (Coach::LessonDetails): "Counts as Lisa's late
@@ -92,11 +95,10 @@ module Push
       # min played. 30 min of credit comes back for booked or new lessons with Daniel."
       def weather_reported
         report = @lesson&.weather_report or return
-        played = report.played_minutes.zero? ? "nothing played" : "#{Copy.duration(report.played_minutes)} played"
         back = report.rules_credit_back_minutes
         [ "Weather stopped play",
           [ "#{coach_first} reported that weather stopped play at #{Copy.time(report.stopped_at)} in #{whose} lesson on " \
-            "#{Copy.day(@lesson.starts_at)}: #{played}.",
+            "#{Copy.day(@lesson.starts_at)}#{Weather.played_words(report.played_minutes, report.unplayed_minutes)}",
             ("#{Copy.credits(back).upcase_first} comes back for booked or new lessons with #{coach_first}." if back.positive?) ].compact.join(" "),
           "/my/lessons/#{@lesson.id}" ]
       end
@@ -138,14 +140,15 @@ module Push
       end
 
       # The family's: the lesson page's "This lesson was cancelled because Daniel didn't show up. Nothing is
-      # charged." The coach is told only when they didn't answer, as the Requests list warned.
+      # charged. 1 credit refunded, 4 left." The coach is told only when they didn't answer, as the Requests list warned.
       def no_show_accepted
         return class_no_show_accepted unless @lesson
 
         late = "#{coach_first} didn't answer in time. " unless @data["answered"]
         unless coach?
+          money = Student::LessonPage.new(@lesson, user, now: Time.current).no_show_money
           return [ "No-show report accepted", "#{late}#{whose.upcase_first} lesson on #{Copy.day_time(@lesson.starts_at)} was cancelled " \
-                                              "because #{coach_first} didn't show up. #{Copy.no_show_money(@lesson)}", "/my/lessons/#{@lesson.id}" ]
+                                              "because #{coach_first} didn't show up. #{money}", "/my/lessons/#{@lesson.id}" ]
         end
 
         paid = Coach::LessonDetailLines.no_show_unpaid(@lesson, on: @lesson.cancellation&.cancelled_at || Time.current)
@@ -207,9 +210,17 @@ module Push
         [ "Disagreement decided", "#{lesson_ref.upcase_first} on #{Copy.day_time(@lesson.starts_at)}: #{line}", disagreement_screen ]
       end
 
-      # The refund a decided notice promised failed: the lesson page's "S$80 couldn't be sent back to your card."
+      # A refund that failed, of a lesson, or of a month of a weekly class (Classes) or a package (Money).
       def refund_failed
-        return unless @lesson&.disagreement&.decided?
+        return lesson_refund_failed if @lesson
+
+        refund = CardRefund.find_by(id: @data["refund_id"]) or return
+        [ "Refund didn't go through", *(refund.class_month ? month_not_sent(refund) : package_not_sent(refund)) ]
+      end
+
+      # The refund a decided notice promised failed: the lesson page's "S$80 couldn't be sent back to your card."
+      def lesson_refund_failed
+        return unless @lesson.disagreement&.decided?
 
         said = Disagreements::Page.new(@lesson, side: "student", viewer: user, now: Time.current).refund_failed_line or return
         [ "Refund didn't go through", "#{lesson_ref.upcase_first} on #{Copy.day_time(@lesson.starts_at)}: #{said}", disagreement_screen ]

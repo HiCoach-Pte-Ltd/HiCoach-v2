@@ -65,6 +65,11 @@ class LinkPlaceAfterPaymentTest < ActionDispatch::IntegrationTest
     assert_equal "completed", lesson.status
   end
 
+  def own_credit(minutes)
+    CreditBatch.create!(payer: sarah, coach_profile: daniel, sport: sports(:tennis), source: "waiver", minutes: minutes, added_at: now, expires_on: "2027-06-30")
+  end
+
+  def own_left = Credits.balance(payer_id: sarah.id, coach_profile_id: daniel.id, sport_id: sports(:tennis).id, now: now).minutes
   def paid_by_card = CardPayment.where(lesson: lesson).where.not(charged_cents: nil).sum(:charged_cents)
   def earned = daniel.coach_earnings.where(lesson: lesson).sum(:amount_cents)
   def left_over = LeftOverPayment.order(:created_at).pluck(:amount_cents, :why)
@@ -77,6 +82,8 @@ class LinkPlaceAfterPaymentTest < ActionDispatch::IntegrationTest
     assert_equal sums.sum { _1 - lesson.fee.coach_receives_cents(_1) }, paid_by_card - earned - left_over.sum(&:first)
   end
 
+  # What the card is still asked for: nothing while the money pays for all of it.
+  def more_to_pay = page.paying_card ? page.shown_cents : 0
   def spoken = page.payment_line.sub(" This test site only takes test cards.", "").sub(/ Free to cancel until .+\z/, "")
 
   test "a place further away: the S$80 pays for the hour, the card pays the distance charge, in one press" do
@@ -142,7 +149,7 @@ class LinkPlaceAfterPaymentTest < ActionDispatch::IntegrationTest
   end
 
   test "money beside Sarah's own credit: both pay their part, and the card the distance charge" do
-    CreditBatch.create!(payer: sarah, coach_profile: daniel, sport: sports(:tennis), source: "waiver", minutes: 30, added_at: now, expires_on: "2027-06-30")
+    own_credit 30
     make
     pick NEAR
     paid_early
@@ -151,7 +158,107 @@ class LinkPlaceAfterPaymentTest < ActionDispatch::IntegrationTest
     assert_equal :confirmed, accept
     assert_equal [ 60, [] ], [ lesson.reserved_credit_minutes, left_over ]
     finish
-    assert_equal [ 5000, 0 ], [ paid_by_card, Credits.balance(payer_id: sarah.id, coach_profile_id: daniel.id, sport_id: sports(:tennis).id, now: now).minutes ]
+    assert_equal [ 5000, 0 ], [ paid_by_card, own_left ]
+  end
+
+  # taken: the place whose money was taken beside Sarah's 30 min. then: the place she picks after it. more: what her card
+  # still pays. sums: the parts Daniel is paid for. left: what staff settle.
+  test "beside Sarah's own 30 min, then another place: a distance charge no longer due is staff's, never credit, and she pays no more than the lesson costs" do
+    [ { taken: FURTHER, cents: 7000, then: FAR, more: 0, sums: [ 5000 ], left: 2000 },
+      { taken: FURTHER, cents: 7000, then: NEAR, more: 0, sums: [ 4000 ], left: 3000 },
+      { taken: FAR, cents: 5000, then: NEAR, more: 0, sums: [ 4000 ], left: 1000 },
+      { taken: FAR, cents: 5000, then: FURTHER, more: 3000, sums: [ 4000, 3000 ], left: 1000 },
+      { taken: NEAR, cents: 4000, then: FURTHER, more: 3000, sums: [ 4000, 3000 ], left: 0 } ].each do |one|
+      ActiveRecord::Base.transaction do
+        travel_to t("2026-12-12 08:45")
+        own_credit 30
+        make
+        pick one[:taken]
+        paid_early
+        assert_equal one[:cents], paid_by_card
+        pick one[:then]
+        before = spoken
+        assert_equal one[:more], more_to_pay, one
+        assert_includes before, "This lesson uses 30 min of your credit with Daniel."
+        assert_equal one[:left].positive?, before.include?("HiCoach is asked to settle the #{Copy.money(one[:left])} distance charge in it"), before
+        assert_equal :confirmed, accept
+        booked = Student::LessonPage.new(lesson, sarah, now: now).intro
+        assert_equal one[:left].positive?, booked.include?("HiCoach is asked to settle the #{Copy.money(one[:left])} distance charge in it"), booked
+
+        finish
+        assert_equal [ one[:sums].sum + one[:left], coach_gets(*one[:sums]), 0 ], [ paid_by_card, earned, own_left ], one
+        assert_equal [ [ one[:left], LeftOverPayment::OTHER_PLACE ] ].select { _1.first.positive? }, left_over, one
+        raise ActiveRecord::Rollback
+      end
+    end
+  end
+
+  test "her own credit has changed since the money was taken: more of it isn't used for this lesson, and less is made up by the money" do
+    own_credit 30
+    make
+    pick FURTHER
+    paid_early
+    own_credit 30
+    pick FAR
+    assert_equal 0, more_to_pay
+    ActiveRecord::Base.transaction do
+      assert_equal :confirmed, accept
+      finish
+      assert_equal [ 7000, coach_gets(5000), 30, [ [ 2000, LeftOverPayment::OTHER_PLACE ] ] ], [ paid_by_card, earned, own_left, left_over ]
+      raise ActiveRecord::Rollback
+    end
+
+    travel_to t("2026-12-12 08:50")
+    # 15 min is left: 45 min at S$80 an hour and S$10 is the S$70 that was taken.
+    CreditBatch.where(payer: sarah, source: "waiver").order(:id).then { |all| all.last.destroy!; all.first.update!(minutes: 15) }
+    assert_includes spoken, "This lesson uses 15 min of your credit with Daniel. S$70 was already taken from your card. It pays for the rest once you accept."
+    assert_no_match(/asked to settle/, spoken)
+    assert_equal :confirmed, accept
+    assert_no_match(/asked to settle/, Student::LessonPage.new(lesson, sarah, now: now).intro)
+    finish
+    assert_equal [ 7000, coach_gets(7000), 0, [] ], [ paid_by_card, earned, own_left, left_over ]
+  end
+
+  # S$80 was taken for the hour. Beside the 30 min she got since, a place with S$40 for distance costs her card S$80 too:
+  # by chance what was taken, which pays for the hour and not for the distance.
+  test "a place whose card part is by chance what was taken: the page says what the card still pays, and that is what is held" do
+    daniel.update!(surcharge_tiers: [ { "km" => 5, "cents" => 4000 } ])
+    [ false, true ].each do |repeats|
+      ActiveRecord::Base.transaction do
+        travel_to t("2026-12-12 08:45")
+        make(for_sarah: repeats, repeats: repeats)
+        pick NEAR
+        paid_early
+        own_credit 30
+        pick FAR
+        assert_equal 4000, page.shown_cents
+        assert_match(/S\$80 was already taken from your card\. It becomes credit with Daniel once you accept\. S\$40 (for the first lesson )?is held on your card/, spoken)
+        assert_equal :confirmed, accept
+        CardHoldsJob.perform_now
+        assert_equal [ [ "credited", 8000 ], [ "held", 4000 ] ], CardPayment.where(lesson: lesson).order(:created_at).pluck(:status, :amount_cents)
+        unless repeats
+          finish
+          assert_equal [ 12_000, [] ], [ paid_by_card, left_over ]
+          # The lesson used the 30 min she got since, which runs out first, and half of the S$80: Daniel gets the other
+          # half's when that is used.
+          assert_equal [ [ "taken_early", 30 ] ], CreditBatch.where(payer: sarah).select { _1.left_minutes.positive? }.map { [ _1.source, _1.left_minutes ] }
+          assert_equal coach_gets(8000) / 2 + coach_gets(4000), earned
+        end
+        raise ActiveRecord::Rollback
+      end
+    end
+  end
+
+  test "a price that doesn't halve to the cent, beside 30 min of credit: no cent is left over" do
+    daniel.coach_sports.find_by!(sport: sports(:tennis)).update!(hourly_rate_cents: 9999)
+    own_credit 30
+    make
+    pick NEAR
+    paid_early
+    pick FAR
+    assert_equal :confirmed, accept
+    finish
+    assert_equal [ 6000, coach_gets(5000, 1000), 0, [] ], [ paid_by_card, earned, own_left, left_over ]
   end
 
   # No link can have a code yet: the lesson is given one, as a booking has.

@@ -448,6 +448,11 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal 0, CreditBatch.sole.left_minutes
     assert_equal share, earned.sum(:amount_cents)
     assert_includes Push::Words.for(Notification.find_by!(user: sarah, kind: "package_paid_back")).body, "1 h of tennis credit with Daniel"
+
+    @bank.refuse_refund = true
+    CardRefundsJob.perform_now
+    assert_equal "#{Copy.money(refund.amount_cents)} for what wasn't used of your 1 h 30 min of tennis credit with Daniel couldn't be sent back to the card you paid with.",
+                 Notification.find_by!(user: sarah, kind: "refund_failed").body
   end
 
   def dispute(purchase, status: "REQUIRES_RESPONSE")
@@ -1147,6 +1152,29 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal [ [ [ "charged", 7000 ] ], [ 7000, expected(7000) ] ], [ lesson.card_payments.pluck(:status, :charged_cents), paid_and_earned ]
   end
 
+  # Half of S$80 an hour with the code. Her 30 min of credit end on the day of the lesson, a day before HiCoach decides.
+  def beside_credit_that_ends
+    CreditBatch.create!(payer: sarah, coach_profile: daniel, sport: sports(:tennis), source: "waiver", minutes: 30, added_at: Time.current, expires_on: "2026-12-17")
+    lesson(promo_code: PromoCode.create!(code: "HALF", coach_profile: daniel, percent_off: 50))
+    assert_equal 30, lesson.reload.reserved_credit_minutes
+  end
+
+  test "money taken early beside credit that is past its last day since, charged after all: both pay their part again, and nothing twice" do
+    beside_credit_that_ends
+    taken
+    charge_after_all(says: "S$60")
+    assert_equal [ [ [ "waiver", 30, "used" ] ], [ [ "charged", 2000 ] ], [ 2000, expected(2000) ], [] ],
+                 [ lesson.credit_uses.map { [ _1.credit_batch.source, _1.minutes, _1.status ] }, lesson.card_payments.pluck(:status, :charged_cents), paid_and_earned, @bank.captured ]
+  end
+
+  test "the same, made longer in between: that credit, the early money's and the card each pay their part once" do
+    beside_credit_that_ends
+    taken_after(minutes: 120)
+    charge_after_all(says: "S$100")
+    assert_equal [ [ [ "taken_early", 30, "used" ], [ "waiver", 30, "used" ] ], [ [ "charged", 4000 ], [ "credited", 2000 ] ], [ 6000, expected(2000) + expected(4000) ] ],
+                 [ lesson.credit_uses.map { [ _1.credit_batch.source, _1.minutes, _1.status ] }.sort, lesson.card_payments.where.not(charged_cents: nil).pluck(:status, :charged_cents).sort, paid_and_earned ]
+  end
+
   test "a distance charge that came while her bank's screen was open: the money pays for the lesson, and the card for the distance" do
     taken_after(surcharge: 1000)
     assert_equal 60, lesson.reserved_credit_minutes
@@ -1169,6 +1197,15 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     2.times { hear(intent) }
     assert_left_over place.card_payments.sole.amount_cents, "nothing was owed for it: the money was only to be held"
     assert_empty batches
+
+    # She gives the place up. Airwallex can't let go what it has taken, so it isn't asked every 5 minutes, now or once settled.
+    GroupClasses::Leave.new(group_class.reload, sarah, learner_id: place.learner_id, scope: "this_class", now: Time.current).call
+    asked = 0
+    @bank.define_singleton_method(:release) { |id| (asked += 1) && super(id) }
+    ClassPaymentsJob.perform_now
+    LeftOverPayment.sole.update!(settled_at: Time.current)
+    ClassPaymentsJob.perform_now
+    assert_equal [ 0, "needs_action" ], [ asked, place.card_payments.sole.status ]
   end
 end
 
