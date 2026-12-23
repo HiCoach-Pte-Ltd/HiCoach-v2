@@ -309,6 +309,7 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
     assert_equal [ "Daniel is away Wed 23 Dec. Cancelled Wed 23 Dec. Nothing is charged. " \
                    "Beginners' clinic is cancelled on Wed 23 Dec, 8:00 am. Nobody is charged. The class is back on Wed 30 Dec, 8:00 am." ], about.call
 
+    travel 1.second   # so the second notice comes after the first
     Holidays::Change.new(coach.coach_holidays.find_by!(starts_on: "2026-12-23"), now: now, starts_on: Date.new(2026, 12, 16), ends_on: Date.new(2026, 12, 23)).call
     assert_equal 2, about.call.size
     assert_includes about.call.last, "Cancelled Wed 16 Dec. Beginners' clinic is cancelled on Wed 16 Dec, 8:00 am. Nobody is charged."
