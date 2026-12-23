@@ -1810,6 +1810,7 @@ Paying for a class, the waiting list, finding a class and subscriptions (Joshua'
     - A hold the bank drops after the deadline is tried again, and if it can't be held the place is given up. The coach isn't asked, unlike for a lesson, because the class goes on either way.
     - In a weekly class a declined card gives up that week's place only, and the student keeps the later weeks. The third time, they leave the weekly class, as a weekly lesson stops after 3. A week the other parent added doesn't count (22 Dec 2026).
     - The student is told in the app and by email when the bank needs them, when the place is given up, and when a class isn't paid for. The coach is told when a place is given up.
+    - The page of a class that is over and not paid says so to the one who pays, with why, and "See what's owed", which opens "Your card": "Chloe's place isn't paid yet: your bank wanted to approve the payment. Pay it on Your card." The email about one cancelled week of a weekly class opens the class's page with "The class on Wed 30 Dec is cancelled, so this page shows the class on Wed 6 Jan." (Recommended: Claude's choice, 23 Dec 2026).
     - When fewer come than the smallest size with a rate, they pay that size's rate, so nobody pays more than was held.
     - The coach's money for a class shows in the wallet under the class's name and the student's, and can be withdrawn 48 hours after the class ends, as for a lesson.
     - A student who joined before payments were on, and has never saved a card, isn't held or charged.
