@@ -687,6 +687,24 @@ class SwitchedOffTest < ActiveJob::TestCase
     lesson_for.tap { Cancellation.create!(lesson: _1, reason: "coach", inside_window: false, cancelled_at: Time.current) }
   end
 
+  # Requests::BookingHolds.undo removes a request whose card was declined, here after the closing has listed it.
+  test "a request that a declined card removes as the account is closed isn't reported, and a lesson that is missing is" do
+    # Her weekly lesson would be closed first, before her other lessons are listed.
+    RecurringSeries.where(payer: sarah).update_all(status: "cancelled")
+    lock = CoachLock.method(:with)
+    close_as_it_goes = lambda do |lesson|
+      CoachLock.stub(:with, ->(coach, &work) { Lesson.where(id: lesson.id).destroy_all; lock.call(coach, &work) }) { switch_off(sarah) }
+    end
+    kept = lesson_for(starts_at: t("2026-12-16 10:00"))
+    asked = lesson_for.tap { _1.update_columns(status: "waiting_for_coach") }
+    assert_no_error_reported { close_as_it_goes.call(asked) }
+    assert_equal off, state(kept)
+
+    switch_on(sarah)
+    missing = lesson_for
+    assert_error_reported(ActiveRecord::RecordNotFound) { close_as_it_goes.call(missing) }
+  end
+
   test "one record that can't be closed doesn't keep the others open, and is reported once for each run" do
     [ sarah, users(:james_wu) ].each { give_card(_1) }
     stuck = lesson_that_cant_be_closed

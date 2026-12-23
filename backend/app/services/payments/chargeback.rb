@@ -222,7 +222,7 @@ module Payments
       return unless payment || purchase || month
 
       coach = payment ? payment.occasion.coach_profile : (purchase || month).coach_profile
-      CoachLock.with(coach) do
+      settled = CoachLock.with(coach) do
         # Asked again under the lock: the first answer only said whose lock to take. Of two messages
         # about one dispute, whichever writes last then writes what Airwallex said last, not an older answer.
         told = purchase ? ::Packages::Chargeback.may_come_back(purchase) : told_it_may_come_back?
@@ -243,6 +243,8 @@ module Payments
         end
         dispute
       end
+      purchase&.card_refunds&.each { ::Packages::PayBack.follow_up(_1) }
+      settled
     end
 
     private

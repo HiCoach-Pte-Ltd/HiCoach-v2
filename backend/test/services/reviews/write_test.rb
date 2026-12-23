@@ -116,6 +116,16 @@ class Reviews::WriteTest < ActiveSupport::TestCase
     assert_empty notices
   end
 
+  test "Daniel isn't told of a review that starts hidden: one written again after staff hid it" do
+    daniel.update!(review_notices: false)
+    hide(write(stars: 1).review)
+    Reviews::Delete.call(author: lisa, coach: daniel)
+    daniel.update!(review_notices: true)
+    again = write(stars: 1)
+    assert_equal [ true, true ], [ again.made, again.review.hidden? ]
+    assert_empty notices
+  end
+
   test "deleting, and deleting again" do
     write
     assert Reviews::Delete.call(author: lisa, coach: daniel)
