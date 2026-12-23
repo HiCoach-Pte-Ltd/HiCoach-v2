@@ -50,7 +50,8 @@ that nobody builds it twice. Take a row out when it merges.
 | Money taken early is kept as the lesson's payment (M42) | `claude/money-taken-early` |
 | "1 credit used, 9 left" on a lesson and in the credit history | `claude/credit-used-words` |
 | A list of offensive words (Q1) | Built and off. Waits for Joshua to approve the list |
-| A student reports that the coach didn't come to a class, or that it rained | `claude/class-reports` |
+| After "I was there", a student in a class can open a disagreement | `claude/class-disagreements` |
+| A student reports rain in a class | Waits for M130 |
 | Design changes D1 to D8 and D11 | `claude/design-d7-d8-d11`, then `claude/design-d1-to-d6` |
 | A lesson that ends at midnight counts in the month of the lesson (M200) | `claude/midnight-month` |
 | 18 as the youngest age for having your own sign-in (Q2) | Waits: how to ask for the age, and the old app's students under 18 |

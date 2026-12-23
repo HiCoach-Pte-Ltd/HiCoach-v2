@@ -638,6 +638,11 @@ Nothing is waiting here now.
   that Lisa gets credit for the S$80. Your words don't say whether Mei is paid when Lisa uses it. Being built: yes, Mei earns what
   the cancelled lesson would have earned. Otherwise she would teach an hour for nothing and HiCoach would keep the S$80.
   Weather credit pays nothing later because the coach was already paid for that lesson.
+- **M132. A lesson made longer after its money was taken too early** (#899, not merged yet). Sarah pays S$80 for one hour, and the
+  lesson becomes two hours while her bank's screen is open. Her S$80 becomes 1 h of credit, which pays the first hour, and
+  her card is held for the other S$80. That is two payments, so the coach gets S$152.24 and not S$153.24: S$1 less. It
+  follows your 9 Dec rule that a hold is made again when a lesson costs more. One very rare case is left: if the money
+  arrives after the longer lesson has ended, S$80 pays for all of it and the coach gets S$76.12.
 - **M126. Money taken too early that had a distance charge in it.** S$90 was taken: S$80 for the lesson and S$10 for the trip. Then
   the lesson is cancelled and nobody travels. Cancelled late, the S$80 is charged. Cancelled in time, Lisa gets 1 h of
   credit. Both times the S$10 is left over, and normally she would never have paid it. Being built: it stays with HiCoach
@@ -1273,6 +1278,8 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S161. Reports on a class** (#907). A share of a month that is already paid goes back to the card. Each brother or
   sister is reported separately. A place that was given up can't be reported. After "I was there", a student can open a
   disagreement, as for a lesson.
+- **S162. A package renewal that was cut short** (#924). HiCoach finishes it or gives it up within the hour, and tells the student. A
+  package bought by hand still has 2 days, because the student may be approving it with their bank.
 - **S60. Where to write to HiCoach.** Five messages said "write to HiCoach" and gave no address: an account that is
   switched off, one that is closed, unused credit that stops a student or a coach closing their account, and a wallet
   below zero. They now say "write to hello@hicoach.app", the address you gave for the emails on 21 Dec. The messages that
