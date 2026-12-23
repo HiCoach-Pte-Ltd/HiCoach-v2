@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
@@ -10,6 +11,7 @@ import 'package:hi_coach/core/widgets/avatar.dart';
 import 'package:hi_coach/core/widgets/hc_text_field.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:hi_coach/core/widgets/segmented_control.dart';
+import 'package:hi_coach/core/widgets/typed_text.dart';
 import 'package:hi_coach/features/links/link_models.dart';
 import 'package:hi_coach/features/links/link_times.dart';
 
@@ -455,6 +457,50 @@ void main() {
       await t.tap(find.text('Done'));
       await t.pumpAndSettle();
       expect(find.text('Waiting for Lisa Moh to confirm'), findsOneWidget);
+    });
+
+    testPhone('a link whose answer is lost is made once, and opens Share the '
+        'link', (t) async {
+      // Another link already waits at the same time: it isn't this one.
+      final waiting = {
+        ...(readExample('coach_schedule')! as Map)['lessons'][0] as Map,
+        'id': 'older',
+        'starts_at': '2026-12-13T09:00:00+08:00',
+        'ends_at': '2026-12-13T10:00:00+08:00',
+        'status': 'waiting_for_student',
+      };
+      var lessons = <Object?>[waiting];
+      final app = await open(
+        t,
+        linksApp(
+          reply: (o) {
+            if (o.path == '/api/v1/coach/schedule' &&
+                o.queryParameters['from'] == '2026-12-13') {
+              return jsonReply(200, {
+                ...readExample('coach_schedule')! as Map<String, dynamic>,
+                'lessons': lessons,
+              });
+            }
+            if (o.method == 'POST' && o.path.endsWith('lesson_links')) {
+              lessons = [
+                waiting,
+                {...waiting, 'id': lessonId},
+              ];
+              return noAnswer(o);
+            }
+            return null;
+          },
+        ),
+        Routes.lessonLink,
+      );
+      await tapText(t, 'Lisa Moh');
+      await typeIn(t, 'Place', 'Condo court');
+      await tapText(t, 'Send lesson link');
+      expect(
+        app.requestsTo('POST', '/api/v1/coach/lesson_links'),
+        hasLength(1),
+      );
+      expect(find.text("Chloe's serve with Daniel Reyes"), findsOneWidget);
     });
 
     testPhone('a taken time shows why and the link cannot be sent', (t) async {
@@ -1308,6 +1354,51 @@ void main() {
       expect(find.text('Serve practice'), findsOneWidget);
     });
 
+    // First week in the browser, 24 Dec 2026: Esc, a press beside the sheet
+    // and the browser's Back threw away what was typed.
+    testPhone('closing it, or its page, with words typed asks first', (
+      t,
+    ) async {
+      final lesson =
+          deepCopy(readExample('coach_lesson')) as Map<String, dynamic>;
+      lesson['edit'] = {
+        'scopes': ['this_lesson'],
+      };
+      final app = await open(
+        t,
+        linksApp(lesson: lesson),
+        Routes.lesson(lessonId),
+      );
+      await tapText(t, 'Edit details');
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      expect(find.text('Save'), findsNothing);
+
+      await tapText(t, 'Edit details');
+      await typeIn(t, 'Title', 'Serve practice');
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      expect(find.text('Leave without saving?'), findsOneWidget);
+      await tapText(t, 'Keep writing');
+      expect(find.text('Serve practice'), findsOneWidget);
+
+      // The browser's Back: its address changes first.
+      final shown = TypedText.address;
+      TypedText.address = () => Routes.schedule;
+      addTearDown(() => TypedText.address = shown);
+      app.container.read(routerProvider).go(Routes.schedule);
+      await t.pumpAndSettle();
+      expect(find.text('Leave without saving?'), findsOneWidget);
+      await tapText(t, 'Keep writing');
+      expect(find.text('Serve practice'), findsOneWidget);
+      TypedText.address = shown;
+
+      await tapText(t, 'Go back');
+      await tapText(t, 'Leave');
+      expect(find.text('Save'), findsNothing);
+      expect(find.text('Edit details'), findsOneWidget);
+    });
+
     testPhone('a link for a new student says "the student", not "New"', (
       t,
     ) async {
@@ -1568,6 +1659,41 @@ void main() {
         ],
       );
       expect(find.text('test message for invite_mobile'), findsNothing);
+    });
+
+    testPhone('a student whose answer is lost is added once', (t) async {
+      var added = false;
+      final app = await open(
+        t,
+        linksApp(
+          reply: (o) {
+            if (!o.path.endsWith('invited_students')) return null;
+            if (o.method == 'POST') {
+              added = true;
+              return noAnswer(o);
+            }
+            final json = inviteJson();
+            final marcus = (json['students'] as List).single as Map;
+            return jsonReply(200, {
+              ...json,
+              'students': [
+                marcus,
+                if (added) {...marcus, 'id': 's2', 'name': 'Ann Lee'},
+              ],
+            });
+          },
+        ),
+        Routes.invite,
+      );
+      await typeIn(t, 'Name', 'Ann Lee');
+      await typeIn(t, 'Mobile', '9876 5432');
+      await tapText(t, 'Add student');
+      expect(
+        app.requestsTo('POST', '/api/v1/coach/invited_students'),
+        hasLength(1),
+      );
+      expect(find.text('Ann Lee'), findsOneWidget);
+      expect(boxText(t, 'Name'), isEmpty);
     });
 
     testPhone('Add from contacts adds each one picked', (t) async {

@@ -207,9 +207,17 @@ module Push
         [ "Disagreement decided", "#{lesson_ref.upcase_first} on #{Copy.day_time(@lesson.starts_at)}: #{line}", disagreement_screen ]
       end
 
-      # The refund a decided notice promised failed: the lesson page's "S$80 couldn't be sent back to your card."
+      # A refund that failed, of a lesson, or of a month of a weekly class (Classes) or a package (Money).
       def refund_failed
-        return unless @lesson&.disagreement&.decided?
+        return lesson_refund_failed if @lesson
+
+        refund = CardRefund.find_by(id: @data["refund_id"]) or return
+        [ "Refund didn't go through", *(refund.class_month ? month_not_sent(refund) : package_not_sent(refund)) ]
+      end
+
+      # The refund a decided notice promised failed: the lesson page's "S$80 couldn't be sent back to your card."
+      def lesson_refund_failed
+        return unless @lesson.disagreement&.decided?
 
         said = Disagreements::Page.new(@lesson, side: "student", viewer: user, now: Time.current).refund_failed_line or return
         [ "Refund didn't go through", "#{lesson_ref.upcase_first} on #{Copy.day_time(@lesson.starts_at)}: #{said}", disagreement_screen ]

@@ -70,6 +70,12 @@ final priceAdviceJson =
 ResponseBody offline(RequestOptions o) =>
     throw DioException.connectionError(requestOptions: o, reason: 'offline');
 
+/// The request arrived, and its answer never does.
+ResponseBody noAnswer(RequestOptions o) => throw DioException.receiveTimeout(
+  timeout: const Duration(seconds: 15),
+  requestOptions: o,
+);
+
 /// The user object the API returns.
 Map<String, dynamic> userJson({
   List<String> sides = const ['coach'],
@@ -219,6 +225,7 @@ class TestApp {
   final TokenStore lastLogin = InMemoryTokenStore();
   final TokenStore lastHome = InMemoryTokenStore();
   final TokenStore lastSchedule = InMemoryTokenStore();
+  final TokenStore lastStudentHome = InMemoryTokenStore();
   final FakeAdapter adapter;
   final SocialSignIn social;
 
@@ -262,6 +269,7 @@ class TestApp {
       lastLoginStoreProvider.overrideWithValue(lastLogin),
       lastHomeStoreProvider.overrideWithValue(lastHome),
       lastScheduleStoreProvider.overrideWithValue(lastSchedule),
+      lastStudentHomeStoreProvider.overrideWithValue(lastStudentHome),
       socialSignInProvider.overrideWithValue(social),
       dioProvider.overrideWithValue(Dio()..httpClientAdapter = adapter),
       clockProvider.overrideWithValue(

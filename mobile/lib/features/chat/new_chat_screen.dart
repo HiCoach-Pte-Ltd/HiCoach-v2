@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
@@ -60,7 +59,7 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen> {
       final id =
           person.chatId ??
           await openChat(ref.read(apiClientProvider), personId: person.id);
-      if (mounted) context.pushReplacement(Routes.chat(id));
+      if (mounted) replacePage(context, Routes.chat(id));
     } on ApiError catch (e) {
       _say(e.message);
     } on FormatException {
@@ -178,7 +177,7 @@ class _ChatFromLessonScreenState extends ConsumerState<ChatFromLessonScreen> {
         lessonId: widget.lessonId,
       );
       if (mounted) {
-        context.pushReplacement(Routes.chat(id), extra: widget.draft);
+        replacePage(context, Routes.chat(id), extra: widget.draft);
       }
     } on ApiError catch (e) {
       if (mounted) setState(() => _error = e.message);
