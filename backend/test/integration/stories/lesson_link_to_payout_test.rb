@@ -73,7 +73,7 @@ class LessonLinkToPayoutStoryTest < ActionDispatch::IntegrationTest
       travel_to(t("2026-12-12 09:00")) do
         get path
         assert_response :ok
-        assert_includes response.body, "Chloe&#39;s serve with Daniel Reyes"
+        assert_select ".web-head-about", text: /Daniel Reyes\s*Chloe's serve/
         assert_includes response.body, price
 
         post "/auth/password", params: { email: lisa.email, password: "correct-horse", return_to: path }
