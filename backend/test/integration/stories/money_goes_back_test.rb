@@ -559,6 +559,56 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a second enquiry about the other S$40, a day later: its refund comes off the coach too" do
+    story do
+      taught
+      dispute(%w[RFI ACCEPTED], 4000)
+      refund_in_web_app(4000)
+      assert_equal "S$40 is recorded as refunded at Airwallex.", record_refund
+      travel 1.day
+      dispute(%w[RFI ACCEPTED], 4000, id: "second")
+      assert_match(/finds no refund/, record_refund("second"), "the first enquiry's refund isn't the second's")
+      assert_equal fee_taken - 4000, in_wallet(t("2026-12-18 13:00"))
+      refund_in_web_app(4000)
+      assert_equal "S$40 is recorded as refunded at Airwallex.", record_refund("second")
+      assert_equal "There is no refund to record for this one.", record_refund("second")
+      assert_equal [ fee_taken - PRICE, fee ], [ in_wallet(t("2026-12-18 14:00")), hicoach_keeps(@airwallex) ]
+      assert_equal "S$80 charged to your card, S$80 went back", student_payment
+    end
+  end
+
+  test "two enquiries about S$40 each, both refunded before staff record either, the later one first: each has its own S$40" do
+    story do
+      taught
+      dispute(%w[RFI ACCEPTED], 4000)
+      refund_in_web_app(4000)
+      travel 1.day
+      dispute(%w[RFI ACCEPTED], 4000, id: "second")
+      refund_in_web_app(4000)
+      assert_equal [ "S$40 is recorded as refunded at Airwallex." ] * 2, [ record_refund("second"), record_refund ]
+      assert_equal [ 4000, 4000 ], CardDispute.pluck(:refunded_cents)
+      assert_equal [ fee_taken - PRICE, fee ], [ in_wallet(t("2026-12-18 14:00")), hicoach_keeps(@airwallex) ]
+    end
+  end
+
+  test "a S$40 refund that failed and two enquiries of S$40, both refunded: only one of them stands in for the one that failed" do
+    story do
+      taught
+      decide(disagree, "refunded-30")
+      dispute(%w[RFI ACCEPTED], 4000)
+      CardRefundsJob.perform_now
+      refund_in_web_app(4000)
+      record_refund
+      assert_equal fee_taken - 4000, in_wallet(t("2026-12-17 14:00"))
+      travel 1.day
+      dispute(%w[RFI ACCEPTED], 4000, id: "second")
+      refund_in_web_app(4000)
+      assert_equal "S$40 is recorded as refunded at Airwallex.", record_refund("second")
+      assert_equal [ fee_taken - PRICE, fee ], [ in_wallet(t("2026-12-18 14:00")), hicoach_keeps(@airwallex) ]
+      assert_equal "S$80 charged to your card, S$80 went back", student_payment
+    end
+  end
+
   test "once the refund of an enquiry is recorded, a disagreement can't give the money back a second time" do
     story do
       taught
@@ -1061,16 +1111,16 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
   end
 
   # The bank's word about the first payment: the lesson's, or the package's.
-  def dispute((stage, status), cents = @airwallex.captured.first.last)
-    @airwallex.dispute_becomes("dispute", intent_id: @airwallex.captured.first.first, stage: stage, status: status, amount_cents: cents)
-    Payments::Chargeback.new("dispute", now: Time.current).call
+  def dispute((stage, status), cents = @airwallex.captured.first.last, id: "dispute")
+    @airwallex.dispute_becomes(id, intent_id: @airwallex.captured.first.first, stage: stage, status: status, amount_cents: cents)
+    Payments::Chargeback.new(id, now: Time.current).call
   end
 
   def refund_in_web_app(cents, state: "ACCEPTED") = @airwallex.refund_in_web_app(@airwallex.captured.first.first, cents, state: state)
 
   # What staff read after pressing "Record the refund".
-  def record_refund
-    post "/admin/disputes/#{CardDispute.sole.id}/record_refund"
+  def record_refund(id = "dispute")
+    post "/admin/disputes/#{CardDispute.find_by!(airwallex_id: id).id}/record_refund"
     (flash[:notice] || flash[:alert]).tap { follow_redirect! }
   end
 

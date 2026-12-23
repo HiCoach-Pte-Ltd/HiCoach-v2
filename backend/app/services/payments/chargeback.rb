@@ -246,8 +246,9 @@ module Payments
     end
 
     # Staff say that HiCoach refunded the enquiry it accepted in Airwallex's web app. How much is asked of Airwallex: every
-    # finished refund of the payment since the enquiry came that HiCoach didn't send itself. It comes off the coach as if
-    # the bank had taken it, once. Raises Admin::Refused, or Unavailable when Airwallex can't be asked.
+    # finished refund of the payment that HiCoach didn't send itself, since the first enquiry it accepted came, less what is
+    # recorded for the payment's other enquiries. It comes off the coach as if the bank had taken it, once. Raises
+    # Admin::Refused, or Unavailable when Airwallex can't be asked.
     def record_refund(by:)
       raise Admin::Refused, "Only staff named to approve payouts can record a refund." unless StaffMember.approves_payouts?(by)
 
@@ -262,9 +263,12 @@ module Payments
         # Until it is known whether that one went through, nobody knows if this one stands in for it.
         raise Admin::Refused, "HiCoach's own refund of this payment is still under way. Try again once it has gone through or failed." if payment.card_refunds.under_way.any?
 
-        found = from_web_app(made, dispute, payment)
-        others = payment.card_disputes.where.not(id: dispute.id).sum(:refunded_cents)
-        cents = found.select { _1.refund.status == "done" }.sum(&:amount_cents) - others
+        accepted = payment.card_disputes.order(:opened_at).select { _1.accepted_enquiry? || _1.refunded_cents.positive? }
+        found = from_web_app(made, accepted.first.opened_at, payment)
+        others = accepted - [ dispute ]
+        cents = found.select { _1.refund.status == "done" }.sum(&:amount_cents) - others.sum(&:refunded_cents)
+        # The rest is for another enquiry whose refund staff haven't recorded yet.
+        cents = [ cents, dispute.amount_cents ].min if others.any?(&:refund_to_record?)
         raise Admin::Refused, why_not_recorded(found, dispute) unless dispute.refund_to_record? && cents > dispute.refunded_cents
 
         dispute.update!(refunded_cents: cents, refund_recorded_by: by, refund_recorded_at: @now)
@@ -277,9 +281,9 @@ module Payments
 
     # shortcut: opened_at is when HiCoach first heard of the enquiry, so a refund made before that is refused; ask Airwallex for
     # the enquiry's own time if that ever happens.
-    def from_web_app(made, dispute, payment)
+    def from_web_app(made, since, payment)
       ours = payment.card_refunds.flat_map { [ _1.request_id, _1.airwallex_id ] }
-      made.select { _1.made_at && _1.made_at >= dispute.opened_at && !ours.include?(_1.request_id) && !ours.include?(_1.refund.id) }
+      made.select { _1.made_at && _1.made_at >= since && !ours.include?(_1.request_id) && !ours.include?(_1.refund.id) }
     end
 
     def why_not_recorded(found, dispute)

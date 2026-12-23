@@ -58,8 +58,15 @@ class CardDispute < ApplicationRecord
   # shortcut: a package or a month of a weekly class is settled by hand; do a package when an enquiry about one is accepted.
   def refund_to_record? = card_payment_id.present? && accepted_enquiry? && refunded_cents < amount_cents
 
-  # What of refunded_cents wasn't off the coach already for a refund that didn't go through, which it stands in for.
-  def newly_refunded_cents = [ refunded_cents - paid.card_refunds.select(&:failed?).sum(&:amount_cents), 0 ].max
+  # What of refunded_cents wasn't off the coach already for a refund that didn't go through, which it stands in for. What
+  # was refunded for the payment's earlier enquiries stands in first, so that a failed refund is counted once.
+  def newly_refunded_cents
+    return 0 if refunded_cents.zero?
+
+    earlier = paid.card_disputes.where("(card_disputes.opened_at, card_disputes.id) < (?, ?)", opened_at, id).sum(:refunded_cents)
+    failed = paid.card_refunds.select(&:failed?).sum(&:amount_cents)
+    [ refunded_cents - [ failed - earlier, 0 ].max, 0 ].max
+  end
 
   # Whether HiCoach refunded the student and the bank hasn't got the money.
   def refunded_by_hicoach? = refunded_cents.positive? && !money_taken?
