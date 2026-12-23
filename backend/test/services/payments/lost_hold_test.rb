@@ -110,6 +110,61 @@ class PaymentsLostHoldTest < ActiveJob::TestCase
     end
   end
 
+  def cancel(at: "2026-12-14 16:00") = Lessons::CancelByCoach.new(daniel, booked, reason: "other", scope: "this_lesson", now: t(at)).call
+  def holiday(at: "2026-12-14 16:00") = Holidays::Set.new(daniel, starts_on: Date.new(2026, 12, 15), ends_on: Date.new(2026, 12, 15), now: t(at)).call
+  def sheet(at: "2026-12-14 16:00") = Coach::CancellationPreview.new(daniel, booked, reason: "other", scope: "this_lesson", now: t(at)).call.to_json
+
+  test "while the coach is asked, Cancel costs no point either, and nothing is charged" do
+    with_payments do |fake|
+      lose_hold(fake)
+      travel_to(t("2026-12-14 16:00")) do
+        assert_no_match(/penalty point/, sheet)
+        assert_no_difference(-> { PenaltyPoint.count }) { cancel }
+      end
+      assert_equal [ "coach", false ], [ booked.reload.cancellation.reason, booked.cancellation.charged? ]
+      charges_at("2026-12-15 11:05")
+      assert_equal [ 0, 0 ], [ UnpaidCharge.where(lesson: booked).count, CoachEarning.where(lesson: booked).count ]
+    end
+  end
+
+  test "a holiday over it costs no point either" do
+    with_payments do |fake|
+      lose_hold(fake)
+      travel_to(t("2026-12-14 16:00")) { assert_no_difference(-> { PenaltyPoint.where(lesson: booked).count }) { holiday } }
+      assert_equal "coach_holiday", booked.reload.cancellation.reason
+    end
+  end
+
+  test "once the coach said Teach it, Cancel costs the point" do
+    with_payments do |fake|
+      lose_hold(fake)
+      answer(true, at: "2026-12-14 15:30")
+      travel_to(t("2026-12-14 16:00")) do
+        assert_match(/You get 1 penalty point/, sheet)
+        assert_difference(-> { PenaltyPoint.where(lesson: booked).count }, 1) { cancel }
+      end
+    end
+  end
+
+  test "once the coach said Teach it, a holiday costs the point" do
+    with_payments do |fake|
+      lose_hold(fake)
+      answer(true, at: "2026-12-14 15:30")
+      travel_to(t("2026-12-14 16:00")) { assert_difference(-> { PenaltyPoint.where(lesson: booked).count }, 1) { holiday } }
+    end
+  end
+
+  test "once a new card holds the money, Cancel costs the point again" do
+    with_payments do |fake|
+      lose_hold(fake)
+      fake.decline_with = nil
+      sarah.payment_cards.active.each { _1.update!(status: "replaced") }
+      give_card(sarah)
+      holds_at("2026-12-14 15:30")
+      travel_to(t("2026-12-14 16:00")) { assert_difference(-> { PenaltyPoint.where(lesson: booked).count }, 1) { cancel } }
+    end
+  end
+
   test "taught: the card is tried again at the end and the coach is paid" do
     with_payments do |fake|
       lose_hold(fake)
