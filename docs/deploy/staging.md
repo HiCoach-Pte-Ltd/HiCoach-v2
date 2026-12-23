@@ -7,10 +7,13 @@ Hosting, connected to a test backend with made-up data, for Joshua and testers o
 
 | Part | Where | Notes |
 | --- | --- | --- |
-| Coach app in the browser | Firebase Hosting, site `hicoach-coach` in the `hicoach-app` project, at coach.hicoach.app | Published by `.github/workflows/staging.yml` on every push to `main`; each pull request that changes the app gets a preview address |
+| Coach app in the browser | Firebase Hosting, site `hicoach-coach` in the `hicoach-app` project, at coach.hicoach.app | Published by `.github/workflows/staging.yml` on every push to `main`; a pull request that changes the app gets a preview address when it has the label `preview` (add it on the pull request's page, under Labels; the address is in the run's summary) |
 | Test backend | Cloud Run service `hicoach-backend-staging`, Singapore (`asia-southeast1`) | Switches off when idle, so the first tap after a quiet spell takes a few seconds. One copy at most, with the processor on the whole time it is awake, so timed jobs run on time (11 Dec 2026) |
 | Test database | Cloud SQL for PostgreSQL, instance `hicoach-staging`, the smallest machine | Holds made-up data only: the sample week for daniel@example.sg. Takes up to 100 connections (set 11 Dec 2026; see below) |
 | Keys and passwords | Secret Manager, names starting `staging-` | Made inside Google Cloud by the script below; nobody copies them anywhere |
+
+When a file in `.github/workflows/` changes on `main`, an open pull request gets it with its next push, whatever that
+push holds. **Re-run** starts the old checks again, with the old file (both tried 23 Dec 2026).
 
 Cost, roughly: the smallest Cloud SQL machine is the only part that runs all the time, about US$10 a
 month in Singapore (check Billing in the console after the first week). Artifact Registry and
