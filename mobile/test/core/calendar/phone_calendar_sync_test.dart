@@ -612,6 +612,20 @@ void main() {
       expect(_syncs(app), isEmpty);
     });
 
+    testPhone("moved to an iPhone with the same iCloud: that one's HiCoach "
+        'calendar is left alone', (t) async {
+      final phone = _Phone(
+        calendar: FakePhoneCalendar(hicoach: {'k1': _event('k1', 14, 9)})
+          ..fromOtherIphone = true,
+        memo: {'apple': appleCalendarOn},
+      );
+      final server = _Server(onHere: false, onElsewhere: true);
+      final app = _app(server, phone);
+      await app.pump(t);
+      expect(phone.calendar.hicoach, isNotNull);
+      expect(await phone.apple.read(), isNull);
+    });
+
     testPhone("never on here: the phone's calendars are left alone", (t) async {
       final phone = _Phone();
       final app = _app(_Server(onHere: false), phone);

@@ -261,7 +261,8 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       assert_select "[data-book-picked-list][data-weekly='Every week from ']"
     end
     assert_select "[data-book-form][data-sending='Sending your booking']"
-    assert_equal [ "me", "Chloe", "a new child" ], css_select("input[name=learner_id]").map { _1["data-for"] }
+    assert_equal [ "Chloe", "me", "a new child" ], css_select("input[name=learner_id]").map { _1["data-for"] }
+    assert_equal [ learners(:chloe).id ], css_select("input[name=learner_id][checked]").map { _1["value"] }, "whose lesson was the last"
   end
 
   test "the classes anyone can join are above the free times, three of them and the rest behind a line" do

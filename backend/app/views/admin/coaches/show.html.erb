@@ -279,6 +279,9 @@
       <% end %>
     </div>
   </div>
+  <% StaffAction.where(coach_profile: @coach).includes(:staff).order(created_at: :desc, id: :desc).limit(10).each do |action| %>
+    <p class="admin-muted"><%= action.words %>: <%= action.staff.name %>, <%= sg_time(action.created_at) %></p>
+  <% end %>
 </section>
 
 <%= render "admin/shared/phone_notices", user: user %>
