@@ -2,8 +2,10 @@ module Admin
   # Staff sign-in with Google (spec, "Admin panel sign-in"). The page sends Google's token here and
   # reloads; Admin::StaffSignIn decides who gets in.
   class SessionsController < BaseController
+    include RequestConnection
+
     skip_before_action :require_staff
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip },
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { connection },
                with: -> { render json: { error: "Too many tries. Wait a minute and try again." }, status: :too_many_requests },
                only: :google
 

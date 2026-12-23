@@ -9,7 +9,7 @@ module Admin
     include TextParams
     layout "admin"
 
-    # Sign-in attempts are slowed down: this many a minute from one address.
+    # Sign-in attempts are slowed down: this many a minute from one connection.
     REQUESTS_A_MINUTE = 30
 
     # What someone else removed, merged or sent while this page was open.
