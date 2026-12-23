@@ -29,10 +29,10 @@ module Coach
 
     # [["lesson", id], ["class", id], ...]
     def ids_in_order
-      both = [ lessons.select("'lesson' AS kind", :id, :starts_at), classes.select("'class' AS kind", :id, :starts_at) ]
-      way = @list == "upcoming" ? "ASC" : "DESC"
-      Lesson.connection.select_rows("SELECT kind, id FROM (#{both.map(&:to_sql).join(' UNION ALL ')}) AS listed " \
-                                    "ORDER BY starts_at #{way}, id #{way} LIMIT #{PER_PAGE + 1} OFFSET #{(@page - 1) * PER_PAGE}")
+      both = lessons.select("'lesson' AS kind", :id, :starts_at).arel.union(:all, classes.select("'class' AS kind", :id, :starts_at).arel)
+      way = @list == "upcoming" ? :asc : :desc
+      Lesson.from(Arel::Nodes::TableAlias.new(both, :lessons)).order(starts_at: way, id: way)
+            .limit(PER_PAGE + 1).offset((@page - 1) * PER_PAGE).pluck(:kind, :id)
     end
 
     def lesson_cards(ids)
