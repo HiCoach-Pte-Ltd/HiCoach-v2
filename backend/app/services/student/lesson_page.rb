@@ -115,15 +115,15 @@ module Student
     # from then on, as on the coach's lesson (spec, "Weather", how a stopped lesson shows).
     def stopped? = %w[confirmed completed].include?(@lesson.status) && !@lesson.weather_report.nil?
 
-    # The sentence under the title, or nil.
-    def intro
+    # The sentence under the title, or nil. phone: AnswerLine.
+    def intro(phone: true)
       case @lesson.status
       when "waiting_for_coach"
         if @lesson.several_times?
           [ answer_line, "#{coach_first_name} picks one of the times offered, or declines. A time someone else is confirmed for " \
             "first can't be picked.", held_line ].compact.join(" ")
         else
-          [ answer_line, "If someone else is confirmed for this time first, you'll be told and can pick another time.", held_line ].compact.join(" ")
+            [ answer_line, AnswerLine.time_taken(phone: phone), held_line ].compact.join(" ")
         end
       when "declined"
         Payments::TakenEarly.said(@lesson.cancellation&.reason == "another_booking_accepted" ? TAKEN_LINE : "#{coach_first_name} couldn't take this time.", @lesson, whose: whose_card)
