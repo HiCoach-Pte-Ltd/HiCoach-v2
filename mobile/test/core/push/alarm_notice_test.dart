@@ -140,6 +140,24 @@ void main() {
     expect(localNoticeId('', now), localNoticeId(null, now));
   });
 
+  test('the same notice of the list sent twice, as two Firebase messages, '
+      'shows once, and its tap says which it is', () async {
+    final notice = localNoticeFor({
+      ..._alarm(),
+      'notice': 'n1',
+    }, shownByPhone: false)!;
+    final shown = <int>{};
+    for (final message in ['0:1%a', '0:2%b']) {
+      await showLocalNotice(
+        notice,
+        messageId: message,
+        show: (id, _) async => shown.add(id),
+      );
+    }
+    expect(shown, hasLength(1));
+    expect(noticeFromPayload(jsonEncode(notice.data))!.id, 'n1');
+  });
+
   test('tapping the notice, or its opening the app, opens what the push '
       'names, for its login; nothing of the words is kept', () {
     final notice = localNoticeFor(_alarm(), shownByPhone: false)!;
