@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('FAULT ON PURPOSE: this must turn the check red', () => expect(1, 2));
+
   test('no dead-end empty-state copy is left in lib/', () {
     const gone = [
       'No lessons this week',
