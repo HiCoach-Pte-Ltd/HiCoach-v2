@@ -38,8 +38,8 @@ class AdminKeepTypedTest < ActionDispatch::IntegrationTest
     credit = CreditBatch.create!(payer: users(:lisa), coach_profile: coach_profiles(:daniel), sport: sports(:tennis), source: "package",
                                  minutes: 180, added_at: Time.current, expires_on: 60.days.from_now.to_date)
     get admin_student_path(users(:lisa))
-    asks = css_select("form[action='#{admin_credit_batch_extension_path(credit)}']").first["onsubmit"]
-    assert_includes asks, "Make Lisa Moh\\'s tennis credit with Daniel Reyes last until "
-    assert_includes asks, "it can\\'t be made shorter again."
+    asks = css_select("form[action='#{admin_credit_batch_extension_path(credit)}']").first["data-ask"]
+    assert_includes asks, "Make Lisa Moh's tennis credit with Daniel Reyes last until {expires_on}? "
+    assert_includes asks, "it can't be made shorter again."
   end
 end
