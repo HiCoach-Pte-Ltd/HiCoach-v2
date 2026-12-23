@@ -246,10 +246,10 @@ class Push::WordsTest < ActiveSupport::TestCase
                                            "30 min of credit comes back to book with Daniel again.", on_today, false ],
                  said(Words.for(Notification.find_by!(kind: "weather_reported", lesson: today)))
     assert_equal [ "Weather report accepted", "Daniel didn't answer the weather report for your lesson on Sat 12 Dec in time, so it is accepted. " \
-                                              "Weather stopped play at 9:20 am: 30 min played. 30 min of credit comes back to book with Daniel again.", on_today, false ],
+                                              "Weather stopped play at 9:20 am: 30 min played. 0.5 credits refunded, 0.5 left to book with Daniel.", on_today, false ],
                  said(words(marcus, "weather_report_accepted", lesson: today, data: { answered: false }))
     assert_equal "Daniel agreed to the weather report for your lesson on Sat 12 Dec. Weather stopped play at 9:20 am: 30 min played. " \
-                 "30 min of credit comes back to book with Daniel again.", words(marcus, "weather_report_accepted", lesson: today, data: { answered: true }).body
+                 "0.5 credits refunded, 0.5 left to book with Daniel.", words(marcus, "weather_report_accepted", lesson: today, data: { answered: true }).body
     assert_equal [ "Weather report not accepted", "Daniel said no to the weather report for your lesson on Sat 12 Dec, so the lesson is charged in full. " \
                                                   "If you disagree, you can report it for 48 hours after the lesson.", on_today, false ],
                  said(words(marcus, "weather_report_declined", lesson: today, data: { answered: true }))
@@ -458,6 +458,10 @@ class Push::WordsTest < ActiveSupport::TestCase
                  [ stopped.("account_stopped").body, stopped.("account_stopped").address ]
     assert_equal [ "Your 10 hours of tennis with Daniel didn't renew. Daniel doesn't offer it now.", "/my/home" ],
                  [ stopped.("not_offered").body, stopped.("not_offered").address ]
+    assert_equal [ "Your 10 hours of tennis with Daniel didn't renew. The payment didn't go through, and nothing was charged. You can buy it again.",
+                   "/my/package-links/K7QM4-XP2RD" ], [ stopped.("not_finished").body, stopped.("not_finished").address ]
+    assert_equal [ "Your 10 hours of tennis with Daniel didn't renew. The payment didn't go through, and nothing was charged.", "/my/home" ],
+                 [ stopped.("not_finished", nil).body, stopped.("not_finished", nil).address ]
     assert_equal [ "Credit extended", "Your 2 h of tennis credit with Daniel now expires on 31 Mar 2027. It was 31 Jan 2027.", "/my/packages", false ],
                  said(words(lisa, "credit_extended", data: { coach_name: "Daniel Reyes", sport_name: "Tennis", minutes_left: 120, expires_on: "2027-03-31",
                                                              previous_expires_on: "2027-01-31" }))

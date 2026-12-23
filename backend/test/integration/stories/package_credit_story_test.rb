@@ -83,7 +83,7 @@ class PackageCreditStoryTest < ActionDispatch::IntegrationTest
 
         # -- Lisa's lesson says the credit paid it, and her home shows 9 h left, on hicoach.app and in the app --
         get @lesson_page
-        sees "Completed", "Tennis with Daniel", "Chloe, 1 h", "Payment 1 h of credit used"
+        sees "Completed", "Tennis with Daniel", "Chloe, 1 h", "Payment 1 credit used, 9 left"
         get "/home"
         sees "9 h of credit until 11 Dec 2027"
         doesnt_see "10 h of credit"

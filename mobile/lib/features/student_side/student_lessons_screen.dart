@@ -242,10 +242,12 @@ class _Past extends StatelessWidget {
       ],
     );
     // Large text puts the cost under the lesson: beside it, a word would split
-    // ("Cancell / ed"). So does a cost in sentences ("Cancelled. Your 1 h of
-    // credit came back"), which would be three short lines there.
+    // ("Cancell / ed"). So does what credit paid ("1 credit used, 9 left",
+    // "Cancelled. 1 credit refunded, 10 left"), which would be two or three
+    // short lines there.
     final under =
-        HcLayout.largeTextOf(context) || (lesson.cost ?? '').contains('. ');
+        HcLayout.largeTextOf(context) ||
+        (lesson.cost ?? '').contains(RegExp(r'credit|\. '));
     final cost = switch (lesson.cost) {
       null => null,
       final cost => Text(

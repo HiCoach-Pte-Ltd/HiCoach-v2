@@ -447,29 +447,30 @@ module Student
       when "link_declined" then "#{who_did(cancellation.cancelled_by)} declined #{this_lesson(on)}. Nothing is charged."
       when "student_holiday" then holiday_line(cancellation)
       when "weather" then weather_cancelled_line(cancellation)
-      when "coach_no_show" then "This lesson was cancelled because #{coach_first_name} didn't show up. #{Copy.no_show_money(@lesson)}"
-      when "coach_holiday" then "This lesson was cancelled for #{coach_first_name}'s holiday#{dates_of(cancellation.coach_holiday)}. Nothing is charged."
-      when "week_skipped" then "#{week_skipped_reason} Nothing is charged."
+      when "coach_no_show" then "This lesson was cancelled because #{coach_first_name} didn't show up. " \
+                                "#{@lesson.paid_in_old_app ? Copy.no_show_money(@lesson) : not_charged(cancellation)}"
+      when "coach_holiday" then "This lesson was cancelled for #{coach_first_name}'s holiday#{dates_of(cancellation.coach_holiday)}. #{not_charged(cancellation)}"
+      when "week_skipped" then "#{week_skipped_reason} #{not_charged(cancellation)}"
       when "another_booking_accepted" then TAKEN_LINE
       when "no_answer_from_student" then "Nobody accepted this lesson before it ended. Nothing is charged."
-      when "failed_hold" then "This lesson was cancelled because the payment for it couldn't be held. Nothing is charged."
+      when "failed_hold" then "This lesson was cancelled because the payment for it couldn't be held. #{not_charged(cancellation)}"
       when "series_cancelled"
         "This lesson was cancelled because the weekly lessons stopped: the payment couldn't be held " \
-        "#{Payments::HoldFailed::SERIES_LIMIT} times. Nothing is charged."
+        "#{Payments::HoldFailed::SERIES_LIMIT} times. #{not_charged(cancellation)}"
       when SwitchedOff::REASON then SwitchedOff::LINE
       when "coach"
         why = [ Copy.cancel_detail("coach", cancellation.detail), cancellation.note.presence ].compact
-        [ "#{coach_first_name} cancelled #{this_lesson(on)}. Nothing is charged.",
+        [ "#{coach_first_name} cancelled #{this_lesson(on)}. #{not_charged(cancellation)}",
           ("#{coach_first_name}'s reason: #{why.join('. ')}" if why.any?) ].compact.join(" ")
       end
     end
 
-    # "Daniel cancelled this lesson for the weather on Sat 12 Dec. It is charged, and 1 h of credit
-    # comes back to book with Daniel again."
+    # "Daniel cancelled this lesson for the weather on Sat 12 Dec. It is charged. 1 credit refunded, 10 left
+    # to book with Daniel."
     def weather_cancelled_line(cancellation)
       back = cancellation.rules_credit_back_minutes
       money = if !cancellation.charged? then "Nothing is charged."
-      elsif back.positive? then "It is charged, and #{Copy.credits(back)} comes back to book with #{coach_first_name} again."
+      elsif back.positive? then "It is charged. #{refunded(back)} to book with #{coach_first_name}."
       else "It is charged."
       end
       what = @named ? "#{@named} for the weather" : "this lesson for the weather on #{Copy.day(cancellation.cancelled_at)}"
@@ -477,21 +478,28 @@ module Student
     end
 
     # "It was a late cancellation, so the lesson is charged." and, when the coach gave credit back
-    # afterwards (Waivers::Set), "Daniel gave back 1 h 30 min of credit."; or "Nothing is charged." and, for a
-    # lesson paid with credit, "1 h of credit went back to your credits."
+    # afterwards (Waivers::Set), "Daniel gave credit back: 1.5 credits refunded, 10 left."; or not_charged.
     def late_charge(cancellation)
-      return [ "Nothing is charged.", credit_back(cancellation) ].compact.join(" ") unless cancellation.charged?
+      return not_charged(cancellation) unless cancellation.charged?
 
-      gave = " #{coach_first_name} gave back #{Copy.credits(cancellation.waived_minutes)}." if cancellation.waived_minutes.to_i.positive?
+      gave = " #{coach_first_name} gave credit back: #{refunded(cancellation.waived_minutes)}." if cancellation.waived_minutes.to_i.positive?
       "It was a late cancellation, so the lesson is charged.#{gave}"
     end
 
+    # "Nothing is charged." and, for a lesson paid with credit, "1 credit refunded, 10 left."
+    def not_charged(cancellation) = [ "Nothing is charged.", credit_back(cancellation) ].compact.join(" ")
+
     def credit_back(cancellation)
       minutes = Credits.back_minutes(@lesson, on: Credits.today(cancellation.cancelled_at))
-      return unless minutes.positive?
+      "#{refunded(minutes)}." if minutes.positive?
+    end
 
-      payer = Family.payer_for(@user, @lesson)
-      "#{Copy.credits(minutes)} went back to #{payer ? "#{Copy.first_name(payer.name)}'s" : 'your'} credits."
+    # "1 credit refunded, 10 left". What is left is said when these minutes are all that came back for the lesson: with
+    # more than one sum, the Payment row says it with the total (PaymentLine).
+    def refunded(minutes)
+      total = @lesson.credit_batches.sum(&:minutes)
+      left = @lesson.credit_left_minutes if total.zero? || total == minutes
+      Credits::Said.refunded(minutes, left: left, whose: (Copy.first_name(other_payer.name) if other_payer))
     end
 
     def this_lesson(on) = @named || "this lesson on #{on}"
@@ -507,13 +515,13 @@ module Student
         "If #{coach_first_name} doesn't answer by then, the report is accepted."
     end
 
-    # "Weather stopped play at 10:20 am: 30 min played. 30 min of credit comes back to book with
-    # Daniel again."
+    # "Weather stopped play at 10:20 am: 30 min played. 0.5 credits refunded, 3.5 left to book
+    # with Daniel."
     def stopped_line(report)
       played = report.played_minutes.zero? ? "nothing played" : "#{Copy.duration(report.played_minutes)} played"
       back = report.rules_credit_back_minutes
       [ "Weather stopped play at #{Copy.time(report.stopped_at)}: #{played}.",
-        ("#{Copy.credits(back)} comes back to book with #{coach_first_name} again." if back.positive?) ].compact.join(" ")
+        ("#{refunded(back)} to book with #{coach_first_name}." if back.positive?) ].compact.join(" ")
     end
 
     # "This lesson was cancelled for Chloe's holiday, Sat 19 Dec – Sat 2 Jan. Nothing is charged."

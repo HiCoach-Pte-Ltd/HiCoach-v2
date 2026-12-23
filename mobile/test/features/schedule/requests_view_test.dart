@@ -369,6 +369,25 @@ void main() {
       expect(accept(t), isNull);
     });
 
+    testPhone("a parent's words and times are the parent's, not the child's", (
+      t,
+    ) async {
+      final body = offered();
+      final request = (body['requests'] as List).cast<Map>().singleWhere(
+        (r) => r['id'] == alexRequest,
+      );
+      (request['lesson'] as Map)
+        ..['learner_name'] = 'Chloe'
+        ..['payer_name'] = 'Lisa Moh';
+      await openRequests(t, scheduleApp(requests: body));
+      expect(
+        find.text('Pick one of the times Lisa offered · 1 h'),
+        findsOneWidget,
+      );
+      expect(find.text("Lisa's note"), findsOneWidget);
+      expect(find.text("Chloe's note"), findsNothing);
+    });
+
     testPhone('a time no longer free cannot be picked', (t) async {
       final app = scheduleApp(requests: offered());
       await openRequests(t, app);
