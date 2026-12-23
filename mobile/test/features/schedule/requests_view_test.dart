@@ -490,6 +490,26 @@ void main() {
     });
   });
 
+  testPhone('a request says who books the court, and which sport', (t) async {
+    final body = example('coach_requests');
+    final request = (body['requests'] as List).cast<Map>().singleWhere(
+      (r) => r['id'] == james,
+    );
+    request['sport_line'] = 'Pickleball';
+    request['place_line'] = 'You book the court';
+    await openRequests(t, scheduleApp(requests: body));
+    expect(find.text('Pickleball'), findsOneWidget);
+    expect(find.text('You book the court'), findsOneWidget);
+
+    (request['lesson'] as Map)['location_name'] = null;
+    request['place_line'] = 'No place agreed yet. You book the court';
+    await openRequests(t, scheduleApp(requests: body));
+    expect(
+      find.text('No place agreed yet. You book the court'),
+      findsOneWidget,
+    );
+  });
+
   // Spec, "A custom time, 11 Dec 2026".
   testPhone('a custom time outside the weekly hours says so on its card '
       'only', (t) async {
