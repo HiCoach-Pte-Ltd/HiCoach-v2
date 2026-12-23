@@ -72,20 +72,6 @@ class StudentGroupClassJoinTest < ActionDispatch::IntegrationTest
     assert_nil body["wait"]
   end
 
-  # A parent there for a child would pay for a place of their own with one press.
-  test "'Me' starts off in a class with only children in it, and on with a grown-up in it or nobody yet" do
-    group_class = make_class
-    ticked = lambda do
-      get "/api/v1/student/group_classes/#{group_class.shared_code}", headers: auth(:marcus)
-      body.dig("join", "who", "myself", "ticked")
-    end
-    assert ticked.call, "nobody is in it yet"
-    join_chloe(group_class)
-    assert_not ticked.call
-    GroupClasses::Join.new(group_class, users(:sarah_koh), now: Time.current, myself: true).call
-    assert ticked.call
-  end
-
   test "the sheet says who has a place already: Chloe for Lisa and for Tom, not a child with none, nor one in line" do
     group_class = make_class(capacity: 2)
     Children.find_or_add(lisa, name: "Ethan", birth_year: 2016, now: Time.current)

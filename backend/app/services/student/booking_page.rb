@@ -362,9 +362,18 @@ module Student
     def people
       @people ||= begin
         children = @user ? Children.acting_for(@user) : []
-        first = @user && Children.booked_last(@user, @coach)&.id || ""
+        first = latest_learner_id(children)
         [ *[ [ "", "Me" ], *children.map { [ _1.id, _1.name ] } ].partition { |id, _| id == first }.flatten(1), [ Requests::Book::NEW_CHILD, "A new child" ] ]
       end
+    end
+
+    # The child whose lesson was made last, with this coach before any other; "" when it was the login's own, or none.
+    private def latest_learner_id(children)
+      return "" if children.empty?
+
+      lessons = Lesson.where(learner_id: [ *children.map(&:id), *@user.learners.map(&:id) ])
+      latest = (lessons.where(coach_profile: @coach).order(:created_at).last || lessons.order(:created_at).last)&.learner_id
+      children.map(&:id).include?(latest) ? latest : ""
     end
 
     def who_label = "Who is it for?"

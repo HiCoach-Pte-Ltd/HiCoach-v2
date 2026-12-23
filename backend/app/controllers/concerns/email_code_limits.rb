@@ -13,8 +13,10 @@ module EmailCodeLimits
   include RequestConnection
 
   ASKS_AN_EMAIL_A_DAY = 5
-  ASKS_A_CONNECTION_AN_HOUR = 20
-  TRIES_A_CONNECTION_AN_HOUR = 30
+  # Wide, because a phone network puts many people behind one address (PasswordTryLimits). Each email keeps its five
+  # codes a day, and each code its five wrong tries.
+  ASKS_A_CONNECTION_AN_HOUR = 200
+  TRIES_A_CONNECTION_AN_HOUR = 400
   FROM_HERE = "Too many tries from this connection. Try again in an hour.".freeze
   FOR_EMAIL = "That is the most codes for one email in a day. The newest one works for 15 minutes. After that, try again tomorrow.".freeze
 

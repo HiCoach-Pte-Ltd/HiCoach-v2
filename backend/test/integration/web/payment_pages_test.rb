@@ -149,6 +149,24 @@ class WebPaymentPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a child's lesson cancelled while the bank's form is open is named as the child's" do
+    lisa = users(:lisa)
+    lisa.update!(password: "correct-horse")
+    give_card(lisa)
+    lesson = create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-15 12:00"), ends_at: t("2026-12-15 13:00"))
+    with_payments do |fake|
+      at_sample_time do
+        post "/auth/password", params: { email: lisa.email, password: "correct-horse", return_to: "/home" }
+        intent_id = start(lesson)
+        Lessons::CancelByCoach.new(daniel, lesson, reason: "other", scope: "this_lesson", now: Time.current, note: "Unwell").call
+        fake.approve(intent_id)
+        post pay_path(lesson), params: { intent_id: intent_id }, as: :json
+        get "/home/lessons/#{lesson.id}"
+        assert_includes CGI.unescapeHTML(response.body), "Chloe's lesson on Tue 15 Dec, 12:00 pm isn't going ahead, so the S$80 your bank approved isn't taken."
+      end
+    end
+  end
+
   test "cancelled by the coach while the bank's form is open: the page says the money is let go, not that it is held" do
     give_card(sarah)
     lesson = sarahs_lesson
