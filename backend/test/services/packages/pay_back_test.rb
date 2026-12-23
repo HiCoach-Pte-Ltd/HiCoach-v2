@@ -199,6 +199,23 @@ module Packages
       assert_equal [ "failed", once ], [ refund.reload.status, not_sent.call ], "not told again when it fails again"
     end
 
+    # The first refund got there without HiCoach hearing it, and somebody then gave the second one back in the web app.
+    test "of two refunds one's answer is lost and the other is given back by hand: neither goes a second time" do
+      purchase = buy
+      first, second = 2.times.map { CardRefund.create!(package_purchase: purchase, amount_cents: 3600, status: "starting") }
+      @fake.lose_answer = true
+      assert_raises(Payments::Unavailable) { Payments::SendRefund.new(first).call }
+      @fake.lose_answer = false
+      assert_equal [ "starting", nil, 1 ], [ first.reload.status, first.airwallex_id, @fake.refunds.size ]
+      @fake.refund_in_web_app(purchase.intent_id, 3600)
+      assert_equal 3600, Payments::RefundedByHand.cents(purchase)
+
+      Payments::SendRefund.new(second).call
+      Payments::SendRefund.new(first).call
+      assert_equal [ "sent", "failed", 7200 ], [ first.reload.status, second.reload.status, @fake.refunds.values.sum { _1[:amount_cents] } ]
+      assert_empty Notification.where(kind: "refund_failed"), "the money is on the card already, so nobody reads that it couldn't be sent"
+    end
+
     test "a wallet with less than the credit is worth: the student still gets all of it, HiCoach pays the rest and the coach owes it" do
       mei = coach_profiles(:mei)
       purchase = buy(payout: "upfront", coach: mei)
