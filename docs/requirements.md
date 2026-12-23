@@ -889,7 +889,7 @@ Answers to the slice 2 plan's questions (`docs/superpowers/plans/2026-12-06-slic
 
 - Coaches can create their own discount codes (Decided, 5 Dec 2026).
 - The coach bears the discount: it comes out of the coach's share, not HiCoach's (Decided, 5 Dec 2026).
-- A code can take the price to S$0 (100% off). Then nothing goes through Airwallex and no fee is taken (see Fees and payments).
+- A code can take the price to S$0 (100% off). Then nothing goes through Airwallex and no fee is taken (see Fees and payments). The coach's page of the lesson says "Nothing to pay" and names the code (Recommended: Claude's choice, 23 Dec 2026).
 - The fee (3.6% + $1, or a package's 3.6% + $0.50 + $0.50 an hour) is worked out on the price after the discount (Decided, 5 Dec 2026).
 - A coach's code can discount lessons, packages or both; the coach chooses which when making it (Decided, 5 Dec 2026).
 - HiCoach still makes codes of its own and bears those discounts (Decided, 5 Dec 2026). A HiCoach code can be limited to specific coaches, sports, lesson dates or lesson times.

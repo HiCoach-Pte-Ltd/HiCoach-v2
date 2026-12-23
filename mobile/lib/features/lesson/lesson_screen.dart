@@ -223,6 +223,16 @@ class _Body extends ConsumerWidget {
       ],
     );
 
+    // Nothing to show takes no room: an empty child would double the gap.
+    final hasActions = actions.actions.isNotEmpty;
+    final notes = _Notes(
+      notes: details.notes,
+      student: student,
+      onRequest:
+          card.status == LessonStatus.waitingForCoach &&
+          _bookingRequests(ref.watch(requestsProvider), card.id).isNotEmpty,
+    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: HiCoachShape.space16,
@@ -245,7 +255,7 @@ class _Body extends ConsumerWidget {
             disagreement: disagreement,
             form: details.disagree,
           ),
-        if (!waiting) actions,
+        if (!waiting && hasActions) actions,
         if (card.status == LessonStatus.waitingForCoach)
           _AnswerBooking(lessonId: card.id),
         if (waiting)
@@ -289,14 +299,8 @@ class _Body extends ConsumerWidget {
             reschedule.status == RescheduleStatus.accepted &&
             reschedule.lines.isNotEmpty)
           _WhatChanged(lines: reschedule.lines),
-        if (waiting) actions,
-        _Notes(
-          notes: details.notes,
-          student: student,
-          onRequest:
-              card.status == LessonStatus.waitingForCoach &&
-              _bookingRequests(ref.watch(requestsProvider), card.id).isNotEmpty,
-        ),
+        if (waiting && hasActions) actions,
+        if (notes.isNotEmpty) notes,
         if (details.edit != null)
           Align(
             alignment: Alignment.centerLeft,
@@ -1053,6 +1057,11 @@ class _Notes extends StatelessWidget {
   /// student's note on it.
   final bool onRequest;
 
+  bool get isNotEmpty =>
+      notes.private != null ||
+      notes.forStudent != null ||
+      (notes.fromStudent != null && !onRequest);
+
   @override
   Widget build(BuildContext context) {
     final rows = <Widget>[
@@ -1086,7 +1095,6 @@ class _Notes extends StatelessWidget {
           text: notes.fromStudent!,
         ),
     ];
-    if (rows.isEmpty) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: HiCoachShape.space8,
