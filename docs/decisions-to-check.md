@@ -48,6 +48,7 @@ works, for the ones that have a recommendation.
 | P22 | Only people who approve payouts can switch off someone who approves payouts? | Yes |
 | P21 | Keep the names staff search for out of web addresses? | Yes |
 | P24 | Show the terms sentence on hicoach.app's sign-in box, as the app does? | Yes |
+| P26 | Add a sentence about the camera to the iPhone app, in case Apple asks? | Yes |
 | P25 | Put the court or meeting point in the message a coach shares? | For a lesson link yes, for a class no |
 
 **Before the move from the old app**
@@ -631,6 +632,10 @@ Nothing is waiting here now.
 - **P24. The terms on hicoach.app's sign-in box.** The app says "By continuing you agree to our terms and privacy
   policy." under its sign-in buttons. hicoach.app's sign-in box says nothing. Recommended: the same sentence there, with
   both words as links. It is legal text, so nothing is changed. Reply "P24: yes" or "P24: no".
+- **P26. A sentence about the camera, for Apple.** HiCoach never opens the camera, but the part that picks photos could, and
+  Apple may refuse an app that has such a part and no sentence saying why. Apple shows the sentence only if the camera is
+  asked for, which HiCoach doesn't do. Suggested: "HiCoach uses the camera only when you choose to take a photo to add."
+  Recommended: yes, before the iPhone app goes to Apple.
 - **P25. The court or meeting point in a shared message.** Daniel types "Kallang Tennis Centre" and "Court 3". The message he
   shares on WhatsApp names only the place. Lisa reads "Court 3" on the lesson's page once she has signed in; anyone else who
   has the link never does, because the line can hold something private, such as a flat's unit number. Recommended: put it
@@ -1089,6 +1094,9 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   new app stays that way. Students' photos don't move, because the new app has no place for them. Staff put the two
   banners in again by hand.
 - **S147. A new message while a chat is open** (#875). A screen reader reads it once, with who wrote it: "Lisa: See you at 11."
+- **S148. Four small screen details** (#880). On "Buy a package" each button says "See package", and two packages with the same
+  hours show their price. A cancelled lesson in History reads "Cancelled. Your 1 h of credit came back". Switches have a
+  clearer edge. The three holiday links stay on one line, or one below the other on a small phone.
 - **S60. Where to write to HiCoach.** Five messages said "write to HiCoach" and gave no address: an account that is
   switched off, one that is closed, unused credit that stops a student or a coach closing their account, and a wallet
   below zero. They now say "write to hello@hicoach.app", the address you gave for the emails on 21 Dec. The messages that
