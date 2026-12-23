@@ -26,6 +26,7 @@ module Student
       # Credit came back at once, and the charge comes a few minutes later: rain, say.
       parts << "not charged yet" if parts.empty? && refunded && charge_to_come?
       parts << refunded if refunded
+      parts << left_over if left_over
       parts.any? ? parts.join(", ").upcase_first : nothing_recorded
     end
 
@@ -190,6 +191,15 @@ module Student
         ("#{Copy.money(back)} #{refunds.all? { _1.status == 'done' } ? 'went' : 'is going'} back" if back.positive?),
         *failed.group_by { CardRefund.not_sent([ _1 ]) }.map { |why, those| "#{Copy.money(those.sum(&:amount_cents))} #{why}" },
         ("#{Copy.money(disputed)} taken back by the bank" if disputed.positive?) ]
+    end
+
+    # Of money taken before the lesson (Payments::TakenEarly), what paid for nothing and staff haven't settled yet. A
+    # lesson that isn't charged says it in its own words (LessonPage#intro).
+    def left_over
+      return unless lesson? && to_pay?
+
+      @left_over ||= LeftOverPayment.open.where(card_payment: @subject.card_payments.select { _1.taken_early_at && _1.payer_id == @subject.payer_id })
+                                    .sum(:amount_cents).then { "HiCoach is asked to settle #{Copy.money(_1)} taken before the lesson" if _1.positive? }
     end
 
     def owed
