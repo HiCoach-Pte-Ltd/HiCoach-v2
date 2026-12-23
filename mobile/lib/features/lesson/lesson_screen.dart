@@ -728,6 +728,7 @@ class _AnswerRescheduleState extends ConsumerState<_AnswerReschedule> {
       ..invalidate(requestsProvider)
       ..invalidate(scheduleProvider)
       ..invalidate(homeControllerProvider);
+    await lessonReadAgain(container, widget.lessonId);
     if (mounted) setState(() => _sending = false);
     messenger
       ..hideCurrentSnackBar()
