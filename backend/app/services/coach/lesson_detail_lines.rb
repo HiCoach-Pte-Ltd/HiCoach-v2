@@ -259,7 +259,7 @@ module Coach
       back = report.rules_credit_back_minutes
       waiting = Credits::AfterPayment.waiting_minutes(report.lesson, now: Time.current)
       [ line, ("#{Credits::Said.refunded(back - waiting)} to #{payer}." if back > waiting),
-        ("#{payer} gets #{Credits::Said.to_come(waiting)}#{' more' if back > waiting} once the lesson is paid." if waiting.positive?) ].compact.join(" ")
+        ("#{payer} gets #{Credits::Said.to_come(waiting)}#{' more' if back > waiting}#{Credits::AfterPayment.once_paid(report.lesson, now: Time.current)}." if waiting.positive?) ].compact.join(" ")
     end
 
     # A student's weather report waiting for the coach (spec, 10 Dec 2026): what agreeing does, and

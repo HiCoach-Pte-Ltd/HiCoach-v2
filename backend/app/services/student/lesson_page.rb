@@ -538,7 +538,9 @@ module Student
       lines << "#{refunded(given)} to book with #{coach_first_name}." if given.positive?
       if waiting.positive?
         who = other_payer ? "#{Copy.first_name(other_payer.name)} gets" : "you get"
-        lines << "#{Copy.money(Credits::AfterPayment.owed_cents(@lesson, now: @now))} isn't paid yet. Once it is, " \
+        owing = Credits::AfterPayment.owing(@lesson, now: @now)
+        which = " for the lesson on #{Copy.day(owing.starts_at)}" if owing.id != @lesson.id
+        lines << "#{Copy.money(Credits::AfterPayment.owed_cents(owing, now: @now))}#{which} isn't paid yet. Once it is, " \
                  "#{who} #{Credits::Said.to_come(waiting)}#{' more' if given.positive?} to book with #{coach_first_name}."
       end
       lines.join(" ")

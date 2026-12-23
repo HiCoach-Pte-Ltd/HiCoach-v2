@@ -26,7 +26,8 @@ module Credits
   #
   # Credit that is added, or comes free again, goes at once to the payer's other booked lessons with
   # the coach in the sport, once this is saved (TopUp). Not credit of a package whose payment the
-  # payer's bank has taken back: that is taken as it comes free (Packages::Chargeback.follow).
+  # payer's bank has taken back: that is taken as it comes free (Packages::Chargeback.follow). Nor weather credit of a
+  # lesson that turned out not to be paid (AfterPayment).
   #
   # lessons.reserved_credit_minutes is kept equal to what the lesson's uses take. A lesson with a
   # number there and no uses had it written straight on (sample data and tests from before credit
@@ -76,6 +77,7 @@ module Credits
 
       CreditBatch.transaction do
         bought = uses.filter_map { _1.credit_batch.package_purchase_id }.uniq
+        lenders = uses.filter_map { _1.credit_batch.lesson_id if _1.credit_batch.source == "weather" }.uniq
         case state
         when :booked then reserve
         when :used then uses.select(&:reserved?).each { use!(_1) }
@@ -85,6 +87,11 @@ module Credits
         # Credit of a package whose payment the payer's bank has taken back is taken as it comes free,
         # and owed for once it is used.
         Packages::Chargeback.follow(bought, now: @now)
+        if @freed && lenders.any?
+          lenders.each { AfterPayment.settle(_1) }
+          # What was taken back is off this lesson too (forget_returned), and the one in hand says it.
+          @lesson.update_columns(reserved_credit_minutes: Lesson.where(id: @lesson.id).pick(:reserved_credit_minutes))
+        end
         self.class.keep_what_is_left(@lesson, now: @now) if @changed
         TopUp.soon(@lesson) if @freed
       end
@@ -196,12 +203,13 @@ module Credits
 
     # When the weather was reported, or when a lesson that was owed for was paid.
     def weather_added_at(given)
-      [ given.filter_map { _1.try(:cancelled_at) || _1.try(:reported_at) }.min, UnpaidCharge.find_by(lesson_id: @lesson.id)&.paid_at ].compact.max
+      [ given.filter_map { _1.try(:cancelled_at) || _1.try(:reported_at) }.min, AfterPayment.paid_at(@lesson) ].compact.max
     end
 
     def grant(source, minutes, added_at)
       batch = CreditBatch.find_by(lesson_id: @lesson.id, source: source)
       if batch
+        forget_returned(batch) if minutes.zero?
         minutes = [ minutes, batch.taken_minutes ].max
         @freed ||= minutes > batch.minutes
         @changed ||= minutes != batch.minutes
@@ -214,6 +222,15 @@ module Credits
                             lesson: @lesson, source: source, minutes: minutes, added_at: added_at,
                             expires_on: Credits.given_back_expires_on(added_at))
         @freed = @changed = true
+      end
+    end
+
+    # What cancelled lessons had given back to credit that is all taken back now: it isn't theirs to say or, booked
+    # again, to be paid with.
+    def forget_returned(batch)
+      batch.credit_uses.select(&:returned?).each do |use|
+        use.lesson.update_columns(reserved_credit_minutes: [ use.lesson.reserved_credit_minutes - use.minutes, 0 ].max)
+        batch.credit_uses.destroy(use)
       end
     end
   end

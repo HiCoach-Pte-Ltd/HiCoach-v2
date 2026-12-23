@@ -89,7 +89,7 @@ module Push
           [ "#{coach_first} reported that weather stopped play at #{Copy.time(report.stopped_at)} in #{whose} lesson on " \
             "#{Copy.day(@lesson.starts_at)}: #{played}.",
             ("#{Copy.credits(back).upcase_first} comes back to book with #{coach_first} again." if back.positive?),
-            ("#{Copy.credits(waiting).upcase_first} comes#{' too' if back.positive?} once the lesson is paid." if waiting.positive?) ].compact.join(" "),
+            ("#{Copy.credits(waiting).upcase_first} comes#{' too' if back.positive?}#{Credits::AfterPayment.once_paid(@lesson, now: Time.current)}." if waiting.positive?) ].compact.join(" "),
           "/my/lessons/#{@lesson.id}" ]
       end
 

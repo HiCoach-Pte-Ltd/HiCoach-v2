@@ -190,6 +190,177 @@ module Credits
       end
     end
 
+    # The money was held when it rained, so the credit went to Sarah's next lesson with Daniel. Then the card failed.
+    def lent(fake, *starts, minutes: 60)
+      held
+      lessons = starts.map { |at| create_confirmed(learner: :sarah_koh, starts_at: t(at), ends_at: t(at) + minutes.minutes) }
+      rained_off
+      fails(fake) if fake
+      lessons.each { assert_equal minutes, _1.reload.reserved_credit_minutes }
+      lessons
+    end
+
+    def fails(fake, at: "2026-12-15 08:35")
+      fake.intent_becomes(booked.card_payments.find_by!(status: "held").intent_id, "CANCELLED")
+      fake.decline_with = "issuer_declined"
+      2.times { charges_at(at) }
+      assert_equal 8000, owed.amount_cents
+    end
+
+    def cancel_by_student(lesson)
+      Lessons::CancelByStudent.new(sarah, Lesson.find(lesson.id), scope: "this_lesson", now: Time.current).call
+    end
+
+    def cancel_by_coach(lesson)
+      Lessons::CancelByCoach.new(daniel, Lesson.find(lesson.id), reason: "other", note: "The court is closed", scope: "this_lesson", now: Time.current).call
+    end
+
+    def coach_sets_a_holiday(lesson)
+      Holidays::Set.new(daniel, starts_on: lesson.starts_at.to_date, ends_on: lesson.starts_at.to_date, now: Time.current).call
+    end
+
+    def coach_is_removed(_lesson)
+      Admin::CoachRemovals.remove(daniel, reason: "Stopped answering students", by: approver, now: Time.current)
+    end
+
+    def paid_later(fake, at)
+      fake.decline_with = nil
+      2.times { pay_at(at) }
+      assert owed.paid?
+    end
+
+    def page_of(lesson, at) = travel_to(t(at)) { Student::LessonPage.new(Lesson.find(lesson.id), sarah, now: Time.current) }
+
+    %i[cancel_by_student cancel_by_coach coach_sets_a_holiday coach_is_removed].each do |cancel|
+      test "#{cancel}: a lesson paid with that credit gives it up, so it is taken back, and comes once when the S$80 is paid" do
+        with_payments do |fake|
+          soon = lent(fake, "2026-12-23 10:00").sole
+          travel_to(t("2026-12-15 12:00")) do
+            assert_equal "Nothing is charged.", Student::CancelPage.new(soon, scope: "this_lesson", now: Time.current).send(:cost_line, soon) if cancel == :cancel_by_student
+            send(cancel, soon)
+          end
+          travel_to(t("2026-12-15 12:01")) do
+            2.times { [ CardHoldsJob, CardChargesJob ].each(&:perform_now) }
+            2.times { WeatherCreditJob.perform_now(booked.id) }
+          end
+          assert_equal [ 0, [], 0 ], [ credit("2026-12-15 12:02"), batches, soon.reload.reserved_credit_minutes ]
+          assert_no_match(/refunded/, page_of(soon, "2026-12-15 12:02").intro.to_s)
+
+          paid_later(fake, "2026-12-16 09:00")
+          assert_equal [ [ [ "weather", 60 ] ], 60 ], [ batches, credit("2026-12-16 09:01") ]
+        end
+      end
+    end
+
+    test "half of it was used: that half stays used, and the other is taken back" do
+      with_payments do |fake|
+        taught, later = lent(fake, "2026-12-16 10:00", "2026-12-23 10:00", minutes: 30)
+        charges_at("2026-12-16 10:31")
+        assert_equal "completed", taught.reload.status
+        travel_to(t("2026-12-16 12:00")) { cancel_by_student(later) }
+        assert_equal [ [ [ "weather", 30 ] ], 0, 0 ], [ batches, credit("2026-12-16 12:01"), later.reload.reserved_credit_minutes ]
+
+        paid_later(fake, "2026-12-17 09:00")
+        assert_equal [ [ [ "weather", 60 ] ], 30 ], [ batches, credit("2026-12-17 09:01") ]
+      end
+    end
+
+    test "the next lesson is made shorter: the part it gives up is taken back" do
+      with_payments do |fake|
+        soon = lent(fake, "2026-12-23 10:00").sole
+        travel_to(t("2026-12-15 12:00")) { soon.reload.move_to!(soon.starts_at, soon.starts_at + 30.minutes) }
+        assert_equal [ 30, [ [ "weather", 30 ] ], 0 ], [ soon.reload.reserved_credit_minutes, batches, credit("2026-12-15 12:01") ]
+        paid_later(fake, "2026-12-16 09:00")
+        assert_equal 30, credit("2026-12-16 09:01")
+      end
+    end
+
+    test "30 min of credit and S$40 by card: the whole 1 credit waits for the S$40" do
+      with_payments do |fake|
+        travel_to(t("2026-12-11 09:00")) { give_credit(sarah, 30) }
+        travel_to(t("2026-12-11 09:01")) { Settle.new(booked, now: Time.current).call }
+        lose_hold(fake)
+        rained_off
+        charges_at("2026-12-15 08:35")
+        assert_equal [ 4000, 0 ], [ owed.amount_cents, credit("2026-12-15 08:36") ]
+        assert_includes says("2026-12-15 08:36"), "S$40 isn't paid yet. Once it is, you get 1 credit to book with Daniel."
+        paid_later(fake, "2026-12-16 09:00")
+        assert_equal 60, credit("2026-12-16 09:01")
+      end
+    end
+
+    test "1 hour of credit and a S$15 distance charge, stopped halfway: 0.5 credits wait for the S$15" do
+      with_payments do |fake|
+        travel_to(t("2026-12-11 09:00")) { give_credit(sarah, 60) }
+        booked.update!(surcharge_cents: 1500)
+        travel_to(t("2026-12-11 09:01")) { Settle.new(booked, now: Time.current).call }
+        lose_hold(fake)
+        stopped_at("2026-12-15 10:30")
+        charges_at("2026-12-15 11:01")
+        assert_equal [ 1500, 0 ], [ owed.amount_cents, credit("2026-12-15 11:02") ]
+        assert_includes says("2026-12-15 11:02"), "S$15 isn't paid yet. Once it is, you get 0.5 credits to book with Daniel."
+        paid_later(fake, "2026-12-16 09:00")
+        assert_equal 30, credit("2026-12-16 09:01")
+      end
+    end
+
+    test "paid before the next lesson is cancelled: the credit comes back as any does" do
+      with_payments do |fake|
+        soon = lent(fake, "2026-12-23 10:00").sole
+        paid_later(fake, "2026-12-15 11:00")
+        travel_to(t("2026-12-15 12:00")) { cancel_by_student(soon) }
+        assert_equal [ [ [ "weather", 60 ] ], 60 ], [ batches, credit("2026-12-15 12:01") ]
+      end
+    end
+
+    test "the next lesson was cancelled before the card failed, and is booked again after: no credit pays for it" do
+      with_payments do |fake|
+        soon = lent(nil, "2026-12-23 10:00").sole
+        travel_to(t("2026-12-15 08:32")) { cancel_by_student(soon) }
+        assert_equal 60, credit("2026-12-15 08:33")
+        fails(fake)
+        assert_equal [ 0, [], 0 ], [ credit("2026-12-15 08:36"), batches, soon.reload.reserved_credit_minutes ]
+        # As when a holiday is removed (StudentHolidays::Change).
+        travel_to(t("2026-12-15 09:00")) do
+          soon.cancellation.destroy!
+          soon.reload.update!(status: "confirmed")
+        end
+        assert_equal 8000, Lessons::Payment.new(soon.reload, now: t("2026-12-15 09:01")).card_cents
+      end
+    end
+
+    test "rain again: the credit for the lesson that credit paid for waits for the same S$80" do
+      with_payments do |fake|
+        soon = lent(fake, "2026-12-16 10:00").sole
+        travel_to(t("2026-12-16 08:29")) do
+          said = Cancellations::OutcomeLines.for(lesson: soon, decision: Cancellations::Rules.decide(lesson: soon, kind: "coach_weather", now: Time.current),
+                                                 payment: Lessons::Payment.new(soon, now: Time.current), coach_connected: false, student_connected: false, google: false).join(" ")
+          assert_includes said, "Sarah gets 1 h of credit back for this weather cancellation once the lesson on Tue 15 Dec is paid."
+          assert_includes Student::WeatherPage.new(soon, now: Time.current).intro_lines.join(" "), "comes back as credit to book with Daniel again once the lesson on Tue 15 Dec is paid."
+        end
+        rained_off(soon, at: "2026-12-16 08:30")
+        charges_at("2026-12-16 08:35")
+        assert_equal [ 60, 0 ], [ CreditBatch.where(payer: sarah).sum(:minutes), credit("2026-12-16 08:36") ]
+        assert_includes page_of(soon, "2026-12-16 08:36").intro, "It is charged. S$80 for the lesson on Tue 15 Dec isn't paid yet. Once it is, you get 1 credit to book with Daniel."
+
+        paid_later(fake, "2026-12-20 09:00")
+        assert_equal 60, credit("2026-12-20 09:01")
+        assert_equal Credits.given_back_expires_on(t("2026-12-20 09:00")), CreditBatch.find_by!(lesson: soon).expires_on
+      end
+    end
+
+    test "rain again before the card failed: the second credit is taken back too" do
+      with_payments do |fake|
+        soon = lent(nil, "2026-12-15 11:00").sole
+        rained_off(soon, at: "2026-12-15 09:01")
+        assert_equal 60, credit("2026-12-15 09:02")
+        fails(fake, at: "2026-12-15 09:05")
+        assert_equal 0, credit("2026-12-15 09:06")
+        paid_later(fake, "2026-12-16 09:00")
+        assert_equal 60, credit("2026-12-16 09:01")
+      end
+    end
+
     def give_back(minutes, at) = travel_to(t(at)) { Waivers::Set.new(daniel, Lesson.find(booked.id), minutes: minutes, now: Time.current).call }
 
     def can_give_back?(at)

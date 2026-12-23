@@ -8,11 +8,40 @@ module Credits
   # - Paid: by card, outside the app as staff mark it, or with a renewed package's credit. The credit is added then,
   #   once, and lasts 52 weeks from that day.
   # - Credit given while the money was held, before the card failed after all, is taken back, but not what booked
-  #   lessons have taken of it: they may be too close for their own card to be held (Settle#grant).
+  #   lessons have taken of it: they may be too close for their own card to be held (Settle#grant). When such a lesson
+  #   is cancelled and gives it up, it is taken back then (Settle#call). When that lesson has weather of its own, its
+  #   credit waits for the same money (owing).
   #
   # Settle works it out from these records each time it runs; follow runs it when one of them changes.
   module AfterPayment
-    def self.unpaid?(lesson, now:)
+    # The lesson whose missing money this one's credit waits for: itself, or one whose weather credit pays for it. Nil when
+    # nothing is missing.
+    def self.owing(lesson, now:)
+      return lesson if own_money_missing?(lesson, now: now)
+
+      lent_by(lesson).each { |lender| owing(lender, now: now)&.then { return _1 } }
+      nil
+    end
+
+    def self.unpaid?(lesson, now:) = !owing(lesson, now: now).nil?
+
+    # " once the lesson is paid", or " once the lesson on Tue 15 Dec is paid" when it waits for another one. Nil when it doesn't wait.
+    def self.once_paid(lesson, now:)
+      missing = owing(lesson, now: now) or return
+      " once the lesson #{"on #{Copy.day(missing.starts_at)} " if missing.id != lesson.id}is paid"
+    end
+
+    # When the last of the money that was owed for it came, or nil.
+    def self.paid_at(lesson)
+      [ UnpaidCharge.where(lesson_id: lesson.id).pick(:paid_at), *lent_by(lesson).map { paid_at(_1) } ].compact.max
+    end
+
+    # The lessons whose weather credit this one holds or has used.
+    def self.lent_by(lesson)
+      Lesson.where(id: CreditBatch.where(source: "weather", id: CreditUse.where(lesson_id: lesson.id, status: %w[reserved used]).select(:credit_batch_id)).select(:lesson_id))
+    end
+
+    def self.own_money_missing?(lesson, now:)
       owed = UnpaidCharge.find_by(lesson_id: lesson.id)
       return !owed.paid? if owed
       return false if CardPayment.exists?(lesson_id: lesson.id, status: %w[held charged])
@@ -31,6 +60,7 @@ module Credits
 
     # What isn't paid of the lesson, in cents, while credit waits for it.
     def self.owed_cents(lesson, now:)
+      lesson = owing(lesson, now: now) || lesson
       UnpaidCharge.owing.where(lesson_id: lesson.id).pick(:amount_cents) || Lessons::Payment.new(lesson, now: now).card_cents
     end
 
@@ -47,15 +77,20 @@ module Credits
       end
     end
 
-    # Under the coach's lock, so no lesson being booked takes the credit as it is taken back.
+    # Under the coach's lock, so no lesson being booked takes the credit as it is taken back. Then the lessons that
+    # used it, whose own weather credit waits for the same money.
     def self.settle(lesson_id)
       lesson = Lesson.find_by(id: lesson_id)
       return if lesson.nil? || weather_minutes(lesson).zero?
 
-      CoachLock.with(lesson.coach_profile) { Settle.new(lesson.reload, now: Time.current).call }
+      CoachLock.with(lesson.coach_profile) do
+        Settle.new(lesson.reload, now: Time.current).call
+        batches = CreditBatch.where(lesson_id: lesson.id, source: "weather")
+        CreditUse.where(credit_batch: batches, status: %w[reserved used]).pluck(:lesson_id).each { settle(_1) }
+      end
     end
 
     def self.weather_minutes(lesson) = [ lesson.cancellation, lesson.weather_report ].compact.sum(&:rules_credit_back_minutes)
-    private_class_method :weather_minutes
+    private_class_method :weather_minutes, :lent_by, :own_money_missing?
   end
 end

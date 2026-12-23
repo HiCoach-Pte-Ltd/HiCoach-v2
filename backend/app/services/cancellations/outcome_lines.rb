@@ -63,7 +63,7 @@ module Cancellations
     def weather_line
       credit = Copy.credits(@decision.credit_back_minutes)
       card = @payment.no_trip_card_cents
-      if card.zero? then "#{@payer} gets #{credit} back for this weather cancellation."
+      if card.zero? then "#{@payer} gets #{credit} back for this weather cancellation#{Credits::AfterPayment.once_paid(@lesson, now: Time.current)}."
       elsif @payment.no_card? then "#{owes(Copy.money(card))} and gets #{credit} for this weather cancellation once it is paid."
       elsif @payment.credit_minutes.zero? then "#{@payer} is charged #{Copy.money(card)} and gets #{credit} for this weather cancellation."
       else "#{@payer}'s card is charged #{Copy.money(card)}, and #{@payer} gets #{credit} for this weather cancellation."
