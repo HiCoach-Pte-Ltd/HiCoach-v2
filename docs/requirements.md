@@ -1111,6 +1111,8 @@ Limits on passwords, messages and uploads. Each line is Recommended: Claude's ch
 - Someone trying from elsewhere can't lock a person out of their own account, because tries from other connections aren't added up. So many connections together can still try more than 10.
 - A coach can send 30 chat messages a minute, and start 30 photo or video uploads for their profile a minute, as a student's requests are counted. After that: "That's a lot at once. Wait a minute, then try again."
 
+Signing out on a shared computer (Recommended: Claude's choice, 23 Dec 2026). Signing out of hicoach.app, or being signed out by HiCoach, also has the browser drop the pages it kept, so the next person who presses Back finds the sign-in and not the lessons, children or chats of the one before. Pages stay as they were for Back while someone is signed in.
+
 Sign in with Apple works on Android as well as iOS (Decided, 6 Dec 2026). On Android it uses Apple's web sign-in, which needs a callback route on the backend and a callback screen in the Android app.
 
 - Students sign in with Google or Apple before paying. There is no guest checkout, so no guest profiles, one-time codes or account merging to build.
