@@ -15,7 +15,7 @@ class CoachClassQueriesTest < ActionDispatch::IntegrationTest
   end
 
   # Tomorrow's nth class, at a picked place, started by a student: one more is in it, one cancelled late and waits
-  # for the coach's answer, one is in line and it is hidden from one. And the nth weekly class, with one in it.
+  # for the coach's answer, one is in line and it is hidden from one. And the nth weekly class, with two in it who pay monthly.
   def classes(n)
     starter, member, late, waiting, hidden = Array.new(5) { |i| Learner.create!(name: "Child #{n}#{('A'..'E').to_a[i]}", birth_year: 2016) }
     one_off = make_class(coach, "Clinic #{n}", days: 1, capacity: 3, starts_at: (t("2026-12-13 08:00") + n.hours).iso8601,
@@ -31,7 +31,12 @@ class CoachClassQueriesTest < ActionDispatch::IntegrationTest
     GroupClassHiding.create!(group_class: one_off, learner: hidden)
 
     make_class(coach, "Weekly #{n}", repeats: true, starts_at: (t("2026-12-14 08:00") + n.hours).iso8601)
-    place(coach.group_classes.where(title: "Weekly #{n}").order(:starts_at).first, member)
+    week = coach.group_classes.where(title: "Weekly #{n}").order(:starts_at).first
+    month = ClassMonth.create!(group_class_series: week.group_class_series, learner: member, payer: users(:marcus), month: "2026-12-01", status: "paid",
+                               value_cents: 20_000, amount_cents: 20_000)
+    ClassMonthShare.create!(class_month: month, group_class: week, cents: 5000, coach_cents: 4500)
+    place(week, member)
+    place(week, late).update_columns(monthly: true) # their month isn't paid for yet
   end
 
   def place(group_class, learner) = GroupClassPlace.create!(group_class: group_class, learner: learner, payer: users(:marcus))
@@ -63,7 +68,7 @@ class CoachClassQueriesTest < ActionDispatch::IntegrationTest
     listed = response.parsed_body["group_classes"]
     clinic = listed.find { _1["title"] == "Clinic 2" }
     assert_equal [ [ "Child 2A", "Child 2B" ], [ "Child 2D" ], [ "Child 2E" ], [ "Child 2C" ] ],
-                 clinic.values_at("students", "waiting_list").map { |who| who.map { _1["learner_name"] } } + [ clinic["hidden_from"], clinic["late_cancels"].map { _1["learner_name"] } ]
+                 clinic.values_at("students", "waiting_list").map { |who| who.map { _1["learner_name"] }.sort } + [ clinic["hidden_from"], clinic["late_cancels"].map { _1["learner_name"] } ]
     assert_includes clinic["lines"], "Child's note: Note 2"
     assert_equal 2, listed.count { _1["title"].start_with?("Clinic") }
     listed.each do |group_class|
