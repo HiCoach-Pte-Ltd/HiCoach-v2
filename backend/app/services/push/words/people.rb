@@ -155,7 +155,7 @@ module Push
       def waived_line
         return unless @data["waived"] && Array(@data["lessons"]).any? { _1["charged"] }
 
-        "Each late cancellation comes back as credit to book with #{Copy.first_name(@data['set_by_name'] || @data['changed_by_name'])} again."
+        "Each late cancellation comes back as credit for booked or new lessons with #{Copy.first_name(@data['set_by_name'] || @data['changed_by_name'])}."
       end
 
       def dates(key) = Array(@data[key]).map { Date.iso8601(_1) }

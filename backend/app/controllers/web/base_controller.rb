@@ -120,16 +120,20 @@ module Web
     # (spec, "Chat, 8 Dec 2026": it is part of signing up). page: where to come back to.
     # A login moved from v1 without a name is asked for one first (v1 findings, 9.14).
     def ask_for_number(page)
-      ask = if current_user&.name_needed then "web/shared/your_name"
-      elsif current_user && current_user.whatsapp_number.blank? then "web/shared/whatsapp_number"
-      end
-      return unless ask
+      return unless ask_first
 
       # A form sent before answering goes back to the page, which then asks.
       if request.post?
         redirect_to page
       else
-        render ask, locals: { return_to: page }
+        render ask_first, locals: { return_to: page }
+      end
+    end
+
+    # The page that asks it, nil when nothing is missing.
+    def ask_first
+      if current_user&.name_needed then "web/shared/your_name"
+      elsif current_user && current_user.whatsapp_number.blank? then "web/shared/whatsapp_number"
       end
     end
 

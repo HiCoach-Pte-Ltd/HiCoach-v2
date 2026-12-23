@@ -37,12 +37,13 @@
 
   <% [ [ @page.approve_line, Student::LessonPage::APPROVE_LABEL ], [ @page.lost_hold_line, Student::LessonPage::FIX_LABEL ],
        [ @page.add_card_line, nil ],
-       [ @page.approve_booking_line, (Student::LessonPage::APPROVE_LABEL unless @page.other_payer) ] ].each do |line, label| %>
+       [ @page.approve_booking_line, (Student::LessonPage::APPROVE_LABEL unless @page.other_payer) ],
+       [ @page.owed_line, Student::CardPage::OWED_BUTTON, "/#{Student::CardPage::WEB_PATH}" ] ].each do |line, label, path| %>
     <% next unless line %>
     <div class="web-alert">
       <p role="alert"><%= line %></p>
       <% if label %>
-        <a class="web-button" href="<%= @approve_path %>"><%= label %></a>
+        <a class="web-button" href="<%= path || @approve_path %>"><%= label %></a>
       <% end %>
     </div>
   <% end %>

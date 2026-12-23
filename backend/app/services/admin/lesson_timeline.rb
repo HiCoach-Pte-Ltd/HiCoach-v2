@@ -29,7 +29,7 @@ module Admin
       when "made" then made_words(data)
       when "accepted" then data["from"] == "waiting_for_student" ? "Student confirmed the lesson link" : "Coach accepted"
       when "declined" then data["reason"] == "link_declined" ? "Student declined the lesson link" : "Coach declined"
-      when "back_on" then "Back on (a holiday was removed or changed)"
+      when "back_on" then charged_after_all?(event) ? "Back on (HiCoach decided to charge it after all)" : "Back on (a holiday was removed or changed)"
       when "moved" then "Moved from #{time(data['from'])} to #{time(data['to'])}"
       when "cancelled" then cancelled_words(data)
       when "expired" then "Nobody answered in time"
@@ -63,8 +63,15 @@ module Admin
       why.empty? ? "Cancelled" : "Cancelled (#{why})"
     end
 
+    # A lesson cancelled because the coach didn't show up, booked again by staff's decision (Disagreements::ChargeAfterAll).
+    # Its lesson is over by then, so no holiday can bring it back later.
+    def charged_after_all?(event)
+      !@class && @record.disagreement&.outcome == "charged" && event.at >= @record.ends_at
+    end
+
     def who(event)
       return event.user.name if event.user
+      return @record.disagreement.decided_by&.name if event.kind == "back_on" && charged_after_all?(event)
       return "HiCoach" if event.kind.in?(%w[cancelled expired taken])
 
       nil
