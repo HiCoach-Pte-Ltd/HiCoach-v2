@@ -1,0 +1,156 @@
+require "test_helper"
+
+# M158, part 2 (waits for Joshua): an hour booked in time that has passed its last day comes back for 4 weeks when the
+# coach cancels the lesson. Sarah's 3 hours cost S$419.26: the fee is S$17.10, so S$402.16 is Daniel's, S$134.05 an hour.
+class CreditsKeptWhenCoachCancelsTest < ActiveSupport::TestCase
+  include ActiveJob::TestHelper
+
+  setup do
+    @fake = Payments::Fake.new
+    Payments.gateway = @fake
+    travel_to t("2026-11-02 10:00")
+    give_card(sarah)
+    package = Package.create!(coach_profile: daniel, sport: sports(:tennis), hours: 3, price_cents: 41_926, payout: "per_lesson", expiry_weeks: 4)
+    run = Packages::Buy.new(PackageLink.create!(coach_profile: daniel, package: package), sarah, now: Time.current)
+    intent_id = run.start[:intent_id]
+    @fake.approve(intent_id)
+    run.finish(intent_id)
+    @purchase = PackagePurchase.find_by!(intent_id: intent_id)
+    @lesson = book("2026-12-14 13:00")
+    assert_equal 60, @lesson.reserved_credit_minutes
+  end
+  teardown { Payments.gateway = nil }
+
+  def daniel = coach_profiles(:daniel)
+  def sarah = users(:sarah_koh)
+  def book(at) = create_confirmed(learner: :sarah_koh, starts_at: t(at), ends_at: t(at) + 1.hour).reload.tap { mine << _1.id }
+  def mine = @mine ||= []
+
+  def cancel(lesson, at:)
+    travel_to t(at)
+    Lessons::CancelByCoach.new(daniel, lesson, reason: "other", scope: "this_lesson", now: Time.current).call
+    jobs
+  end
+
+  # Everything that runs by itself, twice.
+  def jobs = 2.times { [ CardHoldsJob, CardChargesJob, PackageCreditsJob, LapseRequestsJob ].each(&:perform_now) }
+
+  def teach(lesson)
+    [ lesson.starts_at - 6.days, lesson.ends_at + 1.minute ].each do |at|
+      travel_to [ at, Time.current ].max
+      jobs
+    end
+    assert_equal "completed", lesson.reload.status
+  end
+
+  def kept(lesson = @lesson) = CreditBatch.find_by(lesson: lesson, source: Credits::KEPT_SOURCE)
+  def bookable = Credits.balance(payer_id: sarah.id, coach_profile_id: daniel.id, sport_id: sports(:tennis).id, now: Time.current).minutes
+  def coach_got = CoachEarning.where(package_purchase: @purchase).or(CoachEarning.where(lesson_id: mine)).sum(:amount_cents)
+  def assert_card_untouched = assert_empty(CardPayment.where(lesson_id: mine))
+
+  # All three hours are past their last day: two were never booked, and the third is the lesson's.
+  { "2 days" => "2026-12-12 13:00", "1 hour" => "2026-12-14 12:00" }.each do |before, at|
+    test "cancelled #{before} before: the hour comes back for 4 weeks, and the coach is paid for it once" do
+      cancel(@lesson, at: at)
+      assert_equal [ 60, t(at).to_date + 28 ], kept.then { [ _1.minutes, _1.expires_on ] }
+      assert_equal 60, bookable
+      assert_equal 40_216, coach_got
+    end
+  end
+
+  test "used within the 4 weeks, for a lesson after them too: nothing on the card, and the coach isn't paid again" do
+    cancel(@lesson, at: "2026-12-12 13:00")
+    travel_to t("2027-01-09 22:00")
+    again = book("2027-01-20 13:00")
+    assert_equal 60, again.reserved_credit_minutes
+    teach(again)
+    assert_card_untouched
+    assert_equal [ 40_216, 0 ], [ coach_got, bookable ]
+  end
+
+  test "it goes at once to a lesson already booked, which the card would have paid for" do
+    next_one = book("2026-12-28 13:00")
+    # The two other hours of the package are taken, too.
+    assert_equal 60, next_one.reserved_credit_minutes
+    third = book("2026-12-29 13:00")
+    travel_to t("2026-12-05 10:00")
+    by_card = book("2026-12-30 13:00")
+    assert_equal [ 60, 0 ], [ third.reserved_credit_minutes, by_card.reserved_credit_minutes ]
+    perform_enqueued_jobs { cancel(@lesson, at: "2026-12-12 13:00") }
+    assert_equal 60, by_card.reload.reserved_credit_minutes
+  end
+
+  test "not used: it runs out again, and the coach is paid no more" do
+    cancel(@lesson, at: "2026-12-12 13:00")
+    travel_to t("2027-01-10 00:30")
+    jobs
+    assert_equal [ 0, 40_216 ], [ bookable, coach_got ]
+  end
+
+  test "the coach cancels a second time, after the 4 weeks: it comes back again, from that day" do
+    cancel(@lesson, at: "2026-12-12 13:00")
+    again = book("2027-01-20 13:00")
+    cancel(again, at: "2027-01-19 13:00")
+    assert_equal [ 60, Date.new(2027, 2, 16) ], kept(again).then { [ _1.minutes, _1.expires_on ] }
+    assert_equal [ 60, 40_216 ], [ bookable, coach_got ]
+  end
+
+  test "part of the hour from expired credit and part not: only the expired part is new, the other keeps its last day" do
+    CreditUse.where(lesson: @lesson).sole.update!(minutes: 30)
+    lasting = give_credit(sarah, 30, expires_on: Date.new(2027, 6, 1))
+    lasting.credit_uses.create!(lesson: @lesson, minutes: 30, status: "reserved")
+    cancel(@lesson, at: "2026-12-12 13:00")
+    assert_equal [ 30, 30, 60 ], [ kept.minutes, lasting.reload.left_minutes, bookable ]
+    assert_equal Date.new(2027, 6, 1), lasting.expires_on
+  end
+
+  test "a holiday cancels it: the same, and taken off again the hour isn't there twice" do
+    day = Date.new(2026, 12, 14)
+    travel_to t("2026-12-12 08:45")
+    Holidays::Set.new(daniel, starts_on: day, ends_on: day, now: Time.current).call
+    jobs
+    assert_equal [ 60, Date.new(2027, 1, 9) ], kept.then { [ _1.minutes, _1.expires_on ] }
+
+    # As a weekly lesson comes back (Holidays::Change#bring_back).
+    @lesson.reload.cancellation.destroy!
+    @lesson.reload.update!(status: "confirmed")
+    assert_equal [ 60, nil, 0 ], [ @lesson.reload.reserved_credit_minutes, kept, bookable ]
+    teach(@lesson)
+    assert_card_untouched
+    assert_equal 40_216, coach_got
+  end
+
+  test "on again after another lesson took the hour: that one keeps it, and this one goes on the card" do
+    travel_to t("2026-12-12 08:45")
+    day = Date.new(2026, 12, 14)
+    Holidays::Set.new(daniel, starts_on: day, ends_on: day, now: Time.current).call
+    other = book("2026-12-20 13:00")
+    assert_equal 60, other.reserved_credit_minutes
+    @lesson.reload.cancellation.destroy!
+    @lesson.reload.update!(status: "confirmed")
+    assert_equal [ 0, 60, 0 ], [ @lesson.reload.reserved_credit_minutes, other.reload.reserved_credit_minutes, bookable ]
+  end
+
+  test "the student cancels in time, or the coach because the student asked: unchanged, the hour is gone" do
+    travel_to t("2026-12-12 08:45")
+    Lessons::CancelByStudent.new(sarah, @lesson, scope: "this_lesson", now: Time.current).call
+    jobs
+    assert_equal [ nil, 0, 40_216 ], [ kept, bookable, coach_got ]
+  end
+
+  test "cancelled before the credit's last day: it goes back as it always did" do
+    cancel(@lesson, at: "2026-11-20 13:00")
+    assert_nil kept
+    assert_equal [ 180, 0 ], [ bookable, coach_got ]
+  end
+
+  test "the coach reads it before cancelling, and the student after" do
+    travel_to t("2026-12-12 08:45")
+    lines = Cancellations::OutcomeLines.new(@lesson, Cancellations::Rules.decide(lesson: @lesson, kind: "coach_other", now: Time.current),
+                                            Lessons::Payment.new(@lesson, now: Time.current)).lines(coach_connected: false, student_connected: false, google: false)
+    assert_includes lines.join(" "), "Sarah isn't charged. 1 h of credit goes back to Sarah's credits, to book with until Sat 9 Jan."
+    cancel(@lesson, at: "2026-12-12 08:45")
+    assert_includes Notification.find_by!(user: sarah, kind: "lesson_cancelled_by_coach").body,
+                    "Nothing is charged. Your 1 h of credit for the lesson comes back, to book with until 9 Jan 2027."
+  end
+end

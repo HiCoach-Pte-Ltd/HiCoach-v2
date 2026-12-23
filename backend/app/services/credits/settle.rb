@@ -90,6 +90,7 @@ module Credits
         when :used then uses.select(&:reserved?).each { use!(_1) }
         when :back then uses.select(&:reserved?).each { give_up(_1) }
         end
+        keep_expired if state == :back
         give_back
         # Credit of a package whose payment the payer's bank has taken back is taken as it comes free,
         # and owed for once it is used.
@@ -127,11 +128,42 @@ module Credits
       @freed = @changed = true
     end
 
+    # The coach cancelled, and credit the lesson was booked with in time has passed its last day: the payer gets those
+    # minutes as credit of its own, to book with until Credits.kept_until. No package is behind it, as with a waiver: the
+    # coach is paid for the hour once, as expired (Packages::Earn.expired).
+    #
+    # shortcut: a lesson cancelled, on again and cancelled again gives it once, unless none of it was used in between.
+    # Matters only when other expired credit paid for it the second time.
+    def keep_expired
+      return unless cancellation && Credits::KEPT_REASONS.include?(cancellation.reason) && kept.nil?
+
+      day = Credits.today(cancellation.cancelled_at)
+      minutes = uses.select { _1.returned? && _1.credit_batch.expires_on < day && !Credits.taken_by_bank?(_1) }.sum(&:minutes)
+      return if minutes.zero?
+
+      CreditBatch.create!(payer_id: @lesson.payer_id, coach_profile_id: @lesson.coach_profile_id, sport_id: @lesson.sport_id, lesson: @lesson,
+                          source: Credits::KEPT_SOURCE, minutes: minutes, added_at: cancellation.cancelled_at,
+                          expires_on: Credits.kept_until(cancellation.cancelled_at))
+      @freed = true
+    end
+
+    def kept = CreditBatch.find_by(lesson_id: @lesson.id, source: Credits::KEPT_SOURCE)
+
+    # The lesson is on again: the credit it gave ends, and the lesson has what it was booked with. False when another
+    # lesson has taken it: then this one doesn't get it a second time.
+    def keep_no_more
+      batch = kept or return true
+      return false if batch.taken_minutes.positive?
+
+      batch.destroy!
+      true
+    end
+
     def reserve
       return if uses.empty? && @lesson.reserved_credit_minutes.positive?
 
       # Credit that went back while the lesson was cancelled is reserved afresh, if it is still there.
-      self.class.still_booked(uses, now: @now).each { _1.update!(status: "reserved") }
+      self.class.still_booked(uses, now: @now).each { _1.update!(status: "reserved") } if keep_no_more
       uses.select(&:returned?).each(&:destroy!)
       uses.reject!(&:destroyed?)
       wanted = self.class.wanted_minutes(@lesson)

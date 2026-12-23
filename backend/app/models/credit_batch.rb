@@ -6,7 +6,8 @@
 #   decision (HiCoach decided a disagreement for the student), moved (credit the student had in the old
 #   app, brought over by the v1 import: v1 can't tell bought credit from credit given back, so it has
 #   no purchase and no lesson; the findings, 9.4), taken_early (money taken before a lesson that was then
-#   cancelled; Payments::TakenEarly).
+#   cancelled; Payments::TakenEarly), coach_cancelled (credit past its last day that a lesson booked in time held when
+#   the coach cancelled it; Credits::Settle).
 # - lesson: the lesson it was given back for; nil for credit that was bought.
 # - expires_on: the last day, in Singapore, it can be booked with. A lesson booked by then keeps
 #   its credit even when the lesson is later.
@@ -17,7 +18,7 @@
 # credit taken while the payer's bank has the package's money counts there too, until the dispute is
 # won or dropped (Packages::Chargeback).
 class CreditBatch < ApplicationRecord
-  SOURCES = %w[package weather waiver refund decision moved taken_early].freeze
+  SOURCES = %w[package weather waiver refund decision moved taken_early coach_cancelled].freeze
 
   belongs_to :payer, class_name: "User"
   belongs_to :coach_profile
