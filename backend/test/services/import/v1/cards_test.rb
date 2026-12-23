@@ -24,7 +24,27 @@ class Import::V1::CardsTest < ActiveJob::TestCase
   end
 
   def list(*rows, heading: HEADING) = [ heading, *rows ].map { "#{_1}\r\n" }.join
-  def read_list(*rows, write: true, heading: HEADING) = travel_to(NOW) { Cards.call(list: list(*rows, heading:), write:) }
+
+  # Reads the list on a server where Airwallex knows its cards and lets HiCoach charge them, unless `said` has something
+  # else for one: { its consent => what is different, or an error }.
+  def read_list(*rows, write: true, heading: HEADING, said: {})
+    with_payments do |fake|
+      @asked = []
+      known = rows.to_h { |line| line.split(",").then { |consent, customer, _, card| [ consent, answer(consent, customer, card, said[consent]) ] } }
+      fake.define_singleton_method(:consent) { |id| known.fetch(id) { raise Payments::Unavailable.new("no such consent", status: 404) }.call }
+      travel_to(NOW) { Cards.call(list: list(*rows, heading:), write:) }
+    end
+  end
+
+  def answer(consent, customer, card, different)
+    lambda do
+      @asked << [ consent, ApplicationRecord.connection.open_transactions, Import::V1::Quiet.on? ]
+      raise different if different.is_a?(Exception)
+
+      Payments::Consent.new(id: consent, status: "VERIFIED", customer_id: customer, next_triggered_by: "merchant", payment_method_id: "mtd_from_airwallex",
+                            brand: "visa", last4: card == "pm_chloe" ? "5454" : "4242", expiry_month: 12, expiry_year: 2030, issuer_country: "SG", wallet: nil).with(**different.to_h)
+    end
+  end
 
   test "a verified Singapore card becomes the person's saved card, with v1's brand, digits and expiry" do
     result = read_list(row(:lisa), row(:chloe))
@@ -32,7 +52,7 @@ class Import::V1::CardsTest < ActiveJob::TestCase
     assert_equal [ 2, 2, 0, {} ], [ result.rows, result.written, result.joined, result.skipped ]
     assert_equal id(:cus, :lisa), moved(:lisa).airwallex_customer_id
     card = moved(:lisa).payment_cards.sole
-    assert_equal [ "active", id(:cst, :lisa), id(:mtd, :lisa), "Visa ending 4242", "12/30", "SG" ],
+    assert_equal [ "active", id(:cst, :lisa), "mtd_from_airwallex", "Visa ending 4242", "12/30", "SG" ],
                  [ card.status, card.consent_id, card.payment_method_id, card.label, card.expiry_label, card.issuer_country ]
     assert card.valid?
     assert_equal "Mastercard ending 5454", moved(:chloe).payment_cards.sole.label
@@ -130,10 +150,84 @@ class Import::V1::CardsTest < ActiveJob::TestCase
     assert_empty said.grep(/cst_|cus_|mtd_|pm_|4242|5454|2030/)
   end
 
-  test "ids that are cut short or hold a hidden character are left out, and move once they are right" do
+  test "a card moves only when Airwallex itself says it is ready, whatever the list says" do
+    lisa = moved(:lisa)
+    { { expiry_month: 1, expiry_year: 2027 } => "airwallex_says_expired", { next_triggered_by: "customer" } => "airwallex_wont_let_us_charge",
+      { status: "DISABLED" } => "airwallex_wont_let_us_charge", { expiry_month: 1, expiry_year: 2027, next_triggered_by: "customer" } => "airwallex_wont_let_us_charge",
+      { customer_id: "cus_someone_else" } => "airwallex_has_another_customer", { last4: "9999" } => "airwallex_has_other_digits",
+      { issuer_country: "MY" } => "airwallex_says_another_country", { expiry_month: 0 } => "airwallex_not_ready",
+      Payments::Unavailable.new("no", status: 404) => "airwallex_doesnt_know_it" }.each do |different, reason|
+      [ false, true ].each do |write|
+        result = read_list(row(:lisa), row(:chloe), write:, said: { id(:cst, :lisa) => different })
+        assert_equal 1, result.skipped[reason], "#{different}: #{result}"
+      end
+      assert_equal [ nil, 0 ], [ lisa.reload.airwallex_customer_id, lisa.payment_cards.count ]
+    end
+    assert_equal 1, moved(:chloe).payment_cards.count
+  end
+
+  test "only cards that would be written are asked about, with no transaction open and nothing locked" do
+    outside = ApplicationRecord.connection.open_transactions
+    read_list(row(:lisa), row(:nora), row(:chloe, country: "MY"), row(:tom))
+    assert_equal [ [ id(:cst, :lisa), outside, false ] ], @asked
+
+    read_list(row(:lisa))
+    assert_empty @asked
+  end
+
+  test "when Airwallex goes down half way, a second run moves the rest" do
+    first = read_list(row(:lisa), row(:chloe), said: { id(:cst, :chloe) => Payments::Unavailable.new("down") })
+    assert_equal [ 1, { "airwallex_not_asked" => 1 } ], [ first.written, first.skipped ]
+    assert_nil moved(:chloe).airwallex_customer_id
+
+    second = read_list(row(:lisa), row(:chloe))
+    assert_equal [ 1, 1, {} ], [ second.written, second.joined, second.skipped ]
+    assert_equal id(:cst, :chloe), moved(:chloe).payment_cards.sole.consent_id
+  end
+
+  test "when Airwallex can't be asked at all, or there are no keys for it, nothing is written" do
+    down = Payments::Unavailable.new("down")
+    error = assert_raises(Import::V1::CardsLookup::NoAirwallex) { read_list(row(:lisa), row(:chloe), said: { id(:cst, :lisa) => down, id(:cst, :chloe) => down }) }
+    assert_match "nothing was written", error.message
+    assert_raises(Import::V1::CardsLookup::NoAirwallex) { travel_to(NOW) { Cards.call(list: list(row(:lisa)), write: true) } }
+    assert_nil moved(:lisa).airwallex_customer_id
+
+    dry = travel_to(NOW) { Cards.call(list: list(row(:lisa)), write: false) }
+    assert_equal 1, dry.written
+    assert_match "Airwallex wasn't asked", dry.to_s
+  end
+
+  test "it stops asking after three cards in a row without an answer" do
+    rows = [ row(:lisa), *(1..5).map { row(:chloe, consent: id(:cst, "chloe#{_1}")) } ].map { _1.split(",") }.map { { consent: _1[0], customer: _1[1] } }
+    asked = []
+    with_payments do |fake|
+      fake.define_singleton_method(:consent) { |id| asked << id; asked.one? ? raise(Payments::Unavailable.new("no", status: 404)) : raise(Payments::Unavailable, "down") }
+      answers = Cards.send(:ask, rows)
+      assert_equal [ 4, 6, 5 ], [ asked.size, answers.size, answers.values.count(&:not_asked?) ]
+    end
+  end
+
+  test "someone whose card Airwallex stopped is asked for one each day, like anyone whose card didn't move" do
+    lisa = moved(:lisa)
+    lesson = create_confirmed(learner: :sarah_koh, starts_at: NOW + 75.hours, ends_at: NOW + 76.hours)
+    lesson.update!(learner: Learner.find_by!(user: lisa), payer: lisa)
+    result = read_list(row(:lisa), said: { id(:cst, :lisa) => { expiry_month: 1, expiry_year: 2027, next_triggered_by: "customer" } })
+    assert_equal({ "airwallex_wont_let_us_charge" => 1 }, result.skipped)
+    assert_includes result.to_s, lisa.id
+
+    with_payments { [ 1.hour, 22.hours, 46.hours ].each { |later| travel_to(NOW + later) { CardHoldsJob.perform_now } } }
+    assert_equal [ "confirmed", 3 ], [ lesson.reload.status, Notification.where(kind: "lesson_card_missing", user: lisa).count ]
+  end
+
+  test "an id with another shape is left out, and one cut short is for Airwallex to know or not" do
     long = id(:cst, :lisa)
-    { long.first(12) => :consent, long.sub("cst_", "") => :consent, "#{long[0, 9]} #{long[10..]}" => :consent, "#{long}\u200B" => :consent,
-      "#{id(:cus, :lisa)}\u00A0" => :customer, id(:cus, :lisa).chop => :customer }.each do |wrong, kind|
+    cut = read_list(row(:lisa, consent: long.first(12)), said: { long.first(12) => Payments::Unavailable.new("no", status: 404) })
+    assert_equal({ "airwallex_doesnt_know_it" => 1 }, cut.skipped)
+    # The list cut the customer short; Airwallex has the whole one.
+    cut = read_list(row(:lisa, customer: id(:cus, :lisa).chop), said: { long => { customer_id: id(:cus, :lisa) } })
+    assert_equal({ "airwallex_has_another_customer" => 1 }, cut.skipped)
+
+    { long.sub("cst_", "") => :consent, "#{long[0, 9]} #{long[10..]}" => :consent, "#{long}\u200B" => :consent, "#{id(:cus, :lisa)}\u00A0" => :customer }.each do |wrong, kind|
       result = read_list(row(:lisa, kind => wrong), row(:ben), row(:closed))
       assert_equal 1, result.skipped["ids_not_as_expected"], wrong.inspect
       assert_nil moved(:lisa).airwallex_customer_id
@@ -170,7 +264,7 @@ class Import::V1::CardsTest < ActiveJob::TestCase
   test "quotes, a byte order mark and other words for the headings are read" do
     text = "\uFEFF" + list(row(:lisa).split(",").map { %("#{_1}") }.join(","), row(:chloe, failure: %("Declined, ""do not honour""")),
                            heading: HEADING.sub("Card issuing country", "issuer_country_code").upcase)
-    result = travel_to(NOW) { Cards.call(list: text, write: true) }
+    result = travel_to(NOW) { Cards.call(list: text, write: false) }
     assert_equal [ 1, { "refused_by_airwallex" => 1 } ], [ result.written, result.skipped ]
   end
 

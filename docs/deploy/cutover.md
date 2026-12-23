@@ -119,7 +119,9 @@ the person's list at Apple.
    ```
 
    **Then the saved cards**, if Airwallex has sent its list back (`docs/deploy/joshua-steps.md`, Q). A dry run, then the
-   real run. Read every "left out" line before the real one, and compare "cards in Airwallex's list" with the number of
+   real run, on a server with the live Airwallex keys: v2 asks Airwallex about each card first, and writes only those
+   Airwallex says it may charge. About 60 cards should take less than a minute **(not measured: Airwallex can't be reached
+   from Claude's machine)**. Read every "left out" line before the real one, and compare "cards in Airwallex's list" with the number of
    rows Airwallex says it sent: a list with whole rows missing looks right in every other way.
 
    ```bash
@@ -129,6 +131,11 @@ the person's list at Apple.
    ```bash
    V1_DATABASE_URL=postgres://... V1_CARDS_LIST=/path/list.csv WRITE=1 bin/rails v1:cards
    ```
+
+   - `airwallex_not_asked`: Airwallex didn't answer about those cards. Run the same command again. Cards already written stay.
+   - "Airwallex can't be asked about any card now": nothing was written. Run it again later, on another day if need be. It
+     is no reason to stop the night: until then those people are asked for a card like anyone whose card didn't move.
+   - "stopped and nothing was written": run it again once. If it says so again, tell Claude.
 
    The list stays in Google Cloud and never goes into the repository or a chat. The last line names, by v2 login id, the
    people who still have no card: they are the ones who need to be asked. A second list, for cards added after Stripe's
