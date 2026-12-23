@@ -95,9 +95,10 @@ module Children
     child
   end
 
-  # Whether the child has ever had a lesson or class booked, or is one of a coach's students.
+  # Whether the child has ever had a lesson or class booked, or is one of a coach's students. A holiday
+  # alone isn't one: it goes with the child.
   def self.used?(child)
-    [ Lesson, RecurringSeries, GroupClassPlace, GroupClassMember, StudentHoliday, CoachStudent ].any? { _1.exists?(learner_id: child.id) }
+    [ Lesson, RecurringSeries, GroupClassPlace, GroupClassMember, CoachStudent ].any? { _1.exists?(learner_id: child.id) }
   end
 
   # Whether the login pays for anything of the child's: a lesson, a weekly lesson, a class place, or

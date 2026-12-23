@@ -85,6 +85,17 @@ void main() {
     expect(path(app), '/students');
   });
 
+  testPhone("a student who isn't this coach's leads to Students", (t) async {
+    final app = await openChloe(t);
+    app.container.read(routerProvider).go(Routes.student('someone-else'));
+    await t.pumpAndSettle();
+    expect(find.text('test message for not_found'), findsOneWidget);
+    expect(find.text('Try again'), findsNothing);
+    await t.tap(find.text('Go to your students'));
+    await t.pumpAndSettle();
+    expect(path(app), Routes.students);
+  });
+
   testPhone('a screen reader can open the page from the card', (t) async {
     final handle = t.ensureSemantics();
     final app = TestApp(

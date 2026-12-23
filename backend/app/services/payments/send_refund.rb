@@ -8,12 +8,13 @@ module Payments
     DISPUTED = "The payment was disputed with the bank before the refund was sent".freeze
     NOTE_LENGTH = 500
 
-    # Sends a refund that failed once more. Raises Admin::Refused.
+    # Sends a refund that failed once more. Raises Admin::Refused. One Airwallex never gave us keeps its request_id: it can
+    # have been made and its answer lost, and Airwallex refuses the same number twice, so it can't be paid a second time.
     def self.again!(refund, by:)
       waiting(refund, by) do
         if (why = Chargeback.why_no_refund(refund)) then raise Admin::Refused, why end
 
-        refund.update!(status: "starting", request_id: SecureRandom.uuid, airwallex_id: nil, airwallex_status: nil, failure_reason: nil)
+        refund.update!(status: "starting", request_id: refund.airwallex_id ? SecureRandom.uuid : refund.request_id, airwallex_id: nil, airwallex_status: nil, failure_reason: nil)
       end
       CardRefundsJob.perform_later
       refund

@@ -1221,6 +1221,20 @@ void main() {
     expect(find.text('test message for server_error'), findsNothing);
   });
 
+  testPhone("a chat that isn't this coach's leads to Messages", (t) async {
+    final app = chatApp(
+      replies: {
+        ('GET', '$_chats/$_lisa'): (_) => errorReply(404, 'chat_not_found'),
+      },
+    );
+    await openLisa(t, app);
+    expect(find.text('test message for chat_not_found'), findsOneWidget);
+    expect(find.text('Try again'), findsNothing);
+    await t.tap(find.text('Go to your messages'));
+    await t.pumpAndSettle();
+    expect(app.container.read(routerProvider).state.uri.path, Routes.messages);
+  });
+
   testWidgets('on a computer the chats open beside the side menu', (t) async {
     t.view.physicalSize = const Size(1280, 900);
     t.view.devicePixelRatio = 1;
