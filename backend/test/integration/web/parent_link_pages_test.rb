@@ -157,6 +157,7 @@ class WebParentLinkPagesTest < ActionDispatch::IntegrationTest
       sign_in(users(:marcus), page)
       get page
       assert_includes response.body, "This link has already been used. Ask Lisa for a new one."
+      assert_select "main a.web-button[href='/home']", "Your lessons"
       assert_no_difference("GuardianLink.count") { post "#{page}/join" }
       assert_redirected_to page
     end

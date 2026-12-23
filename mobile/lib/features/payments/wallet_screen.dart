@@ -76,9 +76,6 @@ bool _largeText(BuildContext context) =>
 
 /// SGD from cents, with a minus sign when the amount is below zero (a wallet
 /// can go below zero once chargebacks exist).
-String _money(int cents) =>
-    cents < 0 ? '-${SgFormat.money(-cents)}' : SgFormat.money(cents);
-
 class _WalletBody extends StatelessWidget {
   const _WalletBody({required this.wallet, required this.wide});
 
@@ -123,6 +120,12 @@ class _WalletBody extends StatelessWidget {
                       'withdrawals are paid on Sundays.',
                 ),
                 const SizedBox(height: HiCoachShape.space16),
+                // The first lesson can be the unpaid one: it is why there are
+                // no earnings yet.
+                if (w.unpaidLine case final line?) ...[
+                  Text(line, style: HiCoachText.label.copyWith(color: c.ink)),
+                  const SizedBox(height: HiCoachShape.space12),
+                ],
               ],
               if (w.owedLine != null) ...[
                 Row(
@@ -165,7 +168,7 @@ class _WalletBody extends StatelessWidget {
                         key: ValueKey('withdrawal-${withdrawal.id}'),
                         title: 'Withdrawal',
                         sub: withdrawal.line,
-                        amount: _money(withdrawal.amountCents),
+                        amount: SgFormat.signedMoney(withdrawal.amountCents),
                         waiting: !withdrawal.paid,
                       ),
                   ],
@@ -182,7 +185,7 @@ class _WalletBody extends StatelessWidget {
                         key: ValueKey('earning-${earning.id}'),
                         title: earning.title,
                         sub: _earningLine(earning),
-                        amount: _money(earning.amountCents),
+                        amount: SgFormat.signedMoney(earning.amountCents),
                         waiting: earning.pending,
                       ),
                   ],
@@ -240,7 +243,7 @@ class _BalanceState extends ConsumerState<_Balance> {
       await context.push(Routes.settingsBankAccount);
       return;
     }
-    final amount = _money(w.withdraw.amountCents);
+    final amount = SgFormat.signedMoney(w.withdraw.amountCents);
     final sure = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -325,13 +328,13 @@ class _BalanceState extends ConsumerState<_Balance> {
               children: [
                 _Figure(
                   label: 'Available',
-                  amount: _money(w.availableCents),
+                  amount: SgFormat.signedMoney(w.availableCents),
                   big: true,
                 ),
                 if (w.pendingCents != 0)
                   _Figure(
                     label: 'Pending',
-                    amount: _money(w.pendingCents),
+                    amount: SgFormat.signedMoney(w.pendingCents),
                     alignEnd: !_largeText(context),
                   ),
               ],
@@ -386,7 +389,9 @@ class _BalanceState extends ConsumerState<_Balance> {
                           color: c.ink,
                         ),
                       )
-                    : Text('Withdraw ${_money(w.withdraw.amountCents)}'),
+                    : Text(
+                        'Withdraw ${SgFormat.signedMoney(w.withdraw.amountCents)}',
+                      ),
               ),
             ),
             const SizedBox(height: HiCoachShape.space8),

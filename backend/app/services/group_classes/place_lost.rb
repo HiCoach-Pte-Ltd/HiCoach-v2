@@ -52,6 +52,7 @@ module GroupClasses
 
     def tell(weekly_ended)
       data = GroupClasses.place_data(@place).merge(payer_name: @place.payer.name, coach_name: @coach.user.name, weekly_ended: weekly_ended,
+                                                   keeps_other_weeks: member.present? && !weekly_ended,
                                                    joined: @class.joined, capacity: @class.capacity)
       taken = LeftOverPayment.taken_for(@place)
       money = taken.settled? ? { taken_settled: true } : { taken_cents: taken.amount_cents } if taken

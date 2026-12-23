@@ -27,6 +27,14 @@ module Payments
             .map { new(_1, user, now: now) }.select(&:reason)
     end
 
+    # The Approvals for their lessons whose hold was lost close to the lesson (LostHold) and isn't placed again,
+    # soonest first.
+    def self.to_fix(user, now:)
+      Lesson.where(payer: user, status: "confirmed", starts_at: now.., id: LostHold.select(:lesson_id))
+            .includes(:sport, :learner, :lost_hold, :card_payments, coach_profile: :user).order(:starts_at)
+            .select { _1.lost_hold.unresolved?(now) }.map { new(_1, user, now: now) }.select(&:reason)
+    end
+
     def initialize(lesson, user, now:)
       @lesson = lesson
       @user = user
@@ -96,8 +104,10 @@ module Payments
       "Approve it by #{Copy.day_time(approve_by)}, or the #{noun == "class" ? "place is given up" : "lesson is cancelled"}."
     end
 
-    # For Home: which payment waits for the bank, and until when.
+    # For Home: which payment waits for the bank, and until when; or whose hold was lost, and what can happen.
     def home_line
+      return lost_home_line if hold_lost?
+
       money = "Your bank wants to approve the payment for your #{noun} on #{when_line}."
       return "#{money} #{deadline_line}" if deadline_line
       return "#{money} Approve it now, so the lesson can go ahead when #{Copy.first_name(coach_name)} accepts." if reason == :booking
@@ -162,6 +172,10 @@ module Payments
     end
 
     private
+
+    def lost_home_line
+      "We can't hold the payment for your #{noun} on #{when_line} any more. #{@lesson.lost_hold.next_step(Copy.first_name(coach_name))}"
+    end
 
     def mine? = @lesson.payer_id == @user.id
     def paid_for = { lesson: @lesson }

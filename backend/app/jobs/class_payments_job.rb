@@ -6,7 +6,7 @@
 # - A place still owed for whose late payment got as far as the hold has the money taken.
 # - A place in a class starting within 6 days, with no hold yet, gets its hold (Payments::ClassHold).
 #   A declined card, or no hold by the deadline, gives up the place (GroupClasses::PlaceLost). A
-#   student whose bank wants to approve it is told once (class_needs_approval). A payer who was never
+#   student whose bank wants to approve it is told once for each card (class_needs_approval). A payer who was never
 #   set up to pay by card is left alone: they joined before payments were on.
 # - A student who approved their payment while joining, and left before the page finished, joins now.
 #   One who didn't finish within 15 minutes is let go.
@@ -70,10 +70,10 @@ class ClassPaymentsJob < ApplicationJob
     end
   end
 
-  # Told once, also by two runs at once (as CardHoldsJob#ask_to_approve).
+  # Told once for each payment that needs them, also by two runs at once (as CardHoldsJob#ask_to_approve).
   def ask_to_approve(place, payment)
     place.with_lock("FOR NO KEY UPDATE") do
-      asked = Notification.where(user: place.payer, kind: "class_needs_approval").where("data->>'place_id' = ?", place.id)
+      asked = Notification.where(user: place.payer, kind: "class_needs_approval", created_at: payment.asked_since..).where("data->>'place_id' = ?", place.id)
       next if asked.exists?
 
       Notify.record(user: place.payer, kind: "class_needs_approval",
