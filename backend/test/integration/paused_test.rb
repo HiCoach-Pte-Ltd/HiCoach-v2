@@ -235,7 +235,7 @@ class PausedTest < ActionDispatch::IntegrationTest
     end
 
     StaffMember.create!(email: "new.colleague@hicoach.app")
-    assert_difference("User.count") { google("new.colleague@hicoach.app") }
+    assert_difference("User.count") { google("new.colleague@hicoach.app", adult: true) }
     assert_response :created
   end
 
