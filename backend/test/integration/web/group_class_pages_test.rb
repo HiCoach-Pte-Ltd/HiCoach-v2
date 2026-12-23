@@ -613,6 +613,21 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     assert_select "details.web-who-children[open]"
   end
 
+  test "a card that was declined doesn't open the children's fields of someone joining alone" do
+    with_payments do |fake|
+      at_sample_time do
+        give_card(users(:lisa))
+        fake.decline_with = "card_declined"
+        sign_in_on_the_page(:lisa)
+        post "#{path}/join", params: { myself: "1", child_names: [ "", "" ], child_birth_years: [ "", "" ] }
+        follow_redirect!
+      end
+    end
+    assert_select "p.web-error", text: /Your card was declined/
+    assert_select "input[name=myself][checked]"
+    assert_select "details.web-who-children:not([open])"
+  end
+
   test "a refused join comes back as it was sent, so a parent who joins only for a child isn't ticked again" do
     at_sample_time do
       sign_in_on_the_page(:lisa)
