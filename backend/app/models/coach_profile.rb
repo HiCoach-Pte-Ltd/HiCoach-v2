@@ -14,8 +14,8 @@ class CoachProfile < ApplicationRecord
   # v1's coach tags (spec, "Student web app") without "Trial Class", which a promo code for new students
   # replaces (Joshua, 21 Dec 2026), in the order students see them.
   TAGS = {
-    "balls_provided" => "Balls Provided", "kid_friendly" => "Kid-Friendly", "group_lessons" => "Group Lessons",
-    "court_provided" => "Court Provided", "court_booking_required" => "Court Booking Required"
+    "balls_provided" => "Balls provided", "kid_friendly" => "Kid-friendly", "group_lessons" => "Group lessons",
+    "court_provided" => "Court provided", "court_booking_required" => "Court booking required"
   }.freeze
   MAX_SURCHARGE_TIERS = 5
   # Whole km and whole dollars (spec, 7 Dec 2026); the most of each guards against a typing slip.

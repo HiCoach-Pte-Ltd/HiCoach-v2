@@ -47,7 +47,7 @@ module LessonLinks
 
     # Result status :confirmed or :taken. Raises Requests::Refused (link_closed, link_other_account,
     # payment_owed, card_needed, card_declined, card_needs_approval, card_hold_unavailable, link_name,
-    # link_place_needed, place_pick, text_too_long, link_price_changed).
+    # link_place_needed, place_pick, text_too_long, link_price_changed, not_parent).
     def call
       # Asked once, before the coach's lock: finding out can mean asking Google.
       @place_search = @link.place_chosen_by == "student" && Places.working?
@@ -117,6 +117,8 @@ module LessonLinks
       refuse("account_stopped") if BookingStop.stopped?(@user)
       refuse("payment_owed") if Payments.on? && UnpaidCharge.owing_by?(@user)
       refuse("card_needed") if Page.card_needed?(lesson, @now, @user) && @user.usable_card(@now.in_time_zone("Asia/Singapore").to_date).nil?
+      # A parent another parent removed since. A week of a weekly lesson they already have stays theirs (Series::WeekAsLink).
+      Children.parent!(@user, lesson.learner) unless lesson.recurring_series_id && @link.recurring_series_id.nil?
       read_inputs(lesson)
       refuse("link_price_changed") if Payments.on? && @shown && @shown != Lessons::Payment.new(lesson, now: @now, confirming: @user).card_cents.to_s
     end

@@ -438,6 +438,28 @@ module Disagreements
       end
     end
 
+    test "a refund whose answer was lost, and that Airwallex's list then misses, isn't sent twice by sending it again" do
+      with_payments do |fake|
+        teach
+        disagree
+        decide("refunded-30")
+        fake.lose_answer = true
+        CardRefundsJob.perform_now
+        fake.lose_answer = false
+        fake.stub(:find_refund, nil) do
+          CardRefundsJob.perform_now
+          assert_equal [ "failed", "Airwallex wouldn't make the refund (duplicate_request)" ], [ refund.status, refund.failure_reason ]
+          Payments::SendRefund.again!(refund, by: staff)
+          CardRefundsJob.perform_now
+          assert_equal [ "failed", [ 4000 ] ], [ refund.status, fake.refunds.values.map { _1[:amount_cents] } ]
+        end
+        # Once the list has it, sending it again finds the one that was made.
+        Payments::SendRefund.again!(refund, by: staff)
+        CardRefundsJob.perform_now
+        assert_equal [ "sent", 1 ], [ refund.status, fake.refunds.size ]
+      end
+    end
+
     # Runs `other` in the middle of the decision: after staff's choice is checked, before what is owed is let go.
     def meanwhile(other)
       real = Credits::Settle.method(:new)

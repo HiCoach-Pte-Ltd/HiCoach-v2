@@ -17,7 +17,7 @@ leaves out the waiting. Rows 1 to 5 can all start today, in any order.
 | 1 | Answer the open questions, and the eight about the live server | `docs/decisions-to-check.md`, "Start here"; `live.md`, "Questions for Joshua" | However long you like. "All as recommended" is an answer | Nobody |
 | 2 | Start the move of the saved cards, at least 5 weeks before the night | Q | 30 minutes | Airwallex and Stripe, about 4 weeks |
 | 3 | Send Airwallex the four other emails | J | 15 minutes | Claude, for the drafts |
-| 4 | A test build on your phones, and the tries | A | 10 minutes, then the tries | Codemagic, about 40 minutes |
+| 4 | A test build on your phones, and the tries | A | 15 minutes, then 30 for the tries | Codemagic, about 45 minutes |
 | 5 | The test site: Airwallex's messages, Apple Pay, Google Calendar | D, D2, E | 40 minutes | Google's approval, usually within 10 days |
 | **Weeks before the night** | | | | |
 | 6 | Make the live server, with its jobs off | `live.md`, steps 1 to 6 | About 2 hours | Row 1, and Airwallex's approval of the real account |
@@ -44,7 +44,7 @@ looks wrong on the server), M (the fee changes). **Done:** B, C and D3.
 ## The steps, each under its letter
 
 The letters are names, not an order. Every step has its clicks written out, here or in the page it points to. Steps 1 to 5 of
-the older list further down are done; step 1b's status isn't known, so A below checks it.
+the older list further down are done, step 1b too: Codemagic signed the iPhone app twice on 18 Dec 2026.
 
 ### Q. Move the saved cards from Stripe to Airwallex (30 minutes of yours, then about 4 weeks of waiting)
 
@@ -262,30 +262,90 @@ gives the names of the files. Only coaches' photos and intro videos are copied: 
 4. Tell Claude the two numbers. Putting the files into v2 is `docs/deploy/cutover.md`, step 9b. After it has worked, delete
    the copies: `gcloud storage rm -r gs://hicoach-live-v1-files`.
 
-### A. A test build on your phones (10 minutes, then about 40 minutes of waiting)
+### A. A test build on your phones (15 minutes of yours, about 45 minutes of waiting, then 30 minutes of tries)
 
-Why Claude can't do the try itself: it runs in a cloud machine with no phone, and notifications with the app
-closed, Apple Calendar and links that open the app only happen on a real phone in a hand. Claude can start
-the build when its session runs in the Default environment (the Codemagic token is there); this session
-doesn't, so either start it yourself (steps 1 to 4) or open a new session in the Default environment and
-ask Claude to start it.
+You press one button on Codemagic. It builds the app for both phones and sends the iPhone app to TestFlight and the Android
+app to Google Play's internal testing. Nothing goes to the public. Claude has no phone, so the tries are yours.
 
-1. Open `https://codemagic.io/apps` and sign in.
-2. Open the HiCoach-v2 app, press **Start new build**, choose the branch `main` and the workflow
-   **Release candidate → TestFlight + Play internal testing**, and press **Start new build**.
-3. Wait for it to finish (about 40 minutes). If it stops at "Build iOS app (IPA)" with a message that the
-   profile "doesn't include" something, do step 1b below (renew the signing profile), then start it again.
-   Any other red step: send Claude the step's name and its last few lines.
-4. Install it:
-   - iPhone: open the **TestFlight** app (from the App Store if you don't have it). HiCoach shows there
-     within about 30 minutes of the build ending; press **Install**.
-   - Android: Play Console → HiCoach → **Testing → Internal testing**. The build waits there as a draft (see
-     section 7 below for why): open it, press **Save**, then **Start rollout to Internal testing**, then on
-     the phone open the testers' link shown on that page under **Testers → Copy link**, and install.
-5. The tries themselves are in the roadmap's "The tries on a test build", step by step: allow notifications, then have
-   Daniel get a booking request with the app closed (sound on, then on silent); Apple Calendar as Daniel and
-   as Lisa; tap a booking page link and a lesson link; the six card tries. Write down what you see for each
-   and send it to Claude.
+**What is known (23 Dec 2026).** Both apps built and were signed on Codemagic on 18 Dec (its builds 9 and 11). Build 12, on
+19 Dec, reached Google Play. Nobody wrote down whether its iPhone app arrived in TestFlight, or any try on a phone. Since
+then the icon, the name, the launch screen, one notice icon, Apple's privacy file and one small library have changed.
+Claude checked those files by reading them. Codemagic, App Store Connect and Play Console need your sign-in, so **the
+names of the buttons there were not checked on the screen**. If one isn't there, send Claude a screenshot.
+
+**Before you start**
+
+- **It takes the place of the HiCoach you have now.** The test app is the same app to your phone, so today's HiCoach goes
+  from that phone. Your account and lessons there are safe. To get it back: delete the app, then install HiCoach from the
+  App Store. On Android, open the testers' link from step 5 and leave the test first. If you need today's app every day,
+  use another phone.
+- **The test app talks to the test site**, with made-up people and no real money. Your own HiCoach sign-in doesn't work
+  there. You need the sample people's password, the one you chose for Daniel. If you don't have it:
+  `https://console.cloud.google.com` → project `hicoach-app` → search for **Secret Manager** →
+  `staging-sample-coach-password` → the three dots beside the version → **View secret value**. Don't send it to anyone.
+- **Do the tries between 8 am and 10 pm.** At night a new request comes without the alarm, on purpose.
+- **Start when the code is resting.** Open
+  `https://github.com/HiCoach-Pte-Ltd/HiCoach-v2/actions/workflows/mobile.yml?query=branch%3Amain`. The top row should have
+  a green tick. A yellow circle is still running: wait about 15 minutes. If it has a red cross, ask Claude to mend it
+  first, because the build would stop at the same place. A grey row was cancelled by a newer one: ask Claude which to use.
+
+**The steps**
+
+1. On a computer, open `https://codemagic.io/apps` and sign in.
+2. Open **HiCoach-v2** and press **Start new build**. Choose the branch **main** and the workflow **Release candidate →
+   TestFlight + Play internal testing**, then press **Start new build**.
+   - What you should see: a list of steps that turn green one by one. You can close the page. Codemagic emails
+     hicoachpteltd@gmail.com when it ends.
+3. Wait about 45 minutes. If a step turns red, find it in "If a step turns red" below.
+4. **The iPhone.**
+   1. On the computer, open `https://appstoreconnect.apple.com` → **Apps** → **HiCoach** → **TestFlight**. The new build is
+      under **2.0.0**. "Processing" is normal for up to 30 minutes.
+   2. If it says **Missing Compliance**, press **Manage** beside it and answer Apple's question about encryption. Until you
+      do, the build can't be installed. It is your declaration to Apple. The facts: HiCoach has no encryption of its own
+      making, it uses https, and it keeps the sign-in in the phone's own locked storage. If you answered this for the old
+      app, the same facts applied. If you aren't sure, send Claude a screenshot of the choices before you answer.
+   3. In the menu on the left, open **Internal Testers**. Your Apple Account's email must be in the list. If it isn't, press
+      **+** beside **Testers** and tick yourself. The new build should be in the group's list too. If it isn't, add it
+      with **+** beside **Builds**.
+   4. On the iPhone, install **TestFlight** from the App Store, sign in with that same Apple Account and open it. Press
+      **Install** (or **Update**) beside HiCoach. It should say version 2.0.0 and the build's number.
+5. **The Android phone.**
+   1. On the computer, open `https://play.google.com/console` → **HiCoach** → **Testing → Internal testing**. The new build
+      waits there as a draft. Open it with **Edit release**.
+   2. Press **Next**. Google shows an error about the **advertising ID**. It is about the old app, and you skipped it on
+      19 Dec: press **Release without permission**. Then press **Save and publish** and confirm.
+   3. Open the **Testers** tab. The Google account of your phone must be on a ticked list. Press **Copy link** and send the
+      link to the phone.
+   4. On the phone, open the link, accept, and follow it to Google Play. Press **Install** or **Update**. The test version
+      can take some minutes to show. If Play offers only **Open**, wait and look again.
+6. Do the tries: `docs/roadmap.md`, "The tries on a test build". They take about 30 minutes. Send Claude what you saw.
+
+**If a step turns red**
+
+Nothing is broken: the build stopped before it sent anything, unless the red step is **Publishing**. Click the red step to
+see its last lines. Send Claude the step's name and those lines whenever the table doesn't help.
+
+| The red step | What it most likely means | What you do |
+|---|---|---|
+| Before the first of our steps, with "signing", "certificate" or "profile" | Codemagic can't find what it signs the iPhone app with | Step 1b, near the end of this page, then start again |
+| Check app settings are present | The test site's address is missing in Codemagic | Codemagic → **Teams → Global variables and secrets** → group `hicoach_app_config`: `API_BASE_URL` must be `https://hicoach-backend-staging-139369729295.asia-southeast1.run.app`. Then start again |
+| Check code, or Run tests | The code changed while it was being worked on, or one test failed by chance. That happened once in December and the next try passed | Look at the GitHub page above. If its top row is green, start again once. If it is red, or the same step fails twice, tell Claude |
+| Work out the next build number, with "agreement" | Apple wants a new agreement accepted | `https://developer.apple.com/account` and App Store Connect → **Business**: read and accept what waits there. Then start again |
+| Work out the next build number, anything else | Apple's or Google's key in Codemagic was refused | Start again once, then tell Claude |
+| Build Android App Bundle | Something in the Android files. Claude couldn't build them here | Send Claude the last 30 lines |
+| Build iOS app (IPA), with "doesn't include" | The signing profile is older than what the app asks for | Step 1b, then start again |
+| Build iOS app (IPA), anything else | Something in the iPhone files | Send Claude the last 30 lines |
+| Publishing | One store said no. The other may still have the app | Look at both stores first (steps 4 and 5). With "full-screen intent": G, then start again. Anything else: send Claude the lines |
+
+Two more things can happen after a green build:
+
+- **An email from Apple with "ITMS-" and a number.** Apple found something in the iPhone app, and it won't show in
+  TestFlight. Send Claude the whole email.
+- **A line about "beta review" that failed.** Codemagic also asks Apple to look at the app for testers outside HiCoach. You
+  are an internal tester, so you don't need it.
+
+Each try uses about 45 of the 500 free minutes a month. Claude can also start the build, and read what went wrong, in a
+session that runs in the Default environment: the Codemagic token is only there.
 
 ### B. Let the test bucket accept "don't replace a file" (2 minutes)
 
@@ -853,6 +913,9 @@ to the app after the App ID was last changed.)
 
 ## 1b. Renew the signing profile Codemagic keeps (5 minutes)
 
+Done by 18 Dec 2026: Codemagic builds 9 and 11 both made the signed iPhone app. Do it again only if a build says the profile
+"doesn't include" something, or can't find a profile. The profile also ends by itself after a year.
+
 Found 16 Dec 2026 from the iOS build's log: `Provisioning profile "hicoach_app_store_profile" doesn't include
 the Time Sensitive Notifications capability`. The profile was made before the ticks in step 1.
 
@@ -862,7 +925,7 @@ the Time Sensitive Notifications capability`. The profile was made before the ti
    `hicoach_app_store_profile` and upload the downloaded file with the same reference name (or press **Fetch
    profiles**, which gets it from Apple through the App Store Connect key).
 
-Then tell Claude; it starts the build.
+Then start the build again (section A above).
 
 ## 1c. Google Play: the full-screen notice declaration (5 minutes)
 
@@ -982,8 +1045,7 @@ Verification centre (Claude writes the reasons and the video script; ask).
 
 ## 6. On the test build, once it is on your phones
 
-The roadmap's "The tries on a test build" lists the tries: notifications with the app closed, Apple Calendar
-as Daniel and as Lisa, and the links that open the app. Each needs a real phone in your hand.
+The tries are in the roadmap, "The tries on a test build", the most important first.
 
 ## 7. Before and after the first store release with v2
 
