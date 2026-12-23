@@ -237,13 +237,13 @@ module Requests
       nil
     end
 
-    # What the card pays for a package that renews because this request uses up its credit, in cents, or nil. Not said
-    # of a weekly request, as credit_pays?.
-    def renewal_cents
-      return if @repeat
+    # What the card pays for packages that renew because this request uses up their credit (Packages::Renewals), or
+    # nil. The credit a renewal brings goes to the request's other lessons too, so a small one can renew again. Not
+    # said of a weekly request, as credit_pays?.
+    def renewals
+      return if @repeat || planned.sum(&:reserved_credit_minutes).zero?
 
-      minutes = planned.sum(&:reserved_credit_minutes)
-      Packages::Renew.cents_after(credit_batches, minutes, now: @now) if minutes.positive?
+      renewals_for(planned.sum { Credits::Settle.wanted_minutes(_1) })
     rescue Refused
       nil
     end
@@ -260,15 +260,16 @@ module Requests
 
     # The lessons of a weekly request's first 4 weeks (Series::Extend::AHEAD_DAYS) take their credit as they are made,
     # all at once when the coach accepts just before the first, so a small package can renew more than once for them:
-    # [ how many lessons, what the card pays each time in cents ]. Only the weeks accepting would really make a lesson
+    # [ how many lessons, what the card pays (Packages::Renewals) ]. Only the weeks accepting would really make a lesson
     # for: not one in a holiday or already taken, nor any after a weekly class ends it, and none of a weekly time the
     # coach can't accept (AcceptSeries#first_weeks).
     def first_weeks_renewals
       weeks = apart_each_week(first_weeks(planned))
       minutes = weeks.sum { |lesson, made| Credits::Settle.wanted_minutes(lesson) * made.size }
-      [ weeks.sum { |_, made| made.size }, Packages::Renew.each_cents(credit_batches, minutes, now: @now) ]
+      last_first = weeks.map { |lesson, _| lesson.starts_at.in_time_zone.to_date }.max
+      [ weeks.sum { |_, made| made.size }, renewals_for(minutes, taken_until: last_first) ]
     rescue Refused
-      [ 0, [] ]
+      [ 0, renewals_for(0) ]
     end
 
     # How many of the lessons asked for (a weekly lesson: its first ones) are already past their free cancelling, so
@@ -376,6 +377,8 @@ module Requests
     def known_learner
       @learner_id ? Children.acting_for(@user).find { _1.id == @learner_id } : Learner.find_by(user: @user)
     end
+
+    def renewals_for(minutes, taken_until: nil) = Packages::Renewals.new(credit_batches, minutes, now: @now, taken_until: taken_until)
 
     # The credit the request would take, in the order it is taken.
     def credit_batches
