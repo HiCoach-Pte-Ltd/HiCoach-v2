@@ -21,7 +21,7 @@ for him.
 
 ## Start here: what needs your answer
 
-**134 answers are needed, and 27 of them hold something up.** Those come first. Then come money, the move from the old app,
+**136 answers are needed, and 27 of them hold something up.** Those come first. Then come money, the move from the old app,
 people's details, and small things. The rest of this file can wait.
 
 - The quick way is one message: "all as recommended". One group at a time works too, for example "group 1 as recommended". So does
@@ -144,6 +144,8 @@ charged in full."
 | M175 | A disagreement gives an hour back as credit, but that coach has left HiCoach: pay it back as money? | Yes |
 | M177 | A refund of S$40 was made by hand at Airwallex: does it come off the coach's wallet? | Staff say so each time |
 | M218 | A payment for a package is still open, and the student pays for the same package through a second link: must the first be finished before? | Yes |
+| M219 | A package was paid, but the phone never showed it, and the student pays again through a second link: for how long does HiCoach refuse that? | 10 minutes |
+| M220 | A parent buys a package and their child, who has a login, buys the same one: two payments, two packages. All right? | Yes |
 | M144 | A student owns the same package twice and buys it again by hand: does only one of the two stop renewing? | No: both stop, as built |
 | M146 | May a coach enter lessons that a student already paid for in cash, as credit? | None: your choice, see M146 |
 | M153 | The bank takes money on 30 December for a lesson on 2 January: which year does staff's "Spent this year" count it in? | The day the bank took it |
@@ -242,7 +244,7 @@ charged in full."
 **Built already, and waiting only for your yes.** Each is a pull request called "Waits for Joshua": M116 (#1199), M122 (#1197), M123
 (#1170), M124 (#1258), M126 (#1135), M127 (#1158), M128 (#1257), M129 (#979), M130 (#1118), M133 (#1198), M135 with M4 (#1126), M141 (#1134,
 being repaired), M145 (#1115), M147 (#1159), M157 part 1 (#1129), M158 part 1 (#1217) and part 2 (#1237), M159 (#1292), M163 with M164
-(#1303), M166 (#1356), M172 (#1319), M179 (#1318), P1 with M211 (#1337), P40 (#1336), P20 (#993), P21 (#1036), P22 (#1027), P23 (#1151), P24
+(#1303), M166 (#1356), M172 (#1319), M179 (#1318), P1 with M211 (#1337), P40 (#1336), P48 (#1392), P51 (#1391), P20 (#993), P21 (#1036), P22 (#1027), P23 (#1151), P24
 (#1041), P25 (#1045), P26 (#1048), P29 (#1053), P30 (#1216), P34 (#1173), P37 (#1270), Q16 (#964), Q17 (#959), Q18 (#1063), Q21 (#1065), Q22
 (#1067), Q24 (#1066), Q26 (#1130), Q27 (#1139), Q28 with P28 (#1165), Q29 (#1148) and Q37 (#1201).
 
@@ -995,6 +997,8 @@ M149, M150 and M156 are not merged yet. The others are.
   3. As today: S$110 is held, and she may pay it.
   Recommended: 1.
   With 1, one declined card of the student who started it cancels the class for all the friends.
+  And when the bank of the student who started it wants an approval, the friends may approve S$75 for a class that is then cancelled. That money
+  is let go, not taken.
 - **M148. The bank takes back part of money it took too early.** S$80 is taken, S$50 pays for the class (the coach gets S$47.20)
   and S$30 is still with HiCoach. Then the bank takes back S$30. Today it comes off the coach's wallet, who ends with S$17.20.
   Recommended: it comes from the S$30 that HiCoach still holds.
@@ -1165,7 +1169,15 @@ M149, M150 and M156 are not merged yet. The others are.
   - The second try first asks about the first one, and charges nothing when that was paid. Somebody who really wants two of the same package
     then waits until the first payment is finished.
   - As today: each link is paid by itself.
-  Recommended: the first. The repair is being built that way.
+  Recommended: the first. It is built that way (#1390, not merged yet). With one link for each of two children, the first press on the second
+  link is then answered with the first purchase, and one more press buys the second.
+- **M219. A paid package that the phone never showed.** The bank took S$955 and HiCoach answered, but the phone lost its connection before the answer showed.
+  The student presses on another link for the same package and pays S$955 again.
+  - HiCoach refuses a second one for some minutes: somebody who wants two then has to wait. How many minutes?
+  - As today: it is charged.
+  Recommended: refuse it for 10 minutes. Not built.
+- **M220. A parent and a child each buy the same package.** Both have a login of their own, and each pays. That makes two payments and two packages of 10
+  hours. Recommended: right so, because two people each decided. Nothing is changed.
 
 ## Privacy and legal: yours alone, nothing decided for you
 
@@ -1320,7 +1332,9 @@ M149, M150 and M156 are not merged yet. The others are.
   - Yes: a "Payments" page with every charge and refund on its own day, packages too, and a total for each month, to print or save.
   - Only the packages, in History.
   - No.
-  Recommended: yes. A draft is being built. A formal receipt for an employer also needs your company's details, and any words about GST.
+  Recommended: yes. It is built and waits for your yes (#1392). Two points in it that you may want otherwise. Money a student paid
+  straight to the coach is in the month's total, and named. A refund comes off on the day it last moved: sent on 31 December and
+  accepted on 2 January, it counts in January. A formal receipt for an employer also needs your company's details, and any words about GST.
 - **P49. Credit on the old account.** An old student signs in with an email that the old app didn't know. That makes a second, empty account, and 3 hours of
   credit are on the first. May staff move the credit and the lessons to the new one?
   - Yes, but only somebody who approves payouts, and only after the student has typed a code that was sent to the old email. Without that
@@ -1332,7 +1346,7 @@ M149, M150 and M156 are not merged yet. The others are.
   length no money moves. Recommended: yes, after the launch. Not built.
 - **P51. A Home that leads nowhere.** Somebody came by a coach's link and the coach said no, or never answered. Home then says "No lessons yet" and offers
   nothing. You decided on 4 December that invited students aren't shown other coaches. May this one see "Find a coach"? Recommended: yes,
-  but only while no coach has said yes to them.
+  but only while no coach has said yes to them. It is built and waits for your yes (#1391).
 - **P53. Parents who separate.** Tom added both children. After the separation he can't leave one of them, because she "has had a lesson". Lisa can't remove him,
   because he added her to the child. Staff have no button for it. So he goes on seeing that child's lessons.
   - A parent may leave a child as soon as they pay for nothing still to come.
@@ -2201,6 +2215,10 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S362. "Change password"** stands on the page of the account. The email after a new password names a connected Google Calendar (#1383, not merged
   yet).
 - **S363. Skip in the coach's set-up** goes to the next step (#1372). "New student" says that it also covers somebody who was invited.
+- **S364. The request alarm** (#1361, not merged yet). An alarm the coach closed stays closed until the app is opened again or a new request comes.
+- **S365. Names of the kinds of notice on Android** (#1398, not merged yet) are new, so that a kind that was made quiet in the old app can't silence a
+  coach's alarm.
+- **S366. The alert that Airwallex is down** (#1397, not merged yet) comes once, and then once a day. It was once an hour.
 - **S60. Where to write to HiCoach.** Five messages said "write to HiCoach" and gave no address: an account that is
   switched off, one that is closed, unused credit that stops a student or a coach closing their account, and a wallet
   below zero. They now say "write to hello@hicoach.app", the address you gave for the emails on 21 Dec. The messages that

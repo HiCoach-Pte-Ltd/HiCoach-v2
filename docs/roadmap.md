@@ -351,13 +351,17 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
      move as free? Recommended: yes.
   61. M218 (money): a payment for a package is still open, and the student pays for the same package through a second
      link: must the first be finished before? Recommended: yes.
-  62. P53: two parents separate, and nobody can take one of them off a child: may that parent leave, and may staff
+  62. M219 (money): a package was paid, but the phone never showed it, and the student pays again through a second
+     link: for how long does HiCoach refuse that? Recommended: 10 minutes.
+  63. M220 (money): a parent buys a package and their child, who has a login, buys the same one: two payments, two
+     packages. All right? Recommended: yes.
+  64. P53: two parents separate, and nobody can take one of them off a child: may that parent leave, and may staff
      remove a parent? Recommended: yes to both.
-  63. P54: somebody loses the Google account they sign in with, and with it their lessons and credit: may staff change
+  65. P54: somebody loses the Google account they sign in with, and with it their lessons and credit: may staff change
      the email? Recommended: yes, after proof.
-  64. P55 (money words): the Wallet says "Paid to your DBS / POSB account" before anything was paid: say "Withdrawals
+  66. P55 (money words): the Wallet says "Paid to your DBS / POSB account" before anything was paid: say "Withdrawals
      go to your ..."? Recommended: yes.
-  65. P56 (money words): a lesson that is over shows S$90 charged and not what the coach got: add "You earned S$85.76
+  67. P56 (money words): a lesson that is over shows S$90 charged and not what the coach got: add "You earned S$85.76
      after HiCoach's S$4.24 fee."? Recommended: yes.
 - The booking and payment sweep (22 Dec 2026). Each is built on the cautious side or left as it was.
   1. Answered: owed. A late cancellation whose card says no. Lisa cancels a S$80 lesson 3 hours before it, nothing was
