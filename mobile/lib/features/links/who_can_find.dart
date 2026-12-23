@@ -69,15 +69,9 @@ final classHidingProvider = FutureProvider.autoDispose
       final json = await ref
           .watch(apiClientProvider)
           .get('/api/v1/coach/group_classes/$id/hiding');
-      try {
-        return jsonList(json, 'students', HidingStudent.fromJson);
-      } on FormatException {
-        throw const ApiError(
-          'unexpected_response',
-          'The server sent something the app does not understand.',
-          200,
-        );
-      }
+      return readAnswer(
+        () => jsonList(json, 'students', HidingStudent.fromJson),
+      );
     });
 
 /// "Hide from students". Answers the learner ids the class is to be hidden

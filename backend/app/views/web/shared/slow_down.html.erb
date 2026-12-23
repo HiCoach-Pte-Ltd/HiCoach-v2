@@ -2,4 +2,7 @@
 <% content_for :main_class, "web-main-detail" %>
 
 <%= render "web/shared/head", title: "Try again in a minute", sheet: false,
-      line: "Too many tries from this connection. Wait a minute, then open the link again." %>
+      line: "Too many tries from this connection. Wait a minute, then try again." %>
+
+<%# The page that was asked for; for a form, the page it was sent from, since nothing sent was done. %>
+<a class="web-button" href="<%= request.get? ? request.original_url : controller.url_from(request.referer) || "/home" %>">Try again</a>

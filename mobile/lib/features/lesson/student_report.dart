@@ -114,7 +114,7 @@ class _StudentReportSectionState extends ConsumerState<StudentReportSection> {
       if (e.status == 401) return;
       message = e.message;
     } on FormatException {
-      message = 'The server sent something the app does not understand.';
+      message = unreadableAnswer;
     }
     messenger
       ..hideCurrentSnackBar()

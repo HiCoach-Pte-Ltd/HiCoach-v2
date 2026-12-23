@@ -5,7 +5,6 @@ import '../../app/providers.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
-import '../../core/api/api_error.dart';
 import '../../core/models/json_fields.dart';
 import '../../core/widgets/radio_row.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
@@ -23,18 +22,12 @@ final classWeatherOptionsProvider = FutureProvider.autoDispose
         final json = await ref
             .watch(apiClientProvider)
             .get('/api/v1/coach/group_classes/$id/weather_options');
-        try {
-          return (
+        return readAnswer(
+          () => (
             stepLine: jsonString(json, 'step_line'),
             stopTimes: jsonList(json, 'stop_times', StopTime.fromJson),
-          );
-        } on FormatException {
-          throw const ApiError(
-            'unexpected_response',
-            'The server sent something the app does not understand.',
-            200,
-          );
-        }
+          ),
+        );
       },
     );
 

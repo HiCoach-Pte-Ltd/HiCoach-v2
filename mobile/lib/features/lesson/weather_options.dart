@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
-import '../../core/api/api_error.dart';
 import '../../core/models/json_fields.dart';
 import '../../core/models/lesson_card.dart';
 import 'reschedule_options.dart' show sgWire;
@@ -100,13 +99,5 @@ final weatherOptionsProvider = FutureProvider.autoDispose
       final json = await ref
           .watch(apiClientProvider)
           .get('/api/v1/coach/lessons/$id/weather_options');
-      try {
-        return WeatherOptions.fromJson(json);
-      } on FormatException {
-        throw const ApiError(
-          'unexpected_response',
-          'The server sent something the app does not understand.',
-          200,
-        );
-      }
+      return readAnswer(() => WeatherOptions.fromJson(json));
     });

@@ -3,6 +3,20 @@
 /// still be present.
 library;
 
+import '../api/api_error.dart';
+
+/// An answer that came but that the app can't read.
+const unexpectedAnswer = ApiError('unexpected_response', unreadableAnswer, 200);
+
+/// What [read] makes of an answer; [unexpectedAnswer] when it can't be read.
+T readAnswer<T>(T Function() read) {
+  try {
+    return read();
+  } on FormatException {
+    throw unexpectedAnswer;
+  }
+}
+
 Map<String, dynamic> jsonMap(Map<String, dynamic> j, String key) {
   final v = j[key];
   if (v is Map<String, dynamic>) return v;
