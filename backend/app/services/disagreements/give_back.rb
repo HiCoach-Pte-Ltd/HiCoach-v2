@@ -65,6 +65,17 @@ module Disagreements
       already_used.zero? ? line : "#{line} #{Copy.duration(already_used)} of it is used or booked with, so that comes off what goes back."
     end
 
+    # That credit given back can't be booked with, because the coach's account is switched off or closed, for staff
+    # before they pick it; nil when it can be, or when no credit would go back.
+    def no_booking_note
+      coach = @lesson.coach_profile
+      return if Identity::Access.bookable?(coach) || problem || steps.none? { amounts(_1).credit_minutes.positive? }
+
+      name = Copy.first_name(coach.user.name)
+      "#{name}'s account is #{Identity::Access.shut_how(coach.user)}, so #{payer_name} can't book with credit you give back here. " \
+        "It is listed on #{name}'s page, under \"Credit that is not paid back\", to settle by hand."
+    end
+
     # Records what goes back on the disagreement and moves it. Call it inside CoachLock, with the
     # disagreement locked. Raises Admin::Refused; Payments::Unavailable when a hold still open on an
     # unpaid lesson can't be let go.
@@ -72,7 +83,7 @@ module Disagreements
       # A lesson being booked takes credit under the same lock.
       CreditBatch.where(lesson_id: @lesson.id).lock.load
       raise Admin::Refused, problem if problem
-      raise Admin::Refused, "Pick how much of the lesson goes back." unless steps.include?(minutes)
+      raise Admin::Refused.new("Pick how much of the lesson goes back.", field: :choice) unless steps.include?(minutes)
 
       back = amounts(minutes)
       disagreement.update!(refunded_minutes: minutes, refunded_cents: back.card_cents, refunded_credit_minutes: back.credit_minutes,

@@ -44,6 +44,7 @@ import '../features/auth/sign_in_screen.dart';
 import '../features/auth/welcome_screen.dart';
 import '../features/auth/whatsapp_number_screen.dart';
 import '../features/auth/your_name_screen.dart';
+import '../core/widgets/typed_text.dart';
 import '../core/widgets/page_band.dart';
 import '../core/widgets/tab_bar.dart';
 import '../features/chat/chat_screen.dart';
@@ -412,7 +413,9 @@ abstract final class Routes {
       '/lessons/$id/reschedule?scope=${scope.wire}'
       '${until == null ? '' : '&until=$until'}';
 
-  static String lessonLinkFrom(int tab) => '$lessonLink?tab=$tab';
+  /// [date] (`YYYY-MM-DD`): the day the lesson starts on.
+  static String lessonLinkFrom(int tab, {String? date}) =>
+      '$lessonLink?tab=$tab${date == null ? '' : '&date=$date'}';
 
   /// New lesson with one of the coach's students already chosen, from the
   /// Students tab.
@@ -448,6 +451,9 @@ abstract final class Routes {
     studentAccount,
   ][index];
 }
+
+/// The screen a browser was refreshed at, kept in [Routes.starting]'s address.
+const _startingAt = 'to';
 
 /// Screens nobody sees once they are signed in, have given their number and
 /// have a side.
@@ -576,15 +582,21 @@ GoRouter buildRouter({
   // A screen to open once the person is signed in, instead of Home: a
   // hicoach.app link's, the coach's page after an install from it, or a
   // calendar screen Google sends the person back to while the app is still
-  // signing back in (a fresh page load, or the phone had closed the app). In a
-  // browser any screen, as a refresh starts the app again at its address.
+  // signing back in (a fresh page load, or the phone had closed the app), or
+  // the screen that was open when the sign-in ran out. In a browser any
+  // screen, as a refresh starts the app again at its address.
   String? afterSignIn;
+  // The login that screen is for: anyone else who signs in opens Home.
+  String? onlyFor;
   // A hicoach.app link arrived since the app started.
   var linkOpened = false;
   // [afterSignIn] is only the address a browser was refreshed at.
   var refreshed = false;
   late final GoRouter router;
 
+  // In a browser the address follows a pushed screen too, so a refresh, a
+  // bookmark or a second tab opens that screen, not the one it came from.
+  GoRouter.optionURLReflectsImperativeAPIs = web;
   router = GoRouter(
     initialLocation: initialLocation,
     refreshListenable: refresh,
@@ -623,24 +635,52 @@ GoRouter buildRouter({
               : _stay;
         }
         afterSignIn = screen;
+        onlyFor = null;
         refreshed = false;
       } else if ((s is Restoring || s is RestoreFailed) &&
           _calendarScreens.contains(uri.path)) {
         afterSignIn = uri.toString();
+        onlyFor = null;
         refreshed = false;
-      } else if (web && s is Restoring && uri.path != Routes.starting) {
-        afterSignIn = uri.toString();
-        refreshed = true;
+      } else if (web && s is Restoring) {
+        final at = uri.path == Routes.starting
+            ? uri.queryParameters[_startingAt]
+            : uri.toString();
+        if (at != null && at.startsWith('/')) {
+          afterSignIn = at;
+          onlyFor = null;
+          refreshed = true;
+        }
+      } else if (s case SignedOut(:final ranOut?)
+          when sideFor(s, uri.path) != null) {
+        // A screen opened over another one is the last match's own address.
+        final open = router.routerDelegate.currentConfiguration.matches.last;
+        afterSignIn =
+            '${open is ImperativeRouteMatch ? open.matches.uri : uri}';
+        onlyFor = ranOut;
+        refreshed = false;
       } else if (refreshed && s is SignedOut) {
         // Whoever signs in next may be someone else.
         afterSignIn = null;
         refreshed = false;
       }
+      // In a browser, what follows a screen that is over (the one shown while
+      // the app starts, or signing in) takes its place in the history. Left
+      // there, Back only came to it, and it went on to Home.
+      if (web &&
+          (uri.path == Routes.starting ||
+              s is SignedIn && _beforeHome.contains(uri.path))) {
+        final open = router.routerDelegate.navigatorKey.currentContext;
+        if (open != null) Router.neglect(open, () {});
+      }
+      if (s is SignedIn && onlyFor != null && onlyFor != s.user.id) {
+        afterSignIn = null;
+      }
       final waiting = afterSignIn;
       if (s is SignedIn && waiting != null) {
         final to = sideFor(s, Uri.parse(waiting).path);
         if (to != Routes.yourNumber && to != Routes.welcome) {
-          afterSignIn = null;
+          afterSignIn = onlyFor = null;
           // A screen of the other side opens the login's own Home.
           return to ?? waiting;
         }
@@ -649,7 +689,12 @@ GoRouter buildRouter({
         // opens its own Home.
         if (uri.path == Routes.holding) afterSignIn = null;
       }
-      return sideFor(s, link ? Routes.home : uri.path);
+      final to = sideFor(s, link ? Routes.home : uri.path);
+      // The address keeps the screen while HiCoach can't be reached, so a
+      // refresh then still opens it.
+      return web && to == Routes.starting && waiting != null
+          ? '${Routes.starting}?$_startingAt=${Uri.encodeQueryComponent(waiting)}'
+          : to;
     },
     routes: [
       GoRoute(path: Routes.starting, builder: (_, _) => const RestoreScreen()),
@@ -903,6 +948,7 @@ GoRouter buildRouter({
       ),
       GoRoute(
         path: Routes.settingsBankAccount,
+        onExit: TypedText.mayExit,
         builder: (_, _) => const BankAccountScreen(),
       ),
       GoRoute(path: Routes.setup, builder: (_, _) => const SetupPathScreen()),
@@ -916,6 +962,7 @@ GoRouter buildRouter({
       ),
       GoRoute(
         path: Routes.setupRate,
+        onExit: TypedText.mayExit,
         builder: (_, _) => const RateStepScreen(),
       ),
       GoRoute(
@@ -923,7 +970,11 @@ GoRouter buildRouter({
         onExit: (context, _) => mayLeaveHours(context),
         builder: (_, _) => const HoursStepScreen(),
       ),
-      GoRoute(path: Routes.settings, builder: (_, _) => const SettingsScreen()),
+      GoRoute(
+        path: Routes.settings,
+        onExit: TypedText.mayExit,
+        builder: (_, _) => const SettingsScreen(),
+      ),
       GoRoute(
         path: Routes.settingsRates,
         builder: (_, _) => const RatesScreen(),
@@ -950,6 +1001,7 @@ GoRouter buildRouter({
       ),
       GoRoute(
         path: Routes.settingsPromoCodeNew,
+        onExit: TypedText.mayExit,
         builder: (_, _) => const PromoCodeFormScreen(),
       ),
       GoRoute(
@@ -973,10 +1025,12 @@ GoRouter buildRouter({
       ),
       GoRoute(
         path: Routes.packageNew,
+        onExit: TypedText.mayExit,
         builder: (_, _) => const PackageFormScreen(),
       ),
       GoRoute(
         path: Routes.packageSend,
+        onExit: TypedText.mayExit,
         builder: (_, state) => SendPackageScreen(
           learnerId: state.uri.queryParameters['learner'],
           payerId: state.uri.queryParameters['payer'],
@@ -984,6 +1038,7 @@ GoRouter buildRouter({
       ),
       _ownScreen(
         path: '/settings/packages/:id',
+        onExit: TypedText.mayExit,
         builder: (_, state) =>
             PackageFormScreen(packageId: state.pathParameters['id']!),
       ),
@@ -1029,6 +1084,7 @@ GoRouter buildRouter({
       ),
       GoRoute(
         path: Routes.lessonLink,
+        onExit: TypedText.mayExit,
         builder: (_, state) => NewLessonScreen(
           tabIndex: _tabParam(state),
           learnerId: state.uri.queryParameters['learner'],
@@ -1043,6 +1099,7 @@ GoRouter buildRouter({
       ),
       _ownScreen(
         path: '/messages/chat/:id/lesson',
+        onExit: TypedText.mayExit,
         builder: (_, state) => NewLessonScreen(
           tabIndex: HcTabBar.messagesIndex,
           chatId: state.pathParameters['id'],
@@ -1050,6 +1107,7 @@ GoRouter buildRouter({
       ),
       GoRoute(
         path: Routes.invite,
+        onExit: TypedText.mayExit,
         builder: (_, state) => InviteScreen(tabIndex: _tabParam(state)),
       ),
       GoRoute(
@@ -1111,6 +1169,7 @@ GoRouter buildRouter({
       ),
       _ownScreen(
         path: '/classes/:id',
+        onExit: TypedText.mayExit,
         builder: (_, state) => GroupClassScreen(
           id: state.pathParameters['id']!,
           openShare: state.uri.queryParameters['share'] == '1',
@@ -1118,6 +1177,7 @@ GoRouter buildRouter({
       ),
       _ownScreen(
         path: '/lessons/:id',
+        onExit: TypedText.mayExit,
         builder: (_, state) => LessonScreen(
           id: state.pathParameters['id']!,
           openShare: state.uri.queryParameters['share'] == '1',

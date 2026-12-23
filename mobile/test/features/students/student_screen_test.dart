@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/core/api/api_error.dart';
 import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/widgets/class_card.dart';
@@ -387,6 +388,25 @@ void main() {
       expect(path(app), '/students');
     });
 
+    testPhone("the phone's own Back asks once on a page opened by its "
+        'address', (t) async {
+      final app = await openChloe(t);
+      final router = app.container.read(routerProvider)..go(Routes.home);
+      await t.pumpAndSettle();
+      router.go('/students/$_chloe');
+      await t.pumpAndSettle();
+      expect(router.canPop(), isFalse);
+      await t.enterText(find.byType(TextField), 'Serve is better');
+      await t.pump();
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(find.text(question), findsOneWidget);
+      await t.tap(find.text('Leave'));
+      await t.pumpAndSettle();
+      expect(find.text(question), findsNothing);
+      expect(path(app), '/students');
+    });
+
     testPhone('going to another screen asks too', (t) async {
       final app = await typed(t);
       app.container.read(routerProvider).go(Routes.schedule);
@@ -485,6 +505,33 @@ void main() {
       await t.pumpAndSettle();
       expect(
         find.text("Your note about Chloe wasn't saved. test message for down"),
+        findsOneWidget,
+      );
+    });
+
+    testPhone('a save whose answer is lost after the coach left may be '
+        'saved', (t) async {
+      final ask = Completer<void>();
+      await openChloe(
+        t,
+        save: (o) async {
+          await ask.future;
+          return noAnswer(o);
+        },
+      );
+      await t.enterText(find.byType(TextField), 'Serve is better');
+      await t.pump();
+      await t.tap(_save);
+      await t.pump();
+      await t.tap(find.byTooltip('Back'));
+      await t.pumpAndSettle();
+      ask.complete();
+      await t.pumpAndSettle();
+      expect(
+        find.text(
+          "Your note about Chloe may not be saved. HiCoach's answer didn't "
+          'arrive. This may have gone through, so check before you try again.',
+        ),
         findsOneWidget,
       );
     });
@@ -601,7 +648,7 @@ void main() {
   testPhone('an answer the app cannot read says so', (t) async {
     final json = pageJson();
     (json['history'] as Map<String, dynamic>)['next_page'] = 2;
-    const message = 'The server sent something the app does not understand.';
+    const message = unreadableAnswer;
     await openChloe(
       t,
       json: json,

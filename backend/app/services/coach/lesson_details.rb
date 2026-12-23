@@ -24,7 +24,7 @@ module Coach
         payment: payment,
         surcharge: LessonDetailLines.surcharge(@lesson),
         notes: notes,
-        original_starts_at: (iso(@lesson.original_starts_at) if @lesson.original_starts_at),
+        original_starts_at: moved_from,
         make_up_line: LessonDetailLines.make_up(@lesson),
         series: series,
         reschedule: reschedule,
@@ -48,6 +48,12 @@ module Coach
 
     private
 
+    # Its first time, while it is at another: one only made shorter or longer didn't move.
+    def moved_from
+      first = @lesson.original_starts_at
+      iso(first) if first && first != @lesson.starts_at
+    end
+
     def iso(time) = LessonCard.iso(time)
 
     # Open (waiting or confirmed), charged (completed, or a charged cancellation), or not charged (a
@@ -62,6 +68,8 @@ module Coach
 
     # The coach's two notes are the lesson's own, or else the notes from the student's previous
     # lesson (PreviousNotes); private_from and for_student_from then say which lesson's ("Sat 5 Dec").
+    # for_student_hidden: whoever pays can't open that lesson, so their page leaves its note out (Student::LessonPage):
+    # someone no longer the child's parent, about a lesson the other parent booked.
     def notes
       private_before = previous_notes.private_note
       for_student_before = previous_notes.note_for_student
@@ -69,7 +77,8 @@ module Coach
         for_student: @lesson.coach_note_for_student.presence || for_student_before&.text,
         from_student: @lesson.student_note_for_coach.presence,
         private_from: private_before && Copy.day(private_before.from),
-        for_student_from: for_student_before && Copy.day(for_student_before.from) }
+        for_student_from: for_student_before && Copy.day(for_student_before.from),
+        for_student_hidden: for_student_before.present? && @lesson.payer.present? && !Family.member?(@lesson.payer, for_student_before.lesson) }
     end
 
     def previous_notes
@@ -79,7 +88,8 @@ module Coach
     # While payments are on and part is paid by card, the line and the note under it say what has
     # really happened on the card (LessonCardMoney); otherwise the line is the projection.
     # credit_left: what the payer can still book with, "Lisa has 2 h of tennis credit left, expires
-    # 31 Oct 2027", or nil with none.
+    # 31 Oct 2027", or nil with none. Nil too when the line says what was left right after this lesson: a second
+    # figure under it would be the same one again, or another one once more credit is used.
     def payment
       @payment_hash ||= begin
         money = LessonCardMoney.new(@lesson, @payment, now: @now).call
@@ -91,10 +101,20 @@ module Coach
                                                     given_minutes: @lesson.credit_batches.sum(&:minutes), left: @lesson.credit_left_minutes),
           note: Copy.sentences([ LessonDetailLines.payment_note(money&.note, payer: @payment.payer_first_name, at: money&.at,
                                                                                cents: money&.note_cents),
-                                 LessonDetailLines.promo_note(@payment) ].compact.join(" ").presence),
-          credit_left: credit_left }
+                                 LessonDetailLines.promo_note(@payment), moved_credit_note ].compact.join(" ").presence),
+          credit_left: (credit_left unless left_said?(state)) }
       end
     end
+
+    # Credit from the old app pays the coach nothing here (Credits::Settle pays for package credit alone), so say why
+    # the wallet doesn't grow. Nil when it went back to the student.
+    def moved_credit_note
+      return if back_minutes || @lesson.credit_uses.none? { _1.credit_batch.source == "moved" }
+
+      Wallet::MOVED_CREDIT
+    end
+
+    def left_said?(state) = @lesson.credit_left_minutes && !%i[waiting open held].include?(state) && back_minutes != 0
 
     # Of the credit a lesson that didn't go ahead had, what can be booked with again; nil for a lesson that used it.
     def back_minutes
@@ -159,7 +179,7 @@ module Coach
     # The dates a change for a period can end on, each with what follows it (the next week's pattern).
     def until_choices
       name = Copy.first_name(@lesson.learner.name)
-      SeriesChangeOptions.until_choices(@lesson).map do |date|
+      SeriesChangeOptions.until_offered(@lesson).map do |date|
         { date: date.iso8601, label: Copy.day(RescheduleLines.week_start(@lesson, date)),
           caption: RescheduleLines.until_caption(name, RescheduleLines.week_start(@lesson, date + 7)) }
       end
@@ -409,11 +429,8 @@ module Coach
     def happened_words(cancellation)
       case cancellation.reason
       when "weather" then "For the weather"
-      when "no_answer_from_coach" then "You didn't answer in time"
-      when "no_answer_from_student" then "Nobody accepted this lesson before it ended"
-      when "another_booking_accepted" then "Another booking took this time"
-      when "request_withdrawn" then "The request was taken back"
       when "link_declined" then "The lesson was declined"
+      when *LessonDetailLines::NEVER_AGREED.keys then LessonDetailLines::NEVER_AGREED[cancellation.reason]
       when "series_cancelled" then "The weekly lessons stopped: the payment couldn't be held #{Payments::HoldFailed::SERIES_LIMIT} times"
       end
     end
@@ -423,11 +440,11 @@ module Coach
       cancellation.charged? ? "Counts as #{payer}'s late cancellation." : "#{payer} isn't charged."
     end
 
-    # A holiday removed since leaves no dates to say.
+    # A holiday removed since, or whose dates no longer have the lesson in them, leaves no dates to say.
     def holiday_words(cancellation)
       yours = cancellation.reason == "coach_holiday"
       holiday = yours ? cancellation.coach_holiday : cancellation.student_holiday
-      dates = ", #{HolidayLines.range(holiday.starts_on, holiday.ends_on)}" if holiday
+      dates = ", #{HolidayLines.range(holiday.starts_on, holiday.ends_on)}" if holiday&.covers?(@lesson.starts_at, @lesson.ends_at)
       "For #{yours ? 'your' : "#{Copy.first_name(@lesson.learner.name)}'s"} holiday#{dates}"
     end
 

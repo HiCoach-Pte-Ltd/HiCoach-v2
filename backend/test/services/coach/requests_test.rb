@@ -102,6 +102,15 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     assert_equal "Earns the same as Priya", entry("James Wu")[:same_time][:compare_line]
   end
 
+  test "a request paid with credit and one paid by card say how each pays; one paid with both is not compared" do
+    lines = -> { [ "James Wu", "Priya Lim" ].map { entry(_1)[:same_time][:compare_line] } }
+    lessons(:priya_request).update!(reserved_credit_minutes: 60)
+    assert_equal [ "Pays by card; Priya pays with credit", "Paid with credit; James pays by card" ], lines.call
+    lessons(:priya_request).update!(reserved_credit_minutes: 30)
+    assert_equal [ nil, nil ], lines.call
+    assert_equal "Paid with 30 min of credit, then by card", entry("Priya Lim").dig(:lesson, :credit, :line)
+  end
+
   test "accepting from a stack asks first until the coach says not to" do
     assert entry("James Wu")[:same_time][:confirm]
     coach.update!(confirm_same_time_accept: false)
@@ -167,7 +176,9 @@ class Coach::RequestsTest < ActiveSupport::TestCase
 
   test "a student's disagreement waits for Daniel's side, and is counted until he sends it" do
     lesson = lessons(:chloe_today)
-    write = ->(side, user, text) { Disagreements::Write.new(lesson, user: user, side: side, text: text, now: t("2026-12-12 12:30")).call }
+    write = lambda do |side, user, text|
+      travel_to(t("2026-12-12 12:30")) { Disagreements::Write.new(lesson, user: user, side: side, text: text, now: Time.current).call }
+    end
     disagreement = write.("student", users(:lisa), "Daniel left at 11:30.")
     entry = Coach::Requests.new(coach).call(now: t("2026-12-12 12:40"))[:disagreements].sole
     assert_equal [ disagreement.id, lesson.id ], [ entry[:id], entry[:lesson][:id] ]
@@ -307,7 +318,7 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     sarah = entry("Sarah Koh")
     series = recurring_series(:sarah_koh_wednesdays)
     assert_equal({ id: series.id, starts_at: "2026-12-16T19:00:00+08:00", ends_at: "2026-12-16T20:00:00+08:00",
-                   learner_name: "Sarah Koh", learner_age: nil, payer_name: nil, location_name: "Condo court, Tiong Bahru",
+                   learner_name: "Sarah Koh", learner_age: nil, payer_name: nil, location_name: "Condo court, Tiong Bahru", place_line: "Condo court, Tiong Bahru",
                    private_note: nil, private_note_from: nil, status: "waiting_for_coach", late_cancellation: false, weather_stopped: false,
                    rain: nil, money: { line: "You earn S$76.12 per lesson paid by card", card_cents: 8000, coach_receives_cents: 7612 },
                    credit: nil, card_missing: false, series: { weekday: 3, starts_on: "2026-12-16" }, reschedule: nil },
@@ -379,6 +390,7 @@ class Coach::RequestsTest < ActiveSupport::TestCase
   end
 
   test "listing requests does not query once per request" do
+    Fees.find(Fees.first.id)   # read once for the process: read here, whichever test runs first
     count = 0
     counter = ->(*, payload) { count += 1 unless payload[:name] == "SCHEMA" || payload[:cached] }
     ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { requests }

@@ -47,14 +47,14 @@ module Coach
         lines: [ credit_line(stop), payment_line, LessonDetailLines::EARNINGS_UNCHANGED ].map { Copy.sentences(_1) } }
     end
 
-    # "30 min played. Marcus gets 30 min of credit to book with you again." A free lesson gives no
+    # "30 min played. Marcus gets 30 min of credit for booked or new lessons with you." A free lesson gives no
     # credit back: "30 min played. The lesson is free, so no credit comes back."
     def credit_line(stop)
       played = stop[:played_minutes].zero? ? "Nothing played." : "#{Copy.duration(stop[:played_minutes])} played."
       return "#{played} The lesson is free, so no credit comes back." if free?
       return "The whole lesson counts as played, so no credit comes back." if stop[:unplayed_minutes].zero?
 
-      "#{played} #{@payer} gets #{Copy.credits(stop[:unplayed_minutes])} to book with you again#{Credits::AfterPayment.once_paid(@lesson, now: @now)}."
+      "#{played} #{@payer} gets #{Copy.credits(stop[:unplayed_minutes])} for booked or new lessons with you#{Credits::AfterPayment.once_paid(@lesson, now: @now)}."
     end
 
     def free? = Cancellations::Rules.free?(@lesson)

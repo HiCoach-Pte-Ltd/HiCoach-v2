@@ -42,8 +42,30 @@
   </section>
 <% end %>
 
+<% sent_twice = @list.sent_twice.to_a %>
+<% if sent_twice.any? %>
+  <section class="admin-note" id="sent-twice" aria-labelledby="sent-twice-title">
+    <h2 class="admin-subtitle" id="sent-twice-title">Sent more than once</h2>
+    <p>Airwallex made a payout that was called failed, and another was sent for the same withdrawal. Nothing is taken
+      back by itself. Tell Joshua before you do anything else.</p>
+    <ul class="admin-list">
+      <% sent_twice.each do |withdrawal| %>
+        <li><%= link_to withdrawal.coach_profile.user.name, admin_coach_path(withdrawal.coach_profile) %>:
+          <%= withdrawal.payouts.reject(&:failed?).sort_by(&:created_at).map { |payout| "#{Copy.money(payout.amount_cents)} approved #{sg_time(payout.created_at)} (#{payout.standing.downcase_first})" }.to_sentence %></li>
+      <% end %>
+    </ul>
+  </section>
+<% end %>
+
 <section class="admin-card" id="approve">
   <h2 class="admin-subtitle">To send now</h2>
+  <%# A long list takes a while to approve: opened meanwhile, the page would show what is left as if nobody were at it. %>
+  <% with_airwallex = @list.with_airwallex.to_a %>
+  <% just_now = with_airwallex.select { _1.created_at > 10.seconds.ago } %>
+  <% if ready.any? && just_now.any? %>
+    <p class="admin-note"><%= just_now.map { |payout| payout.staff.name }.uniq.to_sentence %> approved <%= pluralize(just_now.size, "payout") %> in the last
+      10 seconds, so this list may still be getting shorter. Reload the page before you approve what is left.</p>
+  <% end %>
   <% if !Payments.on? %>
     <p class="admin-note">Payouts can't be sent here: this site has no Airwallex keys.</p>
   <% elsif @list.balance_cents.nil? %>
@@ -91,7 +113,7 @@
               <% elsif row.ready? %>
                 Ready
               <% end %>
-              <% if row.waits_for %><%= row.waits_for %><% end %>
+              <% if row.waits_for %><% if withdrawal.status == "failed" && last %><br><% end %><%= row.waits_for %><% end %>
             </td>
             <td class="admin-actions">
               <% if withdrawal.held? %>
@@ -121,23 +143,32 @@
     </div>
   <% end %>
 
-  <% if ready.any? && !@approver %>
-    <p class="admin-note">Only staff named to approve payouts can send this list. The <%= link_to "Staff page", admin_staff_index_path %> shows who they are.</p>
+  <% if @list.due.any? && !@approver %>
+    <p class="admin-note">Only staff named to approve payouts can send this list.<%= ask_an_approver %></p>
   <% elsif Payments.on? && ready.any? && !@list.balance_cents.nil? && !@list.short? %>
     <% send_list = "Send #{Copy.money(@list.total_cents)} in #{pluralize(ready.size, "payout")}? #{no_way_back}" %>
     <%= form_with url: approve_admin_payouts_path, method: :post, class: "admin-inline-form", html: { id: "send", onsubmit: "return confirm('#{j send_list}')" } do %>
       <input type="hidden" name="count" value="<%= ready.size %>">
       <input type="hidden" name="total_cents" value="<%= @list.total_cents %>">
       <button type="submit" class="admin-button">Approve and send <%= Copy.money(@list.total_cents) %> in <%= pluralize(ready.size, "payout") %></button>
+      <p class="admin-working" role="status" data-working="Approving <%= pluralize(ready.size, "payout") %>. This can take half a minute. It goes on if you leave the page."></p>
     <% end %>
     <p class="admin-hint"><%= no_way_back %></p>
   <% end %>
 </section>
 
-<% with_airwallex = @list.with_airwallex.to_a %>
 <% if with_airwallex.any? %>
   <section class="admin-card" id="sending">
     <h2 class="admin-subtitle">With Airwallex</h2>
+    <% waiting = with_airwallex.count { _1.status == "starting" } %>
+    <p><%= pluralize(with_airwallex.size, "approved payout") %>, <strong><%= Copy.money(with_airwallex.sum(&:amount_cents)) %></strong> in all:
+      <%= with_airwallex.size - waiting %> with Airwallex, <%= waiting %> not with Airwallex yet.</p>
+    <% stuck = with_airwallex.select { _1.status == "starting" && _1.created_at < 30.minutes.ago } %>
+    <% if stuck.any? %>
+      <p class="admin-flash admin-flash-error" role="alert"><%= pluralize(stuck.size, "payout") %> approved more than 30 minutes ago
+        <%= stuck.one? ? "isn't" : "aren't" %> confirmed by Airwallex. Look in Airwallex under Transfers before you do anything else: the money may have gone.
+        Don't pay the coach another way until you know.</p>
+    <% end %>
     <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Payouts with Airwallex">
     <table class="admin-table">
       <thead><tr><th>Coach</th><th>Amount</th><th>Bank account</th><th>Approved</th><th>Where it stands</th><th>Airwallex's id</th></tr></thead>
@@ -148,7 +179,7 @@
             <td><%= Copy.money(payout.amount_cents) %></td>
             <td><%= payout.bank_line %></td>
             <td><%= payout.staff.name %>, <%= sg_time(payout.created_at) %></td>
-            <td><%= payout.standing %><% if payout.airwallex_status.present? %> <span class="admin-muted">(Airwallex says: <%= payout.airwallex_status.downcase.tr("_", " ") %>)</span><% end %></td>
+            <td><%= payout.standing %><% if stuck.include?(payout) %> <span class="admin-pill admin-pill-danger">Waiting too long</span><% end %><% if payout.airwallex_status.present? %> <span class="admin-muted">(Airwallex says: <%= payout.airwallex_status.downcase.tr("_", " ") %>)</span><% end %></td>
             <td><%= payout.airwallex_id %></td>
           </tr>
         <% end %>

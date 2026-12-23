@@ -42,6 +42,8 @@ class AdminDisputesTest < ActionDispatch::IntegrationTest
       assert_includes response.body, text
     end
     [ admin_student_path(sarah), admin_coach_path(coach_profiles(:daniel)) ].each { assert_select "tbody a[href=?]", _1 }
+    assert_equal [ [ "Tue 8 Dec 2026, 10:00 am", admin_lesson_path(dispute.card_payment.lesson) ], [ "Evidence", evidence_admin_dispute_path(dispute) ] ],
+                 css_select("tbody td:first-child a").map { [ _1.text, _1["href"] ] }
     assert_not_includes response.body, "No open disputes."
 
     dispute.update!(status: "CHALLENGED")

@@ -67,11 +67,11 @@ module Credits
         lose_hold(fake)
         rained_off
         assert_equal 0, credit("2026-12-15 08:31")
-        assert_includes says("2026-12-15 08:31"), "S$80 isn't paid yet. Once it is, you get 1 credit to book with Daniel."
+        assert_includes says("2026-12-15 08:31"), "S$80 isn't paid yet. Once it is, you get 1 credit for booked or new lessons with Daniel."
 
         charges_at("2026-12-15 08:35")
         assert_equal [ 8000, [] ], [ owed.amount_cents, batches ]
-        assert_includes says("2026-12-15 09:00"), "It is charged. S$80 isn't paid yet. Once it is, you get 1 credit to book with Daniel."
+        assert_includes says("2026-12-15 09:00"), "It is charged. S$80 isn't paid yet. Once it is, you get 1 credit for booked or new lessons with Daniel."
 
         fake.decline_with = nil
         pay_at("2026-12-20 09:00")
@@ -79,7 +79,7 @@ module Credits
         assert_equal [ [ "weather", 60 ] ], batches
         assert_equal 60, credit("2026-12-20 09:01")
         assert_equal Credits.given_back_expires_on(t("2026-12-20 09:00")), CreditBatch.find_by!(lesson: booked).expires_on
-        assert_includes says("2026-12-20 09:01"), "It is charged. 1 credit refunded, 1 left to book with Daniel."
+        assert_includes says("2026-12-20 09:01"), "It is charged. 1 credit refunded, 1 left for booked or new lessons with Daniel."
 
         pay_at("2026-12-20 09:05")
         travel_to(t("2026-12-20 09:06")) { Settle.new(Lesson.find(booked.id), now: Time.current).call }
@@ -155,7 +155,7 @@ module Credits
         lose_hold(fake)
         stopped_at("2026-12-15 10:30")
         assert_empty batches
-        assert_includes says("2026-12-15 10:31"), "30 min played. S$80 isn't paid yet. Once it is, you get 0.5 credits to book with Daniel."
+        assert_includes says("2026-12-15 10:31"), "30 min played. S$80 isn't paid yet. Once it is, you get 0.5 credits for booked or new lessons with Daniel."
         report = WeatherReport.find_by!(lesson: booked)
         assert_equal "Weather stopped play at 10:30 am: 30 min played. Sarah gets 0.5 credits once the lesson is paid.",
                      Coach::LessonDetailLines.weather(report, payer: "Sarah")
@@ -181,7 +181,7 @@ module Credits
 
         assert_equal 8000, owed.amount_cents
         assert_equal [ [ [ "weather", 30 ] ], 30, 0 ], [ batches, soon.reload.reserved_credit_minutes, credit("2026-12-15 08:36") ]
-        assert_match(/0\.5 credits refunded.* to book with Daniel\. S\$80 isn't paid yet\. Once it is, you get 0\.5 credits more to book with Daniel\./,
+        assert_match(/0\.5 credits refunded.* for booked or new lessons with Daniel\. S\$80 isn't paid yet\. Once it is, you get 0\.5 credits more for booked or new lessons with Daniel\./,
                      says("2026-12-15 08:36"))
 
         fake.decline_with = nil
@@ -283,7 +283,7 @@ module Credits
         rained_off
         charges_at("2026-12-15 08:35")
         assert_equal [ 4000, 0 ], [ owed.amount_cents, credit("2026-12-15 08:36") ]
-        assert_includes says("2026-12-15 08:36"), "S$40 isn't paid yet. Once it is, you get 1 credit to book with Daniel."
+        assert_includes says("2026-12-15 08:36"), "S$40 isn't paid yet. Once it is, you get 1 credit for booked or new lessons with Daniel."
         paid_later(fake, "2026-12-16 09:00")
         assert_equal 60, credit("2026-12-16 09:01")
       end
@@ -298,7 +298,7 @@ module Credits
         stopped_at("2026-12-15 10:30")
         charges_at("2026-12-15 11:01")
         assert_equal [ 1500, 0 ], [ owed.amount_cents, credit("2026-12-15 11:02") ]
-        assert_includes says("2026-12-15 11:02"), "S$15 isn't paid yet. Once it is, you get 0.5 credits to book with Daniel."
+        assert_includes says("2026-12-15 11:02"), "S$15 isn't paid yet. Once it is, you get 0.5 credits for booked or new lessons with Daniel."
         paid_later(fake, "2026-12-16 09:00")
         assert_equal 30, credit("2026-12-16 09:01")
       end
@@ -336,12 +336,12 @@ module Credits
           said = Cancellations::OutcomeLines.for(lesson: soon, decision: Cancellations::Rules.decide(lesson: soon, kind: "coach_weather", now: Time.current),
                                                  payment: Lessons::Payment.new(soon, now: Time.current), coach_connected: false, student_connected: false, google: false).join(" ")
           assert_includes said, "Sarah gets 1 h of credit back for this weather cancellation once the lesson on Tue 15 Dec is paid."
-          assert_includes Student::WeatherPage.new(soon, now: Time.current).intro_lines.join(" "), "comes back as credit to book with Daniel again once the lesson on Tue 15 Dec is paid."
+          assert_includes Student::WeatherPage.new(soon, now: Time.current).intro_lines.join(" "), "comes back as credit for booked or new lessons with Daniel once the lesson on Tue 15 Dec is paid."
         end
         rained_off(soon, at: "2026-12-16 08:30")
         charges_at("2026-12-16 08:35")
         assert_equal [ 60, 0 ], [ CreditBatch.where(payer: sarah).sum(:minutes), credit("2026-12-16 08:36") ]
-        assert_includes page_of(soon, "2026-12-16 08:36").intro, "It is charged. S$80 for the lesson on Tue 15 Dec isn't paid yet. Once it is, you get 1 credit to book with Daniel."
+        assert_includes page_of(soon, "2026-12-16 08:36").intro, "It is charged. S$80 for the lesson on Tue 15 Dec isn't paid yet. Once it is, you get 1 credit for booked or new lessons with Daniel."
 
         paid_later(fake, "2026-12-20 09:00")
         assert_equal 60, credit("2026-12-20 09:01")
@@ -421,7 +421,7 @@ module Credits
         owed_after_rain(fake)
         note = Notification.where(user: sarah, kind: "lesson_unpaid").sole
         travel_to(t("2026-12-15 08:36")) do
-          assert_includes Emails::Urgent.message(note).lines, "Once it's paid, you get 1 h of credit for the weather, to book with Daniel again."
+          assert_includes Emails::Urgent.message(note).lines, "Once it's paid, you get 1 h of credit for the weather, for booked or new lessons with Daniel."
         end
       end
     end

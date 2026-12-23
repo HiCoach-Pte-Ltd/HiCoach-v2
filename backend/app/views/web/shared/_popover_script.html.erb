@@ -1,0 +1,41 @@
+<%# In the head (layouts/web): the pop-ups for a phone without the HTML popover attribute (iOS 16 and older, Chrome
+    before 114), where their buttons did nothing and every box lay open in the page. It does what the pages use:
+    a popovertarget button opens and closes its box, so do Escape, a tap outside, showPopover and hidePopover, and
+    a "toggle" event says so. Without JavaScript the boxes stay in the page. %>
+<script>
+  (function () {
+    if ("popover" in HTMLElement.prototype) return;
+    document.documentElement.classList.add("web-no-popover");
+    var open = null, from = null;
+
+    function tell(box, state) {
+      var event = new Event("toggle");
+      event.newState = state;
+      box.dispatchEvent(event);
+    }
+    HTMLElement.prototype.showPopover = function (options) {
+      if (open) open.hidePopover();
+      open = this;
+      from = (options && options.source) || document.activeElement;
+      this.classList.add("web-popover-shown");
+      this.focus({ preventScroll: true });
+      tell(this, "open");
+    };
+    HTMLElement.prototype.hidePopover = function () {
+      if (open !== this) return;
+      open = null;
+      this.classList.remove("web-popover-shown");
+      if (from) from.focus({ preventScroll: true });
+      tell(this, "closed");
+    };
+
+    document.addEventListener("click", function (event) {
+      var button = event.target.closest("[popovertarget]");
+      if (button) {
+        var box = document.getElementById(button.getAttribute("popovertarget"));
+        if (box === open) box.hidePopover(); else box.showPopover({ source: button });
+      } else if (open && !open.contains(event.target)) open.hidePopover();
+    });
+    document.addEventListener("keydown", function (event) { if (event.key === "Escape" && open) open.hidePopover(); });
+  })();
+</script>

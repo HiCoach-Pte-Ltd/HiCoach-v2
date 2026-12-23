@@ -103,11 +103,59 @@ class Api::V1::SessionsTest < ActionDispatch::IntegrationTest
     assert_equal "unauthorized", response.parsed_body.dig("error", "code")
   end
 
-  test "a token that has expired is refused" do
+  # Signs Daniel in, with `meanwhile` done once his password has been found right.
+  def sign_in_while(&meanwhile)
+    check = Identity::PasswordLogin.method(:call)
+    Identity::PasswordLogin.stub(:call, ->(**given) { check.call(**given).tap { meanwhile.call(User.find(_1.id)) } }) do
+      post "/api/v1/sessions", params: { email: users(:daniel).email, password: "correct-horse" }, as: :json
+    end
+  end
+
+  test "a sign-in under way while the password changes makes no token" do
+    users(:daniel).update!(password: "correct-horse")
+    sign_in_while { |daniel| daniel.update!(password: "new-horse-battery") }
+    assert_response :conflict
+    assert_equal({ "code" => "password_just_changed", "message" => "Your password has just changed. Sign in again." }, response.parsed_body["error"])
+    assert_empty users(:daniel).allowlisted_jwts
+  end
+
+  test "a sign-in under way while staff switch the account off makes no token" do
+    users(:daniel).update!(password: "correct-horse")
+    sign_in_while { |daniel| Identity::Access.shut!(daniel, :switched_off_at, now: Time.current) }
+    assert_equal "account_switched_off", response.parsed_body.dig("error", "code")
+    assert_empty users(:daniel).allowlisted_jwts
+  end
+
+  test "a token somebody made up from a real one is refused: another key, no signature, another person or a later end" do
+    token = sign_in(:daniel)
+    header, body, signature = token.split(".")
+    claims = JSON.parse(Base64.urlsafe_decode64(body))
+    pack = ->(words) { Base64.urlsafe_encode64(words.to_json, padding: false) }
+    made_up = [ JWT.encode(claims, "somebody-else's-key", "HS256"),
+                JWT.encode(claims, nil, "none"),
+                [ pack.(alg: "none"), body, "" ].join("."),
+                [ header, pack.(claims.merge("sub" => users(:lisa).id)), signature ].join("."),
+                [ header, pack.(claims.merge("exp" => 10.years.from_now.to_i)), signature ].join(".") ]
+    made_up.each_with_index do |fake, i|
+      get "/api/v1/me", headers: bearer(fake)
+      assert_response :unauthorized, "made up #{i}"
+    end
+    get "/api/v1/me", headers: bearer(token)
+    assert_response :ok
+  end
+
+  test "a token that has expired is refused, and says why" do
     token = sign_in(:daniel)
     travel 31.days do
       get "/api/v1/me", headers: bearer(token)
       assert_response :unauthorized
+      assert_equal({ "code" => "sign_in_ran_out",
+                     "message" => "You were signed out, because it has been 30 days since you signed in. Sign in again to carry on " \
+                                  "and to get notices on your phone." }, response.parsed_body["error"])
+
+      # Not one that HiCoach never signed.
+      get "/api/v1/me", headers: bearer("#{token[0..-6]}AAAAA")
+      assert_equal "unauthorized", response.parsed_body.dig("error", "code")
     end
   end
 
@@ -182,6 +230,24 @@ class Api::V1::SessionsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a Google account made again with the same email is told how to get in, and is never linked" do
+    said = lambda do
+      google_sign_in({ uid: "g-new", email: "daniel@example.sg" }, password: "correct-horse")
+      refute response.successful?
+      assert_equal "g-old", users(:daniel).reload.google_uid
+      response.parsed_body.dig("error", "message")
+    end
+    start = "This email's HiCoach account is linked to a different Google account."
+    users(:daniel).update_columns(google_uid: "g-old")
+    assert_equal "#{start} Sign in with your email and password.", said.call
+    users(:daniel).update_columns(encrypted_password: nil, apple_uid: "a-1")
+    assert_equal "#{start} Sign in with Apple.", said.call
+    users(:daniel).update_columns(apple_uid: nil)
+    assert_equal "#{start} Use that one. If you can't any more, write to hello@hicoach.app.", said.call
+    users(:daniel).update_columns(switched_off_at: Time.current)
+    assert_equal Identity::Access::SWITCHED_OFF, said.call
+  end
+
   test "a blank password counts as no password" do
     google_sign_in({ uid: "g-2", email: "daniel@example.sg" }, password: "")
     assert_response :conflict
@@ -224,10 +290,17 @@ class Api::V1::SessionsTest < ActionDispatch::IntegrationTest
       google_sign_in({ uid: "g-3", email: "mei@example.sg" }, **params)
       assert_response :conflict
       assert_equal({ "error" => { "code" => "sign_in_another_way",
-                                  "message" => "This email already has a HiCoach account. Sign in the way you did before." } },
+                                  "message" => "This email already has a HiCoach account. Sign in with Apple, as you did before." } },
                    response.parsed_body)
     end
     assert_nil apple.reload.google_uid
+  end
+
+  test "a closed account is told it is closed, also for an address Google doesn't vouch for" do
+    closed = User.create!(email: "mei@example.sg", name: "Mei", closed_at: Time.current)
+    google_sign_in({ uid: "g-3", email: "mei@example.sg" })
+    assert_equal [ 403, Identity::Access::CLOSED ], [ response.status, response.parsed_body.dig("error", "message") ]
+    assert_nil closed.reload.google_uid
   end
 
   test "an Apple-made account with a Gmail address is linked, as Google vouches for the inbox" do

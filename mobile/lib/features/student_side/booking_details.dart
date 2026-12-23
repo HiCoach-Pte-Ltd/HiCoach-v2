@@ -67,6 +67,16 @@ class BookingForm {
   final promo = TextEditingController();
   String get _promoCode => promo.text.trim();
 
+  /// Whether anything was typed, on whichever step it was.
+  bool get typed => [
+    childName,
+    title,
+    note,
+    promo,
+    place.text,
+    place.detail,
+  ].any((box) => box.text.trim().isNotEmpty);
+
   /// The row open now.
   BookingRow? open;
 
