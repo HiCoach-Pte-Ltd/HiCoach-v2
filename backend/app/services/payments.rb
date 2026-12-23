@@ -31,7 +31,8 @@
 #   send_payout(recipient_id:, amount_cents:, request_id:, reference:)
 #                              -> Transfer: money sent from HiCoach's Airwallex balance to a saved bank
 #                                 account. request_id is HiCoach's own id for it: Airwallex makes one
-#                                 transfer for one request_id. Raises PayoutRefused when it won't make it.
+#                                 transfer for one request_id. Raises PayoutRefused when it won't make it,
+#                                 and Unavailable when that request_id was used before (REQUEST_USED).
 #   payout(id)                 -> Transfer, as it stands now
 #   find_payout(request_id)    -> Transfer or nil: the transfer made for a request whose answer was lost
 #   balance_cents              -> what HiCoach's Airwallex account has available, in Singapore dollars
@@ -59,6 +60,10 @@ module Payments
       @status = status
     end
   end
+
+  # Airwallex's words for "that request_id was used before", for a transfer and for a refund (its Transfers and Refunds
+  # pages, 23 Dec 2026; not heard from it yet). It means that an earlier try got there, never that nothing was made.
+  REQUEST_USED = %w[request_id_duplicate duplicate_request].freeze
 
   # HiCoach won't ask Airwallex: the payer's account is switched off, and no card of a switched-off
   # account is held or charged (Joshua, 12 Dec 2026; Identity::Access.check_payer!). It is an

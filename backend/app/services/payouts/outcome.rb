@@ -8,6 +8,9 @@ module Payouts
   #   chargeback took the wallet below zero while the transfer was with Airwallex, it comes off
   #   this withdrawal now, as it would have off one not yet sent (Payments::Chargeback.recover).
   #
+  # "Not made" is written only while the payout is still "starting": a late one never overwrites a payout that
+  # Airwallex has.
+  #
   # Only a withdrawal's latest payout moves the withdrawal, so a late word about an old failed
   # transfer can't undo one sent since.
   class Outcome
@@ -25,22 +28,24 @@ module Payouts
 
     # Airwallex wouldn't make the transfer at all.
     def refused(reason)
-      record(status: "failed", airwallex_id: @payout.airwallex_id, airwallex_status: nil, reason: reason)
+      record(status: "failed", airwallex_id: @payout.airwallex_id, airwallex_status: nil, reason: reason, only_from: "starting")
     end
 
     # HiCoach stopped it before Airwallex had it: the withdrawal is asked for again, as if never approved, and the
     # coach isn't told that a payout failed.
     def not_sent(reason)
-      record(status: "failed", airwallex_id: nil, airwallex_status: nil, reason: reason, withdrawal_status: "requested")
+      record(status: "failed", airwallex_id: nil, airwallex_status: nil, reason: reason, withdrawal_status: "requested", only_from: "starting")
     end
 
     private
 
-    def record(status:, airwallex_id:, airwallex_status:, reason:, withdrawal_status: status)
+    def record(status:, airwallex_id:, airwallex_status:, reason:, withdrawal_status: status, only_from: nil)
       withdrawal = @payout.withdrawal
       CoachLock.with(withdrawal.coach_profile) do
         @payout.lock!
         was = @payout.status
+        next if only_from && was != only_from
+
         @payout.update!(status: status, airwallex_id: airwallex_id, airwallex_status: airwallex_status,
                         failure_reason: (reason.to_s.first(200) if status == "failed"),
                         paid_at: (@payout.paid_at || @now if status == "paid"),
