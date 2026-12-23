@@ -81,7 +81,7 @@
       "label": "Who is joining the waiting list?",
       "myself": {
         "label": "Me, Lisa Moh",
-        "ticked": true,
+        "ticked": false,
         "in": false
       },
       "children": [

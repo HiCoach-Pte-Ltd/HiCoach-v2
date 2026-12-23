@@ -97,6 +97,7 @@ class ClassWeatherTest < ActionDispatch::IntegrationTest
     post answer_path("agree"), headers: auth(:daniel), as: :json
     assert_equal [ nil, "Weather stopped the class at 8:30 am. 30 min counts as played, so each student pays S$25." ],
                  body["group_class"].values_at("student_weather", "weather_line")
+    assert_same_when_sent_again
     post answer_path("decline"), headers: auth(:daniel), as: :json
     assert_equal [ 409, "not_waiting" ], [ response.status, body.dig("error", "code") ]
     get "/api/v1/student/group_classes/#{@class.id}", headers: auth(:marcus)

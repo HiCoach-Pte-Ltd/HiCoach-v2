@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/providers.dart' show clockProvider;
 import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
@@ -110,10 +111,10 @@ class _GroupClassScreenState extends ConsumerState<GroupClassScreen> {
 
   /// Asks which students the class is hidden from, and saves them.
   Future<void> _hide(GroupClassDetails details) async {
-    final ids = await showHideClassSheet(context, details);
-    if (ids == null || !mounted) return;
+    final choice = await showHideClassSheet(context, details);
+    if (choice == null || !mounted) return;
     await _send((it) async {
-      await it.hideFrom(ids);
+      await it.hideFrom(choice.ids, changed: choice.changed);
       return 'Saved.';
     });
   }
@@ -179,6 +180,7 @@ class _GroupClassScreenState extends ConsumerState<GroupClassScreen> {
         if (details != null)
           _Body(
             details: details,
+            now: ref.watch(clockProvider)(),
             sending: _sending,
             onItsWay: _onItsWay,
             onCancel: details.canCancel && !_sending
@@ -202,16 +204,18 @@ class _GroupClassScreenState extends ConsumerState<GroupClassScreen> {
 
 bool _isSignOut(Object? error) => error is ApiError && error.status == 401;
 
-/// "Wed 16 Dec, 8:00 to 9:30 am".
-String _range(DateTime start, DateTime end) {
+/// "Wed 16 Dec, 8:00 to 9:30 am"; a class of an earlier year than [now] says
+/// its year.
+String _range(DateTime start, DateTime end, DateTime now) {
   final s = SgFormat.toSingapore(start);
   final e = SgFormat.toSingapore(end);
-  return '${SgFormat.day(s)}, ${SgFormat.times(s, e)}';
+  return '${SgFormat.pastDay(s, now)}, ${SgFormat.times(s, e)}';
 }
 
 class _Body extends StatelessWidget {
   const _Body({
     required this.details,
+    required this.now,
     required this.sending,
     required this.onItsWay,
     required this.onCancel,
@@ -224,6 +228,7 @@ class _Body extends StatelessWidget {
   });
 
   final GroupClassDetails details;
+  final DateTime now;
   final bool sending;
 
   /// The answer about a student's place on its way, null when none is.
@@ -256,7 +261,7 @@ class _Body extends StatelessWidget {
           children: [
             _Fact(
               icon: Symbols.schedule_rounded,
-              text: _range(details.startsAt, details.endsAt),
+              text: _range(details.startsAt, details.endsAt, now),
             ),
             if (details.repeatsLine != null)
               _Fact(icon: Symbols.repeat_rounded, text: details.repeatsLine!),
