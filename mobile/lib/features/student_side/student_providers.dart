@@ -454,17 +454,24 @@ class ReviewController extends AsyncNotifier<ReviewScreen> {
   );
 
   /// [stars] is null until one is picked: the API says what to pick. Sent
-  /// twice, the API keeps one review.
+  /// twice, the API keeps one review. Only what is in [changed] (`stars`,
+  /// `words`, `anonymous`) is changed: the rest may be newer on the server.
   Future<String> save(
     int? stars,
     String words, {
     required bool anonymous,
+    required List<String> changed,
   }) async {
     final json = await ref
         .read(apiClientProvider)
         .put(
           reviewPath(slug),
-          body: {'stars': stars, 'words': words, 'anonymous': anonymous},
+          body: {
+            'stars': stars,
+            'words': words,
+            'anonymous': anonymous,
+            'changed': changed,
+          },
         );
     return _answer(json).notice;
   }
