@@ -55,13 +55,15 @@ class _GroupClassScreenState extends ConsumerState<GroupClassScreen> {
   ({String place, bool yes})? _onItsWay;
 
   /// Asks which classes (a week of a weekly class has two answers) and why,
-  /// cancels them, and says who was told.
+  /// cancels them. The page then says what became of this class; the bar is
+  /// for later ones, and for a coach who has left the page.
   Future<void> _cancel(GroupClassDetails details) async {
     final answer = await showCancelClassSheet(context, details);
     if (answer == null || !mounted) return;
     await _send(
       (it) =>
           it.cancel(answer.scope, reason: answer.reason, detail: answer.detail),
+      pageSays: answer.scope == 'this_class',
     );
   }
 
@@ -117,10 +119,12 @@ class _GroupClassScreenState extends ConsumerState<GroupClassScreen> {
     });
   }
 
-  /// Sends a change and says what came of it.
+  /// Sends a change and says what came of it, unless the page, still open,
+  /// says it itself ([pageSays]).
   Future<void> _send(
-    Future<String> Function(GroupClassController it) change,
-  ) async {
+    Future<String> Function(GroupClassController it) change, {
+    bool pageSays = false,
+  }) async {
     if (_sending) return;
     final messenger = ScaffoldMessenger.of(context);
     void say(String text) => messenger
@@ -130,7 +134,8 @@ class _GroupClassScreenState extends ConsumerState<GroupClassScreen> {
     final provider = groupClassProvider(widget.id);
     final it = ref.read(provider.notifier);
     try {
-      say(await keepUntilDone(context, provider, () => change(it)));
+      final said = await keepUntilDone(context, provider, () => change(it));
+      if (!pageSays || !stillOpen(this)) say(said);
     } on Object catch (e) {
       if (_isSignOut(e)) return;
       say(refusalMessage(e));
@@ -294,11 +299,14 @@ class _Body extends StatelessWidget {
             onShare: () => showShareLinkSheet(context, details.share),
           )
         else
-          LinkNotice(
-            text: details.status == 'taken'
-                ? 'A student booked this time before anyone joined, so '
-                      'the class link is closed.'
-                : details.cancelledLine ?? 'This class was cancelled.',
+          Semantics(
+            liveRegion: true,
+            child: LinkNotice(
+              text: details.status == 'taken'
+                  ? 'A student booked this time before anyone joined, so '
+                        'the class link is closed.'
+                  : details.cancelledLine ?? 'This class was cancelled.',
+            ),
           ),
         // First of what is asked: it is about the class that is on now.
         if (details.noShowReports.isNotEmpty)
