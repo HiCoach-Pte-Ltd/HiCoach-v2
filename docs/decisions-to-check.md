@@ -69,6 +69,7 @@ works, for the ones that have a recommendation.
 | Q15 | Shall Claude draft the rules that staff need for disagreements, unpaid lessons and switching accounts off? | Yes |
 | Q14 | How do coaches see what they earned in the old app? | One statement each, before the move |
 | P23 | May people change their own name? | Yes |
+| P28 | HiCoach's staff change a child's lesson: tell the other parent too? | Yes |
 
 ## Already answered by Joshua: don't ask again
 
@@ -693,6 +694,9 @@ Nothing is waiting here now.
   has the link never does, because the line can hold something private, such as a flat's unit number. Recommended: put it
   in the message for a lesson link, which goes to one family, and leave it out for a class, which is often posted in a
   group. Reply "P25: yes" (as recommended), "P25: both" or "P25: neither" (as today).
+- **P28. Telling a child's other parent when staff change a lesson.** Lisa pays for Chloe's lesson, and Ben is Chloe's other
+  parent. When HiCoach's staff move the lesson, the coach and Lisa are told, as you decided on 9 Dec. Ben isn't, and could
+  bring Chloe at the old time. Recommended: tell both parents. Reply "P28: yes" or "P28: no".
 - **P5. The terms and the privacy policy.**
 - **P6. The fee in the terms and on the website.** The coach terms (`website/public/terms.html`) say "less
   HiCoach's fee", give no figure and promise no notice period before a change. The app gives coaches 14 days;
@@ -1362,6 +1366,14 @@ The next ones (S200 to S299) come from 23 Dec 2026, when many agents worked at o
   free any more. Pick another time."
 - **S269. A price that changed on an open screen** (#896) is said next to the button, for example "What you pay for this
   changed. Check it before you book."
+- **S270. A lesson in place of a skipped week** (#898). The coach's page of it says "Instead of Ben's Mon 18 Jan lesson, which
+  was skipped.", as the request did.
+- **S271. Moving a lesson** (#898). The coach's list of times opens on the lesson's own week and day, not on today. The
+  student app shows the days around the lesson, with the earlier and later days behind a button each.
+- **S272. Staff change only the court or meeting point** (#898). The notice now names the new one. Before, it said that the
+  lesson had changed and not what. Only the coach and the family it is for read the court in it.
+- **S273. A group class in the admin panel** (#898) lists who has a place, who pays and what happened to the money, then who is
+  in line. Staff can only read it: no new button, no new money rule.
 
 ## Design findings
 

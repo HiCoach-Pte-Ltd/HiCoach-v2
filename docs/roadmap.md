@@ -210,7 +210,8 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   7. P24 (legal): the app's terms sentence on hicoach.app's sign-in box too? Recommended: yes.
   8. P25 (privacy): the court or meeting point in the message a coach shares? Recommended: yes for a lesson link, no for a
      class.
-  9. Answered: all six. D1 to D6: six design changes that are a matter of taste.
+  9. P28: when HiCoach's staff change a child's lesson, tell the other parent too? Recommended: yes.
+  10. Answered: all six. D1 to D6: six design changes that are a matter of taste.
 - The booking and payment sweep (22 Dec 2026). Each is built on the cautious side or left as it was.
   1. Answered: owed. A late cancellation whose card says no. Lisa cancels a S$80 lesson 3 hours before it, nothing was
      held, and her
