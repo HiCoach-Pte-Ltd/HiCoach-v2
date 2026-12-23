@@ -79,7 +79,10 @@ class WebPasswordResetPagesTest < ActionDispatch::IntegrationTest
     ask(LISA)
     assert_select "form[action='/auth/forgot'] input[type=hidden][name=email][value='#{LISA}']"
     assert_select "form[action='/auth/forgot'] button", "Send a new code"
-    assert_emails(1) { ask(LISA) }
+    assert_select ".web-notice", 0
+    assert_emails(1) { perform_enqueued_jobs { post "/auth/forgot", params: { email: LISA, return_to: "/home", again: "1" } } }
+    follow_redirect!
+    assert_select "p.web-notice[role=status]", "Asked again. Only the newest code works."
   end
 
   test "the page for the code sends a person with no email in hand back to the start" do

@@ -6,7 +6,11 @@ module GoogleCalendar
   #
   # The person waits for this, and the app gives up on an answer after 15 seconds, so the lessons go AT_ONCE
   # at a time and Google has TO_CLEAR and then TO_REVOKE seconds at most. Lessons it hasn't taken away by then
-  # stay there, as when it is down (Connect).
+  # stay there, as when it is down (Connect). HiCoach keeps no access to try again with (docs/data-retention.md),
+  # so the person is told (Student::CalendarPage::DISCONNECTED).
+  #
+  # Two logins can share one Google account, and Google keeps one permission for both: it is given up only when
+  # the last of them leaves. An account is known by its main calendar's id, its address (google_account).
   class Disconnect
     AT_ONCE = 4
     TO_CLEAR = 8
@@ -16,36 +20,61 @@ module GoogleCalendar
       @user = user
     end
 
-    def call(now: Time.current)
-      @user.calendar_connections.google.to_a.each { leave(_1, now) }
-    end
-
-    # One connection of the person's.
-    def leave(connection, now)
-      take_lessons_away(connection, now)
-      token = connection.refresh_token.presence || connection.access_token.presence
-      begin
-        GoogleCalendar.within(TO_REVOKE) { GoogleCalendar.client.revoke(token) } if token && GoogleCalendar.on?
-      rescue Unavailable, AccessLost => e
-        Rails.logger.warn("Google access not given up at Google: #{e.message}")
-      end
-      connection.destroy!
+    # Where the lessons still to come are: "gone", "soon" (still at Google, but another login on the account
+    # takes them away at its next run) or "left".
+    def call(connections = @user.calendar_connections.google, now: Time.current)
+      said = connections.to_a.map { leave(_1, now) }
+      %w[left soon].find { said.include?(_1) } || "gone"
     end
 
     private
 
-    def take_lessons_away(connection, now)
-      return unless GoogleCalendar.on? && connection.hicoach_calendar_id.present? && !connection.access_lost?
+    # One connection of the person's; answers as call.
+    def leave(connection, now)
+      gone = take_lessons_away(connection, now)
+      token = connection.refresh_token.presence || connection.access_token.presence
+      last = forget(connection)
+      begin
+        GoogleCalendar.within(TO_REVOKE) { GoogleCalendar.client.revoke(token) } if last && token && GoogleCalendar.on?
+      rescue Unavailable, AccessLost => e
+        Rails.logger.warn("Google access not given up at Google: #{e.message}")
+      end
+      return "gone" if gone
 
-      to_come = connection.calendar_events.select { (_1.starts_at || now) > now }
-      return if to_come.empty?
+      cleared_by_another?(connection) ? "soon" : "left"
+    end
+
+    # Deletes the connection. Returns whether no other login still uses its Google account. Every connection of
+    # the account is held meanwhile, so of two leaving at once the second finds the first gone.
+    def forget(connection)
+      CalendarConnection.transaction do
+        same = CalendarConnection.google.where(google_account: connection.google_account).order(:id).lock.to_a
+        connection.destroy!
+        # Accounts without a name may not be the same one.
+        connection.google_account == Connect::UNNAMED || (same - [ connection ]).none?(&:readable?)
+      end
+    end
+
+    # WriteLessons takes away what isn't its own once it is alone in the calendar (strays).
+    def cleared_by_another?(connection)
+      others = CalendarConnection.google.where(hicoach_calendar_id: connection.hicoach_calendar_id).to_a
+      connection.hicoach_calendar_id.present? && others.one? && others.first.readable?
+    end
+
+    # Whether none of the lessons still to come is left in the calendar.
+    def take_lessons_away(connection, now)
+      to_come = connection.calendar_events.select { _1.written != WriteLessons::DELETED && (_1.starts_at || now) > now }
+      return true if to_come.empty?
+      return false unless GoogleCalendar.on? && !connection.access_lost?
 
       GoogleCalendar.within(TO_CLEAR) do
         token = Access.new(connection, now: now, tell: false).token
         delete(token, connection.hicoach_calendar_id, to_come.map(&:google_event_id))
       end
-    rescue Unavailable, AccessLost, CalendarGone => e
+      true
+    rescue Unavailable, AccessLost => e
       Rails.logger.warn("Lessons not taken out of Google Calendar on disconnecting: #{e.message}")
+      false
     end
 
     # Google can refuse a few for asking too fast: they are asked again while the others get through.
