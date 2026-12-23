@@ -527,6 +527,7 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       assert_match(/own refund of this payment is still under way/, record_refund)
       CardRefundsJob.perform_now
       record_refund
+      travel 30.minutes
       Payments::SendRefund.by_hand!(CardRefund.sole, note: "Refunded S$40 in Airwallex's web app.", by: @staff, now: Time.current)
       assert_equal fee_taken - 4000, in_wallet(t("2026-12-17 14:00"))
       assert_equal "S$80 charged to your card, S$40 was settled another way", student_payment
