@@ -20,6 +20,18 @@ set up. Claude never changes v1 and never deploys: the v1 steps are Joshua's, or
 from HiCoach's number, one message for each person. The drafts for coaches and for students and parents, with the
 blanks to fill in and what to check first, are in `docs/deploy/announcement.md`. Nothing in v2 sends them.
 
+**When Airwallex's list is back: look each card up.** On a server with the live Airwallex keys, well before the night. It
+only asks Airwallex, writes nothing and prints counts: how many cards were found, belong to the customer in the list, may
+be charged without the person there, have expired, and aren't from Singapore.
+
+```bash
+V1_CARDS_LIST=/path/list.csv bin/rails v1:cards_lookup
+```
+
+First compare "rows in the list" with the number of rows Airwallex says it sent, because a list with whole rows missing
+looks right in every other way. Then "ready" should be close to that number. If it isn't, send Claude what it printed. The
+people who aren't ready are asked for a new card, so the sooner this runs, the sooner they can be told.
+
 Settle these in v1, by hand, in the week before. The import leaves each of them out and counts it,
 and `v1:check` fails while v1 still owes a refund.
 
@@ -95,7 +107,8 @@ the person's list at Apple.
    ```
 
    **Then the saved cards**, if Airwallex has sent its list back (`docs/deploy/joshua-steps.md`, Q). A dry run, then the
-   real run. Read every "left out" line before the real one.
+   real run. Read every "left out" line before the real one, and compare "cards in Airwallex's list" with the number of
+   rows Airwallex says it sent: a list with whole rows missing looks right in every other way.
 
    ```bash
    V1_DATABASE_URL=postgres://... V1_CARDS_LIST=/path/list.csv bin/rails v1:cards
@@ -109,6 +122,13 @@ the person's list at Apple.
    people who still have no card: they are the ones who need to be asked. A second list, for cards added after Stripe's
    export, is read the same way on any later day. After a no-go, `v1:empty` counts these cards among its rows of cards: they are
    safe to delete, because the same list gives them back at the next try.
+
+   **Then one real card, your own, before the go.** With the jobs still off, sign in to v2 as a student whose card moved
+   just now: yourself, if you had one in v1. Ask a coach who is helping you for a lesson in 2 to 5 days that is paid by
+   card. What you should see: v2 takes the request without asking for your card or for your bank's approval, and
+   Airwallex's dashboard shows the lesson's price as held, not taken **(not checked: what the dashboard calls it)**. Then
+   cancel the request in v2, and cancel the held payment in the dashboard: v2 lets a hold go by itself only once its jobs
+   run. A bank that says no here is a reason to stop and look before anyone else's card is tried.
 
 8. **The numbers of the go or no-go check.**
 

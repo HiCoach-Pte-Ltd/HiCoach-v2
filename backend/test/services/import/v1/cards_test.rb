@@ -15,21 +15,24 @@ class Import::V1::CardsTest < ActiveJob::TestCase
     travel_to(NOW) { Import::V1::Run.call(write: true) }
   end
 
+  # An id with Airwallex's shape, the same each time: id(:cst, :lisa).
+  def id(kind, name) = "#{kind}_#{Digest::MD5.hexdigest(name.to_s).first(20)}"
+
   # A row for a made-up card, as Airwallex would give it back.
-  def row(name, person: name, consent: "cst_#{name}", customer: "aw_#{person}", card: "pm_#{name}", stripe: "cus_#{person}", failure: "NULL", verified: "TRUE", country: "SG")
-    [ consent, customer, "mtd_#{name}", card, stripe, failure, "2027-02-20T03:00:00Z", verified, country ].join(",")
+  def row(name, person: name, consent: id(:cst, name), customer: id(:cus, person), card: "pm_#{name}", stripe: "cus_#{person}", failure: "NULL", verified: "TRUE", country: "SG")
+    [ consent, customer, id(:mtd, name), card, stripe, failure, "2027-02-20T03:00:00Z", verified, country ].join(",")
   end
 
-  def list(*rows, heading: HEADING) = [ heading, *rows ].join("\r\n")
+  def list(*rows, heading: HEADING) = [ heading, *rows ].map { "#{_1}\r\n" }.join
   def read_list(*rows, write: true, heading: HEADING) = travel_to(NOW) { Cards.call(list: list(*rows, heading:), write:) }
 
   test "a verified Singapore card becomes the person's saved card, with v1's brand, digits and expiry" do
     result = read_list(row(:lisa), row(:chloe))
 
     assert_equal [ 2, 2, 0, {} ], [ result.rows, result.written, result.joined, result.skipped ]
-    assert_equal "aw_lisa", moved(:lisa).airwallex_customer_id
+    assert_equal id(:cus, :lisa), moved(:lisa).airwallex_customer_id
     card = moved(:lisa).payment_cards.sole
-    assert_equal [ "active", "cst_lisa", "mtd_lisa", "Visa ending 4242", "12/30", "SG" ],
+    assert_equal [ "active", id(:cst, :lisa), id(:mtd, :lisa), "Visa ending 4242", "12/30", "SG" ],
                  [ card.status, card.consent_id, card.payment_method_id, card.label, card.expiry_label, card.issuer_country ]
     assert card.valid?
     assert_equal "Mastercard ending 5454", moved(:chloe).payment_cards.sole.label
@@ -39,7 +42,7 @@ class Import::V1::CardsTest < ActiveJob::TestCase
   test "a dry run counts the same and writes nothing" do
     dry = read_list(row(:lisa), row(:chloe), write: false)
 
-    assert_equal [ 0, nil ], [ PaymentCard.where(consent_id: %w[cst_lisa cst_chloe]).count, moved(:lisa).airwallex_customer_id ]
+    assert_equal [ 0, nil ], [ PaymentCard.where(consent_id: [ id(:cst, :lisa), id(:cst, :chloe) ]).count, moved(:lisa).airwallex_customer_id ]
     assert_match(/dry run. Nothing was written/, dry.to_s)
     assert_match(/2 with a card, 2 still without one/, dry.to_s)
     assert_equal dry.written, read_list(row(:lisa), row(:chloe)).written
@@ -52,7 +55,7 @@ class Import::V1::CardsTest < ActiveJob::TestCase
     result = read_list(row(:lisa), row(:chloe))
     assert_equal [ 1, 1, {} ], [ result.written, result.joined, result.skipped ]
     assert_equal before, moved(:lisa).payment_cards.sole.attributes
-    assert_equal "cst_chloe", moved(:chloe).payment_cards.sole.consent_id
+    assert_equal id(:cst, :chloe), moved(:chloe).payment_cards.sole.consent_id
   end
 
   test "every card that doesn't move is counted under its reason" do
@@ -92,14 +95,14 @@ class Import::V1::CardsTest < ActiveJob::TestCase
   test "someone who opened Your card and saved none gets the customer their card belongs to" do
     moved(:lisa).update!(airwallex_customer_id: "aw_opened_the_form")
     read_list(row(:lisa))
-    assert_equal [ "aw_lisa", "cst_lisa" ], [ moved(:lisa).airwallex_customer_id, moved(:lisa).payment_cards.sole.consent_id ]
+    assert_equal [ id(:cus, :lisa), id(:cst, :lisa) ], [ moved(:lisa).airwallex_customer_id, moved(:lisa).payment_cards.sole.consent_id ]
   end
 
   test "one Airwallex customer never goes to two logins, and one person never gets two cards" do
-    result = read_list(row(:lisa), row(:chloe, customer: "aw_lisa"), row(:lisa, consent: "cst_lisa_again"))
-    assert_equal [ 1, { "customer_of_another_login" => 1, "has_a_card_in_v2" => 1 } ], [ result.written, result.skipped ]
+    result = read_list(row(:lisa), row(:chloe, customer: id(:cus, :lisa)), row(:lisa))
+    assert_equal [ 1, { "customer_of_another_login" => 1, "said_before" => 1 } ], [ result.written, result.skipped ]
 
-    users(:priya).update!(airwallex_customer_id: "aw_chloe")
+    users(:priya).update!(airwallex_customer_id: id(:cus, :chloe))
     assert_equal({ "customer_of_another_login" => 1 }, read_list(row(:chloe)).skipped)
   end
 
@@ -108,18 +111,56 @@ class Import::V1::CardsTest < ActiveJob::TestCase
     assert_equal({ "login_closed_in_v2" => 1 }, read_list(row(:lisa)).skipped)
   end
 
-  test "a card past its date in v1 that Airwallex verified moves, and is noted" do
-    result = read_list(row(:tom))
-    assert_equal [ 1, { "past_its_date_in_v1" => 1 } ], [ result.written, result.notes ]
+  test "a card past its date in v1 doesn't move, so its owner is asked like anyone whose card didn't" do
+    assert_equal [ 0, { "past_its_date_in_v1" => 1 } ], read_list(row(:tom)).then { [ _1.written, _1.skipped ] }
+    assert_nil moved(:tom).airwallex_customer_id
+  end
+
+  test "one consent on two people's cards moves neither, in a dry run too, and nothing stops" do
+    rows = [ row(:lisa), row(:chloe, consent: id(:cst, :lisa)) ]
+    [ false, true ].each { |write| assert_equal [ 0, { "consent_on_two_cards" => 2 } ], read_list(*rows, write:).then { [ _1.written, _1.skipped ] } }
+    assert_nil moved(:lisa).airwallex_customer_id
+  end
+
+  test "no SQL it sends has a reference, a last 4 or an expiry in it, which Postgres would log if it failed" do
+    said = []
+    ActiveSupport::Notifications.subscribed(->(*, payload) { said << payload[:sql] }, "sql.active_record") { read_list(row(:lisa), row(:chloe), row(:nora)) }
+
+    assert(said.any? { _1.include?("INSERT INTO payment_cards") } && said.any? { _1.include?("UPDATE users SET airwallex_customer_id") })
+    assert_empty said.grep(/cst_|cus_|mtd_|pm_|4242|5454|2030/)
+  end
+
+  test "ids that are cut short or hold a hidden character are left out, and move once they are right" do
+    long = id(:cst, :lisa)
+    { long.first(12) => :consent, long.sub("cst_", "") => :consent, "#{long[0, 9]} #{long[10..]}" => :consent, "#{long}\u200B" => :consent,
+      "#{id(:cus, :lisa)}\u00A0" => :customer, id(:cus, :lisa).chop => :customer }.each do |wrong, kind|
+      result = read_list(row(:lisa, kind => wrong), row(:ben), row(:closed))
+      assert_equal 1, result.skipped["ids_not_as_expected"], wrong.inspect
+      assert_nil moved(:lisa).airwallex_customer_id
+    end
+    assert_equal 1, read_list(row(:lisa), row(:ben), row(:closed)).written
+  end
+
+  test "a card the list says two things about is left out, whether in two columns or in two rows" do
+    [ [ "Is verified", "FALSE" ], [ "issuer_country_code", "MY" ], [ "Issuing country", "" ] ].each do |title, value|
+      result = read_list("#{row(:lisa)},#{value}", "#{row(:chloe)},#{title == 'Is verified' ? 'TRUE' : 'SG'}", heading: "#{HEADING},#{title}", write: false)
+      assert_equal [ 1, { "list_disagrees" => 1 } ], [ result.written, result.skipped ], title
+    end
+
+    { country: "MY", verified: "FALSE", failure: "Declined", consent: id(:cst, :other), customer: id(:cus, :other) }.each do |what, value|
+      result = read_list(row(:lisa), row(:chloe), row(:lisa, what => value), write: false)
+      assert_equal [ 1, { "list_disagrees" => 2 } ], [ result.written, result.skipped ], what
+    end
   end
 
   test "a list that isn't as expected is refused whole, and the words hold nothing from a row" do
     { list(row(:lisa).delete_suffix(",SG"), heading: HEADING.delete_suffix(",Card issuing country")) => 'no column called "card issuing country"',
+      list(row(:lisa)).chomp => "The last line doesn't end",
       list(row(:lisa), "cst_x,aw_x") => "Line 3 has 2 columns",
       list(%(cst_x,"aw_x,1,2,3,4,5,6,7)) => "Line 2 can't be read",
       "" => "The list is empty",
       "\xFF\xFE\x00".b => "isn't plain text" }.each do |text, words|
-      error = assert_raises(Cards::BadList) { Cards.call(list: text, write: true) }
+      error = assert_raises(Cards::BadList, words) { Cards.call(list: text, write: true) }
       assert_includes error.message, words
       assert_no_match(/cst_|aw_/, error.message)
     end
@@ -145,10 +186,16 @@ class Import::V1::CardsTest < ActiveJob::TestCase
       assert_raises(refused) { read_list(row(:lisa)) }
       assert_equal 1, read_list(row(:lisa), write: false).written
     end
+    ENV["HICOACH_REHEARSAL_DATABASE"] = "a_name_without_the_word"
+    assert_raises(refused) { read_list(row(:lisa)) }
+    assert_equal 1, read_list(row(:lisa), write: false).written
     assert_nil moved(:lisa).airwallex_customer_id
+    ENV.delete("HICOACH_REHEARSAL_DATABASE")
 
     V1Import.delete_all
     assert_raises(Cards::NothingImported) { read_list(row(:lisa)) }
+  ensure
+    ENV.delete("HICOACH_REHEARSAL_DATABASE")
   end
 
   test "a moved person whose card moved is asked for nothing, and their lesson is held on that card" do
@@ -158,13 +205,13 @@ class Import::V1::CardsTest < ActiveJob::TestCase
       lesson.update!(learner: Learner.find_by!(user: person), payer: person)
       [ person, lesson ]
     end
-    read_list(row(:lisa))
+    read_list(row(:lisa), row(:tom)) # Tom's card is past its date
 
     with_payments do
       travel_to(NOW + 1.hour) { CardHoldsJob.perform_now }
     end
     payment = CardPayment.find_by!(lesson: booked[lisa])
-    assert_equal [ "held", "cst_lisa" ], [ payment.status, payment.payment_card.consent_id ]
+    assert_equal [ "held", id(:cst, :lisa) ], [ payment.status, payment.payment_card.consent_id ]
     asked = Notification.where(kind: "lesson_card_missing")
     assert_empty asked.where(user: User.joins(:payment_cards).merge(PaymentCard.active))
     assert lisa.usable_card

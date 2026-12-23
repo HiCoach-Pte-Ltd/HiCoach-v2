@@ -10,7 +10,7 @@ class V1ImportTaskTest < ActiveSupport::TestCase
 
   setup do
     Rails.application.load_tasks unless Rake::Task.task_defined?("v1:import")
-    %w[v1:import v1:cards].each { Rake::Task[_1].reenable }
+    %w[v1:import v1:cards v1:cards_lookup].each { Rake::Task[_1].reenable }
     @saved = KEYS.to_h { [ _1, ENV[_1] ] }
   end
 
@@ -117,13 +117,18 @@ class V1ImportTaskTest < ActiveSupport::TestCase
     Import::V1::Run.call(write: true)
     Tempfile.create("list") do |file|
       file.write("Airwallex consent ID,Airwallex customer ID,Airwallex payment method ID,External Card ID,External customer ID," \
-                 "Migration failure reason,Is verified,Card issuing country\ncst_1,aw_1,mtd_1,pm_lisa,cus_lisa,NULL,TRUE,SG\n")
+                 "Migration failure reason,Is verified,Card issuing country\ncst_made0up0one,cus_made0up0one,mtd_made0up0one,pm_lisa,cus_lisa,NULL,TRUE,SG\n")
       file.flush
       { nil => [ "1 would be written to v2", 0 ], "1" => [ "1 written to v2", 1 ] }.each do |write, (words, cards)|
         Rake::Task["v1:cards"].reenable
         assert_match words, run_task("v1:cards", V1_DATABASE_URL: V1Database.url, V1_CARDS_LIST: file.path, WRITE: write)
         assert_equal cards, moved(:lisa).payment_cards.count
       end
+
+      error = assert_raises(SystemExit) { run_task("v1:cards_lookup", V1_CARDS_LIST: file.path) }
+      assert_match "no Airwallex keys", error.message
+      Rake::Task["v1:cards_lookup"].reenable
+      with_payments { assert_match "rows in the list: 1.", run_task("v1:cards_lookup", V1_CARDS_LIST: file.path) }
     end
   end
 end

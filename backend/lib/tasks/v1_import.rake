@@ -65,6 +65,19 @@ namespace :v1 do
     abort error.message
   end
 
+  # Before the night, on a server with the live Airwallex keys: asks Airwallex about each card in the list it sent back
+  # (Import::V1::CardsLookup). It only asks, writes nothing and prints counts. Needs no copy of v1.
+  #   V1_CARDS_LIST=/path/list.csv bin/rails v1:cards_lookup
+  desc "Look up each card of Airwallex's list at V1_CARDS_LIST at Airwallex, and count what is right and wrong"
+  task cards_lookup: :environment do
+    path = ENV["V1_CARDS_LIST"].presence || abort("Give the list Airwallex sent back: V1_CARDS_LIST=/path/list.csv")
+    abort "There is no file at V1_CARDS_LIST." unless File.file?(path)
+
+    puts Import::V1::CardsLookup.call(list: File.read(path))
+  rescue Import::V1::Cards::BadList, Import::V1::CardsLookup::NoAirwallex => error
+    abort error.message
+  end
+
   # After the import: the saved cards that moved from Stripe, from the list Airwallex gives back (Import::V1::Cards).
   # The list is a CSV file on this machine. Keep it out of the repository and out of chats. Prints counts and v2 ids.
   #   V1_DATABASE_URL=postgres://... V1_CARDS_LIST=/path/list.csv bin/rails v1:cards            a dry run
