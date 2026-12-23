@@ -3,5 +3,7 @@
 class SignInCodeJob < ApplicationJob
   retry_on *Emails::UNREACHABLE, wait: :polynomially_longer, attempts: 6
 
-  def perform(user_id, provider) = Identity::SignInCode.send_code(user_id, provider)
+  def perform(user_id, provider)
+    Identity::SignInCode.send_code(user_id, provider) unless EmailCodes.waited_too_long?(self)
+  end
 end

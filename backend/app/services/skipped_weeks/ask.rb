@@ -37,6 +37,18 @@ module SkippedWeeks
     def self.earliest(coach_profile, now) = ::Requests::Book.earliest(coach_profile, now)
     def self.last_date(now) = ::Requests::Book.last_date(now)
 
+    # What a first press made, for a second one of the same form: the request that still waits for the coach, for the
+    # same week and the same times, asked for by the same login. nil for anything else. id: the week's (Week#id).
+    def self.made_before(user, id, times:)
+      week = SeriesWeek.find_by(id: id.to_s, recurring_series_id: Family.series(user).select(:id))
+      return if week.nil? || times.include?(nil)
+
+      lesson = Lesson.find_by(status: "waiting_for_coach", make_up_series_id: week.recurring_series_id, make_up_usual_starts_at: week.usual_starts_at)
+      return unless lesson && lesson.times.map(&:starts_at).sort == times.sort && lesson.events.exists?(kind: "made", user: user)
+
+      Result.new(lesson: lesson, approve: (lesson if lesson.card_payments.exists?(status: "needs_action")))
+    end
+
     # week: a SkippedWeeks::Week the user may pick for (SkippedWeeks.find). times: the starts offered
     # (nil for any that couldn't be read). shown_cents: what the page said it costs, as it was sent; nil from an app
     # build that doesn't send it, and then nothing is compared.
@@ -68,6 +80,15 @@ module SkippedWeeks
         lesson.reserved_credit_minutes = [ Credits::Settle.wanted_minutes(lesson), credit.minutes ].min
       end
       Lessons::Payment.new(lesson, now: @now)
+    end
+
+    # What the card pays for packages that renew because this uses up their credit, as Requests::Book#renewals; nil when
+    # it uses none. For the one who pays only: the other parent isn't told of it.
+    def renewals
+      return unless pays? && payment.credit_minutes.positive?
+
+      batches = Credits.open_batches(payer_id: @user.id, coach_profile_id: @coach.id, sport_id: @series.sport_id, now: @now)
+      Packages::Renewals.new(batches, Credits::Settle.wanted_minutes(Lesson.new(lesson_columns)), now: @now)
     end
 
     # Whether the one asking is the one who pays.
