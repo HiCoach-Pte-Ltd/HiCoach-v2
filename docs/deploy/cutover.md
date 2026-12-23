@@ -295,13 +295,11 @@ twice at the same time. In the end v2 held the same rows as after a night with n
 
 ## If it is a no-go
 
-Nothing is lost as long as v2's jobs were never switched on: v2 has then charged nobody. It can have **held** a card: your own
-(step 7), and one of anybody who signed in and booked a lesson within 6 days, because the website does that at once, without the jobs. In this order:
+Nothing is lost as long as v2's jobs were never switched on: v2 has then emailed nobody and charged nobody, except the one
+real card you tried yourself. In this order:
 
 1. **v2's jobs stay off**, and v2 isn't released.
-2. **The held cards:** take your own request back in v2, and cancel the held payment in Airwallex's dashboard (step 7). If the dashboard shows
-   another payment that is held and not taken since the import, somebody booked: send Claude its reference before you do anything. Left alone, most banks drop a hold
-   after 7 days.
+2. **The one real card:** take the request back in v2, and cancel the held payment in Airwallex's dashboard (step 7).
 3. **The old app opens again.** Its Stripe webhook on, its database writable, Sidekiq on, its scheduled jobs on, its API
    open (the findings, section 5). Because step 1 deleted nothing, every hold and charge it had planned is still there.
    **(Not tried: Claude can't see or run v1.)**

@@ -43,7 +43,7 @@ column in front of the command in step 1.
 | 3 | One database machine, or a second that takes over by itself if the first fails? With one, a failed machine means the site is down until Google restarts it | One to start, two once coaches depend on it daily. The second is about US$50 more a month | `SECOND_DATABASE=yes` |
 | 4 | Is about US$130 to US$200 a month right, with an email at US$250? | Yes | `ALERT_USD=300` |
 | 5 | Who gets the alerts, besides you? | One more person who can call you | Step 7 asks |
-| 6 | hicoach.app moves before the stores' reviews, so a stranger could join early and be deleted on the night. Is that all right? | Yes, because the emptying counts strangers first and refuses if there is one. No page links there until the night | Tell Claude before step 5 |
+| 6 | hicoach.app moves before the stores' reviews, so a stranger could join early and be deleted on the night. Is that all right? | **Look at this one again.** The answer was yes "because no page links there until the night". That was wrong: "Find a coach" on every page of the website leads to `/explore`, which says "page isn't here" today and opens the live server after step 5. One stranger who joins makes the night's emptying refuse. Recommended now: Claude keeps `/explore` as it is until the night, with one line in the front door's list. The stores' reviewers use the app, which doesn't need that page | Tell Claude before step 5 |
 | 7 | Real card payments on during the stores' reviews? | Yes, so the reviewers see the app people will get. Only the coach of step 6 can be booked | Tell Claude before step 6 |
 | 8 | Backups reach back 14 days, but to an exact second only for the last 7, the most this kind of database allows. `docs/data-retention.md` says "14 days (point-in-time recovery inside that)". Is that all right? | Yes. All 14 days to the second needs Google's dearer edition | Tell Claude |
 
@@ -171,7 +171,8 @@ hicoach.app. v1's app talks to its own server, not to this address **(not checke
 **To undo it:** put the records back as in the picture. It takes about 10 minutes to reach everyone.
 
 From here on, **never take the live server away while hicoach.app points to it**: the website goes through it. The script refuses.
-Claude changes the website's "Sign in" link from the test site to `/home` on the night, not before.
+The website's "Student or parent" sign-in still opens the test site after this step, and stays so until the night ("Step 10, the website's sign-in", below): changed
+now, it would lead visitors to join before the emptying.
 
 ### 6. The word list, jobs on, and what the reviewers need (25 minutes)
 
@@ -417,6 +418,17 @@ bash live.sh reviewers
 
 **Step 10, coach.hicoach.app.** Run the workflow with **Publish coach.hicoach.app** ticked. First the test app needs its own address (`staging.md`, step 2, "An address of its own").
 
+**Step 10, the website's sign-in.** "Student or parent" under "Sign in" opens the test site until this is done. Do it after the stores have the release, once `https://hicoach.app/home` shows the
+sign-in page. Claude makes the pull request and **you say yes before it is merged, because merging publishes the website at once**:
+
+1. In `website/build.py`, line 20 becomes `STUDENT_SIGN_IN = 'https://hicoach.app/home'`.
+2. In `website/public/index.html`, line 157, the same address replaces the test site's. The full address: a bare `/home` fails two of the website's tests.
+3. `python3 website/build.py`, then `python3 website/test_site.py`. The first writes the other pages.
+4. **What you should see:** `https://hicoach.app/sign-in`, "Student or parent", opens `https://hicoach.app/home`.
+
+**On the way back there is nothing to put back.** A no-go comes before this step, so the link still opens the test site as it does today. After the release there is no way back to the old app
+(`cutover.md`), so the link stays. To undo a slip, undo that pull request: the link is then the test site's again.
+
 ## Going back to the version before
 
 **The site broke after a release (5 minutes).** GitHub → **Actions → Live**: open the last good run and copy the version from its
@@ -508,7 +520,7 @@ student pages on. Reading the code, that would break them:
 
 The load balancer passes everything through unchanged. The website stays on Firebase and is published as today.
 
-**Don't follow `website/README.md`'s part about rewrites** ("When the backend is on Cloud Run"); it is older than this page. Followed, it would sign everybody out of the student pages.
+**Don't follow `website/README.md`'s part about rewrites** (the lines about `firebase.json` under "When the backend is on Cloud Run"); it is older than this page. Followed, it would sign everybody out of the student pages.
 
 | Address | Goes to | Changes when |
 |---|---|---|
@@ -613,6 +625,22 @@ Left alone, because the code's own value is right: `COACH_APP_URL`, `EMAIL_FROM`
 Used by one command only, never by the server: `EMAIL` (`live.sh staff`); `WRITE`, `MONEY_ROWS`, `V1_CARDS_LIST`, `V1_FILES_DIR`, `V1_TEST_ACCOUNTS` and
 `DISABLE_DATABASE_ENVIRONMENT_CHECK` (the import and the emptying); `ONLY_IF_MISSING` (the test site's sample week).
 
+## Where the test site's address could still reach real people
+
+Every place in the code and settings that holds it, looked for on 24 Dec 2026, with the step that changes it.
+
+| Where | Today | Changes in |
+|---|---|---|
+| The website: "Student or parent", in the menu of every page and on `/sign-in` | The test site | The night, "Step 10, the website's sign-in" |
+| The website: "Coach", and anybody who opens coach.hicoach.app | coach.hicoach.app, which is the test site's app | The night, "Step 10, coach.hicoach.app", after the test app has its own address |
+| The phone apps | Built in by Codemagic: `API_BASE_URL` and `APPLE_REDIRECT_URI`, in the group `hicoach_app_config` | Step 6, before the build for the stores. A build made earlier keeps the test site for good, so never send one of those to the stores. Every later test build then uses the live server too |
+| Links in emails, notices and lesson links | The live server writes `https://hicoach.app` | The release workflow sets it (`WEB_BASE_URL`), and `check` is red when it is anything else |
+| Back from Google Calendar in the coach app | `https://coach.hicoach.app`, the code's own value | Right after the night. Before it, a coach who connects Google on the live server lands in the test site's app |
+| Airwallex's messages | Two accounts, the sandbox and the real one, each with its own webhook | Step 1 or 4 |
+| Sign in with Google and Apple | Both sites' addresses are on the list | Step 3. The test site's may stay |
+
+The code of the phone apps and of the server holds no address of the test site.
+
 ## How it can be both full and empty
 
 The reviewers need people and lessons on the live server before the stores approve. The import needs it empty. Both are true
@@ -623,8 +651,8 @@ because they are at different times:
 3. The night starts by switching the jobs off and emptying the server. The import then runs into an empty one.
 4. After the import and its check, `reviewers:reset` makes the two sign-ins again, for the next review.
 
-**A stranger could sign up in between.** From step 5 the student pages are open at hicoach.app, and nothing links to them,
-but anyone who types the address can join with Google or Apple. The emptying would delete their account, and a card
+**A stranger could sign up in between.** From step 5 the student pages are open at hicoach.app. "Find a coach" on the website leads there (question 6),
+and anyone can join with Google or Apple. The emptying would delete their account, and a card
 payment of theirs would be real money. So the emptying counts them first and refuses if there is one.
 
 **The emptying also clears what staff typed**: the staff list, a changed fee, promo codes, banners and the oldest app version.
