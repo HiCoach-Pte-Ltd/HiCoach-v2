@@ -1,6 +1,6 @@
 module Coach
-  # The lessons and group classes a coach has given: a lesson that is over and wasn't cancelled, with
-  # the time weather stopped left out of its minutes, and a group class that ran with a student in it.
+  # The lessons and group classes a coach has given: a lesson that is over and wasn't cancelled, and a group
+  # class that ran with a student in it (GroupClass.given), each without the time weather took.
   # ponytail: reads every one the coach has given, once; limit it by date if a coach ever has tens of
   # thousands.
   class TaughtTime
@@ -33,11 +33,14 @@ module Coach
     end
 
     def classes
-      @coach.group_classes.with_students.where(ends_at: ..@now).pluck(:starts_at, :ends_at).map { |from, to| row(from, to, 0) }
+      @coach.group_classes.given.where(ends_at: ..@now).pluck(:starts_at, :ends_at, :weather_played_minutes)
+            .map { |from, to, played| row(from, to, played ? length(from, to) - played : 0) }
     end
 
     def row(from, to, unplayed)
-      Row.new(starts_at: from.in_time_zone, ends_at: to.in_time_zone, minutes: ((to - from) / 60).round - unplayed)
+      Row.new(starts_at: from.in_time_zone, ends_at: to.in_time_zone, minutes: length(from, to) - unplayed)
     end
+
+    def length(from, to) = ((to - from) / 60).round
   end
 end
