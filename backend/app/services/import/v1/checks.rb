@@ -14,7 +14,8 @@ module Import
     #   - no moved credit has more reserved or used than it holds (the import itself stops unless every
     #     balance equals v1's)
     #   - v1 owes no refund (wait_refund: settled in v1 before cutover night)
-    # After them come notes that fail nothing: what the import left for a person to settle by hand.
+    # Under the bookings, the reasons of those left out. After the lines come notes that fail nothing: what the import left
+    # for a person to settle by hand, and the credit it left behind.
     #
     # The other lines of the go or no-go check (signing in, a test card, a test payout) are done by a
     # person and are not here.
@@ -34,6 +35,7 @@ module Import
         SELECT id, coach_id, start_at FROM bookings
         WHERE lesson_package_id IS NULL AND deleted_at IS NULL AND status IN ('waiting_for_confirmation', 'upcoming', 'cancellation_pending')
       SQL
+      WALLETS = "SELECT id, round(coalesce(available_credits, 0) * 60)::integer AS minutes FROM wallets".freeze
       REFUNDS_OWED = "SELECT count(*) AS n FROM bookings WHERE wait_refund AND deleted_at IS NULL".freeze
       # Left out by the import for a person to settle (findings 9.19; plan, pieces 7 and 8).
       BY_HAND = %w[cancellation_pending_in_v1 hot_slot_open weather_request_open still_open_after_its_end credit_lesson_with_no_usable_wallet].freeze
@@ -92,6 +94,8 @@ module Import
                          "#{outcomes[:missing].to_a.size} not accounted for", bad.map { profiles[_1["coach_id"]] || "not moved" }
         coaches = rows.map { _1["coach_id"] }.uniq
         @lines << "    coaches with bookings in v1: #{coaches.size}, of them all accounted for: #{(coaches - bad.map { _1['coach_id'] }).size}"
+        reasons = outcomes[:left_out].to_a.map { records[_1["id"]].skip_reason }.tally
+        @lines << "    left out: #{reasons.sort.map { |reason, count| "#{reason} #{count}" }.join(', ')}" if reasons.any?
       end
 
       def weeks
@@ -151,7 +155,16 @@ module Import
         by_hand.sort.each { |reason, count| @lines << "note  left out for a person to settle, #{reason}: #{count}" }
         aside = V1Import.where(v1_table: "recurring_lessons", v2_table: nil).group(:skip_reason).count
         aside.sort.each { |reason, count| @lines << "note  weekly lessons not moved, #{reason}: #{count}" }
+        credit_left_behind
         start_jobs_by
+      end
+
+      # Credit v1 still shows somebody, which v2 doesn't: whoever it is may ask for it.
+      def credit_left_behind
+        reasons = V1Import.where(v1_table: "wallets").where.not(skip_reason: [ nil, "no_credit_left" ]).pluck(:v1_id, :skip_reason).to_h
+        Source.rows(WALLETS).select { reasons.key?(_1["id"]) }.group_by { reasons[_1["id"]] }.sort.each do |reason, wallets|
+          @lines << "note  credit in v1 that didn't move, #{reason}: #{wallets.size} #{'balance'.pluralize(wallets.size)}, #{wallets.sum { _1['minutes'].to_i }} minutes"
+        end
       end
 
       # The lessons, not safe as Payments::CardGrace.paid_at_once is, that must have their hold within a day of the

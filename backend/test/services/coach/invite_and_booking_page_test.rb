@@ -78,6 +78,20 @@ module Coach
       assert_equal 1, InvitedStudent.clear_old!(now: now + 90.days)
     end
 
+    test "a student who joins goes off this coach's Invite list, known by their mobile number" do
+      users(:lisa).update!(whatsapp_number: "+6587652210")
+      daniels, meis = [ coach, coach_profiles(:mei) ].map { InviteList.new(_1, now: now) }
+      travel_to(now) do
+        daniels.add!(name: "Chloe's mum", mobile: "8765 2210")
+        daniels.add!(name: "Wei Chua", mobile: "9123 4567")
+        meis.add!(name: "Lisa", mobile: "8765 2210")
+        CoachStudent.join!(coach, payer: users(:lisa), learner: learners(:chloe), on: now.to_date)
+      end
+
+      assert_equal [ "Wei Chua" ], daniels.call[:students].map { _1[:name] }
+      assert_equal [ "Lisa" ], meis.call[:students].map { _1[:name] }
+    end
+
     test "finding a student: by the student's or the parent's name, a parent shown with the child" do
       CoachStudent.create!(coach_profile: coach, payer: users(:lisa), learner: learners(:chloe), joined_on: Date.new(2026, 9, 1))
       CoachStudent.create!(coach_profile: coach, payer: users(:marcus), learner: learners(:marcus), joined_on: Date.new(2026, 9, 1))

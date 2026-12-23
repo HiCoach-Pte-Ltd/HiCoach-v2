@@ -130,7 +130,7 @@ module Student
     end
     def closed_line = "#{coach_first_name} isn't taking bookings here yet. Message #{coach_first_name} to set up a lesson."
     def stopped_line = Copy.refusal("account_stopped")
-    def owes_line = "A lesson you've had isn't paid for yet. Pay for it on Your card, then book."
+    def owes_line = Copy.refusal("book_payment_owed")
     def card_line = ("You add a card next. Nothing is taken when you add it." if card_needed?)
 
     # Before a time asked for weekly: "Every week from Wed 16 Dec, 7:30 to 8:30 pm".
@@ -447,15 +447,17 @@ module Student
     # free: what it says about cancelling (cancel_line).
     def money_line(held_cents = nil, credit: false, split: nil, free: cancel_line)
       return "Paid with your credit. #{free}" if credit
-      return "#{Copy.duration(split.credit_minutes)} of your credit is used. #{rest_line(split.card_cents, held_cents)} #{free}" if split
+      return [ "#{Copy.duration(split.credit_minutes)} of your credit is used.", rest_line(split.card_cents, held_cents), free ].compact.join(" ") if split
       return free if held_cents&.zero? || !Payments.on?
       return "#{Copy.money(held_cents)} is held on your card, not taken. #{free}" if held_cents
 
       "The price of a lesson in the next #{Lessons::Payment::HOLD_DAYS_BEFORE} days is held on your card, not taken. #{free}"
     end
 
-    # What the card pays beside the credit: held now, held later (more than 6 days ahead), or some of each.
+    # What the card pays beside the credit: held now, held later (more than 6 days ahead), or some of each; nil when a
+    # promo code left it nothing to pay.
     private def rest_line(card_cents, held_cents)
+      return if card_cents.zero?
       return "#{Copy.money(card_cents)} is held on your card, not taken." if held_cents == card_cents
       return "#{Copy.money(card_cents)} is paid by card." if held_cents.zero?
 

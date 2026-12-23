@@ -8,7 +8,7 @@
 # - sent: Airwallex has it (airwallex_status is its own word, RECEIVED).
 # - done: the card's side accepted it. The student's bank can take some days to show it.
 # - failed: it didn't go through; failure_reason is Airwallex's reason. Staff send it again from the
-#   Disagreements page, or from the removed coach's page, with a new request_id.
+#   Disagreements page, or from the removed coach's page, with a new request_id once Airwallex has had it.
 class CardRefund < ApplicationRecord
   STATUSES = %w[starting sent done failed].freeze
 

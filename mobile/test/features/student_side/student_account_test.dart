@@ -6,8 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
-import 'package:hi_coach/features/student_side/student_lesson_screen.dart'
-    show StudentPageBand;
+import 'package:hi_coach/core/widgets/page_band.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
@@ -405,7 +404,7 @@ void main() {
       await _tap(t, _row('WhatsApp'));
       expect(_at(app), Routes.studentNumber);
       // The Ink band of every Account page.
-      expect(find.byType(StudentPageBand), findsOneWidget);
+      expect(find.byType(HcPageBand), findsOneWidget);
       expect(find.textContaining('Your coach uses it'), findsOneWidget);
       await t.enterText(find.byType(TextField), '8000 0001');
       await _tap(t, find.text('Save'));
@@ -680,7 +679,7 @@ void main() {
       );
     });
 
-    testPhone('removes a child after asking, and "Keep it" changes nothing', (
+    testPhone('removes a child after asking; "Keep Ethan" changes nothing', (
       t,
     ) async {
       final app = await _onChildren(
@@ -698,7 +697,7 @@ void main() {
       await _tap(t, find.text('Remove Ethan'));
       expect(find.text('Remove Ethan?'), findsOneWidget);
       expect(find.text('Ethan comes off your list.'), findsOneWidget);
-      await _tap(t, find.text('Keep it'));
+      await _tap(t, find.text('Keep Ethan'));
       expect(app.requestsTo('DELETE', '$_childrenPath/$_ethan'), isEmpty);
       expect(_card(_ethan), findsOneWidget);
 
@@ -729,6 +728,7 @@ void main() {
       );
       await _tap(t, find.text('Remove Tom Lee as a parent'));
       expect(find.text('Remove Tom Lee as a parent?'), findsOneWidget);
+      expect(find.text('Keep Tom Lee'), findsOneWidget);
       expect(
         find.textContaining(
           "Tom Lee can no longer book for Chloe or see the lessons others book for Chloe.",
@@ -1035,6 +1035,9 @@ void main() {
       ),
     );
     _router(app).push(Routes.studentNumber);
+    await t.pumpAndSettle();
+    // At this size the words above the box fill the screen.
+    await t.scrollUntilVisible(find.byType(TextField), 200);
     await t.pumpAndSettle();
     await t.enterText(find.byType(TextField), '12');
     await t.ensureVisible(find.text('Save'));

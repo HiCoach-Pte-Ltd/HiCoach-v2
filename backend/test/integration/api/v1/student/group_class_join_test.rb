@@ -164,11 +164,11 @@ class StudentGroupClassJoinTest < ActionDispatch::IntegrationTest
     UnpaidCharge.create!(lesson: lessons(:marcus_today), payer: lisa, amount_cents: 8000, reason: "issuer_declined")
     with_payments do
       get path(group_class), headers: auth(:lisa)
-      assert_equal [ "A lesson you've had isn't paid for yet. Pay for it before you join.", "Pay for it" ],
+      assert_equal [ "You still have something to pay. Pay it before you join.", "See what's owed" ],
                    body.dig("join", "blocked").values_at("line", "button")
       send_join(group_class)
       assert_response :conflict
-      assert_equal [ "payment_owed", "A lesson you've had isn't paid for yet. Pay for it on Your card, then join." ], error.values_at("code", "message")
+      assert_equal [ "payment_owed", "You still have something to pay. Pay it on Your card, then join." ], error.values_at("code", "message")
       assert_includes error["web_url"], "https://hicoach.app/account/card?return_to="
     end
   end
@@ -213,9 +213,12 @@ class StudentGroupClassJoinTest < ActionDispatch::IntegrationTest
         2.times.map { post(at, params: { intent_id: intent }, headers: headers, as: :json) && [ response.status, body ] }.uniq.sole
       end
       # The first is held, and nobody has joined yet: the app goes on to the second's approval.
-      assert_equal [ 200, { "done" => true, "next" => { "api_path" => second } } ], approve.call(first)
+      status, answer = approve.call(first)
+      assert_equal [ 200, true, { "api_path" => second } ], [ status, *answer.values_at("done", "next") ]
+      assert_match(/\APayment for .* approved\. S\$60 is held on your card, not taken\.\z/, answer["notice"])
       assert_equal 1, group_class.reload.joined
-      assert_equal [ 200, { "done" => true } ], approve.call(second)
+      status, answer = approve.call(second)
+      assert_equal [ 200, true, nil ], [ status, *answer.values_at("done", "next") ]
       assert_equal 3, group_class.reload.joined
       assert_equal [ 6000, 6000 ], fake.held.map(&:last)
     end

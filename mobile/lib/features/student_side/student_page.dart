@@ -125,12 +125,6 @@ Future<bool> changeLesson(
   });
 }
 
-/// Whether the server gave no answer to [error]'s request, or one that can't be
-/// read: what was asked may have been done all the same, so the page is read
-/// again.
-bool answerLost(Object error) =>
-    error is! ApiError || error.status == 0 || error.status >= 500;
-
 /// The look of a button that can't be undone (Cancel, Decline): Danger words
 /// and edge on Paper, Grey while it is off, and the focus ring in Emerald 700.
 ButtonStyle dangerButtonStyle(HiCoachColors c, {required bool ready}) =>

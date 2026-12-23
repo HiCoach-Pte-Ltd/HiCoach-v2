@@ -33,7 +33,7 @@ class StudentWeeklyRequestsApiTest < ActionDispatch::IntegrationTest
     assert_response :ok
     body = response.parsed_body
     assert_matches_example "student_weekly_request.json", body
-    assert_equal [ asked.id, "Waiting for Daniel", false, "Wednesdays at 7:00 am", "Tennis lesson with Daniel Reyes", "Chloe, 1 h" ],
+    assert_equal [ asked.id, "Waiting for Daniel", false, "Wednesdays at 7:00 am", "Tennis with Daniel", "Chloe, 1 h" ],
                  body.values_at("id", "status", "booked", "when", "title", "who")
     assert_equal "daniel-reyes", body.dig("coach", "slug")
     assert_equal [ [ "First lesson", "Wed 16 Dec" ], [ "Place", "Condo court, East Coast" ], [ "Court", "You book it" ], [ "Price", "S$80 a lesson" ] ],
@@ -59,6 +59,9 @@ class StudentWeeklyRequestsApiTest < ActionDispatch::IntegrationTest
     get path, headers: headers
     assert_response :ok
     assert_equal "Take back request", response.parsed_body.dig("buttons", "take_back")
+    assert_equal [ [ "Court", "Lisa books it" ], [ "Paid by", "Lisa Moh" ], [ "Price", "S$80 a lesson" ] ],
+                 response.parsed_body["rows"].map { _1.values_at("label", "value") }.last(3)
+    assert_equal [ { "label" => "From Lisa", "text" => "Before school" } ], response.parsed_body["notes"]
     post path(asked, "take_back"), headers: headers, as: :json
     assert_response :ok
     assert_equal "cancelled", asked.reload.status
