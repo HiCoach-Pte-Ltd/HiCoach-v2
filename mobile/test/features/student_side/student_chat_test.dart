@@ -378,6 +378,36 @@ void main() {
       expect(t.takeAnnouncements().map((a) => a.message), ['Sent']);
     });
 
+    testPhone('a message whose answer is lost is sent once', (t) async {
+      var arrived = false;
+      final app = _app(
+        replies: {
+          ('GET', _daniel): (_) => jsonReply(
+            200,
+            arrived
+                ? _withMessage(_message('m9', 'See you Wed.', mine: true))
+                : _chat(),
+          ),
+          ('POST', '$_daniel/messages'): (o) {
+            arrived = true;
+            throw DioException.receiveTimeout(
+              timeout: const Duration(seconds: 15),
+              requestOptions: o,
+            );
+          },
+        },
+      );
+      await _openDaniel(t, app);
+      await t.enterText(_box, 'See you Wed.');
+      await t.pump();
+      await t.tap(_send);
+      await t.pumpAndSettle();
+      expect(find.text('See you Wed.'), findsOneWidget);
+      expect(t.widget<TextField>(_box).controller!.text, isEmpty);
+      expect(find.textContaining("answer didn't arrive"), findsNothing);
+      expect(_sent(app, 'POST', '$_daniel/messages'), hasLength(1));
+    });
+
     testPhone('a refusal shows its sentence and keeps what was typed', (
       t,
     ) async {
