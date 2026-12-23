@@ -1078,6 +1078,28 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal [ [ "charged", 8000 ] ], lesson.card_payments.pluck(:status, :charged_cents)
   end
 
+  test "a lesson ahead whose approval the bank took the money at unheard: starting again asks for no second payment" do
+    start = -> { Payments::Approval.new(Lesson.find(lesson.id), sarah, now: Time.current).start }
+    @bank.intent_becomes(start.call.fetch(:intent_id), "SUCCEEDED")
+    assert_equal "nothing_to_approve", assert_raises(Requests::Refused, &start).code
+    assert_equal [ [ "held", 8000 ] ], lesson.card_payments.pluck(:status, :charged_cents)
+  end
+
+  # An amount HiCoach didn't ask for pays for nothing by itself: staff look at it first.
+  test "while staff still have that money to settle, Pay now takes nothing more" do
+    lesson = create_confirmed(learner: :sarah_koh, status: "completed", starts_at: t("2026-12-13 10:00"), ends_at: t("2026-12-13 11:00"))
+    owed = UnpaidCharge.create!(lesson: lesson, payer: sarah, amount_cents: 8000, reason: "needs_approval")
+    intent = Payments::Approval.new(lesson, sarah, now: Time.current).start.fetch(:intent_id)
+    @bank.intent_becomes(intent, "SUCCEEDED")
+    @bank.stub(:intent, @bank.intent(intent).with(amount_cents: 5000)) do
+      2.times { assert_raises(Payments::Unavailable) { Payments::Unpaid.settle(owed.reload, now: Time.current) } }
+    end
+    assert_equal [ 5000, nil ], LeftOverPayment.sole.then { [ _1.amount_cents, _1.settled_at ] }
+    assert_equal [ intent ], lesson.card_payments.pluck(:intent_id)
+    assert_empty @bank.captured
+    assert_not owed.reload.paid?
+  end
+
   test "a place given up while the bank's screen was open, then taken, and no message comes: staff are told by the next run, once" do
     CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
     params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 2,
@@ -1142,6 +1164,15 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_left_over 3000, "the class cost less than was taken: the approval was for the most the place could cost"
     assert_equal [ [ "class_charge", place.fee.coach_receives_cents(5000) ] ],
                  daniel.coach_earnings.where(group_class_place: place).pluck(:source, :amount_cents)
+  end
+
+  test "less was taken than is owed: the coach earns for what was taken, never for more" do
+    intent = Payments::Approval.new(lesson, sarah, now: Time.current).start.fetch(:intent_id)
+    lesson.update!(status: "completed", starts_at: t("2026-12-11 10:00"), ends_at: t("2026-12-11 11:30"))
+    UnpaidCharge.create!(lesson: lesson, payer: sarah, amount_cents: 12_000, reason: "needs_approval")
+    @bank.intent_becomes(intent, "SUCCEEDED")
+    hear(intent)
+    assert_equal [ [ "lesson_charge", 7612 ] ], earnings
   end
 end
 
