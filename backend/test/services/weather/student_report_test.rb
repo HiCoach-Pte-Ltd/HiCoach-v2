@@ -56,10 +56,10 @@ module Weather
 
     test "while the report waits, Daniel answers it rather than reporting weather himself" do
       report(t("2026-12-12 11:20"), now: t("2026-12-12 11:25"))
-      code = assert_raises(Requests::Refused) do
+      refused = assert_raises(Requests::Refused) do
         Report.new(coach_profiles(:daniel), lesson, stopped_at: t("2026-12-12 11:20"), now: t("2026-12-12 11:30")).call
-      end.code
-      assert_equal "not_reportable", code
+      end
+      assert_equal [ "not_reportable", "Your student has already reported the weather. Answer that report instead." ], [ refused.code, refused.message ]
     end
 
     test "nothing can be reported once Daniel has reported weather" do

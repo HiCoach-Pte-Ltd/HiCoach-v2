@@ -28,7 +28,7 @@ module Web
       return go_sign_in unless current_user
 
       @purchase = ::Packages::AutoRenew.find(current_user, params[:id])
-      not_found unless @purchase
+      not_yours("package") unless @purchase
     end
 
     def done(buying_cents: nil)

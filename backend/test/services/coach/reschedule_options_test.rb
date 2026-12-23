@@ -161,7 +161,8 @@ module Coach
 
     test "a lesson that has started or isn't confirmed is not reschedulable" do
       assert_equal "not_reschedulable", refusal(:marcus_today, at: t("2026-12-12 09:00")).code
-      assert_equal "not_reschedulable", refusal(:james_wong_cancelled).code
+      cancelled = refusal(:james_wong_cancelled)
+      assert_equal [ "not_reschedulable", "This lesson is already cancelled." ], [ cancelled.code, cancelled.message ]
       assert_equal "not_reschedulable", refusal(:james_wu_request).code
     end
 

@@ -85,6 +85,24 @@ class NoShowsTest < ActiveSupport::TestCase
     assert_empty NoShows::AcceptUnanswered.new(now: t("2026-12-13 00:01")).call
   end
 
+  test "a report that can't be settled is reported to staff, and the next one is settled all the same" do
+    other = create_confirmed(learner: :sarah_koh, coach_profile: coach_profiles(:mei), starts_at: lesson.starts_at, ends_at: lesson.ends_at)
+    report
+    NoShows::Report.new(users(:sarah_koh), other, now: t("2026-12-12 11:12")).call
+    answers = NoShows::Answer.method(:new)
+    # Whichever of the two is read first fails.
+    failed = nil
+    failing = ->(about, **with) { failed ||= about; about == failed ? raise(KeyError) : answers.call(about, **with) }
+
+    settled = nil
+    reports = NoShows::Answer.stub(:new, failing) do
+      capture_error_reports(KeyError) { settled = NoShows::AcceptUnanswered.new(now: t("2026-12-13 00:00")).call }
+    end
+    assert_equal [ [ lesson, other ] - [ failed ], [ "Lesson #{failed.id}" ] ],
+                 [ settled.map(&:lesson), reports.map { _1.context[:no_show_report_not_accepted] } ]
+    assert_equal [ failed ], NoShows::AcceptUnanswered.new(now: t("2026-12-13 00:01")).call.map(&:lesson), "and it is tried again a minute later"
+  end
+
   test "a lesson cancelled another way while it waited is left as it is" do
     report
     Cancellation.create!(lesson: lesson, reason: "coach", inside_window: true, cancelled_at: t("2026-12-12 11:15"), cancelled_by: daniel)
@@ -97,7 +115,8 @@ class NoShowsTest < ActiveSupport::TestCase
   test "while it waits nobody reports weather, and Daniel can't give credit back for the lesson" do
     report
     assert_not Weather::StudentReport.open?(lesson.reload, now: t("2026-12-12 11:20"))
-    assert_equal("not_reportable", refusal { Weather.check_open!(lesson, now: t("2026-12-12 11:20")) })
+    refused = assert_raises(Requests::Refused) { Weather.check_open!(lesson, now: t("2026-12-12 11:20")) }
+    assert_equal [ "not_reportable", "Your student reported that you didn't show up. Answer that report first." ], [ refused.code, refused.message ]
     assert_nil CreditRefund.for(lesson, now: t("2026-12-12 12:30"))
     answer(false)
     assert Weather::StudentReport.open?(lesson.reload, now: t("2026-12-12 11:20"))

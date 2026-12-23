@@ -67,6 +67,7 @@ Future<Map<String, dynamic>> findStudents(
     : api.post(
         '/api/v1/coach/students/search',
         body: {'query': name, if (forLesson) 'for_lesson': true},
+        asks: true,
       );
 
 /// How many of the coach's students a form lists before they search.

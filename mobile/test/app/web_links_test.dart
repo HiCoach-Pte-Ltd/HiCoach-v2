@@ -11,6 +11,7 @@ import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/app/web_links.dart';
 import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
+import 'package:hi_coach/core/widgets/segmented_control.dart';
 import 'package:material_ui/material_ui.dart' show TextField;
 
 import '../features/links/links_test.dart' show FakeSharing;
@@ -346,6 +347,28 @@ void main() {
       await app.pump(t);
       await _tapLink(t, app, '/home/history');
       expect(_at(app), Routes.studentHistory);
+    });
+
+    testPhone('History opens it also when Lessons is already open, each time', (
+      t,
+    ) async {
+      bool onHistory() =>
+          t
+              .widget<HcSegmentedControl>(find.byType(HcSegmentedControl))
+              .selectedIndex ==
+          1;
+      final app = _app();
+      await app.pump(t);
+      await t.tap(find.text('Lessons'));
+      await t.pumpAndSettle();
+      expect(onHistory(), isFalse);
+      await _tapLink(t, app, '/home/history');
+      expect(onHistory(), isTrue);
+      await t.tap(find.text('Coming up'));
+      await t.pumpAndSettle();
+      expect(onHistory(), isFalse);
+      await _tapLink(t, app, '/home/history');
+      expect(onHistory(), isTrue);
     });
 
     testPhone('a page the app does not show opens in the browser, and the '

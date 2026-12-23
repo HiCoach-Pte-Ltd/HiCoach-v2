@@ -12,8 +12,8 @@ module Reminders
   # Two runs at once (Cloud Run can start two servers) send once: each person's due things are
   # claimed in one transaction, each row moved on only from the moment this run read (or created only
   # when this run read none), and a run that loses any claim sends that person nothing. A login that
-  # is both a coach and a parent gets one push for each side. A fault with one person is logged (their
-  # id, the error's class) and the run goes on to the next.
+  # is both a coach and a parent gets one push for each side. A fault with one person is reported
+  # by their id, and the run goes on to the next.
   class Run
     # A row this old belongs to a thing that stopped waiting: anything still waiting is reminded at
     # least once a day.
@@ -65,7 +65,7 @@ module Reminders
         Push.send_reminder(user, due.things)
         true
       rescue StandardError => e
-        Rails.logger.error("Reminder for user #{due.user_id} not sent: #{e.class}")
+        Rails.error.report(e, handled: true, context: { not_reminded: "User #{due.user_id}" })
         false
       end
     end
@@ -75,7 +75,7 @@ module Reminders
     def due_moment(thing, last_at)
       Schedule.due_moment(thing, last_at: last_at, now: @now)
     rescue StandardError => e
-      Rails.logger.error("Reminder skipped for #{thing.kind} #{thing.record_id}: #{e.class}")
+      Rails.error.report(e, handled: true, context: { not_reminded: "#{thing.kind} #{thing.record_id}" })
       nil
     end
 

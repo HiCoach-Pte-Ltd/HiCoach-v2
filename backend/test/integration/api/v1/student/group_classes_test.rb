@@ -62,7 +62,7 @@ class StudentGroupClassesApiTest < ActionDispatch::IntegrationTest
                    [ "Price", "S$50 to S$60 each" ] ], body["rows"].map { _1.values_at("label", "value") }
     assert_equal "Grips, rallying and serving.", body["description"]
     assert_equal [ "What each student pays", "Before you join" ], body["notes"].pluck("label")
-    assert_includes body.dig("notes", 0, "lines"), "2 students: S$60 each (S$60 an hour)"
+    assert_includes body.dig("notes", 0, "lines"), "2 students: S$60 each"
     assert_includes body.dig("notes", 0, "lines"), "You pay the price for the number of students in the class when it starts."
     assert_equal [ "Bring a racket." ], body.dig("notes", 1, "lines")
     assert_equal [ { "id" => chloe.id, "name" => "Chloe", "button" => "Cancel Chloe's place", "question" => "Cancel Chloe's place in this class?",
@@ -105,7 +105,7 @@ class StudentGroupClassesApiTest < ActionDispatch::IntegrationTest
     end
     get "/api/v1/student/group_classes/nonsense", headers: auth(:lisa)
     assert_response :not_found
-    assert_equal "That class isn't in your schedule.", response.parsed_body.dig("error", "message")
+    assert_equal "That class isn't one of yours.", response.parsed_body.dig("error", "message")
     assert_equal 1, group_class.joined
   end
 
@@ -239,7 +239,7 @@ class StudentGroupClassesApiTest < ActionDispatch::IntegrationTest
     assert_response :not_found
     assert_equal "You don't have a place in this class any more.", body.dig("error", "message"), "a notice about a week given up since"
     get path(later), headers: auth(:marcus)
-    assert_equal "That class isn't in your schedule.", body.dig("error", "message")
+    assert_equal "That class isn't one of yours.", body.dig("error", "message")
     assert_equal [ "cancelled" ], series.members.pluck(:status)
     assert_equal 2, class_left.count
   end

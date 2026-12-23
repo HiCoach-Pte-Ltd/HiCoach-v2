@@ -209,6 +209,24 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
     assert_equal 0, coach.penalty_points.where.not(lesson_id: nil).count
   end
 
+  test "a class nobody is in any more gets no point, on its own or as the first week of a weekly class that is cancelled" do
+    left = make_class                                                           # Wed 16 Dec, 8:00 am
+    join(left, :marcus)
+    leave(left, :marcus, marcus)
+    result = cancel(left, at: t("2026-12-16 07:00"))
+    assert_equal [ 0, "Class cancelled." ], [ result.points, result.said ]
+
+    first = make_class(repeats: true, starts_at: "2026-12-17T08:00:00+08:00", title: "Thursday clinic")
+    join(first, :marcus)
+    leave(first, :marcus, marcus)
+    assert_equal first.group_class_series.group_classes.count - 1, places_of(marcus, first.group_class_series), "still in every later week"
+    at = t("2026-12-17 07:00")
+    assert_nil details(first, at: at)[:cancel_choices].last[:reasons].sole[:penalty_line]
+    result = cancel(first, scope: "all_later", at: at)
+    assert_equal [ 0, "This class and all future ones are cancelled. Marcus Tan has been told." ], [ result.points, result.said ]
+    assert_equal 0, coach.penalty_points.count
+  end
+
   test "cancelling one week of a weekly class frees that week only" do
     first = make_class(repeats: true)
     series = first.group_class_series
@@ -357,6 +375,19 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
     travel_to(t("2026-12-17 20:00")) { CancelSmallClassesJob.perform_now }
     assert_equal [ "cancelled", "too_few" ], later.reload.then { [ _1.status, _1.cancelled_reason ] }
     assert_equal 1, Notification.where(kind: "class_cancelled").count, "nobody was in it, so nobody else is told"
+  end
+
+  test "a class whose check fails is reported to staff, and the next one is checked all the same" do
+    bad, good = travel_to(now) { [ make_class, make_class(starts_at: "2026-12-16T10:00:00+08:00", title: "Open clinic") ] }
+    close = GroupClasses::Close.method(:call)
+    failing = ->(classes, **with) { classes == [ bad ] ? raise(KeyError) : close.call(classes, **with) }
+
+    reports = GroupClasses::Close.stub(:call, failing) do
+      capture_error_reports(KeyError) { assert_equal [ good ], GroupClasses::MinimumCheck.call(now: t("2026-12-15 20:00")) }
+    end
+    assert_equal [ bad.id ], reports.map { _1.context[:class_not_checked] }
+    assert_equal "open", bad.reload.status
+    assert_equal [ bad ], GroupClasses::MinimumCheck.call(now: t("2026-12-15 20:05")), "and it is tried again at the next run"
   end
 
   test "a class whose 8 pm check was missed is checked at the next run, until it starts" do
