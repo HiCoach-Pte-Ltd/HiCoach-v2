@@ -137,10 +137,10 @@ module Admin
         [ cancelled.count, booked.count ]
       end
 
-      # "3 of 20 lessons (15%)", or "No lessons yet".
+      # "3 of 20 lessons (15%)", or "No lessons booked this year".
       def cancellation_line
         cancelled, booked = year_lessons
-        return "No lessons booked yet" if booked.zero?
+        return "No lessons booked this year" if booked.zero?
 
         "#{cancelled} of #{booked} #{booked == 1 ? 'lesson' : 'lessons'} (#{(cancelled * 100.0 / booked).round}%)"
       end
@@ -190,7 +190,10 @@ module Admin
       private
 
       # Lessons they pay for, their children's included, and their own.
-      def theirs = Lesson.where(payer: user).or(Lesson.where(learner_id: user.learners.select(:id)))
+      # Their own learners are looked up first, as Family.lessons does: asked inside this query, PostgreSQL reads
+      # everybody's lessons.
+      def theirs = Lesson.where(payer: user).or(Lesson.where(learner_id: own_learners))
+      def own_learners = @own_learners ||= user.learners.ids
 
       def lessons
         theirs.includes(:learner, :sport, :cancellation, :unpaid_charge, :credit_batches, card_payments: %i[card_refunds card_disputes], coach_profile: :user)

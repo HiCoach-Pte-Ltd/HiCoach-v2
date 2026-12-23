@@ -16,6 +16,9 @@
         <h1 class="web-chat-name"><%= name %></h1>
         <% if reply_line %><p class="web-chat-reply"><%= reply_line %></p><% end %>
       </div>
+      <% if @chat.can_book? %>
+        <a class="web-chat-book" href="/<%= @coach.slug %>">Book<span class="web-sr"> a lesson with <%= first %></span></a>
+      <% end %>
       <%# Nothing to report or block until there is a chat. %>
       <% if @chat.conversation %>
         <button type="button" class="web-chat-menu" popovertarget="chat-menu"><%= icon(:more) %><span class="web-sr"><%= Chat::StudentView::MENU_LABEL %></span></button>

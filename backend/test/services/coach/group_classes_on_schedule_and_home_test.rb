@@ -38,9 +38,9 @@ class Coach::GroupClassesOnScheduleAndHomeTest < ActiveSupport::TestCase
   end
 
   test "Schedule lists a class from when it is made, with how many have joined" do
-    group_class = make_class("2026-12-16 08:00")
+    group_class = make_class("2026-12-16 08:00", location_detail: "Court 3")
     assert_equal [ { id: group_class.id, title: "Beginners' clinic", starts_at: "2026-12-16T08:00:00+08:00",
-                     ends_at: "2026-12-16T09:30:00+08:00", location_name: "Kallang Tennis Centre", capacity: 4, joined: 0,
+                     ends_at: "2026-12-16T09:30:00+08:00", location_name: "Kallang Tennis Centre", place_line: "Kallang Tennis Centre · Court 3", capacity: 4, joined: 0,
                      joined_line: "0 of 4 joined", weekly: false, ended: nil, rain: nil } ], schedule[:group_classes]
 
     GroupClassPlace.create!(group_class: group_class, learner: learners(:chloe), payer: users(:lisa))

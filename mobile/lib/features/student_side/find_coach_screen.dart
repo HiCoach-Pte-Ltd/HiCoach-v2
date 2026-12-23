@@ -13,6 +13,7 @@ import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/ink_band.dart';
+import '../../core/widgets/phone_back.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/segmented_control.dart';
@@ -304,13 +305,16 @@ class _Band extends StatelessWidget {
         children: [
           Transform.translate(
             offset: const Offset(-HiCoachShape.space12, 0),
-            child: IconButton(
-              tooltip: 'Back',
-              style: inkFocusRing(c),
-              onPressed: () => context.canPop()
+            child: HcPhoneBack(
+              onBack: () => context.canPop()
                   ? context.pop()
                   : context.go(Routes.studentHome),
-              icon: Icon(Symbols.chevron_left_rounded, color: c.paper),
+              builder: (back) => IconButton(
+                tooltip: 'Back',
+                style: inkFocusRing(c),
+                onPressed: back,
+                icon: Icon(Symbols.chevron_left_rounded, color: c.paper),
+              ),
             ),
           ),
           if (title != null)

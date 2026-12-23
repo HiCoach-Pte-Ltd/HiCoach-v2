@@ -20,9 +20,11 @@ import '../../core/sharing/sharing.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/day_strip.dart';
 import '../../core/widgets/ink_band.dart';
+import '../../core/widgets/phone_back.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/segmented_control.dart';
 import '../../core/widgets/slot_chip.dart';
+import '../../core/widgets/typed_text.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import '../places/place_models.dart';
 import 'booking_coach.dart';
@@ -129,6 +131,10 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
   /// The request is on its way: everything is off until it lands.
   bool _sending = false;
 
+  /// The lines of the weekly question answered with "Just this lesson": a
+  /// request that was refused is pressed again without asking it twice.
+  String? _justThese;
+
   /// The weekly question, or "Your card" for this request, is open.
   bool _asking = false;
 
@@ -182,7 +188,10 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
   /// custom time still set; from the custom time to the times, with the
   /// starts picked before still picked.
   void _back() {
-    if (_step == _Step.times) return _leave();
+    if (_step == _Step.times) {
+      TypedText.of(context)?.leave(context, _leave, when: form.typed);
+      return;
+    }
     _promoWait?.cancel();
     setState(() {
       if (_step == _Step.custom) {
@@ -516,14 +525,21 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
     // A class with no place yet, or a new child with no name or birth year,
     // is refused first, so the weekly question isn't asked for nothing.
     if (_details?.weekly case final weekly?
-        when !form.repeat && !form.needsPlace && !form.needsChild) {
+        when !form.repeat &&
+            !form.needsPlace &&
+            !form.needsChild &&
+            _justThese != '${weekly.lines}') {
       _asking = true;
       final yes = await _askWeekly(weekly);
       if (!mounted) return;
       setState(() => _asking = false);
       // Closed without an answer: nothing is sent.
       if (yes == null) return;
-      if (yes) setState(() => form.repeat = true);
+      if (yes) {
+        setState(() => form.repeat = true);
+      } else {
+        _justThese = '${weekly.lines}';
+      }
     }
     await _send(screen, shown: _shownCents);
   }
@@ -759,7 +775,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
     final details = _step == _Step.details ? _details : null;
     final custom = _step == _Step.custom ? _custom : null;
     return PopScope(
-      canPop: _step == _Step.times,
+      canPop: _step == _Step.times && !form.typed && !nothingUnder(context),
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && !_sending) _back();
       },
@@ -1355,9 +1371,12 @@ class _Band extends StatelessWidget {
                         // Under the heading, as on hicoach.app's booking page.
                         if (screen.reviews case final reviews?)
                           RatingLine(reviews.rating, onDark: true),
-                        for (final price in screen.priceLines)
+                        for (final line in [
+                          ...screen.priceLines,
+                          ...screen.creditLines,
+                        ])
                           Text(
-                            price,
+                            line,
                             style: HiCoachText.label.copyWith(
                               color: c.greyOnDark,
                             ),

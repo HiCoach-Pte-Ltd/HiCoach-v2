@@ -61,22 +61,37 @@ class AppLineFrame extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final line = ref.watch(appLineProvider);
+    return UnderLine(
+      line: line == null
+          ? null
+          : _Line(line, maxHeight: MediaQuery.sizeOf(context).height * 0.25),
+      child: child,
+    );
+  }
+}
+
+/// [child] under a [line] at the top of the window, or alone.
+class UnderLine extends StatelessWidget {
+  const UnderLine({super.key, required this.line, required this.child});
+
+  final Widget? line;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final line = this.line;
     final media = MediaQuery.of(context);
     // The same widgets with and without a line, so the screens keep their
     // place when it comes or goes.
     return Column(
       children: [
-        if (line != null)
-          AnnotatedRegion(
-            value: darkStatusBar,
-            child: _Line(line, maxHeight: media.size.height * 0.25),
-          ),
+        if (line != null) AnnotatedRegion(value: darkStatusBar, child: line),
         Expanded(
           key: const ValueKey('under-the-line'),
           // Its own semantics container: a page blocks what was painted before
           // it, which would hide the line from screen readers.
           child: Semantics(
-            container: true,
+            container: line != null,
             child: LayoutBuilder(
               builder: (context, box) => MediaQuery(
                 data: line == null
