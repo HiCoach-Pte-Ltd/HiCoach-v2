@@ -441,9 +441,11 @@ values are in Codemagic → **Teams → Global variables and secrets**.
 
 - `API_BASE_URL`, group `hicoach_app_config`: for a test build,
   `https://hicoach-backend-staging-139369729295.asia-southeast1.run.app`.
-- `GOOGLE_IOS_CLIENT_ID` or `GOOGLE_REVERSED_CLIENT_ID`, same group: step 3b, item 2. Without them the iPhone would show a
-  Google button that doesn't work. To build before you have them, empty `GOOGLE_CLIENT_ID` too: the app then has no Google
-  sign-in on either phone.
+- `GOOGLE_IOS_CLIENT_ID` or `GOOGLE_REVERSED_CLIENT_ID`, same group. Without them the iPhone would show a Google button that doesn't
+  work. To get them: `https://console.cloud.google.com` → project `hicoach-app` → **APIs & Services → Credentials** → the **iOS** client
+  for the bundle ID `com.app.hiCoach` (none there: **Create credentials → OAuth client ID → iOS**). It shows a **Client ID**, the first
+  value, and an **iOS URL scheme**, the second. They aren't secret: Claude can put them into Codemagic for you. To build before you
+  have them, empty `GOOGLE_CLIENT_ID` too: the app then has no Google sign-in on either phone.
 - Names that start with `CM_`: the Android signing key `hicoach_upload_key`, under **Teams → Code signing identities**.
 - `GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS`, group `google_play`: Google Play's key.
 
