@@ -2,15 +2,20 @@
 # Its message says so at once; this is for a message that never arrived, which would leave money the bank took back in
 # the coach's wallet for good.
 #
-# shortcut: a dispute HiCoach never heard of isn't found, and neither is one that was over and is taken further. Read
-# Airwallex's list of disputes when that happens.
+# One that is over can be reopened (Airwallex, "How disputes work": American Express does it after a won one, on word from
+# the cardholder), so those that ended in the last 90 days are asked about too, in the run after 4 am.
+#
+# shortcut: a dispute HiCoach never heard of isn't found. Read Airwallex's list of disputes when that happens.
 class DisputesJob < ApplicationJob
+  OVER_AT_HOUR = 4
+  OVER_FOR = 90.days
+
   queue_as :default
 
   def perform
     return unless Payments.on?
 
-    CardDispute.not_over.pluck(:airwallex_id).each do |id|
+    to_ask_about.pluck(:airwallex_id).each do |id|
       Payments::Chargeback.new(id, now: Time.current).call
     rescue Payments::Unavailable => e
       Rails.logger.warn("DisputesJob: dispute #{id} left for the next run: #{e.message}")
@@ -18,5 +23,14 @@ class DisputesJob < ApplicationJob
       # An answer that can't be read: the disputes after it are still asked about.
       Rails.error.report(e, handled: true, context: { dispute_not_asked_after: id })
     end
+  end
+
+  private
+
+  # A dispute's row changes only when what Airwallex says does, so the last change of one that is over is its end.
+  def to_ask_about
+    return CardDispute.not_over unless Time.current.hour == OVER_AT_HOUR
+
+    CardDispute.not_over.or(CardDispute.where(updated_at: OVER_FOR.ago..))
   end
 end

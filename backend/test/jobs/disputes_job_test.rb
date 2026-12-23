@@ -36,6 +36,22 @@ class DisputesJobTest < ActiveSupport::TestCase
     assert_equal [ "WON", 0 ], [ @dispute.reload.status, off_the_wallet ]
   end
 
+  test "one that was won and is reopened without a message is found the next night, for 90 days" do
+    at_the_bank("dst_1", "CHARGEBACK", "WON")
+    DisputesJob.perform_now
+    at_the_bank("dst_1", "CHARGEBACK", "REQUIRES_RESPONSE")
+    DisputesJob.perform_now
+    assert_equal [ "WON", 0 ], [ @dispute.reload.status, off_the_wallet ]
+
+    travel_to t("2027-03-14 04:39")
+    DisputesJob.perform_now
+    assert_equal "WON", @dispute.reload.status
+
+    travel_to t("2027-03-12 04:39")
+    2.times { DisputesJob.perform_now }
+    assert_equal [ "REQUIRES_RESPONSE", -8000 ], [ @dispute.reload.status, off_the_wallet ]
+  end
+
   test "an answer that can't be read is reported, and the disputes after it are still asked about" do
     CardDispute.create!(airwallex_id: "dst_0", card_payment: @payment, stage: "RFI", status: "REQUIRES_RESPONSE", amount_cents: 100,
                         opened_at: 1.day.ago)
