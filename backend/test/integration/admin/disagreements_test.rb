@@ -209,7 +209,7 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
 
   test "money somebody gave back in Airwallex's web app: the page says so, keeps what was written and offers only the rest" do
     sign_in_approver
-    lesson.update!(status: "completed", rate_cents: 8000, payer: users(:lisa))
+    lesson.update!(status: "completed", rate_cents: 8000, payer: users(:lisa), reserved_credit_minutes: 0)
     CardPayment.create!(lesson: lesson, payer: users(:lisa), payment_card: give_card(users(:lisa)), status: "charged", amount_cents: 8000,
                         charged_cents: 8000, intent_id: "int_1", settled_at: t("2026-12-12 12:05"))
     disagreement

@@ -451,8 +451,8 @@ module Disagreements
 
     # Somebody gave Sarah part of her S$80 in Airwallex's web app before staff decide.
     def by_hand(fake, cents) = fake.refund_in_web_app(lesson.card_payments.sole.intent_id, cents)
-    def decide_seeing(cents, choice)
-      travel_to t("2026-12-15 15:00")
+    def decide_seeing(cents, choice, at: "2026-12-15 15:00")
+      travel_to t(at)
       Decide.new(@disagreement.reload, choice: choice, decision: "The photos show it.", by: staff, now: Time.current, by_hand_cents: cents).call
     end
 
@@ -460,6 +460,7 @@ module Disagreements
 
     test "S$40 given back in Airwallex's web app before staff decide: they are told, and only the rest is offered and sent" do
       with_payments do |fake|
+        before = wallet_cents
         teach
         disagree
         by_hand(fake, 4000)
@@ -474,7 +475,38 @@ module Disagreements
         2.times { CardRefundsJob.perform_now }
         assert_equal [ 4000, 8000 ], [ refund.amount_cents, card_got(fake) ]
         # The hand-made S$40 stays off the wallet until it is decided who bears it (M177).
-        assert_equal 7612 - 4000, wallet_cents
+        assert_equal before + 7612 - 4000, wallet_cents
+      end
+    end
+
+    test "given back by hand twice, the second while staff choose: they are told again, and Sarah never gets more than was decided" do
+      with_payments do |fake|
+        before = wallet_cents
+        teach
+        disagree
+        by_hand(fake, 1500)
+        assert_match(/S\$15 of this payment already went back/, refused { decide("refunded-60") })
+        by_hand(fake, 1000)
+        assert_match(/S\$25 of this payment already went back/, refused { decide_seeing(1500, "refunded-60") })
+        assert_equal [ false, 0 ], [ @disagreement.reload.decided?, CardRefund.count ]
+        # Half of the lesson is S$40, and S$25 of it is there already.
+        decide_seeing(2500, "refunded-30", at: "2026-12-15 15:01")
+        2.times { CardRefundsJob.perform_now }
+        assert_equal [ 1500, 4000, before + 7612 - 1500 ], [ refund.amount_cents, card_got(fake), wallet_cents ]
+      end
+    end
+
+    test "given back by hand before the decision, and once more before the rest is sent: the rest isn't sent" do
+      with_payments do |fake|
+        teach
+        disagree
+        by_hand(fake, 1500)
+        decide_seeing(1500, "refunded-60")
+        travel 1.minute
+        by_hand(fake, 2000)
+        2.times { CardRefundsJob.perform_now }
+        assert_equal [ 6500, "failed", 3500 ], [ refund.amount_cents, refund.status, card_got(fake) ]
+        assert_match(/\AS\$20 of this payment went back/, refund.failure_reason)
       end
     end
 
