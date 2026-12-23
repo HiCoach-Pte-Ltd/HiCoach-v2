@@ -28,6 +28,7 @@ tell Joshua, so this can be corrected.
 16. [A student says money was taken twice](#16-a-student-says-money-was-taken-twice)
 17. [Someone asks for a copy of their data](#17-someone-asks-for-a-copy-of-their-data)
 18. [The other pages](#18-the-other-pages)
+19. [The first week after the move](#19-the-first-week-after-the-move)
 
 ## Before you start
 
@@ -52,6 +53,7 @@ approvers. A few buttons are only for them, and other staff see the page without
 | Make or stop a promo code | Hide a review, remove a photo or video, deal with reports |
 | Change the fee | Change a booked lesson, make credit last longer |
 | Name another approver | Add or remove staff, write in a chat as HiCoach |
+| | Change App versions, Banners and Sports: read [the other pages](#18-the-other-pages) first |
 
 **Finding a person.** Coaches and Students each have a search by name, email or WhatsApp number. **Lessons**
 finds a lesson by either person. A lesson's page shows every step with its time and who did it. Read it before
@@ -108,6 +110,8 @@ on **Unpaid**: see [A lesson wasn't paid for](#6-a-lesson-wasnt-paid-for).
 4. Press "Approve and send S$… in … payouts", read the question and press OK.
 5. Come back later the same day. Each row moves from "Being sent" to "Paid" or "Failed". "Not with Airwallex yet"
    means that Airwallex hasn't confirmed it: HiCoach tries again by itself, and never sends it twice.
+6. If a row says "Waiting too long", 30 minutes have passed without a word from Airwallex. The money may have gone:
+   look in Airwallex under Transfers, and tell Joshua. Don't pay the coach another way until you know.
 
 **If it says "The list changed while you were looking at it."** your press sent
 nothing. Somebody held one back, or sent the list just before you: what they sent is under "With Airwallex". Read the
@@ -251,6 +255,10 @@ follows Airwallex by itself.
 the student has already paid.
 
 ## 8. Someone reports a chat, a profile or a review
+
+An email to hello@hicoach.app says, within about 15 minutes, how many were reported, with a link. It names nobody. Somebody must read
+that mailbox every day. The same number is in the menu,
+beside **Chats**, **Coaches** or **Reviews**.
 
 Any staff can do all of this. Nobody hears that they were reported, or what you decided. When you are done, write to
 the person who reported it if they should know.
@@ -447,5 +455,46 @@ email address can't be changed by them or by you, so tell Joshua. To have their 
 | **Response times** | How fast coaches answer. Read only. | The night isn't counted. |
 | **Sports** | Coaches type their own sports. "Rename" corrects a misspelling, and "Merge" puts a double one into the right one. | A merge can't be undone. If a coach has both, the page asks which of the two to keep. |
 | **Banners** | The picture at the top of Find a coach, with its first and last day. | Everybody sees it from the first day. Agree it with Joshua first. |
-| **App versions** | The oldest version of the app that still works. | Older phones can't use HiCoach until they update. Only when Joshua asks for it. |
+| **App versions** | The oldest version of the app that still works. | Older phones can't use HiCoach until they update. Only when Joshua asks for it. It asks before it saves, and the Staff page keeps who changed it. |
 | **Staff** | Who can sign in. Add a new colleague by their @hicoach.app address. | Press "Remove" the day somebody leaves: it signs them out at their next click. |
+
+## 19. The first week after the move
+
+People come from the old app and most haven't been told everything. Three questions will come most. Find the person
+on **Students** first, with the email they used in the old app.
+
+**"Where is my card?"** Look at "Credit and cards" on their page.
+
+| What you see | What to tell them |
+|---|---|
+| A card "In use" | It is there. Nothing to do. |
+| No card | Saved cards don't all move. They add theirs once: Account, then "Your card". |
+
+Without a card, a lesson to pay by card is cancelled 24 hours before it starts, or earlier with a coach whose free
+cancelling ends earlier, and nothing is charged. A lesson that starts within 24 hours of the move goes ahead anyway, and is charged once it has ended and they have added a card.
+They get an email about it, and another each day.
+
+**"Where is my credit?"**
+
+| What you see | What to tell them |
+|---|---|
+| "Moved from the old app" with hours left | It is there, on Home, with the coach's name. |
+| No credit left, and lessons to come | Weekly lessons are booked 4 weeks ahead and hold the credit. Each one says "1 h of credit". Cancelled in time, it comes back. |
+| Neither | It may be credit that doesn't move: with a coach who closed their account, or with no last day. Don't promise anything. Send Joshua their name, the coach and the hours they say they had. |
+
+**"I can't sign in", or "my account is empty".**
+
+1. Ask which email they used in the old app, and how: a password, Google or Apple. Their old password still works.
+2. Go through [section 9](#9-someone-cant-sign-in).
+3. An empty account, made after the move, means they came in with another email. They sign out and use the old one. A code
+   goes to the old email, so they must be able to read it.
+4. Nobody with the old email either? Some accounts didn't move: closed ones, ones whose email was never confirmed, and
+   people who had two accounts with the same email. Send Joshua the email. Don't tell the person that the old app
+   knew it: someone else may be asking.
+
+**A parent sees only their own name on the lessons.** The old app had no children, so every lesson carries the name of the
+login. They can add a child under Account, "Your children", for new lessons. The lessons already booked keep the
+parent's name.
+
+**A coach on hicoach.app sees no lessons.** That is the students' side. Coaches use the HiCoach app, or
+coach.hicoach.app on a computer.

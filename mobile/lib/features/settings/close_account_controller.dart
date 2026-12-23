@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../../core/auth/session_controller.dart';
+import '../../core/calendar/phone_calendar_sync.dart';
 import '../../core/models/json_fields.dart';
 import 'close_account_models.dart';
 
@@ -21,8 +22,16 @@ class CloseAccountController extends AsyncNotifier<AccountClosure> {
   String get _path => '/api/v1/${side.name}/account_closure';
 
   @override
-  Future<AccountClosure> build() async =>
-      AccountClosure.fromJson(await ref.watch(apiClientProvider).get(_path));
+  Future<AccountClosure> build() async {
+    final calendar = ref.read(phoneCalendarSyncProvider);
+    final json = await ref.watch(apiClientProvider).get(_path);
+    // The HiCoach calendar is on this iPhone, which can look: with no events
+    // of the person's in it, there is nothing to say.
+    final own = jsonOptMap(json, 'own_events');
+    final here = own != null && jsonBool(own, 'on_this_iphone');
+    final none = here && !await calendar.ownEventsGo();
+    return AccountClosure.fromJson(none ? {...json, 'own_events': null} : json);
+  }
 
   /// Sends the word the person [typed]. Once the API has closed the account
   /// every sign-in has ended, so the app leaves for the sign-in screen with

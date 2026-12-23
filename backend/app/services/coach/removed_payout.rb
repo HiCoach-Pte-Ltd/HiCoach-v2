@@ -81,7 +81,7 @@ module Coach
         open_disputes.any? { !_1.may_never_end? }
     end
 
-    def open_disputes = @open_disputes ||= CardDispute.still_open.select { _1.coach_profile == @coach && !_1.nothing_bought? }
+    def open_disputes = @open_disputes ||= CardDispute.still_open.of_coach(@coach).reject(&:nothing_bought?)
 
     # A payout asked for before the removal takes what has to stay: it is asked for again without that.
     # shortcut: not one the bank turned away or staff hold back, which waits whole; do it when that happens.
