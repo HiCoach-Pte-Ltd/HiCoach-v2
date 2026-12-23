@@ -198,6 +198,7 @@ class SwitchedOffCoverTest < ActiveJob::TestCase
       lesson = taught_while_off
       give_credit(lisa, 60)
 
+      assert_empty SwitchedOff.not_charged(lisa, now: Time.current)
       assert_raises(Admin::Refused) { cover(lesson) }
       assert_equal "confirmed", lesson.reload.status
       assert_empty UnpaidCharge.where(lesson: lesson)
