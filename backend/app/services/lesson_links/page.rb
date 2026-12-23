@@ -206,6 +206,16 @@ module LessonLinks
       [ credit_sentence, card_sentence, cancel_sentence ].compact.join(" ")
     end
 
+    # In place of payment_line until there is a card to charge. Before signing in, someone the coach picked may
+    # have credit, which isn't shown to whoever holds the link.
+    def signed_out_line
+      return payment_line unless card_needed?
+
+      [ "Lessons are paid by card#{", after any credit you have with #{coach_first_name}" if @lesson.payer_id}.", payment_line ].join(" ")
+    end
+
+    def card_missing_line = "#{CARD_LINE} #{payment_line}"
+
     # What payment_line says the card pays, in cents: sent back on accepting (Confirm).
     def shown_cents = payment.card_cents
 
@@ -313,7 +323,8 @@ module LessonLinks
       if @link.recurring_series
         "#{coach_first_name} has been told. Your lessons are on #{when_line}."
       else
-        "#{coach_first_name} has been told. See you on #{Copy.day_time(@lesson.starts_at.in_time_zone)}."
+        [ "#{coach_first_name} has been told. See you on #{Copy.day_time(@lesson.starts_at.in_time_zone)}.",
+          Student::LessonPage.new(@lesson, @user, now: @now).free_to_cancel_line ].compact.join(" ")
       end
     end
 
@@ -411,11 +422,15 @@ module LessonLinks
       return "Payment comes in a later update: on this test site you accept without paying." unless Payments.on? && cents.positive?
 
       amount = Copy.money(cents)
-      held = if Payments::PlaceHold.due?(@lesson, @now, confirming: @user) then "#{amount} is held on your card when you accept."
-      else "#{amount} is held on your card 6 days before the lesson."
+      due = Payments::PlaceHold.due?(@lesson, @now, confirming: @user)
+      held = if @link.recurring_series
+        "#{"#{amount} for the first lesson is held on your card when you accept. " if due}" \
+          "Each #{'later ' if due}lesson's price is held on your card 6 days before it. A lesson is charged when it ends."
+      else
+        "#{amount} is held on your card #{due ? 'when you accept' : '6 days before the lesson'}. It is charged when the lesson ends."
       end
       least = " #{Copy.least_payment(@lesson.fee)}." if payment.raised?
-      "#{held} It is charged when the lesson ends.#{least}#{test_site}"
+      "#{held}#{least}#{test_site}"
     end
 
     # "Free to cancel until 24 hours before.", or "This lesson is less than 24 hours away: once you accept, you pay for
