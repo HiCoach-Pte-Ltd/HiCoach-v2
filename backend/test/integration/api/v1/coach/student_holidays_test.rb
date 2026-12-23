@@ -45,6 +45,11 @@ class CoachStudentHolidaysApiTest < ActionDispatch::IntegrationTest
     assert_equal "Chloe's holiday, Sat 12 – Sun 13 Dec, is set. Lisa has been told.", body["notice"]
     assert_equal [ holiday.id, "Chloe", "Sat 12 – Sun 13 Dec" ], body["holiday"].values_at("id", "learner_name", "dates")
 
+    assert_same_when_sent_again(at: now + 1.minute)
+    # The late charge was waived, so asking for the holiday without it is something else.
+    as_coach(:post, PATH, dates.merge(starts_on: "2026-12-12", ends_on: "2026-12-13", waive: false))
+    assert_response :conflict
+
     as_coach(:get, PATH)
     assert_equal [ holiday.id ], body["holidays"].map { _1["id"] }
   end
@@ -70,6 +75,8 @@ class CoachStudentHolidaysApiTest < ActionDispatch::IntegrationTest
     as_coach(:patch, "#{PATH}/#{id}", { starts_on: "2026-12-19", ends_on: "2026-12-26" })
     assert_equal "The holiday is now Sat 19 – Sat 26 Dec. 2 lessons are back on. Lisa has been told.", body["notice"]
     assert_equal "2026-12-26", body.dig("holiday", "ends_on")
+    assert_same_when_sent_again(at: now + 1.minute, except: [ "notice" ])
+    assert_equal "The holiday is now Sat 19 – Sat 26 Dec. Lisa has been told.", body["notice"]
   end
 
   test "only Daniel's students and his own holidays for them" do

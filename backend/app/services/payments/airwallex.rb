@@ -145,10 +145,13 @@ module Payments
 
     def refund(id) = refund_from(get("/api/v1/pa/refunds/#{path_part(id)}"))
 
-    def find_refund(intent_id, request_id)
+    def find_refund(intent_id, request_id) = refunds_of(intent_id).find { _1.request_id == request_id }&.refund
+
+    def refunds_of(intent_id)
       found = get("/api/v1/pa/refunds?payment_intent_id=#{path_part(intent_id)}&page_size=100")
-      item = Array(found.is_a?(Hash) ? found["items"] : nil).find { _1["request_id"] == request_id }
-      item && refund_from(item)
+      Array(found.is_a?(Hash) ? found["items"] : nil).map do |item|
+        RefundMade.new(refund: refund_from(item), request_id: item["request_id"], amount_cents: cents(item["amount"]), made_at: time(item["created_at"]))
+      end
     end
 
     def dispute(id)
@@ -156,7 +159,7 @@ module Payments
       reason = answer["reason"].is_a?(Hash) ? answer["reason"] : {}
       Dispute.new(id: answer.fetch("id"), intent_id: answer["payment_intent_id"], stage: answer["stage"].to_s,
                   status: answer["status"].to_s, currency: answer["currency"].to_s,
-                  amount_cents: (BigDecimal(answer["amount"].to_s.presence || "0") * 100).to_i,
+                  amount_cents: cents(answer["amount"]),
                   reason: (reason["type"].presence || reason["description"]).to_s.first(200).presence,
                   respond_by: time(answer["due_at"]))
     end
@@ -279,6 +282,8 @@ module Payments
       code = card["issuer_country_code"].to_s.strip.upcase
       code.match?(/\A[A-Z]{2}\z/) ? code : nil
     end
+
+    def cents(amount) = (BigDecimal(amount.to_s.presence || "0") * 100).to_i
 
     def time(text)
       Time.zone.parse(text.to_s)
