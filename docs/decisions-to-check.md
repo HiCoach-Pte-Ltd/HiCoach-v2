@@ -111,10 +111,10 @@ was a yes to writing these down. The steps marked "Joshua's own step" are his to
 |---|---|---|
 | Q12, the code on GitHub | Make it private before the live server opens | Joshua's own step (`docs/deploy/live.md`, step 4) |
 | #670, the website fixes | Publish them on hicoach.app | Joshua's own step: he merges it, and merging puts it live |
-| M8, a HiCoach promo code | HiCoach pays at most S$80 for each use | Not built yet |
+| M8, a HiCoach promo code | HiCoach pays at most S$80 for each use | Built (#908) |
 | M113, a week charged because of a late holiday | Another time for it costs the full price again, unless the coach waives one of the two charges | As built |
 | M120, a lesson partly refunded and then disputed | HiCoach bears the part that the student got twice, S$40 on an S$80 lesson | Built (#894) |
-| Q4, a coach cancels and no notice reached the student's phone | Email the student. This is an exception to his rule on emails | Not built yet |
+| Q4, a coach cancels and no notice reached the student's phone | Email the student. This is an exception to his rule on emails | Built (#911) |
 | D1 to D8 and D11, nine design changes | Make all nine. D9, D10 and D12 stay as they are | Not built yet |
 
 **Claude's reading of an answer to something close by (23 Dec 2026)**
@@ -655,6 +655,8 @@ Nothing is waiting here now.
      that S$75.87 for the 2 she came to, and can't come to the others until it is settled.
   2. As for a lesson: S$75.87 comes off the coach's wallet, and goes back if the dispute is won.
   3. HiCoach pays, as now.
+  If the coach cancels a class of a disputed month, nothing is refunded by itself: staff settle it by hand (#929, not
+  merged yet), so that Mei isn't paid by the bank and by HiCoach.
   Recommended: 1.
 - **M122. A moved card that doesn't work the first time.** Say Lisa's saved card comes across from Stripe. HiCoach holds the
   money for her lesson 6 days before, and her bank says no. The usual rule cancels that lesson at once. In the 2 weeks after
@@ -1241,10 +1243,12 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S157. A refund and a dispute** (#894, #914). "The lesson's price" is what the card was charged. A refund that failed counts as
   given back by the coach, because it came off the wallet. Two disputes of one payment share the limit. Staff settle what
   is left over by hand, after the dispute has ended.
-- **S158. The S$80 limit on HiCoach's promo codes** (#908, not merged yet). It limits what comes off the price, so HiCoach pays a
+- **S158. The S$80 limit on HiCoach's promo codes** (#908). It limits what comes off the price, so HiCoach pays a
   little less than S$80. An older code over S$80 is limited from its next use, and a new one can't be made.
 - **S159. A small class in expected earnings** (#900). It counts once its last check is done, once it has started, or at once if it
   was made too late for a check.
+- **S160. No refund while a bank has the payment** (#929, not merged yet). A refund for a payment that a student disputes waits, whether
+  staff press the button or a job sends it. After the dispute, staff follow what the Disputes page says.
 - **S60. Where to write to HiCoach.** Five messages said "write to HiCoach" and gave no address: an account that is
   switched off, one that is closed, unused credit that stops a student or a coach closing their account, and a wallet
   below zero. They now say "write to hello@hicoach.app", the address you gave for the emails on 21 Dec. The messages that
