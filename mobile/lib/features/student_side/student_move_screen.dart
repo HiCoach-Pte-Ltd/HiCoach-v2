@@ -14,6 +14,7 @@ import '../../core/widgets/ink_band.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
 import '../../core/widgets/page_list.dart';
+import '../../core/widgets/phone_back.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/slot_chip.dart';
 import 'student_models.dart';
@@ -163,7 +164,7 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
     final sheet = state.hasError ? null : state.value;
     final picking = sheet != null && sheet.button != null;
     return PopScope(
-      canPop: !_hasStepBack,
+      canPop: !_hasStepBack && !nothingUnder(context),
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) _back();
       },
