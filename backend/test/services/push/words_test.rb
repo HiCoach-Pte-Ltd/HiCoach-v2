@@ -118,6 +118,32 @@ class Push::WordsTest < ActiveSupport::TestCase
     end
   end
 
+  test "a push is useful until its request runs out or the payment to approve or the rain is over, and any other for a day" do
+    travel_to now
+    asked = create_request(learner: :marcus, starts_at: t("2026-12-19 09:00"), ends_at: t("2026-12-19 10:00"))
+    lesson = chloe_lesson
+    until_of = ->(*args, **with) { words(*args, **with).expires_at }
+    a_day = now + 24.hours
+
+    assert_equal asked.answer_by, until_of.(daniel, "booking_requested", lesson: asked)
+    assert_equal wednesdays.answer_by, until_of.(daniel, "series_requested", series: wednesdays, data: { starts_at: "2026-12-16T19:00:00+08:00" })
+
+    assert_equal a_day, until_of.(daniel, "reschedule_requested", lesson: lesson, data: { starts_at: "2026-12-20T10:00:00+08:00" }), "no request waits"
+    move = RescheduleRequest.create!(lesson: lesson, requested_by: lisa, scope: "this_lesson", new_starts_at: t("2026-12-20 10:00"), new_ends_at: t("2026-12-20 11:00"))
+    assert_equal move.answer_by, until_of.(daniel, "reschedule_requested", lesson: lesson, data: { starts_at: "2026-12-20T10:00:00+08:00" })
+
+    weather = StudentWeatherReport.create!(lesson: lesson, reported_by: lisa, reported_at: now, status: "waiting")
+    assert_equal weather.answer_by, until_of.(daniel, "student_weather_reported", lesson: lesson)
+    absent = NoShowReport.create!(lesson: lesson, reported_by: lisa, reported_at: now, status: "waiting")
+    assert_equal absent.answer_by, until_of.(daniel, "no_show_reported", lesson: lesson)
+    assert_equal lesson.starts_at, until_of.(daniel, "lesson_hold_lost", lesson: lesson)
+
+    assert_equal t("2026-12-14 18:00"), until_of.(lisa, "lesson_needs_approval", lesson: lesson, data: { approve_by: "2026-12-14T18:00:00+08:00", amount_cents: 8000 })
+    assert_equal t("2026-12-12 09:00"), until_of.(marcus, "rain_before_lesson", lesson: today, data: { starts_at: "2026-12-12T09:00:00+08:00" })
+
+    assert_equal a_day, until_of.(marcus, "booking_accepted", lesson: today)
+  end
+
   test "bookings, weekly lessons and lesson links: the family hears the coach's answer, the coach what a student did with a link" do
     travel_to now
     lesson = chloe_lesson
