@@ -94,6 +94,6 @@ worker was killed and the database taken away for real. In the end nobody was ch
 
 A release was acted out as well (23 Dec 2026): ten steps with money, each killed before every question it asks the database, 549 places and two ways each. Nothing
 was paid twice or lost. A job cut off by the stop ran again on the new worker a second later. The version before each of the last twelve changes to the
-database (#723 to #1204) ran its own tests on the changed one: about 5,400 to 6,400 each. Four failed, none of them because of the newer database.
+database (#723 to #1204) ran its own tests on the changed one: about 5,400 to 6,400 each. Four failed, and none of them means that the older version stops working.
 
 Not tried: the live server, Google's own alerts, a real phone, and Airwallex itself.
