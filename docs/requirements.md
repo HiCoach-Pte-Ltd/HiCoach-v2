@@ -55,6 +55,12 @@ How the deep links were built (13 Dec 2026), where the line above is silent. Eac
 - Google Play's install referrer is read once, at the first start after a fresh install, and read again at the next start only if the Play Store could not answer. When it names a coach, that coach's booking page opens after sign-in, once, but only if the answer comes before sign-in and before any link was opened at that start: a slow answer never moves someone who has gone on. Recommended: Claude's choice, 13 Dec 2026.
 - Where hicoach.app offers the app: a box titled "The HiCoach app" at the foot of a coach's booking page and of a lesson link page, under everything else, with "App Store" and "Google Play" as secondary buttons and the line about tapping the link again. The coach's own page and own lesson link don't show it. The booking page's Google Play link names the coach; the lesson link page's names nobody, because an install remembers no lesson. Both pages tell iPhones to tap the link again; Android needs no such line (the booking page is remembered, and a lesson link always opens in the browser there). The buttons point at the live store listings on the test site too. Recommended: Claude's choice, 13 Dec 2026.
 
+Leaving a page or sheet of the app with something typed (Recommended: Claude's choice, 23 Dec 2026):
+
+- The app asks "Leave without saving?", with "What you typed isn't saved yet." and the buttons "Keep writing" and "Leave". It asks for the page's arrow, Android's Back, a sheet's "Go back", a tap beside it or a quick drag down, the menu beside the page on a tablet or computer, and a tapped notice. On an iPhone the swipe from the edge does nothing while something is typed: the page's arrow asks.
+- It doesn't ask when nothing was typed, when the words are as they were or already saved, while they are being sent, or for a search box, the word that closes an account and the sign-in pages. Only typed words count, not a day or a choice picked. A chat keeps its unsent message instead.
+- With no page under it (New lesson, or a page opened from a link), Android's Back goes where the page's arrow goes. It leaves the app only from a tab or a first screen.
+
 ### Google Cloud setup (Decided)
 
 Run the backend on Cloud Run, the database on Cloud SQL, and drop Redis by moving jobs, cache and chat updates onto PostgreSQL. Only the database and one background worker run all the time; everything else is billed per use and scales with traffic.

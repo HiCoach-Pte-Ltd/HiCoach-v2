@@ -27,6 +27,7 @@ import 'last_updated_strip.dart';
 import 'lock_screen_cover.dart';
 import 'phone_frame.dart';
 import 'side_menu.dart';
+import 'typed_text.dart';
 
 /// Lays out every screen for the window (docs/requirements.md, "Coach in the
 /// browser"). A window at least [wideLayoutMinWidth] wide, once signed in,
@@ -343,7 +344,18 @@ class _AppFrameState extends ConsumerState<AppFrame>
           alarm: briefing,
           child: RainNoticeFrame(
             active: signedIn,
-            child: _WideShell(uri: uri, onGo: router.go, child: screens),
+            child: _WideShell(
+              uri: uri,
+              onGo: (to) async {
+                final screens = router.routerDelegate.navigatorKey;
+                // The screen that is open keeps what was typed.
+                final same = Uri.parse(to).path == uri.path;
+                if (same || await TypedText.mayGo(screens.currentContext)) {
+                  router.go(to);
+                }
+              },
+              child: screens,
+            ),
           ),
         ),
       ),
