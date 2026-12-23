@@ -44,6 +44,27 @@ class PaidBackMailerTest < ActionMailer::TestCase
     assert notices.all?(&:emailed_at)
   end
 
+  test "money that waits for the bank says so in the email, and a second email says when it is sent" do
+    bank = lambda do |status|
+      @fake.dispute_becomes("dst_1", intent_id: PackagePurchase.order(:created_at).first.intent_id, stage: "RFI", status: status, amount_cents: 95_500)
+      Payments::Chargeback.new("dst_1", now: Time.current).call
+    end
+    travel_to(now - 1.hour) { bank.("REQUIRES_RESPONSE") }
+    assert_emails(1) { perform_enqueued_jobs(only: SendEmailJob) { remove } }
+    text = ActionMailer::Base.deliveries.last.text_part.body.to_s
+    assert_equal [ 1, 1 ], [ "is going back to the card", "It can't go back to your card while your bank looks at your dispute" ].map { text.scan(_1).size }
+
+    travel_to(now + 1.day) do
+      CardRefundsJob.perform_now
+      bank.("REVERSED")
+      Payments::SendRefund.again!(CardRefund.failed.sole, by: users(:nina))
+      assert_emails(1) { perform_enqueued_jobs(only: SendEmailJob) { 2.times { CardRefundsJob.perform_now } } }
+    end
+    mail = ActionMailer::Base.deliveries.last
+    assert_equal "Money for your credit with Daniel", mail.subject
+    assert_includes mail.text_part.body.to_s, "S$915.12 for your 10 h of tennis credit with Daniel is going back to the card you paid with."
+  end
+
   test "a person whose account is off gets the money back and no email" do
     sarah.update!(switched_off_at: now - 1.day)
     assert_no_enqueued_emails { remove }

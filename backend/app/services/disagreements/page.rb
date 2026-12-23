@@ -185,9 +185,9 @@ module Disagreements
 
     # When the refund didn't go through, or was held because their bank has the payment; nil when it did or is on its way.
     def not_sent(whose)
-      refund = refunds.find(&:failed?) or return
+      why = CardRefund.not_sent(refunds, to: "#{whose} card") or return
 
-      refund.settled_by_hand? ? "was settled another way." : "couldn't be sent back to #{whose} card."
+      "#{why}.#{" HiCoach checks what is still due#{" to you" if whose == "your"}." if refunds.any?(&:back_by_hand?)}"
     end
 
     # An unpaid lesson HiCoach let go.

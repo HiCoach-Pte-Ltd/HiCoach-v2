@@ -383,6 +383,15 @@ class Push::WordsTest < ActiveSupport::TestCase
                  words(daniel, "lesson_changed_by_hicoach", lesson: today, data: moved.merge(scope: "all_later", starts_at: moved[:was_starts_at],
                                                                                             ends_at: moved[:was_ends_at])).body
 
+    # The distance charge that changes with the place, for whoever pays.
+    charge = moved.merge(starts_at: moved[:was_starts_at], ends_at: moved[:was_ends_at])
+    said_of = ->(**more) { words(marcus, "lesson_changed_by_hicoach", lesson: today, data: charge.merge(more)).body.split("Kallang Tennis Centre. ").last }
+    assert_equal "There is no distance charge now. It was S$10.", said_of.(was_surcharge_cents: 1000, surcharge_cents: 0)
+    assert_equal "The later lessons change with it. The distance charge is now S$30 a lesson. It was S$10.",
+                 said_of.(scope: "all_later", was_surcharge_cents: 1000, surcharge_cents: 3000)
+    assert_equal "The later lessons change with it. The distance charge for the later lessons is now S$30 a lesson.",
+                 said_of.(scope: "all_later", was_surcharge_cents: 0, surcharge_cents: 3000, surcharge_later_only: true)
+
     # Another court at the same place. Only those who read it on the lesson's page have it in the words.
     court = moved.merge(starts_at: moved[:was_starts_at], ends_at: moved[:was_ends_at], was_location_name: "Kallang Tennis Centre",
                         was_location_detail: "Court 2", location_detail: "Court 3")
@@ -586,7 +595,7 @@ class Push::WordsTest < ActiveSupport::TestCase
                  [ not_bought.(nil).body, not_bought.(nil).address ]
     waiting = package.merge(reason: "waiting")
     assert_equal [ "Your package with Daniel hasn't renewed yet", "A payment for your 10 hours of tennis with Daniel is still being checked with the bank. " \
-                                                                  "Until we know what became of it, nothing more is taken from your card. We tell you then.", "/my/packages", false ],
+                                                                  "Until we know what became of it, nothing more is taken for this package. We tell you then.", "/my/packages", false ],
                  said(words(lisa, "package_renewal_waiting", data: waiting))
     assert_equal [ "Your package with Daniel is paid", "Your payment of S$760 for 10 hours of tennis with Daniel went through, and you have the credit.", "/my/packages", false ],
                  said(words(lisa, "package_renewal_waiting", data: package.merge(reason: "paid", price_cents: 76_000)))
