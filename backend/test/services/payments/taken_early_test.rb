@@ -187,7 +187,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
 
     # The coach's own page of it, and staff's.
     sees = Coach::LessonDetails.new(daniel, Lesson.find(lesson.id), now: Time.current).call[:payment].to_s
-    assert_includes sees, "S$80 charged to Sarah's card"
+    assert_includes sees, "S$80 charged to Sarah's card, 1 credit refunded, 1 left"
     assert_includes sees, "It was taken before the lesson, so it came back to Sarah as credit with you."
     lines = Admin::LessonMoney.new(Lesson.find(lesson.id)).lines.map { [ _1.label, _1.value ] }
     assert_equal [ [ "Taken from the card before the lesson", "S$80" ], [ "Given back as credit", "1 h" ] ], lines
@@ -276,6 +276,10 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     jobs
     assert_equal [ [ "taken_early", 30 ], [ "waiver", 30 ] ], batches.map { _1.first(2) }.sort
     assert_equal 30, batch.reload.left_minutes
+    # The coach and the student read the same: none of it was used.
+    sees = Coach::LessonDetails.new(daniel, Lesson.find(lesson.id), now: Time.current).call[:payment][:line]
+    assert_equal "S$40 charged to Sarah's card, 1 credit refunded, 1 left", sees
+    assert_includes Student::PaymentLine.new(Lesson.find(lesson.id), sarah).call, "1 credit refunded, 1 left"
   end
 
   test "the lesson moved to another day keeps its money, however far ahead" do
