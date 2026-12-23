@@ -294,9 +294,10 @@ class PhoneCalendarSync {
     final apple = screen['apple'] as Map<String, dynamic>;
     final on = await _memo.read() == appleCalendarOn;
     if (apple['on_this_iphone'] != true) {
-      // Off here: turned off elsewhere, or on another iPhone now.
+      // Off here: turned off elsewhere, or on another iPhone now, whose own
+      // HiCoach calendar can be on this one too, through iCloud.
       if (on) {
-        await _phone.removeHiCoachCalendar();
+        await _phone.removeHiCoachCalendar(keptOnly: apple['on'] == true);
         await _memo.clear();
       }
       return;

@@ -258,6 +258,7 @@ class PushOpening {
       router.go(Routes.home);
       return;
     }
+    if (notice.id != null) unawaited(_markRead(notice.id!));
     final uri = Uri.tryParse(notice.address);
     if (uri == null) {
       router.go(Routes.home);
@@ -293,6 +294,17 @@ class PushOpening {
         // A page the app doesn't show.
         _ref.read(openInBrowserProvider)(uri);
       }
+    }
+  }
+
+  /// A tapped push has been opened, as a row of the list is: the bell stops
+  /// counting it. If the server doesn't hear of it, it stays unread.
+  Future<void> _markRead(String id) async {
+    try {
+      await _ref.read(unreadNoticesProvider.notifier).markRead(id);
+      _ref.invalidate(noticesProvider);
+    } on Object {
+      // The list still has it, unread.
     }
   }
 

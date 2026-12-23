@@ -33,7 +33,9 @@ module Coach
     # (not_reschedulable), a reschedule request from either side waiting on it, or a series change
     # waiting on an earlier lesson of its series that covers its week (reschedule_waiting).
     def self.refuse_unless_reschedulable!(lesson, now)
-      refuse("not_reschedulable") unless lesson.status == "confirmed" && lesson.starts_at > now
+      unless lesson.status == "confirmed" && lesson.starts_at > now
+        raise ::Requests::Refused.new("not_reschedulable", Copy.lesson_refusal("not_reschedulable", lesson))
+      end
       refuse("reschedule_waiting") if lesson.reschedule_requests.exists?(status: "waiting")
       refuse_if_series_change_waiting!(lesson, covering_only: true)
     end
@@ -151,6 +153,7 @@ module Coach
       next_free = next_free_after(date) if empty
       { date: date.iso8601,
         day_off: hours.empty?,
+        holiday: @diary.holiday_on?(date),
         hours: hours,
         hours_line: RescheduleLines.hours(date, hours.map { [ Time.iso8601(_1[:starts_at]), Time.iso8601(_1[:ends_at]) ] }),
         slots: result[:slots].map { slot(_1) },

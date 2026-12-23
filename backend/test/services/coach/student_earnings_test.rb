@@ -3,7 +3,7 @@ require "test_helper"
 class Coach::StudentEarningsTest < ActiveSupport::TestCase
   def now = t("2026-12-12 08:45")
   def coach = coach_profiles(:daniel)
-  def earnings(earned_at: nil) = Coach::StudentEarnings.new(coach).by_learner(earned_at: earned_at)
+  def earnings(range: nil) = Coach::StudentEarnings.new(coach).by_learner(range: range)
 
   def chloe_lesson(starts_at)
     create_confirmed(learner: :chloe, payer: users(:lisa), starts_at: t(starts_at), ends_at: t(starts_at) + 1.hour, status: "completed")
@@ -25,7 +25,7 @@ class Coach::StudentEarningsTest < ActiveSupport::TestCase
     earn(chloe_lesson("2026-10-03 10:00"), 7_628, t("2026-10-03 11:00"))
     earn(chloe_lesson("2026-11-07 10:00"), 5_000, t("2026-11-07 11:00"))
     # The sample data has October earnings of its own (Alex's lessons), so only Chloe's figure is checked.
-    assert_equal 7_628, earnings(earned_at: month)[learners(:chloe).id]
+    assert_equal 7_628, earnings(range: month)[learners(:chloe).id]
   end
 
   test "upfront package money counts for the student the link was for" do

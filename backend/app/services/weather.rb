@@ -3,7 +3,6 @@
 # gets credit for the rest. A coach can report weather from the start until the lesson's end. The same
 # sums serve a group class (GroupClasses::WeatherStop), which has a start, an end and a length too.
 module Weather
-  DEFAULT_STEP_MINUTES = 15
   # The times a coach can pick are every 5 minutes.
   STOP_INTERVAL_MINUTES = 5
 
@@ -34,10 +33,11 @@ module Weather
   # student's report the coach hasn't answered counts: the coach answers it instead (spec, "Weather
   # reports, coach no-show and contests"), and so does their report that the coach didn't show up.
   def self.check_open!(lesson, now:)
-    return if lesson.status == "confirmed" && now < lesson.ends_at && lesson.weather_report.nil? &&
-              !student_report_waiting?(lesson) && !NoShows.waiting?(lesson)
-
-    raise Requests::Refused.new("not_reportable", Copy.refusal("not_reportable"))
+    why = if lesson.status != "confirmed" || now >= lesson.ends_at || lesson.weather_report then "not_reportable"
+    elsif student_report_waiting?(lesson) then "answer_weather_first"
+    elsif NoShows.waiting?(lesson) then "answer_no_show_first"
+    end
+    raise Requests::Refused.new("not_reportable", Copy.refusal(why)) if why
   end
 
   # Whether a student's weather report on the lesson waits for the coach's answer.

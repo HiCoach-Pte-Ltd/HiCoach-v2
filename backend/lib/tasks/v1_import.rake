@@ -136,4 +136,16 @@ namespace :v1 do
   rescue Import::V1::Source::NotReadOnly, Import::V1::Checks::NothingImported => error
     abort error.message
   end
+
+  # After a rehearsal's import: whose credit in v1 the import left behind, how much and why (Import::V1::CreditLeft).
+  # Ids only, as what a job prints is kept in the server's log. Writes nothing.
+  #   V1_DATABASE_URL=postgres://... bin/rails v1:credit_left
+  desc "List the credit in v1 that didn't move, by v1 and v2 ids"
+  task credit_left: :environment do
+    url = ENV["V1_DATABASE_URL"].presence || abort("Give the restored copy of v1's database: V1_DATABASE_URL=postgres://...")
+    Import::V1::Source.connect!(url: url)
+    puts Import::V1::CreditLeft.list
+  rescue Import::V1::Source::NotReadOnly, Import::V1::Checks::NothingImported => error
+    abort error.message
+  end
 end
