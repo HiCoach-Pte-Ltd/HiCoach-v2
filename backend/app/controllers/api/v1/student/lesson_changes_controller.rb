@@ -23,7 +23,8 @@ module Api
         def cancel
           lessons = ::Lessons::CancelByStudent.new(current_user, @lesson, scope: params[:scope], note: text_param(:note),
                                                           shown_cost: text_param(:shown_cost), now: Time.current).call
-          done ::Student::CancelPage.done_notice(lessons, Copy.first_name(@lesson.coach_profile.user.name), scope: params[:scope])
+          done ::Student::CancelPage.done_notice(lessons, Copy.first_name(@lesson.coach_profile.user.name), scope: params[:scope],
+                                             user: current_user, now: Time.current)
         end
 
         # GET /api/v1/student/lessons/:id/move {scope, until_on}

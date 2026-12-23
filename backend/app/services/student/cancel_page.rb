@@ -70,10 +70,25 @@ module Student
     def keep_label = all_later? ? "Keep the lessons" : "Keep the lesson"
 
     # What the lesson's page says once it is done. scope: what was cancelled, this_lesson or all_later.
-    def self.done_notice(lessons, coach_first_name, scope:)
+    def self.done_notice(lessons, coach_first_name, scope:, user:, now:)
       done = lessons.size == 1 ? "The lesson is cancelled" : "#{lessons.size} lessons are cancelled"
-      "#{done}#{', and the weekly lesson has stopped' if scope == 'all_later'}. #{coach_first_name} has been told."
+      [ "#{done}#{', and the weekly lesson has stopped' if scope == 'all_later'}. #{coach_first_name} has been told.",
+        credit_moved_line(lessons, user, now: now) ].compact.join(" ")
     end
+
+    # "1 h of the credit that came back now pays for your coming lessons, in place of your card.": it went to lessons
+    # already booked (Credits::TopUp), so there is less to book with than the lesson says was left. Nil when none did,
+    # and for the parent who doesn't pay. What was left is kept with the last lesson whose credit moved, before any went.
+    def self.credit_moved_line(lessons, user, now:)
+      lesson = lessons.reverse.find { _1.reload.credit_left_minutes } or return
+      left = lesson.credit_left_minutes
+      return if lesson.payer_id != user.id
+
+      whose = { payer_id: lesson.payer_id, coach_profile_id: lesson.coach_profile_id, sport_id: lesson.sport_id }
+      moved = left - Credits.balance(**whose, now: now).minutes
+      "#{Copy.duration(moved)} of the credit that came back now pays for your coming lessons, in place of your card." if moved.positive?
+    end
+    private_class_method :credit_moved_line
 
     private
 

@@ -65,7 +65,8 @@ module Web
 
       lessons = ::Lessons::CancelByStudent.new(current_user, lesson, scope: params[:scope], note: text_param(:note),
                                                                      shown_cost: text_param(:shown_cost), now: Time.current).call
-      flash[:notice] = ::Student::CancelPage.done_notice(lessons, Copy.first_name(lesson.coach_profile.user.name), scope: params[:scope])
+      flash[:notice] = ::Student::CancelPage.done_notice(lessons, Copy.first_name(lesson.coach_profile.user.name), scope: params[:scope],
+                                                     user: current_user, now: Time.current)
       redirect_to lesson_path(lesson)
     rescue Requests::Refused => e
       flash[:error] = e.message

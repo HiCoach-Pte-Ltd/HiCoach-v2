@@ -188,6 +188,22 @@ class StudentLessonChangesApiTest < ActionDispatch::IntegrationTest
     assert_equal 600, purchase.credit_batch.reload.left_minutes
   end
 
+  test "cancelling says when the credit that came back went to a lesson already booked, to the one who pays only" do
+    lisa = users(:lisa)
+    paid_by_credit = create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-17 09:00"), ends_at: t("2026-12-17 10:00"))
+    on_card = create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-18 09:00"), ends_at: t("2026-12-18 10:00"))
+    CreditBatch.where(payer: lisa).destroy_all
+    CreditBatch.create!(payer: lisa, coach_profile: daniel, sport: sports(:tennis), source: "package", minutes: 60,
+                        added_at: Time.current, expires_on: Date.new(2027, 12, 1))
+    Credits::Settle.new(paid_by_credit, now: Time.current).call
+    said = send_it(paid_by_credit, "cancel")["notice"]
+    assert_equal 60, on_card.reload.reserved_credit_minutes
+    assert_equal "The lesson is cancelled. Daniel has been told. 1 h of the credit that came back now pays for your coming lessons, " \
+                 "in place of your card.", said
+    assert_equal "The lesson is cancelled. Daniel has been told.",
+                 Student::CancelPage.done_notice([ paid_by_credit ], "Daniel", scope: "this_lesson", user: users(:priya), now: Time.current)
+  end
+
   test "cancelling says it is done and shows the cancelled lesson; sending it again changes nothing" do
     body = send_it(dec_19, "cancel", params: { scope: "this_lesson", note: "School camp" })
     assert_response :ok
