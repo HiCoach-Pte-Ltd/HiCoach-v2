@@ -275,4 +275,14 @@ class AdminCoachesTest < ActionDispatch::IntegrationTest
     assert_redirected_to "/admin/sports/#{paddle.id}/compare?with=#{padel.id}#coach-#{coach.id}"
     assert_equal 2, coach.coach_sports.where(sport_id: [ paddle.id, padel.id ]).count
   end
+
+  test "a coach who hasn't given a WhatsApp number: their page says to write by email" do
+    sign_in_staff
+    path = "/admin/coaches/#{coach_profiles(:daniel).id}"
+    get path
+    assert_not_includes response.body, "No WhatsApp number yet"
+    users(:daniel).update!(whatsapp_number: nil)
+    get path
+    assert_includes response.body, "No WhatsApp number yet: write to them by email."
+  end
 end
