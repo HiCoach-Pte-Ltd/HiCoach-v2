@@ -126,7 +126,7 @@ module Student
       when "declined"
         Payments::TakenEarly.said(@lesson.cancellation&.reason == "another_booking_accepted" ? TAKEN_LINE : "#{coach_first_name} couldn't take this time.", @lesson, whose: whose_card)
       when "cancelled" then Payments::TakenEarly.said(cancelled_line, @lesson, whose: whose_card)
-      when "confirmed" then [ booked_by_coach_line || free_to_cancel_line, (Payments::TakenEarly.paid_line(@lesson, whose: whose_card) if booked?) ].compact.join(" ").presence
+      when "confirmed" then [ booked_by_coach_line || free_to_cancel_line, (Payments::TakenEarly.paid_line(@lesson, whose: whose_card) || booked_held_line if booked?) ].compact.join(" ").presence
       end
     end
 
@@ -277,7 +277,7 @@ module Student
       return unless @lesson.make_up?
 
       whose = @lesson.learner.user_id == @user.id ? "your" : "#{Copy.first_name(@lesson.learner.name)}'s"
-      "Instead of #{whose} weekly lesson on #{Copy.day(@lesson.make_up_usual_starts_at)}, which was skipped."
+      "Instead of #{whose} weekly lesson on #{Copy.day(SkippedWeeks.made_up_starts_at(@lesson))}, which was skipped."
     end
 
     # The address of the page that reports weather; nil when it can't be reported now (from 1.5
@@ -570,6 +570,19 @@ module Student
       return line unless payment.amount_cents > to_pay
 
       "#{line} If it is, #{Copy.money(to_pay)} is charged when the lesson ends and the rest goes back to #{whose} card."
+    end
+
+    # "S$80 is held on your card, not taken. It is charged when the lesson ends.", on a booked lesson: only once the
+    # hold is there, and for no less than the card pays (a lesson that came to cost more waits for its new hold).
+    def booked_held_line
+      held = @lesson.card_payments.find(&:held?)
+      to_pay = Lessons::Payment.new(@lesson, now: @now).card_cents
+      return unless held && to_pay.positive? && held.amount_cents >= to_pay
+
+      line = "#{Copy.money(held.amount_cents)} is held on #{whose_card} card, not taken."
+      return "#{line} It is charged when the lesson ends." if held.amount_cents == to_pay
+
+      "#{line} #{Copy.money(to_pay)} is charged when the lesson ends and the rest goes back to #{whose_card} card."
     end
 
     def whose_card = other_payer ? "#{Copy.first_name(other_payer.name)}'s" : "your"

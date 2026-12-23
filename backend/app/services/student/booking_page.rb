@@ -126,7 +126,7 @@ module Student
 
     def own_line
       closed = ::Coach::SetupProgress.new(@coach).to_book
-      "This is your booking page. #{closed ? closed[:line] : 'Students pick a time here; you answer in the coach app.'}"
+      "This is your booking page. #{closed ? closed[:line] : 'Students pick a time here; you answer in the HiCoach app.'}"
     end
     def closed_line = "#{coach_first_name} isn't taking bookings here yet. Message #{coach_first_name} to set up a lesson."
     def stopped_line = Copy.refusal("account_stopped")
@@ -411,7 +411,7 @@ module Student
     def place_class_hint = "A group class needs a place, so your friends know where to go."
     def place_max = Requests::Book::PLACE_MAX
     def detail_max = Requests::Book::DETAIL_MAX
-    def detail_label = "Court or meeting point (optional)"
+    def detail_label = Places::Choice::DETAIL_LABEL
     def detail_placeholder = "For example, Court 3, or the lobby of Block B"
 
     # The place (spec, "A place the student gives on the coach's booking page", 9 Dec 2026): searched
