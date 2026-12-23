@@ -120,8 +120,10 @@ module Payments
     # what is owed under its lock: they leave a lesson alone whose money is held, and this one takes nothing
     # for a lesson they settled (still_owed?). So the lesson is paid for one way, never two.
     def call
-      early = TakenEarly.waiting(@lesson)
-      return keep(early) if early
+      early = TakenEarly.unspent(@lesson)
+      return keep(early) if early && !TakenEarly.anothers?(early, @lesson)
+
+      TakenEarly.let_go(early, now: @now) if early
       return nil unless amount.positive? && !@lesson.card_payments.exists?(status: "charged")
 
       lost = @lesson.card_payments.find_by(status: "held")
@@ -147,15 +149,17 @@ module Payments
 
     private
 
-    # The money taken early pays for the lesson. The coach earns what a hold would have brought: for a late
-    # cancellation that is less than was taken when no trip means no distance charge: staff settle the rest.
+    # The money taken early pays for the lesson. The coach earns what a hold would have brought. That is less than was
+    # taken for a late cancellation when no trip means no distance charge, and for a lesson made shorter while the bank's
+    # screen was open: staff settle the rest.
     def keep(payment)
       payment.with_lock do
         next unless payment.held?
 
         payment.update!(status: "charged", settled_at: @now)
         due = [ amount, payment.charged_cents ].min
-        LeftOverPayment.record(payment, payment.charged_cents - due, LeftOverPayment::DISTANCE)
+        left = payment.charged_cents - due
+        LeftOverPayment.record(payment, left, LeftOverPayment.why(@lesson, left))
         earn(due)
       end
       payment

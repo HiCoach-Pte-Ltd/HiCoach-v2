@@ -796,6 +796,11 @@ before → **Manage traffic → 100%** **(not checked)**. Do the full way after:
 **What doesn't go back:** the database. A change that adds something does no harm to the older version. One that removes or renames
 something can, so Claude says so in the pull request, and that one is released in two parts.
 
+**When not to go back.** A version can also start to keep something the one before can't read. From the release that keeps money Airwallex took
+early as credit (pull request #899), the older version breaks once one student has such credit: their Home doesn't open, and once some of it is
+used, **the job that charges lessons stops at that lesson and the ones after it aren't charged**. So don't go back past that release. Leave the new version
+running, tell Claude what is wrong, and release a fix. If you did go back, release the newer version again: the lessons that waited are then charged.
+
 **Data was damaged, not the site.** Tell Claude first. Going back to a point in time makes a new database beside the old one (step 10's
 command, with another name) and the server is then pointed at it. Everything written after that time is lost, and card payments made
 after it stay taken at Airwallex, so it is the last thing to try and never done alone.

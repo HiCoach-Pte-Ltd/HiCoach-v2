@@ -110,6 +110,8 @@ module Payments
     # Taken where it was only to be held, it says that.
     def approved_line(payment)
       return "Payment for #{when_line} approved. #{TakenEarly.paid_line(@lesson.reload)}" if payment.reload.taken_early_at && payment.held?
+      return "Payment for #{when_line} approved. #{TakenEarly.credited_line(payment)}" if payment.status == "credited"
+
       "Payment for #{when_line} approved. #{Copy.money(payment.amount_cents)} is held on your card, not taken."
     end
 
@@ -149,7 +151,7 @@ module Payments
 
       Sync.new(payment, now: @now).call
       refuse(Sync::NOT_SINGAPORE) if payment.failure_code == Sync::NOT_SINGAPORE
-      refuse("payment_not_approved") unless %w[held charged].include?(payment.status)
+      refuse("payment_not_approved") unless %w[held charged credited].include?(payment.status)
       owed = @lesson.unpaid_charge
       Unpaid.settle(owed, now: @now) if owed && !owed.paid?
       payment

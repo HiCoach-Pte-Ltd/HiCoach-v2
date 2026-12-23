@@ -25,6 +25,7 @@ class CardPayment < ApplicationRecord
   belongs_to :payment_card
   has_many :card_disputes, dependent: :destroy
   has_many :card_refunds, dependent: :destroy
+  has_one :left_over_payment, dependent: :destroy
 
   validates :status, inclusion: { in: STATUSES }
   validates :amount_cents, numericality: { only_integer: true, greater_than: 0 }
@@ -35,7 +36,10 @@ class CardPayment < ApplicationRecord
   def held? = status == "held"
 
   # The one the money of a lesson or a place was taken with, of its payments as they are loaded: at the end, or early.
-  def self.taken(payments) = payments.find { _1.status == "charged" } || payments.find(&:taken_early_at)
+  def self.taken(subject) = subject.card_payments.find { _1.status == "charged" } || Payments::TakenEarly.payment(subject)
+
+  # What was charged, less what nobody earned of it (LeftOverPayment).
+  def earned_from_cents = charged_cents - (left_over_payment&.amount_cents || 0)
 
   # What HiCoach sent back to the card after a disagreement. One that failed hasn't gone back: it is still to be sent again.
   def refunded_cents = card_refunds.reject(&:failed?).sum(&:amount_cents)

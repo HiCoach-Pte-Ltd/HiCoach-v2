@@ -74,7 +74,7 @@ module Student
     def payer_name = Copy.first_name(@subject.payer.name)
     def coach_name = Copy.first_name((lesson? ? @subject : @subject.group_class).coach_profile.user.name)
     # Taken, at the lesson's end or before it (Payments::TakenEarly).
-    def charged = @charged ||= CardPayment.taken(@subject.card_payments)
+    def charged = @charged ||= CardPayment.taken(@subject)
 
     # A class the month's payment covers: "Paid monthly", or with the coach cancelling it "Paid monthly, S$45 came off a
     # later month".

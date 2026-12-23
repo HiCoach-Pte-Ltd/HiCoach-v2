@@ -592,6 +592,115 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal [ "credited", [ [ "taken_early", 60 ] ] ], [ payment.reload.status, batches.map { _1.first(2) } ]
   end
 
+  test "a lesson link that someone else confirms with credit of their own: the money stays the credit of the one who paid it" do
+    made = link
+    @lesson = made.lesson
+    taken
+    marcus = users(:marcus)
+    CreditBatch.create!(payer: marcus, coach_profile: daniel, sport: sports(:tennis), source: "waiver", minutes: 60, added_at: Time.current, expires_on: "2027-06-30")
+    LessonLinks::Confirm.new(made.reload, marcus, now: Time.current, learner_name: "Marcus Tan").call
+    assert_equal [ marcus, 60 ], [ lesson.reload.payer, lesson.reserved_credit_minutes ]
+    assert_equal [ [ "taken_early", 60 ] ], batches.map { _1.first(2) }
+    2.times { jobs }
+    # Neither Marcus nor the coach reads of Sarah's money, before the lesson or once it is called off.
+    assert_no_match(/80/, [ Payments::TakenEarly.paid_line(lesson), Payments::TakenEarly.back_clause(lesson, now: Time.current) ].join)
+    assert_nil CardPayment.taken(lesson)
+    finish
+    assert_equal [ [ "taken_early", 60 ] ], batches.map { _1.first(2) }
+    assert_equal [ "credited" ], lesson.card_payments.pluck(:status)
+    assert_empty earnings.select { _1.first == "lesson_charge" }
+  end
+
+  test "money that comes in once someone else has confirmed the link is the credit of the one who paid it, whichever job finds it" do
+    [ -> { hear(it) }, ->(_) { CardHoldsJob.perform_now }, ->(_) { finish } ].each_with_index do |finds, i|
+      travel_to t("2026-12-12 08:45") + i.hours
+      CreditBatch.where(payer: sarah).delete_all
+      made = link("2026-12-17 #{10 + i}:00")
+      @lesson = made.lesson
+      intent = Payments::Approval.new(lesson, sarah, now: Time.current).start.fetch(:intent_id)
+      # Marcus's confirmation got past her payment a moment before it opened.
+      lesson.update!(status: "confirmed", payer: users(:marcus), learner: learners(:marcus))
+      CreditBatch.create!(payer: users(:marcus), coach_profile: daniel, sport: sports(:tennis), source: "waiver", minutes: 60, added_at: Time.current,
+                          expires_on: "2027-06-30").credit_uses.create!(lesson: lesson, minutes: 60, status: "reserved")
+      lesson.update!(reserved_credit_minutes: 60)
+      @bank.intent_becomes(intent, "SUCCEEDED")
+      payment = CardPayment.find_by!(intent_id: intent)
+      Payments::TakenEarly.record(payment, 8000, now: Time.current) unless i.zero?
+      finds.call(intent)
+      assert_equal [ "credited", [ [ "taken_early", 60 ] ] ], [ payment.reload.status, batches.map { _1.first(2) } ], "way #{i}"
+      assert_empty earnings.select { _1.first == "lesson_charge" }
+    end
+  end
+
+  # The lesson is changed after she opened her bank's screen and before Airwallex's message.
+  def taken_after(minutes: nil, surcharge: nil)
+    intent = Payments::Approval.new(lesson, sarah, now: Time.current).start.fetch(:intent_id)
+    Admin::ChangeLesson.call(lesson, by: users(:nina), now: Time.current, reason: "She asked", minutes: minutes) if minutes
+    lesson.reload.update!(surcharge_cents: surcharge) if surcharge
+    @bank.approve(intent)
+    @bank.intent_becomes(intent, "SUCCEEDED")
+    payment = Payments::Approval.new(lesson.reload, sarah, now: Time.current).finish(intent)
+    lesson.reload
+    payment
+  end
+
+  test "made shorter while her bank's screen was open: the coach earns the lesson, and a dispute takes no more than that from them" do
+    lesson(minutes: 120)
+    payment = taken_after(minutes: 60)
+    assert_equal 16_000, payment.charged_cents
+    finish
+    assert_equal [ [ "lesson_charge", expected(8000) ] ], earnings
+    assert_left_over 8000, LeftOverPayment::CHANGED
+    assert_equal "1 h (all of it): S$80 to Sarah's card", Disagreements::GiveBack.new(Lesson.find(lesson.id), now: Time.current).choices.first.last
+
+    @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 16_000)
+    dispute = Payments::Chargeback.new("dst_1", now: Time.current).call
+    assert_equal [ [ "chargeback", -8000 ] ], earnings - [ [ "lesson_charge", expected(8000) ] ]
+    assert_match "S$80 of it off the coach's wallet", Payments::Chargeback.note(dispute.reload)
+    assert_equal 8000, Coach::IncomeStatement.new(daniel).send(:paid_for, daniel.coach_earnings.find_by(lesson: lesson, source: "lesson_charge"))
+  end
+
+  test "made shorter and then cancelled: credit for the lesson, and staff are asked to settle the other part" do
+    lesson(minutes: 120)
+    taken_after(minutes: 60)
+    cancel
+    assert_equal [ [ "taken_early", 60 ] ], batches.map { _1.first(2) }
+    assert_left_over 8000, LeftOverPayment::CHANGED
+    assert_equal 8000, PackagePurchase.sole.charged_cents
+    assert_includes page.intro, "The S$160 already taken from your card came back as 1 h of credit to book with Daniel, and HiCoach is asked to settle the other S$80."
+  end
+
+  test "made longer while her bank's screen was open: as a hold that no longer covers it, the money is let go, pays its part as credit, and the card is held for the rest" do
+    payment = taken_after(minutes: 120)
+    assert_equal [ "credited", 60 ], [ payment.reload.status, lesson.reserved_credit_minutes ]
+    assert_equal "Payment for Thu 17 Dec, 10:00 am approved. S$80 was taken from your card. It is 1 h of credit with Daniel now, and pays for part of this lesson.",
+                 Payments::Approval.new(lesson, sarah, now: Time.current).approved_line(payment)
+    2.times { jobs }
+    assert_equal [ 8000 ], @bank.held.map(&:last)
+    finish
+    assert_equal [ 8000 ], @bank.captured.map(&:last)
+    assert_equal [ [ "lesson_charge", expected(8000) ], [ "package_credit_used", expected(8000) ] ], earnings.sort
+    assert_equal 0, LeftOverPayment.count
+  end
+
+  test "made longer and then cancelled: the credit comes back once, and the hold for the rest is let go" do
+    taken_after(minutes: 120)
+    jobs
+    cancel
+    jobs
+    assert_equal [ [ "taken_early", 60 ] ], batches.map { _1.first(2) }
+    assert_equal 60, CreditBatch.where(payer: sarah).sole.left_minutes
+    assert_empty @bank.held + @bank.captured
+    assert_no_match(/already taken/, page.intro)
+  end
+
+  test "a distance charge that came while her bank's screen was open: the money pays for the lesson, and the card for the distance" do
+    taken_after(surcharge: 1000)
+    assert_equal 60, lesson.reserved_credit_minutes
+    jobs
+    assert_equal [ 1000 ], @bank.held.map(&:last)
+  end
+
   test "a place in a class has no credit to give back, so nothing is decided: it isn't recorded, and staff are told" do
     CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
     params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 2,

@@ -23,7 +23,7 @@ module Coach
     def call
       return unless Payments.on? && @payment.card_cents.positive?
 
-      charged = CardPayment.taken(records)
+      charged = CardPayment.taken(@lesson)
       return charged_money(charged) if charged
 
       case @lesson.status

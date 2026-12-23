@@ -161,7 +161,7 @@ module Admin
       def paid_line(lesson)
         parts = []
         parts << "#{Copy.duration(lesson.reserved_credit_minutes)} of credit" if lesson.reserved_credit_minutes.positive? && !Credits::Settle.gone_back?(lesson)
-        charged = CardPayment.taken(lesson.card_payments)
+        charged = CardPayment.taken(lesson)
         parts << "#{Copy.money(charged.charged_cents)} charged" if charged
         parts << "#{Copy.money(charged.refunded_cents)} given back" if charged&.refunded_cents&.positive?
         unpaid = lesson.unpaid_charge

@@ -66,7 +66,7 @@ module Admin
     end
 
     def charged
-      payment = @lesson.card_payments.find { %w[charged credited].include?(_1.status) }
+      payment = CardPayment.taken(@lesson)
       Line.new(payment.taken_early_at ? "Taken from the card before the lesson" : "Charged to the card", Copy.money(payment.charged_cents)) if payment
     end
 

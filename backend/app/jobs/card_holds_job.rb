@@ -78,9 +78,10 @@ class CardHoldsJob < ApplicationJob
   # smaller one, because a fresh hold can be declined and the lesson had a good one. The rest goes
   # back to the card when the lesson is charged. Swap it if banks or students mind the larger hold.
   def outdated?(payment, now)
-    return false if payment.taken_early_at # paid for: nothing to renew (Payments::TakenEarly)
-
     lesson = payment.lesson
+    # Paid for: nothing to renew, unless the lesson came to cost more (Payments::TakenEarly).
+    return Payments::TakenEarly.short?(payment, lesson, now: now) if payment.taken_early_at
+
     payment.held_at < lesson.starts_at - Lessons::Payment::HOLD_DAYS_BEFORE.days ||
       payment.amount_cents < Lessons::Payment.new(lesson, now: now).card_cents
   end
@@ -188,7 +189,7 @@ class CardHoldsJob < ApplicationJob
     return true if %w[cancelled completed].include?(lesson.status) && lesson.card_payments.exists?(status: "charged")
 
     # Taken before the lesson: it stays with a booked one, and with a charged cancellation until CardChargesJob.
-    return Credits::Settle.gone_back?(lesson) if payment.taken_early_at
+    return Credits::Settle.gone_back?(lesson) || Payments::TakenEarly.anothers?(payment, lesson) if payment.taken_early_at
 
     case lesson.status
     # Booked, and credit the payer got since pays for all of it: nothing is left for the card.

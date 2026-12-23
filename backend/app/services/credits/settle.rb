@@ -57,10 +57,10 @@ module Credits
     end
 
     def call
-      # First, and for a lesson link nobody confirmed too: the money is its own payer's.
-      taken = Payments::TakenEarly.waiting(@lesson) if state == :back
-      Payments::TakenEarly.to_credit(taken, now: @now) if taken
-      Payments::TakenEarly.take_back(@lesson) if state == :booked
+      # First, and for a lesson link nobody confirmed, or another login did: the money is its own payer's.
+      taken = Payments::TakenEarly.unspent(@lesson) if state
+      Payments::TakenEarly.to_credit(taken, now: @now) if taken && (state == :back || Payments::TakenEarly.anothers?(taken, @lesson))
+      Payments::TakenEarly.take_back(@lesson, now: @now) if state == :booked
       return if @lesson.payer_id.nil?
 
       CreditBatch.transaction do
