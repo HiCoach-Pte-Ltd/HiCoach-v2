@@ -2938,6 +2938,7 @@ Details (Recommended: Claude's choices, shown to Joshua; he can change them):
 - The coach's travel time, holidays and minimum notice still apply, and the page still goes up to 4 weeks ahead.
 - The wording: "Daniel has nothing on then.", or "Daniel isn't free 6:00 to 7:00 pm." with "Next" off until the time changes. It never says why the coach isn't free, or who has the time.
 - The coach's request says "Outside your weekly hours" when it is.
+- The coach's request also says when its time has become busy in the coach's own calendar since it was sent: "Your Google Calendar is busy then." ("Your calendar" for an iPhone's). Of several times offered, or the first weeks of a weekly request, it names the busy ones: "Your Google Calendar is busy on Wed 20 Jan and Wed 27 Jan." It is as the calendar was last read, and accepting still works. Recommended: Claude's choice, 23 Dec 2026.
 - The switch starts on. When it is off, the button isn't shown.
 - With no Google Calendar connected, only lessons, classes and holidays in HiCoach can be checked; the coach sees the request and can decline it.
 
