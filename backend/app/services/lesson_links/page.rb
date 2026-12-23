@@ -351,6 +351,9 @@ module LessonLinks
     # Above Accept and Decline in the app (spec: the page is "Accept this lesson?").
     def accept_question = "Accept this #{noun}?"
 
+    # After "Your card is saved.": the button is further down, and a card alone books nothing.
+    def accept_below_line = "Accept the #{noun} below to book it."
+
     DECLINE_BUTTON = "Decline".freeze
     KEEP_BUTTON = "Keep it".freeze
 
