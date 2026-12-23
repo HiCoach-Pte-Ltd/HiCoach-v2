@@ -236,7 +236,8 @@ class WalletEarning {
   /// that date); null once it is available.
   final DateTime? availableOn;
 
-  /// "waits for HiCoach's decision", for a lesson disagreed about; null
+  /// Said in place of that day: "waits for HiCoach's decision", for a lesson
+  /// disagreed about, or "available from 5:00 pm today" on the day itself; null
   /// otherwise.
   final String? waitingLine;
 

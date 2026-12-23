@@ -78,6 +78,20 @@ module Coach
       assert_equal [ -8_000, 0, -8_000 ], amounts(statement.months[5])
     end
 
+    test "a lesson HiCoach covered and then decided nobody pays leaves nothing on the year, and a card's refund leaves the fee" do
+      covered = lesson("2026-05-04 17:00")
+      UnpaidCharge.create!(lesson: covered, payer: users(:marcus), amount_cents: 8_000, reason: "declined", covered_at: now, covered_by: users(:daniel),
+                           paid_at: now, paid_to: "nobody", marked_paid_by: users(:daniel))
+      earn(7_612, "2026-05-05 10:00", lesson: covered)
+      earn(-7_612, "2026-06-05 10:00", source: "refund", lesson: covered)
+      assert_equal [ 8_000, 388, 7_612 ], amounts(statement.months[4])
+      assert_equal [ -8_000, -388, -7_612 ], amounts(statement.months[5])
+      assert_equal [ 0, 0, 0 ], amounts(statement)
+
+      earn(-8_000, "2026-08-05 10:00", source: "refund", lesson: paid_lesson("2026-08-03 17:00"))
+      assert_equal [ 0, 388, -388 ], amounts(statement.months[7])
+    end
+
     test "the spreadsheet has a row for each month and the total" do
       paid_lesson("2026-12-01 17:00")
       rows = statement.to_csv.delete_prefix("\uFEFF").split("\r\n")

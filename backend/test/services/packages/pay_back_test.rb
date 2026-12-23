@@ -184,12 +184,19 @@ module Packages
       send_refunds
       refund = refunds(purchase).sole
       assert_equal [ "failed", "Airwallex wouldn't make the refund (refused)" ], [ refund.status, refund.failure_reason ]
+      not_sent = -> { Notification.where(kind: "refund_failed").map { [ _1.user, _1.title, _1.body, Push::Words.for(_1).address ] } }
+      once = [ [ sarah, "Refund didn't go through",
+                 "S$915.12 for what wasn't used of your 10 hours of tennis with Daniel couldn't be sent back to the card you paid with.", "/my/packages" ] ]
+      assert_equal once, not_sent.call
 
       @fake.refuse_refund = false
       Payments::SendRefund.again!(refund, by: nina)
       send_refunds
       assert_equal "sent", refund.reload.status
       assert_equal [ [ purchase.intent_id, 91_512 ] ], sent
+      @fake.refund_becomes(refund.airwallex_id, "FAILED", failure_reason: "insufficient balance")
+      CardRefundsJob.perform_now
+      assert_equal [ "failed", once ], [ refund.reload.status, not_sent.call ], "not told again when it fails again"
     end
 
     test "a wallet with less than the credit is worth: the student still gets all of it, HiCoach pays the rest and the coach owes it" do
