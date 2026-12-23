@@ -1120,4 +1120,13 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     end
     assert_select "section.web-app-offer", count: 0
   end
+
+  test "an address typed with capitals goes to the same one in small letters, with its query" do
+    get "/Daniel-Reyes?length=90"
+    assert_redirected_to "/daniel-reyes?length=90"
+    follow_redirect!
+    assert_response :ok
+    get "/Explore"
+    assert_redirected_to "/explore"
+  end
 end

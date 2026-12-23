@@ -656,6 +656,9 @@ Rails.application.routes.draw do
     end
   end
 
+  # An address of one word typed with capitals (hicoach.app/Daniel-Reyes, on a name card): the same in small letters.
+  get ":slug", to: redirect { |params, request| [ "/#{params[:slug].downcase}", request.query_string.presence ].compact.join("?") },
+               format: false, constraints: { slug: /[A-Za-z0-9-]*[A-Z][A-Za-z0-9-]*/ }
   # A coach's booking page, hicoach.app/daniel-reyes; last, so every other address wins.
   get ":slug", to: "web/booking_pages#show", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }, as: :booking_page
   get ":slug/book", to: "web/booking_pages#book", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }
