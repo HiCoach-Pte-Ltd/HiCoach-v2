@@ -52,7 +52,7 @@
       </div>
     <% elsif @page.renewing? %>
       <div class="web-box">
-        <p role="status"><%= Copy.refusal("package_renewing") %></p>
+        <p role="status"><%= @page.renewing_line %></p>
         <a class="web-button web-button-secondary" href="/home">Your lessons</a>
       </div>
     <% elsif @page.card_missing? %>
@@ -104,6 +104,9 @@
               <span class="web-hint" id="package-promo-hint"><%= @page.promo_hint %></span>
             </div>
           </details>
+        <% end %>
+        <% if (renews_too = @page.renews_too_line) %>
+          <p class="web-money"><%= renews_too %></p>
         <% end %>
         <% if @page.paynow? %>
           <%= render "paynow", page: @page %>

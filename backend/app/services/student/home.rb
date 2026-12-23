@@ -11,16 +11,26 @@ module Student
     # The app's Home for someone with no coach at all (HasCoach; slice 11, gap choice 3), with the button to
     # Find a coach (Recommended: Claude's choice, 14 Dec 2026).
     FIND_LINE = "Find a coach, or open your coach's link.".freeze
+    # Said to everyone with no coach for some weeks after the move from the old app: somebody whose account didn't move,
+    # or who signed in with another email, gets a new, empty one. It is the same for every email, so it tells nobody
+    # who the old app knew. It ends by itself.
+    OLD_APP_LINE = "Used HiCoach before? If your lessons aren't here, sign in with the email you used then, or write to #{Emails::HELP}.".freeze
+    OLD_APP_SHOWN = 8.weeks
+
+    def self.find_line(now: Time.current)
+      moved_at = V1Import.pick(:created_at)
+      [ FIND_LINE, (OLD_APP_LINE if moved_at && now < moved_at + OLD_APP_SHOWN) ].compact.join(" ")
+    end
 
     # The same for someone whose coaches are all gone (Recommended: Claude's choice, 23 Dec 2026). Never why.
     GONE_LINE = "Find a coach, or open another coach's link.".freeze
 
     # What Home says with its "Find a coach" button: only to someone who has no coach (HasCoach); else nil.
-    def self.find_coach(user)
+    def self.find_coach(user, now: Time.current)
       return if HasCoach.call(user)
 
       gone = HasCoach.gone(user)
-      return { title: NEW_TITLE, line: FIND_LINE, button: Explore::Words::TITLE } if gone.empty?
+      return { title: NEW_TITLE, line: find_line(now: now), button: Explore::Words::TITLE } if gone.empty?
 
       who = gone.one? ? "#{Copy.first_name(gone.first.user.name)} is" : "Your coaches are"
       { title: "#{who} no longer on HiCoach", line: GONE_LINE, button: Explore::Words::TITLE }
@@ -32,7 +42,7 @@ module Student
       group_class.weekly? && (!every_week || group_class.starts_at <= Time.current) ? GroupClasses::Page.week_path(group_class) : "/g/#{group_class.shared_code}"
     end
     # One of the student's coaches: where to book and to message them, and the credit the student
-    # has with them ("3 h of credit until 1 Oct"; Agenda#credit_lines).
+    # has with them ("3 h of credit until 1 Oct"; Agenda#coach_credit_lines).
     # closed_line: said in place of "Book" and "Message" for a coach who can't be booked now.
     # not_renewed: the packages of theirs that didn't renew lately (NotRenewed).
     # review: "Rate Daniel" or "Change your review" (ReviewPage.link), once a lesson has been taught; or nil.
@@ -56,7 +66,7 @@ module Student
     # The app and its notices aren't on the website, so Home says it for this long, or until the package is bought again.
     NOT_RENEWED_SHOWN = 4.weeks
     NOT_RENEWED_KINDS = { "package_renewal_stopped" => "See the package", "package_renewal_declined" => "Buy it again",
-                          "package_renewal_needs_approval" => "Approve the payment" }.freeze
+                          "package_renewal_needs_approval" => "Approve the payment", Packages::Renew::WAITING_KIND => nil }.freeze
 
     def initialize(user, now:)
       @user = user
@@ -136,7 +146,7 @@ module Student
         found.map do |coach|
           name = coach.user.name
           CoachCard.new(name: name, first_name: Copy.first_name(name), photo_url: coach.photo_link,
-                        booking_path: "/#{coach.slug}", chat_path: "/chat/#{coach.slug}", credit_lines: @agenda.credit_lines(coach),
+                        booking_path: "/#{coach.slug}", chat_path: "/chat/#{coach.slug}", credit_lines: @agenda.coach_credit_lines(coach),
                         renewals: renewals(coach), not_renewed: not_renewed(coach), closed_line: (Copy.refusal("coach_off") unless Identity::Access.bookable?(coach)),
                         review: reviews[coach.id])
         end
@@ -206,7 +216,11 @@ module Student
         bought = PackagePurchase.paid.where(payer_id: @user.id, id: notices.map { _1.data["purchase_id"] }).includes(:package).index_by(&:id)
         found = notices.filter_map { |notice| (purchase = bought[notice.data["purchase_id"]]) && [ notice, purchase ] }
         last_paid = PackagePurchase.paid.where(payer_id: @user.id, package_id: found.map { _2.package_id }.uniq).group(:package_id).maximum(:paid_at)
-        found.reject { |notice, purchase| last_paid[purchase.package_id]&.>=(notice.created_at) }
+        found.reject do |notice, purchase|
+          next !Packages::Renew.waiting_long?(purchase.package, @user, now: @now) if notice.kind == Packages::Renew::WAITING_KIND
+
+          last_paid[purchase.package_id]&.>=(notice.created_at)
+        end
       end
     end
 
@@ -240,11 +254,10 @@ module Student
     # choice, 22 Dec 2026).
     def renews_line(purchase, title)
       renew = Packages::Renew.new(purchase, now: @now)
-      soon = renew.price_soon_cents
       coach = Copy.first_name(purchase.coach_profile.user.name)
       [ "Your #{title} renews automatically.",
         ("It last renewed on #{Copy.day(purchase.paid_at)}#{" for #{Copy.money(purchase.charged_cents)}" if purchase.charged_cents.positive?}." if purchase.renewed_from_id),
-        ("It is down to its last hour: once that is booked, #{Copy.money(soon)} is taken from your card." if soon),
+        renew.last_hour_line,
         case renew.why_not
         when "price_changed" then "#{coach} has changed it since, so you are asked before anything is bought."
         when "no_card" then "It needs a saved card to renew."
