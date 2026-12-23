@@ -68,6 +68,8 @@ class CoachChatCardsApiTest < ActionDispatch::IntegrationTest
                    "status_line" => "Waiting for Lisa to confirm", "lesson_id" => lesson.id, "url" => link.url },
                  body.dig("message", "card"))
     assert_equal link, @chat.messages.sole.lesson_link
+    # The chat message is pushed at once, so the lesson isn't told a second time.
+    assert_not Notification.exists?(kind: "lesson_link_sent")
   end
 
   test "the card follows the lesson: confirmed, then cancelled" do
@@ -91,7 +93,9 @@ class CoachChatCardsApiTest < ActionDispatch::IntegrationTest
       assert_broadcast_on(ChatChannel.broadcasting_for(@chat), { event: "card" }) { travel_to(t(NOW)) { cancel.call(Lesson.find(id)) } }
       message = @chat.messages.find_by!(lesson_link: LessonLink.find_by!(lesson_id: id))
       %w[coach student].each do |viewer|
-        assert_equal %w[closed Cancelled], Chat::Cards.json(message, @chat, viewer: viewer, now: t(NOW)).values_at(:status, :status_line), viewer
+        card = Chat::Cards.json(message, @chat, viewer: viewer, now: t(NOW))
+        assert_equal %w[closed Cancelled], card.values_at(:status, :status_line), viewer
+        assert_no_match(/S\$|credit/, card[:lines].join(" "), viewer)
       end
     end
   end

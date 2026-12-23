@@ -19,7 +19,7 @@ module Web
 
     before_action :keep_private
     helper_method :current_user, :return_path_or_home, :google_client_id, :apple_client_id, :apple_return_url, :approval_path, :current_tab,
-                  :unread_messages
+                  :unread_messages, :told_on_phone?
 
     # A sign-in to a switched-off account, by any way in, once the person has shown it is theirs:
     # back to the page they came from, which says so beside its sign-in buttons.
@@ -73,6 +73,9 @@ module Web
     # The chat messages the signed-in person hasn't read, for the number on Messages, as the app shows it.
     def unread_messages = @unread_messages ||= ::Chat::Unread.total_for_person(current_user)
 
+    # Whether a notice to the signed-in person reaches a phone. With none, what is only pushed never reaches them.
+    def told_on_phone? = ::Push.phones(current_user).exists?
+
     def current_user
       return @current_user if defined?(@current_user)
 
@@ -117,16 +120,20 @@ module Web
     # (spec, "Chat, 8 Dec 2026": it is part of signing up). page: where to come back to.
     # A login moved from v1 without a name is asked for one first (v1 findings, 9.14).
     def ask_for_number(page)
-      ask = if current_user&.name_needed then "web/shared/your_name"
-      elsif current_user && current_user.whatsapp_number.blank? then "web/shared/whatsapp_number"
-      end
-      return unless ask
+      return unless ask_first
 
       # A form sent before answering goes back to the page, which then asks.
       if request.post?
         redirect_to page
       else
-        render ask, locals: { return_to: page }
+        render ask_first, locals: { return_to: page }
+      end
+    end
+
+    # The page that asks it, nil when nothing is missing.
+    def ask_first
+      if current_user&.name_needed then "web/shared/your_name"
+      elsif current_user && current_user.whatsapp_number.blank? then "web/shared/whatsapp_number"
       end
     end
 

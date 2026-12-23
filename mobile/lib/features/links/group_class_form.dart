@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -9,6 +11,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
+import '../../core/api/send_once.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/left_early.dart';
@@ -47,6 +50,8 @@ class GroupClassForm extends ConsumerStatefulWidget {
 }
 
 class _GroupClassFormState extends ConsumerState<GroupClassForm> {
+  final _once = SendOnce();
+
   final _place = PlaceFieldController();
   final _title = TextEditingController();
   final _description = TextEditingController();
@@ -298,40 +303,44 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
     final messenger = ScaffoldMessenger.of(context);
     final container = ProviderScope.containerOf(context);
     try {
-      final json = await ref
-          .read(apiClientProvider)
-          .post(
-            '/api/v1/coach/group_classes',
-            body: {
-              'sport_id': ?widget.sportId,
-              'starts_at': sgStartsAt(_date, _start),
-              'duration_minutes': _length,
-              if (_repeats) 'repeats': true,
-              if (_repeats && _endsOn != null) 'ends_on': sgDateIso(_endsOn!),
-              ..._place.toJson(),
-              'capacity': _capacity,
-              'min_students': _minimum,
-              'rates': [
-                for (final n in _sizes)
-                  {
-                    'students': n,
-                    'hourly_rate_cents': parseRateCents(_rate(n).text),
-                  },
-              ],
-              'title': _title.text.trim(),
-              'description': _description.text.trim(),
-              'prerequisite': _prerequisite.text.trim(),
-              'listed': _listed,
-            },
-          );
-      final made = GroupClassDetails.fromJson(json);
+      final api = container.read(apiClientProvider);
+      final form = {
+        'sport_id': ?widget.sportId,
+        'starts_at': sgStartsAt(_date, _start),
+        'duration_minutes': _length,
+        if (_repeats) 'repeats': true,
+        if (_repeats && _endsOn != null) 'ends_on': sgDateIso(_endsOn!),
+        ..._place.toJson(),
+        'capacity': _capacity,
+        'min_students': _minimum,
+        'rates': [
+          for (final n in _sizes)
+            {'students': n, 'hourly_rate_cents': parseRateCents(_rate(n).text)},
+        ],
+        'title': _title.text.trim(),
+        'description': _description.text.trim(),
+        'prerequisite': _prerequisite.text.trim(),
+        'listed': _listed,
+      };
+      final id = await _once(
+        jsonEncode(form),
+        before: null,
+        now: () => scheduledAt(
+          api,
+          form['starts_at']! as String,
+          (s) => [for (final g in s.groupClasses) (g.id, g.startsAt)],
+        ),
+        send: () async => GroupClassDetails.fromJson(
+          await api.post('/api/v1/coach/group_classes', body: form),
+        ).id,
+      );
       // A weekly class takes its time at once: the requests for it are declined.
       container
         ..invalidate(scheduleProvider)
         ..invalidate(requestsProvider)
         ..invalidate(homeControllerProvider);
       if (mounted && stillOpen(this)) {
-        context.go(Routes.groupClassShare(made.id));
+        context.go(Routes.groupClassShare(id! as String));
       } else {
         messenger
           ..hideCurrentSnackBar()
@@ -363,7 +372,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
         LinkSection(title: 'When', children: _when(context)),
         LinkSection(
           title: 'Place',
-          children: [HcPlaceField(controller: _place)],
+          children: [HcPlaceField(controller: _place, enabled: !_sending)],
         ),
         LinkSection(title: 'Class size', children: _size(context)),
         LinkSection(title: 'Rates', children: _rateBoxes(context)),
@@ -574,6 +583,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
       HcTextField(
         label: 'Title',
         controller: _title,
+        enabled: !_sending,
         maxLength: 60,
         textCapitalization: TextCapitalization.sentences,
       ),
@@ -584,6 +594,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
       HcTextField(
         label: 'What the class covers',
         controller: _description,
+        enabled: !_sending,
         maxLength: 600,
         maxLines: 5,
         textCapitalization: TextCapitalization.sentences,
@@ -600,6 +611,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
       HcTextField(
         label: 'What students need first',
         controller: _prerequisite,
+        enabled: !_sending,
         maxLength: 300,
         maxLines: 3,
         textCapitalization: TextCapitalization.sentences,

@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/app.dart';
+import 'package:hi_coach/app/app_line.dart';
 import 'package:hi_coach/app/install_referrer.dart';
 import 'package:hi_coach/app/providers.dart';
 import 'package:hi_coach/app/update_required.dart';
@@ -14,6 +15,8 @@ import 'package:hi_coach/core/push/push_devices.dart'
     show fullScreenAskedProvider;
 import 'package:hi_coach/features/auth/court_rally.dart';
 import 'package:hi_coach/features/chat/chat_live.dart';
+import 'package:material_ui/material_ui.dart'
+    show Text, TextButton, ValueChanged, Widget;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 
@@ -68,6 +71,12 @@ final priceAdviceJson =
 ResponseBody offline(RequestOptions o) =>
     throw DioException.connectionError(requestOptions: o, reason: 'offline');
 
+/// The request arrived, and its answer never does.
+ResponseBody noAnswer(RequestOptions o) => throw DioException.receiveTimeout(
+  timeout: const Duration(seconds: 15),
+  requestOptions: o,
+);
+
 /// The user object the API returns.
 Map<String, dynamic> userJson({
   List<String> sides = const ['coach'],
@@ -97,7 +106,11 @@ class FakeSocialSignIn implements SocialSignIn {
       name: 'Mei Tan',
       authorizationCode: 'apple-code',
     ),
+    this.appleFails,
   });
+
+  /// What [apple] throws, when set.
+  final Object? appleFails;
 
   @override
   final bool googleConfigured;
@@ -110,7 +123,21 @@ class FakeSocialSignIn implements SocialSignIn {
   Future<String?> googleIdToken() async => googleToken;
 
   @override
-  Future<AppleSignInResult?> apple() async => appleResult;
+  Future<AppleSignInResult?> apple() async =>
+      appleFails == null ? appleResult : throw appleFails!;
+
+  @override
+  void prepareBrowser() {}
+
+  /// Stands in for Google's own button: a press answers with [googleToken].
+  @override
+  Widget googleBrowserButton({
+    required double width,
+    required ValueChanged<String?> onAnswer,
+  }) => TextButton(
+    onPressed: () => onAnswer(googleToken),
+    child: const Text("Google's button"),
+  );
 }
 
 /// The live connection, faked: nothing arrives until a test calls [signal].
@@ -147,6 +174,7 @@ class TestApp {
     TokenStore? lastSide,
     TokenStore? lastArea,
     this.now,
+    this.clock,
     this.web = false,
     this.alarm = false,
     this.welcomeMotion = false,
@@ -198,14 +226,21 @@ class TestApp {
   final TokenStore lastLogin = InMemoryTokenStore();
   final TokenStore lastHome = InMemoryTokenStore();
   final TokenStore lastSchedule = InMemoryTokenStore();
+  final TokenStore lastStudentHome = InMemoryTokenStore();
   final FakeAdapter adapter;
   final SocialSignIn social;
 
   /// What an open chat hears from the server.
   final live = FakeChatLive();
 
-  /// Pins the app clock (an instant); null uses the real time.
+  /// Pins the app clock (an instant). Without it and [clock], the app has
+  /// today's date and a clock that starts just after a quarter of an hour: the
+  /// app reads its open screens again at each quarter, which a test that lets
+  /// minutes pass must not meet by chance.
   final DateTime? now;
+
+  /// The app clock, for a test that moves it.
+  final DateTime Function()? clock;
 
   /// Runs the app as the browser build.
   final bool web;
@@ -221,7 +256,15 @@ class TestApp {
   /// More provider overrides (fake sharing, a contacts picker).
   final List<Override> overrides;
 
+  static DateTime Function() _afterAQuarter() {
+    const quarter = Duration.microsecondsPerSecond * 15 * 60;
+    final late = DateTime.now().microsecondsSinceEpoch % quarter;
+    return () => DateTime.now().subtract(Duration(microseconds: late));
+  }
+
   late final ProviderContainer container = ProviderContainer(
+    observers: const [UnreadableAnswers()],
+    retry: retryLoading,
     overrides: [
       tokenStoreProvider.overrideWithValue(tokens),
       lastSideStoreProvider.overrideWithValue(lastSide),
@@ -229,9 +272,12 @@ class TestApp {
       lastLoginStoreProvider.overrideWithValue(lastLogin),
       lastHomeStoreProvider.overrideWithValue(lastHome),
       lastScheduleStoreProvider.overrideWithValue(lastSchedule),
+      lastStudentHomeStoreProvider.overrideWithValue(lastStudentHome),
       socialSignInProvider.overrideWithValue(social),
       dioProvider.overrideWithValue(Dio()..httpClientAdapter = adapter),
-      if (now != null) clockProvider.overrideWithValue(() => now!),
+      clockProvider.overrideWithValue(
+        clock ?? (now == null ? _afterAQuarter() : () => now!),
+      ),
       isWebProvider.overrideWithValue(web),
       welcomeMotionProvider.overrideWithValue(welcomeMotion),
       isAndroidProvider.overrideWithValue(android),

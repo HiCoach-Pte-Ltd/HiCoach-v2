@@ -24,6 +24,7 @@ class HomeSummary {
     required this.bookedCents,
     required this.bestMonthCents,
     this.bestSinceMoving = false,
+    this.oldAppLine,
     required this.students,
     required this.requestsWaiting,
     required this.unreadMessages,
@@ -82,6 +83,10 @@ class HomeSummary {
   /// [bestMonthCents]. False from a backend that doesn't send it.
   final bool bestSinceMoving;
 
+  /// "What you earned in the old app isn't counted here." in the month a coach
+  /// was moved from it; null in any other, and from an older backend.
+  final String? oldAppLine;
+
   /// The "Your students" card. Null when there is nothing to show (and from a
   /// server that doesn't send it yet): Home then draws no card.
   final HomeStudents? students;
@@ -133,6 +138,9 @@ class HomeSummary {
       bestSinceMoving:
           month.containsKey('best_since_moving') &&
           _bool(month, 'best_since_moving'),
+      oldAppLine: month['old_app_line'] == null
+          ? null
+          : _string(month, 'old_app_line'),
       students: json['students'] == null
           ? null
           : HomeStudents.fromJson(_map(json, 'students')),

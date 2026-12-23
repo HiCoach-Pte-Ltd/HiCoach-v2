@@ -16,7 +16,7 @@ module SkippedWeeks
   # not skipped, the weekly lesson ended, more than 4 weeks after it, or another time already waits
   # or is booked), book_times (no time, more than 12, or one that can't be read), too_many_times,
   # slot_not_offered (a time twice, or one that isn't free), text_too_long (a note over 300
-  # characters), payment_owed, card_needed, card_declined, card_hold_unavailable, book_price_changed (the page said the
+  # characters), payment_owed, card_needed, card_declined, card_still_checked, card_hold_unavailable, book_price_changed (the page said the
   # card pays something else: spec, "Charging and credits", 13).
   class Ask
     NOTE_MAX = ::Requests::Book::NOTE_MAX
@@ -36,6 +36,20 @@ module SkippedWeeks
     # The earliest start and the last date the page offers.
     def self.earliest(coach_profile, now) = ::Requests::Book.earliest(coach_profile, now)
     def self.last_date(now) = ::Requests::Book.last_date(now)
+
+    # What a first press made, for a second one of the same form: the request that still waits for the coach, for the
+    # same week and the same times, asked for by the same login. nil for anything else. id: the week's (Week#id).
+    # Refuses when the first's card stopped it meanwhile (Requests::BookingHolds.wait_for).
+    def self.made_before(user, id, times:)
+      week = SeriesWeek.find_by(id: id.to_s, recurring_series_id: Family.series(user).select(:id))
+      return if week.nil? || times.include?(nil)
+
+      lesson = Lesson.find_by(status: "waiting_for_coach", make_up_series_id: week.recurring_series_id, make_up_usual_starts_at: week.usual_starts_at)
+      return unless lesson && lesson.times.map(&:starts_at).sort == times.sort && lesson.events.exists?(kind: "made", user: user)
+
+      ::Requests::BookingHolds.wait_for([ lesson ])
+      Result.new(lesson: lesson, approve: (lesson if lesson.card_payments.exists?(status: "needs_action")))
+    end
 
     # week: a SkippedWeeks::Week the user may pick for (SkippedWeeks.find). times: the starts offered
     # (nil for any that couldn't be read). shown_cents: what the page said it costs, as it was sent; nil from an app
@@ -70,6 +84,15 @@ module SkippedWeeks
       Lessons::Payment.new(lesson, now: @now)
     end
 
+    # What the card pays for packages that renew because this uses up their credit, as Requests::Book#renewals; nil when
+    # it uses none. For the one who pays only: the other parent isn't told of it.
+    def renewals
+      return unless pays? && payment.credit_minutes.positive?
+
+      batches = Credits.open_batches(payer_id: @user.id, coach_profile_id: @coach.id, sport_id: @series.sport_id, now: @now)
+      Packages::Renewals.new(batches, Credits::Settle.wanted_minutes(Lesson.new(lesson_columns)), now: @now)
+    end
+
     # Whether the one asking is the one who pays.
     def pays? = @series.payer_id == @user.id
 
@@ -87,6 +110,13 @@ module SkippedWeeks
 
       # Before the coach's lock, as a booking does (Requests::Book).
       GoogleCalendar::BusyNow.read(@coach.user, now: @now)
+      ::Requests::BookingHolds.while_asking { |keep| ask(keep) }
+    end
+
+    private
+
+    # Makes the lesson, holds its card and tells the coach. keep: Requests::BookingHolds.while_asking.
+    def ask(keep)
       lesson = CoachLock.with(@coach) do
         record = @week.record.reload
         open = SkippedWeeks.week(record, @now)
@@ -96,15 +126,13 @@ module SkippedWeeks
         # As it is now, under the lock: what is compared is what the lesson keeps.
         @series = open.series
         refuse("book_price_changed") if Payments.on? && @shown && @shown != shown_cents.to_s
-        make_lesson
+        make_lesson.tap { keep.call([ _1 ]) }
       end
       # Outside the coach's lock: Airwallex can take seconds.
       approve = ::Requests::BookingHolds.place!([ lesson ], coach: @coach, now: @now)
       tell(lesson)
       Result.new(lesson: lesson, approve: approve)
     end
-
-    private
 
     def length = @series.duration_minutes.minutes
 

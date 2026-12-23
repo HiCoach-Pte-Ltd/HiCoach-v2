@@ -102,7 +102,7 @@ module GroupClasses
         joined: [ (mine? ? "You started this class." : "#{coach_first_name} has been told."), joined_line, guest_line, away_line ].compact.join(" "),
         waiting: waiting_line,
         full: full_intro,
-        started: "It's too late to join this one. Ask #{coach_first_name} if another class is coming up.",
+        started: [ "It's too late to join this one.", ("Ask #{coach_first_name} if another class is coming up." unless @user&.id == @coach.user_id) ].compact.join(" "),
         taken: "Someone booked this time with #{coach_first_name} before anyone joined the class. Ask " \
                "#{coach_first_name} for a new class, or pick a time on their booking page.",
         cancelled: cancelled_intro
@@ -194,7 +194,7 @@ module GroupClasses
       late.sort_by { _1.learner.name }.map do |place|
         own = place.learner.user_id == @user.id
         pays = place.payer_id == @user.id ? "you pay" : "#{Copy.first_name(place.payer.name)} pays"
-        line = "#{own ? 'You' : Copy.first_name(place.learner.name)} cancelled#{" #{Copy.day(@group_class.starts_at)}" if @series} after free " \
+        line = "#{own ? 'You' : Copy.first_name(place.learner.name)} cancelled#{" #{Copy.past_day(@group_class.starts_at, @now)}" if @series} after free " \
                "cancellation ended, so #{pays} #{Copy.money(Price.place_cents(place))} for #{own ? 'your' : 'the'} place."
         @group_class.to_come?(@now) ? "#{line} If someone else takes it, #{pays} nothing." : line
       end
@@ -453,11 +453,23 @@ module GroupClasses
     OWES_LINE = "#{Copy::OWES} Pay it before you join.".freeze
     def owes? = Payments.on? && UnpaidCharge.owing_by?(@user)
 
-    # A payment for a place this account has that needs them: the bank wants to approve it. line: whose
-    # it is, and by when. path: the page where they approve it.
+    # A payment for a place this account has that needs them: the bank wants to approve it, or the class is over and
+    # it isn't paid. line: whose it is, and by when. path: the page where they approve or pay it.
     Waiting = Data.define(:path, :line, :button)
 
-    def waiting_for_bank = Payments.on? ? places_to_approve : []
+    def payments_waiting = Payments.on? ? [ *places_to_approve, *places_owed ] : []
+
+    # Paid on "Your card", as a lesson is, by the one who pays for the place.
+    def places_owed
+      my_places.filter_map do |place|
+        charge = place.unpaid_charge
+        next if charge.nil? || charge.paid? || place.payer_id != @user.id
+
+        whose = place.learner.user_id == @user.id ? "Your" : "#{Copy.first_name(place.learner.name)}'s"
+        Waiting.new(path: "/#{Student::CardPage::WEB_PATH}", button: Student::CardPage::OWED_BUTTON,
+                    line: "#{whose} place isn't paid yet: #{charge.why}. Pay it on Your card.")
+      end
+    end
 
     def places_to_approve
       my_places.filter_map do |place|
@@ -615,6 +627,7 @@ module GroupClasses
 
     # The form can show when nobody new fits every week: one of theirs gave up this class and can have it back.
     def every_week_line
+      return "#{Copy.day(@group_class.starts_at)} is the last class." if last_class?
       return "Joining gives you a place in the class every week." if members_away.empty? || WaitingList.spaces_every_week(@series).positive?
 
       names = members_away.map { own?(_1) ? "you" : Copy.first_name(_1.learner.name) }
@@ -708,6 +721,8 @@ module GroupClasses
           [ "Cancel #{whose} place on #{day}?", nil, [ [ "this_class", "Yes, cancel the place" ] ] ]
         elsif @series.nil?
           [ "Cancel #{whose} place in this class?", nil, [ [ "this_class", "Yes, cancel the place" ] ] ]
+        elsif place && last_class? && earlier_places(learner).empty?
+          [ "Cancel #{whose} place on #{day}?", "It's the last class.", [ [ "this_class", "Yes, cancel the place" ] ] ]
         elsif place
           [ "Do you want to cancel just this class, or the entire series?",
             "Just this class is #{day}. The entire series is every #{@series.weekday_name} from #{series_from(learner)}.",
@@ -793,6 +808,9 @@ module GroupClasses
                        .includes(:payer, :group_class).sort_by { _1.group_class.starts_at }
     end
 
+    # The weekly class ends with this one.
+    def last_class? = @series.last_class_on.present? && @group_class.starts_at.in_time_zone.to_date >= @series.last_class_on
+
     # "then on", or the nearer week the entire series starts with.
     def series_from(learner) = earlier_places(learner).first&.then { Copy.day(_1.group_class.starts_at) } || "then on"
 
@@ -836,10 +854,10 @@ module GroupClasses
       said = if place.nil?
         "#{Copy.first_name(@group_class.started_by.name)}, who started the class, cancelled it. You pay nothing."
       elsif place.late?
-        "You cancelled this class on #{Copy.day(@group_class.cancelled_at)}. It was late, so #{Copy.money(place.late_charge_cents)} is paid " \
+        "You cancelled this class on #{Copy.past_day(@group_class.cancelled_at, @now)}. It was late, so #{Copy.money(place.late_charge_cents)} is paid " \
           "for the place. Nobody else pays."
       else
-        "You cancelled this class on #{Copy.day(@group_class.cancelled_at)}. Nobody is charged."
+        "You cancelled this class on #{Copy.past_day(@group_class.cancelled_at, @now)}. Nobody is charged."
       end
       [ said, next_week_line ].compact.join(" ")
     end
@@ -864,11 +882,10 @@ module GroupClasses
     def coach_away_still? = CoachHoliday.overlapping(@group_class.coach_profile_id, @group_class.starts_at, @group_class.ends_at).present?
 
     # "The class is back on Wed 6 Jan, 9:00 am.", for a cancelled week of a weekly class that goes on.
-    # shortcut: weeks are made 4 weeks ahead, so a longer holiday finds none, work the date out if coaches take those.
     def next_week_line
       return unless @series
 
-      later = @series.group_classes.where(status: "open").where("starts_at > ?", [ @now, @group_class.starts_at ].max).minimum(:starts_at)
+      later = @series.group_classes.where(status: "open").where("starts_at > ?", [ @now, @group_class.starts_at ].max).minimum(:starts_at) || @series.next_unmade_week(@now)
       "The class is back on #{Copy.day_time(later)}." if later
     end
 
@@ -896,10 +913,10 @@ module GroupClasses
     # "When: Wed 16 Dec, 8:00 am"; for a weekly class "When: Every Wednesday, 8:00 am", "Next class:
     # Wed 16 Dec", and "Until: Wed 31 Mar 2027" when it has an end date.
     def when_rows
-      return [ [ "When", Copy.day_time(@group_class.starts_at) ] ] unless @series
+      return [ [ "When", Copy.past_day_time(@group_class.starts_at, @now) ] ] unless @series
 
       [ [ "When", "Every #{@series.weekday_name}, #{Copy.time(@group_class.starts_at)}" ],
-        [ @one_week || @group_class.starts_at <= @now ? "This class" : "Next class", Copy.day(@group_class.starts_at) ],
+        [ @one_week || @group_class.starts_at <= @now ? "This class" : "Next class", Copy.past_day(@group_class.starts_at, @now) ],
         ([ "No class on", days_off.map { Copy.day(_1) }.to_sentence ] if days_off.any?),
         ([ "Until", @series.until_words ] if @series.ends_on) ].compact
     end

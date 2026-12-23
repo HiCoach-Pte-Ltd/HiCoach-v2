@@ -1,11 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/scheduler.dart';
-import 'package:flutter/services.dart' show SystemUiOverlayStyle;
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/app_line.dart';
 import '../../app/providers.dart';
 import '../../app/push_opening.dart';
 import '../../app/router.dart';
@@ -19,11 +20,14 @@ import '../../features/student_side/student_providers.dart';
 import '../auth/session_controller.dart';
 import '../calendar/phone_calendar_sync.dart';
 import '../layout/wide_layout.dart';
+import '../offline/last_loaded.dart';
 import '../push/push_devices.dart';
 import 'ink_band.dart';
+import 'last_updated_strip.dart';
 import 'lock_screen_cover.dart';
 import 'phone_frame.dart';
 import 'side_menu.dart';
+import 'typed_text.dart';
 
 /// Lays out every screen for the window (docs/requirements.md, "Coach in the
 /// browser"). A window at least [wideLayoutMinWidth] wide, once signed in,
@@ -56,20 +60,107 @@ class _AppFrameState extends ConsumerState<AppFrame>
   /// Looks for news once a minute, in a browser ([_lookForNews]).
   Timer? _news;
 
+  /// The next reading of the open screens while the app stays in view.
+  Timer? _next;
+
+  /// When the open screens were last all read; null until they were.
+  DateTime? _readAt;
+
+  /// Shows that the screens are old while an answer is long in coming.
+  Timer? _late;
+
+  /// Plans the next reading: just after the next quarter of an hour. Lessons
+  /// start on one and the day changes on one, and both change what a screen
+  /// says ("Today") and offers (Cancel, "Didn't show up").
+  void _plan() {
+    _next?.cancel();
+    const quarter = 15 * 60;
+    final now = ref.read(clockProvider)().millisecondsSinceEpoch ~/ 1000;
+    _next = Timer(Duration(seconds: quarter - now % quarter + 5), () {
+      _plan();
+      _readScreens(ref.read(unreadNoticesProvider.notifier).refresh());
+    });
+  }
+
+  /// Nothing is asked in the background; coming back starts it all again.
+  void _stopReading() {
+    _next?.cancel();
+    _late?.cancel();
+  }
+
+  /// Reads the lessons on screen again; [asked] is the bell's number, asked
+  /// for at the same time. With no connection the screens stay, say how old
+  /// they are, and the server is tried until it answers. [chats]: the chats
+  /// too, over a new live connection, and Find a coach, where a coach may
+  /// have paused or changed their price.
+  void _readScreens(Future<bool> asked, {bool chats = false}) {
+    final session = ref.read(sessionControllerProvider);
+    if (session is! SignedIn || session.side == null) return;
+    final student = session.side == Side.student;
+    readLessonsAgain((open) {
+      if (open != newsProvider) ref.invalidate(open);
+    }, student: student);
+    if (chats && student) {
+      ref
+        ..invalidate(studentChatListProvider)
+        ..invalidate(studentChatProvider)
+        ..invalidate(findCoachProvider);
+    } else if (chats) {
+      ref
+        ..invalidate(chatListProvider)
+        ..invalidate(chatThreadProvider);
+    }
+    unawaited(_markAge(asked));
+  }
+
+  Future<void> _markAge(Future<bool> asked) async {
+    final notices = ref.read(unreadNoticesProvider.notifier);
+    final old = ref.read(screensOldSinceProvider.notifier);
+    _late?.cancel();
+    _late = Timer(showKeptAfter, () => old.set(_readAt));
+    final answered = await asked;
+    // In the background, or signed out: there is nothing to say it on.
+    if (!mounted || _wasHidden) return;
+    _late?.cancel();
+    if (ref.read(sessionControllerProvider) is! SignedIn) return;
+    if (answered) {
+      // Not a second time at the next look for news.
+      ref.read(newsProvider.notifier).screensRead();
+      _readAt = ref.read(clockProvider)();
+      return old.set(null);
+    }
+    // A fault at HiCoach: the next reading tries again.
+    if (!notices.noConnection && ref.read(screensOldSinceProvider) == null) {
+      return;
+    }
+    old.set(_readAt);
+    _late = Timer(const Duration(seconds: 20), () async {
+      final again = notices.refresh();
+      final reached = await again;
+      if (!mounted || _wasHidden) return;
+      reached ? _readScreens(again, chats: true) : unawaited(_markAge(again));
+    });
+  }
+
   @override
   void initState() {
     super.initState();
     if (ref.read(isWebProvider)) {
       _news = Timer.periodic(const Duration(minutes: 1), (_) => _lookForNews());
     }
+    _plan();
     WidgetsBinding.instance.addObserver(this);
-    FocusManager.instance.addListener(_showFocused);
+    FocusManager.instance
+      ..addListener(_showFocused)
+      ..addEarlyKeyEventHandler(_keyFirst);
     // Each sign-in tells the server about this phone, for push, opens a
     // notice that is waiting for it, and brings Apple Calendar up to date
     // when it is on here. Signing out takes the HiCoach calendar off the
     // phone; opening signed out finishes a removal that couldn't happen then.
     ref.listenManual(sessionControllerProvider, (before, now) {
       if (now is SignedIn && before is! SignedIn) {
+        // Opened without an answer, nothing was read yet.
+        _readAt = now.kept ? null : ref.read(clockProvider)();
         ref.read(pushDevicesProvider).signedIn();
         ref.read(pushOpeningProvider).signedIn();
         ref.read(phoneCalendarSyncProvider).signedIn();
@@ -119,10 +210,14 @@ class _AppFrameState extends ConsumerState<AppFrame>
   /// it.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.hidden) _wasHidden = true;
+    if (state == AppLifecycleState.hidden) {
+      _wasHidden = true;
+      _stopReading();
+    }
     if (state != AppLifecycleState.resumed) return;
     final wasHidden = _wasHidden;
     _wasHidden = false;
+    if (wasHidden) _plan();
     ref.read(pushDevicesProvider).tell();
     ref.read(phoneCalendarSyncProvider).run();
     final session = ref.read(sessionControllerProvider);
@@ -131,32 +226,7 @@ class _AppFrameState extends ConsumerState<AppFrame>
       final asked = ref.read(unreadNoticesProvider.notifier).refresh();
       // And the list of notices, if it is open.
       ref.invalidate(noticesProvider);
-      if (wasHidden) {
-        final student = session.side == Side.student;
-        readLessonsAgain((open) {
-          if (open != newsProvider) ref.invalidate(open);
-        }, student: student);
-        // Not a second time at the next look for news, unless there was no
-        // connection.
-        asked.then((answered) {
-          if (answered && mounted) {
-            ref.read(newsProvider.notifier).screensRead();
-          }
-        });
-        // The Messages list, and an open chat with its live connection: the
-        // phone may have cut it in the background without the app hearing.
-        if (student) {
-          ref
-            ..invalidate(studentChatListProvider)
-            ..invalidate(studentChatProvider)
-            // Find a coach: a coach may have paused or changed their price.
-            ..invalidate(findCoachProvider);
-        } else {
-          ref
-            ..invalidate(chatListProvider)
-            ..invalidate(chatThreadProvider);
-        }
-      }
+      if (wasHidden) _readScreens(asked, chats: true);
     }
   }
 
@@ -165,6 +235,7 @@ class _AppFrameState extends ConsumerState<AppFrame>
   /// screen Tab went on to things above the top edge, out of sight.
   void _showFocused() {
     final manager = FocusManager.instance;
+    if (_backOnTop(manager.primaryFocus)) return;
     if (manager.highlightMode != FocusHighlightMode.traditional) return;
     final focused = manager.primaryFocus;
     final at = focused?.context;
@@ -175,6 +246,84 @@ class _AppFrameState extends ConsumerState<AppFrame>
     ]) {
       Scrollable.ensureVisible(at, alignmentPolicy: edge);
     }
+  }
+
+  /// What Enter or Space last pressed, and when.
+  FocusNode? _pressed;
+  Duration _pressedAt = Duration.zero;
+
+  /// Keys the whole window answers, before what has the focus sees them.
+  KeyEventResult _keyFirst(KeyEvent event) {
+    final focused = FocusManager.instance.primaryFocus;
+    final at = focused?.context;
+    if (at == null || event is KeyUpEvent) return KeyEventResult.ignored;
+    if (event.logicalKey == LogicalKeyboardKey.escape) {
+      return _closesOnTop(at) ? KeyEventResult.handled : KeyEventResult.ignored;
+    }
+    // A button that is sending turns off, and the focus goes to the one before
+    // it. Enter held a moment too long, or pressed twice, then pressed that
+    // one: Accept, then Decline or Snooze.
+    if (!_presses.contains(event.logicalKey) || _typing(at)) {
+      // Tab or an arrow moved the focus: the next Enter is meant.
+      _pressed = null;
+      return KeyEventResult.ignored;
+    }
+    if (event is KeyRepeatEvent) return KeyEventResult.handled;
+    final again =
+        _pressed != null &&
+        !identical(focused, _pressed) &&
+        event.timeStamp - _pressedAt < const Duration(milliseconds: 500);
+    _pressedAt = event.timeStamp;
+    if (again) return KeyEventResult.handled;
+    _pressed = focused;
+    return KeyEventResult.ignored;
+  }
+
+  static final _presses = {
+    LogicalKeyboardKey.enter,
+    LogicalKeyboardKey.numpadEnter,
+    LogicalKeyboardKey.space,
+  };
+
+  static bool _typing(BuildContext at) =>
+      at.findAncestorWidgetOfExactType<EditableText>() != null;
+
+  /// The page, sheet or question on top of the others.
+  Route<Object?>? get _top {
+    Route<Object?>? top;
+    _router?.routerDelegate.navigatorKey.currentState?.popUntil((route) {
+      top = route;
+      return true;
+    });
+    return top;
+  }
+
+  /// A tab gets narrower as a page opens over it, and what had the focus on it
+  /// can go. Flutter then gave the focus to something else on that covered
+  /// tab, where Tab and Enter went on out of sight: the page on top takes it.
+  bool _backOnTop(FocusNode? focused) {
+    final at = focused?.context;
+    if (at == null || !at.mounted || focused is FocusScopeNode) return false;
+    if (ModalRoute.of(at)?.isCurrent ?? true) return false;
+    final top = _top;
+    if (top is! ModalRoute || top.subtreeContext == null) return false;
+    FocusScope.of(
+      top.subtreeContext!,
+      createDependency: false,
+    ).requestScopeFocus();
+    return true;
+  }
+
+  /// Esc with the focus on the menu, beside an open sheet or question, closes
+  /// it as it does from inside. [at] is what has the focus.
+  bool _closesOnTop(BuildContext at) {
+    if (Navigator.maybeOf(at) != null) return false;
+    final top = _top;
+    if (top is PopupRoute && top.barrierDismissible) {
+      top.navigator?.maybePop();
+      return true;
+    }
+    return false;
   }
 
   @override
@@ -190,11 +339,13 @@ class _AppFrameState extends ConsumerState<AppFrame>
   }
 
   // The router can announce a change while the app is building (setting the
-  // first screen, a redirect): then this rebuilds on the next frame.
+  // first screen, a redirect): then this rebuilds on the next frame. The app's
+  // very first build is done before any frame, and has no root until it ends.
   void _changed() {
     if (!mounted) return;
-    if (SchedulerBinding.instance.schedulerPhase ==
-        SchedulerPhase.persistentCallbacks) {
+    if (WidgetsBinding.instance.rootElement == null ||
+        SchedulerBinding.instance.schedulerPhase ==
+            SchedulerPhase.persistentCallbacks) {
       SchedulerBinding.instance.addPostFrameCallback((_) {
         if (mounted) setState(() {});
       });
@@ -206,8 +357,11 @@ class _AppFrameState extends ConsumerState<AppFrame>
   @override
   void dispose() {
     _news?.cancel();
+    _stopReading();
     WidgetsBinding.instance.removeObserver(this);
-    FocusManager.instance.removeListener(_showFocused);
+    FocusManager.instance
+      ..removeListener(_showFocused)
+      ..removeEarlyKeyEventHandler(_keyFirst);
     _router?.routerDelegate.removeListener(_changed);
     super.dispose();
   }
@@ -225,7 +379,30 @@ class _AppFrameState extends ConsumerState<AppFrame>
         _hasMenu(uri.path);
     final signedIn = _hasMenu(uri.path);
     final briefing = uri.path == Routes.briefing;
-    final screens = KeyedSubtree(key: _screens, child: widget.child);
+    // The coach's Home and Schedule say it themselves, with the time of their
+    // own copy. The student's Home has one too, and says it here.
+    final screensOld = ref.watch(screensOldSinceProvider);
+    final homeOld = ref.watch(studentHomeOfflineSinceProvider);
+    final old = switch (uri.path) {
+      Routes.home || Routes.schedule => null,
+      Routes.studentHome => homeOld ?? screensOld,
+      _ => screensOld,
+    };
+    final screens = UnderLine(
+      line: old == null
+          ? null
+          : ColoredBox(
+              color: context.colors.paper,
+              child: SafeArea(
+                bottom: false,
+                child: LastUpdatedStrip(
+                  savedAt: old,
+                  now: ref.watch(clockProvider)(),
+                ),
+              ),
+            ),
+      child: KeyedSubtree(key: _screens, child: widget.child),
+    );
     if (!wide) {
       return HcLayout(
         wide: false,
@@ -257,7 +434,18 @@ class _AppFrameState extends ConsumerState<AppFrame>
           alarm: briefing,
           child: RainNoticeFrame(
             active: signedIn,
-            child: _WideShell(uri: uri, onGo: router.go, child: screens),
+            child: _WideShell(
+              uri: uri,
+              onGo: (to) async {
+                final screens = router.routerDelegate.navigatorKey;
+                // The screen that is open keeps what was typed.
+                final same = Uri.parse(to).path == uri.path;
+                if (same || await TypedText.mayGo(screens.currentContext)) {
+                  router.go(to);
+                }
+              },
+              child: screens,
+            ),
           ),
         ),
       ),
@@ -273,6 +461,7 @@ bool _hasMenu(String path) =>
     path != Routes.briefing &&
     path != Routes.starting &&
     path != Routes.holding &&
+    path != Routes.yourName &&
     path != Routes.yourNumber &&
     path != Routes.welcome &&
     !path.startsWith(Routes.studentSide) &&

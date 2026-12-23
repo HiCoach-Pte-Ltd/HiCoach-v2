@@ -30,14 +30,14 @@ module Student
     end
 
     # What it cost, for History: "1 credit used, 9 left", "0.5 credits used, 0 left, S$40", "S$80, S$40 back",
-    # "Cancelled", "Cancelled, S$80". On a cancelled lesson credit is a sentence of its own, and so is credit that came
+    # "Cancelled", "Cancelled, S$80", or in its place why (cancelled_words). On a cancelled lesson credit is a sentence of its own, and so is credit that came
     # back: "Cancelled. 1 credit used, 9 left", "S$80. 0.5 credits refunded, 3.5 left". When all of it came back only
     # that is said. The lesson's page has the whole line (call).
     def short
-      return [ ("Cancelled" if cancelled?), refunded ].compact.join(". ") if all_credit_back?
+      return [ (cancelled_words.upcase_first if cancelled?), refunded ].compact.join(". ") if all_credit_back?
 
       parts = monthly? ? [ "paid monthly" ] : [ *old_app&.downcase_first ].presence || short_parts
-      cost = [ ("cancelled" if cancelled?), parts.join(", ").presence ].compact.join(credit_minutes ? ". " : ", ").upcase_first
+      cost = [ (cancelled_words if cancelled?), parts.join(", ").presence ].compact.join(credit_minutes ? ". " : ", ").upcase_first
       [ cost.presence, refunded ].compact.join(". ").presence
     end
 
@@ -54,6 +54,22 @@ module Student
     end
 
     private
+
+    # "cancelled", or what cancelled it when no one did: "Daniel didn't show up", "your card couldn't be held".
+    def cancelled_words
+      case (@subject.cancellation&.reason if lesson?)
+      when "coach_no_show" then "#{coach_name} didn't show up"
+      when "failed_hold", "series_cancelled" then not_the_card || "#{yours? ? 'your' : "#{payer_name}'s"} card couldn't be held"
+      else "cancelled"
+      end
+    end
+
+    # A payment that wasn't held through no fault of the card.
+    def not_the_card
+      if @subject.cancellation.not_approved? then "#{yours? ? 'you' : payer_name} didn't approve the payment"
+      elsif @subject.cancellation.out_of_reach? then "HiCoach couldn't reach the bank"
+      end
+    end
 
     def free? = lesson? && Cancellations::Rules.free?(@subject)
     def monthly? = !lesson? && @subject.monthly
@@ -118,6 +134,11 @@ module Student
       return @subject.to_pay? unless lesson?
 
       @subject.status == "cancelled" ? @subject.cancellation&.charged? : true
+    end
+
+    # Its price is S$0, or a promo code took all of it.
+    def free?
+      lesson? && (Cancellations::Rules.free?(@subject) || Lessons::Payment.new(@subject, now: Time.current).nothing_to_pay?)
     end
 
     # Ended a moment ago, waiting for the coach's answer to a report, or cancelled late a moment ago: the charge comes after.
@@ -209,7 +230,7 @@ module Student
 
     def nothing_recorded
       if !to_pay? then "Nothing charged"
-      elsif lesson? && Cancellations::Rules.free?(@subject) then "Free"
+      elsif free? then "Free"
       elsif still_to_charge? then "Not charged yet"
       elsif Payments.on? then "Not charged through HiCoach"
       end

@@ -91,19 +91,19 @@ module Student
       def weekly(series, starts_at, state:, line:)
         card(kind: "weekly_request", id: series.id, state: state, starts_at: starts_at,
              length: Copy.duration(series.duration_minutes), title: Words.lesson(series), learner: series.learner,
-             coach: Words.coach(series), place: series.location_name, line: line, path: "/home/requests/#{series.id}")
+             coach: Words.coach(series), place: Places.line(series), line: line, path: "/home/requests/#{series.id}")
       end
 
       def lesson(record, state: "booked", line: nil)
         card(kind: "lesson", id: record.id, state: state, starts_at: record.starts_at,
              length: Copy.duration(record.duration_minutes), title: Words.lesson(record), learner: record.learner,
-             coach: Words.coach(record), place: record.location_name, line: line, path: "/home/lessons/#{record.id}")
+             coach: Words.coach(record), place: Places.line(record), line: line, path: "/home/lessons/#{record.id}")
       end
 
       def group_class(record, learner, state:, line: nil, path: nil)
         card(kind: "group_class", id: record.id, state: state, starts_at: record.starts_at,
              length: Copy.duration(record.duration_minutes), title: Words.group_class(record), learner: learner,
-             coach: Words.coach(record), place: record.location_name, line: line,
+             coach: Words.coach(record), place: state == "waiting_list" ? record.location_name : Places.line(record), line: line,
              path: path || (::Student::Home.class_path(record, every_week.include?([ record.group_class_series_id, learner.id ])) if @web))
       end
 
