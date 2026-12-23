@@ -462,11 +462,16 @@ module Student
       "#{Copy.money(card_cents)} is paid by card: #{Copy.money(held_cents)} of it is held now, not taken."
     end
 
-    # The money line for a request (a Requests::Book) as it stands.
+    # The money line for a request (a Requests::Book) as it stands, after what else the student has on then.
     def request_money_line(book)
       late = book.late_to_cancel
       free = cancel_line(late, all: late.positive? && !book.weekly? && late == book.asked.runs.size, noun: book.class? ? "class" : "lesson")
-      [ money_line(book.held_cents, credit: book.credit_pays?, split: book.split, free: free), renewal_line(book), book.least_line ].compact.join(" ")
+      [ other_plans_line(book), money_line(book.held_cents, credit: book.credit_pays?, split: book.split, free: free), renewal_line(book), book.least_line ].compact.join(" ")
+    end
+
+    def other_plans_line(book)
+      asked = book.asked if @user
+      OtherPlans.new(@user, book.known_learner, @coach, asked.runs).line if asked
     end
 
     def renewal_line(book)

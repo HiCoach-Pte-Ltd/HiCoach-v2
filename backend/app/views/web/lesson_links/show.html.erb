@@ -46,6 +46,7 @@
     <% decline = capture do %><a class="web-button web-button-secondary" href="<%= @page.decline_path %>"><%= LessonLinks::Page::DECLINE_BUTTON %></a><% end %>
     <section class="web-ask" aria-labelledby="link-ask">
       <h2 class="web-box-title" id="link-ask"><%= @page.accept_question %></h2>
+      <% if (line = @page.other_plans_line) %><p><%= line %></p><% end %>
       <p><%= @page.hold_line %></p>
 
       <% if current_user.nil? %>
