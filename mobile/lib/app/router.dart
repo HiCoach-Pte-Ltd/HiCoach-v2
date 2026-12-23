@@ -28,6 +28,7 @@ import '../features/student_side/student_class_no_show_screen.dart';
 import '../features/student_side/student_no_show_screen.dart';
 import '../features/student_side/student_package_link_screen.dart';
 import '../features/student_side/student_packages_screen.dart';
+import '../features/student_side/student_payments_screen.dart';
 import '../features/student_side/student_review_screen.dart';
 import '../features/student_side/student_skipped_week_screen.dart';
 import '../features/student_side/student_tabs.dart';
@@ -228,6 +229,9 @@ abstract final class Routes {
   /// (push, from the address the API gives: card_models.dart's
   /// `ApproveLink.route`).
   static const studentCard = '/my/account/card';
+
+  /// "Payments", from Account (push).
+  static const studentPayments = '/my/account/payments';
 
   /// "Approve your payment" for a lesson whose hold the bank wants approved,
   /// opened after a booking (push).
@@ -835,6 +839,10 @@ GoRouter buildRouter({
       GoRoute(
         path: Routes.studentChildren,
         builder: (_, _) => const StudentChildrenScreen(),
+      ),
+      GoRoute(
+        path: Routes.studentPayments,
+        builder: (_, _) => const StudentPaymentsScreen(),
       ),
       GoRoute(
         path: Routes.studentCard,

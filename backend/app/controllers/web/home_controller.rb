@@ -35,6 +35,11 @@ module Web
       @history = ::Student::History.new(current_user, now: Time.current, page: params[:page]) if current_user
     end
 
+    # GET /account/payments {year}: what they paid and what came back.
+    def payments
+      @payments = ::Student::PaymentHistory.new(current_user, year: params[:year]) if current_user
+    end
+
     # GET /home/lessons/:id
     def lesson
       return go_sign_in unless current_user
@@ -119,7 +124,7 @@ module Web
 
     private
 
-    TABS = { "show" => :home, "messages" => :messages, "account" => :account }.freeze
+    TABS = { "show" => :home, "messages" => :messages, "account" => :account, "payments" => :account }.freeze
     private_constant :TABS
 
     # Home and the three tabs are their own; a lesson, the history and cancelling are under Lessons.

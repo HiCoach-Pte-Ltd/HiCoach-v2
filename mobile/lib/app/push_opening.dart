@@ -84,6 +84,7 @@ void readLessonsAgain(
           childrenProvider,
           myHolidaysProvider,
           studentAccountProvider,
+          studentPaymentsProvider,
           coachPackagesProvider,
           // Booking, the card, payments, packages and links a coach sent.
           changedElsewhereProvider,

@@ -19,6 +19,7 @@ final studentScreens = <(String, String)>[
   ('A review', Routes.studentReview('daniel-reyes')),
   ("A coach's reviews", Routes.studentReviews('daniel-reyes')),
   ('Your card', Routes.studentCard),
+  ('Payments', Routes.studentPayments),
   ('A payment to approve', Routes.studentLessonPayment('l1')),
   ('Your packages', Routes.studentPackages),
   ('A package link', Routes.studentPackageLink('K7QM4-XP2RD')),

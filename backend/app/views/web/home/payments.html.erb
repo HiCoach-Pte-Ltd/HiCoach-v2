@@ -1,0 +1,49 @@
+<% content_for :title, "#{Student::PaymentHistory::TITLE} · HiCoach" %>
+<% content_for :main_class, "web-main-detail" %>
+
+<%# There is no drawing of this page: the Ink band of the pages under Account, then History's months and rows. It is
+    printed as it stands, with the payer's name in the band (web.css, "print"). %>
+<% if @payments.nil? %>
+  <%= render "web/shared/head", title: Student::PaymentHistory::TITLE, sheet: false, line: "Sign in to see what you paid." %>
+  <%= render "web/shared/sign_in", heading: "Sign in", return_to: Student::PaymentHistory::PATH %>
+<% else %>
+  <%= render "web/shared/head", title: Student::PaymentHistory::TITLE, sheet: false, line: @payments.payer_line,
+        back_path: "/account", back_label: "Account" %>
+  <div class="web-detail">
+    <% if @payments.none_line %>
+      <section class="web-empty">
+        <h2 class="web-empty-title">No payments yet</h2>
+        <p class="web-empty-text"><%= @payments.none_line %></p>
+      </section>
+    <% else %>
+      <p class="web-hint"><%= Student::PaymentHistory::HINT %></p>
+    <% end %>
+    <% if @payments.old_app_line %><p class="web-hint"><%= @payments.old_app_line %></p><% end %>
+    <% @payments.months.each_with_index do |month, index| %>
+      <section class="web-section" aria-labelledby="paid-<%= index %>">
+        <h2 class="web-section-label" id="paid-<%= index %>"><%= month.name %></h2>
+        <p class="web-paid-total"><%= month.total_line %></p>
+        <% if month.ways_line %><p class="web-hint"><%= month.ways_line %></p><% end %>
+        <ul class="web-rows-list">
+          <% month.rows.each do |row| %>
+            <li class="web-past web-past-row">
+              <span class="web-past-words">
+                <span class="web-past-when"><%= row.day %></span>
+                <span class="web-past-title"><%= row.title %></span>
+                <% [ row.who, *row.lines ].compact.each do |line| %>
+                  <span class="web-past-line"><%= line %></span>
+                <% end %>
+              </span>
+              <span class="web-past-cost"><%= row.amount %></span>
+            </li>
+          <% end %>
+        </ul>
+      </section>
+    <% end %>
+    <% if @payments.other_years.any? %>
+      <p class="web-history-pages">
+        <% @payments.other_years.each do |year| %><a class="web-change-link" href="<%= Student::PaymentHistory::PATH %>?year=<%= year %>">Payments in <%= year %></a><% end %>
+      </p>
+    <% end %>
+  </div>
+<% end %>

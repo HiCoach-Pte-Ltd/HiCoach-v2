@@ -205,6 +205,14 @@ class StudentAccountScreen extends ConsumerWidget {
                             ref.invalidate(studentAccountProvider);
                           },
                         ),
+                      if (account.payments case final payments?)
+                        _Row(
+                          key: const ValueKey('account-payments'),
+                          icon: Symbols.receipt_long_rounded,
+                          name: payments.label,
+                          value: payments.line,
+                          onTap: () => context.push(Routes.studentPayments),
+                        ),
                       _Row(
                         key: const ValueKey('account-children'),
                         icon: Symbols.group_rounded,
