@@ -70,6 +70,9 @@ class WebLinkPreviewsTest < ActionDispatch::IntegrationTest
       assert_equal title, shown["title"]
       assert_names_nobody shown
     end
+    # The tab's title stays in the browser's history and shows on a shared screen.
+    preview("/parent/#{invite.display_code}")
+    assert_select "head title", "Family invite · HiCoach"
   end
 
   test "a class anyone can find says which it is; one only for people with the link names nobody" do
