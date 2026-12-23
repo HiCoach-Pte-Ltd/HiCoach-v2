@@ -79,7 +79,7 @@ module Credits
         assert_equal [ [ "weather", 60 ] ], batches
         assert_equal 60, credit("2026-12-20 09:01")
         assert_equal Credits.given_back_expires_on(t("2026-12-20 09:00")), CreditBatch.find_by!(lesson: booked).expires_on
-        assert_includes says("2026-12-20 09:01"), "It is charged. 1 credit refunded, 1 left for booked or new lessons with Daniel."
+        assert_includes says("2026-12-20 09:01"), "S$80 was charged to your card. 1 credit refunded, 1 left for booked or new lessons with Daniel."
 
         pay_at("2026-12-20 09:05")
         travel_to(t("2026-12-20 09:06")) { Settle.new(Lesson.find(booked.id), now: Time.current).call }
