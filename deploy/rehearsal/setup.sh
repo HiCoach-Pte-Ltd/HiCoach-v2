@@ -134,6 +134,7 @@ use_live() {
   READER_PASSWORD=live-v1-reader-password
   V1_URL=live-v1-database-url
   CARDS_LIST=live-v1-cards-list
+  AIRWALLEX_KEYS=(live-airwallex-client-id live-airwallex-api-key)
   # The copies of v1's photos and videos (docs/deploy/joshua-steps.md, R), and where v2 keeps its own.
   FILES_BUCKET=hicoach-live-v1-files
   MEDIA_BUCKET=hicoach-live-media
@@ -625,12 +626,13 @@ run_import_job() {
 }
 
 # One step of the import on the live server (docs/deploy/live.md, "The night"): the code the live web server runs, on the
-# live database, as an account of its own. It is given no key for email, payments, push, maps or calendars. No contact is
-# replaced: these are the real people.
+# live database, as an account of its own. It is given no key for email, push, maps or calendars, and Airwallex's only
+# for the moved cards, which it asks Airwallex about. No contact is replaced: these are the real people.
 #   empty [n]   bin/rails v1:empty           empties v2, only when nothing unexpected is there (Import::V1::Emptying).
 #                                            n: the rows of money it named, once each is known to be a test. A backup is
 #                                            made first.
-#   cards-dry, cards-write   bin/rails v1:cards    the moved cards, from the list kept by cards-list
+#   cards-dry, cards-write   bin/rails v1:cards    the moved cards, from the list kept by cards-list. Asks Airwallex about
+#                                            each, and writes only those it may charge
 #   files-dry, files-write   bin/rails v1:files    coaches' photos and videos, from the bucket of copies
 # The rest are the rehearsal's steps, by the same names. The cards and the files can also be moved on a later day, so
 # those steps run with the jobs on too.
@@ -674,7 +676,7 @@ run_live_import() {
     [ "$typed" = "$word" ] || halt "Nothing was changed."
   fi
 
-  local image settings secrets
+  local image settings secrets secret
   image=$(gcloud run services describe "$SERVICE" --project "$PROJECT" --region "$REGION" \
     --format='value(spec.template.spec.containers[0].image)' 2> /dev/null || true)
   [ -n "$image" ] || halt "The live server isn't there, so there is no code to run. Tell Claude."
@@ -692,7 +694,12 @@ run_live_import() {
   secrets="$secrets,V1_DATABASE_URL=$V1_URL:latest"
   if [[ $what == cards-* ]]; then
     may_read_cards_list "$IMPORT_SA"
-    settings="$settings|V1_CARDS_LIST=/v1-cards/list.csv"
+    for secret in "${AIRWALLEX_KEYS[@]}"; do
+      gcloud secrets add-iam-policy-binding "$secret" --project "$PROJECT" \
+        --member="serviceAccount:$IMPORT_SA" --role=roles/secretmanager.secretAccessor > /dev/null
+    done
+    settings="$settings|AIRWALLEX_LIVE=1|V1_CARDS_LIST=/v1-cards/list.csv"
+    secrets="$secrets,AIRWALLEX_CLIENT_ID=${AIRWALLEX_KEYS[0]}:latest,AIRWALLEX_API_KEY=${AIRWALLEX_KEYS[1]}:latest"
     secrets="$secrets,/v1-cards/list.csv=$CARDS_LIST:latest"
   fi
   if [[ $what == files-* ]]; then
@@ -749,7 +756,7 @@ look_up_cards() {
   [ -n "$image" ] || halt "The live server isn't there, so there is no code to run. Tell Claude."
   may_read_cards_list "$RUN_SA"
   secrets="SECRET_KEY_BASE=live-secret-key-base:latest,DEVISE_JWT_SECRET_KEY=live-devise-jwt-secret-key:latest"
-  secrets="$secrets,AIRWALLEX_CLIENT_ID=live-airwallex-client-id:latest,AIRWALLEX_API_KEY=live-airwallex-api-key:latest"
+  secrets="$secrets,AIRWALLEX_CLIENT_ID=${AIRWALLEX_KEYS[0]}:latest,AIRWALLEX_API_KEY=${AIRWALLEX_KEYS[1]}:latest"
   secrets="$secrets,/v1-cards/list.csv=$CARDS_LIST:latest"
   IMPORT_JOB=$LOOKUP_JOB
   gcloud run jobs deploy "$IMPORT_JOB" --project "$PROJECT" --region "$REGION" \
