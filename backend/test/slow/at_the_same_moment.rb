@@ -244,12 +244,6 @@ class AtTheSameMoment < ActiveSupport::TestCase
   end
 
   # The coach books one hour for a student.
-  def book_for(user, start, weekly: false)
-    params = { student: { learner_id: own(user).id, payer_id: user.id }, starts_at: t(start).iso8601, duration_minutes: 60, repeats: weekly,
-               place_chosen_by: "coach", location_name: "Kallang Tennis Centre", court_booker: "coach" }
-    Lessons::BookConfirmed.new(mia, ActionController::Parameters.new(params), now: now).call
-  end
-
   def class_at(start, capacity: 4)
     params = { starts_at: t(start).iso8601, duration_minutes: 60, repeats: false, location_name: "Kallang Tennis Centre", capacity: capacity, min_students: 2,
                rates: (2..capacity).map { { students: _1, hourly_rate_cents: 6000 } } }
@@ -448,6 +442,17 @@ class AtTheSameMoment < ActiveSupport::TestCase
     end
   end
 
+  # --- a weekly lesson -----------------------------------------------------------------------------------------------
+
+  WEEKLY = [ "Ann accepts the new time for all", "the coach takes it back", "Ann ends it", "the coach ends it", "the coach skips a week", "Ann cancels a week",
+             "the coach goes on holiday", "Ann goes on holiday", "four weeks ahead", "the package renews", "the holds job", "Ben books the new time", "the coach books Ben at the usual time",
+             "Ann's account is switched off", "the coach's account is switched off" ].freeze
+
+  moments("a weekly lesson", happens: WEEKLY, at: "2027-01-05 09:00", now: "2027-01-12 09:00", ends: "2027-02-18 18:00") do
+    @ann, @ben = %w[Ann Ben].map { student(_1) }
+    a_weekly_lesson
+  end
+
   # --- two parents ---------------------------------------------------------------------------------------------------
 
   PARENTS = [ "Lisa cancels", "Tom cancels", "Lisa accepts the move", "Tom accepts the move", "Tom declines the move", "the coach takes the move back", "the coach cancels", "Tom asks to move it",
@@ -517,22 +522,15 @@ class AtTheSameMoment < ActiveSupport::TestCase
   def jobs(clock)
     travel_to clock
     @bank.settle_transfers
-    [ LapseRequestsJob, ClassPaymentsJob, CardChargesJob, CardHoldsJob, PayoutsJob, CardRefundsJob, GiveClassPlacesJob, PackageCreditsJob ].each(&:perform_now)
+    [ LapseRequestsJob, ExtendSeriesJob, ClassPaymentsJob, CardChargesJob, CardHoldsJob, PayoutsJob, CardRefundsJob, GiveClassPlacesJob, PackageCreditsJob ].each(&:perform_now)
     finish
   end
 
   def check
     now = Time.current
-    wrong = @errors.all.map { "an error was reported: #{_1}" } + wrong_money + wrong_lessons(now) + wrong_credit + wrong_wallets(now) + wrong_notices + stuck(now) + twice_booked
+    wrong = @errors.all.map { "an error was reported: #{_1}" } + wrong_money + wrong_lessons(now) + wrong_credit + wrong_wallets(now) + wrong_notices + stuck(now) + twice_booked + wrong_weeks(now)
     @wrong.concat(wrong)
     @wrong << "(after: #{@told.keys.join('; ')})" if @wrong.size > @wrong_was
-  end
-
-  # A class nobody is in yet takes no time: it is offered beside others, and the first to be booked closes them.
-  def twice_booked
-    booked = lessons.where(status: %w[confirmed completed]).pluck(:coach_profile_id, :starts_at, :ends_at) +
-             GroupClass.where(coach_profile: coaches, status: "open", id: GroupClassPlace.confirmed.select(:group_class_id)).pluck(:coach_profile_id, :starts_at, :ends_at)
-    booked.combination(2).select { |a, b| a[0] == b[0] && a[1] < b[2] && b[1] < a[2] }.map { |a, _| "#{a[1].in_time_zone} is booked twice" }
   end
 
   def now = Time.current
