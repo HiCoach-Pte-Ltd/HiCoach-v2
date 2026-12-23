@@ -53,8 +53,11 @@ module Identity
     # are deleted (and each one's phone with it), and a browser's sign-in is older than
     # sign_ins_ended_at (stamp). Call it holding a lock on the user's row. Not `update!`: an account
     # moved from v1 that breaks some newer rule can still be shut.
-    def self.shut!(user, by, now:)
-      user.update_columns(by => now, sign_ins_ended_at: now, updated_at: now)
+    def self.shut!(user, by, now:) = end_sign_ins!(user, now: now, by => now)
+
+    # Ends every sign-in the account has. also: what else to write on its row in the same step.
+    def self.end_sign_ins!(user, now:, **also)
+      user.update_columns(**also, sign_ins_ended_at: now, updated_at: now)
       user.allowlisted_jwts.delete_all
     end
 
@@ -128,8 +131,8 @@ module Identity
     end
 
     # What a sign-in handed out earlier is checked against (a browser cookie): it changes when the
-    # account is switched off and doesn't change back, so switching on again revives no old sign-in.
-    # nil for an account that was never switched off here.
+    # account is switched off, or its person signs out on all phones, and doesn't change back, so switching on
+    # again revives no old sign-in. nil when neither has happened here.
     def self.stamp(user) = user.sign_ins_ended_at&.to_i
   end
 end

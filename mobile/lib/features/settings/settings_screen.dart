@@ -202,6 +202,7 @@ class SettingsScreen extends ConsumerWidget {
         ),
         const SizedBox(height: HiCoachShape.space12),
         const SignOutButton(key: ValueKey('settings-sign-out'), icon: true),
+        const SignOutEverywhereButton(),
       ],
     );
   }

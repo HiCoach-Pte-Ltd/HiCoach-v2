@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../api/api_error.dart';
+import '../models/json_fields.dart' show jsonString;
 import '../models/short_name.dart';
 import '../offline/last_loaded.dart' show showKeptAfter;
 import '../push/push_devices.dart';
@@ -488,6 +489,13 @@ class SessionController extends Notifier<SessionState> {
     }
   }
 
+  /// "Sign out on all phones": the API ends every sign-in of this login, here
+  /// too. Throws [ApiError] when it couldn't, with nothing ended.
+  Future<void> signOutEverywhere() async {
+    final answer = await ref.read(apiClientProvider).delete('/api/v1/sessions');
+    await closed(jsonString(answer, 'notice'));
+  }
+
   /// Deletes the login and screens kept for no signal, so the next person on this phone
   /// never sees them.
   Future<void> _forgetKeptScreens() async {
@@ -517,8 +525,8 @@ class SessionController extends Notifier<SessionState> {
 
   static const _ranOut = 'sign_in_ran_out';
 
-  /// The coach closed their account (`POST /api/v1/coach/account_closure`):
-  /// the API has ended every sign-in, so this phone forgets its token and the
+  /// The person closed their account (`POST /api/v1/coach/account_closure`) or
+  /// signed out on all phones: the API has ended every sign-in, so this phone forgets its token and the
   /// sign-in screen says the API's [notice].
   Future<void> closed(String notice) async {
     String? token;

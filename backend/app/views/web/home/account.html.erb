@@ -38,6 +38,7 @@
     <%= hidden_field_tag :return_to, "/home" %>
     <button type="submit" class="web-button web-button-secondary"><%= icon(:sign_out) %>Sign out</button>
   <% end %>
+  <a class="web-keep" href="<%= Web::SignOutsController::PATH %>"><%= Identity::SignOutEverywhere::LABEL %></a>
   <%# Last and quiet, as at the bottom of the coach app's Settings: closing is rare and can't be undone. %>
   <a class="web-keep" href="<%= Web::AccountClosuresController::PATH %>">Close your account</a>
 <% end %>

@@ -313,6 +313,24 @@ void main() {
     expect(alarm, findsNothing);
   });
 
+  testPhone('while nobody can see the app it asks for nothing, and asks at '
+      'once when it is back', (t) async {
+    var count = 0;
+    final app = alarmApp(requests: () => waiting(count));
+    await app.pump(t);
+    void go(List<AppLifecycleState> states) =>
+        states.forEach(t.binding.handleAppLifecycleStateChanged);
+    go([AppLifecycleState.inactive, AppLifecycleState.hidden]);
+    final before = app.adapter.requests.length;
+    count = 2;
+    await t.pump(const Duration(minutes: 10));
+    expect(app.adapter.requests, hasLength(before));
+    expect(alarm, findsNothing);
+    go([AppLifecycleState.inactive, AppLifecycleState.resumed]);
+    await t.pumpAndSettle();
+    expect(alarm, findsOneWidget);
+  });
+
   testPhone('a closed alarm is back when the app is opened again', (t) async {
     await alarmApp(requests: () => waiting(4)).pump(t);
     await t.tap(find.byKey(const ValueKey('alarm-close')));

@@ -11,6 +11,7 @@ import '../../app/push_opening.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/app_hidden.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/api/api_error.dart';
 import '../../core/auth/session_controller.dart';
@@ -96,8 +97,9 @@ class _RequestsAlarmState extends ConsumerState<RequestsAlarm>
   /// browser gets no push), the coach's other screens are read again too, and
   /// for a notice also what a push reads: the bell, the list of notices, the
   /// list of lessons and Reviews.
+  /// Not while nobody can see the app: coming back to it reads them again.
   Future<void> _everyMinute() async {
-    if (!mounted || !_on) return;
+    if (!mounted || !_on || appIsHidden()) return;
     final before = ref.read(requestsProvider).value;
     _again();
     final List<CoachRequest> now;

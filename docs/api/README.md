@@ -310,6 +310,10 @@ Show `error.message` for the first three. The logs hide `confirmation` and `code
 
 Signs out: the token stops working. `204` with no body. `401 unauthorized` without a valid token.
 
+### DELETE /api/v1/sessions
+
+"Sign out on all phones" (P37): ends every sign-in of the login, in the app and on hicoach.app, this one too. Every token stops working, and the phones get no more push. `200` `{"notice": "You are signed out on every phone and in every browser."}`; show it on the sign-in screen. `401 unauthorized` without a valid token.
+
 ### GET /api/v1/me
 
 The signed-in user. The app calls this on launch to restore a saved session: `200` `{"user": {...}}`, or `401 unauthorized` (go to sign-in).

@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:ui' show AppLifecycleState;
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -240,6 +241,37 @@ void main() {
     expect(sockets, hasLength(1));
     await t.pump(const Duration(seconds: 10));
     await t.pump(Duration.zero);
+    expect(sockets, hasLength(2));
+    unawaited(listening.cancel());
+  });
+
+  testWidgets('while nobody can see the app it asks for nothing, and tries '
+      'again once it is back', (t) async {
+    final listening = listen(
+      waits: const [Duration(milliseconds: 150)],
+      fallback: const Duration(milliseconds: 10),
+    );
+    await t.pump(Duration.zero);
+    sockets.single
+      ..receive({'type': 'welcome'})
+      ..receive({'identifier': _identifier, 'type': 'confirm_subscription'});
+    await t.pump(Duration.zero);
+    changes = 0;
+    void go(List<AppLifecycleState> states) =>
+        states.forEach(t.binding.handleAppLifecycleStateChanged);
+    go([AppLifecycleState.inactive, AppLifecycleState.hidden]);
+    sockets.single
+      ..receive(_signal('message', 'student'))
+      ..drop();
+    await t.pump(Duration.zero);
+    await t.pump(const Duration(seconds: 5));
+    expect(changes, 0);
+    expect(adapter.requests, hasLength(1));
+
+    go([AppLifecycleState.inactive, AppLifecycleState.resumed]);
+    await t.pump(const Duration(milliseconds: 150));
+    await t.pump(Duration.zero);
+    expect(adapter.requests, hasLength(2));
     expect(sockets, hasLength(2));
     unawaited(listening.cancel());
   });
