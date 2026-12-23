@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/sharing/sharing.dart';
 import '../core/widgets/hicoach_logo.dart';
+import '../core/widgets/phone_frame.dart';
 import 'app_line.dart';
 import 'install_referrer.dart' show isAndroidProvider;
 import 'providers.dart';
@@ -134,7 +135,7 @@ class _UpdateRequiredGateState extends ConsumerState<UpdateRequiredGate>
     // stops asking the server for anything else.
     return update == null
         ? AppLineFrame(child: widget.child)
-        : UpdateRequiredScreen(update: update);
+        : PhoneFrame(child: UpdateRequiredScreen(update: update));
   }
 }
 

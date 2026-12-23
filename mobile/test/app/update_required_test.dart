@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart' show RequestOptions, ResponseBody;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
+import 'package:hi_coach/core/widgets/phone_frame.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../features/home/large_text_test.dart' show testAt;
@@ -227,6 +228,19 @@ void main() {
       expect(me.headers['Authorization'], 'Bearer tok');
     });
   }
+
+  testWidgets("on a tablet it keeps a phone's width, as every screen does", (
+    t,
+  ) async {
+    t.view
+      ..physicalSize = const Size(1024, 768)
+      ..devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await updateApp((_) => jsonReply(200, updateRequiredJson)).pump(t);
+    final button = find.byType(FilledButton);
+    expect(t.getSize(button).width, lessThan(PhoneFrame.maxWidth));
+    expect(t.getCenter(button).dx, 512);
+  });
 
   testWidgets('back at the front it asks again, and a failed ask changes '
       'nothing', (t) async {
