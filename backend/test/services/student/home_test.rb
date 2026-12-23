@@ -153,7 +153,7 @@ module Student
         Notification.create!(user: users(:marcus), kind: kind, lesson: lesson, created_at: now, data: { starts_at: lesson.starts_at.iso8601 })
       end
       cards = home(:marcus).not_booked
-      assert_equal [ "Daniel couldn't take this time.", "Someone else was confirmed for this time first.", "Daniel didn't answer in time." ],
+      assert_equal [ "Daniel couldn't take this time.", "This time was taken first. Nothing is charged.", "Daniel didn't answer in time." ],
                    cards.map { _1[:line] }
       assert_equal asked.map { "/home/lessons/#{_1.id}" }, cards.map { _1[:path] }
       assert_empty Home.new(users(:marcus), now: now + 8.days).not_booked

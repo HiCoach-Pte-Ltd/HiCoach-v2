@@ -2566,7 +2566,7 @@ Details of the booking page (Confirmed by Joshua, 11 Dec 2026; were Claude's cho
 
 A request that wasn't booked, on hicoach.app's Home (Recommended: Claude's choice, 23 Dec 2026):
 
-- The app tells the student in a notice; hicoach.app has none, so the request only went from Home and someone was left waiting. Home now has "Not booked", with a card for each: "Daniel couldn't take this time.", "Someone else was confirmed for this time first." or "Daniel didn't answer in time." The card opens the lesson's or the weekly request's page, which has "Pick another time".
+- The app tells the student in a notice; hicoach.app has none, so the request only went from Home and someone was left waiting. Home now has "Not booked", with a card for each: "Daniel couldn't take this time.", "This time was taken first. Nothing is charged." or "Daniel didn't answer in time." The card opens the lesson's or the weekly request's page, which has "Pick another time".
 - It covers what the notice covers: lesson and weekly requests, and a lesson link whose time was taken. It shows for 7 days, or until something newer is booked or asked for with that coach.
 
 Holding the card at booking, and taking a booking back (piece 3b, 9 Dec 2026). The rules were already decided: "a lesson booked closer than that is held at booking" (Charging and credits, 4), a hold is released when a request is declined or lapses (Unanswered and short-notice bookings), and a request the student sent can be taken back (piece 2, 9 Dec 2026). The details are Recommended: Claude's choices, for Joshua to change.

@@ -59,7 +59,7 @@ module Student
       # Something asked for that wasn't booked, and why (Agenda#not_booked). Its page has "Pick another time".
       def not_booked(notice, record)
         line = case notice.kind
-        when "time_taken" then "Someone else was confirmed for this time first."
+        when "time_taken" then record.is_a?(Lesson) ? Payments::TakenEarly.said(LessonPage::TAKEN_LINE, record) : LessonPage::TAKEN_LINE
         when "request_expired" then "#{Words.coach(record)} didn't answer in time."
         else "#{Words.coach(record)} couldn't take this time."
         end
