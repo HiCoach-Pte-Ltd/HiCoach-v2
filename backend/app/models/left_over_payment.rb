@@ -9,6 +9,8 @@
 class LeftOverPayment < ApplicationRecord
   DISTANCE = "the distance charge: no trip was made, so nobody has earned it".freeze
   CHANGED = "the lesson costs less than was taken: it was changed while the student was paying".freeze
+  # A class's price falls as more come, and the approval was for the most the place could cost.
+  CLASS_COST_LESS = "the class cost less than was taken: the approval was for the most the place could cost".freeze
 
   belongs_to :card_payment
   belongs_to :settled_by, class_name: "User", optional: true
