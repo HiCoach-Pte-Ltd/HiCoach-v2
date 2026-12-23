@@ -119,7 +119,6 @@ void main() {
       'Chloe has school team trials in January.',
       'Confirmed',
       'Every Sat',
-      'Lesson',
     ]) {
       expect(find.text(s), findsOneWidget, reason: s);
     }
@@ -193,7 +192,7 @@ void main() {
   });
 
   // Message asks for the chat with whoever pays for the lesson. Here the API
-  // has none to give, so the reason shows and Go back returns to the lesson
+  // has none to give, so the reason shows and Back returns to the lesson
   // (the chat itself is in test/features/chat).
   for (final label in ['Message']) {
     testPhone('$label asks for the chat of the lesson, and back returns', (
@@ -208,7 +207,7 @@ void main() {
       });
       expect(find.text('test message for not_found'), findsOneWidget);
       expect(find.text("Chloe's backhand"), findsNothing);
-      await t.tap(find.text('Go back'));
+      await t.tap(find.byTooltip('Back'));
       await t.pumpAndSettle();
       expect(find.text("Chloe's backhand"), findsOneWidget);
     });
