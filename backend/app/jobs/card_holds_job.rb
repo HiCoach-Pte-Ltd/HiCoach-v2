@@ -15,7 +15,7 @@
 #   the old app with no Airwallex customer isn't left alone: they have no card, like a moved payer
 #   whose card didn't move, and the lesson is cancelled at its deadline (Joshua, 21 Dec 2026; spec,
 #   "Cards that don't transfer"). For 2 weeks after the move such a payer is told to add a card, at
-#   once and then daily at 10 am, and the coach sees "card missing" (Payments::CardGrace). A lesson
+#   once and then daily at 10 am, in one notice for all their lessons, and the coach sees "card missing" (Payments::CardGrace). A lesson
 #   that came over as booked for the 24 hours after the move is never cancelled for its card: its payer is asked
 #   to pay at once, and what isn't paid at its end is owed (CardGrace.paid_at_once).
 # - A week of a weekly lesson the coach booked as confirmed, whose payer has no saved card, isn't
@@ -87,6 +87,7 @@ class CardHoldsJob < ApplicationJob
     due = Lesson.where(status: "confirmed").where.not(payer_id: nil)
                 .where(starts_at: now..(now + Lessons::Payment::HOLD_DAYS_BEFORE.days))
                 .where.not(id: CardPayment.where(status: "held").for_lessons.select(:lesson_id))
+    needs_card = {}
     due.includes(:payer, :recurring_series).find_each do |lesson|
       next unless Payments::PlaceHold.due?(lesson, now)
       # Got past the switching off: SwitchedOff.sweep cancels it as every lesson of that account was,
@@ -103,15 +104,18 @@ class CardHoldsJob < ApplicationJob
       if lost
         Payments::AskCoach.new(lesson, lost).call
       elsif at_once
-        payment&.status == "needs_action" ? ask_to_approve(lesson, payment, at_once: true) : Payments::CardGrace.ask(lesson, now)
+        if payment&.status == "needs_action" then ask_to_approve(lesson, payment, at_once: true)
+        else needs_card[lesson] = Payments::CardGrace.pay_now(lesson, now)
+        end
       elsif payment&.status == "failed" || now >= Payments::PlaceHold.deadline(lesson)
         Payments::HoldFailed.new(lesson, now: now).call
       elsif payment&.status == "needs_action"
         ask_to_approve(lesson, payment)
       elsif payment.nil?
-        Payments::CardGrace.remind(lesson, now)
+        needs_card[lesson] = Payments::CardGrace.add_by(lesson)
       end
     end
+    needs_card.compact.group_by { |lesson, _| lesson.payer }.each { |payer, asks| Payments::CardGrace.remind(payer, asks.to_h, now) }
   end
 
   # The bank wants to approve the hold with the student, who isn't there: they are told once, with
