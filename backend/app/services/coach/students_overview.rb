@@ -67,7 +67,7 @@ module Coach
       count = taught&.first.to_i
       earned = @earned.fetch(learner_id, 0)
       { learner_id: learner_id, payer_id: payer.id, name: learner.name, learner_age: Copy.learner_age(learner, @now),
-        payer_line: payer_line(learner, payers), payer_first_name: Copy.first_name(payer.name),
+        payer_line: payer_line(learner, still_here ? payers & still_here.map(&:payer) : payers), payer_first_name: Copy.first_name(payer.name),
         lessons_taught: count, earned_cents: earned, earned: (Copy.money(earned) if earned.positive?),
         last_lesson_on: taught&.last&.in_time_zone&.to_date&.iso8601, last_lesson: (day(taught.last) if count.positive?),
         next_lesson: @next[learner_id]&.then { Copy.day_time(_1.in_time_zone) },
