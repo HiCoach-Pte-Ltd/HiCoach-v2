@@ -162,17 +162,10 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       Semantics(
         liveRegion: true,
         child: Text(
-          'If ${_email.text.trim()} has a HiCoach password, a code is on its '
-          'way to it. The code lasts ${asked.codeLastsMinutes} minutes.',
+          'If ${_email.text.trim()} has a HiCoach password, HiCoach emails '
+          'a code to it. Each code lasts ${asked.codeLastsMinutes} minutes.',
           style: HiCoachText.bodyText.copyWith(color: c.ink),
         ),
-      ),
-      const SizedBox(height: HiCoachShape.space8),
-      Text(
-        'Signed up with Google or Apple? There is no password to set. '
-        // The browser build has neither (sign_in_screen.dart).
-        '${ref.watch(isWebProvider) ? 'Sign in on the HiCoach app on your phone.' : 'Go back and continue with Google or Apple.'}',
-        style: HiCoachText.label.copyWith(color: c.grey),
       ),
       const SizedBox(height: HiCoachShape.space24),
       HcTextField(
@@ -188,7 +181,8 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       ),
       const SizedBox(height: HiCoachShape.space4),
       Text(
-        '${asked.codeDigits} digits.',
+        '${asked.codeDigits} digits. The email can take a few minutes. '
+        'Look in your spam folder too.',
         style: HiCoachText.caption.copyWith(color: c.grey),
       ),
       const SizedBox(height: HiCoachShape.space16),
@@ -217,6 +211,14 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
       TextButton(
         onPressed: _busy ? null : () => _ask(again: true),
         child: const Text('Send a new code'),
+      ),
+      const SizedBox(height: HiCoachShape.space8),
+      // Last: at large text it pushed the box for the code out of sight.
+      Text(
+        'Signed up with Google or Apple? There is no password to set. '
+        // The browser build has neither (sign_in_screen.dart).
+        '${ref.watch(isWebProvider) ? 'Sign in on the HiCoach app on your phone.' : 'Go back and continue with Google or Apple.'}',
+        style: HiCoachText.label.copyWith(color: c.grey),
       ),
     ];
   }

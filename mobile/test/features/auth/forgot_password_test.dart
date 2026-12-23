@@ -85,12 +85,18 @@ void main() {
     expect(find.text('Set a new password'), findsOneWidget);
     expect(
       find.text(
-        'If Mei@Example.com has a HiCoach password, a code is on its way to '
-        'it. The code lasts 15 minutes.',
+        'If Mei@Example.com has a HiCoach password, HiCoach emails a code to '
+        'it. Each code lasts 15 minutes.',
       ),
       findsOneWidget,
     );
-    expect(find.text('8 digits.'), findsOneWidget);
+    expect(
+      find.text(
+        '8 digits. The email can take a few minutes. Look in your spam folder '
+        'too.',
+      ),
+      findsOneWidget,
+    );
     expect(find.text('8 characters or more.'), findsOneWidget);
   });
 
