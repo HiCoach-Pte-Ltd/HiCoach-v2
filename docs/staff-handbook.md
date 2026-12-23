@@ -35,7 +35,8 @@ tell Joshua, so this can be corrected.
 ## Before you start
 
 **Signing in.** Open the admin panel and press "Sign in with Google" with your @hicoach.app account. If it says
-no, someone on the team adds your address on the **Staff** page.
+no, someone on the team adds your address on the **Staff** page. If it says "Google sign-in isn't available right now", nobody
+can sign in until Google is back. Whoever is signed in already can go on: don't sign out or close that browser.
 
 **Start with the numbers.** The links at the top carry a number when something waits: "Payouts (3)",
 "Disagreements (1)". On a phone they are behind "Menu". Go through them each day, in this order:
@@ -266,7 +267,8 @@ there. The lesson stays on the list after that, because HiCoach can't see Stripe
 
 **Money taken that paid for nothing.** Sometimes this list is on the same page. Airwallex took money from a card and
 nobody has earned it or got credit for it: a distance charge when no trip was made, the part that a lesson made shorter
-no longer costs, or a place in a class that was only to be held. "Why" says which. Ask Joshua what to do with it, settle it with the student, and only then press
+no longer costs, what the two payments of a lesson made longer come to above its price, or a place in a class that was
+only to be held. "Why" says which. Ask Joshua what to do with it, settle it with the student, and only then press
 "Settled". The button moves no money.
 
 ## 7. The bank took a payment back

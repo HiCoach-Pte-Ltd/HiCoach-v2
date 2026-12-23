@@ -688,6 +688,9 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     %i[marcus priya].each { |who| travel_to(now) { GroupClasses::Join.new(small, users(who), now: now, myself: true).call } }
     at_sample_time do
       sign_in_on_the_page(:lisa)
+      get "/g/#{small.display_code}"
+      assert_select "form[action$='/wait'] input[name=myself]"
+      assert_select "form[action$='/wait'] input[type=checkbox][checked]", 0
       post "/g/#{small.display_code}/wait", params: { way: "tell", children: [ "Chloe" ] }
       assert_equal [ learners(:chloe) ], GroupClassWait.where(group_class: small).map(&:learner)
     end
@@ -716,6 +719,25 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     assert_select ".web-head h1", text: "Daniel cancelled this class"
     assert_select ".web-head .web-chip-cancelled", text: "Cancelled"
     assert_select "form[action$='/join']", count: 0
+  end
+
+  test "a class of an earlier year says its year on its page, in the app and on the page of one its starter cancelled" do
+    at_sample_time { GroupClasses::Join.new(@class, users(:priya), now: now, myself: true).call }
+    screen = -> { Student::App::ClassScreen.new(@class.reload, users(:priya), now: Time.current).call }
+    users(:priya).update!(password: "correct-horse", whatsapp_number: "+6591234567")
+    travel_to(t("2026-12-31 20:00")) do
+      assert_equal "Wed 16 Dec, 8:00 am", screen.call[:when]
+    end
+    travel_to(t("2027-01-02 09:00")) do
+      sign_in_on_the_page(:priya)
+      get path
+      assert_select "h1", "This class has ended"
+      assert_select "dd", "Wed 16 Dec 2026, 8:00 am"
+      assert_equal "Wed 16 Dec 2026, 8:00 am", screen.call[:when]
+      @class.update!(started_by: learners(:priya), status: "cancelled", cancelled_reason: "starter", cancelled_at: t("2026-12-14 09:00"))
+      get path
+      assert_includes css_select("main").text, "You cancelled this class on Mon 14 Dec 2026. Nobody is charged."
+    end
   end
 
   test "Daniel's own class page says students join here, with no form he could only be refused by" do

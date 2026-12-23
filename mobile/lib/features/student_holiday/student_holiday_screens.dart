@@ -243,7 +243,7 @@ Future<void> _showHolidayActions(
     final c = sheet.colors;
     final controller = ref.read(studentHolidayProvider.notifier);
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: _pagePadding,
         child: Column(
           mainAxisSize: MainAxisSize.min,
