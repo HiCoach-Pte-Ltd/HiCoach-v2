@@ -40,12 +40,11 @@ module Series
       end
 
       # [series, starts_at, ends_at] of every week held that shares a minute with the time, the oldest series first.
-      # Asked once for a long time, so it looks only at the lessons of the weeks in it, most often none.
+      # Asked once for a long time, so it reads only the lessons from the first of the weeks on, most often none.
       def holds(starts_at, ends_at)
         weeks = @series.flat_map { |s, occurrences| Holds.held_weeks(s, occurrences, starts_at, ends_at).map { [ s, _1 ] } }
-        return [] if weeks.empty?
-
-        with_lessons = lessons_made.where(series_usual_starts_at: weeks.map { _2.usual_starts_at }.uniq).pluck(:recurring_series_id, :series_usual_starts_at).to_set
+        from = weeks.map { _2.usual_starts_at }.min || ends_at
+        with_lessons = lessons_made.where(series_usual_starts_at: from..).pluck(:recurring_series_id, :series_usual_starts_at).to_set
         weeks.reject { |s, week| with_lessons.include?([ s.id, week.usual_starts_at ]) }.map { |s, week| [ s, week.starts_at, week.ends_at ] }
       end
 

@@ -147,7 +147,7 @@ module Coach
     end
 
     # Lessons are only looked at on days that aren't saved: today, and any day no night's run has saved.
-    def first_not_saved = (@taught.first_on..@now.to_date).find { saved(_1).nil? } || @now.to_date
+    def first_not_saved = (@taught.first_on || @now.to_date).upto(@now.to_date).find { saved(_1).nil? } || @now.to_date
 
     def busy_on(date)
       @busy_on ||= {}
