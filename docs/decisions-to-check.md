@@ -1189,6 +1189,10 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   Disagreements pages say who may do what.
 - **S150. The wording of four messages** (#878), and the roadmap cut to what is still open (#881). The older part is in
   `docs/roadmap-history.md`.
+- **S151. A lesson paid late counts on the day it is paid** (#909). A lesson that ends at midnight on 31 December counts in
+  December. If its card fails and Lisa pays on 5 January, it counts in January. Only the monthly figures are concerned.
+- **S152. The word filter** (#893). It checks chats, reviews, names that people type, a coach's booking page address and a sport
+  they add. Names that come from Google or Apple aren't checked. It is off until you approve the list.
 - **S60. Where to write to HiCoach.** Five messages said "write to HiCoach" and gave no address: an account that is
   switched off, one that is closed, unused credit that stops a student or a coach closing their account, and a wallet
   below zero. They now say "write to hello@hicoach.app", the address you gave for the emails on 21 Dec. The messages that
