@@ -193,8 +193,9 @@ module Holidays
     # A week that comes back, as the lesson it will be.
     def back_card(item)
       series = item.series
+      place = item.lesson || series
       Coach::LessonCard.card(id: item.lesson&.id, starts_at: item.starts_at, ends_at: item.ends_at, learner: series.learner, payer: series.payer,
-                             location_name: item.lesson ? item.lesson.location_name : series.location_name,
+                             location_name: place.location_name, location_detail: place.location_detail,
                              private_note: item.lesson&.coach_private_note.presence, status: "confirmed", late_cancellation: false,
                              series: { weekday: Series::Occurrences.new(series).pattern_start(item.week.usual_starts_at).to_date.cwday }, reschedule: nil)
     end

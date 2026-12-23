@@ -197,6 +197,8 @@ button[aria-busy]:not(.web-button) { opacity: 0.5; }
 }
 .web-google:hover .web-google-face { background: var(--paper-2); }
 .web-google:focus-within, .web-google-focus { outline: 2px solid var(--emerald-700); outline-offset: 2px; }
+/* Zoomed to 200% on a small phone "Continue" is as wide as the button: the room goes to the word. */
+@media (max-width: 239px) { .web-google-face { gap: var(--space-2); padding-inline: 0; } }
 .web-google-real { position: absolute; top: 50%; left: 50%; width: 400px; height: 44px; opacity: 0; transform: translate(-50%, -50%) scaleY(1.5); }
 .web-or { display: flex; align-items: center; gap: var(--space-3); margin: var(--space-2) 0 0; color: var(--grey); font-size: 14px; line-height: 20px; }
 .web-or::before, .web-or::after { content: ""; flex: 1; border-top: 1px solid var(--line); }
@@ -231,10 +233,12 @@ button[aria-busy]:not(.web-button) { opacity: 0.5; }
 .web-leave { margin-top: var(--space-5); padding-top: var(--space-3); border-top: 1px solid var(--line); display: flex; flex-direction: column; align-items: flex-start; }
 .web-leave .web-link-button { padding-left: 0; color: var(--danger); }
 .web-popover {
-  width: min(440px, calc(100vw - 2 * var(--gutter))); margin: auto; padding: var(--space-6) var(--space-5);
+  width: min(440px, calc(100vw - 2 * var(--gutter))); padding: var(--space-6) var(--space-5);
   border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--paper); color: var(--ink);
   box-shadow: var(--shadow-card);
 }
+/* The middle of the screen, also straight inside a column that takes its parts' margins away (.web-booking > *). */
+.web-popover[popover] { margin: auto; }
 /* It takes the focus when it opens, so a screen reader reads its name; the ring stays for its controls. */
 .web-popover:focus-visible { outline: none; }
 .web-popover::backdrop { background: rgb(0 0 0 / 0.4); }
@@ -713,7 +717,7 @@ ol.web-lines { margin: 0; padding-left: var(--space-5); }
 .web-actions:not(:has(> *)) { display: none; }
 .web-action {
   display: flex; flex-direction: column-reverse; align-items: center; justify-content: center; gap: var(--space-1);
-  min-width: 0; min-height: 64px; padding: 10px var(--space-1); background: var(--paper); border: 1px solid var(--line);
+  min-width: 0; min-height: 64px; padding: 10px var(--space-2); background: var(--paper); border: 1px solid var(--line);
   border-radius: var(--radius-md); color: var(--ink); font: 600 12px/16px var(--font-body); letter-spacing: 0.01em;
   text-align: center; text-decoration: none; overflow-wrap: anywhere;
 }
@@ -1302,10 +1306,8 @@ button.web-keep:hover { text-decoration: underline; }
 }
 .web-class-more > summary:hover { border-color: var(--grey); }
 .web-class-more-body { display: flex; flex-direction: column; gap: var(--space-4); margin-top: var(--space-4); }
-/* Cancelling a place is a tile that opens a pop-up, so it is a button drawn as the tiles are. The pop-ups sit
-   in the page's column but open in the middle of the screen. */
+/* Cancelling a place is a tile that opens a pop-up, so it is a button drawn as the tiles are. */
 button.web-action { cursor: pointer; }
-.web-detail > [popover] { margin: auto; }
 /* The approve link in the amber box reads in Amber Deep, underlined so it shows as a link. */
 .web-ask a:not(.web-button) { color: var(--amber-deep); font-weight: 600; text-decoration: underline; }
 /* The card as the drawing's one fact row: its name in Ink beside the card icon, when it expires at the right. */
