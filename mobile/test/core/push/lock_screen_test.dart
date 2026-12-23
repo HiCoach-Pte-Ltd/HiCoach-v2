@@ -71,10 +71,11 @@ void main() {
     'a phone that cannot say whether it is locked is not covered, and '
     'one that cannot unlock stays locked',
     (t) async {
-      // Nothing answers MainActivity's channel here.
+      // Nothing answers MainActivity's channel here. The answer to that comes
+      // in real time, so the test waits in real time.
       const phone = AndroidLockScreen();
-      expect(await phone.locked(), isFalse);
-      expect(await phone.unlock(), isFalse);
+      expect(await t.runAsync(phone.locked), isFalse);
+      expect(await t.runAsync(phone.unlock), isFalse);
     },
   );
 

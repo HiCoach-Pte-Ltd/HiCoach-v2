@@ -1005,6 +1005,67 @@ void main() {
       expect(boxText(t, rateLabel), '80');
     });
 
+    testPhone('a sport with no rate yet leads to setting it', (t) async {
+      int? rate;
+      await open(
+        t,
+        linksApp(reply: (o) => twoSportsReply(o, pickleballRate: rate)),
+        Routes.lessonLink,
+      );
+      await pickSport(t, 'Pickleball');
+      expect(find.text('Try again'), findsNothing);
+      await t.ensureVisible(find.text('Set your rate'));
+      await t.tap(find.text('Set your rate'));
+      await t.pumpAndSettle();
+      expect(find.text('Your rate'), findsOneWidget);
+      rate = 6000;
+      await t.tap(find.byTooltip('Back'));
+      await t.pumpAndSettle();
+      expect(boxText(t, rateLabel), '60');
+    });
+
+    testPhone('a coach with no sport is asked for one before the form', (
+      t,
+    ) async {
+      final sports = sportsJson()..['sports'] = <dynamic>[];
+      final app = await open(
+        t,
+        linksApp(
+          reply: (o) =>
+              o.path == '/api/v1/coach/sports' ? jsonReply(200, sports) : null,
+        ),
+        Routes.lessonLink,
+      );
+      expect(find.text('First, add your sport'), findsOneWidget);
+      expect(find.text('Send lesson link'), findsNothing);
+      await t.tap(find.text('Group class'));
+      await t.pumpAndSettle();
+      expect(find.text('First, add your sport'), findsOneWidget);
+      expect(find.text('Create class link'), findsNothing);
+      expect(app.requestsTo('GET', checkPath), isEmpty);
+      await t.tap(find.text('Add your sport'));
+      await t.pumpAndSettle();
+      expect(find.text('What do you teach?'), findsOneWidget);
+    });
+
+    testPhone('a coach whose only sport has no rate sets it first', (t) async {
+      final sports = sportsJson();
+      (sports['sports'] as List<dynamic>).first['hourly_rate_cents'] = null;
+      await open(
+        t,
+        linksApp(
+          reply: (o) =>
+              o.path == '/api/v1/coach/sports' ? jsonReply(200, sports) : null,
+        ),
+        Routes.lessonLink,
+      );
+      expect(find.text('First, set your hourly rate'), findsOneWidget);
+      expect(find.text('Send lesson link'), findsNothing);
+      await t.tap(find.text('Set your rate'));
+      await t.pumpAndSettle();
+      expect(find.text('Your rate'), findsOneWidget);
+    });
+
     testPhone('starts with a sport that has a rate', (t) async {
       final sports = sportsJson(two: true, pickleballRate: 6000);
       (sports['sports'] as List<dynamic>).first['hourly_rate_cents'] = null;
@@ -1111,6 +1172,8 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('No student with that name.'), findsOneWidget);
       expect(find.text('New student'), findsOneWidget);
+      // Someone only invited isn't on the list: the coach reads where to go.
+      expect(find.textContaining('even if you invited them'), findsOneWidget);
     });
 
     testPhone('a coach with no students yet is not told a search failed', (

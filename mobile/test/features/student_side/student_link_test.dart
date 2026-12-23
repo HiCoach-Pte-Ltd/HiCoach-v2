@@ -312,7 +312,7 @@ void main() {
   });
 
   group('accepting', () {
-    testPhone('with nothing asked, Accept sends once, says the notice and '
+    testPhone('with nothing asked, Accept sends once, says it once and '
         'shows the lesson booked', (t) async {
       final gate = Completer<void>();
       final app = await _open(
@@ -341,7 +341,14 @@ void main() {
 
       expect(app.requestsTo('POST', '$_path/accept'), hasLength(1));
       expect(_sent(app), {'shown_cents': 8000});
-      expect(find.text(_accepted), findsWidgets);
+      // Said once, by the page, and not again in the bar at the bottom.
+      expect(find.text(_accepted), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
+      expect(
+        t.getSemantics(find.text(_accepted)).flagsCollection.isLiveRegion,
+        isTrue,
+        reason: 'a screen reader reads the answer out',
+      );
       expect(find.text('Your lesson is booked'), findsOneWidget);
       expect(find.text('Accept this lesson?'), findsNothing);
       expect(_at(app), Routes.studentLink(_code));
@@ -724,7 +731,7 @@ void main() {
       await t.tap(_accept);
       await t.pumpAndSettle();
       expect(app.requestsTo('POST', '$_path/accept'), hasLength(1));
-      expect(find.text(notice), findsWidgets);
+      expect(find.text(notice), findsOneWidget);
       expect(find.text('Accept this weekly lesson?'), findsNothing);
     });
 

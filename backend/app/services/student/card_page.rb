@@ -137,13 +137,14 @@ module Student
       end
     end
 
-    # package: they came from a package they are buying.
-    def none_line(package: false)
+    # package: they came from a package they are buying. credit_with: the first name of the coach they are asking for
+    # lessons, when they have credit with that coach, which pays first.
+    def none_line(package: false, credit_with: nil)
       return if @card
       return "Add your card once and it is used for every lesson you book, and for each package you pay for by card." if package && Payments.paynow?
       return "Packages are paid by card. Add yours once and it is used for every package you buy and lesson you book." if package
 
-      "Lessons are paid by card. Add yours once and it is used for every lesson you book."
+      "Lessons are paid by card#{", after any credit you have with #{credit_with}" if credit_with}. Add yours once and it is used for every lesson you book."
     end
     def add_button = @card ? "Use a different card" : "Add a card"
 

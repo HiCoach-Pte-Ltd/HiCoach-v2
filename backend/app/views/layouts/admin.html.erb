@@ -84,7 +84,8 @@
     <main class="admin-main" id="main">
       <% if current_staff && (late = holds_warning) %><p class="admin-flash admin-flash-error" role="alert"><%= late %></p><% end %>
       <% if notice %><p class="admin-flash" role="status" tabindex="-1" data-said><%= notice %></p><% end %>
-      <% if alert %><p class="admin-flash admin-flash-error" role="alert" tabindex="-1" data-said data-refused><%= alert %></p><% end %>
+      <% if alert %><p class="admin-flash admin-flash-error" role="alert" tabindex="-1" id="refused" data-said data-refused
+        data-form="<%= flash[:refused]&.dig("form") %>" data-field="<%= flash[:refused]&.dig("field") %>"><%= alert %></p><% end %>
       <%= yield %>
     </main>
 
@@ -103,7 +104,13 @@
           table.querySelectorAll("tbody tr").forEach(function (row) {
             Array.from(row.cells).forEach(function (cell, at) {
               cell.setAttribute("role", "cell");
-              if (names[at] && cell.colSpan === 1) cell.dataset.label = names[at];
+              if (names[at] && cell.colSpan === 1) {
+                cell.dataset.label = names[at];
+                var value = document.createElement("div");
+                value.className = "admin-cell";
+                value.append.apply(value, cell.childNodes);
+                cell.append(value);
+              }
               cell.classList.toggle("has-form", !!cell.querySelector("form"));
               cell.classList.toggle("is-blank", !cell.textContent.trim() && !cell.querySelector("img, input, button"));
             });
@@ -111,10 +118,28 @@
         });
 
         // What came of a press is read out and is where the keyboard goes on from. A page that opens at one of its
-        // sections (#badge) has the message there, not out of sight at the top. A box to put right keeps the focus.
+        // sections (#badge) has the message there, not out of sight at the top. When one box is to be put right (Admin::Refused),
+        // the message is above that box and the box has the focus.
+        function boxToPutRight(sentTo, name) {
+          var boxes = Array.from(document.getElementsByName(name)).filter(function (box) { return box.type !== "hidden"; });
+          return boxes.find(function (box) {
+            var method = box.form && box.form.querySelector("input[name=_method]");
+            return box.form && box.form.getAttribute("action") + " " + (method ? method.value : "") === sentTo;
+          }) || (boxes.length === 1 && boxes[0]);
+        }
         window.addEventListener("load", function () {
           var said = document.querySelector("[data-said]");
           if (!said) return;
+          var box = said.dataset.field && boxToPutRight(said.dataset.form, said.dataset.field);
+          if (box) {
+            (box.closest("label") || box).before(said);
+            box.setAttribute("aria-invalid", "true");
+            box.setAttribute("aria-describedby", said.id);
+            box.addEventListener("input", function () { box.removeAttribute("aria-invalid"); }, { once: true });
+            box.focus();
+            said.scrollIntoView({ block: "nearest" });
+            return;
+          }
           var section = location.hash && document.getElementById(location.hash.slice(1));
           if (section) section.before(said);
           if (document.activeElement === document.body) said.focus();
@@ -125,9 +150,12 @@
         document.addEventListener("submit", function (event) {
           if (event.defaultPrevented) return;
           event.target.querySelectorAll("button[type=submit]").forEach(function (button) { button.disabled = true; });
+          // One that takes a while says so: data-working, on an element the form has for it.
+          event.target.querySelectorAll("[data-working]").forEach(function (line) { line.textContent = line.dataset.working; });
         });
         // Coming back to the page with the browser's Back button undoes it.
         window.addEventListener("pageshow", function () {
+          document.querySelectorAll("[data-working]").forEach(function (line) { line.textContent = ""; });
           document.querySelectorAll("button[type=submit]").forEach(function (button) { button.disabled = false; });
         });
       </script>

@@ -48,7 +48,7 @@ module Admin
       Disagreements::Decide.new(disagreement, choice: params[:choice], decision: params[:decision], by: current_staff, now: Time.current).call
       redirect_to admin_disagreements_path, notice: "Decided: #{NOTICES.fetch(disagreement.outcome)} Both sides are told."
     rescue Refused => e
-      show_again(e.message)
+      show_again(e.message, field: e.field)
     rescue Payments::Unavailable
       show_again("Airwallex can't be reached just now, so nothing is decided yet. Try again in a few minutes.")
     end
@@ -59,7 +59,7 @@ module Admin
       Payments::SendRefund.again!(refund, by: current_staff)
       redirect_to admin_disagreements_path, notice: "#{Copy.money(refund.amount_cents)} is being sent back to the card again."
     rescue Refused => e
-      redirect_to admin_disagreements_path, alert: e.message
+      redirect_to admin_disagreements_path, **refusal(e)
     end
 
     # POST /disagreements/months/:refund_id/refund_again: the same for a class the coach cancelled, paid monthly.
@@ -68,7 +68,7 @@ module Admin
       Payments::SendRefund.again!(refund, by: current_staff)
       redirect_to admin_disagreements_path, notice: "#{Copy.money(refund.amount_cents)} is being sent back to the card again."
     rescue Refused => e
-      redirect_to admin_disagreements_path, alert: e.message
+      redirect_to admin_disagreements_path, **refusal(e)
     end
 
     # POST /disagreements/refunds/:refund_id/by_hand {note}: any of them, settled another way. Moves no money.

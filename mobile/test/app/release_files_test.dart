@@ -30,6 +30,53 @@ void main() {
     }
   });
 
+  test('a build stops early and names the value it misses', () async {
+    final yaml = read('../codemagic.yaml');
+    final from = yaml.indexOf('- name: Check app settings are present');
+    final step = yaml.substring(from, yaml.indexOf('- name:', from + 1));
+    final script = step
+        .substring(step.indexOf('script: |') + 'script: |'.length)
+        .replaceAll('\n          ', '\n');
+    const all = {
+      'API_BASE_URL': 'https://api.example.invalid',
+      'GOOGLE_CLIENT_ID': 'web',
+      'GOOGLE_IOS_CLIENT_ID': 'ios',
+      'GOOGLE_REVERSED_CLIENT_ID': 'soi',
+      'CM_KEYSTORE_PATH': '/key.jks',
+      'CM_KEYSTORE_PASSWORD': 'a',
+      'CM_KEY_ALIAS': 'upload',
+      'CM_KEY_PASSWORD': 'b',
+      'GOOGLE_PLAY_SERVICE_ACCOUNT_CREDENTIALS': '{}',
+    };
+    Future<ProcessResult> run(Map<String, String> changes) => Process.run(
+      'sh',
+      ['-c', script],
+      environment: {'PATH': Platform.environment['PATH']!, ...all, ...changes},
+      includeParentEnvironment: false,
+    );
+
+    final whole = await run({});
+    expect(whole.exitCode, 0, reason: '${whole.stderr}');
+    expect(whole.stdout, contains('https://api.example.invalid'));
+    expect(whole.stderr, contains('FIREBASE_IOS_APP_ID'));
+    expect(whole.stderr, isNot(contains('no Google sign-in')));
+
+    for (final name in all.keys.where((name) => name != 'GOOGLE_CLIENT_ID')) {
+      final result = await run({name: ''});
+      expect(result.exitCode, 1, reason: name);
+      expect(result.stderr, contains(name));
+    }
+    expect((await run({'API_BASE_URL': 'http://x'})).exitCode, 1);
+
+    final noGoogle = await run({
+      'GOOGLE_CLIENT_ID': '',
+      'GOOGLE_IOS_CLIENT_ID': '',
+      'GOOGLE_REVERSED_CLIENT_ID': '',
+    });
+    expect(noGoogle.exitCode, 0);
+    expect(noGoogle.stderr, contains('no Google sign-in'));
+  });
+
   test(
     "Apple's privacy file is in the app and says why it uses UserDefaults",
     () {

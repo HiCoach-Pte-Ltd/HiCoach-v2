@@ -655,6 +655,12 @@ module Copy
     date_or_time.in_time_zone.to_date.strftime("%a %-d %b")
   end
 
+  # The same for a day that can be long ago: one of an earlier year than now says its year, "Fri 12 Dec 2025".
+  def self.past_day(date_or_time, now)
+    date = date_or_time.in_time_zone.to_date
+    date.year < now.in_time_zone.year ? "#{day(date)} #{date.year}" : day(date)
+  end
+
   # "8 Dec 2027", from a date.
   def self.day_year(date)
     date.strftime("%-d %b %Y")

@@ -102,6 +102,12 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     assert_equal "Earns the same as Priya", entry("James Wu")[:same_time][:compare_line]
   end
 
+  test "a request paid with credit and one paid by card say how each pays, and no package is named" do
+    lessons(:priya_request).update!(reserved_credit_minutes: 60)
+    assert_equal "Pays by card; Priya pays with credit", entry("James Wu")[:same_time][:compare_line]
+    assert_equal "Paid with credit; James pays by card", entry("Priya Lim")[:same_time][:compare_line]
+  end
+
   test "accepting from a stack asks first until the coach says not to" do
     assert entry("James Wu")[:same_time][:confirm]
     coach.update!(confirm_same_time_accept: false)
@@ -379,6 +385,7 @@ class Coach::RequestsTest < ActiveSupport::TestCase
   end
 
   test "listing requests does not query once per request" do
+    Fees.find(Fees.first.id)   # read once for the process: read here, whichever test runs first
     count = 0
     counter = ->(*, payload) { count += 1 unless payload[:name] == "SCHEMA" || payload[:cached] }
     ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { requests }

@@ -39,6 +39,19 @@ module Credits
                 expiring_minutes: batches.select { _1.expires_on == first_day }.sum(&:left_minutes))
   end
 
+  # "1 h of the credit that came back now pays for your coming lessons, in place of your card.": said right after these
+  # lessons were cancelled, when it went to lessons already booked (TopUp), so there is less to book with than the
+  # lesson says was left. Nil when none did, and for the parent who doesn't pay. What was left is kept with the last
+  # lesson whose credit moved, before any went.
+  def self.moved_line(lessons, user, now:)
+    lesson = lessons.reverse.find { _1.reload.credit_left_minutes } or return
+    return if lesson.payer_id != user.id
+
+    whose = { payer_id: lesson.payer_id, coach_profile_id: lesson.coach_profile_id, sport_id: lesson.sport_id }
+    moved = lesson.credit_left_minutes - balance(**whose, now: now).minutes
+    "#{Copy.duration(moved)} of the credit that came back now pays for your coming lessons, in place of your card." if moved.positive?
+  end
+
   # What becomes of the credit a booked lesson reserved if it is cancelled free (Settle, which gives it back with the
   # last day it always had): back, the Balance the payer can book with again; and expired_minutes, past their last
   # day expired_on, which can't be booked with any more. Credit of a package whose payment the payer's bank took back

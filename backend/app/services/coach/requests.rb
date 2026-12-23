@@ -332,7 +332,7 @@ module Coach
     end
 
     # Against the other request that earns the most: what the coach earns, when a card alone pays for
-    # both ("S$7.72 more than Priya"); else how each pays, when one uses package credit and the other
+    # both ("S$7.72 more than Priya"); else how each pays, when one uses credit and the other
     # doesn't. Earnings are compared only between card-paid lessons, because what a credit lesson earns
     # isn't on the card (LessonMoney). nil when neither can be said, such as for a series request.
     def compare_line(entry, members)
@@ -345,9 +345,9 @@ module Coach
 
         "#{Copy.money(difference.abs)} #{difference.positive? ? 'more' : 'less'} than #{name}"
       elsif credit?(entry) && !credit?(other) && theirs
-        "Paid from package credit; #{name} pays by card"
+        "Paid with credit; #{name} pays by card"
       elsif !credit?(entry) && credit?(other) && mine
-        "Pays by card; #{name} pays from package credit"
+        "Pays by card; #{name} pays with credit"
       end
     end
 

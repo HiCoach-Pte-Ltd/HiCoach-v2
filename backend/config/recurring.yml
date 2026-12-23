@@ -82,6 +82,18 @@ development:
     class: MoneyWatchJob
     queue: default
     schedule: every hour at minute 21
+  stuck_money:
+    class: StuckMoneyJob
+    queue: default
+    schedule: "13 9 * * * Asia/Singapore"
+  report_alert:
+    class: ReportAlertJob
+    queue: default
+    schedule: "12-59/15 * * * *"
+  books:
+    class: BooksJob
+    queue: default
+    schedule: "43 9 * * * Asia/Singapore"
   payouts:
     class: PayoutsJob
     queue: default
@@ -174,6 +186,18 @@ production:
     class: MoneyWatchJob
     queue: default
     schedule: every hour at minute 21
+  stuck_money:
+    class: StuckMoneyJob
+    queue: default
+    schedule: "13 9 * * * Asia/Singapore"
+  report_alert:
+    class: ReportAlertJob
+    queue: default
+    schedule: "12-59/15 * * * *"
+  books:
+    class: BooksJob
+    queue: default
+    schedule: "43 9 * * * Asia/Singapore"
   payouts:
     class: PayoutsJob
     queue: default
@@ -198,4 +222,4 @@ production:
     schedule: "13 3 * * * Asia/Singapore"
   clear_solid_queue_finished_jobs:
     command: "SolidQueue::Job.clear_finished_in_batches(sleep_between_batches: 0.3)"
-    schedule: every hour at minute 12
+    schedule: every hour at minute 19

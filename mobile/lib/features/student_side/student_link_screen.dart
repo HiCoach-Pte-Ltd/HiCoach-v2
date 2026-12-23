@@ -120,8 +120,9 @@ class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen>
         _provider,
         () => link.accept(_body(accept, place)),
       );
-      sayNotice(messenger, notice);
-      if (mounted) setState(() => _sending = false);
+      // Still here: the page's own first line now says it.
+      if (saidOnceClosed(this, messenger, notice)) return;
+      setState(() => _sending = false);
     } on Object catch (e) {
       if (saidOnceClosed(this, messenger, e)) return;
       if (!mounted || (e is ApiError && e.status == 401)) return;
@@ -233,9 +234,14 @@ class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen>
                 _askBox(link, question)
               else
                 for (final line in link.lines)
-                  Text(
-                    line,
-                    style: HiCoachText.bodyText.copyWith(color: c.ink),
+                  // Read out as it comes: it is the answer to Accept.
+                  Semantics(
+                    container: true,
+                    liveRegion: true,
+                    child: Text(
+                      line,
+                      style: HiCoachText.bodyText.copyWith(color: c.ink),
+                    ),
                   ),
               if (link.rows.isNotEmpty)
                 HcList(

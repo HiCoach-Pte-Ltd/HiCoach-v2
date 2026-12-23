@@ -1,4 +1,5 @@
-<% content_for :title, "#{@page.title} · HiCoach" %>
+<%# Not the lesson's own title, which can hold a child's name: a browser's "Share" sends it, and the history keeps it. %>
+<% content_for :title, "Lesson with #{@page.coach_name} · HiCoach" %>
 <% content_for :preview_title, "A lesson link from your coach" %>
 <% content_for :preview_line, "Open it to see the lesson, then accept or decline." %>
 <% content_for :main_class, "web-main-detail" %>
@@ -71,7 +72,7 @@
         <% if @page.place_search? || @page.picked_place %>
           <%= render "web/lesson_links/place" %>
         <% end %>
-        <%= form_with url: "/l/#{@link.display_code}/confirm", method: :post, class: "web-form", id: "link-confirm" do %>
+        <%= form_with url: "/l/#{@link.display_code}/confirm", method: :post, class: "web-form", id: "link-confirm", data: { keep: current_user.id } do %>
           <% if @page.needs_name? %>
             <label class="web-field">
               <span class="web-label"><%= @page.name_label %></span>
@@ -107,8 +108,8 @@
           <% end %>
           <p class="web-money"><%= @page.payment_line %></p>
           <%= hidden_field_tag :shown_cents, @page.shown_cents, id: nil %>
-          <% if @page.card_needed? && @page.card %>
-            <p class="web-hint web-pay-card">Paying with <%= @page.card.label %> · <a href="<%= @page.card_page %>">Change</a></p>
+          <% if @page.paying_card %>
+            <p class="web-hint web-pay-card">Paying with <%= @page.paying_card.label %> · <a href="<%= @page.card_page %>">Change</a></p>
           <% end %>
           <div class="web-box-buttons">
             <button type="submit" class="web-button" data-busy="Accepting…"><%= @page.confirm_button %></button><%= decline %>
@@ -139,7 +140,7 @@
     </div>
   <% end %>
 
-  <% if state == :taken %>
+  <% if state == :taken && @page.booking_page? %>
     <a class="web-button" href="<%= @page.other_times_url %>" rel="noreferrer">Go to <%= @page.coach_first_name %>'s booking page</a>
     <p class="web-hint web-center"><%= @page.booking_page_shown %></p>
   <% end %>
@@ -162,3 +163,4 @@
     <%= render "web/shared/app_offer", offer: Student::AppOffer.lesson_link %>
   <% end %>
 </div>
+<%= render "web/shared/keep_script" %>

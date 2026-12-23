@@ -13,9 +13,10 @@ module Admin
 
     Row = Struct.new(:user, :children, :coaches, :credit, :owed_cents, :stopped, keyword_init: true)
 
-    # Logins that are students: not coaches, and not on the staff list.
+    # Logins that are students: not coaches, and not on the staff list now. Someone taken off it is one again, with
+    # their lessons, credit and what they owe.
     def self.all
-      staff = StaffMember.where.not(user_id: nil).select(:user_id)
+      staff = StaffMember.active.where.not(user_id: nil).select(:user_id)
       User.where.not("'coach' = ANY(roles)").where.not(id: staff)
     end
 
@@ -136,10 +137,10 @@ module Admin
         [ cancelled.count, booked.count ]
       end
 
-      # "3 of 20 lessons (15%)", or "No lessons yet".
+      # "3 of 20 lessons (15%)", or "No lessons booked this year".
       def cancellation_line
         cancelled, booked = year_lessons
-        return "No lessons booked yet" if booked.zero?
+        return "No lessons booked this year" if booked.zero?
 
         "#{cancelled} of #{booked} #{booked == 1 ? 'lesson' : 'lessons'} (#{(cancelled * 100.0 / booked).round}%)"
       end
