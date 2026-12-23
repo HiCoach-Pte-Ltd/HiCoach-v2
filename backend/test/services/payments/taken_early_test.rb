@@ -505,7 +505,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
   OF_THE_MONEY = 574
   HICOACHS = 7712
   def credited_with_code(minutes: 60, code: { amount_off_cents: 8000 })
-    lesson(rate_cents: 8700, promo_code: PromoCode.create!(code: "HI80", **code))
+    lesson(minutes: minutes, rate_cents: 8700, promo_code: PromoCode.create!(code: "HI80", **code))
     credited(minutes: minutes)
   end
 
@@ -537,10 +537,16 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
   end
 
   test "HiCoach's code, and the credit's lesson cancelled late or for weather: HiCoach adds its part, as for a lesson with the code" do
-    credited_with_code
-    used = book("2026-12-20")
-    cancel(at: used.starts_at - 1.hour, of: used)
-    assert_equal [ OF_THE_MONEY, HICOACHS ], earned.order(:created_at).pluck(:amount_cents)
+    credited_with_code(minutes: 120, code: { percent_off: 50 })
+    late, rained = [ "2026-12-20", "2026-12-21" ].map { book(_1) }
+    cancel(at: late.starts_at - 1.hour, of: late)
+    late_brought = [ paid, paid("promo_code") ].map(&:sole)
+    travel_to rained.starts_at - 1.hour
+    Lessons::CancelByCoach.new(daniel, rained.reload, reason: "weather", scope: "this_lesson", now: Time.current, note: nil).call
+    # Half of S$174 is S$87, but HiCoach's codes take off S$80 at most: the card paid S$94.
+    whole = [ expected(9400), expected(17_400) - expected(9400) ]
+    assert_equal whole.map { _1 / 2 }, late_brought
+    assert_equal whole, [ paid, paid("promo_code") ].map(&:sum)
   end
 
   test "HiCoach's code, and the credit's lesson cancelled in time: nothing is paid until another lesson uses it" do
