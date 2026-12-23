@@ -43,7 +43,6 @@ Q21 (#1065), Q22 (#1067) and the first half of Q24 (#1066).
 | M129 | One student reports that the coach didn't come to a class, and the coach agrees: does every student in it pay nothing? | Yes |
 | M130 | A student reports that rain stopped a class: does the coach's "yes" stop it for every student? | Yes |
 | M128 | A coach gave an hour of credit back, then the student disputes the same payment at the bank: take the unused hour back? | Yes |
-| M126 | Money taken too early included a S$10 distance charge that wasn't due: give the S$10 back? | Yes |
 | M127 | Money taken too early for a place in a class, then cancelled: what does the student get? | A refund to the card |
 | M124 | May staff give a lesson's money back after the 48 hours, and who pays? | Yes, and HiCoach pays |
 | M135, M4 | Credit that arrives after booking uses up a promo code for nothing: keep to what the booking page showed? | Yes |
@@ -700,11 +699,6 @@ use 10 hours of tennis at S$955.
   her card is held for the other S$80. That is two payments, so the coach gets S$152.24 and not S$153.24: S$1 less. It
   follows your 9 Dec rule that a hold is made again when a lesson costs more. One very rare case is left: if the money
   arrives after the longer lesson has ended, S$80 pays for all of it and the coach gets S$76.12.
-- **M126. Money taken too early that had a distance charge in it.** S$90 was taken: S$80 for the lesson and S$10 for the trip. Then
-  the lesson is cancelled and nobody travels. Cancelled late, the S$80 is charged. Cancelled in time, Lisa gets 1 h of
-  credit. Both times the S$10 is left over, and normally she would never have paid it. Being built: it stays with HiCoach
-  until you answer, and staff see it on the Unpaid page under "Money taken that paid for nothing". The choices: send the
-  S$10 back to her card, which may cost HiCoach a small fee, or keep it. Recommended: send it back, because it isn't owed.
 - **M127. Money taken too early for a place in a class.** You decided credit for a cancelled lesson. A class has no credit
   to give back. Being built: staff see the money on the same list, and the place is later given up as unpaid. The choices: send the money
   back to the card if the place is cancelled, which may cost a fee; give credit for a one-to-one lesson with that coach

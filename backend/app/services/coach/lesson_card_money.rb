@@ -56,14 +56,14 @@ module Coach
         return Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: cents)
       end
       # Taken before the lesson, where it was only to be held (Payments::TakenEarly).
-      if charged.taken_early_at && charged.card_refunds.none?
+      if charged.taken_early_at && charged.earned_refunds.none?
         note = if charged.held? then :taken_early
         elsif Credits::Settle.gone_back?(@lesson) then :taken_early_back
         end
         return Money.new(state: :charged, cents: charged.charged_cents, note: note)
       end
 
-      refunds = charged.card_refunds.to_a
+      refunds = charged.earned_refunds
       note = refunds.all? { _1.status == "done" } ? :went_back : :going_back if refunds.any?
       Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: refunds.sum(&:amount_cents))
     end

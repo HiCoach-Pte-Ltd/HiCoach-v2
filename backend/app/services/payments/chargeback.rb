@@ -57,7 +57,8 @@ module Payments
       return unless dispute.money_taken?
 
       paid = dispute.paid
-      failed, sent = paid.card_refunds.partition(&:failed?).map { |refunds| refunds.sum(&:amount_cents) }
+      sent = paid.card_refunds.reject(&:failed?).sum(&:amount_cents)
+      failed = (dispute.card_payment ? paid.earned_refunds : paid.card_refunds).select(&:failed?).sum(&:amount_cents)
       back = sent + dispute.amount_cents
       if sent.positive? && back > paid.charged_cents
         twice = "#{Copy.money(sent)} of this payment was already refunded to the card, so the student gets #{Copy.money(back)} back " \
@@ -235,7 +236,7 @@ module Payments
     # (LeftOverPayment) is never the coach's to give back.
     def left_to_take(dispute, payment)
       others = CoachEarning.where(card_dispute: payment.card_disputes.where.not(id: dispute.id)).sum(:amount_cents)
-      [ payment.earned_from_cents - payment.card_refunds.sum(:amount_cents) + others, 0 ].max
+      [ payment.earned_from_cents - payment.earned_refunds.sum(&:amount_cents) + others, 0 ].max
     end
   end
 end

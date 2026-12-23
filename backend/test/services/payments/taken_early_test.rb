@@ -134,23 +134,73 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     jobs
     assert_equal [ [ "cancellation_charge", expected(8000) ] ], earnings
     assert_empty batches
-    assert_left_over 1000, LeftOverPayment::DISTANCE
+    assert_distance_goes_back
+    # The bank then takes all of it: the coach gives back what a late cancellation brought, never the trip's part.
+    @bank.dispute_becomes("dst_1", intent_id: CardPayment.last.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 9000)
+    dispute = Payments::Chargeback.new("dst_1", now: Time.current).call
+    assert_equal [ [ "chargeback", -8000 ] ], earnings - [ [ "cancellation_charge", expected(8000) ] ]
+    assert_match(/S\$80 of it off the coach's wallet; S\$10 of this payment was already refunded.*gets S\$100 back for the S\$90/, Payments::Chargeback.note(dispute.reload))
+  end
+
+  test "a late cancellation in the coach's app: the trip's part going back is no money of theirs" do
+    lesson(surcharge_cents: 1000, surcharge_km: 12)
+    taken
+    cancel(at: t("2026-12-17 08:00"))
+    jobs
+    late = Lesson.find(lesson.id)
+    assert_nil Coach::LessonCardMoney.new(late, Lessons::Payment.new(late, now: Time.current), now: Time.current).call.note
+  end
+
+  # The S$10 for a trip nobody made is on its way back to the card, once, and staff have nothing to settle.
+  def assert_distance_goes_back
+    left = LeftOverPayment.sole
+    assert_equal [ 1000, LeftOverPayment::DISTANCE, CardRefund.sole ], [ left.amount_cents, left.why, left.card_refund ]
+    assert_empty LeftOverPayment.open
+    # The stand-in bank gives back only what it knows it took.
+    @bank.captured << [ left.card_payment.intent_id, left.card_payment.charged_cents ]
+    2.times { CardRefundsJob.perform_now }
+    assert_equal [ [ left.card_payment.intent_id, 1000 ] ], @bank.refunds.values.map { _1.values_at(:intent_id, :amount_cents) }
   end
 
   def assert_left_over(cents, why)
     assert_equal [ cents, why, false ], LeftOverPayment.sole.then { [ _1.amount_cents, _1.why, _1.settled? ] }
   end
 
-  test "cancelled in time with a distance charge in it: credit for the lesson, and staff are asked to settle the distance charge" do
+  test "cancelled in time with a distance charge in it: credit for the lesson, and the distance charge goes back to the card" do
     lesson(surcharge_cents: 1000, surcharge_km: 12)
     taken
     cancel
     jobs
     assert_equal [ [ "taken_early", 60 ] ], batches.map { _1.first(2) }
-    assert_left_over 1000, LeftOverPayment::DISTANCE
-    assert_match(/The S\$90 already taken from your card came back as 1 h of credit to book with Daniel, and HiCoach is asked to settle the S\$10 distance charge in it\.\z/, page.intro)
+    assert_distance_goes_back
+    assert_match(/The S\$90 already taken from your card came back as 1 h of credit to book with Daniel, and the S\$10 distance charge in it goes back to the card\.\z/, page.intro)
     # The coach's share is the lesson's, not the trip's.
     assert_equal expected(8000), PackagePurchase.sole.coach_cents
+  end
+
+  test "her bank is asked about the money before she cancels: the distance charge could go back twice, so staff settle it" do
+    lesson(surcharge_cents: 1000, surcharge_km: 12)
+    @bank.dispute_becomes("dst_1", intent_id: taken.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 9000)
+    Payments::Chargeback.new("dst_1", now: Time.current).call
+    cancel
+    assert_left_over 1000, LeftOverPayment::DISTANCE
+    assert_equal 0, CardRefund.count
+    assert_match(/HiCoach is asked to settle the S\$10 distance charge in it\.\z/, page.intro)
+  end
+
+  test "booked again after the distance charge went back: the credit pays for the lesson, and the card only for the trip" do
+    lesson(surcharge_cents: 1000, surcharge_km: 12)
+    taken
+    cancel
+    assert_distance_goes_back
+    book_again
+    2.times { jobs }
+    assert_equal 60, lesson.reload.reserved_credit_minutes
+    assert_equal [ 1000 ], @bank.held.map(&:last)
+    finish
+    assert_equal [ 9000, 1000 ], @bank.captured.map(&:last)
+    assert_empty CreditBatch.where(payer: sarah).filter_map { _1.left_minutes.nonzero? }
+    assert_equal 1, CardRefund.count
   end
 
   test "part credit, part card, and a distance charge: each part goes where it belongs" do
@@ -160,11 +210,11 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal 5000, taken(of: lesson.reload).charged_cents
     cancel
     assert_equal [ [ "taken_early", 30 ], [ "waiver", 30 ] ], batches.map { _1.first(2) }.sort
-    assert_left_over 1000, LeftOverPayment::DISTANCE
+    assert_distance_goes_back
     assert_equal expected(4000), PackagePurchase.sole.coach_cents
   end
 
-  test "only the distance charge was taken, as credit paid for the lesson: no credit comes of it, and staff settle it" do
+  test "only the distance charge was taken, as credit paid for the lesson: no credit comes of it, and it goes back" do
     CreditBatch.create!(payer: sarah, coach_profile: daniel, sport: lesson(surcharge_cents: 1000, surcharge_km: 12).sport, source: "waiver",
                         minutes: 60, added_at: Time.current, expires_on: Date.new(2027, 6, 1))
     Credits::TopUp.call(lesson)
@@ -173,8 +223,8 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     jobs
     assert_equal [ [ "waiver", 60 ] ], batches.map { _1.first(2) }
     assert_equal 0, PackagePurchase.count
-    assert_left_over 1000, LeftOverPayment::DISTANCE
-    assert_match(/The S\$10 already taken from your card doesn't come back as credit\. HiCoach is asked to settle the S\$10 distance charge in it\./, page.intro)
+    assert_distance_goes_back
+    assert_match(/The S\$10 already taken from your card doesn't come back as credit\. The S\$10 distance charge in it goes back to the card\./, page.intro)
   end
 
   test "the coach cancelling gives the credit too, and both read the truth" do

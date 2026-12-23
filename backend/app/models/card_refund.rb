@@ -2,7 +2,8 @@
 # the student (Disagreements::GiveBack), or to the card a month of a weekly class was paid with,
 # because the coach cancelled a class of it and no later month is left to take it off
 # (GroupClasses::Subscriptions), or to the card a package was paid with, because its coach was
-# removed with some of its credit unused (Packages::PayBack). Payments::SendRefund asks Airwallex for it.
+# removed with some of its credit unused (Packages::PayBack), or because part of the money paid for nothing
+# (LeftOverPayment). Payments::SendRefund asks Airwallex for it.
 #
 # - starting: decided; Airwallex hasn't been heard to accept it yet.
 # - sent: Airwallex has it (airwallex_status is its own word, RECEIVED).
@@ -16,6 +17,7 @@ class CardRefund < ApplicationRecord
   belongs_to :class_month, optional: true
   belongs_to :package_purchase, optional: true
   has_one :lesson, through: :card_payment
+  has_one :left_over_payment, dependent: :nullify
 
   validates :status, inclusion: { in: STATUSES }
   validate { errors.add(:base, "is for one payment") unless [ card_payment_id, class_month_id, package_purchase_id ].one?(&:present?) }

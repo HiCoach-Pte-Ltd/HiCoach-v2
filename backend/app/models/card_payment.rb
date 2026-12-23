@@ -41,6 +41,9 @@ class CardPayment < ApplicationRecord
   # What was charged, less what nobody earned of it (LeftOverPayment).
   def earned_from_cents = charged_cents - (left_over_payment&.amount_cents || 0)
 
-  # What HiCoach sent back to the card after a disagreement. One that failed hasn't gone back: it is still to be sent again.
+  # What went back of what was earned: not what nobody earned of it (LeftOverPayment), which the coach never had.
+  def earned_refunds = card_refunds.none? ? [] : card_refunds.reject { _1.id == left_over_payment&.card_refund_id }
+
+  # What HiCoach sent back to the card. One that failed hasn't gone back: it is still to be sent again.
   def refunded_cents = card_refunds.reject(&:failed?).sum(&:amount_cents)
 end

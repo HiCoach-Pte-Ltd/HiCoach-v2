@@ -18,7 +18,7 @@ module Admin
       @open = all.undecided.order(:opened_at)
       @decided_count = Disagreement.where.not(decided_at: nil).count
       @decided = all.where.not(decided_at: nil).order(decided_at: :desc).limit(params[:decided] == "all" ? nil : DECIDED_SHOWN)
-      @failed = CardRefund.failed.includes(class_month: [ :payer, { group_class_series: { coach_profile: :user } } ],
+      @failed = CardRefund.failed.includes(:left_over_payment, class_month: [ :payer, { group_class_series: { coach_profile: :user } } ],
                                            package_purchase: [ :payer, { coach_profile: :user } ],
                                            lesson: [ :payer, :disagreement, { coach_profile: :user } ]).order(:created_at)
       @now = Time.current
@@ -51,7 +51,7 @@ module Admin
 
     # POST /disagreements/:id/refund_again: a refund that didn't go through.
     def refund_again
-      refund = CardRefund.failed.joins(:card_payment).find_by!(card_payments: { lesson_id: Disagreement.find(params[:id]).lesson_id })
+      refund = Disagreement.find(params[:id]).lesson.card_payments.flat_map(&:earned_refunds).find(&:failed?) or raise ActiveRecord::RecordNotFound
       Payments::SendRefund.again!(refund, by: current_staff)
       redirect_to admin_disagreements_path, notice: "#{Copy.money(refund.amount_cents)} is being sent back to the card again."
     rescue Refused => e
@@ -74,7 +74,7 @@ module Admin
       return "Stays as it is" if disagreement.outcome == "unchanged"
       return "Charged after all" if disagreement.charged?
 
-      refund = disagreement.lesson.card_payments.flat_map(&:card_refunds).first
+      refund = disagreement.lesson.card_payments.flat_map(&:earned_refunds).first
       parts = [ ("#{Copy.money(refund.amount_cents)} to the card (#{refund.standing})" if refund),
                 ("no longer owed" if disagreement.lesson.unpaid_charge&.paid_to == UnpaidCharge::NOBODY),
                 (Copy.credits(disagreement.refunded_credit_minutes) if disagreement.refunded_credit_minutes.positive?) ].compact

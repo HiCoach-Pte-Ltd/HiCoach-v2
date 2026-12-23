@@ -1,6 +1,7 @@
 module Payments
   # Money Airwallex took for a lesson where HiCoach asked it only to hold it (spec, "Money taken early", Joshua,
-  # 23 Dec 2026). HiCoach keeps it: nothing goes back to the card, because sending money back can cost a fee.
+  # 23 Dec 2026). HiCoach keeps it: nothing goes back to the card, because sending money back can cost a fee. The one
+  # exception is a distance charge for a trip nobody made (LeftOverPayment; M126).
   #
   # - It pays for the lesson. The CardPayment is "held", with taken_early_at set and charged_cents what was taken, so
   #   everything that asks whether the lesson has its money finds it: no hold is placed and nothing more is taken.
@@ -16,9 +17,9 @@ module Payments
   #   a dispute with the bank go as they do for one (Packages::Earn, PayBack and Chargeback). If the lesson
   #   is booked again (a holiday taken back, a disagreement decided for the coach) that credit is its money again,
   #   unless anything has become of it by then: the credit is then left, and the card pays as usual.
-  # - A distance charge that isn't due, because no trip was made, is neither the coach's nor credit: staff are asked to
-  #   settle it (LeftOverPayment). So is what the lesson no longer costs, when it was made shorter while the bank's screen
-  #   was open.
+  # - A distance charge that isn't due, because no trip was made, is neither the coach's nor credit: it goes back to the
+  #   card (LeftOverPayment). What the lesson no longer costs, when it was made shorter while the bank's screen was open,
+  #   is staff's to settle.
   # - It is less than the lesson costs, because the lesson was made longer while the bank's screen was open: it goes as a
   #   hold that no longer covers the lesson does. It is let go, which makes it credit, that credit pays its part of the
   #   lesson, and the card is held for the rest (split).
@@ -90,7 +91,11 @@ module Payments
       payment.held? && lesson.status == "confirmed" && lesson.starts_at > now && !anothers?(payment, lesson) && too_little?(payment, lesson, now: now)
     end
 
-    def self.too_little?(payment, lesson, now:) = Lessons::Payment.new(lesson, now: now).card_cents > payment.charged_cents
+    # What has gone back of it doesn't pay for the lesson if it is booked again.
+    def self.too_little?(payment, lesson, now:)
+      gone = payment.left_over_payment&.then { _1.card_refund_id ? _1.amount_cents : 0 }.to_i
+      Lessons::Payment.new(lesson, now: now).card_cents > payment.charged_cents - gone
+    end
 
     # The card's hold for the rest is CardHoldsJob's, as for any lesson.
     def self.split(payment, now:)
@@ -151,11 +156,18 @@ module Payments
         left_over = LeftOverPayment.find_by(card_payment_id: payment.id)
         # Used, booked with, expired, paid back to the card, disputed, or the rest settled by staff.
         next if batch.taken_minutes.positive? || purchase.settled? || purchase.card_disputes.any? || left_over&.settled? ||
-                lesson.card_payments.open.exists? || too_little?(payment, lesson, now: now)
+                lesson.card_payments.open.exists?
+
+        if too_little?(payment, lesson, now: now)
+          # Its distance charge has gone back to the card, and the lesson has a trip again. The credit pays for the lesson,
+          # as any credit does (split), and the card for the distance.
+          batch.update!(lesson: nil) if left_over&.card_refund_id
+          next
+        end
 
         batch.destroy!
         purchase.reload.destroy!
-        left_over&.destroy!
+        left_over&.destroy! unless left_over&.card_refund_id
         payment.update!(status: "held", settled_at: nil)
       end
     end
@@ -197,17 +209,18 @@ module Payments
       taken = payment(lesson) or return
 
       minutes = minutes_paid(lesson, taken.charged_cents, now: now)
+      left = left_over_cents(lesson, taken.charged_cents, now: now)
       back_words("the #{Copy.money(taken.charged_cents)} already taken from the card", "comes back as #{Copy.credits(minutes)}", minutes,
-                 left_over_cents(lesson, taken.charged_cents, now: now), lesson)
+                 left, lesson, to_card: LeftOverPayment.goes_back?(taken, LeftOverPayment.why(lesson, left)))
     end
 
-    # What isn't credit is on staff's list (LeftOverPayment), and the student is told so.
-    def self.back_words(money, back, minutes, left, lesson)
+    # What isn't credit goes back to the card, or is on staff's list (LeftOverPayment), and the student is told so.
+    def self.back_words(money, back, minutes, left, lesson, to_card:)
       part = LeftOverPayment.why(lesson, left) == LeftOverPayment::DISTANCE ? "the #{Copy.money(left)} distance charge in it" : "the other #{Copy.money(left)}"
-      looked_at = "HiCoach is asked to settle #{part}" if left.positive?
-      return "#{money} doesn't come back as credit. #{looked_at}" if minutes.zero?
+      rest = to_card ? "#{part} goes back to the card" : "HiCoach is asked to settle #{part}" if left.positive?
+      return "#{money} doesn't come back as credit. #{rest&.upcase_first}" if minutes.zero?
 
-      [ "#{money} #{back}", looked_at ].compact.join(", and ")
+      [ "#{money} #{back}", rest ].compact.join(", and ")
     end
     private_class_method :back_words
 
@@ -229,9 +242,10 @@ module Payments
       return words unless taken&.status == "credited"
 
       minutes = CreditBatch.find_by(lesson_id: lesson.id, source: SOURCE)&.minutes.to_i
-      left_over = LeftOverPayment.open.find_by(card_payment_id: taken.id)&.amount_cents.to_i
+      left_over = LeftOverPayment.find_by(card_payment_id: taken.id, settled_at: nil)
       back = back_words("The #{Copy.money(taken.charged_cents)} already taken from #{whose} card",
-                        "came back as #{Copy.credits(minutes)} to book with #{Copy.first_name(lesson.coach_profile.user.name)}", minutes, left_over, lesson) + "."
+                        "came back as #{Copy.credits(minutes)} to book with #{Copy.first_name(lesson.coach_profile.user.name)}", minutes, left_over&.amount_cents.to_i, lesson,
+                        to_card: left_over&.card_refund_id) + "."
       words.sub(NOTHING_CHARGED, back).then { _1 == words ? "#{words} #{back}" : _1 }
     end
   end
