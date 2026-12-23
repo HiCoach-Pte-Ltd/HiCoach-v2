@@ -107,10 +107,11 @@ module Coach
       assert_equal [ [ "756", "MUHAMMAD FIRDAUS BIN ABDULLAH RAHMAN S/O MOHAMED WAHAB BINTE" ], [ "740", "WAN MOHAMMAD HAMDAN" ] ], named(long)
     end
 
-    test "the words of a name in letters the PDF can't write are left out, and the rest stays" do
-      assert_equal [ [ "756", "Li Ming" ] ], named("李明 Li Ming")
+    test "a name in letters the PDF can't write has the coach's page address with what is left of it, or in its place" do
+      coach.update!(slug: "li-ming")
+      assert_equal [ [ "756", "Li Ming" ], [ "740", "hicoach.app/li-ming" ] ], named("李明 Li Ming")
+      assert_equal [ [ "756", "hicoach.app/li-ming" ] ], named("陈伟")
       assert_equal [ [ "756", "Dang Van An" ] ], named("Đặng Văn An")
-      assert_empty named("陈伟")
     end
 
     test "for the year a coach was moved from the old app it says what isn't included, on the screen and in the PDF" do
