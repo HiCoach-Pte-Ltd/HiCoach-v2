@@ -6,6 +6,7 @@
 <% sent = flash[:who_sent] || {} %>
 <% myself = sent.fetch("myself", myself) %>
 <% children = @page.children(service) %>
+<% picked = sent.fetch("children") { [ @page.child_left(service) ] } %>
 <fieldset class="web-who">
   <legend class="web-label"><%= label %></legend>
   <% if @page.myself_in?(service) %>
@@ -28,7 +29,7 @@
     <% else %>
       <label class="web-toggle">
         <span><%= child[:name] %></span>
-        <input type="checkbox" name="children[]" value="<%= child[:name] %>" <%= "checked" if sent.fetch("children", []).include?(child[:name]) %>>
+        <input type="checkbox" name="children[]" value="<%= child[:name] %>" <%= "checked" if picked.include?(child[:name]) %>>
       </label>
     <% end %>
   <% end %>

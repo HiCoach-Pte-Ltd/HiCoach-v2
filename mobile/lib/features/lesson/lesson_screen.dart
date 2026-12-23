@@ -12,6 +12,7 @@ import '../../core/layout/wide_layout.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/models/lesson_card.dart' show LessonStatus;
+import '../../core/models/short_name.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/section_label.dart';
@@ -119,9 +120,8 @@ bool _isSignOut(Object? error) => error is ApiError && error.status == 401;
 /// "Lisa" from "Lisa Moh". A lesson link's "New student" is a placeholder,
 /// not a name: it reads "the student" (issue #258), so a line that starts
 /// with it goes through [_sentence].
-String _firstName(String name) => name == 'New student'
-    ? 'the student'
-    : name.trim().split(RegExp(r'\s+')).first;
+String _firstName(String name) =>
+    name == 'New student' ? 'the student' : shortName(name);
 
 /// [text] with a capital first letter: "the student books the court" reads
 /// "The student books the court".

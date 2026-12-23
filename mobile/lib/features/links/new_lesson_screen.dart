@@ -16,6 +16,7 @@ import '../../core/api/api_error.dart';
 import '../../core/api/send_once.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/models/lesson_card.dart' show LessonStatus;
+import '../../core/models/short_name.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/focus_ring.dart';
 import '../../core/widgets/hc_text_field.dart';
@@ -260,7 +261,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
   /// Who the messages and labels name: the payer's first name, "the student"
   /// for a new student.
   String get _who {
-    if (_chosen != null) return _chosen!.name.trim().split(' ').first;
+    if (_chosen != null) return shortName(_chosen!.name);
     return 'the student';
   }
 

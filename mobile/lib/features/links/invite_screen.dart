@@ -38,6 +38,7 @@ class InviteController extends AsyncNotifier<InviteList> {
   /// Adds a student; the API answers the whole list. Throws an [ApiError]
   /// with the API's sentence when the name or number isn't right.
   Future<void> add(String name, String mobile) async {
+    final first = state.value?.students.isEmpty ?? true;
     final api = ref.read(apiClientProvider);
     Future<Set<String>> show(Future<Map<String, dynamic>> answer) async {
       final list = InviteList.fromJson(await answer);
@@ -55,6 +56,8 @@ class InviteController extends AsyncNotifier<InviteList> {
       now: () => show(api.get(path)),
       send: () => show(api.post(path, body: {'name': name, 'mobile': mobile})),
     );
+    // The first student added finishes the set-up path's Invite step.
+    if (first && ref.mounted) setupChanged(ref);
   }
 
   /// The coach sent the WhatsApp message.
