@@ -759,7 +759,9 @@ Q18, and the privacy policy doesn't say how long data is kept or how to be delet
    save it earlier.
 6. **Age rating**: App Store Connect → HiCoach → **App Information**, under **Age Ratings** → **Edit** (or **Set Up Age Ratings**), and
    Play Console → **Monitor and improve → Policy and programs → App content → Content ratings** and **Target audience and
-   content**. Answer from `store/age-forms.md`.
+   content**. Answer from `store/age-forms.md`. In Apple's form, don't choose 18+ yourself: Apple then stops everyone in Singapore from
+   downloading HiCoach until it has confirmed that they are adults, and some parents would be turned away
+   ([Apple, 24 Feb 2026](https://developer.apple.com/news/?id=f5zj08ey), read 24 Dec 2026).
 7. **Encryption.** If a build says "Missing Compliance" in **TestFlight**, answer as in A, step 4. It is a declaration to Apple, so it is
    yours. The card screens are Airwallex's. Once you have answered Q3, Claude can put the answer into the app, and Apple stops asking.
 8. **Pictures and words.** The store pictures are still v1's, and they have to show v2. The new ones are in

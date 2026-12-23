@@ -180,6 +180,7 @@ Compared with every setting the code reads (`backend/app`, `config`, `lib`, `db/
 | `DATABASE_HOST` | `/cloudsql/hicoach-live:asia-southeast1:hicoach-live` |
 | `WEB_BASE_URL` | `https://hicoach.app` |
 | `ADMIN_HOST` | `admin.hicoach.app` |
+| `REPORTS_EMAIL` | The address that gets the error alerts (step 9). When a chat, a coach's profile or a review is reported, HiCoach emails it, at most every 15 minutes, with no names. Left empty on the test site, which sends none |
 | `CORS_ORIGINS` | `https://coach.hicoach.app,https://hicoach-coach.web.app` |
 | `LOAD_BALANCER_IPS` | The fixed address from step 5 |
 | `AIRWALLEX_LIVE` | `1` |
@@ -402,6 +403,7 @@ Email Communication**, check that `hicoach.app` is registered as a sender. Witho
    | `LIVE_APPLE_CLIENT_IDS`, `LIVE_APPLE_WEB_CLIENT_ID` | The same as the `STAGING_` ones |
    | `LIVE_FCM_PROJECT` | The same as `STAGING_FCM_PROJECT` |
    | `LIVE_LOAD_BALANCER_IPS` | From step 5 |
+   | `LIVE_REPORTS_EMAIL` | Where HiCoach writes when somebody is reported: the address that gets the error alerts (step 9). For two people, put a comma between them |
 
 4. Tell Claude. The workflow file (the draft at the end of this page) is added by a pull request then, not before.
 
@@ -631,6 +633,7 @@ In `https://console.cloud.google.com`, project `hicoach-live`. The button names 
 | The site is down | The `/up` check | 2 to 5 minutes |
 | The jobs stop: no charges, no notices | The `/up/jobs` check | 10 minutes |
 | Something fails while the site carries on | The error alert. Copy the line to Claude (`joshua-steps.md`, L, with the project `hicoach-live`) | A minute, then hourly |
+| Somebody reports a chat, a coach or a review | An email from HiCoach to `REPORTS_EMAIL`, with a link (`docs/staff-handbook.md`, section 8) | 15 minutes |
 | The app or a page crashes | Sentry, once it is on (`joshua-steps.md`, N) | A minute |
 
 What to do then, and what never to do: `bad-days.md`.
@@ -949,6 +952,7 @@ jobs:
           APPLE_CLIENT_IDS: ${{ vars.LIVE_APPLE_CLIENT_IDS }}
           APPLE_WEB_CLIENT_ID: ${{ vars.LIVE_APPLE_WEB_CLIENT_ID }}
           FCM_PROJECT: ${{ vars.LIVE_FCM_PROJECT }}
+          REPORTS_EMAIL: ${{ vars.LIVE_REPORTS_EMAIL }}
           LOAD_BALANCER_IPS: ${{ vars.LIVE_LOAD_BALANCER_IPS }}
           APPLE_PAY: ${{ vars.LIVE_APPLE_PAY || '0' }}
           GOOGLE_PAY: ${{ vars.LIVE_GOOGLE_PAY || '0' }}
@@ -959,14 +963,14 @@ jobs:
           APPLE_TEAM_ID: ${{ vars.LIVE_APPLE_TEAM_ID }}
           APPLE_SIGN_IN_KEY_ID: ${{ vars.LIVE_APPLE_SIGN_IN_KEY_ID }}
         run: |
-          for name in GOOGLE_CLIENT_IDS GOOGLE_WEB_CLIENT_ID APPLE_CLIENT_IDS APPLE_WEB_CLIENT_ID FCM_PROJECT LOAD_BALANCER_IPS; do
+          for name in GOOGLE_CLIENT_IDS GOOGLE_WEB_CLIENT_ID APPLE_CLIENT_IDS APPLE_WEB_CLIENT_ID FCM_PROJECT LOAD_BALANCER_IPS REPORTS_EMAIL; do
             [ -n "${!name}" ] || { echo "::error::LIVE_$name is empty. Add it to the environment \"live\" (docs/deploy/live.md, step 4)."; exit 1; }
           done
           settings="^|^DATABASE_HOST=/cloudsql/$CLOUD_SQL|WEB_BASE_URL=https://hicoach.app|ADMIN_HOST=admin.hicoach.app"
           settings="$settings|CORS_ORIGINS=https://coach.hicoach.app,https://hicoach-coach.web.app|LOAD_BALANCER_IPS=$LOAD_BALANCER_IPS"
           settings="$settings|GOOGLE_CLIENT_IDS=$GOOGLE_CLIENT_IDS|GOOGLE_WEB_CLIENT_ID=$GOOGLE_WEB_CLIENT_ID"
           settings="$settings|APPLE_CLIENT_IDS=$APPLE_CLIENT_IDS|APPLE_WEB_CLIENT_ID=$APPLE_WEB_CLIENT_ID"
-          settings="$settings|MEDIA_BUCKET=hicoach-live-media|MEDIA_SIGNER=$RUN_ACCOUNT|FCM_PROJECT=$FCM_PROJECT"
+          settings="$settings|MEDIA_BUCKET=hicoach-live-media|MEDIA_SIGNER=$RUN_ACCOUNT|FCM_PROJECT=$FCM_PROJECT|REPORTS_EMAIL=$REPORTS_EMAIL"
           settings="$settings|AIRWALLEX_LIVE=1|AIRWALLEX_APPLE_PAY=$APPLE_PAY|AIRWALLEX_GOOGLE_PAY=$GOOGLE_PAY|AIRWALLEX_PAYNOW=$PAYNOW"
           [ -z "$SENTRY_DSN" ] || settings="$settings|SENTRY_DSN=$SENTRY_DSN"
           secrets="HICOACH_DATABASE_PASSWORD=live-database-password:latest,SECRET_KEY_BASE=live-secret-key-base:latest"
