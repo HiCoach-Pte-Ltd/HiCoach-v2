@@ -434,6 +434,18 @@ module Disagreements
       end
     end
 
+    test "a lesson Daniel cancelled for weather isn't one to charge after all: only a no-show is" do
+      with_payments do
+        book
+        Lessons::CancelByCoach.new(daniel, lesson, reason: "weather", scope: "this_lesson", now: t("2026-12-15 09:00")).call
+        lesson.reload
+        disagree
+        assert_not_includes choices.keys, "charged"
+        assert_match(/didn't show up/, refused { decide("charged") })
+        assert_equal "weather", lesson.reload.cancellation.reason
+      end
+    end
+
     test "a no-show that cost nothing has nothing to give back" do
       with_payments do
         miss
