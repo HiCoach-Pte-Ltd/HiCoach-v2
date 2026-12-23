@@ -13,7 +13,7 @@ module Coach
       pairs = read(@coach.coach_students)
       rows = pairs.map { |learner_id, learner_pairs| row(learner_id, learner_pairs) }
       { count_line: rows.one? ? "1 student" : "#{rows.size} students",
-        packages_on_offer: @coach.packages.where(status: "active").exists?,
+        invited_line: invited_line, packages_on_offer: @coach.packages.where(status: "active").exists?,
         students: rows.sort_by { order(_1) }.map { _1.except(:joined_on) } }
     end
 
@@ -27,6 +27,19 @@ module Coach
     end
 
     private
+
+    NAMES_SHOWN = 3
+    private_constant :NAMES_SHOWN
+
+    # "Mr Ong, Aaron Lee, Mrs Goh and 2 more", under "Invited, not joined yet" in the app: those the coach sent their booking page
+    # (InviteList). An invitation goes when that person joins. nil for none.
+    def invited_line
+      names = @coach.invited_students.current(@now).where.not(sent_at: nil).order(:created_at, :id).pluck(:name)
+      return if names.empty?
+
+      names = [ *names.first(NAMES_SHOWN), "#{names.size - NAMES_SHOWN} more" ] if names.size > NAMES_SHOWN
+      names.to_sentence(last_word_connector: " and ")
+    end
 
     # The coach's students in scope, by learner, with everything their rows need read once.
     def read(coach_students)

@@ -117,7 +117,7 @@ module Disagreements
     def given_back_for_student
       yours = @lesson.payer_id == @viewer.id
       cents, credit, taken = @disagreement.values_at(:refunded_cents, :refunded_credit_minutes, :credit_taken_back_minutes)
-      [ ("#{Copy.money(cents)} goes back to #{yours ? 'your' : "#{payer_name}'s"} card. The bank can take some days to show it." if cents.positive?),
+      [ ("#{Copy.money(cents)} #{not_sent(yours ? 'your' : "#{payer_name}'s") || "goes back to #{yours ? 'your' : "#{payer_name}'s"} card. The bank can take some days to show it."}" if cents.positive?),
         ("#{yours ? "You don't" : "#{payer_name} doesn't"} owe anything for this lesson any more." if let_go?),
         ("#{Credits::Said.refunded(credit, whose: (payer_name unless yours))} for booked or new lessons with #{other_name}." if credit.positive?),
         ("The #{Copy.credits(taken)} given back for this lesson earlier is taken back." if taken.positive?) ].compact
@@ -126,11 +126,18 @@ module Disagreements
     # "S$80 goes back to Lisa's card and comes off your wallet."
     def given_back_for_coach
       cents, credit, taken = @disagreement.values_at(:refunded_cents, :refunded_credit_minutes, :credit_taken_back_minutes)
-      [ ("#{Copy.money(cents)} goes back to #{payer_name}'s card and comes off your wallet." if cents.positive?),
+      [ ("#{Copy.money(cents)} #{not_sent("#{payer_name}'s") || "goes back to #{payer_name}'s card and comes off your wallet."}" if cents.positive?),
         (let_go_for_coach if let_go?),
         ("#{Credits::Said.refunded(credit)} to #{payer_name} for booked or new lessons with you. You keep what you were paid for it, " \
          "so the new lesson pays nothing more." if credit.positive?),
         ("The #{Copy.credits(taken)} given back for this lesson earlier is taken back." if taken.positive?) ].compact
+    end
+
+    # When the refund didn't go through, or was held because their bank has the payment; nil when it did or is on its way.
+    def not_sent(whose)
+      refund = @lesson.card_payments.flat_map(&:card_refunds).find(&:failed?) or return
+
+      refund.settled_by_hand? ? "was settled another way." : "couldn't be sent back to #{whose} card."
     end
 
     # An unpaid lesson HiCoach let go.

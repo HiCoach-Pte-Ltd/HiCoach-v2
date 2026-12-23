@@ -18,11 +18,13 @@ module Push
       end
 
       # Money already taken from their card for a lesson the holiday cancelled came back as credit: said in place of
-      # "Nothing is charged.", as a notice about one lesson says it (Words#message).
-      def holiday_money(body)
+      # "Nothing is charged.", as a notice about one lesson says it (Words#message). days: only the lessons on these, for a
+      # holiday that was changed: the others were told of before.
+      def holiday_money(body, days: nil)
         holiday = @notification.coach_holiday_id or return body # removed since
 
         Lesson.where(payer: user, id: Cancellation.where(coach_holiday_id: holiday).select(:lesson_id)).order(:starts_at)
+              .select { days.nil? || days.include?(_1.starts_at.in_time_zone.to_date) }
               .reduce(body) { |words, lesson| Payments::TakenEarly.said(words, lesson) }
       end
 
@@ -36,7 +38,8 @@ module Push
       def coach_holiday_changed
         coach = holiday_coach or return
         [ "#{coach}'s holiday dates changed",
-          [ "#{coach} is now away #{Coach::HolidayLines.range(on('starts_on'), on('ends_on'))}.", holiday_dates_line ].compact_blank.join(" "),
+          [ "#{coach} is now away #{Coach::HolidayLines.range(on('starts_on'), on('ends_on'))}.", holiday_dates_line ].compact_blank.join(" ")
+            .then { holiday_money(_1, days: dates("cancelled_dates")) },
           "/my/lessons" ]
       end
 

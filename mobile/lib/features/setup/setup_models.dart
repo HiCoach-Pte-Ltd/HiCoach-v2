@@ -178,6 +178,11 @@ class WeeklyHours {
     calendarConnected: jsonBool(json, 'calendar_connected'),
   );
 
+  /// Whether [other] days have the same hours.
+  bool sameHours(List<HoursDay> other) =>
+      '${toBody()}' ==
+      '${WeeklyHours(days: other, line: line, calendarConnected: calendarConnected).toBody()}';
+
   /// The PUT body for the whole week.
   Map<String, dynamic> toBody() => {
     'days': [

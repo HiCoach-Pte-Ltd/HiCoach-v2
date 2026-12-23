@@ -42,8 +42,16 @@ module GoogleCalendar
 
     # Without every permission HiCoach can't do what the coach expects, so it lets go of what it got.
     def refuse(tokens)
-      GoogleCalendar.client.revoke(tokens.refresh_token || tokens.access_token)
+      GoogleCalendar.client.revoke(tokens.refresh_token || tokens.access_token) unless in_use?(tokens)
       "not_allowed"
+    end
+
+    # Whether a login is connected to this Google account: giving up the permission would end theirs too
+    # (Disconnect). Without the list of calendars Google doesn't say which account it is, so it is taken for
+    # the person's own.
+    def in_use?(tokens)
+      account = GoogleCalendar.client.calendars(tokens.access_token).find(&:main)&.id if tokens.scopes.include?(SCOPES.first)
+      account ? CalendarConnection.readable.exists?(google_account: account) : @user.calendar_connections.readable.exists?
     end
 
     # Another Google account connected before is left as Disconnect leaves one: its lessons still to come go,
