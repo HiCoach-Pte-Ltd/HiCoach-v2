@@ -407,7 +407,7 @@ module StudentHolidays
                             starts_on: after && after[0].iso8601, ends_on: after && after[1].iso8601,
                             changed_by_name: @by.name, learner_names: [ @learner.name ],
                             back_dates: back.map { _1.starts_at.in_time_zone.to_date.iso8601 }.uniq.sort,
-                            back_classes: classes.map { class_data(_1.group_class) },
+                            back_lessons: Lesson.back_on(back).map(&:id), back_classes: classes.map { class_data(_1.group_class) },
                             lessons: added.flat_map { _1[:lessons] }, skipped_dates: added.flat_map { _1[:skipped_dates] }.uniq.sort,
                             classes: added.flat_map { _1[:classes] } }.merge(@coach ? { waived: @waive } : {})
                                                                       .merge(coach&.user_id == user.id ? { to_coach: true } : {}))
