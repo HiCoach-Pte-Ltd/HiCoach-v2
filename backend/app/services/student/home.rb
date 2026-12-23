@@ -22,6 +22,12 @@ module Student
       [ FIND_LINE, (OLD_APP_LINE if moved_at && now < moved_at + OLD_APP_SHOWN) ].compact.join(" ")
     end
 
+    # The same empty home for a coach, whose lessons aren't here (Recommended: Claude's choice, 23 Dec 2026).
+    COACH_TITLE = "You coach on HiCoach".freeze
+    COACH_LINE = "Your lessons, students and wallet are in the HiCoach app, and at coach.hicoach.app in a browser.".freeze
+    COACH_BUTTON = "Go to the coach app".freeze
+    def self.coach_url = GoogleCalendar.app_link("home")
+
     # The same for someone whose coaches are all gone (Recommended: Claude's choice, 23 Dec 2026). Never why.
     GONE_LINE = "Find a coach, or open another coach's link.".freeze
 
@@ -111,8 +117,9 @@ module Student
     # The button under a line of to_approve, as the lesson's own page has it.
     def approve_label(approval) = approval.hold_lost? ? LessonPage::FIX_LABEL : LessonPage::APPROVE_LABEL
 
-    # A card that has expired with lessons still to be held on it (CardPage.expired_on_home); or nil.
-    def expired_card = @expired_card ||= CardPage.expired_on_home(@user, now: @now)
+    # A card that has expired with lessons still to be held on it (CardPage.expired_on_home), or one that didn't move
+    # over from the old app (missing_on_home); or nil.
+    def expired_card = @expired_card ||= CardPage.expired_on_home(@user, now: @now) || CardPage.missing_on_home(@user, now: @now)
 
     def nothing_soon_line = "Nothing booked in the next #{Agenda::WEEKS_AHEAD} weeks."
 

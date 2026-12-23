@@ -98,6 +98,10 @@ and `v1:check` fails while v1 still owes a refund.
 7. **Tables the import could not read** (`v1_columns_not_as_expected`, for reviews, favourites and coach tags):
    none of that table moves. Ask Claude to add v1's column name (the import plan, piece 14) and run it again. The coaches'
    line can say `hidden_from_search_v1_columns_not_as_expected`: the coaches move, but every hidden one would show in Find a coach.
+8. **Two open accounts with one email** (`email_shared_in_v1`: `Lisa@` and `lisa@` are one address in v2). Neither
+   moves, so that person's old password is refused, and signing in with Google starts an empty account. If the
+   one they don't use is closed in v1, the other moves. That changes the old app, so it is a question for Joshua first. The first rehearsal
+   had none.
 
 A dry run of the import on a fresh copy (`docs/deploy/rehearsal.md`) prints all of these counts.
 

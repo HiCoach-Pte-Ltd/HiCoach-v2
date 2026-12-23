@@ -103,6 +103,15 @@ class WebTabPagesTest < ActionDispatch::IntegrationTest
     assert_select ".web-coach-card", 0
   end
 
+  test "Home for a coach with no lessons as a student says where their coaching is" do
+    sign_in(coach.user)
+    get "/home"
+    assert_select ".web-empty-title", "You coach on HiCoach"
+    assert_select ".web-empty-text", "Your lessons, students and wallet are in the HiCoach app, and at coach.hicoach.app in a browser."
+    assert_select ".web-empty a[href='https://coach.hicoach.app/#/home']", "Go to the coach app"
+    assert_select ".web-empty a[href='/explore']", "Find a coach"
+  end
+
   test "Home for someone whose coach's account is switched off asks for a coach's link, as it can be switched on again" do
     CoachStudent.create!(coach_profile: coach, learner: Learner.create!(user: newcomer, name: "Tom"), payer: newcomer, joined_on: Date.new(2026, 12, 1))
     coach.user.update!(switched_off_at: t("2026-12-10 09:00"))
