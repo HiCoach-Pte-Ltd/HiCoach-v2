@@ -6,7 +6,7 @@ module GroupClasses
   # - A month already paid runs to its end: the place is the student's, and once a class is over the
   #   coach receives the student's share of it (class_month), whether or not the student came and
   #   whatever the weather did.
-  # - A class the coach cancelled goes back to the student's card.
+  # - A class the coach cancelled, or didn't show up for (NoShows), goes back to the student's card.
   # - A month that was still to be paid is dropped, with nothing taken.
   # - From then on the student keeps the place and pays for each class, like everyone else: a place
   #   that no paid month covers is held and charged as any other (to_per_class). The payer is told once,
@@ -30,6 +30,12 @@ module GroupClasses
       ids = shares.ids
       shares.update_all(status: "back", updated_at: now)
       ClassMonthShare.of_paid_months.where(id: ids).group("class_months.payer_id").sum(:cents)
+    end
+
+    # The same for one student whose report that the coach didn't show up is accepted (NoShows::Answer).
+    def self.give_back_missed(place, now:)
+      share = ClassMonthShare.kept.of_paid_months.where(group_class: place.group_class, class_months: { learner_id: place.learner_id })
+      ClassMonthShare.where(id: share.ids).update_all(status: "back", updated_at: now) if place.monthly
     end
 
     # A student with a paid month cancels the entire series: they keep their place up to the end of the month they have paid
@@ -165,7 +171,7 @@ module GroupClasses
 
     def earn
       over = GroupClass.where(ends_at: ..@now).where("group_classes.status = 'open' OR group_classes.cancelled_reason = 'weather'")
-      ClassMonthShare.kept.of_paid_months.where(group_class: over).find_each do |share|
+      ClassMonthShare.kept.of_paid_months.where(group_class: over).where(no_show_waits.arel.exists.not).find_each do |share|
         share.with_lock do
           next unless share.status == "kept"
 
@@ -176,6 +182,13 @@ module GroupClasses
           share.update!(status: "earned")
         end
       end
+    end
+
+    # A report that the coach didn't show up decides whose the share is.
+    def no_show_waits
+      GroupClassPlace.confirmed.where(id: NoShowReport.waiting.for_classes.select(:group_class_place_id))
+                     .where("group_class_places.group_class_id = class_month_shares.group_class_id " \
+                            "AND group_class_places.learner_id = class_months.learner_id")
     end
 
     def send_back

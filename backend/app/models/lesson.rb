@@ -48,6 +48,8 @@ class Lesson < ApplicationRecord
   # The promo code it was booked with, which stays on it (rule 15), and the payer's use of that code.
   belongs_to :promo_code, optional: true
   has_one :promo_code_use, dependent: :destroy
+  # The most one of HiCoach's codes takes off it. Empty on a lesson booked before there was a most: it has none.
+  attribute :promo_most_cents, default: -> { PromoCodes::HICOACH_MOST_CENTS }
   # The credit the lesson takes, and the credit given back for it (Credits::Settle).
   has_many :credit_uses, dependent: :destroy
   has_many :credit_batches, dependent: :nullify
@@ -75,6 +77,8 @@ class Lesson < ApplicationRecord
   # Declined, or cancelled free: the use of its promo code is given back (PromoCodes::Uses).
   after_save -> { PromoCodes::Uses.settle(self) }, if: :saved_change_to_status?
   after_save -> { PromoCodes::HicoachPays.settle(self) }, if: :saved_change_to_status?
+  # Who asked for it, when that isn't the one who pays (SkippedWeeks::Ask); kept in its history.
+  attr_writer :asked_by
   # Its history, for the admin panel (LessonEvent). Cancellations record their own step.
   has_many :events, -> { in_order }, class_name: "LessonEvent", dependent: :delete_all
   after_create do
@@ -190,7 +194,7 @@ class Lesson < ApplicationRecord
   # booked it as confirmed.
   def maker
     case status
-    when "waiting_for_coach" then payer
+    when "waiting_for_coach" then @asked_by || payer
     when "waiting_for_student" then coach_profile.user
     when "confirmed" then (coach_profile.user if created_via == "coach_confirmed")
     end

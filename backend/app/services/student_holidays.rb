@@ -60,8 +60,8 @@ module StudentHolidays
     User.where(id: ids.compact).order(:id).to_a
   end
 
-  # Who hears about one lesson: the same, and for a child whoever pays for it, whose lesson it stays
-  # after another parent removed them.
+  # Who hears about one lesson, or one place in a class: the same, and for a child whoever pays for it, who keeps
+  # it after another parent removed them.
   def self.told_of(lesson)
     told(lesson.learner) | (lesson.learner.user_id ? [] : [ lesson.payer ].compact)
   end

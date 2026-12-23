@@ -97,6 +97,8 @@ module Push
   # allows notifications or whose sign-in has run out. A phone Firebase no longer knows is removed;
   # its rows stay, without it. Raises Busy when Firebase should be tried again.
   def self.deliver(notification, device, now: Time.current)
+    return if notification.over?(now)
+
     message = Words.for(notification) or return
     return unless phones(notification.user, now: now).exists?(device.id)
 

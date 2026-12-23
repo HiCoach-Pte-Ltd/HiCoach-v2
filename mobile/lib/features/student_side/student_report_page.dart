@@ -87,9 +87,13 @@ class StudentReportPage<S extends LessonReportScreen> extends StatelessWidget {
     this.below,
     this.refusal,
     this.closedCode = notReportable,
+    this.backLabel = _backToLesson,
   });
 
   final AsyncValue<S> state;
+
+  /// The way back's words when the screen couldn't be read.
+  final String backLabel;
 
   /// The code the screen is refused with on opening once nothing can be
   /// sent: `cant_disagree` for a disagreement.
@@ -192,7 +196,7 @@ class StudentReportPage<S extends LessonReportScreen> extends StatelessWidget {
           ),
           if (closed != null)
             MoveFooter(
-              keepLabel: screen?.backLabel ?? _backToLesson,
+              keepLabel: screen?.backLabel ?? backLabel,
               button: null,
               onKeep: onBack,
               onSend: null,

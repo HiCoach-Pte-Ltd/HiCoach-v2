@@ -88,7 +88,7 @@ class FamilyTest < ActiveSupport::TestCase
     assert_equal [ lisa ], Notification.where(kind: "reschedule_accepted").map(&:user)
   end
 
-  test "a class's page doesn't tell a removed parent that Chloe has a place" do
+  test "a class tells a removed parent nothing of the place Chloe has in it" do
     tom_removed_with_a_lesson
     params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 4,
                min_students: 1, rates: [ { students: 1, hourly_rate_cents: 10_000 }, { students: 2, hourly_rate_cents: 6000 },
@@ -97,6 +97,13 @@ class FamilyTest < ActiveSupport::TestCase
     GroupClasses::Join.new(group_class, lisa, now: now, child_names: [ "Chloe" ]).call
     assert_equal [ { name: "Chloe", in: true } ], GroupClasses::Page.new(group_class, lisa, now: now).children(GroupClasses::Join)
     assert_empty GroupClasses::Page.new(group_class, tom, now: now).children(GroupClasses::Join)
+
+    # Nor does Daniel's answer to Lisa's report about that place.
+    place = group_class.places.confirmed.sole
+    at = group_class.starts_at + 10.minutes
+    NoShows::Report.new(lisa, place, now: at).call
+    NoShows::Answer.new(place, by: daniel, agree: false, now: at).call
+    assert_equal [ lisa ], Notification.where("kind LIKE '%no_show_declined'").map(&:user)
   end
 
   test "Tom cancels today's lesson late: it is charged to Lisa, who pays, and she is told" do
