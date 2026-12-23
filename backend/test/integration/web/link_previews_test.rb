@@ -53,6 +53,8 @@ class WebLinkPreviewsTest < ActionDispatch::IntegrationTest
     shown = preview("/l/#{link.display_code}")
     assert_equal "A lesson link from your coach", shown["title"]
     assert_names_nobody shown
+    # A browser's "Share" sends the tab's title along.
+    assert_select "title", "Lesson with Daniel Reyes · HiCoach"
 
     travel_to NOW + 10.days
     assert_equal shown, preview("/l/#{link.display_code}"), "the same once it has closed"
