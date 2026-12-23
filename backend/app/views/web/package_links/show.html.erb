@@ -6,10 +6,11 @@
 <% approving = @approve && state == :open && current_user && !@page.stopped? && !@page.owes? && !@page.renewing? %>
 
 <%# The same frame as a lesson link (there is no drawing of this page): the coach in the Ink band with the way
-    back to Home for someone signed in, "Bought" once it is, then what the package gives as the app's rows,
-    what it is for and what paying does, and one button. %>
+    back to Home for someone signed in (to the coach's packages when it was picked there), "Bought" once it is,
+    then what the package gives as the app's rows, what it is for and what paying does, and one button. %>
+<% back = state != :bought && packages_path ? { back_path: packages_path, back_label: "Packages" } : { back_path: "/home", back_label: "Home" } %>
 <%= render "web/shared/head", title: @page.band_title, sheet: false, line: @page.intro, page: @page,
-      **(current_user ? { back_path: "/home", back_label: "Home" } : {}),
+      **(current_user ? back : {}),
       **(state == :bought ? { tone: :booked, word: "Bought" } : {}) %>
 
 <div class="web-detail">

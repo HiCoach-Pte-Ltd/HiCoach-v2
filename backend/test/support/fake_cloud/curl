@@ -14,7 +14,7 @@ done
 case "$url" in
   https://dns.google/*)
     name=${url#*name=} name=${name%%&*} type=${url##*type=}
-    number=1; [ "$type" = A ] || number=5
+    case "$type" in A) number=1 ;; AAAA) number=28 ;; *) number=5 ;; esac
     answers=""
     [ ! -e "$FAKE/dns" ] || while read -r n t v; do [ "$n $t" != "$name $type" ] || answers="$answers, {\"type\": $number, \"data\": \"$v\"}"; done < "$FAKE/dns"
     echo "{\"Answer\": [${answers#, }]}"

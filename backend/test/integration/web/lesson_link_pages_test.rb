@@ -656,9 +656,11 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
     at_sample_time do
       sign_in_lisa
       create_confirmed(learner: :chloe, payer: users(:lisa), starts_at: t("2026-12-16 08:00"), ends_at: t("2026-12-16 09:00"))
-      post "#{path}/confirm"
-      get path
+      # Pressed twice, as when the first page never came: no red box over the sentence.
+      2.times { post "#{path}/confirm" }
+      follow_redirect!
       assert_select "h1", text: "This time has been taken"
+      assert_select "p.web-error", count: 0
       href = css_select("a.web-button[href*='daniel-reyes?']").first["href"]
       get URI(href).request_uri
       assert_select "legend", text: "Suggested"

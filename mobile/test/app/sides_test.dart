@@ -102,6 +102,8 @@ void main() {
     testPhone('can sign out, as when it is the wrong account', (t) async {
       final app = sidesApp([]);
       await app.pump(t);
+      // The test font is wider than ours, so the button is further down.
+      await t.ensureVisible(find.text('Sign out'));
       await t.tap(find.text('Sign out'));
       await t.pumpAndSettle();
       expect(app.requestsTo('DELETE', '/api/v1/session'), hasLength(1));

@@ -29,6 +29,11 @@ module GroupClasses
       GroupClassWait.where(group_class: group_class).exists?(id: Family.waits(user).select(:id), learner_id: learner_id.to_s, status: "left")
     end
 
+    # Whether that learner was given a place from the list: after class_not_in_line for "automatic", it was sent twice.
+    def self.given?(group_class, user, learner_id)
+      GroupClassWait.where(group_class: group_class).exists?(id: Family.waits(user).select(:id), learner_id: learner_id.to_s, status: "given")
+    end
+
     # What changing the way tells the student, on hicoach.app and in the app.
     # For a child it names them. "automatic" with a place open gives it at once: then the page says it is
     # booked, so nothing is said here (nil), or the payment couldn't be held and they are off the list.
