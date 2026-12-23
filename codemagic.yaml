@@ -68,6 +68,14 @@
 #      asks for it, so signing fails without it), and an APNs key in the
 #      Firebase console (Project settings → Cloud Messaging).
 #
+# If a step is red (what Joshua does himself is in docs/deploy/joshua-steps.md, section A)
+#   Build Android App Bundle: this step built on 23 Dec 2026 on a Linux machine,
+#     so look at what changed since. "Could not find" or "Could not resolve" is a
+#     failed download; "keystore" or "password" is step a above.
+#   Build iOS app (IPA): "AppDelegate.swift" is the Apple Calendar code, changed
+#     on 23 Dec 2026 and not built since. Otherwise look at the Xcode version
+#     first: `xcode: latest` moves by itself.
+#
 # Cost
 #   Runs on a macOS M2 machine, which uses the plan's 500 free minutes a month.
 #   Builds start only when someone presses "Start new build".
