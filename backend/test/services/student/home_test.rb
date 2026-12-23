@@ -41,6 +41,36 @@ module Student
       assert_equal names.sort, agenda.waits.map { _1.record.learner.name }
     end
 
+    test "someone whose credit is all on lessons to come reads so, in the app too, until some is free again" do
+      lines = lambda do
+        web = home(:sarah_koh).coaches.sole.credit_lines
+        assert_equal web, App::Home.new(users(:sarah_koh), now: now).call[:coaches].sole[:credit_lines]
+        web
+      end
+      give_credit(users(:sarah_koh), 60)
+      assert_equal [ "1 h of credit until 1 Jan 2030" ], lines.call
+
+      lesson = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-15 10:00"), ends_at: t("2026-12-15 11:00"))
+      travel_to(now) { Credits::Settle.new(lesson, now: now).call }
+      assert_equal [ "Your 1 h of credit is on lessons you've booked." ], lines.call
+
+      give_credit(users(:sarah_koh), 30)
+      assert_equal [ "30 min of credit until 1 Jan 2030" ], lines.call
+
+      CreditUse.update_all(status: "used")
+      CreditBatch.where(minutes: 30).destroy_all
+      assert_empty lines.call
+    end
+
+    test "for 8 weeks after the move, anyone with no coach reads what to do if they used the old app" do
+      find = ->(at) { App::Home.new(User.create!(email: "#{SecureRandom.hex(4)}@example.sg", name: "Tom Ng"), now: at).find_coach[:line] }
+      assert_equal Home::FIND_LINE, find.call(now)
+
+      V1Import.create!(v1_table: "users", v1_id: SecureRandom.uuid, skip_reason: "never_confirmed", created_at: now)
+      assert_equal "#{Home::FIND_LINE} #{Home::OLD_APP_LINE}", find.call(now + 55.days)
+      assert_equal Home::FIND_LINE, find.call(now + 56.days)
+    end
+
     test "a class weather stopped says so, and the lesson after it is the next one" do
       group_class = GroupClass.create!(coach_profile: coach, sport: sports(:tennis), starts_at: t("2026-12-12 08:00"), ends_at: t("2026-12-12 09:30"),
                                        location_name: "Kallang Tennis Centre", capacity: 4, rates: [ { students: 1, hourly_rate_cents: 6000 } ])
