@@ -67,7 +67,10 @@ class Push::WordsTest < ActiveSupport::TestCase
                           played_minutes: 30, unplayed_minutes: 30)
     StudentWeatherReport.create!(lesson: lesson, reported_by: lisa, reported_at: now, status: "waiting")
     NoShowReport.create!(lesson: lesson, reported_by: lisa, reported_at: now, status: "waiting")
-    Disagreement.create!(lesson: lesson, opened_by: lisa, side: "student", opened_at: now, reason: "Short", decided_at: now, outcome: "unchanged")
+    Disagreement.create!(lesson: lesson, opened_by: lisa, side: "student", opened_at: now, reason: "Short", decided_at: now, outcome: "refunded",
+                         refunded_minutes: 60, refunded_cents: 8000)
+    CardPayment.create!(lesson: lesson, payer: lisa, payment_card: give_card(lisa), amount_cents: 8000, charged_cents: 8000, status: "charged", intent_id: "int_refunded")
+               .card_refunds.create!(amount_cents: 8000, status: "failed", failure_reason: "refused")
     weekly = GroupClassSeries.create!(coach_profile: coach, sport: sports(:tennis), weekday: 3, start_minute: 480, duration_minutes: 60,
                                       starts_on: Date.new(2026, 12, 16), location_name: "Kallang Tennis Centre", capacity: 4, min_students: 1,
                                       rates: group_class.rates, title: "Beginners' clinic", cancellation_window_hours: 24, weather_step_minutes: 30,
@@ -337,6 +340,7 @@ class Push::WordsTest < ActiveSupport::TestCase
                  said(words(lisa, "lesson_disagreement_decided", lesson: done))
     assert_equal [ "Disagreement decided", "The lesson with Chloe on Sat 5 Dec, 9:00 am: HiCoach looked into it and the lesson stays as it is.", coach_side, false ],
                  said(words(daniel, "lesson_disagreement_decided", lesson: done))
+    assert_nil words(lisa, "refund_failed", lesson: done), "no refund failed"
 
     moved = { scope: "this_lesson", lessons: [], skipped_dates: [], starts_at: "2026-12-12T10:00:00+08:00", ends_at: "2026-12-12T11:30:00+08:00",
               location_name: "Kallang Tennis Centre", was_starts_at: "2026-12-12T09:00:00+08:00", was_ends_at: "2026-12-12T10:00:00+08:00",
