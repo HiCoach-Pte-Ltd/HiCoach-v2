@@ -122,7 +122,9 @@ class LockOrderTest < ActiveSupport::TestCase
     travel_to t("2027-01-07 11:00")
     card_fails(@ann, place.call.card_payments.sole)
 
-    assert_equal [ DEADLOCK, :done ], recorded_and_covered(:record_class, -> { GroupClasses::Settle.new(GroupClass.find(group_class.id), now: now).call }, place)
+    settling = -> { deadlock_reported { GroupClasses::Settle.new(GroupClass.find(group_class.id), now: now).call } }
+    assert_equal [ :done, :done ], recorded_and_covered(:record_class, settling, place)
+    assert_nil group_class.reload.settled_at, "the class waits for the next run"
     charge = UnpaidCharge.sole
     assert_equal [ place.call, true, false ], [ charge.group_class_place, charge.covered?, charge.paid? ]
     assert_equal 1, earnings.where(group_class_place: place.call).count
