@@ -17,6 +17,8 @@
 #
 # What Airwallex can't be reached for is left for the next run.
 class ClassPaymentsJob < ApplicationJob
+  include PausesCards
+
   queue_as :default
 
   def perform

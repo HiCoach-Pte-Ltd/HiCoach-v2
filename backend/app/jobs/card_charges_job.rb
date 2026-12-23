@@ -27,6 +27,8 @@
 #
 # When Airwallex can't be reached, that lesson is left as it is for the next run.
 class CardChargesJob < ApplicationJob
+  include PausesCards
+
   queue_as :default
 
   def perform

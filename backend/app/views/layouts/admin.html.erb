@@ -57,6 +57,7 @@
                       class: ("is-current" if controller_name == "disputes")) %>
           <%= link_to(disagreed.zero? ? "Disagreements" : "Disagreements (#{disagreed})", admin_disagreements_path,
                       class: ("is-current" if controller_name == "disagreements")) %>
+          <%= link_to "Close HiCoach", admin_pauses_path, class: ("is-current" if controller_name == "pauses") %>
           <%= link_to "Staff", admin_staff_index_path, class: ("is-current" if controller_name == "staff") %>
         </nav>
         <%= form_with url: admin_sign_in_path, method: :delete, class: "admin-signout" do %>
@@ -77,6 +78,9 @@
 
     <main class="admin-main">
       <% if current_staff && (late = holds_warning) %><p class="admin-flash admin-flash-error" role="alert"><%= late %></p><% end %>
+      <% if current_staff && controller_name != "pauses" && (pause = Paused.standing) %>
+        <p class="admin-flash admin-flash-error" role="status">HiCoach has been closed since <%= sg_time(pause.started_at) %>. <%= link_to "Open it again", admin_pauses_path %></p>
+      <% end %>
       <% if notice %><p class="admin-flash" role="status"><%= notice %></p><% end %>
       <% if alert %><p class="admin-flash admin-flash-error" role="alert" data-refused><%= alert %></p><% end %>
       <%= yield %>

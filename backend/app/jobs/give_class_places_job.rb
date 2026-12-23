@@ -1,11 +1,13 @@
 # Gives the open places of full classes to their waiting lists, or tells of them
 # (GroupClasses::GivePlaces). Asked for as soon as a place opens, with the class; and every 10
 # minutes for every class with a list, for whatever that missed: Airwallex was down, or automatic
-# joining stopped with a place still open.
+# joining stopped with a place still open. While HiCoach is closed for a short while (Paused) no place is given.
 class GiveClassPlacesJob < ApplicationJob
   queue_as :default
 
   def perform(group_class_id = nil)
+    return if Paused.on?
+
     now = Time.current
     return give(GroupClass.find_by(id: group_class_id), now) if group_class_id
 

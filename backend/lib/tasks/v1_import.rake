@@ -37,8 +37,11 @@ namespace :v1 do
     Import::V1::Emptying.new(money_rows: rows).check!
 
     # Rails refuses to load a schema over a production database unless told to. It is told here, after the check.
+    # HiCoach closed for a short while stays closed: hicoach.app is open to everybody.
+    closed = Paused.standing&.slice(:reason, :sign_in_shut, :cards_stopped, :let_in_emails, :started_at)
     ENV["DISABLE_DATABASE_ENVIRONMENT_CHECK"] = "1"
     Rake::Task["db:schema:load"].invoke
+    Pause.create!(closed) if closed
     puts "v2 is empty. Put the staff list back next (bin/rails admin:payout_approver EMAIL=...)."
   rescue Import::V1::Emptying::Refused => error
     abort error.message

@@ -40,6 +40,30 @@ class CardChargesJobTest < ActiveJob::TestCase
     end
   end
 
+  test "while staff have stopped cards nothing is held or charged, and the next run after takes it up" do
+    give_card(sarah)
+    booked = lesson
+    with_payments do |fake|
+      pause = Pause.create!(reason: "Wrong amounts", cards_stopped: true, started_at: booked_at)
+      travel_to(booked_at) { CardHoldsJob.perform_now }
+      assert_empty booked.card_payments
+
+      pause.update!(cards_stopped: false)
+      travel_to(booked_at) { CardHoldsJob.perform_now }
+      assert_equal "held", booked.card_payments.sole.status
+
+      pause.update!(cards_stopped: true)
+      run_at("2026-12-15 11:05")
+      assert_equal "confirmed", booked.reload.status
+      assert_empty fake.captured
+
+      pause.update!(ended_at: t("2026-12-15 18:00"))
+      run_at("2026-12-15 18:05")
+      assert_equal "completed", booked.reload.status
+      assert_equal 1, fake.captured.size
+    end
+  end
+
   # Sarah's bank still wants to approve the S$80 on her old card as the lesson starts at 10, and she saves a new card
   # at 10:30 (docs/decisions-to-check.md, M118). The lesson ends owed, and the new card isn't asked by itself.
   def card_replaced_during(booked, fake)

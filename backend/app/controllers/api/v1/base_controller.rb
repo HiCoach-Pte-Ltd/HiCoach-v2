@@ -10,7 +10,16 @@ module Api
       # A sign-in to a switched-off account, by any way in, once the person has shown it is theirs.
       rescue_from(::Identity::Access::Refused) { |e| render_error :forbidden, e.code, e.message }
 
+      before_action :refuse_while_closed
+
       private
+
+      # HiCoach is closed for a short while: nothing new starts (Paused).
+      def refuse_while_closed
+        return unless Paused.refuses?(controller_path, action_name) { current_user }
+
+        render_error :service_unavailable, Paused::CODE, Paused::LINE
+      end
 
       def current_user
         return @current_user if defined?(@current_user)
@@ -79,6 +88,7 @@ module Api
       # way: how, for the security log (SecurityEvent::WAYS).
       def render_signed_in(user, way:)
         ::Identity::Access.check!(user)
+        Paused.check_sign_in!(user)
         SecurityEvent.signed_in(user, way: way, place: "app")
         token, payload = Warden::JWTAuth::UserEncoder.new.call(user, :user, nil)
         user.on_jwt_dispatch(token, payload)

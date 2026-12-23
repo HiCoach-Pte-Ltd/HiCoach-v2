@@ -450,6 +450,7 @@ Rails.application.routes.draw do
       resources :fees, only: %i[index new create destroy]
       # The oldest app version allowed, for iPhone and Android (Admin::AppVersionsController); :id is the platform.
       resources :app_versions, only: %i[index update]
+      resources :pauses, only: %i[index create destroy]
       resources :students, only: %i[index show] do
         resource :booking_stop, only: %i[create destroy]
       end

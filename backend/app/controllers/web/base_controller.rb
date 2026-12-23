@@ -18,6 +18,7 @@ module Web
     class_attribute :tab, default: :home
 
     before_action :keep_private
+    before_action :refuse_while_closed
     helper_method :current_user, :return_path_or_home, :google_client_id, :apple_client_id, :apple_return_url, :approval_path, :current_tab,
                   :unread_messages
 
@@ -68,6 +69,14 @@ module Web
       @open_to_search = WebAddress.url(path)
     end
 
+    # HiCoach is closed for a short while: nothing new starts (Paused).
+    def refuse_while_closed
+      return unless Paused.refuses?(controller_path, action_name) { current_user }
+      return render(json: { error: Paused::LINE }, status: :service_unavailable) if request.format.json?
+
+      render "web/shared/closed", status: :service_unavailable
+    end
+
     def current_tab = tab
 
     # The chat messages the signed-in person hasn't read, for the number on Messages, as the app shows it.
@@ -95,6 +104,7 @@ module Web
     # way: how, for the security log (SecurityEvent::WAYS).
     def sign_in(user, way:)
       ::Identity::Access.check!(user)
+      Paused.check_sign_in!(user)
       SecurityEvent.signed_in(user, way: way, place: "web")
       find_from = session[:find_from]
       reset_session

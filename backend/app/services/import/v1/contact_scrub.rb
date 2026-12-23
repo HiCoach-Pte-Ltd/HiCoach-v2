@@ -89,6 +89,8 @@ module Import
         address("staff_members", "staff"),
         # A code waiting to be typed in, with the address it was emailed to. With the address gone no code matches it.
         address("email_codes", "code"),
+        # Who is let in while HiCoach is closed for a short while.
+        gone("pauses", "let_in_emails", to: "'{}'::varchar[]"),
         # Someone a coach meant to invite by WhatsApp. The column must stay filled, so it is emptied.
         gone("invited_students", "mobile", to: "''"),
         # The Google account a calendar is connected with, which is an address. Without the two tokens

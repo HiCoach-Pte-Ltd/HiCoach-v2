@@ -41,6 +41,8 @@
 # When Airwallex can't be reached, a release is left for the next run. A run that finishes is
 # recorded (JobRun), so the admin panel can warn staff when the check has stopped.
 class CardHoldsJob < ApplicationJob
+  include PausesCards
+
   queue_as :default
 
   RUN_NAME = "card_holds".freeze

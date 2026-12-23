@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_23_150700) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_23_160000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -1058,6 +1058,22 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_150700) do
     t.index ["used_by_id"], name: "index_parent_invites_on_used_by_id"
   end
 
+  create_table "pauses", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.text "reason", null: false
+    t.boolean "sign_in_shut", default: false, null: false
+    t.boolean "cards_stopped", default: false, null: false
+    t.string "let_in_emails", default: [], null: false, array: true
+    t.uuid "started_by_id"
+    t.uuid "ended_by_id"
+    t.datetime "started_at", null: false
+    t.datetime "ended_at"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index "((ended_at IS NULL))", name: "index_pauses_one_standing", unique: true, where: "(ended_at IS NULL)"
+    t.index ["ended_by_id"], name: "index_pauses_on_ended_by_id"
+    t.index ["started_by_id"], name: "index_pauses_on_started_by_id"
+  end
+
   create_table "payment_cards", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
     t.uuid "user_id", null: false
     t.string "consent_id", null: false
@@ -1794,6 +1810,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_150700) do
   add_foreign_key "package_purchases", "users", column: "payer_id"
   add_foreign_key "packages", "coach_profiles"
   add_foreign_key "packages", "sports"
+  add_foreign_key "pauses", "users", column: "ended_by_id"
+  add_foreign_key "pauses", "users", column: "started_by_id"
   add_foreign_key "payment_cards", "users"
   add_foreign_key "payouts", "users", column: "staff_id"
   add_foreign_key "payouts", "withdrawals"
