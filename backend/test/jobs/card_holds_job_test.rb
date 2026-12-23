@@ -388,6 +388,24 @@ class CardHoldsJobTest < ActiveJob::TestCase
     end
   end
 
+  test "an old hold that can't be renewed is reported to staff, and the next lesson's is renewed all the same" do
+    give_card(sarah)
+    booked = [ lesson, lesson(starts_at: t("2026-12-14 10:00")) ]
+    with_payments do |fake|
+      run_job
+      old = booked.map { _1.card_payments.reload.sole }
+      # Both lessons came to cost more than what is held.
+      booked.each { _1.update!(rate_cents: 9000) }
+      first = old.min_by(&:id)
+      let_go = Payments::ReleaseHold.method(:new)
+      failing = ->(payment, **with) { payment == first ? raise(KeyError) : let_go.call(payment, **with) }
+
+      reports = Payments::ReleaseHold.stub(:new, failing) { capture_error_reports(KeyError) { travel_to(now + 5.minutes) { CardHoldsJob.perform_now } } }
+      assert_equal [ "Payment #{first.id}" ], reports.filter_map { _1.context[:outdated_hold_not_released] }
+      assert_equal [ 8000, 9000 ], fake.held.map(&:last).sort
+    end
+  end
+
   test "a hold the bank still wants approved is let go once credit pays for all of the lesson, and the lesson stays" do
     give_card(sarah)
     booked = lesson

@@ -274,6 +274,25 @@ class CardChargesJobTest < ActiveJob::TestCase
     end
   end
 
+  test "a late payment that can't be taken is reported to staff, and the next one is taken all the same" do
+    give_card(sarah)
+    ended = [ lesson, lesson(starts_at: t("2026-12-15 14:00")) ]
+    with_payments do |fake|
+      fake.decline_with = "issuer_declined"
+      run_at("2026-12-15 15:05")
+      fake.decline_with = nil
+      travel_to(t("2026-12-16 09:00")) { ended.each { Payments::PlaceHold.new(_1, now: Time.current).call } }
+      first = UnpaidCharge.owing.where(lesson: ended).min_by(&:id)
+      settle = Payments::Unpaid.method(:settle)
+      failing = ->(charge, **with) { charge == first ? raise(KeyError) : settle.call(charge, **with) }
+
+      reports = Payments::Unpaid.stub(:settle, failing) { capture_error_reports(KeyError) { run_at("2026-12-16 09:05") } }
+      assert_equal [ "Lesson #{first.lesson_id}" ], reports.map { _1.context[:late_payment_not_taken] }
+      assert_equal [ first ], UnpaidCharge.owing.where(lesson: ended)
+      assert_equal 1, fake.captured.size
+    end
+  end
+
   test "a charged cancellation is charged from its hold; a free one is not" do
     give_card(sarah)
     late = lesson
