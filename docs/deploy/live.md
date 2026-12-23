@@ -43,7 +43,7 @@ column in front of the command in step 1.
 | 3 | One database machine, or a second that takes over by itself if the first fails? With one, a failed machine means the site is down until Google restarts it | One to start, two once coaches depend on it daily. The second is about US$50 more a month | `SECOND_DATABASE=yes` |
 | 4 | Is about US$130 to US$200 a month right, with an email at US$250? | Yes | `ALERT_USD=300` |
 | 5 | Who gets the alerts, besides you? | One more person who can call you | Step 7 asks |
-| 6 | hicoach.app moves before the stores' reviews, so a stranger could join early and be deleted on the night. Is that all right? | **Look at this one again.** The answer was yes "because no page links there until the night". That was wrong: "Find a coach" on every page of the website leads to `/explore`, which says "page isn't here" today and opens the live server after step 5. One stranger who joins makes the night's emptying refuse. Recommended now: Claude keeps `/explore` as it is until the night, with one line in the front door's list. The stores' reviewers use the app, which doesn't need that page | Tell Claude before step 5 |
+| 6 | hicoach.app moves before the stores' reviews. "Find a coach" on every page of the website leads to `/explore`, so a visitor could join early and be deleted on the night. Shall that page stay closed until the night? | Yes. It says "page isn't here", as it does today, and step 10 of the night opens it. The stores' reviewers use the app, which doesn't need it | After step 1: `bash live.sh explore open` |
 | 7 | Real card payments on during the stores' reviews? | Yes, so the reviewers see the app people will get. Only the coach of step 6 can be booked | Tell Claude before step 6 |
 | 8 | Backups reach back 14 days, but to an exact second only for the last 7, the most this kind of database allows. `docs/data-retention.md` says "14 days (point-in-time recovery inside that)". Is that all right? | Yes. All 14 days to the second needs Google's dearer edition | Tell Claude |
 
@@ -120,11 +120,29 @@ Apple → Configure**. Add:
 
 1. **Settings → Secrets and variables → Actions → Variables → New repository variable**. Name `LIVE_RELEASER`, value your own GitHub user name. Without it
    nobody can release, and with it only you can.
-2. Make the repository private, as you decided on 23 Dec 2026: **Settings → General**, at the bottom **Change visibility → Make private** **(not checked)**.
+2. Make the repository private, as you decided on 23 Dec 2026. **Read "What private costs" first, just below: it can stop the checks and the releases.** Then: **Settings → General**, at the
+   bottom **Change visibility → Make private** **(not checked)**.
 3. Tell Claude "step 3 is done", with the list from `bash live.sh check`. Claude adds the release workflow by a pull request, from the draft in
    `docs/deploy/live-workflow.yml`. You merge that one.
 
-**To undo it:** delete the variable, and take the two origins, two domains and two return addresses out. All of it costs nothing.
+**What private costs.** GitHub runs the checks and the releases for nothing while the repository is public. For a private one each plan has a limit a month:
+
+| | Included each month | In minutes |
+|---|---|---|
+| GitHub Free, for an organization | US$12 | about 2,000 |
+| GitHub Team | US$18 | about 3,000 |
+| **What HiCoach used from 1 to 23 Dec 2026** | **about US$160** | **about 27,000**, half of them on 22 and 23 Dec |
+
+Over the limit, each minute costs US$0.006 **if the organization has a way to pay. If it hasn't, GitHub stops every check and every release until the next month**, and the
+release of the live server is one of them. So before you press it:
+
+1. Look at the plan and at the way to pay: the organization's **Settings → Billing** **(not checked: Claude can't see either)**.
+2. Tell Claude what you found. Then it is yours to choose: add a way to pay, with a limit a month that you are happy with, or wait until the building has quietened down.
+
+The limits and the price were read on 23 Dec 2026 in the text GitHub publishes its help pages from. The use is an estimate: Claude added up the minutes of about 240 of the month's 5,372
+runs, picked at random. Pull request #1160 makes the checks shorter, and that isn't counted here.
+
+**To undo it:** delete the variable, and take the two origins, two domains and two return addresses out. All of it but the minutes above costs nothing.
 
 ### 4. The first release (10 minutes, and 10 of waiting)
 
@@ -165,7 +183,7 @@ hicoach.app. v1's app talks to its own server, not to this address **(not checke
 3. Change the **A** record named `@` to the fixed address (the value of your `api` record). If there are two, change one and delete the other. If there is an **AAAA**
    record named `@`, delete it. Change `www` to an **A** record with the same address.
    **Leave every MX and TXT record, and `coach`, as they are**: MX is HiCoach's email.
-4. After 15 minutes open `https://hicoach.app` (the website), `https://hicoach.app/explore` (Find a coach, empty) and `https://hicoach.app/home` (sign-in), also on a
+4. After 15 minutes open `https://hicoach.app` (the website), `https://hicoach.app/home` (sign-in) and `https://hicoach.app/explore` ("page isn't here", until the night), also on a
    phone with Wi-Fi off. `bash live.sh check` then says "hicoach.app has moved to the front door".
 
 **To undo it:** put the records back as in the picture. It takes about 10 minutes to reach everyone.
@@ -186,7 +204,8 @@ Items 1 to 4 have to be done **before the apps are sent for review**.
    bash live.sh keys words
    ```
 
-2. **Actions → Live → Run workflow**: `RELEASE LIVE`, and **The jobs**: `on`. The run waits until the jobs answer. The word list works from this release on.
+2. **The jobs on.** GitHub → **Actions → Live → Run workflow**, on `main`. **Type RELEASE LIVE** in the first box: without those two words the run is skipped and nothing happens.
+   **The jobs**: `on`. Press **Run workflow**. Nobody has to approve it after that. The run waits until the jobs answer. The word list works from this release on.
 3. Make the two sign-ins for the stores:
 
    ```sh
@@ -196,10 +215,10 @@ Items 1 to 4 have to be done **before the apps are sent for review**.
    It says where to read their two passwords, which were made in step 1. Type them into the stores' forms (`joshua-steps.md`, O, item 3). Then sign in on
    your phone as each of the two, with the build for the stores.
 4. **At least one real coach in Find a coach**, or the reviewer finds it empty: Coach Sample isn't shown there. A coach shows once they have a sport with a rate and weekly hours, and
-   "Show me in Find a coach" is on. Look at `https://hicoach.app/explore` to see them.
-   **It has to be somebody on the staff list**, with their @hicoach.app account, who has opened `https://admin.hicoach.app` once: you, for example. The night's emptying refuses while
-   anybody else is there, and would stop the night. It deletes this coach's page with the rest. Until then anybody who finds the page can ask them for a lesson.
-5. Email: use "Forgot password?" with an address that has joined the live site, and see the code arrive. Use one on the staff list here too, for the same reason.
+   "Show me in Find a coach" is on. Look in the app to see them: on the website that page is closed until the night.
+   You can be that coach, or a coach who agreed to it. **Don't put a coach on the staff list for this**: staff can read everybody's chats. Send Claude their name. The night's emptying
+   names everybody who joined, deletes this coach's page with the rest, and needs to be told that they are expected. Until then anybody who finds the page can ask them for a lesson.
+5. Email: use "Forgot password?" with an address that has joined the live site, and see the code arrive.
 6. Apple Pay, Google Pay and PayNow: `staging.md`, steps 13 to 15, in the **real** Airwallex account. Tell Claude after each one. Cards work without them.
 
 Codemagic, for the build that goes to the stores: `API_BASE_URL` is `https://api.hicoach.app` and `APPLE_REDIRECT_URI` is
@@ -328,9 +347,17 @@ bash rehearsal.sh live import empty
 It asks you to type `EMPTY LIVE`, makes a backup, and then checks before it deletes. It refuses, with nothing deleted, when:
 
 - the jobs are on. If they were cut off rather than stopped, it can say so for up to 5 minutes more: wait and run it again;
-- anybody is there besides the reviewers, the staff list and people an earlier try brought from v1. That is a stranger who joined: tell Claude;
-- there is any payment, saved card, bank account or payout. After a night that ended in a no-go there are the cards that moved and your own test payment: once
-  Claude has said that every row is one of those, run it again with the number it named, for example `bash rehearsal.sh live import empty 42`.
+- anybody is there besides the reviewers, the staff list and people an earlier try brought from v1. It gives the admin page of each;
+- there is any payment, saved card, bank account or payout. It names each payment that is still held, taken or sent at Airwallex.
+
+What to do with each is in `cutover.md`, "If it is a no-go", step 3. Once that is done, and Claude has read it, run it again with what it
+named, for example:
+
+```sh
+bash rehearsal.sh live import empty rows=42 people=1 settled=int_a,int_b
+```
+
+A payment goes through by its own id only, never by a number.
 
 **What you should see:** "v2 is empty." Then put yourself on the staff list again (get `live.sh` as in step 1 if it isn't there any more):
 
@@ -404,7 +431,7 @@ It prints the one line that deletes the copies of v1's photos and videos, if the
 | `import write`, `import fill` | Before the go only: `import empty` | Nothing extra |
 | `cards-list` | Run it again with the right file; `live remove` deletes it | Cents a month. Whoever has it and HiCoach's keys could charge those cards, so don't leave it |
 | `cards-lookup` | Nothing to undo: it only asks | Nothing |
-| `import cards-write` | Before the go only: `import empty` with the number it names | Nothing extra |
+| `import cards-write` | Before the go only: `import empty` with what it names | Nothing extra |
 | `import files-write` | Nothing takes them out in one go. A coach changes their own photo or video in the app | Cents a month in storage |
 
 After the go nothing here can be undone without losing what people did since.
@@ -417,6 +444,14 @@ bash live.sh reviewers
 ```
 
 **Step 10, coach.hicoach.app.** Run the workflow with **Publish coach.hicoach.app** ticked. First the test app needs its own address (`staging.md`, step 2, "An address of its own").
+
+**Step 10, "Find a coach".** Until now it says "page isn't here" on hicoach.app. Once the stores have the release:
+
+```sh
+bash live.sh explore open
+```
+
+**What you should see:** in some minutes `https://hicoach.app/explore` shows the coaches, and `bash live.sh check` says that it is open. **To undo it:** `bash live.sh explore closed`.
 
 **Step 10, the website's sign-in.** "Student or parent" under "Sign in" opens the test site until this is done. Do it after the stores have the release, once `https://hicoach.app/home` shows the
 sign-in page. Claude makes the pull request and **you say yes before it is merged, because merging publishes the website at once**:
@@ -530,7 +565,8 @@ The load balancer passes everything through unchanged. The website stays on Fire
 | `api.hicoach.app` | The server: the phone apps, coach.hicoach.app, Airwallex's messages | Step 2, new address |
 | `admin.hicoach.app` | The server: the admin panel | Step 2, new address |
 | `hicoach.app`, the website's own pages (`/`, `/about`, `/roadmap`, `/investors`, `/support`, `/privacy`, `/terms`, `/get`, `/sign-in`), its pictures and styles, and the two files that let links open the app | Firebase, as today | Step 5 |
-| `hicoach.app`, everything else: `/explore`, `/home`, `/account`, lesson and package links, chats, coaches' own pages | The server | Step 5 |
+| `hicoach.app/explore`, "Find a coach" | Firebase, which says "page isn't here". The server from the night on | Step 10 of the night |
+| `hicoach.app`, everything else: `/home`, `/account`, lesson and package links, chats, coaches' own pages | The server | Step 5 |
 | `www.hicoach.app` | Sends people to `hicoach.app` | Step 5 |
 | `coach.hicoach.app` | Firebase. Today it is the test site's app | After the go on the night (`cutover.md`, step 10) |
 
@@ -649,14 +685,14 @@ The code of the phone apps and of the server holds no address of the test site.
 The reviewers need people and lessons on the live server before the stores approve. The import needs it empty. Both are true
 because they are at different times:
 
-1. For the reviews the server holds only Coach Sample and Student Sample, the staff list, one coach from it, and anything the reviewers did.
+1. For the reviews the server holds only Coach Sample and Student Sample, the staff list, one real coach, whoever helped with a try, and anything the reviewers did.
 2. **Don't fix the night's date until both stores have approved**, with the release held. After that no reviewer needs to sign in.
 3. The night starts by switching the jobs off and emptying the server. The import then runs into an empty one.
 4. After the import and its check, `reviewers:reset` makes the two sign-ins again, for the next review.
 
-**A stranger could sign up in between.** From step 5 the student pages are open at hicoach.app. "Find a coach" on the website leads there (question 6),
-and anyone can join with Google or Apple. The emptying would delete their account, and a card
-payment of theirs would be real money. So the emptying counts them first and refuses if there is one.
+**A stranger could sign up in between.** From step 5 the student pages are open at hicoach.app. "Find a coach" stays closed (question 6), but anyone who types
+`/home`, or has a coach's own address, can join with Google or Apple. The emptying would delete their account, and a card
+payment of theirs would be real money. So the emptying names them first and refuses until they are dealt with.
 
 **The emptying also clears what staff typed**: the staff list, a changed fee, promo codes, banners and the oldest app version.
 Put those in after the import, not before.

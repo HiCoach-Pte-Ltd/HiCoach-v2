@@ -148,6 +148,7 @@ case "$kind $verb" in
   "run_worker-pools list") if [ -e "$FAKE/jobs-on" ]; then echo '[{"metadata": {"name": "hicoach-live-jobs"}}]'; else echo '[]'; fi ;;
   "run_jobs describe") [ -e "$FAKE/web.json" ] || no "NOT_FOUND: Cannot find job" ;;
   "logging read") echo "[id] Started GET \"/explore?x=1\" for ${SEEN:-198.51.100.7} at 2026-12-24 01:00:00 +0800" ;;
+  "compute_url-maps describe") need; [ -z "$format" ] || cat "$FAKE/$name.yaml" ;;
   *" describe") need ;;
 esac
 [ "$lost" = 0 ] || no "made up: Google did it, and the answer got lost on the way back"

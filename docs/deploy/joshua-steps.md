@@ -800,8 +800,8 @@ be deleted. Step 9 has you check both.
      leave out `student-4` and `coach-4`.
    - The words, field by field: `store/texts.md`. Read "Before you paste" at its top.
 9. **Send both, and hold the release.** First check three things, because the reviewers will look for them:
-   - The list of offensive words is on the live server (`docs/deploy/live.md`, `live-blocked-words`). `live.md` says it can
-     wait; for the stores' review it can't. The list never goes in the repository, which is public.
+   - The list of offensive words is on the live server (`docs/deploy/live.md`, step 6, item 1). The list never goes in the
+     repository.
    - The privacy policy on `hicoach.app/privacy` says how long data is kept and how to be deleted.
    - A real coach shows in Find a coach, or the reviewer finds it empty. A coach who joins before cutover night is deleted
      that night, when the server is emptied for the move, and has to join again (`docs/deploy/live.md`). So pick someone you

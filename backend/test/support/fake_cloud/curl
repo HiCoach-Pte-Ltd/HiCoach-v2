@@ -29,6 +29,7 @@ case "$url" in
     : > "$out"
     case "$url" in */.well-known/*) echo "${LINK_FILE:-com.app.hiCoach}" > "$out" ;; esac
     case "$url" in
+      */explore) if grep -q '"/explore"' "$FAKE/hicoach-live.yaml"; then printf '%s' "${code:-404}"; else printf '%s' "${code:-200}"; fi ;;
       */account/close) printf '%s' "${code:-302}" ;;
       */up/jobs) if [ -n "$code" ]; then printf '%s' "$code"; elif [ -e "$FAKE/jobs-on" ]; then printf 200; else printf 503; fi ;;
       *) printf '%s' "${code:-200}" ;;

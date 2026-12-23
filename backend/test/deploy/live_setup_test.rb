@@ -200,6 +200,27 @@ class LiveSetupTest < ActiveSupport::TestCase
     assert_match(%r{RED +Through the front door: /about answers 404; Don't move hicoach.app yet}.source.then { Regexp.new(_1.sub("404;", "404;\\.?")) }, said)
   end
 
+  # Until the night a visitor who presses "Find a coach" would join, and be deleted when v2 is emptied.
+  test "Find a coach is closed until it is opened, and making everything again leaves it open" do
+    made!
+    release!
+    said, = run_it("check")
+    assert_match(/later +"Find a coach" is closed/, said)
+    write("pages", "https://hicoach.app/explore 200\n")
+    assert_match(%r{RED +Through the front door: /explore answers 200;}, run_it("check").first)
+    FileUtils.rm(File.join(@fake, "pages"))
+
+    said, well = run_it("explore", "open")
+    assert well, said
+    assert_match(/OK +"Find a coach" is open/, run_it("check").first)
+    said, well = run_it("make", typed: "yes")
+    assert well, said
+    assert_match(/OK +"Find a coach" is open/, said)
+
+    run_it("explore", "closed")
+    assert_match(/later +"Find a coach" is closed/, run_it("check").first)
+  end
+
   test "the sixth alert waits for the jobs, and a second run adds a person to all" do
     made!
     release!

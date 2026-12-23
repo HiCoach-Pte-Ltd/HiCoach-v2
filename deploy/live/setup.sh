@@ -14,6 +14,7 @@
 #                               keys airwallex | webhook | email | calendar | apple | words
 #   bash live.sh staff          put a person on the staff list, who may also approve payouts
 #   bash live.sh reviewers      make the app stores' two sign-ins, or put them back as new
+#   bash live.sh explore open   show "Find a coach" on hicoach.app, on the night. "explore closed" hides it again
 #   bash live.sh watch          the checks and alerts that email you
 #   bash live.sh restore-test   copy the database as it was an hour ago, to see that a backup works
 #   bash live.sh restore-done   delete that copy
@@ -40,7 +41,8 @@ ALERT_USD=${ALERT_USD:-250}
 # Live 8. Daily backups kept 14 days; back to an exact second for the last 7, the most this kind of database allows.
 BACKUPS=14
 EXACT_DAYS=7
-# Live 5 (who else gets the alerts) is asked by "watch". Live 6 and 7 are about when you do things, not about this script.
+# Live 5 (who else gets the alerts) is asked by "watch". Live 6 ("Find a coach" closed until
+# the night) is "explore". Live 7 is about when you do things, not about this script.
 
 # ---- the names --------------------------------------------------------------
 TEST_PROJECT=hicoach-app
@@ -585,30 +587,18 @@ backend_service() {
 # Whether the backend service $1 already sends to something.
 sends_somewhere() { [ -n "$(gcloud compute backend-services describe "$1" --global --project "$PROJECT" --format='value(backends[].group)')" ]; }
 
-make_door() {
-  step "The front door"
-  local all=projects/$PROJECT/global/backendServices path domain
-  # The server. It is named before the first release makes it. If Google wants it to be there first, this stops, and
-  # the same command after the first release finishes the door.
-  if ! there gcloud compute network-endpoint-groups describe "$WEB" --region="$REGION" --project "$PROJECT"; then
-    gcloud compute network-endpoint-groups create "$WEB" --region="$REGION" --network-endpoint-type=serverless --cloud-run-service="$WEB" --project "$PROJECT" ||
-      halt "Everything but the front door is made. Google may want the first release before it. Add the records above, do the first release, then paste the same command again."
-  fi
-  backend_service "$WEB"
-  sends_somewhere "$WEB" ||
-    gcloud compute backend-services add-backend "$WEB" --global --network-endpoint-group="$WEB" --network-endpoint-group-region="$REGION" --project "$PROJECT"
+# While these are the website's, it answers "page isn't here", as it does today.
+EXPLORE_PATHS=("/explore" "/explore/*")
 
-  # The website, which stays on Firebase.
-  there gcloud compute network-endpoint-groups describe "$WEBSITE" --global --project "$PROJECT" ||
-    gcloud compute network-endpoint-groups create "$WEBSITE" --global --network-endpoint-type=internet-fqdn-port --project "$PROJECT"
-  gcloud compute network-endpoint-groups list-network-endpoints "$WEBSITE" --global --project "$PROJECT" --format=json > "$WORK/endpoints"
-  grep -q "$SITE" "$WORK/endpoints" ||
-    gcloud compute network-endpoint-groups update "$WEBSITE" --global --add-endpoint="fqdn=$SITE,port=443" --project "$PROJECT"
-  backend_service "$WEBSITE" --custom-request-header="Host: $SITE"
-  sends_somewhere "$WEBSITE" ||
-    gcloud compute backend-services add-backend "$WEBSITE" --global --network-endpoint-group="$WEBSITE" --global-network-endpoint-group --project "$PROJECT"
+# explore_is open | closed, from the list that is at Google now.
+explore_is() {
+  gcloud compute url-maps describe "$DOOR" --global --project "$PROJECT" --format=json > "$WORK/map" || halt "Couldn't read who gets what at the front door. Nothing was changed. Paste the same command again."
+  if grep -qF '"/explore"' "$WORK/map"; then [ "$1" = closed ]; else [ "$1" = open ]; fi
+}
 
-  # Who gets what.
+# Writes the front door's list. The words after it are more addresses that the website answers.
+door_map() {
+  local all=projects/$PROJECT/global/backendServices path
   {
     cat << YAML
 name: $DOOR
@@ -631,9 +621,46 @@ pathMatchers:
   - service: $all/$WEBSITE
     paths:
 YAML
-    for path in "${WEBSITE_PATHS[@]}"; do printf '    - "%s"\n' "$path"; done
+    for path in "${WEBSITE_PATHS[@]}" "$@"; do printf '    - "%s"\n' "$path"; done
   } > "$WORK/map.yaml"
   gcloud compute url-maps import "$DOOR" --global --source="$WORK/map.yaml" --project "$PROJECT" > /dev/null
+}
+
+explore() {
+  need_project
+  there gcloud compute url-maps describe "$DOOR" --global --project "$PROJECT" || halt "There is no front door yet. Run: bash live.sh make"
+  case "$1" in
+    open) door_map; say "\"Find a coach\" is open: in some minutes hicoach.app/explore shows the coaches. To close it: bash live.sh explore closed" ;;
+    closed) door_map "${EXPLORE_PATHS[@]}"; say "\"Find a coach\" is closed: in some minutes hicoach.app/explore says the page isn't here. To open it: bash live.sh explore open" ;;
+    *) halt "Say which: bash live.sh explore open, or: bash live.sh explore closed" ;;
+  esac
+}
+
+make_door() {
+  step "The front door"
+  local domain
+  # The server. It is named before the first release makes it. If Google wants it to be there first, this stops, and
+  # the same command after the first release finishes the door.
+  if ! there gcloud compute network-endpoint-groups describe "$WEB" --region="$REGION" --project "$PROJECT"; then
+    gcloud compute network-endpoint-groups create "$WEB" --region="$REGION" --network-endpoint-type=serverless --cloud-run-service="$WEB" --project "$PROJECT" ||
+      halt "Everything but the front door is made. Google may want the first release before it. Add the records above, do the first release, then paste the same command again."
+  fi
+  backend_service "$WEB"
+  sends_somewhere "$WEB" ||
+    gcloud compute backend-services add-backend "$WEB" --global --network-endpoint-group="$WEB" --network-endpoint-group-region="$REGION" --project "$PROJECT"
+
+  # The website, which stays on Firebase.
+  there gcloud compute network-endpoint-groups describe "$WEBSITE" --global --project "$PROJECT" ||
+    gcloud compute network-endpoint-groups create "$WEBSITE" --global --network-endpoint-type=internet-fqdn-port --project "$PROJECT"
+  gcloud compute network-endpoint-groups list-network-endpoints "$WEBSITE" --global --project "$PROJECT" --format=json > "$WORK/endpoints"
+  grep -q "$SITE" "$WORK/endpoints" ||
+    gcloud compute network-endpoint-groups update "$WEBSITE" --global --add-endpoint="fqdn=$SITE,port=443" --project "$PROJECT"
+  backend_service "$WEBSITE" --custom-request-header="Host: $SITE"
+  sends_somewhere "$WEBSITE" ||
+    gcloud compute backend-services add-backend "$WEBSITE" --global --network-endpoint-group="$WEBSITE" --global-network-endpoint-group --project "$PROJECT"
+
+  # Who gets what. "Find a coach" starts closed (Live 6). Run again, this leaves it as it is.
+  if there gcloud compute url-maps describe "$DOOR" --global --project "$PROJECT" && explore_is open; then door_map; else door_map "${EXPLORE_PATHS[@]}"; fi
   cat > "$WORK/http.yaml" << YAML
 name: $DOOR-http
 defaultUrlRedirect:
@@ -867,7 +894,7 @@ seen_address() {
 }
 
 check_released() {
-  local got wrong path wanted bad="" on=0
+  local got wrong path wanted bad="" on=0 find=200
   say ""
   say "What is released"
   ask_google gcloud run services describe "$WEB" --region="$REGION" --project "$PROJECT" --format=json > "$WORK/web"
@@ -901,15 +928,19 @@ check_released() {
   got=$(seen_address)
   if [ -z "$got" ]; then red "Couldn't see whose address the server counts by" "Check again in a few minutes."; elif [ "$got" = "$ADDRESS" ]; then red "The server takes every visitor for the front door itself, so all would share one limit"; else ok "The server sees each visitor's own address"; fi
 
+  if explore_is closed; then find=404; fi
   for path in / /about /explore /home /account/close /assets/css/hicoach.css /.well-known/assetlinks.json /.well-known/apple-app-site-association; do
     wanted=200
     [ "$path" != /account/close ] || wanted=302   # signed out, it sends people to the Account page
+    [ "$path" != /explore ] || wanted=$find
     got=$(through_door hicoach.app "$path")
     [ "$got" = "$wanted" ] || bad="$bad $path answers $got;"
     # Firebase makes these two files itself, and they must name the app, or links stop opening it.
     if [[ $got = 200 && $path = /.well-known/* ]] && ! grep -q com.app.hiCoach "$WORK/page"; then bad="$bad $path doesn't name the app;"; fi
   done
   if [ -z "$bad" ]; then ok "hicoach.app's website and student pages both work through the front door"; else red "Through the front door:$bad" "Don't move hicoach.app yet."; fi
+
+  if [ "$find" = 404 ]; then later "\"Find a coach\" is closed on hicoach.app" "On the night: bash live.sh explore open"; else ok "\"Find a coach\" is open on hicoach.app"; fi
 
   got=$(ask_google dns hicoach.app A)
   if [ "$got" = "$ADDRESS" ]; then ok "hicoach.app has moved to the front door"; else later "hicoach.app hasn't moved" "Step 5"; fi
@@ -1126,10 +1157,11 @@ case "${1:-}" in
   keys) keys "${2:-}" ;;
   staff) staff ;;
   reviewers) reviewers ;;
+  explore) explore "${2:-}" ;;
   watch) watch ;;
   restore-test) restore_test ;;
   restore-done) restore_done ;;
   take-away) take_away ;;
   "") plan; say ""; say "Nothing was made. To make it: bash live.sh make" ;;
-  *) halt "There is no command \"$1\". The commands are: make, check, records, keys, staff, reviewers, watch, restore-test, restore-done, take-away." ;;
+  *) halt "There is no command \"$1\". The commands are: make, check, records, keys, staff, reviewers, explore, watch, restore-test, restore-done, take-away." ;;
 esac

@@ -46,6 +46,7 @@ also has to start the job each time.
 | 9. The reviewers | Joshua | `reviewers:reset` | 5 s | "The reviewers' sign-ins are ready" | |
 | 9. Release v2 | Joshua | App Store Connect and Google Play | Hours, for the stores to show it **(not checked)** | | No way back after this |
 | 10. coach.hicoach.app | Joshua | The release workflow, "Publish coach.hicoach.app" ticked | Not measured | A student who signs in there lands on hicoach.app/home | hicoach.app/home doesn't open |
+| 10. "Find a coach", and the website's sign-in | Joshua | `bash live.sh explore open`, then yes to Claude's pull request (`live.md`, "Step 10") | Some minutes each **(not measured)** | hicoach.app/explore shows the coaches. "Student or parent" opens hicoach.app/home | |
 
 **No-go:** "If it is a no-go", below.
 
