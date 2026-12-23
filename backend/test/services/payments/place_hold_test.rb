@@ -107,6 +107,40 @@ class PaymentsPlaceHoldTest < ActiveSupport::TestCase
     end
   end
 
+  # The server is gone in that moment: nothing after it runs, and nothing rescues it.
+  class Killed < Exception; end # rubocop:disable Lint/InheritException
+
+  test "a server that stops as Airwallex holds the money leaves a payment the next call finds" do
+    give_card(sarah)
+    booked = lesson
+    with_payments do |fake|
+      confirm = fake.method(:confirm_hold)
+      stops = ->(*args, **options) { confirm.call(*args, **options) && raise(Killed) }
+      fake.stub(:confirm_hold, stops) { assert_raises(Killed) { place(booked) } }
+      assert_equal [ [ "starting", fake.held.sole.first ] ], CardPayment.pluck(:status, :intent_id)
+
+      assert_equal "held", place(booked).status
+      assert_equal [ 1, 1 ], [ fake.held.size, CardPayment.count ]
+    end
+  end
+
+  test "a server that stops as the bank asks for the student's approval: the next call says so, and doesn't ask again" do
+    give_card(sarah)
+    booked = lesson
+    with_payments do |fake|
+      fake.needs_action = true
+      confirm = fake.method(:confirm_hold)
+      stops = ->(*args, **options) { confirm.call(*args, **options) && raise(Killed) }
+      fake.stub(:confirm_hold, stops) { assert_raises(Killed) { place(booked) } }
+      assert_equal "starting", CardPayment.sole.status
+
+      refuses = ->(*, **) { raise Payments::Unavailable, "it already waits for the customer" }
+      fake.stub(:confirm_hold, refuses) { travel_to(t("2026-12-14 09:00")) { CardHoldsJob.perform_now } }
+      assert_equal "needs_action", CardPayment.sole.status
+      assert_equal [ booked.id ], Notification.where(user: sarah, kind: "lesson_needs_approval").pluck(:lesson_id)
+    end
+  end
+
   test "a card that has expired since booking is still tried, and no card at all means no hold" do
     with_payments do |fake|
       assert_nil place(lesson)

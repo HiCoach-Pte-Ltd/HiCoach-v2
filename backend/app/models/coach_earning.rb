@@ -1,5 +1,6 @@
 # Money a coach has earned, after fees, in integer cents. The wallet is these minus withdrawals.
-# A chargeback is an earning below zero, the disputed amount the student's bank took back, and
+# A chargeback is an earning below zero, the disputed amount the student's bank took back (less what a refund of the
+# same payment had taken off already), and
 # chargeback_returned puts it back when the dispute is won or dropped (Payments::Chargeback); both
 # belong to their CardDispute. For a disputed package they are what its unused credit was worth to the
 # coach, when it was "Paid upfront", and belong to its PackagePurchase too (Packages::Chargeback).
@@ -9,11 +10,12 @@
 # A class_charge is one student's payment for their place in a group class (GroupClassPlace), and a
 # class_month is one class's share of what a student pays monthly (GroupClasses::Subscriptions).
 # A promo_code is HiCoach's part of a lesson booked with one of HiCoach's own codes (PromoCodes::HicoachPays).
+# promo_code_returned is below zero: what comes off that part when a renewed package's credit pays the lesson.
 class CoachEarning < ApplicationRecord
   include ForLessonOrClass
 
   SOURCES = %w[lesson_charge cancellation_charge class_charge class_month package_upfront package_credit_used package_credit_expired chargeback
-               chargeback_returned refund package_paid_back promo_code].freeze
+               chargeback_returned refund package_paid_back promo_code promo_code_returned].freeze
 
   belongs_to :coach_profile
   belongs_to :withdrawal, optional: true

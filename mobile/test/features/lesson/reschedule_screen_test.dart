@@ -84,6 +84,20 @@ void main() {
     expect(find.text('Chosen'), findsNothing);
   });
 
+  testPhone("the picker opens on the lesson's own day", (t) async {
+    await openPicker(
+      t,
+      optionsReply: (_) {
+        final body = example('coach_reschedule_options');
+        (body['lesson'] as Map)
+          ..['starts_at'] = '2026-12-16T11:00:00+08:00'
+          ..['ends_at'] = '2026-12-16T12:00:00+08:00';
+        return jsonReply(200, body);
+      },
+    );
+    expect(find.text('Wed 16 Dec · 1-hour lessons'), findsOneWidget);
+  });
+
   testPhone('taken slots and a day off are not tappable', (t) async {
     await openPicker(t);
     await t.tap(find.text('8:00 am'));

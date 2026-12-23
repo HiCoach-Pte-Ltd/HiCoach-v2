@@ -10,6 +10,13 @@ module Coach
       lesson.title.presence || "#{lesson.sport.name} #{lesson.for_class? ? 'group class' : 'lesson'}"
     end
 
+    # For another time for a skipped week: "Instead of Chloe's Sat 26 Dec lesson, which was skipped."; nil for any other.
+    def self.make_up(lesson)
+      return unless lesson.make_up?
+
+      "Instead of #{Copy.first_name(lesson.learner.name)}'s #{Copy.day(lesson.make_up_usual_starts_at)} lesson, which was skipped."
+    end
+
     # How the lesson is paid, by its state (nil when nothing is paid):
     # - open:        "1 h of credit reserved from Lisa's package", "S$80 on James's card",
     #                "1 h of credit reserved, S$40 on Ravi's card"
@@ -96,8 +103,8 @@ module Coach
       used = "#{payment.payer_first_name} used #{code.hicoach? ? "HiCoach's" : 'your'} code #{code.code}: #{Copy.money(payment.promo_off_cents)} off."
       return used unless code.hicoach?
 
-      paid = CoachEarning.find_by(lesson_id: payment.lesson.id, source: "promo_code")&.amount_cents
-      if paid then "#{used} HiCoach paid you #{Copy.money(paid)} for it."
+      paid = ::PromoCodes::HicoachPays.paid_cents(payment.lesson)
+      if paid.positive? then "#{used} HiCoach paid you #{Copy.money(paid)} for it."
       elsif Payments.on? && LessonMoney::STATUSES.include?(payment.lesson.status)
         "#{used} HiCoach pays you #{Copy.money(payment.hicoach_pays_cents)} for it, so you earn what the full price brings."
       else used
@@ -136,6 +143,7 @@ module Coach
       when :dispute_taken
         "#{payer} disputed this payment and the bank took it back. #{Copy.money(cents)} is off your wallet, and goes back if the dispute is won."
       when :dispute_lost then "#{payer} disputed this payment and the bank took it back. #{Copy.money(cents)} is off your wallet."
+      when :dispute_no_more then "#{payer} disputed this payment and the bank took it back. Nothing more comes off your wallet."
       when :dispute_returned then "#{payer} disputed this payment and the bank gave it back. #{Copy.money(cents)} is back in your wallet."
       else raise ArgumentError, "unknown payment note #{kind.inspect}"
       end

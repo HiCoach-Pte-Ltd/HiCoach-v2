@@ -69,7 +69,7 @@ module Coach
       raise ::Requests::Refused.new(code, Copy.refusal(message_key))
     end
 
-    # from: a Date or nil (today). travel_minutes and step_minutes: as offered?.
+    # from: a Date or nil (lesson_page). travel_minutes and step_minutes: as offered?.
     def initialize(coach_profile, lesson, from: nil, scope: "this_lesson", now: Time.current, travel_minutes: 0, step_minutes: 60)
       @travel_minutes = travel_minutes
       @step_minutes = step_minutes
@@ -79,7 +79,7 @@ module Coach
       @today = now.in_time_zone.to_date
       @first_date = page_first_date
       @last_date = page_last_date
-      @from = from || @first_date
+      @from = from || lesson_page
       @scope = scope.presence || "this_lesson"
     end
 
@@ -117,6 +117,13 @@ module Coach
     # The first and last dates the picker shows.
     def page_first_date = @today
     def page_last_date = self.class.last_date(@now)
+
+    # The week the picker opens on: the one with the lesson's own day, counting weeks from the first date, or the last
+    # week for a lesson after it.
+    def lesson_page
+      day = @lesson.starts_at.in_time_zone.to_date.clamp(@first_date, [ @first_date, @last_date ].max)
+      @first_date + ((day - @first_date).to_i / DAYS * DAYS)
+    end
 
     def page_start = [ [ @from, @last_date - (DAYS - 1) ].min, @first_date ].max
 

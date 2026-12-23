@@ -9,6 +9,8 @@ module Payments
   # - While the bank has the money (CardDispute#money_taken?), the disputed amount is off the wallet:
   #   a CoachEarning below zero (chargeback), available at once. If that takes the wallet below
   #   zero, withdrawals asked for and not yet paid are reduced first, the latest first.
+  # - Never more than was charged, with what came off the coach for a refund of the same payment: what the
+  #   student gets twice is HiCoach's to bear (Joshua, 23 Dec 2026).
   # - When the dispute is won or dropped, the amount goes back (chargeback_returned).
   #
   # The coach is told each time money moves. A dispute of a payment HiCoach doesn't know is left
@@ -48,18 +50,51 @@ module Payments
       end
     end
 
-    # For HiCoach's staff, beside the disputed amount of a lesson or class place: what the dispute has done, and that
-    # the student gets more back than they paid when a refund had gone to the card too. Nil when nothing.
+    # For HiCoach's staff, beside the disputed amount of a lesson or class place: what the dispute has done, that
+    # the student gets more back than they paid when a refund had gone to the card too, and what of it HiCoach bears.
+    # Nil when nothing.
     def self.note(dispute)
       return unless dispute.money_taken?
 
       paid = dispute.paid
-      refunded = paid.card_refunds.reject(&:failed?).sum(&:amount_cents)
-      back = refunded + dispute.amount_cents
-      twice = "#{Copy.money(refunded)} of this payment was already refunded to the card, so the student gets #{Copy.money(back)} back " \
-              "for the #{Copy.money(paid.charged_cents)} they paid: look at it by hand"
-      [ dispute.class_month ? month_note(paid) : "off the coach's wallet", (twice if refunded.positive? && back > paid.charged_cents) ].compact.join("; ")
+      failed, sent = paid.card_refunds.partition(&:failed?).map { |refunds| refunds.sum(&:amount_cents) }
+      back = sent + dispute.amount_cents
+      if sent.positive? && back > paid.charged_cents
+        twice = "#{Copy.money(sent)} of this payment was already refunded to the card, so the student gets #{Copy.money(back)} back " \
+                "for the #{Copy.money(paid.charged_cents)} they paid"
+      end
+      return [ month_note(paid), ("#{twice}: look at it by hand" if twice) ].compact.join("; ") if dispute.class_month
+
+      [ wallet_note(dispute), twice, *shared_note(dispute, failed) ].compact.join("; ")
     end
+
+    def self.wallet_note(dispute)
+      case dispute.taken_cents
+      when dispute.amount_cents then "off the coach's wallet"
+      when 0 then "nothing more off the coach's wallet"
+      else "#{Copy.money(dispute.taken_cents)} of it off the coach's wallet"
+      end
+    end
+    private_class_method :wallet_note
+
+    # Why less than the disputed amount came off the coach. failed: refunds that came off the wallet and never reached
+    # the card, so nothing went back twice for them.
+    def self.shared_note(dispute, failed)
+      less = dispute.amount_cents - dispute.taken_cents
+      borne = less - failed
+      [ ("the coach had given back #{Copy.money(failed)} for a refund that didn't go through: don't send it again#{owed_note(dispute, failed)}" if less.positive? && failed.positive?),
+        ("HiCoach bears #{Copy.money(borne)}" if borne.positive?) ]
+    end
+    private_class_method :shared_note
+
+    # The part of a failed refund that the bank's disputes of the payment didn't take: off the coach, not with the student.
+    def self.owed_note(dispute, failed)
+      owed = failed - dispute.paid.card_disputes.select(&:money_taken?).sum { _1.amount_cents - _1.taken_cents }
+      return unless owed.positive?
+
+      ". #{Copy.money(owed)} of it is still the student's, so settle that by hand#{" once the dispute is over" unless dispute.over?}"
+    end
+    private_class_method :owed_note
 
     # What staff need to settle a month by hand: how much of it is over, and what the coach was paid for that. A class
     # whose money is the student's again (cancelled by the coach) isn't one of them.
@@ -104,7 +139,8 @@ module Payments
           ::Packages::Chargeback.settle(purchase, now: @now)
           dispute.reload
         else
-          settle(dispute, payment, coach)
+          # The others too: one that goes back can leave more for another to take.
+          [ dispute, *payment.card_disputes.where.not(id: dispute.id) ].each { settle(_1, payment, coach) }
         end
         tell_lost(dispute, coach) if told && dispute.over? && dispute.money_taken?
         dispute
@@ -152,7 +188,7 @@ module Payments
       kind = dispute.package_purchase ? "package_dispute_lost" : "lesson_dispute_lost"
       return if Notification.where(user: coach.user, kind: kind).exists?([ "data->>'dispute_id' = ?", dispute.id ])
 
-      data = dispute.package_purchase ? ::Packages::Chargeback.lost_data(dispute) : lesson_data(dispute.card_payment, dispute.amount_cents)
+      data = dispute.package_purchase ? ::Packages::Chargeback.lost_data(dispute) : lesson_data(dispute.card_payment, dispute.reload.taken_cents)
       Notify.record(user: coach.user, kind: kind, lesson: dispute.lesson, data: data.merge(dispute_id: dispute.id))
     end
 
@@ -163,7 +199,7 @@ module Payments
 
     # Makes the wallet's entries for this dispute add up to what it takes now.
     def settle(dispute, payment, coach)
-      change = (dispute.money_taken? ? -dispute.amount_cents : 0) - dispute.coach_earnings.sum(:amount_cents)
+      change = (dispute.money_taken? ? -[ dispute.amount_cents, left_to_take(dispute, payment) ].min : 0) - dispute.coach_earnings.sum(:amount_cents)
       return if change.zero?
 
       taken = change.negative?
@@ -173,6 +209,13 @@ module Payments
       self.class.recover(coach, @now) if taken
       Notify.record(user: coach.user, kind: taken ? "lesson_charge_disputed" : "lesson_dispute_returned", lesson: payment.lesson,
                     data: lesson_data(payment, change.abs).merge(over: dispute.over?))
+    end
+
+    # What of the charge the coach hasn't given back yet, for a refund or another dispute. A refund came off the wallet
+    # when it was decided (Disagreements::GiveBack), so one that failed counts too.
+    def left_to_take(dispute, payment)
+      others = CoachEarning.where(card_dispute: payment.card_disputes.where.not(id: dispute.id)).sum(:amount_cents)
+      [ payment.charged_cents - payment.card_refunds.sum(:amount_cents) + others, 0 ].max
     end
   end
 end

@@ -123,4 +123,18 @@ class AdminChangeLessonTest < ActiveSupport::TestCase
     assert_equal t("2026-12-16 10:00"), one_off.starts_at
     assert_equal "Kallang Tennis Centre", Notification.find_by!(user: lisa, kind: "lesson_changed_by_hicoach").data["location_name"]
   end
+
+  test "another court at the same place is told to the coach and the payer, naming it" do
+    with_places do
+      pick = -> { Places::Ticket.for(Places.suggest("kallang tennis").first) }
+      change(one_off, place_ticket: pick.call, place_session: "typing-1", location_detail: "Court 2")
+      Notification.where(kind: "lesson_changed_by_hicoach").delete_all
+      change(one_off.reload, place_ticket: pick.call, place_session: "typing-2", location_detail: "Court 3")
+    end
+
+    [ lisa, coach_profiles(:daniel).user ].each do |user|
+      notice = Notification.find_by!(user: user, kind: "lesson_changed_by_hicoach")
+      assert_match(/: it is now at Kallang Tennis Centre · Court 3\.\z/, Push::Words.for(notice).body)
+    end
+  end
 end

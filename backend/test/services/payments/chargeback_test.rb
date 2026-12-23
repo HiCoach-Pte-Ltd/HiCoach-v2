@@ -119,6 +119,22 @@ class PaymentsChargebackTest < ActiveSupport::TestCase
     end
   end
 
+  test "two disputes of one payment take no more than was charged, and one that is won leaves the other its part" do
+    with_payments do |fake|
+      payment = charged_payment
+      ask = lambda do |id, status, cents|
+        fake.dispute_becomes(id, intent_id: payment.intent_id, stage: "CHARGEBACK", status: status, amount_cents: cents)
+        Payments::Chargeback.new(id, now: now).call
+        CardDispute.order(:airwallex_id).map { _1.reload.taken_cents }
+      end
+      assert_equal [ 5000 ], ask.("dst_1", "REQUIRES_RESPONSE", 5000)
+      assert_equal [ 5000, 3000 ], ask.("dst_2", "REQUIRES_RESPONSE", 6000)
+      assert_equal 139_568, available
+      assert_equal [ 0, 6000 ], ask.("dst_1", "WON", 5000)
+      assert_equal 141_568, available
+    end
+  end
+
   test "a dispute of a payment HiCoach doesn't know is left alone" do
     with_payments do |fake|
       charged_payment
