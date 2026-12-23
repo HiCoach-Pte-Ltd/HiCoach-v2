@@ -17,7 +17,8 @@
 #
 # Before any of it, Airwallex is asked about each payment that waits for the student's bank (Payments::AskApprovals).
 #
-# What Airwallex can't be reached for is left for the next run.
+# What Airwallex can't be reached for is left for the next run. So is a class, a place or a hold that fails for another
+# reason, which is reported; the rest go on.
 class ClassPaymentsJob < ApplicationJob
   queue_as :default
 
@@ -45,6 +46,8 @@ class ClassPaymentsJob < ApplicationJob
       next if group_class.places.any? { @asked.wait?(_1, since: group_class.cancelled_at || group_class.ends_at) }
 
       trying("class #{group_class.id} not charged for yet") { GroupClasses::Settle.new(group_class, now: now).call }
+    rescue StandardError => e
+      Rails.error.report(e, handled: true, context: { class_not_charged: "GroupClass #{group_class.id}" })
     end
   end
 
@@ -52,6 +55,8 @@ class ClassPaymentsJob < ApplicationJob
     held = CardPayment.where(status: "held").for_classes.select(:group_class_place_id)
     UnpaidCharge.owing.where(group_class_place_id: held).find_each do |charge|
       trying("unpaid place #{charge.group_class_place_id} not charged yet") { Payments::Unpaid.settle(charge, now: now) }
+    rescue StandardError => e
+      Rails.error.report(e, handled: true, context: { late_payment_not_taken: "GroupClassPlace #{charge.group_class_place_id}" })
     end
   end
 
@@ -74,6 +79,8 @@ class ClassPaymentsJob < ApplicationJob
       elsif payment&.status == "needs_action"
         ask_to_approve(place, payment)
       end
+    rescue StandardError => e
+      Rails.error.report(e, handled: true, context: { place_not_held: "GroupClassPlace #{place.id}" })
     end
   end
 
@@ -101,6 +108,8 @@ class ClassPaymentsJob < ApplicationJob
       GroupClasses::Join.let_go(group_class, payer, now: now) if latest < now - CardHoldsJob::LEFT_BEHIND_AFTER
     rescue Requests::Refused => e
       Rails.logger.info("ClassPaymentsJob: #{payer.id} didn't join class #{group_class.id}: #{e.code}")
+    rescue StandardError => e
+      Rails.error.report(e, handled: true, context: { joining_not_finished: "GroupClass #{group_class.id}, User #{payer.id}" })
     end
   end
 
@@ -112,6 +121,8 @@ class ClassPaymentsJob < ApplicationJob
                                  "(group_classes.cancelled_reason IS DISTINCT FROM 'starter' OR group_class_places.late_charge_cents IS NULL))")
     given_up.find_each do |payment|
       trying("hold #{payment.id} not released") { Payments::ReleaseHold.new(payment, now: now).call }
+    rescue StandardError => e
+      Rails.error.report(e, handled: true, context: { hold_not_released: "Payment #{payment.id}" })
     end
   end
 

@@ -131,6 +131,63 @@ class GroupClasses::PayingTest < ActiveSupport::TestCase
     end
   end
 
+  test "a place that fails is reported and left for the next run; the others in the class are charged, and nobody twice" do
+    group_class = make_class
+    %i[marcus priya].each { give_card(users(_1)) }
+    with_payments do |fake|
+      %i[marcus priya].each { join(group_class, _1) }
+      bad, good = group_class.places.order(:created_at, :id)
+      reports = failing(Payments::ClassCharge, bad) { run_job(t("2026-12-16 09:00")) }
+      assert_equal [ "GroupClassPlace #{bad.id}" ], reports.map { _1.context[:place_not_charged] }
+      assert_equal %w[held charged], [ bad, good ].map { _1.card_payments.sole.status }
+      assert_nil group_class.reload.settled_at
+
+      2.times { run_job(t("2026-12-16 09:05")) }
+      assert_equal %w[charged charged], [ bad, good ].map { _1.card_payments.sole.status }
+      assert_equal [ 2, 2, t("2026-12-16 09:05") ], [ fake.captured.size, earned(group_class).count, group_class.reload.settled_at ]
+    end
+  end
+
+  test "a class that fails, or a hold that can't be let go, is reported; the next class is charged and the next hold let go" do
+    classes = [ make_class, make_class(starts_at: "2026-12-16T10:00:00+08:00") ].sort_by(&:id)
+    given_up = [ make_class(starts_at: "2026-12-17T08:00:00+08:00"), make_class(starts_at: "2026-12-17T10:00:00+08:00") ]
+    give_card(users(:marcus))
+    with_payments do |fake|
+      [ *classes, *given_up ].each { join(_1, :marcus) }
+      GroupClassPlace.where(group_class: given_up).update_all(status: "cancelled")
+      stuck, let_go = CardPayment.where(group_class_place: GroupClassPlace.where(group_class: given_up)).sort_by(&:id)
+      reports = failing(Payments::ReleaseHold, stuck) { failing(GroupClasses::Settle, classes.first) { run_job(t("2026-12-16 11:00")) } }
+      assert_equal [ "Payment #{stuck.id}" ], reports.filter_map { _1.context[:hold_not_released] }
+      assert_equal [ nil, t("2026-12-16 11:00") ], classes.map { _1.reload.settled_at }
+      assert_equal %w[held released], [ stuck, let_go ].map { _1.reload.status }
+
+      run_job(t("2026-12-16 11:05"))
+      assert_equal [ 2, "released" ], [ fake.captured.size, stuck.reload.status ]
+    end
+  end
+
+  test "a place whose hold fails for no known reason keeps its place, also past the deadline, and the next one is held" do
+    group_class = make_class(starts_at: "2026-12-20T08:00:00+08:00")
+    %i[marcus priya].each { give_card(users(_1)) }
+    with_payments do |fake|
+      %i[marcus priya].each { join(group_class, _1) }
+      bad, good = group_class.places.sort_by(&:id)
+      late = t("2026-12-19 12:00")
+      reports = failing(Payments::ClassHold, bad) { run_job(late) }
+      assert_equal [ "GroupClassPlace #{bad.id}" ], reports.map { _1.context[:place_not_held] }
+      assert_equal [ %w[confirmed confirmed], [ good ] ], [ [ bad, good ].map { _1.reload.status }, CardPayment.all.map(&:group_class_place) ]
+
+      run_job(late + 5.minutes)
+      assert_equal [ "held", 2 ], [ bad.card_payments.sole.status, fake.held.size ]
+    end
+  end
+
+  # What is reported while the service can't be made for this one record.
+  def failing(service, bad, &)
+    real = service.method(:new)
+    service.stub(:new, ->(about, *rest, **with) { about == bad ? raise(KeyError) : real.call(about, *rest, **with) }) { capture_error_reports(KeyError, &) }
+  end
+
   test "the coach's money is pending for 48 hours after the class, and counts for each student" do
     group_class = make_class
     %i[marcus priya].each { give_card(users(_1)) }
