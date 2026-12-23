@@ -18,10 +18,11 @@ module Packages
   # - The payer is told (package_paid_back), unless their own account is switched off: the money goes
   #   back all the same. They also get one email with all of their packages in it (PaidBackMailer).
   #
-  # Only credit that can still be booked with: credit past its last day is the coach's, as always
-  # (Earn.expired). Credit a lesson that has started still holds stays with that lesson. Credit with
-  # no package payment behind it (given back for weather, by the coach or by HiCoach) has no price,
-  # so it is not paid back: staff read it on the coach's page (left_out).
+  # Only credit that can still be booked with, and credit past its last day that a lesson booked in
+  # time held until the removal cancelled it (booked_in_time). Other credit past its last day is the
+  # coach's, as always (Earn.expired). Credit a lesson that has started still holds stays with that
+  # lesson. Credit with no package payment behind it (given back for weather, by the coach or by
+  # HiCoach) has no price, so it is not paid back: staff read it on the coach's page (left_out).
   #
   # Safe to run again, and by two at once: each batch is read again under the coach's lock, and what
   # is paid back is no longer left. LapseRequestsJob runs it every minute for removed coaches (sweep),
@@ -41,8 +42,8 @@ module Packages
     # What removing the coach now would pay back, with nothing changed: for staff, before they
     # confirm. Credit held by lessons that removing cancels counts as unused.
     def self.preview(coach, now:)
-      open_batches(coach, now).select { paid_for?(_1) }.filter_map do |batch|
-        minutes = batch.left_minutes + coming_back(batch, now)
+      (open_batches(coach, now) + expired_batches(coach, now)).select { paid_for?(_1) }.filter_map do |batch|
+        minutes = unused_minutes(batch, now) + coming_back(batch, now)
         Row.new(batch: batch, minutes: minutes, cents: worth(batch, minutes)) if minutes.positive?
       end
     end
@@ -58,7 +59,8 @@ module Packages
     # Pays back what is unused now. Returns the rows paid back. It never raises: a batch that can't
     # be paid back is reported and left for the next sweep, and the others are still paid.
     def self.call(coach, now:)
-      ids = open_batches(coach, now).select { paid_for?(_1) && _1.left_minutes.positive? }.map(&:id)
+      batches = open_batches(coach, now) + expired_batches(coach, now)
+      ids = batches.select { paid_for?(_1) && unused_minutes(_1, now).positive? }.map(&:id)
       paid = ids.filter_map { one(coach, _1, now) }
       CardRefundsJob.perform_later if paid.any? { _1.cents.positive? }
       paid.filter_map(&:notice).group_by(&:user).each_value { email(_1) }
@@ -95,6 +97,34 @@ module Packages
       purchase.earned_minutes + batch.paid_back_minutes + minutes >= purchase.minutes
     end
 
+    # Of a batch past its last day: the minutes that lessons booked in time held until the coach's removal cancelled them,
+    # and that aren't paid back yet. Earn.expired leaves them for the student.
+    #
+    # shortcut: part of a batch paid back before its last day counts here as this part. It matters only when a lesson
+    # couldn't be cancelled with the removal and the credit's last day passed before the next minute's try.
+    def self.booked_in_time(batch)
+      removed_at = batch.coach_profile.removed_at
+      return 0 unless removed_at && paid_for?(batch)
+
+      held = batch.credit_uses.select do |use|
+        ended = use.lesson.cancellation if use.returned?
+        ended&.reason == SwitchedOff::REASON && ended.cancelled_at >= removed_at
+      end
+      (held.sum(&:minutes) - batch.paid_back_minutes).clamp(0, batch.left_minutes)
+    end
+
+    # The minutes to pay back now.
+    def self.unused_minutes(batch, now)
+      batch.expires_on < Credits.today(now) ? booked_in_time(batch) : batch.left_minutes
+    end
+
+    # Past their last day, with a lesson that held or holds some of it.
+    def self.expired_batches(coach, now)
+      CreditBatch.where(coach_profile: coach, expires_on: ...Credits.today(now)).where("minutes > paid_back_minutes")
+                 .where(id: CreditUse.where(status: %w[reserved returned]).select(:credit_batch_id)).order(:expires_on, :added_at, :id)
+                 .includes(:payer, :sport, :package_purchase, :coach_profile, credit_uses: { lesson: :cancellation }).to_a
+    end
+
     def self.open_batches(coach, now)
       CreditBatch.where(coach_profile: coach).bookable(Credits.today(now)).where("minutes > paid_back_minutes")
                  .includes(:payer, :sport, :package_purchase, credit_uses: :lesson).to_a
@@ -119,7 +149,7 @@ module Packages
 
         batch = CreditBatch.lock.find(batch_id)
         purchase = batch.package_purchase.lock!
-        minutes = batch.left_minutes
+        minutes = unused_minutes(batch, now)
         next unless minutes.positive?
 
         row = Row.new(batch: batch, minutes: minutes, cents: worth(batch, minutes))
@@ -162,6 +192,6 @@ module Packages
     rescue StandardError => e
       Rails.error.report(e, handled: true, context: { paid_back_not_emailed: "User #{user&.id}" })
     end
-    private_class_method :open_batches, :paid_for?, :coming_back, :one, :send_back, :tell, :email
+    private_class_method :open_batches, :expired_batches, :unused_minutes, :paid_for?, :coming_back, :one, :send_back, :tell, :email
   end
 end
