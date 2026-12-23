@@ -99,6 +99,11 @@ void main() {
     expect(find.textContaining('New books'), findsNothing);
   });
 
+  testPhone("last year's lesson says its year", (t) async {
+    await pumpLesson(t, now: DateTime.utc(2027, 1, 1, 1));
+    expect(find.text('Sat 12 Dec 2026, 11:00 am to 12:00 pm'), findsOneWidget);
+  });
+
   testPhone('with no place agreed yet, the page says so and who books the '
       'court', (t) async {
     await pumpLesson(
