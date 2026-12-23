@@ -452,7 +452,8 @@ module Student
       return free if held_cents&.zero? || !Payments.on?
       return "#{Copy.money(held_cents)} is held on your card, not taken. #{free}" if held_cents
 
-      "The price of a lesson in the next #{Lessons::Payment::HOLD_DAYS_BEFORE} days is held on your card, not taken. #{free}"
+      price = credit_lines.any? ? "What your credit doesn't cover" : "The price"
+      "#{price} of a lesson in the next #{Lessons::Payment::HOLD_DAYS_BEFORE} days is held on your card, not taken. #{free}"
     end
 
     # What the card pays beside the credit: held now, held later (more than 6 days ahead), or some of each; nil when a
