@@ -40,6 +40,26 @@ module Admin
                     usual: usual, date: usual.in_time_zone.to_date)
     end
 
+    # What making the lesson longer can do to it (CardHoldsJob: the hold that is too small is let go, and a new one is
+    # tried), said on the form before staff save. Nil when no card pays for a longer one or none can say no: payments
+    # off, credit or a code pays for all of it, no saved card, the longest length, money already taken (check_not_paid!),
+    # or a lesson from the old app that goes ahead whatever the card says.
+    def self.longer_line(lesson, now:)
+      return unless Payments.on? && lesson.duration_minutes < LENGTHS.last && Payments::PlaceHold.card_for(lesson.payer)
+      return unless Lessons::Payment.new(lesson, now: now).card_cents.positive?
+
+      held = lesson.card_payments.find_by(status: "held")
+      return if held&.taken_early_at || Payments::CardGrace.paid_at_once?(lesson)
+
+      card = "#{lesson.payer.name}'s card"
+      # A hold lost after the deadline doesn't cancel the lesson (LostHold).
+      coach_asked = held ? now >= Payments::PlaceHold.deadline(lesson) : LostHold.payment_for(lesson)
+      no = coach_asked ? "#{lesson.coach_profile.user.name} is asked whether to teach it anyway" : "the lesson is cancelled"
+      return "A longer lesson needs a bigger hold on #{card}. If the card says no, #{no}." unless held
+
+      "#{Copy.money(held.amount_cents)} is held on #{card} now. A longer lesson that costs more needs a bigger hold. If the card says no, #{no}."
+    end
+
     def initialize(lesson, by:, now:, reason:, scope: "this_lesson", starts_at: nil, minutes: nil, place_ticket: nil,
                    place_session: nil, location_detail: nil)
       @lesson = lesson
@@ -56,10 +76,10 @@ module Admin
 
     # The LessonChange.
     def call
-      raise Refused, "Write why the lesson is changed." if @reason.empty?
-      raise Refused, "Keep the reason under #{REASON_MAX} characters." if @reason.length > REASON_MAX
-      raise Refused, "Pick a length from the list." if @minutes && !LENGTHS.include?(@minutes)
-      raise Refused, "Pick this lesson, or this and later lessons." unless SCOPES.include?(@scope)
+      raise Refused.new("Write why the lesson is changed.", field: :reason) if @reason.empty?
+      raise Refused.new("Keep the reason under #{REASON_MAX} characters.", field: :reason) if @reason.length > REASON_MAX
+      raise Refused.new("Pick a length from the list.", field: :minutes) if @minutes && !LENGTHS.include?(@minutes)
+      raise Refused.new("Pick this lesson, or this and later lessons.", field: :scope) unless SCOPES.include?(@scope)
 
       # Before the coach's lock: picking the place can mean asking Google.
       pick = Places::Chosen.read(coach, @ticket, now: @now, session: @session, tiers: @lesson.surcharge_tiers) if @ticket
@@ -72,8 +92,8 @@ module Admin
         new_minutes = @minutes || @lesson.duration_minutes
         moves = new_start != @lesson.starts_at
         lengthens = new_minutes != @lesson.duration_minutes
-        raise Refused, "Change the day, time, length or place." unless moves || lengthens || pick
-        raise Refused, "Pick a time that hasn't passed." if moves && new_start <= @now
+        raise Refused.new("Change the day, time, length or place.", field: :date) unless moves || lengthens || pick
+        raise Refused.new("Pick a time that hasn't passed.", field: :date) if moves && new_start <= @now
         check_not_paid! if lengthens
 
         @skipped = []
@@ -121,7 +141,7 @@ module Admin
     def check_within_a_week!(new_start)
       return if Coach::SeriesChangeOptions.offset_minutes(@lesson, new_start)
 
-      raise Refused, 'This and later lessons can move by less than a week. To move only this one, pick "This lesson only".'
+      raise Refused.new('This and later lessons can move by less than a week. To move only this one, pick "This lesson only".', field: :date)
     end
 
     # Before the change, which would else decline a request for the very time staff pick as taken by someone else.
@@ -173,7 +193,7 @@ module Admin
 
     def place!(pick)
       params = { location_name: pick.name, place_id: pick.place.id, location_detail: @detail, scope: @scope }
-      Lessons::EditDetails.new(coach, @lesson, ActionController::Parameters.new(params), now: @now).call
+      Lessons::EditDetails.new(coach, @lesson, ActionController::Parameters.new(params), now: @now, by_hicoach: true).call
     rescue ::Requests::Refused => e
       raise Refused, e.message
     end

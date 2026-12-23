@@ -65,6 +65,80 @@ class PayoutsSendingTest < ActiveSupport::TestCase
     end
   end
 
+  test "a payout that fails is reported to staff, and the next one is sent all the same" do
+    with_payments do |fake|
+      bad = approved
+      good = bad.dup.tap { _1.update!(request_id: SecureRandom.uuid, created_at: bad.created_at) }
+      bad, good = [ bad, good ].sort_by(&:id)
+      send = Payouts::Send.method(:new)
+      failing = ->(payout, **with) { payout == bad ? raise(KeyError) : send.call(payout, **with) }
+
+      reports = Payouts::Send.stub(:new, failing) { capture_error_reports(KeyError) { every_five_minutes(sunday + 5.minutes) } }
+      assert_equal [ "Payout #{bad.id}" ], reports.map { _1.context[:payout_not_brought_up_to_date] }
+      assert_equal [ %w[starting sent], 1 ], [ [ bad, good ].map { _1.reload.status }, fake.payouts.size ]
+    end
+  end
+
+  # The list is read, then Airwallex is asked for its balance, then each payout is started: what changes while
+  # Airwallex answers is seen before anything is sent.
+  def approve_while(fake)
+    balance = fake.balance
+    fake.define_singleton_method(:balance_cents) do
+      singleton_class.remove_method(:balance_cents)
+      yield
+      balance
+    end
+    Payouts::Approve.new(staff: approver, now: sunday).call
+  end
+
+  test "two staff approve the same list at the same moment: the coach is paid S$1,399.56 once" do
+    with_payments do |fake|
+      Coach::Withdraw.new(daniel, now: saturday).call
+      first = nil
+      error = assert_raises(Admin::Refused) { approve_while(fake) { first = Payouts::Approve.new(staff: approver, now: sunday).call.sole } }
+      assert_equal Payouts::Approve::CHANGED, error.message
+      send_job(first)
+      every_five_minutes(sunday + 5.minutes)
+      assert_equal [ 139_956 ], fake.payouts.values.map { _1[:amount_cents] }
+    end
+  end
+
+  test "a payout held back, or a coach removed, while staff approve the list isn't sent" do
+    with_payments do |fake|
+      withdrawal = Coach::Withdraw.new(daniel, now: saturday).call
+      hold = Payouts::Hold.new(withdrawal, by: approver, now: sunday)
+      assert_raises(Admin::Refused) { approve_while(fake) { hold.hold!("Call the coach first") } }
+      hold.release!
+      assert_raises(Admin::Refused) { approve_while(fake) { CoachProfile.find(daniel.id).update_columns(removed_at: sunday) } }
+      assert_equal [ 0, "requested" ], [ Payout.count, withdrawal.reload.status ]
+    end
+  end
+
+  test "an Airwallex balance of exactly the total is enough" do
+    with_payments do |fake|
+      fake.balance = 139_956
+      Coach::Withdraw.new(daniel, now: saturday).call
+      assert_not Payouts::List.new(now: sunday).short?
+      send_job(travel_to(sunday) { Payouts::Approve.new(staff: approver, now: sunday).call.sole })
+      assert_equal 0, fake.balance
+    end
+  end
+
+  test "the payout goes to the coach's new bank account, also while Airwallex still has the old one" do
+    with_payments do |fake|
+      fake.keep_recipients = true
+      daniel.bank_accounts.sole.update!(created_at: saturday - 1.year)
+      travel_to(saturday) do
+        Coach::SaveBankAccount.new(daniel, bank: "uob", account_number: "1234567890", account_name: "Daniel Reyes", now: saturday).call
+      end
+      assert_equal 2, daniel.bank_accounts.count
+      asked = Coach::Withdraw.new(daniel, now: saturday).call
+      assert_equal "7890", Payouts::List.new(now: sunday).ready.sole.bank_account.last4
+      send_job(travel_to(sunday) { Payouts::Approve.new(staff: approver, now: sunday, only: asked).call.sole })
+      assert_equal [ "1234567890" ], fake.payouts.values.map { fake.recipients.fetch(_1[:recipient_id])[:account_number] }
+    end
+  end
+
   test "only staff named to approve payouts can approve, even outside the admin page" do
     with_payments do |fake|
       Coach::Withdraw.new(daniel, now: saturday).call
@@ -99,6 +173,57 @@ class PayoutsSendingTest < ActiveSupport::TestCase
       every_five_minutes(sunday + 5.minutes)
       assert_equal [ 1, 0 ], [ told("payout_failed"), told("payout_paid") ]
       assert_equal 1, Payouts::List.due_count(sunday + 5.minutes)
+    end
+  end
+
+  test "a payout Airwallex refused is never sent by its old job once it has been sent again" do
+    with_payments do |fake|
+      payout = approved
+      fake.refuse_payout = true
+      send_job(payout)
+      fake.refuse_payout = false
+      again = travel_to(sunday + 1.hour) { Payouts::Approve.new(staff: approver, now: Time.current, only: payout.withdrawal).call.sole }
+      [ payout, again, payout ].each { send_job(_1, at: sunday + 1.hour) }
+      every_five_minutes(sunday + 2.hours)
+      assert_equal [ [ again.request_id, 139_956 ] ], fake.payouts.values.map { _1.values_at(:request_id, :amount_cents) }
+    end
+  end
+
+  test "a transfer Airwallex made, though it answered no, isn't made again" do
+    with_payments do |fake|
+      fake.define_singleton_method(:send_payout) do |**asked|
+        super(**asked)
+        raise Payments::PayoutRefused, "duplicate"
+      end
+      payout = approved
+      send_job(payout)
+      assert_equal [ "sent", fake.payouts.keys.sole ], payout.reload.values_at(:status, :airwallex_id)
+      assert_equal 0, Payouts::List.due_count(sunday), "it isn't on the list to be sent again"
+    end
+  end
+
+  test "a payout goes to the bank account staff approved, whatever the coach changes before it is sent" do
+    with_payments do |fake|
+      fake.keep_recipients = true
+      payout = approved
+      travel_to(sunday + 1.minute) do
+        Coach::SaveBankAccount.new(daniel, bank: "uob", account_number: "1234567890", account_name: "Daniel Reyes", now: Time.current).call
+      end
+      send_job(payout, at: sunday + 2.minutes)
+      assert_equal [ "dbs", "4321", daniel.bank_accounts.where.not(replaced_at: nil).sole.recipient_id ],
+                   [ payout.bank, payout.last4, fake.payouts.values.sole[:recipient_id] ]
+    end
+  end
+
+  test "sending one payout again sends that one only, not the others on the list" do
+    with_payments do |fake|
+      Coach::Withdraw.new(daniel, now: saturday).call
+      mei = coach_profiles(:mei)
+      mei.bank_accounts.create!(recipient_id: "ben_mei", bank: "ocbc", last4: "5678")
+      CoachEarning.create!(coach_profile: mei, amount_cents: 5000, source: "package_upfront", earned_at: t("2026-12-11 09:00"))
+      asked = Coach::Withdraw.new(mei, now: saturday).call
+      send_job(travel_to(sunday) { Payouts::Approve.new(staff: approver, now: sunday, only: asked).call.sole })
+      assert_equal [ [ "ben_mei", 5000 ] ], fake.payouts.values.map { _1.values_at(:recipient_id, :amount_cents) }
     end
   end
 

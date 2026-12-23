@@ -28,6 +28,17 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     assert_nil details(:marcus_today).dig(:payment, :credit_left)
   end
 
+  # Two figures for "left" under one another would say the same twice, or disagree once more credit is used.
+  test "a payment line that says what was left has no second line with what is left today" do
+    CreditBatch.create!(payer: users(:lisa), coach_profile: coach, sport: sports(:tennis), source: "package", minutes: 150,
+                        added_at: t("2026-12-01 10:00"), expires_on: Date.new(2027, 11, 30))
+    lessons(:chloe_today).update!(status: "completed", credit_left_minutes: 150)
+    assert_equal [ "1 credit used, 2.5 left", nil ], details(:chloe_today)[:payment].values_at(:line, :credit_left)
+    lessons(:chloe_today).update!(credit_left_minutes: nil)
+    assert_equal [ "1 credit used", "Lisa has 2 h 30 min of tennis credit left, expires 30 Nov 2027" ],
+                 details(:chloe_today)[:payment].values_at(:line, :credit_left), "a lesson from before what was left was kept"
+  end
+
   test "Chloe's lesson: sport, court, notes, series line and payment figures" do
     d = details(:chloe_today)
     assert_equal [ "Tennis", "student" ], [ d[:sport_name], d[:court_booker] ]
@@ -145,6 +156,14 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     assert_equal "For your holiday, Sat 12 – Mon 14 Dec. Lisa isn't charged.", line.call
   end
 
+  test "a code that takes the whole price says there is nothing to pay, and whose code it was" do
+    lesson = lessons(:priya_next_sunday)
+    lesson.update!(promo_code: PromoCode.create!(code: "FREEHIT", percent_off: 100, coach_profile: coach))
+    assert_equal [ "Nothing to pay", "Priya used your code FREEHIT: S$80 off." ], details(lesson)[:payment].values_at(:line, :note)
+    lesson.update!(promo_code: nil, rate_cents: 0)
+    assert_nil details(lesson).dig(:payment, :line)
+  end
+
   def cancelled_by_coach(reason, inside_window:, detail: nil, note: nil)
     lesson = lessons(:priya_next_sunday)
     lesson.update!(status: "cancelled")
@@ -165,7 +184,7 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
   test "a coach's cancellation says whose it counts as: the coach's own reason" do
     assert_equal "Your reason: Sick. Away all week. Priya isn't charged.",
                  cancelled_by_coach("coach", inside_window: true, detail: "unwell", note: "Away all week.")
-    assert_nil details(:james_wong_cancelled).dig(:cancellation, :reason_line)
+    assert_equal "Inside your 24-hour cancellation window", details(:james_wong_cancelled).dig(:cancellation, :reason_line)
   end
 
   test "what a student gave as the reason reads as theirs, not the coach's" do
@@ -174,7 +193,31 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     cancellation = Cancellation.create!(lesson: lesson, cancelled_by: lesson.payer, reason: "student", inside_window: true, note: "Fever, sorry.")
     assert_equal "Priya's reason: Fever, sorry", details(lesson).dig(:cancellation, :reason_line)
     cancellation.update!(note: nil)
+    assert_equal "Inside your 24-hour cancellation window", details(lesson.reload).dig(:cancellation, :reason_line)
+    lesson.update_columns(cancellation_night_before_minute: 20 * 60)
+    assert_equal "Inside your cancellation window (from 8 pm the night before)", details(lesson.reload).dig(:cancellation, :reason_line)
+    cancellation.update!(inside_window: false)
     assert_nil details(lesson.reload).dig(:cancellation, :reason_line)
+  end
+
+  test "a cancellation nobody gave a reason for says what happened" do
+    lesson = lessons(:priya_next_sunday)
+    lesson.update!(status: "cancelled")
+    cancellation = Cancellation.create!(lesson: lesson, reason: "no_answer_from_coach", inside_window: false)
+    line = lambda do |reason, by: nil|
+      cancellation.update!(reason: reason, cancelled_by: by)
+      details(Lesson.find(lesson.id)).dig(:cancellation, :reason_line)
+    end
+    assert_equal "You didn't answer in time", line.call("no_answer_from_coach")
+    assert_equal "Nobody accepted this lesson before it ended", line.call("no_answer_from_student")
+    assert_equal "Another booking took this time", line.call("another_booking_accepted")
+    assert_equal "The weekly lessons stopped: the payment couldn't be held 3 times", line.call("series_cancelled")
+    assert_equal "The request was taken back", line.call("request_withdrawn", by: lesson.payer)
+    assert_equal "The lesson was declined", line.call("link_declined", by: lesson.payer)
+    assert_equal "For the weather", line.call("weather", by: users(:daniel))
+    # The coach didn't come: never the student's late cancellation. The app says there is no penalty point.
+    cancellation.update!(inside_window: true)
+    assert_nil line.call("coach_no_show", by: lesson.payer)
   end
 
   test "what the cancel sheet offers: weather from 2 hours before the start, and for one lesson only" do
@@ -223,7 +266,9 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     assert_equal({ id: reschedule_requests(:alex_moves_sunday).id, requested_by: "student", requested_by_name: "Alex",
                    new_starts_at: "2026-12-13T07:00:00+08:00", new_ends_at: "2026-12-13T08:00:00+08:00",
                    scope: "this_lesson", until_on: nil, skipped_dates: [], times: nil, status: "waiting", answered_at: nil,
-                   answered_by_name: nil, lines: [] }, r)
+                   answered_by_name: nil, lines: [ "Alex's note: Family lunch came up, sorry." ] }, r)
+    reschedule_requests(:alex_moves_sunday).update!(status: "declined", answered_at: t("2026-12-12 09:00"), answered_by: users(:daniel))
+    assert_equal [], details(Lesson.find(lessons(:alex_next_sunday).id)).dig(:reschedule, :lines)
   end
 
   test "a coach request for one series lesson says the series stays" do
@@ -404,10 +449,12 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
   test "skip choices: up to 12 weeks that can be skipped, this lesson's own week first" do
     choices = details(:chloe_today).dig(:series, :skip_choices)
     assert_equal 12, choices.size
-    assert_equal({ date: "2026-12-12", label: "Sat 12 Dec" }, choices.first)
+    assert_equal({ date: "2026-12-12", label: "Sat 12 Dec",
+                   penalty_line: "You get 1 penalty point for Sat 12 Dec, because the lesson is less than 24 hours away." }, choices.first)
     # Sat 26 Dec is already skipped (a holiday week), so it is not offered.
     assert_not_includes choices.map { _1[:date] }, "2026-12-26"
-    assert_equal({ date: "2027-03-06", label: "Sat 6 Mar" }, choices.last)
+    assert_equal({ date: "2027-03-06", label: "Sat 6 Mar", penalty_line: nil }, choices.last)
+    assert_equal 1, choices.count { _1[:penalty_line] }
   end
 
   test "a lesson that has started leaves its own week out; a skipped or cancelled week is not offered" do

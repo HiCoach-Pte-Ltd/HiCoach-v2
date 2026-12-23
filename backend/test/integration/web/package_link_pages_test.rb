@@ -607,6 +607,22 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "the same package with an hour left still renews: the page says so above every button that pays" do
+    give_card(lisa)
+    with_paynow do
+      at_sample_time do
+        first = Packages::Buy.new(PackageLink.create!(coach_profile: coach, package: @package, payer: lisa), lisa, now: Time.current).call
+        first.credit_batch.update!(minutes: 60)
+        sign_in
+        get path
+        line = "You already have this package, and it renews automatically. It is down to its last hour: once that is booked, S$955 is taken from your card."
+        assert_select "#buy p.web-money", text: line, count: 1
+        assert_operator response.body.index("You already have this package"), :<, response.body.index('id="paynow-start"')
+        assert_operator response.body.index("You already have this package"), :<, response.body.index('id="buy-pay"')
+      end
+    end
+  end
+
   test "a package that is renewing for her can't be bought by hand meanwhile, and the page says so in place of the button" do
     give_card(lisa)
     with_payments do |fake|
@@ -692,5 +708,35 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
       end
     end
     assert_select ".web-detail > p.web-error[role=alert]:first-child", text: /Your card was declined, so nothing was bought/
+  end
+
+  # A switched-off coach (spec, "switched off"): Buy refuses, so the page doesn't offer it, and nobody can ask them
+  # for another link. A bought package keeps its page, without the way to a booking page that isn't there.
+  test "a link of a coach whose account is switched off has closed, signed in or not, and says why" do
+    coach.user.update_columns(switched_off_at: Time.current)
+    at_sample_time do
+      get path
+      assert_select "h1", "This link has closed"
+      assert_includes css_select("main").text, Copy.refusal("coach_off")
+      assert_not_includes css_select("main").text, "Ask Daniel"
+      assert_select "main a.web-button[href='/explore']", "Find a coach"
+
+      sign_in
+      get path
+      assert_select "h1", "This link has closed"
+      assert_select "form[action$='/buy']", 0
+    end
+  end
+
+  test "a bought package of a coach who was switched off since still says what it holds, with no way to book" do
+    at_sample_time do
+      sign_in
+      post "#{path}/buy"
+      coach.user.update_columns(switched_off_at: Time.current)
+      get path
+      assert_select "h1", "Your package is bought"
+      assert_select "main a[href='/daniel-reyes']", 0
+      assert_select "main a[href='/home']", "Your lessons"
+    end
   end
 end

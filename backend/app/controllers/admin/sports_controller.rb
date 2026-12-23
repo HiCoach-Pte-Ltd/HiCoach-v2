@@ -12,23 +12,25 @@ module Admin
       sport = Sport.find(params[:id])
       old = sport.name
       Sports.new.rename!(sport, text_param(:name))
+      keep_action("Renamed the sport #{old} to #{sport.name}") if sport.name != old
       redirect_to admin_sports_path, notice: "#{old} is now #{sport.name}."
     rescue Refused => e
-      redirect_to admin_sports_path, alert: e.message
+      redirect_to admin_sports_path, **refusal(e)
     end
 
     # POST /sports/:id/merge {into_id}
     def merge
       from = Sport.find(params[:id])
       into = Sport.find_by(id: params[:into_id].to_s)
-      raise Refused, "Pick the sport to merge #{from.name} into." unless into
+      raise Refused.new("Pick the sport to merge #{from.name} into.", field: :into_id) unless into
 
       Sports.new.merge!(from, into)
+      keep_action("Merged the sport #{from.name} into #{into.name}")
       redirect_to admin_sports_path, notice: "#{from.name} is merged into #{into.name}."
     rescue Sports::TeachBoth => e
-      redirect_to compare_admin_sport_path(from, with: into.id), alert: e.message
+      redirect_to compare_admin_sport_path(from, with: into.id), **refusal(e)
     rescue Refused => e
-      redirect_to admin_sports_path, alert: e.message
+      redirect_to admin_sports_path, **refusal(e)
     end
 
     # GET /sports/:id/compare?with=: the coaches who teach both sports, each with their two listings
@@ -52,10 +54,11 @@ module Admin
       drop = Sport.find(params[:drop_id])
       coach = CoachProfile.includes(:user).find(params[:coach_id])
       Sports.new.keep_one!(coach, keep: keep, drop: drop)
+      keep_action("Kept the #{keep.name} listing and removed the #{drop.name} one", coach: coach)
       redirect_to compare_admin_sport_path(params[:from_id].presence || drop.id, with: params[:into_id].presence || keep.id),
                   notice: "#{coach.user.name} keeps #{keep.name}. Their #{drop.name} listing is removed, and its lessons are now #{keep.name}."
     rescue Refused => e
-      redirect_to admin_sports_path, alert: e.message
+      redirect_to admin_sports_path, **refusal(e)
     end
   end
 end

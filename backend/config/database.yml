@@ -17,8 +17,9 @@ default: &default
   encoding: unicode
   # For details on connection pooling, see Rails configuration guide
   # https://guides.rubyonrails.org/configuring.html#database-pooling
-  # The test site's jobs run as threads beside the pages (config/puma.rb), so they share these.
-  max_connections: <%= ENV["SOLID_QUEUE_IN_PUMA"] ? 10 : ENV.fetch("RAILS_MAX_THREADS") { 5 } %>
+  # The most one process may open to each database, one for each of its threads (config/puma.rb); it opens only what
+  # it uses. The test site's jobs run as threads beside the pages, so they share these.
+  max_connections: <%= ENV["SOLID_QUEUE_IN_PUMA"] ? 10 : ENV.fetch("RAILS_MAX_THREADS") { 12 } %>
 
 
 development:
@@ -93,15 +94,32 @@ production:
     password: <%= ENV["HICOACH_DATABASE_PASSWORD"] %>
     # On Cloud Run, the Cloud SQL socket folder, /cloudsql/<project>:<region>:<instance>. Unset: this machine.
     host: <%= ENV["DATABASE_HOST"] %>
+    # How long a web server (config.ru) waits when the database is stuck, in seconds, so that somebody gets the error
+    # page: to connect, for the database to stop by itself, and for any word from it (frozen_database.rb). It doesn't
+    # try again after that. 30 because one booking can wait 25 for another while Airwallex answers. Jobs, migrations
+    # and the import wait as long as it takes, and so does the test site, whose jobs run in its web server.
+    <% if ENV["WEB_SERVER"] && !ENV["SOLID_QUEUE_IN_PUMA"] %>
+    connect_timeout: 5
+    variables: { statement_timeout: 30s }
+    answer_timeout: 35
+    retry_deadline: 4
+    <% end %>
+  # One each for the cache, the jobs queue and the chats: a server uses them for a millisecond at a time. With 12 of
+  # each, four busy servers and the four that replace them in a release would open more than the 200 the database
+  # allows (tried 23 Dec 2026; test/config/connections_test.rb does the sum). The jobs worker (bin/jobs) needs more for
+  # the queue: one for each job it runs, and two of its own.
   cache:
     <<: *primary_production
     database: hicoach_production_cache
+    max_connections: <%= ENV["SOLID_QUEUE_IN_PUMA"] ? 10 : 1 %>
     migrations_paths: db/cache_migrate
   queue:
     <<: *primary_production
     database: hicoach_production_queue
+    max_connections: <%= ENV["SOLID_QUEUE_IN_PUMA"] ? 10 : ENV["JOBS_WORKER"] ? 12 : 1 %>
     migrations_paths: db/queue_migrate
   cable:
     <<: *primary_production
     database: hicoach_production_cable
+    max_connections: <%= ENV["SOLID_QUEUE_IN_PUMA"] ? 10 : 1 %>
     migrations_paths: db/cable_migrate

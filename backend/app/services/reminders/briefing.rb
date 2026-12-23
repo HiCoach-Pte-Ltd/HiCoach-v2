@@ -47,13 +47,14 @@ module Reminders
       "#{day}: #{counts.join(' and ')}, #{items.one? ? 'at' : 'the first at'} #{first}"
     end
 
-    # The briefing's push for date, or nil when nothing is booked then.
+    # The briefing's push for date, or nil when nothing is booked then. It says "Tomorrow", so it is useful only
+    # until midnight.
     def self.message(coach_profile, date, now:)
       items = items(coach_profile, date)
       return if items.empty?
 
       Push::Message.new(kind: KIND, title: "Daily briefing", body: line(items, date, now: now), address: "#{ADDRESS}?date=#{date.iso8601}",
-                        alarm: true, channel: "reminders")
+                        alarm: true, channel: "reminders", expires_at: date.in_time_zone)
     end
 
     # The words once more when the push goes (ScheduledPushJob): for the day after the evening it was

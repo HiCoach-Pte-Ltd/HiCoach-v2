@@ -65,6 +65,9 @@ module Admin
     # The Google web client id the sign-in button uses; the button is hidden while it isn't set.
     def google_client_id = ENV["GOOGLE_WEB_CLIENT_ID"].presence
 
+    # Keeps who did something that no other record says (StaffAction). words: "Removed the photo".
+    def keep_action(words, coach: nil) = StaffAction.create!(staff: current_staff, coach_profile: coach, words: words)
+
     # While payments are on and the card holds check hasn't finished a run for HOLDS_LATE_AFTER:
     # "Card holds last checked 2 h ago: lessons may go unheld." (decided by Joshua, 9 Dec 2026). A
     # lesson can end up unpaid only when that check isn't running. Nil otherwise.
@@ -92,9 +95,16 @@ module Admin
       redirect_back_or_to admin_root_path, allow_other_host: false, alert: GONE
     end
 
+    # What a refused form's redirect carries: why, and which box of which form to put right.
+    def refusal(error, field: error.try(:field)) = { alert: error.message, flash: { refused: refused(field) } }
+
+    # The form is named as the page's scripts name it: its address and Rails' _method.
+    def refused(field) = { "field" => field, "form" => "#{request.path} #{params[:_method]}" }
+
     # A refused form on a list page: the page again with what was typed (its view reads params) and why.
-    def show_again(message)
+    def show_again(message, field: nil)
       flash.now[:alert] = message
+      flash.now[:refused] = refused(field)
       index
       render :index, status: :unprocessable_entity
     end

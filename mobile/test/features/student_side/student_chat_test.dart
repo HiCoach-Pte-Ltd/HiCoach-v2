@@ -284,6 +284,32 @@ void main() {
       expect(_at(app), Routes.studentLink('K7QM4-XP2RD'));
     });
 
+    testPhone("a link to a coach's page opens it in the app", (t) async {
+      const link = 'https://hicoach.app/daniel-reyes';
+      final app = _app(
+        replies: {
+          ('GET', _daniel): (_) => jsonReply(
+            200,
+            _chat({
+              'messages': [
+                {
+                  ...(_example('chat')['messages'] as List).first as Map,
+                  'text': link,
+                  'parts': [
+                    {'text': link, 'link': true},
+                  ],
+                },
+              ],
+            }),
+          ),
+        },
+      );
+      await _openDaniel(t, app);
+      await t.tap(find.text(link));
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.studentBook('daniel-reyes'));
+    });
+
     testPhone('back from the lesson a card opened, the card no longer asks '
         'for an answer already given', (t) async {
       final answered = [
@@ -394,6 +420,63 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('Type a message.'), findsOneWidget);
       expect(t.widget<TextField>(_box).controller!.text, 'Hello');
+    });
+
+    testPhone('what is typed while a message is on its way stays in the box', (
+      t,
+    ) async {
+      final gate = Completer<void>();
+      final app = _app(
+        replies: {
+          ('POST', '$_daniel/messages'): (_) async {
+            await gate.future;
+            return jsonReply(
+              200,
+              _withMessage(_message('m9', 'Hello', mine: true)),
+            );
+          },
+        },
+      );
+      await _openDaniel(t, app);
+      await t.enterText(_box, 'Hello');
+      await t.pump();
+      await t.tap(_send);
+      await t.pump();
+      await t.enterText(_box, 'Hello and thanks');
+      gate.complete();
+      await t.pumpAndSettle();
+      expect(t.widget<TextField>(_box).controller!.text, 'and thanks');
+    });
+
+    testPhone('a message that got there though its answer was lost leaves the '
+        'box', (t) async {
+      var taken = false;
+      final app = _app(
+        replies: {
+          ('GET', _daniel): (_) => jsonReply(
+            200,
+            taken ? _withMessage(_message('m9', 'Hello', mine: true)) : _chat(),
+          ),
+          // It was saved before the answer broke.
+          ('POST', '$_daniel/messages'): (_) {
+            taken = true;
+            return _refusal(502, 'server_error', 'Something went wrong.');
+          },
+        },
+      );
+      await _openDaniel(t, app);
+      await t.enterText(_box, 'Hello');
+      await t.pump();
+      await t.tap(_send);
+      await t.pumpAndSettle();
+      expect(t.widget<TextField>(_box).controller!.text, 'Hello');
+      expect(find.text('Something went wrong.'), findsOneWidget);
+
+      app.live.signal(app.live.listening.single);
+      await t.pumpAndSettle();
+      expect(t.widget<TextField>(_box).controller!.text, isEmpty);
+      expect(find.text('Something went wrong.'), findsNothing);
+      expect(_sent(app, 'POST', '$_daniel/messages'), hasLength(1));
     });
 
     testPhone('a second tap while sending does nothing', (t) async {

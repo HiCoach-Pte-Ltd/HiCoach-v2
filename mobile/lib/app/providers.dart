@@ -7,6 +7,10 @@ import '../core/api/api_error.dart';
 import '../core/auth/session_controller.dart';
 import '../core/auth/social_sign_in.dart';
 import '../core/auth/token_store.dart';
+import '../core/push/push_devices.dart' show appVersion;
+import 'install_referrer.dart' show isAndroidProvider;
+import 'update_required.dart' show appVersionNameProvider;
+import 'app_line.dart';
 
 /// The API address, set at build time: `--dart-define=API_BASE_URL=https://...`.
 const apiBaseUrl = String.fromEnvironment('API_BASE_URL');
@@ -94,6 +98,10 @@ final apiClientProvider = Provider<ApiClient>((ref) {
     baseUrl: apiBaseUrl,
     tokens: ref.watch(tokenStoreProvider),
     dio: ref.watch(dioProvider),
+    app: ref.watch(isWebProvider) || ref.watch(appVersionNameProvider) == null
+        ? null
+        : '${ref.watch(isAndroidProvider) ? 'android' : 'ios'} $appVersion',
+    onRefusedPage: (words) => ref.read(appLineProvider.notifier).refused(words),
     // Read lazily: the session controller itself uses this client.
     onUnauthorized: (sent, error) => ref
         .read(sessionControllerProvider.notifier)
@@ -169,7 +177,8 @@ class RequestsAlarmClosed extends Notifier<Set<String>?> {
 
 /// How many chat messages the signed-in person hasn't read, as the API last
 /// said (Home and the Messages tab carry it, on the coach's side and the
-/// student's; reading a chat answers with the new number). Lives for the
+/// student's, and so does what is asked once a minute: the coach's requests
+/// and a student's bell; reading a chat answers with the new number). Lives for the
 /// whole session so the Messages tab's badge is the same on every tab; the
 /// app never counts it.
 final unreadMessagesProvider = NotifierProvider<UnreadMessages, int>(

@@ -50,7 +50,7 @@ module Admin
     def act
       redirect_to admin_unpaid_lessons_path, notice: yield
     rescue Refused => e
-      redirect_to admin_unpaid_lessons_path, alert: e.message
+      redirect_to admin_unpaid_lessons_path, **refusal(e)
     rescue Payments::Unavailable
       redirect_to admin_unpaid_lessons_path, alert: "Airwallex can't be reached just now, so it isn't marked yet. Try again in a few minutes."
     end

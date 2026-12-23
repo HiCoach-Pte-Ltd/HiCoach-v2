@@ -1,4 +1,5 @@
-<% content_for :title, "#{@page.title} · HiCoach" %>
+<%# General, as the preview: a tab's title stays in the browser's history and shows on a shared screen. %>
+<% content_for :title, "Family invite · HiCoach" %>
 <% content_for :preview_title, "An invite to join a family on HiCoach" %>
 <% content_for :preview_line, "Open it to see who sent it." %>
 <% content_for :main_class, "web-main-detail" %>
@@ -24,5 +25,7 @@
     <div class="web-sign-in-box">
       <%= render "web/shared/sign_in", heading: @page.sign_in_heading, return_to: @page.page_path %>
     </div>
+  <% elsif !@page.open? %>
+    <a class="web-button web-button-secondary" href="/home">Your lessons</a>
   <% end %>
 </div>

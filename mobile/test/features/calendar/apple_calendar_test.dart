@@ -40,6 +40,16 @@ const _phoneId = 'phone-id-of-this-iphone';
 const _busyLine =
     'Busy times last sent from your iPhone on Sat 12 Dec, 9:00 am.';
 
+/// The sheet before Apple Calendar leaves the other iPhone.
+const _useHere = {
+  'title': 'Use this iPhone instead?',
+  'line':
+      'Using this iPhone turns Apple Calendar off on your other iPhone, and '
+      'the HiCoach calendar leaves it.',
+  'confirm_label': 'Use this iPhone',
+  'keep_label': 'Keep the other iPhone',
+};
+
 /// The test server: Google Calendar connected when [google] (connectable
 /// when [googleOn]); Apple Calendar on for this sign-in when [here], for
 /// another iPhone of the login when [elsewhere].
@@ -55,6 +65,10 @@ class _Server {
   bool googleOn;
   bool here;
   bool elsewhere;
+
+  /// What turning it on in place of Google Calendar says, when lessons are left
+  /// there.
+  String? notice;
 
   /// `GET /api/v1/coach/calendar` fails while this is set.
   bool fails = false;
@@ -84,6 +98,7 @@ class _Server {
             ? {
                 'line': 'Apple Calendar is on, on another iPhone.',
                 'button': 'Use this iPhone',
+                'replace': _useHere,
               }
             : null,
       },
@@ -127,6 +142,7 @@ class _Server {
         here = true;
         return jsonReply(200, {
           'phone_calendar': {'busy_read_at': null},
+          'notice': notice,
         });
       case ('DELETE', '/api/v1/calendar/phone'):
         if (!here && !elsewhere) return errorReply(404, 'not_found');
@@ -478,7 +494,17 @@ void main() {
       expect(_text('Apple Calendar is on, on another iPhone.'), findsOneWidget);
       expect(find.byKey(const ValueKey('apple-use')), findsNothing);
 
+      // This phone can't look into the other one's HiCoach calendar.
       await _tap(t, 'apple-use-here');
+      expect(
+        _text('${_useHere['line']} ${apple['own_events_line']}'),
+        findsOneWidget,
+      );
+      await _tap(t, 'calendar-sheet-keep');
+      expect(_turnOns(app), isEmpty);
+
+      await _tap(t, 'apple-use-here');
+      await _tap(t, 'calendar-sheet-confirm');
       expect(_turnOns(app), [
         {'phone_id': _phoneId, 'replace': true},
       ]);
@@ -550,6 +576,30 @@ void main() {
       expect(await phone.memo.read(), isNull);
       expect(_text(turnOff['done_line'] as String), findsOneWidget);
       expect(find.byKey(const ValueKey('apple-use')), findsOneWidget);
+    });
+
+    for (final (own, says) in [(true, true), (null, true), (false, false)]) {
+      testPhone('Turn off ${says ? 'says' : "doesn't say"} the person\'s own '
+          'events go, when the phone answers $own', (t) async {
+        final phone = _Phone(on: true)..calendar.ownEvents = own;
+        await _open(t, _app(_Server(here: true), phone: phone));
+        await _tap(t, 'apple-turn-off');
+        expect(
+          find.textContaining(apple['own_events_line'] as String),
+          says ? findsOneWidget : findsNothing,
+        );
+      });
+    }
+
+    testPhone('Google Calendar replaced while its lessons stay there: the '
+        'screen says so', (t) async {
+      final server = _Server(google: true)
+        ..notice = 'Lessons may still be in Google Calendar.';
+      await _open(t, _app(server, phone: _Phone()));
+      await _tap(t, 'apple-use');
+      await _tap(t, 'calendar-sheet-confirm');
+      expect(find.byKey(const ValueKey('lessons-left')), findsOneWidget);
+      expect(_text(server.notice!), findsOneWidget);
     });
 
     testPhone(

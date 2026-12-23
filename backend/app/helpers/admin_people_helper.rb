@@ -2,8 +2,8 @@
 module AdminPeopleHelper
   # The person's name, linked to their coach page or their student page. Someone on the staff list who isn't a
   # coach has neither (Admin::Students.all), so only their name shows.
-  def person_link(user)
-    link_to_if (path = person_path(user)), user.name, path
+  def person_link(user, **html)
+    link_to_if (path = person_path(user)), user.name, path, html
   end
 
   private
@@ -16,7 +16,7 @@ module AdminPeopleHelper
 
   # Read once for the page: a list can name a hundred people.
   def on_staff_list?(user)
-    @staff_list_ids ||= StaffMember.where.not(user_id: nil).pluck(:user_id).to_set
+    @staff_list_ids ||= StaffMember.active.where.not(user_id: nil).pluck(:user_id).to_set
     @staff_list_ids.include?(user.id)
   end
 end
