@@ -82,6 +82,18 @@ void main() {
     handle.dispose();
   });
 
+  testPhone(
+    'on the first of a month, today is the number alone in its circle',
+    (t) async {
+      final handle = t.ensureSemantics();
+      await openSchedule(t, scheduleApp(now: DateTime.utc(2027, 1, 1, 1)));
+      expect(semantic('Fri 1 Jan, today'), findsOneWidget);
+      expect(find.text('1 Jan'), findsNothing);
+      expect(find.text('1'), findsOneWidget);
+      handle.dispose();
+    },
+  );
+
   testPhone('day view shows today and "No more lessons today"', (t) async {
     final handle = t.ensureSemantics();
     await openSchedule(t, scheduleApp());

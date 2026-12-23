@@ -25,6 +25,7 @@ module Admin
       "link_declined" => "Lesson link declined",
       "link_taken" => "Lesson link closed",
       "link_expired" => "Lesson link not accepted in time",
+      "link_money_back" => "Money taken for a lesson link came back as credit",
       "lesson_changed_by_parent" => "Lesson changed by the other parent",
       # A booked lesson.
       "lesson_cancelled_by_coach" => "Lesson cancelled",
@@ -92,10 +93,12 @@ module Admin
       "fee_change_cancelled" => "HiCoach's fee isn't changing",
       # Packages and credit.
       "package_bought" => "Package bought",
+      "package_not_bought" => "Package not bought",
       "package_renews_soon" => "Package renews soon",
       "package_renewed" => "Package renewed",
       "package_renewal_stopped" => "Package didn't renew",
       "package_renewal_declined" => "Package didn't renew",
+      "package_renewal_waiting" => "Package payment being checked",
       "package_renewal_needs_approval" => "Approve the payment to renew a package",
       "package_paid_back" => "Coach no longer on HiCoach",
       "package_charge_disputed" => "Package payment disputed",
