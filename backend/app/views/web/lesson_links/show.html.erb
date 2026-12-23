@@ -1,4 +1,5 @@
-<% content_for :title, "#{@page.title} · HiCoach" %>
+<%# Not the lesson's own title, which can hold a child's name: a browser's "Share" sends it, and the history keeps it. %>
+<% content_for :title, "Lesson with #{@page.coach_name} · HiCoach" %>
 <% content_for :preview_title, "A lesson link from your coach" %>
 <% content_for :preview_line, "Open it to see the lesson, then accept or decline." %>
 <% content_for :main_class, "web-main-detail" %>

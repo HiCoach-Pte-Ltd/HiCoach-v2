@@ -189,6 +189,11 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
         get "/home"
         assert_includes response.body, "Your 10 hours of tennis bought Sat 12 Dec, 8:45 am doesn&#39;t renew automatically."
         assert_includes response.body, "Your 10 hours of tennis bought Sat 12 Dec, 9:45 am renews automatically."
+        # Each "Turn off", "Book" and "Message" says which package or coach it is about to a screen reader.
+        assert_select "button[aria-describedby='renewal-#{renewing.id}']", "Turn off"
+        assert_select "#renewal-#{renewing.id}", 1
+        assert_select "a[aria-describedby='home-coach-0']", 2
+        assert_select "#home-coach-0", "Daniel Reyes"
         post "/account/packages/#{renewing.id}/auto_renew_off"
         assert_redirected_to "/home"
         assert_not renewing.reload.auto_renew
@@ -391,6 +396,10 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
         assert_includes response.body, %(data-busy="Opening the payment form")
         assert_select "noscript", text: "To approve this payment, turn on JavaScript in your browser."
         assert_select "#pay-start[hidden]", 1
+        # What the page says, out loud too, from the bank's yes until HiCoach has checked it.
+        assert_select "#pay-lead[role=status]" do |lead|
+          assert_equal "Your bank has approved it. Finishing your payment.", lead.first["data-finishing"]
+        end
         assert_select "script", text: /The form is finished, but HiCoach couldn\\'t be reached to check it/
         assert_empty credit
 
@@ -421,6 +430,26 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
 
       assert_equal %w[failed paid], purchases.pluck(:status).sort
       assert_equal 600, credit.sole.minutes
+    end
+  end
+
+  test "a coach switched off while the bank's form is open: nothing is taken, and the page opens again without it" do
+    give_card(lisa)
+    with_payments do |fake|
+      at_sample_time do
+        sign_in
+        post "#{path}/setup", as: :json
+        intent_id = response.parsed_body.fetch("intent_id")
+        coach.user.update_columns(switched_off_at: Time.current)
+        fake.approve(intent_id)
+        post "#{path}/pay", params: { intent_id: intent_id }, as: :json
+        assert_response :unprocessable_entity
+        assert_equal true, response.parsed_body["reload"]
+        get path
+        assert_select "p.web-error", Copy.refusal("package_link_closed")
+        assert_select "#pay-start", 0
+        assert_equal [ [], [ intent_id ] ], [ fake.captured, fake.released ]
+      end
     end
   end
 
