@@ -94,7 +94,7 @@ class WebSecondParentPagesTest < ActionDispatch::IntegrationTest
       assert_select ".web-fact", text: /Paid by\s*Lisa Moh/
       Payments::HoldFailed.new(dec_19, now: Time.current).call
       get page
-      assert_includes response.body, "This lesson was cancelled because the payment for it couldn&#39;t be held. Nothing is charged."
+      assert_includes response.body, "This lesson was cancelled because no card was saved. Nothing is charged."
       assert_select ".web-fact", text: /Paid by/, count: 0
     end
   end
