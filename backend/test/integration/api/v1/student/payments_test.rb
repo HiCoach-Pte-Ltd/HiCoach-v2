@@ -187,7 +187,7 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
                      "rows" => [ { "label" => "When", "value" => "Tue 15 Dec, 10:00 am" }, { "label" => "For", "value" => "Chloe" },
                                  { "label" => "Amount", "value" => "S$80" } ],
                      "nothing_line" => nil,
-                     "money_line" => "Your bank wants to approve this payment with you. S$80 is held on your card, not taken. " \
+                     "money_line" => "Your bank wants to approve this payment with you. Once it has, S$80 is held on your card, not taken. " \
                                      "It is charged when the lesson ends.",
                      "button" => "Approve with your bank", "shown_cents" => 8000, "opening_label" => "Opening the payment form",
                      "failed_line" => "The payment wasn't approved. Try again, or use a different card.",

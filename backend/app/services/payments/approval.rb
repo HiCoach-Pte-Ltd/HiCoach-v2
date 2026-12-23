@@ -91,7 +91,7 @@ module Payments
         else
           "It is charged when the lesson ends."
         end
-        "Your bank wants to approve this payment with you. #{money} is held on your card, not taken. #{rest}"
+        "Your bank wants to approve this payment with you. Once it has, #{money} is held on your card, not taken. #{rest}"
       end
     end
 
