@@ -20,8 +20,8 @@ import 'coach_reviews.dart';
 /// wrote, the last changed first, 20 at a time with "Older reviews". Each
 /// review has Report, which opens a sheet for an optional reason; once sent,
 /// the review says it was reported in place of the button. The coach can't
-/// reply, so there is no reply anywhere. Every word but Back and the loading
-/// failure is the API's.
+/// reply, so there is no reply anywhere. Every word but Back, the name while it
+/// loads and the loading failure is the API's.
 class ReviewsScreen extends ConsumerStatefulWidget {
   const ReviewsScreen({super.key});
 
@@ -79,7 +79,8 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen> {
     return HcInnerPage(
       band: HcPageBand(
         onBack: () => leavePage(context, Routes.settings),
-        title: page?.title,
+        // The page's name is there before the API's words are.
+        title: page?.title ?? 'Reviews',
       ),
       onRefresh: () => ref.refresh(coachOwnReviewsProvider.future),
       fill: page == null && error == null

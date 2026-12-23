@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/fake_push.dart';
+import '../../support/page_band.dart';
 import '../../support/parse_example.dart';
 import '../../support/slow_answer.dart';
 import '../../support/slow_sheet.dart';
@@ -130,6 +131,7 @@ void main() {
       await t.pump();
       await t.pump();
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expectPageBand('Reviews');
       answer.complete(jsonReply(200, _example()));
       await t.pumpAndSettle();
       expect(find.text('Lisa M.'), findsOneWidget);
@@ -142,6 +144,7 @@ void main() {
       );
       await _open(t, app);
       expect(find.text("Couldn't load your reviews."), findsOneWidget);
+      expectPageBand('Reviews');
       await t.tap(find.byKey(const ValueKey('reviews-retry')));
       await t.pumpAndSettle();
       expect(find.text('Lisa M.'), findsOneWidget);
