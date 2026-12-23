@@ -34,7 +34,7 @@ enum _At { coachRequest, ownRequest, takeBack, takeBackNoShow }
 /// the family's own request, Move, Report weather, "My coach didn't show up",
 /// Report (a disagreement, with what each side wrote), Cancel, taking a
 /// booking back and taking a no-show report back, beside Message, which opens
-/// the chat with the coach. A weekly request's page is shown the same way.
+/// the chat with the coach, and "Daniel's page", their booking page. A weekly request's page is shown the same way.
 class StudentLessonScreen extends ConsumerStatefulWidget {
   const StudentLessonScreen({super.key, required this.id})
     : weeklyRequest = false;
@@ -300,6 +300,13 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen>
                         label: label,
                         onTap: () =>
                             context.push(Routes.studentChat(lesson.coachSlug)),
+                      ),
+                    if (buttons.coachPage case final label?)
+                      HcLessonAction(
+                        icon: Symbols.person_rounded,
+                        label: label,
+                        onTap: () =>
+                            context.push(Routes.studentBook(lesson.coachSlug)),
                       ),
                     if (buttons.move case final label?)
                       HcLessonAction(

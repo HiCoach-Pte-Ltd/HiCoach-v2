@@ -29,6 +29,7 @@
   ],
   "buttons": {
     "message": "Message",
+    "coach_page": "Daniel's page",
     "take_back": "Take back request"
   }
 }

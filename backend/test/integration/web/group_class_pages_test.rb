@@ -563,6 +563,7 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     assert_select ".web-notes .web-notes-label", text: "What each student pays"
     assert_select ".web-sign-in-box h2", text: "Sign in to join"
     assert_select ".web-actions a.web-action[href=?]", "/chat/daniel-reyes", text: "Message Daniel"
+    assert_select ".web-actions a.web-action[href=?]", "/daniel-reyes", text: "Daniel's page"
   end
 
   test "signed in, joining is one Paper box: Me as a switch, children in a part that opens, and one button" do

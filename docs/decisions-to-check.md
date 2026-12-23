@@ -72,6 +72,7 @@ works, for the ones that have a recommendation.
 | Q15 | Shall Claude draft the rules that staff need for disagreements, unpaid lessons and switching accounts off? | Yes |
 | Q14 | How do coaches see what they earned in the old app? | One statement each, before the move |
 | P23 | May people change their own name? | Yes |
+| P28 | HiCoach's staff change a child's lesson: tell the other parent too? | Yes |
 
 ## Already answered by Joshua: don't ask again
 
@@ -715,6 +716,9 @@ Nothing is waiting here now.
   has the link never does, because the line can hold something private, such as a flat's unit number. Recommended: put it
   in the message for a lesson link, which goes to one family, and leave it out for a class, which is often posted in a
   group. Reply "P25: yes" (as recommended), "P25: both" or "P25: neither" (as today).
+- **P28. Telling a child's other parent when staff change a lesson.** Lisa pays for Chloe's lesson, and Ben is Chloe's other
+  parent. When HiCoach's staff move the lesson, the coach and Lisa are told, as you decided on 9 Dec. Ben isn't, and could
+  bring Chloe at the old time. Recommended: tell both parents. Reply "P28: yes" or "P28: no".
 - **P5. The terms and the privacy policy.**
 - **P6. The fee in the terms and on the website.** The coach terms (`website/public/terms.html`) say "less
   HiCoach's fee", give no figure and promise no notice period before a change. The app gives coaches 14 days;
@@ -1226,7 +1230,7 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   coach's page, and view numbers in Stats may read a little lower than before.
 - **S83. A time already asked for** says "You asked for this" on hicoach.app. Tapping it says where to find the request.
   The app crosses the time out.
-- **S84. "Custom time"** keeps everything filled in on the booking page, apart from the times ticked.
+- **S84. "Set a custom time"** keeps everything filled in on the booking page, apart from the times ticked.
 - **S85. After a declined card,** the student adds another and presses "Book now" again themselves. Nothing is sent by
   itself.
 - **S86. Home's boxes** come in this order: money owed, payments to approve, an expired card.
@@ -1250,6 +1254,9 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   is owed.
 - **S96. Leaving a payment in the app before it answers** (23 Dec 2026). The payment is still sent, once. If it was refused, or
   the bank wants to approve it, the app says so on whatever page they are on. Before, nobody was told.
+- **S97. The custom time, and the way to the coach's page** (23 Dec 2026). You asked for both. The wide "Custom time" bar
+  is now a small link, "Set a custom time", under the times. It is a button only when no time is free. Lessons, weekly
+  requests and group classes have a "Daniel's page" button next to "Message"; it opens the coach's booking page.
 - **S70. The sign-in box on hicoach.app** (23 Dec 2026). You asked for it centred, with a better Google button. The
   choices made for you: Google and Apple are a pair of the same size and shape, email sits under "or" with no box of its
   own, and the Google button always says "Continue with Google". Google's own version showed the name and email of the
@@ -1373,6 +1380,32 @@ The next ones (S200 to S299) come from 23 Dec 2026, when many agents worked at o
   chat. Before, some showed old news until the coach left and returned.
 - **S262. A request the student takes back** (#872). The coach still gets no notice, as you decided, but an open lesson stops
   offering Accept and Decline within about a minute.
+- **S263. News in a coach's browser** (#889). A browser gets no notices from Google or Apple, so the coach app there asks once a
+  minute whether there is news. A connection kept open all day would tell it at once, but Google bills an open connection
+  for as long as it is open: roughly US$20 to US$60 a month more. That is an estimate, not measured.
+- **S264. A coach who is also a parent** (#889). News about their own child's lesson refreshes the coach screens once too,
+  because both sides share one bell.
+- **S265. Signing out ends the open chat** (#892). Signing out on one phone closes that person's open chats everywhere, and the
+  phones still signed in connect again within a few seconds.
+- **S266. A sign-in that runs out** (#892) ends its open chat within a minute, not at the exact second.
+- **S267. A student's open screens follow the coach** (#896). After a notice, or on coming back to the app, their card,
+  packages, holidays, children, a coach's times and what a coach sent are read again. While they are booking, paying or
+  answering a question, the screen waits until that is over. What they typed or picked stays.
+- **S268. A time that has gone** (#896). When someone else takes a time the student picked, the app takes it out and says "isn't
+  free any more. Pick another time."
+- **S269. A price that changed on an open screen** (#896) is said next to the button, for example "What you pay for this
+  changed. Check it before you book."
+- **S270. A lesson in place of a skipped week** (#898). The coach's page of it says "Instead of Ben's Mon 18 Jan lesson, which
+  was skipped.", as the request did.
+- **S271. Moving a lesson** (#898). The coach's list of times opens on the lesson's own week and day, not on today. The
+  student app shows the days around the lesson, with the earlier and later days behind a button each.
+- **S272. Staff change only the court or meeting point** (#898). The notice now names the new one. Before, it said that the
+  lesson had changed and not what. Only the coach and the family it is for read the court in it.
+- **S273. A group class in the admin panel** (#898) lists who has a place, who pays and what happened to the money, then who is
+  in line. Staff can only read it: no new button, no new money rule.
+- **S274. How many crash reports the server sends** (#901). At most 3 an hour of the same error and 20 in all, for each running
+  copy of the server, so that one error that repeats doesn't use up the month's allowance at Sentry. The server's log keeps
+  every one.
 
 ## Design findings
 

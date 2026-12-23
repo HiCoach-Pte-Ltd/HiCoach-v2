@@ -52,6 +52,7 @@
     ],
     "buttons": {
       "message": "Message",
+      "coach_page": "Daniel's page",
       "move": null,
       "cancel": "Cancel lesson",
       "take_back": null,
