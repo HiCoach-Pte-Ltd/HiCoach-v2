@@ -13,9 +13,11 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/api/send_once.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/refusal.dart';
+import '../../core/widgets/side_by_side.dart';
 import '../home/home_controller.dart';
 import '../places/place_field.dart';
 import '../schedule/schedule_controller.dart';
@@ -250,6 +252,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
       initialDate: _date,
       firstDate: today,
       lastDate: today.add(const Duration(days: 365)),
+      builder: calendarThatFits,
     );
     if (picked != null) {
       _setTime(() {
@@ -268,6 +271,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
       initialDate: _endsOn ?? _date.add(const Duration(days: 7 * 12)),
       firstDate: _date,
       lastDate: _date.add(const Duration(days: 730)),
+      builder: calendarThatFits,
     );
     if (picked != null) {
       _setTime(
@@ -408,27 +412,22 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
         icon: Symbols.calendar_today_rounded,
         onTap: _pickDate,
       ),
-      Row(
-        spacing: HiCoachShape.space12,
+      HcSideBySide(
         children: [
-          Expanded(
-            child: LinkDropdown<int>(
-              label: 'Start',
-              value: _start,
-              items: {for (final m in linkStartMinutes) m: clock(m)},
-              onChanged: (v) => _setTime(() => _start = v),
-            ),
+          LinkDropdown<int>(
+            label: 'Start',
+            value: _start,
+            items: {for (final m in linkStartMinutes) m: clock(m)},
+            onChanged: (v) => _setTime(() => _start = v),
           ),
-          Expanded(
-            child: LinkDropdown<int>(
-              label: 'Length',
-              value: _length,
-              items: {
-                for (final m in linkLengths)
-                  m: SgFormat.length(Duration(minutes: m)),
-              },
-              onChanged: (v) => _setTime(() => _length = v),
-            ),
+          LinkDropdown<int>(
+            label: 'Length',
+            value: _length,
+            items: {
+              for (final m in linkLengths)
+                m: SgFormat.length(Duration(minutes: m)),
+            },
+            onChanged: (v) => _setTime(() => _length = v),
           ),
         ],
       ),
@@ -513,38 +512,31 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
   List<Widget> _size(BuildContext context) {
     final c = context.colors;
     return [
-      Row(
+      HcSideBySide(
         crossAxisAlignment: CrossAxisAlignment.start,
-        spacing: HiCoachShape.space12,
         children: [
-          Expanded(
-            child: LinkDropdown<int>(
-              // A new key when the last class's size arrives, so the box
-              // shows it.
-              key: ValueKey('most-$_capacity'),
-              label: 'Most students',
-              value: _capacity,
-              items: {
-                for (var n = minClassSize; n <= maxClassSize; n++) n: '$n',
-              },
-              onChanged: (v) => setState(() {
-                _sizePicked = true;
-                _capacity = v;
-                if (_minimum > v) _minimum = v;
-              }),
-            ),
+          LinkDropdown<int>(
+            // A new key when the last class's size arrives, so the box
+            // shows it.
+            key: ValueKey('most-$_capacity'),
+            label: 'Most students',
+            value: _capacity,
+            items: {for (var n = minClassSize; n <= maxClassSize; n++) n: '$n'},
+            onChanged: (v) => setState(() {
+              _sizePicked = true;
+              _capacity = v;
+              if (_minimum > v) _minimum = v;
+            }),
           ),
-          Expanded(
-            child: LinkDropdown<int>(
-              key: ValueKey('least-$_capacity-$_minimum'),
-              label: 'Needs at least',
-              value: _minimum,
-              items: {for (var n = 1; n <= _capacity; n++) n: '$n'},
-              onChanged: (v) => setState(() {
-                _sizePicked = true;
-                _minimum = v;
-              }),
-            ),
+          LinkDropdown<int>(
+            key: ValueKey('least-$_capacity-$_minimum'),
+            label: 'Needs at least',
+            value: _minimum,
+            items: {for (var n = 1; n <= _capacity; n++) n: '$n'},
+            onChanged: (v) => setState(() {
+              _sizePicked = true;
+              _minimum = v;
+            }),
           ),
         ],
       ),

@@ -241,6 +241,28 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
     end
   end
 
+  test "S$20 given back in Airwallex's web app before staff decide: they are told, and only the other S$30 is sent and comes off Daniel" do
+    with_payments do |airwallex|
+      held(agree: false)
+      before = wallet_cents
+      write("student")
+      airwallex.refund_in_web_app(CardPayment.find_by!(group_class_place: place, status: "charged").intent_id, 2000)
+      seeing = lambda do |cents, choice|
+        travel_to(at("15:00")) { Disagreements::Decide.new(place.reload.disagreement, choice: choice, decision: "The camera shows it.", by: staff, now: Time.current, by_hand_cents: cents).call }
+      end
+      assert_equal "Nothing is decided yet. S$20 of this payment already went back at Airwallex. Choose again: only the rest is sent.", refused { seeing.(0, "refunded-60") }
+      assert_equal [ nil, 0 ], [ place.reload.disagreement.decided_at, CardRefund.count ]
+      back = Disagreements::GiveBack.for(place, now: at("15:00"), by_hand_cents: 2000)
+      assert_equal [ [ 60, "1 h (all of it): S$30 to Lisa's card" ], 25 ], [ back.choices.first, back.choices.last.first ]
+      seeing.(2000, "refunded-60")
+      travel_to(at("15:05")) { CardRefundsJob.perform_now }
+      assert_equal [ [ 3000, "sent" ] ], CardRefund.pluck(:amount_cents, :status)
+      assert_equal before - 3000, wallet_cents
+      assert_equal "HiCoach looked into it. S$30 goes back to your card. The bank can take some days to show it. S$20 already went back to your card.", page("student").line
+      assert_equal "HiCoach looked into it. S$30 goes back to Lisa's card and comes off your wallet. S$20 already went back to Lisa's card.", page("coach").line
+    end
+  end
+
   test "part of it: each minute carries its share, and the distance charge goes back only with all of it" do
     with_payments do
       everyone_joins
@@ -580,6 +602,21 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
       travel_to(t("2026-12-17 14:00")) { CardRefundsJob.perform_now }
       assert_equal [ [ "failed" ], [ [ users(:marcus), "S$36 of what you paid for your place in Tennis group class in December couldn't be sent back to your card." ] ] ],
                    [ CardRefund.pluck(:status), told("refund_failed") ]
+    end
+  end
+
+  test "a month some of which was given back in Airwallex's web app: the S$36 isn't sent on top of it, and waits for staff" do
+    with_payments do |airwallex|
+      place = month_reported(agree: false)
+      run_job(t("2026-12-17 09:05"))
+      write("student", on: place, time: t("2026-12-17 10:00"))
+      airwallex.refund_in_web_app(ClassMonth.paid.sole.intent_id, 3600)
+      decide("refunded-60", on: place, time: t("2026-12-17 11:00"))
+      2.times { travel_to(t("2026-12-17 11:05")) { CardRefundsJob.perform_now } }
+      assert_equal [ [ 3600, "failed" ] ], CardRefund.waiting_for_staff.pluck(:amount_cents, :status)
+      assert_equal 3600, airwallex.refunds.values.sum { _1[:amount_cents] }
+      assert_match(/given back at Airwallex by hand/, CardRefund.sole.failure_reason)
+      assert_empty told("refund_failed"), "the payer has money on the card already"
     end
   end
 

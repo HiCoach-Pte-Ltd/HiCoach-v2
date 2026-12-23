@@ -1020,7 +1020,7 @@ class _Facts extends StatelessWidget {
             caption: 'Credit given back',
             title: waived,
             // No label for it comes from the API: "Change" while it is allowed.
-            trailing:
+            action:
                 onChangeWaiver != null &&
                     (cancellation?.waiver ?? weather?.waiver ?? refund?.waiver)
                             ?.currentMinutes !=

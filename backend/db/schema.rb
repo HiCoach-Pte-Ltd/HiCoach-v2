@@ -234,6 +234,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_030000) do
     t.uuid "settled_by_id"
     t.datetime "settled_at"
     t.string "settled_note"
+    t.integer "by_hand_cents", default: 0, null: false
     t.index ["airwallex_id"], name: "index_card_refunds_on_airwallex_id", unique: true
     t.index ["card_payment_id"], name: "index_card_refunds_on_card_payment_id"
     t.index ["class_month_id"], name: "index_card_refunds_on_class_month_id"
@@ -555,6 +556,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_030000) do
     t.integer "credit_taken_back_minutes", default: 0, null: false
     t.uuid "group_class_place_id"
     t.integer "charge_cents"
+    t.integer "by_hand_cents", default: 0, null: false
     t.index ["decided_at"], name: "index_disagreements_on_decided_at"
     t.index ["decided_by_id"], name: "index_disagreements_on_decided_by_id"
     t.index ["group_class_place_id"], name: "index_disagreements_on_group_class_place_id", unique: true
@@ -1605,6 +1607,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_030000) do
     t.datetime "switched_off_at"
     t.datetime "sign_ins_ended_at"
     t.boolean "name_needed", default: false, null: false
+    t.datetime "card_permissions_ended_at"
     t.datetime "closed_at"
     t.datetime "inactive_told_at"
     t.index ["airwallex_customer_id"], name: "index_users_on_airwallex_customer_id", unique: true

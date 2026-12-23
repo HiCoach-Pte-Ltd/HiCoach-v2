@@ -3,12 +3,14 @@
 #
 # - The distance charge in money taken before a lesson (Payments::TakenEarly) when no trip was made and none is due.
 # - What such money was more than the lesson, made shorter while the student was paying, costs.
+# - What such money and the card's rest of the lesson, made longer meanwhile, come to more than it costs.
 # - A payment that was only to be held, for a place in a group class; or one for something paid meanwhile (Payments::Sync).
 #
 # why: the reason, as staff read it. Nothing here moves money: settled_at says staff have dealt with it.
 class LeftOverPayment < ApplicationRecord
   DISTANCE = "the distance charge: no trip was made, so nobody has earned it".freeze
   CHANGED = "the lesson costs less than was taken: it was changed while the student was paying".freeze
+  IN_TWO = "the lesson was changed while the student was paying, and its two payments come to more than it costs".freeze
   # A class's price falls as more come, and the approval was for the most the place could cost.
   CLASS_COST_LESS = "the class cost less than was taken: the approval was for the most the place could cost".freeze
 

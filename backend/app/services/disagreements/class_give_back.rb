@@ -6,7 +6,8 @@ module Disagreements
   # A place a paid month covered goes back to the card the month was paid with, for the class's part of the month
   # (GroupClasses::Subscriptions.to_card).
   class ClassGiveBack < GiveBack
-    def initialize(place, now:)
+    def initialize(place, now:, by_hand_cents: 0)
+      @by_hand_cents = by_hand_cents
       @lesson = place
       @class = place.group_class
       @now = now

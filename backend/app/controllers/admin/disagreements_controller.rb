@@ -52,13 +52,16 @@ module Admin
     # POST /disagreements/:id/decide {choice, decision} (Disagreements::Decide)
     def decide
       disagreement = Disagreement.find(params[:id])
-      Disagreements::Decide.new(disagreement, choice: params[:choice], decision: params[:decision], by: current_staff, now: Time.current).call
+      decide = Disagreements::Decide.new(disagreement, choice: params[:choice], decision: params[:decision], by: current_staff, now: Time.current,
+                                                       by_hand_cents: params[:by_hand_cents].to_i)
+      decide.call
       subject = disagreement.subject
       noun = disagreement.group_class_place_id ? "place in the class" : "lesson"
       not_charged = Disagreements::ChargeAfterAll.for(subject, now: Time.current).not_charged_line if disagreement.charged?
       what = not_charged ? "the #{noun.split.last} went ahead after all. #{not_charged}" : format(NOTICES.fetch(disagreement.outcome), noun)
       redirect_to admin_disagreements_path, notice: "Decided: #{what} #{told_words(subject)}"
     rescue Refused => e
+      @by_hand_cents = decide&.by_hand_cents
       show_again(e.message, field: e.field)
     rescue Payments::Unavailable
       show_again("Airwallex can't be reached just now, so nothing is decided yet. Try again in a few minutes.")
@@ -117,14 +120,15 @@ module Admin
 
     # "Stays as it is", "Charged after all", or "Gave back 30 min: S$40 to the card (sent to the card)".
     def decided_words(disagreement)
-      return "Stays as it is" if disagreement.outcome == "unchanged"
+      by_hand = "#{Copy.money(disagreement.by_hand_cents)} given back at Airwallex before" if disagreement.by_hand_cents.positive?
+      return [ "Stays as it is", by_hand ].compact.join(", ") if disagreement.outcome == "unchanged"
       return "Charged after all" if disagreement.charged?
 
       refund = disagreement.subject.card_payments.flat_map(&:card_refunds).first || disagreement.failed_refund
       # A month's refund isn't tied to its class, so where it stands is said only when one didn't go through.
       parts = [ if refund then "#{Copy.money(refund.amount_cents)} to the card (#{refund.standing})"
                 elsif disagreement.refunded_cents.positive? then "#{Copy.money(disagreement.refunded_cents)} to the card the month was paid with"
-                end,
+                end, by_hand,
                 ("no longer owed" if disagreement.subject.unpaid_charge&.paid_to == UnpaidCharge::NOBODY),
                 (Copy.credits(disagreement.refunded_credit_minutes) if disagreement.refunded_credit_minutes.positive?) ].compact
       "Gave back #{Copy.duration(disagreement.refunded_minutes)}: #{parts.join(', ')}"

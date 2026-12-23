@@ -80,11 +80,22 @@ module Disagreements
     def coach_name = Copy.first_name(@lesson.coach_profile.user.name)
     def where = "open #{payer_name}'s page, under Account."
 
-    # The lesson as it would be paid: booked again, with the credit there is now and what it was booked with
-    # (Credits::Settle).
-    # shortcut: two small questions to the database for each such lesson on the Disagreements page; load them for the page when hundreds wait.
+    # The lesson as it would be paid: booked again, with what it was booked with and the credit there is now, out of the
+    # batches it would take it from (Credits::Settle). What it holds again once that is decided counts too, so this says
+    # the same before and after. None of it is in what is left of an open batch, so nothing counts twice. Of the money
+    # taken early for it, that is what is still there and comes to it again.
+    # shortcut: a few small questions to the database for each such lesson on the Disagreements page; load them for the page when hundreds wait.
     def as_charged
-      @as_charged ||= Lessons::Payment.new(@lesson, now: @now, credit: Credits::Settle.would_hold(@lesson, now: @now))
+      @as_charged ||= begin
+        uses = @lesson.credit_uses
+        kept = (uses.reject(&:returned?) + Credits::Settle.still_booked(uses, now: @now)).map { [ _1.credit_batch, _1.minutes ] }
+        open = Credits.open_batches(payer_id: @lesson.payer_id, coach_profile_id: @lesson.coach_profile_id, sport_id: @lesson.sport_id, now: @now)
+        shares = kept + Credits::Settle.shares(@lesson, open, Credits::Settle.wanted_minutes(@lesson) - kept.sum(&:last))
+        early = shares.filter_map do |batch, minutes|
+          Lessons::Payment::Early.of(batch.package_purchase, minutes) if batch.package_purchase&.card_payment&.lesson_id == @lesson.id
+        end
+        Lessons::Payment.new(@lesson, now: @now, credit: shares.sum(&:last), early: early)
+      end
     end
   end
 end

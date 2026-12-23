@@ -62,6 +62,9 @@
 
 <% if @open.empty? %>
   <p class="admin-empty">No open disagreements.</p>
+<% elsif @approver %>
+  <p class="admin-hint">Before you give money back, look in Airwallex's web app whether somebody already did it there. HiCoach asks
+    Airwallex too, but may not see a refund made there.</p>
 <% end %>
 <% @open.each do |disagreement| %>
   <%# lesson: the lesson, or the student's place in a group class. %>
@@ -101,14 +104,16 @@
     <% if @approver %>
       <%= form_with url: decide_admin_disagreement_path(disagreement), method: :post, class: "admin-stack-form",
                     html: { onsubmit: "return confirm(this.choice.selectedOptions[0].text + '? This is final. #{j told_words(lesson)}')" } do %>
-        <% back = Disagreements::GiveBack.for(lesson, now: @now, still_to_charge: @still_to_charge.include?(lesson.id)) %>
         <% typed = params[:id] == disagreement.id ? params : {} %>
+        <% by_hand_cents = typed.present? ? @by_hand_cents.to_i : 0 %>
+        <% back = Disagreements::GiveBack.for(lesson, now: @now, still_to_charge: @still_to_charge.include?(lesson.id), by_hand_cents: by_hand_cents) %>
+        <input type="hidden" name="by_hand_cents" value="<%= by_hand_cents %>">
         <label class="admin-field">
           <span class="admin-label">Decision</span>
           <%= select_tag :choice, options_for_select(Disagreements::Decide.choices(disagreement, now: @now, back: back), typed[:choice]),
                          prompt: "Pick one", required: true, id: "choice-#{disagreement.id}" %>
         </label>
-        <% [ Disagreements::ChargeAfterAll.for(lesson, now: @now).note, back.problem || back.credit_note, back.no_booking_note ].compact.each do |note| %>
+        <% [ Disagreements::ChargeAfterAll.for(lesson, now: @now).note, back.by_hand_note, back.problem || back.credit_note, back.no_booking_note ].compact.each do |note| %>
           <p class="admin-muted"><%= note %></p>
         <% end %>
         <label class="admin-field">
