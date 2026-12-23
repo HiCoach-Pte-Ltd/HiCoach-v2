@@ -109,6 +109,7 @@
   "unread_messages": 0,
   "calendar_connected": true,
   "setup": {
+    "title": "Get set up",
     "done_count": 6,
     "total": 6,
     "label": "6 of 6 done",

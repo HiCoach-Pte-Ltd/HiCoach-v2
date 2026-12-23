@@ -17,6 +17,7 @@ String? setupStepRoute(String key) => switch (key) {
   'photo_video' => Routes.setupPhoto,
   'rate' => Routes.setupRate,
   'hours' => Routes.setupHours,
+  'bank_account' => Routes.settingsBankAccount,
   'invite' => Routes.setupInvite,
   _ => null,
 };
@@ -27,11 +28,12 @@ String setupStepAction(String key) => switch (key) {
   'photo_video' => 'Add your photo and video',
   'rate' => 'Set your rate',
   'hours' => 'Set your hours',
+  'bank_account' => 'Add your bank account',
   'invite' => 'Invite your students',
   _ => 'Continue',
 };
 
-/// "Get set up" with its count, the bar of six, and the steps (designs
+/// The API's title ("Get set up") with its count, the bar, and the steps (designs
 /// Setup-path and Home-new-coach). [nextOnly] shows only the next step, as
 /// Home does.
 class SetupStepsCard extends StatelessWidget {
@@ -73,7 +75,7 @@ class SetupStepsCard extends StatelessWidget {
                 child: Semantics(
                   header: true,
                   child: Text(
-                    'Get set up',
+                    p.title,
                     style: HiCoachText.title2.copyWith(color: c.ink),
                   ),
                 ),
@@ -270,6 +272,7 @@ class _StepRow extends StatelessWidget {
     'photo_video' => Symbols.photo_camera_rounded,
     'rate' => Symbols.sell_rounded,
     'hours' => Symbols.schedule_rounded,
+    'bank_account' => Symbols.account_balance_rounded,
     'invite' => Symbols.person_add_rounded,
     _ => Symbols.person_rounded,
   };

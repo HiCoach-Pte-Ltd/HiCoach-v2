@@ -12,9 +12,13 @@ class SetupProgress {
     required this.complete,
     required this.nextStep,
     required this.steps,
+    this.title = 'Get set up',
     this.toBook,
   });
 
+  /// "Get set up", or "Finish your move" for a coach who moved from
+  /// the old one.
+  final String title;
   final int doneCount;
   final int total;
 
@@ -38,6 +42,7 @@ class SetupProgress {
     complete: jsonBool(json, 'complete'),
     nextStep: jsonOptString(json, 'next_step'),
     steps: jsonList(json, 'steps', SetupStep.fromJson),
+    title: jsonOptString(json, 'title') ?? 'Get set up',
     toBook: ToBook.maybe(json),
   );
 }
@@ -74,7 +79,8 @@ class SetupStep {
     required this.done,
   });
 
-  /// `account`, `sport`, `photo_video`, `rate`, `hours` or `invite`.
+  /// `account`, `sport`, `photo_video`, `rate`, `hours` or `invite`, and
+  /// `bank_account` for a coach who moved from the old app.
   final String key;
   final String title;
   final String line;

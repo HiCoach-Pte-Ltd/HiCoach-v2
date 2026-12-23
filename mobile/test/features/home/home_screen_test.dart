@@ -1116,6 +1116,39 @@ void main() {
       expect(find.byKey(const ValueKey('setup-bar-done')), findsNWidgets(2));
     });
 
+    testPhone('a coach from the old app is asked for their bank account', (
+      t,
+    ) async {
+      final app = appWith(
+        home({
+          'setup.title': 'Finish your move',
+          'setup.total': 7,
+          'setup.label': '4 of 7 done',
+          'setup.done_count': 4,
+          'setup.complete': false,
+          'setup.next_step': 'bank_account',
+          'setup.steps': [
+            {
+              'key': 'bank_account',
+              'title': 'Bank account',
+              'line': 'Add your bank account to withdraw.',
+              'done': false,
+            },
+          ],
+        }),
+      );
+      await app.pump(t);
+      expect(find.text('Finish your move'), findsOneWidget);
+      expect(find.text('Get set up'), findsNothing);
+      expect(find.text('4 of 7 done'), findsOneWidget);
+      await t.tap(find.text('Bank account'));
+      await t.pumpAndSettle();
+      expect(
+        app.container.read(routerProvider).state.uri.path,
+        Routes.settingsBankAccount,
+      );
+    });
+
     testPhone('the next step opens it', (t) async {
       await appWith(dayOne()).pump(t);
       await t.tap(find.text('Photo and showcase video'));
