@@ -222,4 +222,82 @@ class AtTheSameMomentTest < ActiveSupport::TestCase
     assert_books("2027-01-07 12:00")
     assert_empty @bank.held
   end
+
+  # Ann's package of 2 hours for S$190 renews once it is all booked, and she buys the same package by hand (spec, "A
+  # package that renews is paid once"). Whichever goes first, S$190 is taken once.
+  def anns_package_is_used_up
+    @package = package(2, 19_000)
+    @first = buy(@ann, @package, renew: true)
+    travel 1.minute
+    @bank.captured.clear
+    @link = PackageLink.create!(coach_profile: @mia, package: @package)
+    @open = PackagePurchase.find_by!(intent_id: Packages::Buy.new(@link, @ann, now: now).start[:intent_id]) if yield
+    travel 1.minute
+    book_for(@ann, "2027-01-07 10:00")
+    book_for(@ann, "2027-01-08 10:00")
+  end
+
+  def renews = -> { Packages::Renew.new(PackagePurchase.find(@first.id), now: now).call }
+  def buys = -> { Packages::Buy.new(PackageLink.find(@link.id), ann, now: now).call }
+
+  def assert_package_paid_once
+    assert_equal [ [ 19_000 ], [], 2 ], [ @bank.captured.map(&:last), @bank.held, PackagePurchase.paid.where(payer: @ann).count ]
+    PackageCreditsJob.perform_now
+    travel 1.hour
+    PackageCreditsJob.perform_now
+    assert_equal [ [ 19_000 ], [], [] ], [ @bank.captured.map(&:last), @bank.held, CardRefund.all.to_a ]
+  end
+
+  test "a package renews as the payment she approved by hand arrives, in either order: it is paid once" do
+    2.times do |i|
+      empty_the_database(but: [ Sport, Fee ])
+      Payments.gateway = @bank = Books::Bank.new
+      @mia = coach("Mia Seah", "mia-seah")
+      @ann = student("Ann")
+      anns_package_is_used_up { true }
+      @bank.approve(@open.intent_id)
+      arrives = -> { Packages::Buy.settle(PackagePurchase.find(@open.id), now: now) }
+      assert_equal [ :done, :done ], at_once(*[ renews, arrives ].rotate(i))
+      assert_package_paid_once
+      assert @open.reload.paid?
+    end
+  end
+
+  test "a package's renewal is asking the card as she presses Pay for it: the press is refused" do
+    anns_package_is_used_up { false }
+    assert_equal [ Copy.refusal("package_renewing"), :done ], as_the_card_is_held(renews, buys)
+    assert_package_paid_once
+  end
+
+  test "her press of Pay is asking the card as her last hours are booked and the package renews: it is paid once" do
+    @package = package(2, 19_000)
+    @first = buy(@ann, @package, renew: true)
+    @bank.captured.clear
+    @link = PackageLink.create!(coach_profile: @mia, package: @package)
+    travel 1.minute
+    last_hours = lambda do
+      book_for(@ann, "2027-01-07 10:00")
+      book_for(@ann, "2027-01-08 10:00")
+      renews.call
+    end
+    assert_equal [ Copy.refusal("package_renewing"), :done ].sort_by(&:to_s), as_the_card_is_held(buys, last_hours).sort_by(&:to_s)
+    assert_package_paid_once
+    assert @first.reload.renewal.paid?
+  end
+
+  test "Mia accepts the request for her last hours as she buys the package by hand, and the renewal runs at once: it is paid once" do
+    @package = package(2, 19_000)
+    @first = buy(@ann, @package, renew: true)
+    @bank.captured.clear
+    @link = PackageLink.create!(coach_profile: @mia, package: @package)
+    travel 1.minute
+    book_for(@ann, "2027-01-08 10:00")
+    ask(@ann, "2027-01-07 10:00")
+    accept = lambda do
+      Requests::AcceptBooking.new(mia, Lesson.find_by!(payer: @ann, status: "waiting_for_coach"), now: now).call
+      renews.call
+    end
+    as_the_card_is_held(buys, accept)
+    assert_package_paid_once
+  end
 end

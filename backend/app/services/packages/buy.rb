@@ -41,9 +41,17 @@ module Packages
   # - Money is only ever taken for a try that is "starting", under the coach's lock, with the try read again.
   # - The page and the app send back the price their button was written with (shown_cents). A try whose price
   #   is no longer that is refused before anything is recorded or asked of the card.
+  #
+  # A package is paid once too when it also renews by itself (spec, "A package that renews is paid once"):
+  # - Bought by hand once all of its credit is booked or asked for, it takes the renewal's place (stands_in_for_renewal).
+  # - A renewal gives up her payments by hand still open before it asks the card (Renew), and a payment that goes through
+  #   after the other one gave its credit is let go, or goes back (paid_the_other_way?).
   class Buy
     NOT_SINGAPORE = "card_not_singapore".freeze
     LINK_CLOSED = "package_link_closed".freeze
+    # Why a payment ended when the package was paid the other way: it renewed by itself, or was bought by hand.
+    RENEWED = "package_renewed".freeze
+    BOUGHT_BY_HAND = "bought_by_hand".freeze
     # How long an unfinished payment is still asked about (Airwallex's message usually settles it
     # within seconds); after that it is given up.
     GIVE_UP_AFTER = 2.days
@@ -62,7 +70,7 @@ module Packages
 
     # Returns the PackagePurchase, paid: the one this login already bought through the link when the
     # click is sent again. Raises Requests::Refused (package_link_closed, link_other_account,
-    # package_owed, package_renewing, package_card_needed, package_card_declined, package_needs_approval,
+    # package_owed, package_renewing, package_renewed, package_card_needed, package_card_declined, package_needs_approval,
     # card_hold_unavailable, package_price_changed, or promo_code with why the code can't be used).
     def call
       one_at_a_time do
@@ -117,8 +125,8 @@ module Packages
     end
 
     # The form says the payment went through: Airwallex is asked, the money taken and the credit
-    # given. Returns the PackagePurchase, paid. Raises Requests::Refused (payment_not_approved,
-    # card_not_singapore, package_link_closed) or Payments::Unavailable.
+    # given. Returns the PackagePurchase, paid. Raises Requests::Refused (payment_not_approved, package_renewing,
+    # package_renewed, package_renewed_sent_back, card_not_singapore, package_link_closed) or Payments::Unavailable.
     def finish(intent_id)
       purchase = PackagePurchase.find_by(intent_id: intent_id.to_s, payer: @user, package_link: @link) if intent_id.present?
       refuse("payment_not_approved") unless purchase
@@ -127,6 +135,7 @@ module Packages
       return purchase if purchase.paid?
 
       refuse_switched_off(purchase)
+      refuse_renewed(purchase)
       refuse(purchase.card_refunds.any? ? "paynow_sent_back" : "paynow_not_in") if purchase.paynow?
       refuse([ NOT_SINGAPORE, LINK_CLOSED ].include?(purchase.failure_code) ? purchase.failure_code : "payment_not_approved")
     end
@@ -162,10 +171,11 @@ module Packages
       end
     end
 
-    # A try that is still "starting" only because Airwallex hasn't cancelled its payment yet: another took its place, or
-    # it is a renewal the student may have been told didn't go ahead, and may have bought again by hand.
+    # A try that is still "starting" only because Airwallex hasn't cancelled its payment yet: another took its place, the
+    # package was renewing, or it is a renewal the student may have been told didn't go ahead, and may have bought again
+    # by hand.
     def self.given_up?(purchase)
-      purchase.failure_code == "replaced" || (purchase.renewed_from_id.present? && purchase.failure_code.present?)
+      [ "replaced", RENEWED ].include?(purchase.failure_code) || (purchase.renewed_from_id.present? && purchase.failure_code.present?)
     end
 
     # Gives up a try that is still "starting", for good: Airwallex is asked what became of its payment first
@@ -252,13 +262,27 @@ module Packages
     # given. Unless someone else bought through the link while the answer was missing (a link nobody was named
     # for can be bought by any login): a link is bought once, so this try fails and its money goes back.
     # PayNow money goes back too when the coach was switched off or removed while its code was open: a card's
-    # hold is let go then (take), and here Airwallex has the money before HiCoach hears of it.
+    # hold is let go then (take), and here Airwallex has the money before HiCoach hears of it. And it goes back when the
+    # same package was paid the other way since (paid_the_other_way?).
     def self.taken(purchase, now)
       coach_gone = purchase.paynow? && Identity::Access.refused_now?(purchase.coach_profile.user)
-      return grant(purchase, charged_cents: purchase.due_cents, now: now) unless coach_gone || purchase.package_link&.reload&.bought?
+      refusal = LINK_CLOSED if coach_gone || purchase.package_link&.reload&.bought?
+      refusal ||= paid_the_other_way?(purchase)
+      return grant(purchase, charged_cents: purchase.due_cents, now: now) unless refusal
 
-      purchase.update!(status: "failed", failure_code: LINK_CLOSED)
+      purchase.update!(status: "failed", failure_code: refusal)
       send_back(purchase)
+    end
+
+    # RENEWED or BOUGHT_BY_HAND when the student's same package was paid the other way after this payment began: by its
+    # renewal, for one made by hand; by hand, for a renewal. Else nil. Read off when the credit was written, under the
+    # coach's lock: paid_at is when the job or the press that paid it began.
+    def self.paid_the_other_way?(purchase)
+      others = PackagePurchase.paid.where(package_id: purchase.package_id, payer_id: purchase.payer_id)
+      others = purchase.renewed_from_id ? others.where(renewed_from_id: nil) : others.where.not(renewed_from_id: nil)
+      return unless others.joins(:credit_batch).exists?([ "credit_batches.created_at > ?", purchase.created_at ])
+
+      purchase.renewed_from_id ? BOUGHT_BY_HAND : RENEWED
     end
 
     # Money Airwallex took for a try that is not a purchase goes back to the card in full, once (a CardRefund,
@@ -283,6 +307,7 @@ module Packages
       refusal = LINK_CLOSED unless still_open
       # The coach was switched off or removed since they approved it: credit nobody could book with.
       refusal ||= LINK_CLOSED if Identity::Access.refused_now?(purchase.coach_profile.user)
+      refusal ||= paid_the_other_way?(purchase)
       refusal ||= NOT_SINGAPORE unless card_taken?(purchase, intent)
       # Switched off since they approved it: no card of a switched-off account is charged. The payer
       # is as the database has them now: settle has just read the purchase again.
@@ -313,6 +338,7 @@ module Packages
       CreditBatch.create!(payer: payer, coach_profile: purchase.coach_profile, sport: purchase.sport, source: "package",
                           package_purchase: purchase, minutes: purchase.minutes, added_at: now,
                           expires_on: Credits.today(now) + purchase.expiry_weeks.weeks)
+      stands_in_for_renewal(purchase, now) unless purchase.renewed_from_id
       # The card is charged by now: something else wrong with the login (an old WhatsApp number) never undoes it.
       unless payer.has_role?("student") || payer.has_role?("parent")
         payer.roles |= [ "student" ]
@@ -338,7 +364,21 @@ module Packages
       purchase
     end
 
-    private_class_method :given_up?, :ask, :take, :card_taken?, :taken, :send_back
+    # She bought by hand the very package that was about to renew: all of its credit is booked, or asked for in a request
+    # the coach hasn't answered. That is what the renewal was for, so the earlier one doesn't renew any more, also when
+    # the coach declines and its credit comes back. This one renews in turn, as she chose when she bought it. One with
+    # credit left still renews once that is booked (Joshua, 11 Dec 2026: "Last credit is booked"). Not one the payer's
+    # bank has the payment of: it isn't renewing.
+    def self.stands_in_for_renewal(purchase, now)
+      PackagePurchase.paid.where(package_id: purchase.package_id, payer_id: purchase.payer_id, auto_renew: true, renewed_at: nil)
+                     .where.not(id: purchase.id).includes(:card_disputes, credit_batch: :credit_uses).each do |earlier|
+        next if earlier.credit_batch.nil? || earlier.credit_batch.left_minutes.positive? || earlier.card_disputes.any?(&:money_taken?)
+
+        earlier.update!(renewed_at: now)
+      end
+    end
+
+    private_class_method :given_up?, :ask, :take, :card_taken?, :taken, :send_back, :stands_in_for_renewal
 
     private
 
@@ -452,11 +492,13 @@ module Packages
         return purchase if purchase.paid?
 
         refuse_switched_off(purchase)
+        refuse_renewed(purchase)
         refuse(purchase.failure_code == LINK_CLOSED ? LINK_CLOSED : "package_card_declined")
       end
       self.class.give_up(purchase, hold.status == "needs_action" ? "needs_approval" : hold.failure_code.presence || "declined", now: @now)
       return purchase if purchase.paid?
 
+      refuse_renewed(purchase)
       refuse(hold.status == "needs_action" ? "package_needs_approval" : "package_card_declined")
     end
 
@@ -470,6 +512,15 @@ module Packages
 
     def refuse(code)
       raise ::Requests::Refused.new(code, Copy.refusal(code))
+    end
+
+    # The package renewed by itself, or is renewing, while she was paying for it by hand: nothing was taken, or it is
+    # going back.
+    def refuse_renewed(purchase)
+      return unless purchase.failure_code == RENEWED
+
+      refuse("package_renewed_sent_back") if purchase.card_refunds.any?
+      refuse(self.class.paid_the_other_way?(purchase) ? "package_renewed" : "package_renewing")
     end
 
     # The account was switched off while the payment was being made: nothing was taken, and the words
