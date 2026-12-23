@@ -108,19 +108,19 @@ class AdminFeesTest < ActionDispatch::IntegrationTest
     assert_select "#fee-coming", "Coming on Tue 5 Jan 2027"
     assert_select "tbody tr", 2
     assert_select "form", count: 1 # signing out
-    assert_select "p", "Only the staff who approve payouts can cancel it."
+    assert_select "p", "Only staff named to approve payouts can cancel it."
 
     delete "/admin/fees/#{fee.id}"
-    assert_equal "Only the staff who approve payouts can change the fee.", flash[:alert]
+    assert_equal "Only staff named to approve payouts can change the fee.", flash[:alert]
     assert_not fee.reload.cancelled?
     Fees::Change.cancel!(fee, staff: sign_in_approver("ann@hicoach.app", name: "Ann Staff"))
     sign_in_staff("joy@hicoach.app", name: "Joy Staff")
     get "/admin/fees"
-    assert_select "p", "Only the staff who approve payouts can change the fee. Ask Ann Staff."
+    assert_select "p", "Only staff named to approve payouts can change the fee. Ask Ann Staff."
     get "/admin/fees/new", params: TYPED
-    assert_equal "Only the staff who approve payouts can change the fee.", flash[:alert]
+    assert_equal "Only staff named to approve payouts can change the fee.", flash[:alert]
     post "/admin/fees", params: TYPED
-    assert_equal "Only the staff who approve payouts can change the fee.", flash[:alert]
+    assert_equal "Only staff named to approve payouts can change the fee.", flash[:alert]
     assert_equal 2, Fee.count
   end
 

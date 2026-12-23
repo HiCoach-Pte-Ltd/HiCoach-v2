@@ -108,6 +108,9 @@ You do nothing for these, unless it lasts a day. Where the table says that you h
 | Weather | No rain notice | Tries every 5 minutes. Coaches can still report rain |
 | Photos and files | "Uploads aren't working right now. Try again soon." A coach's photo can be missing | Everything else works. You hear after 10 minutes |
 
+**"Many password tries from one connection."** Nothing is down, and signing in goes on. A phone network that many people share can set it off, most of all in
+the first week. Do nothing the first time. If it comes day after day, tell Claude.
+
 **"No email goes out: Amazon refuses HiCoach's mail password."** This one doesn't pass by itself. You get it at the first refused email. The emails wait about 11
 hours for the right password, then go by themselves, within about an hour. Put it in within that time. In Cloud Shell, paste this and then the password, which
 doesn't show as you paste **(the paste is not tried yet)**:

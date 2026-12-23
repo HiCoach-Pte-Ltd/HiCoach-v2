@@ -193,6 +193,7 @@ module Student
     test "a lesson link nobody answered, or whose time someone else took" do
       cancel("no_answer_from_student")
       assert_equal "Nobody accepted this lesson before it ended. Nothing is charged.", said
+      assert_equal "Not booked", LessonPage.new(lesson.reload, users(:lisa), now: now).status_word
       lesson.cancellation.update_columns(reason: "another_booking_accepted")
       assert_equal "This time was taken first. Nothing is charged.", said
     end

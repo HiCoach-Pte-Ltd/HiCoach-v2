@@ -96,6 +96,14 @@ class AdminCoachRemovalsTest < ActionDispatch::IntegrationTest
     assert_select "p#removal-owes", "Daniel Reyes owes HiCoach S$815.12. It comes off any later earnings."
   end
 
+  test "removing Daniel while Sarah's bank asks about the payment: staff read that her money isn't sent yet" do
+    sign_in_approver
+    CardDispute.create!(package_purchase: @purchase, airwallex_id: "dst_1", stage: "RFI", status: "REQUIRES_RESPONSE", amount_cents: 95_500, opened_at: Time.current)
+    post path, params: { reason: "Left" }
+    assert_equal "Daniel Reyes is removed. S$915.12 is going back to 1 student. S$915.12 of it isn't sent yet, because of a dispute with the bank: see below.",
+                 flash[:notice]
+  end
+
   test "a pay-back Airwallex refused is on the coach's page and on Disagreements, and an approver sends it again" do
     sign_in_approver
     @fake.refuse_refund = true
