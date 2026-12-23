@@ -17,6 +17,16 @@ class Payout < ApplicationRecord
 
   scope :open, -> { where(status: OPEN) }
 
+  # A failed one that Airwallex never confirmed waits this long before its money can be approved again: an earlier try
+  # may have got there without HiCoach hearing it, and Airwallex's list may not show it at once.
+  WAITS_AFTER_FAILING = 30.minutes
+
+  # Failed, and HiCoach never heard of a transfer for it.
+  def never_confirmed? = status == "failed" && airwallex_id.nil?
+
+  # When its money can be approved again; nil when nothing keeps it.
+  def waits_until(now) = (failed_at + WAITS_AFTER_FAILING if never_confirmed? && failed_at && failed_at + WAITS_AFTER_FAILING > now)
+
   validates :amount_cents, numericality: { only_integer: true, greater_than: 0 }
   validates :recipient_id, :request_id, presence: true
   validates :bank, inclusion: { in: Payouts::Banks::ALL.map(&:code) }

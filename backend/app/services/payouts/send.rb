@@ -12,8 +12,8 @@ module Payouts
   # as any payout of theirs does (Coach::RemovedPayout), and part of it may be a student's credit.
   class Send
     # After this a try that never ended, because its server stopped, no longer keeps others off. It is longer than
-    # a try can take: up to four questions to Airwallex, of 25 seconds each at most.
-    TRY_ENDED_AFTER = 3.minutes
+    # a try can take: at most 4 questions to Airwallex, of 25 seconds each, or 50 for one Ruby asks a second time (a GET).
+    TRY_ENDED_AFTER = 5.minutes
 
     def initialize(payout, now:)
       @payout = payout

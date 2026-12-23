@@ -258,10 +258,53 @@ class PayoutsSendingTest < ActiveSupport::TestCase
       send_job(payout)
       fake.refuse_payout = false
       assert_equal 1, told("payout_failed")
-      again = travel_to(sunday + 3.minutes) { Payouts::Approve.new(staff: approver, now: Time.current).call.sole }
-      travel_to(sunday + 4.minutes) { [ stale, again ].each { Payouts::Send.new(_1, now: Time.current).call } }
+      again = travel_to(sunday + 40.minutes) { Payouts::Approve.new(staff: approver, now: Time.current).call.sole }
+      travel_to(sunday + 41.minutes) { [ stale, again ].each { Payouts::Send.new(_1, now: Time.current).call } }
       assert_equal [ [ again.request_id, 139_956 ] ], fake.payouts.values.map { _1.values_at(:request_id, :amount_cents) }
       assert_equal %w[failed sent], [ payout.reload.status, again.reload.status ]
+    end
+  end
+
+  # The transfer is made, its answer is lost and Airwallex's list doesn't show it; then another refusal, such as a low
+  # balance, or HiCoach removing the coach, ends the payout.
+  { "a refusal" => ->(fake, _) { fake.refuse_payout = true },
+    "the coach's removal" => ->(_, coach) { coach.update!(removed_at: Time.current) } }.each do |what, ends|
+    test "a transfer nobody heard of, then #{what}: the payout can't be approved again under a new number" do
+      with_payments do |fake|
+        payout = approved
+        approve = -> { Payouts::Approve.new(staff: approver, now: Time.current).call }
+        fake.lose_answer = true
+        send_job(payout)
+        fake.lose_answer = false
+        ends.call(fake, daniel)
+        fake.stub(:find_payout, nil) { every_five_minutes(sunday + 5.minutes) }
+        fake.refuse_payout = false
+        daniel.update!(removed_at: nil)
+        assert_equal [ "failed", nil ], payout.reload.values_at(:status, :airwallex_id)
+
+        travel_to(sunday + 34.minutes) do
+          assert_match(/\ACan be sent again from .+ am\. HiCoach first makes sure/, Payouts::List.new(now: Time.current).due.sole.waits_for)
+          assert_equal "There is nothing to send.", assert_raises(Admin::Refused, &approve).message
+        end
+        travel_to(sunday + 36.minutes) do
+          fake.stub(:find_payout, ->(_) { raise Payments::Unavailable, "down" }) do
+            assert_match(/\AAirwallex couldn't be reached to check .+ Nothing was sent/, assert_raises(Admin::Refused, &approve).message)
+          end
+          assert_match(/\ANothing was sent: Airwallex already had the last payout to Daniel Reyes\./, assert_raises(Admin::Refused, &approve).message)
+        end
+        assert_equal [ [ payout.id ], "sent", "sending", [ 139_956 ] ],
+                     [ Payout.pluck(:id), payout.reload.status, payout.withdrawal.reload.status, paid_out(fake) ]
+      end
+    end
+  end
+
+  test "a payout Airwallex made and the coach's bank turned away can be sent again at once" do
+    with_payments do |fake|
+      payout = approved
+      send_job(payout)
+      fake.payout_becomes(payout.reload.airwallex_id, "FAILED", failure_reason: "Account closed")
+      every_five_minutes(sunday + 5.minutes)
+      assert_equal 1, travel_to(sunday + 6.minutes) { Payouts::Approve.new(staff: approver, now: Time.current).call }.size
     end
   end
 

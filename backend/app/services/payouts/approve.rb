@@ -7,6 +7,10 @@ module Payouts
   # Nothing is sent when Airwallex's balance doesn't cover the total, or when the list is no longer
   # the one the staff member was looking at (count: and total_cents: are what their page showed; bank_account_id: is
   # the account named in the question before one is sent again).
+  #
+  # A new Payout has a new request_id, which Airwallex would pay as well. So Airwallex is first asked once more whether it
+  # made the last one, if that failed without a word of a transfer (Payout#never_confirmed?); List keeps such a one back
+  # for its first half hour.
   class Approve
     CHANGED = "The list changed while you were looking at it. Check it and approve again.".freeze
 
@@ -31,6 +35,7 @@ module Payouts
         raise Admin::Refused, CHANGED
       end
 
+      check_last_ones!(rows.map(&:withdrawal))
       check_balance!(total)
       payouts = rows.filter_map { start(_1.withdrawal, bank_account_id) }
       raise Admin::Refused, CHANGED if payouts.empty?
@@ -40,6 +45,20 @@ module Payouts
     end
 
     private
+
+    def check_last_ones!(withdrawals)
+      made = withdrawals.filter_map do |withdrawal|
+        last = withdrawal.latest_payout
+        withdrawal.coach_profile.user.name if last&.never_confirmed? && Sync.new(last, now: @now).call.airwallex_id
+      end
+      return if made.empty?
+
+      raise Admin::Refused, "Nothing was sent: Airwallex already had the last payout to #{made.to_sentence}. " \
+                            "The page now shows where it stands. Check the list and approve again."
+    rescue Payments::Unavailable
+      raise Admin::Refused, "Airwallex couldn't be reached to check that a payout that failed wasn't made after all. " \
+                            "Nothing was sent: try again in a minute."
+    end
 
     def check_balance!(total)
       balance = Payments.gateway.balance_cents
@@ -52,7 +71,7 @@ module Payouts
     end
 
     # The Payout, or nil when the withdrawal can no longer be sent as approved (a chargeback used it up or made it
-    # smaller, someone else approved it, or the coach's bank account is gone or is another than the question named).
+    # smaller, someone else approved it, also when that one has failed since, or the coach's bank account is gone or is another than the question named).
     def start(listed, bank_account_id)
       # Read again: the coach may have been removed since the list was made.
       coach = CoachProfile.find(listed.coach_profile_id)
@@ -60,6 +79,7 @@ module Payouts
         withdrawal = Withdrawal.lock.find_by(id: listed.id)
         account = coach.bank_accounts.current.first
         next if withdrawal && withdrawal.amount_cents != listed.amount_cents
+        next if withdrawal && withdrawal.latest_payout&.id != listed.latest_payout&.id
         next if bank_account_id && account&.id != bank_account_id
         next unless withdrawal&.to_send? && !withdrawal.held? && account && Coach::RemovedPayout.new(coach.reload, now: @now).waits_for.nil?
 
