@@ -37,6 +37,7 @@
       "pay_button": "Pay S$80 now",
       "help": null
     },
+    "last_failed": null,
     "shown_cents": 8000,
     "add_button": "Use a different card",
     "opening_label": "Opening the card form",

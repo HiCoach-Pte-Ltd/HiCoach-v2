@@ -119,6 +119,9 @@
                     body: JSON.stringify(body) })
         .then(function (r) { return r.json(); })
         .then(function (j) {
+          // The name or number asked first is a shorter page: left alone, the browser scrolls it to where this
+          // button was, past its title and why it asks.
+          if (j.asks) history.scrollRestoration = "manual";
           if (j.ok || j.reload) { window.location.reload(); return; }
           if (j.code_needed) { document.getElementById("sign-in-code").submit(); return; }
           sending = false;

@@ -489,7 +489,7 @@ class Api::V1::MovedSignInsTest < ActionDispatch::IntegrationTest
 
     # With the account's own email too.
     google(uid: "g-tom", email: TOM)
-    assert_equal [ 401, "invalid_token" ], [ response.status, error_code ]
+    assert_equal [ 409, "sign_in_another_way" ], [ response.status, error_code ]
     assert_equal "g-linked-in-v2", @tom.reload.google_uid
   end
 
@@ -570,6 +570,18 @@ class Api::V1::MovedSignInsTest < ActionDispatch::IntegrationTest
       finish(notes.last, "00000000")
       assert_response :too_many_requests
     end
+  end
+
+  test "a code whose job waited longer than a code lasts isn't sent" do
+    tom_asks
+    assert_emails 1
+    job = SignInCodeJob.new(@tom.id, "google")
+    job.enqueued_at = 16.minutes.ago
+    job.perform_now
+    assert_emails 1
+    job.enqueued_at = 14.minutes.ago
+    job.perform_now
+    assert_emails 2
   end
 
   test "the code is in no log, even a log that keeps everything" do

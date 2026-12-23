@@ -147,7 +147,8 @@ class Import::V1::CardsTest < ActiveJob::TestCase
     ActiveSupport::Notifications.subscribed(->(*, payload) { said << payload[:sql] }, "sql.active_record") { read_list(row(:lisa), row(:chloe), row(:nora)) }
 
     assert(said.any? { _1.include?("INSERT INTO payment_cards") } && said.any? { _1.include?("UPDATE users SET airwallex_customer_id") })
-    assert_empty said.grep(/cst_|cus_|mtd_|pm_|4242|5454|2030/)
+    # Without the ids: they are random, and one can hold "4242" by chance.
+    assert_empty said.map { _1.gsub(/\h{8}(-\h{4}){3}-\h{12}/, "") }.grep(/cst_|cus_|mtd_|pm_|4242|5454|2030/)
   end
 
   test "a card moves only when Airwallex itself says it is ready, whatever the list says" do

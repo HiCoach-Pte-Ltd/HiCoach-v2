@@ -99,6 +99,11 @@ void main() {
     expect(find.textContaining('New books'), findsNothing);
   });
 
+  testPhone("last year's lesson says its year", (t) async {
+    await pumpLesson(t, now: DateTime.utc(2027, 1, 1, 1));
+    expect(find.text('Sat 12 Dec 2026, 11:00 am to 12:00 pm'), findsOneWidget);
+  });
+
   testPhone('with no place agreed yet, the page says so and who books the '
       'court', (t) async {
     await pumpLesson(
@@ -176,6 +181,18 @@ void main() {
     }
     expect(find.text('Your private note'), findsNothing);
     expect(find.text('Note for Lisa'), findsNothing);
+  });
+
+  testPhone("a previous note the student's page leaves out says so", (t) async {
+    await pumpLesson(
+      t,
+      change: (j) {
+        (j['notes'] as Map)['for_student_from'] = 'Sat 5 Dec';
+        (j['notes'] as Map)['for_student_hidden'] = true;
+      },
+    );
+    expect(find.text("Sat 5 Dec · Lisa doesn't see this"), findsOneWidget);
+    expect(find.text('Sat 5 Dec · Lisa sees this'), findsNothing);
   });
 
   testPhone('only the actions the API allows are shown', (t) async {

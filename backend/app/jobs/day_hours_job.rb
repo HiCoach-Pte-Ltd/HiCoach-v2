@@ -4,6 +4,6 @@ class DayHoursJob < ApplicationJob
   queue_as :default
 
   def perform
-    Coach::DayHours.sweep(now: Time.current)
+    Disposal.record!({ calendar_busy_times: Coach::DayHours.sweep(now: Time.current) }, at: Time.current)
   end
 end

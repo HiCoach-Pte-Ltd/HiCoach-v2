@@ -83,14 +83,20 @@ jobs:
         options: --health-cmd="pg_isready" --health-interval=10s --health-timeout=5s --health-retries=3
 
     steps:
-      - name: Install system libraries (PostgreSQL client, image processing)
-        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y libpq-dev libvips
-        working-directory: .
-
       - name: Check out the code
         uses: actions/checkout@v7
         with:
           fetch-depth: 2 # the change and what it is compared with
+
+      # Git merges two migrations with one number without a word, and Rails then
+      # refuses to start. Said here in plain words, before anything is installed.
+      - name: Look for two migrations with the same number
+        run: |
+          twice=$(ls db/migrate | cut -d_ -f1 | sort | uniq -d)
+          for number in $twice; do
+            echo "::error::Two migrations have the number $number, so Rails can't start: $(ls db/migrate | grep "^$number" | xargs). Give the newer one a number of its own."
+          done
+          [ -z "$twice" ]
 
       # A pull request that changes only the app or the website can't break a
       # test that never reads them. This finds the ones that do by how they
@@ -108,6 +114,10 @@ jobs:
             echo "The backend is as it was. Only the tests that read the app or the website: $tests"
             echo "tests=$tests" >> "$GITHUB_OUTPUT"
           fi
+
+      - name: Install system libraries (PostgreSQL client, image processing)
+        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y libpq-dev libvips
+        working-directory: .
 
       - name: Set up Ruby (version from backend/.ruby-version) and install gems
         id: gems

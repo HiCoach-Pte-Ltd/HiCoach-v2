@@ -19,8 +19,10 @@ module Admin
     def approve
       act do
         sent = Payouts::Approve.new(staff: current_staff, now: Time.current).call(count: params[:count], total_cents: params[:total_cents])
-        "Approved. #{sent.size} #{sent.size == 1 ? 'payout is' : 'payouts are'} being sent: " \
-          "#{Copy.money(sent.sum(&:amount_cents))} in all. This page shows what Airwallex says came of each."
+        left = params[:count].to_i - sent.size
+        [ "Approved. #{sent.size} #{sent.size == 1 ? 'payout is' : 'payouts are'} being sent: " \
+          "#{Copy.money(sent.sum(&:amount_cents))} in all. This page shows what Airwallex says came of each.",
+          ("#{left} of the #{params[:count].to_i} on your list changed meanwhile, or someone else approved them, so you didn't send them." if left.positive?) ].compact.join(" ")
       end
     end
 
@@ -76,7 +78,7 @@ module Admin
     def act
       redirect_to admin_payouts_path, notice: yield
     rescue Refused => e
-      redirect_to admin_payouts_path, alert: e.message
+      redirect_to admin_payouts_path, **refusal(e)
     end
   end
 end
