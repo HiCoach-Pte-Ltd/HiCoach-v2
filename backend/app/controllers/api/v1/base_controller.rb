@@ -103,6 +103,7 @@ module Api
           # either sees that here or is there to be ended.
           current = User.lock("FOR SHARE").find(user.id)
           ::Identity::Access.check!(current)
+          Paused.check_sign_in!(current)
           next if current.authenticatable_salt != user.authenticatable_salt
 
           SecurityEvent.signed_in(user, way: way, place: "app")

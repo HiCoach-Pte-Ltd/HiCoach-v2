@@ -46,7 +46,7 @@ class PausedTest < ActionDispatch::IntegrationTest
     "api/v1/coach/travel" => %w[create],
     "api/v1/coach/waivers" => %w[create],
     "api/v1/coach/weather_reports" => %w[agree create decline],
-    "api/v1/coach/weekly_hours" => %w[update],
+    "api/v1/coach/weekly_hours" => %w[update use_usual],
     "api/v1/coach/withdrawals" => %w[create],
     "api/v1/devices" => %w[create destroy],
     "api/v1/google_calendars" => %w[finish],

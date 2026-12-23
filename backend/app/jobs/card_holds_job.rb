@@ -187,8 +187,9 @@ class CardHoldsJob < ApplicationJob
     end
   end
 
-  # Also while staff have stopped the cards (PausesCards).
+  # Also while staff have stopped the cards (PausesCards), and then nothing was asked before it.
   def let_go(now)
+    @asked ||= Payments::AskApprovals.new(CardPayment.for_lessons, now: now)
     CardPayment.open.for_lessons.includes(lesson: :cancellation).find_each do |payment|
       next unless left_over?(payment, now)
       next if @asked.wait?(payment.subject, since: payment.updated_at + LEFT_BEHIND_AFTER)
