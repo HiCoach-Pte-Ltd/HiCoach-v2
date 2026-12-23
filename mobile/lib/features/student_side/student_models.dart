@@ -725,6 +725,9 @@ class LinkPlace {
   final int detailMax;
 }
 
+/// A button about one learner's report that the coach of a class didn't show up.
+typedef ClassNoShowAction = ({String learnerId, String label, String apiPath});
+
 /// A group class the family is in (`GET /api/v1/student/group_classes/:id`),
 /// as hicoach.app's class page has it: open, joined, waiting, full, started,
 /// taken or cancelled. What it offers says which: only a place that can be
@@ -762,6 +765,8 @@ class GroupClassPage {
           webUrl: jsonString(a, 'web_url'),
         ),
       ),
+      reportNoShow = _noShowActions(j, 'report_no_show'),
+      takeBackNoShow = _noShowActions(j, 'take_back_no_show'),
       description = jsonOptString(j, 'description'),
       rows = jsonList(j, 'rows', LessonFact.fromJson),
       notes = jsonList(
@@ -793,6 +798,22 @@ class GroupClassPage {
       bookingPageLabel = jsonOptString(jsonMap(j, 'buttons'), 'booking_page'),
       coachSlug = jsonString(jsonMap(j, 'coach'), 'slug');
 
+  /// None from a server of before 23 Dec 2026, which doesn't send them.
+  static List<ClassNoShowAction> _noShowActions(
+    Map<String, dynamic> j,
+    String key,
+  ) => !j.containsKey(key)
+      ? const []
+      : jsonList(
+          j,
+          key,
+          (a) => (
+            learnerId: jsonString(a, 'learner_id'),
+            label: jsonString(a, 'label'),
+            apiPath: jsonString(a, 'api_path'),
+          ),
+        );
+
   final String id;
 
   /// "Wed 16 Dec, 8:00 am": the week the card opened, for a weekly class.
@@ -809,6 +830,13 @@ class GroupClassPage {
 
   /// A place whose payment the bank wants approved, on hicoach.app.
   final List<({String line, String button, String webUrl})> approvals;
+
+  /// "My coach didn't show up", once for each of the family's places it can be
+  /// reported for now; each opens its own screen.
+  final List<ClassNoShowAction> reportNoShow;
+
+  /// "Daniel is here now": takes that learner's report back.
+  final List<ClassNoShowAction> takeBackNoShow;
   final String? description;
   final List<LessonFact> rows;
   final List<({String label, List<String> lines})> notes;

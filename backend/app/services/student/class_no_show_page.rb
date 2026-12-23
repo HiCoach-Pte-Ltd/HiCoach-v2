@@ -24,9 +24,10 @@ module Student
     def path = "/home/classes/#{@place.id}/no-show"
 
     def intro_lines
+      went_ahead = @words.if_went_ahead(@user)
       [ "#{coach_first_name} is asked whether this is right, and can answer until #{answer_by_words}. If #{coach_first_name} " \
         "agrees or doesn't answer, #{@words.nothing_charged(@user)}.",
-        ("If #{coach_first_name} says the class went ahead, #{went_ahead}." if (went_ahead = @words.if_went_ahead(@user))),
+        ("If #{coach_first_name} says the class went ahead, #{went_ahead}." if went_ahead),
         ("This is about #{@words.whose(@user)} place only. The other students report their own." if @place.group_class.joined > 1),
         "If #{coach_first_name} turns out to be late, you can take this back." ].compact
     end

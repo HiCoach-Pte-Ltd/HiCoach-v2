@@ -85,9 +85,9 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
     (_) => _JoinSheet(classKey: widget.classKey, title: title, step: step),
   );
 
-  /// hicoach.app takes a place in line back, and changes its way of waiting,
-  /// without asking, so the app does too.
-  Future<void> _changeWait(
+  /// hicoach.app takes a place in line back, changes its way of waiting, and
+  /// takes a no-show report back, without asking, so the app does too.
+  Future<void> _change(
     Future<ClassAnswer> Function(GroupClassController) send,
   ) async {
     if (_busy) return;
@@ -151,14 +151,24 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
               ],
               for (final line in page.lines)
                 Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+              for (final report in page.takeBackNoShow)
+                OutlinedButton(
+                  onPressed: _busy
+                      ? null
+                      : () => _change(
+                          (c) =>
+                              c.answerNoShow(report.apiPath, report.learnerId),
+                        ),
+                  child: Text(report.label, textAlign: TextAlign.center),
+                ),
               for (final wait in page.waits)
                 _WaitBox(
                   wait: wait,
                   onLeave: _busy
                       ? null
-                      : () => _changeWait((c) => c.stopWaiting(wait.learnerId)),
+                      : () => _change((c) => c.stopWaiting(wait.learnerId)),
                   onOtherWay: switch (wait.otherWay) {
-                    final other? when !_busy => () => _changeWait(
+                    final other? when !_busy => () => _change(
                       (c) =>
                           c.changeWay(other.apiPath, wait.learnerId, other.way),
                     ),
@@ -217,6 +227,14 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
                       label: label,
                       onTap: () =>
                           context.push(Routes.studentChat(page.coachSlug)),
+                    ),
+                  for (final report in page.reportNoShow)
+                    HcLessonAction(
+                      icon: Symbols.person_off_rounded,
+                      label: report.label,
+                      onTap: () => context.push(
+                        Routes.studentClassNoShow(page.id, report.learnerId),
+                      ),
                     ),
                   for (final learner in page.learners)
                     HcLessonAction(

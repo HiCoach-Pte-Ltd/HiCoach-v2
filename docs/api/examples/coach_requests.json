@@ -166,6 +166,7 @@
   "lost_holds": [],
   "disagreements": [],
   "late_class_cancels": [],
+  "class_no_show_reports": [],
   "rain_notices": [],
   "snoozed_until": null
 }
