@@ -11,6 +11,7 @@ import 'package:hi_coach/features/student_side/student_page.dart'
     show openOnTheWebsite;
 import 'package:material_ui/material_ui.dart';
 
+import '../../support/button_look.dart';
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
 import '../links/links_test.dart' show FakeSharing, tapText, typeIn;
@@ -815,6 +816,8 @@ void main() {
       ),
     );
     await _askToDecline(t);
+    expectWayOut(t, 'Keep it');
+    expectDangerButton(t, 'Decline');
     app.adapter.hold = gate.future;
     await _confirmDecline(t);
     await t.tap(_decline.last, warnIfMissed: false);

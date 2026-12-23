@@ -4,8 +4,10 @@ import 'package:hi_coach/app/router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
+import '../students/students_screen_test.dart' show loadAppFonts;
 import '../holiday/holiday_support.dart';
 import '../lesson/lesson_support.dart' show pumpLesson;
+import '../../support/small_large.dart';
 
 // A coach's holiday for one student (spec, "A coach's holiday for one
 // student", Joshua, 9 Dec 2026). Sat 12 Dec 2026, 8:45 am: Lisa tells Daniel
@@ -255,12 +257,17 @@ void main() {
   });
 
   testPhone('a holiday Daniel set can be removed', (t) async {
+    await t.runAsync(loadAppFonts);
     final app = await openWho(t, studentHolidayApp(holidays: [setHoliday]));
     expect(find.text('Holidays you set for students'), findsOneWidget);
     await t.ensureVisible(find.text('Sat 19 Dec – Sat 9 Jan'));
     await t.tap(find.text('Sat 19 Dec – Sat 9 Jan'));
     await t.pumpAndSettle();
     expect(find.text('Change dates'), findsOneWidget);
+    // Taller than the phone, the sheet scrolls.
+    await smallPhoneLargeText(t);
+    await t.ensureVisible(find.text('Remove holiday'));
+    await t.pumpAndSettle();
     await t.tap(find.text('Remove holiday'));
     await t.pumpAndSettle();
 
