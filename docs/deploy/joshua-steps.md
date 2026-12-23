@@ -148,6 +148,70 @@ them itself: the app tells anyone with a card lesson coming up and no card, once
 > Joshua
 > HiCoach
 
+### R. Coaches' photos and videos: a read-only key to v1's storage (20 minutes, a week or more before the night)
+
+Without this every coach adds their photo and video again. The key can only list and read v1's files. It can't change or
+delete anything, and you switch it off when the copying is done. **None of these clicks were checked on the screen**: Claude
+has no sign-in to AWS and must not reach v1's files.
+
+**Part 1: the key (10 minutes)**
+
+1. Find the name of v1's storage. AWS console, signed in as for section 0 → search **S3** → **Buckets**. It is the one that
+   holds the app's files: hundreds of files whose names are random letters and digits. If more than one looks like that,
+   stop and tell Claude how many files each has.
+2. AWS console → search **IAM** → **Policies** → **Create policy** → **JSON**. Delete what is there, paste this, and put the
+   bucket's name in both places where it says `V1-BUCKET`:
+
+   ```json
+   {
+     "Version": "2012-10-17",
+     "Statement": [
+       { "Effect": "Allow", "Action": "s3:ListBucket", "Resource": "arn:aws:s3:::V1-BUCKET" },
+       { "Effect": "Allow", "Action": "s3:GetObject", "Resource": "arn:aws:s3:::V1-BUCKET/*" }
+     ]
+   }
+   ```
+
+   Press **Next**, name it `hicoach-v1-files-read`, and press **Create policy**.
+3. **IAM → Users → Create user**. Name: `hicoach-v1-files-read`. Leave the box for console access unticked. **Next** →
+   **Attach policies directly** → tick `hicoach-v1-files-read` → **Next** → **Create user**.
+4. Open that user → **Security credentials** → **Access keys** → **Create access key** → **Other** → **Create access key**.
+   Leave this page open for part 2. It shows the secret only once. **Never put either value in a chat or in the code.**
+
+**Part 2: copy the files (10 minutes)**
+
+This needs the live Google project (`docs/deploy/live.md`, step 1), and a rehearsal copy of v1 with the import run on it, which
+gives the names of the files. Only coaches' photos and intro videos are copied: no chat photos and no certificates.
+
+1. Google's Cloud Shell (as in B, step 1). Get the names:
+
+   ```bash
+   bash rehearsal.sh import files | tee ~/v1-files.txt
+   ```
+
+   What you should see: "Files to copy from v1's storage: " and a number.
+2. Paste this. It asks for the bucket's name and the two values of the key. The secret doesn't show while you paste it.
+
+   ```bash
+   read -r -p "v1's bucket name: " V1_BUCKET
+   read -r -p "Access key ID: " AWS_ACCESS_KEY_ID
+   read -r -s -p "Secret access key: " AWS_SECRET_ACCESS_KEY; echo
+   export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY AWS_DEFAULT_REGION=ap-southeast-1
+   gcloud storage buckets create gs://hicoach-live-v1-files --project hicoach-live --location=asia-southeast1 \
+     --uniform-bucket-level-access --public-access-prevention
+   sed -n 's/^file: //p' ~/v1-files.txt | sed "s#^#s3://$V1_BUCKET/#" |
+     gcloud storage cp --read-paths-from-stdin gs://hicoach-live-v1-files/
+   gcloud storage ls gs://hicoach-live-v1-files | wc -l
+   unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
+   ```
+
+   What you should see: the last number is the number from step 1. If a line says `AccessDenied` or names `KMS`, send
+   Claude that line without the key.
+3. AWS console → the user's **Security credentials** → **Access keys** → **Actions → Deactivate**. On the night, do part 2
+   once more for files added since, with the key made active again, then delete the user.
+4. Tell Claude the two numbers. Putting the files into v2 is `docs/deploy/cutover.md`, step 9b. After it has worked, delete
+   the copies: `gcloud storage rm -r gs://hicoach-live-v1-files`.
+
 ### A. A test build on your phones (10 minutes, then about 40 minutes of waiting)
 
 Why Claude can't do the try itself: it runs in a cloud machine with no phone, and notifications with the app
@@ -168,7 +232,7 @@ ask Claude to start it.
    - Android: Play Console → HiCoach → **Testing → Internal testing**. The build waits there as a draft (see
      section 7 below for why): open it, press **Save**, then **Start rollout to Internal testing**, then on
      the phone open the testers' link shown on that page under **Testers → Copy link**, and install.
-5. The tries themselves are in the roadmap's "Things only Joshua can do": allow notifications, then have
+5. The tries themselves are in the roadmap's "The tries on a test build", step by step: allow notifications, then have
    Daniel get a booking request with the app closed (sound on, then on silent); Apple Calendar as Daniel and
    as Lisa; tap a booking page link and a lesson link; the six card tries. Write down what you see for each
    and send it to Claude.
@@ -592,8 +656,9 @@ their answers for these forms. Copy theirs as well.
 | Gambling, contests, loot boxes, violence, sex, drugs, medical advice | None made by HiCoach |
 | Parental controls, checking a person's age | None. A parent books and pays for a child, and gives the child's year of birth |
 
-The terms and the app name no lowest age for having a sign-in of your own. Google's form asks which ages the app is
-for, so decide that first.
+The youngest age for having your own sign-in is 18 (you decided this on 23 Dec 2026). A child takes lessons through a
+parent's account. Google's form asks which ages the app is for. The terms don't say the age yet, and the app doesn't
+ask it.
 
 **Suggested words for the store pages**
 
@@ -869,7 +934,7 @@ Verification centre (Claude writes the reasons and the video script; ask).
 
 ## 6. On the test build, once it is on your phones
 
-The roadmap's "Things only Joshua can do" lists the tries: notifications with the app closed, Apple Calendar
+The roadmap's "The tries on a test build" lists the tries: notifications with the app closed, Apple Calendar
 as Daniel and as Lisa, and the links that open the app. Each needs a real phone in your hand.
 
 ## 7. Before and after the first store release with v2

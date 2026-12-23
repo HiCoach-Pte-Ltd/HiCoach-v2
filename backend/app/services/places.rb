@@ -104,6 +104,10 @@ module Places
     { id: record.place_id, detail: record.location_detail, maps_url: maps_url(record) }
   end
 
+  # The place as a student, a parent and HiCoach's staff read it, with its "Court or meeting point" line as the
+  # coach's app shows it: "Kallang Tennis Centre · Court 3". nil for a record with no place yet.
+  def self.line(record) = [ record.location_name.presence, record.location_detail.presence ].compact.join(" · ").presence
+
   # Google's own link format (developers.google.com/maps/documentation/urls): the words to search
   # for and, so the right place opens, Google's id for it. It needs no key and costs nothing.
   def self.maps_url(record)

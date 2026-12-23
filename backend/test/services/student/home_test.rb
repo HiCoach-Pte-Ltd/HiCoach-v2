@@ -41,6 +41,17 @@ module Student
       assert_equal names.sort, agenda.waits.map { _1.record.learner.name }
     end
 
+    test "a class weather stopped says so, and the lesson after it is the next one" do
+      group_class = GroupClass.create!(coach_profile: coach, sport: sports(:tennis), starts_at: t("2026-12-12 08:00"), ends_at: t("2026-12-12 09:30"),
+                                       location_name: "Kallang Tennis Centre", capacity: 4, rates: [ { students: 1, hourly_rate_cents: 6000 } ])
+      GroupClassPlace.create!(group_class: group_class, learner: learners(:chloe), payer: users(:lisa))
+      assert_equal [ "8:00 am", nil ], home(:lisa).next_lesson.values_at(:time, :line)
+
+      group_class.update!(weather_stopped_at: t("2026-12-12 08:20"), weather_played_minutes: 30)
+      assert_equal "11:00 am", home(:lisa).next_lesson[:time]
+      assert_equal [ "8:00 am", "Stopped by weather." ], home(:lisa).later_lessons.first.values_at(:time, :line)
+    end
+
     test "a lesson of the student's own names them by first name, and a lesson that has ended is gone" do
       marcus = Home.new(users(:marcus), now: t("2026-12-12 09:30"))
       today = "/home/lessons/#{lessons(:marcus_today).id}"

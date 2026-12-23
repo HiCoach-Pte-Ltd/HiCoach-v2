@@ -155,6 +155,21 @@ class GroupClasses::WaitingListTest < ActiveSupport::TestCase
     end
   end
 
+  test "once the class has started there is no place to wait for: the page offers no waiting list" do
+    group_class = full_class
+    queue_up(group_class, :lisa, at: now)
+    page = ->(at) { GroupClasses::Page.new(group_class.reload, users(:lisa), now: at) }
+    assert_equal [ :waiting, 1 ], page.(t("2026-12-16 07:59")).then { [ _1.state, _1.my_wait_rows.size ] }
+    assert_equal [ :started, 0 ], page.(t("2026-12-16 08:00")).then { [ _1.state, _1.my_wait_rows.size ] }
+  end
+
+  test "the court or meeting point is read by those with a place, not by everyone with the link" do
+    group_class = make_class(location_detail: "Court 5")
+    join(group_class, :marcus)
+    place = ->(user) { GroupClasses::Page.new(group_class.reload, user && users(user), now: now).rows.to_h["Place"] }
+    assert_equal [ "Kallang Tennis Centre · Court 5", "Kallang Tennis Centre", "Kallang Tennis Centre" ], [ place.(:marcus), place.(:lisa), place.(nil) ]
+  end
+
   test "the last moment of automatic joining is 3 hours before the class" do
     with_payments do
       group_class = full_class

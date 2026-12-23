@@ -224,13 +224,17 @@ class _StudentChatScreenState extends ConsumerState<StudentChatScreen> {
     final Widget body;
     if (chat != null) {
       body = ChatMessageList(
+        other: chat.coach.firstName,
         messages: chat.messages,
         hasEarlier: chat.earlier != null,
         loadingEarlier: _loadingEarlier,
         onEarlier: _earlier,
         emptyLine: chat.emptyLine ?? '',
-        card: (card) =>
-            ChatCardView(card: card, action: _cardAction(chat, card)),
+        card: (card, saidBy) => ChatCardView(
+          card: card,
+          saidBy: saidBy,
+          action: _cardAction(chat, card),
+        ),
       );
     } else if (state.hasError && !signedOut) {
       body = Center(

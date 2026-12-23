@@ -18,6 +18,7 @@ import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/new_lesson_button.dart';
 import '../../core/widgets/package_progress.dart';
+import '../../core/widgets/page_list.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/status_chip.dart';
 import '../lesson/disagreement.dart';
@@ -38,7 +39,7 @@ class RequestsView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
+    return HcPageList(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(
         HiCoachShape.space20,
@@ -302,7 +303,7 @@ class _RequestCard extends StatelessWidget {
 
   String get _ariaKind => switch (request.kind) {
     CoachRequestKind.booking => 'Booking request',
-    CoachRequestKind.series => 'Series request',
+    CoachRequestKind.series => 'Weekly lesson request',
     CoachRequestKind.reschedule => 'Reschedule request',
     CoachRequestKind.report => request.report!.kind.title,
     CoachRequestKind.disagreement => 'Disagreement',
@@ -351,6 +352,9 @@ class _RequestCard extends StatelessWidget {
       tapInBuilder: true,
       builder: (context, pressed) => Semantics(
         container: true,
+        // The name is a heading and the times are buttons: each piece is read
+        // where it stands, not all of them before the buttons.
+        explicitChildNodes: true,
         button: request.kind != CoachRequestKind.series && !onLesson,
         onTap: open,
         label: report?.kind == StudentReportKind.lostHold
@@ -625,6 +629,7 @@ class _ClassCancelCard extends StatelessWidget {
       tapInBuilder: true,
       builder: (context, pressed) => Semantics(
         container: true,
+        explicitChildNodes: true,
         button: opens,
         onTap: open,
         label: 'Cancelled late, ${nameOf(cancel.learnerName)}',

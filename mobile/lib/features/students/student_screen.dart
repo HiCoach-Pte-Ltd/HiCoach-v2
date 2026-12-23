@@ -16,6 +16,7 @@ import '../../core/auth/session_controller.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/lesson_card.dart';
+import '../../core/widgets/page_list.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/section_label.dart';
 import 'student_card.dart';
@@ -99,7 +100,7 @@ class StudentScreen extends ConsumerWidget {
                     color: c.emerald700,
                     backgroundColor: c.paper,
                     onRefresh: () => ref.refresh(provider.future),
-                    child: ListView(
+                    child: HcPageList(
                       physics: const AlwaysScrollableScrollPhysics(),
                       padding: EdgeInsets.fromLTRB(
                         wide ? HiCoachShape.space32 : HiCoachShape.margin,

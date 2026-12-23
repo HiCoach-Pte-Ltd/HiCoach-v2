@@ -387,8 +387,8 @@ Email Communication**, check that `hicoach.app` is registered as a sender. Witho
    Now nothing goes live without your press, and only from `main`.
 
    **This works only while the repository is public.** On GitHub's Free, Pro and Team plans, "Required reviewers" is for public repositories
-   only (GitHub's own documentation, read through a search on 23 Dec 2026, not opened). Whether to make it private is question Q12. If
-   you do, skip steps 1 and 2 here and tell Claude: the workflow then uses "If the repository is private", the second draft at the end of this page.
+   only (GitHub's own documentation, read through a search on 23 Dec 2026, not opened). You decided on 23 Dec 2026 to make it private
+   before the live server opens. Once you have, skip steps 1 and 2 here and tell Claude: the workflow then uses "If the repository is private", the second draft at the end of this page.
 3. In the same page, **Environment variables → Add**:
 
    | Name | Value |
@@ -794,7 +794,8 @@ Costs stop the same day. Google keeps a deleted project's name for 30 days, so m
 1. **coach.hicoach.app.** The test site publishes there after every merge. Before the live app goes there, the test app needs an address of its
    own, or the next merge puts it back in front of real coaches. It is built and waits for you: `staging.md`, step 2, "An address of its own".
 2. **The workflow itself**, from the drafts below. It needs steps 1 to 4 first.
-3. **Files and saved cards** from v1: pieces 10 and 11 of the import plan.
+3. **The pastes for files and saved cards** from v1. The commands are written (pieces 10 and 11 of the import plan), but `bash rehearsal.sh live
+   import` doesn't run them yet: the job needs the folder with the copies and v2's storage, and Airwallex's list as a file.
 4. **One dress rehearsal of the whole night** on the empty live server, before the real one.
 
 Built for this on 23 Dec 2026: whether the jobs are running (`/up/jobs`, #839), the visitor's address behind the load balancer (#840), an

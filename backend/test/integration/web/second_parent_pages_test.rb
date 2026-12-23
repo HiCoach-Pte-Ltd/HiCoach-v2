@@ -87,6 +87,18 @@ class WebSecondParentPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "with every lesson of Chloe's gone, Tom still has her coach" do
+    CoachStudent.create!(coach_profile: coach, learner: chloe, payer: lisa, joined_on: "2026-12-01")
+    RecurringSeries.where(learner: chloe).update_all(status: "cancelled")
+    Lesson.where(learner: chloe).update_all(status: "cancelled")
+    at_sample_time do
+      sign_in(tom)
+      get "/home"
+    end
+    assert_includes response.body, %(href="/daniel-reyes")
+    assert_not_includes response.body, "No lessons yet"
+  end
+
   test "Tom asks to move a lesson: Lisa sees who asked, and can take the request back" do
     at_sample_time do
       sign_in(tom)

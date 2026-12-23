@@ -14,6 +14,7 @@ import '../../core/sharing/sharing.dart';
 import '../../core/widgets/ink_band.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/not_loaded.dart';
+import '../../core/widgets/page_list.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/tab_bar.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber;
@@ -300,14 +301,6 @@ class StudentTabBar extends ConsumerWidget {
   );
 }
 
-/// The [children] of a scrolling list, each read out in the order it is on the
-/// screen: Flutter otherwise joins the loose words of one child into one
-/// piece, read before the headings and buttons between them.
-List<Widget> readInOrder(List<Widget> children) => [
-  for (final child in children)
-    Semantics(explicitChildNodes: true, child: child),
-];
-
 /// A list that is read again when it is pulled down. When that fails it says
 /// so, as what it had stays on the screen looking current.
 class StudentList extends StatelessWidget {
@@ -347,10 +340,10 @@ class StudentList extends StatelessWidget {
           ..showSnackBar(SnackBar(content: Text(said)));
       }
     },
-    child: ListView(
+    child: HcPageList(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: padding,
-      children: readInOrder(children),
+      children: children,
     ),
   );
 }

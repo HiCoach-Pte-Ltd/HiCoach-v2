@@ -33,6 +33,7 @@ class Coach::GroupClassesOnScheduleAndHomeTest < ActiveSupport::TestCase
     assert_equal "completed", ended.(t("2026-12-12 09:30"))
     group_class.update!(weather_stopped_at: t("2026-12-12 08:20"), weather_played_minutes: 30)
     assert_equal "stopped_by_weather", ended.(t("2026-12-12 09:30"))
+    assert_equal "stopped_by_weather", ended.(t("2026-12-12 08:40")), "from the moment it was stopped, as a lesson says it"
   end
 
   test "Schedule lists a class from when it is made, with how many have joined" do

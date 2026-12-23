@@ -81,7 +81,7 @@ module Student
         [ "When", "#{Copy.weekday_plural(@series.weekday)} at #{Copy.time(first)}" ],
         [ @series.for_class? ? "First class" : "First lesson", Copy.day(first) ],
         [ "Length", Copy.duration(@series.duration_minutes) ],
-        [ "Place", @series.location_name || "Agree with #{coach_first_name}" ],
+        [ "Place", Places.line(@series) || "Agree with #{coach_first_name}" ],
         ([ "Court", court_line ] if court_line),
         ([ "For", @series.learner.name ] if @series.learner.user_id != @user.id),
         *price_rows
