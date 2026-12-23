@@ -26,6 +26,9 @@ module GroupClasses
   #   listed          true when anyone can find it, on the coach's booking page; false when only people
   #                   with the link can. The same for every week of a weekly class, as hidden_from is:
   #                   the names of the students it is hidden from (Hiding)
+  #   no_show_reports  each student's report that the coach didn't show up, which is about their own place (NoShows),
+  #                   {id, learner_name, line, answer_by_line}: id is the place's, and answer_by_line is null once
+  #                   the coach has answered
   #   can_report_weather  whether the coach can say now that weather stopped it (WeatherStop)
   #   weather_line    what the students pay when weather stopped it partway, else null
   #   cancelled_line  why a cancelled class isn't happening, else null
@@ -104,7 +107,7 @@ module GroupClasses
         can_cancel: group_class.to_come?(now), cancel_choices: cancel_choices(group_class, reads, now),
         edit_choices: EditWords.scopes(group_class, now: now).map { { scope: _1, label: scope_label(group_class, _1) } },
         cancel_line: cancel_line(joined + late.size, waiting.size, monthly: places.any?(&:monthly)), cancelled_line: cancelled_line(group_class),
-        late_cancels: late, can_report_weather: WeatherStop.open?(group_class, joined: joined, now: now),
+        late_cancels: late, no_show_reports: no_show_reports(places), can_report_weather: WeatherStop.open?(group_class, joined: joined, now: now),
         weather_line: WeatherStop.line(group_class),
         calendar_file_url: (LessonCalendarFile.url(group_class) if reads.calendar_file?(group_class)),
         can_share: group_class.to_come?(now) || group_class.weekly?, link: Share.call(group_class) }
@@ -115,6 +118,17 @@ module GroupClasses
       { learner_name: who.learner.name, learner_age: Copy.learner_age(who.learner, now),
         payer_name: (who.payer.name if who.learner.user_id != who.payer_id),
         pays_monthly: who.is_a?(GroupClassPlace) && who.monthly }
+    end
+
+    def self.no_show_reports(places)
+      places.filter_map do |place|
+        report = place.no_show_report
+        next if report.nil? || report.status == "withdrawn"
+
+        words = NoShowWords.new(report)
+        waits = report.answerable?
+        { id: place.id, learner_name: place.learner.name, line: waits ? words.coach_line : words.settled_line, answer_by_line: (words.answer_by_line if waits) }
+      end
     end
 
     # What the list does with a place that opens, for the coach.
@@ -232,10 +246,11 @@ module GroupClasses
       [ *started_lines(group_class), *filling, starter_note(group_class) ].compact
     end
 
-    # "This class has ended. Each student pays S$50." weather_line says what they pay when weather stopped it.
+    # "This class has ended. Each student pays S$50." weather_line says what they pay when weather stopped it, and
+    # no_show_reports that one pays nothing.
     def self.ended_line(group_class, joined, places)
       return "This class has ended. Nobody joined." if joined.zero?
-      return "This class has ended." if group_class.weather_stopped_at || places.any?(&:monthly)
+      return "This class has ended." if group_class.weather_stopped_at || places.any?(&:monthly) || places.any?(&:missed_by_coach?)
 
       "This class has ended. #{joined == 1 ? 'Its student' : 'Each student'} pays #{Copy.money(Price.final_cents(group_class))}."
     end
@@ -271,6 +286,6 @@ module GroupClasses
         ("Needs at least #{minimum} students each week. A week with fewer by #{MINIMUM_CHECK} the night before is " \
          "cancelled, and nobody is charged for it.#{again}" if minimum > 1) ]
     end
-    private_class_method :one, :student, :waiting_line, :shown_lines, :ended_line, :lines, :weekly_lines, :cancel_choices, :cancel_choice, :cancel_line, :cancelled_line, :monthly_back_line, :too_few_line, :started_lines, :starter_note, :starter_line
+    private_class_method :one, :student, :no_show_reports, :waiting_line, :shown_lines, :ended_line, :lines, :weekly_lines, :cancel_choices, :cancel_choice, :cancel_line, :cancelled_line, :monthly_back_line, :too_few_line, :started_lines, :starter_note, :starter_line
   end
 end

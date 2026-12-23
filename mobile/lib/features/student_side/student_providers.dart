@@ -252,6 +252,11 @@ class GroupClassController extends AsyncNotifier<GroupClassPage> {
   Future<ClassAnswer> changeWay(String apiPath, String learnerId, String way) =>
       _send(apiPath, {'learner_id': learnerId, 'way': way});
 
+  /// Reports at [apiPath] that the coach didn't show up for [learnerId]'s
+  /// place, or takes the report back.
+  Future<ClassAnswer> answerNoShow(String apiPath, String learnerId) =>
+      _send(apiPath, {'learner_id': learnerId});
+
   /// Joins the class or its waiting list at the step's [apiPath], for who
   /// [body] names.
   Future<ClassAnswer> join(String apiPath, Map<String, dynamic> body) =>
@@ -327,6 +332,22 @@ final noShowScreenProvider = FutureProvider.autoDispose
       retry: (_, _) => null,
       (ref, id) async => LessonReportScreen.fromJson(
         await ref.watch(apiClientProvider).get(noShowPath(id)),
+      ),
+    );
+
+/// The same for one learner's place in class [id]: the address its
+/// `report_no_show` names. Reported through
+/// [GroupClassController.answerNoShow].
+String classNoShowPath(String id) =>
+    '/api/v1/student/group_classes/$id/no_show';
+
+final classNoShowScreenProvider = FutureProvider.autoDispose
+    .family<LessonReportScreen, ({String id, String learnerId})>(
+      retry: (_, _) => null,
+      (ref, key) async => LessonReportScreen.fromJson(
+        await ref
+            .watch(apiClientProvider)
+            .get(classNoShowPath(key.id), query: {'learner_id': key.learnerId}),
       ),
     );
 

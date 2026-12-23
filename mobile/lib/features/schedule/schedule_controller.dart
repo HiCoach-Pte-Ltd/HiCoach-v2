@@ -11,6 +11,7 @@ import '../home/home_controller.dart';
 import '../lesson/lesson_controller.dart';
 import '../lesson/student_report.dart';
 import '../links/group_class_controller.dart';
+import '../links/class_no_show.dart';
 import '../links/late_cancel.dart';
 import '../notices/notices.dart';
 import '../rain/rain_notice.dart';
@@ -116,10 +117,10 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
       CoachRequestKind.report => null,
       // Answered in words, on its lesson (DisagreementSection).
       CoachRequestKind.disagreement => null,
-      CoachRequestKind.lateClassCancel => null,
+      CoachRequestKind.lateClassCancel || CoachRequestKind.classNoShow => null,
     };
-    if (request.classCancel != null) {
-      return _answerLateCancel(request, counts: accept);
+    if (request.groupClass != null) {
+      return _answerClass(request, yes: accept);
     }
     if (folder == null) return _answerReport(request, agree: accept);
     final verb = accept ? 'accept' : 'decline';
@@ -199,22 +200,32 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
     }
   }
 
-  /// Whether a student who cancelled a class late still counts. The answer is
+  /// Whether a student who cancelled a class late still counts, or whether the
+  /// coach didn't show up for a student in one, as reported. The answer is
   /// the class, not the list, so the request is taken off the list here; the
   /// list is then read again, because others in the same class may be asked
   /// about at new prices, or not at all.
-  Future<AnswerResult> _answerLateCancel(
+  Future<AnswerResult> _answerClass(
     CoachRequest request, {
-    required bool counts,
+    required bool yes,
   }) async {
-    final classId = request.classCancel!.classId;
+    final classId = request.groupClass!.classId;
+    final noShow = request.kind == CoachRequestKind.classNoShow;
+    final api = ref.read(apiClientProvider);
     try {
-      await sendLateCancelChoice(
-        ref.read(apiClientProvider),
-        classId: classId,
-        placeId: request.id,
-        counts: counts,
-      );
+      noShow
+          ? await sendClassNoShowAnswer(
+              api,
+              classId: classId,
+              placeId: request.id,
+              agree: yes,
+            )
+          : await sendLateCancelChoice(
+              api,
+              classId: classId,
+              placeId: request.id,
+              counts: yes,
+            );
       if (ref.mounted) {
         final left = [
           for (final r in state.value ?? const <CoachRequest>[])
@@ -228,7 +239,7 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
           ..invalidate(groupClassProvider(classId))
           ..invalidateSelf();
       }
-      return const AnswerResult.done('Saved.');
+      return AnswerResult.done(noShow ? classNoShowSaid(agree: yes) : 'Saved.');
     } on ApiError catch (e) {
       if (ref.mounted) ref.invalidateSelf();
       return AnswerResult.failed(e.message);
@@ -254,7 +265,8 @@ class ScheduleController extends AsyncNotifier<List<CoachRequest>> {
         CoachRequestKind.reschedule => 'Lesson moved.',
         CoachRequestKind.report ||
         CoachRequestKind.disagreement ||
-        CoachRequestKind.lateClassCancel => 'Answered.',
+        CoachRequestKind.lateClassCancel ||
+        CoachRequestKind.classNoShow => 'Answered.',
         CoachRequestKind.series =>
           '${SgFormat.everyWeekday(series?.weekday ?? SgFormat.toSingapore(request.lesson.startsAt).weekday)} confirmed.',
       },

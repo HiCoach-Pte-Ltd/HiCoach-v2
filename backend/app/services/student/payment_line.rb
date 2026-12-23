@@ -9,7 +9,7 @@ module Student
     # The records call reads, to load with a list of lessons or places.
     LESSON_RECORDS = [ :payer, :cancellation, :unpaid_charge, :credit_batches, :lost_hold, :disagreement,
                        { card_payments: %i[card_refunds card_disputes] } ].freeze
-    PLACE_RECORDS = [ :payer, :unpaid_charge, :month_share, { card_payments: %i[card_refunds card_disputes] } ].freeze
+    PLACE_RECORDS = [ :payer, :unpaid_charge, :month_share, :no_show_report, { card_payments: %i[card_refunds card_disputes] } ].freeze
 
     # subject: a Lesson or a GroupClassPlace.
     def initialize(subject, user)
@@ -45,6 +45,7 @@ module Student
     def short_parts
       parts = [ (Copy.credits(credit_minutes) if credit_minutes), *short_card, to_charge ].compact
       return parts if parts.any?
+      return [ "nothing charged" ] if !lesson? && @subject.missed_by_coach?
       return [] unless to_pay?
 
       if lesson? && Cancellations::Rules.free?(@subject) then [ "free" ]
