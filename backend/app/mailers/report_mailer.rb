@@ -1,7 +1,7 @@
-# The email to staff that somebody was reported (ReportAlert).
+# The emails to staff that somebody was reported (ReportAlert), or that work waits for them (StaffWork).
 class ReportMailer < ApplicationMailer
-  def waiting(to, lines)
+  def waiting(to, lines, subject: "HiCoach: a new report is waiting")
     @lines = lines
-    mail(to: to, subject: "HiCoach: a new report is waiting")
+    mail(to: to, subject: subject)
   end
 end

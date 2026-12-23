@@ -15,7 +15,7 @@ class SlowHelpersTest < ActiveSupport::TestCase
   NO_LIMIT = %w[BooksJob CancelSmallClassesJob CardChargesJob CardHoldsJob CardRefundsJob ClassPaymentsJob ClearDisagreementFilesJob
                 ClearInvitedStudentsJob ClearOldRecordsJob ClearPlacePositionsJob DayHoursJob ExtendSeriesJob ExtendWeeklyClassesJob
                 FeeNoticeJob GiveClassPlacesJob LapseRequestsJob LostJobsJob MoneyWatchJob PackageCreditsJob PayoutsJob RenewPackageJob
-                ReportAlertJob SendPayoutJob StuckMoneyJob TopUpCreditJob TripStartPositionsJob UrgentEmailJob].freeze
+                ReportAlertJob SendPayoutJob StaffWorkJob StuckMoneyJob TopUpCreditJob TripStartPositionsJob UrgentEmailJob].freeze
 
   test "whatever helper is silent, two job places stay free for charges, holds and payouts" do
     jobs = Rails.root.glob("app/jobs/*_job.rb").map { _1.basename(".rb").to_s.camelize.constantize } - [ ApplicationJob ]
