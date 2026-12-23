@@ -45,6 +45,8 @@
                 <% end %>
                 <% if child.editable %>
                   <%= form_with url: child.path, method: :post, class: "web-kid-form" do %>
+                    <%= hidden_field_tag :shown_name, child.name, id: nil %>
+                    <%= hidden_field_tag :shown_birth_year, child.birth_year, id: nil %>
                     <%= render "fields", id: "child-#{child.id}", name_label: @page.name_label,
                           name: (mine && flash[:child_name]) || child.name, years: child.years,
                           year: (mine && flash[:child_year]) || child.birth_year, error: error, field: field %>

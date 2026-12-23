@@ -9,8 +9,14 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
   def lesson = lessons(:chloe_today)
 
   def disagreement
-    @disagreement ||= Disagreements::Write.new(lesson, user: users(:lisa), side: "student", text: "Daniel left at 11:30.",
-                                                       now: t("2026-12-12 12:30")).call
+    @disagreement ||= write(lesson, users(:lisa), "Daniel left at 11:30.")
+  end
+
+  # The student's words, half an hour after the lesson.
+  def write(lesson, user, text, file_ids: [])
+    travel_to t("2026-12-12 12:30") do
+      Disagreements::Write.new(lesson, user: user, side: "student", text: text, file_ids: file_ids, now: Time.current).call
+    end
   end
 
   def page
@@ -26,8 +32,7 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
 
   test "the page says how many decided ones there are when it doesn't show them all, and opens them all" do
     sign_in_approver
-    earlier = Disagreements::Write.new(lessons(:marcus_today), user: users(:marcus), side: "student", text: "Daniel left early.",
-                                                               now: t("2026-12-12 12:30")).call
+    earlier = write(lessons(:marcus_today), users(:marcus), "Daniel left early.")
     [ [ disagreement, "2026-12-12 14:00" ], [ earlier, "2026-12-12 13:00" ] ].each do |it, at|
       it.update_columns(decided_at: t(at), decided_by_id: users(:priya).id, outcome: "unchanged", decision: "Both photos show 12:00.")
     end
@@ -45,7 +50,7 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
   test "the people in a decided disagreement link to their pages, a child to the parent who pays" do
     sign_in_staff
     marcus = users(:marcus)
-    his = Disagreements::Write.new(lessons(:marcus_today), user: marcus, side: "student", text: "Daniel left early.", now: t("2026-12-12 12:30")).call
+    his = write(lessons(:marcus_today), marcus, "Daniel left early.")
     [ [ disagreement, "2026-12-12 14:00" ], [ his, "2026-12-12 13:00" ] ].each do |it, at|
       it.update_columns(decided_at: t(at), decided_by_id: users(:priya).id, outcome: "unchanged", decision: "Both photos show 12:00.")
     end
@@ -118,6 +123,36 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     [ "Decided: the lesson stays as it is. Both sides are told.", "No open disagreements.", "The chat shows the lesson ran to 12." ]
       .each { assert_includes text, _1 }
     assert_equal "unchanged", disagreement.reload.outcome
+  end
+
+  # Lisa closed her account after the lesson was cancelled because Daniel didn't show up; Daniel disagrees.
+  test "before S$80 is charged after all, staff read that a closed account isn't charged, and the answer says the same" do
+    lesson.update_columns(status: "cancelled", reserved_credit_minutes: 0)
+    Cancellation.create!(lesson: lesson, reason: "coach_no_show", inside_window: true, cancelled_at: t("2026-12-12 11:30"), cancelled_by: users(:lisa))
+    CreditBatch.where(payer: users(:lisa)).update_all(expires_on: Date.new(2026, 12, 11))
+    travel_to t("2026-12-12 13:00")
+    his = Disagreements::Write.new(lesson.reload, user: users(:daniel), side: "coach", text: "I was there.", now: Time.current).call
+    path = decide_admin_disagreement_path(his)
+    question = ->(told) { "return confirm(this.choice.selectedOptions[0].text + '? This is final. #{told}')" }
+    with_payments do
+      sign_in_approver
+      page
+      assert_equal question["Both sides are told."], css_select("form[action='#{path}']").sole["onsubmit"]
+
+      Identity::Access.shut!(users(:lisa), :closed_at, now: Time.current)
+      told = "Daniel is told. Lisa can't read it: the account is closed."
+      assert_includes page, "Lisa's account is closed, so S$80 can't be charged, now or later. If you charge it after all, Daniel is only paid if HiCoach pays"
+      assert_equal question[ApplicationController.helpers.j(told)], css_select("form[action='#{path}']").sole["onsubmit"]
+      post path, params: { choice: "charged", decision: "The chat shows Daniel was there." }
+      follow_redirect!
+      text = CGI.unescapeHTML(response.body)
+      assert_includes text, "Decided: the lesson went ahead after all. S$80 isn't charged, because Lisa's account is closed. " \
+                            "HiCoach can pay Daniel: open Lisa's page, under Account. #{told}"
+      assert_not_includes text, "within a few minutes"
+      get admin_student_path(users(:lisa))
+      assert_select "#not-charged tbody tr", 1
+      assert_select "#not-charged", text: /S\$80/
+    end
   end
 
   test "money goes back to Lisa's card, and a refund that fails can be sent again" do
@@ -206,8 +241,7 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     files = Disagreements::Files.new(lesson, user: users(:lisa), side: "student", now: t("2026-12-12 12:30"))
     id, unsent = Array.new(2) { files.start!(name: "court-booking.pdf", content_type: "application/pdf", byte_size: 2_000)[:id] }
     MediaStore.current.put(DisagreementFile.find(id).key, byte_size: 2_000, content_type: "application/pdf")
-    Disagreements::Write.new(lesson, user: users(:lisa), side: "student", text: "Daniel left at 11:30.", file_ids: [ id ],
-                                     now: t("2026-12-12 12:30")).call
+    write(lesson, users(:lisa), "Daniel left at 11:30.", file_ids: [ id ])
     get file_admin_disagreements_path(id)
     assert_redirected_to admin_sign_in_path
 
@@ -217,6 +251,37 @@ class AdminDisagreementsTest < ActionDispatch::IntegrationTest
     assert_redirected_to "https://storage.example.test/#{DisagreementFile.find(id).key}?expires_in=300"
     get file_admin_disagreements_path(unsent)
     assert_response :not_found
+  end
+
+  test "money somebody gave back in Airwallex's web app: the page says so, keeps what was written and offers only the rest" do
+    sign_in_approver
+    lesson.update!(status: "completed", rate_cents: 8000, payer: users(:lisa), reserved_credit_minutes: 0)
+    CardPayment.create!(lesson: lesson, payer: users(:lisa), payment_card: give_card(users(:lisa)), status: "charged", amount_cents: 8000,
+                        charged_cents: 8000, intent_id: "int_1", settled_at: t("2026-12-12 12:05"))
+    disagreement
+    assert_includes page, "look in Airwallex's web app whether somebody already did it there"
+    made = Payments::RefundMade.new(refund: Payments::Refund.of(id: "rfd_web", state: "ACCEPTED"), request_id: "web", amount_cents: 4000, made_at: t("2026-12-12 13:00"))
+    with_payments do |fake|
+      fake.stub(:refunds_of, [ made ]) do
+        post decide_admin_disagreement_path(disagreement), params: { choice: "refunded-30", decision: "The chat shows half.", by_hand_cents: "0" }
+        assert_response :unprocessable_entity
+        assert_select ".admin-flash-error", text: /Nothing is decided yet\. S\$40 of this payment already went back at Airwallex/
+        card = "#disagreement-#{disagreement.id}"
+        assert_select "#{card} textarea", text: "The chat shows half."
+        assert_select "#{card} p", "S$40 of this payment already went back at Airwallex. It counts, so only the rest is sent."
+        assert_select "#{card} option[value=refunded-25]", count: 0
+        assert_select "#{card} option", "Give back 1 h (all of it): S$40 to Lisa's card"
+        assert_select "#{card} option[value=refunded-30]", "Give back 30 min: nothing more to send, S$40 went back already"
+        seen = css_select("#{card} input[name=by_hand_cents]").sole["value"]
+
+        # Nothing typed: the page still offers only the rest.
+        post decide_admin_disagreement_path(disagreement), params: { choice: "refunded-60", decision: "", by_hand_cents: seen }
+        assert_select "#{card} option[value=refunded-25]", count: 0
+        post decide_admin_disagreement_path(disagreement), params: { choice: "refunded-60", decision: "All of it.", by_hand_cents: seen }
+        assert_redirected_to admin_disagreements_path
+      end
+    end
+    assert_equal 4000, CardRefund.sole.amount_cents
   end
 
   test "when Airwallex can't be reached, the choice and what was written stay on that disagreement" do

@@ -93,7 +93,8 @@ module Push
       @data = notification.data
     end
 
-    def message
+    # as_sent: false gives them as they would be written now, for a page that says how things stand (Student::Home).
+    def message(as_sent: true)
       words = URGENT.include?(@kind) && !coach? ? email : send(@kind)
       return unless words
 
@@ -103,7 +104,7 @@ module Push
       # The words as they were sent (Notify.record keeps them): a lesson or class moved since, or a price
       # or report changed, doesn't change what an earlier notice said. Older rows have none and read as
       # what they are about is now. The address still opens what the notice is about as it is now.
-      title, body = @notification.title, @notification.body if @notification.title
+      title, body = @notification.title, @notification.body if as_sent && @notification.title
       request = coach? && COACH_ALARMS.include?(@kind)
       # A request that doesn't ring (at night, snoozed) still waits on the coach: it keeps its channel.
       Message.new(kind: @kind, title: title, body: body, address: address, alarm: request && ring?, channel: channel(request),
@@ -130,8 +131,17 @@ module Push
     end
 
     # A request's notice is useful until the request runs out, and one to approve a payment, or of rain, until it is
-    # over; every other for a day.
-    def expires_at = answer_by || @notification.over_at || @notification.created_at + USEFUL_FOR
+    # over; every other for a day, or until the time it names has passed.
+    def expires_at = answer_by || @notification.over_at || [ named_time, @notification.created_at + USEFUL_FOR ].compact.min
+
+    # The words are as they were when it was recorded, so sent late this one would tell of a time that has gone: when a
+    # booked lesson starts, or by when a card is asked for.
+    def named_time
+      case @kind
+      when "booking_accepted", "reschedule_accepted" then @lesson&.starts_at
+      when "lesson_card_missing" then @data["add_by"] && Time.zone.parse(@data["add_by"])
+      end
+    end
 
     # When the request the notice is about runs out; nil when it is about none, or the request to move is closed.
     def answer_by
@@ -240,7 +250,7 @@ module Push
     # The urgent email's subject, its lines and the page its button opens, for the person paying.
     def email
       message = Emails::Urgent.message(@notification)
-      address = if Emails::Urgent::PACKAGE_KINDS.include?(@kind) then package_link_screen(message.url)
+      address = if Emails::Urgent::PACKAGE_KINDS.include?(@kind) && message.url == @data["link_url"] then package_link_screen(message.url)
       # The week it names, by the class's id: the link in the email opens the next class once that place is gone.
       elsif @kind == "class_place_given" then "/my/classes/#{@data.fetch('group_class_id')}"
       else message.url
@@ -368,16 +378,20 @@ module Push
 
     # The coach's side of the urgent kinds a coach is told of too.
 
-    # Why a hold failed: Airwallex couldn't be reached (Payments::OutOfReach), or anything else.
+    # Why a hold failed: Airwallex couldn't be reached (Payments::OutOfReach), the payer hadn't approved it with their
+    # bank, or anything else.
     def not_held(name)
-      @data["out_of_reach"] ? "HiCoach couldn't reach the bank to hold #{name}'s payment" : "#{name}'s payment couldn't be held"
+      if @data["out_of_reach"] then "HiCoach couldn't reach the bank to hold #{name}'s payment"
+      elsif @data["not_approved"] then "#{name}'s payment wasn't approved in time"
+      else "#{name}'s payment couldn't be held"
+      end
     end
 
     def our_fault(name) = (", and nothing is wrong with #{name}'s card" if @data["out_of_reach"])
-    def third_time = "It was the third time#{" a payment couldn't be held" if @data["out_of_reach"]}"
+    def third_time = "It was the third time#{" a payment couldn't be held" if @data["out_of_reach"] || @data["not_approved"]}"
 
     def lesson_hold_failed
-      why = @data["no_card"] && !@data["card_failed"] ? "#{payer} has no card saved" : not_held(payer)
+      why = @data["no_card"] && !@data["card_failed"] && !@data["not_approved"] ? "#{payer} has no card saved" : not_held(payer)
       line = "#{why}, so the lesson with #{@lesson.learner.name} on #{Copy.day_time(@lesson.starts_at)} " \
              "is cancelled. Nothing was charged#{our_fault(payer)}."
       line += " #{third_time}, so the weekly lessons have stopped too." if @data["series_ended"]

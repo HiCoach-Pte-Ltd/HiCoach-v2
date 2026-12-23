@@ -305,6 +305,37 @@ void main() {
       );
     });
 
+    testPhone('a sport removed with the answer lost is gone on the next press, '
+        'with no refusal', (t) async {
+      var removed = false;
+      final without = readExample('coach_sports')! as Map;
+      (without['sports'] as List).removeWhere(
+        (s) => (s as Map)['id'] == _pickleball,
+      );
+      final app = setupApp(
+        replies: {
+          ('GET', '/api/v1/coach/sports'): (_) =>
+              jsonReply(200, removed ? without : readExample('coach_sports')),
+          ('DELETE', '/api/v1/coach/sports/$_pickleball'): (o) {
+            if (removed) return errorReply(404, 'not_found');
+            removed = true;
+            return noAnswer(o);
+          },
+        },
+      );
+      await open(t, app, Routes.setupSport);
+      for (var press = 0; press < 2; press++) {
+        await t.tap(find.byTooltip('Stop teaching Pickleball'));
+        await t.pumpAndSettle();
+        await t.tap(
+          find.widgetWithText(TextButton, 'Stop teaching Pickleball'),
+        );
+        await t.pumpAndSettle();
+      }
+      expect(find.byTooltip('Stop teaching Pickleball'), findsNothing);
+      expect(find.text('test message for not_found'), findsNothing);
+    });
+
     testPhone('the only sport can be removed too, after a warning', (t) async {
       final only = {
         'sports': [
@@ -560,6 +591,8 @@ void main() {
               as Map<String, dynamic>;
       final days = sent['days'] as List<Object?>;
       expect(days, hasLength(7));
+      // The others stay as the server has them.
+      expect(sent['changed'], [5]);
       expect(days[4], {
         'weekday': 5,
         'blocks': [
@@ -805,5 +838,34 @@ void main() {
       expect(find.text('test message for invalid_hours'), findsOneWidget);
       expect(find.text('2 of 6 done'), findsOneWidget);
     });
+  });
+
+  // First week in the browser, 24 Dec 2026.
+  testPhone('Enter in the rate box saves it, and a rate typed is asked about '
+      'before Back loses it', (t) async {
+    final app = setupApp(
+      replies: {
+        ('GET', '/api/v1/coach/sports'): (_) => jsonReply(200, _oneUnrated()),
+        ('PATCH', '/api/v1/coach/sports/$_pickleball'): (_) =>
+            jsonReply(200, _oneUnrated()),
+      },
+    );
+    await open(t, app, Routes.setupRate);
+    await t.enterText(find.byType(TextField), '90');
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Back'));
+    await t.pumpAndSettle();
+    expect(find.text('Leave without saving?'), findsOneWidget);
+    await t.tap(find.text('Keep writing'));
+    await t.pumpAndSettle();
+
+    await t.showKeyboard(find.byType(TextField));
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.pumpAndSettle();
+    expect(
+      app.requestsTo('PATCH', '/api/v1/coach/sports/$_pickleball'),
+      hasLength(1),
+    );
+    expect(find.text('Leave without saving?'), findsNothing);
   });
 }

@@ -19,4 +19,8 @@
     </label>
     <button type="submit" class="web-button">Email me a code</button>
   <% end %>
+  <%# Someone who closed the page to read the email: a second code would make the one in their hand worthless. %>
+  <% if session[:reset_email].present? %>
+    <a class="web-keep" href="<%= reset_password_page_path(return_to: return_path) %>">I have a code already</a>
+  <% end %>
 </div>

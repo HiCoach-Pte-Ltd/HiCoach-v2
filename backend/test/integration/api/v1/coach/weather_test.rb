@@ -46,9 +46,12 @@ class CoachWeatherApiTest < ActionDispatch::IntegrationTest
     assert_includes response.parsed_body["actions"], "report_weather"
   end
 
-  test "test_second_call_changes_nothing" do
+  test "sent again it answers the same and changes nothing; another time is refused" do
     travel_to(t("2026-12-12 09:25")) do
-      2.times { post lesson_path(:marcus_today, "weather_report"), params: { stopped_at: "2026-12-12T09:20:00+08:00" }, headers: auth(:daniel), as: :json }
+      post lesson_path(:marcus_today, "weather_report"), params: { stopped_at: "2026-12-12T09:20:00+08:00" }, headers: auth(:daniel), as: :json
+      assert_response :created
+      assert_same_when_sent_again
+      post lesson_path(:marcus_today, "weather_report"), params: { stopped_at: "2026-12-12T09:10:00+08:00" }, headers: auth(:daniel), as: :json
     end
     assert_response :conflict
     assert_equal "not_reportable", error_code

@@ -154,6 +154,25 @@ module Packages
       end
     end
 
+    test "PayNow money that can't go back: the student is told once, and the link's page says so" do
+      with_paynow do |fake|
+        purchase = open_code
+        travel 2.days + 1.hour
+        Buy.sweep(now: Time.current)
+        pay_paynow(fake, purchase.intent_id)
+        Buy.settle(PackagePurchase.find(purchase.id), now: Time.current)
+        fake.refuse_refund = true
+        perform_enqueued_jobs(only: CardRefundsJob)
+        notice = Notification.where(kind: "refund_failed").sole
+        assert_equal [ sarah, "The S$955 you paid for 10 hours of tennis with Daniel, which gave you no credit, couldn't be sent back to the bank account you paid from.",
+                       "/my/packages" ], [ notice.user, notice.body, Push::Words.for(notice).address ]
+        line = -> { PackageLinks::Page.new(@link.reload, sarah, now: Time.current).sent_back_line }
+        assert_equal "The S$955 you paid by PayNow couldn't be sent back to the bank account you paid from.", line.call
+        purchase.card_refunds.sole.update!(settled_by: users(:nina), settled_at: Time.current, settled_note: "Paid by bank transfer")
+        assert_equal "The S$955 you paid by PayNow was settled another way.", line.call
+      end
+    end
+
     test "someone else bought through the link first: the PayNow money goes back" do
       with_paynow do |fake|
         purchase = open_code

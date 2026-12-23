@@ -31,6 +31,7 @@ class CoachSeriesApiTest < ActionDispatch::IntegrationTest
     assert_response :ok
     assert_equal "Sarah's weekly lesson runs from Wed 16 Dec to Wed 3 Mar, 12 lessons. It stops there because your weekly class "                  "Evening clinic has this time from Wed 10 Mar.", response.parsed_body["ends_line"]
     assert_equal Date.new(2027, 3, 3), sarah_koh.reload.ends_on
+    assert_same_when_sent_again(at: t("2026-12-12 08:46"))
   end
 
   test "POST decline on a series" do
@@ -38,6 +39,7 @@ class CoachSeriesApiTest < ActionDispatch::IntegrationTest
     assert_response :ok
     assert_equal [ [], 3, [] ], response.parsed_body.values_at("declined_names", "requests_waiting", "skipped_dates")
     assert_equal "declined", sarah_koh.reload.status
+    assert_same_when_sent_again(at: t("2026-12-12 08:46"))
   end
 
   test "another coach's series, or an id that is no series, is not found" do
@@ -50,9 +52,11 @@ class CoachSeriesApiTest < ActionDispatch::IntegrationTest
     assert_equal "waiting_for_coach", other.reload.status
   end
 
-  test "a second accept is a 409 not_waiting and changes nothing" do
+  test "accept sent again answers the same and changes nothing; declining it then is refused" do
     answer "/api/v1/coach/series/#{sarah_koh.id}/accept"
-    assert_no_difference([ "Lesson.count", "Notification.count" ]) { answer "/api/v1/coach/series/#{sarah_koh.id}/accept" }
+    assert_response :ok
+    assert_same_when_sent_again(at: t("2026-12-12 08:45"))
+    answer "/api/v1/coach/series/#{sarah_koh.id}/decline"
     assert_response :conflict
     assert_equal "not_waiting", error_code
   end
