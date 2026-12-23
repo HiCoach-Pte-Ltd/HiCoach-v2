@@ -3176,7 +3176,7 @@ Pick a time first, then add a card (Decided, Joshua, 23 Dec 2026: "Pick time fir
 Details (Recommended: Claude's choice, 23 Dec 2026):
 
 - The booking page says it ahead, above the button: "You add a card next. Nothing is taken when you add it."
-- "Your card" then says "Add a card and your booking goes to Daniel.", the times asked for and the money line ("S$40 is held on your card, not taken. Free to cancel until 24 hours before."), and opens the card form by itself, because saving the card also sends the request. To someone who has credit with the coach it says "Lessons are paid by card, after any credit you have with Daniel." and not only "Lessons are paid by card."
+- "Your card" then says "Add a card and your booking goes to Daniel.", the times asked for and the money line ("S$40 is held on your card, not taken. Free to cancel until 24 hours before."), and opens the card form by itself, because saving the card also sends the request. To someone who has credit with the coach it says "Lessons are paid by card, after any credit you have with Daniel." and not only "Lessons are paid by card.", except for a group class, which credit doesn't pay for (corrected 24 Dec 2026).
 - Anything else wrong with the request (a time gone, a place missing, a promo code that can't be used) is said before a card is asked for. The request is checked again when it goes out. If it is refused then, the card stays saved and the booking page says why, with what was picked. A declined card has "Change your card" beside the message, which comes back to the booking with what was picked.
 - Nothing about the request is kept on the server before it goes out, a new child included.
 - Someone who owes for a lesson still pays for it first.
