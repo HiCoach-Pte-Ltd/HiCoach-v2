@@ -141,6 +141,15 @@ class GoogleCalendarWriteLessonsTest < ActiveSupport::TestCase
     end
   end
 
+  test "a lesson that is over keeps its event" do
+    google do |fake|
+      write
+      write(t("2026-12-12 13:00"))
+      assert_includes fake.titles(calendar), "[HiCoach] Tennis Lesson with Marcus"
+      assert_nil connection.calendar_events.find_by(record_id: lessons(:marcus_today).id)
+    end
+  end
+
   test "an event the coach makes repeat is put back as the one lesson, and the coach is told once" do
     google do |fake|
       write
@@ -153,15 +162,6 @@ class GoogleCalendarWriteLessonsTest < ActiveSupport::TestCase
       assert_equal [ false, "confirmed", t("2026-12-12 09:00") ], [ event.repeats, event.status, event.starts_at ]
       assert_equal before, fake.titles(calendar)
       assert_equal "Lessons can only be moved in HiCoach. We've put Tennis Lesson with Marcus back as it was.", notices.sole.data["line"]
-    end
-  end
-
-  test "a lesson that is over keeps its event" do
-    google do |fake|
-      write
-      write(t("2026-12-12 13:00"))
-      assert_includes fake.titles(calendar), "[HiCoach] Tennis Lesson with Marcus"
-      assert_nil connection.calendar_events.find_by(record_id: lessons(:marcus_today).id)
     end
   end
 
