@@ -62,6 +62,17 @@ class PasswordTriesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # One line can be handed a whole /48: each /64 in it isn't a new start for the same email.
+  test "over IPv6 the tries for one email count a whole /48 together, and nobody else there is held up" do
+    with_counting do
+      10.times { |i| assert_equal 401, app_try(from: "2001:db8:1:#{i}::1") }
+      assert_equal 429, app_try("correct-horse", from: "2001:db8:1:ffff::1")
+      assert_equal FOR_EMAIL, said.last
+      assert_equal 201, app_try("correct-horse", email: users(:lisa).email, from: "2001:db8:1:ffff::1")
+      assert_equal 201, app_try("correct-horse", from: "2001:db8:2:1::1")
+    end
+  end
+
   test "an email with no account is slowed down the same way" do
     with_counting do
       answers = [ DANIEL, "nobody@example.sg" ].map do |email|
