@@ -175,7 +175,7 @@ class _StudentHolidaysScreenState extends ConsumerState<StudentHolidaysScreen> {
         return ref.refresh(myHolidaysProvider.future);
       },
       band: StudentPageBand(
-        when: screen?.title,
+        when: screen?.title ?? 'Holidays',
         about: screen?.intro,
         back: Routes.studentAccount,
       ),
