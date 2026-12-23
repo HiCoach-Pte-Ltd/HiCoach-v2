@@ -275,6 +275,7 @@ bool _hasMenu(String path) =>
     path != Routes.briefing &&
     path != Routes.starting &&
     path != Routes.holding &&
+    path != Routes.yourName &&
     path != Routes.yourNumber &&
     path != Routes.welcome &&
     !path.startsWith(Routes.studentSide) &&

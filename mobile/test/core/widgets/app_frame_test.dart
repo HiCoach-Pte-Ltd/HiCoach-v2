@@ -154,6 +154,22 @@ void main() {
     expect(find.byKey(const ValueKey('side-menu-0')), findsNothing);
   });
 
+  // Someone moved from the old app without a name, a student or a coach.
+  testWidgets('the questions after signing in have no menu', (t) async {
+    await window(t, 1280);
+    final user = userJson(whatsappNumber: null, nameNeeded: true);
+    final app = TestApp(
+      token: 'tok',
+      reply: (o) => o.path == '/api/v1/me'
+          ? jsonReply(200, {'user': user})
+          : errorReply(404, 'not_found'),
+    );
+    await app.pump(t);
+    expect(find.text('Your name'), findsOneWidget);
+    expect(find.byKey(const ValueKey('side-menu-0')), findsNothing);
+    expect(find.text('New lesson'), findsNothing);
+  });
+
   test('screens belong to a menu item', () {
     expect(menuIndexFor(Uri.parse(Routes.home)), 0);
     expect(menuIndexFor(Uri.parse('/lessons/abc')), 1);
