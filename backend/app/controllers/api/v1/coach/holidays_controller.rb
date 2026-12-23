@@ -5,6 +5,9 @@ module Api
       class HolidaysController < CoachController
         include HolidayDates
 
+        # Removed by another request after find_holiday: the same holiday open on two devices.
+        rescue_from(ActiveRecord::RecordNotFound) { holiday_not_found }
+
         # GET /api/v1/coach/holidays: the coach's holidays that haven't ended, soonest first.
         def index
           render json: { holidays: ::Coach::HolidayList.new(coach_profile, now: Time.current).call }
@@ -60,9 +63,11 @@ module Api
         # The signed-in coach's holiday, or a 404 (another coach's, or no holiday).
         def find_holiday
           holiday = CoachHoliday.find_by(id: params[:id], coach_profile: coach_profile)
-          render_error(:not_found, "not_found", Copy.refusal("holiday_not_found")) unless holiday
+          holiday_not_found unless holiday
           holiday
         end
+
+        def holiday_not_found = render_error(:not_found, "not_found", Copy.refusal("holiday_not_found"))
       end
     end
   end

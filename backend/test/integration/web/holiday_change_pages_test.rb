@@ -187,4 +187,17 @@ class WebHolidayChangePagesTest < ActionDispatch::IntegrationTest
     end
     assert_equal [ Date.new(2026, 12, 19), Date.new(2027, 1, 9) ], [ holiday.reload.starts_on, holiday.ends_on ]
   end
+
+  test "removed on another device at the same moment: back to the list, which says so" do
+    with_holiday do |holiday|
+      changes = StudentHolidays::Change.method(:new)
+      removed_first = lambda do |found, **options|
+        changes.call(StudentHoliday.find(found.id), by: lisa, now: options[:now], dates: nil).call if StudentHoliday.exists?(found.id)
+        changes.call(found, **options)
+      end
+      StudentHolidays::Change.stub(:new, removed_first) { post "#{PATH}/#{holiday.id}/change", params: { starts_on: "2026-12-19", ends_on: "2026-12-20" } }
+      assert_redirected_to PATH
+      assert_equal "That holiday isn't on your list any more.", flash[:notice]
+    end
+  end
 end

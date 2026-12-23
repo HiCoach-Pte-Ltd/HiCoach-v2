@@ -205,4 +205,19 @@ class WebChildrenPagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Birth year not given yet"
     assert_not_includes response.body, " selected>"
   end
+
+  test "a child removed on another device as a link is asked for: the page says they aren't on the list" do
+    at_sample_time do
+      sign_in_as_lisa
+      ethan = Children.add(lisa, name: "Ethan", birth_year: "2019", now: Time.current)
+      links = ParentLinks.method(:create)
+      removed_first = lambda do |user, child, now:|
+        Children.remove(user, Learner.find(child.id))
+        links.call(user, child, now: now)
+      end
+      ParentLinks.stub(:create, removed_first) { post "#{PAGE}/#{ethan.id}/parent_link" }
+      assert_response :not_found
+      assert_includes CGI.unescapeHTML(response.body), "This child isn't on your list"
+    end
+  end
 end

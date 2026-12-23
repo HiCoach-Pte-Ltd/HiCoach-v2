@@ -13,6 +13,8 @@ module Web
     before_action -> { ask_for_number(PATH) }
     before_action -> { redirect_to(PATH) unless current_user }, except: :index
     before_action :find_child, only: %i[update remove parent_link remove_parent]
+    # Removed by another request after find_child.
+    rescue_from(ActiveRecord::RecordNotFound) { child_gone }
 
     # GET /account/children
     def index
@@ -106,6 +108,10 @@ module Web
       return if @child
       return redirect_to(PATH, notice: Copy.refusal("child_not_found")) if action_name == "remove"
 
+      child_gone
+    end
+
+    def child_gone
       not_found(title: "This child isn't on your list", line: "They may have been taken off it since you opened the page.",
                 way_on: [ ::Student::ChildrenPage::PATH, "Your children" ])
     end

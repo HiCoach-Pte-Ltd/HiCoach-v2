@@ -117,18 +117,29 @@ module Children
 
   # Takes the child off the login's list. An only parent's child is deleted; with another parent
   # linked, only this parent's link goes, and the child stays the other parent's.
+  #
+  # With the child's row locked: a lesson or place being booked for them right now is saved first and refuses this, and
+  # the other parent leaving at the same moment goes first or after, so the last one out takes the child with them.
   def self.remove(user, child)
-    refuse("child_in_use", Copy.child_in_use(child.name)) unless removable?(user, child)
+    ActiveRecord::Base.transaction do
+      # They come off the waiting lists they are on: before the child is locked, as whoever gives a place locks the
+      # coach first.
+      ParentLinks.leave_lines(user, child, Time.current)
+      child.lock!
+      refuse("child_in_use", Copy.child_in_use(child.name)) unless removable?(user, child)
 
-    # They come off the waiting lists they are on.
-    waits = GroupClassWait.where(learner_id: child.id)
-    if other_parents?(user, child)
-      waits.where(payer_id: user.id).delete_all
-      child.guardian_links.where(parent_id: user.id).destroy_all
-    else
-      waits.delete_all
-      child.destroy!
+      waits = GroupClassWait.where(learner_id: child.id)
+      if other_parents?(user, child)
+        waits.where(payer_id: user.id).delete_all
+        child.guardian_links.where(parent_id: user.id).destroy_all
+      else
+        waits.delete_all
+        child.destroy!
+      end
     end
+    child
+  rescue ActiveRecord::RecordNotFound
+    # Removed by the same tap on another device.
     child
   end
 

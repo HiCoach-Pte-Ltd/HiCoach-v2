@@ -10,7 +10,8 @@ module Reschedules
   # A series change (scope until or all_later) is accepted the same way, on its first new time (this
   # lesson's), and then carried out by ApplySeriesChange; the side that asked is told the weeks it
   # skipped (skipped_dates, usual dates), including any taken since it was sent. A series change
-  # answered after its series ended lapses, and the answer is refused (not_waiting).
+  # answered after its series ended lapses, and the answer is refused (not_waiting). A parent removed
+  # from the child as they answer is refused too (not_parent).
   #
   # A request offering several times (decided 7 Dec 2026) is accepted at the one picked (starts_at):
   # without one, pick_a_time; one it doesn't offer, pick_a_time; one that can't be taken any more
@@ -58,6 +59,8 @@ module Reschedules
         @request.reload
         lesson.reload
         raise ArgumentError, "only the other side answers a reschedule request" unless answers?(lesson)
+        # The parent who answers was taken off the child as they did.
+        raise ::Requests::Refused.new("not_parent", Copy.not_parent(lesson.learner.name)) unless @by == lesson.coach_profile.user || Family.member?(@by, lesson)
 
         refuse("not_waiting") unless @request.status == "waiting" && lesson.status == "confirmed"
         if @request.scope != "this_lesson" && lesson.recurring_series&.status != "active"
@@ -117,8 +120,8 @@ module Reschedules
     # The coach answers the family's request; the one who pays, or another parent of the child
     # (Family), answers the coach's.
     def answers?(lesson)
-      coach_user = lesson.coach_profile.user
-      @request.requested_by_id == coach_user.id ? Family.member?(@by, lesson) : @by == coach_user
+      coach_id = lesson.coach_profile.user_id
+      (@request.requested_by_id == coach_id) != (@by.id == coach_id)
     end
 
     def accept(lesson)

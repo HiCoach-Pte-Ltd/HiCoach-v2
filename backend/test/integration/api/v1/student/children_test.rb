@@ -246,4 +246,17 @@ class StudentChildrenApiTest < ActionDispatch::IntegrationTest
     assert_equal [ "parent_limit", "Chloe already has 4 parents, the most a child can have." ], error
     assert_equal 0, ParentInvite.count
   end
+
+  test "a child removed on another device as a link is asked for is not found" do
+    ethan = Children.add(lisa, name: "Ethan", birth_year: "2019", now: Time.current)
+    headers = auth(:lisa)
+    links = ParentLinks.method(:create)
+    removed_first = lambda do |user, child, now:|
+      Children.remove(user, Learner.find(child.id))
+      links.call(user, child, now: now)
+    end
+    ParentLinks.stub(:create, removed_first) { post "#{CHILDREN}/#{ethan.id}/parent_link", headers: headers }
+    assert_response :not_found
+    assert_equal [ "not_found", "That child isn't on your list." ], error
+  end
 end
