@@ -404,7 +404,12 @@ class _Body extends StatelessWidget {
                           form,
                         ),
                         icon: const Icon(disagreementIcon),
-                        label: Text(form.label),
+                        // Several students' reports can each have one.
+                        label: Text(
+                          form.label,
+                          semanticsLabel:
+                              '${form.label}, ${report.learnerName}',
+                        ),
                       ),
                   ],
                 ],
