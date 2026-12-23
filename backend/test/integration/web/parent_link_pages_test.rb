@@ -127,6 +127,17 @@ class WebParentLinkPagesTest < ActionDispatch::IntegrationTest
     assert_select "div[popover] p", "Lessons Tom booked stay with Tom, who still sees them and pays for them. Tom is told."
   end
 
+  test "a removed parent who paid for a lesson keeps the child on the list, with the reason and no form to change them" do
+    GuardianLink.find_or_create_by!(parent: lisa, learner: chloe)
+    lessons(:chloe_jan_2).update_columns(payer_id: tom.id)
+    at_sample_time do
+      sign_in(tom, CHILDREN)
+      get CHILDREN
+    end
+    assert_select "#row-#{chloe.id} .web-hint", /You're no longer Chloe's parent on HiCoach/
+    assert_select "#row-#{chloe.id} form", 0
+  end
+
   test "the link's page has no way back when signed out, and goes back Home when signed in" do
     at_sample_time do
       page = lisa_makes_the_link

@@ -328,30 +328,33 @@ class _ChildCardState extends State<_ChildCard> {
               ],
             ),
           ),
-          HcTextField(
-            label: words.name,
-            controller: _name,
-            saved: child.name,
-            enabled: on,
-            maxLength: widget.nameMax,
-            textCapitalization: TextCapitalization.words,
-          ),
-          KeyedSubtree(
-            key: ValueKey('year-$_form'),
-            child: _yearList(
-              words: words,
-              years: child.years,
-              value: _year,
-              onChanged: (year) => _year = year,
+          if (child.editable) ...[
+            HcTextField(
+              label: words.name,
+              controller: _name,
+              saved: child.name,
+              enabled: on,
+              maxLength: widget.nameMax,
+              textCapitalization: TextCapitalization.words,
             ),
-          ),
+            KeyedSubtree(
+              key: ValueKey('year-$_form'),
+              child: _yearList(
+                words: words,
+                years: child.years,
+                value: _year,
+                onChanged: (year) => _year = year,
+              ),
+            ),
+          ],
           if (widget.refusal case final refusal?) StudentRefusal(refusal),
-          OutlinedButton(
-            onPressed: on
-                ? () => widget.onSave(_name.text.trim(), _year)
-                : null,
-            child: Text(words.save),
-          ),
+          if (child.editable)
+            OutlinedButton(
+              onPressed: on
+                  ? () => widget.onSave(_name.text.trim(), _year)
+                  : null,
+              child: Text(words.save),
+            ),
           if (child.removeLabel case final label?)
             TextButton(
               onPressed: on ? () => widget.onRemove(label) : null,
