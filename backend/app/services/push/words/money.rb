@@ -124,6 +124,13 @@ module Push
         [ "Your package with #{coach} didn't renew", "Your #{package_title} with #{coach} didn't renew. #{why}", address || "/my/home" ]
       end
 
+      # The price was held for a package bought by hand, and let go as Airwallex wouldn't take it (Packages::Buy.sweep).
+      def package_not_bought
+        [ "Your package with #{package_coach} wasn't bought",
+          "The payment for your #{package_title} with #{package_coach} didn't go through, and nothing was charged." \
+          "#{' You can buy it again.' if @data['link_url']}", package_link || "/my/home" ]
+      end
+
       # Staff moved the last day of a batch of credit (Admin::ExtendCredit).
       def credit_extended
         [ "Credit extended", "Your #{Copy.duration(@data.fetch('minutes_left'))} of #{@data.fetch('sport_name').downcase} credit with " \
