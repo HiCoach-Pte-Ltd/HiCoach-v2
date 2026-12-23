@@ -93,6 +93,21 @@ class Coach::LessonCardMoneyTest < ActiveSupport::TestCase
     end
   end
 
+  test "cancelled late, and no trip was made: all that is held, and the part that is charged" do
+    give_card(sarah)
+    booked = lesson(surcharge_cents: 1000, surcharge_when_no_trip: false)
+    late = t("2026-12-15 08:00")
+    with_payments do
+      hold(booked)
+      Lessons::CancelByStudent.new(sarah, booked, scope: "this_lesson", now: late).call
+      assert_equal [ "S$90 held on Sarah's card", "S$80 of it is charged within a few minutes. The rest goes back to Sarah's card." ],
+                   money(booked, at: late)
+
+      Payments::Charge.new(booked, now: late).call
+      assert_equal [ "S$80 charged to Sarah's card", nil ], money(booked, at: late)
+    end
+  end
+
   test "unpaid: why, and what happens until it is paid" do
     give_card(sarah)
     declined = lesson

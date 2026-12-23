@@ -74,9 +74,6 @@ module Coach
 
     def held = records.find(&:held?)
 
-    # What is held, when that is less than the price (the hold is then replaced within minutes).
-    def held_cents = [ held.amount_cents, @payment.card_cents ].min
-
     # A confirmed lesson: held, waiting for the student's bank, still to be held, or not due yet.
     # A hold for more than the card's part (the payer got credit after it was placed) is named in
     # full, and until the lesson's end the note says what is taken from it.
@@ -137,7 +134,10 @@ module Coach
       if unpaid&.paid_to
         return Money.new(state: unpaid.paid_to == "coach" ? :paid_to_you : :paid_to_hicoach, cents: unpaid.amount_cents)
       end
-      return Money.new(state: :charging, cents: held_cents, note: :charging) if held
+      if held
+        more = held.amount_cents > @payment.card_cents
+        return Money.new(state: :charging, cents: held.amount_cents, note: more ? :charging_part : :charging, note_cents: @payment.card_cents)
+      end
       # Cancelled late before the holds check had run: the saved card is charged by the next run (CardChargesJob).
       return Money.new(state: :open, note: :charging) if Payments::Charge.still_to_charge(id: @lesson.id, now: @now).any?
 
