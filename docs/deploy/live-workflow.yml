@@ -107,7 +107,8 @@ jobs:
           APPLE_PAY: ${{ vars.LIVE_APPLE_PAY || '0' }}
           GOOGLE_PAY: ${{ vars.LIVE_GOOGLE_PAY || '0' }}
           PAYNOW: ${{ vars.LIVE_PAYNOW || '0' }}
-          SENTRY_DSN: ${{ vars.LIVE_SENTRY_DSN }}
+          # A secret, not a variable: GitHub prints variables in the log, and the log is public.
+          SENTRY_DSN: ${{ secrets.LIVE_SENTRY_DSN }}
         run: |
           for name in GOOGLE_CLIENT_IDS GOOGLE_WEB_CLIENT_ID APPLE_CLIENT_IDS APPLE_WEB_CLIENT_ID FCM_PROJECT; do
             [ -n "${!name}" ] || { echo "::error::STAGING_$name is empty, and so is LIVE_$name. Add one of them (docs/deploy/staging.md, steps 4 and 12)."; exit 1; }
