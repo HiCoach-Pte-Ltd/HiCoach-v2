@@ -124,6 +124,21 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "Airwallex stops answering during a check: the page says that not every payout was checked" do
+    with_payments do |fake|
+      asked
+      sign_in_approver
+      travel_to t(SUNDAY) do
+        approve(count: 1, total_cents: 139_956)
+        perform_enqueued_jobs
+        fake.stub(:payout, ->(*) { raise Payments::OutOfReach, "Net::ReadTimeout" }) { post check_admin_payouts_path }
+        shown = back_on_the_page
+        assert_includes shown, "Airwallex stopped answering, so not every payout was checked. HiCoach asks again by itself every 5 minutes."
+        assert_not_includes shown, "Checked with Airwallex."
+      end
+    end
+  end
+
   test "a list that changed since the page was opened isn't sent, and nothing is sent twice" do
     with_payments do |fake|
       asked
