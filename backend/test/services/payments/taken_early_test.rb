@@ -696,6 +696,8 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal [ "credited", 60 ], [ payment.reload.status, lesson.reserved_credit_minutes ]
     assert_equal "Payment for Thu 17 Dec, 10:00 am approved. S$80 was taken from your card. It is 1 h of credit with Daniel now, and pays for part of this lesson.",
                  Payments::Approval.new(lesson, sarah, now: Time.current).approved_line(payment)
+    # Staff read the same, though the lesson goes ahead.
+    assert_equal "Taken before the lesson, and became credit", Admin::StudentPayments.new(sarah).rows.find { _1.record == payment }.what
     2.times { jobs }
     assert_equal [ 8000 ], @bank.held.map(&:last)
     finish
