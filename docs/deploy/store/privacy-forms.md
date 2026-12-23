@@ -40,8 +40,8 @@ This table and `mobile/ios/Runner/PrivacyInfo.xcprivacy`, the same facts inside 
 
 | Package | What its maker says | What it adds to the forms |
 | --- | --- | --- |
-| Airwallex, card form, iPhone | [Its page](https://www.airwallex.com/docs/payments/integration-options/mobile-app-checkout/airwallex-ios-sdk-privacy-details), read 23 Dec 2026: payment info, contact info and a user ID, for the app to work; and product interaction "for analytics and fraud prevention", not linked to the person and not for tracking | **Analytics**, as a second purpose for Product Interaction. HiCoach's own ticks already cover the rest |
-| Airwallex, card form, Android | No such page was found | Not checked. Ask Airwallex |
+| Airwallex, card form, iPhone | [Its page](https://www.airwallex.com/docs/payments/integration-options/mobile-app-checkout/airwallex-ios-sdk-privacy-details), read 23 Dec 2026: payment info, contact info and a user ID, for the app to work; and product interaction "for analytics and fraud prevention", not linked to the person and not for tracking. The privacy file inside version 6.7.0, the one HiCoach uses, says more: product interaction, user ID and device ID, each for the app to work **and for analytics**, linked to the person | **Analytics**, as a second purpose for Product Interaction, User ID and Device ID. HiCoach's own ticks already cover the rest |
+| Airwallex, card form, Android | No such page was found. Read from the code inside HiCoach's Android app, 24 Dec 2026: from the moment the card form opens, its fraud part sends a number for the phone, the phone's make and model, Android version, language, time zone, the SIM's country, and the app's name and version. A second part sends which card screens were seen, and errors | Covered by Device ID and App interactions, both also for **Fraud prevention, security and compliance** and **Analytics**. Whether errors count as "Crash logs" or "Diagnostics": ask Airwallex |
 | Firebase Cloud Messaging (notices) | Search results quoting Firebase's page: the app's version, and an ID for the installation. The page itself can't be opened from here | Covered by Device ID. Not checked on its page |
 | Google sign-in | Its iPhone privacy file lists no collected data | Covered by Name, Email Address and User ID |
 | Photo picker, video player, links, sharing, calendar | Nothing is sent anywhere by them, from their privacy files and code | Nothing |
@@ -78,7 +78,7 @@ App Store Connect → HiCoach → **App Privacy → Data Types → Edit**. The a
 
 | Question | Answer |
 | --- | --- |
-| How is it used? | **App Functionality** for all. For **Product Interaction** tick **Analytics** too (Airwallex) |
+| How is it used? | **App Functionality** for all. For **Product Interaction**, **User ID** and **Device ID** tick **Analytics** too (Airwallex) |
 | Is it linked to the user's identity? | **Yes** for all |
 | Is it used for tracking? | **No** for all |
 
@@ -102,7 +102,7 @@ Play Console → HiCoach → **Policy → App content → Data safety → Manage
 | For each: collected, shared, or both? | Collected. "Shared": see the questions below |
 | For each: kept, or only used for a moment ("ephemeral")? | Kept |
 | For each: required, or can people choose? | The last column of the first table |
-| For each: why is it collected? | **App functionality** for all. **Account management** too for name, email, phone number and user IDs. **Fraud prevention, security and compliance** and **Analytics** too for app interactions, if Airwallex says the same for Android |
+| For each: why is it collected? | **App functionality** for all. **Account management** too for name, email, phone number and user IDs. **Fraud prevention, security and compliance** and **Analytics** too for app interactions and device IDs (Airwallex, table above) |
 
 ## Who else gets some of it
 
