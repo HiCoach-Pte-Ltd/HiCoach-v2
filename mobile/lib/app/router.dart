@@ -906,6 +906,7 @@ GoRouter buildRouter({
       ),
       GoRoute(
         path: Routes.setupHours,
+        onExit: (context, _) => mayLeaveHours(context),
         builder: (_, _) => const HoursStepScreen(),
       ),
       GoRoute(path: Routes.settings, builder: (_, _) => const SettingsScreen()),

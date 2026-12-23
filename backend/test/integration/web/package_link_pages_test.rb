@@ -607,6 +607,22 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "the same package with an hour left still renews: the page says so above every button that pays" do
+    give_card(lisa)
+    with_paynow do
+      at_sample_time do
+        first = Packages::Buy.new(PackageLink.create!(coach_profile: coach, package: @package, payer: lisa), lisa, now: Time.current).call
+        first.credit_batch.update!(minutes: 60)
+        sign_in
+        get path
+        line = "You already have this package, and it renews automatically. It is down to its last hour: once that is booked, S$955 is taken from your card."
+        assert_select "#buy p.web-money", text: line, count: 1
+        assert_operator response.body.index("You already have this package"), :<, response.body.index('id="paynow-start"')
+        assert_operator response.body.index("You already have this package"), :<, response.body.index('id="buy-pay"')
+      end
+    end
+  end
+
   test "a package that is renewing for her can't be bought by hand meanwhile, and the page says so in place of the button" do
     give_card(lisa)
     with_payments do |fake|
