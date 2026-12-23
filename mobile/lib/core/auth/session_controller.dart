@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../app/providers.dart';
 import '../api/api_error.dart';
 import '../models/short_name.dart';
+import '../offline/last_loaded.dart' show showKeptAfter;
 import '../push/push_devices.dart';
 
 /// The two sides of the app: the coach's screens, and those of a student or
@@ -173,8 +174,9 @@ class SessionController extends Notifier<SessionState> {
   /// (no connection, server trouble, an answer the app cannot read) keeps it
   /// and waits for a retry. With no connection a coach still gets in, as the
   /// login last loaded: their Home and Schedule are kept on the phone
-  /// (docs/requirements.md, "No signal"). A sign-in the server has ended
-  /// closes at the first answer.
+  /// (docs/requirements.md, "No signal"), also when no answer has come after
+  /// [showKeptAfter]. A sign-in the server has ended closes at the first
+  /// answer.
   Future<void> restore() async {
     state = const Restoring();
     _expiry = null;
@@ -201,7 +203,21 @@ class SessionController extends Notifier<SessionState> {
       return;
     }
     try {
-      final body = await ref.read(apiClientProvider).get('/api/v1/me');
+      final answer = ref.read(apiClientProvider).get('/api/v1/me');
+      SignedIn? early;
+      final body = await answer.timeout(
+        showKeptAfter,
+        onTimeout: () async {
+          early = await _keptCoach();
+          return early == null ? answer : const {};
+        },
+      );
+      if (early case final kept?) {
+        // The answer is still awaited for one thing: a sign-in that has ended,
+        // which the API client reports by itself.
+        if (state is Restoring) state = kept;
+        return;
+      }
       final user = await _keepLogin(body);
       state = SignedIn(user, last: await _lastSide(), restored: true);
     } on ApiError catch (e) {
