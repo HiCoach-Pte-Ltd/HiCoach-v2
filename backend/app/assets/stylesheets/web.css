@@ -10,10 +10,13 @@
    ============================================================================= */
 
 /* The tab bar on a phone: its words grow with the text size as far as four fit side by side, and what sits
-   above the bar keeps clear of its height (69px at the usual text size). */
+   above the bar keeps clear of its height (69px at the usual text size). --drawn: how many times larger the phone
+   draws text than the page asks for (web/shared/_text_size_script). */
 :root {
-  --tab-text: min(0.75rem, 5vw);
-  --tabs-height: calc(17px + max(52px, 34px + var(--tab-text) * 4 / 3) + env(safe-area-inset-bottom));
+  --drawn: 1;
+  --tab-size: min(0.75rem * var(--drawn), 5vw);
+  --tab-text: calc(var(--tab-size) / var(--drawn));
+  --tabs-height: calc(17px + max(52px, 34px + var(--tab-size) * 4 / 3) + env(safe-area-inset-bottom));
 }
 * { box-sizing: border-box; }
 /* A name, title or note with no space to break at goes on to the next line, so nothing typed widens the page. */
@@ -236,6 +239,7 @@ button[aria-busy]:not(.web-button) { opacity: 0.5; }
   width: min(440px, calc(100vw - 2 * var(--gutter))); padding: var(--space-6) var(--space-5);
   border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--paper); color: var(--ink);
   box-shadow: var(--shadow-card);
+  max-height: calc(100vh - 2 * var(--space-4)); max-height: calc(100dvh - 2 * var(--space-4)); overflow-y: auto;
 }
 /* The middle of the screen, also straight inside a column that takes its parts' margins away (.web-booking > *). */
 .web-popover[popover] { margin: auto; }
@@ -243,7 +247,6 @@ button[aria-busy]:not(.web-button) { opacity: 0.5; }
 [tabindex="-1"]:focus-visible { outline: none; }
 .web-popover::backdrop { background: rgb(0 0 0 / 0.4); }
 /* The sign-in pop-up ("Sign in to accept", "Sign in to book"): the sign-in box is the pop-up's own box. */
-.web-sign-in-pop { max-height: calc(100vh - 2 * var(--space-4)); max-height: calc(100dvh - 2 * var(--space-4)); overflow-y: auto; }
 .web-sign-in-pop .web-sign-in { padding: 0; border: 0; }
 .web-popover-title { margin: 0 0 var(--space-3); font: 700 20px/26px var(--font-display); letter-spacing: -0.01em; }
 .web-popover .web-form { margin-top: var(--space-4); }
@@ -797,18 +800,18 @@ ol.web-lines { margin: 0; padding-left: var(--space-5); }
 .web-time-note { color: var(--grey); font: 500 12px/16px var(--font-body); }
 /* Moving a lesson, and another time for a skipped week with what it costs: with a time picked, Ask Daniel is a bar at
    the foot of the screen, above the tabs on a phone, as on the booking page (.web-book-ask); on a short screen it stays
-   at the end of the form, and so does one that would cover over half of the screen (.web-move-ask-tall, skipped_weeks/_ask). */
+   at the end of the form, and so does one that would cover over half of the screen (.web-ask-tall, web/shared/_text_size_script). */
 .web-move-ask > .web-book-money:not(:empty) { margin-bottom: var(--space-2); }
 .web-sheet:has(.web-time input:checked) > .web-move-ask {
   margin: 0 calc(-1 * var(--gutter)); padding: var(--space-3) var(--gutter); background: var(--paper); border-block: 1px solid var(--line);
 }
 @media (min-height: 520px) {
-  .web-sheet:has(.web-time input:checked) > .web-move-ask:not(.web-move-ask-tall) { position: sticky; z-index: 5; bottom: var(--tabs-height); }
-  html:has(.web-move-ask):has(.web-time input:checked) { scroll-padding-bottom: calc(var(--tabs-height) + 96px); }
-  html:has(.web-move-ask > .web-book-money):has(.web-time input:checked) { scroll-padding-bottom: calc(var(--tabs-height) + 204px); }
+  .web-sheet:has(.web-time input:checked) > .web-move-ask:not(.web-ask-tall) { position: sticky; z-index: 5; bottom: var(--tabs-height); }
+  html:has(.web-move-ask:not(.web-ask-tall)):has(.web-time input:checked) { scroll-padding-bottom: calc(var(--tabs-height) + 96px); }
+  html:has(.web-move-ask:not(.web-ask-tall) > .web-book-money):has(.web-time input:checked) { scroll-padding-bottom: calc(var(--tabs-height) + 204px); }
 }
 @media (min-width: 720px) and (min-height: 520px) {
-  .web-sheet:has(.web-time input:checked) > .web-move-ask:not(.web-move-ask-tall) { bottom: 0; }
+  .web-sheet:has(.web-time input:checked) > .web-move-ask:not(.web-ask-tall) { bottom: 0; }
 }
 /* The booking page's days to tap, those with a free time: the picked one Emerald.
    On a phone one row to swipe, edge to edge, so the times stay right under it; the day cut off at the edge
@@ -913,14 +916,14 @@ ol.web-lines { margin: 0; padding-left: var(--space-5); }
 .web-msg-card .web-change-link { margin-left: calc(-1 * var(--space-2)); padding: 0 var(--space-2); }
 
 /* The box to write in. It stays at the foot of the screen while the messages scroll, above the tabs on a
-   phone; on a short screen (a phone turned sideways, or zoomed in) it stays in its place under the messages
-   instead, so it never covers most of the page. */
+   phone; on a short screen (a phone turned sideways, or zoomed in), or with text so large that it would cover over
+   half of the screen, it stays in its place under the messages instead, so it never covers most of the page. */
 .web-chat-foot {
   display: flex; flex-direction: column; gap: var(--space-2); margin: 0 calc(-1 * var(--gutter));
   padding: var(--space-2) var(--space-3) var(--space-3); background: var(--paper); border-top: 1px solid var(--line);
 }
 @media (min-height: 480px) {
-  .web-chat-foot { position: sticky; z-index: 5; bottom: var(--tabs-height); }
+  .web-chat-foot:not(.web-ask-tall) { position: sticky; z-index: 5; bottom: var(--tabs-height); }
 }
 .web-chat-foot .web-error, .web-chat-foot .web-notice { margin: 0; }
 .web-chat-write { display: flex; flex-direction: column; gap: var(--space-1); }
@@ -949,7 +952,7 @@ ol.web-lines { margin: 0; padding-left: var(--space-5); }
 .web-chat-blocked { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 var(--space-3); padding-left: var(--space-1); color: var(--grey); font: 500 14px/20px var(--font-body); }
 .web-chat-blocked p { margin: 0; }
 /* Report or block: a pop-up from the menu at the top, as the app's sheet. */
-.web-chat-sheet:popover-open { display: flex; flex-direction: column; gap: var(--space-5); max-height: calc(100dvh - 2 * var(--space-4)); overflow-y: auto; }
+.web-chat-sheet:popover-open { display: flex; flex-direction: column; gap: var(--space-5); }
 .web-chat-sheet .web-popover-title, .web-chat-sheet .web-form { margin: 0; }
 .web-chat-sheet .web-button { margin-top: 0; }
 .web-chat-sheet .web-popover-close { margin-top: calc(-1 * var(--space-3)); }
@@ -962,7 +965,7 @@ ol.web-lines { margin: 0; padding-left: var(--space-5); }
   .web-chat-foot { margin: 0; padding: var(--space-3) var(--space-4) var(--space-4); border: 1px solid var(--line); border-radius: 0 0 var(--radius-lg) var(--radius-lg); }
 }
 @media (min-width: 720px) and (min-height: 480px) {
-  .web-chat-foot { bottom: 0; }
+  .web-chat-foot:not(.web-ask-tall) { bottom: 0; }
 }
 
 /* =============================================================================
@@ -1127,18 +1130,20 @@ a.web-time { text-decoration: none; }
 .web-book-ask { display: flex; flex-direction: column; gap: var(--space-3); }
 .web-book-ask .web-button { margin-top: 0; }
 /* With a start picked, a bar at the foot of the screen, above the tabs on a phone; on a short screen (a phone
-   turned sideways, or zoomed in) it stays in its place at the end of the form, as the chat's box does. More
+   turned sideways, or zoomed in), or where it would cover over half of the screen (.web-ask-tall), it stays in its
+   place at the end of the form, as the chat's box does. More
    than three starts scroll inside it, with half of the fourth in view to show there are more. What the keyboard moves to is scrolled clear of it. */
 .web-book-ask:has(> .web-book-picked:not([hidden])) {
   gap: var(--space-2); margin: 0 calc(-1 * var(--gutter)); padding: var(--space-3) var(--gutter); background: var(--paper); border-block: 1px solid var(--line);
 }
-/* 32.5em is 520px at the usual text size; with larger text the bar would cover half the screen sooner. */
+.web-ask-tall .web-book-picked ul { max-height: none; }
+/* 32.5em is 520px at the usual text size. */
 @media (min-height: 32.5em) {
-  .web-book-ask:has(> .web-book-picked:not([hidden])) { position: sticky; z-index: 5; bottom: var(--tabs-height); }
-  html:has(.web-book-picked:not([hidden])) { scroll-padding-bottom: calc(var(--tabs-height) + 240px); }
+  .web-book-ask:has(> .web-book-picked:not([hidden])):not(.web-ask-tall) { position: sticky; z-index: 5; bottom: var(--tabs-height); }
+  html:has(.web-book-ask:not(.web-ask-tall) > .web-book-picked:not([hidden])) { scroll-padding-bottom: calc(var(--tabs-height) + 240px); }
 }
 @media (min-width: 720px) and (min-height: 32.5em) {
-  .web-book-ask:has(> .web-book-picked:not([hidden])) { bottom: 0; }
+  .web-book-ask:has(> .web-book-picked:not([hidden])):not(.web-ask-tall) { bottom: 0; }
 }
 
 /* How far a booking has got (web/shared/_booking_steps): a bar over each step's name. It stays at the top of the
@@ -1515,23 +1520,7 @@ a.web-explore-banner:focus-visible { outline: 2px solid var(--emerald-700); outl
   .web-reviews .web-reviews-all, .web-reviews-page .web-button { align-self: flex-start; width: auto; }
 }
 
-/* =============================================================================
-   Large text on a narrow screen. An em here is the text size set in the browser, so at the usual 16px no phone
-   is as narrow as 17em (272px) and nothing changes; at twice the size it is 544px. What stands side by side
-   goes one under the other, so no word is cut or split between its letters.
-   ============================================================================= */
-@media (max-width: 17em) {
-  .web-agenda, .web-pair { flex-direction: column; }
-  .web-agenda-time { width: auto; }
-  .web-actions { grid-template-columns: 1fr; }
-  /* The photo and the heart, or the photo and the name, on one line; the rest gets the full width under them. */
-  .web-chat-row, .web-explore-card, .web-book-coach { flex-wrap: wrap; }
-  .web-chat-row-side { flex: 1 0 100%; flex-direction: row; justify-content: flex-end; }
-  .web-explore-card-words, .web-book-coach .web-person-words { order: 1; flex: 1 0 100%; }
-  .web-place-picked { flex-direction: column; align-items: flex-start; }
-  .web-pick-value { white-space: normal; }
-  .web h1, .web h2 { hyphens: auto; hyphenate-limit-chars: 12 4 4; overflow-wrap: anywhere; }
-}
+/* Large text: the logo and the tabs wrap on a tablet; a phone's is web_large_text.css. */
 @media (min-width: 720px) and (max-width: 40em) {
   .web-bar, .web-tabs { flex-wrap: wrap; }
 }

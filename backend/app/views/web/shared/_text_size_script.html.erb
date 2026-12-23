@@ -1,0 +1,49 @@
+<%# On every page, right after the tabs (layouts/web): what large text needs that CSS can't work out. A phone can draw
+    text larger than the page asks for, which rem and a media query's em don't follow, so it is measured: the tabs'
+    words grow only as far as four fit, and what stands side by side is stacked (web_large_text.css). A bar at the
+    foot of the screen that would cover over half of it (.web-ask-tall) stays at the end of its form instead, so its
+    words, the page and its button can all be read. Without JavaScript the text size set in the browser still works. %>
+<script>
+  (function () {
+    var root = document.documentElement;
+    var stacked = document.getElementById("web-large-text");
+    var usual = stacked.media;
+    var tabs = document.querySelector(".web-tabs");
+
+    function measure() {
+      var pen = document.createElement("canvas").getContext("2d");
+      var probe = document.createElement("span");
+      pen.font = "16px sans-serif";
+      probe.textContent = "HiCoach, HiCoach";
+      probe.style.cssText = "position: absolute; visibility: hidden; white-space: nowrap; font: 16px sans-serif";
+      document.body.appendChild(probe);
+      var drawn = probe.getBoundingClientRect().width / pen.measureText(probe.textContent).width;
+      probe.remove();
+      if (!(drawn > 1.05)) drawn = 1;
+      root.style.setProperty("--drawn", drawn);
+      stacked.media = window.innerWidth <= 17 * drawn * parseFloat(getComputedStyle(root).fontSize) ? "all" : usual;
+    }
+
+    // On a wide screen the tabs are at the top, and take next to nothing from it.
+    function fit() {
+      var most = (window.innerHeight - (tabs ? tabs.offsetHeight : 0)) / 2;
+      document.querySelectorAll(".web-book-ask, .web-move-ask, .web-chat-foot").forEach(function (bar) {
+        // As tall as it is at the foot of the screen, where a long list of times scrolls inside it.
+        bar.classList.remove("web-ask-tall");
+        bar.classList.toggle("web-ask-tall", bar.offsetHeight > most);
+      });
+    }
+
+    measure();
+    window.addEventListener("resize", function () { measure(); fit(); });
+    // First on the document, so before the page moves to show the time just picked (web/shared/_ticked_script).
+    document.addEventListener("change", fit);
+    document.addEventListener("DOMContentLoaded", function () {
+      fit();
+      if (!window.ResizeObserver) return;
+      // What a time costs comes from the server a moment later. Not the chat's box: it grows while it is typed in.
+      var watch = new ResizeObserver(fit);
+      document.querySelectorAll(".web-book-ask, .web-move-ask").forEach(function (bar) { watch.observe(bar); });
+    });
+  })();
+</script>

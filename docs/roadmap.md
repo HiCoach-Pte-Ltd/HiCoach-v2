@@ -202,6 +202,12 @@ password. No real money moves. Never type a real card.
   (`docs/reviews/2026-12-09-student-pages-design-audit.md`). Later work may have fixed some.
 - Firebase Analytics isn't built.
 - New code can't be put on the rehearsal site from GitHub yet.
+- While Airwallex is down, the checks of payouts and refunds stop at the first one it gives no answer about. Four others
+  still ask about every one, each up to 25 seconds, or 50 for a question asked twice: card holds, lesson charges and
+  class payments (every 5 minutes), and package renewals and purchases (every hour). They share 10 threads. Read in the
+  code on 24 Dec 2026, not measured. None is as small: a missing answer at a deadline decides whether a lesson or a
+  place goes on, and staff and the student are told of each purchase that waits too long. #1148, #1318 and others
+  change the first three, so do it after them.
 - The issues still open on GitHub (#247, #249, #252, #255, #260, #263, #265 and the list #266) are fixed or couldn't be
   made to happen again. Look at each once on the test site, then close it. Looked at on 23 Dec 2026 and fixed: #247
   (Withdraw with no bank account opens the Bank account screen), #255 (a search result opens the chat), and the fee in
@@ -225,6 +231,10 @@ on the test site on 23 Dec 2026, all but 6 (`docs/roadmap-history.md`, "The eigh
 ## After launch
 
 - AppsFlyer, for iPhone fresh-install links and install attribution (spec: planned for later).
+- Browsers told to run only HiCoach's own page scripts. The first 12 "Are you sure?" questions of the staff panel are ready for it
+  (#1467, merged). The others wait on `claude/panel-questions-2`, and the rule itself, first as a report that blocks nothing, on
+  `claude/script-nonces`. On Claude's machine 1,951 pages worked under the rule. Before it is switched on, the real scripts of
+  Airwallex, Google and Apple have to be tried on the test site, and pages added since have to follow it.
 
 ## Decisions made for Joshua
 
@@ -390,6 +400,12 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
      a place for every week comes free? Recommended: yes, both.
   79. Q56: a child grows up and wants an own login, which starts empty today: all right for the launch?
      Recommended: yes, and decide the rest afterwards.
+  80. M223 (money): if HiCoach's data ever has to be set back by some hours, payments are given back and taken
+     once more, and Airwallex's fee is lost, about S$13.70 on S$400: who pays it? Recommended: HiCoach.
+  81. Q57: any of the staff can give a student's credit a later last day, and no rule says when: set one?
+     Recommended: yes, 4 weeks at most for illness or a coach who was away; longer only Joshua.
+  82. Q58: an all-day event marked "Busy" blocks the day at Google and never on the iPhone: make both the same?
+     Recommended: yes, it blocks the day.
 - The booking and payment sweep (22 Dec 2026). Each is built on the cautious side or left as it was.
   1. Answered: owed. A late cancellation whose card says no. Lisa cancels a S$80 lesson 3 hours before it, nothing was
      held, and her

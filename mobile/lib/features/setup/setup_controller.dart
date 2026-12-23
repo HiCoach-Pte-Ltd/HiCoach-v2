@@ -69,8 +69,13 @@ class SportsController extends AsyncNotifier<CoachSports> {
   );
 
   /// Saves a sport's usual group class rates, in cents by class size from 2
-  /// students up with none missed; empty for none.
-  Future<void> setClassRates(String id, Map<int, int> rates) => _apply(
+  /// students up with none missed; empty for none. With [changed], only those
+  /// sizes are changed: the others may be newer on the server.
+  Future<void> setClassRates(
+    String id,
+    Map<int, int> rates, {
+    Iterable<int>? changed,
+  }) => _apply(
     ref
         .read(apiClientProvider)
         .put(
@@ -80,6 +85,7 @@ class SportsController extends AsyncNotifier<CoachSports> {
               for (final e in rates.entries)
                 {'students': e.key, 'hourly_rate_cents': e.value},
             ],
+            'changed': ?changed?.toList(),
           },
         ),
   );
@@ -113,12 +119,17 @@ class WeeklyHoursController extends AsyncNotifier<WeeklyHours> {
     return WeeklyHours.fromJson(json);
   }
 
-  /// Replaces the whole week. Throws ApiError (`422 invalid_hours`, with the
-  /// API's message) when it is refused; the saved week stays as it was.
-  Future<void> save(WeeklyHours week) async {
+  /// Saves the [changed] weekdays of [week]; the others stay as the server
+  /// has them, which may be newer (changed on another phone). Throws ApiError
+  /// (`422 invalid_hours`, with the API's message) when it is refused; the
+  /// saved week stays as it was.
+  Future<void> save(WeeklyHours week, {required Iterable<int> changed}) async {
     final json = await ref
         .read(apiClientProvider)
-        .put('/api/v1/coach/weekly_hours', body: week.toBody());
+        .put(
+          '/api/v1/coach/weekly_hours',
+          body: {...week.toBody(), 'changed': changed.toList()},
+        );
     final saved = WeeklyHours.fromJson(json);
     if (!ref.mounted) return;
     state = AsyncData(saved);
