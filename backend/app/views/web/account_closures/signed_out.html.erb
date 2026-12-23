@@ -1,0 +1,34 @@
+<%# "Close your account" opened signed out, from the stores' listings (Identity::CloseAccount::SIGNED_OUT): the
+    steps and the sign-in buttons, then what is deleted and what is kept. %>
+<% words = Identity::CloseAccount::SIGNED_OUT %>
+<% content_for :title, words[:title] %>
+<% content_for :main_class, "web-main-detail" %>
+
+<%= render "web/shared/head", title: words[:title], line: words[:line], sheet: false %>
+
+<div class="web-detail">
+  <section class="web-section" aria-labelledby="close-how">
+    <h2 class="web-section-label" id="close-how"><%= words[:how][:title] %></h2>
+    <ol class="web-lines">
+      <% words[:how][:lines].each do |line| %>
+        <li><%= line %></li>
+      <% end %>
+    </ol>
+  </section>
+
+  <div class="web-sign-in-box">
+    <%= render "web/shared/sign_in", heading: "Sign in", return_to: Web::AccountClosuresController::PATH %>
+  </div>
+
+  <% [ [ :does, "close-does" ], [ :kept, "close-kept" ] ].each do |part, id| %>
+    <section class="web-section" aria-labelledby="<%= id %>">
+      <h2 class="web-section-label" id="<%= id %>"><%= words[part][:title] %></h2>
+      <div class="web-lines">
+        <% words[part][:lines].each do |line| %>
+          <p><%= line %></p>
+        <% end %>
+      </div>
+    </section>
+  <% end %>
+  <p class="web-hint">Can't sign in? Write to <%= mail_to Emails::HELP %>.</p>
+</div>

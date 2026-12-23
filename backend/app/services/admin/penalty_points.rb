@@ -31,8 +31,8 @@ module Admin
 
     def checked(note, missing)
       note = note.to_s.strip
-      raise Refused, missing if note.empty?
-      raise Refused, "Keep the reason under #{PenaltyPoint::NOTE_MAX} characters." if note.length > PenaltyPoint::NOTE_MAX
+      raise Refused.new(missing, field: :note) if note.empty?
+      raise Refused.new("Keep the reason under #{PenaltyPoint::NOTE_MAX} characters.", field: :note) if note.length > PenaltyPoint::NOTE_MAX
 
       note
     end

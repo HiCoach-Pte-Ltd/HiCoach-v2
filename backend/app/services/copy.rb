@@ -279,7 +279,12 @@ module Copy
     "package_link_closed" => "This package can't be bought through this link any more.",
     "package_not_offered" => "That package isn't on offer any more.",
     "package_owed" => "#{OWES} Pay it on Your card before you buy a package.",
-    "package_renewing" => "This package is already renewing for you, so nothing is taken here. Come back in an hour: if you don't have the new credit by then, you can buy it here.",
+    "package_renewing" => "This package is already renewing for you, so nothing is taken here. You usually have the new credit within an hour. If it takes longer than a day, we tell you.",
+    "package_renewing_late" => "A payment for this package is still being checked with the bank. Until we know what became of it, nothing more is taken from your card. We tell you then.",
+    "package_renewed" => "This package renewed by itself while you were paying, so nothing more was taken. You already have the new credit.",
+    "package_renewed_sent_back" => "This package renewed by itself while you were paying, so you already have the new credit. This payment is going back to you in full.",
+    "package_stopped" => "This payment was stopped because the package was about to renew by itself. Nothing was taken for it.",
+    "package_stopped_sent_back" => "This payment was stopped because the package was about to renew by itself. It gave you no credit, and it is going back to you in full.",
     "package_card_needed" => "Add a card before you buy.",
     "renew_card_needed" => "Add a card to turn it on.",
     "package_renew_closed" => "This package can't renew automatically any more.",
@@ -648,6 +653,12 @@ module Copy
   # day: Date#in_time_zone is its midnight in Singapore.
   def self.day(date_or_time)
     date_or_time.in_time_zone.to_date.strftime("%a %-d %b")
+  end
+
+  # The same for a day that can be long ago: one of an earlier year than now says its year, "Fri 12 Dec 2025".
+  def self.past_day(date_or_time, now)
+    date = date_or_time.in_time_zone.to_date
+    date.year < now.in_time_zone.year ? "#{day(date)} #{date.year}" : day(date)
   end
 
   # "8 Dec 2027", from a date.

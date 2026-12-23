@@ -28,6 +28,17 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     assert_nil details(:marcus_today).dig(:payment, :credit_left)
   end
 
+  # Two figures for "left" under one another would say the same twice, or disagree once more credit is used.
+  test "a payment line that says what was left has no second line with what is left today" do
+    CreditBatch.create!(payer: users(:lisa), coach_profile: coach, sport: sports(:tennis), source: "package", minutes: 150,
+                        added_at: t("2026-12-01 10:00"), expires_on: Date.new(2027, 11, 30))
+    lessons(:chloe_today).update!(status: "completed", credit_left_minutes: 150)
+    assert_equal [ "1 credit used, 2.5 left", nil ], details(:chloe_today)[:payment].values_at(:line, :credit_left)
+    lessons(:chloe_today).update!(credit_left_minutes: nil)
+    assert_equal [ "1 credit used", "Lisa has 2 h 30 min of tennis credit left, expires 30 Nov 2027" ],
+                 details(:chloe_today)[:payment].values_at(:line, :credit_left), "a lesson from before what was left was kept"
+  end
+
   test "Chloe's lesson: sport, court, notes, series line and payment figures" do
     d = details(:chloe_today)
     assert_equal [ "Tennis", "student" ], [ d[:sport_name], d[:court_booker] ]
@@ -77,6 +88,15 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     # A lesson in another sport doesn't take the tennis notes.
     lessons(:chloe_dec_19).update!(sport: Sport.find_or_create_by!(name: "Pickleball"))
     assert_equal [ nil, nil ], details(:chloe_dec_19)[:notes].values_at(:private, :private_from)
+  end
+
+  test "a previous note is this coach's own about this student, not another coach's and not another student's" do
+    create_confirmed(learner: :chloe, payer: users(:lisa), coach_profile: coach_profiles(:new_coach), starts_at: t("2026-12-18 17:00"),
+                     ends_at: t("2026-12-18 18:00"), coach_private_note: "Ben's own", coach_note_for_student: "Ben's words for Lisa")
+    shown = %i[private private_from for_student for_student_from]
+    assert_equal [ "Unit #12-04, tell the guard it's the tennis coach", "Sat 12 Dec", "Two-handed backhand today. Bring water.", "Sat 12 Dec" ],
+                 details(:chloe_dec_19)[:notes].values_at(*shown)
+    assert_equal [ nil ] * 4, details(:priya_next_sunday)[:notes].values_at(*shown)
   end
 
   test "James Wong's late cancellation offers twelve 5-minute amounts, the last as drawn" do
@@ -255,7 +275,9 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     assert_equal({ id: reschedule_requests(:alex_moves_sunday).id, requested_by: "student", requested_by_name: "Alex",
                    new_starts_at: "2026-12-13T07:00:00+08:00", new_ends_at: "2026-12-13T08:00:00+08:00",
                    scope: "this_lesson", until_on: nil, skipped_dates: [], times: nil, status: "waiting", answered_at: nil,
-                   answered_by_name: nil, lines: [] }, r)
+                   answered_by_name: nil, lines: [ "Alex's note: Family lunch came up, sorry." ] }, r)
+    reschedule_requests(:alex_moves_sunday).update!(status: "declined", answered_at: t("2026-12-12 09:00"), answered_by: users(:daniel))
+    assert_equal [], details(Lesson.find(lessons(:alex_next_sunday).id)).dig(:reschedule, :lines)
   end
 
   test "a coach request for one series lesson says the series stays" do
@@ -373,6 +395,16 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
   test "a moved lesson says where it was" do
     lessons(:chloe_today).move_to!(t("2026-12-12 16:00"), t("2026-12-12 17:00"))
     assert_equal "2026-12-12T11:00:00+08:00", details(:chloe_today)[:original_starts_at]
+  end
+
+  test "a lesson only made longer, or moved back to its first time, doesn't say it moved" do
+    lesson = lessons(:chloe_today)
+    lesson.move_to!(t("2026-12-12 11:00"), t("2026-12-12 12:30"))
+    assert_nil details(:chloe_today)[:original_starts_at]
+    lesson.move_to!(t("2026-12-12 16:00"), t("2026-12-12 17:00"))
+    assert_equal "2026-12-12T11:00:00+08:00", details(:chloe_today)[:original_starts_at]
+    lesson.move_to!(t("2026-12-12 11:00"), t("2026-12-12 12:00"))
+    assert_nil details(:chloe_today)[:original_starts_at]
   end
 
   test "payment lines: a card lesson, and part credit and part card" do

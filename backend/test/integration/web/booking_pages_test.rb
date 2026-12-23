@@ -461,6 +461,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       assert_equal [ "Lisa Moh" ], lessons.map { _1.learner.name }.uniq
       follow_redirect!
       assert_select ".web-sent h2", "2 bookings sent"
+      assert_select ".web-sent + .web-home-columns", 1, "right after it, which is what keeps them apart"
       assert_select ".web-sent p", "Daniel has to accept before each lesson is confirmed. You'll be told when Daniel answers."
     end
   end
@@ -717,6 +718,21 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       post "#{PAGE}/book", params: { times: [ "2026-12-13T09:00:00+08:00" ], sport_id: padel.id }
     end
     assert_equal [ padel, 9000 ], Lesson.find_by!(payer: lisa, status: "waiting_for_coach").then { [ _1.sport, _1.rate_cents ] }
+  end
+
+  test "with no card but credit, the card step says the credit pays first; Your card on its own doesn't name a coach" do
+    give_credit(lisa, 120)
+    with_payments do
+      at_sample_time do
+        sign_in_as_lisa
+        post "#{PAGE}/book", params: { times: [ "2026-12-13T09:00:00+08:00" ] }
+        assert_response :ok
+        assert_select ".web-book-money", /\APaid with your credit\./
+        assert_select ".web-card-page p", "Lessons are paid by card, after any credit you have with Daniel. Add yours once and it is used for every lesson you book."
+        get "/account/card"
+        assert_select ".web-card-page p", "Lessons are paid by card. Add yours once and it is used for every lesson you book."
+      end
+    end
   end
 
   # Joshua, 22 Dec 2026: "Pick time first".

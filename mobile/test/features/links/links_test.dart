@@ -1005,6 +1005,67 @@ void main() {
       expect(boxText(t, rateLabel), '80');
     });
 
+    testPhone('a sport with no rate yet leads to setting it', (t) async {
+      int? rate;
+      await open(
+        t,
+        linksApp(reply: (o) => twoSportsReply(o, pickleballRate: rate)),
+        Routes.lessonLink,
+      );
+      await pickSport(t, 'Pickleball');
+      expect(find.text('Try again'), findsNothing);
+      await t.ensureVisible(find.text('Set your rate'));
+      await t.tap(find.text('Set your rate'));
+      await t.pumpAndSettle();
+      expect(find.text('Your rate'), findsOneWidget);
+      rate = 6000;
+      await t.tap(find.byTooltip('Back'));
+      await t.pumpAndSettle();
+      expect(boxText(t, rateLabel), '60');
+    });
+
+    testPhone('a coach with no sport is asked for one before the form', (
+      t,
+    ) async {
+      final sports = sportsJson()..['sports'] = <dynamic>[];
+      final app = await open(
+        t,
+        linksApp(
+          reply: (o) =>
+              o.path == '/api/v1/coach/sports' ? jsonReply(200, sports) : null,
+        ),
+        Routes.lessonLink,
+      );
+      expect(find.text('First, add your sport'), findsOneWidget);
+      expect(find.text('Send lesson link'), findsNothing);
+      await t.tap(find.text('Group class'));
+      await t.pumpAndSettle();
+      expect(find.text('First, add your sport'), findsOneWidget);
+      expect(find.text('Create class link'), findsNothing);
+      expect(app.requestsTo('GET', checkPath), isEmpty);
+      await t.tap(find.text('Add your sport'));
+      await t.pumpAndSettle();
+      expect(find.text('What do you teach?'), findsOneWidget);
+    });
+
+    testPhone('a coach whose only sport has no rate sets it first', (t) async {
+      final sports = sportsJson();
+      (sports['sports'] as List<dynamic>).first['hourly_rate_cents'] = null;
+      await open(
+        t,
+        linksApp(
+          reply: (o) =>
+              o.path == '/api/v1/coach/sports' ? jsonReply(200, sports) : null,
+        ),
+        Routes.lessonLink,
+      );
+      expect(find.text('First, set your hourly rate'), findsOneWidget);
+      expect(find.text('Send lesson link'), findsNothing);
+      await t.tap(find.text('Set your rate'));
+      await t.pumpAndSettle();
+      expect(find.text('Your rate'), findsOneWidget);
+    });
+
     testPhone('starts with a sport that has a rate', (t) async {
       final sports = sportsJson(two: true, pickleballRate: 6000);
       (sports['sports'] as List<dynamic>).first['hourly_rate_cents'] = null;
@@ -1412,6 +1473,48 @@ void main() {
       expect(
         app.requestsTo('POST', '/api/v1/coach/invited_students/s1/sent'),
         isEmpty,
+      );
+    });
+
+    testPhone('the first student added finishes the step on the set-up path', (
+      t,
+    ) async {
+      var invited = false;
+      final setup =
+          deepCopy(readExample('coach_setup')) as Map<String, dynamic>;
+      final app = linksApp(
+        reply: (o) => switch ((o.method, o.path)) {
+          ('GET', '/api/v1/coach/setup') => jsonReply(200, {
+            ...setup,
+            if (invited) ...{
+              'label': '6 of 6 done',
+              'done_count': 6,
+              'complete': true,
+              'next_step': null,
+            },
+          }),
+          ('GET', '/api/v1/coach/invited_students') when !invited => jsonReply(
+            200,
+            {...inviteJson(), 'students': <Object?>[]},
+          ),
+          ('POST', '/api/v1/coach/invited_students') => () {
+            invited = true;
+            return jsonReply(201, inviteJson());
+          }(),
+          _ => null,
+        },
+      );
+      await open(t, app, Routes.setup);
+      await tapText(t, 'Invite your students');
+      await typeIn(t, 'Name', 'Marcus Tan');
+      await typeIn(t, 'Mobile', '9123 4567');
+      await tapText(t, 'Add student');
+      await tapText(t, 'Done');
+      expect(find.text('6 of 6 done'), findsOneWidget);
+      expect(find.text('Go to Home'), findsOneWidget);
+      expect(
+        find.text('Skip any step and come back to it later.'),
+        findsNothing,
       );
     });
 

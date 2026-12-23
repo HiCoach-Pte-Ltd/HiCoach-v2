@@ -48,10 +48,7 @@ class _YourNameScreenState extends ConsumerState<YourNameScreen> {
       if (mounted) setState(() => _error = e.message);
     } on FormatException {
       if (mounted) {
-        setState(
-          () =>
-              _error = 'The server sent something the app does not understand.',
-        );
+        setState(() => _error = unreadableAnswer);
       }
     } finally {
       if (mounted) setState(() => _sending = false);
@@ -114,6 +111,8 @@ class _YourNameScreenState extends ConsumerState<YourNameScreen> {
           errorText: _error,
           onSubmitted: (_) => _save(),
         ),
+        // With the keyboard up the Spacer has nothing left.
+        const SizedBox(height: HiCoachShape.space24),
         const Spacer(),
         FilledButton(
           onPressed: _sending ? null : _save,

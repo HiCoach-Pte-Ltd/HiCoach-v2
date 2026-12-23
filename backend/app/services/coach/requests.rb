@@ -199,7 +199,8 @@ module Coach
 
     def reschedules
       self.class.waiting_reschedules(@coach)
-                       .includes(:reschedule_request_times, lesson: [ :learner, :payer, :recurring_series, :cancellation, :weather_report, :reschedule_requests ])
+                       .includes(:requested_by, :reschedule_request_times, :reschedule_request_weeks,
+                                 lesson: [ :learner, :payer, :recurring_series, :cancellation, :weather_report, :reschedule_requests ])
                        .map do |request|
         lesson = request.lesson
         series_change = request.scope != "this_lesson"
@@ -215,23 +216,20 @@ module Coach
 
     # A student's series change: its scope, until date and the line saying what it changes (the
     # Reschedule screen's: "From Sat 19 Dec until Sat 2 Jan. After that, back to Saturdays at 11:00 am."
-    # or "From Sun 20 Dec, every Sun at 9:00 am.").
+    # or "From Sun 20 Dec, every Sun at 9:00 am."), then the weeks it skips ("Skipped: Sat 2 Jan.").
     def change(request)
       lesson = request.lesson
-      from_on = lesson.series_usual_starts_at.in_time_zone.to_date
       line =
         if request.scope == "all_later" then RescheduleLines.all_later(request.new_starts_at)
-        else
-          series = lesson.recurring_series
-          back = Series::Occurrences.new(series).pattern_start((request.until_on + 7).in_time_zone + series.start_minute.minutes)
-          RescheduleLines.period(from_on, request.until_on, back)
+        else RescheduleLines.period(lesson, request.until_on)
         end
-      { scope: request.scope, until_on: request.until_on&.iso8601, line: line }
+      skipped = LessonDetailLines.skipped(request)
+      { scope: request.scope, until_on: request.until_on&.iso8601, line: [ line, skipped ].compact.join(" ") }
     end
 
     def present(entry, all)
       { kind: entry.kind, id: entry.id, lesson: entry.card, learner_photo_url: entry.learner.photo_url,
-        student_note: entry.note.presence, series: entry.series, change: entry.change, times: times(entry),
+        student_note: entry.note.presence, asked_by: asked_by(entry), series: entry.series, change: entry.change, times: times(entry),
         make_up_line: make_up_line(entry), class_lines: class_lines(entry), also_requested_by: also_requested_by(entry, all),
         outside_hours_line: time_line(entry), sport_line: sport_line(entry), place_line: place_line(entry), same_time: same_time(entry) }
     end
@@ -279,6 +277,9 @@ module Coach
     def weeks_ahead(entry)
       entry.occurrences.between(entry.starts_at, entry.starts_at + LessonLinks::Check::WEEKS_CHECKED.weeks).reject { _1.status == "skipped" }
     end
+
+    # Who asked to move the lesson, by first name: either parent of a child can. nil for any other request.
+    def asked_by(entry) = (Copy.first_name(entry.request.requested_by.name) if entry.kind == "reschedule")
 
     # OUTSIDE_HOURS for a booking whose time isn't inside one block of the coach's weekly hours as
     # they are now; nil for any other request.
@@ -331,7 +332,7 @@ module Coach
     end
 
     # Against the other request that earns the most: what the coach earns, when a card alone pays for
-    # both ("S$7.72 more than Priya"); else how each pays, when one uses package credit and the other
+    # both ("S$7.72 more than Priya"); else how each pays, when one uses credit and the other
     # doesn't. Earnings are compared only between card-paid lessons, because what a credit lesson earns
     # isn't on the card (LessonMoney). nil when neither can be said, such as for a series request.
     def compare_line(entry, members)
@@ -344,9 +345,9 @@ module Coach
 
         "#{Copy.money(difference.abs)} #{difference.positive? ? 'more' : 'less'} than #{name}"
       elsif credit?(entry) && !credit?(other) && theirs
-        "Paid from package credit; #{name} pays by card"
+        "Paid with credit; #{name} pays by card"
       elsif !credit?(entry) && credit?(other) && mine
-        "Pays by card; #{name} pays from package credit"
+        "Pays by card; #{name} pays with credit"
       end
     end
 

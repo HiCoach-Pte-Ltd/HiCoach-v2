@@ -2,7 +2,7 @@ module Admin
   # Adding and removing people on the staff list (spec, "Admin panel sign-in", Decided 8 Dec 2026).
   # by: the staff member doing it. Raises Refused with the words to show.
   class StaffList
-    class Refused < StandardError; end
+    class Refused < Admin::Refused; end
 
     def initialize(by:, now: Time.current)
       @by = by
@@ -11,10 +11,14 @@ module Admin
 
     def add!(email)
       staff = StaffMember.new(email: email, added_by: @by)
-      raise Refused, "#{staff.email} is already on the staff list." if StaffMember.active.exists?(email: staff.email)
-      raise Refused, "Add a @#{StaffMember.domain} email." unless staff.save
+      already = "#{staff.email} is already on the staff list."
+      raise Refused.new(already, field: :email) if StaffMember.active.exists?(email: staff.email)
+      raise Refused.new("Add a @#{StaffMember.domain} email.", field: :email) unless staff.save
 
       staff
+    rescue ActiveRecord::RecordNotUnique
+      # Added twice at the same moment, by a second press or by someone else.
+      raise Refused.new(already, field: :email)
     end
 
     # Who approves payouts (Decided, Joshua, 9 Dec 2026): only someone who does can name another or

@@ -158,6 +158,10 @@ class _WhatsappNumberScreenState extends ConsumerState<WhatsappNumberScreen> {
       textInputAction: TextInputAction.done,
       maxLength: 30,
       errorText: _error,
+      // Being put right: what Save said no longer holds.
+      onChanged: (_) {
+        if (_error != null) setState(() => _error = null);
+      },
       onSubmitted: (_) => _save(),
     ),
     const SizedBox(height: HiCoachShape.space8),
@@ -195,6 +199,8 @@ class _WhatsappNumberScreenState extends ConsumerState<WhatsappNumberScreen> {
         ),
         const SizedBox(height: HiCoachShape.space24),
         ..._box(c),
+        // With the keyboard up the Spacer has nothing left.
+        const SizedBox(height: HiCoachShape.space24),
         const Spacer(),
         _button('Continue'),
         const SizedBox(height: HiCoachShape.space12),

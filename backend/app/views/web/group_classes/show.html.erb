@@ -57,10 +57,10 @@
     </div>
   <% end %>
 
-  <% @page.waiting_for_bank.each do |waiting| %>
+  <% @page.payments_waiting.each do |waiting| %>
     <div class="web-ask">
       <p class="web-box-lead"><%= waiting.line %></p>
-      <a class="web-button" href="<%= "#{waiting.path}?#{{ return_to: request.path }.to_query}" %>"><%= waiting.button %></a>
+      <a class="web-button" href="<%= "#{waiting.path}?#{{ return_to: request.fullpath }.to_query}" %>"><%= waiting.button %></a>
     </div>
   <% end %>
 
@@ -147,7 +147,7 @@
         <a class="web-button" href="<%= @page.card_page %>">Add a card to join</a>
       </div>
     <% else %>
-      <%= form_with url: "/g/#{@group_class.shared_code}/join", method: :post, class: "web-box web-form" do %>
+      <%= form_with url: "/g/#{@group_class.shared_code}/join", method: :post, class: "web-box web-form", data: { keep: current_user.id } do %>
         <%= render "who", label: "Who is joining?", myself: @page.myself_ticked?, service: GroupClasses::Join %>
         <% if @page.weekly_line %>
           <p class="web-money"><%= @page.weekly_line %></p>
@@ -225,3 +225,4 @@
     </div>
   <% end %>
 </div>
+<%= render "web/shared/keep_script" %>

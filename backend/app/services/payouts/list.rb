@@ -2,10 +2,12 @@ module Payouts
   # The Payouts page of the admin panel: the withdrawals to send now, those with Airwallex, those
   # for a later Sunday, and what Airwallex's balance is beside the list's total.
   class List
+    # Of the payouts that are over: the last few, or enough for a whole Sunday.
     FINISHED_SHOWN = 30
+    FINISHED_MOST = 300
 
     # problem: why this one isn't sent with the list ("On hold", "Waits", "No bank account"), or nil. waits_for: what a
-    # removed coach's payout waits for (Coach::RemovedPayout), or nil.
+    # removed coach's payout waits for (Coach::RemovedPayout), or one that has just failed (Payout#waits_until), or nil.
     Row = Data.define(:withdrawal, :bank_account, :problem, :waits_for) do
       def ready? = problem.nil?
     end
@@ -32,9 +34,9 @@ module Payouts
 
     def with_airwallex = Payout.open.includes(:staff, withdrawal: { coach_profile: :user }).order(:created_at)
 
-    def finished
+    def finished(most: false)
       Payout.where(status: %w[paid failed]).includes(:staff, withdrawal: [ :payouts, { coach_profile: :user } ])
-            .order(updated_at: :desc).limit(FINISHED_SHOWN)
+            .order(updated_at: :desc).limit(most ? FINISHED_MOST : FINISHED_SHOWN)
     end
 
     # What took all of a failed payout (Withdrawal, used_up): the wallet's rows below zero since the coach asked for it,
@@ -66,11 +68,17 @@ module Payouts
 
     private
 
+    def just_failed(payout)
+      return unless (from = payout&.waits_until(@now))
+
+      "Can be sent again from #{Copy.time(from)}. HiCoach first makes sure that Airwallex didn't make this payout after all."
+    end
+
     def rows(withdrawals)
       loaded = withdrawals.includes(:payouts, :held_by, coach_profile: %i[user bank_accounts]).to_a
       loaded.sort_by { [ _1.coach_profile.user.name.downcase, _1.requested_at ] }.map do |withdrawal|
         account = withdrawal.coach_profile.bank_accounts.find { _1.replaced_at.nil? }
-        waits_for = Coach::RemovedPayout.new(withdrawal.coach_profile, now: @now).waits_for
+        waits_for = Coach::RemovedPayout.new(withdrawal.coach_profile, now: @now).waits_for || just_failed(withdrawal.latest_payout)
         problem = if withdrawal.held? then "On hold"
         elsif waits_for then "Waits"
         elsif account.nil? then "No bank account"
