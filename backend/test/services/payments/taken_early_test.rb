@@ -188,6 +188,25 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_not_includes body, "Nothing is charged"
   end
 
+  test "a holiday changed to cover the lesson says what became of its money, once" do
+    taken
+    first = Date.new(2026, 12, 16)
+    Holidays::Set.new(daniel, starts_on: first, ends_on: first, now: Time.current).call
+    holiday = CoachHoliday.find_by!(coach_profile: daniel, starts_on: first)
+    change = lambda do |last|
+      Holidays::Change.new(holiday.reload, starts_on: first, ends_on: last, now: Time.current).call
+      Notification.where(user: sarah, kind: "coach_holiday_changed").order(:created_at).last.body
+    end
+    assert_equal "Daniel is now away Wed 16 – Thu 17 Dec. Cancelled Thu 17 Dec. The S$80 already taken from your card came back as " \
+                 "1 h of credit to book with Daniel.", change.(Date.new(2026, 12, 17))
+    assert_equal "cancelled", lesson.reload.status
+
+    # Another lesson, on a day added later: the notice is about that one.
+    create_confirmed(learner: :sarah_koh, starts_at: lesson.starts_at + 1.day, ends_at: lesson.ends_at + 1.day)
+    travel 1.minute
+    assert_equal "Daniel is now away Wed 16 – Fri 18 Dec. Cancelled Fri 18 Dec.", change.(Date.new(2026, 12, 18))
+  end
+
   test "the coach cancelling gives the credit too, and both read the truth" do
     taken
     Lessons::CancelByCoach.new(daniel, lesson, reason: "other", scope: "this_lesson", now: Time.current, note: "Court closed").call
@@ -355,7 +374,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal "Lesson with Sarah Koh, from credit", Coach::Wallet.new(daniel, now: Time.current).title(earned.sole)
     assert_empty @bank.captured
     # It is nobody's package.
-    assert_empty Coach::PackageUse.batches(daniel)
+    assert_empty Coach::PackageUse.new(daniel).batches
     assert_equal 8000, Admin::Students::Page.new(sarah, now: Time.current).spent_cents
     assert_empty Student::Home.new(sarah, now: Time.current).send(:still_to_renew)
   end

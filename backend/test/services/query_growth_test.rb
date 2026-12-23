@@ -168,6 +168,24 @@ class QueryGrowthTest < ActiveSupport::TestCase
       payment = held(lesson(parent, learner, now - n.days, status: "completed"), status: "charged", charged_cents: 8000, settled_at: now)
       CardRefund.create!(card_payment: payment, amount_cents: n * 1000, status: "sent")
     end
-    assert_equal (1..4).map { "S$80 charged, S$#{_1 * 10} given back" }, lines.call
+    assert_equal (1..4).map { "S$80 charged, S$#{_1 * 10} being sent back" }, lines.call
+  end
+
+  # What the minute's and the 5 minutes' jobs ask stays quick however many notices were sent and rows were moved: the
+  # database can find the rows by an index. The tables are nearly empty here, so it is told not to read them whole.
+  test "the checks that run every few minutes have an index to go by" do
+    asked = []
+    note = ->(*, payload) { asked << [ payload[:sql], payload[:binds] ] if payload[:sql].match?(/FROM "(notifications|v1_imports)"/) }
+    ActiveSupport::Notifications.subscribed(note, "sql.active_record") do
+      Emails::Missed.new(now: now).call
+      users(:marcus).moved_from_v1?
+    end
+    assert_equal 2, asked.size
+
+    database = ActiveRecord::Base.connection
+    database.execute("SET LOCAL enable_seqscan = off")
+    plans = asked.map { |sql, binds| database.select_values("EXPLAIN #{sql}", "EXPLAIN", binds).join("\n") }
+    assert_match "index_notifications_on_created_at", plans.first
+    assert_match "index_v1_imports_on_v2_table_and_v2_id", plans.last
   end
 end

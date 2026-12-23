@@ -53,9 +53,9 @@ module Coach
     def lessons = reachable(Lesson.where(coach_profile: @coach))
     def reachable(scope) = scope.where.not(payer_id: Identity::Access.shut.select(:id))
 
-    # Credit that can still be booked with, the soonest to run out first.
+    # Credit that can still be booked with, the soonest to run out first. One that is all used up is in no list.
     def batches
-      @batches ||= reachable(CreditBatch.where(coach_profile_id: @coach.id)).bookable(@today)
+      @batches ||= reachable(CreditBatch.where(coach_profile_id: @coach.id)).bookable(@today).not_used_up
                    .includes(:credit_uses, :payer, :lesson, package_purchase: :package_link).to_a
     end
 

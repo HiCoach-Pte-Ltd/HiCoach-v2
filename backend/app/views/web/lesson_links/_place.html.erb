@@ -3,7 +3,7 @@
     one saves it with its distance charge (POST /l/CODE/place) and shows the page again with the price. %>
 <% picked = @page.picked_place %>
 <div class="web-place">
-  <p class="web-label" id="place-label">Where would you like the lesson?</p>
+  <p class="web-label" id="place-label"><%= LessonLinks::Page::PLACE_LABEL %></p>
   <% if flash[:place_error] %>
     <p class="web-error" role="alert"><%= flash[:place_error] %></p>
   <% end %>

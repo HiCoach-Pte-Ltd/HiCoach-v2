@@ -1,6 +1,7 @@
 import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/widgets/day_strip.dart';
 import 'package:hi_coach/core/widgets/whole_text.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -38,7 +39,7 @@ const _lastMessages = {
 
 /// Words drawn at less than one and a half times their size when twice is asked
 /// for: beside a button they shrank to fit, where the button should go under
-/// them.
+/// them. A week's days are left out: seven share the width.
 List<String> _small(WidgetTester t) => [
   for (final e
       in find
@@ -48,7 +49,8 @@ List<String> _small(WidgetTester t) => [
           )
           .evaluate())
     if (e.widget case Text(:final data?, :final textScaler?)
-        when textScaler.scale(10) < 15)
+        when textScaler.scale(10) < 15 &&
+            e.findAncestorWidgetOfExactType<HcDayStrip>() == null)
       data,
 ];
 

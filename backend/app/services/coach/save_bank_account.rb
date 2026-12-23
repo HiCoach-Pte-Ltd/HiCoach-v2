@@ -31,6 +31,10 @@ module Coach
           old&.update!(replaced_at: @now)
           @coach.bank_accounts.create!(recipient_id: recipient_id, bank: @bank.code, last4: @number.last(4))
         end
+      rescue ActiveRecord::ConnectionFailed
+        # The database may have saved it and only the answer was lost. Without its recipient the coach couldn't be
+        # paid; one that nobody uses does no harm at Airwallex.
+        raise
       rescue StandardError
         remove(gateway, recipient_id)
         raise

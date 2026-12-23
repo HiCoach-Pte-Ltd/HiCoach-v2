@@ -122,8 +122,8 @@ class AtTheSameMomentTest < ActiveSupport::TestCase
     assert_equal UnpaidCharge.sole.paid_to ? [] : [ 8000 ], @bank.captured.map(&:last)
   end
 
-  def class_of_two(start = "2027-01-07 10:00")
-    params = { starts_at: t(start).iso8601, duration_minutes: 60, repeats: false, location_name: "Kallang Tennis Centre", capacity: 2,
+  def class_of_two(start = "2027-01-07 10:00", repeats: false)
+    params = { starts_at: t(start).iso8601, duration_minutes: 60, repeats: repeats, location_name: "Kallang Tennis Centre", capacity: 2,
                min_students: 2, rates: [ { students: 2, hourly_rate_cents: 6000 } ] }
     GroupClasses::Create.new(@mia, ActionController::Parameters.new(params), now: now).call
   end
@@ -137,6 +137,17 @@ class AtTheSameMomentTest < ActiveSupport::TestCase
     assert_equal [ 2, 2 ], [ group_class.reload.joined, @bank.held.size ]
     assert_books("2027-01-07 12:00")
     assert_equal 2, @bank.captured.size
+  end
+
+  test "two students join a weekly class for its last place every week at once, one away for a week: one is in, with no place that week" do
+    group_class = class_of_two(repeats: true)
+    joins(group_class, student("Cat")).call
+    [ @ann, @ben ].each { StudentHoliday.create!(learner: own(_1), set_by: _1, starts_on: "2027-01-14", ends_on: "2027-01-14") }
+    assert_equal [ 1, 2 ], at_once(joins(group_class, @ann), joins(group_class, @ben)).then { [ _1.count(:done), _1.size ] }
+    weeks = group_class.group_class_series.group_classes.order(:starts_at)
+    assert_equal [ 2, 1 ], weeks.first(2).map(&:joined)
+    assert_equal [ 2 ], weeks.drop(2).map(&:joined).uniq
+    assert_equal 2, @bank.held.size
   end
 
   test "the waiting list gives the last place as another student joins: the one in line gets it" do
@@ -276,6 +287,7 @@ class AtTheSameMomentTest < ActiveSupport::TestCase
     @link = PackageLink.create!(coach_profile: @mia, package: @package)
     travel 1.minute
     last_hours = lambda do
+      travel 1.second
       book_for(@ann, "2027-01-07 10:00")
       book_for(@ann, "2027-01-08 10:00")
       renews.call
@@ -283,7 +295,7 @@ class AtTheSameMomentTest < ActiveSupport::TestCase
     # Her press is refused while the renewal is still going on, or once it is done.
     refused, renewed = as_the_card_is_held(buys, last_hours).partition { _1 != :done }
     assert_equal [ :done ], renewed
-    assert_includes [ Copy.refusal("package_renewing"), Copy.refusal("package_stopped") ], refused.sole
+    assert_includes [ Copy.refusal("package_renewing"), Copy.refusal("package_renewed") ], refused.sole
     assert_package_paid_once
     assert @first.reload.renewal.paid?
   end

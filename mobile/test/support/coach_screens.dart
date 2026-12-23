@@ -86,7 +86,8 @@ Object? _cancelledLate() {
   final answer =
       readExample('coach_lesson_cancelled_late')! as Map<String, Object?>;
   final cancellation = answer['cancellation']! as Map<String, Object?>;
-  cancellation['waived_line'] = '30 min given back';
+  cancellation['waived_line'] =
+      'Waived Sat 12 Dec: 0.5 credits refunded to James.';
   (cancellation['waiver']! as Map<String, Object?>)['current_minutes'] = 30;
   return answer;
 }
