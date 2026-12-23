@@ -190,8 +190,10 @@ module Emails
     end
 
     def hold_failed
-      # Not every failed hold is the card's fault: the bank's approval may be missing, or Airwallex down. Or
-      # there is no card: someone moved from the old app never added one.
+      return out_of_reach if @data["out_of_reach"]
+
+      # Not every failed hold is the card's fault: the bank's approval may be missing. Or there is no card: someone
+      # moved from the old app never added one.
       why, again, button =
         if @data["card_failed"] then [ "Your card failed", "You can book it again with a new card.", "Add a new card" ]
         elsif @data["no_card"] then [ "You have no card saved", "Add a card, then book again.", "Add a card" ]
@@ -202,6 +204,16 @@ module Emails
       lines << again
       Message.new(subject: "#{whose.upcase_first} lesson on #{day} is cancelled", lines: lines,
                   button: button, url: WebAddress.url("account/card"))
+    end
+
+    # The hold failed because Airwallex couldn't be reached, so nothing here sends them to their card.
+    def out_of_reach
+      lines = [ "HiCoach couldn't reach the bank to hold the payment for #{whose} lesson with #{coach} on #{day_time}, so it's cancelled. " \
+                "Nothing was charged, and nothing is wrong with your card." ]
+      lines << "It was the third time a payment couldn't be held, so the weekly lessons have stopped too." if @data["series_ended"]
+      lines << "You can book it again."
+      Message.new(subject: "#{whose.upcase_first} lesson on #{day} is cancelled", lines: lines,
+                  button: "Book again", url: WebAddress.url(@lesson.coach_profile.slug))
     end
 
     def hold_lost

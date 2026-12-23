@@ -193,6 +193,16 @@ class Coach::LessonCardMoneyTest < ActiveSupport::TestCase
     end
   end
 
+  test "cancelled because Airwallex couldn't be reached: the card isn't blamed" do
+    give_card(sarah)
+    booked = lesson
+    with_payments do
+      Payments::HoldFailed.new(booked, now: now, out_of_reach: true).call
+      assert_equal [ "Nothing charged to Sarah's card", "The lesson was cancelled because HiCoach couldn't reach the bank to hold the payment. " \
+                                                        "Nothing is wrong with Sarah's card." ], money(booked)
+    end
+  end
+
   test "a cancellation that is charged: held, then charged, on both lines" do
     give_card(sarah)
     booked = lesson
