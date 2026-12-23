@@ -65,6 +65,18 @@ module Disagreements
       already_used.zero? ? line : "#{line} #{Copy.duration(already_used)} of it is used or booked with, so that comes off what goes back."
     end
 
+    # That credit given back can't be booked with, because the coach's account or the payer's is switched off or closed,
+    # for staff before they pick it; nil when it can be, or when no credit would go back.
+    def no_booking_note
+      coach, payer = @lesson.coach_profile, @lesson.payer
+      return if (Identity::Access.bookable?(coach) && !Identity::Access.refused?(payer)) || problem || steps.none? { amounts(_1).credit_minutes.positive? }
+      return payer_shut_note(payer) if Identity::Access.bookable?(coach)
+
+      name = Copy.first_name(coach.user.name)
+      "#{name}'s account is #{Identity::Access.shut_how(coach.user)}, so #{payer_name} can't book with credit you give back here. " \
+        "It is listed on #{name}'s page, under \"Credit that is not paid back\", to settle by hand."
+    end
+
     # Records what goes back on the disagreement and moves it. Call it inside CoachLock, with the
     # disagreement locked. Raises Admin::Refused; Payments::Unavailable when a hold still open on an
     # unpaid lesson can't be let go.
@@ -84,6 +96,12 @@ module Disagreements
     end
 
     private
+
+    # A closed account's credit is on the Payouts page (Student::CloseAccount.for_staff).
+    def payer_shut_note(payer)
+      then_what = Identity::Access.closed?(payer) ? ". The Payouts page lists it, to settle by hand." : " until the account is on again."
+      "#{payer_name}'s account is #{Identity::Access.shut_how(payer)}, so credit you give back here can't be booked with#{then_what}"
+    end
 
     def length = @lesson.duration_minutes
     def payer_name = @payment.payer_first_name

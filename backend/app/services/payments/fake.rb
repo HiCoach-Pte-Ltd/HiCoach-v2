@@ -6,10 +6,12 @@ module Payments
     # needs_action: the bank wants every hold approved by the student.
     # refuse_recipient: no bank account is accepted. keep_recipients: none can be removed just now.
     # balance: what HiCoach's Airwallex account has, in cents. refuse_payout: no transfer is made.
+    # transactions: Airwallex's list of what moved, as the test writes it. attempts: a payment's last try, by its id.
     # lose_answer: a charge, a transfer or a refund is made but its answer never arrives.
     # refuse_refund: no money can go back to a card.
     attr_accessor :down, :decline_with, :needs_action, :refuse_recipient, :keep_recipients, :balance, :refuse_payout,
                   :lose_answer, :refuse_refund
+    attr_writer :transactions, :attempts
 
     def initialize
       @count = 0
@@ -51,7 +53,7 @@ module Payments
       @consents[id] = Consent.new(id: id, status: status, customer_id: intent.customer_id, next_triggered_by: next_triggered_by,
                                   payment_method_id: "mtd_test_#{@count}", brand: brand, last4: last4,
                                   expiry_month: expiry_month, expiry_year: expiry_year, issuer_country: issuer_country,
-                                  wallet: wallet)
+                                  wallet: wallet, first_intent_id: intent_id, created_at: Time.current)
       @intents[intent_id] = intent.with(status: "SUCCEEDED", consent_id: id, issuer_country: issuer_country)
       id
     end
@@ -66,9 +68,15 @@ module Payments
       @consents.fetch(id) { raise Unavailable.new("no such consent", code: "resource_not_found", status: 404) }
     end
 
+    def consents(customer_id)
+      check!
+      @consents.values.select { _1.customer_id == customer_id }
+    end
+
     def disable_consent(id)
       check!
       @disabled << id
+      @consents[id] = @consents[id].with(status: "DISABLED") if @consents.key?(id)
       nil
     end
 
@@ -156,7 +164,7 @@ module Payments
     def create_refund(intent_id, amount_cents:, request_id:)
       check!
       raise RefundRefused, "refused" if refuse_refund
-      raise RefundRefused, "duplicate_request" if @refunds.values.any? { _1[:request_id] == request_id }
+      raise Unavailable.new("that request_id was used", code: "duplicate_request") if @refunds.values.any? { _1[:request_id] == request_id }
 
       taken = @captured.select { _1.first == intent_id }.sum(&:last)
       back = @refunds.values.select { _1[:intent_id] == intent_id && _1[:state] != "FAILED" }.sum { _1[:amount_cents] }
@@ -237,6 +245,16 @@ module Payments
       @payouts.fetch(id).merge!(state: state, failure_reason: failure_reason)
     end
 
+    def transactions(from:)
+      check!
+      Array(@transactions).select { _1.at >= from }
+    end
+
+    def attempt_id(intent_id)
+      check!
+      @attempts&.fetch(intent_id, nil)
+    end
+
     def balance_cents
       check!
       @balance
@@ -245,7 +263,7 @@ module Payments
     private
 
     def check!
-      raise Unavailable, "down" if @down
+      raise OutOfReach, "down" if @down
     end
   end
 end

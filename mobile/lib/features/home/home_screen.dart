@@ -650,6 +650,7 @@ class _RequestsState extends ConsumerState<_Requests> {
     final count = requests.length;
     final title = count == 1 ? 'Request waiting' : 'Requests waiting';
     final names = _names(requests);
+    final large = HcLayout.largeTextOf(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: HiCoachShape.space24),
       child: Column(
@@ -717,8 +718,8 @@ class _RequestsState extends ConsumerState<_Requests> {
                             const SizedBox(height: 2),
                             Text(
                               names,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                              maxLines: large ? null : 1,
+                              overflow: large ? null : TextOverflow.ellipsis,
                               style: HiCoachText.label.copyWith(
                                 color: c.emerald800,
                               ),
@@ -1164,7 +1165,11 @@ class _Today extends StatelessWidget {
     final c = context.colors;
     final nextLesson = this.nextLesson;
     final nextClass = this.nextClass;
-    final items = DayItem.sorted(lessons, groupClasses);
+    // What is over goes below what is on or still to come, so on a full day the
+    // lesson being taught is at the top.
+    final day = DayItem.sorted(lessons, groupClasses);
+    final ahead = day.where((i) => i.endsAt.isAfter(now)).toList();
+    final items = [...ahead, ...day.where((i) => !i.endsAt.isAfter(now))];
     final nextIndex = DayItem.nextIndex(items, now);
     final count = lessonsAndClasses(lessons.length, groupClasses.length);
     final later = nextClass?.startsAt ?? nextLesson?.startsAt;
@@ -1250,6 +1255,10 @@ class _Today extends StatelessWidget {
           )
         else
           for (final (i, item) in items.indexed) ...[
+            if (i > 0 && i == ahead.length) ...[
+              const SizedBox(height: HiCoachShape.space20),
+              const HcSectionLabel('Earlier today'),
+            ],
             if (i > 0) const SizedBox(height: HiCoachShape.space8),
             if (item.lesson case final lesson?)
               HcLessonCard(
@@ -1387,6 +1396,15 @@ class _MoneyBand extends StatelessWidget {
                           alignEnd: !large,
                         ),
                       ),
+                      if (summary.oldAppLine case final line?) ...[
+                        const SizedBox(height: HiCoachShape.space8),
+                        Text(
+                          line,
+                          style: HiCoachText.caption.copyWith(
+                            color: c.greyOnDark,
+                          ),
+                        ),
+                      ],
                       if (showMonth) ...[
                         const SizedBox(height: HiCoachShape.space16),
                         _MonthBar(

@@ -54,6 +54,17 @@ class V1ImportTaskTest < ActiveSupport::TestCase
     assert_match "already holds an import", error.message
   end
 
+  test "a written import leaves Postgres with a true count of what it wrote, so that the check after it is quick" do
+    counted = -> { ApplicationRecord.connection.select_value("SELECT reltuples FROM pg_class WHERE oid = 'v1_imports'::regclass").to_i }
+    ApplicationRecord.connection.execute("ANALYZE v1_imports")
+    assert_equal 0, counted.call
+
+    run_task(V1_DATABASE_URL: V1Database.url, WRITE: "1")
+
+    assert_operator V1Import.count, :>, 0
+    assert_equal V1Import.count, counted.call
+  end
+
   test "on the rehearsal site the same run replaces every contact but the keep list's, and prints counts" do
     output = run_task(V1_DATABASE_URL: V1Database.url, WRITE: "1", V1_KEEP_EMAILS: "Lisa.Moh@oldapp.example",
                       HICOACH_REHEARSAL_DATABASE: ApplicationRecord.connection.current_database)
@@ -175,6 +186,8 @@ class V1ImportTaskTest < ActiveSupport::TestCase
     assert_includes lines, "3 h, expired_in_v1: #{priya}"
     assert_includes lines, "2 h, no_expiry_date: #{priya}"
     assert_operator lines.index { _1.start_with?("3 h") }, :<, lines.index { _1.start_with?("2 h") }
+    assert_includes lines, "Taken in v1 for lessons it hasn't finished, which didn't move: 1."
+    assert_equal "1 h of credit, credit_lesson_with_no_usable_wallet: #{priya}, v1 booking #{V1Database.id("booking-priya_credit")}", lines.last
     assert_no_match(/no_credit_left/, output)
     User.pluck(:name, :email).flatten.compact.each { assert_not_includes output, _1 }
     assert_equal before, [ V1Import.count, CreditBatch.count ]

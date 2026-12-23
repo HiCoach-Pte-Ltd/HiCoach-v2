@@ -36,6 +36,15 @@
     <p class="web-notice" role="status"><%= flash[:report_sent] %></p>
   <% end %>
   <%= render "refused" unless error_at %>
+  <% if (line = @page.old_app_line) %>
+    <div class="web-box">
+      <p><%= line %></p>
+      <%= form_with url: "/auth", method: :delete do %>
+        <%= hidden_field_tag :return_to, request.path, id: nil %>
+        <button type="submit" class="web-button web-button-secondary">Sign out</button>
+      <% end %>
+    </div>
+  <% end %>
 
   <% if @page.classes.any? %>
     <section class="web-section web-classes" aria-labelledby="book-classes">
@@ -130,7 +139,7 @@
           <label class="web-field">
             <span class="web-label"><%= @page.child_name_label %></span>
             <input type="text" id="book-child-name" name="child_name" maxlength="<%= @page.child_name_max %>" autocomplete="off" value="<%= kept["child_name"] %>"<%= refused.("book-child-name") %>>
-            <span class="web-hint">Only if you chose "A new child".</span>
+            <noscript><span class="web-hint">Only if you chose "A new child".</span></noscript>
           </label>
           <%= render "field_error" if error_at == "book-child-name" %>
           <label class="web-field">
@@ -171,7 +180,7 @@
                 <p class="web-hint" id="book-place-status" role="status"></p>
                 <p class="web-hint web-place-credit" id="book-place-credit" hidden><%= Places::CREDIT %></p>
                 <div class="web-place-picked" id="book-place-picked" hidden>
-                  <div>
+                  <div role="status">
                     <p class="web-hint" id="book-place-address"></p>
                     <p class="web-place-charge" id="book-place-charge"></p>
                   </div>

@@ -143,16 +143,21 @@ class _StudentCardScreenState extends ConsumerState<StudentCardScreen>
       final session = await control.setup();
       // Left while it was opening: no form over another screen.
       if (!stillOpen(this)) return;
-      if (await form.open(session) == CardFormEnd.closed) return;
-      _unanswered = session.intentId;
+      if (session != null) {
+        if (await form.open(session) == CardFormEnd.closed) return;
+        _unanswered = session.intentId;
+      }
     }
-    if (mounted) setState(() => _saving = true);
-    try {
-      await control.save(_unanswered!, shownCents: shown);
-      _unanswered = null;
-    } on ApiError catch (e) {
-      if (_turnedDown(e)) _unanswered = null;
-      rethrow;
+    // Null: a card added before was found, and no form was needed.
+    if (_unanswered case final intent?) {
+      if (mounted) setState(() => _saving = true);
+      try {
+        await control.save(intent, shownCents: shown);
+        _unanswered = null;
+      } on ApiError catch (e) {
+        if (_turnedDown(e)) _unanswered = null;
+        rethrow;
+      }
     }
     if (!mounted || !stillOpen(this) || !widget.closes) return;
     if (ref.read(cardScreenProvider).value?.owed == null) context.pop(true);
@@ -254,6 +259,7 @@ class _StudentCardScreenState extends ConsumerState<StudentCardScreen>
               onHelp: (url) => _openWeb(ref, url),
               refusal: refusalAt(_At.pay),
             ),
+          if (screen.lastFailed case final failed?) _LastFailed(failed),
           if (widget.asking case final asking?) _Asking(asking),
           if (screen.card case final card?)
             _SavedCard(card)
@@ -373,6 +379,47 @@ class _OwedBox extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The last payment tried on the card, when it didn't go through: what it was
+/// for, when and why, with the way to that lesson or class.
+class _LastFailed extends StatelessWidget {
+  const _LastFailed(this.failed);
+
+  final LastFailed failed;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return HcList(
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(HiCoachShape.space16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: HiCoachShape.space8,
+            children: [
+              Semantics(
+                header: true,
+                child: Text(
+                  failed.title,
+                  style: HiCoachText.title2.copyWith(color: c.ink),
+                ),
+              ),
+              Text(
+                failed.line,
+                style: HiCoachText.bodyText.copyWith(color: c.ink),
+              ),
+              OutlinedButton(
+                onPressed: () => context.push(failed.address),
+                child: Text(failed.button, textAlign: TextAlign.center),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

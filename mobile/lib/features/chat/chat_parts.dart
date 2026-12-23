@@ -46,6 +46,7 @@ class ChatHeader extends StatelessWidget {
     required this.line,
     required this.onBack,
     required this.onMenu,
+    this.onBook,
   });
 
   final String? name;
@@ -58,6 +59,9 @@ class ChatHeader extends StatelessWidget {
   /// Null while there is no menu to open.
   final VoidCallback? onMenu;
 
+  /// "Book" on the student's side; null when the coach can't be booked.
+  final VoidCallback? onBook;
+
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
@@ -65,15 +69,17 @@ class ChatHeader extends StatelessWidget {
     final dark = HcPageBand.darkOf(context);
     final ink = dark ? c.paper : c.ink;
     final side = ButtonStyle(side: hcButtonSide(c, onDark: dark));
-    // Large text gives the name and the line a second row before cutting.
+    // Large text gives the name and the line a second row before cutting, and
+    // so does "Book" beside the line. With large text "Book" is an icon.
     final large = HcLayout.largeTextOf(context);
+    final bookLabel = 'Book a lesson with $name';
     final row = Row(
       children: [
         HcPhoneBack(
           onBack: onBack,
-          child: IconButton(
+          builder: (back) => IconButton(
             tooltip: 'Back',
-            onPressed: onBack,
+            onPressed: back,
             icon: Icon(Symbols.chevron_left_rounded, color: ink),
             style: side,
           ),
@@ -97,7 +103,7 @@ class ChatHeader extends StatelessWidget {
                 if (line case final line?)
                   Text(
                     line,
-                    maxLines: large ? 2 : 1,
+                    maxLines: large || onBook != null ? 2 : 1,
                     overflow: TextOverflow.ellipsis,
                     style: HiCoachText.caption.copyWith(
                       color: dark ? c.greyOnDark : c.grey,
@@ -106,6 +112,21 @@ class ChatHeader extends StatelessWidget {
               ],
             ),
           ),
+          if (onBook != null && large)
+            IconButton(
+              key: const ValueKey('chat-book'),
+              tooltip: bookLabel,
+              onPressed: onBook,
+              icon: Icon(Symbols.calendar_add_on_rounded, color: ink),
+              style: side,
+            )
+          else if (onBook != null)
+            HcBandButton(
+              'Book',
+              key: const ValueKey('chat-book'),
+              semanticsLabel: bookLabel,
+              onPressed: onBook,
+            ),
           if (onMenu != null)
             IconButton(
               key: const ValueKey('chat-menu'),
@@ -636,21 +657,26 @@ class ChatComposer extends StatelessWidget {
                   icon: Icon(Symbols.add_circle_rounded, color: c.ink),
                 ),
               Expanded(
-                child: TextField(
-                  key: const ValueKey('chat-text'),
-                  controller: controller,
-                  minLines: 1,
-                  maxLines: 5,
-                  textCapitalization: TextCapitalization.sentences,
-                  inputFormatters: [
-                    LengthLimitingTextInputFormatter(chatMessageMaxLength),
-                  ],
-                  style: HiCoachText.bodyText.copyWith(color: c.ink),
-                  cursorColor: c.emerald700,
-                  onChanged: (_) => onChanged(),
-                  decoration: const InputDecoration(
-                    isDense: true,
-                    hintText: 'Message',
+                // The box's name for a screen reader once something is typed:
+                // the example text, read until then, is gone.
+                child: Semantics(
+                  label: controller.text.isEmpty ? null : 'Message',
+                  child: TextField(
+                    key: const ValueKey('chat-text'),
+                    controller: controller,
+                    minLines: 1,
+                    maxLines: 5,
+                    textCapitalization: TextCapitalization.sentences,
+                    inputFormatters: [
+                      LengthLimitingTextInputFormatter(chatMessageMaxLength),
+                    ],
+                    style: HiCoachText.bodyText.copyWith(color: c.ink),
+                    cursorColor: c.emerald700,
+                    onChanged: (_) => onChanged(),
+                    decoration: const InputDecoration(
+                      isDense: true,
+                      hintText: 'Message',
+                    ),
                   ),
                 ),
               ),
@@ -743,7 +769,7 @@ class ChatSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SafeArea(
-    child: Padding(
+    child: SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
         HiCoachShape.space20,
         HiCoachShape.space8,
@@ -921,6 +947,7 @@ class _ChatReportSheetState extends State<ChatReportSheet> {
         HcTextField(
           label: 'What happened?',
           controller: _reason,
+          enabled: !_sending,
           maxLength: 500,
           maxLines: 4,
           textCapitalization: TextCapitalization.sentences,
@@ -931,7 +958,7 @@ class _ChatReportSheetState extends State<ChatReportSheet> {
           child: Text(_sending ? 'Sending…' : 'Send to HiCoach'),
         ),
         TextButton(
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: () => Navigator.of(context).maybePop(),
           child: Text(
             'Go back',
             style: HiCoachText.bodyStrong.copyWith(color: c.ink),

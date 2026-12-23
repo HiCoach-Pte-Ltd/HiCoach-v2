@@ -94,10 +94,15 @@ class _StudentPackagesScreenState extends ConsumerState<StudentPackagesScreen>
     await keepUntilDone(context, studentPackagesProvider, () async {
       try {
         final notice = await control.send(path, shownCents: package.shownCents);
-        messenger
-          ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(notice)));
-        if (package.shownCents != null && mounted) _readOnceBought();
+        // The package's own line says it now is off or on. A purchase, or a
+        // screen that was left, needs the bar.
+        final bought = package.shownCents != null;
+        if (!saidOnceClosed(this, messenger, notice) && bought) {
+          messenger
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(content: Text(notice)));
+        }
+        if (bought && mounted) _readOnceBought();
       } on Object catch (e) {
         // A 401 is a sign-out the session is already acting on.
         if (e is ApiError && e.status == 401) return;
@@ -335,9 +340,12 @@ class _CoachPackages extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               spacing: HiCoachShape.space8,
               children: [
-                Text(
-                  package.line,
-                  style: HiCoachText.bodyText.copyWith(color: c.ink),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    package.line,
+                    style: HiCoachText.bodyText.copyWith(color: c.ink),
+                  ),
                 ),
                 if (package.renewNowLine case final line?)
                   Text(
