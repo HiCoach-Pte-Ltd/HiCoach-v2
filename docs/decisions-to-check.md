@@ -375,7 +375,7 @@ questions are in `docs/roadmap.md`.
 ### Booking, paying and cancelling as a student (the 22 Dec sweep)
 
 You asked for many agents on the booking and payment steps. These are the choices they made about money. PayNow is
-built but switched off, so nothing under M108 happens to anyone yet.
+on for the test site only, so nothing under M108 touches real money yet.
 
 - **M103. What cancelling costs changed while the page was open.** Lisa opens "Cancel lesson" when it is still free
   and presses the button after the free time has ended. Built: nothing is cancelled. The page shows the new cost and
@@ -1038,9 +1038,9 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   yourself, because Airwallex's form would cover what is held. A request that can't go out is refused before a card is asked for. No
   price, hold or fee changes.
 - **S80. "Pay with Google Pay"** on the button, and "Google Pay (Visa ending 4242)" for a saved one, as for Apple Pay. It
-  is under Apple Pay and above the card boxes. Built and switched off.
+  is under Apple Pay and above the card boxes. On for the test site only.
 - **S81. The PayNow button** is the green one and the card button is the plain one under it. While the code is open the
-  rest of the box is put away until "Not now". Switched off with PayNow.
+  rest of the box is put away until "Not now". On for the test site only.
 - **S82. Changing the lesson's length** no longer opens the page again. So it no longer counts as one more view of the
   coach's page, and view numbers in Stats may read a little lower than before.
 - **S83. A time already asked for** says "You asked for this" on hicoach.app. Tapping it says where to find the request.
