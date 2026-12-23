@@ -9,6 +9,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
+import '../../core/models/short_name.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/list_row.dart';
@@ -29,7 +30,10 @@ import 'student_holiday_models.dart';
 /// The coach's students for the picker, matching [query] (any case) when it
 /// isn't empty. One row per student, whoever pays.
 final _studentsProvider = FutureProvider.autoDispose
-    .family<List<StudentOption>, String>((ref, query) async {
+    .family<List<StudentOption>, String>(retry: (_, _) => null, (
+      ref,
+      query,
+    ) async {
       final json = await findStudents(ref.read(apiClientProvider), query);
       final seen = <String>{};
       return [
@@ -37,8 +41,6 @@ final _studentsProvider = FutureProvider.autoDispose
           if (seen.add(s.learnerId)) s,
       ];
     });
-
-String _first(String name) => name.split(' ').first;
 
 const _pagePadding = EdgeInsets.fromLTRB(
   HiCoachShape.space20,
@@ -92,6 +94,7 @@ class _WhoIsAwayScreenState extends ConsumerState<WhoIsAwayScreen> {
         HcTextField(
           label: 'Find a student',
           controller: _query,
+          search: true,
           textInputAction: TextInputAction.search,
           onChanged: (_) => setState(() {}),
         ),
@@ -166,7 +169,7 @@ class _Students extends ConsumerWidget {
                 query.isEmpty
                     ? 'No students yet. They show here once they book with '
                           'you.'
-                    : 'No student matches "$query".',
+                    : noStudentFound,
                 style: HiCoachText.label.copyWith(color: c.grey),
               ),
             )
@@ -248,7 +251,7 @@ Future<void> _showHolidayActions(
           spacing: HiCoachShape.space8,
           children: [
             Text(
-              "${_first(h.learnerName)}'s holiday, ${h.dates}",
+              "${shortName(h.learnerName)}'s holiday, ${h.dates}",
               style: HiCoachText.title2.copyWith(color: c.ink),
             ),
             const SizedBox(height: HiCoachShape.space8),
@@ -330,7 +333,7 @@ class _StudentHolidayDatesScreenState
     final today = sgDay(ref.watch(clockProvider)());
     final start = draft.from ?? today;
     final month = _month ?? DateTime.utc(start.year, start.month);
-    final name = _first(draft.learnerName);
+    final name = shortName(draft.learnerName);
     return HcInnerPage(
       band: holidayBand(
         context,

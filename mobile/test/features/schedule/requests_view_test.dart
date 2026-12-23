@@ -93,6 +93,26 @@ void main() {
     );
   });
 
+  testPhone('a request to move every week says so, and who asked', (t) async {
+    final body = example('coach_requests');
+    final alex = (body['requests'] as List).firstWhere(
+      (r) => r['id'] == alexRequest,
+    ) as Map<String, dynamic>;
+    alex['change'] = {
+      'scope': 'all_later',
+      'until_on': null,
+      'line': 'From Fri 15 Jan, every Fri at 4:30 pm. Skipped: Sat 30 Jan.',
+    };
+    alex['asked_by'] = 'Adam';
+    alex['student_note'] = 'Football on Saturdays';
+    await openRequests(t, scheduleApp(requests: body));
+    expect(
+      find.text('From Fri 15 Jan, every Fri at 4:30 pm. Skipped: Sat 30 Jan.'),
+      findsOneWidget,
+    );
+    expect(find.text("Adam's note"), findsOneWidget);
+  });
+
   testPhone('Accept is live and posts to the booking', (t) async {
     final handle = t.ensureSemantics();
     var scheduleLoads = 0;
@@ -426,6 +446,7 @@ void main() {
       final request = (body['requests'] as List).cast<Map>().singleWhere(
         (r) => r['id'] == alexRequest,
       );
+      request['asked_by'] = 'Lisa';
       (request['lesson'] as Map)
         ..['learner_name'] = 'Chloe'
         ..['payer_name'] = 'Lisa Moh';

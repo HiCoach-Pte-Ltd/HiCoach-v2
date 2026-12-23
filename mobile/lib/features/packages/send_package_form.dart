@@ -12,6 +12,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/models/short_name.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/radio_row.dart';
 import '../../core/widgets/refusal.dart';
@@ -193,7 +194,7 @@ class _SendPackageFormState extends ConsumerState<SendPackageForm> {
         await showShareLinkSheet(
           context,
           share,
-          recipient: chosen?.name.trim().split(' ').first,
+          recipient: chosen == null ? null : shortName(chosen.name),
         );
       }
       if (!mounted) return;
@@ -327,6 +328,7 @@ class _SendPackageFormState extends ConsumerState<SendPackageForm> {
           key: const ValueKey('send-student-search'),
           label: 'Search your students',
           controller: _query,
+          search: true,
           onChanged: _onQuery,
         ),
       if (students.isLoading)

@@ -69,11 +69,25 @@ module V1Database
     date.call(:jan_10, :daniel, Date.new(2027, 1, 10), time_zone: "Asia/Singapore"),
     # Midnight on 20 Jan at +13:00 is still 19 Jan in Singapore, the day v1 showed.
     date.call(:jan_20_far_east, :daniel, Date.new(2027, 1, 20), time_zone: "+13:00"),
-    # Special hours on one date: v2 has no place for them.
+    # Other hours than usual on one date.
     date.call(:special, :daniel, Date.new(2027, 2, 1), unavailable: false),
+    # The same, later: a Monday with 9 to 11am in two pieces; a Tuesday v1 doesn't say is blocked or not, with no hours;
+    # a Monday with his usual hours; a Wednesday late at night; no date; and a coach who isn't moved.
+    date.call(:special_mar_8, :daniel, Date.new(2027, 3, 8), unavailable: false),
+    date.call(:special_unknown, :daniel, Date.new(2027, 3, 9), unavailable: nil),
+    date.call(:special_as_usual, :daniel, Date.new(2027, 3, 15), unavailable: false),
+    date.call(:special_late, :daniel, Date.new(2027, 3, 17), unavailable: false),
+    date.call(:special_no_date, :daniel, nil, unavailable: false),
+    date.call(:special_nora, :nora, Date.new(2027, 3, 8), unavailable: false),
     date.call(:nora_blocked, :nora, Date.new(2027, 1, 4))
   ]
   add "specific_date_availability_slots", [
-    { id: id("slot-special"), specific_date_availability_id: id("date-special"), start_time: sg.(9), end_time: sg.(10) }.merge(stamps)
-  ]
+    { id: id("slot-special"), specific_date_availability_id: id("date-special"), start_time: sg.(9), end_time: sg.(10) },
+    { id: id("slot-mar_8_9"), specific_date_availability_id: id("date-special_mar_8"), start_time: sg.(9), end_time: sg.(10) },
+    { id: id("slot-mar_8_10"), specific_date_availability_id: id("date-special_mar_8"), start_time: sg.(10), end_time: sg.(11) },
+    { id: id("slot-as_usual_7"), specific_date_availability_id: id("date-special_as_usual"), start_time: sg.(7), end_time: sg.(8) },
+    { id: id("slot-as_usual_8"), specific_date_availability_id: id("date-special_as_usual"), start_time: sg.(8), end_time: sg.(9) },
+    { id: id("slot-late"), specific_date_availability_id: id("date-special_late"), start_time: sg.(23), end_time: sg.(25) },
+    { id: id("slot-nora"), specific_date_availability_id: id("date-special_nora"), start_time: sg.(9), end_time: sg.(10) }
+  ].map { _1.merge(stamps) }
 end

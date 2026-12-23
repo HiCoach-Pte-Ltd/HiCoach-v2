@@ -1,10 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../../core/api/api_client.dart';
+import '../../core/app_in_view.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/calendar/phone_calendar_sync.dart';
+import '../../core/format/sg_format.dart';
 import '../../core/models/json_fields.dart';
+import '../../core/offline/last_loaded.dart';
 import '../lesson/reschedule_options.dart' show isoDate;
 import 'account_models.dart';
 import 'booking_models.dart';
@@ -21,12 +26,38 @@ import 'student_models.dart';
 
 const _lessons = '/api/v1/student/lessons';
 
+/// Home. With no signal it is the copy kept on the phone, as the coach's Home
+/// is (core/offline/last_loaded.dart), and a fresh one is tried for every 2
+/// minutes.
 final studentHomeProvider = FutureProvider.autoDispose<StudentHome>(
   retry: (_, _) => null,
   (ref) async {
-    final home = StudentHome.fromJson(
-      await ref.watch(apiClientProvider).get('/api/v1/student/home'),
+    final api = ref.watch(apiClientProvider);
+    final now = ref.read(clockProvider)();
+    final json = await loadOrLastKept(
+      ref,
+      store: ref.read(lastStudentHomeStoreProvider),
+      since: studentHomeOfflineSinceProvider,
+      load: () => api.get('/api/v1/student/home'),
+      now: now,
     );
+    if (!ref.mounted) return StudentHome.fromJson(json);
+    final since = ref.read(studentHomeOfflineSinceProvider);
+    final home = StudentHome.fromJson(
+      json,
+      anotherDay:
+          since != null &&
+          SgFormat.day(SgFormat.toSingapore(since)) !=
+              SgFormat.day(SgFormat.toSingapore(now)),
+    );
+    if (since != null) {
+      // Coming back from the background reads Home by itself.
+      final again = Timer(const Duration(minutes: 2), () {
+        if (appInView) ref.invalidateSelf();
+      });
+      ref.onDispose(again.cancel);
+      return home;
+    }
     // Home carries the Messages tab's number too.
     ref.read(unreadMessagesProvider.notifier).set(home.unreadMessages);
     return home;
@@ -831,22 +862,26 @@ class StudentCalendarController extends AsyncNotifier<StudentCalendar> {
     return Uri.parse(jsonString(json, 'url'));
   }
 
-  /// Disconnects and gives the API's notice; the screen shows as answered
+  /// Disconnects and gives the API's notice, and whether lessons may still be
+  /// in the calendar; the screen shows as answered
   /// and the Account line is read again. Sent twice, the API answers the
   /// same.
-  Future<String> disconnect() async {
+  Future<({String notice, bool left})> disconnect() async {
     final json = await ref.read(apiClientProvider).delete(calendarPath);
     final screen = StudentCalendar.fromJson(jsonMap(json, 'screen'));
-    final notice = jsonString(json, 'notice');
-    if (!ref.mounted) return notice;
+    final said = (
+      notice: jsonString(json, 'notice'),
+      left: json['lessons_left'] == true,
+    );
+    if (!ref.mounted) return said;
     state = AsyncData(screen);
     ref.invalidate(studentAccountProvider);
-    return notice;
+    return said;
   }
 
   /// Turns Apple Calendar on, on this iPhone ([PhoneCalendarSync.turnOn]),
   /// [replace] taking it over from Google Calendar or another iPhone.
-  Future<void> useApple({required bool replace}) => _thenReload(
+  Future<String?> useApple({required bool replace}) => _thenReload(
     () => ref.read(phoneCalendarSyncProvider).turnOn(replace: replace),
   );
 
@@ -857,9 +892,9 @@ class StudentCalendarController extends AsyncNotifier<StudentCalendar> {
   /// Runs [step], then reads the screen again whatever happened, so it shows
   /// what the server now says, and the Account line with it. A failed read
   /// shows as the screen's failed state and is thrown on.
-  Future<void> _thenReload(Future<void> Function() step) async {
+  Future<T> _thenReload<T>(Future<T> Function() step) async {
     try {
-      await step();
+      return await step();
     } finally {
       try {
         final json = await ref

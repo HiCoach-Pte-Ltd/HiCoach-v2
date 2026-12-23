@@ -89,6 +89,11 @@ final weeklyHoursProvider =
     );
 
 class WeeklyHoursController extends AsyncNotifier<WeeklyHours> {
+  /// Whether the screen shows hours that are neither saved nor on their way:
+  /// the screen keeps this up to date, and leaving it asks first
+  /// (mayLeaveHours).
+  bool unsaved = false;
+
   @override
   Future<WeeklyHours> build() async {
     final json = await ref
@@ -107,6 +112,15 @@ class WeeklyHoursController extends AsyncNotifier<WeeklyHours> {
     if (!ref.mounted) return;
     state = AsyncData(saved);
     setupChanged(ref);
+  }
+
+  /// The usual hours again on a date that has its own.
+  Future<void> useUsual(OtherHours other) async {
+    final json = await ref
+        .read(apiClientProvider)
+        .delete('/api/v1/coach/weekly_hours/other_dates/${other.date}');
+    if (!ref.mounted) return;
+    state = AsyncData(WeeklyHours.fromJson(json));
   }
 }
 

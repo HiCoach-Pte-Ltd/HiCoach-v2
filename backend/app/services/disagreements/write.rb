@@ -4,6 +4,9 @@ module Disagreements
   # answer, also when both were writing at the same moment. The other side is told
   # (lesson_disagreed, or lesson_disagreement_answered), and sees the words and the files.
   #
+  # It counts when it is saved, not when it was sent: the photos and the wait for the lock can take it past the 48
+  # hours, and from then on the coach can have withdrawn the pay or closed the account.
+  #
   # user: whoever writes; side: "student" (whoever can change the lesson, Family) or "coach". The
   # controller finds the lesson for that side. file_ids: the photos and PDFs uploaded for it (Files).
   #
@@ -27,7 +30,7 @@ module Disagreements
       arrived = files.arrived!(@file_ids)
       CoachLock.with(@lesson.coach_profile) do
         @lesson.reload
-        raise Requests::Refused.new("cant_disagree", Copy.refusal("cant_disagree")) unless Disagreements.writable?(@lesson, side: @side, now: @now)
+        raise Requests::Refused.new("cant_disagree", Copy.refusal("cant_disagree")) unless Disagreements.writable?(@lesson, side: @side, now: Time.current)
         raise Requests::Refused.new("disagree_text", Copy.refusal("disagree_text")) unless @text.length.between?(1, Disagreement::MAX_LENGTH)
 
         disagreement = @lesson.disagreement ? answer(@lesson.disagreement) : open

@@ -42,6 +42,25 @@ class AdminPromoCodesTest < ActionDispatch::IntegrationTest
     assert_select "tr button", count: 0
   end
 
+  test "a longer list asks the database nothing more" do
+    sign_in_approver
+    add = lambda do |name|
+      post "/admin/promo_codes", params: FIELDS.merge(code: name, coaches: "daniel-reyes", sport_ids: [ sports(:tennis).id ])
+      assert_equal "#{name} is saved.", flash[:notice]
+      get "/admin/promo_codes" # the notice is read
+    end
+    queries = lambda do
+      count = 0
+      ActiveSupport::Notifications.subscribed(->(*) { count += 1 }, "sql.active_record") { get "/admin/promo_codes" }
+      count
+    end
+    add.call("SUMMER10")
+    one = queries.call
+    %w[SUMMER20 SUMMER30].each(&add)
+    assert_equal one, queries.call
+    assert_select "td", text: /Coaches: daniel-reyes.*Sports: Tennis/m, count: 3
+  end
+
   test "a refused code says why and saves nothing" do
     sign_in_approver
     post "/admin/promo_codes", params: FIELDS.merge(value: "150")

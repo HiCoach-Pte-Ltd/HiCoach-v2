@@ -17,6 +17,9 @@ class ApiClient {
     required String baseUrl,
     required this.tokens,
     this.onUnauthorized,
+    this.onAnswerLost,
+    this.app,
+    this.onRefusedPage,
     Dio? dio,
   }) : _dio = (dio ?? Dio())..options.baseUrl = baseUrl;
 
@@ -28,6 +31,25 @@ class ApiClient {
   /// the API said.
   final void Function(String? sentToken, ApiError error)? onUnauthorized;
 
+  /// Called when the answer to a change was lost, or can't be read: the server
+  /// may have done it all the same.
+  final void Function()? onAnswerLost;
+
+  /// Which app asks, "ios 2.0.0 (41)": with it the server can refuse one call
+  /// for one broken version, in words the person can act on. Null in a
+  /// browser, which always has the newest app.
+  final String? app;
+
+  Map<String, String> _headers(String? token) => {
+    'Authorization': ?(token == null ? null : 'Bearer $token'),
+    'X-HiCoach-App': ?app,
+  };
+
+  /// Called with the API's sentence when it refuses to load a page and marks
+  /// the sentence as meant for people (`"on_top": true`), as when a part of
+  /// HiCoach is switched off. Most screens say only that they couldn't load.
+  final void Function(String words)? onRefusedPage;
+
   final Dio _dio;
 
   /// A list in [query] is sent once for each value, under a key that ends
@@ -35,8 +57,8 @@ class ApiClient {
   Future<Map<String, dynamic>> get(String path, {Map<String, Object>? query}) =>
       _send('GET', path, query: query);
 
-  /// [asks]: it only asks something (a search whose words stay out of the
-  /// address), so nothing is done twice by asking again.
+  /// [asks]: it changes nothing a screen shows (a search whose words stay out
+  /// of the address, a chat marked as read), so asking again is always right.
   Future<Map<String, dynamic>> post(
     String path, {
     Map<String, dynamic>? body,
@@ -68,7 +90,7 @@ class ApiClient {
         options: Options(
           method: 'GET',
           responseType: ResponseType.bytes,
-          headers: {if (token != null) 'Authorization': 'Bearer $token'},
+          headers: _headers(token),
         ),
       );
       return Uint8List.fromList(response.data ?? const []);
@@ -93,15 +115,16 @@ class ApiClient {
         options: Options(
           method: method,
           responseType: ResponseType.json,
-          headers: {if (token != null) 'Authorization': 'Bearer $token'},
+          headers: _headers(token),
         ),
       );
       final data = response.data;
       if (data == null || data == '') return <String, dynamic>{};
       if (data is Map<String, dynamic>) return data;
+      if (method != 'GET' && !asks) onAnswerLost?.call();
       throw ApiError(
         'unexpected_response',
-        'The server sent something the app does not understand.',
+        unreadableAnswer,
         response.statusCode ?? 0,
       );
     } on DioException catch (e) {
@@ -113,6 +136,15 @@ class ApiClient {
     final error = _toApiError(e, changes: changes);
     if (error.status == 401 && !_signInFailures.contains(error.code)) {
       onUnauthorized?.call(token, error);
+    }
+    // Not when it never left the phone, or for a refusal in the server's words.
+    if (changes &&
+        answerLost(error) &&
+        const {'no_answer', 'unexpected_response'}.contains(error.code)) {
+      onAnswerLost?.call();
+    }
+    if (!changes && error.details['on_top'] == true) {
+      onRefusedPage?.call(error.message);
     }
     return error;
   }
@@ -176,7 +208,7 @@ class ApiClient {
       // never says that nothing happened.
       status >= 500
           ? 'Something went wrong at HiCoach. Try again in a minute.'
-          : 'The server sent something the app does not understand.',
+          : unreadableAnswer,
       status,
     );
   }

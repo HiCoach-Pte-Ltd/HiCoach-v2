@@ -131,6 +131,26 @@ module Push
         [ "Your package with #{coach} didn't renew", "Your #{package_title} with #{coach} didn't renew. #{why}", address || "/my/home" ]
       end
 
+      # The price was held for a package bought by hand, and let go as Airwallex wouldn't take it (Packages::Buy.sweep).
+      def package_not_bought
+        [ "Your package with #{package_coach} wasn't bought",
+          "The payment for your #{package_title} with #{package_coach} didn't go through, and nothing was charged." \
+          "#{' You can buy it again.' if @data['link_url']}", package_link || "/my/home" ]
+      end
+
+      # Airwallex can't say after a day what became of a payment for a package that renews; or it could, and the
+      # payment they made by hand went through (Packages::Renew.tell_paid).
+      def package_renewal_waiting
+        coach = package_coach
+        if @data.fetch("reason") == "paid"
+          return [ "Your package with #{coach} is paid", "Your payment of #{Copy.money(@data.fetch('price_cents'))} for #{package_title} with #{coach} " \
+                                                         "went through, and you have the credit.", "/my/packages" ]
+        end
+
+        [ "Your package with #{coach} hasn't renewed yet", "A payment for your #{package_title} with #{coach} is still being checked with the bank. " \
+                                                           "Until we know what became of it, nothing more is taken from your card. We tell you then.", "/my/packages" ]
+      end
+
       # Staff moved the last day of a batch of credit (Admin::ExtendCredit).
       def credit_extended
         [ "Credit extended", "Your #{Copy.duration(@data.fetch('minutes_left'))} of #{@data.fetch('sport_name').downcase} credit with " \
@@ -166,6 +186,15 @@ module Push
         end
         [ "#{coach} is no longer on HiCoach", [ "#{@data.fetch('coach_name')} is no longer on HiCoach, so your #{credit} can't be used.", back ].compact.join(" "),
           "/my/packages" ]
+      end
+
+      # The money package_paid_back said is going back, or a payment that became no purchase (Packages::Buy.send_back).
+      def package_not_sent(refund)
+        bought = refund.package_purchase
+        cents = Copy.money(refund.amount_cents)
+        what = "#{bought.title} with #{Copy.first_name(bought.coach_profile.user.name)}"
+        paid = bought.paid? ? "#{cents} for what wasn't used of your #{what}" : "The #{cents} you paid for #{what}, which gave you no credit,"
+        [ "#{paid} couldn't be sent back to the #{bought.paynow? ? 'bank account you paid from' : 'card you paid with'}.", "/my/packages" ]
       end
 
       # The student's bank took a package's payment back, or gave it back (Packages::Chargeback). The coach is

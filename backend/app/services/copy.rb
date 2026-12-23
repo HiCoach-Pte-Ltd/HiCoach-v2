@@ -279,7 +279,13 @@ module Copy
     "package_link_closed" => "This package can't be bought through this link any more.",
     "package_not_offered" => "That package isn't on offer any more.",
     "package_owed" => "#{OWES} Pay it on Your card before you buy a package.",
-    "package_renewing" => "This package is already renewing for you, so nothing is taken here. Come back in an hour: if you don't have the new credit by then, you can buy it here.",
+    "package_renewing" => "This package is already renewing for you, so nothing is taken here. You usually have the new credit within an hour. If it takes longer than a day, we tell you.",
+    "package_renewing_late" => "A payment for this package is still being checked with the bank. Until we know what became of it, nothing more is taken from your card. We tell you then.",
+    "package_bought_other_link" => "You bought this package through another link, and you have the credit. Nothing more is taken.",
+    "package_renewed" => "This package renewed by itself while you were paying, so nothing more was taken. You already have the new credit.",
+    "package_renewed_sent_back" => "This package renewed by itself while you were paying, so you already have the new credit. This payment is going back to you in full.",
+    "package_stopped" => "This payment was stopped because the package was about to renew by itself. Nothing was taken for it.",
+    "package_stopped_sent_back" => "This payment was stopped because the package was about to renew by itself. It gave you no credit, and it is going back to you in full.",
     "package_card_needed" => "Add a card before you buy.",
     "renew_card_needed" => "Add a card to turn it on.",
     "package_renew_closed" => "This package can't renew automatically any more.",
@@ -330,9 +336,9 @@ module Copy
     "Students still have #{sport_name.downcase} credit with you. You can stop teaching it once that credit is used or has expired."
   end
 
-  # A sport with lessons still to come can't be removed (sport_in_use).
-  def self.sport_in_use(sport_name)
-    "You have #{sport_name} lessons still to come. Cancel them, or let them finish, first."
+  # A sport with lessons or group classes still to come can't be removed (sport_in_use).
+  def self.sport_in_use(sport_name, what = "lessons")
+    "You have #{sport_name} #{what} still to come. Cancel them, or let them finish, first."
   end
 
   # A lesson link for a sport without its rate yet (rate_needed).
@@ -536,20 +542,22 @@ module Copy
 
   # The same for a lesson's payment (Lessons::Payment), nil when no code takes anything off. A card's part
   # that the code brings under the minimum charge says so (rule 9).
-  def self.promo_price_of(payment)
+  def self.promo_price_of(payment, whose: "your")
     return unless payment.promo_off_cents.positive?
 
-    promo_price(payment.card_lesson_cents, payment.promo_off_cents, payment.promo_code.code) + raised_words(payment)
+    promo_price(payment.card_lesson_cents, payment.promo_off_cents, payment.promo_code.code) + raised_words(payment, whose)
   end
 
-  # What the card pays for a lesson, for the one who pays: "S$40 (S$40 off with SUMMER10)", or "S$80"; and why,
-  # when it is raised to the lowest card payment.
-  def self.card_price_of(payment) = promo_price_of(payment) || money(payment.lesson_part_cents) + raised_words(payment)
+  # What the card pays for a lesson: "S$40 (S$40 off with SUMMER10)", or "S$80"; and why, when it is raised to the
+  # lowest card payment. whose: "Lisa's", for the other parent.
+  def self.card_price_of(payment, whose: "your")
+    promo_price_of(payment, whose: whose) || money(payment.lesson_part_cents) + raised_words(payment, whose)
+  end
 
-  def self.raised_words(payment)
+  def self.raised_words(payment, whose)
     return "" unless payment.raised?
 
-    ". #{least_payment(payment.fee)}, so your card pays #{money(payment.card_cents)}"
+    ". #{least_payment(payment.fee)}, so #{whose} card pays #{money(payment.card_cents)}"
   end
   private_class_method :raised_words
 
@@ -611,6 +619,10 @@ module Copy
     lesson.paid_in_old_app ? "It was paid for in the old app, so HiCoach gives the money back." : "Nothing is charged."
   end
 
+  # After "It was a late cancellation.", when a promo code left nothing to charge: "FREE2 took off the whole price, so
+  # nothing is charged." (Lessons::Payment#late_free_code).
+  def self.code_paid_all(*codes) = "#{codes.to_sentence} took off the whole price, so nothing is charged."
+
   # What a lesson that went ahead costs, as part of a sentence: "it is charged in full" (it: what the sentence calls the
   # lesson), "1 h of credit is used", or "30 min of credit is used and S$40 is charged".
   def self.full_charge(lesson, now:, it: "it")
@@ -650,10 +662,19 @@ module Copy
     date_or_time.in_time_zone.to_date.strftime("%a %-d %b")
   end
 
+  # The same for a day that can be long ago: one of an earlier year than now says its year, "Fri 12 Dec 2025".
+  def self.past_day(date_or_time, now)
+    date = date_or_time.in_time_zone.to_date
+    date.year < now.in_time_zone.year ? "#{day(date)} #{date.year}" : day(date)
+  end
+
   # "8 Dec 2027", from a date.
   def self.day_year(date)
     date.strftime("%-d %b %Y")
   end
+
+  # As the app says it. provider: "google" or "apple".
+  def self.provider_unavailable(provider) = "#{provider.capitalize} sign-in isn't available right now. Try again in a minute."
 
   # "Sat 12 Dec, 11:00 am".
   def self.day_time(time)
@@ -708,11 +729,15 @@ module Copy
 
   # "Lisa" from "Lisa Moh"; "the student" for a lesson link's "New student", which is a placeholder
   # and not a name (issue #258). A sentence that may start with it goes through Copy.sentences.
+  # A title keeps the word after it: "Mrs Lee" from "Mrs Lee Hui Min" (short_name.dart does the same).
   def self.first_name(name)
     return "the student" if name == LessonLinks::Create::NEW_STUDENT
 
-    name.to_s.split.first
+    words = name.to_s.split
+    words.first&.match?(TITLE) ? words.first(2).join(" ") : words.first
   end
+
+  TITLE = /\A(mr|mrs|ms|miss|mdm|madam|dr|prof|coach|uncle|auntie|aunty)\.?\z/i
 
   # Starts each sentence with a capital: "the student isn't charged. the hold…" reads
   # "The student isn't charged. The hold…". A name that opens a sentence is already capitalised.

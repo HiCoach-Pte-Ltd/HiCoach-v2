@@ -17,6 +17,7 @@ import '../../core/widgets/not_loaded.dart';
 import '../../core/widgets/page_list.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/tab_bar.dart';
+import '../../core/widgets/waiting.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber;
 import 'card_models.dart' show closeOnceSaved;
 import 'student_models.dart' show StudentLesson;
@@ -40,15 +41,29 @@ String fixButtonFor(String url, {String? code}) =>
       null => openOnTheWebsite,
     };
 
+/// hicoach.app's words for it, too.
+const cardSaved = 'Your card is saved.';
+
 /// Opens the page a refusal names (`web_url`): the app's own "Your card" or
 /// "Approve your payment" (web_links.dart's [cardScreenFor]), finishing when
 /// it closes, or else hicoach.app. "Your card" closes by itself once a card
 /// is saved, which is true here. The caller then reads its page again.
-Future<bool> openFix(GoRouter router, Sharing sharing, String url) async {
+/// [messenger] says the card was saved, over the page it came back to: that
+/// page looks as it did before.
+Future<bool> openFix(
+  GoRouter router,
+  Sharing sharing,
+  String url, {
+  ScaffoldMessengerState? messenger,
+}) async {
   final uri = Uri.tryParse(url);
   if (uri == null) return false;
   if (cardScreenFor(uri) case final route?) {
-    return await router.push<bool>(route, extra: closeOnceSaved) ?? false;
+    final saved = await router.push<bool>(route, extra: closeOnceSaved);
+    if (saved == true && messenger != null && route == Routes.studentCard) {
+      sayNotice(messenger, cardSaved);
+    }
+    return saved ?? false;
   }
   await sharing.open(uri);
   return false;
@@ -366,7 +381,6 @@ class StudentNotLoaded extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final error = state.error;
     // A 401 is a sign-out the session is already acting on.
     final waiting =
@@ -375,10 +389,7 @@ class StudentNotLoaded extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: HiCoachShape.space40),
       child: Center(
         child: waiting
-            ? CircularProgressIndicator(
-                color: c.emerald700,
-                semanticsLabel: 'Loading',
-              )
+            ? const HcWaiting()
             : HcNotLoaded(
                 error: error,
                 failed: failed,

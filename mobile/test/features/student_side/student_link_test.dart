@@ -312,7 +312,7 @@ void main() {
   });
 
   group('accepting', () {
-    testPhone('with nothing asked, Accept sends once, says the notice and '
+    testPhone('with nothing asked, Accept sends once, says it once and '
         'shows the lesson booked', (t) async {
       final gate = Completer<void>();
       final app = await _open(
@@ -341,7 +341,14 @@ void main() {
 
       expect(app.requestsTo('POST', '$_path/accept'), hasLength(1));
       expect(_sent(app), {'shown_cents': 8000});
-      expect(find.text(_accepted), findsWidgets);
+      // Said once, by the page, and not again in the bar at the bottom.
+      expect(find.text(_accepted), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
+      expect(
+        t.getSemantics(find.text(_accepted)).flagsCollection.isLiveRegion,
+        isTrue,
+        reason: 'a screen reader reads the answer out',
+      );
       expect(find.text('Your lesson is booked'), findsOneWidget);
       expect(find.text('Accept this lesson?'), findsNothing);
       expect(_at(app), Routes.studentLink(_code));
@@ -485,7 +492,8 @@ void main() {
       await t.tap(find.text('Use a different card'));
       await t.pumpAndSettle();
       expect(_at(app), Routes.studentLink(_code));
-      expect(_accept, findsOneWidget);
+      expect(find.text('Your card is saved.'), findsOneWidget);
+      expect(_accept.hitTestable(), findsOneWidget);
       expect(app.requestsTo('POST', '$_path/accept'), isEmpty);
     });
 
@@ -724,7 +732,7 @@ void main() {
       await t.tap(_accept);
       await t.pumpAndSettle();
       expect(app.requestsTo('POST', '$_path/accept'), hasLength(1));
-      expect(find.text(notice), findsWidgets);
+      expect(find.text(notice), findsOneWidget);
       expect(find.text('Accept this weekly lesson?'), findsNothing);
     });
 
@@ -1020,6 +1028,31 @@ void main() {
         expect(find.text('Message Daniel'), findsOneWidget);
       });
     }
+  });
+
+  testPhone('once accepted, the lesson opens from the page', (t) async {
+    final app = await _open(
+      t,
+      _app(
+        reply: (o) => switch ((o.method, o.path)) {
+          ('POST', '$_path/accept') => jsonReply(200, {
+            'notice': _accepted,
+            'lesson_link': {
+              ..._booked,
+              'lesson': {'id': _firstLesson, 'label': 'See the lesson'},
+            },
+          }),
+          _ => null,
+        },
+      ),
+    );
+    final see = find.widgetWithText(FilledButton, 'See the lesson');
+    expect(see, findsNothing);
+    await t.tap(_accept);
+    await t.pumpAndSettle();
+    await t.tap(see);
+    await t.pumpAndSettle();
+    expect(_at(app), Routes.studentLesson(_firstLesson));
   });
 
   testPhone('a weekly lesson is asked about as a whole', (t) async {

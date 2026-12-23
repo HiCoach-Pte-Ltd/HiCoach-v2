@@ -2,11 +2,11 @@ module PackageLinks
   # What the student's package link page (hicoach.app/p/CODE) shows, and to whom (spec, "Payment
   # links" and "Lesson packages"). States:
   #   open           the package and its price as they are now; sign in, then buy
-  #   other_account  open, but sent to another account; sign out to switch
+  #   other_account  open, but sent to another account (nothing of the package); sign out to switch
   #   yours          open, seen by the coach who sent it
   #   bought         bought, seen by the account that bought it: the credit it has
   #   bought_other   bought, seen by anyone else (no details)
-  #   closed         the coach paused or deleted the package, or cancelled the link
+  #   closed         the coach paused or deleted the package, or cancelled the link, or their account is switched off
   # Every sentence is written here; the view shows it as given.
   class Page
     AUTO_RENEW_LABEL = "Renew automatically".freeze
@@ -54,7 +54,7 @@ module PackageLinks
     end
 
     def state
-      @state ||= if self.class.open?(@link)
+      @state ||= if self.class.open?(@link) && !coach_off?
         open_state
       elsif @link.bought?
         @link.purchase.payer_id == @user&.id ? :bought : :bought_other
@@ -63,12 +63,19 @@ module PackageLinks
       end
     end
 
+    # Seen by the coach who sent it.
+    def by_coach? = !@user.nil? && @user.id == @coach.user_id
+
+    # Closed because the coach's account is switched off: the page offers other coaches.
+    def coach_off? = !Identity::Access.bookable?(@coach)
+
     def coach_name = @coach.user.name
     def coach_first_name = Copy.first_name(coach_name)
     def coach_photo_url = @coach.photo_link
     def sport_name = @package.sport.name
-    def booking_path = "/#{@coach.slug}"
-    def book_button = "Book a lesson with #{coach_first_name}"
+    # Nil, and no button, while the coach's account is switched off: their page isn't there.
+    def booking_path = Student::BookingPage.open_path(@coach)
+    def book_button = ("Book a lesson with #{coach_first_name}" if booking_path)
     def path = "/p/#{@link.display_code}"
 
     def package_title = Copy.package_title(shown_hours, sport_name)
@@ -98,12 +105,16 @@ module PackageLinks
         "#{coach_first_name} sent this package to another HiCoach account. Sign out, then sign in with the account it was sent to."
       when :yours then "This is what your student sees. They sign in and buy it here."
       when :bought then "#{coach_first_name} has been told. #{credit_line}"
-      when :bought_other then "Sign in with the account that bought it to see the details."
-      when :closed then "Ask #{coach_first_name} for a new link if you'd like to buy a package."
+      when :bought_other
+        by_coach? ? "Your student bought it. Their credit is in your coach app." : "Sign in with the account that bought it to see the details."
+      when :closed
+        return "Nobody can buy through it. You can send a new one from your coach app." if by_coach?
+
+        coach_off? ? Copy.refusal("coach_off") : "Ask #{coach_first_name} for a new link if you'd like to buy a package."
       end
     end
 
-    def rows? = %i[open other_account yours bought].include?(state)
+    def rows? = %i[open yours bought].include?(state)
 
     # Label and value pairs for the package: as it is now, or as it was bought. A deal shows the price itself.
     def rows
@@ -148,7 +159,7 @@ module PackageLinks
 
     # What the credit is for, under the rows of a link that can still be bought through.
     def terms
-      "It pays for your #{sport_name.downcase} lessons with #{coach_first_name}, of any length, until it is used up. It can't be used for group classes. " \
+      "It pays for your #{sport_name.downcase} lessons in person with #{coach_first_name}, of any length, until it is used up. It can't be used for group classes. " \
         "Credit you haven't used by #{Copy.day_year(use_by)} is lost, and it can't be refunded."
     end
 
@@ -166,6 +177,19 @@ module PackageLinks
       return @renewing if defined?(@renewing)
 
       @renewing = Packages::Renew.under_way?(@package, @user, now: @now)
+    end
+
+    def renewing_line = Copy.refusal(Packages::Renew.under_way_code(@package, @user, now: @now))
+
+    # Said before they buy it by hand: the same package they have already, with an hour or less of its credit left, still
+    # renews once that is booked. In Home's words (Packages::Renew#last_hour_line). One with all of its credit booked or
+    # asked for doesn't: this purchase takes its place (Packages::Buy.stands_in_for_renewal).
+    def renews_too_line
+      return unless @user && charges?
+
+      theirs = PackagePurchase.paid.where(package: @package, payer: @user, auto_renew: true, renewed_at: nil).order(:paid_at)
+      line = theirs.select { _1.credit_batch&.left_minutes&.positive? }.filter_map { Packages::Renew.new(_1, now: @now).last_hour_line }.first
+      "You already have this package, and it renews automatically. #{line}" if line
     end
 
     def card = @user&.usable_card(Credits.today(@now))
@@ -193,6 +217,8 @@ module PackageLinks
     # The code in the row's field: the one typed, in capitals, while it can be used. A code that can't be
     # used is taken out, so the button says what pressing it then pays.
     def promo_code = quote.code&.code
+    # What its box holds: a code that can't be used too, as typed, so a slip can be put right.
+    def promo_typed = promo_code || @promo&.first(promo_max)
 
     # What the code typed takes off, "This package is S$915 (S$40 off with SUMMER10).", or nil.
     def promo_line
@@ -266,10 +292,12 @@ module PackageLinks
       return unless @user
 
       tries = PackagePurchase.where(package_link: @link, payer: @user, paynow: true, status: "failed")
-      cents = CardRefund.where(package_purchase: tries).sum(:amount_cents)
-      return unless cents.positive?
-
-      "The #{Copy.money(cents)} you paid by PayNow is going back to the bank account you paid from. It can take a few days to show."
+      failed, others = CardRefund.where(package_purchase: tries).partition(&:failed?)
+      settled, stuck = failed.partition(&:settled_by_hand?)
+      going, stuck, settled = [ others, stuck, settled ].map { |refunds| refunds.sum(&:amount_cents) }
+      [ ("The #{Copy.money(going)} you paid by PayNow is going back to the bank account you paid from. It can take a few days to show." if going.positive?),
+        ("The #{Copy.money(stuck)} you paid by PayNow couldn't be sent back to the bank account you paid from." if stuck.positive?),
+        ("The #{Copy.money(settled)} you paid by PayNow was settled another way." if settled.positive?) ].compact.join(" ").presence
     end
 
     # Above Airwallex's form, and in the app's step, when the bank wants to approve the payment with the student.

@@ -41,7 +41,8 @@ module StudentHolidays
     # (another time was picked for the week: SkippedWeeks).
     Staying = Struct.new(:week, :lesson, :learner, :coach, :starts_at, :ends_at, :why, keyword_init: true)
     # A week of a weekly class the learner is a member of. place: the place the holiday gave up, or
-    # nil for a week made during the holiday, which gave the member none. why: nil when the place
+    # nil for a week made during the holiday, which gave the member none, or one given up before another
+    # parent took over the weekly class (before_takeover?). why: nil when the place
     # comes back; soon or full when it stays given up.
     ClassWeek = Struct.new(:group_class, :place, :member, :why, keyword_init: true) do
       # Who pays for that week: the other parent, for one they added.
@@ -307,7 +308,7 @@ module StudentHolidays
     def class_weeks
       @class_weeks ||= begin
         given_up = given_up_places.select { member_of(_1.group_class) }
-                                  .map { ClassWeek.new(group_class: _1.group_class, place: _1, member: member_of(_1.group_class)) }
+                                  .map { ClassWeek.new(group_class: _1.group_class, place: (_1 unless before_takeover?(_1)), member: member_of(_1.group_class)) }
         never = GroupClass.where(group_class_series_id: memberships.keys, status: "open", **with_coach).where("starts_at > ?", @now)
                           .where.not(id: had_place.select(:group_class_id))
                           .includes(:group_class_series, :places, coach_profile: :user)
@@ -315,6 +316,13 @@ module StudentHolidays
                           .map { ClassWeek.new(group_class: _1, member: member_of(_1)) }
         (given_up + never).sort_by { _1.group_class.starts_at }.each { _1.why = _1.place&.late? ? "charged" : class_why_not(_1.group_class) }
       end
+    end
+
+    # A place another parent gave up free and then cancelled the entire series, before the one who pays for it now
+    # booked it anew: that week is theirs, on their card.
+    def before_takeover?(place)
+      member = member_of(place.group_class)
+      !place.late? && place.payer_id != member.payer_id && !member.cancelled_at.nil? && place.cancelled_at <= member.cancelled_at
     end
 
     # A place they have, or gave up. A parent's try that never went through (a declined card) isn't one.
@@ -367,7 +375,8 @@ module StudentHolidays
       if item.place
         item.place.update!(status: "confirmed", cancelled_at: nil)
       else
-        item.group_class.places.create!(learner_id: @learner.id, payer_id: item.member.payer_id, status: "confirmed")
+        payer = item.member.payer
+        item.group_class.place_for(@learner, payer).update!(payer: payer, status: "confirmed", cancelled_at: nil)
       end
       GroupClasses::TakePlaces.end_tries(item.group_class, @learner)
     end
@@ -401,7 +410,7 @@ module StudentHolidays
                             back_classes: classes.map { class_data(_1.group_class) },
                             lessons: added.flat_map { _1[:lessons] }, skipped_dates: added.flat_map { _1[:skipped_dates] }.uniq.sort,
                             classes: added.flat_map { _1[:classes] } }.merge(@coach ? { waived: @waive } : {})
-                                                                      .merge(coach&.user_id == user.id ? { to_coach: true } : {}))
+                                                                      .merge(coach&.user_id == user.id ? { to_coach: true } : { back_lessons: Lesson.back_on(back).map(&:id) }))
     end
 
     def class_data(group_class)

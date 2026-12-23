@@ -187,7 +187,7 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
                      "rows" => [ { "label" => "When", "value" => "Tue 15 Dec, 10:00 am" }, { "label" => "For", "value" => "Chloe" },
                                  { "label" => "Amount", "value" => "S$80" } ],
                      "nothing_line" => nil,
-                     "money_line" => "Your bank wants to approve this payment with you. S$80 is held on your card, not taken. " \
+                     "money_line" => "Your bank wants to approve this payment with you. Once it has, S$80 is held on your card, not taken. " \
                                      "It is charged when the lesson ends.",
                      "button" => "Approve with your bank", "shown_cents" => 8000, "opening_label" => "Opening the payment form",
                      "failed_line" => "The payment wasn't approved. Try again, or use a different card.",
@@ -272,6 +272,14 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
       assert_response :ok
       assert_equal [ [], nil ], body.values_at("alerts", "approve")
     end
+  end
+
+  test "a lesson still owed for says where to pay it" do
+    lesson = create_confirmed(learner: :chloe, payer: lisa, status: "completed", starts_at: t("2026-12-10 10:00"), ends_at: t("2026-12-10 11:00"))
+    UnpaidCharge.create!(lesson: lesson, payer: lisa, amount_cents: 8000, reason: "issuer_declined")
+    with_payments { get "/api/v1/student/lessons/#{lesson.id}", headers: auth(:lisa) }
+    assert_equal [ [ "This lesson isn't paid yet: your card was declined. Pay it on Your card." ],
+                   { "label" => "See what's owed", "api_path" => "/api/v1/student/card" } ], body.values_at("alerts", "approve")
   end
 
   test "two lessons whose payments wait for the bank: approving the first goes on to the second, as hicoach.app's page does" do

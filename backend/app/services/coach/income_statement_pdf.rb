@@ -1,7 +1,7 @@
 module Coach
   # The income statement as a one-page A4 PDF, written by hand: one table of text needs no library.
   # It uses Helvetica, which every PDF reader has, so nothing is embedded; the words of a name in letters it
-  # doesn't have (Chinese, Tamil) are left out rather than shown wrong.
+  # doesn't have (Chinese, Tamil) are left out rather than shown wrong, and the coach's page address says whose it is.
   class IncomeStatementPdf
     LEFT = 56
     RIGHT = 539
@@ -45,6 +45,7 @@ module Coach
       dates = [ @statement.from, @statement.to ].map { _1.strftime("%-d %B %Y") }.join(" to ")
       y = TOP - 8
       ActionController::Base.helpers.word_wrap(name, line_width: NAME_LINE).lines(chomp: true).each { text(LEFT, y -= 16, _1) }
+      text(LEFT, y -= 16, @statement.coach_page) if letters_left_out?
       text(LEFT, y -= 16, "#{dates}. All amounts in Singapore dollars.", color: GREY)
 
       y -= 40
@@ -84,6 +85,8 @@ module Coach
     rescue EncodingError
       ActiveSupport::Inflector.transliterate(latin.unicode_normalize(:nfd).gsub(/\p{Mn}/, ""), "")
     end
+
+    def letters_left_out? = @statement.coach_name.match?(/[\p{L}&&[^\p{Latin}]]/)
 
     def amount(cents)
       dollars, rest = cents.abs.divmod(100)

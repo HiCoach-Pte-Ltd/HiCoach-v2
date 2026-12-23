@@ -2,14 +2,14 @@
 <h1 class="admin-title">Chats</h1>
 
 <nav class="admin-tabs" aria-label="Chat lists">
-  <%= link_to admin_chats_path(view: "not_answering"), class: ("is-current" if @view == "not_answering") do %>
+  <%= link_to admin_chats_path(view: "not_answering"), open_tab(@view == "not_answering") do %>
     Not answering <span class="admin-count"><%= @not_answering_count %></span>
   <% end %>
-  <%= link_to admin_chats_path(view: "reported"), class: ("is-current" if @view == "reported") do %>
+  <%= link_to admin_chats_path(view: "reported"), open_tab(@view == "reported") do %>
     Reported <span class="admin-count"><%= @reported_count %></span>
   <% end %>
-  <%= link_to "Dealt with", admin_chats_path(view: "dealt_with"), class: ("is-current" if @view == "dealt_with") %>
-  <%= link_to "All chats", admin_chats_path(view: "all"), class: ("is-current" if @view == "all") %>
+  <%= link_to "Dealt with", admin_chats_path(view: "dealt_with"), open_tab(@view == "dealt_with") %>
+  <%= link_to "All chats", admin_chats_path(view: "all"), open_tab(@view == "all") %>
 </nav>
 
 <% case @view %>
@@ -34,9 +34,7 @@
       </tbody>
     </table>
     </div>
-    <% if @chats.size == Admin::ChatsController::LIST_SIZE %>
-      <p class="admin-hint">The <%= Admin::ChatsController::LIST_SIZE %> waiting longest are shown.</p>
-    <% end %>
+    <%= cut_short @chats, "oldest" %>
   <% end %>
 
   <section aria-labelledby="requests-waiting">
@@ -62,9 +60,7 @@
         </tbody>
       </table>
       </div>
-      <% if @requests.size == Admin::ChatsController::LIST_SIZE %>
-        <p class="admin-hint">The <%= Admin::ChatsController::LIST_SIZE %> waiting longest are shown.</p>
-      <% end %>
+      <%= cut_short @requests, "oldest" %>
     <% end %>
   </section>
 <% when "reported", "dealt_with" %>
@@ -91,9 +87,7 @@
       </tbody>
     </table>
     </div>
-    <% if @view == "dealt_with" && @reports.size == Admin::ChatsController::LIST_SIZE %>
-      <p class="admin-hint">The last <%= Admin::ChatsController::LIST_SIZE %> are shown. An older one is on its chat's page.</p>
-    <% end %>
+    <%= cut_short @reports, "last", "An older one is on its chat's page." if @view == "dealt_with" %>
   <% end %>
 <% else %>
   <%= form_with url: admin_chats_path, method: :get, class: "admin-inline-form" do %>
@@ -120,8 +114,6 @@
       </tbody>
     </table>
     </div>
-    <% if @chats.size == Admin::ChatsController::LIST_SIZE %>
-      <p class="admin-hint">The <%= Admin::ChatsController::LIST_SIZE %> with the latest messages are shown. Search to find another.</p>
-    <% end %>
+    <%= cut_short @chats, "latest", "Search to find another." %>
   <% end %>
 <% end %>

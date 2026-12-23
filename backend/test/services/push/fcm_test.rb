@@ -15,6 +15,7 @@ class Push::FcmTest < ActiveSupport::TestCase
   end
 
   setup do
+    freeze_time # what is sent and what is expected count from the same second
     @requests = []
     @replies = []
     @fcm = Push::Fcm.new(project: "hicoach-test", http: method(:answer), credentials: Signed.new("access-1"))
@@ -38,8 +39,13 @@ class Push::FcmTest < ActiveSupport::TestCase
     { error: { code: code, status: status, message: message, details: details } }
   end
 
-  def push_message(alarm:) = Push::Message.new(kind: "booking_requested", title: "Booking request", body: "Marcus Tan asked for a lesson.",
-                                          address: "/schedule?show=requests", alarm: alarm, channel: "requests")
+  def push_message(alarm:, expires_at: 24.hours.from_now)
+    Push::Message.new(kind: "booking_requested", title: "Booking request", body: "Marcus Tan asked for a lesson.",
+                      address: "/schedule?show=requests", alarm: alarm, channel: "requests", expires_at: expires_at)
+  end
+
+  # A push of 24 hours sent now is kept until then.
+  def kept(for_time = 24.hours) = for_time.from_now.to_i.to_s
 
   test "one message to the phone's token, signed in as the server, with the words, the address, the login, the channel and the notification sound" do
     @replies.push(reply(200, name: "projects/hicoach-test/messages/0:1"))
@@ -54,8 +60,8 @@ class Push::FcmTest < ActiveSupport::TestCase
                                   "notification" => { "title" => "Booking request", "body" => "Marcus Tan asked for a lesson." },
                                   "data" => { "kind" => "booking_requested", "address" => "/schedule?show=requests", "alarm" => "false",
                                               "channel" => "requests", "user" => users(:daniel).id },
-                                  "android" => { "notification" => { "channel_id" => "requests" } },
-                                  "apns" => { "payload" => { "aps" => { "sound" => "default" } } } } }, JSON.parse(request.body))
+                                  "android" => { "ttl" => "86400s", "notification" => { "channel_id" => "hicoach_requests" } },
+                                  "apns" => { "headers" => { "apns-expiration" => kept }, "payload" => { "aps" => { "sound" => "default" } } } } }, JSON.parse(request.body))
   end
 
   test "an alarm is a time-sensitive notification on an iPhone" do
@@ -83,7 +89,7 @@ class Push::FcmTest < ActiveSupport::TestCase
                                "body" => "Marcus Tan asked for a lesson." },
                    "android" => { "priority" => "high", "ttl" => "3600s" } }, alarm)
     assert_equal({ "title" => "Booking request", "body" => "Marcus Tan asked for a lesson." }, ordinary["notification"])
-    assert_equal({ "notification" => { "channel_id" => "requests" } }, ordinary["android"])
+    assert_equal({ "ttl" => "86400s", "notification" => { "channel_id" => "hicoach_requests" } }, ordinary["android"])
     assert_equal "false", ordinary.dig("data", "alarm")
   end
 
@@ -92,19 +98,32 @@ class Push::FcmTest < ActiveSupport::TestCase
     @replies.push(reply(200, name: "projects/hicoach-test/messages/0:3"), reply(200, name: "projects/hicoach-test/messages/0:4"))
 
     @fcm.deliver(@phone, Push::Message.new(kind: "chat_message", title: "Lisa Moh", body: "See you at 9?",
-                                           address: "/messages/chat/#{chat}", alarm: false, channel: "messages", chat: chat))
+                                           address: "/messages/chat/#{chat}", alarm: false, channel: "messages", expires_at: 2.hours.from_now, chat: chat))
     @fcm.deliver(@phone, push_message(alarm: false))
 
     sent, notice = @requests.map { JSON.parse(_1.body).fetch("message") }
     assert_equal({ "kind" => "chat_message", "address" => "/messages/chat/#{chat}", "alarm" => "false", "channel" => "messages",
                    "user" => users(:daniel).id, "conversation" => chat }, sent["data"])
-    assert_equal({ "notification" => { "channel_id" => "messages", "tag" => "chat-#{chat}" } }, sent["android"])
-    assert_equal({ "headers" => { "apns-collapse-id" => "chat-#{chat}" },
+    assert_equal({ "ttl" => "7200s", "notification" => { "channel_id" => "hicoach_messages", "tag" => "chat-#{chat}" } }, sent["android"])
+    assert_equal({ "headers" => { "apns-expiration" => kept(2.hours), "apns-collapse-id" => "chat-#{chat}" },
                    "payload" => { "aps" => { "sound" => "default", "thread-id" => "chat-#{chat}" } } }, sent["apns"])
     assert_operator "chat-#{chat}".bytesize, :<=, 64, "Apple takes an apns-collapse-id of 64 bytes at most"
     assert_not notice["data"].key?("conversation")
-    assert_equal({ "notification" => { "channel_id" => "requests" } }, notice["android"])
-    assert_equal({ "payload" => { "aps" => { "sound" => "default" } } }, notice["apns"])
+    assert_equal({ "ttl" => "86400s", "notification" => { "channel_id" => "hicoach_requests" } }, notice["android"])
+    assert_equal({ "headers" => { "apns-expiration" => kept }, "payload" => { "aps" => { "sound" => "default" } } }, notice["apns"])
+  end
+
+  test "a push is kept for a phone that is off until it stops being useful, an alarm an hour at most, and nothing past Firebase's 28 days" do
+    android = give_phone(users(:daniel), platform: "android")
+    { [ false, 3.days ] => 3.days, [ false, 40.days ] => 28.days, [ true, 3.days ] => 1.hour, [ true, 20.minutes ] => 20.minutes }.each do |(alarm, useful), kept_for|
+      [ @phone, android ].each do |phone|
+        @replies.push(reply(200, name: "projects/hicoach-test/messages/0:8"))
+        @fcm.deliver(phone, push_message(alarm: alarm, expires_at: useful.from_now))
+      end
+      iphone, other = @requests.last(2).map { JSON.parse(_1.body).fetch("message") }
+      assert_equal kept(kept_for), iphone.dig("apns", "headers", "apns-expiration"), "alarm #{alarm}, useful #{useful.inspect}"
+      assert_equal "#{kept_for.to_i}s", other.dig("android", "ttl"), "alarm #{alarm}, useful #{useful.inspect}"
+    end
   end
 
   test "a notice's push says which notice it is, and shows once on the phone when it is sent twice" do
@@ -119,7 +138,7 @@ class Push::FcmTest < ActiveSupport::TestCase
     sent, alarm, other = @requests.map { JSON.parse(_1.body).fetch("message") }
     assert_equal [ id, id, nil ], [ sent, alarm, other ].map { _1.dig("data", "notice") }
     assert_equal "notice-#{id}", sent.dig("android", "notification", "tag")
-    assert_equal({ "apns-collapse-id" => "notice-#{id}" }, sent.dig("apns", "headers"))
+    assert_equal "notice-#{id}", sent.dig("apns", "headers", "apns-collapse-id")
     assert_nil sent.dig("apns", "payload", "aps", "thread-id")
   end
 
@@ -180,6 +199,7 @@ class Push::FcmTest < ActiveSupport::TestCase
   end
 
   test "through the job: a busy Firebase is tried again, a phone it no longer knows is removed, and the token is in no answer or log line" do
+    travel_to t("2026-12-12 08:45")
     notification = Notify.record(user: users(:daniel), kind: "booking_requested", lesson: lessons(:priya_request))
     clear_enqueued_jobs
     echo = fcm_error(404, "NOT_FOUND", "Requested entity #{@phone.token} was not found.", [ { errorCode: "UNREGISTERED" } ])

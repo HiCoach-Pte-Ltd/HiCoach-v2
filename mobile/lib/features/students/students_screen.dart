@@ -10,9 +10,12 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/layout/wide_layout.dart';
+import '../../core/widgets/list_row.dart';
+import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/page_band.dart';
 import '../../core/widgets/page_list.dart';
 import '../../core/widgets/tab_bar.dart';
+import '../links/link_models.dart' show noStudentFound;
 import 'students_controller.dart';
 import 'student_card.dart';
 import 'students_models.dart';
@@ -124,7 +127,29 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
 
   List<Widget> _list(BuildContext context, StudentsOverview overview) {
     final c = context.colors;
-    if (overview.students.isEmpty) return [const _NoStudents()];
+    final invited = switch (overview.invitedLine) {
+      final line? => HcList(
+        children: [
+          HcListRow(
+            icon: Symbols.person_add_rounded,
+            title: 'Invited, not joined yet',
+            sub: line,
+            onTap: () =>
+                context.push(Routes.inviteFrom(HcTabBar.studentsIndex)),
+          ),
+        ],
+      ),
+      _ => null,
+    };
+    if (overview.students.isEmpty) {
+      return [
+        const _NoStudents(),
+        if (invited != null) ...[
+          const SizedBox(height: HiCoachShape.space16),
+          invited,
+        ],
+      ];
+    }
     final shown = overview.students.where((s) => s.matches(_query)).toList();
     return [
       TextField(
@@ -144,7 +169,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
             vertical: HiCoachShape.space8,
           ),
           child: Text(
-            'No student called “${_query.trim()}”.',
+            noStudentFound,
             style: HiCoachText.label.copyWith(color: c.grey),
           ),
         ),
@@ -158,6 +183,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
             onOpen: () => context.push(Routes.student(s.learnerId)),
           ),
         ),
+      if (_query.trim().isEmpty) ?invited,
     ];
   }
 }
@@ -188,26 +214,34 @@ class _NoStudents extends StatelessWidget {
             style: HiCoachText.bodyText.copyWith(color: c.emerald800),
           ),
           const SizedBox(height: HiCoachShape.space16),
-          Wrap(
-            spacing: HiCoachShape.space8,
-            runSpacing: HiCoachShape.space8,
-            children: [
-              FilledButton.icon(
-                onPressed: () =>
-                    context.push(Routes.lessonLinkFrom(HcTabBar.studentsIndex)),
-                icon: const Icon(Symbols.add_rounded, size: 18),
-                label: const Text('New lesson'),
-              ),
-              OutlinedButton.icon(
-                onPressed: () =>
-                    context.push(Routes.inviteFrom(HcTabBar.studentsIndex)),
-                icon: const Icon(Symbols.person_add_rounded, size: 18),
-                label: const Text('Invite students'),
-              ),
-            ],
-          ),
+          const FirstStudentButtons(tabIndex: HcTabBar.studentsIndex),
         ],
       ),
     );
   }
+}
+
+/// The two ways to get a first student. [tabIndex] is the tab both lead back to.
+class FirstStudentButtons extends StatelessWidget {
+  const FirstStudentButtons({super.key, required this.tabIndex});
+
+  final int tabIndex;
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: HiCoachShape.space8,
+    runSpacing: HiCoachShape.space8,
+    children: [
+      FilledButton.icon(
+        onPressed: () => context.push(Routes.lessonLinkFrom(tabIndex)),
+        icon: const Icon(Symbols.add_rounded, size: 18),
+        label: const Text('New lesson'),
+      ),
+      OutlinedButton.icon(
+        onPressed: () => context.push(Routes.inviteFrom(tabIndex)),
+        icon: const Icon(Symbols.person_add_rounded, size: 18),
+        label: const Text('Invite students'),
+      ),
+    ],
+  );
 }

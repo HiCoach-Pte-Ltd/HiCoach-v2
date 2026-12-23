@@ -15,6 +15,10 @@ module Admin
       "too_few" => "too few students", "starter" => "the student who started it cancelled"
     }.freeze
 
+    # Why the money couldn't be held, when it wasn't the card (Cancellation#detail).
+    NOT_HELD = { Cancellation::OUT_OF_REACH => "Airwallex couldn't be reached",
+                 Cancellation::NOT_APPROVED => "the payment wasn't approved with the bank in time" }.freeze
+
     # How a lesson came to be (Lesson::CREATED_VIA), after "Lesson made".
     MADE = {
       "student_booking" => "booked by the student", "chat_card" => "from a card in the chat", "payment_link" => "from a lesson link",
@@ -26,7 +30,7 @@ module Admin
 
     # "at the student's request: Feeling unwell"; "" for a class from before reasons were kept.
     def self.cancelled(reason, detail = nil)
-      [ CANCELLED[reason], Copy.cancel_detail(reason, detail) ].compact.join(": ")
+      [ CANCELLED[reason], NOT_HELD[detail] || Copy.cancel_detail(reason, detail) ].compact.join(": ")
     end
 
     # "Waiting for coach", "Cancelled"

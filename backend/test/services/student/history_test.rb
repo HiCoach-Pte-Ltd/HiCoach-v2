@@ -87,7 +87,7 @@ module Student
         CardChargesJob.perform_now
         assert_equal "S$80 charged to your card", payment(lessons(:chloe_today), users(:lisa))
         toms = item(lessons(:chloe_today), tom)
-        assert_equal [ "Chloe's backhand with Daniel", "Chloe", "S$80", "S$80 charged to Lisa's card" ], [ toms.title, toms.who, toms.cost, payment(lessons(:chloe_today), tom) ]
+        assert_equal [ "Chloe's backhand with Daniel", "Chloe · Paid by Lisa", "S$80", "S$80 charged to Lisa's card" ], [ toms.title, toms.who, toms.cost, payment(lessons(:chloe_today), tom) ]
       end
     end
 
@@ -254,6 +254,21 @@ module Student
       end
     end
 
+    test "a lesson no one cancelled says why, under the lesson" do
+      book
+      lesson.update!(status: "cancelled")
+      cancellation = Cancellation.create!(lesson: lesson, reason: "coach_no_show", inside_window: true)
+      travel_to t("2026-12-15 11:01")
+      assert_equal [ "Daniel didn't show up", true ], [ item(lesson).cost, item(lesson).cost_under? ]
+      cancellation.update!(reason: "failed_hold")
+      assert_equal [ "Your card couldn't be held", true ], [ item(lesson).cost, item(lesson).cost_under? ]
+      assert_equal "Sarah's card couldn't be held", cost(lesson.reload, users(:lisa))
+      cancellation.update!(detail: "not_approved")
+      assert_equal [ "You didn't approve the payment", "Sarah didn't approve the payment" ], [ cost(lesson.reload, sarah), cost(lesson, users(:lisa)) ]
+      cancellation.update!(detail: "out_of_reach")
+      assert_equal "HiCoach couldn't reach the bank", cost(lesson.reload, sarah)
+    end
+
     test "a request taken back, declined, or inside a holiday was never a lesson" do
       times = { starts_at: t("2026-12-15 13:00"), ends_at: t("2026-12-15 14:00") }
       taken_back = create_request(learner: :sarah_koh, **times)
@@ -271,6 +286,16 @@ module Student
       assert_equal "Cancelled", item(accepted).cost
     end
 
+    # With EXISTS, PostgreSQL reads everybody's lesson events into a hash for each page once there are many. Here there
+    # are few, so the ways it prefers for few are switched off.
+    test "a cancelled lesson's own events are asked for, never everybody's" do
+      database = ActiveRecord::Base.connection
+      %w[indexscan indexonlyscan bitmapscan].each { database.execute("SET LOCAL enable_#{_1} = off") }
+      plan = database.select_values("EXPLAIN #{History.past_lessons(Family.lessons(sarah), Time.current).to_sql}").join("\n")
+      assert_match "lesson_events", plan
+      assert_no_match "hashed", plan
+    end
+
     test "where payments are off, only what was recorded is said" do
       book
       travel_to t("2026-12-15 11:01")
@@ -286,6 +311,16 @@ module Student
       travel_to t("2026-12-15 11:01")
       assert_equal "Free", payment
       assert_equal "Free", cost
+    end
+
+    test "a lesson a promo code pays for in full is free, before and after it is finished" do
+      with_payments do
+        book(promo_code: PromoCode.create!(code: "FREEHIT", coach_profile: daniel, percent_off: 100))
+        travel_to t("2026-12-15 11:01")
+        assert_equal [ "Free", "Free" ], [ payment, cost ]
+        lesson.update!(status: "completed")
+        assert_equal [ "Free", "Free" ], [ payment, cost ]
+      end
     end
 
     def make_class(**more)

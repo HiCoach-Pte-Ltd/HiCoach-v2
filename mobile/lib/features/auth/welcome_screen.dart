@@ -13,6 +13,7 @@ import '../../core/widgets/hicoach_logo.dart';
 import '../../core/widgets/ink_band.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/sign_out_button.dart';
+import '../../core/widgets/whole_text.dart';
 
 /// Someone new is asked once how they will use HiCoach (design/student,
 /// Welcome). The router moves on when the answer is saved.
@@ -38,10 +39,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
       if (mounted) setState(() => _failure = e.message);
     } on FormatException {
       if (mounted) {
-        setState(
-          () => _failure =
-              'The server sent something the app does not understand.',
-        );
+        setState(() => _failure = unreadableAnswer);
       }
     } finally {
       if (mounted) setState(() => _saving = false);
@@ -85,11 +83,12 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                           const SizedBox(height: HiCoachShape.space8),
                           Semantics(
                             header: true,
-                            child: Text(
+                            child: HcWholeWords(
                               'How will you use HiCoach?',
                               style: HiCoachText.displayLarge.copyWith(
                                 color: c.paper,
                               ),
+                              width: box.maxWidth - 2 * HiCoachShape.space20,
                             ),
                           ),
                         ],
