@@ -132,6 +132,18 @@ class BooksJobTest < ActiveSupport::TestCase
     quiet
   end
 
+  test "money taken early that became credit is one payment, and the distance charge in it isn't a difference" do
+    early = CardPayment.create!(payer: sarah, payment_card: sarah.payment_cards.first, lesson: @lesson, amount_cents: 11_000, charged_cents: 11_000,
+                                status: "credited", intent_id: "int_early", taken_early_at: Time.current, settled_at: Time.current)
+    PackagePurchase.create!(card_payment: early, coach_profile: @lesson.coach_profile, sport: @lesson.sport, payer: sarah, price_cents: 8000,
+                            charged_cents: 8000, expiry_weeks: 52, payout: "per_lesson", status: "paid", intent_id: "int_early", paid_at: Time.current)
+    LeftOverPayment.create!(card_payment: early, amount_cents: 3000, why: LeftOverPayment::DISTANCE)
+    JobRun.where(name: BooksJob::FEES).delete_all
+    airwallex_has line, line("int_early", cents: 11_000, fee: 413)
+    on 17
+    quiet
+  end
+
   test "the number HiCoach asked for a refund or a payout with is as good as Airwallex's id" do
     refund = @payment.card_refunds.create!(amount_cents: 3000, status: "done", airwallex_id: "rfd_1")
     payout

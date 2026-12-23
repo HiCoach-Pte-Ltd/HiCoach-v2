@@ -57,6 +57,8 @@ class HcPackageProgress extends StatelessWidget {
             color: c.ink,
             strong: credit.finishes,
           ),
+          if (credit.partLine case final part?)
+            _Line(icon: Symbols.credit_card_rounded, text: part, color: c.ink),
           if (credit.walletLine case final wallet?)
             _Line(
               icon: Symbols.account_balance_wallet_rounded,

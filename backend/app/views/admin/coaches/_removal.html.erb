@@ -53,7 +53,7 @@
       </div>
       <% if !approver && refunds.any?(&:failed?) %><p class="admin-hint">Only staff named to approve payouts can send one again.<%= ask_an_approver %></p><% end %>
     <% else %>
-      <p class="admin-hint">No student had unused package credit to pay back.</p>
+      <p class="admin-hint"><%= plan.left_line ? "No money went back." : "No student had unused package credit to pay back." %></p>
     <% end %>
     <p class="admin-hint">Credit that comes back later, from a lesson that couldn't be cancelled at once, is paid back by itself
       within a few minutes.
@@ -94,12 +94,12 @@
           which is <%= Copy.money(plan.short_cents) %> short: HiCoach pays that, and <%= user.name %> owes it<% end %>.<% end %>
         <% if plan.cents > plan.wallet_cents %><%= Copy.money(plan.cents - plan.wallet_cents) %> is money HiCoach still holds for credit that isn't used yet.<% end %></p>
     <% else %>
-      <p class="admin-note" id="pay-back-total">No student has unused package credit, so nothing would be paid back.</p>
+      <p class="admin-note" id="pay-back-total"><%= plan.left_line ? "No money would go back." : "No student has unused package credit, so nothing would be paid back." %></p>
     <% end %>
     <% if user == current_staff %>
       <p class="admin-hint">This is your own account. Another staff member can remove it, not you.</p>
     <% elsif approver %>
-      <% will = [ ("#{Copy.money(plan.cents)} goes back to students." if plan.cents.positive?),
+      <% will = [ ("#{Copy.money(plan.cents)} goes back to students." if plan.cents.positive?), plan.left_line,
                   (SwitchedOff::Booked.new(user, now: now).line unless Identity::Access.refused?(user)) ].compact.join(" ") %>
       <%= form_with url: admin_coach_removal_path(coach), method: :post, class: "admin-inline-form",
                     html: { onsubmit: "return confirm('#{j "Remove #{user.name}? #{will} Money sent back can't be taken back."}')" } do %>
