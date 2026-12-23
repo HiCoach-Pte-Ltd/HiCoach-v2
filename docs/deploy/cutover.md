@@ -10,9 +10,8 @@ fill forward and the check on a real copy of v1 (the snapshot of 17 Dec), and ev
 first rehearsal", below). The rest of the night has not been rehearsed: stopping v1, taking the final
 copy, files, saved cards, and the sign-ins and payments a person tries at the end.
 
-**Not written yet.** The live v2 on Google Cloud does not exist (`.github/workflows/` has no deploy for
-it). The steps below say what must happen; the exact clicks for the live site are added when it is
-set up. Claude never changes v1 and never deploys: the v1 steps are Joshua's, or a person he names.
+**The live v2 on Google Cloud does not exist yet.** How it is made, and the exact pastes for the live site that go with the
+steps below, are drafted in `docs/deploy/live.md`. None of it has been run. Claude never changes v1 and never deploys: the v1 steps are Joshua's, or a person he names.
 
 ## Before the night
 
@@ -66,9 +65,12 @@ the person's list at Apple.
    are saved, `CardHoldsJob`, `CardChargesJob`, `ExtendSeriesJob`, `PayoutsJob` and `LapseRequestsJob`
    would hold and charge cards, book weeks, pay coaches and lapse requests.
 4. **Restore the copy and give it the read-only login** (`v1_reader`), as the rehearsal does
-   (`docs/deploy/rehearsal.md`, "Loading a copy of v1"). The import refuses a login that can write.
-5. **v2 holds no earlier import.** If a try was made before, empty v2 first: build its database again
-   (`bin/rails db:drop db:create db:schema:load`, then the staff list). There is no command that
+   (`docs/deploy/rehearsal.md`, "Loading a copy of v1"). The import refuses a login that can write. On the live server:
+   `bash rehearsal.sh live load`. The commands of steps 6 to 8 have a live form too (`docs/deploy/live.md`, "The night").
+5. **v2 is empty.** It holds the store reviewers' two sign-ins, and an earlier try's import if there was one. Empty it with
+   `bash rehearsal.sh live import empty` (`docs/deploy/live.md`, "The night"), then put the staff list back. It runs
+   `bin/rails v1:empty`, which refuses when the jobs are on, or a person or money is there that this night doesn't expect.
+   Not `db:drop`: the database refuses it while the web server is connected (tried 23 Dec 2026). No command
    removes only imported rows. A copy imported before 23 Dec 2026 (pull request #723) needs importing
    again too: it didn't write down which lessons came as booked, so a lesson within 24 hours of the import
    is cancelled there instead of going ahead.
