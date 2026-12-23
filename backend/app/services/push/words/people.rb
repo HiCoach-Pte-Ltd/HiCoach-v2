@@ -88,13 +88,18 @@ module Push
 
       def holiday_children? = Array(@data["learners"]).any? { _1["name"] != user.name }
 
-      # Google stopped HiCoach's access (GoogleCalendar::Access). It opens the screen with "Connect again".
+      # Google stopped HiCoach's access (GoogleCalendar::Access), or the iPhone's sign-in ended (PhoneCalendars.tell_ended).
+      # It opens the calendar screen, where it is connected or turned on again.
       def calendar_access_lost
         stops = if coach? then "Busy times there no longer block bookings, and new lessons don't go into it."
         else "\"Busy for you\" no longer shows when you book, and new lessons don't go into it."
         end
-        [ "Google Calendar is disconnected", "Google stopped HiCoach's access. #{stops} Connect it again to fix this.",
-          coach? ? "/settings/calendar" : "/my/account/calendar" ]
+        title, line = if @data["iphone"]
+          [ "Apple Calendar is off", "Your iPhone was signed out of HiCoach. #{stops} Turn it on again on your iPhone to fix this." ]
+        else
+          [ "Google Calendar is disconnected", "Google stopped HiCoach's access. #{stops} Connect it again to fix this." ]
+        end
+        [ title, line, coach? ? "/settings/calendar" : "/my/account/calendar" ]
       end
 
       # A student's holiday, set by the student, a parent or the coach. The coach's address is Students

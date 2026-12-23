@@ -224,10 +224,7 @@ class _PlannedRises extends ConsumerWidget {
             onPressed: () => Navigator.of(context).pop(false),
             child: const Text('Keep it'),
           ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Call it off'),
-          ),
+          const HcDangerAnswer('Call it off'),
         ],
       ),
     );

@@ -46,6 +46,9 @@ class CardRefund < ApplicationRecord
   def under_way? = !failed? && !done?
   def settled_by_hand? = settled_at.present?
 
+  # What Airwallex's list can call each try that failed: its own id and the request_id it was asked for with.
+  def failed_tries = earlier_ids.each_slice(2).to_a + (failed? ? [ [ airwallex_id, request_id ] ] : [])
+
   # The payment at Airwallex the money goes back from.
   def intent_id = paid.intent_id
   def paid = card_payment || class_month || package_purchase

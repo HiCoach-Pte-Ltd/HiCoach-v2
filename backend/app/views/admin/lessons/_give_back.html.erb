@@ -10,7 +10,7 @@
     <p class="admin-muted">Only staff named to approve payouts can give money back.</p>
   <% else %>
     <%= form_with url: admin_lesson_give_back_path(lesson), method: :post, class: "admin-stack-form",
-                  html: { onsubmit: "return confirm(this.minutes.selectedOptions[0].text + '? HiCoach pays it, it is final, and both sides are told.')" } do %>
+                  data: { ask: "{minutes}? HiCoach pays it, it is final, and both sides are told." } do %>
       <label class="admin-field">
         <span class="admin-label">How much</span>
         <%= select_tag :minutes, options_for_select(back.choices.map(&:reverse)), prompt: "Pick one", required: true %>
