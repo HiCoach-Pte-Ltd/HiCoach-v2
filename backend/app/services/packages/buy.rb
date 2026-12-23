@@ -131,7 +131,7 @@ module Packages
 
     # The form says the payment went through: Airwallex is asked, the money taken and the credit
     # given. Returns the PackagePurchase, paid. Raises Requests::Refused (payment_not_approved, package_renewing(_late),
-    # package_renewed, package_stopped, either with _sent_back, card_not_singapore, package_link_closed) or Payments::Unavailable.
+    # package_renewed, package_stopped, either with _sent_back, package_bought_other_link, card_not_singapore, package_link_closed) or Payments::Unavailable.
     def finish(intent_id)
       purchase = PackagePurchase.find_by(intent_id: intent_id.to_s, payer: @user, package_link: @link) if intent_id.present?
       refuse("payment_not_approved") unless purchase
@@ -141,6 +141,7 @@ module Packages
 
       refuse_switched_off(purchase)
       refuse_renewed(purchase)
+      refuse_bought(purchase)
       refuse(purchase.card_refunds.any? ? "paynow_sent_back" : "paynow_not_in") if purchase.paynow?
       refuse([ NOT_SINGAPORE, LINK_CLOSED ].include?(purchase.failure_code) ? purchase.failure_code : "payment_not_approved")
     end
@@ -465,7 +466,7 @@ module Packages
       refuse("coach_off") unless Identity::Access.bookable?(@link.coach_profile)
       refuse("account_stopped") if BookingStop.stopped?(@user)
       refuse("package_owed") if Payments.on? && UnpaidCharge.owing_by?(@user)
-      refuse(Renew.under_way_code(@link.package, @user, now: @now)) if Renew.under_way?(@link.package, @user, now: @now)
+      refuse_renewing
     end
 
     # The purchase this login has already paid for through the link, as the link stands when asked.
@@ -518,6 +519,7 @@ module Packages
         # Through another link, the use of its promo code comes back at once, for this link (PromoCodes::Uses::WAITS).
         Buy.give_up(purchase, purchase.package_link_id == @link.id ? "replaced" : OTHER_LINK, now: @now, pressed_cents: pressed || "none")
       rescue Payments::Unavailable => e
+        refuse_renewing
         raise unless purchase.paynow?
 
         Rails.logger.warn("Package purchase #{purchase.id}, by PayNow: #{e.message}")
@@ -631,6 +633,17 @@ module Packages
       refuse("package_renewed") if renewed
       package = purchase.package
       refuse(Renew.under_way?(package, @user, now: @now) ? Renew.under_way_code(package, @user, now: @now) : "package_stopped")
+    end
+
+    def refuse_renewing
+      refuse(Renew.under_way_code(@link.package, @user, now: @now)) if Renew.under_way?(@link.package, @user, now: @now)
+    end
+
+    # The bank's form was still open on this link when they paid through another: they aren't told to try again.
+    def refuse_bought(purchase)
+      return unless purchase.failure_code == OTHER_LINK && purchase.card_refunds.none?
+
+      refuse("package_bought_other_link") if by_hand.paid.exists?(paid_at: purchase.created_at..)
     end
 
     # The account was switched off while the payment was being made: nothing was taken, and the words

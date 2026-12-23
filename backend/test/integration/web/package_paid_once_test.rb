@@ -232,6 +232,19 @@ class PackagePaidOnceTest < ActionDispatch::IntegrationTest
     assert_paid_once @two
   end
 
+  test "the bank approves the form of one link after she paid through the other: nothing is taken, and she isn't told to try again" do
+    open = Packages::Buy.new(@two, ann, now: now).start
+    buy(phone, @one)
+    @bank.approve(open[:intent_id])
+    bought = "You bought this package through another link, and you have the credit. Nothing was taken for this payment."
+    assert_equal bought, send_to(phone, "package_links/#{@two.display_code}/pay", intent_id: open[:intent_id]).dig("error", "message")
+    web = browser
+    web.post "/p/#{@two.display_code}/pay", params: { intent_id: open[:intent_id] }, as: :json
+    assert_equal bought, web.response.parsed_body["error"]
+    assert_empty @bank.held
+    assert_paid_once @one
+  end
+
   test "the bank's form open for one link is closed when she pays through the other, and its promo code is free for it" do
     PromoCode.create!(code: "SUMMER10", coach_profile: @mia, amount_off_cents: 4000, packages: true, created_by: @mia.user)
     open = Packages::Buy.new(@two, ann, now: now, promo_code: "SUMMER10").start
