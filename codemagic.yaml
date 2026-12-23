@@ -254,10 +254,11 @@ workflows:
             cat play.log
             return $code
           }
-          if send --changes-not-sent-for-review; then exit 0; fi
+          arrived() { echo "ARRIVED at Google Play, as a draft in Internal testing."; exit 0; }
+          if send --changes-not-sent-for-review; then arrived; fi
           if grep -q "changesNotSentForReview must not be set" play.log; then
             echo "Google Play sends this one for review by itself. Trying again that way."
-            if send; then exit 0; fi
+            if send; then arrived; fi
           fi
           echo "NOT SENT to Google Play. The .aab file of this build can be uploaded by hand (docs/deploy/joshua-steps.md, section A)." >&2
           exit 1

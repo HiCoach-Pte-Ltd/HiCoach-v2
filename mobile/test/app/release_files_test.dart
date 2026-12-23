@@ -46,8 +46,9 @@ void main() {
     addTearDown(() => dir.deleteSync(recursive: true));
 
     /// Runs the step with a made-up `google-play` that answers [withFlag] or
-    /// [without] (empty: it worked). Gives the exit code and each call.
-    Future<(int, List<String>)> run({
+    /// [without] (empty: it worked). Gives the exit code, each call and what it
+    /// printed.
+    Future<(int, List<String>, String)> run({
       String withFlag = '',
       String without = '',
     }) async {
@@ -68,29 +69,37 @@ exit 1
         workingDirectory: dir.path,
         environment: {'PATH': '${dir.path}:${Platform.environment['PATH']}'},
       );
-      return (result.exitCode, calls.readAsLinesSync());
+      return (
+        result.exitCode,
+        calls.readAsLinesSync(),
+        '${result.stdout}${result.stderr}',
+      );
     }
 
     const flag = '--changes-not-sent-for-review';
-    var (code, calls) = await run();
+    var (code, calls, said) = await run();
     expect(code, 0);
+    expect(said, contains('ARRIVED at Google Play'));
     expect(calls.single, contains(flag));
 
-    (code, calls) = await run(
+    (code, calls, said) = await run(
       withFlag:
           'Changes are sent for review automatically. The query parameter '
           'changesNotSentForReview must not be set.',
     );
     expect(code, 0);
     expect(calls, hasLength(2));
+    expect(said, contains('ARRIVED at Google Play'));
     expect(calls.last, isNot(contains(flag)));
     for (final call in calls) {
       expect(call, contains('--track internal --draft'));
     }
 
     // Anything else is said, not tried again.
-    (code, calls) = await run(withFlag: 'The key is wrong.');
+    (code, calls, said) = await run(withFlag: 'The key is wrong.');
     expect(code, 1);
+    expect(said, contains('NOT SENT to Google Play'));
+    expect(said, isNot(contains('ARRIVED')));
     expect(calls, hasLength(1));
   }, testOn: 'linux || mac-os');
 
