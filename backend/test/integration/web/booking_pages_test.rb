@@ -98,6 +98,32 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a lesson the coach cancelled offers other times, on hicoach.app and in the app; not when the student asked, or while it is owed for" do
+    lesson = create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-16 15:00"), ends_at: t("2026-12-16 16:00"))
+    cancellation = Cancellation.create!(lesson: lesson, cancelled_by: coach.user, reason: "coach", inside_window: false, cancelled_at: t("2026-12-12 08:00"))
+    lesson.update!(status: "cancelled")
+    query = "length=60&wanted=2026-12-16T15%3A00%3A00%2B08%3A00"
+    app = -> { Student::App::LessonScreen.new(Student::LessonPage.new(Lesson.find(lesson.id), lisa, now: Time.current), lisa, now: Time.current).call[:other_times] }
+    with_payments do
+      at_sample_time do
+        sign_in_as_lisa
+        %w[coach weather coach_holiday].each do |reason|
+          cancellation.update!(reason: reason)
+          get "/home/lessons/#{lesson.id}"
+          assert_select "a.web-button[href=?]", "/daniel-reyes?#{query}", { text: "Pick another time" }, reason
+          assert_equal({ label: "Pick another time", address: "/my/coaches/daniel-reyes/book?#{query}" }, app.call, reason)
+        end
+        owed = UnpaidCharge.create!(lesson: lesson, payer: lisa, amount_cents: 8000, reason: "issuer_declined")
+        assert_nil app.call, "nothing can be booked until it is paid"
+        owed.destroy!
+        cancellation.update!(reason: "student")
+        assert_nil app.call
+        get "/home/lessons/#{lesson.id}"
+        assert_select "a.web-button", text: "Pick another time", count: 0
+      end
+    end
+  end
+
   test "a start taken meanwhile brings the page back with times near it, and one sent twice is one request" do
     at_sample_time do
       sign_in_as_lisa
@@ -282,6 +308,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, %(name="learner_id" value="#{learners(:chloe).id}")
     assert_equal "A new child", css_select("input[name=learner_id][value=new]:not([checked]) + span").sole.text
     assert_includes response.body, %(name="child_name")
+    assert_select "[data-book-child] noscript", 'Only if you chose "A new child".', "the page's script hides these fields until then"
     assert_includes response.body, %(<select id="book-child-year" name="child_birth_year">)
     assert_includes response.body, %(<option value="2009">2009</option>)
     assert_includes response.body, "Daniel books the court"
@@ -729,8 +756,14 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
         assert_response :ok
         assert_select ".web-book-money", /\APaid with your credit\./
         assert_select ".web-card-page p", "Lessons are paid by card, after any credit you have with Daniel. Add yours once and it is used for every lesson you book."
+        alone = "Lessons are paid by card. Add yours once and it is used for every lesson you book."
         get "/account/card"
-        assert_select ".web-card-page p", "Lessons are paid by card. Add yours once and it is used for every lesson you book."
+        assert_select ".web-card-page p", alone
+        # Credit doesn't pay for a class.
+        coach.coach_sports.sole.update!(class_rates: { "2" => 6000, "3" => 5000 })
+        post "#{PAGE}/book", params: { times: [ "2026-12-13T09:00:00+08:00" ], class_size: "3", location_name: "Kallang Tennis Centre" }
+        assert_select "h1", "Your card"
+        assert_select ".web-card-page p", alone
       end
     end
   end

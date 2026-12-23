@@ -38,16 +38,25 @@ module Coach
 
     private
 
-    # status: "waiting" (can be bought), "paused" (closed while its package is paused) or "bought".
+    # status: "waiting" (can be bought), "paused" (closed while its package is paused, or while HiCoach's fee is
+    # more than its price) or "bought".
     def shown(link)
       purchase = link.purchase
       status = "bought" if purchase
       status ||= link.package.on_sale? ? "waiting" : "paused"
       { id: link.id, package_id: link.package_id,
         title: Copy.package_title(purchase&.hours || link.package.hours, link.package.sport.name),
-        student: link.learner&.name || (purchase || link).payer&.name || "New student",
+        student: sent_to(link) || (purchase || link).payer&.name || "New student",
         status: status, line: line(link, purchase, status),
         share: (::PackageLinks::Share.call(link) unless purchase) }
+    end
+
+    # "Lisa Moh, for Chloe", or the name alone for a student with their own login; nil for a new student.
+    def sent_to(link)
+      return unless link.learner
+      return link.learner.name if link.payer.nil? || link.learner.user_id == link.payer_id
+
+      "#{link.payer.name}, for #{link.learner.name}"
     end
 
     def line(link, purchase, status)
@@ -57,7 +66,9 @@ module Coach
         code = purchase.promo_code
         used = ". #{Copy.promo_used(purchase.payer.name, code.code, purchase.promo_off_cents)}" if code
         "Bought #{Copy.past_day(purchase.paid_at, @now)} for #{Copy.money(purchase.due_cents)}#{used}"
-      when "paused" then "#{sent(link)} · closed while the package is paused"
+      when "paused"
+        why = link.package.active? ? "until you raise the package's price" : "while the package is paused"
+        "#{sent(link)} · closed #{why}"
       else "#{sent(link)} · not bought yet"
       end
     end
