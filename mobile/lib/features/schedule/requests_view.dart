@@ -24,6 +24,7 @@ import '../../core/widgets/status_chip.dart';
 import '../lesson/disagreement.dart';
 import '../lesson/lesson_details.dart' show StudentReportKind;
 import '../lesson/student_report.dart';
+import '../links/class_no_show.dart';
 import '../links/late_cancel.dart';
 import '../settings/settings_controller.dart';
 import 'same_time_stack.dart';
@@ -175,16 +176,16 @@ class _RequestCardListState extends ConsumerState<RequestCardList> {
     final onItsWay = _onItsWay?.request == request.id
         ? _onItsWay?.accept
         : null;
-    if (request.classCancel case final gone?) {
-      return _ClassCancelCard(
+    if (request.groupClass case final asked?) {
+      return _ClassCard(
         key: ValueKey(request.id),
-        gone: gone,
+        asked: asked,
         nameOf: nameOf,
         photoUrl: request.learnerPhotoUrl,
         sending: _sending,
         onItsWay: onItsWay,
         opens: widget.openLessons,
-        onAnswer: (counts) => _answer(request, accept: counts),
+        onAnswer: (yes) => _answer(request, accept: yes),
       );
     }
     return _RequestCard(
@@ -308,6 +309,7 @@ class _RequestCard extends StatelessWidget {
     CoachRequestKind.report => request.report!.kind.title,
     CoachRequestKind.disagreement => 'Disagreement',
     CoachRequestKind.lateClassCancel => 'Cancelled late',
+    CoachRequestKind.classNoShow => StudentReportKind.noShow.title,
   };
 
   /// "Priya Lim also asked for this time. If you accept James, we'll inform
@@ -327,6 +329,9 @@ class _RequestCard extends StatelessWidget {
     final lesson = request.lesson;
     final name = nameOf(lesson.learnerName);
     final age = lesson.learnerAge;
+    // Who wrote the note and offered the times: a child's parent, not the
+    // child.
+    final asker = _firstName(lesson.payerName ?? lesson.learnerName);
     final start = SgFormat.toSingapore(lesson.startsAt);
     final large = HcLayout.largeTextOf(context);
     final length = SgFormat.length(lesson.duration);
@@ -472,8 +477,7 @@ class _RequestCard extends StatelessWidget {
                   fresh: null,
                 ),
                 Text(
-                  'Pick one of the times ${_firstName(lesson.learnerName)} '
-                  'offered · $length',
+                  'Pick one of the times $asker offered · $length',
                   style: HiCoachText.label.copyWith(color: c.grey),
                 ),
                 for (final t in request.times!)
@@ -490,8 +494,7 @@ class _RequestCard extends StatelessWidget {
               ] else if (reschedule == null && request.times != null) ...[
                 // A booking offering several times: the coach books one.
                 Text(
-                  'Pick one of the times ${_firstName(lesson.learnerName)} '
-                  'offered · $length',
+                  'Pick one of the times $asker offered · $length',
                   style: HiCoachText.label.copyWith(color: c.grey),
                 ),
                 for (final t in request.times!)
@@ -519,10 +522,7 @@ class _RequestCard extends StatelessWidget {
                 ),
               ],
               if (note != null && note.isNotEmpty)
-                _Words(
-                  label: "${_firstName(lesson.learnerName)}'s note",
-                  text: note,
-                ),
+                _Words(label: "$asker's note", text: note),
               if (request.alsoRequestedBy.isNotEmpty && !inStack)
                 Text(
                   _sameTime,
@@ -590,12 +590,13 @@ class _RequestCard extends StatelessWidget {
   }
 }
 
-/// A student who cancelled a group class late: which class, what they pay, and
-/// what the others pay with each answer. A tap opens the class.
-class _ClassCancelCard extends StatelessWidget {
-  const _ClassCancelCard({
+/// What is asked about a group class: a student who cancelled late, with what
+/// the others pay with each answer, or one who reports that the coach didn't
+/// show up. A tap opens the class.
+class _ClassCard extends StatelessWidget {
+  const _ClassCard({
     super.key,
-    required this.gone,
+    required this.asked,
     required this.nameOf,
     required this.photoUrl,
     required this.sending,
@@ -604,7 +605,7 @@ class _ClassCancelCard extends StatelessWidget {
     required this.onAnswer,
   });
 
-  final LateClassCancel gone;
+  final ClassRequest asked;
   final String Function(String name) nameOf;
   final String? photoUrl;
   final bool sending;
@@ -617,11 +618,12 @@ class _ClassCancelCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final cancel = gone.cancel;
-    final start = SgFormat.toSingapore(gone.startsAt);
-    final length = SgFormat.length(gone.endsAt.difference(gone.startsAt));
+    final cancel = asked.cancel;
+    final noShow = asked.noShow;
+    final start = SgFormat.toSingapore(asked.startsAt);
+    final length = SgFormat.length(asked.endsAt.difference(asked.startsAt));
     final VoidCallback? open = opens
-        ? () => context.push(Routes.groupClass(gone.classId))
+        ? () => context.push(Routes.groupClass(asked.classId))
         : null;
     return HcPressable(
       radius: BorderRadius.circular(HiCoachShape.radiusLg),
@@ -632,7 +634,10 @@ class _ClassCancelCard extends StatelessWidget {
         explicitChildNodes: true,
         button: opens,
         onTap: open,
-        label: 'Cancelled late, ${nameOf(cancel.learnerName)}',
+        label: cancel != null
+            ? 'Cancelled late, ${nameOf(asked.learnerName)}'
+            : '${StudentReportKind.noShow.title} from '
+                  '${nameOf(asked.learnerName)}',
         child: Container(
           width: double.infinity,
           padding: const EdgeInsets.symmetric(
@@ -650,7 +655,7 @@ class _ClassCancelCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  HcAvatar(name: cancel.learnerName, photoUrl: photoUrl),
+                  HcAvatar(name: asked.learnerName, photoUrl: photoUrl),
                   const SizedBox(width: HiCoachShape.space12),
                   Expanded(
                     child: Column(
@@ -660,42 +665,58 @@ class _ClassCancelCard extends StatelessWidget {
                         Semantics(
                           header: true,
                           child: Text(
-                            nameOf(cancel.learnerName),
+                            nameOf(asked.learnerName),
                             style: HiCoachText.bodyStrong.copyWith(
                               color: c.ink,
                             ),
                           ),
                         ),
-                        const HcStatusChip(kind: StatusChipKind.cancelledLate),
+                        if (cancel != null)
+                          const HcStatusChip(
+                            kind: StatusChipKind.cancelledLate,
+                          ),
                       ],
                     ),
                   ),
                 ],
               ),
-              _Line(icon: Symbols.groups_rounded, text: gone.title),
+              _Line(icon: Symbols.groups_rounded, text: asked.title),
               _Line(
                 icon: Symbols.calendar_today_rounded,
                 text:
                     '${SgFormat.day(start)}, ${SgFormat.time(start)} · '
                     '$length',
               ),
-              _Line(icon: Symbols.location_on_rounded, text: gone.locationName),
               _Line(
-                icon: Symbols.account_balance_wallet_rounded,
-                text: cancel.line,
+                icon: Symbols.location_on_rounded,
+                text: asked.locationName,
               ),
+              if (cancel != null)
+                _Line(
+                  icon: Symbols.account_balance_wallet_rounded,
+                  text: cancel.line,
+                ),
+              if (noShow != null)
+                _Line(icon: StudentReportKind.noShow.icon, text: noShow.line),
               // A tap on a button that is off must not reach the card, which
               // opens the class.
               GestureDetector(
                 behavior: HitTestBehavior.opaque,
                 onTap: () {},
                 excludeFromSemantics: true,
-                child: LateCancelQuestion(
-                  cancel: cancel,
-                  sending: sending,
-                  onItsWay: onItsWay,
-                  onAnswer: onAnswer,
-                ),
+                child: cancel != null
+                    ? LateCancelQuestion(
+                        cancel: cancel,
+                        sending: sending,
+                        onItsWay: onItsWay,
+                        onAnswer: onAnswer,
+                      )
+                    : ClassNoShowAnswer(
+                        answerByLine: noShow?.answerByLine ?? '',
+                        sending: sending,
+                        onItsWay: onItsWay,
+                        onAnswer: onAnswer,
+                      ),
               ),
             ],
           ),

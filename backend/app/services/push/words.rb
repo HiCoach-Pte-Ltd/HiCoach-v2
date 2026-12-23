@@ -268,10 +268,31 @@ module Push
     end
 
     def no_show_reported
-      report = @lesson.no_show_report or return
-      [ "No-show report",
-        "#{Copy.first_name(report.reported_by.name)} reported that you didn't show up for the lesson on " \
-        "#{Copy.day_time(@lesson.starts_at)}. #{Coach::LessonDetailLines.no_show_answer_by(report)}", answer_screen(report.answerable?) ]
+      report = (@lesson || class_place)&.no_show_report or return
+      answer_by = @lesson ? Coach::LessonDetailLines.no_show_answer_by(report) : GroupClasses::NoShowWords.new(report).answer_by_line
+      [ "No-show report", "#{Copy.first_name(report.reported_by.name)} reported that you didn't show up for #{no_show_of}. #{answer_by}",
+        no_show_screen(report) ]
+    end
+
+    # What a no-show report is about, for the coach: "the lesson on Sat 12 Dec, 11:00 am", or "Mira's place in Saturday
+    # beginners on Sat 12 Dec, 9:00 am".
+    def no_show_of
+      return "the lesson on #{Copy.day_time(@lesson.starts_at)}" if @lesson
+
+      "#{Copy.first_name(@data.fetch('learner_name'))}'s place in #{class_title} on #{Copy.day_time(class_starts)}"
+    end
+
+    def no_show_screen(report)
+      return REQUESTS if report.answerable?
+
+      @lesson ? lesson_screen : class_screen
+    end
+
+    # The student's place in a class the notice is about.
+    def class_place
+      return @class_place if defined?(@class_place)
+
+      @class_place = (GroupClassPlace.find_by(id: @data["place_id"]) if @data["place_id"])
     end
 
     # Only the coach's: the student's is the urgent email's words.
