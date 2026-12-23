@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
@@ -10,6 +11,7 @@ import 'package:hi_coach/core/widgets/avatar.dart';
 import 'package:hi_coach/core/widgets/hc_text_field.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:hi_coach/core/widgets/segmented_control.dart';
+import 'package:hi_coach/core/widgets/typed_text.dart';
 import 'package:hi_coach/features/links/link_models.dart';
 import 'package:hi_coach/features/links/link_times.dart';
 
@@ -1350,6 +1352,51 @@ void main() {
         'title': 'Serve practice',
       });
       expect(find.text('Serve practice'), findsOneWidget);
+    });
+
+    // First week in the browser, 24 Dec 2026: Esc, a press beside the sheet
+    // and the browser's Back threw away what was typed.
+    testPhone('closing it, or its page, with words typed asks first', (
+      t,
+    ) async {
+      final lesson =
+          deepCopy(readExample('coach_lesson')) as Map<String, dynamic>;
+      lesson['edit'] = {
+        'scopes': ['this_lesson'],
+      };
+      final app = await open(
+        t,
+        linksApp(lesson: lesson),
+        Routes.lesson(lessonId),
+      );
+      await tapText(t, 'Edit details');
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      expect(find.text('Save'), findsNothing);
+
+      await tapText(t, 'Edit details');
+      await typeIn(t, 'Title', 'Serve practice');
+      await t.sendKeyEvent(LogicalKeyboardKey.escape);
+      await t.pumpAndSettle();
+      expect(find.text('Leave without saving?'), findsOneWidget);
+      await tapText(t, 'Keep writing');
+      expect(find.text('Serve practice'), findsOneWidget);
+
+      // The browser's Back: its address changes first.
+      final shown = TypedText.address;
+      TypedText.address = () => Routes.schedule;
+      addTearDown(() => TypedText.address = shown);
+      app.container.read(routerProvider).go(Routes.schedule);
+      await t.pumpAndSettle();
+      expect(find.text('Leave without saving?'), findsOneWidget);
+      await tapText(t, 'Keep writing');
+      expect(find.text('Serve practice'), findsOneWidget);
+      TypedText.address = shown;
+
+      await tapText(t, 'Go back');
+      await tapText(t, 'Leave');
+      expect(find.text('Save'), findsNothing);
+      expect(find.text('Edit details'), findsOneWidget);
     });
 
     testPhone('a link for a new student says "the student", not "New"', (

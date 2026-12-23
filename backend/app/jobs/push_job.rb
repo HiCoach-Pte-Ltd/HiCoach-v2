@@ -3,6 +3,7 @@
 class PushJob < ApplicationJob
   queue_as :default
   queue_with_priority AFTER_THE_OTHERS
+  limits_concurrency(**PUSHES)
 
   # Firebase busy or failing: tried again with a growing pause, 4 tries in all. Each try is recorded
   # already (PushMessage). After the last it is reported: with Firebase down, or HiCoach's way in to it broken,
