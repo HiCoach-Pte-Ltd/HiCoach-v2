@@ -103,6 +103,24 @@ class Api::V1::SessionsTest < ActionDispatch::IntegrationTest
     assert_equal "unauthorized", response.parsed_body.dig("error", "code")
   end
 
+  test "a token somebody made up from a real one is refused: another key, no signature, another person or a later end" do
+    token = sign_in(:daniel)
+    header, body, signature = token.split(".")
+    claims = JSON.parse(Base64.urlsafe_decode64(body))
+    pack = ->(words) { Base64.urlsafe_encode64(words.to_json, padding: false) }
+    made_up = [ JWT.encode(claims, "somebody-else's-key", "HS256"),
+                JWT.encode(claims, nil, "none"),
+                [ pack.(alg: "none"), body, "" ].join("."),
+                [ header, pack.(claims.merge("sub" => users(:lisa).id)), signature ].join("."),
+                [ header, pack.(claims.merge("exp" => 10.years.from_now.to_i)), signature ].join(".") ]
+    made_up.each_with_index do |fake, i|
+      get "/api/v1/me", headers: bearer(fake)
+      assert_response :unauthorized, "made up #{i}"
+    end
+    get "/api/v1/me", headers: bearer(token)
+    assert_response :ok
+  end
+
   test "a token that has expired is refused" do
     token = sign_in(:daniel)
     travel 31.days do
@@ -224,10 +242,17 @@ class Api::V1::SessionsTest < ActionDispatch::IntegrationTest
       google_sign_in({ uid: "g-3", email: "mei@example.sg" }, **params)
       assert_response :conflict
       assert_equal({ "error" => { "code" => "sign_in_another_way",
-                                  "message" => "This email already has a HiCoach account. Sign in the way you did before." } },
+                                  "message" => "This email already has a HiCoach account. Sign in with Apple, as you did before." } },
                    response.parsed_body)
     end
     assert_nil apple.reload.google_uid
+  end
+
+  test "a closed account is told it is closed, also for an address Google doesn't vouch for" do
+    closed = User.create!(email: "mei@example.sg", name: "Mei", closed_at: Time.current)
+    google_sign_in({ uid: "g-3", email: "mei@example.sg" })
+    assert_equal [ 403, Identity::Access::CLOSED ], [ response.status, response.parsed_body.dig("error", "message") ]
+    assert_nil closed.reload.google_uid
   end
 
   test "an Apple-made account with a Gmail address is linked, as Google vouches for the inbox" do

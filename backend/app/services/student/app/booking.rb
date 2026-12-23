@@ -80,11 +80,12 @@ module Student
         minutes = ((runs.first.last - runs.first.first) / 60).round
         size = Requests::Book.class_sizes(asked.coach_sport).find { _1.to_s == class_size.to_s }
         price = Copy.money(Requests::Book.price_cents(asked.coach_sport, minutes)) unless size
+        on_credit = page.weekly_credit_line(book)
         what = "#{Copy.duration(minutes)} of #{asked.coach_sport.sport.name.downcase} with #{page.coach_first_name}"
         { money_line: money_line, promo_line: book.promo_line, shown_cents: book.shown_cents,
           title: runs.one? ? Copy.day_time(runs.first.first) : "#{runs.size} lessons",
           line: "#{what}, #{size ? "a group class of up to #{size}" : "#{price}#{' each' unless runs.one?}"}",
-          weekly: (weekly(page, runs, price, [ book.promo_line_if_weekly, page.weekly_renewal_line(book) ], book.late_to_cancel)
+          weekly: (weekly(page, runs, size ? "class" : "lesson", (price unless on_credit), [ on_credit, book.promo_line_if_weekly, page.weekly_renewal_line(book) ], book.late_to_cancel)
                      .merge(shown_cents: book.weekly_lesson_cents) unless repeat || custom) }
       end
 
@@ -200,12 +201,11 @@ module Student
 
       # "Make this a weekly lesson?", naming each time and how to cancel (spec, "Student screens in the
       # phone app": asked about a weekly lesson), or "Make this a weekly class?" for a group class, which has no
-      # price of its own (price nil).
+      # price of its own. price: nil then, and when the line about credit names it.
       # promo: what the promo code typed takes off a weekly lesson. late: how many of the first lessons can't be
       # cancelled free any more.
-      def self.weekly(page, runs, price, money_lines, late)
+      def self.weekly(page, runs, noun, price, money_lines, late)
         one = runs.one?
-        noun = price ? "lesson" : "class"
         { question: one ? "Make this a weekly #{noun}?" : "Make these weekly #{noun.pluralize}?",
           lines: [ *runs.map { |from, to| "Every #{from.strftime('%A')}, #{Copy.times(from, to)}, with #{page.coach_first_name}#{", at #{price} a lesson" if price}." }, *money_lines,
                    late.zero? ? "Each #{noun} is free to cancel until #{page.window_line}." : page.cancel_line(late, noun: noun) ].compact,

@@ -487,6 +487,23 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "with credit for the first lesson, a weekly one names the price only as what the card pays after it" do
+    credit = give_credit(lisa, 60)
+    on_credit = "Paid with your credit, and by card if the credit runs out: S$80 a lesson."
+    free = "Each lesson is free to cancel until 24 hours before."
+    with_payments do
+      give_card(lisa)
+      question = ->(**asked) { ask("/details", params: { times: [ WEDNESDAY ], **asked }).dig("weekly", "lines") }
+      assert_equal [ "Every Wednesday, 7:00 to 8:00 am, with Daniel.", on_credit, free ], question.call
+      assert_equal "#{on_credit} #{FREE}", ask("/details", params: { times: [ WEDNESDAY ], repeat: true })["money_line"]
+      assert_equal [ "Every Wednesday, 7:00 to 9:00 am, with Daniel, at S$160 a lesson.", free ], question.call(length: "120"), "an hour of two"
+      credit.destroy!
+      assert_equal [ "Every Wednesday, 7:00 to 8:00 am, with Daniel, at S$80 a lesson.", free ], question.call
+    end
+    give_credit(lisa, 60)
+    assert_not_includes ask("/details", params: { times: [ WEDNESDAY ] }).dig("weekly", "lines").join, "by card", "payments off"
+  end
+
   # Four weeks take credit as soon as the coach accepts, so a small package renews more than once that day: what the
   # student read before sending is what the card then pays.
   { "2 hours, 1 left" => [ 2, 60, [ 16_000 ] * 2, " Booking the first 4 weekly lessons renews it twice: 2 x S$160 is then taken from your card." ],
@@ -506,7 +523,7 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
         airwallex.captured.clear
         length = name.end_with?("2-hour lessons") ? "120" : "60"
         details = ask("/details", params: { times: [ WEDNESDAY ], length: length })
-        assert_equal "Your package renews each time its credit is used up#{'.' unless says.start_with?(':')}#{says}", details.dig("weekly", "lines").second
+        assert_equal "Your package renews each time its credit is used up#{'.' unless says.start_with?(':')}#{says}", details.dig("weekly", "lines").find { _1.start_with?("Your package") }
         weekly = Requests::Book.new(lisa, daniel, times: [ WEDNESDAY ], length: length, repeat: true, learner_id: learners(:chloe).id, now: t("2026-12-12 08:45"))
         travel_to(t("2026-12-12 08:45")) do
           series = weekly.call.series.sole
