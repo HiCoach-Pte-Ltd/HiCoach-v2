@@ -44,9 +44,11 @@ permissions:
   contents: read
 
 # A new push to the same pull request cancels the older, now outdated run.
+# On main the running one finishes, so that what was merged gets tested; of those
+# waiting, GitHub keeps only the newest.
 concurrency:
   group: backend-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Every `run:` step runs inside backend/.
 defaults:
