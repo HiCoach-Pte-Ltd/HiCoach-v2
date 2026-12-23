@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/core/widgets/refusal.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/core/widgets/avatar.dart';
 import 'package:hi_coach/core/widgets/hc_text_field.dart';
@@ -1385,6 +1386,52 @@ void main() {
       expect(find.text('Serve practice'), findsOneWidget);
     });
 
+    testPhone('a note rewritten since on another phone is shown under what was '
+        'typed, and only then replaced', (t) async {
+      final lesson =
+          deepCopy(readExample('coach_lesson')) as Map<String, dynamic>;
+      lesson['edit'] = {
+        'scopes': ['this_lesson'],
+      };
+      (lesson['notes'] as Map<String, dynamic>)['for_student'] = 'Bring balls';
+      final app = await open(
+        t,
+        linksApp(
+          lesson: lesson,
+          reply: (o) => o.method != 'PATCH'
+              ? null
+              : ((o.data as Map)['shown'] as Map)['note_for_student'] ==
+                    'Bring water'
+              ? jsonReply(200, lesson)
+              : jsonReply(409, {
+                  'error': {
+                    'code': 'note_changed',
+                    'message': 'changed since',
+                    'notes': {'note_for_student': 'Bring water'},
+                  },
+                }),
+        ),
+        Routes.lesson(lessonId),
+      );
+      await tapText(t, 'Edit details');
+      await t.enterText(
+        find.widgetWithText(TextField, 'Bring balls'),
+        'Bring a hat',
+      );
+      await tapText(t, 'Save');
+      expect(find.text('Bring a hat'), findsOneWidget);
+      expect(find.text('Bring water'), findsOneWidget);
+      expect(find.byType(HcNoteNow), findsOneWidget);
+
+      await tapText(t, 'Save');
+      expect(
+        app.requestsTo('PATCH', '/api/v1/coach/lessons/$lessonId'),
+        hasLength(2),
+      );
+      expect(find.byType(HcNoteNow), findsNothing);
+      expect(find.text('Go back'), findsNothing);
+    });
+
     // First week in the browser, 24 Dec 2026: Esc, a press beside the sheet
     // and the browser's Back threw away what was typed.
     testPhone('closing it, or its page, with words typed asks first', (
@@ -1500,6 +1547,7 @@ void main() {
       expect(sentBody(app, 'PATCH', '/api/v1/coach/lessons/$lessonId'), {
         'scope': 'this_lesson',
         'private_note': 'Gate code 4821',
+        'shown': {'private_note': (lesson['notes'] as Map)['private'] ?? ''},
       });
       expect(find.text('test message for not_editable'), findsOneWidget);
     });

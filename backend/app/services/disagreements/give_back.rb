@@ -23,8 +23,8 @@ module Disagreements
     CHANGED = "This lesson's payment changed a moment ago. Look at it again, then decide.".freeze
 
     # What it reads of a lesson, for a list of lessons to load at once.
-    READS = [ :payer, :cancellation, :unpaid_charge, :promo_code, { credit_batches: :credit_uses,
-                                                                    card_payments: %i[card_refunds card_disputes left_over_payment] } ].freeze
+    READS = [ :payer, :unpaid_charge, :promo_code, { cancellation: :moves, credit_batches: :credit_uses,
+                                                     card_payments: %i[card_refunds card_disputes left_over_payment] } ].freeze
 
     # hicoach_pays: after the time to disagree (LateGiveBack). Only what the card paid goes back then, and nothing comes
     # off the coach. Credit given back would have the coach teach an hour for nothing.
@@ -48,6 +48,8 @@ module Disagreements
       @problem = if @hicoach_pays && (why = not_late) then why
       elsif @lesson.status == "confirmed" || (charged_for? && (@lesson.card_payments.any?(&:held?) || still_to_charge?))
         "This lesson isn't charged yet, so there is nothing to give back. Try again a few minutes after it ends."
+      elsif !charged_for? && @lesson.cancellation&.in_old_app?
+        "This lesson was cancelled in the old app, so nothing can go back from here. Look there for its payment."
       elsif !charged_for? then "Nothing was charged for this lesson, so there is nothing to give back."
       elsif paid_outside?
         "#{payer_name} paid for this lesson outside the app, so it can't go back to a card. Give the money back yourself."

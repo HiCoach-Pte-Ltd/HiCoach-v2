@@ -118,8 +118,9 @@ module Student
     # The button under a line of to_approve, as the lesson's own page has it.
     def approve_label(approval) = approval.hold_lost? ? LessonPage::FIX_LABEL : LessonPage::APPROVE_LABEL
 
-    # A card that has expired with lessons still to be held on it (CardPage.expired_on_home); or nil.
-    def expired_card = @expired_card ||= CardPage.expired_on_home(@user, now: @now)
+    # A card that has expired with lessons still to be held on it (CardPage.expired_on_home), or no card at all where a
+    # moved lesson needs one (missing_on_home); or nil. The app shows either as sent, under this name.
+    def expired_card = @expired_card ||= CardPage.expired_on_home(@user, now: @now) || CardPage.missing_on_home(@user, now: @now)
 
     def nothing_soon_line = "Nothing booked in the next #{Agenda::WEEKS_AHEAD} weeks."
 

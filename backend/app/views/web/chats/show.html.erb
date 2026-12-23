@@ -54,6 +54,7 @@
         <% end %>
         <%# A refused message comes back with what was typed still in the box. %>
         <%= form_with url: "#{page_path}/messages", method: :post, class: "web-chat-write", id: "chat-write", data: { keep_text: current_user.id } do %>
+          <%= press_field %>
           <label class="web-chat-label" for="chat-text"><%= @chat.write_label %></label>
           <div class="web-chat-compose">
             <textarea class="web-chat-text" id="chat-text" name="text" rows="1" maxlength="<%= Message::MAX_LENGTH %>" required<%= ' aria-invalid="true"'.html_safe if @error %><%= ' aria-describedby="chat-error"'.html_safe if error %>><%= @typed %></textarea>

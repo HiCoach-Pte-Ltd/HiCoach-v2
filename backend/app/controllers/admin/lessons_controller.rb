@@ -9,7 +9,10 @@ module Admin
 
     # GET /lessons?q=&day=: the lessons and classes whose coach or student matches, on that day in Singapore
     # (in time order) or, with no day, the latest made. A day alone lists everyone's.
+    # GET /lessons?view=out_of_reach: those the line at the top of every page counts (Admin::OutOfReach).
     def index
+      return list_out_of_reach if params[:view] == "out_of_reach"
+
       @query = params[:q].to_s.strip
       @day = day_typed
       return @lessons = @classes = [] if @query.empty? && @day.nil?
@@ -31,6 +34,12 @@ module Admin
     end
 
     private
+
+    def list_out_of_reach
+      @only_out_of_reach = true
+      @lessons = out_of_reach.lessons.includes(:learner, coach_profile: :user)
+      @classes = out_of_reach.classes.includes(coach_profile: :user)
+    end
 
     def day_typed
       Date.iso8601(params[:day].to_s)
