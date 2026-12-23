@@ -103,6 +103,11 @@ module Coach
       assert_equal [ "Marcus Tan" ], StudentSearch.new(coach, query: "MARC").call[:students].map { _1[:name] }
     end
 
+    test "a lesson the student cancelled a moment ago can't be changed, and says why" do
+      edit = Lessons::EditDetails.new(coach, lessons(:james_wong_cancelled), ActionController::Parameters.new(title: "Serve"), now: now)
+      assert_equal "This lesson is already cancelled.", assert_raises(::Requests::Refused) { edit.call }.message
+    end
+
     test "editing one lesson's title, notes, place and who books the court" do
       lesson = lessons(:marcus_today)
       params = ActionController::Parameters.new(title: "Serve practice", note_for_student: "Bring water.", private_note: "",

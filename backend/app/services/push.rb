@@ -38,6 +38,9 @@ module Push
   # Firebase was busy or failing: PushJob tries again with a pause.
   class Busy < StandardError; end
 
+  # Firebase refused a push for a reason that isn't the phone's: a missing role or Apple key, say. Reported.
+  class Refused < StandardError; end
+
   # Firebase's answer is kept this long at most.
   ANSWER_LIMIT = 500
 
@@ -217,13 +220,18 @@ module Push
     User.uncached { Identity::Access.chats_hidden.exists?(id: conversation.coach_profile.user_id) }
   end
 
-  # The try's row in the push log. A chat message's row keeps no words of the message.
+  # The try's row in the push log. A chat message's row keeps no words of the message. A refusal that
+  # isn't about the phone is reported: it isn't tried again, and nobody at HiCoach would know that
+  # phones stay silent.
   def self.record(result, device, user_id:, message:, notification: nil, chat_message: nil)
     PushMessage.create!(user_id: user_id, push_device: device, notification: notification, message: chat_message,
                         kind: message.kind, title: message.title, body: chat_message ? "" : message.body,
                         address: message.address, alarm: message.alarm, outcome: result.outcome,
                         answer: result.answer&.truncate(ANSWER_LIMIT))
     device.delete if result.gone
+    if result.outcome == "failed" && !result.gone && !result.again
+      Rails.error.report(Refused.new("Firebase answered #{result.answer&.truncate(100)}"), handled: true, context: { push_kind: message.kind })
+    end
     raise Busy, "Firebase answered #{result.answer&.truncate(100)}" if result.again
   end
   private_class_method :chat_readers, :read_since?, :coach_off?, :record, :record_fault

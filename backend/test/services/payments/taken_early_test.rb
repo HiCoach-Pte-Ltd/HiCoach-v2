@@ -187,7 +187,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
 
     # The coach's own page of it, and staff's.
     sees = Coach::LessonDetails.new(daniel, Lesson.find(lesson.id), now: Time.current).call[:payment].to_s
-    assert_includes sees, "S$80 charged to Sarah's card"
+    assert_includes sees, "S$80 charged to Sarah's card, 1 credit refunded, 1 left"
     assert_includes sees, "It was taken before the lesson, so it came back to Sarah as credit with you."
     lines = Admin::LessonMoney.new(Lesson.find(lesson.id)).lines.map { [ _1.label, _1.value ] }
     assert_equal [ [ "Taken from the card before the lesson", "S$80" ], [ "Given back as credit", "1 h" ] ], lines
@@ -276,6 +276,10 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     jobs
     assert_equal [ [ "taken_early", 30 ], [ "waiver", 30 ] ], batches.map { _1.first(2) }.sort
     assert_equal 30, batch.reload.left_minutes
+    # The coach and the student read the same: none of it was used.
+    sees = Coach::LessonDetails.new(daniel, Lesson.find(lesson.id), now: Time.current).call[:payment][:line]
+    assert_equal "S$40 charged to Sarah's card, 1 credit refunded, 1 left", sees
+    assert_includes Student::PaymentLine.new(Lesson.find(lesson.id), sarah).call, "1 credit refunded, 1 left"
   end
 
   test "the lesson moved to another day keeps its money, however far ahead" do
@@ -692,6 +696,8 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal [ "credited", 60 ], [ payment.reload.status, lesson.reserved_credit_minutes ]
     assert_equal "Payment for Thu 17 Dec, 10:00 am approved. S$80 was taken from your card. It is 1 h of credit with Daniel now, and pays for part of this lesson.",
                  Payments::Approval.new(lesson, sarah, now: Time.current).approved_line(payment)
+    # Staff read the same, though the lesson goes ahead.
+    assert_equal "Taken before the lesson, and became credit", Admin::StudentPayments.new(sarah).rows.find { _1.record == payment }.what
     2.times { jobs }
     assert_equal [ 8000 ], @bank.held.map(&:last)
     finish

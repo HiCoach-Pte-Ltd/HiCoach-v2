@@ -267,7 +267,7 @@ void main() {
       await app.pump(t);
       await t.tap(find.text('Account'));
       await t.pumpAndSettle();
-      await t.ensureVisible(find.text('Sign out'));
+      await t.scrollUntilVisible(find.text('Sign out'), 200);
       await t.pumpAndSettle();
       await t.tap(find.text('Sign out'));
       await t.pumpAndSettle();
@@ -291,7 +291,7 @@ void main() {
       await app.pump(t);
       await t.tap(find.text('Account'));
       await t.pumpAndSettle();
-      await t.ensureVisible(find.text('Sign out'));
+      await t.scrollUntilVisible(find.text('Sign out'), 200);
       await t.pumpAndSettle();
       await t.tap(find.text('Sign out'));
       await t.pumpAndSettle();
@@ -317,7 +317,7 @@ void main() {
       await app.pump(t);
       await t.tap(find.text('Account'));
       await t.pumpAndSettle();
-      await t.ensureVisible(find.text('Sign out'));
+      await t.scrollUntilVisible(find.text('Sign out'), 200);
       await t.pumpAndSettle();
       await t.tap(find.text('Sign out'));
       await t.pumpAndSettle();
