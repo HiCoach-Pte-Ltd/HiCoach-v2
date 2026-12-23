@@ -201,10 +201,11 @@ class _SentLinkSheet extends StatelessWidget {
             Semantics(
               header: true,
               child: Text(
-                '${link.title} for ${link.student}',
+                link.title,
                 style: HiCoachText.title2.copyWith(color: c.ink),
               ),
             ),
+            Text(link.student, style: HiCoachText.label.copyWith(color: c.ink)),
             Text(link.line, style: HiCoachText.label.copyWith(color: c.grey)),
             FilledButton(
               onPressed: () => Navigator.of(context).pop('share'),

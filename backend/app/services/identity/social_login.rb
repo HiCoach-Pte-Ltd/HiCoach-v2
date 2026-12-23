@@ -45,7 +45,10 @@ module Identity
         next if google_vouches?(claims[:email], claims[:hd])
         # A closed account has no password left to ask for, and no other way in to name.
         Access.check!(user) if Access.closed?(user)
-        raise SignInAnotherWay if user.encrypted_password.blank?
+        if user.encrypted_password.blank?
+          raise SignInAnotherWay, "This email already has a HiCoach account. Sign in with Apple, as you did before." if user.apple_uid
+          raise SignInAnotherWay
+        end
         raise PasswordNeeded, user.email if password.blank?
         # The same check, and the same answer, as an email-and-password sign-in.
         raise WrongPassword unless PasswordLogin.call(email: user.email, password: password) == user
@@ -73,7 +76,7 @@ module Identity
       user = User.find_by(email: email.strip.downcase) if email.present?
       if user
         # Never overwrite a uid that is already linked to a different provider account.
-        raise InvalidToken, "email belongs to another account" if user[uid_column].present?
+        linked_to_another!(user, provider) if user[uid_column].present?
 
         # v1 kept this uid for this account and the email is the account's: nothing more is asked.
         yield user if block_given? && user[kept_column] != uid
@@ -108,5 +111,18 @@ module Identity
       raise InvalidToken, "the id or the email was taken in the same moment"
     end
     private_class_method :resolve
+
+    # The provider has checked that the email is theirs, but the account is linked to another of its accounts: one
+    # closed and made again with the same address, say, or an address that changed hands. Nothing is linked.
+    def self.linked_to_another!(user, provider)
+      Access.check!(user)
+      other = { "google" => "apple", "apple" => "google" }.fetch(provider)
+      way = if user.encrypted_password.present? then "Sign in with your email and password."
+      elsif user[:"#{other}_uid"] then "Sign in with #{other.capitalize}."
+      else "Use that one. If you can't any more, write to #{Emails::HELP}."
+      end
+      raise SignInAnotherWay, "This email's HiCoach account is linked to a different #{provider.capitalize} account. #{way}"
+    end
+    private_class_method :linked_to_another!
   end
 end
