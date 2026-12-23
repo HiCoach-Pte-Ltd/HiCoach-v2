@@ -80,6 +80,25 @@ module Student
       found.sort_by(&:starts_at)
     end
 
+    # How long hicoach.app's Home says that something asked for wasn't booked.
+    NOT_BOOKED_SHOWN = 7.days
+    NOT_BOOKED_KINDS = %w[booking_declined series_declined time_taken request_expired].freeze
+
+    # [notice, its Lesson or RecurringSeries] for each request or lesson link that wasn't booked: the coach declined it
+    # or didn't answer, or someone else got the time. Until something newer is booked or asked for with the coach.
+    # Another time asked for a skipped week isn't here: that week is among the skipped weeks again.
+    def not_booked
+      notices = Notification.where(user_id: @user.id, kind: NOT_BOOKED_KINDS, created_at: (@now - NOT_BOOKED_SHOWN)..)
+                            .includes(lesson: %i[learner sport], recurring_series: %i[learner sport])
+      found = notices.filter_map { |notice| (record = notice.lesson || notice.recurring_series) && [ notice, record ] }
+                     .select { |_, record| %w[declined cancelled].include?(record.status) && !(record.is_a?(Lesson) && record.make_up?) }
+      return found if found.empty?
+
+      newest = [ Lesson, RecurringSeries ].map { _1.where(payer_id: @user.id, coach_profile_id: found.map { |_, record| record.coach_profile_id }).group(:coach_profile_id).maximum(:created_at) }
+      found.reject { |notice, record| newest.any? { |made| made[record.coach_profile_id]&.> notice.created_at } }
+           .sort_by { |notice, record| [ notice.data["starts_at"].to_s, record.id ] }
+    end
+
     # The skipped weeks of the weekly lessons that another time can be picked for.
     def skipped_weeks = SkippedWeeks.for_user(@user, now: @now)
 

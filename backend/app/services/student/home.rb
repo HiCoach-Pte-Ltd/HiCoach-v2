@@ -102,6 +102,9 @@ module Student
       @waiting_for_coach ||= @agenda.requests.map { cards.request(_1) } + @agenda.own_moves.map { cards.own_move(_1) }
     end
 
+    # What they asked for that wasn't booked lately. The app says it in a notice, which the website doesn't have.
+    def not_booked = @not_booked ||= @agenda.not_booked.map { |notice, record| cards.not_booked(notice, record) }
+
     # The skipped weeks of the weekly lessons that another time can be picked for (SkippedWeeks),
     # earliest first.
     def skipped_weeks = @skipped_weeks ||= @agenda.skipped_weeks.map { cards.skipped_week(_1) }
@@ -127,7 +130,8 @@ module Student
 
     # Nothing booked, nothing waiting and no coach yet.
     def empty?
-      waiting_lists.empty? && @agenda.upcoming.empty? && waiting_for_you.empty? && waiting_for_parent.empty? && waiting_for_coach.empty? && skipped_weeks.empty? && coaches.empty?
+      waiting_lists.empty? && @agenda.upcoming.empty? && waiting_for_you.empty? && waiting_for_parent.empty? && waiting_for_coach.empty? &&
+        not_booked.empty? && skipped_weeks.empty? && coaches.empty?
     end
 
     # Their packages with this coach that can still renew (Packages::Renew), with the switch for it.
