@@ -9,7 +9,8 @@ module Import
     # (credit_minutes). Its rate is worked out from v1's price, as for an upcoming lesson.
     #
     # Whether v1 was paid for it (Joshua, 21 Dec 2026: "yes"; lessons.paid_in_old_app, said by
-    # Copy.old_app_paid and never used to charge or pay anyone). The reading is Claude's choice, 21 Dec 2026:
+    # Copy.old_app_paid; a lesson that says so is never charged for again and pays no coach). The reading is
+    # Claude's choice, 21 Dec 2026:
     #   - paid: v1 holds a charge that went through for it (payment_transactions, "captured" and
     #     "succeeded"), or it was finished and booked with package credit (payment_type other than "card")
     #   - paid: a cancelled lesson booked with credit whose refund_amount says "No Credits". This reads v1's text as
@@ -53,14 +54,16 @@ module Import
       CREDIT_TEXTS = { /\Ano credits\z/i => "cancelled_on_credit_no_credits", /hour|minute/i => "cancelled_on_credit_given_back",
                        /\A\z/ => "cancelled_on_credit_no_text", // => "cancelled_on_credit_other_text" }.freeze
 
+      # A charge that went through for booking b.
+      CHARGED = "EXISTS (SELECT 1 FROM payment_transactions p WHERE p.payable_type = 'Booking' AND p.payable_id = b.id " \
+                "AND p.transaction_type = 'captured' AND p.status = 'succeeded')".freeze
       BOOKINGS = <<~SQL.freeze
         SELECT b.id, b.coach_id, b.student_id, b.status, b.sub_total::text AS sub_total, b.created_at, b.updated_at, b.start_at,
                b.cancelled_at, b.cancelled_user_id, b.cancellation_reason_id, b.wait_refund, c.user_id AS coach_user, s.user_id AS student_user,
                coalesce(b.due_to_weather, false) OR coalesce(cr.due_to_weather, false) OR cr.reason_type = 'due_to_weather' AS weather,
                coalesce(cr.reason_type = 'failed_card', false) AS card_failed, coalesce(i.minutes, 0) AS minutes, loc.name AS place,
                coalesce(b.is_refund, false) AS refunded, btrim(coalesce(b.refund_amount, '')) AS refund_text, b.is_full_capture, b.payment_type <> 'card' AS by_credit,
-               EXISTS (SELECT 1 FROM payment_transactions p WHERE p.payable_type = 'Booking' AND p.payable_id = b.id
-                       AND p.transaction_type = 'captured' AND p.status = 'succeeded') AS charged
+               #{CHARGED} AS charged
         FROM bookings b
         LEFT JOIN coaches c ON c.id = b.coach_id
         LEFT JOIN students s ON s.id = b.student_id

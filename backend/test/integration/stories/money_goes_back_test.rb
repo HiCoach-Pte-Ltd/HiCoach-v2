@@ -267,6 +267,25 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a refund the card refused, then the bank takes a little more: staff read what is still the student's" do
+    story do
+      taught
+      decide(disagree, "refunded-30")
+      CardRefundsJob.perform_now
+      @airwallex.refund_becomes(@airwallex.refunds.keys.sole, "FAILED", failure_reason: "Card closed")
+      CardRefundsJob.perform_now
+      dispute(TAKEN, 5000)
+      # The coach gave back S$80 and the student got S$50.
+      assert_equal fee_taken - PRICE, in_wallet(t("2026-12-17 14:00"))
+      note = "S$50 (S$40 of it off the coach's wallet; the coach had given back S$40 for a refund that didn't go through: don't send it again. " \
+             "S$30 of it is still the student's, so settle that by hand"
+      assert_equal "#{note} once the dispute is over)", staff_read_of_dispute("Open disputes")
+      dispute(LOST, 5000)
+      assert_equal "#{note})", staff_read_of_dispute
+      assert_equal fee + 3000, hicoach_keeps(@airwallex)
+    end
+  end
+
   test "a bank dispute of a lesson that is over when HiCoach hears of it: nobody reads that it may come back" do
     story do
       taught

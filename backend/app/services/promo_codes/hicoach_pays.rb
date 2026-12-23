@@ -4,7 +4,11 @@ module PromoCodes
   # coach's earning goes into the coach's wallet, paid by HiCoach. Recorded once, as a coach earning with the
   # source promo_code, when the lesson is completed or its cancellation is charged, whether or not the
   # student's own card has paid its part yet. Only while payments are on, as every other earning.
+  # A renewed package that pays the lesson afterwards leaves the code less to take off: the difference comes
+  # off the wallet again, with the source promo_code_returned (Packages::PayOwed).
   module HicoachPays
+    SOURCES = %w[promo_code promo_code_returned].freeze
+
     def self.settle(lesson, now: Time.current)
       return unless Payments.on? && lesson.promo_code_id && lesson.promo_code.hicoach?
 
@@ -19,6 +23,22 @@ module PromoCodes
       end
     rescue ActiveRecord::RecordNotUnique
       nil
+    end
+
+    # What HiCoach has paid the coach for the lesson's code; 0 when nothing.
+    def self.paid_cents(lesson) = CoachEarning.where(lesson_id: lesson.id, source: SOURCES).sum(:amount_cents)
+
+    # Brings HiCoach's part down to what the lesson's card part leaves of it now. The row it was paid with stays:
+    # it can be in a withdrawal already. Call it inside CoachLock, after the coach has the credit's own money.
+    def self.lower(lesson, now:)
+      paid = paid_cents(lesson)
+      return unless paid.positive?
+
+      over = paid - Lessons::Payment.new(lesson, now: now).hicoach_pays_cents(no_trip: lesson.status == "cancelled")
+      return unless over.positive?
+
+      CoachEarning.create!(coach_profile: lesson.coach_profile, lesson: lesson, source: "promo_code_returned", amount_cents: -over, earned_at: now)
+      Payments::Chargeback.recover(lesson.coach_profile, now)
     end
   end
 end

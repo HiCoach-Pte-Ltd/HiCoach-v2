@@ -110,8 +110,8 @@ module Coach
       used = "#{payment.payer_first_name} used #{code.hicoach? ? "HiCoach's" : 'your'} code #{code.code}: #{Copy.money(payment.promo_off_cents)} off."
       return used unless code.hicoach?
 
-      paid = CoachEarning.find_by(lesson_id: payment.lesson.id, source: "promo_code")&.amount_cents
-      if paid then "#{used} HiCoach paid you #{Copy.money(paid)} for it."
+      paid = ::PromoCodes::HicoachPays.paid_cents(payment.lesson)
+      if paid.positive? then "#{used} HiCoach paid you #{Copy.money(paid)} for it."
       elsif Payments.on? && LessonMoney::STATUSES.include?(payment.lesson.status)
         "#{used} HiCoach pays you #{Copy.money(payment.hicoach_pays_cents)} for it, so you earn what the full price brings."
       else used

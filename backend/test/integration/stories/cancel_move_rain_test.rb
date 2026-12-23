@@ -352,7 +352,10 @@ class CancelMoveRainStoryTest < ActionDispatch::IntegrationTest
         # Her card is not charged again at the lesson's time.
         travel_to(t("2026-12-16 10:01")) { CardChargesJob.perform_now }
         assert_equal 1, fake.captured.count { _1.first == hold }, "Lisa was charged again when the lesson's time passed"
-        assert_empty ActionMailer::Base.deliveries, "a weather cancellation sent an email (spec: Channels, 9 Dec 2026)"
+        # Lisa has no phone, so one email tells her too (Joshua, 23 Dec 2026).
+        mail = ActionMailer::Base.deliveries.sole
+        assert_equal [ [ lisa.email ], "Chloe's lesson on Wed 16 Dec is cancelled" ], [ mail.to, mail.subject ]
+        assert_match(/It is charged/, mail.text_part.body.to_s)
       end
     end
   end

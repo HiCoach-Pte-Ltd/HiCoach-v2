@@ -33,9 +33,11 @@ module Credits
     # The statuses of a lesson that is booked: it reserves credit.
     BOOKED = %w[confirmed waiting_for_coach].freeze
 
-    # What a booked lesson reserves from the payer's credit: its length, or nothing for a free lesson
-    # or a booking that asks for a group class (classes are paid by card).
-    def self.wanted_minutes(lesson) = Cancellations::Rules.free?(lesson) || lesson.for_class? ? 0 : lesson.duration_minutes
+    # What a booked lesson reserves from the payer's credit: its length, or nothing for a free lesson,
+    # a booking that asks for a group class (classes are paid by card), or a lesson the old app took the money for.
+    def self.wanted_minutes(lesson)
+      Cancellations::Rules.free?(lesson) || lesson.for_class? || lesson.paid_in_old_app ? 0 : lesson.duration_minutes
+    end
 
     # Whether the credit the lesson held went back to its batches: cancelled free, or declined. The lesson keeps its
     # number (reserved_credit_minutes), so a page that says what it was paid with asks this first.
