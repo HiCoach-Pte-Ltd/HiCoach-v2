@@ -6,10 +6,12 @@
 class ScheduledPushJob < ApplicationJob
   queue_as :default
   queue_with_priority AFTER_THE_OTHERS
+  limits_concurrency(**PUSHES)
 
   # As PushJob: Firebase busy or failing is tried again, 4 tries in all, each one recorded.
   retry_on Push::Busy, wait: :polynomially_longer, attempts: 4 do |job, error|
     Rails.logger.warn("Scheduled push for user #{job.arguments.first} given up after 4 tries: #{error.message}")
+    Push.given_up(error)
   end
 
   def perform(user_id, device_id, kind, record_id)

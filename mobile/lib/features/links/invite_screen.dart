@@ -70,9 +70,14 @@ class InviteController extends AsyncNotifier<InviteList> {
   }
 
   Future<void> remove(String id) async {
-    await ref
-        .read(apiClientProvider)
-        .delete('/api/v1/coach/invited_students/$id');
+    try {
+      await ref
+          .read(apiClientProvider)
+          .delete('/api/v1/coach/invited_students/$id');
+    } on ApiError catch (e) {
+      // Removed by a press whose answer was lost: it only leaves the list.
+      if (e.code != 'invite_not_found') rethrow;
+    }
     final list = state.value;
     if (list == null) return;
     state = AsyncData(
@@ -503,7 +508,7 @@ class _ChangeAddressSheetState extends ConsumerState<_ChangeAddressSheet> {
   Widget build(BuildContext context) {
     final c = context.colors;
     return SafeArea(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
           HiCoachShape.space20,
           HiCoachShape.space8,

@@ -48,6 +48,28 @@ class Coach::HomeSummaryTest < ActiveSupport::TestCase
     assert_equal 4 * LESSON + 11_468, summary.dig(:month, :booked_cents)
   end
 
+  test "a lesson or class that runs past midnight stays on Home until it ends" do
+    lessons(:marcus_today).update!(starts_at: t("2026-12-15 23:30"), ends_at: t("2026-12-16 00:30"))
+    shown = ->(at) { summary(at: t(at)).dig(:today, :lessons).map { _1[:id] } }
+    marcus = lessons(:marcus_today).id
+    assert_includes shown.("2026-12-15 23:45"), marcus
+    assert_equal marcus, shown.("2026-12-16 00:10").first
+    assert_not_includes shown.("2026-12-16 00:30"), marcus
+
+    # Only what is still going: the evening's earlier lesson is yesterday's.
+    earlier = lessons(:marcus_today).dup.tap { _1.update!(starts_at: t("2026-12-15 22:00"), ends_at: t("2026-12-15 23:00")) }
+    assert_not_includes shown.("2026-12-16 00:10"), earlier.id
+
+    lessons(:marcus_today).update!(status: "cancelled")
+    CoachSport.find_or_create_by!(coach_profile: coach, sport: sports(:tennis)) { _1.hourly_rate_cents = 8000 }
+    group_class = GroupClasses::Create.new(coach, ActionController::Parameters.new(starts_at: "2026-12-15T23:30:00+08:00", duration_minutes: 60,
+      location_name: "Kallang", capacity: 4, min_students: 1, title: "Late rally", rates: (1..4).map { { students: _1, hourly_rate_cents: 6000 - _1 * 500 } }), now: now).call
+    classes = -> { summary(at: t("2026-12-16 00:10")).dig(:today, :group_classes).map { _1[:id] } }
+    assert_empty classes.call, "nobody joined"
+    GroupClasses::Join.new(group_class, users(:lisa), now: now, myself: true).call
+    assert_equal [ group_class.id ], classes.call
+  end
+
   test "a booked lesson with a distance charge counts with it, minus the fee" do
     lessons(:marcus_today).update!(surcharge_cents: 3000, surcharge_km: 5)
     # S$110, less 3.6% (S$3.96) and S$1.
