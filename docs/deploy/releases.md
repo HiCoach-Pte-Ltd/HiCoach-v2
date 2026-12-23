@@ -93,3 +93,16 @@ v2 needs Android 7 or iOS 15. A phone below that can't get v2 from its store, an
 - **Coaches who sign in with Google or Apple** can't do that there yet: it asks for an email and a password. They write to hello@hicoach.app.
 
 `announcement.md` tells people so a week ahead. The "Update HiCoach" screen says the first two.
+
+### A phone with too little space
+
+Android refuses the update long before the phone is really full: it keeps a reserve free. The update itself takes about 30 MB.
+Tried on 23 Dec 2026 with our release build on an Android 11 emulator:
+
+| Kept free by the phone | Refused with | Worked with |
+|---|---|---|
+| About 300 MB (a small phone) | 200, 280, 320 and 340 MB free | 400 MB free |
+| 500 MB (what larger phones keep, from memory) | 500, 540 and 580 MB free | Not tried above 580 |
+
+The app that was there stayed as it was. So `announcement.md` says: free about 1 GB, then try again, or use the browser. What Google Play
+itself says then was not seen, and nothing was tried on an iPhone.
