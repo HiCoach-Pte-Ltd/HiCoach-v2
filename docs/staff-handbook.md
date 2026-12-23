@@ -4,6 +4,8 @@ How HiCoach's staff do each job in the admin panel. Find what happened in the li
 section. The people in the examples are made up. This page is public, so never write a real person's name,
 number or email in it, or a password.
 
+What to write back to people is in [the answers to paste](support/answers.md).
+
 Written 23 Dec 2026. Each job was pressed through on sample data, with a stand-in for Airwallex, so no real
 bank or card has been part of it yet. If a page says something else than this handbook, the page is right:
 tell Joshua, so this can be corrected.
@@ -149,6 +151,11 @@ is safe: it stays on this list, not in the coach's wallet.
   payout under "With Airwallex" or "Lately".
 - If the reason is **"Airwallex says it had this before, but shows nothing for it"**, look in Airwallex under
   Transfers first. Send it again only when it isn't there. Ask Joshua if you aren't sure.
+
+**"Sent more than once"** at the top of the page means that Airwallex made a payout after all that was called failed,
+and another was sent for the same withdrawal. It names the coach, both amounts and when each was approved. Nothing is
+taken back by itself, and what happens with the second payout **is Joshua's decision and not settled**: tell him, and
+don't promise or ask the coach anything before. It goes from the page when one of the two comes back.
 
 **Can't be undone:** a payout sent again to the wrong account. Wait for the new one.
 
@@ -311,7 +318,7 @@ until 14 days after the last one. Staff can add or remove a point on the coach's
 | "Signs in with Google" | Press "Continue with Google" and pick that same address. There is no password. |
 | "Signs in with Apple" | The same with "Continue with Apple". |
 | "Signs in with password" | Press "Forgot password?". A code comes by email and works for 15 minutes. Look in spam too. |
-| They came from the old app and now press Google or Apple | HiCoach emails a code once, to be sure it is them. They type it in. |
+| They came from the old app and now press Google or Apple | If that Google or Apple account has another email than their HiCoach account, a code goes to the HiCoach account's email, once. They type it in. With the same email there is no code. |
 | "Too many tries with this email. Try again in 15 minutes." | The password was tried 10 times. Wait 15 minutes, or press "Forgot password?" now. |
 | "Too many tries from this connection. Try again in an hour." | Too many tries on one Wi-Fi, maybe by other people. Turn Wi-Fi off and try with the phone's own internet, or wait. |
 | "That is the most codes for one email in a day. Try again tomorrow." | Five codes were asked for. The newest one works for 15 minutes. After that, wait until tomorrow. You can't lift this. |
@@ -384,6 +391,11 @@ are cancelled are told in the app. When a coach is removed, each student is also
 
 **Easy to get wrong.** Switching off for an afternoon costs a coach every lesson they have booked. If you only want
 to keep a student from booking, use "Stop booking". If you want to keep a payout back, use "Hold back" on Payouts.
+
+**"Credit that is not paid back"** on the coach's page names the students who keep hours that nobody pays back: hours
+that were bought in the old app, or given for free. Read it before you press "Remove coach and pay students back". They
+aren't told by HiCoach, and can't book with the hours any more. What they get **is Joshua's decision and not settled**:
+send him the names and the hours first.
 
 **A lesson that was taught just before** may be listed on the page as not charged. An approver can press "HiCoach pays
 …" there. Ask Joshua first, as it is HiCoach's money.

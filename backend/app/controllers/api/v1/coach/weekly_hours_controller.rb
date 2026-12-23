@@ -16,6 +16,13 @@ module Api
           render_error e.http_status, e.code, e.message
         end
 
+        # DELETE /api/v1/coach/weekly_hours/other_dates/2027-02-01: the usual hours again on that date.
+        def use_usual
+          render json: hours.use_usual!(params[:date])
+        rescue ::Requests::Refused => e
+          render_error e.http_status, e.code, e.message
+        end
+
         private
 
         def hours = ::Coach::WeeklyHours.new(coach_profile)

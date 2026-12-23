@@ -261,11 +261,13 @@ class _AppFrameState extends ConsumerState<AppFrame>
   }
 
   // The router can announce a change while the app is building (setting the
-  // first screen, a redirect): then this rebuilds on the next frame.
+  // first screen, a redirect): then this rebuilds on the next frame. The app's
+  // very first build is done before any frame, and has no root until it ends.
   void _changed() {
     if (!mounted) return;
-    if (SchedulerBinding.instance.schedulerPhase ==
-        SchedulerPhase.persistentCallbacks) {
+    if (WidgetsBinding.instance.rootElement == null ||
+        SchedulerBinding.instance.schedulerPhase ==
+            SchedulerPhase.persistentCallbacks) {
       SchedulerBinding.instance.addPostFrameCallback((_) {
         if (mounted) setState(() {});
       });
@@ -374,6 +376,7 @@ bool _hasMenu(String path) =>
     path != Routes.briefing &&
     path != Routes.starting &&
     path != Routes.holding &&
+    path != Routes.yourName &&
     path != Routes.yourNumber &&
     path != Routes.welcome &&
     !path.startsWith(Routes.studentSide) &&

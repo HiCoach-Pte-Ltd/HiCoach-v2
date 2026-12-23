@@ -47,6 +47,7 @@
           "line": "Paid with 1 h of credit",
           "done_minutes": null,
           "total_minutes": null,
+          "part_line": null,
           "wallet_cents": 0,
           "wallet_line": null,
           "offer_line": null,

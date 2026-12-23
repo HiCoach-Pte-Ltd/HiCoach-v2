@@ -42,6 +42,21 @@
   </section>
 <% end %>
 
+<% sent_twice = @list.sent_twice.to_a %>
+<% if sent_twice.any? %>
+  <section class="admin-note" id="sent-twice" aria-labelledby="sent-twice-title">
+    <h2 class="admin-subtitle" id="sent-twice-title">Sent more than once</h2>
+    <p>Airwallex made a payout that was called failed, and another was sent for the same withdrawal. Nothing is taken
+      back by itself. Tell Joshua before you do anything else.</p>
+    <ul class="admin-list">
+      <% sent_twice.each do |withdrawal| %>
+        <li><%= link_to withdrawal.coach_profile.user.name, admin_coach_path(withdrawal.coach_profile) %>:
+          <%= withdrawal.payouts.reject(&:failed?).sort_by(&:created_at).map { |payout| "#{Copy.money(payout.amount_cents)} approved #{sg_time(payout.created_at)} (#{payout.standing.downcase_first})" }.to_sentence %></li>
+      <% end %>
+    </ul>
+  </section>
+<% end %>
+
 <section class="admin-card" id="approve">
   <h2 class="admin-subtitle">To send now</h2>
   <%# A long list takes a while to approve: opened meanwhile, the page would show what is left as if nobody were at it. %>

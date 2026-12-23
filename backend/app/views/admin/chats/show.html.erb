@@ -51,6 +51,7 @@
 </section>
 
 <%= form_with url: admin_chat_messages_path(@chat), method: :post, class: "admin-reply", id: "latest" do %>
+  <%= press_field %>
   <label class="admin-field">
     <span class="admin-label">Send a message as HiCoach</span>
     <textarea name="text" rows="3" maxlength="<%= Message::MAX_LENGTH %>" required></textarea>

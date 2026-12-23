@@ -16,11 +16,20 @@ module GroupClasses
       @now = now
     end
 
-    # Raises Payments::Unavailable when Airwallex can't be reached: those charged stay charged and
-    # the next call carries on.
+    # Raises Payments::Unavailable when Airwallex couldn't be reached for a place, or wouldn't let its hold go (the
+    # money was taken early): once every other place is done, so one never keeps the others' money held or not charged.
+    # Those done stay done and the next call carries on.
     def call
       places = @class.status == "cancelled" ? @class.places.late : @class.places.paid_for
-      waiting = places.where(monthly: false).includes(:payer, :no_show_report).order(:created_at, :id).reject { finish(_1) }
+      refused = nil
+      waiting = places.where(monthly: false).includes(:payer, :no_show_report).order(:created_at, :id).reject do |place|
+        finish(place)
+      rescue Payments::Unavailable => e
+        refused ||= e
+        false
+      end
+      raise refused if refused
+
       @class.update!(settled_at: @now) if waiting.empty?
     end
 

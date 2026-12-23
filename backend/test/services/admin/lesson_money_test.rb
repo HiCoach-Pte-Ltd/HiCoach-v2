@@ -135,6 +135,50 @@ module Admin
       end
     end
 
+    test "a promo code is named with what it took off, for a price charged in part or not at all" do
+      with_payments do
+        teach(promo_code: PromoCode.create!(code: "HALF4", coach_profile: daniel, percent_off: 50))
+        assert_equal [ "Promo code: HALF4, the coach's own: S$40 off S$80", "Charged to the card: S$40", "Coach's earning: S$37.56" ], lines
+      end
+    end
+
+    test "a lesson a promo code paid for in full isn't one without money, and one cancelled free used no code" do
+      with_payments do
+        teach(promo_code: PromoCode.create!(code: "FREE4", percent_off: 100))
+        assert_equal "Promo code: FREE4, HiCoach's: S$80 off S$80", lines.first
+        lesson.update_columns(status: "cancelled")
+        Cancellation.create!(lesson: lesson, reason: "coach", inside_window: false, cancelled_at: Time.current)
+        assert_empty lines.grep(/Promo code/)
+      end
+    end
+
+    test "a hold lost close to the lesson says so, with the coach's answer, until the lesson starts" do
+      book
+      lost = CardPayment.create!(lesson: lesson, payer: sarah, payment_card: sarah.payment_cards.first, amount_cents: 8000, status: "released",
+                                 intent_id: "int_lost", held_at: t("2026-12-12 09:00"), settled_at: t("2026-12-14 15:00"))
+      record = LostHold.create!(lesson: lesson, card_payment: lost, status: "waiting")
+      travel_to t("2026-12-14 15:10")
+      assert_equal [ "Can't be held on the card: S$80. The coach hasn't said yet whether to teach it" ], lines
+      record.update!(status: "teaching")
+      assert_equal [ "Can't be held on the card: S$80. The coach teaches it, and the card is tried again when it ends" ], lines
+      travel_to t("2026-12-15 11:01")
+      assert_empty lines
+    end
+
+    test "a lesson cancelled for weather is charged, but not as a late cancellation" do
+      with_payments do
+        book
+        hold
+        travel_to t("2026-12-15 09:30")
+        Lessons::CancelByCoach.new(daniel, lesson, reason: "weather", note: nil, scope: "this_lesson", now: Time.current).call
+        travel_to t("2026-12-15 11:01")
+        CardChargesJob.perform_now
+        assert_includes lines, "Coach's earning for the lesson cancelled for weather: S$76.12"
+        lesson.cancellation.update_columns(reason: "student")
+        assert_includes lines, "Coach's earning for the late cancellation: S$76.12"
+      end
+    end
+
     test "a lesson moved from the old app says whether the old app was paid for it" do
       book
       lesson.update!(paid_in_old_app: true)

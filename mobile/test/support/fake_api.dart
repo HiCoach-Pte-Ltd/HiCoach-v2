@@ -169,6 +169,7 @@ class TestApp {
     TokenStore? lastSide,
     TokenStore? lastArea,
     this.now,
+    this.clock,
     this.web = false,
     this.alarm = false,
     this.welcomeMotion = false,
@@ -226,8 +227,14 @@ class TestApp {
   /// What an open chat hears from the server.
   final live = FakeChatLive();
 
-  /// Pins the app clock (an instant); null uses the real time.
+  /// Pins the app clock (an instant). Without it and [clock], the app has
+  /// today's date and a clock that starts just after a quarter of an hour: the
+  /// app reads its open screens again at each quarter, which a test that lets
+  /// minutes pass must not meet by chance.
   final DateTime? now;
+
+  /// The app clock, for a test that moves it.
+  final DateTime Function()? clock;
 
   /// Runs the app as the browser build.
   final bool web;
@@ -243,6 +250,12 @@ class TestApp {
   /// More provider overrides (fake sharing, a contacts picker).
   final List<Override> overrides;
 
+  static DateTime Function() _afterAQuarter() {
+    const quarter = Duration.microsecondsPerSecond * 15 * 60;
+    final late = DateTime.now().microsecondsSinceEpoch % quarter;
+    return () => DateTime.now().subtract(Duration(microseconds: late));
+  }
+
   late final ProviderContainer container = ProviderContainer(
     overrides: [
       tokenStoreProvider.overrideWithValue(tokens),
@@ -253,7 +266,9 @@ class TestApp {
       lastScheduleStoreProvider.overrideWithValue(lastSchedule),
       socialSignInProvider.overrideWithValue(social),
       dioProvider.overrideWithValue(Dio()..httpClientAdapter = adapter),
-      if (now != null) clockProvider.overrideWithValue(() => now!),
+      clockProvider.overrideWithValue(
+        clock ?? (now == null ? _afterAQuarter() : () => now!),
+      ),
       isWebProvider.overrideWithValue(web),
       welcomeMotionProvider.overrideWithValue(welcomeMotion),
       isAndroidProvider.overrideWithValue(android),
