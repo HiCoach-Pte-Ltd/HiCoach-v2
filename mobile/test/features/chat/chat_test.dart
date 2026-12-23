@@ -210,6 +210,63 @@ void main() {
     expect(app.container.read(unreadMessagesProvider), 3);
   });
 
+  // The app in a browser gets no push for a message: the number comes with the
+  // requests, which are asked for once a minute anyway.
+  testPhone('a new message changes the Messages number within a minute, on '
+      'another screen and with the list open', (t) async {
+    var unread = 1;
+    final app = TestApp(
+      token: 'tok',
+      now: _saturdayMorning,
+      alarm: true,
+      reply: (o) => switch ((o.method, o.path)) {
+        (_, '/api/v1/me') => jsonReply(200, {'user': userJson()}),
+        ('GET', '/api/v1/coach/home') => jsonReply(200, {
+          ..._example('coach_home'),
+          'unread_messages': unread,
+        }),
+        ('GET', '/api/v1/coach/requests') => jsonReply(200, {
+          'requests': <Object?>[],
+          'news_mark': 'one',
+          'unread_messages': unread,
+        }),
+        ('GET', _chats) => jsonReply(200, {
+          ..._example('coach_conversations'),
+          'unread': unread,
+        }),
+        _ => errorReply(404, 'not_found'),
+      },
+    );
+    Future<void> aMinute() async {
+      await t.pump(const Duration(minutes: 1));
+      await t.pumpAndSettle();
+    }
+
+    await app.pump(t);
+    expect(find.bySemanticsLabel('Messages, 1 unread'), findsOneWidget);
+    unread = 2;
+    final before = app.adapter.requests.length;
+    await aMinute();
+    expect(find.bySemanticsLabel('Messages, 2 unread'), findsOneWidget);
+    expect(
+      app.adapter.requests.skip(before).map((r) => r.path),
+      everyElement('/api/v1/coach/requests'),
+      reason: 'nothing more is asked for',
+    );
+
+    // The list itself follows, and is read once for it.
+    await t.tap(find.text('Messages'));
+    await t.pumpAndSettle();
+    final lists = app.requestsTo('GET', _chats).length;
+    await aMinute();
+    expect(app.requestsTo('GET', _chats), hasLength(lists));
+    unread = 3;
+    await aMinute();
+    await aMinute();
+    expect(find.bySemanticsLabel('Messages, 3 unread'), findsOneWidget);
+    expect(app.requestsTo('GET', _chats), hasLength(lists + 1));
+  });
+
   testPhone('with no chats it says so, and offers New message', (t) async {
     final app = chatApp(
       replies: {
