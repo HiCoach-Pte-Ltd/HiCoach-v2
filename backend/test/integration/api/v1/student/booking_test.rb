@@ -103,7 +103,7 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     # with its words and line, and the tags in CoachProfile::TAGS order.
     assert_equal [ "https://storage.example.test/#{key}?expires_in=21600", "Watch Daniel's video", true,
                    { "label" => "Verified Coach", "spoken" => "Verified coach", "line" => "HiCoach has checked this coach's ID and coaching certificate.", "seal" => true },
-                   [ "Balls Provided", "Kid-Friendly" ] ],
+                   [ "Balls provided", "Kid-friendly" ] ],
                  screen["coach"].values_at("video_url", "video_label", "verified", "badge", "tags")
     assert_equal [ [ 30, "30 min", false ], [ 60, "1 h", true ], [ 90, "1 h 30 min", false ], [ 120, "2 h", false ] ],
                  screen["lengths"].map { _1.values_at("minutes", "label", "current") }

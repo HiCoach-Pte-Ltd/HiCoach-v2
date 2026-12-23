@@ -127,7 +127,7 @@ class BookingScreen {
   /// Null unless HiCoach has checked the coach.
   final CoachBadge? coachBadge;
 
-  /// The coach's tags in their fixed order ("Balls Provided").
+  /// The coach's tags in their fixed order ("Balls provided").
   final List<String> coachTags;
 
   /// The heart (slice 11, piece 8): whether the coach is a favourite and its

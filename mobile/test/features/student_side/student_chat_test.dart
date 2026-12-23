@@ -674,7 +674,8 @@ void main() {
       expect(app.live.listening, isEmpty);
     });
 
-    testPhone("a chat that isn't theirs shows the API's sentence", (t) async {
+    testPhone("a chat that isn't theirs shows the API's sentence and the way "
+        'to Messages', (t) async {
       final app = _app(
         replies: {
           ('GET', _daniel): (_) =>
@@ -683,7 +684,10 @@ void main() {
       );
       await _openDaniel(t, app);
       expect(find.text("That chat isn't one of yours."), findsOneWidget);
-      expect(find.text('Try again'), findsOneWidget);
+      expect(find.text('Try again'), findsNothing);
+      await t.tap(find.text('Go to your messages'));
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.studentMessages);
     });
   });
 

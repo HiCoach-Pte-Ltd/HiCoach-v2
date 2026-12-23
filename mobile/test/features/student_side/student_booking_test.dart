@@ -2212,7 +2212,7 @@ void main() {
       expect(full.coachBadge?.label, badge);
       expect(full.coachBadge?.spoken, 'Verified coach');
       expect(full.coachBadge?.line, line);
-      expect(full.coachTags, ['Balls Provided', 'Kid-Friendly']);
+      expect(full.coachTags, ['Balls provided', 'Kid-friendly']);
       expect(full.coachVideo?.label, watch);
       expect(full.coachVideo?.url, startsWith('https://storage.googleapis'));
 
@@ -2234,13 +2234,13 @@ void main() {
       await _book(t, _app());
       expect(find.text('Tennis · S\$80 an hour'), findsOneWidget);
       expect(find.text(badge), findsOneWidget);
-      expect(find.text('Balls Provided'), findsOneWidget);
-      expect(find.text('Kid-Friendly'), findsOneWidget);
+      expect(find.text('Balls provided'), findsOneWidget);
+      expect(find.text('Kid-friendly'), findsOneWidget);
       expect(find.widgetWithText(OutlinedButton, watch), findsOneWidget);
       // In that order, as on hicoach.app.
       final price = t.getTopLeft(find.text('Tennis · S\$80 an hour')).dy;
       final seal = t.getTopLeft(find.text(badge)).dy;
-      final tags = t.getTopLeft(find.text('Balls Provided')).dy;
+      final tags = t.getTopLeft(find.text('Balls provided')).dy;
       expect(price < seal && seal < tags, isTrue);
 
       expect(find.text(line), findsNothing);
@@ -2255,7 +2255,7 @@ void main() {
       await _book(t, _app());
       expect(
         t.getTopLeft(find.text('Usually replies within 1 hour')).dy,
-        greaterThan(t.getTopLeft(find.text('Balls Provided')).dy),
+        greaterThan(t.getTopLeft(find.text('Balls provided')).dy),
       );
       final none = BookingScreen.fromJson(coach({'reply_line': null}));
       expect(none.replyLine, isNull);
@@ -2329,7 +2329,7 @@ void main() {
       await _book(t, _app(screen: coach(without)));
       expect(find.text('Book Daniel Reyes'), findsOneWidget);
       expect(find.text(badge), findsNothing);
-      expect(find.text('Balls Provided'), findsNothing);
+      expect(find.text('Balls provided'), findsNothing);
       expect(find.text(watch), findsNothing);
     });
 
@@ -2431,12 +2431,12 @@ void main() {
         video: (url) => _FakeVideo(url, fails: true),
         screen: coach({
           'tags': [
-            'Balls Provided',
-            'Kid-Friendly',
-            'Court Provided',
-            'Group Lessons',
-            'Court Provided',
-            'Court Booking Required',
+            'Balls provided',
+            'Kid-friendly',
+            'Court provided',
+            'Group lessons',
+            'Court provided',
+            'Court booking required',
           ],
         }),
       );
@@ -2449,7 +2449,7 @@ void main() {
       await _tap(t, find.widgetWithText(FilledButton, 'Book'));
       await _tapText(t, badge);
       expect(find.text(line), findsOneWidget);
-      expect(find.text('Court Booking Required'), findsOneWidget);
+      expect(find.text('Court booking required'), findsOneWidget);
       expect(t.takeException(), isNull);
       await _tap(t, find.widgetWithText(OutlinedButton, watch));
       expect(find.text(coachVideoFailed), findsOneWidget);
