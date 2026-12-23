@@ -378,6 +378,12 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
       assert_match(/\APaid with your credit\./, asking["money_line"])
       assert_equal "Lessons are paid by card, after any credit you have with Daniel. Add yours once and it is used for every lesson you book.",
                    asking["none_line"]
+
+      # Credit doesn't pay for a class.
+      CoachSport.where(coach_profile: daniel).update_all(class_rates: { "2" => 6000, "3" => 5000 })
+      send_it(times: [ SUNDAY ], class_size: "3", location_name: "Kallang Tennis Centre")
+      assert_refused :conflict, "card_needed"
+      assert_equal "Lessons are paid by card. Add yours once and it is used for every lesson you book.", response.parsed_body.dig("error", "asking", "none_line")
     end
   end
 
