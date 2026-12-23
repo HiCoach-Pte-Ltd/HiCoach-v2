@@ -476,6 +476,13 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
     assert_equal [ [], nil ], said.call
   end
 
+  test "a class that needs only one student doesn't say fewer than 1" do
+    evening = t("2026-12-15 20:30")
+    late = travel_to(evening) { make_class(min_students: 1) }
+    assert_empty details(late, at: evening)[:lines].grep(/fewer than/i)
+    assert_nil GroupClasses::Page.new(late, nil, now: evening).minimum_line
+  end
+
   test "a class made between its two checks names the second one, and says it runs once that has passed" do
     coach.update!(cancellation_window_hours: 2)
     evening = t("2026-12-15 20:30")

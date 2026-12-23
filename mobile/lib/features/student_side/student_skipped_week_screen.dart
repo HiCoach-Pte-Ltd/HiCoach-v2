@@ -282,6 +282,7 @@ class _StudentSkippedWeekScreenState
       if (screen.suggested case final day?)
         MoveTimesDay(
           day: day,
+          dated: true,
           picked: live,
           full: full,
           onPick: _sending ? null : (value) => _pick(screen, value),
