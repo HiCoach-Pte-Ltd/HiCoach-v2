@@ -421,6 +421,21 @@ class LiveSetupTest < ActiveSupport::TestCase
     assert_match(/version=#{broken}$/, workflow("Which version", ASKED: broken).last)
   end
 
+  test "addresses of personal links are left out of Google's request list, also when made twice" do
+    made!
+    2.times do
+      name, filter = kept("exclusion").strip.split(",", 2)
+      assert_equal "name=link-codes", name
+      left_out = Regexp.new(filter[/requestUrl=~"(.*)"\z/, 1])
+      %w[/l/a /api/v1/student/lesson_links/a /parent/a /emails/stop/a].each { assert_match left_out, "https://hicoach.app#{_1}" }
+      %w[/ /explore /login /home /p/a /g/a /up/jobs].each { assert_no_match left_out, "https://hicoach.app#{_1}" }
+      said, well = run_it("make", typed: "yes")
+      assert well, said
+    end
+    FileUtils.rm(File.join(@fake, "exclusion"))
+    assert_match(/RED +Addresses of personal links aren't left out/, run_it("check").first)
+  end
+
   test "the list says early that the test app is still where the live coach app goes" do
     made!
     assert_match(/later +The test app is still at coach\.hicoach\.app/, run_it("check").first)

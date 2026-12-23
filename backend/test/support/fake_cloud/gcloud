@@ -148,6 +148,11 @@ case "$kind $verb" in
   "run_services describe")
     if [ "$name" = hicoach-backend-staging ]; then if [ -e "$FAKE/test-site.json" ]; then cat "$FAKE/test-site.json"; else echo '{}'; fi; exit 0; fi
     [ -e "$FAKE/web.json" ] || no "Cannot find service"; cat "$FAKE/web.json" ;;
+  "logging_sinks describe") if [ -e "$FAKE/exclusion" ]; then echo '{"exclusions": [{"name": "link-codes"}]}'; else echo '{}'; fi ;;
+  "logging_sinks update")
+    if [[ "$*" == *--add-exclusion=* ]]; then [ ! -e "$FAKE/exclusion" ] || no "ALREADY_EXISTS: exclusion"; else [ -e "$FAKE/exclusion" ] || no "NOT_FOUND: exclusion"; fi
+    printf '%s\n' "$@" | sed -n 's/^--[a-z]*-exclusion=//p' > "$FAKE/exclusion"
+    ;;
   "run_revisions describe") [ -e "$FAKE/$name.json" ] || no "Cannot find revision"; cat "$FAKE/$name.json" ;;
   "run_worker-pools list") if [ -e "$FAKE/jobs-on" ]; then echo '[{"metadata": {"name": "hicoach-live-jobs"}}]'; else echo '[]'; fi ;;
   "run_jobs describe") [ -e "$FAKE/web.json" ] || no "NOT_FOUND: Cannot find job" ;;

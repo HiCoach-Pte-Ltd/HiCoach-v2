@@ -49,6 +49,7 @@ TEST_PROJECT=hicoach-app
 REGION=asia-southeast1
 DATABASE=hicoach-live
 RESTORE=hicoach-restore-test
+LINKS=link-codes
 WEB=hicoach-live-web
 WORKER=hicoach-live-jobs
 TASK=hicoach-live-task
@@ -440,7 +441,17 @@ switch_on() {
   patiently gcloud sql instances list --project "$PROJECT"
   patiently gcloud compute addresses list --project "$PROJECT"
   patiently gcloud certificate-manager maps list --project "$PROJECT"
-  say "They are on."
+  patiently leave_links_out
+  say "They are on. Addresses of personal links are left out of Google's request list."
+}
+
+# Addresses of personal links are left out of Google's own list of requests (HiCoach's own log leaves the code out by
+# itself). It works on requests that come after it, so it is here before the first release. Given again, it is changed.
+leave_links_out() {
+  local how=add
+  gcloud logging sinks describe _Default --project "$PROJECT" --format=json > "$WORK/sink" || return 1
+  if grep -q "\"$LINKS\"" "$WORK/sink"; then how=update; fi
+  gcloud logging sinks update _Default --project "$PROJECT" "--$how-exclusion=name=$LINKS,filter=httpRequest.requestUrl=~\"/(l|lesson_links|parent|emails/stop)/\""
 }
 
 find_budget() { gcloud billing budgets list --billing-account="$1" --billing-project="$PROJECT" --filter="displayName=\"$BUDGET\"" --format='value(name)'; }
@@ -800,6 +811,7 @@ check_made() {
   ask_google gcloud services list --enabled --project "$PROJECT" --format='value(config.name)' > "$WORK/on"
   for name in "${SERVICES[@]}"; do grep -qx "$name" "$WORK/on" || missing="$missing $name"; done
   if [ -z "$missing" ]; then ok "The parts of Google Cloud it uses are on"; else red "Not switched on:$missing" "Run: bash live.sh make"; fi
+  if answer_has "\"$LINKS\"" gcloud logging sinks describe _Default --project "$PROJECT" --format=json; then ok "Addresses of personal links are left out of Google's request list"; else red "Addresses of personal links aren't left out of Google's request list" "Run: bash live.sh make"; fi
 
   if [ -n "$(ask_google find_budget "$billing")" ]; then ok "Google emails you about the bill"; else red "No email about the bill" "In Google Cloud: Billing, Budgets & alerts, Create budget, for the project $PROJECT."; fi
 

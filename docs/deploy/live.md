@@ -316,6 +316,9 @@ What that means between the first release and the night:
 
 What to do then, and what never to do: `bad-days.md`.
 
+Addresses of personal links are left out of Google's request list: step 1 sets that, and `check` looks at it. HiCoach's own lines ("Started GET") stay, without the code. **To undo it:**
+`gcloud logging sinks update _Default --project hicoach-live --remove-exclusions=link-codes`
+
 ## The night: the pastes for the live server
 
 These go with `cutover.md`. Do them only when Claude has read the last dress rehearsal.

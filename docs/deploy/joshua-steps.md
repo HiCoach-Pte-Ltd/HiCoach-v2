@@ -735,6 +735,16 @@ report:". Google keeps this log for 30 days. A crash report (N) holds no words, 
    not names, emails or phone numbers. Read the sentence before it once before you paste: it is whatever
    the outside service (Google, Airwallex) answered.
 
+**Once, for the test site (2 minutes).** The live server's script leaves addresses of personal links out of Google's request list. The test site
+needs the same, in Cloud Shell. Claude checked the words against Google's own help, and it has not been run yet:
+
+```sh
+gcloud logging sinks update _Default --project hicoach-app --add-exclusion='name=link-codes,filter=httpRequest.requestUrl=~"/(l|lesson_links|parent|emails/stop)/"'
+```
+
+What you should see: "Updated [...]". If it says that `link-codes` is there already, it is done. **To undo it:** the same line with `--remove-exclusions=link-codes` in place
+of `--add-exclusion=...`.
+
 ### M. Changing HiCoach's fee (5 minutes, only when the fee must change)
 
 Only the staff who approve payouts can do it. A change starts at least 14 days ahead, and every coach gets a notice in the app and an email as
