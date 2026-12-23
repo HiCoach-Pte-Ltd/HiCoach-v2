@@ -96,7 +96,8 @@ class ClassPaymentsJob < ApplicationJob
   end
 
   def release(now)
-    given_up = CardPayment.open.joins(group_class_place: :group_class)
+    # Not money Airwallex has taken: it can't be let go, and staff have it on their list (LeftOverPayment).
+    given_up = CardPayment.open.where.missing(:left_over_payment).joins(group_class_place: :group_class)
                           .where("(group_class_places.status = 'cancelled' AND group_class_places.late_charge_cents IS NULL) " \
                                  "OR group_class_places.monthly OR (group_classes.status <> 'open' AND " \
                                  "(group_classes.cancelled_reason IS DISTINCT FROM 'starter' OR group_class_places.late_charge_cents IS NULL))")
