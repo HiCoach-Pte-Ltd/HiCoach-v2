@@ -28,7 +28,7 @@
       <%= button_to "Cancel this change", admin_fee_path(@coming), method: :delete, class: "admin-button admin-button-secondary",
                     form: { onsubmit: "return confirm('Cancel the change for #{j sg_day(@coming.starts_at)}? Every coach is told it is off.')" } %>
     <% else %>
-      <p class="admin-hint">Only the staff who approve payouts can cancel it.<%= ask_an_approver %></p>
+      <p class="admin-hint">Only staff named to approve payouts can cancel it.<%= ask_an_approver %></p>
     <% end %>
   </section>
 <% elsif @approver %>
@@ -61,7 +61,7 @@
     <% end %>
   </section>
 <% else %>
-  <p class="admin-hint">Only the staff who approve payouts can change the fee.<%= ask_an_approver %></p>
+  <p class="admin-hint">Only staff named to approve payouts can change the fee.<%= ask_an_approver %></p>
 <% end %>
 
 <h2 class="admin-subtitle">Every change</h2>

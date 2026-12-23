@@ -20,12 +20,12 @@
     <p><%= user.name %> can't book, confirm a lesson link, buy a package or join a class. Stopped by <%= stop.stopped_by.name %>,
       <%= sg_time(stop.stopped_at) %>: <span class="admin-text"><%= stop.reason %></span></p>
     <%= button_to "Let them book again", admin_student_booking_stop_path(user), method: :delete, class: "admin-button admin-button-secondary",
-                  form: { onsubmit: "return confirm('#{j "Let #{user.name} book again? Nobody is told: tell them in WhatsApp."}')" } %>
+                  form: { onsubmit: "return confirm('#{j "Let #{user.name} book again? Nobody is told: #{tell_them(user)}."}')" } %>
   <% elsif Identity::Access.closed?(user) %>
     <p class="admin-hint">The account is closed, so <%= user.name %> can't book.</p>
   <% else %>
     <p class="admin-hint">Stopping <%= user.name %> booking keeps lessons already booked, weekly ones included, and charges them as usual.
-      They can still move or cancel them. Coaches aren't told, and nor is <%= user.name %>: tell them in WhatsApp.</p>
+      They can still move or cancel them. Coaches aren't told, and nor is <%= user.name %>: <%= tell_them(user) %>.</p>
     <%= form_with url: admin_student_booking_stop_path(user), method: :post, class: "admin-inline-form" do %>
       <label class="admin-field">
         <span class="admin-label">Why can't they book?</span>
