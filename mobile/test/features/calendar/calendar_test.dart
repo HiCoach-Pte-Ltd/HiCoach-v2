@@ -359,6 +359,10 @@ void main() {
     await t.tap(find.byKey(const ValueKey('calendar-disconnect')));
     await t.pumpAndSettle();
     expect(find.text('Disconnect Google Calendar?'), findsOneWidget);
+    expect(
+      find.textContaining('Your coming lessons leave Google Calendar'),
+      findsOneWidget,
+    );
     await t.tap(find.byKey(const ValueKey('calendar-disconnect-sure')));
     await t.pumpAndSettle();
 
@@ -373,6 +377,15 @@ void main() {
     expect(find.byKey(const ValueKey('calendar-access-lost')), findsOneWidget);
     expect(find.text('Connect again'), findsOneWidget);
     expect(find.byKey(const ValueKey('calendar-$_main')), findsNothing);
+
+    await t.tap(find.byKey(const ValueKey('calendar-disconnect')));
+    await t.pumpAndSettle();
+    expect(
+      find.textContaining('lessons already in this Google Calendar stay there'),
+      findsOneWidget,
+    );
+    await t.tap(find.text('Keep it'));
+    await t.pumpAndSettle();
   });
 
   testPhone('once lessons are written, the screen says where they go and '
