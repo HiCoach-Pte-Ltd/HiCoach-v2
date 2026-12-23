@@ -1,0 +1,38 @@
+#!/bin/bash
+# A stand-in for curl, for test/deploy/live_setup_test.rb: the world's DNS from $FAKE/dns ("name type value" lines),
+# Airwallex's and Amazon's answer to a sign-in, and the pages behind the front door from $FAKE/pages ("url code").
+set -u
+printf '%q ' curl "$@" >> "$FAKE/calls-curl"; echo >> "$FAKE/calls-curl"
+url="" out=/dev/stdout
+for ((i = 1; i <= $#; i++)); do
+  case "${!i}" in
+    -o) i=$((i + 1)) out=${!i} ;;
+    -K) typed=$(cat) ;;
+    http*://* | smtp://*) url=${!i} ;;
+  esac
+done
+case "$url" in
+  https://dns.google/*)
+    name=${url#*name=} name=${name%%&*} type=${url##*type=}
+    number=1; [ "$type" = A ] || number=5
+    answers=""
+    [ ! -e "$FAKE/dns" ] || while read -r n t v; do [ "$n $t" != "$name $type" ] || answers="$answers, {\"type\": $number, \"data\": \"$v\"}"; done < "$FAKE/dns"
+    echo "{\"Answer\": [${answers#, }]}"
+    ;;
+  https://api.airwallex.com/*)
+    if [[ $typed == *sandbox* ]]; then printf 401; else printf '%s' "${AIRWALLEX_SAYS:-201}"; fi
+    ;;
+  smtp://*) if [[ $typed == *WRONG* ]]; then exit 67; fi ;;
+  *)
+    code=""
+    [ ! -e "$FAKE/pages" ] || while read -r u c; do [ "$u" != "$url" ] || code=$c; done < "$FAKE/pages"
+    : > "$out"
+    case "$url" in */.well-known/*) echo "${LINK_FILE:-com.app.hiCoach}" > "$out" ;; esac
+    case "$url" in
+      */explore) if grep -q '"/explore"' "$FAKE/hicoach-live.yaml"; then printf '%s' "${code:-404}"; else printf '%s' "${code:-200}"; fi ;;
+      */account/close) printf '%s' "${code:-302}" ;;
+      */up/jobs) if [ -n "$code" ]; then printf '%s' "$code"; elif [ -e "$FAKE/jobs-on" ]; then printf 200; else printf 503; fi ;;
+      *) printf '%s' "${code:-200}" ;;
+    esac
+    ;;
+esac
