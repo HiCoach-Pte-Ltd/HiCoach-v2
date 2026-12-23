@@ -53,6 +53,20 @@ class Import::V1::ChecksTest < ActiveSupport::TestCase
                  line(check, words))
   end
 
+  test "it gives the reason of each booking left out, and the credit in v1 that didn't move" do
+    result = check
+    left_out = line(result, "v1's bookings")[/(\d+) left out with a reason/, 1].to_i
+    reasons = line(result, "    left out: ").scan(/([a-z_\d]+) (\d+)/).to_h.transform_values(&:to_i)
+
+    assert_operator left_out, :>, 0
+    assert_equal left_out, reasons.values.sum
+    assert_equal 1, reasons["weather_request_open"]
+    credit = result.lines.grep(/credit in v1 that didn't move/)
+    assert_includes credit, "note  credit in v1 that didn't move, no_expiry_date: 1 balance, 120 minutes"
+    assert_includes credit, "note  credit in v1 that didn't move, expired_in_v1: 1 balance, 180 minutes"
+    assert_not_includes credit.join, "no_credit_left"
+  end
+
   test "it writes nothing and names nobody" do
     before = [ Lesson.count, V1Import.count, SeriesWeek.count, Notification.count ]
     text = check.to_s
@@ -95,6 +109,15 @@ class Import::V1::ChecksTest < ActiveSupport::TestCase
     used.credit_batch.update_columns(minutes: used.minutes - 1)
 
     assert_match(/\ANO  moved credit.* 1 with more taken than they hold/, line(check, "moved credit"))
+  end
+
+  test "moved credit of somebody who never was in v1, such as the store reviewers' student, isn't counted" do
+    before = line(check, "moved credit")
+    reviewer = User.create!(name: "Sam", email: "student@app-review.example", password: "old-password-1", roles: %w[student])
+    CreditBatch.create!(payer: reviewer, coach_profile: coach_profiles(:daniel), sport: sports(:tennis),
+                        source: "moved", minutes: 480, expires_on: 1.year.from_now.to_date, added_at: Time.current)
+
+    assert_equal before, line(check, "moved credit")
   end
 
   test "with nothing imported there is nothing to check" do

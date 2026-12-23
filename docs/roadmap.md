@@ -47,12 +47,9 @@ that nobody builds it twice. Take a row out when it merges.
 
 | Piece | Branch |
 | --- | --- |
-| Money taken early is kept as the lesson's payment (M42) | `claude/money-taken-early` |
 | A list of offensive words (Q1) | Built and off. Waits for Joshua to approve the list |
 | After "I was there", a student in a class can open a disagreement | `claude/class-disagreements` |
 | A student reports rain in a class | Waits for M130 |
-| Design changes D1 to D8 and D11 | `claude/design-d7-d8-d11`, then `claude/design-d1-to-d6` |
-| A lesson that ends at midnight counts in the month of the lesson (M200) | `claude/midnight-month` |
 | 18 as the youngest age for having your own sign-in (Q2) | Waits: how to ask for the age, and the old app's students under 18 |
 
 ## Next, in order
@@ -310,21 +307,27 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   2. Answered: students too, as for a lesson. Rain during a group class. Only the coach can say that weather stopped
      it. Reply "students too" to let a student
      report it, as for a lesson, or "coach only" (recommended) to leave it.
+  Points 3 to 8 were checked against the code and your answers again on 23 Dec 2026: 3 to 7 are open, 8 is settled.
   3. The price of one lesson. A coach can change their hourly rate, but not the price of one lesson that is already
      booked. Example: Daniel wants to give Marcus tomorrow's S$80 lesson for S$60. Reply "lower only" (recommended:
      the student needn't agree, and the card pays the lower price), "both ways" (a higher price waits for the student
      to agree), or "no".
-  4. When the bank stops HiCoach using a saved card. The next lesson's hold fails and the student is asked for another
-     card then. Reply "tell them at once" (recommended) to tell the student on the day the bank does it.
-  5. When staff settle an unpaid lesson: they mark it paid, or HiCoach pays the coach for it. Nobody is told today,
-     and the lesson's screen says it to the coach. Reply "tell the student" (recommended, only when it is marked
-     paid), "tell both" or "tell nobody".
-  6. Urgent problems. Staff see them only when they open the admin panel: a chat report, a disagreement, or money that
-     needs a person. Reply with the email address that should get them, and "at once" or "once a day".
+  4. When the bank stops HiCoach using a saved card. The student isn't told, and Home doesn't say so, as it does for a
+     card that has expired. Each lesson the card should pay for is then cancelled 24 hours before it starts (or
+     earlier, when the coach's free cancellation ends earlier), and the student hears about it only then. Example: Marcus's bank does it on Monday, and his lesson on Saturday at 9 am is
+     cancelled on Friday at 9 am. Reply "tell them at once" (recommended), so that he can add another card in time, or
+     "leave it".
+  5. When staff settle an unpaid lesson: they mark it paid, or HiCoach pays the coach for it. Nobody gets a notice. The
+     lesson's own page says that it is paid. Reply "tell the student" (recommended, only when it is marked paid, because
+     that is when they can book again), "tell both" or "tell nobody".
+  6. Reports and disagreements. A reported chat, coach or review, and a disagreement about a lesson, wait in the admin
+     panel, and no staff member gets an email. Faults do email staff once the live server's alerts are on
+     (`docs/deploy/live.md`). Reply with the email address that should get them, and "at once" (recommended) or "once
+     a day".
   7. Files on a disagreement aren't checked for viruses. Only the two sides and staff can open them, and only photos
      and PDFs are taken. Reply "fine" (recommended for launch) or "check them", which needs a paid service.
-  8. "Only cards from Singapore can be used" shows when a card is refused, and on "Your card". The lesson link page
-     doesn't say it before the student types a card. Reply "add it" (recommended) or "leave it".
+  8. Settled: nothing to add. Nobody types a card on the lesson link page. Its button opens "Your card", which says
+     "Only cards issued in Singapore are taken." before a card is typed.
 - Two parents and one child in a weekly class (built 22 Dec 2026). Two things are open:
   1. Lisa books Chloe into the class every week and gives up Wed 16 Dec, and Tom adds Chloe back for that day.
      Then Lisa cancels the entire series. Today Tom's week goes too: nothing is charged, and he isn't told. If

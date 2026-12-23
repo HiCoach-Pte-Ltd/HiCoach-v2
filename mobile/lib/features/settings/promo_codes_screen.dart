@@ -109,7 +109,7 @@ class _PromoCodesScreenState extends ConsumerState<PromoCodesScreen> {
 }
 
 /// One code. A running one is a Paper card with Ink words and its state in
-/// Emerald 700; a stopped, ended or used up one sits back on Paper 2 with Grey words
+/// Emerald 700; a stopped or ended one sits back on Paper 2 with Grey words
 /// (docs/brand.md: what is done or cancelled stays Paper 2), and its state
 /// line says so in words.
 class _CodeCard extends StatelessWidget {

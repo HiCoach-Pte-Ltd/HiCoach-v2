@@ -108,6 +108,8 @@ module Admin
 
       def cards = @cards ||= user.payment_cards.order(created_at: :desc)
 
+      def payments = @payments ||= StudentPayments.new(user)
+
       def owed
         @owed ||= UnpaidCharge.owing.where(payer: user).includes(:lesson, :package_purchase, group_class_place: :group_class).order(:created_at)
       end
@@ -157,11 +159,13 @@ module Admin
         charges + packages + months - taken - back
       end
 
-      # How a lesson was or will be paid: "S$80 charged", "1 h of credit", "S$80 owed", or nil.
+      # How a lesson was or will be paid: "S$80 charged", "1 h of credit, S$80 held", "S$80 owed", or nil.
       def paid_line(lesson)
         parts = []
         parts << "#{Copy.duration(lesson.reserved_credit_minutes)} of credit" if lesson.reserved_credit_minutes.positive? && !Credits::Settle.gone_back?(lesson)
         charged = CardPayment.taken(lesson)
+        held = lesson.card_payments.find(&:held?) unless charged
+        parts << "#{Copy.money(held.amount_cents)} held" if held
         parts << "#{Copy.money(charged.charged_cents)} charged" if charged
         parts << "#{Copy.money(charged.refunded_cents)} given back" if charged&.refunded_cents&.positive?
         unpaid = lesson.unpaid_charge

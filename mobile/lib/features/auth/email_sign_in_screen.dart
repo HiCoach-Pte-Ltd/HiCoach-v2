@@ -50,10 +50,8 @@ class _EmailSignInScreenState extends ConsumerState<EmailSignInScreen> {
     } on ApiError catch (e) {
       error = switch (e.code) {
         'invalid_login' => "That email and password don't match.",
-        'too_many_tries' ||
-        'account_switched_off' ||
-        'network_error' => e.message,
-        _ => 'Something went wrong. Try again.',
+        // The server's own sentence, also for a refusal added after this app was built.
+        _ => e.message,
       };
     } on Object {
       error = 'Something went wrong. Try again.';

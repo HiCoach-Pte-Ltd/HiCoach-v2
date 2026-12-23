@@ -141,8 +141,13 @@ ThemeData buildHiCoachTheme() {
           return c.ink;
         }),
         overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-        // The overlay is off, so keyboard focus needs a ring of its own.
-        side: hcButtonSide(c),
+        // The overlay is off, so keyboard focus needs a ring of its own. Off,
+        // it has a Line edge: its Paper 2 is also the page's colour.
+        side: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.disabled)
+              ? BorderSide(color: c.line)
+              : hcButtonSide(c).resolve(states),
+        ),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(

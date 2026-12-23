@@ -77,11 +77,11 @@ module Push
         return unless @lesson
 
         old_cents, new_cents, count = @data.values_at("old_cents", "new_cents", "lessons").map(&:to_i)
-        later = " and #{count - 1} later #{count == 2 ? 'lesson' : 'lessons'}" if count > 1
+        to = " to #{changed_place}" if changed_place
         charge = new_cents.zero? ? "there is no distance charge now" : "the distance charge is now #{Copy.money(new_cents)} a lesson"
         was = " It was #{Copy.money(old_cents)}." if old_cents.positive?
         [ "Distance charge changed", "#{Copy.first_name(@data.fetch('coach_name'))} changed the place of #{whose} lesson on " \
-                                     "#{Copy.day_time(at('starts_at'))}#{later}, so #{charge}.#{was}", "/my/lessons/#{@lesson.id}" ]
+                                     "#{Copy.day_time(at('starts_at'))}#{later_lessons(count)}#{to}, so #{charge}.#{was}", "/my/lessons/#{@lesson.id}" ]
       end
 
       # With the coach's own promo code: "Lisa bought 10 hours of tennis for S$915. Lisa used your code SUMMER10: S$40 off."
@@ -92,8 +92,14 @@ module Push
           "/wallet" ]
       end
 
-      # Home's "Your 10 hours of tennis renews automatically.", an hour before it does.
+      # Home's "Your 10 hours of tennis renews automatically.", an hour before it does; or what stops it, as Home says it.
       def package_renews_soon
+        stops = case @data["reason"]
+        when "price_changed" then "#{package_coach} has changed it since you bought it, so you are asked before anything is bought."
+        when "no_card" then "It needs a saved card to renew."
+        end
+        return [ "Your package is nearly used up", "Your #{package_title} with #{package_coach} is down to its last hour. #{stops}", "/my/packages" ] if stops
+
         [ "Your package renews soon", "Your #{package_title} with #{package_coach} renews automatically for " \
                                       "#{Copy.money(@data.fetch('price_cents'))} when its last hour is booked.", "/my/packages" ]
       end

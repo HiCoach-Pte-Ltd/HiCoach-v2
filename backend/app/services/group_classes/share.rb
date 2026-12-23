@@ -12,7 +12,7 @@ module GroupClasses
     def self.call(group_class)
       shown = WebAddress.shown(group_class.url)
       { url: group_class.url, shown: shown, code: group_class.shared_code,
-        heading: "#{group_class.shown_title} with #{group_class.coach_profile.user.name}",
+        heading: "#{group_class.every_week_title} with #{group_class.coach_profile.user.name}",
         message: "Hi, I'm running a #{what(group_class)}: #{time_of(group_class)} at " \
                  "#{group_class.location_name}, for up to #{group_class.capacity} students. " \
                  "See the details and join here: #{shown}" }
@@ -20,7 +20,7 @@ module GroupClasses
 
     # "tennis group class", "weekly tennis group class", or with a title "group class, Beginners' clinic".
     def self.what(group_class)
-      title = group_class.title.presence
+      title = (group_class.weekly? ? group_class.group_class_series : group_class).title.presence
       weekly = "weekly " if group_class.weekly?
       title ? "#{weekly}group class, #{title}" : "#{weekly}#{group_class.sport.name.downcase} group class"
     end

@@ -46,9 +46,11 @@
     <% decline = capture do %><a class="web-button web-button-secondary" href="<%= @page.decline_path %>"><%= LessonLinks::Page::DECLINE_BUTTON %></a><% end %>
     <section class="web-ask" aria-labelledby="link-ask">
       <h2 class="web-box-title" id="link-ask"><%= @page.accept_question %></h2>
+      <% if (line = @page.other_plans_line) %><p><%= line %></p><% end %>
       <p><%= @page.hold_line %></p>
 
       <% if current_user.nil? %>
+        <p class="web-money"><%= @page.signed_out_line %></p>
         <div class="web-box-buttons">
           <a class="web-button" href="#sign-in"><%= @page.sign_in_heading %></a><%= decline %>
         </div>
@@ -56,12 +58,12 @@
         <p class="web-error" role="alert"><%= Copy.refusal("account_stopped") %></p>
         <div class="web-box-buttons"><%= render "web/shared/message_hicoach" %><%= decline %></div>
       <% elsif @page.owes? %>
-        <p class="web-error" role="alert">A lesson you've had isn't paid for yet. Pay for it before you book another.</p>
+        <p class="web-error" role="alert"><%= LessonLinks::Page::OWES_LINE %></p>
         <div class="web-box-buttons">
-          <a class="web-button" href="<%= @page.card_page %>">Pay for it</a><%= decline %>
+          <a class="web-button" href="<%= @page.card_page %>"><%= Student::CardPage::OWED_BUTTON %></a><%= decline %>
         </div>
       <% elsif @page.card_missing? %>
-        <p class="web-money">Lessons are paid by card. Nothing is taken when you add it.</p>
+        <p class="web-money"><%= @page.card_missing_line %></p>
         <div class="web-box-buttons">
           <a class="web-button" href="<%= @page.card_page %>"><%= @page.add_card_button %></a><%= decline %>
         </div>

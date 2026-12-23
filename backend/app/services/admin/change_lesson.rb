@@ -13,8 +13,10 @@ module Admin
   # - A new time or length is checked as accepting a reschedule is (Requests::TimeCheck), and the
   #   place's distance charge is worked out again. The price is the lesson's rate for its new length;
   #   credit follows the lesson (Lesson#settle_credit) and the hold is redone by CardHoldsJob.
-  # - Kept as a LessonChange. The coach and whoever pays are told (lesson_changed_by_hicoach); the
-  #   reason stays with staff.
+  # - A new time or length closes the requests to move the lesson that still wait for an answer (closing):
+  #   accepted later, one would undo what staff set, the price included. A new place closes none.
+  # - Kept as a LessonChange. The coach and whoever pays are told (lesson_changed_by_hicoach), and the parent
+  #   who had asked to move it; the reason stays with staff.
   class ChangeLesson
     SCOPES = %w[this_lesson all_later].freeze
     LENGTHS = LessonLinks::Form::LENGTHS
@@ -25,6 +27,38 @@ module Admin
     # starts_at: the new start or nil; minutes: the new length or nil; place_ticket and place_session:
     # a place picked from the suggestions (Places::Ticket), or nil to keep the place.
     def self.call(lesson, **options) = new(lesson, **options).call
+
+    # The waiting requests to move the lesson that a new time or length closes. For this and later lessons: every one
+    # for a lesson from this one on, and one for an earlier lesson that would change these with it.
+    def self.closing(lesson, scope:)
+      waiting = RescheduleRequest.where(status: "waiting").order(:created_at, :id)
+      usual = lesson.series_usual_starts_at
+      return waiting.where(lesson: lesson) unless scope == "all_later" && usual
+
+      waiting.joins(:lesson).where(lessons: { recurring_series_id: lesson.recurring_series_id })
+             .where("lessons.series_usual_starts_at >= :usual OR reschedule_requests.scope = 'all_later' OR reschedule_requests.until_on >= :date",
+                    usual: usual, date: usual.in_time_zone.to_date)
+    end
+
+    # What making the lesson longer can do to it (CardHoldsJob: the hold that is too small is let go, and a new one is
+    # tried), said on the form before staff save. Nil when no card pays for a longer one or none can say no: payments
+    # off, credit or a code pays for all of it, no saved card, the longest length, money already taken (check_not_paid!),
+    # or a lesson from the old app that goes ahead whatever the card says.
+    def self.longer_line(lesson, now:)
+      return unless Payments.on? && lesson.duration_minutes < LENGTHS.last && Payments::PlaceHold.card_for(lesson.payer)
+      return unless Lessons::Payment.new(lesson, now: now).card_cents.positive?
+
+      held = lesson.card_payments.find_by(status: "held")
+      return if held&.taken_early_at || Payments::CardGrace.paid_at_once?(lesson)
+
+      card = "#{lesson.payer.name}'s card"
+      # A hold lost after the deadline doesn't cancel the lesson (LostHold).
+      coach_asked = held ? now >= Payments::PlaceHold.deadline(lesson) : LostHold.payment_for(lesson)
+      no = coach_asked ? "#{lesson.coach_profile.user.name} is asked whether to teach it anyway" : "the lesson is cancelled"
+      return "A longer lesson needs a bigger hold on #{card}. If the card says no, #{no}." unless held
+
+      "#{Copy.money(held.amount_cents)} is held on #{card} now. A longer lesson that costs more needs a bigger hold. If the card says no, #{no}."
+    end
 
     def initialize(lesson, by:, now:, reason:, scope: "this_lesson", starts_at: nil, minutes: nil, place_ticket: nil,
                    place_session: nil, location_detail: nil)
@@ -64,6 +98,7 @@ module Admin
 
         @skipped = []
         @lessons = 1
+        @closed = moves || lengthens ? close_requests! : []
         if all_later? then change_later!(new_start, new_minutes, moves, lengthens)
         elsif moves || lengthens then change_this!(new_start, new_minutes)
         end
@@ -109,6 +144,12 @@ module Admin
       raise Refused, 'This and later lessons can move by less than a week. To move only this one, pick "This lesson only".'
     end
 
+    # Before the change, which would else decline a request for the very time staff pick as taken by someone else.
+    def close_requests!
+      self.class.closing(@lesson, scope: @scope).includes(:requested_by, lesson: [ :payer, :learner, :coach_profile ]).to_a
+          .each { _1.update!(status: "withdrawn", updated_at: @now) }
+    end
+
     def change_this!(new_start, new_minutes)
       new_end = new_start + new_minutes.minutes
       free!(new_start, new_end, except_lesson: @lesson)
@@ -152,7 +193,7 @@ module Admin
 
     def place!(pick)
       params = { location_name: pick.name, place_id: pick.place.id, location_detail: @detail, scope: @scope }
-      Lessons::EditDetails.new(coach, @lesson, ActionController::Parameters.new(params), now: @now).call
+      Lessons::EditDetails.new(coach, @lesson, ActionController::Parameters.new(params), now: @now, tell_place: false).call
     rescue ::Requests::Refused => e
       raise Refused, e.message
     end
@@ -178,9 +219,9 @@ module Admin
     end
 
     def tell(record)
-      data = { scope: @scope, lessons: @lessons, skipped_dates: @skipped.map(&:iso8601),
+      data = { scope: @scope, lessons: @lessons, skipped_dates: @skipped.map(&:iso8601), closed_requests: @closed.size,
                **record.became.slice(*TOLD).symbolize_keys, **record.was.slice(*TOLD).to_h { |key, value| [ :"was_#{key}", value ] } }
-      [ coach.user, @lesson.payer ].compact.uniq.each do |user|
+      [ coach.user, @lesson.payer, *@closed.flat_map { Reschedules::Answer.told(_1) } ].compact.uniq.each do |user|
         Notify.record(user: user, kind: "lesson_changed_by_hicoach", lesson: @lesson, series: (series if all_later?), data: data)
       end
     end
