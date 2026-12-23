@@ -57,6 +57,7 @@ Future<void> _signIn(WidgetTester t, _Pages pages) async {
 }
 
 Future<void> _openEmail(WidgetTester t) async {
+  await t.ensureVisible(find.text('Sign in with email'));
   await t.tap(find.text('Sign in with email'));
   await t.pumpAndSettle();
 }
@@ -803,6 +804,7 @@ void main() {
       ),
       findsOneWidget,
     );
+    await t.ensureVisible(find.text('Sign in with email'));
     await t.tap(find.text('Sign in with email'));
     await t.pumpAndSettle();
     expect(find.text('Password'), findsOneWidget, reason: 'the email screen');

@@ -25,6 +25,7 @@ ResponseBody _ok(RequestOptions o) => switch (o.path) {
 
 /// Sign in, "Sign in with email", "Forgot password?" with [email] typed.
 Future<void> _open(WidgetTester t, {String email = ''}) async {
+  await t.ensureVisible(find.text('Sign in with email'));
   await t.tap(find.text('Sign in with email'));
   await t.pumpAndSettle();
   await t.enterText(find.byType(TextField).first, email);
