@@ -91,7 +91,9 @@ module Packages
 
         before = last.data["stands"] || "going_back"
         # Staff also mark one as settled when the bank paid it all: nothing new for the payer.
-        next if before == now[:stands] || (before == "bank_paid" && now[:stands] == "settled")
+        next if before == "bank_paid" && now[:stands] == "settled"
+        # The bank can give part of it back, and later more.
+        next if before == now[:stands] && (before != "to_settle" || last.data["bank_cents"] == now[:bank_cents])
 
         Notify.record(user: payer, kind: "package_paid_back", data: last.data.symbolize_keys.except(:stands, :bank_cents).merge(now, again: true))
       end
