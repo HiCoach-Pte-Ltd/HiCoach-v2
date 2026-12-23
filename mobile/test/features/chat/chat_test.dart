@@ -1,6 +1,7 @@
 import 'dart:ui' show AppLifecycleState, Size;
 
 import 'package:dio/dio.dart';
+import 'package:flutter/services.dart' show SystemChannels;
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/providers.dart';
@@ -530,6 +531,72 @@ void main() {
     expect(find.text('Sat 5 Dec'), findsOneWidget);
     expect(find.text('Great, see you at 11.'), findsOneWidget);
     expect(find.text('Earlier messages'), findsNothing);
+  });
+
+  testPhone('someone reading further up stays there when a message comes', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(390, 800);
+    final messages = [
+      for (var i = 1; i <= 40; i++) _message('m$i', 'Message $i', mine: false),
+    ];
+    final app = chatApp(
+      replies: {
+        ('GET', '$_chats/$_lisa'): (_) =>
+            jsonReply(200, _thread(messages: [...messages])),
+      },
+    );
+    await openLisa(t, app);
+    double top(int i) => t.getTopLeft(find.text('Message $i')).dy;
+
+    // At the end: the newest message comes into view.
+    messages.add(_message('m41', 'Message 41', mine: false));
+    app.live.signal(_lisa);
+    await t.pumpAndSettle();
+    final end = top(41);
+
+    await t.drag(find.text('Message 38'), const Offset(0, 500));
+    await t.pumpAndSettle();
+    final before = top(30);
+    messages.add(
+      _message('m42', 'A longer one. ' * 12, mine: false)..['day'] = 'Later',
+    );
+    app.live.signal(_lisa);
+    await t.pumpAndSettle();
+    expect(top(30), before);
+
+    // Their own message brings them to the end.
+    messages.add(_message('m43', 'Message 43'));
+    app.live.signal(_lisa);
+    await t.pumpAndSettle();
+    // Their own has no border, which is 1 px.
+    expect(top(43), closeTo(end, 1));
+  });
+
+  testPhone("a message's words can be copied", (t) async {
+    final copied = <String>[];
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async {
+        if (call.method == 'Clipboard.setData') {
+          copied.add((call.arguments as Map)['text'] as String);
+        }
+        return null;
+      },
+    );
+    addTearDown(
+      () => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    await openLisa(t, chatApp());
+    await t.longPress(find.text('Great, see you at 11.'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Copy'));
+    await t.pumpAndSettle();
+    expect(copied, hasLength(1));
+    expect('Great, see you at 11.', contains(copied.single));
   });
 
   testPhone('photos and videos go to the other person on WhatsApp', (t) async {
