@@ -1164,39 +1164,45 @@ class _Band extends StatelessWidget {
                   size: 48,
                 ),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 2,
-                    children: [
-                      Semantics(
-                        header: true,
-                        child: Text(
-                          'Book ${screen.coachName}',
-                          style: HiCoachText.title2.copyWith(color: c.paper),
-                        ),
-                      ),
-                      // Under the heading, as on hicoach.app's booking page.
-                      if (screen.reviews case final reviews?)
-                        RatingLine(reviews.rating, onDark: true),
-                      for (final price in screen.priceLines)
-                        Text(
-                          price,
-                          style: HiCoachText.label.copyWith(
-                            color: c.greyOnDark,
+                  // One group, so the name is read before the rating under
+                  // it, and the heart after both.
+                  child: Semantics(
+                    container: true,
+                    explicitChildNodes: true,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 2,
+                      children: [
+                        Semantics(
+                          header: true,
+                          child: Text(
+                            'Book ${screen.coachName}',
+                            style: HiCoachText.title2.copyWith(color: c.paper),
                           ),
                         ),
-                      if (screen.coachBadge case final badge?)
-                        CoachBadgeButton(badge: badge),
-                      if (screen.coachTags.isNotEmpty)
-                        CoachTagChips(tags: screen.coachTags),
-                      if (screen.replyLine case final line?)
-                        Text(
-                          line,
-                          style: HiCoachText.label.copyWith(
-                            color: c.greyOnDark,
+                        // Under the heading, as on hicoach.app's booking page.
+                        if (screen.reviews case final reviews?)
+                          RatingLine(reviews.rating, onDark: true),
+                        for (final price in screen.priceLines)
+                          Text(
+                            price,
+                            style: HiCoachText.label.copyWith(
+                              color: c.greyOnDark,
+                            ),
                           ),
-                        ),
-                    ],
+                        if (screen.coachBadge case final badge?)
+                          CoachBadgeButton(badge: badge),
+                        if (screen.coachTags.isNotEmpty)
+                          CoachTagChips(tags: screen.coachTags),
+                        if (screen.replyLine case final line?)
+                          Text(
+                            line,
+                            style: HiCoachText.label.copyWith(
+                              color: c.greyOnDark,
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
                 if (screen.coachHeart case final heart?)

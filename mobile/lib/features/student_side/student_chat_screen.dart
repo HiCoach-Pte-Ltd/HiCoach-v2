@@ -1,3 +1,4 @@
+import 'package:flutter/semantics.dart' show SemanticsService;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -61,7 +62,14 @@ class _StudentChatScreenState extends ConsumerState<StudentChatScreen> {
     });
     try {
       await _chat.send(text);
-      if (mounted) _text.clear();
+      if (!mounted) return;
+      _text.clear();
+      // The message showing up in the chat isn't read out by itself.
+      SemanticsService.sendAnnouncement(
+        View.of(context),
+        'Sent',
+        TextDirection.ltr,
+      );
     } on Object catch (e) {
       if (!mounted || (e is ApiError && e.status == 401)) return;
       setState(() => _error = refusalMessage(e));

@@ -277,6 +277,7 @@ class _OwedBox extends StatelessWidget {
     final onApprove = this.onApprove;
     return Semantics(
       container: true,
+      explicitChildNodes: true,
       child: Container(
         padding: const EdgeInsets.all(HiCoachShape.space16),
         decoration: BoxDecoration(
