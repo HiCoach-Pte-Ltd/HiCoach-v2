@@ -58,11 +58,19 @@ module Paused
     "web/payments" => %w[setup]
   }.freeze
 
+  # What a page on hicoach.app says at its top, or nil: open, or this person is let in.
+  def self.banner(user)
+    pause = standing
+    return if pause.nil? || lets_in?(pause, user&.email)
+
+    user.nil? && pause.sign_in_shut ? SIGN_IN_LINE : BANNER
+  end
+
   def self.standing = Pause.standing.first
   def self.on? = Pause.standing.exists?
   def self.cards_stopped? = Pause.standing.exists?(cards_stopped: true)
 
-  # Whether this request is refused. user is asked for only when it matters.
+  # Whether this request is refused. The block gives who is signed in, and is asked only when it matters.
   def self.refuses?(controller, action)
     starts = STARTS[controller]&.include?(action)
     return false unless starts || TAKES[controller]&.include?(action)

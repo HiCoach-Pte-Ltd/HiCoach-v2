@@ -225,7 +225,11 @@ class PausedTest < ActionDispatch::IntegrationTest
   test "staff and the people they let in use HiCoach as usual" do
     close(sign_in_shut: true, let_in_emails: [ lisa.email ])
     with_payments do
+      get "/home"
+      assert_select ".web-closed", Paused::SIGN_IN_LINE
       web_sign_in
+      get "/home"
+      assert_select ".web-closed", count: 0
       post "/account/card/setup", as: :json
       assert_response :ok
     end

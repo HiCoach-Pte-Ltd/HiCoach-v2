@@ -26,7 +26,7 @@
 <% if @approver %>
   <section class="admin-card" aria-labelledby="pause-form">
     <h2 class="admin-subtitle" id="pause-form"><%= @pause ? "Change how it is closed" : "Close it" %></h2>
-    <%= form_with url: admin_pauses_path, class: "admin-form",
+    <%= form_with url: admin_pauses_path, class: "admin-stack-form",
                   html: { onsubmit: ("return confirm('Close HiCoach now? Nobody can book, buy or save a card until you open it again.')" unless @pause) } do %>
       <label class="admin-field">
         <span class="admin-label">Why (only staff see this)</span>
