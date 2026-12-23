@@ -68,6 +68,8 @@ class CoachChatCardsApiTest < ActionDispatch::IntegrationTest
                    "status_line" => "Waiting for Lisa to confirm", "lesson_id" => lesson.id, "url" => link.url },
                  body.dig("message", "card"))
     assert_equal link, @chat.messages.sole.lesson_link
+    # The chat message is pushed at once, so the lesson isn't told a second time.
+    assert_not Notification.exists?(kind: "lesson_link_sent")
   end
 
   test "the card follows the lesson: confirmed, then cancelled" do

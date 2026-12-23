@@ -7,15 +7,18 @@ module LessonLinks
   # The coach's two notes go on every lesson made now; the title and place go on the series as well.
   # A place the coach picked gives the lesson its distance charge (Surcharges); one left to the
   # student, or only typed, gives none.
+  # Whoever pays is told at once (lesson_link_sent); nobody is for a new student, who isn't known yet.
+  # tell: false when something else tells them (Chat::LessonCard's message).
   # Refused as Check refuses. The time isn't held: other students can still book it until the student
   # confirms (design Link-share).
   class Create
     NEW_STUDENT = "New student".freeze
 
-    def initialize(coach_profile, params, now:)
+    def initialize(coach_profile, params, now:, tell: true)
       @coach = coach_profile
       @params = params
       @now = now
+      @tell = tell
     end
 
     # The link made.
@@ -31,9 +34,20 @@ module LessonLinks
         learner = @form.student.learner || Learner.create!(name: NEW_STUDENT)
         payer = @form.student.payer
         record = @form.repeats ? make_series(learner, payer, check) : make_lesson(learner, payer, @form.starts_at)
-        LessonLink.create!(coach_profile: @coach, (record.is_a?(Lesson) ? :lesson : :recurring_series) => record,
-                           for_child: @form.student.for_child, place_chosen_by: @form.place_chosen_by)
+        link = LessonLink.create!(coach_profile: @coach, (record.is_a?(Lesson) ? :lesson : :recurring_series) => record,
+                                  for_child: @form.student.for_child, place_chosen_by: @form.place_chosen_by)
+        self.class.tell(link) if @tell
+        link
       end
+    end
+
+    # Tells whoever pays that the lesson waits for them (spec, "Notifications": at once, then the reminders).
+    def self.tell(link)
+      lesson = link.first_lesson
+      return if lesson.payer.nil? || lesson.payer_id == link.coach_profile.user_id   # as Reminders::Waiting
+
+      Notify.record(user: lesson.payer, kind: "lesson_link_sent", lesson: lesson, series: lesson.recurring_series,
+                    data: { starts_at: lesson.starts_at.in_time_zone.iso8601, ends_at: lesson.ends_at.in_time_zone.iso8601 })
     end
 
     # What New lesson's form gives a lesson, whoever it is for and whenever it starts: also a lesson
