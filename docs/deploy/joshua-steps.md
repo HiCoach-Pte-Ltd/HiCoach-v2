@@ -8,31 +8,34 @@ Only a session that runs in the Default environment has that token.
 
 ## Today's order (23 Dec 2026)
 
-**What you can do now.** None of it stops or changes the old app. Start at the top: the first four are what the most waits on.
+**What you can do now.** None of it stops or changes the old app. Start at the top: the first five are what the most waits on.
 
 | | What you do | The clicks | What it unlocks |
 |---|---|---|---|
 | 1 | Answer the open questions. "All as recommended" is an answer, with a yes or no to live 4, which has no recommendation | `docs/decisions-to-check.md`, "Start here". If you only have a few minutes: live 1 to 8, Q1, Q9 and Q23 | Live 1 to 8: making the live server. Q1 and Q23: the stores' reviews. Q23 also crash reports (N). Q9: Apple's key (P) |
 | 2 | See whether Airwallex has approved the real account | Q, step 1 | The saved cards, the live server and every real payment. Nobody wrote down whether it is approved |
-| 3 | Write to Airwallex, once the account is approved | Email 1 in Q. For the others, tell Claude "draft the four Airwallex emails" (J) | Stripe's copy of the saved cards, the longest wait before the night |
-| 4 | Google Calendar | E, items 1 and 2 | Asking Google for its approval (E, item 3) |
-| 5 | A test build on your phones | Tell Claude "start the test build", then A from step 4 | You find what is wrong on a phone before Apple and Google do |
-| 6 | Put the website's repairs on hicoach.app, as you decided on 23 Dec | T | Correct answers on the website. Nothing else waits on it |
+| 3 | Send Airwallex the four emails. They can go today | J | The first real payment and the first payout wait for its written yes |
+| 4 | Ask Airwallex and Stripe to move the saved cards, once the real account is approved | Q, steps 2 and 3, on the same day | The longest wait before the night |
+| 5 | Google Calendar | E, items 1 and 2 | Asking Google for its approval (E, item 3) |
+| 6 | A test build on your phones | Tell Claude "start the test build", then A from step 4 | You find what is wrong on a phone before Apple and Google do |
+| 7 | Put the website's repairs on hicoach.app, as you decided on 23 Dec | T | Correct answers on the website. Nothing else waits on it |
 
 **What waits for somebody else's yes**
 
 | Who | To what | When you ask | How long, where they say so |
 |---|---|---|---|
 | Airwallex | The real account | Now, if it isn't approved yet | 1 to 3 working days, once it has everything it asked for |
-| Stripe | A copy of the saved cards | After Airwallex answers email 1 | 10 days, once it has everything it asked for |
+| Airwallex | Taking payments on that account, a second application | As soon as the account is there | Some at once, else 1 to 2 working days |
+| Airwallex | How HiCoach takes and pays out money, in writing | Now (J, email 2) | Not said |
+| Stripe | A copy of the saved cards | On the day you write to Airwallex about the cards | 10 days, once it has everything it asked for |
 | Airwallex | Reading that copy in | When Stripe's file is ready | Not said for the whole of it. Q has what is known |
 | Google | HiCoach reading and writing calendars | After E, item 2 | Up to 10 days. Its check of the name and logo comes first, 2 to 3 working days |
-| Airwallex | Apple Pay and Google Pay on hicoach.app | After the live server is up | Not said |
+| Airwallex | Apple Pay, Google Pay and PayNow on hicoach.app | After the live server is up | PayNow at once. The other two: not said |
 | Apple | The new app | Row 10 below | Half within 24 hours, 9 out of 10 within 48 hours |
 | Google Play | The new app | Row 10 below | Up to 7 days, longer in exceptional cases. Google says to allow at least a week |
 
-Claude opened Apple's page. The other times are from Google's, Stripe's and Airwallex's own help pages, read as extracts in a
-search engine on 23 Dec 2026.
+Claude opened Apple's page, and Airwallex's on payments and PayNow. The other times are from Google's, Stripe's and Airwallex's own
+help pages, read as extracts in a search engine. All on 23 Dec 2026.
 
 **After these,** go on with row 6 of the next table.
 
@@ -74,7 +77,7 @@ leaves out the waiting. Rows 1 to 5 can all start today, in any order.
 | **Now** | | | | |
 | 1 | Answer the open questions, and the eight about the live server | `docs/decisions-to-check.md`, "Start here"; `live.md`, "Questions for Joshua" | However long you like. "All as recommended" is an answer | Nobody |
 | 2 | Start the move of the saved cards, at least 5 weeks before the night | Q | 30 minutes | Airwallex's approval of the real account, then Airwallex and Stripe, about 4 weeks |
-| 3 | Send Airwallex the four other emails | J | 15 minutes | Claude, for the drafts |
+| 3 | Send Airwallex the four other emails | J | 15 minutes | Nobody: they are written |
 | 4 | A test build on your phones, and the tries | A | 15 minutes, then 30 for the tries | Codemagic, about 45 minutes |
 | 5 | The test site: Google Calendar. Airwallex's messages and Apple Pay are done | E | 20 minutes | Google's approval, up to 10 days |
 | **Weeks before the night** | | | | |
@@ -139,17 +142,21 @@ working days left on it when it gets it: send it on as soon as you have it.
 
 1. **Airwallex's real account must be approved first** (not the sandbox one). Open `https://www.airwallex.com/app` and sign in.
    - If it asks you to finish the application or to send documents, do that. Airwallex says it then takes 1 to 3 working days.
-   - If it asks for nothing, open **Payments** in the menu on the left. Tell Claude whether it opens or asks you to switch payments
-     on **(not checked: what this screen says)**.
-2. **Send email 1 below to Neil at Airwallex.** You need three things back before Stripe can start: Airwallex's proof that
-   it may hold cards (the "PCI Attestation of Compliance", which Stripe asks for), its public encryption key, and how it
-   wants to be given the file.
+   - Then open **Payments** in the menu. If it says **Get started**, press that, fill in the form, choose cards, Apple Pay, Google Pay
+     and PayNow, and press **Submit**. This is a second application. Some are approved at once, else it takes 1 to 2 working days, its
+     page says. The answer shows in the same place. If a question on the form isn't clear, send Claude a picture of it first.
+   - Tell Claude which of the two are approved.
+2. **Send email 1 below to Neil at Airwallex.** Fill in the account ID: Airwallex → **Settings → Account details**. You don't have to wait
+   for the answer before step 3. Stripe needs two things from Airwallex, and both are on
+   [Airwallex's page with its public key](https://www.airwallex.com/docs/developer-tools/security/pgp-public-key-to-encrypt-card-data):
+   the key itself (4096 bits), and a link to its proof that it may hold cards (the "PCI Attestation of Compliance").
 3. **Ask Stripe for the copy.** Sign in to `https://dashboard.stripe.com` with the old app's live account (the switch
    **Test mode** must be off) as the account's owner. Open the Stripe page above and follow its link for exporting data
    **from Stripe to a third party**. It leads to a form of Stripe's support **(not checked: where the link sits, what the
    form is called)**. If you can't find it, open `https://support.stripe.com`, press **Contact support** and paste email 2
-   below. Attach what Airwallex sent in step 2.
-   - What Stripe will ask for: who receives the cards (Airwallex), the proof from step 2, and a public encryption key of
+   below. Attach Airwallex's proof if its link gives you a file. If the link asks for a sign-in, send the email without it and pass
+   the proof on when Neil sends it (email 1 asks for it).
+   - What Stripe will ask for: who receives the cards (Airwallex), that proof, and a public encryption key of
      4096 bits or more, on a web address that belongs to Airwallex.
    - What you should see: a confirmation with a case number. Stripe may ask you to confirm that you own the account.
 4. **Pass the file on.** Stripe sends it to Airwallex, or gives you a way to download it: do what Airwallex said in its
@@ -189,17 +196,20 @@ them itself: the app tells anyone with a card lesson coming up and no card, once
 >
 > Hi Neil,
 >
-> On 30 November you confirmed that Airwallex can import our customers' saved cards from Stripe at no charge. We'd like to
-> start. It is about 60 cards.
+> HiCoach is a Singapore app where students book and pay sports coaches. Our account ID is `[ACCOUNT ID]`.
 >
-> To ask Stripe for the export, I need from you:
-> 1. Your current PCI DSS Attestation of Compliance (Level 1), or your entry in Visa's Global Registry of Service Providers.
-> 2. The web address of your PGP public key for card data, 4096 bits or more, on an Airwallex domain. Stripe asks for that.
-> 3. How you want to receive the file: straight from Stripe, or from me. If from me, where do I upload it?
-> 4. The day of your weekly batch, and how many days before it you need the file.
+> On 30 November Airwallex confirmed that it can import our customers' saved cards from Stripe. We'd like to start. It is about 60
+> cards. I'm asking Stripe for the export today. We understood that the import is free: please tell me if it isn't.
 >
-> How we use the cards: we charge them after each lesson, when the customer isn't there. Please import them as
-> merchant-initiated, unscheduled. We've asked Stripe to include the original transaction reference for each card.
+> Please tell me:
+> 1. Is the public key on airwallex.com/docs/developer-tools/security/pgp-public-key-to-encrypt-card-data the one Stripe should use?
+> 2. Where do I upload Stripe's file? Or can Stripe send it to you?
+> 3. On which day do you run your weekly batch, and how many days before it do you need the file?
+>
+> Please also send me your current PCI Attestation of Compliance. Stripe asks for it before it hands over cards.
+>
+> We charge these cards after each lesson, when the customer isn't there. Please import them as merchant-initiated, unscheduled. We're
+> asking Stripe to include the original transaction reference for each card.
 >
 > When it's done, please send us the result as a CSV file, one row for each card, with these columns:
 > - Airwallex consent ID
@@ -216,7 +226,7 @@ them itself: the app tells anyone with a card lesson coming up and no card, once
 > cards issued in Singapore. If it can't be in the file, how can we get it for each card?
 >
 > Three more questions:
-> 1. Which words can appear in "Is verified", and what does "Migration failure reason" say when nothing went wrong?
+> 1. What does "Migration failure reason" say when nothing went wrong? Is it empty?
 > 2. Can we send a second, smaller file about three weeks later, for cards added after the first? Would a card that is in
 >    both files keep the same consent ID?
 > 3. Can we try this in the sandbox first, with a made-up file?
@@ -234,9 +244,10 @@ them itself: the app tells anyone with a card lesson coming up and no card, once
 > We're moving our card payments from Stripe to Airwallex. Please export the saved cards and customers of our account to
 > Airwallex, as described on docs.stripe.com under "PAN export". It is about 60 cards.
 >
-> - Receiving processor: Airwallex, PCI DSS Level 1. Its Attestation of Compliance is attached.
-> - Its PGP public key (4096 bits or more): `[ADDRESS FROM AIRWALLEX]`
-> - Where the file goes: `[WHAT AIRWALLEX SAID]`
+> - Receiving processor: Airwallex, PCI DSS Level 1. `[KEEP ONE: Its Attestation of Compliance is attached. / Please tell me if you need
+>   its Attestation of Compliance.]`
+> - Its PGP public key (4096 bits): https://www.airwallex.com/docs/developer-tools/security/pgp-public-key-to-encrypt-card-data
+> - Where the file goes: to me, and I forward it to Airwallex. If you can send it to Airwallex yourselves, please tell me how.
 >
 > Please include for each card:
 > - your customer ID and your payment method or card ID
@@ -566,15 +577,18 @@ Claude asks before the import's checks need fresh counts. Then:
 4. The two link files (`/.well-known/apple-app-site-association` and `/.well-known/assetlinks.json`) are
    checked by Claude before the switch, not after; nothing to do here.
 
-### J. Airwallex: four emails (Claude drafts them)
+### J. Airwallex: four emails (15 minutes)
 
-Before real payments, not before testing. Tell Claude "draft the four Airwallex emails"; you send them from your HiCoach email to
-your Airwallex contact (Neil) and forward the answers to Claude:
+They are written: **`docs/deploy/airwallex-emails.md`**. You copy each one, fill in the name, the account ID and your own name, and send it
+from your HiCoach email to your contact at Airwallex (Neil). That page says where the account ID is, what to do when no answer comes, and
+what each answer unlocks. All four can go today, and number 2 matters most.
 
-1. What the card check, a payout, a chargeback and a refund cost on HiCoach's account.
-2. The written copy of what Neil said on 11 Dec 2026.
-3. Turning on a name per payment ("dynamic descriptor") so card statements read HICOACH.
-4. Registering hicoach.app for Apple Pay and Google Pay.
+1. What nine things cost, for example a saved card, a refund, a chargeback and a payout.
+2. The written yes to HiCoach's setup, which Neil gave by word on 11 Dec 2026. Real payments and payouts wait for it.
+3. HICOACH on students' card statements.
+4. Whether the account is ready for Apple Pay, Google Pay and PayNow on hicoach.app.
+
+When an answer comes, paste it to Claude without the account ID.
 
 ### K. Making old versions of the app update (2 minutes, only when an old version must stop working)
 
@@ -1055,9 +1069,7 @@ Verification centre (Claude writes the reasons and the video script; ask).
 
 - Done (D above). The webhook: `docs/deploy/staging.md`, step 9 (the Airwallex sandbox page, then a Cloud Shell paste, then
   the GitHub variable `STAGING_AIRWALLEX_WEBHOOK` = `1`).
-- Emails to Airwallex, before real payments: the fees for a card check, a payout, a chargeback and a refund;
-  the written copy of what Neil said on 11 Dec; turning on a name per payment ("dynamic descriptor") so card
-  statements read HICOACH; and registering hicoach.app for Apple Pay and Google Pay. Claude can draft these.
+- Emails to Airwallex, before real payments: J above. They are written, in `docs/deploy/airwallex-emails.md`.
 
 ## 6. On the test build, once it is on your phones
 

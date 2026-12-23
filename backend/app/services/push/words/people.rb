@@ -14,7 +14,16 @@ module Push
         [ "#{coach_first} is away",
           [ "#{coach_first} is away #{Coach::HolidayLines.range(on('starts_on'), on('ends_on'))}.",
             ("#{holiday_dates_line(cancelled: 'skipped_dates')} Nothing is charged." if @data["skipped_dates"].present?),
-            *resume_lines ].join(" "), "/my/lessons" ]
+            *resume_lines ].join(" ").then { holiday_money(_1) }, "/my/lessons" ]
+      end
+
+      # Money already taken from their card for a lesson the holiday cancelled came back as credit: said in place of
+      # "Nothing is charged.", as a notice about one lesson says it (Words#message).
+      def holiday_money(body)
+        holiday = @notification.coach_holiday_id or return body # removed since
+
+        Lesson.where(payer: user, id: Cancellation.where(coach_holiday_id: holiday).select(:lesson_id)).order(:starts_at)
+              .reduce(body) { |words, lesson| Payments::TakenEarly.said(words, lesson) }
       end
 
       # The review's line for a told student: "Back on Thu 24 Dec.", "Cancelled Thu 31 Dec.", or both.

@@ -171,17 +171,17 @@ class StudentWeatherApiTest < ActionDispatch::IntegrationTest
     travel_to t("2026-12-12 11:30")
     post "/api/v1/coach/lessons/#{lesson.id}/weather_report/decline", headers: auth(:daniel), as: :json
     assert_response :ok
-    assert_includes lesson_screen["lines"], "Daniel said no to the weather report, so the lesson is charged in full." \
+    assert_includes lesson_screen["lines"], "Daniel said no to the weather report, so 1 h of credit is used." \
                                            " If you disagree, you can report it for 48 hours after the lesson."
     assert_nil body["report_weather"]
 
-    # What HiCoach gives back on a disagreement is said by the decision, not beside "charged in full".
+    # What HiCoach gives back on a disagreement is said by the decision, not beside "credit is used".
     decided = { lesson: lesson, side: "student", opened_by: users(:lisa), opened_at: Time.current, reason: "He came late.",
                 decided_at: Time.current, decided_by: users(:marcus), decision: "He was late." }
     log = Disagreement.create!(**decided, outcome: "unchanged")
-    assert_includes lesson_screen["lines"], "Daniel said no to the weather report, so the lesson is charged in full."
+    assert_includes lesson_screen["lines"], "Daniel said no to the weather report, so 1 h of credit is used."
     log.update!(outcome: "refunded", refunded_minutes: 30, refunded_credit_minutes: 30)
-    assert_not_includes lesson_screen["lines"].join(" "), "charged in full"
+    assert_not_includes lesson_screen["lines"].join(" "), "credit is used"
   end
 
   test "Daniel stopping the lesson after saying no to Lisa's report: her lesson says what stopped it" do
@@ -195,7 +195,7 @@ class StudentWeatherApiTest < ActionDispatch::IntegrationTest
     post "/api/v1/coach/lessons/#{lesson.id}/weather_report", params: { stopped_at: "2026-12-12T11:30:00+08:00" }, headers: auth(:daniel), as: :json
     assert_response :created
     assert_includes lesson_screen["lines"], "Weather stopped play at 11:30 am: 30 min played. 0.5 credits refunded, 0.5 left for booked or new lessons with Daniel."
-    assert_not_includes body["lines"].join(" "), "charged in full"
+    assert_not_includes body["lines"].join(" "), "credit is used"
   end
 
   test "Daniel saying no before the lesson starts says on Lisa's lesson that it goes ahead as booked" do
@@ -205,7 +205,7 @@ class StudentWeatherApiTest < ActionDispatch::IntegrationTest
     post "/api/v1/coach/lessons/#{lesson.id}/weather_report/decline", headers: auth(:daniel), as: :json
     assert_response :ok
     assert_includes lesson_screen["lines"], "Daniel said no to the weather report, so the lesson goes ahead as booked."
-    assert_not_includes body["lines"].join(" "), "charged in full"
+    assert_not_includes body["lines"].join(" "), "credit is used"
   end
 
   test "Daniel agreeing before the start cancels the lesson for the weather, and Lisa's lesson says so" do

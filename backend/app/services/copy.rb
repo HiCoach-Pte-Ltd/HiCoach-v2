@@ -611,6 +611,15 @@ module Copy
     lesson.paid_in_old_app ? "It was paid for in the old app, so HiCoach gives the money back." : "Nothing is charged."
   end
 
+  # What a lesson that went ahead costs, as part of a sentence: "it is charged in full" (it: what the sentence calls the
+  # lesson), "1 h of credit is used", or "30 min of credit is used and S$40 is charged".
+  def self.full_charge(lesson, now:, it: "it")
+    payment = Lessons::Payment.new(lesson, now: now)
+    return "#{it} is charged in full" if payment.credit_minutes.zero?
+
+    "#{credits(payment.credit_minutes)} is used#{" and #{money(payment.card_cents)} is charged" if payment.card_cents.positive?}"
+  end
+
   # Credit is always shown in hours and minutes, and takes a singular verb ("is used", "goes back"):
   # 60 -> "1 h of credit", 45 -> "45 min of credit", 90 -> "1 h 30 min of credit".
   def self.credits(minutes)
