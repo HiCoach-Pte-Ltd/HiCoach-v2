@@ -55,7 +55,7 @@
     <p class="admin-hint">Switching on again brings nothing back: cancelled lessons stay cancelled, weekly lessons stay ended
       and packages don't go back to renewing by themselves.</p>
     <%= button_to "Switch on again", admin_account_switch_path(user), method: :delete, class: "admin-button admin-button-secondary",
-                  form_class: "admin-inline-form", form: { data: { ask: "Switch #{user.name}'s account on again? They can sign in again. Cancelled lessons stay cancelled. Nobody is told: tell them in WhatsApp." } } %>
+                  form_class: "admin-inline-form", form: { data: { ask: "Switch #{user.name}'s account on again? They can sign in again. Cancelled lessons stay cancelled. Nobody is told: #{tell_them(user)}." } } %>
   <% elsif user == current_staff %>
     <p class="admin-hint">This is your own account. Another staff member can switch it off, not you.</p>
   <% else %>
@@ -64,8 +64,8 @@
       book them, and a coach can't send them a new lesson or package. No card of the account is held or charged while it
       is off. Credit and payouts aren't changed.</p>
     <p class="admin-note" id="switch-off-does"><%= will %></p>
-    <p class="admin-hint">Anyone on the other side of a cancelled lesson is told in the app. <%= user.name %> isn't told: tell
-      them in WhatsApp. Switching on again brings nothing back.</p>
+    <p class="admin-hint">Anyone on the other side of a cancelled lesson is told in the app. <%= user.name %> isn't told:
+      <%= tell_them(user) %>. Switching on again brings nothing back.</p>
     <%= form_with url: admin_account_switch_path(user), method: :post, class: "admin-inline-form",
                   data: { ask: "Switch off #{user.name}'s account? They are signed out everywhere and can't sign in. #{will}" } do %>
       <label class="admin-field">
