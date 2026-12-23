@@ -34,7 +34,14 @@ module Import
         logins = V1Import.where(v1_table: "users", v2_table: "users", v1_id: cards.keys).pluck(:v2_id)
         without = User.where(id: logins).reject { Payments::PlaceHold.card_for(_1) }.map(&:id)
         [ "of those #{cards.size}, in v2: #{logins.size} #{'login'.pluralize(logins.size)} moved, #{logins.size - without.size} with a card, #{without.size} still without one",
-          ("    v2 login ids without one: #{without.sort.join(', ')}" if without.any?) ].compact
+          ("    v2 login ids without one: #{without.sort.join(', ')}" if without.any?),
+          *needing_one ].compact
+      end
+
+      # Whoever a lesson to come makes need a card, saved in v1 or not: the people HiCoach asks each day.
+      def self.needing_one
+        ids = Payments::CardGrace.without_card(Time.current).map(&:payer_id).uniq
+        [ "people in v2 with a lesson to come that needs a card, and no card: #{ids.size}", ("    v2 login ids: #{ids.sort.join(', ')}" if ids.any?) ]
       end
 
       def initialize(today)
