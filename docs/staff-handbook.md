@@ -42,7 +42,8 @@ no, someone on the team adds your address on the **Staff** page.
 HiCoach's timed work has stopped. Tell Joshua at once. You can't fix it from the panel.
 
 **Two kinds of staff.** Some people are marked "Approves payouts" on the Staff page. This handbook calls them
-approvers. A few buttons are only for them, and other staff see the page without the buttons.
+approvers. A few buttons are only for them, and other staff see the page without the buttons, with the names of
+the people to ask.
 
 | Only an approver | Anyone on the staff list |
 |---|---|
@@ -187,7 +188,7 @@ they never get to.
 2. Type why. **Both sides read this**, so write it politely and to both.
 3. Press the button and read the question.
 
-**You aren't an approver?** The page shows you no buttons. The **Staff** page says who approves. Tell one of them which lesson it
+**You aren't an approver?** The page shows you no buttons, and names who to ask. Tell one of them which lesson it
 is, and what both sides said. Write to the student and the coach that HiCoach is looking at it, and promise nothing.
 
 **What they hear.** Both get "Disagreement decided", with your choice and your reason.
