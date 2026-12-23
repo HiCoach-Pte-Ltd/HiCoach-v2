@@ -60,6 +60,7 @@ Q21 (#1065), Q22 (#1067), Q24 (#1066), Q26 (#1130), Q27 (#1139), Q28 with P28 (#
 | M148 | The bank takes back S$30 of money it took too early: from the S$30 HiCoach still holds, or from the coach? | From HiCoach's S$30 first |
 | M155 | Airwallex can't be reached when a lesson's money must be held: cancel the lesson at the deadline all the same? | No: wait until Airwallex answers |
 | M157 | A student's bank only asks HiCoach about a payment, and that can stay open for good: does the coach's whole wallet wait, and may staff decide a report meanwhile? | Only that lesson's money waits, and staff may decide |
+| M159 | Ravi has 2 hours of credit and no card: may he book a lesson his credit covers in full? Today he is asked for a card first | Yes |
 | M158 | A lesson was booked in time with credit that has since passed its last day. Then the coach cancels it, or you remove the coach: does the student get anything? | The hour back with 4 more weeks; the money back if you remove the coach |
 | P37 | Everyone is signed out 30 days after signing in, even with daily use, and the phone's notices stop then: may people stay signed in while they use HiCoach? It must be in the first version | Yes |
 | P31 | Somebody asks for a copy of their data: what is in it, and who makes it? | See P31 |
@@ -903,7 +904,15 @@ use 10 hours of tennis at S$955.
      isn't paid back.
   3. HiCoach only switches the coach off for a while. Today it is the same as 2. Recommended: B, counted from the day the coach is back.
      Not built. If the coach never comes back, say whether the money goes back as in 1.
-  4. The coach doesn't show up. The student loses such an hour today as well. Recommended: the hour comes back, as in 2.
+  4. The coach doesn't show up. Today the student loses such an hour, and the coach still gets S$76.45 for the lesson they missed. Your spec
+     says "any reserved credits go back to the student" after a coach's no-show, but the rule for credit past its last day says the
+     opposite. Recommended: the hour comes back for 4 weeks, as in 2, and the coach keeps the S$76.45 and teaches that hour for it.
+     Also for part 1: if the hour ran out and the coach was already paid for it (S$76.46) between setting a holiday and taking it off, and you
+     then remove that coach, the student gets nothing. Giving it back would take it out of the coach's wallet. Say if you want that.
+- **M159. Booking with credit and no card.** Ravi has 2 hours of credit with Daniel. He picks a one-hour lesson, and HiCoach asks him to add a
+  card before it sends the request. If Daniel sends him a lesson link for the same hour, no card is asked for. It matters most for people
+  from the old app whose card doesn't move. Recommended: no card when credit covers the whole lesson. A card is still asked for when credit
+  covers only a part, when there is a distance charge, and for a weekly lesson. A draft is being built.
 
 ## Privacy and legal: yours alone, nothing decided for you
 
@@ -1641,20 +1650,26 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S198. Telling people when a part of HiCoach is broken** (#1219, not merged yet). Staff can put one line of text over every screen of
   the app, on the App versions page: for iPhone or Android, up to a version. It shows a preview, who wrote it and when, and "Take it
   down". Somebody can close it, and it is back the next time the app opens. With no text there is no line, as today.
-- **S199. Updating from the old app** (#1205, not merged yet). For three months the sign-in screen has a sentence for people from the old
+- **S199. Updating from the old app** (#1205). For three months the sign-in screen has a sentence for people from the old
   app. On a phone that can't save the sign-in, it lasts until the app is closed. A damaged saved sign-in leads to the sign-in page.
-- **S200. Calendars and pushes, second round** (#1182, #1204). When two accounts use one Google account, HiCoach gives up its access only
+- **S305. Calendars and pushes, second round** (#1182, #1204). When two accounts use one Google account, HiCoach gives up its access only
   when the last one disconnects. The app says that your own events in the HiCoach calendar go too, before it is deleted. Two accounts on
   one iCloud is a known limit. A push about today's lessons isn't sent after midnight, and a lesson alarm is dropped after an hour.
   Disconnecting while Google is down isn't tried again by itself, because the privacy policy says that the access is deleted at once.
-- **S201. The admin panel with two years of data** (#1207). A list that stops early says how many there are in all.
+- **S306. The admin panel with two years of data** (#1207). A list that stops early says how many there are in all.
   Dealt-with reports have "Show all". "Done" and refusals show beside what you pressed.
-- **S202. Words** (#1075, #1189). A lesson that a promo code pays for in full says "Free". While a page loads, it already shows its name.
-- **S203. The first release on Google Play.** It goes to everyone at once, and is never stopped halfway. By Google's help, new phones would
+- **S307. Words** (#1075, #1189). A lesson that a promo code pays for in full says "Free". While a page loads, it already shows its name.
+- **S308. The first release on Google Play.** It goes to everyone at once, and is never stopped halfway. By Google's help, new phones would
   then get the old app again, which is off by that time. That comes from an extract in a search engine, not from the page itself.
-- **S204. A credit hour that has run out** (#1236, not merged yet). When a lesson paid with such an hour is cancelled, the student reads: "Nothing is
+- **S311. Google's approval for the calendar** (#1211). Asked for right after the night. Google doesn't approve a test version. Until it says
+  yes, coaches see a warning when they connect, and at most 100 Google accounts can.
+- **S312. Small words of 23 Dec** (#965, #997, #1079; #1233 and #1242 not merged yet). "You still have something to pay" with "See what's owed". Somebody else's
+  lesson, class or payment "isn't one of yours". A switched-off coach's package link says that it is closed. What was typed while
+  booking stays in that browser tab, until another account signs in. "S$80 is held on your card, not taken." A refund that has arrived
+  "went back". Staff see "S$30 taken back by the bank".
+- **S309. A credit hour that has run out** (#1236, not merged yet). When a lesson paid with such an hour is cancelled, the student reads: "Nothing is
   charged. Your 1 h of credit for the lesson doesn't come back: it expired on 8 Dec."
-- **S205. Emails** (#961, #973, #1213). A cancelled class, a closed waiting list and a coach's holiday name the child. An urgent email that was
+- **S310. Emails** (#961, #973, #1213). A cancelled class, a closed waiting list and a coach's holiday name the child. An urgent email that was
   held back isn't sent once its matter is settled, or once credit covers the lesson. Accounts that are switched off or closed get no
   urgent, price or cancellation emails.
 - **S60. Where to write to HiCoach.** Five messages said "write to HiCoach" and gave no address: an account that is

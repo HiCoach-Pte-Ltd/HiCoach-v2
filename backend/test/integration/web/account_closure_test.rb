@@ -15,24 +15,29 @@ class WebAccountClosureTest < ActionDispatch::IntegrationTest
   def sarah = users(:sarah_koh)
   def sign_in_on_web(user) = post("/auth/password", params: { email: user.email, password: "correct-horse", return_to: "/account" })
 
-  test "Account has the way in, and signed out the page goes to Account's sign-in buttons" do
-    to_sign_in = "/account?return_to=%2Faccount%2Fclose"
-    get PATH
-    assert_redirected_to to_sign_in
+  test "Account has the way in, and signed out the page says how to close an account, with the sign-in buttons" do
     post PATH, params: { confirm: "CLOSE" }
-    assert_redirected_to to_sign_in
+    assert_redirected_to PATH
     assert_nil sarah.reload.closed_at
 
-    # The stores publish this address: after a slip in the password too, signing in goes on to it.
-    get to_sign_in
+    # Google Play publishes this address, and asks for the app's name, the steps, and what is deleted and kept.
+    get PATH
+    assert_response :ok
+    assert_select "h1", "Close your HiCoach account"
+    assert_equal [ "How to close it", "Sign in", "What closing does", "What HiCoach keeps" ], css_select("h2").map { _1.text.strip }
+    assert_includes response.body, "your lessons and money records for 7 years"
+    assert_select "a[href='mailto:hello@hicoach.app']"
+
+    # After a slip in the password too, signing in goes on to the page itself.
     assert_select "form[action='/auth/password'] input[name='return_to'][value=?]", PATH
     post "/auth/password", params: { email: sarah.email, password: "wrong", return_to: PATH }
-    follow_redirect!
-    assert_redirected_to to_sign_in
+    assert_redirected_to PATH
     follow_redirect!
     assert_includes response.body, "Email or password is not right."
 
     sign_in_on_web(sarah)
+    get PATH
+    assert_select "h1", "Close your account"
     get "/account"
     assert_select "a[href='/account/close']", "Close your account"
   end
@@ -118,7 +123,7 @@ class WebAccountClosureTest < ActionDispatch::IntegrationTest
     get "/account"
     assert_select "a[href='/account/close']", count: 0, text: "Close your account"
     get PATH
-    assert_redirected_to "/account?return_to=%2Faccount%2Fclose"
+    assert_select "h1", "Close your HiCoach account"
 
     # A Google sign-in to the closed account is told why it can't be used, by the sign-in buttons.
     sarah.update_columns(google_uid: "g-sarah")

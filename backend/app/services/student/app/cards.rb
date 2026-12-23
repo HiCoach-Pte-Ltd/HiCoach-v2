@@ -124,7 +124,7 @@ module Student
         others = lesson.times.size - 1
         [ (every(lesson.starts_at) if series),
           ("#{others} other #{'time'.pluralize(others)} offered." if others.positive?),
-          ("Instead of #{Copy.day(lesson.make_up_usual_starts_at)}." if lesson.make_up?) ].compact.join(" ").presence
+          ("Instead of #{Copy.day(SkippedWeeks.made_up_starts_at(lesson))}." if lesson.make_up?) ].compact.join(" ").presence
       end
 
       def every(starts_at) = "Every #{starts_at.in_time_zone.strftime('%A')}."

@@ -44,6 +44,25 @@ class AdminStudentsPagesTest < ActionDispatch::IntegrationTest
     assert_not_includes page, admin_student_path(staff)
   end
 
+  test "someone taken off the staff list who is a student is in Students again, and their name leads to their page" do
+    lisa_with_everything
+    place = StaffMember.create!(email: "lisa@hicoach.app", user: lisa)
+    sam = sign_in_staff
+    chat = Conversation.find_by!(person: lisa)
+    seen = lambda do
+      travel_to(t("2026-12-12 12:00")) { get admin_students_path(view: "owes") }
+      listed = css_select("a[href='#{admin_student_path(lisa)}']").any?
+      get admin_chat_path(chat)
+      linked = css_select("a[href='#{admin_student_path(lisa)}']").any?
+      get admin_student_path(lisa)
+      [ listed, linked, response.status ]
+    end
+    assert_equal [ false, false, 404 ], seen.call
+
+    Admin::StaffList.new(by: sam).remove!(place)
+    assert_equal [ true, true, 200 ], seen.call
+  end
+
   test "a lesson cancelled for free isn't shown as paid with credit, and one cancelled late is" do
     lisa_with_everything
     travel_to(t("2026-12-12 12:00")) do
