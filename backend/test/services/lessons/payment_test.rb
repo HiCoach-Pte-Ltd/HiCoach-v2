@@ -38,6 +38,13 @@ module Lessons
       assert_equal [ "Lisa", "Priya" ], [ lessons(:chloe_today), lessons(:priya_next_sunday) ].map { Lessons::Payment.new(_1, now: now).payer_first_name }
     end
 
+    test "a lesson the old app was paid for costs the card nothing, whether it is cancelled late or not" do
+      lesson = create_confirmed(learner: :chloe, payer: users(:lisa), starts_at: t("2026-12-17 10:00"), ends_at: t("2026-12-17 11:00"))
+      assert_equal [ 8000, 8000 ], Payment.new(lesson, now: now).then { [ _1.card_cents, _1.no_trip_card_cents ] }
+      lesson.paid_in_old_app = true
+      assert_equal [ 0, 0 ], Payment.new(lesson, now: now).then { [ _1.card_cents, _1.no_trip_card_cents ] }
+    end
+
     test "only a confirmed lesson has a hold: a lesson link waiting for the student has none yet" do
       link = create_confirmed(learner: :marcus, starts_at: t("2026-12-14 08:00"), ends_at: t("2026-12-14 09:00"), status: "waiting_for_student")
       assert_not Lessons::Payment.new(link, now: t("2026-12-12 08:45")).hold_placed?

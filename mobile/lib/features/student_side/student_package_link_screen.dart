@@ -152,8 +152,9 @@ class _StudentPackageLinkScreenState
           autoRenew: autoRenew,
           shownCents: shownCents,
         );
-        _saySo(messenger, notice);
-        if (mounted) setState(() => _sending = false);
+        // Still here: the page's own first line now says it.
+        if (saidOnceClosed(this, messenger, notice)) return;
+        setState(() => _sending = false);
       } on Object catch (e) {
         // A 401 is a sign-out the session is already acting on.
         if (e is ApiError && e.status == 401) return;
@@ -175,10 +176,6 @@ class _StudentPackageLinkScreenState
       }
     });
   }
-
-  void _saySo(ScaffoldMessengerState messenger, String notice) => messenger
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(notice)));
 
   /// The buying box again, with why above it. A lost answer may have been a
   /// yes: the page is read again, and one that now reads as bought says so.
@@ -246,8 +243,8 @@ class _StudentPackageLinkScreenState
           if (mounted) setState(() => _finishing = true);
           notice = await control.finishApproval(step, session.intentId);
         }
-        if (notice != null) _saySo(messenger, notice);
-        if (mounted) setState(() => _approval = null);
+        if (notice != null && saidOnceClosed(this, messenger, notice)) return;
+        setState(() => _approval = null);
       } on Object catch (e) {
         if (e is ApiError && e.status == 401) return;
         if (e is ApiError && !_canApproveAgain(e)) {

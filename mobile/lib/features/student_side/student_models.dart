@@ -280,7 +280,7 @@ class PastLesson {
   final String title;
   final String? who;
 
-  /// "1 h of credit", "S$80" or "Cancelled".
+  /// "1 credit used, 9 left", "S$80" or "Cancelled".
   final String? cost;
 
   /// Tells one row from another, a class included.

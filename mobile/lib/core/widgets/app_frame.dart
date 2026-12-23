@@ -127,7 +127,16 @@ class _AppFrameState extends ConsumerState<AppFrame>
       ref.invalidate(noticesProvider);
       if (wasHidden) {
         final student = session.side == Side.student;
-        readLessonsAgain(ref.invalidate, student: student);
+        readLessonsAgain((open) {
+          if (open != newsProvider) ref.invalidate(open);
+        }, student: student);
+        // Not a second time at the next look for news, unless there was no
+        // connection.
+        asked.then((answered) {
+          if (answered && mounted) {
+            ref.read(newsProvider.notifier).screensRead();
+          }
+        });
         // The Messages list, and an open chat with its live connection: the
         // phone may have cut it in the background without the app hearing.
         if (student) {

@@ -246,10 +246,10 @@ class Push::WordsTest < ActiveSupport::TestCase
                                            "30 min of credit comes back to book with Daniel again.", on_today, false ],
                  said(Words.for(Notification.find_by!(kind: "weather_reported", lesson: today)))
     assert_equal [ "Weather report accepted", "Daniel didn't answer the weather report for your lesson on Sat 12 Dec in time, so it is accepted. " \
-                                              "Weather stopped play at 9:20 am: 30 min played. 30 min of credit comes back to book with Daniel again.", on_today, false ],
+                                              "Weather stopped play at 9:20 am: 30 min played. 0.5 credits refunded, 0.5 left to book with Daniel.", on_today, false ],
                  said(words(marcus, "weather_report_accepted", lesson: today, data: { answered: false }))
     assert_equal "Daniel agreed to the weather report for your lesson on Sat 12 Dec. Weather stopped play at 9:20 am: 30 min played. " \
-                 "30 min of credit comes back to book with Daniel again.", words(marcus, "weather_report_accepted", lesson: today, data: { answered: true }).body
+                 "0.5 credits refunded, 0.5 left to book with Daniel.", words(marcus, "weather_report_accepted", lesson: today, data: { answered: true }).body
     assert_equal [ "Weather report not accepted", "Daniel said no to the weather report for your lesson on Sat 12 Dec, so the lesson is charged in full. " \
                                                   "If you disagree, you can report it for 48 hours after the lesson.", on_today, false ],
                  said(words(marcus, "weather_report_declined", lesson: today, data: { answered: true }))

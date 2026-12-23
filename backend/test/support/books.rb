@@ -36,6 +36,20 @@ module Books
     def report(error, handled:, severity:, context:, source: nil) = @all << "#{Time.current.in_time_zone} #{error.class}: #{error.message} #{context.except(:job)}"
   end
 
+  # Runs a job as soon as it is asked for, and one asked for later when the clock gets there.
+  class ClockQueue
+    def initialize = @later = []
+    def enqueue(job) = ActiveJob::Base.execute(job.serialize)
+    def enqueue_at(job, at) = @later << [ at, job.serialize ]
+    def enqueue_after_transaction_commit? = false
+    def stopping? = false
+
+    def run_due
+      due, @later = @later.partition { |at, _| at <= Time.current.to_f }
+      due.each { |_, job| ActiveJob::Base.execute(job) }
+    end
+  end
+
   # Every row of every table, for tests outside a transaction. Emptying a table with TRUNCATE takes a second for all
   # of them, so the rows are deleted, with the foreign keys looking away. The next test loads the sample people again.
   def empty_the_database(but: [])
@@ -158,7 +172,8 @@ module Books
       next [] if card.zero? && lesson.payer && Identity::Access.refused?(lesson.payer)
 
       free = %w[declined expired].include?(lesson.status) || (lesson.status == "cancelled" && !lesson.cancellation.charged?)
-      due = free ? 0 : Lesson.price_cents_for(lesson.rate_cents, lesson.duration_minutes - credit)
+      # A promo code comes off what the card pays, down to the lowest card payment.
+      due = free ? 0 : lesson.fee.charge_cents(PromoCodes::Price.after_cents(lesson.promo_code, Lesson.price_cents_for(lesson.rate_cents, lesson.duration_minutes - credit)))
       wrong = []
       wrong << "#{title(lesson)} is #{lesson.status}, and it is over" unless %w[completed cancelled declined expired].include?(lesson.status)
       wrong << "#{title(lesson)} (#{lesson.status}, #{credit} min of credit) should cost the card #{due}: #{card} charged, #{owed} owed, #{outside} settled outside" if card + owed + outside != due

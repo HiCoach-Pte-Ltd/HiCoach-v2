@@ -443,6 +443,7 @@ module Packages
         assert_empty PayOwed.call(first, now: now)
         assert_equal 1, CoachEarning.where(lesson: plain).count
         assert_equal 540, first.credit_batch.reload.left_minutes
+        assert_equal 540, plain.reload.credit_left_minutes, "what the lesson says is left: 9 hours"
 
         # The card pays the held one, as CardChargesJob does within 5 minutes.
         CardChargesJob.perform_now
@@ -504,6 +505,13 @@ module Packages
         PayOwed.call(first, now: now)
 
         assert_equal [ 0, first.hour_cents ], [ Coach::Wallet.available_cents(coach, now), withdrawal.reload.amount_cents ]
+        # No payment went back to anyone, so the wallet doesn't say one did.
+        shown = -> { Coach::Wallet.new(coach, now: now).call }
+        assert_match(/, less S\$66\.11 for HiCoach's part of a promo code\z/, shown.call[:withdrawals].sole[:line])
+        CoachEarning.create!(coach_profile: coach, source: "refund", amount_cents: -8_000, earned_at: now)
+        assert_equal "You owe S$80 for a payment that went back to a student and HiCoach's part of a promo code. " \
+                     "It comes off your next earnings, and you can withdraw again once it's cleared.", shown.call[:owed_line]
+        assert_match(/, less S\$66\.11 for a payment that went back and HiCoach's part of a promo code\z/, shown.call[:withdrawals].sole[:line])
       end
     end
 

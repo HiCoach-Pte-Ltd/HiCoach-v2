@@ -36,7 +36,7 @@ class StudentExploreApiTest < ActionDispatch::IntegrationTest
     assert_equal({ "label" => "Verified Coach", "spoken" => "Verified coach", "seal" => true }, card["badge"])
     assert_equal [ "5.0 (1 review)", "Rated 5.0 out of 5 from 1 review" ], card["rating"].values_at("line", "spoken")
     assert_equal [ "Pickleball, S$60 an hour", "Tennis, S$80 an hour" ], card["sport_lines"]
-    assert_equal [ "Balls Provided", "Kid-Friendly" ], card["tags"]
+    assert_equal [ "Balls provided", "Kid-friendly" ], card["tags"]
     assert_nil card["distance_line"]
     assert_equal [ false, "Add Ada Low to your favourites" ], card.values_at("favourite", "heart_label")
     assert_equal [ "ada-low", nil ], [ card["slug"], body["coaches"].last["badge"] ]

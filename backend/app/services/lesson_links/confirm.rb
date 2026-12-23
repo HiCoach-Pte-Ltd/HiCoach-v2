@@ -47,7 +47,7 @@ module LessonLinks
 
     # Result status :confirmed or :taken. Raises Requests::Refused (link_closed, link_other_account,
     # payment_owed, card_needed, card_declined, card_needs_approval, card_hold_unavailable, link_name,
-    # link_place_needed, place_pick, text_too_long, link_price_changed).
+    # link_place_needed, place_pick, text_too_long, link_price_changed, not_parent).
     def call
       # Asked once, before the coach's lock: finding out can mean asking Google.
       @place_search = @link.place_chosen_by == "student" && Places.working?
@@ -117,6 +117,8 @@ module LessonLinks
       refuse("account_stopped") if BookingStop.stopped?(@user)
       refuse("payment_owed") if Payments.on? && UnpaidCharge.owing_by?(@user)
       refuse("card_needed") if Page.card_needed?(lesson, @now, @user) && @user.usable_card(@now.in_time_zone("Asia/Singapore").to_date).nil?
+      # A parent another parent removed since. A week of a weekly lesson they already have stays theirs (Series::WeekAsLink).
+      Children.parent!(@user, lesson.learner) unless lesson.recurring_series_id && @link.recurring_series_id.nil?
       read_inputs(lesson)
       refuse("link_price_changed") if Payments.on? && @shown && @shown != Lessons::Payment.new(lesson, now: @now, confirming: @user).card_cents.to_s
     end
@@ -148,6 +150,7 @@ module LessonLinks
         refuse("link_name") if @learner_name.nil?
         refuse("text_too_long") if @learner_name.length > NAME_MAX
         raise Requests::Refused.new("child_birth_year", Copy.child_birth_year(@learner_name)) if @link.for_child && @birth_year.nil?
+        Children.parent!(@user, same_child) if same_child
       end
       return unless @link.place_chosen_by == "student"
 
@@ -194,9 +197,14 @@ module LessonLinks
       @link.update!(claimed_by: @user, claimed_at: @now) unless @link.claimed_by_id
     end
 
+    # The child of that name the account already has, when the link is for a child.
+    def same_child = (Children.named(@user, @learner_name) if @link.for_child)
+
     # The "New student" learner becomes the child (with the account as parent) or the student; a
-    # student who already learns under their own account keeps that learner.
+    # student who already learns under their own account, or a child the parent already has, keeps that learner.
     def claimed_learner(placeholder)
+      return Children.find_or_add(@user, name: @learner_name, birth_year: @birth_year, now: @now) if same_child
+
       if @link.for_child
         placeholder.update!({ name: @learner_name, birth_year: @birth_year }.compact)
         GuardianLink.find_or_create_by!(parent: @user, learner: placeholder)

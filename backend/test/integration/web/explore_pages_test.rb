@@ -69,7 +69,7 @@ class WebExplorePagesTest < ActionDispatch::IntegrationTest
     assert_select ada, ".web-explore-verified .web-sr", "Verified coach"
     assert_select ada, ".web-explore-seal.is-outline", 0
     assert_equal [ "Pickleball, S$60 an hour", "Tennis, S$80 an hour" ], css_select(ada, ".web-explore-line").map(&:text)
-    assert_equal [ "Balls Provided", "Kid-Friendly" ], css_select(ada, ".web-explore-tags li").map(&:text)
+    assert_equal [ "Balls provided", "Kid-friendly" ], css_select(ada, ".web-explore-tags li").map(&:text)
     assert_select ada, ".web-explore-distance", 0
     assert_select cards.last, ".web-explore-verified", 0
 

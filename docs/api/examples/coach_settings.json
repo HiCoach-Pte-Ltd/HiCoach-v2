@@ -68,11 +68,11 @@
       { "limit": 5, "label": "5 times" }
     ],
     "tags": [
-      { "tag": "balls_provided", "label": "Balls Provided" },
-      { "tag": "kid_friendly", "label": "Kid-Friendly" },
-      { "tag": "group_lessons", "label": "Group Lessons" },
-      { "tag": "court_provided", "label": "Court Provided" },
-      { "tag": "court_booking_required", "label": "Court Booking Required" }
+      { "tag": "balls_provided", "label": "Balls provided" },
+      { "tag": "kid_friendly", "label": "Kid-friendly" },
+      { "tag": "group_lessons", "label": "Group lessons" },
+      { "tag": "court_provided", "label": "Court provided" },
+      { "tag": "court_booking_required", "label": "Court booking required" }
     ]
   },
   "lines": {
