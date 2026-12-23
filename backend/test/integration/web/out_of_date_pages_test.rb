@@ -21,36 +21,27 @@ class WebOutOfDatePagesTest < ActionDispatch::IntegrationTest
     ActionController::Base.allow_forgery_protection = false
   end
 
-  test "a booking goes back to its page with what was picked and typed, and nothing is booked" do
+  # What was picked and typed is put back by the browser, for the same account only (web/shared/_keep_script): the
+  # server can't tell whose it was, so its page never holds it.
+  test "a booking goes back to its page, nothing is booked, and what was typed isn't shown to whoever is signed in now" do
     at_sample_time do
       sign_in
       assert_no_difference -> { Lesson.count } do
         out_of_date do
           post "#{PAGE}/book", params: { sent_from: "#{PAGE}?length=60", times: [ "2026-12-13T09:00:00+08:00" ],
-                                         learner_id: learners(:chloe).id, note: "Backhand please" }
+                                         learner_id: "new", child_name: "Benjamin", note: "Backhand please" }
         end
       end
       assert_response :see_other
       assert_redirected_to "#{PAGE}?length=60"
       follow_redirect!
       assert_select ".web-out-of-date[role=alert]", CHECK
-      assert_select "input[name='times[]'][value='2026-12-13T09:00:00+08:00'][checked]", 1
-      assert_select "input[name=learner_id][value='#{learners(:chloe).id}'][checked]", 1
-      assert_select "#book-note", /Backhand please/
+      assert_select "form[data-keep='#{lisa.id}']", 1
+      assert_not_includes response.body, "Benjamin"
+      assert_not_includes response.body, "Backhand please"
 
       get PAGE
       assert_select ".web-out-of-date", 0
-    end
-  end
-
-  test "another login signed in meanwhile never gets the first one's child" do
-    at_sample_time do
-      users(:sarah_koh).update!(password: "correct-horse")
-      sign_in users(:sarah_koh)
-      out_of_date { post "#{PAGE}/book", params: { sent_from: PAGE, times: [ "2026-12-13T09:00:00+08:00" ], learner_id: learners(:chloe).id } }
-      follow_redirect!
-      assert_not_includes response.body, learners(:chloe).id
-      assert_select "input[name='times[]'][checked]", 1
     end
   end
 
@@ -105,7 +96,7 @@ class WebOutOfDatePagesTest < ActionDispatch::IntegrationTest
       sign_in
       pages.each do |page|
         get page
-        assert_select "form[data-keep]", 1, page
+        assert_select "form[data-keep='#{lisa.id}']", 1, page
         assert_select "script", { text: /form\[data-keep\]/, count: 1 }, page
       end
     end

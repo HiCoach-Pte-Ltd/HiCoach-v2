@@ -71,7 +71,7 @@
         <% if @page.place_search? || @page.picked_place %>
           <%= render "web/lesson_links/place" %>
         <% end %>
-        <%= form_with url: "/l/#{@link.display_code}/confirm", method: :post, class: "web-form", id: "link-confirm", data: { keep: true } do %>
+        <%= form_with url: "/l/#{@link.display_code}/confirm", method: :post, class: "web-form", id: "link-confirm", data: { keep: current_user.id } do %>
           <% if @page.needs_name? %>
             <label class="web-field">
               <span class="web-label"><%= @page.name_label %></span>

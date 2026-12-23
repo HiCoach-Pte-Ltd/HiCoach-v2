@@ -63,7 +63,8 @@ module PackageLinks
       end
     end
 
-    private def coach_off? = !Identity::Access.bookable?(@coach)
+    # Closed because the coach's account is switched off: the page offers other coaches.
+    def coach_off? = !Identity::Access.bookable?(@coach)
 
     def coach_name = @coach.user.name
     def coach_first_name = Copy.first_name(coach_name)

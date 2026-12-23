@@ -719,6 +719,7 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
       assert_select "h1", "This link has closed"
       assert_includes css_select("main").text, Copy.refusal("coach_off")
       assert_not_includes css_select("main").text, "Ask Daniel"
+      assert_select "main a.web-button[href='/explore']", "Find a coach"
 
       sign_in
       get path

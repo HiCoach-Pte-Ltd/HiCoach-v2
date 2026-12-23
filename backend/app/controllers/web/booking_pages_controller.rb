@@ -284,16 +284,6 @@ module Web
       not_found
     end
 
-    # What was picked and typed is there again, but for a child who isn't theirs when another login is signed in now.
-    def out_of_date
-      super
-      return unless action_name == "create"
-
-      flash[:book_kept] = kept = keep_picks
-      mine = [ "", ::Requests::Book::NEW_CHILD, *(::Children.acting_for(current_user).map(&:id) if current_user) ]
-      kept.delete("learner_id") unless mine.include?(kept["learner_id"])
-    end
-
     # The starts ticked: a Time for each, nil for one that can't be read.
     def times_param = read_times(params[:times])
 

@@ -1,9 +1,9 @@
-<%# What was picked and typed in the page's booking form (data-keep) stays in this browser tab when the page is
+<%# What was picked and typed in the page's booking form (data-keep, whose account it is) stays in this browser tab when the page is
     reloaded, when the browser's back button comes back to it (the connection dropped as the button was pressed) and
     when the sign-in ran out before the press: the page then opens signed out and says so (web-out-of-date), and once
     they are signed in again, whichever way, the form is as it was. So it is where they are signed in already, in
-    another tab. Any other visit starts clean, and so does Back
-    after a booking was sent (web/shared/_request_sent). Of the hidden fields only the place picked is put back: the
+    another tab. Only for the same account: when somebody else signs in, it is thrown away. Any other visit starts clean,
+    and so does Back after a booking was sent (web/shared/_request_sent). Of the hidden fields only the place picked is put back: the
     rest is the page's own, as what the card pays. Last on the page, so its other scripts read the form on pageshow
     as it is put back here. %>
 <script>
@@ -19,6 +19,7 @@
       return;
     }
 
+    if (kept && kept.whose !== form.getAttribute("data-keep")) kept = null;
     var boxes = Array.from(form.elements).filter(function (box) {
       return box.name && box.type !== "submit" && (box.type !== "hidden" || box.name.indexOf("place_") === 0);
     });
@@ -26,7 +27,7 @@
     window.addEventListener("pagehide", function () {
       var names = boxes.map(function (box) { return box.name; });
       var typed = Array.from(new FormData(form)).filter(function (field) { return names.indexOf(field[0]) >= 0; });
-      sessionStorage.setItem(KEPT, JSON.stringify({ path: location.pathname, typed: typed }));
+      sessionStorage.setItem(KEPT, JSON.stringify({ path: location.pathname, whose: form.getAttribute("data-keep"), typed: typed }));
     });
 
     var opened = (performance.getEntriesByType("navigation")[0] || {}).type;
@@ -36,7 +37,7 @@
     boxes.forEach(function (box) {
       var values = kept.typed.filter(function (field) { return field[0] === box.name; }).map(function (field) { return field[1]; });
       if (box.type === "checkbox") box.checked = values.indexOf(box.value) >= 0;
-      // A child who isn't theirs, when another login signed in: no such choice, so it stays as the page opened.
+      // A choice that is gone since stays as the page opened.
       else if (box.type === "radio") box.checked = box.checked || values.indexOf(box.value) >= 0;
       else if (values.length) {
         box.value = values[0];
