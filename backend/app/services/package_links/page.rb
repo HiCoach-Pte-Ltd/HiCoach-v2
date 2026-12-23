@@ -148,7 +148,7 @@ module PackageLinks
 
     # What the credit is for, under the rows of a link that can still be bought through.
     def terms
-      "It pays for your #{sport_name.downcase} lessons with #{coach_first_name}, of any length, until it is used up. It can't be used for group classes. " \
+      "It pays for your #{sport_name.downcase} lessons in person with #{coach_first_name}, of any length, until it is used up. It can't be used for group classes. " \
         "Credit you haven't used by #{Copy.day_year(use_by)} is lost, and it can't be refunded."
     end
 

@@ -25,6 +25,20 @@ module Identity
       "Chat messages are deleted 2 years after they were sent.",
       "Reports and blocks in your chats are deleted 2 years after your account closes."
     ].freeze
+    # The page at hicoach.app/account/close before anyone has signed in (Recommended: Claude's choice, 24 Dec 2026):
+    # true of every account, where the screen itself speaks of the person's own.
+    SIGNED_OUT = {
+      title: "Close your HiCoach account",
+      line: "For students, parents and coaches.",
+      how: { title: "How to close it",
+             lines: [ "Sign in on this page. You don't need the app.",
+                      "Finish anything the next page lists, such as a lesson still to come. A coach does that in the app.",
+                      "Type #{WORD} and press \"Close my account\". It closes at once." ] },
+      does: { title: "What is deleted at once",
+              lines: [ "Your password, your calendar connection and your saved card. A coach's photo and showcase video too.",
+                       "You are signed out on every phone and browser, and can't sign in again." ] },
+      kept: { title: "What HiCoach keeps", lines: KEPT }
+    }.freeze
 
     # One thing still outstanding: what it is, and where the person deals with it. address: the app's screen
     # that finishes it, as a notice's address is, or nil when no screen does (a wait, or HiCoach's answer).
