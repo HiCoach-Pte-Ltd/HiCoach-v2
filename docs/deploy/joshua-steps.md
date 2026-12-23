@@ -958,7 +958,7 @@ Cover the address and phone number on a screenshot before you send it.
    Apple's help page doesn't say how long saved answers stay there unpublished: look again the next day.
 5. **Data safety** (Play Console → **Monitor and improve → Policy and programs → App content → Data safety → Manage**): the
    same file, "Google". Tick by tick, with the reasons: the same file, "The ticks, one by one". It is a declaration by HiCoach, so Claude
-   can't make it for you. Send Airwallex email 5 (J) first: "Shared" and "Crash logs" wait for its answer. The web address for deleting an account, `https://hicoach.app/account/close`, works only once v2 is live on hicoach.app, so don't
+   can't make it for you. Send Airwallex email 5 (J) first: "Shared", for what Airwallex gets, and "Crash logs" wait for its answer. The web address for deleting an account, `https://hicoach.app/account/close`, works only once v2 is live on hicoach.app, so don't
    save it earlier.
 6. **Age rating**: App Store Connect → HiCoach → **App Information**, under **Age Ratings** → **Edit** (or **Set Up Age Ratings**), and
    Play Console → **Monitor and improve → Policy and programs → App content → Content ratings** and **Target audience and
