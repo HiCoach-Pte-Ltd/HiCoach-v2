@@ -133,6 +133,7 @@ class _AppFrameState extends ConsumerState<AppFrame>
       ref.invalidate(noticesProvider);
       if (wasHidden) {
         final student = session.side == Side.student;
+        ref.read(sessionControllerProvider.notifier).readAgain();
         readLessonsAgain((open) {
           if (open != newsProvider) ref.invalidate(open);
         }, student: student);

@@ -230,6 +230,19 @@ class CoachSetupApiTest < ActionDispatch::IntegrationTest
     assert_equal [ 0, 0, 1, 0, 0, 0, 0 ], body["days"].map { _1["blocks"].size }
   end
 
+  test "a day changed on one phone keeps the days changed on another since it opened the week" do
+    hours = ->(from) { [ { starts: from, ends: "12:00" } ] }
+    put_hours(:new_coach, [ { weekday: 1, blocks: hours["09:00"] }, { weekday: 2, blocks: hours["09:00"] } ])
+    opened = body["days"].map { _1.slice("weekday", "blocks") }
+    put_hours(:new_coach, [ { weekday: 1, blocks: hours["07:00"] }, { weekday: 2, blocks: hours["09:00"] } ])
+
+    # The other phone still shows Monday from 9 and changes only Tuesday, to a day off.
+    opened[1]["blocks"] = []
+    put "/api/v1/coach/weekly_hours", params: { days: opened, changed: [ 2 ] }, headers: auth(:new_coach), as: :json
+    assert_response :ok
+    assert_equal [ [ "07:00" ], [] ], body["days"].first(2).map { |day| day["blocks"].map { _1["starts"] } }
+  end
+
   test "hours that touch are saved as one, so a lesson across the join can be booked" do
     put_hours(:new_coach, [ { weekday: 1, blocks: [ { starts: "12:00", ends: "15:00" }, { starts: "09:00", ends: "12:00" },
                                                     { starts: "18:00", ends: "20:00" } ] } ])

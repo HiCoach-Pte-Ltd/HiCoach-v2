@@ -102,12 +102,17 @@ class WeeklyHoursController extends AsyncNotifier<WeeklyHours> {
     return WeeklyHours.fromJson(json);
   }
 
-  /// Replaces the whole week. Throws ApiError (`422 invalid_hours`, with the
-  /// API's message) when it is refused; the saved week stays as it was.
-  Future<void> save(WeeklyHours week) async {
+  /// Saves the [changed] weekdays of [week]; the others stay as the server
+  /// has them, which may be newer (changed on another phone). Throws ApiError
+  /// (`422 invalid_hours`, with the API's message) when it is refused; the
+  /// saved week stays as it was.
+  Future<void> save(WeeklyHours week, {required Iterable<int> changed}) async {
     final json = await ref
         .read(apiClientProvider)
-        .put('/api/v1/coach/weekly_hours', body: week.toBody());
+        .put(
+          '/api/v1/coach/weekly_hours',
+          body: {...week.toBody(), 'changed': changed.toList()},
+        );
     final saved = WeeklyHours.fromJson(json);
     if (!ref.mounted) return;
     state = AsyncData(saved);

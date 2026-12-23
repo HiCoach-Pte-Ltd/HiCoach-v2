@@ -182,7 +182,7 @@ class _StudentChildrenScreenState extends ConsumerState<StudentChildrenScreen> {
                       : null,
                   onSave: (name, year) => _send(
                     child.id,
-                    (children) => children.change(child.id, name, year),
+                    (children) => children.change(child, name, year),
                   ),
                   onRemove: (label) => _remove(child, label),
                   onRemoveParent: (id, label, line) =>

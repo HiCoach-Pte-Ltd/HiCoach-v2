@@ -461,6 +461,28 @@ class SessionController extends Notifier<SessionState> {
     if (now is SignedIn) state = SignedIn(user, last: now.side);
   }
 
+  /// Reads the login again when the app comes back to the front: the name or
+  /// the WhatsApp number may have been changed on another phone or computer.
+  /// With no answer the app keeps what it has.
+  Future<void> readAgain() async {
+    final before = state;
+    if (before is! SignedIn) return;
+    try {
+      final answer = await ref.read(apiClientProvider).get('/api/v1/me');
+      final old = before.user.whatsappNumber;
+      final user = _userIn(answer);
+      // Something was changed here meanwhile, or nothing was changed at all.
+      if (!identical(state, before) ||
+          (user.name == before.user.name && user.whatsappNumber == old)) {
+        return;
+      }
+      await _keepLogin(answer);
+      if (identical(state, before)) state = SignedIn(user, last: before.side);
+    } on Object {
+      // Asked again the next time.
+    }
+  }
+
   /// Sets a new password with the [current] one. This phone stays signed in
   /// and every other phone and browser is signed out. Throws [ApiError]
   /// (`wrong_password`, `invalid_password`, `too_many_tries`). The passwords
