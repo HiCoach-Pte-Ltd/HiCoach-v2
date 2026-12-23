@@ -2,8 +2,9 @@
 <h1 class="admin-title">Staff</h1>
 <p class="admin-hint">Only the people here can sign in, with their @<%= StaffMember.domain %> Google account.
   Removing someone signs them out at their next click.</p>
-<p class="admin-hint">Only the people marked "Approves payouts" can send the Sunday payouts. Someone who approves
-  payouts can name another, or take it away<% unless @approver %>; you aren't one of them<% end %>.</p>
+<p class="admin-hint">Only the people marked "Approves payouts" can send the Sunday payouts, decide disagreements, send a failed refund
+  again, settle unpaid lessons, remove a coach, make or stop promo codes and change the fee. One of them can
+  name another, or take it away<% unless @approver %>; you aren't one of them<% end %>.</p>
 
 <%= form_with url: admin_staff_index_path, method: :post, class: "admin-inline-form" do %>
   <label class="admin-field">
@@ -30,7 +31,7 @@
               <%= button_to "Take away", approver_admin_staff_path(staff), method: :delete, class: "admin-link-button admin-danger" %>
             <% else %>
               <%= button_to "Let them approve", approver_admin_staff_path(staff), method: :post, class: "admin-link-button",
-                            form: { onsubmit: "return confirm('Let #{j staff.email} approve and send payouts?')" } %>
+                            form: { onsubmit: "return confirm('Let #{j staff.email} send payouts, decide disagreements, remove coaches and change the fee?')" } %>
             <% end %>
           <% end %>
         </td>
