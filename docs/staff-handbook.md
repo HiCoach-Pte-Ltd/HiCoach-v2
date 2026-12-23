@@ -339,7 +339,8 @@ and both are told again.
 the code and its limit with Joshua first.
 
 1. Open **Promo codes** and fill in the word, the discount and which lessons it works on.
-2. Always fill in how many times it can be used, and a last day. Without them there is no limit to what HiCoach pays.
+2. Always fill in how many times it can be used, and a last day. HiCoach pays at most S$80 for each lesson, but without
+   them there is no limit to how many lessons.
 3. Save it, then try it on a coach's page before you share it.
 
 It works on lessons booked from a coach's page, once for each person. It doesn't work on packages, lesson links or
