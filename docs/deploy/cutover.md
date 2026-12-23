@@ -145,7 +145,8 @@ the person's list at Apple.
 
    Either stops, with nothing written, if a table's numbers do not add up or a moved student's credit
    differs from v1's.
-7. **Book the moved weekly lessons 4 weeks ahead.** A dry run, then the real run.
+7. **Let moved credit pay for the lessons already booked, and book the moved weekly lessons 4 weeks ahead.** One command
+   does both. A dry run, then the real run. It says how many lessons that were booked on a card are now paid with credit.
 
    ```bash
    bin/rails v1:fill_forward
@@ -174,8 +175,9 @@ the person's list at Apple.
      is no reason to stop the night: until then those people are asked for a card like anyone whose card didn't move.
    - "stopped and nothing was written": run it again once. If it says so again, tell Claude.
 
-   The list stays in Google Cloud and never goes into the repository or a chat. The last line names, by v2 login id, the
-   people who still have no card: they are the ones who need to be asked. A second list, for cards added after Stripe's
+   The list stays in Google Cloud and never goes into the repository or a chat. The last lines give, by v2 login id, the
+   people who have a lesson to come that needs a card and have none: they are the ones HiCoach asks each day. The line above
+   them also has people whose lessons their credit pays for, or who have none booked. A second list, for cards added after Stripe's
    export, is read the same way on any later day. After a no-go, `v1:empty` counts these cards among its rows of cards: they are
    safe to delete, because the same list gives them back at the next try.
 
@@ -299,7 +301,8 @@ opened the new app. No coach is paid until they add a bank account.
 | moved credit | a moved balance has more reserved or used than it holds |
 | bookings v1 still owes a refund on | any are left: settle them in v1 first |
 
-The `note` lines fail nothing. They list what the import left for a person to settle ("Before the
+The `note` lines fail nothing. One gives how many people have a lesson to come that needs a card and have none: the
+people HiCoach asks from the go on. The others list what the import left for a person to settle ("Before the
 night", above).
 
 ## How long each step took
