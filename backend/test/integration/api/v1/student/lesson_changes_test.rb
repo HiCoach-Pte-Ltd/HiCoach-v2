@@ -55,10 +55,10 @@ class StudentLessonChangesApiTest < ActionDispatch::IntegrationTest
   end
 
   test "a lesson's screen says which changes are open now, with the website's words" do
-    assert_equal({ "message" => "Message", "move" => "Move lesson", "cancel" => "Cancel lesson", "take_back" => nil, "no_moves_line" => nil }, ask(dec_19)["buttons"])
+    assert_equal({ "message" => "Message", "coach_page" => "Daniel's page", "move" => "Move lesson", "cancel" => "Cancel lesson", "take_back" => nil, "no_moves_line" => nil }, ask(dec_19)["buttons"])
 
     asked = lisa_asks
-    assert_equal({ "message" => "Message", "move" => nil, "cancel" => nil, "take_back" => "Take back request", "no_moves_line" => nil }, ask(asked)["buttons"])
+    assert_equal({ "message" => "Message", "coach_page" => "Daniel's page", "move" => nil, "cancel" => nil, "take_back" => "Take back request", "no_moves_line" => nil }, ask(asked)["buttons"])
 
     daniel.update!(reschedule_times_limit: 0)
     buttons = ask(dec_19)["buttons"]

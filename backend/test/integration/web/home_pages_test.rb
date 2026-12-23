@@ -98,7 +98,7 @@ class WebHomePagesTest < ActionDispatch::IntegrationTest
     assert_not_includes response.body, "Only for Daniel."
   end
 
-  test "a lesson's page has no Message once the coach's account is switched off" do
+  test "a lesson's page has no Message and no way to the coach's page once the coach's account is switched off" do
     users(:daniel).update_columns(switched_off_at: Time.current)
     at_sample_time do
       sign_in_as_lisa
@@ -106,6 +106,7 @@ class WebHomePagesTest < ActionDispatch::IntegrationTest
     end
     assert_response :ok
     assert_select "a[href^='/chat/']", count: 0
+    assert_select "a[href='/daniel-reyes']", count: 0
   end
 
   test "a lesson's page opens as the app's lesson screen: the time, the chip, whose it is, then its buttons" do
@@ -119,7 +120,8 @@ class WebHomePagesTest < ActionDispatch::IntegrationTest
     assert_select "header.web-head .web-head-about", /Tennis with Daniel\s*Chloe, 1 h/
     # Message first, the destructive one last and marked as such; together they are named.
     actions = css_select(".web-actions[role=group][aria-label='Change this lesson'] a.web-action")
-    assert_equal [ "Message Daniel", "Move lesson", "Cancel lesson" ], actions.map { _1.text.squish }
+    assert_equal [ "Message Daniel", "Daniel's page", "Move lesson", "Cancel lesson" ], actions.map { _1.text.squish }
+    assert_equal "/daniel-reyes", actions[1]["href"]
     assert_includes actions.last["class"], "web-action-danger"
     # The app's drawings: a circled tick for booked, a circled cross to cancel.
     assert_select ".web-chip-booked path[d='#{IconsHelper::ICONS[:check_circle]}']"

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -32,6 +33,7 @@ import 'calendar_offer_card.dart';
 import 'card_models.dart' show AskingCard;
 import 'class_row.dart';
 import 'coach_video_screen.dart';
+import 'follows_others.dart';
 import 'report_widgets.dart';
 import 'review_widgets.dart';
 import 'student_page.dart';
@@ -77,7 +79,8 @@ class StudentBookingScreen extends ConsumerStatefulWidget {
   ConsumerState<StudentBookingScreen> createState() => _BookingState();
 }
 
-class _BookingState extends ConsumerState<StudentBookingScreen> {
+class _BookingState extends ConsumerState<StudentBookingScreen>
+    with FollowsOthers {
   /// The length asked for; null opens on the API's 1 h.
   late int? _minutes = widget.minutes;
 
@@ -124,6 +127,16 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
 
   /// The request is on its way: everything is off until it lands.
   bool _sending = false;
+
+  /// The weekly question, or "Your card" for this request, is open.
+  bool _asking = false;
+
+  /// The times are read again behind what shows ([readAgain]).
+  bool _quiet = false;
+
+  /// What the details said it costs before they were read again by
+  /// themselves, until the answer comes; null after a change made here.
+  String? _costBefore;
   ({String message, BookingAt at})? _refusal;
 
   /// The card page that fixes [_refusal] said above the button: the card was
@@ -317,10 +330,13 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
 
   /// The money line, the heading and the weekly question for the request as
   /// it stands. A late answer to an older request is dropped.
-  Future<void> _readDetails(BookingScreen screen) async {
+  /// [costBefore], when the person changed nothing: a cost that is no longer
+  /// that is said over the button.
+  Future<void> _readDetails(BookingScreen screen, {String? costBefore}) async {
     final asked = ++_detailsAsked;
     _promoWait?.cancel();
     setState(() {
+      _costBefore = costBefore;
       _detailsLoading = true;
       _detailsFailed = false;
     });
@@ -344,6 +360,14 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
       setState(() {
         _details = details;
         _detailsLoading = false;
+        if (_costBefore case final before? when before != _cost(details)) {
+          _refusal = (
+            message: 'What you pay for this changed. Check it before you book.',
+            at: BookingAt.send,
+          );
+          _fixUrl = null;
+        }
+        _costBefore = null;
       });
     } on Object catch (e) {
       if (!mounted || asked != _detailsAsked) return;
@@ -357,6 +381,110 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
         _detailsFailed = true;
       });
     }
+  }
+
+  String _cost(BookingDetails details) =>
+      [?details.line, ?details.promoLine, details.moneyLine].join(' ');
+
+  @override
+  bool get halfDone => _sending || _asking || _detailsLoading || _customLoading;
+
+  /// The times, then the step that is open. A time picked that is no longer
+  /// free is taken out and said, on the times; everything else picked or typed
+  /// stays.
+  @override
+  Future<void> readAgain() async {
+    final key = _key;
+    final was = ref.read(bookingScreenProvider(key));
+    if (was.isLoading) return;
+    setState(() => _quiet = true);
+    final BookingScreen screen;
+    try {
+      screen = await ref.refresh(bookingScreenProvider(key).future);
+    } on Object {
+      return;
+    } finally {
+      if (mounted) setState(() => _quiet = false);
+    }
+    // Another length was picked, or the request went off, meanwhile.
+    if (!mounted || key != _key) return;
+    if (halfDone) return readLater();
+    if (!screen.open) return;
+    final gone = _dropTaken(screen);
+    final custom = _step == _Step.custom ? _customQuery : _customTime?.query;
+    if (custom != null) {
+      final before = _custom;
+      await _readCustom(custom);
+      final now = _custom;
+      if (!mounted || _step == _Step.times || before == null || now == null) {
+        return;
+      }
+      if (_byCustom && !now.free) {
+        return setState(() {
+          _step = _Step.custom;
+          _byCustom = false;
+          _refusal = null;
+        });
+      }
+      if (_step == _Step.custom &&
+          before.time == now.time &&
+          !listEquals(before.priceLines, now.priceLines)) {
+        setState(() => _refusal = (message: _priceMoved, at: BookingAt.custom));
+      }
+    } else if (_step == _Step.times) {
+      if (!gone &&
+          _picked.isNotEmpty &&
+          !listEquals(was.value?.lengthPriceLines, screen.lengthPriceLines)) {
+        setState(() => _refusal = (message: _priceMoved, at: BookingAt.times));
+      }
+    }
+    if (_step == _Step.details && !_sending) {
+      final details = _details;
+      await _readDetails(
+        screen,
+        costBefore: details == null ? null : _cost(details),
+      );
+    }
+  }
+
+  static const _priceMoved = 'The price changed. Check it before you go on.';
+
+  /// Takes out the starts picked that [screen] no longer has free, and says so
+  /// on the times. Whether there were any.
+  bool _dropTaken(BookingScreen screen) {
+    final free = {
+      for (final day in screen.days)
+        for (final part in day.parts)
+          for (final start in part.starts)
+            if (start.free) start.startsAt: start,
+      for (final start in screen.suggested?.starts ?? const <BookingStart>[])
+        if (start.free) start.startsAt: start,
+    };
+    final gone = [
+      for (final p in _picked)
+        if (!free.containsKey(p.startsAt)) p,
+    ];
+    if (gone.isEmpty) return false;
+    final said = [for (final p in gone) "${p.span} isn't free any more."];
+    final onCustom = _step == _Step.custom || _byCustom;
+    setState(() {
+      _picked = [for (final p in _picked) ?free[p.startsAt]];
+      _said = null;
+      if (onCustom) return;
+      _step = _Step.times;
+      _refusal = (
+        message: [
+          ...said,
+          _picked.isEmpty
+              ? 'Pick another time.'
+              : 'Pick another time, or go on with the rest.',
+        ].join(' '),
+        at: BookingAt.times,
+      );
+    });
+    // The custom time goes on without them.
+    if (onCustom) sayNotice(ScaffoldMessenger.of(context), said.join(' '));
+    return true;
   }
 
   void _placeChanged() {
@@ -392,9 +520,12 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
     // isn't asked for nothing.
     if (_details?.weekly case final weekly?
         when !form.repeat && !form.needsPlace) {
+      _asking = true;
       final yes = await _askWeekly(weekly);
+      if (!mounted) return;
+      setState(() => _asking = false);
       // Closed without an answer: nothing is sent.
-      if (yes == null || !mounted) return;
+      if (yes == null) return;
       if (yes) setState(() => form.repeat = true);
     }
     await _send(screen);
@@ -550,13 +681,16 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
       // "Your card", to add a card or pay what is owed. A card saved there
       // sends this same booking (Joshua, 22 Dec 2026: "Pick time first");
       // back without one, or after paying, the person sends it again.
+      _asking = true;
       final saved = await context.push<bool>(
         Routes.studentCard,
         extra: e.details['asking'] == null
             ? null
             : AskingCard.fromJson(jsonMap(e.details, 'asking')),
       );
-      if (saved != true || !mounted) return;
+      if (!mounted) return;
+      setState(() => _asking = false);
+      if (saved != true) return;
       _cardAdded = true;
       await _send(screen);
     }
@@ -612,9 +746,10 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
 
   @override
   Widget build(BuildContext context) {
+    followOthers();
     final c = context.colors;
     final state = ref.watch(bookingScreenProvider(_key));
-    final screen = state.isLoading ? null : state.value;
+    final screen = state.isLoading && !_quiet ? null : state.value;
     final details = _step == _Step.details ? _details : null;
     final custom = _step == _Step.custom ? _custom : null;
     return PopScope(
@@ -725,7 +860,10 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
                                       _details?.moneyLine ?? screen.moneyLine,
                                     ].join(' '),
                                     failed: _detailsFailed,
-                                    onRetry: () => _readDetails(screen),
+                                    onRetry: () => _readDetails(
+                                      screen,
+                                      costBefore: _costBefore,
+                                    ),
                                   ),
                                   if (screen.cardLine case final line?
                                       when !_cardAdded)
@@ -967,12 +1105,27 @@ class _BookingState extends ConsumerState<StudentBookingScreen> {
         ),
       if (screen.busyLine case final line? when anyBusy)
         Text(line, style: HiCoachText.label.copyWith(color: c.grey)),
-      // Under the starts, only while the coach takes custom times.
+      // Only while the coach takes custom times. Under the starts it is a text
+      // link, so it is never taken for the button that goes on with the start
+      // picked (Joshua, 23 Dec 2026); with no free start it is a button.
       if (screen.customLabel case final label?)
-        OutlinedButton(
-          onPressed: _sending ? null : () => _openCustom(screen),
-          child: Text(label),
-        ),
+        if (days.isEmpty)
+          OutlinedButton(
+            onPressed: _sending ? null : () => _openCustom(screen),
+            child: Text(label),
+          )
+        else
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton(
+              style: TextButton.styleFrom(
+                padding: EdgeInsets.zero,
+                alignment: Alignment.centerLeft,
+              ),
+              onPressed: _sending ? null : () => _openCustom(screen),
+              child: Text(label),
+            ),
+          ),
       if (_refusal case (:final message, at: BookingAt.times))
         StudentRefusal(message),
     ];

@@ -48,6 +48,7 @@ module Student
           approvals: approvals, description: (@page.description if details?), rows: rows, notes: notes, learners: learners,
           buttons: { join: (@page.join_button if @page.can_join?), wait: wait_button,
                      message: (@page.message_label if @page.chat_path && coach.user_id != @user.id),
+                     coach_page: (@page.coach_page_label if @page.coach_page_path && coach.user_id != @user.id),
                      booking_page: (@page.booking_page_button if @page.state == :taken) },
           invite: invite,
           report_no_show: no_shows(@page.no_show_buttons, "no_show"), take_back_no_show: no_shows(@page.no_show_take_backs, "no_show/take_back"),

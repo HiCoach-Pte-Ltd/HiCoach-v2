@@ -16,6 +16,7 @@ import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import '../links/link_form_widgets.dart' show LinkDropdown;
 import '../places/place_field.dart';
 import '../places/place_models.dart';
+import 'follows_others.dart';
 import 'student_lesson_screen.dart'
     show StudentFact, StudentNote, StudentPageBand;
 import 'student_models.dart';
@@ -37,7 +38,8 @@ class StudentLinkScreen extends ConsumerStatefulWidget {
   ConsumerState<StudentLinkScreen> createState() => _StudentLinkScreenState();
 }
 
-class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen> {
+class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen>
+    with FollowsOthers {
   /// The decline sheet is open, so a second tap doesn't open another.
   bool _asking = false;
 
@@ -176,7 +178,30 @@ class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen> {
   }
 
   @override
+  bool get halfDone => _sending || _asking;
+
+  @override
+  Future<void> readAgain() async {
+    final read = await ref.read(_provider.notifier).follow();
+    if (read == null || !mounted) return;
+    final (:before, :now) = read;
+    if ((before.accept?.shownCents, now.accept?.shownCents)
+        case (final was?, final price?) when was != price) {
+      setState(
+        () => _refusal = (
+          message:
+              'What your card pays for this lesson changed. Check it before '
+              'you accept.',
+          code: null,
+          webUrl: null,
+        ),
+      );
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    followOthers();
     final c = context.colors;
     final state = ref.watch(_provider);
     final link = state.value;

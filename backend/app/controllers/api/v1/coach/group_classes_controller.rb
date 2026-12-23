@@ -12,9 +12,8 @@ module Api
 
         # GET /api/v1/coach/group_classes: the classes that haven't ended, soonest first.
         def index
-          classes = coach_profile.group_classes.where(status: "open").where("ends_at > ?", Time.current)
-                                 .includes(:sport, :group_class_series, coach_profile: :user).order(:starts_at)
-          render json: { group_classes: classes.map { ::GroupClasses::Details.call(_1) } }
+          classes = coach_profile.group_classes.where(status: "open").where("ends_at > ?", Time.current).order(:starts_at)
+          render json: { group_classes: ::GroupClasses::Details.list(classes.to_a) }
         end
 
         # GET /api/v1/coach/group_classes/defaults?sport_id=...: what a new class starts with.

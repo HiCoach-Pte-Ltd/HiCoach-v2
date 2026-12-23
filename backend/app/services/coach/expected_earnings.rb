@@ -30,12 +30,14 @@ module Coach
     # one pays the rate for the number who have joined, so a class counts that many payments, each
     # after the fee, and one for each student who cancelled late. A student who pays monthly counts the
     # class's share of their month (GroupClasses::Monthly). A class with fewer students than it
-    # needs is left out: it is cancelled the night before unless more join.
+    # needs is left out until its last check for that is behind it, or it has started: it can't be
+    # cancelled for it any more.
     def classes(range)
-      classes = @coach.group_classes.with_students.where(starts_at: range).where("ends_at > ?", @now).includes(places: :no_show_report)
+      classes = @coach.group_classes.with_students.where(starts_at: range).where("ends_at > ?", @now)
+                      .includes(:group_class_series, places: :no_show_report, month_shares: :class_month)
       classes.filter_map do |group_class|
         counted = group_class.places.count(&:counts?)
-        next if counted < group_class.min_students
+        next if counted < group_class.min_students && !group_class.runs_with_any? && group_class.starts_at > @now
 
         [ group_class, self.class.class_worth(group_class) ]
       end

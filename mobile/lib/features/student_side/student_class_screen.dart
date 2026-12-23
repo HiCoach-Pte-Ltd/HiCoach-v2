@@ -228,6 +228,13 @@ class _StudentClassScreenState extends ConsumerState<StudentClassScreen> {
                       onTap: () =>
                           context.push(Routes.studentChat(page.coachSlug)),
                     ),
+                  if (page.coachPageLabel case final label?)
+                    HcLessonAction(
+                      icon: Symbols.person_rounded,
+                      label: label,
+                      onTap: () =>
+                          context.push(Routes.studentBook(page.coachSlug)),
+                    ),
                   for (final report in page.reportNoShow)
                     HcLessonAction(
                       icon: Symbols.person_off_rounded,

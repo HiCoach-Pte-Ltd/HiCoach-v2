@@ -17,7 +17,7 @@ module GroupClasses
     # pays S$25."; nil when weather didn't stop it.
     def self.line(group_class)
       return unless group_class.weather_stopped_at
-      return said(group_class, "each student pays", "nobody is charged") if group_class.places.confirmed.where(monthly: true).none?
+      return said(group_class, "each student pays", "nobody is charged") if group_class.shown_places.none? { _1.monthly && _1.status == "confirmed" }
 
       said(group_class, "each student who pays for each class pays", "nobody is charged for it") + " Students who pay monthly get nothing back."
     end

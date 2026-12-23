@@ -223,6 +223,9 @@ class PastLessons {
   final List<PastMonth> months;
   final int? nextPage;
 
+  /// How many lessons it holds.
+  int get count => months.fold(0, (sum, month) => sum + month.lessons.length);
+
   /// With the next page under it. A month that goes on there stays one month,
   /// and a lesson already shown is left out: one that ended since the last
   /// page was read moves the rest down.
@@ -795,6 +798,9 @@ class GroupClassPage {
         null => null,
       },
       messageLabel = jsonOptString(jsonMap(j, 'buttons'), 'message'),
+      coachPageLabel = jsonMap(j, 'buttons').containsKey('coach_page')
+          ? jsonOptString(jsonMap(j, 'buttons'), 'coach_page')
+          : null,
       bookingPageLabel = jsonOptString(jsonMap(j, 'buttons'), 'booking_page'),
       coachSlug = jsonString(jsonMap(j, 'coach'), 'slug');
 
@@ -859,6 +865,10 @@ class GroupClassPage {
 
   /// "Message Daniel"; null when the coach opens the link of their own class.
   final String? messageLabel;
+
+  /// "Daniel's page", as on a lesson; null once [bookingPageLabel] goes there,
+  /// and from a server from before it was sent.
+  final String? coachPageLabel;
 
   /// "Go to Daniel's booking page", once another booking took the time.
   final String? bookingPageLabel;
@@ -1067,6 +1077,9 @@ class LessonButtons {
     : message = j.containsKey('message')
           ? jsonOptString(j, 'message')
           : 'Message',
+      coachPage = j.containsKey('coach_page')
+          ? jsonOptString(j, 'coach_page')
+          : null,
       move = jsonOptString(j, 'move'),
       cancel = jsonOptString(j, 'cancel'),
       takeBack = jsonOptString(j, 'take_back'),
@@ -1075,6 +1088,10 @@ class LessonButtons {
   /// Null when the chat can't be opened any more: the coach's account is
   /// shut. A server from before it was sent always has a chat.
   final String? message;
+
+  /// "Daniel's page", which opens the coach's booking page; null while the
+  /// coach's account is shut, and from a server from before it was sent.
+  final String? coachPage;
   final String? move;
   final String? cancel;
 

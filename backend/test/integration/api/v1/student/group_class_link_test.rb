@@ -37,7 +37,7 @@ class StudentGroupClassLinkTest < ActionDispatch::IntegrationTest
     get path(group_class.shared_code), headers: auth(:marcus)
     assert_response :ok
     assert_equal [ group_class.id, "open", "Beginners' clinic with Daniel Reyes", nil ], body.values_at("id", "state", "title", "invite")
-    assert_equal [ "Join the class", "Message Daniel" ], body["buttons"].values_at("join", "message")
+    assert_equal [ "Join the class", "Message Daniel", "Daniel's page" ], body["buttons"].values_at("join", "message", "coach_page")
     assert_equal [ [], [], [] ], body.values_at("learners", "waits", "approvals")
     join = body.dig("join", "api_path")
     assert_equal path(group_class.shared_code, "join"), join
@@ -86,7 +86,7 @@ class StudentGroupClassLinkTest < ActionDispatch::IntegrationTest
   test "Daniel opens his own link: his class, with nobody to message" do
     get path(make_class.shared_code), headers: auth(:daniel)
     assert_response :ok
-    assert_nil body.dig("buttons", "message")
+    assert_equal [ nil, nil ], body["buttons"].fetch_values("message", "coach_page")
   end
 
   test "a class whose time was taken names Daniel's booking page" do
@@ -94,6 +94,7 @@ class StudentGroupClassLinkTest < ActionDispatch::IntegrationTest
     group_class.update!(status: "taken")
     get path(group_class.shared_code), headers: auth(:marcus)
     assert_equal [ "taken", "Go to Daniel's booking page" ], [ body["state"], body.dig("buttons", "booking_page") ]
+    assert_nil body["buttons"].fetch("coach_page"), "the button above goes there already"
   end
 
   test "a weekly class's link opens its next class, and another week only for a family with a place in it" do

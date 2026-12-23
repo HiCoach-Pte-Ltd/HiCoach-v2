@@ -737,6 +737,21 @@ void main() {
       expect(find.widgetWithText(OutlinedButton, 'Message'), findsNothing);
     });
 
+    testPhone("beside it on a lesson, the coach's page", (t) async {
+      final app = _app(
+        replies: {
+          ('GET', '/api/v1/student/lessons/l1'): (_) =>
+              jsonReply(200, _example('lesson')),
+        },
+      );
+      await app.pump(t);
+      app.container.read(routerProvider).go(Routes.studentLesson('l1'));
+      await t.pumpAndSettle();
+      await t.tap(find.text("Daniel's page"));
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.studentBook('daniel-reyes'));
+    });
+
     testPhone("not from a lesson whose coach's chat can't be opened", (
       t,
     ) async {
@@ -751,7 +766,9 @@ void main() {
           ('GET', '/api/v1/student/lessons/l2'): (_) => jsonReply(200, {
             ...lesson,
             // A server from before it was sent.
-            'buttons': {...buttons}..remove('message'),
+            'buttons': {...buttons}
+              ..remove('message')
+              ..remove('coach_page'),
           }),
         },
       );
@@ -763,6 +780,7 @@ void main() {
       app.container.read(routerProvider).go(Routes.studentLesson('l2'));
       await t.pumpAndSettle();
       expect(find.text('Message'), findsOneWidget);
+      expect(find.text("Daniel's page"), findsNothing);
     });
 
     testPhone("from a lesson's page", (t) async {

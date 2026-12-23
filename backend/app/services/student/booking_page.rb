@@ -50,6 +50,11 @@ module Student
       wanted_query(starts_at, minutes) if Identity::Access.bookable?(coach_profile) && Requests::Book.open?(coach_profile)
     end
 
+    # The way from a lesson, a weekly request or a group class to the coach's page, "Daniel's page"; nil while the
+    # coach's account is shut, as the page isn't found then.
+    def self.open_path(coach_profile) = ("/#{coach_profile.slug}" if Identity::Access.bookable?(coach_profile))
+    def self.link_label(coach_profile) = "#{Copy.first_name(coach_profile.user.name)}'s page"
+
     def coach_name = @coach.user.name
     def coach_first_name = Copy.first_name(coach_name)
     def coach_photo_url = @coach.photo_link
@@ -252,11 +257,11 @@ module Student
 
     def picked_label = "Picked"
 
-    # "Custom time" under the starts (spec, "A custom time, 11 Dec 2026"), for someone who can book
+    # "Set a custom time" under the starts (spec, "A custom time, 11 Dec 2026"), for someone who can book
     # now, while the coach takes custom times. It opens on the length picked and the day shown: the first free one
     # here, and the page's script sends the day tapped since.
     def custom_times? = @coach.custom_times && state == :open
-    def custom_label = "Custom time"
+    def custom_label = "Set a custom time"
     def custom_base_path = "#{path}/custom?minutes=#{@length}"
     def custom_path = [ custom_base_path, ("day=#{first_free_day.id.delete_prefix('day-')}" if first_free_day) ].compact.join("&")
 
