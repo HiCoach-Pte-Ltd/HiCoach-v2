@@ -34,6 +34,7 @@ import '../packages/send_package_form.dart';
 import '../places/place_field.dart';
 import '../schedule/schedule_controller.dart';
 import '../schedule/week_view.dart' show sgDay;
+import '../settings/settings_sheets.dart' show PickTripsStart;
 import '../setup/setup_controller.dart';
 import '../setup/setup_models.dart' show CoachSport, CoachSports;
 import '../setup/setup_steps_card.dart' show setupStepAction, setupStepRoute;
@@ -1147,6 +1148,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
           style: HiCoachText.price.copyWith(color: c.ink),
         ),
         Text(check.priceLine, style: HiCoachText.label.copyWith(color: c.grey)),
+        if (check.pickStart) PickTripsStart(onClosed: _runCheck),
         Text(
           _chosen == null
               ? 'The student sees the price before they confirm.'

@@ -7,7 +7,7 @@ module Coach
     Row = Data.define(:starts_at, :ends_at, :minutes)
 
     # 1080 -> "18", 1110 -> "18.5": minutes as hours, to one decimal.
-    def self.hours(minutes) = (minutes / 60.0).round(1).to_s.delete_suffix(".0")
+    def self.hours(minutes) = (minutes / 60.0).round(1).to_fs(:delimited).delete_suffix(".0")
 
     def initialize(coach_profile, now:)
       @coach = coach_profile

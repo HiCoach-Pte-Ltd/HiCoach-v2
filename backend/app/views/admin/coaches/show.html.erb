@@ -269,7 +269,7 @@
       <% if (photo = @coach.photo_link) %>
         <img src="<%= photo %>" alt="<%= user.name %>'s photo" class="admin-photo">
         <% if @coach.photo_key %>
-          <%= button_to "Remove photo", admin_coach_media_path(@coach, kind: "photo"), method: :delete, class: "admin-link-button admin-danger",
+          <%= button_to "Remove photo", admin_coach_media_path(@coach, kind: "photo"), method: :delete, params: { seen: @coach.photo_key }, class: "admin-link-button admin-danger",
                         form: { data: { ask: "Remove this photo? The coach can upload another." } } %>
         <% end %>
       <% else %>
@@ -279,7 +279,7 @@
     <div>
       <% if (video = @coach.video_link) %>
         <video src="<%= video %>" controls preload="metadata" class="admin-video"></video>
-        <%= button_to "Remove video", admin_coach_media_path(@coach, kind: "video"), method: :delete, class: "admin-link-button admin-danger",
+        <%= button_to "Remove video", admin_coach_media_path(@coach, kind: "video"), method: :delete, params: { seen: @coach.video_key }, class: "admin-link-button admin-danger",
                       form: { data: { ask: "Remove this video? The coach can upload another." } } %>
       <% else %>
         <p class="admin-muted">No showcase video.</p>
