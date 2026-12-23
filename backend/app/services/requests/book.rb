@@ -261,10 +261,10 @@ module Requests
     # The lessons of a weekly request's first 4 weeks (Series::Extend::AHEAD_DAYS) take their credit as they are made,
     # all at once when the coach accepts just before the first, so a small package can renew more than once for them:
     # [ how many lessons, what the card pays each time in cents ]. Only the weeks accepting would really make a lesson
-    # for: not one in a holiday or already taken, nor any after a weekly class ends it (AcceptSeries#first_weeks).
+    # for: not one in a holiday or already taken, nor any after a weekly class ends it, and none of a weekly time the
+    # coach can't accept (AcceptSeries#first_weeks).
     def first_weeks_renewals
-      coach_sport = coach_sport!
-      weeks = apart_each_week(planned).map { [ _1, first_weeks(coach_sport, _1) ] }
+      weeks = apart_each_week(first_weeks(planned))
       minutes = weeks.sum { |lesson, made| Credits::Settle.wanted_minutes(lesson) * made.size }
       [ weeks.sum { |_, made| made.size }, Packages::Renew.each_cents(credit_batches, minutes, now: @now) ]
     rescue Refused
@@ -351,18 +351,25 @@ module Requests
 
     private
 
-    # Without those that have an earlier one's weekly time (Sunday 9:00 am twice): the coach can accept only one of them.
-    def apart_each_week(lessons)
-      lessons.each_with_object([]) do |lesson, kept|
-        length = lesson.duration_minutes.minutes
-        kept << lesson if kept.all? { ((lesson.starts_at - _1.starts_at) % 1.week).between?(length, 1.week - length) }
+    # Each lesson asked for, with the weeks a weekly request from it makes first once the coach accepts it; without
+    # those the coach can't accept, because something else weekly has the time.
+    def first_weeks(lessons)
+      columns = [ coach_sport!, known_learner ]
+      weekly = { holds: Series::Holds.checker(@coach), classes: GroupClasses::WeeklyHolds.checker(@coach) }
+      lessons.filter_map do |lesson|
+        series = RecurringSeries.new(series_columns(*columns, lesson.starts_at, lesson.ends_at))
+        [ lesson, AcceptSeries.new(@coach, series, now: lesson.starts_at).first_weeks(**weekly) ]
+      rescue Refused
+        nil
       end
     end
 
-    # The weeks a weekly request from this lesson makes first, once the coach accepts it.
-    def first_weeks(coach_sport, lesson)
-      series = RecurringSeries.new(series_columns(coach_sport, known_learner, lesson.starts_at, lesson.ends_at))
-      AcceptSeries.new(@coach, series, now: lesson.starts_at).first_weeks
+    # Without those that have an earlier one's weekly time (Sunday 9:00 am twice): the coach can accept only one of them.
+    def apart_each_week(weeks)
+      weeks.each_with_object([]) do |(lesson, made), kept|
+        length = lesson.duration_minutes.minutes
+        kept << [ lesson, made ] if kept.all? { |other, _| ((lesson.starts_at - other.starts_at) % 1.week).between?(length, 1.week - length) }
+      end
     end
 
     # Who it is for, when they are on record already.

@@ -542,6 +542,51 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # Another student's weekly lesson with Daniel, Thursdays 7:00 pm from February: he can't accept a weekly lesson then.
+  def thursdays_from_february
+    RecurringSeries.create!(coach_profile: daniel, sport: sports(:tennis), learner: learners(:alex), payer: users(:alex), weekday: 4,
+                            start_minute: 19 * 60, duration_minutes: 60, starts_on: "2027-02-04", status: "active", rate_cents: 8000)
+  end
+
+  test "a weekly time the coach can't accept is left out of the count, and the other one is still counted" do
+    with_payments do |airwallex|
+      give_card(lisa)
+      small_package_with_an_hour_left
+      thursdays_from_february
+      airwallex.captured.clear
+      both = [ WEDNESDAY, "2026-12-17T19:00:00+08:00" ]
+      lines = ask("/details", params: { times: both, length: "120" }).dig("weekly", "lines").join(" ")
+      assert_includes lines, "Booking the first 4 weekly lessons renews it 4 times: 4 x S$160 is then taken from your card."
+      assert_includes ask("/details", params: { times: both.reverse, length: "120" }).dig("weekly", "lines").join(" "), "4 x S$160"
+
+      wednesdays, thursdays = send_it(times: both, length: 120, repeat: true)["weekly_request_ids"].map { RecurringSeries.find(_1) }.sort_by(&:weekday)
+      perform_enqueued_jobs(only: RenewPackageJob) { post "/api/v1/coach/series/#{wednesdays.id}/accept", headers: auth(:daniel) }
+      assert_response :ok
+      post "/api/v1/coach/series/#{thursdays.id}/accept", headers: auth(:daniel)
+      assert_equal "held_by_series", response.parsed_body.dig("error", "code")
+      travel_to(Time.zone.iso8601(WEDNESDAY) - 1.hour)
+      perform_enqueued_jobs(only: RenewPackageJob) { Series::Extend.new(wednesdays.reload, now: Time.current).call }
+      assert_equal [ 16_000 ] * 4, airwallex.captured.map(&:last)
+    end
+  end
+
+  test "the coach's weekly lessons are read once for the count, however many weekly times are asked for" do
+    with_payments do
+      give_card(lisa)
+      small_package_with_an_hour_left
+      thursdays_from_february
+      reads = ->(times) do
+        seen = 0
+        count = ->(*, event) { seen += 1 if event[:sql].match?(/FROM "(recurring_series|series_periods|series_weeks)"/) }
+        ActiveSupport::Notifications.subscribed(count, "sql.active_record") do
+          assert_includes ask("/details", params: { times: times, length: "60" }).dig("weekly", "lines").join(" "), "renews"
+        end
+        seen
+      end
+      assert_equal reads.([ WEDNESDAY ]), reads.([ WEDNESDAY, "2026-12-16T08:00:00+08:00", "2026-12-21T07:00:00+08:00", "2026-12-21T08:00:00+08:00" ])
+    end
+  end
+
   test "a promo code: the details step says what it takes off, the request keeps it, and a wrong one is refused in words" do
     with_payments do
       give_card(lisa)
