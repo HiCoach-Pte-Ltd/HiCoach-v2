@@ -681,6 +681,7 @@ button.web-head-back { background: none; border: 0; }
 .web-detail > * { margin: 0; }
 .web-detail .web-button, .web-ask > .web-button { margin-top: 0; }
 .web-lines { display: flex; flex-direction: column; gap: var(--space-2); }
+ol.web-lines { margin: 0; padding-left: var(--space-5); }
 .web-lines p { margin: 0; overflow-wrap: anywhere; }
 .web-lines form { margin-top: var(--space-2); }
 /* The cancel sheet's first line is the one that matters (what it costs); the rest explain it. */
@@ -879,6 +880,8 @@ button.web-head-back { background: none; border: 0; }
 .web-msg-from { display: block; margin-bottom: 2px; color: var(--emerald-800); font: 700 12px/16px var(--font-body); }
 /* Typed lines stay as typed, and a long unbroken word breaks rather than widening the page. */
 .web-msg-text { white-space: pre-wrap; overflow-wrap: anywhere; }
+/* The address reads left to right, whatever is written around it. */
+.web-msg-link { color: var(--emerald-800); text-decoration: underline; direction: ltr; unicode-bidi: isolate; }
 .web-msg-time { margin: 0; color: var(--grey); font: 500 12px/16px var(--font-body); letter-spacing: 0.01em; }
 /* A card: a lesson (calendar) or the coach's booking page (link), its lines, its state and what it offers. */
 .web-msg-card {

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tries four things on Airwallex's test site, with the test server's own code and test keys, and prints what came out
+# Tries six things on Airwallex's test site, with the test server's own code and test keys, and prints what came out
 # (docs/deploy/joshua-steps.md, C2). Run it in Google's Cloud Shell: bash airwallex-checks.sh
 # It never reaches the live site: every name below is the test server's. It makes one Cloud Run job, runs it and takes it
 # away. The keys go from Secret Manager to that job, and are never on this screen.
@@ -30,10 +30,10 @@ RUN=$(gcloud run jobs execute "$JOB" --project "$PROJECT" --region "$REGION" --w
 for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
   SAID=$(gcloud logging read "resource.type=\"cloud_run_job\" AND labels.\"run.googleapis.com/execution_name\"=\"$RUN\"" \
     --project "$PROJECT" --order=asc --limit 500 --format 'value(textPayload)' 2> /dev/null || true)
-  if grep -qE '^ *(All 4 are right|Not right yet|Not run)' <<< "$SAID"; then
+  if grep -qE '^ *(All [0-9] are right|Not right yet|Not run)' <<< "$SAID"; then
     echo
     # Its own lines only: the server's start-up says things too.
-    grep -E '^ *([1-4]\. |Should come|Came out|Not |right$|tell Claude|All 4)' <<< "$SAID"
+    grep -E '^ *([0-9]\. |Should come|Came out|Not |right$|tell Claude|For Claude|All [0-9])' <<< "$SAID"
     exit 0
   fi
   sleep "${PAUSE:-10}"

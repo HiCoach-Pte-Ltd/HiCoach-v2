@@ -147,7 +147,7 @@ module Push
                                               "because #{coach_first} didn't show up. #{Copy.no_show_money(@lesson)}", "/my/lessons/#{@lesson.id}" ]
         end
 
-        paid = " and you aren't paid" unless Cancellations::Rules.free?(@lesson) || @lesson.paid_in_old_app
+        paid = Coach::LessonDetailLines.no_show_unpaid(@lesson, on: @lesson.cancellation&.cancelled_at || Time.current)
         [ "No-show report accepted", "You didn't answer #{no_show_by}'s report in time, so the lesson on #{Copy.day_time(@lesson.starts_at)} " \
                                      "is cancelled#{paid}. #{Disagreements::Page.later_line}", "/lessons/#{@lesson.id}" ]
       end
@@ -204,6 +204,14 @@ module Push
 
         line = Disagreements::Page.new(@lesson, side: coach? ? "coach" : "student", viewer: user, now: Time.current).line
         [ "Disagreement decided", "#{lesson_ref.upcase_first} on #{Copy.day_time(@lesson.starts_at)}: #{line}", disagreement_screen ]
+      end
+
+      # The refund a decided notice promised failed: the lesson page's "S$80 couldn't be sent back to your card."
+      def refund_failed
+        return unless @lesson&.disagreement&.decided?
+
+        said = Disagreements::Page.new(@lesson, side: "student", viewer: user, now: Time.current).refund_failed_line or return
+        [ "Refund didn't go through", "#{lesson_ref.upcase_first} on #{Copy.day_time(@lesson.starts_at)}: #{said}", disagreement_screen ]
       end
 
       def disagreement_screen = coach? ? "/lessons/#{@lesson.id}" : "/my/lessons/#{@lesson.id}/disagreement"

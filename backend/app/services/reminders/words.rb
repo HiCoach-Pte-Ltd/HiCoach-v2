@@ -16,7 +16,7 @@ module Reminders
       body = count == 1 ? "#{label(soonest, user).upcase_first}." : "The soonest: #{label(soonest, user)}."
       coach = soonest.coach?
       Push::Message.new(kind: KIND, title: title, body: body, address: coach ? Push::Words::REQUESTS : address(soonest),
-                        alarm: coach, channel: coach ? "requests" : "reminders")
+                        alarm: coach, channel: coach ? "requests" : "reminders", expires_at: soonest.runs_out_at)
     end
 
     # The words once more when the push goes (ReminderPushJob), from the things' [kind, record id]

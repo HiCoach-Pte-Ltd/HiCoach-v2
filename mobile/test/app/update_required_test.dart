@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart' show RequestOptions, ResponseBody;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
+import 'package:hi_coach/core/widgets/phone_frame.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../features/home/large_text_test.dart' show testAt;
@@ -10,8 +11,7 @@ import '../support/parse_example.dart';
 
 const _path = '/api/v1/app_version';
 const _title = 'Update HiCoach';
-const _line =
-    'This version of HiCoach is no longer supported. Update to keep using it.';
+final _line = updateRequiredJson['line'] as String;
 
 /// What the server says to an iPhone app that is too old
 /// (docs/api/examples/app_version.json).
@@ -196,8 +196,7 @@ void main() {
     await t.pumpAndSettle();
     expect(app.requestsTo('GET', _path), isEmpty);
     expect(find.text(_title), findsNothing);
-    // The browser's sign-in, which has no Google button yet.
-    expect(find.textContaining('coming to the browser'), findsOneWidget);
+    expect(find.text("Google's button"), findsOneWidget);
   });
 
   testWidgets('a build with no version name never asks', (t) async {
@@ -208,6 +207,38 @@ void main() {
     await app.pump(t);
     expect(app.requestsTo('GET', _path), isEmpty);
     expect(find.text('Continue with Google'), findsOneWidget);
+  });
+
+  for (final (name, android, web, says) in [
+    ('an iPhone', false, false, startsWith('ios 2.0.0')),
+    ('an Android phone', true, false, startsWith('android 2.0.0')),
+    ('a browser', false, true, isNull),
+  ]) {
+    testWidgets('each request from $name says which app asks', (t) async {
+      final app = updateApp(
+        (_) => jsonReply(200, {'update_required': false}),
+        token: 'tok',
+        android: android,
+        web: web,
+      );
+      await app.pump(t);
+      final me = app.requestsTo('GET', '/api/v1/me').single;
+      expect(me.headers['X-HiCoach-App'], says);
+      expect(me.headers['Authorization'], 'Bearer tok');
+    });
+  }
+
+  testWidgets("on a tablet it keeps a phone's width, as every screen does", (
+    t,
+  ) async {
+    t.view
+      ..physicalSize = const Size(1024, 768)
+      ..devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await updateApp((_) => jsonReply(200, updateRequiredJson)).pump(t);
+    final button = find.byType(FilledButton);
+    expect(t.getSize(button).width, lessThan(PhoneFrame.maxWidth));
+    expect(t.getCenter(button).dx, 512);
   });
 
   testWidgets('back at the front it asks again, and a failed ask changes '

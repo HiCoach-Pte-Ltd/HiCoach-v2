@@ -14,11 +14,13 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/calendar/phone_calendar.dart';
+import '../../core/layout/wide_layout.dart';
 import '../../core/models/json_fields.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/day_strip.dart';
 import '../../core/widgets/ink_band.dart';
+import '../../core/widgets/phone_back.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/segmented_control.dart';
 import '../../core/widgets/slot_chip.dart';
@@ -758,7 +760,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
     final details = _step == _Step.details ? _details : null;
     final custom = _step == _Step.custom ? _custom : null;
     return PopScope(
-      canPop: _step == _Step.times,
+      canPop: _step == _Step.times && !nothingUnder(context),
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && !_sending) _back();
       },
@@ -932,7 +934,11 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
                 },
                 _Step.times => _NextFooter(
                   spans: [for (final p in _picked) p.span],
-                  priceLines: screen.lengthPriceLines,
+                  // The price is one lesson's.
+                  priceLines: [
+                    for (final line in screen.lengthPriceLines)
+                      _picked.length > 1 ? '$line each' : line,
+                  ],
                   label: 'Next',
                   onNext: _picked.isEmpty ? null : () => _next(screen),
                 ),
@@ -1477,41 +1483,52 @@ class _NextFooter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return _Foot(
-      child: Row(
-        spacing: HiCoachShape.space16,
-        children: [
-          Expanded(
-            child: ConstrainedBox(
-              // Many starts scroll here, so the button stays in reach.
-              constraints: BoxConstraints(
-                maxHeight: MediaQuery.sizeOf(context).height / 4,
-              ),
-              child: SingleChildScrollView(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (final span in spans)
-                      Text(
-                        span,
-                        style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-                      ),
-                    for (final price in priceLines)
-                      Text(
-                        price,
-                        style: HiCoachText.label.copyWith(color: c.grey),
-                      ),
-                  ],
-                ),
-              ),
+    final picked = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ConstrainedBox(
+          // Many starts scroll here, so the price and the button stay in sight.
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height / 5,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final span in spans)
+                  Text(
+                    span,
+                    style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+                  ),
+              ],
             ),
           ),
-          ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: 88),
-            child: FilledButton(onPressed: onNext, child: Text(label)),
-          ),
-        ],
-      ),
+        ),
+        for (final price in priceLines)
+          Text(price, style: HiCoachText.label.copyWith(color: c.grey)),
+      ],
+    );
+    final next = FilledButton(onPressed: onNext, child: Text(label));
+    return _Foot(
+      // Beside the button, large text would leave a start no room to be read.
+      child: HcLayout.largeTextOf(context)
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              spacing: HiCoachShape.space12,
+              children: [picked, next],
+            )
+          : Row(
+              spacing: HiCoachShape.space16,
+              children: [
+                Expanded(child: picked),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(minWidth: 88),
+                  child: next,
+                ),
+              ],
+            ),
     );
   }
 }
