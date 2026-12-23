@@ -1197,8 +1197,8 @@ void main() {
       await tapText(t, 'Save');
       expect(sentBody(app, 'PATCH', '$classesPath/$classId/words'), {
         'scope': 'this_class',
+        // Not the description: another phone may have changed it since.
         'title': 'Serve clinic',
-        'description': 'Grips, rallying and serving.',
       });
       expect(find.text('Save'), findsNothing);
       expect(find.text('Serve clinic'), findsOneWidget);
@@ -1331,6 +1331,7 @@ void main() {
       await tapText(t, 'Save');
       expect(sentBody(app, 'PUT', '$classesPath/$classId/hiding'), {
         'learner_ids': ['l1', 'l3'],
+        'changed': ['l1'],
       });
       expect(find.text('Hidden from Chloe, Nina Park.'), findsOneWidget);
     });

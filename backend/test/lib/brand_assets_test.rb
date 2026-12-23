@@ -41,12 +41,13 @@ class BrandAssetsTest < ActiveSupport::TestCase
     assert_empty rules.grep(/[{;\s]color:\s*var\(--grey-2\)/).grep_v(/placeholder|disabled/)
   end
 
-  # Brand: "focus ring (2px Emerald 700)". A coach's card draws the ring round the whole card, not its link; a
-  # pop-up is no control, it takes the focus only so its name is read.
+  # Brand: "focus ring (2px Emerald 700)". A coach's card draws the ring round the whole card, not its link;
+  # what Tab never reaches (tabindex -1: a pop-up, a message, a payment form) is no control, it takes the focus only
+  # so that it is read.
   test "no control on the student pages goes without the focus ring" do
     rules = Rails.root.join("app/assets/stylesheets/web.css").read.scan(/([^{}]*)\{([^{}]*)\}/)
     without = rules.select { |_, body| body.match?(/outline:\s*(none|0)\b/) }.map { |selector, _| selector.lines.last.strip }
-    assert_equal [ ".web-popover:focus-visible", ".web-explore-link:focus-visible" ], without
+    assert_equal [ "[tabindex=\"-1\"]:focus-visible", ".web-explore-link:focus-visible" ], without
   end
 
   # The booking page's sign-in pop-up stuck to the top edge: the page's column takes its parts' margins away.
