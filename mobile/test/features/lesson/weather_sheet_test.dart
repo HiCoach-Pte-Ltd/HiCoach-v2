@@ -143,7 +143,7 @@ void main() {
     await t.tap(find.text('9:20 am'));
     await t.pumpAndSettle();
     for (final s in [
-      '30 min played. Marcus gets 30 min of credit to book with you again.',
+      '30 min played. Marcus gets 30 min of credit for booked or new lessons with you.',
       "Marcus's card is charged in full.",
       "Your earnings for this lesson don't change.",
       'Weather stop at 9:20 am',
@@ -159,7 +159,7 @@ void main() {
     await t.pumpAndSettle();
     expect(
       find.text(
-        'Nothing played. Marcus gets 1 h of credit to book with you again.',
+        'Nothing played. Marcus gets 1 h of credit for booked or new lessons with you.',
       ),
       findsOneWidget,
     );

@@ -1166,12 +1166,14 @@ void main() {
             : null,
       );
       await open(t, app, Routes.lessonLink);
-      expect(find.text('No student with that name.'), findsNothing);
+      expect(find.text('No student or parent with that name.'), findsNothing);
       await t.enterText(find.byType(TextField).first, 'zoe');
       await t.pump(const Duration(milliseconds: 400));
       await t.pumpAndSettle();
-      expect(find.text('No student with that name.'), findsOneWidget);
+      expect(find.text('No student or parent with that name.'), findsOneWidget);
       expect(find.text('New student'), findsOneWidget);
+      // Someone only invited isn't on the list: the coach reads where to go.
+      expect(find.textContaining('even if you invited them'), findsOneWidget);
     });
 
     testPhone('a coach with no students yet is not told a search failed', (
@@ -1183,7 +1185,7 @@ void main() {
             : null,
       );
       await open(t, app, Routes.lessonLink);
-      expect(find.text('No student with that name.'), findsNothing);
+      expect(find.text('No student or parent with that name.'), findsNothing);
       expect(find.text('New student'), findsOneWidget);
     });
 
@@ -1434,6 +1436,17 @@ void main() {
       expect(find.text('hicoach.app/daniel-reyes'), findsOneWidget);
       expect(find.text(line), findsNothing);
       expect(find.text('Set your hours'), findsNothing);
+    });
+
+    testPhone('Done asks before a half-typed student is lost', (t) async {
+      await open(t, linksApp(), Routes.invite);
+      await typeIn(t, 'Name', 'Ann Lee');
+      await tapText(t, 'Done');
+      await tapText(t, 'Keep writing');
+      expect(find.text('Ann Lee'), findsOneWidget);
+      await tapText(t, 'Done');
+      await tapText(t, 'Leave');
+      expect(find.text('Ann Lee'), findsNothing);
     });
 
     testPhone('Send on WhatsApp opens the chat and marks it sent', (t) async {

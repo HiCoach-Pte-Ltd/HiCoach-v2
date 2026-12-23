@@ -76,11 +76,12 @@ class PackageLinkSent {
   /// "10 hours of tennis".
   final String title;
 
-  /// Who it was sent to ("Chloe"), or "New student".
+  /// Who it was sent to ("Lisa Moh, for Chloe", or "Marcus Tan" for a student
+  /// with their own login), or "New student".
   final String student;
 
   /// `waiting` (can be bought), `paused` (closed while its package is
-  /// paused) or `bought`.
+  /// paused or can't be bought at its price) or `bought`.
   final String status;
 
   /// "Sent Sat 12 Dec · not bought yet".

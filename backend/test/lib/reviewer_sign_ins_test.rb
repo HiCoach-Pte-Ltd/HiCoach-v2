@@ -63,7 +63,22 @@ class ReviewerSignInsTest < ActionDispatch::IntegrationTest
     as_student = sign_in("student@app-review.example", "student-pass-1")
     get "/api/v1/student/lessons", headers: as_student
     assert_response :success
-    assert_equal 3, Conversation.find_by!(coach_profile: coach, person: student).messages.count
+    assert_equal 5, Conversation.find_by!(coach_profile: coach, person: student).messages.count
+  end
+
+  test "with no card and payments on, the student confirms each lesson the coach sent, a month later too" do
+    reset(**BOTH)
+    travel_to t("2027-01-12 08:45")
+    as_student = sign_in("student@app-review.example", "student-pass-1")
+    links = LessonLink.where(coach_profile: coach).to_a
+    assert_equal 2, links.size
+    assert_nil student.usable_card(Date.current)
+    links.each do |link|
+      with_payments { post "/api/v1/student/lesson_links/#{link.display_code}/accept", headers: as_student, as: :json }
+      assert_response :success, response.body
+      assert_equal [ "confirmed", 60 ], link.lesson.reload.values_at(:status, :reserved_credit_minutes)
+    end
+    assert_empty CardPayment.where(payer: student)
   end
 
   test "a review a month later still finds a lesson ahead and a request to answer" do
@@ -83,10 +98,10 @@ class ReviewerSignInsTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
-  test "every lesson is paid with credit, with two hours left, and the coach earns nothing" do
+  test "every lesson is paid with credit, with hours left for the two the coach sent and two more, and the coach earns nothing" do
     reset(**BOTH)
-    assert_equal [ 60 ], lessons.pluck(:reserved_credit_minutes).uniq
-    assert_equal 120, CreditBatch.find_by!(payer: student).left_minutes
+    assert_equal [ 60 ], lessons.where.not(status: "waiting_for_student").pluck(:reserved_credit_minutes).uniq
+    assert_equal 240, CreditBatch.find_by!(payer: student).left_minutes
     assert_empty CoachEarning.where(coach_profile: coach)
     assert_empty CardPayment.where(payer: student)
   end
@@ -110,7 +125,7 @@ class ReviewerSignInsTest < ActionDispatch::IntegrationTest
 
     assert_equal before, [ User.count, Lesson.count, Learner.count, Message.count, CreditBatch.count, CoachProfile.count ]
     assert_empty old & [ student.id, coach.id ]
-    assert_equal t("2027-01-27 10:00"), lessons.maximum(:starts_at)
+    assert_equal t("2027-01-27 10:00"), lessons.where(status: "confirmed").maximum(:starts_at)
     sign_in("student@app-review.example", "student-pass-2")
     post "/api/v1/sessions", params: { email: "coach@app-review.example", password: "coach-pass-1" }, as: :json
     assert_response :unauthorized

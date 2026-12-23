@@ -90,10 +90,13 @@ module LessonLinks
       assert_equal [ nil, nil ], after.values_at(:refusal, :ends_on)
     end
 
-    test "a series: a later week that is taken is skipped, and said so" do
+    test "a series: a later week that is taken, or in the coach's own holiday, is skipped, and says which" do
       result = check(starts_at: "2026-12-17T09:00:00+08:00", repeats: true)
       assert_nil result[:refusal]
-      assert_equal [ "Outside your weekly hours.", "Thu 24 Dec is taken, so that week is skipped." ], result[:warnings]
+      assert_equal [ "Outside your weekly hours.", "You're on holiday on Thu 24 Dec, so that week is skipped." ], result[:warnings]
+
+      create_confirmed(learner: :marcus, starts_at: t("2026-12-23 09:00"), ends_at: t("2026-12-23 10:00"))
+      assert_equal [ "Wed 23 Dec is taken, so that week is skipped." ], check(starts_at: "2026-12-16T09:00:00+08:00", repeats: true)[:warnings]
     end
 
     test "what the form refuses" do
@@ -122,6 +125,38 @@ module LessonLinks
       assert_equal "Chloe's serve with Daniel Reyes", share[:heading]
       assert_equal "Hi Lisa, here's Chloe's next lesson with me: Wed 16 Dec, 8:00 am at Condo court, East Coast. " \
                    "Check the details and confirm here: hicoach.app/l/#{link.display_code}", share[:message]
+    end
+
+    def told = Notification.where(kind: "lesson_link_sent")
+
+    test "whoever pays is told at once of a lesson sent to them, and it opens the link's page" do
+      link = create
+      notice = told.sole
+      assert_equal [ users(:lisa), link.lesson, nil, "student" ], [ notice.user, notice.lesson, notice.recurring_series, notice.side ]
+      message = Push::Words.new(notice).message
+      assert_equal [ "Daniel sent you a lesson to accept", "Chloe's lesson on Wed 16 Dec, 8:00 am isn't booked until you accept it.",
+                     link.url, "requests", false, t("2026-12-16 08:00") ],
+                   [ message.title, message.body, message.address, message.channel, message.alarm, message.expires_at ]
+      assert_not_includes "#{message.title} #{message.body}", link.display_code
+    end
+
+    test "a student who pays for themselves reads \"your\", and a weekly lesson is told once, with its day and first date" do
+      create(student: { learner_id: learners(:marcus).id, payer_id: users(:marcus).id })
+      assert_equal "Your lesson on Wed 16 Dec, 8:00 am isn't booked until you accept it.", Push::Words.new(told.sole).message.body
+
+      link = create(starts_at: "2026-12-17T09:00:00+08:00", repeats: true)
+      notice = told.where(user: users(:lisa)).sole
+      assert_equal [ link.first_lesson, link.recurring_series ], [ notice.lesson, notice.recurring_series ]
+      message = Push::Words.new(notice).message
+      assert_equal [ "Daniel sent you a weekly lesson to accept",
+                     "Chloe's weekly lesson, Thursdays at 9:00 am from Thu 17 Dec, isn't booked until you accept it.", link.url ],
+                   [ message.title, message.body, message.address ]
+    end
+
+    test "nobody is told of a link for a new student, nor of one that is refused" do
+      create(student: { new: true })
+      assert_equal "time_taken", refusal_code { create(starts_at: "2026-12-12T09:00:00+08:00") }
+      assert_empty told
     end
 
     test "a link for a new student has no payer until it is claimed" do
