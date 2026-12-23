@@ -16,6 +16,10 @@ set up. Claude never changes v1 and never deploys: the v1 steps are Joshua's, or
 
 ## Before the night
 
+**A week before: tell people.** Joshua sends the announcement himself, by email from hello@hicoach.app and by WhatsApp
+from HiCoach's number, one message for each person. The drafts for coaches and for students and parents, with the
+blanks to fill in and what to check first, are in `docs/deploy/announcement.md`. Nothing in v2 sends them.
+
 Settle these in v1, by hand, in the week before. The import leaves each of them out and counts it,
 and `v1:check` fails while v1 still owes a refund.
 
