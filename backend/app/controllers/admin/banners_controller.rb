@@ -23,7 +23,9 @@ module Admin
 
     # DELETE /banners/:id
     def destroy
-      ::Banners.remove!(Banner.find(params[:id]))
+      banner = Banner.find(params[:id])
+      ::Banners.remove!(banner)
+      keep_action("Took down the banner \"#{banner.alt_text}\"")
       redirect_to admin_banners_path, notice: "The banner is taken down."
     end
 

@@ -258,7 +258,10 @@ class _StudentCalendarScreenState extends ConsumerState<StudentCalendarScreen> {
         return ref.refresh(_provider.future);
       },
       band: StudentPageBand(
-        when: apple?.rowLabel ?? screen?.title,
+        when:
+            apple?.rowLabel ??
+            screen?.title ??
+            (iphone ? 'Calendar' : 'Google Calendar'),
         // On an iPhone the intro is Google's part's own.
         about: apple == null ? screen?.intro : null,
         back: Routes.studentAccount,

@@ -1,5 +1,6 @@
 #!/usr/bin/env ruby
 
+ENV["JOBS_WORKER"] = "1" # it needs more connections to the queue than a web server (config/database.yml)
 require_relative "../config/environment"
 ServerSettings.check! if Rails.env.production?
 require "solid_queue/cli"
