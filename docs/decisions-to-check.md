@@ -22,24 +22,20 @@ for him.
 ## Start here: what needs your answer
 
 The rest of this file can wait. These can't be settled without you. Each has more under its number further down.
-You can answer several in one message, for example "Q4 yes, M122 yes, P22 only approvers". "All as recommended" also
+You can answer several in one message, for example "Q13 yes, M122 yes, P22 only approvers". "All as recommended" also
 works, for the ones that have a recommendation.
 
 **Can be done today**
 
 | Number | The question | Recommended |
 |---|---|---|
-| #670 | Publish the website fixes to the live hicoach.app? | Yes |
 | #830 | Merge the words that tell moved people the last day to add a card? | Yes |
 
 **Before anyone uses the new HiCoach**
 
 | Number | The question | Recommended |
 |---|---|---|
-| Q4 | Email a student whose coach cancels, when no notice reached their phone? | Yes |
-| M113 | A week charged because of a late holiday: does another time for it cost the full price again? | None: your money rule |
 | M122 | A card that came across from the old app fails the first time: give the student until 24 hours before the lesson? | Yes |
-| M120 | A lesson partly refunded, then disputed: who bears the part that the student got twice? | HiCoach |
 | P20 | Can a parent remove someone added by a parent they removed? | Yes |
 | P22 | Only people who approve payouts can switch off someone who approves payouts? | Yes |
 | P21 | Keep the names staff search for out of web addresses? | Yes |
@@ -68,10 +64,7 @@ works, for the ones that have a recommendation.
 |---|---|---|
 | Q13 | Hold messages about a missing card from 10 pm until 8 am? | Yes |
 | Q14 | How do coaches see what they earned in the old app? | One statement each, before the move |
-| Q12 | Anyone can read the code on GitHub. Make it private? | Yes, before the live server opens |
 | P23 | May people change their own name? | Yes |
-| D1 to D6 | Six design changes that are a matter of taste ("Design findings waiting for your pick") | Yes to all six |
-| D7 to D12 | Six more, from looking at every screen side by side (same section) | Yes to D7, D8 and D11 |
 
 ## Already answered by Joshua: don't ask again
 
@@ -92,6 +85,21 @@ anything, look here and in `docs/requirements.md` first. A newer answer replaces
 | Q1, block a list of offensive words | 23 Dec | "yes this is good" | A list of words is blocked in chats, reviews and profiles. Joshua approves the list. Not built yet |
 | Q2, the youngest age for having your own sign-in | 23 Dec | "Yes, make it 18" | 18. A child takes lessons through a parent's account. Not built yet, and the old app's students under 18 need a way to come under a parent |
 | Q5, a small class in a coach's expected earnings | 8 Dec | "Approved I want it", to "say if you want it counted" | Count it once the class can't be cancelled any more. Not built yet |
+
+**Claude's suggestions that he took**
+
+On 23 Dec 2026 he was sent a list of what was still open, with a suggestion for each, and answered "record the rest". That
+was a yes to writing these down. The steps marked "Joshua's own step" are his to take, and nobody takes them for him.
+
+| Question | Decided | State |
+|---|---|---|
+| Q12, the code on GitHub | Make it private before the live server opens | Joshua's own step (`docs/deploy/live.md`, step 4) |
+| #670, the website fixes | Publish them on hicoach.app | Joshua's own step: he merges it, and merging puts it live |
+| M8, a HiCoach promo code | HiCoach pays at most S$80 for each use | Not built yet |
+| M113, a week charged because of a late holiday | Another time for it costs the full price again, unless the coach waives one of the two charges | As built |
+| M120, a lesson partly refunded and then disputed | HiCoach bears the part that the student got twice, S$40 on an S$80 lesson | Not built yet |
+| Q4, a coach cancels and no notice reached the student's phone | Email the student. This is an exception to his rule on emails | Not built yet |
+| D1 to D8 and D11, nine design changes | Make all nine. D9, D10 and D12 stay as they are | Not built yet |
 
 **Claude's reading of an answer to something close by (23 Dec 2026)**
 
@@ -128,7 +136,8 @@ Each is built as the "Built" line says and can be changed.
   student was charged and keeps what HiCoach paid. Recommended: take HiCoach's part back in the same share.
 - **M8. No limit on what HiCoach pays for one use.** Built: none. A coach at S$1,000 an hour and a 100% HiCoach
   code on a 2-hour lesson costs HiCoach S$1,927. Recommended: a most-HiCoach-pays amount on each code. Until
-  you answer, make HiCoach codes an amount off, or a percentage with a small number of uses.
+  it is built, make HiCoach codes an amount off, or a percentage with a small number of uses.
+  Decided: S$80 for each use. See "Already answered by Joshua" near the top.
 - **M9. A weather cancellation with a HiCoach code.** Built: the coach gets HiCoach's part and the student gets
   the hour back as credit. The other choice is that HiCoach pays nothing for a weather cancellation.
 - **M10. HiCoach's part when the student's card is still unpaid.** Built: the coach gets HiCoach's part when the
@@ -582,6 +591,7 @@ use 10 hours of tennis at S$955.
   charged, say S$80. HiCoach still offers "Pick another time" for that week, and the new time costs S$80 again: S$160
   for one week, unless the coach waives the first charge. That matches a late cancellation followed by a new booking.
   The other choices are to stop offering another time for a charged week, or to make the new time free.
+  Decided: see "Already answered by Joshua" near the top.
 
 ## Money decisions in work that is not merged yet
 
@@ -604,6 +614,7 @@ Nothing is waiting here now.
   the coach's wallet goes down by both, S$120. Who should bear the extra S$40? The coach, as now; HiCoach; or HiCoach
   first, taken from the coach only if the dispute is lost. Recommended: HiCoach bears the extra S$40, because a coach
   shouldn't lose more than the lesson brought in.
+  Decided: see "Already answered by Joshua" near the top.
 - **M121. A weekly lesson that renews a package twice in one day.** A weekly lesson keeps credit for 4 weeks at once. With a
   package of 2 hours at S$160 and 1 hour left, the card buys 2 packages on the day of booking: S$320. That follows
   your rule for renewing, and the page is being changed to say it before the student books. The other choice is to renew
@@ -698,6 +709,7 @@ Nothing is waiting here now.
   who only uses hicoach.app and doesn't open it could turn up at the court. Shall HiCoach also email them that it is
   cancelled? Yes: one more email for each cancellation, only to people no phone notice reached. No: it stays as it is.
   Recommended: yes.
+  Decided: see "Already answered by Joshua" near the top.
 - **Q5. A coach's "expected" earnings and a small group class.** A class with fewer students than its minimum isn't
   counted, even after the time when it could still be cancelled for that has passed, so the figure is a little low.
   Shall it count from then? Yes: the figure rises to what the coach will get. No: it stays cautious.
@@ -729,6 +741,7 @@ Nothing is waiting here now.
   and Team plans, the "approve before it goes live" button also works only for public repositories, so the live release
   would need another safeguard. Claude would write that first. Public: nothing changes, and nothing is charged.
   Recommended: private before the live server opens, because the pages describe how the live server is set up.
+  Decided: see "Already answered by Joshua" near the top.
 - **Q11. The Google calendar of a switched-off person.** HiCoach reads a connected calendar every 15 minutes, to see when
   the person is busy. It keeps doing so when staff have switched the account off. Shall it stop until the account is
   switched on again? Yes: nothing is read in that time. No: it stays as it is. Recommended: yes.
@@ -1295,10 +1308,12 @@ The next ones (S200 to S299) come from 23 Dec 2026, when many agents worked at o
 - **S262. A request the student takes back** (#872). The coach still gets no notice, as you decided, but an open lesson stops
   offering Accept and Decline within about a minute.
 
-## Design findings waiting for your pick
+## Design findings
+
+Decided, Joshua, 23 Dec 2026: make D1 to D8 and D11, and leave D9, D10 and D12. None is built yet.
 
 Six are left from the student pages (9 Dec) and the coach screens (16 Dec); the rest are fixed or gone. Claude recommends
-all six. Reply "D1 to D6 yes", or only the numbers you want.
+all six.
 
 - **D1. The coach app on a computer.** Students and the wallet's Balance sit in a narrow column on the left. Centre them,
   as lessons and settings are.

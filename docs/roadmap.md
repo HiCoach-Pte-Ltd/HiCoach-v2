@@ -65,10 +65,12 @@ The steps, with every click, are in `docs/deploy/joshua-steps.md`. The letter is
 | Four emails to Airwallex: what a card check, a payout, a dispute and a refund cost; the answer of 11 Dec in writing; HICOACH on card statements; hicoach.app registered for Apple Pay and Google Pay | J | Before any real payment |
 | Crash reports | N | Knowing when the live app breaks |
 | Apple's key for people who close their account | P | The store release |
+| Make the code on GitHub private (decided 23 Dec 2026) | `docs/deploy/live.md`, step 4 | Before the live server opens |
 | Make the live server | `docs/deploy/live.md` | Cutover |
 | After cutover: take the rehearsal copy down | I | It costs about US$15 to US$25 a month while it exists |
 
-Two pull requests wait for his word: #670 (fixes on the live website) and #830 (telling moved people about their card).
+Two pull requests wait for him. #670 has the fixes on the live website: he decided on 23 Dec 2026 to publish them, and he merges
+it himself. #830 (telling moved people about their card) waits for his word.
 
 ## Not tried for real yet
 
@@ -187,7 +189,7 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   7. P24 (legal): the app's terms sentence on hicoach.app's sign-in box too? Recommended: yes.
   8. P25 (privacy): the court or meeting point in the message a coach shares? Recommended: yes for a lesson link, no for a
      class.
-  9. D1 to D6: six design changes that are a matter of taste. Recommended: all six.
+  9. Answered: all six. D1 to D6: six design changes that are a matter of taste.
 - The booking and payment sweep (22 Dec 2026). Each is built on the cautious side or left as it was.
   1. Answered: owed. A late cancellation whose card says no. Lisa cancels a S$80 lesson 3 hours before it, nothing was
      held, and her
@@ -516,14 +518,14 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
   disagreement about. The student paid nothing, so nothing is given back, and the coach keeps S$76.12 from
   HiCoach. Recommended: take HiCoach's part back from the coach in the same share as the lesson given back.
   Reply "yes" to build that, or "keep" to leave it.
-- Promo codes, a limit on what HiCoach pays for one use: there is none (built that way, 22 Dec). HiCoach's
+- Answered: S$80 for each use. Promo codes, a limit on what HiCoach pays for one use: there is none (built that way, 22 Dec). HiCoach's
   part grows with the coach's price, and a coach can set a price up to S$1,000 an hour. Example: a coach sets
   S$1,000 an hour, a friend with a new login books 2 hours with a 100% HiCoach code, the lesson ends on its own,
   and HiCoach pays the coach S$1,927 with no student money at all. What limits it today: once for each login,
   the code's total uses, its coaches, sports and lesson days, and the days before Sunday's payout. Recommended:
   a most-HiCoach-pays amount on each code (say S$80), and "Paid to coaches" in the admin panel shown for each
-  coach. Until you answer, make percentage codes with a small "most uses", or use an amount off (S$20 off)
-  in place of a percentage. Reply with the cap you want, or "no cap".
+  coach. Until it is built, make percentage codes with a small "most uses", or use an amount off (S$20 off)
+  in place of a percentage.
 - Promo codes, a lesson cancelled for weather with a HiCoach code: it is charged as a late cancellation is, so
   the coach gets HiCoach's part and the student gets the hour back as credit (built that way, 22 Dec, from
   rules 10 and 11). The lesson later booked on that credit brings the coach nothing more. Reply "yes" to keep
