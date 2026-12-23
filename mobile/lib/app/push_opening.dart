@@ -113,15 +113,15 @@ void readLessonsAgain(
 /// student's screens read themselves again after a lost answer, and what they
 /// book or pay on must keep what was sent, so only Home and the lessons are
 /// read here.
-void readAfterLostAnswer(Ref ref) {
-  final session = ref.read(sessionControllerProvider);
+void readAfterLostAnswer(ProviderContainer app) {
+  final session = app.read(sessionControllerProvider);
   if (session is! SignedIn) return;
   if (session.side == Side.student) {
-    ref
+    app
       ..invalidate(studentHomeProvider)
       ..invalidate(comingUpProvider);
   } else {
-    readLessonsAgain(ref.invalidate, student: false);
+    readLessonsAgain(app.invalidate, student: false);
   }
 }
 
