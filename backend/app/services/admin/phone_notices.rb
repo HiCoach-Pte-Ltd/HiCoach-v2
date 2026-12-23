@@ -7,6 +7,7 @@ module Admin
     OUTCOMES = {
       "sent" => "Sent",
       "recorded_only" => "Recorded only: this server has no Firebase project yet, so nothing was sent",
+      "expired" => "Not sent: it was too late to be useful",
       "failed" => "Failed"
     }.freeze
 

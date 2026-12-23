@@ -16,6 +16,7 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
   end
 
   test "a lesson the old app was paid for, whose coach didn't show up, is listed with what to give back by hand" do
+    travel_to t("2026-12-12 08:45") # the bar counts the last 14 days
     sign_in_staff
     lesson = create_confirmed(learner: :chloe, payer: lisa, paid_in_old_app: true, starts_at: t("2026-12-10 10:00"), ends_at: t("2026-12-10 11:00"))
     get admin_unpaid_lessons_path
@@ -105,12 +106,12 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     staff = sign_in_approver
     body = page
     [ "Paid to HiCoach", "Paid the coach directly", "HiCoach pays the coach",
-      "Pay Daniel Reyes S\\$76.12 from HiCoach for this lesson? #{lisa.name} still owes S\\$80." ].each do |text|
+      "Pay Daniel Reyes S$76.12 from HiCoach for this lesson? #{lisa.name} still owes S$80." ].each do |text|
       assert_includes body, text
     end
     assert_not_includes body, "Only staff named to approve payouts"
-    # The apostrophe in "Lisa Moh's" is escaped (and $ too), so the browser shows the question instead of failing on it.
-    assert_includes body, "confirm('Mark #{lisa.name}\\'s S\\$80 as paid to HiCoach? Daniel Reyes is paid S\\$76.12 as usual.')"
+    # An apostrophe in the name is asked as it is written.
+    assert_includes body, "Mark #{lisa.name}'s S$80 as paid to HiCoach? Daniel Reyes is paid S$76.12 as usual."
 
     post cover_admin_unpaid_lesson_path(owed)
     body = back_on_the_page
@@ -148,10 +149,10 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     sign_in_approver
     body = page
     [ "Unpaid (2)", "Credit used from 10 hours of tennis", "S$366.04", "the bank took back the payment for the package",
-      "confirm('Mark Sarah Koh\\'s S\\$366.04 as paid to HiCoach? Daniel Reyes was paid already.')",
-      "confirm('Mark #{lisa.name}\\'s S\\$80 as paid to HiCoach? Daniel Reyes is paid S\\$76.12 as usual.')",
-      "Pay Daniel Reyes S\\$76.12 from HiCoach for this lesson?" ].each { assert_includes body, _1 }
-    assert_not_includes body, "S\\$74", "what S$80 brings at the fee in force now"
+      "Mark Sarah Koh's S$366.04 as paid to HiCoach? Daniel Reyes was paid already.",
+      "Mark #{lisa.name}'s S$80 as paid to HiCoach? Daniel Reyes is paid S$76.12 as usual.",
+      "Pay Daniel Reyes S$76.12 from HiCoach for this lesson?" ].each { assert_includes body, _1 }
+    assert_not_includes body, "S$74", "what S$80 brings at the fee in force now"
 
     post cover_admin_unpaid_lesson_path(lesson_owed)
     assert_includes back_on_the_page, "HiCoach has paid Daniel Reyes S$76.12 for the lesson."

@@ -7,10 +7,13 @@ Hosting, connected to a test backend with made-up data, for Joshua and testers o
 
 | Part | Where | Notes |
 | --- | --- | --- |
-| Coach app in the browser | Firebase Hosting, site `hicoach-coach` in the `hicoach-app` project, at coach.hicoach.app | Published by `.github/workflows/staging.yml` on every push to `main`; each pull request that changes the app gets a preview address |
+| Coach app in the browser | Firebase Hosting, site `hicoach-coach` in the `hicoach-app` project, at coach.hicoach.app | Published by `.github/workflows/staging.yml` on every push to `main`; a pull request that changes the app gets a preview address when it has the label `preview` (add it on the pull request's page, under Labels; the address is in the run's summary) |
 | Test backend | Cloud Run service `hicoach-backend-staging`, Singapore (`asia-southeast1`) | Switches off when idle, so the first tap after a quiet spell takes a few seconds. One copy at most, with the processor on the whole time it is awake, so timed jobs run on time (11 Dec 2026) |
 | Test database | Cloud SQL for PostgreSQL, instance `hicoach-staging`, the smallest machine | Holds made-up data only: the sample week for daniel@example.sg. Takes up to 100 connections (set 11 Dec 2026; see below) |
 | Keys and passwords | Secret Manager, names starting `staging-` | Made inside Google Cloud by the script below; nobody copies them anywhere |
+
+When a file in `.github/workflows/` changes on `main`, an open pull request gets it with its next push, whatever that
+push holds. **Re-run** starts the old checks again, with the old file (both tried 23 Dec 2026).
 
 Cost, roughly: the smallest Cloud SQL machine is the only part that runs all the time, about US$10 a
 month in Singapore (check Billing in the console after the first week). Artifact Registry and
@@ -222,8 +225,8 @@ If it says the bucket name is taken, change `BUCKET=` to another name (for examp
 with the bucket's name, as in step 3, and run **Actions → Staging → Run workflow**.
 
 **If the bucket was made before 21 Dec 2026**, paste the block below once: it adds
-`x-goog-if-generation-match`, which an upload link that refuses to replace a file sends
-(`docs/deploy/joshua-steps.md`, B). Made before 11 Dec 2026, students' pages can't send files to it at all yet (photos and PDFs on
+`x-goog-if-generation-match`, which an upload link that refuses to replace a file sends. Joshua did
+this for the test site on 21 Dec 2026. Made before 11 Dec 2026, students' pages can't send files to it at all yet (photos and PDFs on
 a disagreement). Open Cloud Shell and paste this once; change `BUCKET=` if yours has another name:
 
 ```sh
@@ -256,7 +259,7 @@ Get the keys:
    HiCoach's real Airwallex account. If HiCoach has no sandbox account yet, create one yourself at
    `https://www.sandbox.airwallex.com/global/signup`; Airwallex says it is ready straight away.
 2. In the sandbox, open **Account → Developer → API keys** (Airwallex's pages also call the first
-   step **Settings**). Create a key if there is none. You need two values: the **Client ID** and the
+   step **Settings**). Create a key if there is none, with one account and the six boxes in `joshua-steps.md`, U. You need two values: the **Client ID** and the
    **API key**.
 3. Don't paste either into a chat, an email or the repository.
 
@@ -568,24 +571,24 @@ Store them in Google Cloud. Open Cloud Shell as in step 1, paste this block and 
 for the two values, which don't show while you paste them:
 
 ```sh
+(
 PROJECT=hicoach-app
 RUN_SA=hicoach-staging-run@$PROJECT.iam.gserviceaccount.com
-gcloud config set project $PROJECT
-unset GCAL_ID GCAL_SECRET
 read -r -s -p "Paste the Client ID and press Enter: " GCAL_ID; echo
 read -r -s -p "Paste the Client secret and press Enter: " GCAL_SECRET; echo
 
-# the key, kept in Secret Manager
-printf %s "$GCAL_ID" | gcloud secrets create staging-google-calendar-client-id --data-file=- --replication-policy=automatic
-printf %s "$GCAL_SECRET" | gcloud secrets create staging-google-calendar-client-secret --data-file=- --replication-policy=automatic
-unset GCAL_ID GCAL_SECRET
-
-# the test backend may read it
-for s in staging-google-calendar-client-id staging-google-calendar-client-secret; do
-  gcloud secrets add-iam-policy-binding $s --member="serviceAccount:$RUN_SA" --role=roles/secretmanager.secretAccessor
-done
-
+# the key, kept in Secret Manager, for the test backend to read. Pasted again, the newer one counts
+keep() {
+  gcloud secrets describe "$1" --project $PROJECT > /dev/null 2>&1 ||
+    gcloud secrets create "$1" --project $PROJECT --replication-policy=automatic
+  gcloud secrets versions add "$1" --project $PROJECT --data-file=- &&
+  gcloud secrets add-iam-policy-binding "$1" --project $PROJECT --member="serviceAccount:$RUN_SA" \
+    --role=roles/secretmanager.secretAccessor > /dev/null
+}
+printf %s "$GCAL_ID" | keep staging-google-calendar-client-id &&
+printf %s "$GCAL_SECRET" | keep staging-google-calendar-client-secret &&
 echo "Done."
+)
 ```
 
 Then tell GitHub the key is there: in the HiCoach-v2 repository, **Settings → Secrets and variables →
@@ -593,7 +596,8 @@ Actions → Variables → New repository variable**, name `STAGING_GOOGLE_CALEND
 "Staging" workflow again (or merge anything). Add the variable only after the block has run: with the
 variable set and nothing stored, the test backend can't start.
 
-To try it: in the coach app, open **Settings → Google Calendar → Connect Google Calendar**.
+To try it: in the coach app, open **Settings → Google Calendar**. Daniel starts as connected to a made-up account: press
+**Disconnect**, then **Connect Google Calendar**.
 
 **Before Google approves HiCoach**, Google shows a "Google hasn't verified this app" warning on its
 page (choose **Advanced**, then **Go to HiCoach**). How many people can connect depends on
@@ -604,10 +608,8 @@ page (choose **Advanced**, then **Go to HiCoach**). How many people can connect 
 - **Testing**: only the accounts listed there as test users, and each connection stops working after 7
   days (connect again).
 
-**Asking Google to approve HiCoach** (once connecting works on the test site): in **Google Auth
-Platform → Verification centre**, submit the app. Google asks for a reason for each permission and a
-short unlisted YouTube video of a coach connecting a calendar; both will be written for you. Google
-says the review can take up to 10 days.
+**Asking Google to approve HiCoach:** `google-calendar-approval.md` has the text, the script for the video
+and when to send it. This key is taken out of the project before that.
 
 ### 12. Push to phones (so the test backend's pushes reach Firebase)
 

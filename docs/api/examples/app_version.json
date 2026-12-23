@@ -1,7 +1,7 @@
 {
   "update_required": true,
   "title": "Update HiCoach",
-  "line": "This version of HiCoach is no longer supported. Update to keep using it.",
+  "line": "This version of HiCoach is no longer supported. Update to keep using it.\n\nCan't update this phone? Students and parents can open hicoach.app in its browser. Coaches can open coach.hicoach.app on a newer phone or a computer.",
   "button_label": "Update on the App Store",
   "store_url": "https://apps.apple.com/sg/app/hicoach/id6743620828"
 }

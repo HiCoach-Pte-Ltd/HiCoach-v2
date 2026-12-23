@@ -10,6 +10,7 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
+import '../../core/auth/session_controller.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/list_row.dart';
@@ -19,6 +20,15 @@ import '../lesson/series_scope_sheet.dart' show showLessonSheet;
 import 'chat_controller.dart';
 import 'chat_models.dart';
 import 'chat_parts.dart';
+
+/// What was typed in each chat and not sent, by the chat's id, for when the
+/// coach comes back to it. Gone once the app closes or somebody else signs in.
+final _halfTypedProvider = Provider((ref) {
+  ref.watch(
+    sessionControllerProvider.select((s) => s is SignedIn ? s.user.id : null),
+  );
+  return <String, String>{};
+});
 
 /// What the "+" beside the box offers.
 enum _Add { lesson, bookingPage, whatsapp }
@@ -46,32 +56,47 @@ class ChatScreen extends ConsumerStatefulWidget {
 }
 
 class _ChatScreenState extends ConsumerState<ChatScreen> {
-  late final _text = TextEditingController(text: widget.draft);
+  late final Map<String, String> _halfTyped;
+  late final _text = TextEditingController(
+    text: widget.draft ?? _halfTyped[widget.id],
+  );
   bool _sending = false;
   bool _loadingEarlier = false;
   String? _error;
 
+  /// A message whose answer was lost on the way.
+  ChatSending? _unsure;
+
   late final _provider = chatThreadProvider(widget.id);
 
   @override
+  void initState() {
+    super.initState();
+    _halfTyped = ref.read(_halfTypedProvider);
+  }
+
+  @override
   void dispose() {
+    // One on its way may arrive: kept, it could be sent twice.
+    _halfTyped[widget.id] = _sending ? '' : _text.text;
     _text.dispose();
     super.dispose();
   }
 
   Future<void> _send() async {
-    final text = _text.text.trim();
-    if (text.isEmpty || _sending) return;
+    if (_text.text.trim().isEmpty || _sending) return;
+    final sending = ChatSending(_text, _shown);
     setState(() {
       _sending = true;
       _error = null;
+      _unsure = null;
     });
     final messenger = ScaffoldMessenger.of(context);
     final chat = ref.read(_provider.notifier);
     try {
-      await keepUntilDone(context, _provider, () => chat.send(text));
+      await keepUntilDone(context, _provider, () => chat.send(sending.text));
       if (!mounted) return;
-      _text.clear();
+      sending.clear();
       // The message showing up in the chat isn't read out by itself.
       SemanticsService.sendAnnouncement(
         View.of(context),
@@ -81,9 +106,30 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     } on Object catch (e) {
       if (saidOnceClosed(this, messenger, e)) return;
       setState(() => _error = refusalMessage(e));
+      // No answer, or a broken one: the message may be in the chat already, or
+      // show up when the connection is back.
+      if (e is ApiError && (e.status == 0 || e.status >= 500)) {
+        _unsure = sending;
+        _checkUnsure();
+      }
     } finally {
       if (mounted) setState(() => _sending = false);
     }
+  }
+
+  List<ChatMessage> get _shown =>
+      ref.read(_provider).value?.messages ?? const [];
+
+  /// A message that was sent although its answer never came leaves the box,
+  /// so it isn't sent twice.
+  void _checkUnsure() {
+    final unsure = _unsure;
+    if (unsure == null || !unsure.landedIn(_shown)) return;
+    unsure.clear();
+    setState(() {
+      _unsure = null;
+      _error = null;
+    });
   }
 
   Future<void> _earlier() async {
@@ -183,6 +229,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final state = ref.watch(chatThreadProvider(widget.id));
+    ref.listen(_provider, (_, _) => _checkUnsure());
     final thread = state.value;
     final signedOut =
         state.error is ApiError && (state.error! as ApiError).status == 401;

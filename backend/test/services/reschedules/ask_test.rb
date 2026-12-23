@@ -47,6 +47,12 @@ module Reschedules
       assert_equal 0, RescheduleRequest.where(lesson: lesson).count
     end
 
+    test "the same request sent twice is one request, and the coach is told once" do
+      first = ask(t("2026-12-13 09:00"))
+      assert_equal first, ask(t("2026-12-13 09:00"), at: now + 1.minute)
+      assert_equal [ 1, 1 ], [ lesson.reschedule_requests.count, Notification.where(kind: "reschedule_requested", lesson: lesson).count ]
+    end
+
     test "a new time must be one of the coach's free times, not sooner than the coach's minimum notice" do
       assert_equal "slot_not_offered", refusal.code
       assert_equal "slot_not_offered", refusal(t("2026-12-13 09:00"), t("2026-12-13 09:00")).code
@@ -85,7 +91,7 @@ module Reschedules
       n = Notification.find_by!(kind: "reschedule_requested")
       assert_equal [ users(:daniel), "all_later", nil ], [ n.user, n.data["scope"], n.data["until_on"] ]
       entry = Coach::Requests.new(coach).call(now: now)[:requests].find { _1[:id] == r.id }
-      assert_equal "From Sun 20 Dec, every Sun at 9:00 am.", entry[:change][:line]
+      assert_equal "From Sun 20 Dec, every Sun at 9:00 am. Skipped: Sat 2 Jan.", entry[:change][:line]
 
       Answer.new(r, by: users(:daniel), accept: true, now: now).call
       assert_equal t("2026-12-20 09:00"), lesson.reload.starts_at

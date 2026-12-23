@@ -253,14 +253,14 @@ class WebSwitchedOffAccountsTest < ActionDispatch::IntegrationTest
       get page
       assert_response :ok
       assert_select "h1", "This link can't be used"
-      assert_select ".web-lines p", "This link has ended. Ask Lisa for a new one."
+      assert_select ".web-lines p", "This link has ended. Ask one of the child's parents for a new one."
       assert_not_includes response.body, "Sign in to join"
       assert_not_includes response.body, "switched off"
 
       post "/auth/password", params: { email: tom.email, password: "correct-horse", return_to: page }
       assert_no_difference([ "GuardianLink.where(parent: tom).count", "Notification.count" ]) { post "#{page}/join" }
       follow_redirect!
-      assert_includes response.body, "This link has ended. Ask Lisa for a new one."
+      assert_includes CGI.unescapeHTML(response.body), "This link has ended. Ask one of the child's parents for a new one."
     end
   end
 

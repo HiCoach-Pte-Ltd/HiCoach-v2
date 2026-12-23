@@ -3,7 +3,7 @@
 <p class="admin-hint">Only the people here can sign in, with their @<%= StaffMember.domain %> Google account.
   Removing someone signs them out at their next click.</p>
 <p class="admin-hint">Only the people marked "Approves payouts" can send the Sunday payouts, decide disagreements, send a failed refund
-  again, settle unpaid lessons, remove a coach, make or stop promo codes and change the fee. One of them can
+  again or settle it by hand, settle unpaid lessons, remove a coach, make or stop promo codes and change the fee. One of them can
   name another, or take it away<% unless @approver %>; you aren't one of them<% end %>.</p>
 
 <%= form_with url: admin_staff_index_path, method: :post, class: "admin-inline-form" do %>
@@ -28,17 +28,19 @@
           <%= staff.approves_payouts? ? "Yes" : "No" %>
           <% if @approver && staff.user_id != current_staff.id %>
             <% if staff.approves_payouts? %>
-              <%= button_to "Take away", approver_admin_staff_path(staff), method: :delete, class: "admin-link-button admin-danger" %>
+              <%= button_to "Take away", approver_admin_staff_path(staff), method: :delete, class: "admin-link-button admin-danger",
+                            form: { data: { ask: "Take away the approval from #{staff.email}? They can no longer do what the top of this page lists." } } %>
             <% else %>
               <%= button_to "Let them approve", approver_admin_staff_path(staff), method: :post, class: "admin-link-button",
-                            form: { onsubmit: "return confirm('Let #{j staff.email} send payouts, decide disagreements, remove coaches and change the fee?')" } %>
+                            form: { data: { ask: "Let #{staff.email} approve payouts? They can then do all that the top of this page lists." } } %>
             <% end %>
           <% end %>
         </td>
         <td class="admin-actions">
-          <% unless staff.user_id == current_staff.id %>
+          <%# As StaffList#remove! refuses. %>
+          <% unless staff.user_id == current_staff.id || (staff.approves_payouts? && !@approver) %>
             <%= button_to "Remove", admin_staff_path(staff), method: :delete, class: "admin-link-button admin-danger",
-                          form: { onsubmit: "return confirm('Remove #{j staff.email}?')" } %>
+                          form: { data: { ask: "Remove #{staff.email}?" } } %>
           <% end %>
         </td>
       </tr>
@@ -59,4 +61,29 @@
     </tbody>
   </table>
   </div>
+  <%= cut_short @removed, "last" %>
+<% end %>
+
+<h2 class="admin-subtitle" id="actions">Also done by staff</h2>
+<p class="admin-hint">What no other page says: who may approve payouts, photos and videos removed, the sports list and banners taken
+  down. The rest is on the page of the person or lesson it was done to. Kept since 23 Dec 2026, each for 1 year.</p>
+<% if @actions.empty? %>
+  <p class="admin-empty">Nothing yet.</p>
+<% else %>
+  <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Also done by staff">
+  <table class="admin-table admin-table-quiet">
+    <thead><tr><th>When</th><th>Who</th><th>What</th><th>Coach</th></tr></thead>
+    <tbody>
+      <% @actions.each do |action| %>
+        <tr>
+          <td><%= sg_time(action.created_at) %></td>
+          <td><%= action.staff.name %></td>
+          <td class="admin-words"><%= action.words %></td>
+          <td><%= person_link action.coach_profile.user if action.coach_profile %></td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+  </div>
+  <%= cut_short @actions, "last", "One about a coach is on the coach's page too." %>
 <% end %>

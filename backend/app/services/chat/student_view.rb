@@ -10,8 +10,8 @@ module Chat
     MENU_LABEL = "Report or block".freeze
 
     # One message as the page shows it. `from` is "HiCoach" on a staff message; `card` is nil for
-    # plain text (Chat::Cards); `link_code` is a lesson card's link code.
-    Row = Struct.new(:id, :text, :sent_by, :mine, :from, :sent_at, :time, :day, :seen, :card, :link_code, keyword_init: true)
+    # plain text (Chat::Cards); `parts` are its words and links (Chat::Links.json); `link_code` is a lesson card's link code.
+    Row = Struct.new(:id, :text, :parts, :sent_by, :mine, :from, :sent_at, :time, :day, :seen, :card, :link_code, keyword_init: true)
 
     attr_reader :conversation
 
@@ -30,6 +30,10 @@ module Chat
     # The coach closed their own account: the chat stays to be read and nobody can write in it
     # (Joshua, 21 Dec 2026).
     def closed? = Identity::Access.closed?(@coach.user)
+
+    # Whether the top of the chat has "Book", which opens the coach's booking page: for as long as they are on
+    # HiCoach (spec, "Booking from chat").
+    def can_book? = !closed?
 
     # "by_you" (the person blocked the coach, and can unblock), "by_them", or nil. A closed coach's
     # chat reads as "by_them" on every screen: a line in place of the box to write in, and nothing
@@ -74,7 +78,7 @@ module Chat
       @messages ||= begin
         seen = seen_message_id
         shown.map do |m|
-          Row.new(id: m.id, text: m.body, sent_by: m.sent_by, mine: m.sent_by == "student",
+          Row.new(id: m.id, text: m.body, parts: Links.json(m), sent_by: m.sent_by, mine: m.sent_by == "student",
                   from: (Message::STAFF_NAME if m.sent_by == "staff"), sent_at: m.created_at,
                   time: Copy.time(m.created_at), day: Labels.day(m.created_at, @now), seen: m.id == seen,
                   card: Cards.json(m, @conversation, viewer: "student", now: @now),

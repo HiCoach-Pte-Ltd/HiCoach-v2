@@ -13,6 +13,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
@@ -27,8 +28,6 @@ import '../schedule/week_view.dart' show sgDay;
 import '../setup/setup_scaffold.dart' show SetupLoading;
 import 'promo_codes.dart';
 import 'rates_screen.dart' show SettingsPage;
-
-const _notUnderstood = 'The server sent something the app does not understand.';
 
 /// The whole number typed in [text], or the text itself when it isn't one:
 /// the API then refuses it in its own words.
@@ -133,7 +132,7 @@ class _PromoCodeFormScreenState extends ConsumerState<PromoCodeFormScreen> {
     } on ApiError catch (e) {
       refusal = e.message;
     } on FormatException {
-      refusal = _notUnderstood;
+      refusal = unreadableAnswer;
     }
     if (!mounted || ask != _previewAsk) return;
     setState(() {
@@ -151,6 +150,7 @@ class _PromoCodeFormScreenState extends ConsumerState<PromoCodeFormScreen> {
       initialDate: _endsOn ?? today,
       firstDate: today,
       lastDate: today.add(const Duration(days: 365)),
+      builder: calendarThatFits,
     );
     if (picked == null || !mounted) return;
     setState(() {

@@ -54,7 +54,7 @@ class StudentCardState extends ConsumerState<StudentCard> {
     } on ApiError catch (e) {
       _say(e.message);
     } on FormatException {
-      _say('The server sent something the app does not understand.');
+      _say(unreadableAnswer);
     } finally {
       if (mounted) setState(() => _opening = false);
     }
@@ -117,6 +117,7 @@ class StudentCardState extends ConsumerState<StudentCard> {
     );
     return HcPressable(
       onTap: open,
+      radius: BorderRadius.circular(HiCoachShape.radiusLg),
       tapInBuilder: true,
       builder: (context, pressed) => Container(
         padding: const EdgeInsets.all(HiCoachShape.space16),
@@ -364,6 +365,7 @@ class _Action extends StatelessWidget {
         onTap: onTap,
         child: HcPressable(
           onTap: onTap,
+          radius: BorderRadius.circular(HiCoachShape.radiusMd),
           builder: (context, pressed) => Container(
             constraints: const BoxConstraints(minHeight: 56),
             padding: const EdgeInsets.symmetric(

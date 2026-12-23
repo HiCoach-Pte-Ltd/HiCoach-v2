@@ -64,7 +64,7 @@ Future<void> showLocalNotice(
   show,
   DateTime Function() now = DateTime.now,
 }) async {
-  final id = localNoticeId(messageId, now());
+  final id = localNoticeId(notice.data['notice'] ?? messageId, now());
   try {
     await show(id, androidDetailsFor(notice));
   } on Object {
@@ -76,10 +76,10 @@ Future<void> showLocalNotice(
   }
 }
 
-/// The notice's id: the same for the same Firebase message, so a message
-/// Firebase hands over twice shows once (a stable hash of its id, FNV-1a,
-/// folded to 31 bits). Without an id, the time, so each alarm is a notice of
-/// its own, as each ordinary push is.
+/// The notice's id: the same for the same notice of the list, or else for the
+/// same Firebase message, so one that comes twice shows once (a stable hash
+/// of its id, FNV-1a, folded to 31 bits). Without an id, the time, so each
+/// alarm is a notice of its own, as each ordinary push is.
 int localNoticeId(String? messageId, DateTime now) {
   if (messageId == null || messageId.isEmpty) {
     return now.millisecondsSinceEpoch.remainder(1 << 31);
@@ -105,7 +105,7 @@ AndroidNotificationDetails androidDetailsFor(
   final channel = _channelOf(notice);
   final loud = channel.loud || notice.fullScreen;
   return AndroidNotificationDetails(
-    channel.id,
+    androidChannelId(channel),
     channel.name,
     importance: loud ? Importance.high : Importance.defaultImportance,
     priority: loud ? Priority.high : Priority.defaultPriority,
@@ -302,7 +302,7 @@ class FirebasePushPhone implements PushPhone {
       // silences it.
       await android.createNotificationChannel(
         AndroidNotificationChannel(
-          channel.id,
+          androidChannelId(channel),
           channel.name,
           importance: channel.loud
               ? Importance.high

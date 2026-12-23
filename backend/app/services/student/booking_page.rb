@@ -20,8 +20,6 @@ module Student
     Start = Data.define(:label, :value, :free, :span, :taken_line, :from, :to, :busy, :asked)
     BUSY_WORDS = BusyTimes::WORDS
     ASKED_WORDS = "You asked for this".freeze
-    # By the hour a lesson starts, as in "Lost to weather, by time of day".
-    PARTS = [ [ "Morning", 0...12 ], [ "Afternoon", 12...17 ], [ "Evening", 17...24 ] ].freeze
 
     attr_reader :coach, :length
 
@@ -126,7 +124,7 @@ module Student
 
     def own_line
       closed = ::Coach::SetupProgress.new(@coach).to_book
-      "This is your booking page. #{closed ? closed[:line] : 'Students pick a time here; you answer in the coach app.'}"
+      "This is your booking page. #{closed ? closed[:line] : 'Students pick a time here; you answer in the HiCoach app.'}"
     end
     def closed_line = "#{coach_first_name} isn't taking bookings here yet. Message #{coach_first_name} to set up a lesson."
     def stopped_line = Copy.refusal("account_stopped")
@@ -138,6 +136,9 @@ module Student
 
     # "Your card" for a request that waits for one: what goes out once it is saved. asked: Requests::Book#asked.
     def asking_line = "Add a card and your booking goes to #{coach_first_name}."
+    # For CardPage#none_line under it, which would otherwise contradict "Paid with your credit." Credit doesn't pay for
+    # a class.
+    def credit_with(book) = (coach_first_name if credit_lines.any? && !book.class?)
 
     def asking_times(asked, weekly:)
       asked.runs.map { |starts_at, ends_at| "#{WEEKLY_FROM if weekly}#{Copy.day(starts_at)}, #{Copy.times(starts_at, ends_at)}" }
@@ -157,7 +158,16 @@ module Student
     def price_lines = sports.map { |_, label| label }
 
     # What the signed-in login has left to book with, under the rate: "10 h of credit until 22 Dec 2027", as Home says it.
-    def credit_lines = @user && state != :own ? Agenda.new(@user, now: @now).credit_lines(@coach) : []
+    def credit_lines = @credit_lines ||= @user && state != :own ? Agenda.new(@user, now: @now).credit_lines(@coach) : []
+
+    # A coach's link opens this page, not Home: someone who signed in with another email than in the old app has a new,
+    # empty account, and would pay by card beside the credit they have. In the words of Home::OLD_APP_LINE, to the same people.
+    def old_app_line
+      return unless state == :open && Home.just_moved?(@now) && !HasCoach.call(@user)
+
+      "Used HiCoach before? If your credit with #{coach_first_name} isn't here, sign out and sign in with the email you used then, " \
+        "or write to #{Emails::HELP}."
+    end
 
     def verified? = @coach.verified?
 
@@ -306,9 +316,9 @@ module Student
     def first_free_day = days.find(&:free)
 
     def day(date, starts)
-      parts = PARTS.filter_map do |name, hours|
-        here = starts.select { |starts_at, _, _| hours.cover?(starts_at.hour) }
-        Part.new(name: name, starts: here.map { start(*_1) }) if here.any?
+      parts = DayParts::ALL.filter_map do |part|
+        here = starts.select { |starts_at, _, _| part.hours.cover?(starts_at.hour) }
+        Part.new(name: part.name, starts: here.map { start(*_1) }) if here.any?
       end
       Day.new(id: "day-#{date.iso8601}", label: Copy.day(date), name: date.strftime("%a"), number: date.day.to_s,
               parts: parts, free: parts.flat_map(&:starts).any?(&:free))
@@ -347,12 +357,23 @@ module Student
     def max_times = Requests::Book::MAX_TIMES
 
     # [what the form sends, name]: who the lesson is for. "Me", each of the login's children, and a
-    # child named on the form.
+    # child named on the form. The first is picked until another is (the app does the same): whoever had the latest
+    # lesson, so a parent who never had one doesn't book their own by leaving "Me".
     def people
       @people ||= begin
         children = @user ? Children.acting_for(@user) : []
-        [ [ "", "Me" ], *children.map { [ _1.id, _1.name ] }, [ Requests::Book::NEW_CHILD, "A new child" ] ]
+        first = latest_learner_id(children)
+        [ *[ [ "", "Me" ], *children.map { [ _1.id, _1.name ] } ].partition { |id, _| id == first }.flatten(1), [ Requests::Book::NEW_CHILD, "A new child" ] ]
       end
+    end
+
+    # The child whose lesson was made last, with this coach before any other; "" when it was the login's own, or none.
+    private def latest_learner_id(children)
+      return "" if children.empty?
+
+      lessons = Lesson.where(learner_id: [ *children.map(&:id), *@user.learners.map(&:id) ])
+      latest = (lessons.where(coach_profile: @coach).order(:created_at).last || lessons.order(:created_at).last)&.learner_id
+      children.map(&:id).include?(latest) ? latest : ""
     end
 
     def who_label = "Who is it for?"
@@ -400,7 +421,7 @@ module Student
     def place_class_hint = "A group class needs a place, so your friends know where to go."
     def place_max = Requests::Book::PLACE_MAX
     def detail_max = Requests::Book::DETAIL_MAX
-    def detail_label = "Court or meeting point (optional)"
+    def detail_label = Places::Choice::DETAIL_LABEL
     def detail_placeholder = "For example, Court 3, or the lobby of Block B"
 
     # The place (spec, "A place the student gives on the coach's booking page", 9 Dec 2026): searched
@@ -434,6 +455,7 @@ module Student
     # The field of the form a refusal is about, by its element's id, so the page opens at it with the reason beside
     # it; the reason of any other refusal is at the top.
     REFUSED_FIELDS = { "child_name" => "book-child-name", "child_birth_year" => "book-child-year",
+                       **%w[book_times slot_not_offered].index_with("book-times"),
                        **%w[promo_code promo_class promo_no_card].index_with("book-promo"),
                        **%w[book_class_place detail_needs_place place_pick place_not_found places_unavailable link_distance_unmeasured
                             book_charge_changed].index_with("book-place") }.freeze
@@ -444,14 +466,19 @@ module Student
     # says when a price is held. "S$80 is held on your card, not taken. Free to cancel until 24
     # hours before." only when something is held at booking; else only the cancelling. credit: credit pays for
     # all of it (Requests::Book#credit_pays?). split: it pays for a part and the card for the rest (Requests::Book#split).
-    # free: what it says about cancelling (cancel_line).
-    def money_line(held_cents = nil, credit: false, split: nil, free: cancel_line)
+    # free: what it says about cancelling (cancel_line). booked: why the card pays, for someone whose credit is all on
+    # lessons they have booked (Agenda#booked_credit_line).
+    def money_line(held_cents = nil, credit: false, split: nil, free: cancel_line, booked: booked_credit_line)
       return "Paid with your credit. #{free}" if credit
       return [ "#{Copy.duration(split.credit_minutes)} of your credit is used.", rest_line(split.card_cents, held_cents), free ].compact.join(" ") if split
-      return free if held_cents&.zero? || !Payments.on?
+      return free unless Payments.on?
+
+      free = [ free, booked ].compact.join(" ")
+      return free if held_cents&.zero?
       return "#{Copy.money(held_cents)} is held on your card, not taken. #{free}" if held_cents
 
-      "The price of a lesson in the next #{Lessons::Payment::HOLD_DAYS_BEFORE} days is held on your card, not taken. #{free}"
+      price = credit_lines.any? ? "What your credit doesn't cover" : "The price"
+      "#{price} of a lesson in the next #{Lessons::Payment::HOLD_DAYS_BEFORE} days is held on your card, not taken. #{free}"
     end
 
     # What the card pays beside the credit: held now, held later (more than 6 days ahead), or some of each; nil when a
@@ -464,23 +491,23 @@ module Student
       "#{Copy.money(card_cents)} is paid by card: #{Copy.money(held_cents)} of it is held now, not taken."
     end
 
-    # The money line for a request (a Requests::Book) as it stands.
+    def booked_credit_line = (Agenda.new(@user, now: @now).booked_credit_line(@coach) if @user)
+
+    # The money line for a request (a Requests::Book) as it stands, after what else the student has on then. Credit
+    # doesn't pay for a class, so there it isn't named.
     def request_money_line(book)
       late = book.late_to_cancel
       free = cancel_line(late, all: late.positive? && !book.weekly? && late == book.asked.runs.size, noun: book.class? ? "class" : "lesson")
-      [ money_line(book.held_cents, credit: book.credit_pays?, split: book.split, free: free), renewal_line(book), book.least_line ].compact.join(" ")
+      [ other_plans_line(book), (weekly_credit_line(book) if book.weekly?), money_line(book.held_cents, credit: book.credit_pays?, split: book.split, free: free, booked: (booked_credit_line unless book.class?)), renewal_line(book), book.least_line ].compact.join(" ")
+    end
+
+    def other_plans_line(book)
+      asked = book.asked if @user
+      OtherPlans.new(@user, book.known_learner, @coach, asked.runs).line if asked
     end
 
     def renewal_line(book)
-      return weekly_renewal_line(book) if book.weekly?
-
-      renewals = book.renewals or return
-      each = renewals.each_cents
-      return if each.empty?
-
-      renews = renewals.several? ? "packages' credit, so they renew" : "package's credit, so it renews#{" #{times(each)}" if each.many?}"
-      "This uses the last of your #{renews} once #{coach_first_name} accepts: " \
-        "#{renewals.known? ? sum(each) : "at most #{Copy.money(renewals.most_cents)} in all"} is then taken from your card."
+      book.weekly? ? weekly_renewal_line(book) : RenewalLine.words(book.renewals, coach_first_name)
     end
 
     def weekly_renewal_line(book)
@@ -495,18 +522,23 @@ module Student
       each = renewals.each_cents
       return "Your package renews each time its credit is used up: #{Copy.money(cents)} is then taken from your card." if each.size < 2
 
-      "Your package renews each time its credit is used up. Booking the first #{lessons} weekly lessons renews it #{times(each)}: " \
-        "#{sum(each)} is then taken from your card."
+      "Your package renews each time its credit is used up. Booking the first #{lessons} weekly lessons renews it #{RenewalLine.times(each)}: " \
+        "#{RenewalLine.sum(each)} is then taken from your card."
     end
 
-    private def times(each) = each.size == 2 ? "twice" : "#{each.size} times"
-    private def sum(each) = each.uniq.one? && each.many? ? "#{each.size} x #{Copy.money(each.first)}" : "#{Copy.money(each.sum)}#{' in all' if each.many?}"
+    # How a weekly lesson is paid when credit pays for the first; nil otherwise. "If", as a package that renews
+    # may never run out.
+    def weekly_credit_line(book)
+      return unless book.credit_pays_first?
+
+      "Paid with your credit, and by card if the credit runs out: #{Copy.money(book.weekly_lesson_cents)} a lesson."
+    end
 
     # "S$80 a lesson." in front of hicoach.app's money line while the request is weekly, as nothing is held yet to
     # name the price, with the distance charge shown counted in, as the held amount has it; nil for a group class, or
-    # when the promo code's sentence has the price. The app's heading says it.
+    # when the promo code's sentence or weekly_credit_line has the price. The app's heading says it.
     def weekly_price_line(book)
-      return if !book.weekly? || book.class? || book.promo_line_if_weekly
+      return if !book.weekly? || book.class? || book.promo_line_if_weekly || book.credit_pays_first?
 
       book.weekly_lesson_cents&.then { "#{Copy.money(_1)} a lesson." }
     end
@@ -514,24 +546,8 @@ module Student
     # What the line says about cancelling. late: how many of the lessons asked for, the earliest ones, are already
     # past the free cancelling (Requests::Book#late_to_cancel); all: whether that is every one of them. noun: "class" for a group class.
     def cancel_line(late = 0, all: false, noun: "lesson")
-      free = "ree to cancel until #{window_line}."
-      return "F#{free}" if late.zero?
-
-      one = late == 1
-      which = if all then one ? "This #{noun} is" : "These #{noun.pluralize} are"
-      else one ? "The first #{noun} is" : "The first #{late} #{noun.pluralize} are"
-      end
-      "#{which} #{late_words}: once #{coach_first_name} accepts, you pay for #{one ? 'it' : 'them'} even if you cancel." \
-        "#{" Later ones are f#{free}" unless all}"
+      CancelLine.words(@coach, late, booked: "once #{coach_first_name} accepts", all: all, noun: noun)
     end
-
-    def late_words
-      return "past free cancelling, #{window_line}" if @coach.cancellation_night_before_minute
-
-      hours = @coach.cancellation_window_hours
-      "less than #{hours} #{'hour'.pluralize(hours)} away"
-    end
-    private :late_words
 
     # Where the form asks for the money line again as it changes.
     def money_path = "#{path}/money"
@@ -546,24 +562,17 @@ module Student
     end
 
     # The green tick on the page a booking opens (web/shared/_request_sent), which also says the coach must still
-    # accept, as the button reads "Book now". card: a card was added on the way.
-    def self.sent(coach_profile, made, weekly:, card:)
+    # accept, as the button reads "Book now". card: a card was added on the way. phone, at: AnswerLine.
+    def self.sent(coach_profile, made, weekly:, card:, phone: true, at: "here")
       coach = Copy.first_name(coach_profile.user.name)
       what = weekly ? "weekly booking" : "booking"
       lesson = made.many? ? "each lesson" : "the lesson"
       { "title" => made.many? ? "#{made.size} #{what}s sent" : "#{what.capitalize} sent",
-        "line" => "#{coach} has to accept before #{lesson} is confirmed. You'll be told when #{coach} answers.",
+        "line" => "#{coach} has to accept before #{lesson} is confirmed. #{AnswerLine.words(coach, phone: phone, at: at)}",
         "steps" => steps(card: card) }
     end
 
     # "24 hours before" or "8 pm the night before".
-    def window_line
-      if @coach.cancellation_night_before_minute
-        "#{CancellationWindow.clock(@coach.cancellation_night_before_minute)} the night before"
-      else
-        hours = @coach.cancellation_window_hours
-        "#{hours} #{'hour'.pluralize(hours)} before"
-      end
-    end
+    def window_line = CancelLine.before(@coach)
   end
 end

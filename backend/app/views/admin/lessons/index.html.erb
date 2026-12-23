@@ -39,9 +39,7 @@
       </tbody>
     </table>
     </div>
-    <% if @lessons.size == Admin::LessonsController::SHOWN %>
-      <p class="admin-hint">The first <%= Admin::LessonsController::SHOWN %> are shown. <%= @day ? "Type a name to find another." : "Pick a day to find an older one." %></p>
-    <% end %>
+    <%= cut_short @lessons, @day ? "first" : "newest", @day ? "Type a name to find another." : "Pick a day to find an older one." %>
   </section>
 <% end %>
 
@@ -63,8 +61,6 @@
       </tbody>
     </table>
     </div>
-    <% if @classes.size == Admin::LessonsController::SHOWN %>
-      <p class="admin-hint">The first <%= Admin::LessonsController::SHOWN %> are shown. <%= @day ? "Type a name to find another." : "Pick a day to find an older one." %></p>
-    <% end %>
+    <%= cut_short @classes, @day ? "first" : "newest", @day ? "Type a name to find another." : "Pick a day to find an older one." %>
   </section>
 <% end %>

@@ -13,7 +13,8 @@ import 'package:hi_coach/core/push/firebase_push_phone.dart'
     show noticeFromPayload;
 import 'package:hi_coach/core/push/push_phone.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
-import 'package:material_ui/material_ui.dart' show SnackBar;
+import 'package:hi_coach/features/notices/notices.dart';
+import 'package:material_ui/material_ui.dart' show SnackBar, TextField;
 
 import '../features/links/links_test.dart' show FakeSharing;
 import '../support/fake_api.dart';
@@ -43,7 +44,14 @@ PushNotice _notice(
   String kind = 'booking_requested',
   String channel = 'requests',
   String? login = 'u1',
-}) => PushNotice(kind: kind, address: address, channel: channel, login: login);
+  String? id,
+}) => PushNotice(
+  kind: kind,
+  address: address,
+  channel: channel,
+  login: login,
+  id: id,
+);
 
 final _bookingRequest = _notice('/schedule?show=requests');
 
@@ -120,6 +128,7 @@ ResponseBody _reply(
     200,
     readExample('student_lesson'),
   ),
+  ('POST', '/api/v1/notifications/n1/read') => jsonReply(200, {'unread': 4}),
   _ => errorReply(404, 'not_found'),
 };
 
@@ -343,6 +352,57 @@ void main() {
       phone.tap(_notice('/lessons/$_coachLesson', channel: 'other'));
       await t.pumpAndSettle();
       expect(_at(app), Routes.lesson(_coachLesson));
+    });
+
+    testPhone('asks first over something typed', (t) async {
+      final phone = FakePushPhone(asked: true);
+      final app = _app(phone);
+      await app.pump(t);
+      app.container.read(routerProvider).go(Routes.lessonLinkFrom(0));
+      await t.pumpAndSettle();
+      await t.enterText(find.byType(TextField).last, '85');
+      await t.pump();
+
+      phone.tap(_bookingRequest);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Keep writing'));
+      await t.pumpAndSettle();
+      expect(find.text('85'), findsOneWidget);
+
+      phone.tap(_bookingRequest);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Leave'));
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.scheduleRequests);
+    });
+
+    testPhone('is marked read, and the bell takes the new number', (t) async {
+      final phone = FakePushPhone(asked: true);
+      final app = _app(phone);
+      await app.pump(t);
+      const read = '/api/v1/notifications/n1/read';
+
+      // Another login's stays theirs to read.
+      phone.tap(_notice('/lessons/$_coachLesson', login: 'u2', id: 'n1'));
+      await t.pumpAndSettle();
+      expect(app.requestsTo('POST', read), isEmpty);
+
+      phone.tap(_notice('/lessons/$_coachLesson', id: 'n1'));
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.lesson(_coachLesson));
+      expect(app.requestsTo('POST', read), hasLength(1));
+      expect(app.container.read(unreadNoticesProvider), 4);
+    });
+
+    testPhone('that the server does not mark read still opens', (t) async {
+      final phone = FakePushPhone(asked: true);
+      final app = _app(phone);
+      await app.pump(t);
+
+      phone.tap(_notice('/lessons/$_coachLesson', id: 'gone'));
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.lesson(_coachLesson));
+      expect(t.takeException(), isNull);
     });
 
     testPhone('a chat message opens that chat, on its side', (t) async {
@@ -759,6 +819,19 @@ void main() {
       await _signIn(t, app);
       expect(_at(app), Routes.lesson(_coachLesson));
     });
+
+    testPhone('signed out, and it names no login: only Home, as it may be '
+        "someone else's", (t) async {
+      final phone = FakePushPhone(
+        asked: true,
+        openedBy: _notice('/lessons/$_coachLesson', login: null),
+      );
+      final app = _app(phone, token: null);
+      await app.pump(t);
+      await _signIn(t, app);
+      expect(phone.openingReads, 1);
+      expect(_at(app), Routes.home);
+    });
   });
 
   group("Android's notice channels", () {
@@ -798,6 +871,7 @@ void main() {
         'alarm': 'true',
         'channel': 'requests',
         'user': 'u1',
+        'notice': 'n1',
       })!;
       expect(
         (
@@ -806,6 +880,7 @@ void main() {
           notice.alarm,
           notice.channel,
           notice.login,
+          notice.id,
         ),
         (
           'booking_requested',
@@ -813,6 +888,7 @@ void main() {
           true,
           'requests',
           'u1',
+          'n1',
         ),
       );
       // From a server before the channel and the login.

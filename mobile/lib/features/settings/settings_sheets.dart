@@ -11,6 +11,7 @@ import '../../core/widgets/left_early.dart';
 import '../../core/widgets/radio_row.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/segmented_control.dart';
+import '../../core/widgets/side_by_side.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import '../places/place_field.dart';
 import 'settings_controller.dart';
@@ -182,6 +183,40 @@ class _RuleSheetState extends ConsumerState<_RuleSheet> {
 Future<void> showSurchargeSheet(BuildContext context) =>
     showLessonSheet<void>(context, (_) => const _SurchargeSheet());
 
+/// "Pick where your trips start", under a line that says it is missing: opens
+/// the distance surcharges where the coach is, then calls [onClosed].
+class PickTripsStart extends ConsumerWidget {
+  const PickTripsStart({super.key, required this.onClosed});
+
+  final VoidCallback onClosed;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // The sheet starts from the settings and saves them all, so it never opens
+    // before they are read. Watching keeps them while it is open.
+    final settings = ref.watch(settingsProvider);
+    return TextButton(
+      style: TextButton.styleFrom(padding: EdgeInsets.zero),
+      onPressed: () async {
+        if (settings.hasError) ref.invalidate(settingsProvider);
+        try {
+          await ref.read(settingsProvider.future);
+        } on Object catch (e) {
+          if (!context.mounted) return;
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(content: Text(refusalMessage(e))));
+          return;
+        }
+        if (!context.mounted) return;
+        await showSurchargeSheet(context);
+        if (context.mounted) onClosed();
+      },
+      child: const Text('Pick where your trips start'),
+    );
+  }
+}
+
 /// Up to this many distances (spec, "Coach set-up, 7 Dec 2026").
 const maxSurchargeTiers = 5;
 
@@ -214,6 +249,7 @@ class _SurchargeSheetState extends ConsumerState<_SurchargeSheet> {
   /// Where the trips start: searched and picked like a lesson's place, so it
   /// has a map position to measure distances from.
   late final PlaceFieldController _start;
+  late String _startWas;
   bool _whenNoTrip = false;
   bool _sending = false;
   String? _error;
@@ -232,6 +268,8 @@ class _SurchargeSheetState extends ConsumerState<_SurchargeSheet> {
       _whenNoTrip = s.surchargeWhenNoTrip;
     }
     if (_tiers.isEmpty) _tiers.add(_TierBoxes());
+    _startWas = _start.name;
+    _start.text.addListener(_startEdited);
   }
 
   @override
@@ -243,9 +281,24 @@ class _SurchargeSheetState extends ConsumerState<_SurchargeSheet> {
     super.dispose();
   }
 
+  /// What was refused has been changed: the refusal no longer holds.
+  void _edited() {
+    if (_error != null) setState(() => _error = null);
+  }
+
+  /// The box also tells of a tap that only moves the cursor.
+  void _startEdited() {
+    if (_start.name == _startWas) return;
+    _startWas = _start.name;
+    _edited();
+  }
+
   void _remove(int i) {
     final gone = _tiers[i];
-    setState(() => _tiers.removeAt(i));
+    setState(() {
+      _tiers.removeAt(i);
+      _error = null;
+    });
     // Once its boxes have left the screen.
     WidgetsBinding.instance.addPostFrameCallback((_) => gone.dispose());
   }
@@ -296,7 +349,7 @@ class _SurchargeSheetState extends ConsumerState<_SurchargeSheet> {
       });
       if (mounted) closeLessonSheet<void>(context);
       messenger.showSnackBar(
-        const SnackBar(content: Text('Distance surcharges saved')),
+        const SnackBar(content: Text('Distance surcharges saved.')),
       );
     } on Object catch (e) {
       if (saidOnceClosed(this, messenger, e)) return;
@@ -349,6 +402,7 @@ class _SurchargeSheetState extends ConsumerState<_SurchargeSheet> {
               key: const ValueKey('surcharge-start'),
               label: 'Where your trips start (an address or postal code)',
               controller: _start,
+              enabled: !_sending,
               withDetail: false,
               withRecent: false,
             ),
@@ -366,23 +420,28 @@ class _SurchargeSheetState extends ConsumerState<_SurchargeSheet> {
                 spacing: HiCoachShape.space12,
                 children: [
                   Expanded(
-                    child: HcTextField(
-                      key: ValueKey('tier-$i-km'),
-                      label: 'Distance, km',
-                      controller: _tiers[i].km,
-                      enabled: !_sending,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: digits,
-                    ),
-                  ),
-                  Expanded(
-                    child: HcTextField(
-                      key: ValueKey('tier-$i-dollars'),
-                      label: 'Charge, S\$',
-                      controller: _tiers[i].dollars,
-                      enabled: !_sending,
-                      keyboardType: TextInputType.number,
-                      inputFormatters: digits,
+                    child: HcSideBySide(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        HcTextField(
+                          key: ValueKey('tier-$i-km'),
+                          label: 'Distance, km',
+                          controller: _tiers[i].km,
+                          onChanged: (_) => _edited(),
+                          enabled: !_sending,
+                          keyboardType: TextInputType.number,
+                          inputFormatters: digits,
+                        ),
+                        HcTextField(
+                          key: ValueKey('tier-$i-dollars'),
+                          label: 'Charge, S\$',
+                          controller: _tiers[i].dollars,
+                          onChanged: (_) => _edited(),
+                          enabled: !_sending,
+                          keyboardType: TextInputType.number,
+                          inputFormatters: digits,
+                        ),
+                      ],
                     ),
                   ),
                   IconButton(

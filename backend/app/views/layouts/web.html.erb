@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
     <% if @open_to_search %>
       <link rel="canonical" href="<%= @open_to_search %>">
+      <meta name="description" content="<%= content_for(:preview_line) %>">
+      <meta property="og:url" content="<%= @open_to_search %>">
     <% else %>
       <meta name="robots" content="noindex, nofollow">
     <% end %>
@@ -22,6 +24,8 @@
     <link rel="icon" href="/icon.svg" type="image/svg+xml">
     <link rel="icon" href="/icon.png" type="image/png">
     <%= stylesheet_link_tag "brand", "web" %>
+    <%= stylesheet_link_tag "web_large_text", id: "web-large-text", media: "(max-width: 17em)" %>
+    <%= render "web/shared/popover_script" %>
     <%= yield :head %>
   </head>
 
@@ -30,7 +34,7 @@
   <body class="web<%= " web-tabbed" if current_user %>">
     <a class="web-skip" href="#main">Skip to content</a>
     <header class="web-bar">
-      <span class="web-logo" aria-label="HiCoach">
+      <span class="web-logo">
         <svg viewBox="0 0 100 100" aria-hidden="true"><g fill="currentColor"><rect x="22" y="30" width="15.5" height="50" rx="4.5"/><rect x="62.5" y="20" width="15.5" height="60" rx="4.5"/><path d="M22 60 L78 49 L78 60.5 L22 71.5 Z"/></g></svg>
         <span class="web-wordmark">HiCoach</span>
       </span>
@@ -48,15 +52,23 @@
         </nav>
         <%# On a phone, signing out is on Account. %>
         <%= form_with url: "/auth", method: :delete, class: "web-signout" do %>
-          <%= hidden_field_tag :return_to, request.path %>
+          <%= hidden_field_tag :return_to, request.path, id: nil %>
           <span class="web-signed-in">Signed in as <%= current_user.name %></span>
           <button type="submit" class="web-link-button">Sign out</button>
         <% end %>
       <% end %>
     </header>
+    <%= render "web/shared/text_size_script" %>
 
     <% if flash[:out_of_date] %>
       <p class="web-error web-out-of-date" role="alert"><%= flash[:out_of_date] %></p>
+      <%# What was typed is put back once the form is open again, also after signing in on another page (web/shared/_keep_script). %>
+      <script>
+        (function () {
+          var kept = JSON.parse(sessionStorage.getItem("form-typed"));
+          if (kept) sessionStorage.setItem("form-typed", JSON.stringify(Object.assign(kept, { again: true })));
+        })();
+      </script>
     <% end %>
     <main id="main" class="web-main<%= " #{yield(:main_class)}" if content_for?(:main_class) %>">
       <%= yield %>
@@ -71,6 +83,24 @@
       </nav>
       <p>HiCoach</p>
     </footer>
+    <%# Signing out throws away what was typed (web/shared/_keep_script), in every open tab: two people may share a computer.
+        A tab keeps its words as it is left, so they go once more after that. %>
+    <script>
+      (function () {
+        function forget() {
+          var drop = function () { sessionStorage.removeItem("form-typed"); };
+          drop();
+          window.addEventListener("pagehide", drop, { once: true });
+        }
+        document.addEventListener("submit", function (e) {
+          if (e.target.getAttribute("action") !== "/auth") return;
+          forget();
+          localStorage.setItem("signed-out", Date.now());
+        });
+        window.addEventListener("storage", function (e) { if (e.key === "signed-out") forget(); });
+      })();
+    </script>
     <%= render "web/shared/busy_script" %>
+    <%= render "web/shared/answer_script" if flash.any? || response.status == 422 || content_for?(:answer) %>
   </body>
 </html>

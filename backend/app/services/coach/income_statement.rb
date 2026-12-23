@@ -1,8 +1,8 @@
 module Coach
   # A calendar year's money for the coach's tax filing (spec, "Yearly income statement"): for each
-  # month what students paid, HiCoach's fee and what the coach received, by when it was earned. What
-  # was received is the wallet's own entries (CoachEarning), so it always agrees with "Earnings". A
-  # chargeback takes the student's money off again, with no fee.
+  # month what students paid, HiCoach's fee and what the coach received (CoachEarning::COUNTS_AT says
+  # which month). What was received is the wallet's own entries (CoachEarning), so it always agrees
+  # with "Earnings". A chargeback takes the student's money off again, with no fee.
   class IncomeStatement
     Month = Data.define(:label, :paid, :received) do
       def fee = paid - received
@@ -20,7 +20,7 @@ module Coach
     # The years that can be picked, the newest first.
     def years
       @years ||= begin
-        first = @coach.coach_earnings.minimum(:earned_at)&.in_time_zone&.year || @today.year
+        first = @coach.coach_earnings.first_counted_on&.year || @today.year
         @today.year.downto(first).map(&:to_s)
       end
     end
@@ -37,6 +37,7 @@ module Coach
     end
 
     def coach_name = @coach.user.name
+    def coach_page = WebAddress.shown(@coach.booking_page_url)
     def from = Date.new(@year, 1, 1)
     def to = so_far? ? @today : Date.new(@year, 12, 31)
     def paid = months.sum(&:paid)
@@ -68,8 +69,8 @@ module Coach
 
     def by_month
       times = from.in_time_zone...Date.new(@year + 1, 1, 1).in_time_zone
-      @by_month ||= @coach.coach_earnings.where(earned_at: times).includes(:package_purchase, lesson: [ :unpaid_charge, { card_payments: :left_over_payment } ], group_class_place: %i[card_payments unpaid_charge month_share])
-                          .group_by { _1.earned_at.in_time_zone.month }
+      @by_month ||= @coach.coach_earnings.counted_in(times).select("coach_earnings.*, #{CoachEarning::COUNTS_AT} AS counts_at").includes(:package_purchase, lesson: [ :unpaid_charge, { card_payments: :left_over_payment } ], group_class_place: %i[card_payments unpaid_charge month_share])
+                          .group_by { _1.counts_at.in_time_zone.month }
     end
 
     # What the student paid for one entry of the wallet.
@@ -80,8 +81,16 @@ module Coach
         lesson&.card_payments&.find { _1.status == "charged" }&.earned_from_cents || lesson&.unpaid_charge&.amount_cents || earning.amount_cents
       when "class_month" then earning.group_class_place&.month_share&.cents || earning.amount_cents
       when "package_upfront", "package_credit_used", "package_credit_expired" then package_shares.fetch(earning.id, earning.amount_cents)
+      when "refund" then never_paid_cents(earning.lesson) || earning.amount_cents
       else earning.amount_cents
       end
+    end
+
+    # HiCoach paid the coach for a lesson the student owed, then decided that nobody pays (Disagreements::GiveBack): what was
+    # counted as paid goes off again, not only the coach's part of it.
+    def never_paid_cents(lesson)
+      owed = lesson&.unpaid_charge
+      -owed.amount_cents if owed&.paid_to == UnpaidCharge::NOBODY
     end
 
     # { earning id => cents }: each payment out of a package's price, in step with what the coach has

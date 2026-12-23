@@ -24,7 +24,7 @@ module Coach
         payment: payment,
         surcharge: LessonDetailLines.surcharge(@lesson),
         notes: notes,
-        original_starts_at: (iso(@lesson.original_starts_at) if @lesson.original_starts_at),
+        original_starts_at: moved_from,
         make_up_line: LessonDetailLines.make_up(@lesson),
         series: series,
         reschedule: reschedule,
@@ -48,6 +48,12 @@ module Coach
 
     private
 
+    # Its first time, while it is at another: one only made shorter or longer didn't move.
+    def moved_from
+      first = @lesson.original_starts_at
+      iso(first) if first && first != @lesson.starts_at
+    end
+
     def iso(time) = LessonCard.iso(time)
 
     # Open (waiting or confirmed), charged (completed, or a charged cancellation), or not charged (a
@@ -62,6 +68,8 @@ module Coach
 
     # The coach's two notes are the lesson's own, or else the notes from the student's previous
     # lesson (PreviousNotes); private_from and for_student_from then say which lesson's ("Sat 5 Dec").
+    # for_student_hidden: whoever pays can't open that lesson, so their page leaves its note out (Student::LessonPage):
+    # someone no longer the child's parent, about a lesson the other parent booked.
     def notes
       private_before = previous_notes.private_note
       for_student_before = previous_notes.note_for_student
@@ -69,7 +77,8 @@ module Coach
         for_student: @lesson.coach_note_for_student.presence || for_student_before&.text,
         from_student: @lesson.student_note_for_coach.presence,
         private_from: private_before && Copy.day(private_before.from),
-        for_student_from: for_student_before && Copy.day(for_student_before.from) }
+        for_student_from: for_student_before && Copy.day(for_student_before.from),
+        for_student_hidden: for_student_before.present? && @lesson.payer.present? && !Family.member?(@lesson.payer, for_student_before.lesson) }
     end
 
     def previous_notes
@@ -79,7 +88,8 @@ module Coach
     # While payments are on and part is paid by card, the line and the note under it say what has
     # really happened on the card (LessonCardMoney); otherwise the line is the projection.
     # credit_left: what the payer can still book with, "Lisa has 2 h of tennis credit left, expires
-    # 31 Oct 2027", or nil with none.
+    # 31 Oct 2027", or nil with none. Nil too when the line says what was left right after this lesson: a second
+    # figure under it would be the same one again, or another one once more credit is used.
     def payment
       @payment_hash ||= begin
         money = LessonCardMoney.new(@lesson, @payment, now: @now).call
@@ -91,10 +101,20 @@ module Coach
                                                     given_minutes: @lesson.credit_batches.sum(&:minutes), left: @lesson.credit_left_minutes),
           note: Copy.sentences([ LessonDetailLines.payment_note(money&.note, payer: @payment.payer_first_name, at: money&.at,
                                                                                cents: money&.note_cents),
-                                 LessonDetailLines.promo_note(@payment) ].compact.join(" ").presence),
-          credit_left: credit_left }
+                                 LessonDetailLines.promo_note(@payment), moved_credit_note ].compact.join(" ").presence),
+          credit_left: (credit_left unless left_said?(state)) }
       end
     end
+
+    # Credit from the old app pays the coach nothing here (Credits::Settle pays for package credit alone), so say why
+    # the wallet doesn't grow. Nil when it went back to the student.
+    def moved_credit_note
+      return if back_minutes || @lesson.credit_uses.none? { _1.credit_batch.source == "moved" }
+
+      Wallet::MOVED_CREDIT
+    end
+
+    def left_said?(state) = @lesson.credit_left_minutes && !%i[waiting open held].include?(state) && back_minutes != 0
 
     # Of the credit a lesson that didn't go ahead had, what can be booked with again; nil for a lesson that used it.
     def back_minutes
@@ -127,7 +147,7 @@ module Coach
       { id: series.id,
         weekday: pattern.to_date.cwday, start_time: pattern.strftime("%H:%M"),
         repeats_line: LessonDetailLines.repeats(@lesson, series),
-        until_choices: until_choices(series),
+        until_choices: until_choices,
         skip_choices: skip_choices(series) }
     end
 
@@ -148,16 +168,20 @@ module Coach
       lessons = occurrences.lessons_for(weeks.map(&:last))
       weeks.select { |_, occurrence| SeriesWeekSkip.skippable?(series, occurrence, lessons[occurrence.usual_starts_at], @now) }
            .first(SKIP_CHOICES)
-           .map { |date, _| { date: date.iso8601, label: Copy.day(date) } }
+           .map do |date, occurrence|
+              lesson = lessons[occurrence.usual_starts_at]
+              day = (lesson || occurrence).starts_at
+              { date: date.iso8601, label: Copy.day(day),
+                penalty_line: (SeriesWeekSkipLines.penalty(day) if lesson && SeriesWeekSkip.penalty_reason(lesson, @now)) }
+            end
     end
 
     # The dates a change for a period can end on, each with what follows it (the next week's pattern).
-    def until_choices(series)
-      occurrences = Series::Occurrences.new(series)
+    def until_choices
       name = Copy.first_name(@lesson.learner.name)
-      SeriesChangeOptions.until_choices(@lesson).map do |date|
-        back = occurrences.pattern_start((date + 7).in_time_zone + series.start_minute.minutes)
-        { date: date.iso8601, label: Copy.day(date), caption: RescheduleLines.until_caption(name, back) }
+      SeriesChangeOptions.until_offered(@lesson).map do |date|
+        { date: date.iso8601, label: Copy.day(RescheduleLines.week_start(@lesson, date)),
+          caption: RescheduleLines.until_caption(name, RescheduleLines.week_start(@lesson, date + 7)) }
       end
     end
 
@@ -185,7 +209,7 @@ module Coach
         status: request.status,
         answered_at: (iso(request.answered_at) if request.answered_at),
         answered_by_name: person(request.answered_by),
-        lines: LessonDetailLines.reschedule(request, @lesson, skipped, payment: @payment,
+        lines: LessonDetailLines.reschedule(request, @lesson, payment: @payment,
                                             waiting_for_student: request.status == "waiting" && request.requested_by_id == @coach.user_id) }
     end
 
@@ -362,39 +386,71 @@ module Coach
     # For a lesson the coach cancelled because the student asked or for their own reason: whose
     # cancellation it counts as, which decides the charge. "Lisa asked to cancel: Feeling unwell.
     # Counts as Lisa's late cancellation."; "Your reason: Sick. Lisa isn't charged." For one the student
-    # cancelled, what they gave: "Lisa's reason: Fever". Nil otherwise.
-    # A week of a weekly lesson the coach skipped: "You skipped this week. Lisa isn't charged."
+    # cancelled, what they gave: "Lisa's reason: Fever", or that it was late: "Inside your 24-hour
+    # cancellation window". What happened when it was nobody's own cancellation (happened_words). Nil otherwise.
+    # A week of a weekly lesson the coach skipped: "You skipped this week. Lisa isn't charged."; one whose time was
+    # taken: "This week was skipped, because the time was taken. Lisa isn't charged."
     # For a holiday, whose and when: "For Lisa's holiday, Wed 23 – Tue 29 Dec. Counts as Lisa's late
     # cancellation."; "For your holiday, Sat 26 – Thu 31 Dec. Lisa isn't charged."
     # One HiCoach cancelled because an account was switched off (SwitchedOff): "HiCoach cancelled this
     # lesson. Nothing is charged.", never whose account.
+    # When the money had been taken already and came back as credit, "isn't charged" and "Nothing is charged" are left out.
     def reason_line(cancellation)
       payer = @payment.payer_first_name
-      return SwitchedOff::LINE if cancellation.reason == SwitchedOff::REASON
+      return (came_back? ? SwitchedOff::CANCELLED : SwitchedOff::LINE) if cancellation.reason == SwitchedOff::REASON
 
       why = [ Copy.cancel_detail(cancellation.reason, cancellation.detail), cancellation.note&.delete_suffix(".") ].compact.join(". ")
       by = cancelled_by(cancellation)
-      return Copy.sentences("#{holiday_words(cancellation)}. #{charge_words(cancellation)}") if %w[student_holiday coach_holiday].include?(cancellation.reason)
-      return ("#{Copy.first_name(cancellation.cancelled_by.name)}'s reason: #{why}" if why.present?) if by == "student"
-      return Copy.sentences("You skipped this week. #{charge_words(cancellation)}") if by == "coach" && cancellation.reason == "week_skipped"
+      return Copy.sentences("#{holiday_words(cancellation)}. #{charge_words(cancellation)}".strip) if %w[student_holiday coach_holiday].include?(cancellation.reason)
+      happened = happened_words(cancellation)
+      return happened if happened
+      if by == "student"
+        return "#{Copy.first_name(cancellation.cancelled_by.name)}'s reason: #{why}" if why.present?
+
+        return ("Inside your #{@lesson.cancellation_window_name}" if cancellation.inside_window && cancellation.reason == "student")
+      end
+      return Copy.sentences("#{week_skipped_words(by)} #{charge_words(cancellation)}".strip) if cancellation.reason == "week_skipped"
       return unless by == "coach" && %w[student coach].include?(cancellation.reason)
 
       said = if cancellation.reason == "coach" then ("Your reason: #{why}. " if why.present?)
       else why.present? ? "#{payer} asked to cancel: #{why}. " : "#{payer} asked to cancel. "
       end
-      Copy.sentences("#{said}#{charge_words(cancellation)}")
+      Copy.sentences("#{said}#{charge_words(cancellation)}".strip).presence
     end
 
+    # Nobody cancelled a week whose time something else took.
+    def week_skipped_words(by)
+      return "You skipped this week." if by == "coach"
+
+      @lesson.series_weeks.any? { _1.status == "skipped" && _1.reason == "taken" } ? "This week was skipped, because the time was taken." : "This week was skipped."
+    end
+
+    # What cancelled it when it wasn't a person's own cancellation, which has a reason of its own. The card
+    # that couldn't be held is said beside the price (LessonCardMoney, hold_failed).
+    def happened_words(cancellation)
+      case cancellation.reason
+      when "weather" then "For the weather"
+      when "link_declined" then "The lesson was declined"
+      when *LessonDetailLines::NEVER_AGREED.keys then LessonDetailLines::NEVER_AGREED[cancellation.reason]
+      when "series_cancelled" then "The weekly lessons stopped: the payment couldn't be held #{Payments::HoldFailed::SERIES_LIMIT} times"
+      end
+    end
+
+    # Nil when the money had been taken already and came back as credit: the payment's own line says so.
     def charge_words(cancellation)
       payer = @payment.payer_first_name
-      cancellation.charged? ? "Counts as #{payer}'s late cancellation." : "#{payer} isn't charged."
+      return "Counts as #{payer}'s late cancellation." if cancellation.charged?
+
+      "#{payer} isn't charged." unless came_back?
     end
 
-    # A holiday removed since leaves no dates to say.
+    def came_back? = Payments::TakenEarly.came_back?(@lesson)
+
+    # A holiday removed since, or whose dates no longer have the lesson in them, leaves no dates to say.
     def holiday_words(cancellation)
       yours = cancellation.reason == "coach_holiday"
       holiday = yours ? cancellation.coach_holiday : cancellation.student_holiday
-      dates = ", #{HolidayLines.range(holiday.starts_on, holiday.ends_on)}" if holiday
+      dates = ", #{HolidayLines.range(holiday.starts_on, holiday.ends_on)}" if holiday&.covers?(@lesson.starts_at, @lesson.ends_at)
       "For #{yours ? 'your' : "#{Copy.first_name(@lesson.learner.name)}'s"} holiday#{dates}"
     end
 

@@ -67,6 +67,21 @@ module Student
       Saved.new(card: card, paid: Paid.new(approve: nil, notice: nil, refusal: "card_hold_unavailable"))
     end
 
+    # Before "Your card" is shown with none saved, and before a form opens: a card Airwallex approved whose answer
+    # HiCoach never got is taken over, so nobody adds it twice (Payments::LostPermissions). It pays nothing by
+    # itself: what is owed shows with Pay now. Returns the card found, or nil, also when Airwallex can't be asked.
+    def self.find_lost(user, now:)
+      Payments::LostPermissions.new(user, now: now).find_card
+    rescue Payments::Unavailable => e
+      Rails.logger.warn("Card page: #{e.message}")
+      nil
+    end
+
+    # The same as the page opens: only for someone with no card.
+    def self.find_lost_on_opening(user, now:)
+      find_lost(user, now: now) if Payments.on? && !user.payment_cards.active.exists?
+    end
+
     # Pay now: tries what the login still owes on its saved card (Payments::Unpaid.pay). Sent again, nothing is
     # owed any more and nothing is tried. Nor is it when what is owed isn't shown_cents any more (refusal
     # amount_changed). Raises Payments::Unavailable; what was paid before that stays paid.
@@ -91,6 +106,15 @@ module Student
       { title: new(user, now: now).owed_title, line: BLOCKED, button: OWED_BUTTON }
     end
 
+    # Said in place of "You can buy it again" while something is owed, as nobody can buy a package then (Packages::Buy):
+    # "You have S$366.04 to pay before you can buy a package: see Your card." Else nil. Your card says what each part
+    # is for and how it is paid (line). Recommended: Claude's choice, 24 Dec 2026.
+    def self.owed_before_buying(user)
+      return unless Payments.on? && UnpaidCharge.owing_by?(user)
+
+      "You have #{Copy.money(UnpaidCharge.owing.where(payer: user).sum(:amount_cents))} to pay before you can buy a package: see Your card."
+    end
+
     # What Home says about a card that has expired while something booked is still to be held on it:
     # {title:, line:, button:}; nil otherwise. A hold on an expired card is still tried, and a refused one
     # cancels the lesson (Payments::HoldFailed), so it is said before that day.
@@ -99,6 +123,23 @@ module Student
 
       risk = new(user, now: now).expired_risk
       { title: "Your card has expired", line: "Add a new one, or #{risk}.", button: "Change your card" } if risk
+    end
+
+    # The same for someone moved from the old app who has no card here and a lesson booked that is cancelled without
+    # one: the soonest, and by when (Payments::CardGrace). Their pages said "Booked" and nothing else until the lesson was
+    # gone. Recommended: Claude's choice, 24 Dec 2026.
+    # shortcut: reads their booked lessons one by one until two need a card; a login has a few weeks of them.
+    def self.missing_on_home(user, now:)
+      return unless Payments.on? && Payments::CardGrace.no_card?(user)
+
+      first, later = Lesson.where(payer: user, status: "confirmed").where("starts_at > ?", now).order(:starts_at)
+                           .includes(:payer, :learner, coach_profile: :user).lazy
+                           .select { Payments::CardGrace.needs_card_by(_1, now) }.first(2)
+      return unless first
+
+      line = "#{Emails.whose(first.learner, user).upcase_first} lesson with #{Copy.first_name(first.coach_profile.user.name)} on " \
+             "#{Copy.day_time(first.starts_at)} is cancelled if there is no card by #{Copy.day_time(Payments::CardGrace.needs_card_by(first, now))}."
+      { title: "Add your card", line: [ line, ("Later lessons need it too." if later) ].compact.join(" "), button: "Add a card" }
     end
 
     # The login's saved card, expired or not; nil with none.
@@ -112,7 +153,7 @@ module Student
       @card = user.payment_cards.active.first
       @expired = @card&.expired?(Credits.today(now)) || false
       @owed = UnpaidCharge.owing.where(payer: user)
-                          .includes(:lesson, group_class_place: :group_class, package_purchase: { coach_profile: :user })
+                          .includes(lesson: :learner, group_class_place: %i[learner group_class], package_purchase: { coach_profile: :user })
                           .order(:created_at).to_a
       # What a card can pay. The credit used from a package whose payment the bank took back is paid to
       # HiCoach another way (Payments::Unpaid.pay).
@@ -137,12 +178,14 @@ module Student
       end
     end
 
-    # package: they came from a package they are buying.
-    def none_line(package: false)
+    # package: they came from a package they are buying. credit_with: the first name of the coach they are asking for
+    # lessons, when they have credit with that coach, which pays first.
+    def none_line(package: false, credit_with: nil)
       return if @card
+      return "Add your card once and it is used for every lesson you book, and for each package you pay for by card." if package && Payments.paynow?
       return "Packages are paid by card. Add yours once and it is used for every package you buy and lesson you book." if package
 
-      "Lessons are paid by card. Add yours once and it is used for every lesson you book."
+      "Lessons are paid by card#{", after any credit you have with #{credit_with}" if credit_with}. Add yours once and it is used for every lesson you book."
     end
     def add_button = @card ? "Use a different card" : "Add a card"
 
@@ -162,13 +205,14 @@ module Student
         "#{usable? ? 'Pay now with your card, or use a different card: it is taken from the card you add.' : 'It is taken from the card you add.'}"
     end
 
-    # "S$80 for your lesson on Thu 10 Dec, 10:00 am isn't paid: your card was declined." For a package whose
+    # "S$80 for your lesson on Thu 10 Dec, 10:00 am isn't paid: your card was declined.", or "for Chloe's lesson", as
+    # the notice and the email about it say. For a package whose
     # payment the bank took back: "S$366.04 for the credit you used with Daniel isn't paid: your bank took back
     # the payment for the package. Message HiCoach on WhatsApp at +65 9737 5966 to pay it."
     def line(charge)
       return package_line(charge) if charge.for_package?
 
-      "#{Copy.money(charge.amount_cents)} for your #{charge.noun} on #{Copy.day_time(charge.occasion.starts_at)} isn't paid: #{charge.why}."
+      "#{Copy.money(charge.amount_cents)} for #{Emails.whose(charge.learner, @user)} #{charge.noun} on #{Copy.day_time(charge.occasion.starts_at)} isn't paid: #{charge.why}."
     end
 
     # Whether "Message HiCoach" shows: a package's debt is paid by writing to HiCoach (package_line).
@@ -177,9 +221,39 @@ module Student
     # Whether the bank wants to approve this one's payment with the person (APPROVE).
     def approve?(charge) = charge.reason == "needs_approval"
 
+    # For how long a payment that didn't go through is said, as Home says a package that didn't renew.
+    FAILED_FOR = 4.weeks
+    # What became of a payment, by Airwallex's word for it: only as much as that word says.
+    FAILED_BY = {
+      "issuer_declined" => "was declined by your bank", "authentication_declined" => "wasn't approved with your bank",
+      "3ds_not_supported" => "couldn't be approved with your bank", "no_3ds_liability_shift" => "couldn't be approved with your bank",
+      "card_brand_not_supported" => "couldn't be taken, as HiCoach doesn't take this kind of card"
+    }.freeze
+    Failed = Data.define(:title, :line, :subject, :button)
+
+    # The last payment tried on the saved card, when it didn't go through: what for, when, and what the bank said. The
+    # lesson or place it was for may be gone by then, and nothing else on this page would say why. Nil once a later
+    # payment went through or the card was changed, and for what is owed, which has a line of its own.
+    # Recommended: Claude's choice, 23 Dec 2026.
+    def last_failed
+      return unless @card
+
+      last = CardPayment.where(payer: @user, payment_card: @card).where.not(status: %w[starting needs_action]).order(:created_at, :id).last
+      return unless last&.status == "failed" && last.settled_at&.>=(@now - FAILED_FOR)
+      return if @owed.any? { _1.subject == last.subject }
+
+      Failed.new(title: "Your last payment didn't go through", subject: last.subject, button: "See the #{last.noun}",
+                 line: "#{Copy.money(last.amount_cents)} for #{Emails.whose(last.learner, @user)} #{last.noun} on #{Copy.day_time(last.occasion.starts_at)} " \
+                       "#{FAILED_BY.fetch(last.failure_code, 'was declined')} on #{Copy.day(last.settled_at)}. Nothing was taken.")
+    end
+
     # The three facts under the button (spec, "Student screens in the phone app"): nothing is taken, unless
-    # something is owed; HiCoach never sees the number; only Singapore cards.
-    def facts_line = "#{'Nothing is taken when you add a card. ' if @by_card.empty?}#{Payments::PageBand::SAFE}"
+    # something is owed; HiCoach never sees the number; only Singapore cards. With a card, how it is taken off
+    # (Recommended: Claude's choice, 23 Dec 2026): it can't be alone, so a booked lesson always has a card behind it.
+    def facts_line
+      [ ("Nothing is taken when you add a card." if @by_card.empty?), Payments::PageBand::SAFE,
+        ("To take this card off, add another in its place or close your account." if @card) ].compact.join(" ")
+    end
 
     private
 

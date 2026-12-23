@@ -9,6 +9,8 @@ module EmailCodes
   DIGITS = 8
   LASTS = 15.minutes
   WRONG_TRIES = 5
+  # The newest first: with two emails in the inbox, "Ask for a new one" alone made the second one worthless too.
+  WRONG = "That code is not right or has run out. Type the one from the newest email, or ask for a new one.".freeze
 
   # What each purpose's email says. A new purpose adds a line here.
   PURPOSES = {
@@ -37,7 +39,15 @@ module EmailCodes
     code = SecureRandom.random_number(10**DIGITS).to_s.rjust(DIGITS, "0")
     keep(purpose, email, code, now)
     # At debug level Rails writes a whole email to the log as it leaves, and this one holds the code.
-    Rails.logger.silence { CodeMailer.code(email, name, code, PURPOSES.fetch(purpose)).deliver_now }
+    Rails.logger.silence { CodeMailer.code(email, name, code, PURPOSES.fetch(purpose), now + LASTS).deliver_now }
+  end
+
+  # Whether the job that was to send a code sat in the queue for longer than a code lasts, because the jobs had stopped.
+  # Whoever asked has given up or asked again, and a code nobody waits for reads as if somebody else tried their account
+  # (Recommended: Claude's choice, 24 Dec 2026). Counted from when this try was due, so its own retries aren't late.
+  def self.waited_too_long?(job, now: Time.current)
+    due_at = job.scheduled_at || job.enqueued_at
+    due_at.present? && due_at < now - LASTS
   end
 
   # For an address that is sent nothing: a row no code matches. Trying a code against it is the same
@@ -47,11 +57,11 @@ module EmailCodes
   end
 
   # True when this is the live code for the address and purpose. A code that is redeemed is gone;
-  # a wrong try counts against it. Spaces copied with the code don't count. Inside a caller's
+  # a wrong try counts against it. Whatever was copied along with the digits doesn't count. Inside a caller's
   # transaction, a rollback undoes both.
   def self.redeem(email, code, purpose:, now: Time.current)
     email = normal(email)
-    code = code.gsub(/[[:space:]]/, "")
+    code = code.gsub(/\D/, "")
     EmailCode.transaction do
       row = EmailCode.lock.find_by(purpose: purpose, email: email)
       next false unless row && row.expires_at > now && row.wrong_tries < WRONG_TRIES
@@ -68,7 +78,7 @@ module EmailCodes
 
   # Codes that ran out are deleted once a day (config/recurring.yml), with the addresses they were for.
   def self.sweep(now: Time.current)
-    EmailCode.where(expires_at: ...now).delete_all
+    Disposal.record!({ email_codes: EmailCode.where(expires_at: ...now).delete_all }, at: now)
   end
 
   def self.keep(purpose, email, code, now)

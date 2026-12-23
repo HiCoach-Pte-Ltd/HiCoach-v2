@@ -168,6 +168,17 @@ class SwitchedOffTest < ActiveJob::TestCase
     assert_equal off, state(lessons(:alex_next_sunday))
   end
 
+  test "a move asked for a week of a weekly lesson that has started goes with the weekly lesson, and isn't one the coach missed" do
+    chen = users(:sarah_chen)
+    started = lessons(:sarah_chen_dec_17)
+    starts_at = t("2026-12-18 19:00")
+    move = RescheduleRequest.create!(lesson: started, requested_by: chen, scope: "this_lesson", status: "waiting",
+                                     new_starts_at: starts_at, new_ends_at: starts_at + 1.hour)
+    travel_to started.starts_at + 10.minutes
+    switch_off(chen)
+    assert_equal [ "confirmed", "withdrawn" ], [ started.reload.status, move.reload.status ]
+  end
+
   test "a place in a group class is given up free: its hold is let go and the others are charged as usual" do
     # Neither has a lesson booked that would be held for as well.
     [ sarah, users(:james_wu) ].each { give_card(_1) }
@@ -207,6 +218,7 @@ class SwitchedOffTest < ActiveJob::TestCase
       assert_equal "cancelled", member.reload.status
       assert_empty GroupClassPlace.where(learner: learners(:marcus), status: "confirmed")
       assert_equal "active", series.reload.status, "the class goes on for the others"
+      assert_equal 1, told(daniel, "class_left").size, "once for the weekly class, not for each of its weeks"
 
       travel_to t("2026-12-31 03:23")
       GroupClasses::ExtendWeekly.new(series, now: Time.current).call
@@ -675,6 +687,24 @@ class SwitchedOffTest < ActiveJob::TestCase
     lesson_for.tap { Cancellation.create!(lesson: _1, reason: "coach", inside_window: false, cancelled_at: Time.current) }
   end
 
+  # Requests::BookingHolds.undo removes a request whose card was declined, here after the closing has listed it.
+  test "a request that a declined card removes as the account is closed isn't reported, and a lesson that is missing is" do
+    # Her weekly lesson would be closed first, before her other lessons are listed.
+    RecurringSeries.where(payer: sarah).update_all(status: "cancelled")
+    lock = CoachLock.method(:with)
+    close_as_it_goes = lambda do |lesson|
+      CoachLock.stub(:with, ->(coach, &work) { Lesson.where(id: lesson.id).destroy_all; lock.call(coach, &work) }) { switch_off(sarah) }
+    end
+    kept = lesson_for(starts_at: t("2026-12-16 10:00"))
+    asked = lesson_for.tap { _1.update_columns(status: "waiting_for_coach") }
+    assert_no_error_reported { close_as_it_goes.call(asked) }
+    assert_equal off, state(kept)
+
+    switch_on(sarah)
+    missing = lesson_for
+    assert_error_reported(ActiveRecord::RecordNotFound) { close_as_it_goes.call(missing) }
+  end
+
   test "one record that can't be closed doesn't keep the others open, and is reported once for each run" do
     [ sarah, users(:james_wu) ].each { give_card(_1) }
     stuck = lesson_that_cant_be_closed
@@ -880,6 +910,15 @@ class SwitchedOffTest < ActiveJob::TestCase
 
     switch_off(sarah)
     assert_equal "left", wait.reload.status
+  end
+
+  test "a place just being given to them from the waiting list is taken back" do
+    group_class = make_class(by: coach_profiles(:mei), starts_at: "2026-12-21T08:00:00+08:00")
+    place = group_class.place_for(learners(:sarah_koh), sarah)
+    place.update!(payer: sarah, status: "giving")
+
+    switch_off(sarah)
+    assert_equal "cancelled", place.reload.status
   end
 
   # Chloe has a login of her own, and her mother Lisa pays. Chloe's login is switched off; Lisa's isn't.

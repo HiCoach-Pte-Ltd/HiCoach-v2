@@ -128,7 +128,22 @@ void main() {
     expect(() => HomeSummary.fromJson(n), throwsFormatException);
   });
 
-  test('money must be whole cents, never a float or negative', () {
+  test('a wallet, pending money and months can be below zero', () {
+    final j = example();
+    (j['money'] as Map)
+      ..['wallet_cents'] = -180000
+      ..['pending_cents'] = -400;
+    (j['month'] as Map)
+      ..['earned_cents'] = -8000
+      ..['best_month_cents'] = -100;
+    final s = HomeSummary.fromJson(j);
+    expect(
+      [s.walletCents, s.pendingCents, s.earnedCents, s.bestMonthCents],
+      [-180000, -400, -8000, -100],
+    );
+  });
+
+  test('money must be whole cents, and never negative for bookings', () {
     final j = example();
     (j['money'] as Map)['wallet_cents'] = 1486.5;
     expect(() => HomeSummary.fromJson(j), throwsFormatException);

@@ -194,6 +194,10 @@ class CoachRequest {
     this.times,
     this.makeUpLine,
     this.outsideHoursLine,
+    this.changeLine,
+    this.askedBy,
+    this.sportLine,
+    this.placeLine,
     this.classLines = const [],
     this.report,
     this.disagreement,
@@ -239,6 +243,22 @@ class CoachRequest {
   /// "Outside your weekly hours" for a booking at a custom time outside them
   /// (spec, "A custom time, 11 Dec 2026"); null otherwise.
   final String? outsideHoursLine;
+
+  /// For a request that moves a weekly lesson for a period or for good: "From
+  /// Sun 20 Dec, every Sun at 9:00 am.", with the weeks it skips; null for one
+  /// lesson.
+  final String? changeLine;
+
+  /// The first name of who asked to move the lesson: a child's other parent can
+  /// ask too, not only the one who pays. Null for any other request.
+  final String? askedBy;
+
+  /// The sport asked for, for a coach who teaches more than one.
+  final String? sportLine;
+
+  /// "No place agreed yet. You book the court", or only the half that needs
+  /// saying.
+  final String? placeLine;
 
   /// For a booking or a weekly request that asks for a group class: its size,
   /// what each student pays and what the coach earns; empty otherwise.
@@ -335,6 +355,21 @@ class CoachRequest {
       // A backend from before custom times sends none.
       outsideHoursLine: json.containsKey('outside_hours_line')
           ? _optString(json, 'outside_hours_line')
+          : null,
+      changeLine: switch (json['change']) {
+        final Map<String, dynamic> change => jsonString(change, 'line'),
+        _ => null,
+      },
+      // A backend from before it named who asked sends none.
+      askedBy: json.containsKey('asked_by')
+          ? _optString(json, 'asked_by')
+          : null,
+      // A backend from before 23 Dec 2026 sends neither.
+      sportLine: json.containsKey('sport_line')
+          ? _optString(json, 'sport_line')
+          : null,
+      placeLine: json.containsKey('place_line')
+          ? _optString(json, 'place_line')
           : null,
       // A backend from before a student could start a class sends none.
       classLines: List<String>.from(

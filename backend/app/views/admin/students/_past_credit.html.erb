@@ -1,0 +1,17 @@
+<%# Credit nothing is left of to book with (Admin::Students::Page#past_credit). Read only. %>
+<div class="admin-table-scroll" role="region" tabindex="0" aria-label="<%= label %>">
+<table class="admin-table">
+  <thead><tr><th>Credit</th><th>With</th><th>Hours</th><th>What became of it</th><th>Last day</th></tr></thead>
+  <tbody>
+    <% batches.each do |batch| %>
+      <tr>
+        <td><%= Admin::Students.origin(batch) %> <span class="admin-muted">added <%= Copy.day_year(batch.added_at.in_time_zone.to_date) %></span></td>
+        <td><%= batch.coach_profile.user.name %>, <%= batch.sport.name.downcase %></td>
+        <td><%= Copy.duration(batch.minutes) %></td>
+        <td><%= safe_join(@page.gone_to(batch), tag.br) %></td>
+        <td><%= batch.expires_on.strftime("%a %-d %b %Y") %></td>
+      </tr>
+    <% end %>
+  </tbody>
+</table>
+</div>

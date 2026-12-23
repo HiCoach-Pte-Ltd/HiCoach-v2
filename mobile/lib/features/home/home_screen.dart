@@ -16,6 +16,7 @@ import '../../core/widgets/avatar.dart';
 import '../../core/widgets/class_card.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/focus_ring.dart';
+import '../../core/widgets/ink_band.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/new_lesson_button.dart';
@@ -26,8 +27,11 @@ import '../../core/widgets/tab_bar.dart';
 import '../../core/models/class_card.dart';
 import '../../core/models/day_item.dart';
 import '../../core/models/lesson_card.dart';
+import '../../core/models/short_name.dart';
 import '../../core/offline/last_loaded.dart';
 import '../../core/widgets/last_updated_strip.dart';
+import '../../core/widgets/settling.dart';
+import '../../core/widgets/waiting.dart';
 import '../notices/notice_bell.dart';
 import '../rain/rain.dart';
 import '../schedule/requests_view.dart';
@@ -94,6 +98,12 @@ class HomeScreen extends ConsumerWidget {
         ? LastUpdatedStrip(savedAt: offlineSince, now: now)
         : null;
 
+    final shown = (
+      offlineSince == null,
+      ref.watch(requestsWaitingProvider) > 0 &&
+          ref.watch(requestsProvider).hasValue,
+    );
+
     Future<void> reload() async {
       try {
         ref
@@ -119,14 +129,17 @@ class HomeScreen extends ConsumerWidget {
                 color: c.emerald700,
                 backgroundColor: c.paper,
                 onRefresh: reload,
-                child: _WideHome(
-                  summary: summary,
-                  now: now,
-                  failed:
-                      summary == null &&
-                      state.hasError &&
-                      !_isSignOut(state.error),
-                  onRetry: () => ref.invalidate(homeControllerProvider),
+                child: HcSettling(
+                  shown: shown,
+                  child: _WideHome(
+                    summary: summary,
+                    now: now,
+                    failed:
+                        summary == null &&
+                        state.hasError &&
+                        !_isSignOut(state.error),
+                    onRetry: () => ref.invalidate(homeControllerProvider),
+                  ),
                 ),
               ),
             ),
@@ -143,7 +156,7 @@ class HomeScreen extends ConsumerWidget {
       body = _LoadFailed(onRetry: () => ref.invalidate(homeControllerProvider));
     } else {
       // Loading, or a 401 that the session is already acting on.
-      body = Center(child: CircularProgressIndicator(color: c.emerald700));
+      body = const Center(child: HcWaiting());
     }
 
     return Scaffold(
@@ -161,7 +174,7 @@ class HomeScreen extends ConsumerWidget {
               color: c.emerald700,
               backgroundColor: c.paper,
               onRefresh: reload,
-              child: body,
+              child: HcSettling(shown: shown, child: body),
             ),
           ),
         ],
@@ -243,22 +256,12 @@ class _Header extends StatelessWidget {
     // between the photo and the bell, so it goes under them, and Invite goes
     // under New lesson.
     final large = HcLayout.largeTextOf(context);
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.fromLTRB(
-        HiCoachShape.space20,
-        MediaQuery.paddingOf(context).top + HiCoachShape.space16,
-        HiCoachShape.space20,
-        HiCoachShape.space16,
+    return HcInkBand(
+      padding: const EdgeInsets.symmetric(
+        horizontal: HiCoachShape.space20,
+        vertical: HiCoachShape.space16,
       ),
-      decoration: BoxDecoration(
-        color: c.ink,
-        borderRadius: joined
-            ? null
-            : const BorderRadius.vertical(
-                bottom: Radius.circular(HiCoachShape.radiusLg),
-              ),
-      ),
+      joined: joined,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: HiCoachShape.space12,
@@ -540,7 +543,7 @@ class _WideHome extends StatelessWidget {
     } else {
       content = Padding(
         padding: const EdgeInsets.only(top: HiCoachShape.space40),
-        child: Center(child: CircularProgressIndicator(color: c.emerald700)),
+        child: const Center(child: HcWaiting()),
       );
     }
     return HcPageList(
@@ -647,6 +650,7 @@ class _RequestsState extends ConsumerState<_Requests> {
     final count = requests.length;
     final title = count == 1 ? 'Request waiting' : 'Requests waiting';
     final names = _names(requests);
+    final large = HcLayout.largeTextOf(context);
     return Padding(
       padding: const EdgeInsets.only(bottom: HiCoachShape.space24),
       child: Column(
@@ -714,8 +718,8 @@ class _RequestsState extends ConsumerState<_Requests> {
                             const SizedBox(height: 2),
                             Text(
                               names,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
+                              maxLines: large ? null : 1,
+                              overflow: large ? null : TextOverflow.ellipsis,
                               style: HiCoachText.label.copyWith(
                                 color: c.emerald800,
                               ),
@@ -760,7 +764,7 @@ class _RequestsState extends ConsumerState<_Requests> {
 String? _leaderNote(List<TopStudent> top, List<int> places) {
   if (top.length < 2) return null;
   if (places[1] == 1) return 'Tied for the top spot';
-  final next = top[1].name.trim().split(' ').first;
+  final next = shortName(top[1].name);
   final gap = SgFormat.money(top[0].earnedCents - top[1].earnedCents);
   return '$gap ahead of $next';
 }
@@ -1161,7 +1165,11 @@ class _Today extends StatelessWidget {
     final c = context.colors;
     final nextLesson = this.nextLesson;
     final nextClass = this.nextClass;
-    final items = DayItem.sorted(lessons, groupClasses);
+    // What is over goes below what is on or still to come, so on a full day the
+    // lesson being taught is at the top.
+    final day = DayItem.sorted(lessons, groupClasses);
+    final ahead = day.where((i) => i.endsAt.isAfter(now)).toList();
+    final items = [...ahead, ...day.where((i) => !i.endsAt.isAfter(now))];
     final nextIndex = DayItem.nextIndex(items, now);
     final count = lessonsAndClasses(lessons.length, groupClasses.length);
     final later = nextClass?.startsAt ?? nextLesson?.startsAt;
@@ -1247,11 +1255,16 @@ class _Today extends StatelessWidget {
           )
         else
           for (final (i, item) in items.indexed) ...[
+            if (i > 0 && i == ahead.length) ...[
+              const SizedBox(height: HiCoachShape.space20),
+              const HcSectionLabel('Earlier today'),
+            ],
             if (i > 0) const SizedBox(height: HiCoachShape.space8),
             if (item.lesson case final lesson?)
               HcLessonCard(
                 lesson: lesson,
                 next: i == nextIndex,
+                underWay: items[i].startedBy(now),
                 onTap: () => context.push(Routes.lesson(lesson.id)),
                 onAskAboutRain: () => askAboutRain(context, lesson),
                 onOfferPackage: switch (lesson.credit?.offer) {
@@ -1265,6 +1278,7 @@ class _Today extends StatelessWidget {
               HcClassCard(
                 groupClass: groupClass,
                 next: i == nextIndex,
+                underWay: items[i].startedBy(now),
                 over: !groupClass.endsAt.isAfter(now),
                 onTap: () => context.push(Routes.groupClass(groupClass.id)),
               ),
@@ -1294,12 +1308,12 @@ class _MoneyBand extends StatelessWidget {
   /// Shown once the coach has earned something or has money in the wallet;
   /// before that, Home shows "Invite a student" instead.
   static bool shows(HomeSummary s) =>
-      s.earnedCents != null || s.walletCents > 0 || s.pendingCents > 0;
+      s.earnedCents != null || s.walletCents != 0 || s.pendingCents != 0;
 
   /// "S$76.12 pending" under the wallet, so Home's figure reads as the
   /// Wallet tab's available amount; null with nothing pending.
-  String? get _pendingLine => summary.pendingCents > 0
-      ? '${SgFormat.money(summary.pendingCents)} pending'
+  String? get _pendingLine => summary.pendingCents != 0
+      ? '${SgFormat.signedMoney(summary.pendingCents)} pending'
       : null;
 
   /// The Wallet's words, "Withdraw by Sat 19 Dec, 11:59 pm to be paid on Sun
@@ -1320,8 +1334,9 @@ class _MoneyBand extends StatelessWidget {
     final c = context.colors;
     final earned = summary.earnedCents;
     final best = summary.bestMonthCents;
-    final showMonth = earned != null && best != null && best > 0;
-    final wallet = SgFormat.money(summary.walletCents);
+    final showMonth = earned != null && earned >= 0 && best != null && best > 0;
+    final since = summary.bestSinceMoving ? ' in the new app' : '';
+    final wallet = SgFormat.signedMoney(summary.walletCents);
     final large = HcLayout.largeTextOf(context);
     return Container(
       width: double.infinity,
@@ -1370,7 +1385,7 @@ class _MoneyBand extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         first: _Figure(
                           label: 'Month to date',
-                          amount: SgFormat.money(earned),
+                          amount: SgFormat.signedMoney(earned),
                           big: true,
                           caption: summary.bookedCents > 0
                               ? '${SgFormat.money(summary.bookedCents)} expected from booked lessons'
@@ -1383,15 +1398,24 @@ class _MoneyBand extends StatelessWidget {
                           alignEnd: !large,
                         ),
                       ),
+                      if (summary.oldAppLine case final line?) ...[
+                        const SizedBox(height: HiCoachShape.space8),
+                        Text(
+                          line,
+                          style: HiCoachText.caption.copyWith(
+                            color: c.greyOnDark,
+                          ),
+                        ),
+                      ],
                       if (showMonth) ...[
                         const SizedBox(height: HiCoachShape.space16),
                         _MonthBar(
                           title: '${summary.monthName} to date',
                           sub: earned > best
-                              ? 'Your best month so far. The best before it '
-                                    'was ${SgFormat.money(best)}'
-                              : '${SgFormat.money(earned)} of your best month, '
-                                    '${SgFormat.money(best)}',
+                              ? 'Your best month$since so far. The best before '
+                                    'it was ${SgFormat.money(best)}'
+                              : '${SgFormat.money(earned)} of your best '
+                                    'month$since, ${SgFormat.money(best)}',
                           progress: earned / best,
                         ),
                       ],
