@@ -56,8 +56,11 @@ module Coach
         return Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: cents)
       end
 
+      # A lesson has one refund. One that failed hasn't gone back, though it is off the coach's wallet.
       refunds = charged.card_refunds.to_a
-      note = refunds.all? { _1.status == "done" } ? :went_back : :going_back if refunds.any?
+      note = if refunds.any?(&:failed?) then :not_back
+      elsif refunds.any? then refunds.all? { _1.status == "done" } ? :went_back : :going_back
+      end
       Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: refunds.sum(&:amount_cents))
     end
 

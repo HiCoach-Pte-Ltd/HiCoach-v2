@@ -23,7 +23,7 @@ module Payments
   # A dispute of the one payment that took a month of a weekly class (ClassMonth) is only recorded, for staff to settle
   # by hand (spec, "Monthly subscriptions"): how a month that is partly over is shared isn't decided (M123), so the dispute
   # moves no money. Until it is, the month runs on as if there were none: the coach is paid for each class to come, and
-  # one they cancel is refunded (GroupClasses::Subscriptions).
+  # one they cancel is refunded (GroupClasses::Subscriptions) unless the bank has the payment (why_no_refund).
   class Chargeback
     def initialize(airwallex_id, now:)
       @airwallex_id = airwallex_id
@@ -49,6 +49,35 @@ module Payments
         short -= take
       end
     end
+
+    # Why a refund (CardRefund) can't be sent to the card, for HiCoach's staff, or nil when it can: money the student's
+    # bank has, or may still give back, would go back twice. Once a lesson's dispute is lost, a refund goes only when the
+    # coach gave the bank's money back besides it; else what is left of it is settled by hand, as owed_note says.
+    def self.why_no_refund(refund)
+      paid = refund.paid
+      name = Copy.first_name(paid.payer.name)
+      sum = Copy.money(refund.amount_cents)
+      unless paid.card_disputes.all?(&:over?)
+        return "#{name} disputed this payment with the bank, so #{sum} can't be sent now: the bank could give it back too. " \
+               "If the dispute is won or dropped, send it then. If it is lost, this page says what to do."
+      end
+
+      taken = paid.card_disputes.select(&:money_taken?)
+      return if taken.empty?
+
+      bank = "The bank gave #{name} #{Copy.money(taken.sum(&:amount_cents))} of this payment back"
+      return "#{bank}, so #{sum} can't be sent from here. Settle by hand what is still #{name}'s." unless refund.card_payment
+
+      covered = beyond_coach(paid)
+      return if covered.zero?
+
+      left = refund.amount_cents - covered
+      left.positive? ? "#{bank}. #{Copy.money(left)} of the #{sum} is still #{name}'s, so settle that by hand." : "#{bank}, so the #{sum} isn't sent any more."
+    end
+
+    # What the bank gave back of a lesson's or place's payment without it coming off the coach for the dispute.
+    def self.beyond_coach(paid) = paid.card_disputes.select(&:money_taken?).sum { _1.amount_cents - _1.taken_cents }
+    private_class_method :beyond_coach
 
     # For HiCoach's staff, beside the disputed amount of a lesson or class place: what the dispute has done, that
     # the student gets more back than they paid when a refund had gone to the card too, and what of it HiCoach bears.
@@ -89,7 +118,7 @@ module Payments
 
     # The part of a failed refund that the bank's disputes of the payment didn't take: off the coach, not with the student.
     def self.owed_note(dispute, failed)
-      owed = failed - dispute.paid.card_disputes.select(&:money_taken?).sum { _1.amount_cents - _1.taken_cents }
+      owed = failed - beyond_coach(dispute.paid)
       return unless owed.positive?
 
       ". #{Copy.money(owed)} of it is still the student's, so settle that by hand#{" once the dispute is over" unless dispute.over?}"

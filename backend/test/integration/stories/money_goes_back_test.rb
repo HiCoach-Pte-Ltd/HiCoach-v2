@@ -286,6 +286,60 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a refund decided and not sent yet when the bank takes the payment: it isn't sent until the dispute is won" do
+    story do
+      taught
+      decide(disagree, "refunded-30")
+      dispute(TAKEN)
+      2.times { CardRefundsJob.perform_now }
+      assert_empty @airwallex.refunds
+      assert_predicate CardRefund.sole, :failed?
+      why = "Sarah disputed this payment with the bank, so S$40 can't be sent now: the bank could give it back too. " \
+            "If the dispute is won or dropped, send it then. If it is lost, this page says what to do."
+      assert_equal [ why, false ], staff_read_of_refund
+      assert_equal why, assert_raises(Admin::Refused) { Payments::SendRefund.again!(CardRefund.sole, by: @staff) }.message
+      assert_equal "S$80 charged to your card, S$40 couldn't be sent back, S$80 taken back by the bank", student_payment
+      books_agree(t("2026-12-17 14:00"))
+
+      dispute(WON)
+      assert_equal [ nil, true ], staff_read_of_refund
+      Payments::SendRefund.again!(CardRefund.sole, by: @staff)
+      CardRefundsJob.perform_now
+      assert_equal [ 4000 ], @airwallex.refunds.values.map { _1[:amount_cents] }
+      assert_equal fee_taken - 4000, in_wallet(t("2026-12-17 15:00"))
+      assert_equal fee, hicoach_keeps(@airwallex)
+    end
+  end
+
+  # The coach gave S$40 back for the refund, and the dispute takes at most the other S$40 off them.
+  { 4000 => nil, 5000 => "The bank gave Sarah S$50 of this payment back. S$30 of the S$40 is still Sarah's, so settle that by hand.",
+    8000 => "The bank gave Sarah S$80 of this payment back, so the S$40 isn't sent any more." }.each do |cents, why|
+    test "a refund the card refused, then a dispute of #{Copy.money(cents)} that is lost: #{why ? "it isn't sent again" : "all of it is still the student's, so it is"}" do
+      story do
+        taught
+        decide(disagree, "refunded-30")
+        CardRefundsJob.perform_now
+        @airwallex.refund_becomes(@airwallex.refunds.keys.sole, "FAILED", failure_reason: "Card closed")
+        CardRefundsJob.perform_now
+        assert_equal "S$80 charged to your card, S$40 couldn't be sent back", student_payment
+        assert_equal "S$40 couldn't be sent back to Sarah's card. It stays off your wallet, for Sarah.", coach_lesson.dig("payment", "note")
+
+        dispute(%w[RFI REQUIRES_RESPONSE], cents)
+        assert_match(/can't be sent now/, staff_read_of_refund.first)
+        dispute(LOST, cents)
+        assert_equal [ why, why.nil? ], staff_read_of_refund
+        again = -> { Payments::SendRefund.again!(CardRefund.sole, by: @staff) }
+        if why then assert_equal why, assert_raises(Admin::Refused, &again).message
+        else
+          again.call
+          CardRefundsJob.perform_now
+          assert_equal [ "FAILED", "RECEIVED" ], @airwallex.refunds.values.map { _1[:state] }
+          assert_equal fee, hicoach_keeps(@airwallex)
+        end
+      end
+    end
+  end
+
   test "a bank dispute of a lesson that is over when HiCoach hears of it: nobody reads that it may come back" do
     story do
       taught
@@ -531,6 +585,13 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
   def staff_read_of_dispute(table = "Disputes that are over")
     get "/admin/disputes"
     css_select("[aria-label='#{table}'] td").map { _1.text.squish }.find { _1.start_with?("S$") }
+  end
+
+  # What Disagreements says of the refund that didn't go through, and whether it has the button.
+  def staff_read_of_refund
+    get "/admin/disagreements"
+    card = css_select(".admin-card").find { _1.text.include?("to Sarah Koh's card") }
+    [ card.at_css(".admin-note")&.text&.squish, card.at_css("form").present? ]
   end
 
   # What Daniel gets for the S$80 lesson, as recorded, and what HiCoach keeps of it.

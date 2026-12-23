@@ -7,7 +7,8 @@
 # - starting: decided; Airwallex hasn't been heard to accept it yet.
 # - sent: Airwallex has it (airwallex_status is its own word, RECEIVED).
 # - done: the card's side accepted it. The student's bank can take some days to show it.
-# - failed: it didn't go through; failure_reason is Airwallex's reason. Staff send it again from the
+# - failed: it didn't go through; failure_reason is Airwallex's reason, or that the student disputed the payment with
+#   their bank before it was sent. Staff send it again from the
 #   Disagreements page, or from the removed coach's page, with a new request_id.
 class CardRefund < ApplicationRecord
   STATUSES = %w[starting sent done failed].freeze
@@ -31,7 +32,8 @@ class CardRefund < ApplicationRecord
   def failed? = status == "failed"
 
   # The payment at Airwallex the money goes back from.
-  def intent_id = (card_payment || class_month || package_purchase).intent_id
+  def intent_id = paid.intent_id
+  def paid = card_payment || class_month || package_purchase
 
   # Where it stands, in the words staff read.
   def standing

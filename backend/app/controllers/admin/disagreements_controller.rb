@@ -18,8 +18,9 @@ module Admin
       @open = all.undecided.order(:opened_at)
       @decided_count = Disagreement.where.not(decided_at: nil).count
       @decided = all.where.not(decided_at: nil).order(decided_at: :desc).limit(params[:decided] == "all" ? nil : DECIDED_SHOWN)
-      @failed = CardRefund.failed.includes(class_month: [ :payer, { group_class_series: { coach_profile: :user } } ],
-                                           package_purchase: [ :payer, { coach_profile: :user } ],
+      @failed = CardRefund.failed.includes(card_payment: { card_disputes: :coach_earnings },
+                                           class_month: [ :payer, :card_disputes, { group_class_series: { coach_profile: :user } } ],
+                                           package_purchase: [ :payer, :card_disputes, { coach_profile: :user } ],
                                            lesson: [ :payer, :disagreement, { coach_profile: :user } ]).order(:created_at)
       @now = Time.current
       @approver = StaffMember.approves_payouts?(current_staff)

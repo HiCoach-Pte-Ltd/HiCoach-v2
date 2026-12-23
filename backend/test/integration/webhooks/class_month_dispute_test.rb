@@ -86,21 +86,24 @@ class ClassMonthDisputeTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "today, until Joshua decides (M123): the coach is still paid for the classes to come, and one they cancel is still refunded" do
+  test "today, until Joshua decides (M123): the coach is still paid for the classes to come, and one they cancel isn't refunded while the bank has the payment" do
     month_partly_used do
       bank_says("CHARGEBACK", "REQUIRES_RESPONSE")
       assert_includes disputes_page.sole, "1 of its 3 classes is over"
-      assert_select ".admin-hint", text: /The coach is still paid for each class to come, and a class they cancel is still refunded, except for weather\./
+      assert_select ".admin-hint", text: /The coach is still paid for each class to come\. A class they\s+cancel isn't refunded while the dispute is open or once it is lost/
 
       cancelled = @month.shares.map(&:group_class).find { _1.starts_at.to_date == Date.new(2026, 12, 23) }
       GroupClasses::Cancel.new(coach, cancelled, scope: "this_class", reason: "other", detail: nil, note: nil, now: Time.current).call
       ClassPaymentsJob.perform_now
       CardRefundsJob.perform_now
-      assert_equal [ [ 3600, "sent" ] ], @month.card_refunds.pluck(:amount_cents, :status)
-      assert_equal [ 3600 ], @airwallex.refunds.values.map { _1[:amount_cents] }
+      assert_equal [ [ 3600, "failed" ] ], @month.card_refunds.pluck(:amount_cents, :status)
+      assert_empty @airwallex.refunds
       row = disputes_page.sole
       assert_includes row, "1 of its 2 classes is over, and S$34.03 for it went to the coach's wallet"
-      assert_includes row, "S$36 of this payment was already refunded to the card, so the student gets S$144 back for the S$108 they paid: look at it by hand"
+      assert_no_match "already refunded", row
+      get admin_disagreements_path
+      assert_includes CGI.unescapeHTML(response.body), "Marcus disputed this payment with the bank, so S$36 can't be sent now"
+      assert_select "form[action='#{month_refund_again_admin_disagreements_path(@month.card_refunds.sole.id)}']", count: 0
 
       travel_to(t("2026-12-30 09:05"))
       ClassPaymentsJob.perform_now

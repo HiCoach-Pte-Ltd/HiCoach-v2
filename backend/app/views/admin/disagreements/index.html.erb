@@ -28,7 +28,9 @@
           <%= refund.lesson.coach_profile.user.name %> on <%= sg_time(refund.lesson.starts_at) %>. It is already off the coach's wallet.</p>
       <% end %>
       <p class="admin-text"><%= refund.failure_reason %></p>
-      <% if @approver %>
+      <% if (why = Payments::Chargeback.why_no_refund(refund)) %>
+        <p class="admin-note"><%= why %></p>
+      <% elsif @approver %>
         <% payer = (month || refund.package_purchase || refund.lesson).payer %>
         <% ask = "Send #{Copy.money(refund.amount_cents)} back to #{payer.name}'s #{refund.package_purchase&.paynow? ? 'bank account' : 'card'} again? It can't be taken back." %>
         <%= button_to "Send it again", if month then month_refund_again_admin_disagreements_path(refund.id)

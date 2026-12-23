@@ -166,7 +166,8 @@ they never get to.
 **Can't be undone:** the decision is final for that lesson.
 
 **A refund that didn't go through** is at the top of the same page with the reason. An approver presses "Send it
-again".
+again". There is no button while the student's bank has the payment, because the student could get the money twice.
+The page says why, and what to do once the dispute is over.
 
 **Not settled:** how to judge a case, for example how many minutes late is worth how much. That is Joshua's.
 Until he writes a rule, look at how the last ones were decided, further down the page.
