@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/features/packages/package_form_screen.dart'
-    show packageLiveDelay, packageWorkingOut;
+    show packageLiveDelay;
 import 'package:hi_coach/features/packages/package_models.dart';
 import 'package:material_ui/material_ui.dart'
     show Scrollable, Size, TextField, ValueKey;
@@ -430,11 +430,11 @@ void main() {
     expect(previews(app), isEmpty);
     await t.pump(packageLiveDelay);
     expect(previews(app).single.queryParameters['price_cents'], '75000');
-    expect(find.text(packageWorkingOut), findsOneWidget);
+    expect(find.text('Working out what you receive…'), findsOneWidget);
 
     answer.complete(jsonReply(200, _preview()));
     await t.pumpAndSettle();
-    expect(find.text(packageWorkingOut), findsNothing);
+    expect(find.text('Working out what you receive…'), findsNothing);
     expect(find.text(_receives), findsOneWidget);
   });
 
@@ -820,7 +820,7 @@ void main() {
     await t.enterText(search, 'zoe');
     await t.pump(const Duration(milliseconds: 400));
     await t.pumpAndSettle();
-    expect(find.text('No student with that name.'), findsOneWidget);
+    expect(find.text('No student or parent with that name.'), findsOneWidget);
     await t.enterText(search, '9');
     await t.pump(const Duration(milliseconds: 400));
     await t.pumpAndSettle();
@@ -912,7 +912,7 @@ void main() {
       await openPackages(t, it);
       await tapKey(t, 'packages-send');
       await type(t, 'qqq');
-      expect(find.text('No student with that name.'), findsOneWidget);
+      expect(find.text('No student or parent with that name.'), findsOneWidget);
       down = true;
       await type(t, 'qq');
       expect(find.text("Couldn't load your students."), findsOneWidget);
@@ -921,7 +921,7 @@ void main() {
       down = false;
       await tapText(t, 'Try again');
       expect(find.text("Couldn't load your students."), findsNothing);
-      expect(find.text('No student with that name.'), findsOneWidget);
+      expect(find.text('No student or parent with that name.'), findsOneWidget);
     });
 
     testPhone('opened from the card of a student past the first 50, they are '

@@ -1,7 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hi_coach/app/providers.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/features/schedule/schedule_controller.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +8,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../support/fake_api.dart';
 import '../../support/focus_ring.dart';
 import '../../support/slow_answer.dart';
+import '../../support/word_split.dart';
+import '../students/students_screen_test.dart' show loadAppFonts;
 import 'schedule_support.dart';
 
 const snoozePath = '/api/v1/coach/requests/snooze';
@@ -39,7 +40,7 @@ TestApp alarmApp({
   token: 'tok',
   web: web,
   alarm: true,
-  overrides: [clockProvider.overrideWithValue(clock ?? () => saturdayMorning)],
+  clock: clock ?? () => saturdayMorning,
   reply: (o) => switch (o.path) {
     '/api/v1/me' => jsonReply(200, {'user': userJson()}),
     '/api/v1/coach/home' => jsonReply(200, home ?? example('coach_home')),
@@ -119,6 +120,29 @@ void main() {
     expect(t.getBottomLeft(title).dy, lessThan(top));
     expect(t.takeException(), isNull);
   });
+
+  // The pop-up is narrower than the Requests tab: on a small phone "Decline"
+  // read "Declin / e".
+  for (final (width, text, stacked) in [
+    (320.0, 1.0, true),
+    (320.0, 1.3, true),
+    (390.0, 1.0, false),
+  ]) {
+    testWidgets('no answer breaks in the middle, ${width.toInt()} wide, text '
+        'at ${text * 100}%', (t) async {
+      t.view.physicalSize = Size(width, 700);
+      t.view.devicePixelRatio = 1;
+      t.platformDispatcher.textScaleFactorTestValue = text;
+      addTearDown(t.view.reset);
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      await t.runAsync(loadAppFonts);
+      await alarmApp(requests: () => waiting(4)).pump(t);
+      final decline = t.getRect(inAlarm(find.text('Decline')).first);
+      final accept = t.getRect(inAlarm(find.text('Accept')).first);
+      expect(accept.bottom <= decline.top, stacked);
+      expect(brokenWords(t), isEmpty);
+    });
+  }
 
   testPhone('at normal size the title stays while the requests scroll', (
     t,

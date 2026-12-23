@@ -1168,11 +1168,11 @@ void main() {
             : null,
       );
       await open(t, app, Routes.lessonLink);
-      expect(find.text('No student with that name.'), findsNothing);
+      expect(find.text('No student or parent with that name.'), findsNothing);
       await t.enterText(find.byType(TextField).first, 'zoe');
       await t.pump(const Duration(milliseconds: 400));
       await t.pumpAndSettle();
-      expect(find.text('No student with that name.'), findsOneWidget);
+      expect(find.text('No student or parent with that name.'), findsOneWidget);
       expect(find.text('New student'), findsOneWidget);
       // Someone only invited isn't on the list: the coach reads where to go.
       expect(find.textContaining('even if you invited them'), findsOneWidget);
@@ -1187,7 +1187,7 @@ void main() {
             : null,
       );
       await open(t, app, Routes.lessonLink);
-      expect(find.text('No student with that name.'), findsNothing);
+      expect(find.text('No student or parent with that name.'), findsNothing);
       expect(find.text('New student'), findsOneWidget);
     });
 

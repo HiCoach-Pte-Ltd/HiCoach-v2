@@ -63,6 +63,11 @@ module Payments
     end
   end
 
+  # Airwallex gave no answer about the card at all: no connection, its own fault (5xx), too many requests, an
+  # unreadable answer, or HiCoach's key refused. So nothing is wrong with the card, which a plain Unavailable (a
+  # saved card's permission that no longer works, say) can't promise.
+  class OutOfReach < Unavailable; end
+
   # Airwallex's words for "that request_id was used before", for a transfer and for a refund (its Transfers and Refunds
   # pages, 23 Dec 2026; not heard from it yet). It means that an earlier try got there, never that nothing was made.
   REQUEST_USED = %w[request_id_duplicate duplicate_request].freeze

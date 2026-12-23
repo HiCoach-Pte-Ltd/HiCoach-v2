@@ -13,6 +13,8 @@ module LostJobs
   UNKNOWN = %w[SolidQueue::Job::ClassMissingError ActiveJob::UnknownJobClassError NameError NoMethodError ArgumentError].freeze
   # Older news than this helps nobody.
   LOOK_BACK = 1.day
+  # How long a failed job is kept to look into (docs/data-retention.md). Solid Queue clears only the finished ones.
+  KEEP_FAILED = 30.days
   # Written into the job itself, which Active Job leaves alone.
   MARK = "lost_before".freeze
 
@@ -36,5 +38,10 @@ module LostJobs
                            context: { job_id: job.active_job_id })
       end
     end
+  end
+
+  # Every night (config/recurring.yml). Deleting the job takes its failure with it.
+  def self.clear_old!(now: Time.current)
+    SolidQueue::Job.where(id: SolidQueue::FailedExecution.where(created_at: ...now - KEEP_FAILED).select(:job_id)).delete_all
   end
 end
