@@ -172,10 +172,13 @@ class _Day extends StatelessWidget {
                             textAlign: TextAlign.center,
                             style: offStyle,
                           )
-                        : HcWholeText(
-                            day.offWord,
-                            style: offStyle,
-                            alignment: Alignment.center,
+                        : Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 3),
+                            child: HcWholeText(
+                              day.offWord,
+                              style: offStyle,
+                              alignment: Alignment.center,
+                            ),
                           ),
                 ],
               ),
