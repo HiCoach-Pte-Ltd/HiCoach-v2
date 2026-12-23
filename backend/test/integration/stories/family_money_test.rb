@@ -328,7 +328,8 @@ class FamilyMoneyStoryTest < ActionDispatch::IntegrationTest
 
     card = app_reads("card")
     assert_equal [ owed ].compact, card.dig("owed", "lines").to_a.map { _1["line"] }, "Your card"
-    lines = app_reads("packages")["coaches"].to_h { [ _1["name"], _1["credit_lines"].sole ] }
+    # First what is left to book with; a line on what booked lessons hold may follow.
+    lines = app_reads("packages")["coaches"].to_h { [ _1["name"], _1["credit_lines"].first ] }
     assert_equal @credit, lines.transform_values { _1[/\A(.*?) of credit/, 1] }, "Your packages"
     details = @costs.keys.grep(Symbol).to_h { |name| [ name, app_reads("lessons/#{@lessons[name]}")["rows"].find { _1["label"] == "Payment" }&.fetch("value") ] }
     assert_equal @costs.slice(*details.keys).transform_values(&:second), details, "each lesson's page"
