@@ -24,7 +24,7 @@ class DisagreementFilesTest < ActiveSupport::TestCase
   end
 
   def write(side, *ids, at: AFTER)
-    Disagreements::Write.new(lesson.reload, user: person(side), side: side, text: "Daniel left at 11:30.", file_ids: ids, now: t(at)).call
+    travel_to(t(at)) { Disagreements::Write.new(lesson.reload, user: person(side), side: side, text: "Daniel left at 11:30.", file_ids: ids, now: t(at)).call }
   end
 
   def decide(disagreement)

@@ -158,6 +158,17 @@ module Push
           "/my/classes/#{@data.fetch('group_class_id')}" ]
       end
 
+      # "S$36 of what you paid for Chloe's place in Saturday beginners in December couldn't be sent back to your card.", in
+      # the class page's words (ClassMonth#back_words). It opens the last class of the month whose money came back.
+      def month_not_sent(refund)
+        month = refund.class_month
+        cents = Copy.money(refund.amount_cents)
+        paid = refund.amount_cents < month.amount_cents ? "#{cents} of what you paid" : "The #{cents} you paid"
+        back = month.shares.where(status: "back").includes(:group_class).map(&:group_class).max_by(&:starts_at)
+        [ "#{paid} for #{named(month.learner.name)} place in #{month.group_class_series.shown_title} in #{month.name} #{month.back_words}.",
+          back ? "/my/classes/#{back.id}" : "/my/home" ]
+      end
+
       def class_wait_ended
         dates = " on #{Copy.day_time(class_starts)}" unless @data["every_week"]
         names = Array(@data["learner_names"])
