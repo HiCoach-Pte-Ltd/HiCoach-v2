@@ -379,6 +379,7 @@ class Coach::RequestsTest < ActiveSupport::TestCase
   end
 
   test "listing requests does not query once per request" do
+    Fees.find(Fees.first.id)   # read once for the process: read here, whichever test runs first
     count = 0
     counter = ->(*, payload) { count += 1 unless payload[:name] == "SCHEMA" || payload[:cached] }
     ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { requests }
