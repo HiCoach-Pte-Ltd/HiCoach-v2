@@ -1,9 +1,10 @@
 # The reminders and price changes that are emailed (Emails::Urgent, Emails::PriceChange). Each one ends with the link that stops them, and
 # carries the headers a mail app's own "unsubscribe" button uses.
 class ReminderMailer < ApplicationMailer
-  # Nothing is sent once what it asks is over: this runs when the email's turn comes, which can be hours late.
+  # Nothing is sent once what it asks is over or done, or the person is no longer emailed: this runs when the email's
+  # turn comes, which can be hours late.
   def urgent(notification)
-    return if notification.over?
+    return if notification.over? || Emails::Urgent.settled?(notification) || !Emails.reminds?(notification.user)
 
     write(notification.user, Emails::Urgent.message(notification))
   end
