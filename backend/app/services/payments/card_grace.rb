@@ -64,7 +64,8 @@ module Payments
                    "AND lessons.starts_at <= v1_imports.created_at + INTERVAL '24 hours')")
     end
 
-    def self.paid_at_once?(lesson) = paid_at_once.exists?(lesson.id)
+    # Whether the lesson goes ahead so: one of those, or one that staff made longer too late to ask for a card first.
+    def self.paid_at_once?(lesson) = paid_at_once.exists?(lesson.id) || MadeLonger.late?(lesson)
 
     # What to ask the payer of such a lesson, for remind. Nil when there is nothing they can do: Airwallex can't be
     # reached just now. The bank's approval is asked for as for any lesson (CardHoldsJob).
@@ -72,13 +73,19 @@ module Payments
       declined = declined_payment(lesson)
       return unless declined || PlaceHold.card_for(lesson.payer).nil?
 
-      { pay_now: true, declined: !declined.nil?, amount_cents: Lessons::Payment.new(lesson, now: now).card_cents }
+      { pay_now: true, declined: !declined.nil?, amount_cents: Lessons::Payment.new(lesson, now: now).card_cents,
+        longer: MadeLonger.at(lesson) && true }.compact
     end
 
     # The same for a confirmed lesson whose hold is due and wasn't placed: by when it needs the card. Nil for a payer
-    # who has one or wasn't moved.
-    def self.add_by(lesson)
-      { add_by: PlaceHold.deadline(lesson).in_time_zone.iso8601 } if no_card?(lesson.payer)
+    # who has one or wasn't moved, unless staff made the lesson longer than its credit (longer): anybody is asked then,
+    # not only in the 2 weeks.
+    def self.add_by(lesson, now)
+      by = { add_by: PlaceHold.deadline(lesson).in_time_zone.iso8601 }
+      if PlaceHold.card_for(lesson.payer).nil? && MadeLonger.at(lesson)
+        { **by, longer: true, amount_cents: Lessons::Payment.new(lesson, now: now).card_cents }
+      elsif no_card?(lesson.payer) then by
+      end
     end
 
     # The try on the card the payer has now that their bank said no to; nil when it wasn't tried yet.
@@ -97,7 +104,7 @@ module Payments
     def self.remind_if_due(payer, asks, now)
       told = Notification.where(user: payer, kind: KIND).order(:created_at).to_a
       last_told = told.each_with_object({}) { |notice, last| lesson_ids(notice).each { last[_1] = notice.created_at } }
-      asks = asks.select { |lesson, ask| ask[:pay_now] || last_told[lesson.id] || on?(now) }
+      asks = asks.select { |lesson, ask| ask[:pay_now] || ask[:longer] || last_told[lesson.id] || on?(now) }
       return if asks.empty?
 
       tell(payer, asks) if told.empty? || daily?(told.last, now) ||

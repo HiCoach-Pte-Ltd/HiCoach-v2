@@ -219,15 +219,15 @@ module Emails
                   button: "Pay now", url: WebAddress.url("account/card"))
     end
 
-    # Payments::CardGrace: a card that didn't move from the old app.
+    # Payments::CardGrace: a card that didn't move from the old app, or no card for a lesson staff made longer.
     def card_missing
       return cards_missing if @data["lessons"]
       return pay_now if @data["pay_now"]
 
       by = Time.zone.parse(@data.fetch("add_by"))
       Message.new(subject: "Add your card to keep #{whose} lesson on #{day}",
-                  lines: [ "Your card didn't move over from the old HiCoach app, so the payment for #{whose} lesson " \
-                           "with #{coach} on #{day_time} can't be held yet.",
+                  lines: [ @data["longer"] ? longer : "Your card didn't move over from the old HiCoach app, so the payment for #{whose} lesson " \
+                                                      "with #{coach} on #{day_time} can't be held yet.",
                            "Add your card by #{Copy.day_time(by)}, or the lesson is cancelled." ],
                   button: "Add your card", url: WebAddress.url("account/card"))
     end
@@ -239,11 +239,21 @@ module Emails
       asks = @data["lessons"].select { self.class.needs_money?(lessons[_1["id"]], Time.current) }.presence || @data["lessons"]
       one = asks.one?
       why, card, button = @data["declined"] ? [ "Your card was declined", "another card", "Add a new card" ] :
-                                              [ "Your card didn't move over from the old HiCoach app", "your card", "Add your card" ]
+                                              [ no_card, "your card", "Add your card" ]
       Message.new(subject: "Add #{card} for #{asks.size} #{one ? 'lesson' : 'lessons'}",
                   lines: [ "#{why}. #{one ? 'This lesson needs' : 'These lessons need'} #{@data['declined'] ? 'another one' : 'one'}:",
                            *asks.filter_map { |ask| (lesson = lessons[ask["id"]]) && lesson_needs_card(lesson, ask) } ],
                   button: button, url: WebAddress.url("account/card"))
+    end
+
+    def no_card
+      @data["lessons"].any? { _1["longer"] } ? "You have no card saved" : "Your card didn't move over from the old HiCoach app"
+    end
+
+    # Payments::MadeLonger. What was changed is in the notice before this one (lesson_changed_by_hicoach).
+    def longer
+      "Since HiCoach changed #{whose} lesson with #{coach} on #{day_time}, #{Copy.money(@data.fetch('amount_cents'))} of it " \
+        "isn't paid for yet, and you have no card saved."
     end
 
     def lesson_needs_card(lesson, ask)
@@ -259,7 +269,7 @@ module Emails
       why, card, button = @data["declined"] ? [ "Your card was declined", "another card", "Add a new card" ] :
                                               [ "Your card didn't move over from the old HiCoach app", "your card", "Add your card" ]
       Message.new(subject: "Add #{card} to pay for #{whose} lesson on #{day}",
-                  lines: [ "#{why}, so #{whose} lesson with #{coach} on #{day_time} isn't paid for yet.",
+                  lines: [ @data["longer"] && !@data["declined"] ? longer : "#{why}, so #{whose} lesson with #{coach} on #{day_time} isn't paid for yet.",
                            "The lesson goes ahead. Add #{card} now, and #{Copy.money(@data.fetch('amount_cents'))} is taken when it ends." ],
                   button: button, url: WebAddress.url("account/card"))
     end

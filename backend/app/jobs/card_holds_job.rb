@@ -18,7 +18,8 @@
 #   "Cards that don't transfer"). For 2 weeks after the move such a payer is told to add a card, at
 #   once and then daily at 10 am, in one notice for all their lessons, and the coach sees "card missing" (Payments::CardGrace). A lesson
 #   that came over as booked for the 24 hours after the move is never cancelled for its card: its payer is asked
-#   to pay at once, and what isn't paid at its end is owed (CardGrace.paid_at_once).
+#   to pay at once, and what isn't paid at its end is owed (CardGrace.paid_at_once). So is one that staff made longer
+#   than its credit after the deadline (Payments::MadeLonger).
 # - A week of a weekly lesson the coach booked as confirmed, whose payer has no saved card, isn't
 #   cancelled: it is sent to them as a lesson link to accept and pay (Series::WeekAsLink).
 # - A lesson whose payer's account is switched off gets no hold (Identity::Access.check_payer!) and
@@ -100,7 +101,7 @@ class CardHoldsJob < ApplicationJob
       # Got past the switching off: SwitchedOff.sweep cancels it as every lesson of that account was,
       # not as a failed hold.
       next if Identity::Access.refused_now?(lesson.payer)
-      next Series::WeekAsLink.new(lesson, now: now).call if Series::WeekAsLink.for?(lesson)
+      next Series::WeekAsLink.new(lesson, now: now).call if Series::WeekAsLink.for?(lesson) && !Payments::MadeLonger.late?(lesson)
       next if Payments::PlaceHold.left_alone?(lesson)
 
       lost = LostHold.payment_for(lesson)
@@ -119,7 +120,7 @@ class CardHoldsJob < ApplicationJob
       elsif payment&.status == "needs_action"
         ask_to_approve(lesson, payment)
       elsif payment.nil?
-        needs_card[lesson] = Payments::CardGrace.add_by(lesson)
+        needs_card[lesson] = Payments::CardGrace.add_by(lesson, now)
       end
     rescue StandardError => e
       Rails.error.report(e, handled: true, context: { lesson_not_held: "Lesson #{lesson.id}" })

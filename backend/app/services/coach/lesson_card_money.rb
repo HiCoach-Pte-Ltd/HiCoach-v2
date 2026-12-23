@@ -102,7 +102,7 @@ module Coach
       end
     end
 
-    # A lesson from the old app that goes ahead whatever its card does (Payments::CardGrace.paid_at_once).
+    # A lesson that goes ahead whatever its card does (Payments::CardGrace.paid_at_once?).
     def at_once_note
       if records.any? { _1.status == "needs_action" } then :goes_ahead_approval
       elsif Payments::PlaceHold.card_for(@lesson.payer).nil? then :goes_ahead_no_card

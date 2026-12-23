@@ -27,15 +27,9 @@ module Payments
     def self.card_for(payer) = (payer.payment_cards.active.first if payer&.airwallex_customer_id)
 
     # Booked before payments were on, by someone never set up to pay by card: nothing is held or taken for it. Not a payer
-    # moved from the old app, who has no card like one whose card didn't move, and not a lesson that came to need a card.
+    # moved from the old app, who has no card like one whose card didn't move, and not a lesson that came to need a card (MadeLonger).
     def self.left_alone?(lesson)
-      !(lesson.payer&.airwallex_customer_id || lesson.payer&.moved_from_v1? || came_to_need_card?(lesson))
-    end
-
-    # Credit paid for all of it when it was booked, so no card was asked for, and then staff made it longer than the
-    # credit (Admin::ChangeLesson).
-    def self.came_to_need_card?(lesson)
-      LessonChange.where(lesson: lesson).where("(was->>'card_cents')::int = 0 AND (became->>'card_cents')::int > 0").exists?
+      !(lesson.payer&.airwallex_customer_id || lesson.payer&.moved_from_v1? || MadeLonger.at(lesson))
     end
 
     # payer: whose card; the lesson's payer unless a lesson link is being confirmed by a new student.

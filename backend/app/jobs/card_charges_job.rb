@@ -82,7 +82,7 @@ class CardChargesJob < ApplicationJob
   def owe(lesson, payment, now)
     return if payment&.status == "charged"
     return if payment.nil? && lesson.lost_hold.nil? && !lesson.disagreement&.charged? && !held_once?(lesson) &&
-              !Payments::CardGrace.paid_at_once?(lesson) && !Payments::PlaceHold.came_to_need_card?(lesson)
+              !Payments::CardGrace.paid_at_once?(lesson) && !Payments::MadeLonger.at(lesson)
 
     Payments::Unpaid.record(lesson, payment, now: now)
   end

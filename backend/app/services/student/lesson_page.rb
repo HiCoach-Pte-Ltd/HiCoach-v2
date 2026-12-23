@@ -224,7 +224,7 @@ module Student
         (by ? "Approve it by #{Copy.day_time(by)}, or the lesson is cancelled." : "Approve it now, so it's paid for when it ends. The lesson goes ahead.")
     end
 
-    # A lesson from the old app that is never cancelled for its card (Payments::CardGrace.paid_at_once) and has no
+    # A lesson that is never cancelled for its card (Payments::CardGrace.paid_at_once?) and has no
     # card that can pay: what to do. nil for the other parent.
     def add_card_line
       return if other_payer || !Payments.on? || @lesson.status != "confirmed" || !Payments::PlaceHold.due?(@lesson, @now)
