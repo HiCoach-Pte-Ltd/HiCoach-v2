@@ -81,6 +81,7 @@ works, for the ones that have a recommendation.
 | Q10 | Another time for a skipped week keeps the price that the student was shown? | Yes, as built |
 | P23 | May people change their own name? | Yes |
 | D1 to D6 | Six design changes that are a matter of taste ("Design findings waiting for your pick") | Yes to all six |
+| D7 to D12 | Six more, from looking at every screen side by side (same section) | Yes to D7, D8 and D11 |
 
 ## Money decisions, built and merged
 
@@ -1042,6 +1043,9 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   video, then invite.
 - **S139. Messages to send a week before the move** (#843). Drafts for you to change and send, in
   `docs/deploy/announcement.md`.
+- **S140. One look for the same thing everywhere** (#835, #847, #850, #851, #853, #861). Every empty place is the same card
+  with a next step. The student's Account screens share the dark band. hicoach.app uses the app's icons, chips and
+  initials. Status chips, times and rates look the same in both. The admin panel's buttons and boxes match too.
 - **S60. Where to write to HiCoach.** Five messages said "write to HiCoach" and gave no address: an account that is
   switched off, one that is closed, unused credit that stops a student or a coach closing their account, and a wallet
   below zero. They now say "write to hello@hicoach.app", the address you gave for the emails on 21 Dec. The messages that
@@ -1207,6 +1211,20 @@ all six. Reply "D1 to D6 yes", or only the numbers you want.
 - **D5. The leaderboard** tints the first two places green. Keep it on first place only.
 - **D6. The bottom of hicoach.app's student pages** says "Coach more. Chase less.", which speaks to coaches. Show only
   "HiCoach".
+
+Six more are from looking at every screen side by side (23 Dec). Claude recommends D7, D8 and D11, and would leave the others.
+
+- **D7. The coach's inner screens are white,** such as a lesson or a holiday, and the tabs are pale grey. Give the inner
+  screens the same pale grey, as the student app has. Recommended: yes.
+- **D8. The coach app has three kinds of page top:** a dark band, a large title, and a small title in the middle. Use the
+  student app's dark band on every inner screen. Recommended: yes. It goes with D3.
+- **D9. Student Home has a green Book button for each coach,** so no one button stands out. Keep green on the first coach
+  only. Recommended: leave it, because a student with two coaches books both.
+- **D10. A lesson's details have small icons on hicoach.app and none in the app.** Make them the same. Recommended: leave it.
+- **D11. "New lesson" floats over the coach's cards** and hides some words until the page is scrolled. Move it to the top of
+  the page. Recommended: yes.
+- **D12. Find a coach has a dark band in the app and none on hicoach.app.** Recommended: leave it, because the website has a
+  menu bar there.
 
 Left as it is unless you say otherwise: on a laptop, hicoach.app's detail pages stay one narrow column, which is easy to
 read.
