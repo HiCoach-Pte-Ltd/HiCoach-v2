@@ -66,8 +66,11 @@ module Payouts
     def tell_coach(withdrawal, status)
       return unless %w[paid failed].include?(status)
 
+      # What a payment that went back took off a failed one before it is sent again (recover, in follow): all of it
+      # when the withdrawal is gone.
+      left = status == "failed" ? Withdrawal.where(id: withdrawal.id).pick(:amount_cents).to_i : @payout.amount_cents
       Notify.record(user: withdrawal.coach_profile.user, kind: "payout_#{status}",
-                    data: { amount_cents: @payout.amount_cents, bank_account: @payout.bank_line })
+                    data: { amount_cents: @payout.amount_cents, bank_account: @payout.bank_line, less_cents: @payout.amount_cents - left })
     end
   end
 end
