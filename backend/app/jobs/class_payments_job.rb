@@ -64,7 +64,7 @@ class ClassPaymentsJob < ApplicationJob
 
       if payment&.status == "failed" || now >= Payments::ClassHold.deadline(place.group_class)
         GroupClasses::PlaceLost.new(place, now: now).call
-      elsif payment&.status == "needs_action"
+      elsif payment&.status == "needs_action" && !LeftOverPayment.of_place(place)
         ask_to_approve(place, payment)
       end
     end

@@ -18,6 +18,10 @@ class LeftOverPayment < ApplicationRecord
 
   scope :open, -> { where(settled_at: nil) }
 
+  # Money taken for a place in a class at an approval that was only to hold it. What it counts as isn't decided (spec,
+  # "Money taken early"), so its payment stays as it was: waiting for the bank.
+  def self.of_place(place) = joins(:card_payment).find_by(card_payments: { group_class_place_id: place.id, status: %w[starting needs_action] })
+
   # Safe to call again: a payment has one, and the first stands. Call it with the payment locked.
   def self.record(payment, cents, why)
     find_or_create_by!(card_payment: payment) { _1.assign_attributes(amount_cents: cents, why: why) } if cents.positive?

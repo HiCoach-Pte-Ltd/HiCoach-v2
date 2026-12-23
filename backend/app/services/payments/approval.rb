@@ -125,7 +125,7 @@ module Payments
     # waiting is let go first, so the price is never asked for twice. Raises Requests::Refused
     # (nothing_to_approve, amount_changed, card_needed, card_hold_unavailable) or Unavailable.
     def start(shown_cents: nil)
-      refuse("nothing_to_approve") unless reason
+      not_waiting("nothing_to_approve") unless reason
       check_shown!(shown_cents)
       card = @user.payment_cards.active.first
       refuse("card_needed") unless card && @user.airwallex_customer_id
@@ -152,7 +152,7 @@ module Payments
 
       Sync.new(payment, now: @now).call
       refuse(Sync::NOT_SINGAPORE) if payment.failure_code == Sync::NOT_SINGAPORE
-      refuse("payment_not_approved") unless %w[held charged credited].include?(payment.status)
+      not_waiting("payment_not_approved") unless %w[held charged credited].include?(payment.status)
       owed = @lesson.unpaid_charge
       Unpaid.settle(owed, now: @now) if owed && !owed.paid?
       payment
@@ -184,6 +184,9 @@ module Payments
       when "waiting_for_coach" then :booking if mine? && PlaceHold.due?(@lesson, @now)
       end
     end
+
+    # Nothing to approve, or the bank didn't. A class can have another reason (ClassApproval).
+    def not_waiting(code) = refuse(code)
 
     def refuse(code)
       raise ::Requests::Refused.new(code, Copy.refusal(code))

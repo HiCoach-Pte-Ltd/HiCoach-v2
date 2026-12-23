@@ -55,10 +55,11 @@ module Emails
     end
 
     def place_lost
+      taken = @data["taken_cents"]
       lines = [ "We couldn't hold the payment for #{whose} place in #{title} on #{day_time}, so the place is given up. " \
-                "Nothing was charged." ]
+                "#{taken ? "But #{Copy.money(taken)} was taken from your card for it. HiCoach is sorting it out." : "Nothing was charged."}" ]
       lines << "It was the third time, so the later weeks are given up too." if @data["weekly_ended"]
-      lines << "Check your card, then join again if there is still space."
+      lines << "Check your card, then join again if there is still space." unless taken
       Message.new(subject: "#{whose.upcase_first} place in the class on #{day} is given up", lines: lines,
                   button: "Check your card", url: WebAddress.url("account/card?return_to=/g/#{@class.shared_code}"))
     end

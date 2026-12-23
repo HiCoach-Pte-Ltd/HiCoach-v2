@@ -473,6 +473,51 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # The money can't count as the place's payment yet (spec, "Money taken early", M127). Until staff have settled it, whoever
+  # paid is told so, and isn't asked again for a payment that can't be started.
+  test "a place in a class whose money was taken at the approval: every page says so, and none asks to approve again" do
+    travel_to t("2026-12-08 08:45")
+    give_card(lisa)
+    CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
+    params = { starts_at: "2026-12-12T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 2,
+               min_students: 1, title: "Beginners' clinic", rates: [ { students: 1, hourly_rate_cents: 7000 }, { students: 2, hourly_rate_cents: 6000 } ] }
+    group_class = GroupClasses::Create.new(daniel, ActionController::Parameters.new(params), now: Time.current).call
+    place = group_class.places.create!(learner: learners(:chloe), payer: lisa, status: "confirmed")
+    taken = "S$70 was taken from your card for this class. It was only meant to be held. HiCoach is sorting it out, so there is nothing to approve here."
+    with_payments do |fake|
+      headers = auth(:lisa)
+      session = start(place_path(place), headers)
+      get "/api/v1/student/home", headers: headers
+      assert_includes response.body, place_path(place)
+      fake.intent_becomes(session["intent_id"], "SUCCEEDED")
+
+      finish(place_path(place), headers, session["intent_id"])
+      assert_equal [ 409, [ "money_taken", taken ] ], [ response.status, error ]
+      get place_path(place), headers: headers
+      assert_equal [ taken, nil, nil, nil ], body.values_at("nothing_line", "money_line", "button", "deadline_line")
+      post "#{place_path(place)}/setup", headers: headers
+      assert_equal [ 409, [ "money_taken", taken ] ], [ response.status, error ]
+      get "/api/v1/student/home", headers: headers
+      assert_not_includes response.body, place_path(place)
+
+      ClassPaymentsJob.perform_now
+      assert_empty Notification.where(user: lisa, kind: "class_needs_approval")
+      travel_to Payments::ClassHold.deadline(group_class) + 1.minute
+      ClassPaymentsJob.perform_now
+      assert_equal "cancelled", place.reload.status
+      get place_path(place), headers: headers
+      assert_equal taken, body["nothing_line"]
+      lost = Notification.where(kind: "class_place_lost")
+      assert_equal 7000, lost.find_by!(user: lisa).data["taken_cents"]
+      assert_nil lost.find_by!(user: daniel.user).data["taken_cents"]
+      assert_empty fake.captured
+
+      LeftOverPayment.sole.update!(settled_at: Time.current)
+      get place_path(place), headers: headers
+      assert_equal "There is nothing to approve for this class.", body["nothing_line"]
+    end
+  end
+
   # Request limits count in the cache, and tests run with none: this gives the block a real one.
   test "starting and finishing share the website's 10 a minute for each login" do
     give_card(lisa)
