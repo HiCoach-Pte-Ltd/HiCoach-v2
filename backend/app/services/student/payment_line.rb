@@ -64,7 +64,7 @@ module Student
     def short_card
       unpaid = @subject.unpaid_charge
       if charged
-        back = charged.refunded_cents + charged.card_disputes.select(&:money_taken?).sum(&:amount_cents)
+        back = charged.refunded_cents + charged.card_disputes.sum { _1.refunded_cents + (_1.money_taken? ? _1.amount_cents : 0) }
         [ Copy.money(charged.charged_cents), ("#{Copy.money(back)} back" if back.positive?) ]
       elsif unpaid.nil? then []
       elsif !unpaid.paid? then [ "#{Copy.money(unpaid.amount_cents)} to pay" ]
@@ -149,6 +149,7 @@ module Student
       failed, refunds = charged.card_refunds.partition(&:failed?)
       settled, failed = failed.partition(&:settled_by_hand?)
       back, stuck, by_hand = [ refunds, failed, settled ].map { _1.sum(&:amount_cents) }
+      back += charged.card_disputes.sum(&:newly_refunded_cents)
       disputed = charged.card_disputes.select(&:money_taken?).sum(&:amount_cents)
       [ "#{Copy.money(charged.charged_cents)} charged to #{yours? ? 'your' : "#{payer_name}'s"} card",
         ("#{Copy.money(back)} #{refunds.all? { _1.status == 'done' } ? 'went' : 'is going'} back" if back.positive?),

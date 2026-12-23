@@ -14,6 +14,17 @@ module Admin
       @open = disputes.still_open.order(Arel.sql("status <> 'REQUIRES_RESPONSE', respond_by IS NULL, respond_by, opened_at"))
       @over_count = CardDispute.over.count
       @over = disputes.over.order(updated_at: :desc).limit(params[:over] == "all" ? nil : OVER_SHOWN)
+      @approver = StaffMember.approves_payouts?(current_staff)
+    end
+
+    # POST /admin/disputes/:id/record_refund: HiCoach accepted the bank's enquiry and refunded it at Airwallex.
+    def record_refund
+      dispute = Payments::Chargeback.new(CardDispute.find(params[:id]).airwallex_id, now: Time.current).record_refund(by: current_staff)
+      redirect_to admin_disputes_path, notice: "#{Copy.money(dispute.refunded_cents)} is recorded as refunded at Airwallex."
+    rescue Refused => e
+      redirect_to admin_disputes_path, alert: e.message
+    rescue Payments::Unavailable
+      redirect_to admin_disputes_path, alert: "Airwallex can't be reached just now, so nothing is recorded. Try again in a few minutes."
     end
 
     # GET /admin/disputes/:id/evidence: a lesson's or class place's booking, answers, calendar events, chat and

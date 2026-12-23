@@ -45,6 +45,8 @@ module Coach
     def charged_money(charged)
       dispute = charged.card_disputes.max_by(&:opened_at)
       note = if dispute.nil? then nil
+      # Refunded in Airwallex's web app: that doesn't come back, also when the bank's own dispute is won.
+      elsif dispute.refunded_cents.positive? then dispute.taken_cents.zero? ? :dispute_no_more : :dispute_lost
       elsif dispute.money_taken? && dispute.taken_cents.zero? then :dispute_no_more
       elsif dispute.money_taken? then dispute.over? ? :dispute_lost : :dispute_taken
       elsif dispute.coach_earnings.any? then :dispute_returned

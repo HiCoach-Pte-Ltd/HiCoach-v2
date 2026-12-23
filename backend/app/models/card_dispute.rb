@@ -8,6 +8,8 @@
 #   PENDING_DECISION, EXPIRED, WON, LOST, REVERSED (the bank dropped it).
 # - amount_cents: what is disputed, never more than was charged.
 # - respond_by: when Airwallex needs HiCoach's answer.
+# - refunded_cents: what HiCoach refunded in Airwallex's web app for an enquiry (RFI) it accepted, once staff recorded it
+#   (Payments::Chargeback#record_refund). The student keeps it whatever the bank does next.
 #
 # It is of a lesson's or class place's card payment, or of a package purchase (spec, "Chargebacks",
 # Joshua, 21 Dec 2026; Packages::Chargeback). While the bank has a package's money the dispute holds
@@ -42,6 +44,16 @@ class CardDispute < ApplicationRecord
 
     TAKEN_STAGES.include?(stage) || (stage == "PRE_CHARGEBACK" && CONCEDED_STATUSES.include?(status))
   end
+
+  # An enquiry HiCoach accepted, whose refund is made in Airwallex's web app.
+  def accepted_enquiry? = stage == "RFI" && status == "ACCEPTED"
+
+  # Whether staff can record that refund: of a lesson or class place, until all of the disputed amount is back.
+  # shortcut: a package or a month of a weekly class is settled by hand; do a package when an enquiry about one is accepted.
+  def refund_to_record? = card_payment_id.present? && accepted_enquiry? && refunded_cents < amount_cents
+
+  # What of refunded_cents wasn't off the coach already for a refund that didn't go through, which it stands in for.
+  def newly_refunded_cents = [ refunded_cents - paid.card_refunds.select(&:failed?).sum(&:amount_cents), 0 ].max
 
   # What it holds of the coach's wallet: less than the disputed amount when some of the payment had been refunded.
   def taken_cents = -coach_earnings.sum(&:amount_cents)
@@ -79,7 +91,11 @@ class CardDispute < ApplicationRecord
     when "PENDING_CLOSURE" then "Airwallex is reviewing it"
     when "PENDING_DECISION" then "The card network is deciding"
     # shortcut: Airwallex's pages differ on whether accepting an enquiry (RFI) refunds the student by itself, so staff look; say which once it is tried.
-    when "ACCEPTED" then stage == "RFI" ? "Accepted: check at Airwallex that the student was refunded" : "Accepted: the student keeps the money"
+    when "ACCEPTED"
+      if stage != "RFI" then "Accepted: the student keeps the money"
+      elsif refunded_cents.positive? then "Accepted: #{Copy.money(refunded_cents)} was refunded at Airwallex"
+      else "Accepted: check at Airwallex that the student was refunded"
+      end
     when "LOST" then "Lost: the student keeps the money"
     when "WON" then "Won: the money is back"
     when "REVERSED" then "Dropped by the bank"
