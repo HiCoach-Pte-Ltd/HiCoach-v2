@@ -339,6 +339,23 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
     assert_empty said.call
   end
 
+  test "a holiday that takes someone's lessons and class is one notice, also when its dates are changed" do
+    first = make_class(repeats: true)
+    join(first, :marcus)
+    lesson = ->(at) { create_confirmed(learner: :marcus, starts_at: t(at), ends_at: t(at) + 1.hour) }
+    lesson.("2026-12-23 14:00")
+    lesson.("2026-12-16 14:00")
+    about = -> { Notification.where(user: users(:marcus), kind: %w[coach_holiday coach_holiday_changed class_cancelled]).order(:created_at).map(&:body) }
+
+    Holidays::Set.new(coach, starts_on: Date.new(2026, 12, 23), ends_on: Date.new(2026, 12, 23), now: now).call
+    assert_equal [ "Daniel is away Wed 23 Dec. Cancelled Wed 23 Dec. Nothing is charged. " \
+                   "Beginners' clinic is cancelled on Wed 23 Dec, 8:00 am. Nobody is charged. The class is back on Wed 30 Dec, 8:00 am." ], about.call
+
+    Holidays::Change.new(coach.coach_holidays.find_by!(starts_on: "2026-12-23"), now: now, starts_on: Date.new(2026, 12, 16), ends_on: Date.new(2026, 12, 23)).call
+    assert_equal 2, about.call.size
+    assert_includes about.call.last, "Cancelled Wed 16 Dec. Beginners' clinic is cancelled on Wed 16 Dec, 8:00 am. Nobody is charged."
+  end
+
   test "removing the holiday leaves its classes cancelled, and the review and the end say which" do
     series = make_class(repeats: true).group_class_series                      # Wed 16, 23 and 30 Dec and 6 Jan, 8:00 am
     make_class(starts_at: "2026-12-31T08:00:00+08:00", title: "Year-end clinic")

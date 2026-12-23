@@ -82,7 +82,19 @@ class ChatResponseTimeTest < ActiveSupport::TestCase
     chat = chat_with(:lisa)
     (1..5).each { |day| answered_in(chat, "2026-11-0#{day}", 10) }
     assert_equal "Usually replies within 15 minutes", line("2026-11-20 09:00")
+    # The reply of 1 Nov, 12:10 pm, is 30 days old on 1 Dec at 12:10 pm; the other four are too few.
+    assert_equal "Usually replies within 15 minutes", line("2026-12-01 12:09")
+    assert_nil line("2026-12-01 12:11")
     assert_nil line("2026-12-12 08:45")
+  end
+
+  test "a coach who closed their account has no reply time" do
+    chat = chat_with(:lisa)
+    (1..5).each { |day| answered_in(chat, "2026-12-0#{day}", 10) }
+    assert_equal "Usually replies within 15 minutes", line
+    users(:daniel).update_columns(closed_at: t("2026-12-12 08:00"))
+    daniel.reload
+    assert_nil line
   end
 
   test "the steps, up to a day and beyond" do
