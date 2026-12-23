@@ -196,6 +196,38 @@ class CoachCalendarApiTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a switched-off account's calendar isn't read until it is on again, and its cancelled lessons still leave it" do
+    with_google_calendar do |google|
+      google.busy_times = { MAIN => [ span("2026-12-14 10:00", "2026-12-14 11:00") ] }
+      travel_to(now) { connect }
+      connection = daniel.calendar_connections.sole
+      CalendarEventsJob.perform_now(connection.id, now: now)
+      assert connection.calendar_events.exists?
+      StaffMember.create!(email: "nina@hicoach.app", user: users(:nina))
+
+      travel_to(now + 5.minutes) { Admin::AccountSwitches.off(daniel, reason: "Asked to look into it", by: users(:nina), now: now + 5.minutes) }
+      google.busy_times = { MAIN => [ span("2026-12-15 10:00", "2026-12-15 11:00") ] }
+      asked = google.questions.size
+      connection.update!(busy_read_at: now)
+
+      assert_enqueued_with(job: CalendarEventsJob, args: [ connection.id ]) { CalendarBusyJob.perform_now(now: now + 15.minutes) }
+      GoogleCalendar::BusyNow.read(daniel, now: now + 15.minutes)
+      assert_equal asked, google.questions.size
+      assert_equal [ [ t("2026-12-14 10:00"), t("2026-12-14 11:00") ] ], busy, "what was read before stays"
+
+      # The cancelled lessons are taken out of the HiCoach calendar, and then nothing asks Google any more.
+      CalendarEventsJob.perform_now(connection.id, now: now + 15.minutes)
+      assert_empty connection.calendar_events.reload
+      assert_no_enqueued_jobs(only: CalendarEventsJob) { CalendarBusyJob.perform_now(now: now + 30.minutes) }
+
+      travel_to(now + 1.hour) do
+        assert_enqueued_with(job: CalendarBusyJob, args: [ { user_id: daniel.id } ]) { Admin::AccountSwitches.on(daniel, by: users(:nina), now: now + 1.hour) }
+        CalendarBusyJob.perform_now(user_id: daniel.id)
+      end
+      assert_equal [ [ t("2026-12-15 10:00"), t("2026-12-15 11:00") ] ], busy
+    end
+  end
+
   test "Google stops HiCoach's access: busy times stop blocking, and the screen asks to connect again" do
     with_google_calendar do |google|
       google.busy_times = { MAIN => [ span("2026-12-14 10:00", "2026-12-14 11:00") ] }

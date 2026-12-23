@@ -5,12 +5,13 @@ module GoogleCalendar
   # booking, or shows the link form's "busy in your Google Calendar" warning. Skipped when they were read in the last
   # FRESH_FOR. If Google can't be read, the times already held are used, and the booking or link goes
   # ahead: Google being down never stops a booking, and Google being slow holds it up for WAIT at most.
+  # A switched-off account's calendar isn't read (CalendarBusyJob).
   module BusyNow
     FRESH_FOR = 1.minute
     WAIT = 6.seconds
 
     def self.read(user, now:)
-      return unless GoogleCalendar.on?
+      return if !GoogleCalendar.on? || Identity::Access.refused_now?(user)
 
       user.calendar_connections.readable.each do |connection|
         next if connection.busy_read_at && connection.busy_read_at > now - FRESH_FOR
