@@ -279,7 +279,7 @@ module Packages
     # coach's lock: paid_at is when the job or the press that paid it began.
     def self.paid_the_other_way?(purchase)
       others = PackagePurchase.paid.where(package_id: purchase.package_id, payer_id: purchase.payer_id)
-      others = purchase.renewed_from_id ? others.where(renewed_from_id: nil) : others.where.not(renewed_from_id: nil)
+      others = purchase.renewed_from_id ? others.where(renewed_from_id: nil).where.not(id: purchase.renewed_from_id) : others.where.not(renewed_from_id: nil)
       return unless others.joins(:credit_batch).exists?([ "credit_batches.created_at > ?", purchase.created_at ])
 
       purchase.renewed_from_id ? BOUGHT_BY_HAND : RENEWED
