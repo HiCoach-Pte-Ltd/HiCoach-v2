@@ -1875,7 +1875,7 @@ The journeys record who is to be told what as `Notification` rows (`kind`, the p
 | `lesson_disagreed` | The other side: the coach, or the student or both parents of a child | One side disagrees about a lesson |
 | `lesson_disagreement_answered` | The side that disagreed | The other side sends its reply |
 | `lesson_disagreement_files_added` | The other side | One side adds photos or PDFs to what it has sent |
-| `lesson_disagreement_decided` | Both sides | HiCoach decides |
+| `lesson_disagreement_decided` | Both sides | HiCoach decides, or gives a lesson's money back after the 48 hours |
 | `review_left` | The coach | A student wrote their first review of the coach (`Reviews::Write`), with `review_id`, `stars` and the writer's `author_id` and `author_name`; the push reads "New review" and "Lisa rated you 5 stars.", or "A student rated you 5 stars." for an anonymous review, whose notice has `writer_mark` (a code that says nothing of the writer) in place of the id and name. A review that turns anonymous changes the earlier notice the same way. The push opens `/settings/reviews`, the coach's Reviews screen (from piece 6b; `/home` before). Changing a review sends nothing, and nothing is recorded while the coach's `review_notices` is off |
 
 A reschedule request that lapses at its deadline tells the side that asked (`reschedule_lapsed`, decided 7 Dec 2026). One that lapses because its lesson was cancelled tells nobody on its own: the cancellation's notification covers it.

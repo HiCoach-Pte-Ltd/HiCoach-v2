@@ -6,6 +6,7 @@ module Disagreements
     Message = Data.define(:label, :text, :files)
 
     TITLE = "Disagreement".freeze
+    LATE_TITLE = "Money given back".freeze
     FORM_TITLE = "Report a problem with this lesson".freeze
     ANSWER_TITLE = "Your side".freeze
     FIELD = "What happened?".freeze
@@ -41,12 +42,13 @@ module Disagreements
     end
 
     def any? = !@disagreement.nil?
+    def title = @disagreement&.hicoach_pays? ? LATE_TITLE : TITLE
     def writable? = Disagreements.writable?(@lesson, side: @side, now: @now)
     def answering? = any?
 
     # Who wrote what, and HiCoach's decision, oldest first.
     def messages
-      [ message(@disagreement.opened_by, @disagreement.reason, @disagreement.side),
+      [ (message(@disagreement.opened_by, @disagreement.reason, @disagreement.side) unless @disagreement.hicoach_pays?),
         (message(@disagreement.replied_by, @disagreement.reply, Disagreement::SIDES.without(@disagreement.side).first) if @disagreement.replied_at),
         (Message.new(label: "HiCoach wrote", text: @disagreement.decision, files: []) if @disagreement.decided?) ].compact
     end
@@ -126,7 +128,8 @@ module Disagreements
     # "S$80 goes back to Lisa's card and comes off your wallet."
     def given_back_for_coach
       cents, credit, taken = @disagreement.values_at(:refunded_cents, :refunded_credit_minutes, :credit_taken_back_minutes)
-      [ ("#{Copy.money(cents)} goes back to #{payer_name}'s card and comes off your wallet." if cents.positive?),
+      from = @disagreement.hicoach_pays? ? ". HiCoach pays it, so nothing comes off your wallet." : " and comes off your wallet."
+      [ ("#{Copy.money(cents)} goes back to #{payer_name}'s card#{from}" if cents.positive?),
         (let_go_for_coach if let_go?),
         ("#{Credits::Said.refunded(credit)} to #{payer_name} to book with you. You keep what you were paid for it, " \
          "so the new lesson pays nothing more." if credit.positive?),

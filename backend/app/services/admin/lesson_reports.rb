@@ -49,7 +49,7 @@ module Admin
     def disagreement
       return [] unless (it = @lesson.disagreement)
 
-      [ Row.new(at: it.opened_at, what: "Disagreement opened by the #{it.side}", text: it.reason),
+      [ Row.new(at: it.opened_at, what: it.hicoach_pays? ? "Money given back by HiCoach" : "Disagreement opened by the #{it.side}", text: it.reason),
         (Row.new(at: it.replied_at, what: "Reply", text: it.reply) if it.replied_at),
         (Row.new(at: it.decided_at, what: [ "HiCoach's decision", ("(#{it.decided_by.name})" if it.decided_by) ].compact.join(" "), text: it.decision) if it.decided_at) ].compact
     end

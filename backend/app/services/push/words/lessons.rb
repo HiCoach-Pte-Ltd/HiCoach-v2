@@ -193,8 +193,9 @@ module Push
       def lesson_disagreement_decided
         return unless @lesson&.disagreement&.decided?
 
-        line = Disagreements::Page.new(@lesson, side: coach? ? "coach" : "student", viewer: user, now: Time.current).line
-        [ "Disagreement decided", "#{lesson_ref.upcase_first} on #{Copy.day_time(@lesson.starts_at)}: #{line}", disagreement_screen ]
+        page = Disagreements::Page.new(@lesson, side: coach? ? "coach" : "student", viewer: user, now: Time.current)
+        [ @lesson.disagreement.hicoach_pays? ? page.title : "Disagreement decided",
+          "#{lesson_ref.upcase_first} on #{Copy.day_time(@lesson.starts_at)}: #{page.line}", disagreement_screen ]
       end
 
       def disagreement_screen = coach? ? "/lessons/#{@lesson.id}" : "/my/lessons/#{@lesson.id}/disagreement"

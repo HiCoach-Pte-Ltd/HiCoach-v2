@@ -21,9 +21,12 @@ module Disagreements
 
     CHANGED = "This lesson's payment changed a moment ago. Look at it again, then decide.".freeze
 
-    def initialize(lesson, now:)
+    # hicoach_pays: after the time to disagree (LateGiveBack). Only what the card paid goes back then, and nothing comes
+    # off the coach. Credit given back would have the coach teach an hour for nothing.
+    def initialize(lesson, now:, hicoach_pays: false)
       @lesson = lesson
       @now = now
+      @hicoach_pays = hicoach_pays
       @payment = Lessons::Payment.new(lesson, now: now)
     end
 
@@ -31,7 +34,8 @@ module Disagreements
     def problem
       return @problem if defined?(@problem)
 
-      @problem = if @lesson.status == "confirmed" || (charged_for? && (@lesson.card_payments.any?(&:held?) || still_to_charge?))
+      @problem = if @hicoach_pays && (why = not_late) then why
+      elsif @lesson.status == "confirmed" || (charged_for? && (@lesson.card_payments.any?(&:held?) || still_to_charge?))
         "This lesson isn't charged yet, so there is nothing to give back. Try again a few minutes after it ends."
       elsif !charged_for? then "Nothing was charged for this lesson, so there is nothing to give back."
       elsif paid_outside?
@@ -47,7 +51,7 @@ module Disagreements
 
     # Each length that can go back, all of the lesson first: [ minutes, "1 h (all of it): S$80 to Lisa's card" ].
     def choices
-      problem ? [] : steps.reverse.map { [ _1, "#{Copy.duration(_1)}#{' (all of it)' if _1 == length}: #{say(amounts(_1))}" ] }
+      problem ? [] : steps.reverse.map { [ _1, "#{Copy.duration(_1)}#{' (all of it)' if _1 == all_minutes}: #{say(amounts(_1))}" ] }
     end
 
     # What happens to credit given back for the lesson before, for staff; nil with none.
@@ -80,6 +84,21 @@ module Disagreements
     private
 
     def length = @lesson.duration_minutes
+    def by_card = length - @payment.credit_minutes
+    # The most that can go back.
+    def all_minutes = @hicoach_pays ? by_card : length
+
+    def not_late
+      if @lesson.disagreement then "This lesson was decided on the Disagreements page already."
+      elsif @now < Disagreements.until(@lesson)
+        "The student and the coach can still press Report, until #{Copy.day_time(Disagreements.until(@lesson))}. Decide it on the Disagreements page then."
+      elsif charged.nil? then "No card was charged for this lesson, so there is no money to give back."
+      # All of the credit given back is taken when money goes back, so the part they paid with credit would be lost.
+      elsif @payment.credit_minutes.positive? && given_batches.any?
+        "#{payer_name} paid part of this lesson with credit and got credit back for it already, so nothing more goes back from here."
+      end
+    end
+
     def payer_name = @payment.payer_first_name
     def charged = @charged ||= @lesson.card_payments.find { _1.status == "charged" }
     def unpaid = @lesson.unpaid_charge
@@ -95,7 +114,7 @@ module Disagreements
     # A late cancellation the charging job hasn't reached, or couldn't finish: a card is about to pay for it.
     def still_to_charge? = Payments.on? && Payments::Charge.still_to_charge(id: @lesson.id, now: @now).any?
 
-    def steps = @steps ||= (owing ? [ length ] : Waivers.steps(length)).reject { amounts(_1).none? }
+    def steps = @steps ||= (owing ? [ length ] : Waivers.steps(all_minutes)).reject { amounts(_1).none? }
 
     # Credit given back for the lesson before the decision, and how much of it lessons have taken.
     # Not the credit of an earlier payment for it (Payments::TakenEarly), which was no part of what is given back.
@@ -104,7 +123,6 @@ module Disagreements
 
     def amounts(minutes)
       back = [ minutes - already_used, 0 ].max
-      by_card = length - @payment.credit_minutes
       from_card = [ back, by_card ].min
       credit = [ back - from_card, @payment.credit_minutes ].min
       return Amounts.new(card_cents: 0, owed_cents: 0, credit_minutes: 0, coach_cents: 0) if back.zero? || (owing && already_used.positive?)
@@ -113,13 +131,13 @@ module Disagreements
         return Amounts.new(card_cents: 0, owed_cents: owing.amount_cents, credit_minutes: credit, coach_cents: covered)
       end
 
-      cents = charged ? card_cents(from_card, whole: minutes == length, by_card: by_card) : 0
-      Amounts.new(card_cents: cents, owed_cents: 0, credit_minutes: credit, coach_cents: cents)
+      cents = charged ? card_cents(from_card, whole: minutes == all_minutes) : 0
+      Amounts.new(card_cents: cents, owed_cents: 0, credit_minutes: credit, coach_cents: @hicoach_pays ? 0 : cents)
     end
 
     # The price of those minutes, never more than was charged. With the whole lesson, also what was
     # charged on top of its price: the distance charge. Never what nobody earned of it, which staff settle (LeftOverPayment).
-    def card_cents(minutes, whole:, by_card:)
+    def card_cents(minutes, whole:)
       # A promo code came off the card's part: each minute carries its share of what the code took off.
       off = @payment.promo_off_cents
       price = ->(part) { Lesson.price_cents_for(@lesson.rate_cents, part) - (by_card.positive? ? off * part / by_card : 0) }

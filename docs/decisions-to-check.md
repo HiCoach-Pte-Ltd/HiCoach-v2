@@ -45,7 +45,6 @@ Q21 (#1065), Q22 (#1067), Q24 (#1066), Q26 (#1130), Q27 (#1139), M135 with M4 (#
 | M128 | A coach gave an hour of credit back, then the student disputes the same payment at the bank: take the unused hour back? | Yes |
 | M126 | Money taken too early included a S$10 distance charge that wasn't due: give the S$10 back? | Yes |
 | M127 | Money taken too early for a place in a class, then cancelled: what does the student get? | A refund to the card |
-| M124 | May staff give a lesson's money back after the 48 hours, and who pays? | Yes, and HiCoach pays |
 | M135, M4 | Credit that arrives after booking uses up a promo code for nothing: keep to what the booking page showed? | Yes |
 | M138 | May a student close their account while HiCoach still holds money of theirs that paid for nothing? | Yes, staff send it back after |
 | M140 | Staff send back S$80 where S$40 was meant: does HiCoach make up the S$40 to the coach? | Yes |
@@ -728,10 +727,6 @@ use 10 hours of tennis at S$955.
   back to the card if the place is cancelled, which may cost a fee; give credit for a one-to-one lesson with that coach
   worth the same; or money towards the next class with that coach, which would be new to build. Recommended: send it
   back. It should be rare, and an hour of lesson isn't worth the same as a place in a class.
-- **M124. Giving a lesson's money back after 48 hours.** A student writes on Friday about Monday's lesson. The 48 hours for
-  disagreeing are over, the coach has been paid, and staff have no button to give the money back. Shall staff who
-  approve payouts be able to? If so, who pays: HiCoach, or the coach? Recommended: yes, and HiCoach pays, because the coach
-  was told that the money was theirs.
 - **M130. A student reports rain in a class.** You decided that students can report it, as for a lesson. A lesson gives the time not
   played back as credit, but a class has no credit. A S$50 class stops halfway. The choices:
   1. Only the student who reported it pays S$25. The others pay S$50.
