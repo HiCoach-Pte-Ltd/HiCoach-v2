@@ -34,6 +34,27 @@ void main() {
     expect(find.text('Every Sat'), findsOneWidget);
   });
 
+  testWidgets('two new students are told apart by the title typed', (t) async {
+    final mei = lesson({
+      'learner_name': 'New student',
+      'new_student_title': "Mei's first lesson",
+    });
+    await t.pumpWidget(wrap(HcLessonCard(lesson: mei)));
+    expect(find.text("New student · Mei's first lesson"), findsOneWidget);
+  });
+
+  testWidgets('the next lesson says Next, and Now once it has started', (
+    t,
+  ) async {
+    await t.pumpWidget(wrap(HcLessonCard(lesson: chloe, next: true)));
+    expect(find.text('Next'), findsOneWidget);
+    await t.pumpWidget(
+      wrap(HcLessonCard(lesson: chloe, next: true, underWay: true)),
+    );
+    expect(find.text('Now'), findsOneWidget);
+    expect(find.text('Next'), findsNothing);
+  });
+
   testWidgets('the court or meeting point is on the card', (t) async {
     final court = lesson({'place_line': 'Farrer Park Tennis Centre · Court 3'});
     await t.pumpWidget(wrap(HcLessonCard(lesson: court)));

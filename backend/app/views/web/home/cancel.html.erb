@@ -32,7 +32,7 @@
         <% end %>
       </ul>
     <% end %>
-    <%= form_with url: @cancel.cancel_path, method: :post, class: "web-sheet" do %>
+    <%= form_with url: @cancel.cancel_path, method: :post, class: "web-sheet", data: { keep_text: current_user.id } do %>
       <%= hidden_field_tag :scope, @cancel.scope, id: nil %>
       <%= hidden_field_tag :shown_cost, @cancel.shown_cost, id: nil %>
       <label class="web-field">
@@ -44,3 +44,4 @@
   <% end %>
   <a class="web-keep" href="<%= @cancel.lesson_path %>"><%= @cancel.keep_label %></a>
 </div>
+<%= render "web/shared/keep_script" %>

@@ -268,9 +268,11 @@ class AdminChangeLessonTest < ActiveSupport::TestCase
     assert_equal [ "Kallang Tennis Centre", "Court 3", 3000 ], [ one_off.location_name, one_off.location_detail, one_off.surcharge_cents ]
     assert_equal t("2026-12-16 10:00"), one_off.starts_at
     assert_equal "Kallang Tennis Centre", Notification.find_by!(user: lisa, kind: "lesson_changed_by_hicoach").data["location_name"]
-    assert_equal "HiCoach changed the place of Chloe's lesson on Wed 16 Dec, 10:00 am to Kallang Tennis Centre · Court 3, " \
-                 "so the distance charge is now S$30 a lesson.", Push::Words.for(Notification.find_by!(user: lisa, kind: "distance_charge_changed")).body
-    assert_not Notification.exists?(kind: "lesson_place_changed"), "HiCoach's own notice says the new place"
+    told = ->(user) { Push::Words.for(Notification.where(user: user).sole).body }
+    assert_equal "HiCoach changed Chloe's lesson on Wed 16 Dec, 10:00 am: it is now at Kallang Tennis Centre · Court 3. " \
+                 "The distance charge is now S$30.", told.(lisa), "one notice, with the place and the charge"
+    assert_equal "HiCoach changed the lesson with Chloe on Wed 16 Dec, 10:00 am: it is now at Kallang Tennis Centre · Court 3.",
+                 told.(coach_profiles(:daniel).user), "the charge is told to whoever pays"
   end
 
   test "another court at the same place is told to the coach and the payer, naming it" do

@@ -50,9 +50,12 @@ class ChangePasswordTest < ActionDispatch::IntegrationTest
 
     travel 2.days
     assert_nil in_the_app(here)
-    assert_equal 401, me(other)
-    assert_equal({ "code" => "sign_in_ran_out", "message" => "Your password was changed, so you were signed out here. Sign in again " \
-                                                             "with the new password." }, response.parsed_body["error"])
+    # An app asks several things in the same moment, and each is refused with the reason.
+    2.times do
+      assert_equal 401, me(other)
+      assert_equal({ "code" => "sign_in_ran_out", "message" => "Your password was changed, so you were signed out here. Sign in again " \
+                                                               "with the new password." }, response.parsed_body["error"])
+    end
     assert_equal 200, me(here)
 
     travel 1.minute

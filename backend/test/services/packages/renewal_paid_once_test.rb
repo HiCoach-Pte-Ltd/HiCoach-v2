@@ -322,10 +322,10 @@ module Packages
 
     # --- What she reads and hears ---------------------------------------------------------------------------
 
-    LATE = "A payment for this package is still being checked with the bank. Until we know what became of it, nothing more is taken from your card. " \
+    LATE = "A payment for this package is still being checked with the bank. Until we know what became of it, nothing more is taken for this package. " \
            "We tell you then.".freeze
     LATE_NOTICE = "A payment for your 2 hours of tennis with Daniel is still being checked with the bank. Until we know what became of it, " \
-                  "nothing more is taken from your card. We tell you then.".freeze
+                  "nothing more is taken for this package. We tell you then.".freeze
 
     def waiting_told = told("package_renewal_waiting").order(:created_at).map { Push::Words.for(_1).body }
     def refusal(&) = assert_raises(Requests::Refused, &).message
