@@ -13,6 +13,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/sheet_answers.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import '../setup/setup_controller.dart';
 import '../setup/setup_steps_card.dart' show setupStepAction, setupStepRoute;
@@ -498,13 +499,16 @@ class _ChangeAddressSheetState extends ConsumerState<_ChangeAddressSheet> {
       _saving = true;
       _error = null;
     });
+    final messenger = ScaffoldMessenger.of(context);
     try {
       await ref
           .read(inviteListProvider.notifier)
           .changeAddress(_slug.text.trim().toLowerCase());
-      if (mounted) Navigator.of(context).pop();
+      if (mounted) closeLessonSheet<void>(context);
     } on ApiError catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      if (e.status == 401) return;
+      if (saidOnceClosed(this, messenger, e.message) || !mounted) return;
+      setState(() => _error = e.message);
     } finally {
       if (mounted) setState(() => _saving = false);
     }

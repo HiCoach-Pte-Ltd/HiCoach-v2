@@ -13,6 +13,7 @@ import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/refusal.dart';
+import '../../core/widgets/sheet_answers.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber;
 import 'chat_models.dart';
 
@@ -674,7 +675,8 @@ class ChatBlockSheet extends StatelessWidget {
 }
 
 /// "Report this chat": what happened, sent to HiCoach with the chat. [onSend]
-/// gives the notice to show once it is sent, and the sheet pops with it.
+/// gives the notice to show once it is sent, and the sheet pops with it, or
+/// says it over the chat when it was closed by hand meanwhile.
 class ChatReportSheet extends StatefulWidget {
   const ChatReportSheet({super.key, required this.onSend});
 
@@ -705,18 +707,20 @@ class _ChatReportSheetState extends State<ChatReportSheet> {
       _sending = true;
       _error = null;
     });
+    final messenger = ScaffoldMessenger.of(context);
+    void failed(String message) {
+      if (saidOnceClosed(this, messenger, message) || !mounted) return;
+      setState(() => _error = message);
+    }
+
     try {
       final notice = await widget.onSend(reason);
-      if (mounted) Navigator.of(context).pop(notice);
+      if (saidOnceClosed(this, messenger, notice) || !mounted) return;
+      closeLessonSheet(context, notice);
     } on ApiError catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      failed(e.message);
     } on FormatException {
-      if (mounted) {
-        setState(
-          () =>
-              _error = 'The server sent something the app does not understand.',
-        );
-      }
+      failed('The server sent something the app does not understand.');
     } finally {
       if (mounted) setState(() => _sending = false);
     }

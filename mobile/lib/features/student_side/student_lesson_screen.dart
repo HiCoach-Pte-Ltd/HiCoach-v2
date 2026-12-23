@@ -124,6 +124,9 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen>
     setState(() => _refusal = null);
     final before = ref.read(_provider).value;
     await open();
+    if (!mounted) return;
+    // Closed by hand with the change on its way: its answer comes first.
+    await ref.read(_provider.notifier).changing;
     if (mounted && identical(ref.read(_provider).value, before)) {
       ref.invalidate(_provider);
     }
