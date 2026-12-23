@@ -9,6 +9,7 @@
 # For Joshua, in Google Cloud Shell. The steps are in docs/deploy/live.md.
 #   bash live.sh make           make everything (about 25 minutes, mostly waiting; costs start here)
 #   bash live.sh check          a list of what is right, what is wrong and what comes later. It changes nothing
+#   bash live.sh ready          the evening before the night: is everything there? READY, or what is missing. It changes nothing
 #   bash live.sh records        the records to add at GoDaddy, again
 #   bash live.sh keys           the keys that are still missing. With a name it replaces one:
 #                               keys airwallex | webhook | email | calendar | apple | words
@@ -838,7 +839,8 @@ check_made() {
   done
   if [ -z "$missing" ]; then ok "The keys this script makes are there"; else red "Missing keys:$missing" "Run: bash live.sh make"; fi
   if [ "$(key_state live-airwallex-client-id)$(key_state live-airwallex-api-key)" = ENABLEDENABLED ]; then ok "Airwallex's keys are there"; else later "No keys for Airwallex" "Run: bash live.sh keys. The first release needs them"; fi
-  if [ "$(key_state "$STANDS_IN")" = ENABLED ] && ! stand_in 2> /dev/null; then ok "The webhook's key is there"; else later "The webhook's key is only a stand-in" "Run: bash live.sh keys webhook. The jobs can't be switched on without the real one"; fi
+  # Not stand_in: when Google doesn't answer, that says "no, it's the real one".
+  if [ "$(key_state "$STANDS_IN")" = ENABLED ] && got=$(gcloud secrets describe "$STANDS_IN" --project "$PROJECT" --format='value(labels.waiting)' 2> /dev/null) && [ "$got" != yes ]; then ok "The webhook's key is there"; else later "The webhook's key is only a stand-in" "Run: bash live.sh keys webhook. The jobs can't be switched on without the real one"; fi
   if [ "$(key_state live-smtp-address)$(key_state live-smtp-username)$(key_state live-smtp-password)" = ENABLEDENABLEDENABLED ]; then ok "The email login is there"; else later "No email login" "Run: bash live.sh keys. The first release needs it"; fi
 
   if [ "$(key_state live-blocked-words)" = ENABLED ]; then ok "The list of offensive words is there"; else later "No list of offensive words" "Run: bash live.sh keys words, before the apps are sent to the stores. Without it the filter checks nothing"; fi
@@ -1015,6 +1017,124 @@ check() {
     say "Something is red. Do what its line says. If it says nothing you can do, copy this list to Claude."
     return 1
   fi
+}
+
+# ---- ready ------------------------------------------------------------------
+
+# The evening before the night the old app closes, or any day before it. The list of "check" with two differences: what
+# "comes later" there is missing here, and "Find a coach" must be closed. Then what only the night needs, and what no
+# command can see. An answer that doesn't come counts as missing. It changes nothing.
+GITHUB_FILES=https://raw.githubusercontent.com/HiCoach-Pte-Ltd/HiCoach-v2/main
+MISSING=() LOOKS=0
+CLOSED="\"Find a coach\" is closed until the night"
+
+is_ready() { GREEN=$((GREEN + 1)); say "ready    $1"; }
+missing() { MISSING+=("$1. $2"); say "MISSING  $1. $2"; }
+look() { LOOKS=$((LOOKS + 1)); say "look     $1"; }
+
+ready() {
+  # The words of "check", said in this list's way.
+  ok() { case "$1" in *"is open on hicoach.app") missing "$1" "It is for after \"Go\": people who join now are deleted on the night. Run: bash live.sh explore closed" ;; *) is_ready "$1" ;; esac; }
+  red() { missing "$1" "${2:-Copy this line to Claude.}"; }
+  later() {
+    case "$1" in
+      *"is closed on hicoach.app") is_ready "$CLOSED" ;;
+      *) missing "$1" "${2/#That is step/It is in docs/deploy/live.md, step}" ;;
+    esac
+  }
+  signed_in
+  check_made
+  check_door
+  check_released
+  check_watched
+  check_night
+  only_you
+  say ""
+  say "$GREEN ready, ${#MISSING[@]} missing, $LOOKS only you can see."
+  if [ "${#MISSING[@]}" -gt 0 ]; then
+    say ""
+    say "NOT READY. Missing:"
+    printf '  - %s\n' "${MISSING[@]}"
+    SAID=1
+    return 1
+  fi
+  say "READY, once you have looked at the $LOOKS lines that start with \"look\". One of them isn't so? Then it isn't ready."
+}
+
+check_night() {
+  local got name lacks="" age
+  say ""
+  say "What the night needs"
+  got=$(ask_google gcloud sql backups list --instance="$DATABASE" --project "$PROJECT" --filter=status=SUCCESSFUL --sort-by=~endTime --limit=1 --format='value(endTime)')
+  age=$(( ($(date +%s) - $(date -d "${got:-1970-01-01}" +%s 2> /dev/null || echo 0)) / 3600 ))
+  if [ "$age" -lt 26 ]; then is_ready "The database's last backup that worked is $age hours old"; else missing "No backup of the last 26 hours that worked" "Google makes one each night at about 3 am. Tell Claude."; fi
+
+  # What the version is on the night is typed by hand each time Live is pressed. Read as the release workflow reads it.
+  got=$(live_version)
+  if [[ $got =~ ^[0-9a-f]{40}$ ]]; then is_ready "The version that is live. Write it on paper: $got"; else missing "Couldn't read which version is live" "Copy it from GitHub: Actions, Live, the last green run, \"Version:\"."; fi
+
+  for name in live-copy-private-key live-copy-public-key live-v1-reader-password live-v1-database-url; do
+    [ "$(key_state "$name")" = ENABLED ] || lacks="$lacks $name"
+  done
+  if [ -z "$lacks" ]; then is_ready "The place for the old app's last copy is made"; else missing "The place for the old app's last copy isn't made ($lacks )" "Run: bash rehearsal.sh live setup, and send Claude the key it shows."; fi
+
+  newest_script "${BASH_SOURCE[0]}" deploy/live/setup.sh live.sh
+  newest_script rehearsal.sh deploy/rehearsal/setup.sh rehearsal.sh
+}
+
+live_version() {
+  local live
+  live=$(python3 -c '
+import json, sys
+serving = [t for t in json.load(sys.stdin)["status"]["traffic"] if t.get("percent")]
+print(max(serving, key=lambda t: t["percent"])["revisionName"])' < "$WORK/web" 2> /dev/null) || return 0
+  ask_google gcloud run revisions describe "$live" --project "$PROJECT" --region="$REGION" --format=json | python3 -c '
+import json, sys
+it = json.load(sys.stdin)
+print(it["spec"]["containers"][0]["image"])
+print(it["metadata"].get("annotations", {}).get("client.knative.dev/user-image", ""))' 2> /dev/null | sed -nE 's/^.*:([0-9a-f]{40})$/\1/p' | head -n 1 || true
+}
+
+# An older script can stop in the middle of the night (docs/deploy/cutover.md, "Have beside you on the night").
+newest_script() {
+  local file=$1 path=$2 name=$3
+  if [ ! -s "$file" ]; then
+    missing "There is no $name in this folder" "Get it: curl -fsSL $GITHUB_FILES/$path -o $name"
+  elif ! curl -fsSL -m 30 "$GITHUB_FILES/$path" -o "$WORK/newest" 2> /dev/null || [ ! -s "$WORK/newest" ]; then
+    look "Is $name today's? GitHub didn't give the newest to compare with. Get it again: docs/deploy/joshua-steps.md, \"Cloud Shell\"."
+  elif cmp -s "$file" "$WORK/newest"; then
+    is_ready "$name is the newest"
+  else
+    missing "$name isn't the newest" "Get it again: curl -fsSL $GITHUB_FILES/$path -o $name"
+  fi
+}
+
+# What no command can see. docs/deploy/cutover.md, "Have beside you on the night", says where each comes from.
+only_you() {
+  say ""
+  say "What only you can see. Each must be so"
+  look "App Store Connect, HiCoach: the new version says \"Pending Developer Release\"."
+  look "Google Play Console, HiCoach, Publishing overview: the new version is approved and waits for you to publish it."
+  look "The announcement went out a week ago, by email and WhatsApp, with this night's date and hours in it."
+  if [ "$(key_state live-v1-cards-list)" = ENABLED ]; then
+    look "Airwallex's list of saved cards is there. \"The card moved\" went to the people in it, \"The card didn't move\" to the rest."
+  else
+    look "No list of saved cards was found here. The night can go on without it, if \"The card didn't move\" went to everybody."
+  fi
+  if answer_has . gcloud storage ls gs://hicoach-live-v1-files --project "$PROJECT"; then
+    look "The coaches' photos and videos are copied, and the announcement says that they moved."
+  else
+    look "The coaches' photos and videos weren't found here. The night can go on without them, if the announcement says that coaches add them again."
+  fi
+  look "Whoever stops the old app is awake from the start, and you have their phone number. They tried \"the last look\" once."
+  look "A coach who helps is awake, and you have your own sign-in for the old app, with a card in it."
+  look "The last dress rehearsal ended with \"Every number passes.\""
+  look "Airwallex said yes in writing, and one real card was held and let go."
+  look "Amazon lets HiCoach send enough emails: ask Claude. At 200 a day most people get no sign-in code."
+  look "Everything the old app still had open is settled: docs/deploy/cutover.md, \"Before the night\"."
+  look "Claude has the key from \"bash rehearsal.sh live setup\"."
+  look "On a phone with Wi-Fi off these open with no warning: hicoach.app/home, api.hicoach.app/up, admin.hicoach.app."
+  look "Paper beside you, with the hour at which you call it off. 4 am is recommended."
 }
 
 # ---- once it is released ----------------------------------------------------
@@ -1209,6 +1329,7 @@ esac
 case "${1:-}" in
   make) make ;;
   check) check ;;
+  ready) ready ;;
   records) need_project; records ;;
   keys) keys "${2:-}" ;;
   staff) staff ;;
@@ -1219,5 +1340,5 @@ case "${1:-}" in
   restore-done) restore_done ;;
   take-away) take_away ;;
   "") plan; say ""; say "Nothing was made. To make it: bash live.sh make" ;;
-  *) halt "There is no command \"$1\". The commands are: make, check, records, keys, staff, reviewers, explore, watch, restore-test, restore-done, take-away." ;;
+  *) halt "There is no command \"$1\". The commands are: make, check, ready, records, keys, staff, reviewers, explore, watch, restore-test, restore-done, take-away." ;;
 esac

@@ -4,7 +4,7 @@ How HiCoach's staff do each job in the admin panel. Find what happened in the li
 section. The people in the examples are made up. This page is public, so never write a real person's name,
 number or email in it, or a password.
 
-What to write back to people is in [the answers to paste](support/answers.md).
+Answering WhatsApp for the day? Start with [a day at the desk](staff-day.md). What to write back to people is in [the answers to paste](support/answers.md).
 
 Written 23 Dec 2026. Each job was pressed through on sample data, with a stand-in for Airwallex, so no real
 bank or card has been part of it yet. If a page says something else than this handbook, the page is right:
@@ -502,7 +502,7 @@ The panel has no button that makes a copy. The privacy policy sends such questio
 2. Write down who asked, the day, and what they want: a copy, a correction, or to have something deleted.
 3. Tell Joshua the same day. Don't send screenshots of the panel or anybody's chat: other people are in them.
 
-**What they can do themselves.** They change their WhatsApp number under Account, or Settings for a coach. A name or an
+**What they can do themselves.** They change their WhatsApp number and their password under Account, or Settings for a coach. A name or an
 email address can't be changed by them or by you, so tell Joshua. To have their account deleted, they close it: see [section 10](#10-someone-asks-us-to-delete-their-account).
 
 **Not settled, ask Joshua:** what a copy holds, who makes it, and by when.
