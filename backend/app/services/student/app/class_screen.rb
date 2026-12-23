@@ -77,9 +77,9 @@ module Student
         @page.rows.map { |label, value| { label: label, value: value, maps_url: (Places.maps_url(@class) if label == "Place") } }
       end
 
-      # The page's two boxes under the rows.
+      # The page's two boxes under the rows, until the class starts.
       def notes
-        return [] unless details?
+        return [] unless details? && !@page.started?
 
         prices = [ *@page.price_lines, @page.distance_line, @page.price_note, @page.minimum_line, @page.cancel_line ].compact
         [ { label: "What each student pays", lines: prices },

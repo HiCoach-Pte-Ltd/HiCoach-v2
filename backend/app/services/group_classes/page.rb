@@ -99,7 +99,7 @@ module GroupClasses
       return paid_line if attended?
 
       {
-        joined: [ (mine? ? "You started this class." : "#{coach_first_name} has been told."), joined_line, guest_line, away_line ].compact.join(" "),
+        joined: [ told_line_once_joined, joined_line, guest_line, away_line ].compact.join(" "),
         waiting: waiting_line,
         full: full_intro,
         started: "It's too late to join this one. Ask #{coach_first_name} if another class is coming up.",
@@ -317,9 +317,13 @@ module GroupClasses
         [ "Length", Copy.duration(@group_class.duration_minutes) ],
         [ "Place", state == :joined ? Places.line(@group_class) : @group_class.location_name ],
         [ "Places", "#{@joined} of #{@group_class.capacity} taken" ],
-        [ "Price", price_range ]
-      ]
+        ([ "Price", price ] if price)
+      ].compact
     end
+
+    # Nobody can join or leave any more, so what filling it takes (the prices by class size, the fewest students, what
+    # to know before joining) goes, and one price is left.
+    def started? = @group_class.starts_at <= @now
 
     # "2 students: S$90 each (S$60 an hour)", one line per class size.
     def price_lines
@@ -911,6 +915,21 @@ module GroupClasses
     end
 
     # "S$75 to S$90 each", or "S$90 each" when every size pays the same.
+    # While it fills, the prices it can come to; once it has started the one it came to, whatever it was; and nothing
+    # once it is over, when paid_line says what was paid, or for someone whose places a month covers.
+    def price
+      return price_range unless started?
+
+      "#{Copy.money(Price.final_cents(@group_class))} each" unless attended? || my_places.all?(&:monthly)
+    end
+
+    # "Daniel has been told." of joining, not of anything that happens once the class is on.
+    def told_line_once_joined
+      return "You started this class." if mine?
+
+      "#{coach_first_name} has been told." unless started?
+    end
+
     def price_range
       low, high = rates.map { _1[:price_cents] }.minmax
       low == high ? "#{Copy.money(low)} each" : "#{Copy.money(low)} to #{Copy.money(high)} each"
