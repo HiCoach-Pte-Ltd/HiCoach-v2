@@ -55,6 +55,18 @@ class AdminGroupClassPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # Lisa pays for Chloe's place, Marcus waits, and Priya has nothing to do with the class.
+  test "the Lessons page finds a class by a student in it, who pays and who waits" do
+    group_class = make_class
+    join(group_class, :lisa, child_names: [ "Chloe" ])
+    GroupClassWait.create!(group_class: group_class, learner: learners(:marcus), payer: users(:marcus), way: "tell", status: "waiting")
+    sign_in_staff
+    { "Chloe" => 1, "lisa.moh" => 1, "Marcus" => 1, "Daniel" => 1, "Priya" => 0 }.each do |query, found|
+      get admin_lessons_path(q: query)
+      assert_select "a[href=?]", admin_group_class_path(group_class), { count: found }, query
+    end
+  end
+
   test "who has a place with the money held for it, and who is in line, each payer linked to their page" do
     with_payments do
       group_class = make_class
