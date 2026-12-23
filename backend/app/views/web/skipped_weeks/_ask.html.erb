@@ -6,7 +6,7 @@
   <p class="web-book-money" role="status" data-week-money data-amounts="<%= page.amounts.map(&:to_h).to_json %>"></p>
   <button type="submit" class="web-button"><%= page.button %></button>
 </div>
-<script>
+<script nonce="<%= content_security_policy_nonce %>">
   (function () {
     var money = document.querySelector("[data-week-money]");
     var form = money.closest("form");

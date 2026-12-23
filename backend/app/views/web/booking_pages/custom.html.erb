@@ -17,7 +17,7 @@
 <%# When the day, start or end changes, the server says again whether the coach is free then, and
     the ends and the price for the new start. "Next" stays off while it is asked, and until the
     answer is that the coach is free. The booking page checks the time again either way. %>
-<script>
+<script nonce="<%= content_security_policy_nonce %>">
   (function () {
     var form = document.querySelector("[data-custom-form]");
     var said = form.querySelector('[data-part="said"]');

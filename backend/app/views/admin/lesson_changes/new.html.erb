@@ -87,7 +87,7 @@
 
 <% if Places.on? %>
   <%= render "web/shared/place_search_script" %>
-  <script>
+  <script nonce="<%= content_security_policy_nonce %>">
     (function () {
       var picked = document.getElementById("place-picked");
       var current = picked.dataset.current;

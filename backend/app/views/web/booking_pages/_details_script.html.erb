@@ -4,7 +4,7 @@
     filled in along (POST /:slug/custom), and "Book now" is off while the booking is sent. The money line is
     asked for again from the server (GET /:slug/money) when the form changes; while that can't be had, it is
     the general line. No money is worked out here. %>
-<script>
+<script nonce="<%= content_security_policy_nonce %>">
   (function () {
     var form = document.querySelector("[data-book-form]");
     if (!form) return;

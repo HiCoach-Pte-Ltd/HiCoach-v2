@@ -5,7 +5,7 @@
   <p class="admin-flash admin-flash-error" role="alert" id="sign-in-error" hidden></p>
 
   <% if google_client_id %>
-    <script src="https://accounts.google.com/gsi/client" async></script>
+    <script nonce="<%= content_security_policy_nonce %>" src="https://accounts.google.com/gsi/client" async></script>
     <div id="g_id_onload" data-client_id="<%= google_client_id %>" data-callback="hicoachStaffGoogle"
          data-hd="<%= StaffMember.domain %>" data-auto_prompt="false" data-ux_mode="popup"></div>
     <div class="g_id_signin" data-type="standard" data-text="signin_with" data-shape="rectangular"
@@ -15,7 +15,7 @@
   <% end %>
 </section>
 
-<script>
+<script nonce="<%= content_security_policy_nonce %>">
   (function () {
     var token = document.querySelector('meta[name="csrf-token"]').content;
     var error = document.getElementById("sign-in-error");

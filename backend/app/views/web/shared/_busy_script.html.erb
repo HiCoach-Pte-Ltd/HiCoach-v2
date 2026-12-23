@@ -4,7 +4,7 @@
     page (GET) is left alone. The page's own address goes along, so a form sent from a page that is out of date can
     come back to it (Web::BaseController#out_of_date). Without JavaScript the forms work as before. %>
 <p class="web-sr" role="status" id="web-sending"></p>
-<script>
+<script nonce="<%= content_security_policy_nonce %>">
   (function () {
     var sent = null, button = null, words = null;
     var said = document.getElementById("web-sending");

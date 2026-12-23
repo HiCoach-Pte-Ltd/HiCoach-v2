@@ -11,7 +11,7 @@
   <a class="web-keep" id="paynow-not-now" href="<%= page.path %>" hidden><%= Payments::PageBand::NOT_NOW %></a>
 </div>
 <%= render "web/shared/send_script" %>
-<script>
+<script nonce="<%= content_security_policy_nonce %>">
   (function () {
     var root = document.getElementById("paynow");
     if (!root || !window.fetch || !window.Promise) return;

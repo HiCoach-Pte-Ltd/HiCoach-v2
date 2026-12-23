@@ -1,6 +1,6 @@
 <%# A refusal goes back to the page the form is on, with why at the top (data-refused, in the layout). What was
     typed is kept in this browser tab until that page opens, and put back, so nobody types a message twice. %>
-<script>
+<script nonce="<%= content_security_policy_nonce %>">
   (function () {
     var KEPT = "admin-typed";
     function called(form) {

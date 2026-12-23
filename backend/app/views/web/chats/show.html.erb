@@ -116,7 +116,7 @@
 <% end %>
 
 <% if person? && @chat %>
-<script>
+<script nonce="<%= content_security_policy_nonce %>">
   (function () {
     var box = document.getElementById("chat-messages");
     var form = document.getElementById("chat-write");

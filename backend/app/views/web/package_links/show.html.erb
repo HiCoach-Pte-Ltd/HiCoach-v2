@@ -124,7 +124,7 @@
       <% end %>
       <%# Paying takes some seconds: from the press on, the button is switched off and says so. Coming back to the
           page with the browser's back button finds it as it was. %>
-      <script>
+      <script nonce="<%= content_security_policy_nonce %>">
         (function () {
           var button = document.getElementById("buy-pay");
           var label = button.textContent;

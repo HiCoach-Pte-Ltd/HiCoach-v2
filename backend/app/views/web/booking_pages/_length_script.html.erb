@@ -3,7 +3,7 @@
     it is asked for again behind the tap, in case a start has gone since. Everything outside those parts stays as
     it was typed. Each length is a step in the browser's history. When the parts can't be had, the length's link
     opens its page as it does without JavaScript. %>
-<script>
+<script nonce="<%= content_security_policy_nonce %>">
   (function () {
     var lengths = document.querySelector(".web-lengths");
     var links = Array.prototype.slice.call(lengths.querySelectorAll("a"));

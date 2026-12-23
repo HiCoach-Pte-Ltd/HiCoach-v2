@@ -1,6 +1,6 @@
 <%# Goes after the form that renders add_files, so its Send button is there. A photo is made again as a JPG,
     smaller, without the place and time the phone saved inside it: the other side opens it. %>
-<script>
+<script nonce="<%= content_security_policy_nonce %>">
   (function () {
     var box = document.getElementById("files");
     var list = document.getElementById("files-list");

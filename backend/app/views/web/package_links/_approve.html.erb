@@ -18,7 +18,7 @@
 </section>
 
 <%= render "web/shared/send_script" %>
-<script>
+<script nonce="<%= content_security_policy_nonce %>">
   (function () {
     var button = document.getElementById("pay-start");
     var box = document.getElementById("pay-form");

@@ -8,5 +8,5 @@
   <p><%= sent["line"] %></p>
   <%# Back on the booking page the form starts clean, so this booking isn't sent again with the next one. Inside the
       section, so the page's next part is right after it and keeps its distance. %>
-  <script>sessionStorage.setItem("booking-sent", "1");</script>
+  <script nonce="<%= content_security_policy_nonce %>">sessionStorage.setItem("booking-sent", "1");</script>
 </section>

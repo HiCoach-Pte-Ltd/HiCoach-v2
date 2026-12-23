@@ -24,6 +24,14 @@
     <link rel="icon" href="/icon.svg" type="image/svg+xml">
     <link rel="icon" href="/icon.png" type="image/png">
     <%= stylesheet_link_tag "brand", "web" %>
+    <script nonce="<%= content_security_policy_nonce %>">
+      // A coach's photo that doesn't load gives its place to their initial (web/shared/_avatar).
+      document.addEventListener("error", function (event) {
+        if (!event.target.matches || !event.target.matches("[data-or-initial]")) return;
+        event.target.hidden = true;
+        event.target.previousElementSibling.hidden = false;
+      }, true);
+    </script>
     <%= stylesheet_link_tag "web_large_text", id: "web-large-text", media: "(max-width: 17em)" %>
     <%= render "web/shared/popover_script" %>
     <%= yield :head %>
