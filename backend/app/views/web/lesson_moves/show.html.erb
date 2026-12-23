@@ -63,6 +63,7 @@
       </label>
       <div class="web-move-ask"><button type="submit" class="web-button" data-busy="Sending…"><%= @move.button %></button></div>
     <% end %>
+    <%= render "web/shared/ticked_script" %>
   <% end %>
   <a class="web-keep" href="<%= @move.lesson_path %>"><%= @move.keep_label %></a>
 </div>
