@@ -180,6 +180,19 @@ class LiveSetupTest < ActiveSupport::TestCase
     assert_no_match(/live-copy-private-key/, kept("iam"))
   end
 
+  test "the list tells whether the server may keep and show photos" do
+    made!
+    roles = kept("iam")
+    assert_match(/OK +The server may keep and show photos and videos/, run_it("check").first)
+
+    { "keep" => /storage.objectAdmin/, "show" => /serviceAccountTokenCreator/, "keep or show" => /storage.objectAdmin|serviceAccountTokenCreator/ }.each do |cannot, role|
+      write("iam", roles.lines.grep_v(role).join)
+      said, well = run_it("check")
+      assert_not well
+      assert_match(/RED +The server may not #{cannot} photos and videos/, said)
+    end
+  end
+
   test "the list is green after a good release, and red for each thing that would hurt" do
     made!
     release!

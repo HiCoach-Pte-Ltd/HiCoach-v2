@@ -142,7 +142,7 @@
         });
 
         // A form is sent once: a second press on its way would add a second point or send a message twice.
-        // It runs after a form's own question (onsubmit), so "Cancel" leaves the button as it was.
+        // It runs after a form's own question (admin/shared/_ask), so "Cancel" leaves the button as it was.
         document.addEventListener("submit", function (event) {
           if (event.defaultPrevented) return;
           event.target.querySelectorAll("button[type=submit]").forEach(function (button) { button.disabled = true; });

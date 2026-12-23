@@ -230,10 +230,10 @@ on the test site on 23 Dec 2026, all but 6 (`docs/roadmap-history.md`, "The eigh
 ## After launch
 
 - AppsFlyer, for iPhone fresh-install links and install attribution (spec: planned for later).
-- Browsers told to run only HiCoach's own page scripts. The first 12 "Are you sure?" questions of the staff panel are ready for it
-  (#1467, merged). The others wait on `claude/panel-questions-2`, and the rule itself, first as a report that blocks nothing, on
-  `claude/script-nonces`. On Claude's machine 1,951 pages worked under the rule. Before it is switched on, the real scripts of
-  Airwallex, Google and Apple have to be tried on the test site, and pages added since have to follow it.
+- Browsers told to run only HiCoach's own page scripts. The staff panel's questions are ready for it. The rule itself waits as the
+  draft "After launch: ..." on `claude/script-nonces`, first as a report that blocks nothing. On Claude's machine 1,951 pages
+  worked under it. Before it is switched on, the real scripts of Airwallex, Google and Apple have to be tried on the test site,
+  and every page added since has to follow it: no script inside a button, a form or a box, and the page's own mark on each `<script>`.
 
 ## Decisions made for Joshua
 
