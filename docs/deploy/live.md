@@ -31,6 +31,7 @@ Never paste a password or a key into a chat, an email or the repository. The rep
 | 8. A test restore | 5 minutes | 15 minutes | Step 1 |
 
 Afterwards, whenever you like, `bash live.sh check` lists what is right and what isn't. It changes nothing.
+Before the night, `bash live.sh ready` says whether everything for it is there (`cutover.md`, "Have beside you on the night").
 
 ## Questions for Joshua
 

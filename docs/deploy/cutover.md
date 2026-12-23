@@ -23,6 +23,24 @@ steps below, are drafted in `docs/deploy/live.md`. None of it has been run. Clau
 
 ## Have beside you on the night
 
+**One command says whether everything is there. Run it a week before, and again the evening before.** In Cloud Shell:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/HiCoach-Pte-Ltd/HiCoach-v2/main/deploy/live/setup.sh -o live.sh
+curl -fsSL https://raw.githubusercontent.com/HiCoach-Pte-Ltd/HiCoach-v2/main/deploy/rehearsal/setup.sh -o rehearsal.sh
+bash live.sh ready
+```
+
+It takes about a minute **(a guess)**, changes nothing and shows no key. Each line starts with one of three words:
+
+- **ready**: it is there. One of these lines is the version for your paper.
+- **MISSING**: what isn't there, and what to do. All of them stand together at the end, under "NOT READY".
+- **look**: only you can see it, such as the stores' yes, the announcement or who is awake. It says where to look.
+
+The last line is "READY" only when nothing is missing. Don't begin the night without it. If something is missing that you can't put right, send
+Claude the list: another night costs nothing. **Tried on 23 Dec 2026 against a stand-in for Google Cloud, not the real one:** each thing was
+taken away once, and each question to Google got no answer once.
+
 Each is an answer you can't find at 2 am. Get them the day before, except where it says otherwise.
 
 | What | Where it comes from |
