@@ -11,10 +11,11 @@ module Emails
   #   class_cancelled             a class, or a weekly class from a day on, that the coach cancelled, also for
   #                               the weather or a holiday. Not one that closed by itself.
   #
-  # shortcut: only the cancellation is emailed, not a lesson that comes back when the holiday is taken away
-  # (coach_holiday_removed), add it once Joshua says so.
+  # And, by the same rule, when a cancelled lesson is back on (question Q21): the person may not come, and pays.
+  #
+  #   coach_holiday_removed, coach_holiday_changed   the lessons back on because the holiday was taken away or shortened
   class Cancelled
-    KINDS = %w[lesson_cancelled_by_coach week_skipped coach_holiday coach_holiday_changed class_cancelled].freeze
+    KINDS = %w[lesson_cancelled_by_coach week_skipped coach_holiday coach_holiday_changed coach_holiday_removed class_cancelled].freeze
     CLASS_REASONS = %w[coach weather holiday].freeze
     # Firebase takes a push for a phone whose app was deleted for some days before it knows, so a phone that
     # hasn't opened HiCoach this long doesn't count as reached: better an email too many than none.
@@ -24,19 +25,19 @@ module Emails
 
     def self.about?(notification) = KINDS.include?(notification.kind)
 
-    # Whether this notice says the coach cancelled something, to someone HiCoach can email.
+    # Whether this notice says the coach cancelled something or put it back, to someone HiCoach can email.
     def self.wanted?(notification)
-      about?(notification) && cancels?(notification) && Emails.can_reach?(notification.user)
+      about?(notification) && worth_it?(notification) && Emails.can_reach?(notification.user)
     end
 
-    def self.cancels?(notification)
+    def self.worth_it?(notification)
       data = notification.data
       case notification.kind
       # A lesson link the coach took back was never booked.
       when "lesson_cancelled_by_coach" then !data["link_withdrawn"]
       when "week_skipped" then data["reason"] == "coach"
       when "coach_holiday" then data["skipped_dates"].present?
-      when "coach_holiday_changed" then data["cancelled_dates"].present?
+      when "coach_holiday_changed", "coach_holiday_removed" then data["cancelled_dates"].present? || data["back_dates"].present?
       when "class_cancelled" then CLASS_REASONS.include?(data["reason"])
       end
     end
@@ -101,7 +102,7 @@ module Emails
     def self.not_queued(notification, error)
       Rails.logger.error("Cancellation email for notification #{notification.id} not queued: #{error.class}: #{error.message}")
     end
-    private_class_method :cancels?, :queue, :together, :act, :group_class, :mark, :not_queued
+    private_class_method :worth_it?, :queue, :together, :act, :group_class, :mark, :not_queued
 
     # What the email says: the notices' own words, with each lesson's day and time.
     def self.message(notifications)
@@ -118,6 +119,7 @@ module Emails
     def self.subject(said)
       holiday = said.find { |notice, _| notice.kind.start_with?("coach_holiday") }
       return "#{holiday.last.title}, so lessons are cancelled" if holiday && holiday.first.kind == "coach_holiday"
+      return "#{holiday.last.title}, so lessons are back on" if holiday && holiday.first.data["cancelled_dates"].blank?
       return "#{Copy.first_name(holiday.first.data.fetch('coach_name'))} is away, so lessons are cancelled" if holiday
 
       notice, words = said.first
