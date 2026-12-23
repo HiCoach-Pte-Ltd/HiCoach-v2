@@ -140,7 +140,7 @@ module Payments
       return made if made
 
       Rails.logger.warn("Card refund #{@refund.id} refused: #{e.message}")
-      @refund.update!(status: "failed", failure_reason: "Airwallex wouldn't make the refund (#{e.message})".first(250))
+      @refund.update!(status: "failed", failure_reason: "#{CardRefund::REFUSED} (#{e.message})".first(250))
       nil
     rescue Unavailable => e
       # Since it was decided or last sent again: nothing else changes one that is starting.

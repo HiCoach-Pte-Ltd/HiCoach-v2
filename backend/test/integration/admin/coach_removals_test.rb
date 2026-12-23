@@ -104,6 +104,36 @@ class AdminCoachRemovalsTest < ActionDispatch::IntegrationTest
                  flash[:notice]
   end
 
+  test "a package paid by PayNow over 90 days ago: staff read before and after that Airwallex won't send it back, and what to do" do
+    sign_in_approver
+    @purchase.update!(paynow: true, paid_at: 91.days.ago)
+    get admin_coach_path(coach)
+    assert_includes page.squish, "S$915.12 of it was paid by PayNow more than 90 days ago. Airwallex doesn't send that back, so HiCoach still has to send it another way."
+
+    @fake.refuse_refund = true
+    perform_enqueued_jobs(only: CardRefundsJob) { post path, params: { reason: "Left" } }
+    assert_equal "Daniel Reyes is removed. S$915.12 is due to 1 student. S$915.12 of it was paid by PayNow more than 90 days ago. Airwallex doesn't send that back, " \
+                 "so HiCoach still has to send it another way.", flash[:notice]
+    [ admin_coach_path(coach), admin_disagreements_path ].each do |shown|
+      get shown
+      assert_includes page.squish, "Sarah paid by PayNow more than 90 days ago, and Airwallex doesn't send that back. HiCoach still has to send the S$915.12 another way. " \
+                                   "Then mark it settled by hand on Disagreements."
+    end
+
+    # It may be made after all, or was given back already: nobody is told to send it.
+    refund = CardRefund.sole
+    [ Payments::NOTHING_SHOWN, "S$915.12 of this payment was given back at Airwallex by hand and wasn't counted here, so this wasn't sent." ].each do |reason|
+      refund.update!(failure_reason: reason)
+      get admin_disagreements_path
+      assert_not_includes page, "HiCoach still has to send"
+    end
+    refund.update!(failure_reason: CardRefund::REFUSED)
+
+    @purchase.update!(paid_at: 80.days.ago)
+    get admin_coach_path(coach)
+    assert_not_includes page, "more than 90 days ago"
+  end
+
   test "a pay-back Airwallex refused is on the coach's page and on Disagreements, and an approver sends it again" do
     sign_in_approver
     @fake.refuse_refund = true

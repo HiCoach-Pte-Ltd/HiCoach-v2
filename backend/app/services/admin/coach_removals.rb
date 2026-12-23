@@ -39,6 +39,21 @@ module Admin
                short_cents: [ wallet - [ has, 0 ].max, 0 ].max)
     end
 
+    # Of these PayBack::Rows, the PayNow money Airwallex won't send back any more; nil when there is none.
+    def self.too_late_line(rows)
+      cents = rows.select(&:too_late?).sum(&:cents)
+      "#{Copy.money(cents)} of it was paid by PayNow more than 90 days ago. Airwallex doesn't send that back, so HiCoach still has to send it another way." if cents.positive?
+    end
+
+    # The same for one refund (CardRefund), once Airwallex has said no and it isn't settled yet. Not while Airwallex may
+    # still have made it, nor when some of it was given back there: the student could get it twice.
+    def self.too_late_note(refund)
+      return unless refund.package_purchase&.too_late_for_paynow_back? && refund.refused? && !refund.settled_by_hand?
+
+      "#{Copy.first_name(refund.paid.payer.name)} paid by PayNow more than 90 days ago, and Airwallex doesn't send that back. HiCoach still has to send the " \
+        "#{Copy.money(refund.amount_cents)} another way. Then mark it settled by hand on Disagreements."
+    end
+
     # A coach who closed their own account and has no student with unused credit: nothing for
     # removing to do. The coach's page shows no "Remove this coach" card then, and remove refuses.
     def self.nobody_to_remove?(coach, now:)

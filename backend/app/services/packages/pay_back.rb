@@ -14,7 +14,8 @@ module Packages
   # - The money goes back to the card, or for PayNow the bank account, the package was paid with (a
   #   CardRefund on the purchase's payment; CardRefundsJob sends it and tries again while Airwallex can't
   #   be reached), and the credit can't be booked with any more (CreditBatch#paid_back_minutes). Airwallex
-  #   sends PayNow money back for 90 days only: after that the refund fails, and staff see it.
+  #   sends PayNow money back for 90 days only: after that the refund fails, staff see it, and the payer reads that
+  #   HiCoach still has to send it another way ("too_late").
   # - The payer is told (package_paid_back), unless their own account is switched off: the money goes
   #   back all the same. They also get one email with all of their packages in it (PaidBackMailer).
   # - While their bank has the payment, or asks about it, the refund isn't sent (Payments::Chargeback.why_no_refund) and
@@ -37,6 +38,8 @@ module Packages
       def initialize(notice: nil, waits: false, **rest) = super(notice: notice, waits: waits, **rest)
 
       def purchase = batch.package_purchase
+      # PayNow money Airwallex won't send back any more (stands' "too_late").
+      def too_late? = !waits && purchase.too_late_for_paynow_back?
       def payer = batch.payer
       # The part that comes off the coach's wallet.
       def wallet_cents = purchase.upfront? ? cents : 0
@@ -156,7 +159,7 @@ module Packages
         purchase.update!(paid_back_cents: purchase.paid_back_cents + row.cents, settled_at: settled)
         refund = send_back(coach, row, now) if row.cents.positive?
         held = stands(refund) if refund
-        row.with(notice: tell(row, refund, held), waits: held.present?)
+        row.with(notice: tell(row, refund, held), waits: held.present? && held[:stands] != "too_late")
       end
     rescue StandardError => e
       Rails.error.report(e, handled: true, context: { credit_not_paid_back: "CreditBatch #{batch_id}" })
@@ -177,12 +180,13 @@ module Packages
     end
 
     # Where the money is, for the payer: "going_back", "bank_open" (their bank hasn't decided), "bank_paid" (it gave them the
-    # whole payment), "to_settle" (it gave part, or the refund is made at Airwallex: staff settle it), "settled" (they did).
+    # whole payment), "to_settle" (it gave part, or the refund is made at Airwallex: staff settle it), "too_late" (paid by PayNow
+    # too long ago for Airwallex to send it back: staff send it another way), "settled" (they did).
     # Nil when nothing stops it and it isn't sent yet, or when it failed for another reason.
     def self.stands(refund)
       return { stands: "settled" } if refund.settled_by_hand?
       return { stands: "going_back" } if %w[sent done].include?(refund.status)
-      return unless Payments::Chargeback.why_no_refund(refund)
+      return ({ stands: "too_late" } if refund.package_purchase.too_late_for_paynow_back?) unless Payments::Chargeback.why_no_refund(refund)
 
       disputes = refund.paid.card_disputes
       return { stands: "bank_open" } unless disputes.all?(&:over?)

@@ -163,7 +163,7 @@ module Push
       end
 
       # HiCoach removed the coach: what the unused credit was worth goes back to the card (Packages::PayBack), or waits for
-      # the payer's bank ("stands"). "again": where that money is now, once it changed.
+      # the payer's bank or for HiCoach ("stands"). "again": where that money is now, once it changed.
       def package_paid_back
         coach = package_coach
         credit = "#{Copy.duration(@data.fetch('minutes'))} of #{@data.fetch('sport_name').downcase} credit with #{coach}"
@@ -189,6 +189,10 @@ module Push
 
       def paid_back_waits
         return "It can't go back to your card while your bank looks at your dispute of this payment. We tell you when that changes." if @data["stands"] == "bank_open"
+
+        if @data["stands"] == "too_late"
+          return "You paid by PayNow more than 90 days ago, so it can't go back to that bank account. HiCoach still has to send it to you another way. We tell you then."
+        end
 
         part = @data["bank_cents"].to_i
         "Your bank #{part.positive? ? "gave you #{Copy.money(part)} of this payment back" : 'asked about this payment'}, so HiCoach first checks what is " \

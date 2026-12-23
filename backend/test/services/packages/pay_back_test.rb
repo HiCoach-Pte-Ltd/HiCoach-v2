@@ -352,6 +352,64 @@ module Packages
       assert_empty Notification.where(kind: "refund_failed"), "the money is on the card already, so nobody reads that it couldn't be sent"
     end
 
+    # --- Paid by PayNow, which Airwallex sends back for 90 days only ---
+
+    TOO_LATE = "You paid by PayNow more than 90 days ago, so it can't go back to that bank account. HiCoach still has to send it to you another way. We tell you then.".freeze
+
+    def paid_by_paynow(at:) = buy(at: at).tap { _1.update!(paynow: true) }
+    def not_sent = Notification.where(kind: "refund_failed").map(&:body)
+
+    test "paid by PayNow over 90 days ago: she reads that HiCoach still has to send it another way, and hears it once it is settled" do
+      purchase = paid_by_paynow(at: "2026-09-12 10:00")
+      @fake.refuse_refund = true
+      remove
+      2.times { send_refunds }
+      refund = refunds(purchase).sole
+      assert_equal [ "failed", 91_512 ], [ refund.status, refund.amount_cents ]
+      assert_equal [ "Daniel Reyes is no longer on HiCoach, so your 10 h of tennis credit with Daniel can't be used. S$915.12 is due to you: what that " \
+                     "credit was worth, without HiCoach's fee. #{TOO_LATE}" ], heard
+      assert_equal [ TOO_LATE, [] ], [ PaidBackMailer.paid_back(told(sarah).to_a).text_part.body.to_s.squish[/You paid.*?We tell you then\./], not_sent ]
+
+      later
+      Payments::SendRefund.by_hand!(refund, note: "Sent by bank transfer.", by: nina, now: Time.current)
+      assert_equal [ "S$915.12 for your 10 h of tennis credit with Daniel was settled another way. If you don't know how, message HiCoach on WhatsApp at #{WhatsappNumber.hicoach}." ],
+                   heard.drop(1)
+    end
+
+    test "Airwallex sends PayNow money back after 90 days all the same: she is told that it is going back" do
+      purchase = paid_by_paynow(at: "2026-09-12 10:00")
+      remove
+      later(5.minutes)
+      send_refunds
+      assert_equal [ [ purchase.intent_id, 91_512 ] ], sent
+      assert_equal [ "S$915.12 for your 10 h of tennis credit with Daniel is going back to the bank account you paid from. It can take a few days to show." ], heard.drop(1)
+    end
+
+    test "PayNow within the 90 days, or a card at any time: it is going back, and one that fails says only that" do
+      paid_by_paynow(at: "2026-09-15 10:00")
+      remove
+      assert_includes heard.sole, "S$915.12 is going back to the bank account you paid from"
+      @fake.refuse_refund = true
+      send_refunds
+      assert_equal [ 1, [ "S$915.12 for what wasn't used of your 10 hours of tennis with Daniel couldn't be sent back to the bank account you paid from." ] ], [ heard.size, not_sent ]
+    end
+
+    test "a card payment of over 90 days ago isn't PayNow: it is going back" do
+      buy(at: "2026-09-01 10:00")
+      remove
+      assert_includes heard.sole, "S$915.12 is going back to the card you paid with"
+    end
+
+    test "it is sent on the 89th day and comes back failed after the 90th: what she read is put right, once" do
+      purchase = paid_by_paynow(at: "2026-09-14 10:00")
+      remove
+      send_refunds
+      later(3.days)
+      @fake.refund_becomes(refunds(purchase).sole.airwallex_id, "FAILED", failure_reason: "too late")
+      2.times { CardRefundsJob.perform_now }
+      assert_equal [ [ "S$915.12 for your 10 h of tennis credit with Daniel is due to you. #{TOO_LATE}" ], [] ], [ heard.drop(1), not_sent ]
+    end
+
     test "a wallet with less than the credit is worth: the student still gets all of it, HiCoach pays the rest and the coach owes it" do
       mei = coach_profiles(:mei)
       purchase = buy(payout: "upfront", coach: mei)

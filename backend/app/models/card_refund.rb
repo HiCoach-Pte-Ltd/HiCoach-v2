@@ -42,6 +42,9 @@ class CardRefund < ApplicationRecord
   scope :settled_by_hand, -> { where.not(settled_at: nil) }
 
   def failed? = status == "failed"
+  # Airwallex said no, at once or later. Otherwise it failed here: a dispute, no answer, or money already given back by hand.
+  REFUSED = "Airwallex wouldn't make the refund".freeze
+  def refused? = failed? && (airwallex_id.present? || failure_reason.to_s.start_with?(REFUSED))
   def done? = status == "done"
   def under_way? = !failed? && !done?
   def settled_by_hand? = settled_at.present?

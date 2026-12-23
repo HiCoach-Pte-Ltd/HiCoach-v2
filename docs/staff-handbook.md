@@ -233,6 +233,8 @@ try to even it out with another button. Write down the lesson, what was sent and
 **A refund that didn't go through** is at the top of the same page with the reason. An approver presses "Send it
 again", then opens the page again after a few minutes. Still there? Read the new reason, and don't press it over and over. Give
 Joshua the student's name, the amount and the reason, and tell the student that it isn't forgotten.
+**Paid by PayNow more than 90 days ago?** Airwallex doesn't send that back, however often it is asked. The page says so, and the
+student has read that HiCoach still has to send it another way. Tell Joshua: how it is sent isn't decided yet.
 There is no button while the student's bank has the payment, because the student could get the money twice.
 The page says why, and what to do once the dispute is over. **While a dispute is open, wait. Don't pay it by hand.**
 
