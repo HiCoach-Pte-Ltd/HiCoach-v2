@@ -206,6 +206,8 @@ module PackageLinks
     # The code in the row's field: the one typed, in capitals, while it can be used. A code that can't be
     # used is taken out, so the button says what pressing it then pays.
     def promo_code = quote.code&.code
+    # What its box holds: a code that can't be used too, as typed, so a slip can be put right.
+    def promo_typed = promo_code || @promo&.first(promo_max)
 
     # What the code typed takes off, "This package is S$915 (S$40 off with SUMMER10).", or nil.
     def promo_line

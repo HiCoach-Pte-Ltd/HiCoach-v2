@@ -201,7 +201,8 @@ class CalendarWordsIntegrationTest < ActionDispatch::IntegrationTest
     assert_select "#calendar-state", text: "Apple Calendar is on, on your iPhone."
     assert_includes response.body, "Your lessons go into it while the HiCoach app is open there."
     assert_select "form[action='#{PAGE}/turn_off'] #calendar-turn-off",
-                  "Your coming lessons leave Apple Calendar on your iPhone, and your coach's booking page stops showing when you're busy."
+                  "Your coming lessons leave Apple Calendar on your iPhone, and your coach's booking page stops showing when you're busy. " \
+                  "Any events you added to the HiCoach calendar yourself are deleted too."
     assert_select "form[action='#{PAGE}/turn_off'] button", "Turn off"
     assert_select "form[action='#{PAGE}/disconnect']", 0
     assert_select "form[action='#{PAGE}/connect']", 0

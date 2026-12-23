@@ -198,10 +198,13 @@ module Packages
     end
 
     # What booking the last of its credit will take from the card, in cents, once it is down to its last hour (as
-    # the student is told then, tell_soon); nil before that, or when it wouldn't renew.
+    # the student is told then, tell_soon); nil before that, or when it wouldn't renew. Nil also once its credit is
+    # used up: the next one is being bought now, which reads like a second charge if a later one is promised too.
     def price_soon_cents
       batch = @purchase.credit_batch
-      package.price_cents if Payments.on? && renewable?(batch) && batch.left_minutes <= NOTICE_MINUTES && why_not.nil?
+      return unless Payments.on? && renewable?(batch) && batch.left_minutes <= NOTICE_MINUTES && why_not.nil?
+
+      package.price_cents if batch.left_minutes.positive? || waiting_for_coach?(batch)
     end
 
     # The sentence for that, before the last hour is booked: on Home, and where the same package is bought by hand
