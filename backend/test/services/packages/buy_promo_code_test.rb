@@ -412,6 +412,26 @@ module Packages
       end
     end
 
+    test "after those 2 days the code can be used again at once, before the hourly job has given it back" do
+      with_payments do |fake|
+        @code.update!(max_uses: 1)
+        fake.needs_action = true
+        assert_equal "package_needs_approval", assert_raises(Requests::Refused) { buy("SUMMER").call }.code
+        fake.needs_action = false
+        taken = -> { assert_raises(PromoCodes::Refused) { PromoCodes::Find.call(typed: "SUMMER", coach: daniel, sport: sports(:tennis), payer: users(:lisa), package: true) }.message }
+        travel_to now + 2.days - 1.minute
+        assert_equal "SUMMER has been used as many times as it allows.", taken.call
+
+        travel_to now + 2.days
+        page = PackageLinks::Page.new(@link.reload, sarah, now: Time.current, promo_code: "SUMMER")
+        assert_equal [ "SUMMER", nil ], [ page.promo_code&.then { _1.try(:code) || _1 }, page.promo_refusal ]
+        bought = buy("SUMMER").call
+        assert_equal [ "paid", 91_500, 1 ], [ bought.status, bought.charged_cents, uses ]
+        assert_equal bought, @code.uses.counted.sole.package_purchase
+        assert_equal "SUMMER has been used as many times as it allows.", taken.call
+      end
+    end
+
     test "a payment left unfinished gives the use back when it is given up after 2 days, and one the bank cancels at once" do
       with_payments do |fake|
         left = buy("SUMMER").start

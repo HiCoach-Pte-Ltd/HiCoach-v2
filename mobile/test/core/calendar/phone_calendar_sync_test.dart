@@ -37,6 +37,9 @@ class _Server {
   bool onHere;
   bool onElsewhere;
 
+  /// The server's clock; null is a server from before it said the time.
+  DateTime? time = _now;
+
   /// What `POST /api/v1/calendar/phone/sync` answers, in turn; then nothing
   /// to do.
   final answers = <Map<String, dynamic>>[];
@@ -65,6 +68,7 @@ class _Server {
             ...apple,
             'on': onHere || onElsewhere,
             'on_this_iphone': onHere,
+            'server_time': time?.toIso8601String(),
           },
         });
       case ('PUT', '/api/v1/calendar/phone/busy'):
@@ -297,6 +301,34 @@ void main() {
       await app.pump(t);
       expect(_busy(app).single['spans'], isEmpty);
     });
+  });
+
+  group("the phone's clock set wrong by hand", () {
+    for (final (name, behind, spans) in [
+      ('hours ahead: the times in those hours are still sent', true, 1),
+      ("and a server that doesn't say the time: from the phone's", false, 0),
+    ]) {
+      testPhone(name, (t) async {
+        final phone = _Phone(
+          calendar: FakePhoneCalendar(
+            events: [
+              PhoneEvent(
+                calendarId: 'home',
+                startsAt: _now.subtract(const Duration(hours: 6)),
+                endsAt: _now.subtract(const Duration(hours: 5)),
+              ),
+            ],
+          ),
+        );
+        final app = _app(
+          _Server()
+            ..time = behind ? _now.subtract(const Duration(hours: 8)) : null,
+          phone,
+        );
+        await app.pump(t);
+        expect(_busy(app).single['spans'], hasLength(spans));
+      });
+    }
   });
 
   group('long and cancelled events', () {
