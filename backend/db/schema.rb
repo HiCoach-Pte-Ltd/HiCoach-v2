@@ -1262,7 +1262,6 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_140000) do
     t.datetime "coach_confirmed_at"
     t.uuid "promo_code_id"
     t.integer "promo_most_cents"
-    t.integer "credit_left_minutes"
     t.index ["coach_profile_id"], name: "index_recurring_series_on_coach_profile_id"
     t.index ["learner_id"], name: "index_recurring_series_on_learner_id"
     t.index ["payer_id"], name: "index_recurring_series_on_payer_id"
