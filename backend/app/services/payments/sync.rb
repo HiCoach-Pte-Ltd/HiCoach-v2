@@ -94,7 +94,10 @@ module Payments
         # HiCoach has already paid the coach for an unpaid lesson it covered: this money is HiCoach's.
         Charge.earn(subject, @payment.amount_cents, now: @now) unless owed.covered?
       end
-      return false unless why_not
+      unless why_not
+        Charge.tell_of_less(subject, intent.amount_cents, owed.amount_cents)
+        return false
+      end
 
       LeftOverPayment.record(@payment, intent.amount_cents, why_not)
       Rails.logger.error("Payment #{@payment.id} for #{subject.class.name.underscore.humanize.downcase} #{subject.id}: Airwallex took " \
