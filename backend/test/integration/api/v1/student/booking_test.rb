@@ -126,6 +126,12 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
                  longer["days"].find { _1["date"] == "2026-12-14" }["parts"].flat_map { _1["starts"] }.find { _1["starts_at"] == "2026-12-14T18:00:00+08:00" }["taken_line"]
   end
 
+  test "the screen has the credit left with the coach, in the words of hicoach.app's booking page" do
+    assert_equal [], ask["credit_lines"]
+    give_credit(lisa, 90, expires_on: Date.new(2027, 10, 1))
+    assert_equal [ "1 h 30 min of credit until 1 Oct 2027" ], ask["credit_lines"]
+  end
+
   test "the coach's classes anyone can join, one to show and the rest behind a line; not one hidden from the login" do
     classes = (1..5).map do |n|
       GroupClasses::Create.new(daniel, ActionController::Parameters.new(
