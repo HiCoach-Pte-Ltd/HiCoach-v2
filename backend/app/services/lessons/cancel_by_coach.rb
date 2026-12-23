@@ -71,7 +71,7 @@ module Lessons
       end
       return if CANCELLABLE_STATUSES.include?(lesson.status) && lesson.starts_at > now
 
-      raise ::Requests::Refused.new("not_cancellable", Copy.refusal("not_cancellable"))
+      raise ::Requests::Refused.new("not_cancellable", Copy.lesson_refusal("not_cancellable", lesson))
     end
 
     # The lessons a cancellation covers, in order: this lesson; for all_later also every later week's

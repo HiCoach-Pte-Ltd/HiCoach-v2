@@ -43,6 +43,15 @@ class PricesPriceEmailsTest < ActionMailer::TestCase
     assert Notification.where(kind: "price_rise").all?(&:emailed_at)
   end
 
+  test "an email that can't be queued: the coach's change stands, and the notice doesn't say an email went" do
+    down = ->(*) { raise ActiveJob::EnqueueError }
+    ReminderMailer.stub(:price_change, down) { assert_empty change(9000, applies_to: "all_series") }
+    assert_equal 9000, @tennis.reload.hourly_rate_cents
+    assert_not_empty @lines
+    assert Notification.where(kind: "price_rise").any?
+    assert Notification.where(kind: "price_rise").none?(&:emailed_at)
+  end
+
   test "lessons already booked keep their price" do
     mail = email(change(9000), :alex)
     assert_equal "Daniel's rate for tennis has gone up", mail.subject

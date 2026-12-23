@@ -44,7 +44,7 @@ module Lessons
       end
       return if cancellable?(lesson, now: now)
 
-      raise ::Requests::Refused.new("not_cancellable", Copy.refusal("not_cancellable"))
+      raise ::Requests::Refused.new("not_cancellable", Copy.lesson_refusal("not_cancellable", lesson))
     end
 
     # The lessons a cancellation covers, in order (as the coach's: CancelByCoach.lessons_for).

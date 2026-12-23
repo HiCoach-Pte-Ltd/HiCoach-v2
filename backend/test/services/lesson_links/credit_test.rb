@@ -4,6 +4,8 @@ require "test_helper"
 # 3): the credit pays first, and the card is held only for the rest.
 module LessonLinks
   class CreditTest < ActiveSupport::TestCase
+    FREE = "Free to cancel until 24 hours before.".freeze
+
     def now = t("2026-12-12 08:45")
     def coach = coach_profiles(:daniel)
     def lisa = users(:lisa)
@@ -28,7 +30,7 @@ module LessonLinks
                           added_at: t("2026-12-01 10:00"), expires_on: Date.new(2030, 1, 1))
     end
 
-    def page(link, user = lisa) = Page.new(link.reload, user, now: now)
+    def page(link, user = lisa, at: now) = Page.new(link.reload, user, now: at)
     def confirm(link) = Confirm.new(link, lisa, now: now).call
 
     def refusal_code
@@ -43,7 +45,7 @@ module LessonLinks
       link = make_link
       with_payments do |fake|
         assert_not page(link).card_needed?
-        assert_equal "This lesson uses 1 h of your credit with Daniel. Nothing is charged to your card.", page(link).payment_line
+        assert_equal "This lesson uses 1 h of your credit with Daniel. Nothing is charged to your card. #{FREE}", page(link).payment_line
 
         assert_equal :confirmed, confirm(link).status
         assert_empty fake.held
@@ -61,7 +63,7 @@ module LessonLinks
       with_payments do |fake|
         assert page(link).card_needed?
         assert_equal "This lesson uses 30 min of your credit with Daniel. S$40 is held on your card when you accept. " \
-                     "It is charged when the lesson ends. This test site only takes test cards.", page(link).payment_line
+                     "It is charged when the lesson ends. This test site only takes test cards. #{FREE}", page(link).payment_line
 
         assert_equal :confirmed, confirm(link).status
         payment = link.lesson.card_payments.sole
@@ -80,13 +82,41 @@ module LessonLinks
       end
     end
 
+    test "before signing in, the page says it is paid by card, when, and that credit goes first, never how much there is" do
+      credit(120)
+      link = make_link
+      with_payments do
+        assert_match(/\ALessons are paid by card, after any credit you have with Daniel. S\$80 is held on your card when you accept. It is charged when the lesson ends./,
+                     page(link, nil).signed_out_line)
+        stranger = make_link(student: { new: true, for_child: false }, starts_at: "2026-12-17T08:00:00+08:00")
+        assert_match(/\ALessons are paid by card. S\$80 is held/, page(stranger, nil).signed_out_line)
+      end
+    end
+
+    test "with no card yet, adding one says when it is charged" do
+      link = make_link
+      with_payments do
+        assert_match(/\ALessons are paid by card. Nothing is taken when you add it. S\$80 is held on your card when you accept./, page(link).card_missing_line)
+      end
+    end
+
+    test "a weekly lesson says the card is held for each week, not once" do
+      soon = make_link(starts_at: "2026-12-17T09:00:00+08:00", repeats: true)
+      later = make_link(starts_at: "2027-01-07T09:00:00+08:00", repeats: true)
+      with_payments do
+        assert_includes page(soon).payment_line, "S$80 for the first lesson is held on your card when you accept. " \
+                                                 "Each later lesson's price is held on your card 6 days before it. A lesson is charged when it ends."
+        assert_match(/\AEach lesson's price is held on your card 6 days before it. A lesson is charged when it ends./, page(later).payment_line)
+      end
+    end
+
     test "a weekly lesson needs a card whatever credit there is: the credit runs out and the lessons go on" do
       credit(120)
       link = make_link(starts_at: "2026-12-17T09:00:00+08:00", repeats: true)
       with_payments do
         assert page(link).card_needed?
         assert_equal "Your credit with Daniel is used first. Lessons your credit doesn't cover are held on your card " \
-                     "6 days before they start and charged when they end. This test site only takes test cards.", page(link).payment_line
+                     "6 days before they start and charged when they end. This test site only takes test cards. #{FREE}", page(link).payment_line
         assert_equal "card_needed", refusal_code { confirm(link) }
       end
     end
@@ -113,10 +143,56 @@ module LessonLinks
       assert_equal [ 60, 0 ], [ booked, link.lesson ].map { _1.reload.reserved_credit_minutes }
       with_payments do
         assert_equal "This lesson uses 30 min of your credit with Daniel. S$40 is held on your card when you accept. " \
-                     "It is charged when the lesson ends. This test site only takes test cards.", page(link).payment_line
+                     "It is charged when the lesson ends. This test site only takes test cards. #{FREE}", page(link).payment_line
         assert_equal :confirmed, confirm(link).status
       end
       assert_equal 30, link.lesson.reload.reserved_credit_minutes
+    end
+
+    # Spec, "Simpler booking screens": the booking page's sentences, before the student accepts.
+    test "a lesson past its free cancelling says it is paid for even if cancelled, whoever pays and however" do
+      late = "This lesson is less than 24 hours away: once you accept, you pay for it even if you cancel."
+      link = make_link
+      near = t("2026-12-15 18:00")
+      with_payments do
+        assert page(link, at: near).payment_line.end_with?(" #{late}"), "with a card"
+        assert page(link, nil, at: near).payment_line.end_with?(" #{late}"), "signed out"
+        credit(60)
+        assert_equal "This lesson uses 1 h of your credit with Daniel. Nothing is charged to your card. #{late}", page(link, at: near).payment_line
+      end
+    end
+
+    test "free cancelling ends to the minute, by the hours the lesson was sent with" do
+      with_payments do
+        on_time = make_link(starts_at: "2026-12-13T09:00:00+08:00")
+        assert page(on_time).payment_line.end_with?(FREE)
+        assert_includes page(on_time, at: t("2026-12-12 09:00")).payment_line, FREE
+        assert_includes page(on_time, at: t("2026-12-12 09:01")).payment_line, "less than 24 hours away"
+
+        coach.update!(cancellation_window_hours: 12)
+        assert_includes page(on_time, at: t("2026-12-12 09:01")).payment_line, "less than 24 hours away"
+        assert_not_includes page(on_time, at: t("2026-12-13 09:00")).payment_line, "cancel", "it has started"
+      end
+    end
+
+    test "a coach whose free cancelling ends the night before" do
+      coach.update!(cancellation_night_before_minute: 20 * 60)
+      link = make_link
+      with_payments do
+        assert_includes page(link).payment_line, "Free to cancel until 8 pm the night before."
+        assert_includes page(link, at: t("2026-12-15 20:30")).payment_line,
+                        "This lesson is past free cancelling, 8 pm the night before: once you accept, you pay for it even if you cancel."
+      end
+    end
+
+    test "a weekly lesson whose first one is near says so, and that later ones are free to cancel" do
+      link = make_link(starts_at: "2026-12-17T09:00:00+08:00", repeats: true)
+      with_payments do
+        assert page(link, at: t("2026-12-16 18:00")).payment_line.end_with?(
+          "The first lesson is less than 24 hours away: once you accept, you pay for it even if you cancel. " \
+          "Later ones are free to cancel until 24 hours before."
+        )
+      end
     end
 
     test "with payments off, the page says the credit is used" do

@@ -10,9 +10,57 @@ class Coach::RequestsTest < ActiveSupport::TestCase
                  requests.map { [ _1[:kind], _1.dig(:lesson, :learner_name) ] }
   end
 
+  test "lessons asked for in one go come in the order of their times" do
+    starts = [ 3, 1, 4, 2 ].map { t("2026-12-2#{_1} 07:00") }
+    starts.each { |at| create_request(learner: :marcus, starts_at: at, ends_at: at + 1.hour, created_at: t("2026-12-11 10:00")) }
+    assert_equal starts.sort, requests.select { _1.dig(:lesson, :learner_name) == "Marcus Tan" }.map { Time.zone.parse(_1.dig(:lesson, :starts_at)) }
+  end
+
   test "the count matches the Home screen's" do
     assert_equal 4, Coach::Requests.waiting_count(coach)
     assert_equal 4, requests.size
+  end
+
+  # The student picks who books the court and may leave the place to agree; the coach has to know before the day.
+  test "a request says no place is agreed yet, who books the court and, with several sports, which one" do
+    james = lessons(:james_wu_request)
+    lines = -> { entry("James Wu").values_at(:sport_line, :place_line) }
+    assert_equal [ nil, nil ], lines.call
+    james.update!(court_booker: "coach")
+    assert_equal [ nil, "You book the court" ], lines.call
+    james.update!(court_booker: "student", location_name: nil)
+    assert_equal [ nil, "No place agreed yet. James books the court" ], lines.call
+
+    recurring_series(:sarah_koh_wednesdays).update!(court_booker: nil, location_name: nil)
+    CoachSport.create!(coach_profile: coach, sport: Sport.create!(name: "Pickleball"), hourly_rate_cents: 6000)
+    CoachSport.create!(coach_profile: coach, sport: sports(:tennis), hourly_rate_cents: 8000) unless coach.coach_sports.many?
+    assert_equal [ "Tennis", "No place agreed yet" ], entry("Sarah Koh").values_at(:sport_line, :place_line)
+    assert_equal [ nil, nil ], entry("Alex Tan").values_at(:sport_line, :place_line)
+  end
+
+  test "a request says when the coach's calendar has become busy then, and accepting still works" do
+    now = t("2026-12-12 08:45")
+    line = ->(name) { Coach::Requests.new(coach).call(now: now)[:requests].find { _1.dig(:lesson, :learner_name) == name }[:outside_hours_line] }
+    busy = ->(from, to) { CalendarBusyBlock.create!(calendar_connection: calendar_connections(:daniel), starts_at: t(from), ends_at: t(to)) }
+    marcus = create_request(learner: :marcus, starts_at: t("2026-12-14 09:00"), ends_at: t("2026-12-14 10:00"))
+    2.times { |i| marcus.booking_times.create!(starts_at: t("2026-12-14 09:00") + i.days, ends_at: t("2026-12-14 10:00") + i.days) }
+    create_request(learner: :nina, starts_at: t("2026-12-17 23:00"), ends_at: t("2026-12-18 00:00"))
+    assert_equal [ nil, nil, nil, "Outside your weekly hours" ], [ "Alex Tan", "Marcus Tan", "Sarah Koh", "Nina Park" ].map(&line)
+
+    # Ending as the time starts isn't busy then.
+    busy.("2026-12-13 06:00", "2026-12-13 07:00")
+    assert_nil line.("Alex Tan")
+    busy.("2026-12-13 07:30", "2026-12-13 09:00")
+    busy.("2026-12-15 09:00", "2026-12-15 09:30")
+    busy.("2026-12-23 19:30", "2026-12-23 20:30")
+    busy.("2027-01-06 18:00", "2027-01-06 22:00")
+    busy.("2026-12-17 22:00", "2026-12-18 02:00")
+    assert_equal [ "Your Google Calendar is busy then.", "Your Google Calendar is busy on Tue 15 Dec, 9:00 am.",
+                   "Your Google Calendar is busy on Wed 23 Dec and Wed 6 Jan.", "Outside your weekly hours. Your Google Calendar is busy then." ],
+                 [ "Alex Tan", "Marcus Tan", "Sarah Koh", "Nina Park" ].map(&line)
+
+    Reschedules::Answer.new(reschedule_requests(:alex_moves_sunday), by: coach.user, accept: true, now: now).call
+    assert_equal t("2026-12-13 07:00"), lessons(:alex_next_sunday).reload.starts_at
   end
 
   test "two requests for the same time each name the other" do
@@ -330,7 +378,9 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     # weekly hours, read once for all the bookings. 28 with the lessons taught to students in a
     # same-time stack: one more for the whole list. 29 with the fee the lessons were booked at: read
     # once for the process (Fees.find). 30 with students' no-show reports about group classes: one more.
-    assert_operator count, :<=, 30
+    # 32 with the times the coach's calendar is busy: the coach's login and those times, read once.
+    # 33 with whether the coach teaches several sports, asked once.
+    assert_operator count, :<=, 33
   end
 
   test "another series request adds no query" do

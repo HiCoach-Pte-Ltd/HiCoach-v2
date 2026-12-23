@@ -51,6 +51,9 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   bool _loadingEarlier = false;
   String? _error;
 
+  /// A message whose answer was lost on the way.
+  ChatSending? _unsure;
+
   late final _provider = chatThreadProvider(widget.id);
 
   @override
@@ -60,18 +63,19 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   }
 
   Future<void> _send() async {
-    final text = _text.text.trim();
-    if (text.isEmpty || _sending) return;
+    if (_text.text.trim().isEmpty || _sending) return;
+    final sending = ChatSending(_text, _shown);
     setState(() {
       _sending = true;
       _error = null;
+      _unsure = null;
     });
     final messenger = ScaffoldMessenger.of(context);
     final chat = ref.read(_provider.notifier);
     try {
-      await keepUntilDone(context, _provider, () => chat.send(text));
+      await keepUntilDone(context, _provider, () => chat.send(sending.text));
       if (!mounted) return;
-      _text.clear();
+      sending.clear();
       // The message showing up in the chat isn't read out by itself.
       SemanticsService.sendAnnouncement(
         View.of(context),
@@ -81,9 +85,30 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
     } on Object catch (e) {
       if (saidOnceClosed(this, messenger, e)) return;
       setState(() => _error = refusalMessage(e));
+      // No answer, or a broken one: the message may be in the chat already, or
+      // show up when the connection is back.
+      if (e is ApiError && (e.status == 0 || e.status >= 500)) {
+        _unsure = sending;
+        _checkUnsure();
+      }
     } finally {
       if (mounted) setState(() => _sending = false);
     }
+  }
+
+  List<ChatMessage> get _shown =>
+      ref.read(_provider).value?.messages ?? const [];
+
+  /// A message that was sent although its answer never came leaves the box,
+  /// so it isn't sent twice.
+  void _checkUnsure() {
+    final unsure = _unsure;
+    if (unsure == null || !unsure.landedIn(_shown)) return;
+    unsure.clear();
+    setState(() {
+      _unsure = null;
+      _error = null;
+    });
   }
 
   Future<void> _earlier() async {
@@ -183,6 +208,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final state = ref.watch(chatThreadProvider(widget.id));
+    ref.listen(_provider, (_, _) => _checkUnsure());
     final thread = state.value;
     final signedOut =
         state.error is ApiError && (state.error! as ApiError).status == 401;
