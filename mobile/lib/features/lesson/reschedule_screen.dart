@@ -194,6 +194,14 @@ class _RescheduleScreenState extends ConsumerState<RescheduleScreen> {
       if (mounted) _leave();
     } on ApiError catch (e) {
       if (e.status == 401) return;
+      if (neverSent(e) && mounted) {
+        // Nothing has changed: what was picked stays, to be sent again.
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(SnackBar(content: Text(e.message)));
+        setState(() => _sending = false);
+        return;
+      }
       _failed(messenger, container, e.message);
     } on FormatException {
       _failed(
