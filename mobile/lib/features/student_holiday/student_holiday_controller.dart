@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../../core/api/api_error.dart';
+import '../../core/models/json_fields.dart';
 import '../home/home_controller.dart';
 import '../lesson/reschedule_options.dart' show isoDate;
 import '../schedule/schedule_controller.dart';
@@ -10,7 +11,9 @@ import 'student_holiday_models.dart';
 
 /// The holidays the coach set for students that haven't ended.
 final studentHolidaysProvider =
-    FutureProvider.autoDispose<List<StudentHoliday>>((ref) async {
+    FutureProvider.autoDispose<List<StudentHoliday>>(retry: (_, _) => null, (
+      ref,
+    ) async {
       final json = await ref
           .read(apiClientProvider)
           .get('/api/v1/coach/student_holidays');
@@ -219,13 +222,7 @@ class StudentHolidayController extends Notifier<StudentHolidayDraft?> {
       StudentHolidayMode.remove => await api.delete(path),
     };
     final notice = json['notice'];
-    if (notice is! String) {
-      throw const ApiError(
-        'unexpected_response',
-        'The server sent something the app does not understand.',
-        200,
-      );
-    }
+    if (notice is! String) throw unexpectedAnswer;
     if (ref.mounted) {
       state = state?.copyWith(notice: notice);
       // The cancelled lessons leave Schedule and Home; the list changes.
@@ -237,15 +234,6 @@ class StudentHolidayController extends Notifier<StudentHolidayDraft?> {
     return notice;
   }
 
-  StudentHolidayReview _parse(Map<String, dynamic> json) {
-    try {
-      return StudentHolidayReview.fromJson(json);
-    } on FormatException {
-      throw const ApiError(
-        'unexpected_response',
-        'The server sent something the app does not understand.',
-        200,
-      );
-    }
-  }
+  StudentHolidayReview _parse(Map<String, dynamic> json) =>
+      readAnswer(() => StudentHolidayReview.fromJson(json));
 }

@@ -33,7 +33,7 @@ for _ in 1 2 3 4 5 6 7 8 9 10 11 12; do
   if grep -qE '^ *(All [0-9] are right|Not right yet|Not run)' <<< "$SAID"; then
     echo
     # Its own lines only: the server's start-up says things too.
-    grep -E '^ *([0-9]\. |Should come|Came out|Not |right$|tell Claude|All [0-9])' <<< "$SAID"
+    grep -E '^ *([0-9]\. |Should come|Came out|Not |right$|tell Claude|For Claude|All [0-9])' <<< "$SAID"
     exit 0
   fi
   sleep "${PAUSE:-10}"

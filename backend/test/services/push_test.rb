@@ -99,6 +99,22 @@ class PushTest < ActiveSupport::TestCase
     assert_no_enqueued_jobs only: PushJob
   end
 
+  test "with Firebase down staff are told once, not for each push, and again only after a push got through" do
+    phone = give_phone(daniel)
+    down = Push::Result.failed("503 UNAVAILABLE", again: true)
+    given_up = lambda do |fake|
+      fake.answer(*[ down ] * 4)
+      notification = booking_requested
+      capture_error_reports(Push::Busy) { 4.times { perform_enqueued_jobs(only: PushJob) } }.size.tap { assert_equal 4, PushMessage.where(notification: notification).count }
+    end
+    with_push do |fake|
+      assert_equal [ 1, 0, 0 ], 3.times.map { given_up.call(fake) }
+      PushJob.perform_now(booking_requested.id, phone.id)
+      clear_enqueued_jobs
+      assert_equal 1, given_up.call(fake)
+    end
+  end
+
   test "a push Firebase refuses for HiCoach's own fault is reported at once, and one to a phone it no longer knows isn't" do
     give_phone(daniel)
     with_push do |fake|

@@ -20,6 +20,15 @@ module Emails
   # ".example" is kept free by the internet's own rules, so nobody can own an address that ends so.
   REVIEWERS = "@app-review.example".freeze
 
+  # Around whatever talks to the mail server, in a job: staff hear when it has been out of reach for a quarter of an hour.
+  def self.watched
+    yield.tap { Outage.over("email") }
+  rescue *UNREACHABLE => e
+    Outage.failed("email", e, after: 15.minutes, what_it_means: "No email goes out: Amazon's mail server doesn't answer. " \
+                                                               "Emails wait and go when it does; a code for a password has to be asked for again")
+    raise
+  end
+
   def self.on? = Rails.env.test? || ENV["SMTP_ADDRESS"].present?
 
   # Whether reminder and price emails go to this person: not once they stopped them.

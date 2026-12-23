@@ -415,6 +415,16 @@ void main() {
   });
 
   group('The times', () {
+    testPhone('two times say the price is for each', (t) async {
+      await _book(t, _app());
+      await _tapText(t, '7:00 am');
+      expect(find.text('1 h, S\$80'), findsOneWidget);
+      await _tapText(t, '5:00 pm');
+      expect(find.text('Chosen'), findsNWidgets(2));
+      expect(find.text('1 h, S\$80 each'), findsOneWidget);
+      expect(find.text('1 h, S\$80'), findsNothing);
+    });
+
     testPhone("open from Book on the coach's card, at the API's 1 h", (
       t,
     ) async {
@@ -537,7 +547,7 @@ void main() {
     testPhone('the price stays in sight whatever is picked and at large text', (
       t,
     ) async {
-      final price = find.text('1 h, S\$80').hitTestable();
+      final price = find.text('1 h, S\$80 each').hitTestable();
       await _book(t, _app());
       for (final start in ['7:00 am', '5:00 pm', '6:00 pm']) {
         await _tapText(t, start);
@@ -1301,6 +1311,31 @@ void main() {
       );
       expect(_requests(app, 'POST', _booking), isEmpty);
       await _tapToSend(t, 'Just this lesson');
+      expect(_lastBody(app)['repeat'], false);
+    });
+
+    testPhone('answered with "Just this lesson", a refused request is sent '
+        'again without asking twice', (t) async {
+      final app = await _book(
+        t,
+        _app(
+          details: _details(weekly: true),
+          reply: (o) => o.method == 'POST' && o.path == _booking
+              ? errorReply(409, 'card_hold_unavailable')
+              : null,
+        ),
+      );
+      await _toDetails(t);
+      await _ask(t);
+      await _tapToSend(t, 'Just this lesson');
+      expect(
+        find.text('test message for card_hold_unavailable'),
+        findsOneWidget,
+      );
+
+      await _ask(t);
+      expect(find.text('Make this a weekly lesson?'), findsNothing);
+      expect(_requests(app, 'POST', _booking), hasLength(2));
       expect(_lastBody(app)['repeat'], false);
     });
 
@@ -2510,6 +2545,27 @@ void main() {
       expect(find.text(coachVideoFailed), findsOneWidget);
       expect(t.takeException(), isNull);
     });
+  });
+
+  testWidgets("the credit left is under the coach's price", (t) async {
+    const credit = '10 h of credit until 22 Dec 2027';
+    await _book(
+      t,
+      _app(
+        screen: _screen(
+          changes: {
+            'credit_lines': [credit],
+          },
+        ),
+      ),
+    );
+    expect(
+      t.getTopLeft(find.text(credit)).dy,
+      greaterThan(t.getTopLeft(find.text('Tennis · S\$80 an hour')).dy),
+    );
+    // A server from before it sends none.
+    final older = _screen()..remove('credit_lines');
+    expect(BookingScreen.fromJson(older).creditLines, isEmpty);
   });
 
   for (final scale in [1.3, 2.0]) {
