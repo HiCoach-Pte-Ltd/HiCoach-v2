@@ -242,6 +242,8 @@ module Push
       Rails.error.report(Refused.new("Firebase answered #{result.answer&.truncate(100)}"), handled: true, context: { push_kind: message.kind })
     end
     raise Busy, "Firebase answered #{result.answer&.truncate(100)}" if result.again
+
+    Outage.over("firebase") if result.outcome == "sent"
   end
   private_class_method :chat_readers, :read_since?, :coach_off?, :send_now, :record, :record_fault
 end

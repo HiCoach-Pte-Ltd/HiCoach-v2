@@ -34,7 +34,7 @@ module Payments
     def call
       start = [ @from, @fees_from ].compact.min - APART
       records = payments(start) + refunds + payouts
-      @lines = @gateway.transactions(from: [ start, *records.map(&:since) ].min).reject { _1.amount_cents.zero? && _1.type != FEE_LINE }
+      @lines = @gateway.transactions(from: [ start, *records.map(&:since), *sent_again.map { _1.created_at - APART } ].min).reject { _1.amount_cents.zero? && _1.type != FEE_LINE }
       @by_id = @lines.group_by { [ kind_of(_1), _1.source_id ] }
       @records = records.map { with_attempt(_1) }
       { differences: KINDS.keys.flat_map { readable?(_1) ? missing(_1) : [] } + unexpected, not_compared: not_compared, fees: fees }
@@ -115,9 +115,10 @@ module Payments
       end
     end
 
-    # Airwallex's lines of these days that HiCoach has no record of.
+    # Airwallex's lines of these days that HiCoach has no record of, and those of a refund's earlier tries when staff sent it again on these days.
     def unexpected
-      lines = @lines.select { on_these_days?(_1.at) && _1.type != FEE_LINE }
+      earlier = sent_again.flat_map(&:earlier_ids)
+      lines = @lines.select { (on_these_days?(_1.at) || (_1.at < @to && earlier.include?(_1.source_id))) && _1.type != FEE_LINE }
       lines.reject { |line| known?(line) }.map do |line|
         "Airwallex has a #{line.type.downcase.tr('_', ' ')} of #{amount(line)} that HiCoach doesn't have like that (#{line.source_id})"
       end
@@ -141,7 +142,7 @@ module Payments
     def recorded?(kind, line)
       cents = line.amount_cents.abs
       case kind
-      when :refund then named(CardRefund, line).or(sent_before(line)).exists?(amount_cents: cents)
+      when :refund then named(CardRefund, line).exists?(amount_cents: cents) || came_back?(line)
       when :payout then named(Payout, line).exists?(amount_cents: cents)
       else [ PackagePurchase, ClassMonth ].any? { _1.joins(:card_refunds).exists?(intent_id: line.source_id) }
       end
@@ -151,6 +152,14 @@ module Payments
 
     # A refund that failed there and that staff sent again since.
     def sent_before(line) = CardRefund.where("? = ANY (earlier_ids)", line.source_id)
+    def sent_again = @sent_again ||= CardRefund.where(sent_again_at: @from...@to).to_a
+
+    # Money that left for an earlier try is known only when the list also has it coming back: without that the student has it
+    # twice. The line that says so can be a day late, so a refund sent again after these days is looked at when its own day is compared.
+    def came_back?(line)
+      refund = sent_before(line).find_by(amount_cents: line.amount_cents.abs) or return false
+      refund.sent_again_at >= @to || @lines.any? { %w[REFUND_FAILURE REFUND_REVERSAL].include?(_1.type) && _1.source_id == line.source_id && _1.at.to_i >= line.at.to_i }
+    end
 
     # What Airwallex kept of each payment against its price. One sentence for all, as a wrong price is wrong on every one.
     def fees

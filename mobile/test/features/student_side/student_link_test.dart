@@ -492,7 +492,8 @@ void main() {
       await t.tap(find.text('Use a different card'));
       await t.pumpAndSettle();
       expect(_at(app), Routes.studentLink(_code));
-      expect(_accept, findsOneWidget);
+      expect(find.text('Your card is saved.'), findsOneWidget);
+      expect(_accept.hitTestable(), findsOneWidget);
       expect(app.requestsTo('POST', '$_path/accept'), isEmpty);
     });
 
@@ -1027,6 +1028,31 @@ void main() {
         expect(find.text('Message Daniel'), findsOneWidget);
       });
     }
+  });
+
+  testPhone('once accepted, the lesson opens from the page', (t) async {
+    final app = await _open(
+      t,
+      _app(
+        reply: (o) => switch ((o.method, o.path)) {
+          ('POST', '$_path/accept') => jsonReply(200, {
+            'notice': _accepted,
+            'lesson_link': {
+              ..._booked,
+              'lesson': {'id': _firstLesson, 'label': 'See the lesson'},
+            },
+          }),
+          _ => null,
+        },
+      ),
+    );
+    final see = find.widgetWithText(FilledButton, 'See the lesson');
+    expect(see, findsNothing);
+    await t.tap(_accept);
+    await t.pumpAndSettle();
+    await t.tap(see);
+    await t.pumpAndSettle();
+    expect(_at(app), Routes.studentLesson(_firstLesson));
   });
 
   testPhone('a weekly lesson is asked about as a whole', (t) async {

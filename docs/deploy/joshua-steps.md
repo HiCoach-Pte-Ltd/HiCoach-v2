@@ -14,7 +14,7 @@ build. With Apple's part it takes about 45 minutes, and rows 1 to 3 fit into tha
 
 | | What you do | The clicks | Your time | What it unlocks |
 |---|---|---|---|---|
-| 1 | Answer the open questions. "All as recommended" is an answer. Four have no recommendation: Live 4, Q3, M146, and Q33, which row 2 answers | `docs/decisions-to-check.md`, "Start here". If you only have a few minutes: Live 1 to 8, Q1, Q9 and Q23 | 15 minutes | Live 1 to 8: making the live server. Q1 and Q23: the stores' reviews. Q23 also crash reports (N). Q9: Apple's key (P) |
+| 1 | Answer the open questions. "All as recommended" is an answer. Four have no recommendation: Live 4, Q3, M146, and Q33, which row 2 answers | `docs/decisions-to-check.md`, "Start here". If you only have a few minutes: Live 1 to 8, Q1, Q9, Q23, P1, P38 and P39 | 15 minutes | Live 1 to 8: making the live server. Q1, Q23, P1, P38 and P39: the stores' reviews. Q23 also crash reports (N). Q9: Apple's key (P) |
 | 2 | See whether Airwallex has approved the real account. Once it has, ask Airwallex and Stripe to move the saved cards, at least 5 weeks before the night | Q, step 1, then steps 2 and 3 on one day | 10 minutes, and 30 for the cards | The live server and every real payment. The cards are the longest wait before the night |
 | 3 | Send Airwallex the four emails, number 2 first | J | 15 minutes | The first real payment and the first payout wait for its written yes |
 | 4 | The test build on your phones. **First the try over the old app,** on a phone that still has the old HiCoach: once the test app is on it, you would have to install the old one again. Then the other tries. The test app takes the place of today's HiCoach on that phone | A: "Before you start", then "The try over the old app", which sends you to steps 4 and 5, then step 6. After the build, Apple can need 30 minutes more | 15 minutes for steps 4 and 5, 15 for the try over the old app, then 30 | You find what is wrong on a phone before Apple and Google do |
@@ -37,7 +37,7 @@ build. With Apple's part it takes about 45 minutes, and rows 1 to 3 fit into tha
 | Stripe | A copy of the saved cards | On the day you write to Airwallex about the cards | 10 days, once it has everything it asked for |
 | Airwallex | Reading that copy in | When Stripe's file is ready | Not said for the whole of it. Q has what is known |
 | Google | HiCoach reading and writing calendars | Right after the night (E, item 3) | Up to 10 days. Its check of the name and logo comes first, 2 to 3 working days |
-| Airwallex | Apple Pay, Google Pay and PayNow on hicoach.app | After the live server is up | PayNow at once. The other two: not said |
+| Airwallex | Apple Pay, Google Pay and PayNow on hicoach.app | After the live server is up. PayNow's clicks are in W | PayNow at once. The other two: not said |
 | Apple | The new app | Row 10 below | Half within 24 hours, 9 out of 10 within 48 hours |
 | Google Play | The new app | Row 10 below | Up to 7 days, longer in exceptional cases. Google says to allow at least a week |
 
@@ -79,9 +79,9 @@ leaves out the waiting. Rows 1 to 5 are "Today's order", above.
 |---|---|---|---|---|
 | **Weeks before the night** | | | | |
 | 6 | Make the live server, with its jobs off | `live.md`, steps 1 to 6 | About 2 hours | Row 1, and Airwallex's approval of the real account |
-| 7 | Crash reports, and Apple's key for closed accounts | N, P | 35 minutes | Row 6, and your sentence in the privacy policy for N |
+| 7 | Crash reports, Apple's key for closed accounts, HiCoach as a sender to Apple's private addresses, and Google and Apple in the coach app's browser version | N, P, V, X | 1 hour | Row 6, and your sentence in the privacy policy for N. X waits for nothing. V waits only for Amazon (`staging.md`, step 10), and must be done before the night |
 | 8 | Rehearse the night on the live server while it is empty, then empty it. The old app keeps running, and v2's jobs stay off the whole time | H, then `cutover.md`, "The night on one page", and S for what only a trial can answer | An evening | Row 6, and Claude beside you |
-| 9 | hicoach.app moves, jobs on, the reviewers' sign-ins, watching | `live.md`, steps 7 to 10 | About 1 hour 15 minutes | Row 8 |
+| 9 | hicoach.app moves, jobs on, the reviewers' sign-ins, watching. Then PayNow, 10 minutes more | `live.md`, steps 7 to 10. PayNow is W | About 1 hour 15 minutes | Row 8 |
 | 10 | Send the app to both stores, and hold the release | O (F is part of it) | About 1 hour | Rows 4, 7 and 9, then the stores |
 | 11 | Put Airwallex's list of cards in, and look each card up | Q, step 5 | 15 minutes | Rows 2 and 6 |
 | 12 | Copy the coaches' photos and videos | R | 20 minutes | Row 6 |
@@ -512,7 +512,7 @@ real money moves, and nothing changes in the app.
 You can run it as often as you like. Each run leaves two test charges of S$10, two test refunds (S$4 and S$10) and a test payout of S$10
 in the sandbox.
 
-### U. Google and Apple in the browser version of the coach app (10 minutes, before the night)
+### X. Google and Apple in the browser version of the coach app (10 minutes, before the night)
 
 A coach whose phone is too old for the new app has only the browser, `https://coach.hicoach.app`. Until this is done, a coach who
 joined with Google or Apple can't get in there. The buttons are built and hidden. Do both parts first: a button that shows before its
@@ -705,7 +705,7 @@ itself, so its order may differ.
    | Core Resources | **Balances** | Read | Reads how much there is to pay coaches from. Also how HiCoach checks every hour that Airwallex answers | No payout can be approved. You get an email that says "Airwallex can't be reached", though cards work |
    | Payouts | **Beneficiaries** | Read and Write | Saves and removes a coach's bank account | No coach can add a bank account |
    | Payouts | **Transfers** | Read and Write | Sends a payout and asks whether it arrived | An approved payout stays on its way and never leaves. **There may be no email about it** |
-   | Finance | **Financial Transactions** | Read | Nothing yet. A daily check of HiCoach's money against Airwallex's list is being built, and needs it | That daily check can't run |
+   | Finance | **Financial Transactions** | Read | Compares HiCoach's money with Airwallex's own list every morning | Nobody is told when the two differ. After 3 days without the list you get an email that says so |
 
 5. If it offers a list of allowed addresses (Airwallex calls it IP whitelisting), leave it empty. The live server has no fixed address, and
    a list would lock it out.
@@ -1058,6 +1058,73 @@ place on their iPhone.
 
 To switch it off: delete the GitHub variable and run the Staging workflow again. Accounts then close as today.
 
+### V. Apple's private addresses: let HiCoach's email through (15 minutes, before the night)
+
+Someone who signs in with Apple can hide their email. HiCoach then has an address that ends in `@privaterelay.appleid.com`, and Apple
+passes on only what comes from a sender it knows. Until HiCoach is on Apple's list, none of its email reaches these people. The worst case
+is somebody from the old app who needs an emailed code to get in: it never arrives, and their lessons and credit stay out of reach.
+
+**Needed before:** the night (row 15). From then on moved people sign in, and some are sent a code. It touches nothing in the old app.
+
+**Before you start:** Amazon must show `hicoach.app` as **Verified** (`staging.md`, step 10, part A). Its three records are what
+proves to Apple that an email is really from HiCoach.
+
+Steps 1 to 6 were read on Apple's help page on 23 Dec 2026. The names marked * are from memory. **No screen in this section was opened from here.**
+
+1. Open `https://developer.apple.com/account/resources` and sign in as the Account Holder or an Admin.
+2. Press **Services** on the left, then **Configure** under **Sign in with Apple for Email Communication**.
+3. Look at the table under **Email Sources**. If `hicoach.app` is in it already, go on with step 6. Leave every other line as it is: the old
+   app may use it.
+4. Press the **+** beside **Email Sources**. Type `hicoach.app`, with nothing before or after it, and press **Next**.
+5. Check what it shows and press **Register**.
+6. **What you should see:** `hicoach.app` in the table, and beside it whether it passed the **SPF** check. SPF is a line in the domain's records
+   that names who may send its email.
+   - Passed: go on with step 7.
+   - Not passed: **change nothing in the domain's records**, because HiCoach's own @hicoach.app mail uses them. Send Claude a picture of the
+     table. Apple also accepts the proof from Amazon's three records, so do step 7 all the same: it tells whether email gets through.
+
+**Try it.** Amazon has to have said yes to sending to everyone first (`staging.md`, step 10, part B, 2).
+
+7. On your iPhone, open the test site's student pages,
+   `https://hicoach-backend-staging-139369729295.asia-southeast1.run.app/home`. Press **Continue with Apple** and choose **Hide My Email**\*. If
+   Apple doesn't ask, you have signed in to HiCoach with this Apple Account before: go on with step 8 and see which address it shows.
+8. On the iPhone: **Settings →** your name **→ Sign in with Apple**\* **→ HiCoach**. Copy the address that ends in
+   `@privaterelay.appleid.com`. If there is none, you shared your real email, and this Apple Account can't try it. Tell Claude.
+9. On a computer, open `https://console.aws.amazon.com/ses`, with **Singapore** at the top right. Then **Identities → hicoach.app → Send test
+   email**\*. From: `no-reply`\*. Scenario: **Custom**\*. Recipient: the address from step 8. Any subject and text. Press **Send test email**\*.
+10. **What you should see:** the email in your own inbox within a few minutes, from no-reply@hicoach.app. Look in spam too.
+    Nothing after 15 minutes: send Claude a picture of Apple's table from step 6 and of what Amazon showed after sending.
+
+Tell Claude how it went. The live server sends from the same address, so this is done once for both.
+
+### W. Switch PayNow on for hicoach.app (10 minutes, after `live.md`, step 8)
+
+PayNow is for packages only, and only on hicoach.app in a browser. The app takes cards. Everything works without it, so it never holds
+up the night.
+
+**When:** once hicoach.app has moved to the live server and the jobs are on (row 9). Do it before the night if you can, while nobody
+is buying yet. After the night is fine too.
+
+Claude can't sign in to Airwallex, so a button there may be named a little differently. If one isn't there, send Claude a picture.
+
+1. Open `https://www.airwallex.com/app` and sign in. This is the **real** account, not the sandbox.
+2. If the top left shows more than one company, choose **HICOACH PTE. LTD.**
+3. Open **Payments → Payment methods**, find **PayNow** and press **Activate** or **Enable**.
+   - What you should see: PayNow marked as active. If it says that it is being checked, stop here and come back when it is active.
+   - If **Payments** still says **Get started**, taking payments isn't approved yet: Q, step 1.
+4. On GitHub open the HiCoach-v2 repository → **Settings → Environments → live**. Under **Environment variables** press **Add**.
+   Name `LIVE_PAYNOW`, value `1`. If the name is there already, change its value to `1`.
+5. Open **Actions → Live → Run workflow**. Leave **The jobs** on "as they are" and the coach app unticked. Press **Run workflow**, and
+   approve it if GitHub asks.
+6. **See that it works.** Once a coach on the live server has a package for sale, sign in to hicoach.app as a student and open that
+   package. The first button says "Pay S$... with PayNow". Press it: a QR code shows. **Don't scan it, unless you mean to pay: it is
+   real money.** Press **Not now**.
+
+Not tried on the test site: a code that runs out or is cancelled before anybody pays, and a refund (`staging.md`, step 15). So look at
+the first real PayNow payment in Airwallex, and tell Claude if anything looks wrong.
+
+**To undo it:** set `LIVE_PAYNOW` to `0` and run the workflow again. Cards go on as before.
+
 ## 1b. Renew the signing profile Codemagic keeps (5 minutes, only when a build asks for it)
 
 Do it when a build says the profile "doesn't include" something, or can't find a profile. The profile also ends by itself after a year.
@@ -1091,7 +1158,7 @@ If one of these ever has to be done again, its clicks are in the page named besi
 - **D.** Airwallex's messages to the test site: step 9. The setting was on in the run of 23 Dec 2026. Nobody has seen a message arrive; Claude looks
   for one during the tries.
 - **D2 and D3.** Apple Pay, Google Pay and PayNow in the sandbox: steps 13 to 15. Done 22 and 23 Dec 2026. hicoach.app needs the same in the real
-  account (`docs/deploy/live.md`).
+  account: PayNow is W, the other two are in `docs/deploy/live.md`, step 8.
 - Apple's four ticks on the App ID `com.app.hiCoach`: Sign In with Apple, Associated Domains, Push Notifications, Time Sensitive Notifications.
   Done 16 Dec 2026.
 - Firebase's six values in Codemagic (the list at the top of `codemagic.yaml`), and pushes from the test site: step 12. Done 16 Dec 2026.

@@ -251,6 +251,19 @@ void main() {
     expect(find.text('Send a package link'), findsOneWidget);
   });
 
+  testWidgets('a lesson credit pays for in part says both parts', (t) async {
+    const part = 'Paid with 30 min of credit, then by card';
+    final card = lesson({
+      'credit': {
+        ...credit('After this lesson: 3 of 10 hours done', 3),
+        'part_line': part,
+      },
+    });
+    await t.pumpWidget(wrap(HcLessonCard(lesson: card)));
+    expect(find.text(part), findsOneWidget);
+    expect(find.text('After this lesson: 3 of 10 hours done'), findsOneWidget);
+  });
+
   testWidgets('credit that came from no package has a line and no bar', (
     t,
   ) async {

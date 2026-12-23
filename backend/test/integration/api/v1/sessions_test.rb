@@ -103,6 +103,29 @@ class Api::V1::SessionsTest < ActionDispatch::IntegrationTest
     assert_equal "unauthorized", response.parsed_body.dig("error", "code")
   end
 
+  # Signs Daniel in, with `meanwhile` done once his password has been found right.
+  def sign_in_while(&meanwhile)
+    check = Identity::PasswordLogin.method(:call)
+    Identity::PasswordLogin.stub(:call, ->(**given) { check.call(**given).tap { meanwhile.call(User.find(_1.id)) } }) do
+      post "/api/v1/sessions", params: { email: users(:daniel).email, password: "correct-horse" }, as: :json
+    end
+  end
+
+  test "a sign-in under way while the password changes makes no token" do
+    users(:daniel).update!(password: "correct-horse")
+    sign_in_while { |daniel| daniel.update!(password: "new-horse-battery") }
+    assert_response :conflict
+    assert_equal({ "code" => "password_just_changed", "message" => "Your password has just changed. Sign in again." }, response.parsed_body["error"])
+    assert_empty users(:daniel).allowlisted_jwts
+  end
+
+  test "a sign-in under way while staff switch the account off makes no token" do
+    users(:daniel).update!(password: "correct-horse")
+    sign_in_while { |daniel| Identity::Access.shut!(daniel, :switched_off_at, now: Time.current) }
+    assert_equal "account_switched_off", response.parsed_body.dig("error", "code")
+    assert_empty users(:daniel).allowlisted_jwts
+  end
+
   test "a token somebody made up from a real one is refused: another key, no signature, another person or a later end" do
     token = sign_in(:daniel)
     header, body, signature = token.split(".")
@@ -205,6 +228,24 @@ class Api::V1::SessionsTest < ActionDispatch::IntegrationTest
       assert_equal "password_needed", response.parsed_body.dig("error", "code"), email
       assert_nil users(:daniel).reload.google_uid, email
     end
+  end
+
+  test "a Google account made again with the same email is told how to get in, and is never linked" do
+    said = lambda do
+      google_sign_in({ uid: "g-new", email: "daniel@example.sg" }, password: "correct-horse")
+      refute response.successful?
+      assert_equal "g-old", users(:daniel).reload.google_uid
+      response.parsed_body.dig("error", "message")
+    end
+    start = "This email's HiCoach account is linked to a different Google account."
+    users(:daniel).update_columns(google_uid: "g-old")
+    assert_equal "#{start} Sign in with your email and password.", said.call
+    users(:daniel).update_columns(encrypted_password: nil, apple_uid: "a-1")
+    assert_equal "#{start} Sign in with Apple.", said.call
+    users(:daniel).update_columns(apple_uid: nil)
+    assert_equal "#{start} Use that one. If you can't any more, write to hello@hicoach.app.", said.call
+    users(:daniel).update_columns(switched_off_at: Time.current)
+    assert_equal Identity::Access::SWITCHED_OFF, said.call
   end
 
   test "a blank password counts as no password" do

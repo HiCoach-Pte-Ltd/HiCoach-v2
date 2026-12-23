@@ -220,7 +220,8 @@ but anyone who types the address can join with Google or Apple. The emptying wou
 payment of theirs would be real money. So the night has a check that counts them first, and you stop if it isn't 0.
 
 **The emptying also clears what staff typed**: the staff list, a changed fee, promo codes, banners and the oldest app version.
-Put those in after the import, not before.
+Put those in after the import, not before. The old app's 2 banners don't move either: add the ones you still want under **Banners**, which asks
+for the picture, what it says and its dates.
 
 ## Step by step
 
@@ -386,6 +387,7 @@ Services ID → **Sign in with Apple → Configure**, and add:
 
 **Add, don't replace**: the test site's addresses and v1's stay. In the same place, under **Services → Sign in with Apple for
 Email Communication**, check that `hicoach.app` is registered as a sender. Without it, codes to Apple's private addresses don't arrive.
+The clicks, and how to try it, are in `joshua-steps.md`, V.
 
 ### 4. Tell GitHub (10 minutes)
 
@@ -609,8 +611,8 @@ Claude then changes the website's "Sign in" link from the test site to `/home`, 
 
    **What you should see:** "has successfully completed". Then sign in on your phone, with the build for the stores, as each of the two.
 3. Email: use "Forgot password?" with your own address on the live site **after** you have joined it, and see the code arrive.
-4. Apple Pay and Google Pay on hicoach.app: `staging.md`, steps 13 and 14, in the **real** Airwallex account. PayNow is step 15. Tell
-   Claude after each one: its file or its switch is a pull request. Cards work without them.
+4. Apple Pay and Google Pay on hicoach.app: `staging.md`, steps 13 and 14, in the **real** Airwallex account. Tell
+   Claude after each one: its file or its switch is a pull request. PayNow: `joshua-steps.md`, W. Cards work without all three.
 
 Codemagic, for the build that goes to the stores: `API_BASE_URL` is `https://api.hicoach.app` and `APPLE_REDIRECT_URI` is
 `https://api.hicoach.app/api/v1/sessions/apple/callback`.

@@ -14,6 +14,7 @@
     var form = document.querySelector("[data-book-form]");
     if (!form) return;
     var max = Number(form.getAttribute("data-max"));
+    var WEEK = 7 * 24 * 60 * 60; // in seconds, as data-from is
     var picked = form.querySelector("[data-book-picked]");
     var list = form.querySelector("[data-book-picked-list]");
     var repeat = form.querySelector('input[name="repeat"]');
@@ -47,6 +48,12 @@
       });
       list.textContent = "";
       ticked.sort(function (a, b) { return Number(a.getAttribute("data-from")) - Number(b.getAttribute("data-from")); })
+        // Two Wednesdays at one time are one weekly lesson, from the first (Requests::Book.once_a_week).
+        .filter(function (box, i, all) {
+          return !repeat.checked || !all.slice(0, i).some(function (other) {
+            return (Number(box.getAttribute("data-from")) - Number(other.getAttribute("data-from"))) % WEEK === 0;
+          });
+        })
         .forEach(function (box) {
           var item = document.createElement("li");
           item.textContent = (repeat.checked ? list.getAttribute("data-weekly") : "") + box.getAttribute("data-span");

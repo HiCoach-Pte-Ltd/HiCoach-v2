@@ -20,6 +20,17 @@ class WeatherTest < ActiveSupport::TestCase
     assert_equal [ 120, 120, 120 ], %w[13:00 13:01 14:50].map { Weather.played_minutes(l, stopped_at: t("2026-12-12 #{_1}"), step_minutes: whole) }
     stops = Weather.stop_times(l, now: t("2026-12-12 13:10"), step_minutes: whole)
     assert_equal [ [ 120, 0 ] ] * 3, stops.map { _1.values_at(:played_minutes, :unplayed_minutes) }
+
+    # Nobody reads that 2 hours were played by 1:00 pm.
+    l.update!(weather_step_minutes: whole)
+    travel_to t("2026-12-12 13:10")
+    Weather::StudentReport.new(users(:marcus), l, stopped_at: l.starts_at, now: Time.current).call
+    assert_equal "Marcus reported that weather stopped play at 1:00 pm. The whole lesson counts as played.",
+                 Coach::LessonDetailLines.student_weather(l.reload.student_weather_report, payer: "Marcus", now: Time.current)
+    report = Weather::AnswerStudentReport.new(l, agree: true, now: Time.current, by: coach_profiles(:daniel).user).call && l.reload.weather_report
+    line = "Weather stopped play at 1:00 pm. The whole lesson counts as played."
+    assert_equal line, Coach::LessonDetailLines.weather(report, payer: "Marcus")
+    assert_equal line, Student::LessonPage.new(l, users(:marcus), now: Time.current).weather_line
   end
 
   test "a lesson keeps the step it was booked with" do

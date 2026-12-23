@@ -285,6 +285,39 @@ class WebCardPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "back on the lesson link, package or class it was added for, the card is said to be saved, and the link that nothing is booked yet" do
+    coach = coach_profiles(:daniel)
+    params = ActionController::Parameters.new(
+      student: { learner_id: learners(:chloe).id, payer_id: lisa.id }, starts_at: "2026-12-16T08:00:00+08:00",
+      duration_minutes: 60, repeats: false, place_chosen_by: "coach", location_name: "Condo court", court_booker: "coach"
+    )
+    CoachSport.find_or_create_by!(coach_profile: coach, sport: sports(:tennis)) { _1.hourly_rate_cents = 8000 }
+    CoachStudent.find_or_create_by!(coach_profile: coach, payer: lisa, learner: learners(:chloe)) { _1.joined_on = Date.new(2026, 9, 1) }
+    link = at_sample_time { LessonLinks::Create.new(coach, params, now: Time.current).call }
+    package = Package.create!(coach_profile: coach, sport: sports(:tennis), hours: 10, price_cents: 95_500)
+    package_link = PackageLink.create!(coach_profile: coach, package: package, payer: lisa, learner: learners(:chloe))
+    group_class = at_sample_time do
+      GroupClasses::Create.new(coach, ActionController::Parameters.new(
+        starts_at: "2026-12-17T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 2,
+        min_students: 1, title: "Clinic", rates: [ { students: 1, hourly_rate_cents: 8000 }, { students: 2, hourly_rate_cents: 5000 } ]
+      ), now: Time.current).call
+    end
+
+    with_payments do |fake|
+      at_sample_time do
+        sign_in_lisa
+        { "/l/#{link.display_code}" => "Your card is saved. Accept the lesson below to book it.",
+          "/p/#{package_link.display_code}" => "Your card is saved.",
+          "/g/#{group_class.display_code}" => "Your card is saved." }.each do |page, words|
+          get add_card(fake, return_to: page)
+          assert_select ".web-notice[role=status]", words
+          get page
+          assert_select ".web-notice[role=status]", 0
+        end
+      end
+    end
+  end
+
   test "a new card that is declined for what is owed says so, and the new card is the one shown" do
     give_card(lisa)
     owed = owed_lesson

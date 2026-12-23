@@ -114,6 +114,53 @@ class BooksJobTest < ActiveSupport::TestCase
     assert_equal "Airwallex has a refund of S$31.00 that HiCoach doesn't have like that (rfd_1)", told
   end
 
+  # S$30 leaves on Tue 15 Dec and HiCoach hears that it failed. Staff send it again on the day given.
+  def sent_twice(again)
+    staff = StaffMember.create!(email: "nina@hicoach.app", user: users(:nina), approves_payouts: true).user
+    refund = @payment.card_refunds.create!(amount_cents: 3000, status: "failed", airwallex_id: "rfd_1")
+    travel_to(t("2026-12-#{again} 09:00")) do
+      Payments::SendRefund.again!(refund, by: staff)
+      refund.update!(status: "done", airwallex_id: "rfd_2")
+    end
+    [ line, line("rfd_1", type: "REFUND", cents: -3000, fee: 0), line("rfd_2", type: "REFUND", cents: -3000, fee: 0, at: t("2026-12-#{again} 09:00")) ]
+  end
+  def failed(at) = line("rfd_1", type: "REFUND_FAILURE", cents: 3000, fee: 0, at: t(at))
+  TWICE = "Airwallex has a refund of S$30.00 that HiCoach doesn't have like that (rfd_1)".freeze
+
+  test "a refund sent again is told when Airwallex paid the first one after all" do
+    airwallex_has(*sent_twice(15))
+    on 17
+    assert_equal TWICE, told
+    on 18
+    quiet
+  end
+
+  test "a refund that left on one day, failed on the next and was sent again is known, also when the list says so late" do
+    lines = sent_twice(17)
+    airwallex_has(*lines)
+    on 17
+    quiet
+    airwallex_has(*lines, failed("2026-12-16 08:00"))
+    on 19
+    quiet
+  end
+
+  test "a refund sent again days later is told when the first never came back" do
+    airwallex_has(*sent_twice(17))
+    on 17
+    quiet
+    on 19
+    assert_equal TWICE, told
+  end
+
+  test "a first refund that failed and was then paid after all is told" do
+    airwallex_has(*sent_twice(15), failed("2026-12-15 12:00"), line("rfd_1", type: "REFUND", cents: -3000, fee: 0, at: t("2026-12-18 10:00")))
+    on 17
+    quiet
+    on 20
+    assert_equal TWICE, told
+  end
+
   test "a list that can't be read is told when three days wait for it, then once a week" do
     JobRun.where(name: BooksJob::DAYS).delete_all
     @bank.down = true

@@ -50,6 +50,7 @@ Map<String, dynamic> get _owed => _example('card');
 Map<String, dynamic> get _saved => {
   ..._owed,
   'owed': null,
+  'last_failed': null,
   'shown_cents': 0,
   'add_button': 'Use a different card',
 };
@@ -283,6 +284,27 @@ void main() {
       expect(find.text('Expires 12/30'), findsOneWidget);
       expect(_outlined('Use a different card'), findsOneWidget);
       expect(find.byType(FilledButton), findsNothing);
+    });
+
+    testPhone("the last payment that didn't go through: what for, why, and "
+        'the way to it', (t) async {
+      final failed = _owed['last_failed'] as Map<String, dynamic>;
+      final app = _app(card: {..._saved, 'last_failed': failed});
+      await _open(t, app);
+      expect(find.text(failed['title'] as String), findsOneWidget);
+      expect(find.text(failed['line'] as String), findsOneWidget);
+      expect(t.takeException(), isNull);
+      await _tap(t, find.text('See the lesson'));
+      expect(
+        app.container.read(routerProvider).state.uri.path,
+        failed['address'],
+      );
+    });
+
+    testPhone('a server that says nothing of a failed payment', (t) async {
+      await _open(t, _app(card: {..._saved}..remove('last_failed')));
+      expect(find.text('Visa ending 4242'), findsOneWidget);
+      expect(find.textContaining("didn't go through"), findsNothing);
     });
 
     testPhone('an expired card says so', (t) async {
@@ -1442,7 +1464,7 @@ void main() {
         '/my/payments/class_places/p1',
       );
       expect(link('/api/v1/student/payments/months/m1').route, isNull);
-      expect(link('/api/v1/student/card').route, isNull);
+      expect(link('/api/v1/student/card').route, Routes.studentCard);
     });
   });
 
