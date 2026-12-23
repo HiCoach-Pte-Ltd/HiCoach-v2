@@ -55,7 +55,7 @@ module Push
     # Who each kind is recorded for, as its Notify.record calls send it: only the coach, both sides, or
     # (every other kind) only the student's side: the student, a parent of the child, the one who pays.
     COACH_ONLY = %w[booking_requested series_requested reschedule_requested student_weather_reported no_show_reported
-                    rain_before_lesson link_confirmed link_taken link_declined class_joined class_taken class_left
+                    rain_before_lesson link_confirmed link_taken link_declined link_expired class_joined class_taken class_left
                     class_too_few lesson_cancelled_by_student lesson_charge_disputed lesson_dispute_returned lesson_dispute_lost payout_paid
                     payout_failed package_bought no_show_withdrawn review_left week_sent_as_link package_charge_disputed
                     package_dispute_returned package_dispute_lost fee_change fee_change_cancelled].freeze

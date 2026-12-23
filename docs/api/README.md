@@ -1323,7 +1323,7 @@ The coach's students, for New lesson's student picker. `POST .../search` `{"quer
 
 ### GET /api/v1/coach/students/overview
 
-The Students tab (`docs/superpowers/specs/2026-12-09-students-tab-design.md`): every student the coach has, one row per learner, with the figures worked out here (`Coach::StudentsOverview`). Example: `examples/coach_students_overview.json`. `200` `{"count_line": "12 students", "packages_on_offer", "students": [...]}`. `packages_on_offer` is whether the coach has a package on offer, so the app knows where "Package" goes. Each row:
+The Students tab (`docs/superpowers/specs/2026-12-09-students-tab-design.md`): every student the coach has, one row per learner, with the figures worked out here (`Coach::StudentsOverview`). Example: `examples/coach_students_overview.json`. `200` `{"count_line": "12 students", "invited_line", "packages_on_offer", "students": [...]}`. `invited_line` names those the coach sent an invitation who haven't joined yet ("Mr Ong, Aaron Lee, Mrs Goh and 2 more", 23 Dec 2026); `null` for none. `packages_on_offer` is whether the coach has a package on offer, so the app knows where "Package" goes. Each row:
 
 - `learner_id`, `name`, `learner_age` (as on a lesson card); `payer_id`: who "Message" and "Package" are for, the payer of the learner's latest lesson with the coach; `payer_first_name`; `payer_line`: "Lisa Moh pays", "Lisa Moh and Tom Moh pay" with two parents, `null` when the student pays.
 - `lessons_taught`: lessons completed with the coach, from the start. `last_lesson_on` (`YYYY-MM-DD`) and `last_lesson` ("Tue 8 Dec", with the year when it isn't this year's) are the latest of those; `null` with none.
@@ -1431,7 +1431,7 @@ A link closes (its lessons cancelled, no charge, no penalty point):
 
 - when the coach withdraws it (`POST /api/v1/coach/lessons/:id/cancellation`, `cancel.withdraw`);
 - when the coach accepts another booking for the time: the student's link page then says the time is taken and shows the coach's booking page; the coach is told (notification `link_taken`), and so is the payer (`time_taken`) when there is one;
-- when the student hasn't confirmed by the end of the (first) lesson: cancelled with reason `no_answer_from_student`;
+- when the student hasn't confirmed by the end of the (first) lesson: cancelled with reason `no_answer_from_student`; the coach is told (notification `link_expired`);
 - when the coach sets a holiday over a link to a new student (withdrawn without telling anyone; a link to a known student is cancelled with the holiday, as their other lessons).
 
 A series link closes whole.
@@ -1555,11 +1555,11 @@ Weather stopped a class partway. The options are what the sheet shows, [examples
 
 ### GET /api/v1/coach/booking_page, PATCH /api/v1/coach/booking_page
 
-The coach's booking page address (spec, "Link addresses"). `200` `{"slug": "daniel-reyes", "url": "https://hicoach.app/daniel-reyes", "shown": "hicoach.app/daniel-reyes", "message": "Hi, I've moved my bookings to HiCoach. Book your next lesson with me here: hicoach.app/daniel-reyes", "to_book": null}`, `to_book` as in GET /api/v1/coach/setup. PATCH body `{"slug": "coach-daniel"}` changes it (`400 bad_request` without `slug`, `422 address_format`, `409 address_taken`) and answers the same shape. The old address keeps forwarding to the new one and is never given to another coach; a coach can take back one of their own old addresses.
+The coach's booking page address (spec, "Link addresses"). `200` `{"slug": "daniel-reyes", "url": "https://hicoach.app/daniel-reyes", "shown": "hicoach.app/daniel-reyes", "message": "Hi, you can now book lessons with me on HiCoach. Pick a time here: hicoach.app/daniel-reyes", "to_book": null}`, `to_book` as in GET /api/v1/coach/setup. PATCH body `{"slug": "coach-daniel"}` changes it (`400 bad_request` without `slug`, `422 address_format`, `409 address_taken`) and answers the same shape. The old address keeps forwarding to the new one and is never given to another coach; a coach can take back one of their own old addresses.
 
 ### GET /api/v1/coach/invited_students, POST /api/v1/coach/invited_students
 
-The Invite list: students the coach is inviting to their booking page by WhatsApp (answers of 7 Dec 2026: kept on the server, and deleted when the student joins or after 90 days). `200` `{"booking_page": {as GET /api/v1/coach/booking_page}, "students": [{"id", "name", "mobile": "+6591234567", "sent": false, "message": "Hi Marcus, I've moved my bookings to HiCoach. Book your next lesson with me here: hicoach.app/daniel-reyes", "whatsapp_url": "https://wa.me/6591234567?text=..."}], "sent_count": 0}`, in the order they were added. POST body `{"name": "Marcus Tan", "mobile": "9123 4567"}` adds one (`422 invite_name`, `422 invite_mobile`) and answers `201` with the list.
+The Invite list: students the coach is inviting to their booking page by WhatsApp (answers of 7 Dec 2026: kept on the server, and deleted when the student joins or after 90 days). `200` `{"booking_page": {as GET /api/v1/coach/booking_page}, "students": [{"id", "name", "mobile": "+6591234567", "sent": false, "message": "Hi Marcus, you can now book lessons with me on HiCoach. Pick a time here: hicoach.app/daniel-reyes", "whatsapp_url": "https://wa.me/6591234567?text=..."}], "sent_count": 0}`, in the order they were added. POST body `{"name": "Marcus Tan", "mobile": "9123 4567"}` adds one (`422 invite_name`, `422 invite_mobile`) and answers `201` with the list.
 
 ### POST /api/v1/coach/invited_students/:id/sent, DELETE /api/v1/coach/invited_students/:id
 
@@ -1833,6 +1833,7 @@ The journeys record who is to be told what as `Notification` rows (`kind`, the p
 | `lesson_dispute_lost`, `package_dispute_lost` | The coach | A dispute the coach was told of while it was open (`lesson_charge_disputed`, `package_charge_disputed`) was lost, so what it took stays off the wallet: once for each dispute (`dispute_id`). A lesson's has `starts_at`, `ends_at`, `amount_cents` and `student_name`, and opens the lesson; a package's has what `package_charge_disputed` has without `over`, and opens the wallet |
 | `package_payment_taken_back`, `package_payment_given_back` | The payer | The same two moments for the payer, with `purchase_id`, `hours`, `sport_name`, `price_cents`, `coach_name`, `minutes` (the unused credit they can no longer book with, or can book with again) and `owed_cents` (what they owe now for the credit they used, or no longer owe; `0` with none). `package_payment_taken_back` is sent again, with `minutes` `0`, each time what they owe changes, for example when a lesson booked before the dispute uses more of the credit. While it is owed they can't book. Opens their packages. Not sent while their account is switched off |
 | `link_taken` | The coach | A lesson link closed because the coach accepted another booking for the time, with `starts_at`, `ends_at` and `learner_name` |
+| `link_expired` | The coach | Nobody accepted a lesson link by the end of the (first) lesson, once per link, with `starts_at`, `weekly` and `student_name` (left out for a new student) |
 | `link_declined` | The coach | The student declined a lesson link (the series for a weekly one), once, with `starts_at`, `learner_name`, `payer_name` (who declined) and `line`: "Lisa declined the lesson on Wed 16 Dec, 5:00 pm." or "Lisa declined the weekly lesson, Thursdays at 9:00 am." |
 | `parent_joined` | The parent who sent the link | Someone joined as a parent of their child through "Add another parent", with `learner_name` and `parent_name` (who joined) |
 | `parent_removed` | The parent removed | The parent who added them removed them as a parent of the child, with `learner_name` and `parent_name` (who removed them) |

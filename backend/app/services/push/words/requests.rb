@@ -202,6 +202,21 @@ module Push
                                 "someone else booked that time.", "/lessons/#{@lesson.id}" ]
       end
 
+      # Nobody accepted the link by the lesson's end (LessonLinks::Expire). The link never held the time, so the words
+      # say it isn't booked, not that the time is free again.
+      def link_expired
+        first = at("starts_at")
+        who = @data["student_name"] ? "#{Copy.first_name(@data['student_name'])} didn't accept" : "Nobody accepted"
+        unless @data["weekly"]
+          return unless @lesson
+
+          return [ "Lesson link not accepted in time", "#{who} the lesson on #{Copy.day_time(first)} in time, so it wasn't booked.", "/lessons/#{@lesson.id}" ]
+        end
+
+        [ "Weekly lesson not accepted in time", "#{who} your weekly lesson, #{Copy.weekday_plural(first.to_date.cwday)} at #{Copy.time(first)}, in time, " \
+                                                "so none of its lessons are booked. Send a new link if you still want it.", "/schedule" ]
+      end
+
       # The other parent changed a lesson or weekly request the parent told pays for (Family::CHANGES).
       def lesson_changed_by_parent
         parent = Copy.first_name(@data.fetch("parent_name"))
@@ -224,7 +239,7 @@ module Push
 
       def parent_cancelled(parent, child, lesson)
         what = @data["scope"] == "all_later" ? "#{child}'s weekly lessons from #{Copy.day(at('starts_at'))} on" : lesson
-        charged = " It was a late cancellation, so the lesson is charged." if Array(@data["lessons"]).any? { _1["charged"] }
+        charged = " #{@data["cost_line"] || "It was a late cancellation, so the lesson is charged."}" if Array(@data["lessons"]).any? { _1["charged"] }
         "#{parent} cancelled #{what}.#{charged}"
       end
     end

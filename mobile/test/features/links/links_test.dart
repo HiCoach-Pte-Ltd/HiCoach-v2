@@ -117,7 +117,7 @@ Map<String, dynamic> inviteJson({bool sent = false}) => {
     'url': 'https://hicoach.app/daniel-reyes',
     'shown': 'hicoach.app/daniel-reyes',
     'message':
-        "Hi, I've moved my bookings to HiCoach. Book your next lesson with me "
+        'Hi, you can now book lessons with me on HiCoach. Pick a time '
         'here: hicoach.app/daniel-reyes',
   },
   'students': [
@@ -127,8 +127,8 @@ Map<String, dynamic> inviteJson({bool sent = false}) => {
       'mobile': '+6591234567',
       'sent': sent,
       'message':
-          "Hi Marcus, I've moved my bookings to HiCoach. Book your next "
-          'lesson with me here: hicoach.app/daniel-reyes',
+          'Hi Marcus, you can now book lessons with me on HiCoach. Pick a '
+          'time here: hicoach.app/daniel-reyes',
       'whatsapp_url': 'https://wa.me/6591234567?text=Hi%20Marcus',
     },
   ],
