@@ -254,6 +254,7 @@ module Packages
       travel_to t("2026-12-10 08:00")
       ended = book("2026-12-11 13:00", hours: 1)
       assert_equal 60, ended.reload.reserved_credit_minutes
+      assert_equal [ [ 420, 64_057 ] ], Admin::CoachRemovals.plan(daniel, now: now).rows.map { [ _1.minutes, _1.cents ] }, "what staff confirm"
 
       remove
       assert_equal "confirmed", ended.reload.status
@@ -265,6 +266,14 @@ module Packages
       # The lesson's hour finishes the package: the coach gets what is left, the rounding's cents with it.
       assert_equal [ 18_302, 9_153 ], CoachEarning.where(package_purchase: purchase).order(:earned_at).pluck(:amount_cents)
       assert_equal [ 91_512, true ], [ purchase.reload.paid_out_cents + purchase.paid_back_cents, purchase.settled? ]
+    end
+
+    test "a coach switched on again just before their students' credit is paid back: the students keep it, and no money moves" do
+      purchase = buy(payout: "upfront")
+      before = wallet
+      assert_empty PayBack.call(daniel, now: now)
+      assert_empty refunds(purchase)
+      assert_equal [ 600, before ], [ purchase.credit_batch.reload.left_minutes, wallet ]
     end
 
     test "credit that comes back after the removal is paid back by the every-minute job" do

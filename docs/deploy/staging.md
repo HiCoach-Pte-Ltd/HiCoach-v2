@@ -596,7 +596,8 @@ Actions → Variables → New repository variable**, name `STAGING_GOOGLE_CALEND
 "Staging" workflow again (or merge anything). Add the variable only after the block has run: with the
 variable set and nothing stored, the test backend can't start.
 
-To try it: in the coach app, open **Settings → Google Calendar → Connect Google Calendar**.
+To try it: in the coach app, open **Settings → Google Calendar**. Daniel starts as connected to a made-up account: press
+**Disconnect**, then **Connect Google Calendar**.
 
 **Before Google approves HiCoach**, Google shows a "Google hasn't verified this app" warning on its
 page (choose **Advanced**, then **Go to HiCoach**). How many people can connect depends on
@@ -607,10 +608,8 @@ page (choose **Advanced**, then **Go to HiCoach**). How many people can connect 
 - **Testing**: only the accounts listed there as test users, and each connection stops working after 7
   days (connect again).
 
-**Asking Google to approve HiCoach** (once connecting works on the test site): in **Google Auth
-Platform → Verification centre**, submit the app. Google asks for a reason for each permission and a
-short unlisted YouTube video of a coach connecting a calendar; both will be written for you. Google
-says the review can take up to 10 days.
+**Asking Google to approve HiCoach:** `google-calendar-approval.md` has the text, the script for the video
+and when to send it. This key is taken out of the project before that.
 
 ### 12. Push to phones (so the test backend's pushes reach Firebase)
 

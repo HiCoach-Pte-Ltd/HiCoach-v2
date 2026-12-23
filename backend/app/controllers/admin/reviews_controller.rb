@@ -19,7 +19,7 @@ module Admin
       @reported_count = ReviewReport.open.count
       reports = ReviewReport.includes(:handled_by, reporter: :coach_profile, review: [ { author: :coach_profile }, { coach_profile: :user } ])
       reports = @view == "reported" ? reports.open.order(:created_at, :id) : reports.where.not(handled_at: nil).order(handled_at: :desc, id: :desc)
-      @reports = reports.limit(LIST_SIZE)
+      @reports = reports.limit(@view == "dealt_with" && params[:all] ? nil : LIST_SIZE)
     end
 
     # POST /reviews/:id/hide {reason, from}
