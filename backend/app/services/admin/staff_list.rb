@@ -25,7 +25,10 @@ module Admin
         raise Refused, "You can't take this from yourself." if !approves && staff.user_id == @by.id
         raise Refused, "#{staff.email} is no longer on the staff list." if staff.removed?
 
+        next if staff.approves_payouts? == approves
+
         staff.update!(approves_payouts: approves)
+        StaffAction.create!(staff: @by, words: approves ? "Let #{staff.email} approve payouts" : "Took approving payouts away from #{staff.email}")
       end
       staff
     end
