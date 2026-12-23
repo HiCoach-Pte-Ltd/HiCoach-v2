@@ -3,7 +3,7 @@ module Identity
   # and that code with a new password sets it and signs the person in.
   #
   # Only an account that already has a password is sent a code. One made with Google or Apple gets
-  # nothing, so a reset can't add a second way in to it. Asking, and trying a code, look the same
+  # nothing, so a reset can't add a second way in to it. A closed account's owner is told that it is closed (ClosedSignIn). Asking, and trying a code, look the same
   # for every email, with an account or without. A switched-off account (Access) is sent nothing
   # either, and can't set a password.
   module PasswordReset
@@ -36,6 +36,7 @@ module Identity
         EmailCodes.send_to(user.email, purpose: PURPOSE, name: Copy.first_name(user.name))
       else
         EmailCodes.decoy(email, purpose: PURPOSE)
+        ClosedSignIn.tell(email)
       end
     end
 
