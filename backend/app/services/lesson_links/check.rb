@@ -97,7 +97,8 @@ module LessonLinks
       rescue Requests::Refused => e
         return { code: e.code, message: e.message } if i.zero? || e.code == "held_by_series"
 
-        warnings << "#{Copy.day(starts_at)} is taken, so that week is skipped."
+        day = Copy.day(starts_at)
+        warnings << (e.code == "on_holiday" ? "You're on holiday on #{day}, so that week is skipped." : "#{day} is taken, so that week is skipped.")
       end
       nil
     end

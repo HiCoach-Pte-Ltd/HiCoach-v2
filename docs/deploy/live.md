@@ -387,6 +387,7 @@ Services ID → **Sign in with Apple → Configure**, and add:
 
 **Add, don't replace**: the test site's addresses and v1's stay. In the same place, under **Services → Sign in with Apple for
 Email Communication**, check that `hicoach.app` is registered as a sender. Without it, codes to Apple's private addresses don't arrive.
+The clicks, and how to try it, are in `joshua-steps.md`, V.
 
 ### 4. Tell GitHub (10 minutes)
 

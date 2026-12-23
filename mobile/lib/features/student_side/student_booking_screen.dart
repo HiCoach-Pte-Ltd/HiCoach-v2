@@ -24,6 +24,7 @@ import '../../core/widgets/phone_back.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/segmented_control.dart';
 import '../../core/widgets/slot_chip.dart';
+import '../../core/widgets/typed_text.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import '../places/place_models.dart';
 import 'booking_coach.dart';
@@ -183,7 +184,10 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
   /// custom time still set; from the custom time to the times, with the
   /// starts picked before still picked.
   void _back() {
-    if (_step == _Step.times) return _leave();
+    if (_step == _Step.times) {
+      TypedText.of(context)?.leave(context, _leave, when: form.typed);
+      return;
+    }
     _promoWait?.cancel();
     setState(() {
       if (_step == _Step.custom) {
@@ -760,7 +764,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
     final details = _step == _Step.details ? _details : null;
     final custom = _step == _Step.custom ? _custom : null;
     return PopScope(
-      canPop: _step == _Step.times && !nothingUnder(context),
+      canPop: _step == _Step.times && !form.typed && !nothingUnder(context),
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && !_sending) _back();
       },
