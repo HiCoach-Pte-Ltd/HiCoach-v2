@@ -15,6 +15,7 @@
     var status = document.getElementById("<%= id %>-status");
     if (!button || !window.fetch || !window.Promise) return;
     button.hidden = false; // without JavaScript it does nothing, and the page says so instead
+    hicoachKeepFocus(button, box);
     var path = button.getAttribute("data-path");
     var back = button.getAttribute("data-return") || path;
     var shown = button.getAttribute("data-shown-cents");
@@ -109,7 +110,12 @@
       wait = setTimeout(function () { busy(); say("<%= script_text Payments::PageBand::SLOW %>"); }, 15000);
 
       hicoachSend(path + "/setup", { shown_cents: shown }, sorry)
-        .then(function (j) { setup = j; return loadScript(); })
+        .then(function (j) {
+          // A card added before was found: no form is needed.
+          if (j.saved && current()) { clearTimeout(wait); next(j); return stop(); }
+          setup = j;
+          return loadScript();
+        })
         .then(function () { return window.AirwallexComponentsSDK.init({ env: setup.env, enabledElements: ["payments"] }); })
         .then(function () {
           if (!current()) return stop();

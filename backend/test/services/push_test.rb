@@ -220,6 +220,21 @@ class PushTest < ActiveSupport::TestCase
                  [ row.outcome, row.answer, row.push_device_id, row.kind ]
   end
 
+  test "a chat message's push or a reminder given up is reported too, once for all of them" do
+    busy = ->(*) { raise Push::Busy, "Couldn't sign in to Firebase" }
+    { ChatPushJob => Message, ReminderPushJob => User, ScheduledPushJob => User }.each do |job_class, looked_up|
+      Outage.over("firebase")
+      reports = capture_error_reports(Push::Busy) do
+        2.times do
+          job = job_class.new(*Array.new(job_class.instance_method(:perform).arity, "1"))
+          job.exception_executions = { "[Push::Busy]" => 3 } # its fourth and last try
+          looked_up.stub(:find_by, busy) { job.perform_now }
+        end
+      end
+      assert_equal [ "No phone is told of anything" ], reports.map { _1.context[:what_it_means][/\A[^:]+/] }, job_class.name
+    end
+  end
+
   test "a busy Firebase is tried again later, and each try is recorded" do
     phone = give_phone(daniel)
     notification = booking_requested

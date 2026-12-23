@@ -1,7 +1,7 @@
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/theme/hicoach_theme.dart';
-import 'package:hi_coach/core/widgets/danger_answer.dart';
+import 'package:hi_coach/core/widgets/dialogs.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../features/students/students_screen_test.dart' show loadAppFonts;

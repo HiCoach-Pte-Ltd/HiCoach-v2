@@ -4,7 +4,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'danger_answer.dart';
+import 'dialogs.dart';
 import 'leave_page_stub.dart'
     if (dart.library.js_interop) 'leave_page_web.dart';
 
@@ -107,7 +107,8 @@ Future<bool> askLeaveUnsaved(
       context: context,
       routeSettings: routeSettings,
       builder: (context) => AlertDialog(
-        title: const Text('Leave without saving?'),
+        scrollable: true,
+        title: const HcDialogTitle('Leave without saving?'),
         content: Text(what),
         actions: [
           TextButton(

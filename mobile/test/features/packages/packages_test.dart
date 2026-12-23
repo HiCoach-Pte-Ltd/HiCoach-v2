@@ -749,6 +749,16 @@ void main() {
   testPhone('pausing a package', (t) async {
     final app = packagesApp();
     await openSaved(t, app);
+    expect(
+      find.textContaining('and for packages that renew by themselves'),
+      findsOneWidget,
+    );
+    expect(
+      find.textContaining(
+        'Pausing stops new purchases, and packages that renew',
+      ),
+      findsOneWidget,
+    );
     await tapText(t, 'Pause this package');
     expect(
       app.requestsTo('PATCH', '/api/v1/coach/packages/$_package').single.data,
@@ -764,6 +774,7 @@ void main() {
     expect(find.text('Delete this package?'), findsOneWidget);
     expectWayOut(t, 'Keep it');
     expectDangerButton(t, 'Delete');
+    expect(find.textContaining('it stops renewing by itself'), findsOneWidget);
     await tapText(t, 'Keep it');
     expect(
       app.requestsTo('DELETE', '/api/v1/coach/packages/$_package'),

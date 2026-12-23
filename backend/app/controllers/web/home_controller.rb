@@ -4,7 +4,7 @@ module Web
   # and Account (Joshua, 12 Dec 2026). Signed out, each tab shows the sign-in buttons; a lesson that is
   # neither the login's nor their child's (Family) is "not found", the same as one that doesn't exist.
   class HomeController < BaseController
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { connection }, with: -> { slow_down }
+    limit_open_pages
 
     before_action -> { ask_for_number(request.path) }
     # A coach's page opened from here goes back to Home, not to Find a coach (BookingPagesController).
