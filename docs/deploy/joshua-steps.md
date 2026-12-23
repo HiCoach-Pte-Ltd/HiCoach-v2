@@ -16,7 +16,7 @@ build. With Apple's part it takes about 45 minutes, and rows 1 to 3 fit into tha
 |---|---|---|---|---|
 | 1 | Answer the open questions. "All as recommended" is an answer. Four have no recommendation: Live 4, Q3, M146, and Q33, which row 2 answers | `docs/decisions-to-check.md`, "Start here". If you only have a few minutes: Live 1 to 8, Q1, Q9, Q23, P1, P38 and P39 | 15 minutes | Live 1 to 8: making the live server. Q1, Q23, P1, P38 and P39: the stores' reviews. Q23 also crash reports (N). Q9: Apple's key (P) |
 | 2 | See whether Airwallex has approved the real account. Once it has, ask Airwallex and Stripe to move the saved cards, at least 5 weeks before the night | Q, step 1, then steps 2 and 3 on one day | 10 minutes, and 30 for the cards | The live server and every real payment. The cards are the longest wait before the night |
-| 3 | Send Airwallex the four emails, number 2 first | J | 15 minutes | The first real payment and the first payout wait for its written yes |
+| 3 | Send Airwallex the five emails, number 2 first | J | 15 minutes | The first real payment and the first payout wait for its written yes |
 | 4 | The test build on your phones. **First the try over the old app,** on a phone that still has the old HiCoach: once the test app is on it, you would have to install the old one again. Then the other tries. The test app takes the place of today's HiCoach on that phone | A: "Before you start", then "The try over the old app", which sends you to steps 4 and 5, then step 6. After the build, Apple can need 30 minutes more | 15 minutes for steps 4 and 5, 15 for the try over the old app, then 30 | You find what is wrong on a phone before Apple and Google do |
 | 5 | Google Calendar | E, items 1 and 2 | 20 minutes | Trying it, and practising the video for Google's approval (E, item 3) |
 
@@ -82,7 +82,7 @@ leaves out the waiting. Rows 1 to 5 are "Today's order", above.
 | 7 | Crash reports, Apple's key for closed accounts, and HiCoach as a sender to Apple's private addresses | N, P, V | 50 minutes | Row 6, and your sentence in the privacy policy for N. V waits only for Amazon (`staging.md`, step 10), and must be done before the night |
 | 8 | Rehearse the night on the live server while it is empty, then empty it. The old app keeps running, and v2's jobs stay off the whole time | H, then `cutover.md`, "The night on one page", and S for what only a trial can answer | An evening | Row 6, and Claude beside you |
 | 9 | hicoach.app moves, jobs on, the reviewers' sign-ins, watching. Then PayNow, 10 minutes more | `live.md`, steps 7 to 10. PayNow is W | About 1 hour 15 minutes | Row 8 |
-| 10 | Send the app to both stores, and hold the release | O (F is part of it) | About 1 hour | Rows 4, 7 and 9, then the stores |
+| 10 | Compare two values so that links open the app. Then send the app to both stores, and hold the release | Y, then O (F is part of it) | About 1 hour | Rows 4, 7 and 9, then the stores |
 | 11 | Put Airwallex's list of cards in, and look each card up | Q, step 5 | 15 minutes | Rows 2 and 6 |
 | 12 | Copy the coaches' photos and videos | R | 20 minutes | Row 6 |
 | **The week before** | | | | |
@@ -670,16 +670,17 @@ The six lines hold no name and no amount, so they can be sent to Claude as they 
 3. Optional tidy-up, Cloud Shell: `gcloud secrets delete staging-openweather-api-key --project hicoach-app`
    (unused since 12 Dec 2026).
 
-### J. Airwallex: four emails (15 minutes)
+### J. Airwallex: five emails (15 minutes)
 
 They are written: **`docs/deploy/airwallex-emails.md`**. You copy each one, fill in the name, the account ID and your own name, and send it
 from your HiCoach email to your contact at Airwallex (Neil). That page says where the account ID is, what to do when no answer comes, and
-what each answer unlocks. All four can go today, and number 2 matters most.
+what each answer unlocks. All five can go today, and number 2 matters most.
 
 1. What nine things cost, for example a saved card, a refund, a chargeback and a payout.
 2. The written yes to HiCoach's setup, which Neil gave by word on 11 Dec 2026. Real payments and payouts wait for it.
 3. HICOACH on students' card statements.
 4. Whether the account is ready for Apple Pay, Google Pay and PayNow on hicoach.app.
+5. What the card form in the Android app sends. Google's Data safety form waits for the answer (O, step 5).
 
 When an answer comes, paste it to Claude without the account ID.
 
@@ -862,6 +863,22 @@ Before you start:
 To switch it off: delete the GitHub variable and run the Staging workflow again; for the app, delete the
 Codemagic variable and make a new build.
 
+### Y. Do links open the app? Two things to compare (5 minutes, before the store release)
+
+hicoach.app lists which apps may open its links. If a value there is wrong, a link opens the browser instead of the app. Claude can read
+the website's list, but not your Google and Apple accounts. Neither value is secret.
+
+Google's menu names come from search results that quote its pages, not from the pages. If one isn't there, send Claude a picture.
+
+1. **Google.** Open Play Console → HiCoach and search for **App signing** in the menu. It may be under **Protected with Play**, or under
+   **Setup → App integrity**. Under **App signing key certificate** (not "Upload key certificate"), find **SHA-256 certificate fingerprint**.
+   - What you should see: a long line that starts with `CF:58:FF:CA` or with `E2:B7:6D:9D`. Tell Claude which one.
+   - It starts with anything else? Copy the whole line to Claude. The website's list needs it before the release.
+2. **Apple.** Open `https://developer.apple.com/account` → **Membership details** → **Team ID**.
+   - What you should see: `H7T2T5LPHY`. If it is anything else, send it to Claude.
+
+These are the values in hicoach.app's own lists, read on 23 Dec 2026.
+
 ### O. The store release of v2 (about 1 hour of forms, then the stores' reviews)
 
 Do this once the live v2 server is up (`docs/deploy/live.md`, steps 1 to 10), before cutover night: the plan is to send v2 to both stores early and
@@ -940,7 +957,8 @@ Cover the address and phone number on a screenshot before you send it.
    your answer to Q32. If Apple won't take the app without it, tell Claude.
    Apple's help page doesn't say how long saved answers stay there unpublished: look again the next day.
 5. **Data safety** (Play Console → **Monitor and improve → Policy and programs → App content → Data safety → Manage**): the
-   same file, "Google". The web address for deleting an account, `https://hicoach.app/account/close`, works only once v2 is live on hicoach.app, so don't
+   same file, "Google". Tick by tick, with the reasons: the same file, "The ticks, one by one". It is a declaration by HiCoach, so Claude
+   can't make it for you. Send Airwallex email 5 (J) first: "Shared" and "Crash logs" wait for its answer. The web address for deleting an account, `https://hicoach.app/account/close`, works only once v2 is live on hicoach.app, so don't
    save it earlier.
 6. **Age rating**: App Store Connect → HiCoach → **App Information**, under **Age Ratings** → **Edit** (or **Set Up Age Ratings**), and
    Play Console → **Monitor and improve → Policy and programs → App content → Content ratings** and **Target audience and
