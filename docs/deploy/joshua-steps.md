@@ -98,7 +98,7 @@ leaves out the waiting. Rows 1 to 5 are "Today's order", above.
 The times in rows 1, 3, 8, 13, 16, 17 and 18 are guesses. The others are the ones the pages themselves give.
 
 **Only if it is needed:** G (Google Play asks about full-screen notices), K (make old versions of the app update), L (something
-looks wrong on the server), M (the fee changes). What is done is listed at the end of the page.
+looks wrong on the server), M (the fee changes). After the first release: V (Apple Pay and Google Pay inside the apps). What is done is listed at the end of the page.
 
 ## The steps, each under its letter
 
@@ -948,6 +948,67 @@ last signed in before that has nothing HiCoach can end; they can take HiCoach of
 place on their iPhone.
 
 To switch it off: delete the GitHub variable and run the Staging workflow again. Accounts then close as today.
+
+### V. Apple Pay and Google Pay inside the two apps (about 1 hour, then Google's answer; not before the first release)
+
+The student app can offer Google Pay on an Android phone and Apple Pay on an iPhone, on "Your card", under **Add a card**. It is built and
+switched off (23 Dec 2026). Cards work without it, and hicoach.app's own Apple Pay and Google Pay don't wait for it. **Nothing here has run on a
+real phone.**
+
+**Don't do any of this before the first test builds and the store release.** Step 6 changes the App ID, and after that no iPhone build can be
+signed until section 1b is done.
+
+The steps were read in Airwallex's help on 23 Dec 2026. The names marked * are from memory: Google's and Apple's own pages couldn't be opened
+from here. If a button isn't there, send Claude a screenshot.
+
+**Google Pay, for Android** (30 minutes, then Google reads it)
+
+1. The real Airwallex account → **Payments → Settings**: Google Pay must be on. It is if hicoach.app already offers it.
+2. Tell Claude "I'm registering the app for Google Pay". You get the pictures of the app that Google asks for, and Claude puts Google's own
+   button in the app first: Google checks how the button looks.
+3. Open `https://pay.google.com/business/console` with the Google account that owns HiCoach on Google Play. Fill in the business profile if it asks.
+4. **Google Pay API**\* → **Integrate with your Android app**\*: choose `com.app.hiCoach`. Integration type: **Gateway**. If it asks for the
+   gateway, it is `airwallex`. Add the pictures, press **Save**\*, then **Submit for approval**\*.
+5. Google answers by email. Send Claude the answer. Until it is a yes, Google Pay can work in a test and still fail for real people.
+
+**Apple Pay, for iPhone** (30 minutes)
+
+The test site and the live server use two Airwallex accounts, and each makes its own certificate. So do steps 1 to 5 twice: first with the
+sandbox (`https://www.sandbox.airwallex.com`, the **HICOACH PTE. LTD.** account) and the name ending `.test`, then with the real account.
+
+1. Airwallex → **Payments → Settings**, the part **iOS certificates** → **Upload certificate** → download the CSR file. Leave the page open.
+2. `https://developer.apple.com/account` → **Certificates, Identifiers & Profiles → Identifiers** → **+** → **Merchant IDs**\*. Description
+   `HiCoach`, Identifier `merchant.com.app.hiCoach.test` for the sandbox and `merchant.com.app.hiCoach` for the real one. **Register**\*.
+3. Open that Merchant ID. Under **Apple Pay Payment Processing Certificate**\* press **Create Certificate**\*. If it asks whether you process
+   payments only in mainland China: **No**. Choose the CSR file from step 1, press **Continue**, then **Download**.
+4. Back in Airwallex, choose the file Apple gave you and press **Upload**.
+5. Send Claude the two Merchant IDs. They aren't secret. Never send the certificate files.
+6. **Only when Claude says so:** **Identifiers** → `com.app.hiCoach` → tick **Apple Pay Payment Processing**\* → **Edit**\* → tick both Merchant
+   IDs → **Save**\*. Then section 1b below, straight away: the old signing profile stops working.
+
+**What Claude does then**
+
+- Adds Apple's permission, with both Merchant IDs, to `mobile/ios/Runner/Runner.entitlements`, and turns `applePayInThisBuild` on in
+  `mobile/lib/features/student_side/card_form.dart`, in one pull request, after step 6. A build from before it never shows Apple Pay.
+- Puts Apple's and Google's own buttons in place of the plain ones. Both companies have rules for how theirs look.
+- Switches each on, for the test site first: `AIRWALLEX_APP_GOOGLE_PAY=1`, and `AIRWALLEX_APPLE_MERCHANT_ID` with that server's Merchant ID.
+- Reads `docs/deploy/store/guidelines.md` and the privacy answers again: they say the app offers neither.
+
+**Then try it on the test site**, on an Android phone and an iPhone with a card in the wallet:
+
+| | Do | You should see |
+|---|---|---|
+| 1 | Account → **Your card** → **Pay with Google Pay** or **Pay with Apple Pay**, and approve it | The wallet's own sheet with S$0, then "Google Pay (Visa ending ...)" or "Apple Pay (...)" on the page |
+| 2 | Ask a coach for a lesson less than 6 days away | In the Airwallex sandbox the newest payment is waiting to be captured (held), not paid |
+| 3 | Let the coach accept it, and look again after it ends | The same payment is paid, with nobody touching the phone |
+| 4 | Press the button on a phone with no card in the wallet | The wallet offers to add one, or the page says it didn't go through. **Add a card** still works |
+| 5 | On the live server, with a wallet card from a bank outside Singapore if anyone has one | "HiCoach only takes cards issued in Singapore." |
+
+Number 1 on Android is the one to watch: Airwallex's package tells Google the amount as `0.0`, and only a phone shows whether Google's sheet
+takes that. If it doesn't, the page says it didn't go through, nothing is saved, and Claude asks Airwallex.
+
+To switch it off again: `AIRWALLEX_APP_GOOGLE_PAY=0`, or an empty `AIRWALLEX_APPLE_MERCHANT_ID`. The buttons go the next time the page is
+opened. A card already saved that way keeps working.
 
 ## 1b. Renew the signing profile Codemagic keeps (5 minutes, only when a build asks for it)
 

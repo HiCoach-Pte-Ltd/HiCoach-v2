@@ -26,6 +26,10 @@ module Student
     OPENING = "Opening the card form".freeze
     # When Airwallex's card form fails without saying why.
     FORM_FAILED = "That card couldn't be saved. Check the details and try again.".freeze
+    # The app, when Apple Pay's or Google Pay's sheet can't open (the phone has no such wallet) or fails.
+    def self.wallet_failed(name) = "#{name} didn't go through, so nothing was saved. Check that it is set up on this phone, or use a card instead."
+    # The line in Apple's sheet above the total of S$0.00 when it is saved, its amount "pending".
+    WALLET_LATER = "Lessons you book".freeze
     # The button once the form is finished, until the next page opens.
     SAVING = "Saving your card".freeze
     # In place of the add button on hicoach.app without JavaScript, which Airwallex's form needs.
