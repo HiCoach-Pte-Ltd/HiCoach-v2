@@ -10,9 +10,9 @@ import 'package:material_ui/material_ui.dart'
         DecoratedBox,
         DecorationPosition,
         FilledButton,
+        OutlinedButton,
         Size,
         SnackBar,
-        TextButton,
         TextField,
         ValueKey;
 
@@ -297,7 +297,9 @@ void main() {
       );
       await t.tap(find.byTooltip('Stop teaching Pickleball'));
       await t.pumpAndSettle();
-      await t.tap(find.widgetWithText(TextButton, 'Stop teaching Pickleball'));
+      await t.tap(
+        find.widgetWithText(OutlinedButton, 'Stop teaching Pickleball'),
+      );
       await t.pumpAndSettle();
       expect(
         app.requestsTo('DELETE', '/api/v1/coach/sports/$_pickleball'),
@@ -328,7 +330,7 @@ void main() {
         await t.tap(find.byTooltip('Stop teaching Pickleball'));
         await t.pumpAndSettle();
         await t.tap(
-          find.widgetWithText(TextButton, 'Stop teaching Pickleball'),
+          find.widgetWithText(OutlinedButton, 'Stop teaching Pickleball'),
         );
         await t.pumpAndSettle();
       }
@@ -363,7 +365,7 @@ void main() {
         find.textContaining("It's your only sport, so add the one you teach"),
         findsOneWidget,
       );
-      await t.tap(find.widgetWithText(TextButton, 'Stop teaching Tennis'));
+      await t.tap(find.widgetWithText(OutlinedButton, 'Stop teaching Tennis'));
       await t.pumpAndSettle();
       expect(
         app.requestsTo('DELETE', '/api/v1/coach/sports/$_tennis'),
@@ -555,7 +557,10 @@ void main() {
       await t.pumpAndSettle();
       expect(app.requestsTo('DELETE', address), hasLength(1));
       expect(find.text('Other hours on one date'), findsNothing);
-      expect(find.text('Mon 1 Feb has your usual hours again'), findsOneWidget);
+      expect(
+        find.text('Mon 1 Feb has your usual hours again.'),
+        findsOneWidget,
+      );
     });
 
     testPhone('shows each day; a changed day is saved with the whole week', (
