@@ -546,6 +546,13 @@ the credit v1 still shows somebody and v2 doesn't, for each reason (step 8). One
 how many of those HiCoach never asks, because their first such lesson is more than 20 days after the import. The others
 list what the import left for a person to settle ("Before the night", above).
 
+Three more notes, best read on the rehearsal's check, a week before the night:
+
+- **"credit below zero in v1":** those students start with no credit in v2. What they owe in lessons isn't carried over.
+- **"pairs of lessons to come at the same time with one coach":** both lessons moved. Ask the coach which one stays.
+- **"card lessons to come with no price in v1":** v2 charges the coach's rate for each, as shown beside it. If the lesson was
+  meant to be free, ask Claude before the jobs are turned on.
+
 **"dates to come on which a coach had other hours in v1":** the import moves these hours, so only the few it couldn't tell for sure are
 listed (no hours given, past midnight, or no date). v2 offers the coach's usual hours on them. If the number is 0, there is nothing to do. A week before the
 night, from the rehearsal's check, open each coach by the id in the rehearsal site's admin panel (`rehearsal.md`, "Running the
