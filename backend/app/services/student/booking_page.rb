@@ -562,13 +562,13 @@ module Student
     end
 
     # The green tick on the page a booking opens (web/shared/_request_sent), which also says the coach must still
-    # accept, as the button reads "Book now". card: a card was added on the way.
-    def self.sent(coach_profile, made, weekly:, card:)
+    # accept, as the button reads "Book now". card: a card was added on the way. phone, at: AnswerLine.
+    def self.sent(coach_profile, made, weekly:, card:, phone: true, at: "here")
       coach = Copy.first_name(coach_profile.user.name)
       what = weekly ? "weekly booking" : "booking"
       lesson = made.many? ? "each lesson" : "the lesson"
       { "title" => made.many? ? "#{made.size} #{what}s sent" : "#{what.capitalize} sent",
-        "line" => "#{coach} has to accept before #{lesson} is confirmed. You'll be told when #{coach} answers.",
+        "line" => "#{coach} has to accept before #{lesson} is confirmed. #{AnswerLine.words(coach, phone: phone, at: at)}",
         "steps" => steps(card: card) }
     end
 
