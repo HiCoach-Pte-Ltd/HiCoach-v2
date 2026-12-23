@@ -42,8 +42,8 @@ module Web
       end
       redirect_to page_path
     rescue Requests::Refused => e
-      # Sent again by the one it is booked for (a double tap): the page says it is booked, as the first time.
-      return redirect_to(page_path) if e.code == "link_closed" && page_now.state == :confirmed
+      # Sent again (a double tap): the page says it is booked, or that the time was taken, as the first time.
+      return redirect_to(page_path) if e.code == "link_closed" && %i[confirmed taken].include?(page_now.state)
 
       flash[:confirm_error] = e.message
       keep_typed

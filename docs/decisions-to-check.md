@@ -2660,6 +2660,8 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S98. Paying for a package twice while the bank is slow** (24 Dec 2026). When the bank needs over 30 seconds for the
   first press, a second press now says the payment is still being checked, and to look again in a minute before paying.
   Before, it was the general error page. The package is paid for once either way.
+- **S99. Accepting a lesson link twice when its time was taken** (24 Dec 2026). The second press says again that the time
+  was taken and to pick a new one. Before, it said only that the link had closed.
 - **S70. The sign-in box on hicoach.app** (23 Dec 2026). You asked for it centred, with a better Google button. The
   choices made for you: Google and Apple are a pair of the same size and shape, email sits under "or" with no box of its
   own, and the Google button always says "Continue with Google". Google's own version showed the name and email of the
