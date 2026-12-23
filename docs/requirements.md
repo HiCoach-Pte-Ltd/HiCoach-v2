@@ -1123,7 +1123,8 @@ Limits on passwords, messages and uploads. Each line is Recommended: Claude's ch
 - 10 tries in 15 minutes for one email from one connection, and 100 tries an hour from one connection. Right and wrong passwords both count, the app and hicoach.app count together, and so does the password asked for when Google is linked to an account. A connection is one IPv4 address, or one IPv6 /64, as for forgotten password.
 - Past a limit even the right password waits: "Too many tries with this email. Try again in 15 minutes." or "Too many tries from this connection. Try again in an hour." An email with no account gets the same answers, so nobody learns who has one.
 - Someone trying from elsewhere can't lock a person out of their own account, because tries from other connections aren't added up. So many connections together can still try more than 10.
-- A coach can send 30 chat messages a minute, and start 30 photo or video uploads for their profile a minute, as a student's requests are counted. After that: "That's a lot at once. Wait a minute, then try again."
+- A coach can send 30 chat messages a minute, start 30 photo or video uploads for their profile a minute, and report a chat 30 times a minute, as a student's requests are counted. After that: "That's a lot at once. Wait a minute, then try again."
+- hicoach.app's pages count one connection the same way: one IPv4 address, or one IPv6 /64.
 
 Signing out on a shared computer (Recommended: Claude's choice, 23 Dec 2026). Signing out of hicoach.app, or being signed out by HiCoach, also has the browser drop the pages it kept, so the next person who presses Back finds the sign-in and not the lessons, children or chats of the one before. Pages stay as they were for Back while someone is signed in.
 

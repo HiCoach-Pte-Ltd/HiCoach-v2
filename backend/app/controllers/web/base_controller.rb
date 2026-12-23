@@ -6,9 +6,11 @@ module Web
   # welcome here (the coach app's modern-browser rule doesn't apply).
   class BaseController < ActionController::Base
     include TextParams
+    include RequestConnection
     layout "web"
 
-    # Wrong codes and sign-in attempts are slowed down: this many requests a minute from one address.
+    # Wrong codes and sign-in attempts are slowed down: this many requests a minute from one connection
+    # (RequestConnection: an IPv4 address, or an IPv6 /64).
     REQUESTS_A_MINUTE = 30
 
     # The tab a signed-in page sits under, of the app's four: :home, :lessons, :messages or :account
