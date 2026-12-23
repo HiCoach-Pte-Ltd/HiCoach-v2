@@ -66,7 +66,7 @@ class PaymentsPlaceMoneyBackTest < ActiveSupport::TestCase
     travel_to t("2026-12-15 08:00")
     GroupClasses::PlaceLost.new(@place, now: Time.current).call
     told = Notification.find_by!(user: sarah, kind: "class_place_lost")
-    assert_match(/so the place is given up\. The S\$60 already taken from your card goes back to it\./, Emails::UrgentClass.new(told).message.lines.first)
+    assert_match(/in time, so it's given up\. The S\$60 already taken from your card goes back to it\./, Emails::UrgentClass.new(told).message.lines.first)
     assert_all_back(payment)
   end
 
