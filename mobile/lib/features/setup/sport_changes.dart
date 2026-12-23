@@ -49,10 +49,7 @@ Future<bool> confirmStopTeaching(
           onPressed: () => Navigator.of(context).pop(false),
           child: const Text('Keep it'),
         ),
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(true),
-          child: Text('Stop teaching ${sport.name}'),
-        ),
+        HcDangerAnswer('Stop teaching ${sport.name}'),
       ],
     ),
   );

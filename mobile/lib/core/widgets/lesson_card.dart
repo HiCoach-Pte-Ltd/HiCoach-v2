@@ -52,6 +52,7 @@ class HcLessonCard extends StatelessWidget {
     this.onAskAboutRain,
     this.onOfferPackage,
     this.next = false,
+    this.underWay = false,
     this.quietWhenConfirmed = false,
   });
 
@@ -70,6 +71,9 @@ class HcLessonCard extends StatelessWidget {
   /// The coach's next lesson: its time block is solid Emerald 500 with
   /// "Next" above the time.
   final bool next;
+
+  /// It has started: [next] then says "Now".
+  final bool underWay;
 
   /// Leaves out the "Confirmed" chip, so a list of mostly confirmed lessons
   /// shows a chip only where the status needs a look (as Week view does).
@@ -142,6 +146,7 @@ class HcLessonCard extends StatelessWidget {
                   timeColor: timeColor,
                   lengthColor: lengthColor,
                   next: next,
+                  underWay: underWay,
                   above: large,
                 ),
                 // Flex 0 when stacked: under the time it takes its own height.

@@ -1,8 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
+import '../../core/api/api_error.dart';
 import '../../core/widgets/typed_text.dart';
 import 'student_page_models.dart';
+
+/// The save was refused: the note was changed since on another phone.
+const noteChanged = 'note_changed';
 
 /// One student's page, by learner id.
 final studentPageProvider = AsyncNotifierProvider.autoDispose
@@ -73,11 +77,23 @@ class StudentPageController extends AsyncNotifier<StudentPage> {
   }
 
   /// Saves the note (blank removes it). Throws ApiError when it can't, so
-  /// the screen keeps the typed text and says why.
-  Future<void> saveNote(String text) async {
-    final json = await ref
-        .read(apiClientProvider)
-        .put('$_path/note', body: {'text': text});
+  /// the screen keeps the typed text and says why. [shown] is the note on
+  /// the page: changed since on another phone, nothing is saved, and the page
+  /// then has the note there is now.
+  Future<void> saveNote(String text, {required String shown}) async {
+    final Map<String, dynamic> json;
+    try {
+      json = await ref
+          .read(apiClientProvider)
+          .put('$_path/note', body: {'text': text, 'shown': shown});
+    } on ApiError catch (e) {
+      if (e.code == noteChanged) _showNote(e.details);
+      rethrow;
+    }
+    _showNote(json);
+  }
+
+  void _showNote(Map<String, dynamic> json) {
     // The coach may have left the page while it was saving.
     if (!ref.mounted) return;
     final note = json['note'];

@@ -319,10 +319,7 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
             onPressed: () => Navigator.of(context).pop(false),
             child: const Text('Keep it'),
           ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Delete'),
-          ),
+          const HcDangerAnswer('Delete'),
         ],
       ),
     );

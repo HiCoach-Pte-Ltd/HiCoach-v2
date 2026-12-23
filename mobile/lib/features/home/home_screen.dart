@@ -1265,6 +1265,7 @@ class _Today extends StatelessWidget {
               HcLessonCard(
                 lesson: lesson,
                 next: i == nextIndex,
+                underWay: items[i].startedBy(now),
                 onTap: () => context.push(Routes.lesson(lesson.id)),
                 onAskAboutRain: () => askAboutRain(context, lesson),
                 onOfferPackage: switch (lesson.credit?.offer) {
@@ -1278,6 +1279,7 @@ class _Today extends StatelessWidget {
               HcClassCard(
                 groupClass: groupClass,
                 next: i == nextIndex,
+                underWay: items[i].startedBy(now),
                 over: !groupClass.endsAt.isAfter(now),
                 onTap: () => context.push(Routes.groupClass(groupClass.id)),
               ),

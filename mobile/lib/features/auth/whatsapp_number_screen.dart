@@ -79,7 +79,7 @@ class _WhatsappNumberScreenState extends ConsumerState<WhatsappNumberScreen> {
           .saveWhatsappNumber(_number.text);
       if (!edit) return;
       messenger.showSnackBar(
-        const SnackBar(content: Text('WhatsApp number saved')),
+        const SnackBar(content: Text('WhatsApp number saved.')),
       );
       // Saving changes the session, which the router reads again. Leaving
       // before it has can bring this screen back (seen from Account).

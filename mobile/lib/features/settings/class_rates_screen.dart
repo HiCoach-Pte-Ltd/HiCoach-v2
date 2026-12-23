@@ -101,10 +101,7 @@ class _ClassRatesScreenState extends ConsumerState<ClassRatesScreen> {
             onPressed: () => Navigator.of(context).pop(false),
             child: const Text('Keep them'),
           ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Remove'),
-          ),
+          const HcDangerAnswer('Remove'),
         ],
       ),
     );

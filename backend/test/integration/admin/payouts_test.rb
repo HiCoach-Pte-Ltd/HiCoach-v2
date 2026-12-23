@@ -124,17 +124,19 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "Airwallex stops answering during a check: the page says that not every payout was checked" do
+  test "a check that couldn't ask about every payout says so, whatever was wrong" do
     with_payments do |fake|
       asked
       sign_in_approver
       travel_to t(SUNDAY) do
         approve(count: 1, total_cents: 139_956)
         perform_enqueued_jobs
-        fake.stub(:payout, ->(*) { raise Payments::OutOfReach, "Net::ReadTimeout" }) { post check_admin_payouts_path }
-        shown = back_on_the_page
-        assert_includes shown, "Airwallex stopped answering, so not every payout was checked. HiCoach asks again by itself every 5 minutes."
-        assert_not_includes shown, "Checked with Airwallex."
+        [ Payments::OutOfReach, Payments::Unavailable, KeyError ].each do |fault|
+          fake.stub(:payout, ->(*) { raise fault, "no" }) { capture_error_reports { post check_admin_payouts_path } }
+          shown = CGI.unescapeHTML(back_on_the_page)
+          assert_includes shown, "HiCoach couldn't check every payout with Airwallex. It asks again by itself every 5 minutes.", fault.name
+          assert_not_includes shown, "Checked with Airwallex."
+        end
       end
     end
   end

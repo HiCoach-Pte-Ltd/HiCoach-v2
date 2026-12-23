@@ -509,6 +509,33 @@ void main() {
     );
   });
 
+  testPhone('with no signal the picked time stays, to be sent again', (
+    t,
+  ) async {
+    var loads = 0;
+    await openPicker(
+      t,
+      optionsReply: (_) {
+        loads++;
+        return jsonReply(200, example('coach_reschedule_options'));
+      },
+      proposeReply: offline,
+    );
+    await t.tap(find.text('9:00 am'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Send Sun 13 Dec, 9:00 am to Lisa'));
+    await t.pumpAndSettle();
+    expect(
+      find.text(
+        'Could not reach HiCoach. Check your connection and try again.',
+      ),
+      findsOneWidget,
+    );
+    // Nothing was sent, so nothing can have changed.
+    expect(find.text('Send Sun 13 Dec, 9:00 am to Lisa'), findsOneWidget);
+    expect(loads, 1);
+  });
+
   testPhone('Close while sending: a failed call still reloads the lesson', (
     t,
   ) async {
