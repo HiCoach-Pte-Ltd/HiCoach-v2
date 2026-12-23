@@ -7,6 +7,7 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/widgets/page_band.dart';
+import '../../core/widgets/typed_text.dart';
 import 'setup_controller.dart';
 
 /// Leaves a set-up step: back to where the coach came from (the path or
@@ -68,7 +69,9 @@ class SetupStepScaffold extends ConsumerWidget {
                     ),
                   HcBandButton(
                     'Skip',
-                    onPressed: () => leaveSetupStep(context),
+                    onPressed: () =>
+                        TypedText.of(context)
+                            ?.leave(context, () => leaveSetupStep(context)),
                   ),
                 ],
               ),
