@@ -105,14 +105,15 @@ again): four **CNAME** and two **A**. TTL: the shortest it offers.
 ### 3. Google, Apple and GitHub (20 minutes)
 
 **Google.** `https://console.cloud.google.com`, project **`hicoach-app`** (not the new one) → **APIs & Services → Credentials**. Open the web client the test
-site uses: its ID is the value of `STAGING_GOOGLE_WEB_CLIENT_ID` in GitHub. Under **Authorized JavaScript origins** add `https://hicoach.app` and
-`https://admin.hicoach.app`, then **Save**. Don't make a new client: the phone apps are built with this one.
+site uses: its ID is the value of `STAGING_GOOGLE_WEB_CLIENT_ID` in GitHub. Under **Authorized JavaScript origins** add `https://hicoach.app`,
+`https://admin.hicoach.app` and `https://coach.hicoach.app` (it may be there already), then **Save**. Don't make a new client: the phone apps are built with this one.
 
 **Apple.** `https://developer.apple.com/account` → **Certificates, Identifiers & Profiles → Identifiers** → HiCoach's Services ID → **Sign in with
 Apple → Configure**. Add:
 
-- the domains `hicoach.app` and `api.hicoach.app`;
-- the return addresses `https://hicoach.app/auth/apple` and `https://api.hicoach.app/api/v1/sessions/apple/callback`.
+- the domains `hicoach.app`, `api.hicoach.app` and `coach.hicoach.app`;
+- the return addresses `https://hicoach.app/auth/apple` (the student pages), `https://api.hicoach.app/api/v1/sessions/apple/callback` (Android) and
+  `https://coach.hicoach.app/` (the coach app in the browser, with its last `/`).
 
 **Add, don't replace**: the test site's addresses and v1's stay. Then, under **Services → Sign in with Apple for Email Communication**, check that
 `hicoach.app` is there as a sender. Without it, codes to Apple's private addresses don't arrive.
@@ -143,7 +144,7 @@ release of the live server is one of them. So before you press it:
 The limits and the price were read on 23 Dec 2026 in the text GitHub publishes its help pages from. The use is an estimate: Claude added up the minutes of about 240 of the month's 5,372
 runs, picked at random. Pull request #1160 makes the checks shorter, and that isn't counted here.
 
-**To undo it:** delete the variable, and take the two origins, two domains and two return addresses out. All of it but the minutes above costs nothing.
+**To undo it:** delete the variable, and take out the origins, domains and return addresses you added. All of it but the minutes above costs nothing.
 
 ### 4. The first release (10 minutes, and 10 of waiting)
 

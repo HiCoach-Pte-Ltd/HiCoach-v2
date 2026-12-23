@@ -45,7 +45,10 @@ module GroupClasses
       return false if Identity::Access.refused?(place.payer)
 
       payment = Payments::Charge.for(place, now: @now).call
-      Payments::Unpaid.record_class(place, payment, now: @now) unless payment&.status == "charged"
+      return true if payment&.status == "charged"
+
+      # As staff do who cover it in the same moment (SwitchedOff.cover): the coach's lock, then the rows.
+      CoachLock.with(@class.coach_profile) { Payments::Unpaid.record_class(place, payment, now: @now) }
       true
     end
 

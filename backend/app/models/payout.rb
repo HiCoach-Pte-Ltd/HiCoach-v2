@@ -17,6 +17,15 @@ class Payout < ApplicationRecord
 
   scope :open, -> { where(status: OPEN) }
 
+  def failed? = status == "failed"
+
+  # Failed, and HiCoach never heard of a transfer for it.
+  def never_confirmed? = failed? && airwallex_id.nil?
+
+  # When its money can be approved again; nil when nothing keeps it. One never confirmed waits: an earlier try may have
+  # got there without HiCoach hearing it.
+  def waits_until(now) = (failed_at + Payments::SHOWS_WITHIN if never_confirmed? && failed_at && failed_at + Payments::SHOWS_WITHIN > now)
+
   validates :amount_cents, numericality: { only_integer: true, greater_than: 0 }
   validates :recipient_id, :request_id, presence: true
   validates :bank, inclusion: { in: Payouts::Banks::ALL.map(&:code) }

@@ -294,9 +294,13 @@ jobs:
           cache: true
 
       - name: Build the coach app for the browser
+        env:
+          GOOGLE_CLIENT_ID: ${{ vars.LIVE_GOOGLE_WEB_CLIENT_ID || vars.STAGING_GOOGLE_WEB_CLIENT_ID }}
+          APPLE_SERVICE_ID: ${{ vars.LIVE_APPLE_WEB_CLIENT_ID || vars.STAGING_APPLE_WEB_CLIENT_ID }}
         run: |
           flutter pub get
-          flutter build web --release --dart-define=API_BASE_URL=https://api.hicoach.app --dart-define=STUDENTS_ON_WEBSITE=true
+          flutter build web --release --dart-define=API_BASE_URL=https://api.hicoach.app --dart-define=STUDENTS_ON_WEBSITE=true \
+            --dart-define="GOOGLE_CLIENT_ID=$GOOGLE_CLIENT_ID" --dart-define="APPLE_SERVICE_ID=$APPLE_SERVICE_ID"
 
       - name: Set up Node.js for the Firebase CLI
         uses: actions/setup-node@v7

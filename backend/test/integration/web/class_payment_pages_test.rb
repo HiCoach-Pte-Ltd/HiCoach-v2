@@ -124,6 +124,30 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "the class cancelled while the bank's form is open: the page says the money is let go, not that it is held" do
+    give_card(lisa)
+    with_payments do |fake|
+      travel_to(now) do
+        GroupClasses::Join.new(@class, lisa, now: now, myself: true).call
+        place = @class.places.sole
+        place.card_payments.sole.update!(status: "released")
+        sign_in_lisa
+        post "/account/pay/class/#{place.id}/setup", as: :json
+        intent = response.parsed_body.fetch("intent_id")
+        GroupClasses::Close.call([ @class ], reason: "coach", now: now)
+        fake.approve(intent)
+        post "/account/pay/class/#{place.id}", params: { intent_id: intent }, as: :json
+        assert_response :ok
+        get path
+        assert_includes shown, "Your class on Wed 16 Dec, 8:00 am isn't going ahead, so the S$60 your bank approved isn't taken."
+        assert_not_includes shown, "is held on your card"
+
+        ClassPaymentsJob.perform_now
+        assert_includes fake.released, intent
+      end
+    end
+  end
+
   # What the page's script does: starts the form, the bank approves, and HiCoach is told.
   def approve_on(fake, page_path)
     post "#{page_path}/setup", as: :json
