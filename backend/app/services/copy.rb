@@ -335,9 +335,9 @@ module Copy
     "Students still have #{sport_name.downcase} credit with you. You can stop teaching it once that credit is used or has expired."
   end
 
-  # A sport with lessons still to come can't be removed (sport_in_use).
-  def self.sport_in_use(sport_name)
-    "You have #{sport_name} lessons still to come. Cancel them, or let them finish, first."
+  # A sport with lessons or group classes still to come can't be removed (sport_in_use).
+  def self.sport_in_use(sport_name, what = "lessons")
+    "You have #{sport_name} #{what} still to come. Cancel them, or let them finish, first."
   end
 
   # A lesson link for a sport without its rate yet (rate_needed).
@@ -616,6 +616,10 @@ module Copy
     lesson.paid_in_old_app ? "It was paid for in the old app, so HiCoach gives the money back." : "Nothing is charged."
   end
 
+  # After "It was a late cancellation.", when a promo code left nothing to charge: "FREE2 took off the whole price, so
+  # nothing is charged." (Lessons::Payment#late_free_code).
+  def self.code_paid_all(*codes) = "#{codes.to_sentence} took off the whole price, so nothing is charged."
+
   # What a lesson that went ahead costs, as part of a sentence: "it is charged in full" (it: what the sentence calls the
   # lesson), "1 h of credit is used", or "30 min of credit is used and S$40 is charged".
   def self.full_charge(lesson, now:, it: "it")
@@ -655,10 +659,19 @@ module Copy
     date_or_time.in_time_zone.to_date.strftime("%a %-d %b")
   end
 
+  # The same for a day that can be long ago: one of an earlier year than now says its year, "Fri 12 Dec 2025".
+  def self.past_day(date_or_time, now)
+    date = date_or_time.in_time_zone.to_date
+    date.year < now.in_time_zone.year ? "#{day(date)} #{date.year}" : day(date)
+  end
+
   # "8 Dec 2027", from a date.
   def self.day_year(date)
     date.strftime("%-d %b %Y")
   end
+
+  # As the app says it. provider: "google" or "apple".
+  def self.provider_unavailable(provider) = "#{provider.capitalize} sign-in isn't available right now. Try again in a minute."
 
   # "Sat 12 Dec, 11:00 am".
   def self.day_time(time)

@@ -254,10 +254,11 @@ class _StudentCardScreenState extends ConsumerState<StudentCardScreen>
               onHelp: (url) => _openWeb(ref, url),
               refusal: refusalAt(_At.pay),
             ),
+          if (screen.lastFailed case final failed?) _LastFailed(failed),
           if (widget.asking case final asking?) _Asking(asking),
           if (screen.card case final card?)
             _SavedCard(card)
-          else if (screen.noneLine case final line?)
+          else if (widget.asking?.noneLine ?? screen.noneLine case final line?)
             Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
           // The browser build can't open Airwallex's screen: the card is
           // added on hicoach.app.
@@ -373,6 +374,47 @@ class _OwedBox extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The last payment tried on the card, when it didn't go through: what it was
+/// for, when and why, with the way to that lesson or class.
+class _LastFailed extends StatelessWidget {
+  const _LastFailed(this.failed);
+
+  final LastFailed failed;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    return HcList(
+      children: [
+        Padding(
+          padding: const EdgeInsets.all(HiCoachShape.space16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: HiCoachShape.space8,
+            children: [
+              Semantics(
+                header: true,
+                child: Text(
+                  failed.title,
+                  style: HiCoachText.title2.copyWith(color: c.ink),
+                ),
+              ),
+              Text(
+                failed.line,
+                style: HiCoachText.bodyText.copyWith(color: c.ink),
+              ),
+              OutlinedButton(
+                onPressed: () => context.push(failed.address),
+                child: Text(failed.button, textAlign: TextAlign.center),
+              ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

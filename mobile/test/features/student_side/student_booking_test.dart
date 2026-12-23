@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/app/theme/hicoach_colors.dart';
@@ -414,6 +415,16 @@ void main() {
   });
 
   group('The times', () {
+    testPhone('two times say the price is for each', (t) async {
+      await _book(t, _app());
+      await _tapText(t, '7:00 am');
+      expect(find.text('1 h, S\$80'), findsOneWidget);
+      await _tapText(t, '5:00 pm');
+      expect(find.text('Chosen'), findsNWidgets(2));
+      expect(find.text('1 h, S\$80 each'), findsOneWidget);
+      expect(find.text('1 h, S\$80'), findsNothing);
+    });
+
     testPhone("open from Book on the coach's card, at the API's 1 h", (
       t,
     ) async {
@@ -531,6 +542,29 @@ void main() {
       // Tapped again, a start is let go.
       await _tapText(t, '5:00 pm');
       expect(find.text('Sun 13 Dec, 5:00 pm'), findsNothing);
+    });
+
+    testPhone('the price stays in sight whatever is picked and at large text', (
+      t,
+    ) async {
+      final price = find.text('1 h, S\$80 each').hitTestable();
+      await _book(t, _app());
+      for (final start in ['7:00 am', '5:00 pm', '6:00 pm']) {
+        await _tapText(t, start);
+      }
+      t.view.physicalSize = const Size(390, 300);
+      await t.pumpAndSettle();
+      expect(price, findsOneWidget);
+
+      t.view.physicalSize = const Size(320, 700);
+      t.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      await t.pumpAndSettle();
+      expect(price, findsOneWidget);
+      final next = find.widgetWithText(FilledButton, 'Next');
+      expect(next.hitTestable(), findsOneWidget);
+      // The button is under the words, which have the whole width.
+      expect(t.getRect(price).bottom, lessThan(t.getRect(next).top));
     });
 
     testPhone('opens on the first day; another day shows its starts', (
@@ -762,6 +796,22 @@ void main() {
       }
       // The note and the promo code, neither set.
       expect(find.text('Add'), findsNWidgets(2));
+    });
+
+    testPhone('large text shows the whole value of each row', (t) async {
+      await _book(t, _app());
+      await _toDetails(t);
+      t.view.physicalSize = const Size(320, 4000);
+      t.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+      await t.pumpAndSettle();
+      for (final value in ['Agree with Daniel', 'Not sure yet']) {
+        expect(
+          t.renderObject<RenderParagraph>(find.text(value)).didExceedMaxLines,
+          isFalse,
+          reason: value,
+        );
+      }
     });
 
     testPhone('the money line is read again as the request changes', (t) async {
@@ -1264,6 +1314,31 @@ void main() {
       expect(_lastBody(app)['repeat'], false);
     });
 
+    testPhone('answered with "Just this lesson", a refused request is sent '
+        'again without asking twice', (t) async {
+      final app = await _book(
+        t,
+        _app(
+          details: _details(weekly: true),
+          reply: (o) => o.method == 'POST' && o.path == _booking
+              ? errorReply(409, 'card_hold_unavailable')
+              : null,
+        ),
+      );
+      await _toDetails(t);
+      await _ask(t);
+      await _tapToSend(t, 'Just this lesson');
+      expect(
+        find.text('test message for card_hold_unavailable'),
+        findsOneWidget,
+      );
+
+      await _ask(t);
+      expect(find.text('Make this a weekly lesson?'), findsNothing);
+      expect(_requests(app, 'POST', _booking), hasLength(2));
+      expect(_lastBody(app)['repeat'], false);
+    });
+
     testPhone('"Repeat every week" sends the weekly request', (t) async {
       final app = await _book(t, _app(details: _details(weekly: true)));
       await _toDetails(t);
@@ -1661,6 +1736,8 @@ void main() {
     group('no card yet:', () {
       const next = 'You add a card next. Nothing is taken when you add it.';
       const asking = 'Add a card and your booking goes to Daniel.';
+      const creditFirst =
+          'Lessons are paid by card, after any credit you have with Daniel.';
       const time = 'Sun 13 Dec, 7:00 to 8:00 am';
       const steps = ['Pick a time', 'Add a card', 'Book'];
 
@@ -1695,6 +1772,7 @@ void main() {
                     'asking': {
                       'steps': steps,
                       'line': asking,
+                      'none_line': creditFirst,
                       'times': [time],
                       'money_line': _held,
                       'shown_cents': 9000,
@@ -1718,9 +1796,10 @@ void main() {
         expect(find.text(next), findsOneWidget);
         await _ask(t);
         expect(_path(app), Routes.studentCard);
-        for (final words in [asking, time, _held]) {
+        for (final words in [asking, creditFirst, time, _held]) {
           expect(find.text(words), findsOneWidget);
         }
+        expect(find.text('Lessons are paid by card.'), findsNothing);
         expect(_steps(t), [
           'Pick a time, done',
           'Add a card, current step',
@@ -2466,6 +2545,27 @@ void main() {
       expect(find.text(coachVideoFailed), findsOneWidget);
       expect(t.takeException(), isNull);
     });
+  });
+
+  testWidgets("the credit left is under the coach's price", (t) async {
+    const credit = '10 h of credit until 22 Dec 2027';
+    await _book(
+      t,
+      _app(
+        screen: _screen(
+          changes: {
+            'credit_lines': [credit],
+          },
+        ),
+      ),
+    );
+    expect(
+      t.getTopLeft(find.text(credit)).dy,
+      greaterThan(t.getTopLeft(find.text('Tennis · S\$80 an hour')).dy),
+    );
+    // A server from before it sends none.
+    final older = _screen()..remove('credit_lines');
+    expect(BookingScreen.fromJson(older).creditLines, isEmpty);
   });
 
   for (final scale in [1.3, 2.0]) {

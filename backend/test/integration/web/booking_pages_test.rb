@@ -20,6 +20,36 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
   # The booking steps on the page: those done, and the one to do.
   def steps = [ ".web-step-done", ".web-step[aria-current=step]" ].map { |kind| css_select("#{kind} .web-step-name").map { _1.children.find(&:text?)&.text.to_s } }
 
+  # A coach's link after the move from the old app: another email makes a new, empty account, which would pay beside its old credit.
+  test "for 8 weeks after the move, a login with no coach is told where its credit from the old app may be, with a way to sign out" do
+    line = "Used HiCoach before? If your credit with Daniel isn't here, sign out and sign in with the email you used then, or write to hello@hicoach.app."
+    newcomer = User.create!(email: "new.login@example.sg", name: "Hui Min", password: "correct-horse", whatsapp_number: "+6591110004", roles: [])
+    sign_in = -> { post "/auth/password", params: { email: newcomer.email, password: "correct-horse", return_to: PAGE } }
+    at_sample_time do
+      get PAGE
+      assert_select "#sign-in", text: /Had the old HiCoach app/, count: 0
+      sign_in.call
+      get PAGE
+      assert_not_includes response.body, "Used HiCoach before?"
+
+      V1Import.create!(v1_table: "users", v1_id: SecureRandom.uuid, skip_reason: "deleted", created_at: 1.day.ago)
+      get PAGE
+      assert_select ".web-box p", line
+      assert_select ".web-box form[action='/auth'] input[name=return_to][value='#{PAGE}']"
+
+      # Someone with a coach, Daniel or another, is in the right account.
+      sign_in_as_lisa
+      get PAGE
+      assert_not_includes response.body, "Used HiCoach before?"
+    end
+
+    travel_to(t("2026-12-11 08:45") + 8.weeks) do
+      sign_in.call
+      get PAGE
+      assert_not_includes response.body, "Used HiCoach before?"
+    end
+  end
+
   test "anyone sees the price, the cancellation rule and the free times; booking asks to sign in" do
     at_sample_time { get PAGE }
     assert_response :ok
@@ -95,6 +125,32 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       asked.cancellation.update!(reason: "request_withdrawn")
       get "/home/lessons/#{asked.id}"
       assert_select "a.web-button", text: "Pick another time", count: 0
+    end
+  end
+
+  test "a lesson the coach cancelled offers other times, on hicoach.app and in the app; not when the student asked, or while it is owed for" do
+    lesson = create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-16 15:00"), ends_at: t("2026-12-16 16:00"))
+    cancellation = Cancellation.create!(lesson: lesson, cancelled_by: coach.user, reason: "coach", inside_window: false, cancelled_at: t("2026-12-12 08:00"))
+    lesson.update!(status: "cancelled")
+    query = "length=60&wanted=2026-12-16T15%3A00%3A00%2B08%3A00"
+    app = -> { Student::App::LessonScreen.new(Student::LessonPage.new(Lesson.find(lesson.id), lisa, now: Time.current), lisa, now: Time.current).call[:other_times] }
+    with_payments do
+      at_sample_time do
+        sign_in_as_lisa
+        %w[coach weather coach_holiday].each do |reason|
+          cancellation.update!(reason: reason)
+          get "/home/lessons/#{lesson.id}"
+          assert_select "a.web-button[href=?]", "/daniel-reyes?#{query}", { text: "Pick another time" }, reason
+          assert_equal({ label: "Pick another time", address: "/my/coaches/daniel-reyes/book?#{query}" }, app.call, reason)
+        end
+        owed = UnpaidCharge.create!(lesson: lesson, payer: lisa, amount_cents: 8000, reason: "issuer_declined")
+        assert_nil app.call, "nothing can be booked until it is paid"
+        owed.destroy!
+        cancellation.update!(reason: "student")
+        assert_nil app.call
+        get "/home/lessons/#{lesson.id}"
+        assert_select "a.web-button", text: "Pick another time", count: 0
+      end
     end
   end
 
@@ -282,6 +338,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, %(name="learner_id" value="#{learners(:chloe).id}")
     assert_equal "A new child", css_select("input[name=learner_id][value=new]:not([checked]) + span").sole.text
     assert_includes response.body, %(name="child_name")
+    assert_select "[data-book-child] noscript", 'Only if you chose "A new child".', "the page's script hides these fields until then"
     assert_includes response.body, %(<select id="book-child-year" name="child_birth_year">)
     assert_includes response.body, %(<option value="2009">2009</option>)
     assert_includes response.body, "Daniel books the court"
@@ -308,7 +365,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       post "#{PAGE}/book", params: wanted.merge(location_name: "Kallang Tennis Centre")
       lesson = Lesson.find_by!(payer: lisa, status: "waiting_for_coach", starts_at: t("2026-12-16 07:00"))
       get "/home/lessons/#{lesson.id}"
-      [ "Tennis group class with Daniel", "Up to 4 students. You get a link to send your friends once Daniel accepts.",
+      [ "Tennis with Daniel", "Up to 4 students. You get a link to send your friends once Daniel accepts.",
         "Each student pays S$80 with 1 in the class, S$60 with 2, S$50 with 3 or S$55 with 4." ].each { assert_includes response.body, _1 }
 
       post "/api/v1/coach/bookings/#{lesson.id}/accept", headers: auth(:daniel)
@@ -718,6 +775,27 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       post "#{PAGE}/book", params: { times: [ "2026-12-13T09:00:00+08:00" ], sport_id: padel.id }
     end
     assert_equal [ padel, 9000 ], Lesson.find_by!(payer: lisa, status: "waiting_for_coach").then { [ _1.sport, _1.rate_cents ] }
+  end
+
+  test "with no card but credit, the card step says the credit pays first; Your card on its own doesn't name a coach" do
+    give_credit(lisa, 120)
+    with_payments do
+      at_sample_time do
+        sign_in_as_lisa
+        post "#{PAGE}/book", params: { times: [ "2026-12-13T09:00:00+08:00" ] }
+        assert_response :ok
+        assert_select ".web-book-money", /\APaid with your credit\./
+        assert_select ".web-card-page p", "Lessons are paid by card, after any credit you have with Daniel. Add yours once and it is used for every lesson you book."
+        alone = "Lessons are paid by card. Add yours once and it is used for every lesson you book."
+        get "/account/card"
+        assert_select ".web-card-page p", alone
+        # Credit doesn't pay for a class.
+        coach.coach_sports.sole.update!(class_rates: { "2" => 6000, "3" => 5000 })
+        post "#{PAGE}/book", params: { times: [ "2026-12-13T09:00:00+08:00" ], class_size: "3", location_name: "Kallang Tennis Centre" }
+        assert_select "h1", "Your card"
+        assert_select ".web-card-page p", alone
+      end
+    end
   end
 
   # Joshua, 22 Dec 2026: "Pick time first".

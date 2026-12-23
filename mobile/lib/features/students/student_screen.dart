@@ -16,6 +16,7 @@ import '../../core/widgets/leave_unsaved.dart';
 import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/not_loaded.dart';
 import '../../core/widgets/page_band.dart';
+import '../../core/widgets/phone_back.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/section_label.dart';
 import 'student_card.dart';
@@ -59,7 +60,7 @@ class StudentScreen extends ConsumerWidget {
           : CircularProgressIndicator(color: c.emerald700),
       children: [
         if (page != null)
-          ..._page(context, ref, page, ref.watch(clockProvider)().year),
+          ..._page(context, ref, page, ref.watch(clockProvider)()),
       ],
     );
   }
@@ -68,7 +69,7 @@ class StudentScreen extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     StudentPage page,
-    int thisYear,
+    DateTime now,
   ) {
     final c = context.colors;
     final empty = HiCoachText.label.copyWith(color: c.grey);
@@ -130,7 +131,7 @@ class StudentScreen extends ConsumerWidget {
       else
         _History(
           rows: page.history,
-          thisYear: thisYear,
+          now: now,
           onOpen: (row) => open(
             row.classTitle == null
                 ? Routes.lesson(row.id)
@@ -189,7 +190,9 @@ class _NoteBoxState extends ConsumerState<_NoteBox>
   /// The words on their way to the server, or null when none are.
   String? _saving;
 
-  String get _saved => widget.note?.text ?? '';
+  /// Without spaces at its ends, as [_changed] compares it: a note may have
+  /// come from the old app with some.
+  String get _saved => (widget.note?.text ?? '').trim();
   bool get _changed => _text.text.trim() != _saved;
 
   @override
@@ -197,7 +200,7 @@ class _NoteBoxState extends ConsumerState<_NoteBox>
     super.didUpdateWidget(old);
     // A note read again (pull to refresh, or just saved) replaces the box's
     // text, unless the coach has typed something of their own since.
-    final before = old.note?.text ?? '';
+    final before = (old.note?.text ?? '').trim();
     if (_saved != before && _text.text.trim() == before) {
       _text.text = _saved;
     }
@@ -256,7 +259,10 @@ class _NoteBoxState extends ConsumerState<_NoteBox>
     return PopScope(
       canPop: !unsaved,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) leavePage(context, Routes.students);
+        // With nothing under the page its band answers Back (HcPhoneBack).
+        if (!didPop && !nothingUnder(context)) {
+          leavePage(context, Routes.students);
+        }
       },
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -300,14 +306,10 @@ class _NoteBoxState extends ConsumerState<_NoteBox>
 /// The finished lessons in one card, a row each: when and where on the left,
 /// what happened on the right. Tapping a row opens the lesson.
 class _History extends StatelessWidget {
-  const _History({
-    required this.rows,
-    required this.thisYear,
-    required this.onOpen,
-  });
+  const _History({required this.rows, required this.now, required this.onOpen});
 
   final List<HistoryRow> rows;
-  final int thisYear;
+  final DateTime now;
   final void Function(HistoryRow row) onOpen;
 
   @override
@@ -325,11 +327,7 @@ class _History extends StatelessWidget {
         children: [
           for (final (i, row) in rows.indexed) ...[
             if (i > 0) Divider(height: 1, thickness: 1, color: c.line),
-            _HistoryRowTile(
-              row: row,
-              thisYear: thisYear,
-              onTap: () => onOpen(row),
-            ),
+            _HistoryRowTile(row: row, now: now, onTap: () => onOpen(row)),
           ],
         ],
       ),
@@ -340,15 +338,15 @@ class _History extends StatelessWidget {
 class _HistoryRowTile extends StatelessWidget {
   const _HistoryRowTile({
     required this.row,
-    required this.thisYear,
+    required this.now,
     required this.onTap,
   });
 
   final HistoryRow row;
   final VoidCallback onTap;
 
-  /// The year now: a lesson in another year says its year ("Mon 8 Dec 2025").
-  final int thisYear;
+  /// A lesson of an earlier year says its year ("Mon 8 Dec 2025").
+  final DateTime now;
 
   @override
   Widget build(BuildContext context) {
@@ -372,9 +370,7 @@ class _HistoryRowTile extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    start.year == thisYear
-                        ? SgFormat.day(start)
-                        : '${SgFormat.day(start)} ${start.year}',
+                    SgFormat.pastDay(start, now),
                     style: HiCoachText.labelStrong.copyWith(color: c.ink),
                   ),
                   Text(

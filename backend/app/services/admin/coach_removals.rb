@@ -22,6 +22,12 @@ module Admin
     Plan = Data.define(:rows, :left_out, :wallet_cents, :short_cents) do
       def cents = rows.sum(&:cents)
       def payers = rows.map(&:payer).uniq.size
+
+      # "2 students have unused credit that isn't paid back.", or nil.
+      def left_line
+        count = left_out.map { |batch, _| batch.payer_id }.uniq.size
+        "#{count == 1 ? '1 student has' : "#{count} students have"} unused credit that isn't paid back." if count.positive?
+      end
     end
 
     def self.plan(coach, now:)
@@ -48,8 +54,8 @@ module Admin
       raise Refused, "You can't remove your own account." if user.id == by.id
       raise Refused, "#{user.name} is already removed." if coach.removed_at
       raise Refused, "#{user.name}'s account is closed and no student has unused credit, so there is nobody to remove." if nobody_to_remove?(coach, now: now)
-      raise Refused, "Write why #{user.name} is removed." if reason.empty?
-      raise Refused, "Keep the reason under #{AccountSwitch::NOTE_MAX} characters." if reason.length > AccountSwitch::NOTE_MAX
+      raise Refused.new("Write why #{user.name} is removed.", field: :reason) if reason.empty?
+      raise Refused.new("Keep the reason under #{AccountSwitch::NOTE_MAX} characters.", field: :reason) if reason.length > AccountSwitch::NOTE_MAX
 
       # Marked as removed before the lessons are cancelled: the hourly job (Packages::Earn.expired) could run in between, and
       # would pay the coach for credit that goes back to the student.
@@ -60,11 +66,16 @@ module Admin
     end
 
     def self.mark(coach, reason:, by:, now:)
-      coach.with_lock do
-        raise Refused, "#{coach.user.name} is already removed." if coach.removed_at
+      user = coach.user
+      # The account's row first, as switching it on takes the two (AccountSwitches.on), or two staff could wait for each other.
+      user.with_lock("FOR NO KEY UPDATE") do
+        raise Refused, "#{user.name}'s account was switched on again just now, so nothing is removed or paid back. Look again." unless Identity::Access.refused?(user)
+
+        coach.lock!
+        raise Refused, "#{user.name} is already removed." if coach.removed_at
 
         coach.update_columns(removed_at: now, updated_at: now)
-        AccountSwitch.create!(user: coach.user, staff: by, action: "removed", note: reason, created_at: now)
+        AccountSwitch.create!(user: user, staff: by, action: "removed", note: reason, created_at: now)
       end
     end
     private_class_method :mark

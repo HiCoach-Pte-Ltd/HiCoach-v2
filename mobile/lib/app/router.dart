@@ -44,6 +44,7 @@ import '../features/auth/sign_in_screen.dart';
 import '../features/auth/welcome_screen.dart';
 import '../features/auth/whatsapp_number_screen.dart';
 import '../features/auth/your_name_screen.dart';
+import '../core/widgets/page_band.dart';
 import '../core/widgets/tab_bar.dart';
 import '../features/chat/chat_screen.dart';
 import '../features/chat/messages_screen.dart';
@@ -411,7 +412,9 @@ abstract final class Routes {
       '/lessons/$id/reschedule?scope=${scope.wire}'
       '${until == null ? '' : '&until=$until'}';
 
-  static String lessonLinkFrom(int tab) => '$lessonLink?tab=$tab';
+  /// [date] (`YYYY-MM-DD`): the day the lesson starts on.
+  static String lessonLinkFrom(int tab, {String? date}) =>
+      '$lessonLink?tab=$tab${date == null ? '' : '&date=$date'}';
 
   /// New lesson with one of the coach's students already chosen, from the
   /// Students tab.
@@ -510,6 +513,8 @@ const _stay = '/stays-where-it-was';
 /// What the server says happened on Google's page (`GoogleCalendar::RESULTS`).
 const _calendarResults = {
   'connected',
+  'connected_soon',
+  'connected_left',
   'cancelled',
   'not_allowed',
   'expired',
@@ -573,10 +578,16 @@ GoRouter buildRouter({
   // A screen to open once the person is signed in, instead of Home: a
   // hicoach.app link's, the coach's page after an install from it, or a
   // calendar screen Google sends the person back to while the app is still
-  // signing back in (a fresh page load, or the phone had closed the app).
+  // signing back in (a fresh page load, or the phone had closed the app), or
+  // the screen that was open when the sign-in ran out. In a browser any
+  // screen, as a refresh starts the app again at its address.
   String? afterSignIn;
+  // The login that screen is for: anyone else who signs in opens Home.
+  String? onlyFor;
   // A hicoach.app link arrived since the app started.
   var linkOpened = false;
+  // [afterSignIn] is only the address a browser was refreshed at.
+  var refreshed = false;
   late final GoRouter router;
 
   router = GoRouter(
@@ -617,15 +628,38 @@ GoRouter buildRouter({
               : _stay;
         }
         afterSignIn = screen;
+        onlyFor = null;
+        refreshed = false;
       } else if ((s is Restoring || s is RestoreFailed) &&
           _calendarScreens.contains(uri.path)) {
         afterSignIn = uri.toString();
+        onlyFor = null;
+        refreshed = false;
+      } else if (web && s is Restoring && uri.path != Routes.starting) {
+        afterSignIn = uri.toString();
+        onlyFor = null;
+        refreshed = true;
+      } else if (s case SignedOut(:final ranOut?)
+          when sideFor(s, uri.path) != null) {
+        // A screen opened over another one is the last match's own address.
+        final open = router.routerDelegate.currentConfiguration.matches.last;
+        afterSignIn =
+            '${open is ImperativeRouteMatch ? open.matches.uri : uri}';
+        onlyFor = ranOut;
+        refreshed = false;
+      } else if (refreshed && s is SignedOut) {
+        // Whoever signs in next may be someone else.
+        afterSignIn = null;
+        refreshed = false;
+      }
+      if (s is SignedIn && onlyFor != null && onlyFor != s.user.id) {
+        afterSignIn = null;
       }
       final waiting = afterSignIn;
       if (s is SignedIn && waiting != null) {
         final to = sideFor(s, Uri.parse(waiting).path);
         if (to != Routes.yourNumber && to != Routes.welcome) {
-          afterSignIn = null;
+          afterSignIn = onlyFor = null;
           // A screen of the other side opens the login's own Home.
           return to ?? waiting;
         }
@@ -689,9 +723,11 @@ GoRouter buildRouter({
         ),
       GoRoute(
         path: Routes.studentHome,
-        builder: (_, _) => const AskForNotifications(
-          side: Side.student,
-          child: StudentHomeScreen(),
+        builder: (_, _) => const HcTabPage(
+          child: AskForNotifications(
+            side: Side.student,
+            child: StudentHomeScreen(),
+          ),
         ),
       ),
       GoRoute(
@@ -700,8 +736,11 @@ GoRouter buildRouter({
       ),
       GoRoute(
         path: Routes.studentLessons,
-        builder: (_, state) => StudentLessonsScreen(
-          history: state.uri.queryParameters['show'] == 'history',
+        builder: (_, state) => HcTabPage(
+          dark: false,
+          child: StudentLessonsScreen(
+            history: state.uri.queryParameters['show'] == 'history',
+          ),
         ),
       ),
       _ownScreen(
@@ -969,8 +1008,9 @@ GoRouter buildRouter({
       ),
       GoRoute(
         path: Routes.home,
-        builder: (_, _) =>
-            const AskForNotifications(side: Side.coach, child: HomeScreen()),
+        builder: (_, _) => const HcTabPage(
+          child: AskForNotifications(side: Side.coach, child: HomeScreen()),
+        ),
       ),
       GoRoute(
         path: Routes.notices,
@@ -978,8 +1018,10 @@ GoRouter buildRouter({
       ),
       GoRoute(
         path: Routes.schedule,
-        builder: (_, state) => ScheduleScreen(
-          showRequests: state.uri.queryParameters['show'] == 'requests',
+        builder: (_, state) => HcTabPage(
+          child: ScheduleScreen(
+            showRequests: state.uri.queryParameters['show'] == 'requests',
+          ),
         ),
       ),
       GoRoute(path: Routes.students, builder: (_, _) => const StudentsScreen()),
@@ -1130,7 +1172,7 @@ GoRouter buildRouter({
           ),
           'students' => const EarningsScreen(showStudents: true),
           'stats' => StatsScreen(period: state.uri.queryParameters['period']),
-          _ => const WalletScreen(),
+          _ => const HcTabPage(child: WalletScreen()),
         },
       ),
     ],

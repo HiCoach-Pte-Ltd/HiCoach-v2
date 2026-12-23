@@ -343,19 +343,19 @@ module Packages
       end
     end
 
-    test "the renewal waits for a day on a payment she made by hand that Airwallex holds: she hears that, and then that it was paid" do
+    test "the renewal waits for a day on a payment she made by hand that Airwallex can't be asked about: she hears that, and then that it was paid" do
       with_payments do |fake|
         first = first_package(fake)
         open = PackagePurchase.find_by!(intent_id: by_hand.start[:intent_id])
-        fake.define_singleton_method(:capture) { |*| raise Payments::Unavailable, "not now" }
         fake.approve(open.intent_id)
+        fake.define_singleton_method(:intent) { |id| id == open.intent_id ? raise(Payments::Unavailable, "500") : super(id) }
         take_all
         22.times { hourly }
         assert_empty waiting_told
         3.times { hourly }
         assert_equal [ [ LATE_NOTICE ], LATE, [ LATE_NOTICE ] ], [ waiting_told, refusal { by_hand.call }, on_home ]
 
-        fake.singleton_class.remove_method(:capture)
+        fake.singleton_class.remove_method(:intent)
         assert_paid_once(fake, open)
         assert_equal [ LATE_NOTICE, "Your payment of S$190 for 2 hours of tennis with Daniel went through, and you have the credit." ], waiting_told
         assert_empty on_home

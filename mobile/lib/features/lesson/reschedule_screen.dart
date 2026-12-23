@@ -402,7 +402,7 @@ class _Picker extends ConsumerWidget {
     final days = options.days;
     final shown = days.isEmpty ? null : _shown;
     final booked = SgFormat.toSingapore(lesson.startsAt);
-    final place = lesson.locationName;
+    final place = lesson.placeLine;
     final today = () {
       final t = SgFormat.toSingapore(ref.watch(clockProvider)());
       return DateTime.utc(t.year, t.month, t.day);
@@ -457,6 +457,8 @@ class _Picker extends ConsumerWidget {
             )
           else if (error != null)
             _Failed(error: error!, onRetry: onRetry)
+          else if (options.noHours)
+            _NoHours(onSet: onRetry)
           else
             _Times(
               options: options,
@@ -604,6 +606,34 @@ class _Week extends StatelessWidget {
       ],
     );
   }
+}
+
+/// A coach with no weekly hours has no time to pick on any day: says so, and
+/// opens the hours. [onSet] reads the times again on the way back.
+class _NoHours extends StatelessWidget {
+  const _NoHours({required this.onSet});
+
+  final VoidCallback onSet;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    spacing: HiCoachShape.space12,
+    children: [
+      Text(
+        "You haven't set your weekly hours yet, so there are no times to pick "
+        'here.',
+        style: HiCoachText.label.copyWith(color: context.colors.ink),
+      ),
+      OutlinedButton(
+        onPressed: () async {
+          await context.push(Routes.fromSettings(Routes.setupHours));
+          if (context.mounted) onSet();
+        },
+        child: const Text('Set your hours'),
+      ),
+    ],
+  );
 }
 
 class _Times extends StatelessWidget {

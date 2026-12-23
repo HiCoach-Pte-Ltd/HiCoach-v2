@@ -1,7 +1,15 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
+
+/// How many pixels wide a picture shown [width] wide is kept in memory: as
+/// many as the phone shows, so a list of coaches doesn't fill a cheap phone's
+/// memory. Null, its own size, in a browser, which can show another site's
+/// picture without its pixels.
+int? shownPixels(BuildContext context, double width) =>
+    kIsWeb ? null : (width * MediaQuery.devicePixelRatioOf(context)).ceil();
 
 /// A person's photo, or their initial on Emerald 100 when there is none (or it
 /// will not load). Decorative: the name always sits beside it.
@@ -57,6 +65,7 @@ class HcAvatar extends StatelessWidget {
                     child: Image.network(
                       photoUrl!,
                       fit: BoxFit.cover,
+                      cacheWidth: shownPixels(context, size),
                       // In a browser, a photo from another site that doesn't
                       // allow its bytes to be read is still shown, as a plain
                       // picture.

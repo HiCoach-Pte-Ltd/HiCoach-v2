@@ -155,6 +155,10 @@ void main() {
     expect(find.text('Add another sport'), findsOneWidget);
     expect(find.text('S\$80 an hour'), findsOneWidget);
     expect(find.text('Rate not set yet'), findsOneWidget);
+    // Tennis has a rate, so it has both rows; Pickleball has only its own.
+    expect(find.text('Private lesson'), findsNWidgets(2));
+    expect(find.text('Group class'), findsOneWidget);
+    expect(find.byTooltip('Stop teaching Tennis'), findsOneWidget);
     expect(
       find.text('A rise to S\$90 an hour starts on Sun 27 Dec.'),
       findsOneWidget,
@@ -324,6 +328,27 @@ void main() {
       app.requestsTo('PATCH', '/api/v1/coach/sports/$_tennis').single.data,
       {'hourly_rate_cents': 9000, 'applies_to': 'new_bookings'},
     );
+  });
+
+  testPhone("the price sheet offers Try again when the sports can't be read", (
+    t,
+  ) async {
+    var down = true;
+    final app = ratesApp(
+      replies: {
+        ('GET', '/api/v1/coach/sports'): (_) => down
+            ? errorReply(503, 'unavailable')
+            : jsonReply(200, readExample('coach_sports')),
+      },
+    );
+    await app.pump(t);
+    app.container.read(routerProvider).go(Routes.priceChange(_tennis));
+    await t.pumpAndSettle();
+    expect(find.text("Couldn't load your sports."), findsOneWidget);
+    down = false;
+    await t.tap(find.text('Try again'));
+    await t.pumpAndSettle();
+    expect(rateBox(), findsOneWidget);
   });
 
   testPhone('both rate forms, opened by their own address, go to Sports and '

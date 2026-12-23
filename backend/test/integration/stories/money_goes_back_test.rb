@@ -73,7 +73,7 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       taught
       decide(disagree, "refunded-30")
       CardRefundsJob.perform_now
-      assert_equal "S$80 charged, S$40 given back", paid_as_staff_read
+      assert_equal "S$80 charged, S$40 being sent back", paid_as_staff_read
       @airwallex.refund_becomes(@airwallex.refunds.keys.sole, "FAILED", failure_reason: "Card closed")
       CardRefundsJob.perform_now
       assert_equal "S$80 charged", paid_as_staff_read
@@ -81,9 +81,14 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       assert_equal 0, Admin::Students::Page.new(sarah, now: Time.current).spent_cents
       Payments::SendRefund.again!(CardRefund.sole, by: @staff)
       CardRefundsJob.perform_now
-      assert_equal "S$80 charged, S$40 given back", paid_as_staff_read
+      assert_equal "S$80 charged, S$40 being sent back", paid_as_staff_read
       books_agree(t("2027-01-05 10:00"))
       assert_equal(-4000, Admin::Students::Page.new(sarah, now: Time.current).spent_cents)
+      @airwallex.refund_becomes(@airwallex.refunds.keys.last, "ACCEPTED")
+      CardRefundsJob.perform_now
+      assert_equal "S$80 charged, S$40 given back", paid_as_staff_read
+      assert_equal "HiCoach looked into it. S$40 went back to your card. The bank can take some days to show it.", student_lesson.dig("disagreement", "line")
+      assert_equal "HiCoach looked into it. S$40 went back to Sarah's card and came off your wallet.", coach_lesson.dig("disagreement", "line")
     end
   end
 
@@ -111,8 +116,8 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       before = books_agree(t("2026-12-17 12:30"))["pending_cents"]
       decide(disagree, "refunded-60")
       assert_equal before, books_agree(t("2026-12-17 13:00"))["pending_cents"]
-      assert_equal "HiCoach looked into it. 1 credit refunded to book with Daniel.", student_lesson.dig("disagreement", "line")
-      assert_equal "HiCoach looked into it. 1 credit refunded to Sarah to book with you. You keep what you were paid for it, " \
+      assert_equal "HiCoach looked into it. 1 credit refunded for booked or new lessons with Daniel.", student_lesson.dig("disagreement", "line")
+      assert_equal "HiCoach looked into it. 1 credit refunded to Sarah for booked or new lessons with you. You keep what you were paid for it, " \
                    "so the new lesson pays nothing more.", coach_lesson.dig("disagreement", "line")
       teach_another(t("2026-12-22 10:00"))
       books_agree(t("2026-12-22 12:00"))
@@ -206,7 +211,9 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       disagreement = disagree
       assert_equal [ "unchanged" ], Disagreements::Decide.choices(disagreement, now: Time.current).map(&:last), "nothing is refunded while the bank has it"
       dispute(WON)
+      assert_equal "Sarah disputed this payment and the bank gave it back. S$80 is back in your wallet.", coach_lesson.dig("payment", "note")
       decide(disagreement, "refunded-30")
+      assert_equal "S$40 is going back to Sarah's card.", coach_lesson.dig("payment", "note")
       CardRefundsJob.perform_now
       assert_equal fee_taken - 4000, in_wallet(t("2026-12-17 14:00"))
       dispute(%w[PRE_ARBITRATION PENDING_DECISION])

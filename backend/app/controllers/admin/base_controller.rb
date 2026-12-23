@@ -95,9 +95,16 @@ module Admin
       redirect_back_or_to admin_root_path, allow_other_host: false, alert: GONE
     end
 
+    # What a refused form's redirect carries: why, and which box of which form to put right.
+    def refusal(error, field: error.try(:field)) = { alert: error.message, flash: { refused: refused(field) } }
+
+    # The form is named as the page's scripts name it: its address and Rails' _method.
+    def refused(field) = { "field" => field, "form" => "#{request.path} #{params[:_method]}" }
+
     # A refused form on a list page: the page again with what was typed (its view reads params) and why.
-    def show_again(message)
+    def show_again(message, field: nil)
       flash.now[:alert] = message
+      flash.now[:refused] = refused(field)
       index
       render :index, status: :unprocessable_entity
     end
@@ -113,6 +120,15 @@ module Admin
 
     # ?as_left=1 opens the list as it was left without what staff typed being in the address.
     def reopen_list = (params.merge!(list_as_left(controller_name)) if params[:as_left])
+
+    # A list opened in full comes this many rows at a time: ?page=2 is the next ones (AdminListsHelper#page_links).
+    # Its order must end in the id, so that no row is on two pages.
+    ROWS_A_PAGE = 100
+
+    def in_pages(list)
+      last = [ (list.unscope(:includes, :order).count / ROWS_A_PAGE.to_f).ceil, 1 ].max
+      list.limit(ROWS_A_PAGE).offset((text_param(:page).to_i.clamp(1, last) - 1) * ROWS_A_PAGE)
+    end
 
     # "Tue 8 Dec, 3:05 pm" in Singapore time.
     def sg_time(time)
