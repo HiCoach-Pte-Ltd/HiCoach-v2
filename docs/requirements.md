@@ -2605,6 +2605,11 @@ Details of the booking page (Confirmed by Joshua, 11 Dec 2026; were Claude's cho
 - A weekly request has no lesson until the coach accepts, so on the home it is one line under "Waiting for your coach" ("Wednesdays at 7:00 am, from Wed 16 Dec") that opens the request's own page. The same time can't be asked for twice by the same person while the first request waits.
 - Not yet, when this was written: travel time between lessons (came on 11 Dec 2026: see "Smart scheduling with travel time") and distance surcharges (built since: see "Distance surcharges"). The student's own Google Calendar came on 10 Dec 2026: see "The student's Google Calendar".
 
+A request that wasn't booked, on hicoach.app's Home (Recommended: Claude's choice, 23 Dec 2026):
+
+- The app tells the student in a notice; hicoach.app has none, so the request only went from Home and someone was left waiting. Home now has "Not booked", with a card for each: "Daniel couldn't take this time.", "This time was taken first. Nothing is charged." or "Daniel didn't answer in time." The card opens the lesson's or the weekly request's page, which has "Pick another time".
+- It covers what the notice covers: lesson and weekly requests, and a lesson link whose time was taken. It shows for 7 days, or until something newer is booked or asked for with that coach.
+
 Holding the card at booking, and taking a booking back (piece 3b, 9 Dec 2026). The rules were already decided: "a lesson booked closer than that is held at booking" (Charging and credits, 4), a hold is released when a request is declined or lapses (Unanswered and short-notice bookings), and a request the student sent can be taken back (piece 2, 9 Dec 2026). The details are Recommended: Claude's choices, for Joshua to change.
 
 - The hold: while payments are on, each lesson asked for on the booking page that starts within 6 days has its price held on the saved card at the moment the student asks, before the coach is told. A lesson further away is held 6 days before it, as any lesson is. The hold stays while the request waits, and is let go within 5 minutes when the coach declines, accepts someone else for that time, doesn't answer in time, or the student takes the request back.
@@ -3142,6 +3147,7 @@ The phone app's booking screens (built 12 Dec 2026; Recommended: Claude's choice
 - The first sport is picked to start with, and the class size starts at the first the server sends.
 - If the price can't be loaded, the line says "Couldn't load the price." with "Try again", and the button to send waits until it loads.
 - Closing the weekly question without an answer sends nothing.
+- A new child's missing name or birth year is said first, before the weekly question, which would otherwise be asked twice. (Recommended: Claude's choice, 23 Dec 2026)
 - After sending, the app opens Lessons, then the lesson's page when the answer names one lesson. The page it lands on starts with the green tick and "Booking sent" (23 Dec 2026; until then the server's sentence showed at the bottom of the screen).
 - A refusal that needs a card, or a lesson paid, and a bank that wants to approve the hold, open the app's own "Your card" and "Approve your payment" (since 17 Dec 2026; until then hicoach.app). When the screen says a card is needed, it is read again when the student comes back to the app, and pulling down reads it again.
 
@@ -3221,6 +3227,11 @@ Accepting in the app, built 16 Dec 2026 (Recommended: Claude's choice, 16 Dec 20
 - The drawing's "Waiting for you" chip is left out: the question says it.
 - A lesson that can no longer be answered shows how it stands in the link page's words, with no Accept or Decline.
 - A decline sent twice by the same person answers as the first did, and the coach is told once.
+
+A lesson sent to one of a child's two parents (Recommended: Claude's choice, 23 Dec 2026):
+
+- The other parent sees it too, as they see all of the child's lessons: under "Waiting for Lisa" on hicoach.app's Home, and in Lessons with "Waiting for Lisa". Until then it wasn't there, and a week of a weekly lesson that credit didn't cover went from their Home while it waited for the parent who pays.
+- It opens the lesson with "Daniel sent this lesson to Lisa. Only Lisa can accept or decline it, because Lisa pays for it.", in place of asking them to sign in with another account.
 
 Where the rules above are silent (Recommended: Claude's choice, 12 Dec 2026):
 
