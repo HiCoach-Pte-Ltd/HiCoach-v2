@@ -28,9 +28,13 @@ module Student
     end
 
     # What it cost, for History: "1 h of credit", "30 min of credit, S$40", "S$80, S$40 back",
-    # "Cancelled", "Cancelled, S$80". The lesson's page has the whole line (call).
+    # "Cancelled", "Cancelled, S$80". Credit that came back is a sentence of its own: "Cancelled. Your 1 h of credit
+    # came back", "S$80. 30 min of credit came back". The lesson's page has the whole line (call).
     def short
-      [ ("cancelled" if cancelled?), *(monthly? ? "paid monthly" : old_app&.downcase_first || short_parts) ].compact.join(", ").upcase_first.presence
+      return [ ("Cancelled" if cancelled?), "#{yours? ? 'Your' : "#{payer_name}'s"} #{credit_back}" ].compact.join(". ") if all_credit_back?
+
+      cost = [ ("cancelled" if cancelled?), *(monthly? ? "paid monthly" : old_app&.downcase_first || short_parts) ].compact.join(", ").upcase_first
+      [ cost.presence, credit_back ].compact.join(". ").presence
     end
 
     private
@@ -39,7 +43,7 @@ module Student
     def old_app = (Copy.old_app_paid(@subject) if lesson?)
 
     def short_parts
-      parts = [ (Copy.credits(credit_minutes) if credit_minutes), *short_card, to_charge, ("#{Copy.credits(minutes_back)} back" if minutes_back) ].compact
+      parts = [ (Copy.credits(credit_minutes) if credit_minutes), *short_card, to_charge ].compact
       return parts if parts.any?
       return [] unless to_pay?
 
@@ -48,6 +52,9 @@ module Student
       else []
       end
     end
+
+    # The lesson took credit alone, and as much came back.
+    def all_credit_back? = !monthly? && !old_app && minutes_back && minutes_back == credit_minutes && short_card.empty? && to_charge.nil?
 
     # What the card paid and what went back to it, or what is owed.
     def short_card

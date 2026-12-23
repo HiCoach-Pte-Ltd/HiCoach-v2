@@ -89,6 +89,37 @@ namespace :v1 do
     abort error.message
   end
 
+  # Before the night, on a server with the live Airwallex keys: asks Airwallex about each card in the list it sent back
+  # (Import::V1::CardsLookup). It only asks, writes nothing and prints counts. Needs no copy of v1.
+  #   V1_CARDS_LIST=/path/list.csv bin/rails v1:cards_lookup
+  desc "Look up each card of Airwallex's list at V1_CARDS_LIST at Airwallex, and count what is right and wrong"
+  task cards_lookup: :environment do
+    path = ENV["V1_CARDS_LIST"].presence || abort("Give the list Airwallex sent back: V1_CARDS_LIST=/path/list.csv")
+    abort "There is no file at V1_CARDS_LIST." unless File.file?(path)
+
+    puts Import::V1::CardsLookup.call(list: File.read(path))
+  rescue Import::V1::Cards::BadList, Import::V1::CardsLookup::NoAirwallex => error
+    abort error.message
+  end
+
+  # After the import: the saved cards that moved from Stripe, from the list Airwallex gives back (Import::V1::Cards).
+  # The list is a CSV file on this machine. Keep it out of the repository and out of chats. Prints counts and v2 ids.
+  # WRITE=1 needs the live Airwallex keys: it asks Airwallex about each card first, and writes only those that are ready.
+  #   V1_DATABASE_URL=postgres://... V1_CARDS_LIST=/path/list.csv bin/rails v1:cards            a dry run
+  #   V1_DATABASE_URL=postgres://... V1_CARDS_LIST=/path/list.csv WRITE=1 bin/rails v1:cards    writes to v2
+  desc "Give moved people their saved cards, from Airwallex's list at V1_CARDS_LIST: a dry run unless WRITE=1"
+  task cards: :environment do
+    url = ENV["V1_DATABASE_URL"].presence || abort("Give the restored copy of v1's database: V1_DATABASE_URL=postgres://...")
+    path = ENV["V1_CARDS_LIST"].presence || abort("Give the list Airwallex sent back: V1_CARDS_LIST=/path/list.csv")
+    abort "There is no file at V1_CARDS_LIST." unless File.file?(path)
+
+    Import::V1::Source.connect!(url: url)
+    puts Import::V1::Cards.call(list: File.read(path), write: ENV["WRITE"] == "1")
+  rescue Import::V1::Source::NotReadOnly, Import::V1::Cards::NothingImported, Import::V1::Cards::BadList, Import::V1::CardsLookup::NoAirwallex, Import::V1::Run::Stopped,
+         Import::V1::Quiet::Reached, Import::V1::ContactScrub::Refused => error
+    abort error.message
+  end
+
   # After the import and the fill forward, with v2's job workers still off: the numbers of the go or
   # no-go check (Import::V1::Checks). Reads the copy of v1 and v2 and writes nothing. It ends with an
   # error when a number fails.

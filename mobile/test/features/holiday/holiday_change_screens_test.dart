@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
+import '../students/students_screen_test.dart' show loadAppFonts;
 import 'holiday_support.dart';
 
 const christmasId = '76b2cdbb-b495-5a61-bc29-eaf4fff48e12';
@@ -315,6 +316,23 @@ void main() {
     await t.pumpAndSettle();
     expect(find.text('Tap your first day away, then your last.'), findsOne);
   });
+
+  // Seen on 23 Dec 2026: "Students away" alone on a second line at 390.
+  for (final width in [320.0, 360.0, 390.0, 430.0]) {
+    testPhone("Schedule's holiday links are on one line, or one to a line, at "
+        '${width.toInt()}', (t) async {
+      await t.runAsync(loadAppFonts);
+      t.view.physicalSize = Size(width, 844);
+      await openSchedule(t, changeApp(holidays: const [], list: const []));
+      await t.tap(find.text('Week'));
+      await t.pumpAndSettle();
+      final tops = {
+        for (final link in ['Set a holiday', 'Your holidays', 'Students away'])
+          t.getTopLeft(find.text(link)).dy,
+      };
+      expect(tops, hasLength(width < 390 ? 3 : 1));
+    });
+  }
 
   testPhone("Schedule's Week view opens Students away", (t) async {
     final app = changeApp(holidays: const [], list: const []);

@@ -100,7 +100,30 @@ module Student
         assert_equal "30 min of credit, S$40", cost
         Waivers::Set.new(daniel, lesson, minutes: 30, now: Time.current).call
         assert_equal "30 min of credit used, S$40 charged to your card, 30 min of credit came back", payment
-        assert_equal "30 min of credit, S$40, 30 min of credit back", cost
+        assert_equal "30 min of credit, S$40. 30 min of credit came back", cost
+      end
+    end
+
+    test "credit that all came back is one sentence, to the other parent with whose it was" do
+      tom = User.create!(email: "tom@example.sg", name: "Tom Moh", password: "correct-horse", roles: [ "student" ])
+      with_payments do
+        teach(credit: 60)
+        assert_equal "1 h of credit", cost
+        Waivers::Set.new(daniel, lesson, minutes: 30, now: Time.current).call
+        assert_equal "1 h of credit. 30 min of credit came back", cost
+        Waivers::Set.new(daniel, lesson.reload, minutes: 60, now: Time.current).call
+        assert_equal "Your 1 h of credit came back", cost
+        assert_equal "Sarah's 1 h of credit came back", cost(lesson.reload, tom)
+      end
+    end
+
+    test "a lesson paid with credit that weather cancelled says the credit came back" do
+      with_payments do
+        give_credit(sarah, 60)
+        book
+        travel_to t("2026-12-15 09:00")
+        Lessons::CancelByCoach.new(daniel, lesson, reason: "weather", scope: "this_lesson", now: Time.current).call
+        assert_equal "Cancelled. Your 1 h of credit came back", cost
       end
     end
 
