@@ -4,6 +4,7 @@
 
 **First say to Claude "yes to P26, then start the test build".** Answer Q3 with it, if you can (row 12). It builds for about 45 minutes while you do the rest.
 The letter is the step's name on this page. Every other name is a page in `docs/deploy/`, unless it says otherwise.
+On a phone, tap a letter to jump to its step, and swipe the table sideways to see the rest of it.
 **For** says what the step is for: the first **test** build, going **live**, or the **move** of the old app's people and data.
 
 | | Step | What it unlocks | Your time | What you wait for afterwards | Needs first | For |
@@ -14,7 +15,7 @@ The letter is the step's name on this page. Every other name is a page in `docs/
 | 3 | [**V**](#v-apples-private-addresses-let-hicoachs-email-through-20-minutes-any-day-before-the-night): email that reaches everybody | Sign-in codes on the night | 20 minutes | Amazon, up to 4 days if it hasn't said yes to HiCoach | Nothing | Live, move |
 | 4 | [**E**](#e-google-calendar-20-minutes-then-googles-review), item 4: Google's check of the name and logo | Row 29 | 5 minutes | Google, 2 to 3 working days | Nothing | Live |
 | 5 | [**O**, "Before anything else"](#before-anything-else-is-hicoach-registered-on-android-2-minutes-any-day-best-this-week): is HiCoach registered on Android? | Installing HiCoach on Android phones, today's app too | 2 minutes | Nothing, if it says "Registered". If not: not known | Nothing | Live |
-| 6 | Answer the questions in [decisions-to-check.md](../decisions-to-check.md), "Start here". Short of time? Live 1 to 8, Q39, Q1, Q3, Q9, Q18, Q23, P1, P38 and P39 | Rows 12 to 15 and 20 | 15 minutes | Claude, who builds what you chose | Nothing | All three |
+| 6 | Answer the questions in [decisions-to-check.md, "Start here"](../decisions-to-check.md#start-here-what-needs-your-answer). Short of time? Live 1 to 8, Q39, Q1, Q3, Q9, Q18, Q23, P1, P38 and P39 | Rows 12 to 15 and 20 | 15 minutes | Claude, who builds what you chose | Nothing | All three |
 | 7 | [**Y**](#y-do-links-open-the-app-two-things-to-compare-5-minutes-before-the-store-release): do links open the app? Two values, one of them the app signing key | Row 20 | 5 minutes | Claude, only if a value is another one | Nothing | Live |
 | 8 | [**X**](#x-google-and-apple-in-the-browser-version-of-the-coach-app-10-minutes-before-the-night): Google and Apple in the browser version | Coaches with an old phone get in | 10 minutes | Google, up to a few hours, then Claude | Nothing | Move |
 | 9 | [**T**](#t-put-the-websites-repairs-on-hicoachapp-2-minutes): the website's repairs | A "Get the app" button that shows on tablets | 2 minutes | A few minutes | Nothing | Website |
@@ -83,7 +84,7 @@ A step that needs one asks for it in Cloud Shell or on the company's own page. W
 **A screen that doesn't look like its step?** This goes for every step. Press nothing. Send Claude a picture of it with the letter and number of
 the step. Cover every key, password, address, phone number and account number first.
 
-**On a phone** you can read this page and do most of rows 1 to 9. Anything with Cloud Shell needs a computer. The tables are wide: swipe them sideways.
+**On a phone** you can read this page and do most of rows 1 to 9. Anything with Cloud Shell needs a computer.
 
 **Three things that come back in many steps**
 
@@ -535,7 +536,7 @@ and counts on Airwallex saying no in certain words. Those words are from Airwall
 real money moves, and nothing changes in the app.
 
 1. Once only: the test site needs a saved test card. Open <https://hicoach-backend-staging-139369729295.asia-southeast1.run.app/account/card>,
-   signed in as a student. If it shows a card that you typed in there, go to step 2. If not, add Airwallex's test card
+   signed in as a student: `lisa.moh@example.sg`, with the sample people's password (A, "Before you start", says where to read it). If it shows a card that you typed in there, go to step 2. If not, add Airwallex's test card
    `4035 5010 0000 0008`, with any later date and any 3 digits. A card added with Apple Pay or Google Pay isn't used.
 2. Open Cloud Shell ("Three things that come back in many steps", above). The newest row on
    <https://github.com/HiCoach-Pte-Ltd/HiCoach-v2/actions/workflows/staging.yml> must have a green tick. Then paste this and press Enter:
