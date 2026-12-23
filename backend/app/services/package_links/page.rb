@@ -162,6 +162,13 @@ module PackageLinks
     # Someone with a lesson that is still unpaid pays for it before buying.
     def owes? = pays? && UnpaidCharge.owing_by?(@user)
 
+    # The same package is renewing for this login by itself, so there is nothing to buy (Packages::Renew).
+    def renewing?
+      return @renewing if defined?(@renewing)
+
+      @renewing = Packages::Renew.under_way?(@package, @user, now: @now)
+    end
+
     def card = @user&.usable_card(Credits.today(@now))
     def card_missing? = pays? && !@user.nil? && card.nil?
     def card_page = "/account/card?return_to=#{path}"

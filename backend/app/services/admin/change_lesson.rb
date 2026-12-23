@@ -74,6 +74,7 @@ module Admin
         lengthens = new_minutes != @lesson.duration_minutes
         raise Refused, "Change the day, time, length or place." unless moves || lengthens || pick
         raise Refused, "Pick a time that hasn't passed." if moves && new_start <= @now
+        check_not_paid! if lengthens
 
         @skipped = []
         @lessons = 1
@@ -103,6 +104,17 @@ module Admin
       return unless all_later? && (series.nil? || @lesson.series_usual_starts_at.nil?)
 
       raise Refused, "This lesson isn't part of a running weekly lesson, so only it can be changed."
+    end
+
+    # Money taken early pays for the lesson as it was booked, and nothing more is taken for it or given back
+    # (Payments::TakenEarly): for another length the lesson is cancelled, which gives it back as credit.
+    def check_not_paid!
+      ids = all_later? ? later_lessons.map(&:id) : [ @lesson.id ]
+      paid = CardPayment.where(lesson_id: ids, status: "held").where.not(taken_early_at: nil).first or return
+
+      raise Refused, "#{Copy.money(paid.charged_cents)} was already taken from the card for the lesson on " \
+                     "#{Copy.day_time(paid.lesson.starts_at)}, so its length can't change. If the coach or the student cancels it, " \
+                     "the money comes back as credit with the coach, and the new length can be booked."
     end
 
     # A weekly lesson's weeks move by less than a week, so none lands on another's (SeriesPeriod).
@@ -139,10 +151,14 @@ module Admin
         request.update!(status: "accepted", answered_at: @now, answered_by: @by)
         @skipped = result.skipped_dates
       end
-      later = series.lessons.where(status: Lesson::OPEN_STATUSES).where("series_usual_starts_at >= ?", @lesson.series_usual_starts_at)
-                    .where("ends_at > ?", @now).order(:starts_at).to_a
+      later = later_lessons
       @lessons = later.size
       lengthen!(later, new_minutes) if lengthens
+    end
+
+    def later_lessons
+      series.lessons.where(status: Lesson::OPEN_STATUSES).where("series_usual_starts_at >= ?", @lesson.series_usual_starts_at)
+            .where("ends_at > ?", @now).order(:starts_at).to_a
     end
 
     def lengthen!(lessons, minutes)

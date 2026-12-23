@@ -19,7 +19,8 @@ module Coach
   # student confirms it, so it says what it would use then: "Uses 1 h of credit once Priya confirms".
   #
   # Shown for the same lessons as the card's money line (LessonMoney): still to be taught or
-  # answered. The package is named after whoever paid for it: "Lisa's" for Chloe's lesson.
+  # answered. Credit for money taken early (Payments::TakenEarly) is from no package either, and says what
+  # the lesson puts in the wallet all the same. The package is named after whoever paid for it: "Lisa's" for Chloe's lesson.
   #
   # A package is credit HiCoach has the purchase of (credit_batches.package_purchase_id). The sample
   # data's credit, written with no purchase, reads as credit from no package. A package bought on a
@@ -53,8 +54,11 @@ module Coach
     private
 
     def entry(lesson)
-      use = package_uses(lesson).first
-      return plain("Paid with #{Copy.credits(lesson.reserved_credit_minutes)}") unless use
+      use = package_uses(lesson).find { _1.credit_batch.from_package? }
+      unless use
+        cents = wallet_cents(lesson)
+        return plain("Paid with #{Copy.credits(lesson.reserved_credit_minutes)}").merge(wallet_cents: cents, wallet_line: wallet_line(lesson, cents))
+      end
 
       batch = use.credit_batch
       ahead = ahead_of(lesson, batch)
@@ -104,7 +108,7 @@ module Coach
       unit ? "#{hours} #{hours == 1 ? 'hour' : 'hours'}" : hours.to_s
     end
 
-    # The lesson's uses of package credit, the batch that expires soonest first.
+    # The lesson's uses of credit that pays the coach as it is used, or did when it was bought, the batch that expires soonest first.
     def package_uses(lesson)
       (uses[lesson.id] || []).select { _1.credit_batch.package_purchase_id }
                              .sort_by { [ _1.credit_batch.expires_on, _1.credit_batch.added_at, _1.credit_batch_id ] }
@@ -186,7 +190,7 @@ module Coach
     # The package credit the lessons' payers can still book with.
     def open_batches
       @open_batches ||= CreditBatch.where(payer_id: @lessons.map(&:payer_id).uniq, coach_profile_id: @lessons.map(&:coach_profile_id).uniq)
-                                   .where.not(package_purchase_id: nil).bookable(Credits.today(@now)).includes(:credit_uses).to_a
+                                   .where.not(package_purchase_id: nil).bookable(Credits.today(@now)).includes(:credit_uses).select(&:from_package?)
     end
   end
 end
