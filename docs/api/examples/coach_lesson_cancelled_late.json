@@ -51,7 +51,7 @@
     "cancelled_at": "2026-12-12T08:30:00+08:00",
     "cancelled_by": "student",
     "cancelled_by_name": "James",
-    "reason_line": null,
+    "reason_line": "Inside your 24-hour cancellation window",
     "inside_window": true,
     "window_hours": 24,
     "charged_line": "S$80 charged to James's card",

@@ -174,6 +174,20 @@ class StudentLessonChangesApiTest < ActionDispatch::IntegrationTest
     assert_equal "Nothing is charged.", ask(lesson, "cancel")["intro_lines"].first
   end
 
+  # Packages::Chargeback takes no credit for a dispute of part of the payment: staff settle it by hand.
+  test "credit whose package payment the bank has taken back in part comes back, and is said to before and after" do
+    package = Package.create!(coach_profile: daniel, sport: sports(:tennis), hours: 10, price_cents: 95_500)
+    purchase = Packages::Buy.new(PackageLink.create!(coach_profile: daniel, package: package), users(:lisa), now: Time.current).call
+    purchase.update!(charged_cents: 95_500)
+    lesson = create_confirmed(learner: :chloe, payer: users(:lisa), starts_at: t("2026-12-17 09:00"), ends_at: t("2026-12-17 10:00"))
+    CardDispute.create!(package_purchase: purchase, airwallex_id: "dst_1", stage: "CHARGEBACK", status: "REQUIRES_RESPONSE",
+                        amount_cents: 20_000, opened_at: Time.current)
+    assert_equal "Nothing is charged. Your 1 h of credit comes back, and still expires on 11 Dec 2027.", ask(lesson, "cancel")["intro_lines"].first
+    assert_includes send_it(lesson, "cancel").dig("lesson", "lines"),
+                    "You cancelled this lesson on Sat 12 Dec. Nothing is charged. 1 credit refunded, 10 left."
+    assert_equal 600, purchase.credit_batch.reload.left_minutes
+  end
+
   test "cancelling says it is done and shows the cancelled lesson; sending it again changes nothing" do
     body = send_it(dec_19, "cancel", params: { scope: "this_lesson", note: "School camp" })
     assert_response :ok

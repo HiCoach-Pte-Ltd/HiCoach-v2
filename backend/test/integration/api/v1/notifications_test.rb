@@ -60,6 +60,20 @@ class NotificationsApiTest < ActionDispatch::IntegrationTest
     assert_not_equal after, mark.call
   end
 
+  # unread_messages: the number on the student side's Messages tab, once a minute in a browser.
+  test "the student side's unread chat messages come along, and a coach's own don't" do
+    chat = Conversation.create!(coach_profile: coach_profiles(:daniel), person: users(:lisa))
+    said = ->(by) { travel_to(now) { chat.messages.create!(sender: by == "coach" ? daniel : users(:lisa), sent_by: by, body: "Hi") } }
+    messages = ->(as) { ask(:get, "/api/v1/notifications/unread", as: as).fetch("unread_messages") }
+    before = messages.(:lisa)
+    2.times { said.("coach") }
+    said.("student")
+    assert_equal before + 2, messages.(:lisa)
+    assert_equal 0, messages.(:daniel)
+    chat.update!(person_read_at: now + 1.minute)
+    assert_equal before, messages.(:lisa)
+  end
+
   test "a coach reads the same mark here as with the requests" do
     paid
     here = ask(:get, "/api/v1/notifications/unread").fetch("news_mark")
