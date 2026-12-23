@@ -141,6 +141,8 @@ class _RateStepScreenState extends ConsumerState<RateStepScreen> {
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
+                  // Enter saves, from the last box.
+                  onSubmitted: s == unrated.last ? (_) => _save(unrated) : null,
                   errorText: _errors[s.id],
                   // The coach is putting it right: what Save said no longer
                   // holds.
