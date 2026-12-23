@@ -87,6 +87,28 @@ class WebSecondParentPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a lesson of Lisa's cancelled with nothing charged doesn't tell Tom that Lisa paid" do
+    at_sample_time do
+      sign_in(tom)
+      get page
+      assert_select ".web-fact", text: /Paid by\s*Lisa Moh/
+      Payments::HoldFailed.new(dec_19, now: Time.current).call
+      get page
+      assert_includes response.body, "This lesson was cancelled because no card was saved. Nothing is charged."
+      assert_select ".web-fact", text: /Paid by/, count: 0
+    end
+  end
+
+  test "a lesson of Lisa's that Tom cancels too late to be free still says who pays" do
+    at_sample_time do
+      sign_in(tom)
+      post "/home/lessons/#{today.id}/cancel", params: { scope: "this_lesson" }
+      get "/home/lessons/#{today.id}"
+      assert_equal "cancelled", today.reload.status
+      assert_select ".web-fact", text: /Paid by\s*Lisa Moh/
+    end
+  end
+
   test "with every lesson of Chloe's gone, Tom still has her coach" do
     CoachStudent.create!(coach_profile: coach, learner: chloe, payer: lisa, joined_on: "2026-12-01")
     RecurringSeries.where(learner: chloe).update_all(status: "cancelled")

@@ -9,9 +9,12 @@ module GroupClasses
   # weeks of the parent who pays for the weekly class count: a week the other parent added is their own.
   #
   # The payer and the coach are each told (class_place_lost).
+  #
+  # out_of_reach: Airwallex couldn't be reached to hold the money, so nobody is told it was the card.
   class PlaceLost
-    def initialize(place, now:)
+    def initialize(place, now:, out_of_reach: false)
       @place = place
+      @out_of_reach = out_of_reach
       @now = now
       @class = place.group_class
       @coach = @class.coach_profile
@@ -23,7 +26,7 @@ module GroupClasses
         # Its bank approved the payment in the same moment.
         next if @place.card_payments.exists?(status: "held", payer_id: @place.payer_id)
 
-        give_up(@place, "card")
+        give_up(@place, @out_of_reach ? "out_of_reach" : "card")
         ended = member.present? && times_lost >= Payments::HoldFailed::SERIES_LIMIT
         leave_weekly_class if ended
         tell(ended)
@@ -40,7 +43,7 @@ module GroupClasses
 
     # Since they last joined the weekly class: the member's row changes only then.
     def times_lost
-      GroupClassPlace.where(learner_id: @place.learner_id, payer_id: member.payer_id, cancelled_reason: "card", cancelled_at: member.updated_at..)
+      GroupClassPlace.where(learner_id: @place.learner_id, payer_id: member.payer_id, cancelled_reason: GroupClassPlace::LOST, cancelled_at: member.updated_at..)
                      .joins(:group_class).where(group_classes: { group_class_series_id: member.group_class_series_id }).count
     end
 
@@ -53,7 +56,7 @@ module GroupClasses
 
     def tell(weekly_ended)
       data = GroupClasses.place_data(@place).merge(payer_name: @place.payer.name, coach_name: @coach.user.name, weekly_ended: weekly_ended,
-                                                   keeps_other_weeks: member.present? && !weekly_ended,
+                                                   keeps_other_weeks: member.present? && !weekly_ended, out_of_reach: @out_of_reach,
                                                    joined: @class.joined, capacity: @class.capacity)
       [ @place.payer, @coach.user ].each { Notify.record(user: _1, kind: "class_place_lost", data: data) }
     end

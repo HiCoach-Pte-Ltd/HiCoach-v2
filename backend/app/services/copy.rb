@@ -541,20 +541,22 @@ module Copy
 
   # The same for a lesson's payment (Lessons::Payment), nil when no code takes anything off. A card's part
   # that the code brings under the minimum charge says so (rule 9).
-  def self.promo_price_of(payment)
+  def self.promo_price_of(payment, whose: "your")
     return unless payment.promo_off_cents.positive?
 
-    promo_price(payment.card_lesson_cents, payment.promo_off_cents, payment.promo_code.code) + raised_words(payment)
+    promo_price(payment.card_lesson_cents, payment.promo_off_cents, payment.promo_code.code) + raised_words(payment, whose)
   end
 
-  # What the card pays for a lesson, for the one who pays: "S$40 (S$40 off with SUMMER10)", or "S$80"; and why,
-  # when it is raised to the lowest card payment.
-  def self.card_price_of(payment) = promo_price_of(payment) || money(payment.lesson_part_cents) + raised_words(payment)
+  # What the card pays for a lesson: "S$40 (S$40 off with SUMMER10)", or "S$80"; and why, when it is raised to the
+  # lowest card payment. whose: "Lisa's", for the other parent.
+  def self.card_price_of(payment, whose: "your")
+    promo_price_of(payment, whose: whose) || money(payment.lesson_part_cents) + raised_words(payment, whose)
+  end
 
-  def self.raised_words(payment)
+  def self.raised_words(payment, whose)
     return "" unless payment.raised?
 
-    ". #{least_payment(payment.fee)}, so your card pays #{money(payment.card_cents)}"
+    ". #{least_payment(payment.fee)}, so #{whose} card pays #{money(payment.card_cents)}"
   end
   private_class_method :raised_words
 
@@ -615,6 +617,10 @@ module Copy
   def self.no_show_money(lesson)
     lesson.paid_in_old_app ? "It was paid for in the old app, so HiCoach gives the money back." : "Nothing is charged."
   end
+
+  # After "It was a late cancellation.", when a promo code left nothing to charge: "FREE2 took off the whole price, so
+  # nothing is charged." (Lessons::Payment#late_free_code).
+  def self.code_paid_all(*codes) = "#{codes.to_sentence} took off the whole price, so nothing is charged."
 
   # What a lesson that went ahead costs, as part of a sentence: "it is charged in full" (it: what the sentence calls the
   # lesson), "1 h of credit is used", or "30 min of credit is used and S$40 is charged".

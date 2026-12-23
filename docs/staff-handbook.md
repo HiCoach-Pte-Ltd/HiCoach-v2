@@ -39,7 +39,21 @@ no, someone on the team adds your address on the **Staff** page. If it says "Goo
 can sign in until Google is back. Whoever is signed in already can go on: don't sign out or close that browser.
 
 **Start with the numbers.** The links at the top carry a number when something waits: "Payouts (3)",
-"Disagreements (1)". On a phone they are behind "Menu". Go through the ones with a number each day.
+"Disagreements (1)". On a phone they are behind "Menu". Go through them each day, in this order:
+
+1. **Chats, Coaches and Reviews**, when they have a number: somebody reported something. If a child is involved or
+   somebody may be in danger, everything else waits ([section 8](#8-someone-reports-a-chat-a-profile-or-a-review)).
+2. **Disputes**: after its "Answer by" day the bank decides without us. The nearest day is on top
+   ([section 7](#7-the-bank-took-a-payment-back)).
+3. **Payouts**. Open it every day, also without a number: "Sent more than once", "Waiting too long" and "Closed and removed
+   accounts that need you" have none. The number is only what is to be sent now ([section 2](#2-it-is-sunday-the-payouts)
+   and [section 3](#3-a-payout-failed)).
+4. **Disagreements**: first the refunds that didn't go through, then what is to be decided
+   ([section 5](#5-the-two-disagree-about-a-lesson)).
+5. **Unpaid**: the student can't book until it is settled ([section 6](#6-a-lesson-wasnt-paid-for)).
+
+A case leaves the number once it is dealt with, a dispute once Airwallex has your answer. Only the old app's lessons
+under "To give back by hand" stay in it for 14 days, whatever you did.
 
 **A red line at the top about card holds** ("Card holds last checked 4 h ago: lessons may go unheld.") means
 HiCoach's timed work has stopped. Tell Joshua at once. You can't fix it from the panel.
