@@ -206,6 +206,8 @@ void main() {
         expect(sent, hasLength(1));
         expect(find.text(words), findsOneWidget);
 
+        // The bar with the words is gone: it lies over a button at the foot.
+        await t.pump(const Duration(seconds: 5));
         await t.pumpAndSettle();
 
         signal(on: true);
