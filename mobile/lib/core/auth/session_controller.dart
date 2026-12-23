@@ -135,7 +135,7 @@ class SignedOut extends SessionState {
 class SignedIn extends SessionState {
   /// Opens the [last] side used, when this login still has it; otherwise the
   /// first it has.
-  SignedIn(this.user, {Side? last, this.restored = false})
+  SignedIn(this.user, {Side? last, this.restored = false, this.kept = false})
     : side = user.sides.contains(last) ? last : user.sides.firstOrNull;
 
   final User user;
@@ -145,6 +145,9 @@ class SignedIn extends SessionState {
 
   /// Opened with the sign-in saved on this device, not by signing in now.
   final bool restored;
+
+  /// Opened as the login last loaded, before the server had answered.
+  final bool kept;
 }
 
 final sessionControllerProvider =
@@ -161,6 +164,20 @@ class SessionController extends Notifier<SessionState> {
 
   Future<void>? _expiry;
 
+  DateTime? _openedAt;
+
+  /// How much of [showKeptAfter] is left for the first screen: checking the
+  /// sign-in comes out of the same 5 seconds. Every later screen has them all.
+  Duration takeWait() {
+    final opened = _openedAt;
+    _openedAt = null;
+    if (opened == null) return showKeptAfter;
+    final gone = ref.read(clockProvider)().difference(opened);
+    // Longer ago, or the phone's clock was set: not the first screen's wait.
+    if (gone.isNegative || gone > showKeptAfter * 2) return showKeptAfter;
+    return gone < showKeptAfter ? showKeptAfter - gone : Duration.zero;
+  }
+
   /// Every token is plain letters, digits and signs. The phone refuses to send
   /// anything else, which would read as "Can't reach HiCoach" at every try.
   static final _canBeSent = RegExp(r'^[\x20-\x7e]*$');
@@ -175,6 +192,7 @@ class SessionController extends Notifier<SessionState> {
   Future<void> restore() async {
     state = const Restoring();
     _expiry = null;
+    _openedAt = ref.read(clockProvider)();
     final tokens = ref.read(tokenStoreProvider);
     final String? token;
     try {
@@ -436,7 +454,7 @@ class SessionController extends Notifier<SessionState> {
       final raw = await ref.read(lastLoginStoreProvider).read();
       if (raw == null) return null;
       final user = User.fromJson(jsonDecode(raw) as Map<String, dynamic>);
-      final kept = SignedIn(user, last: await _lastSide());
+      final kept = SignedIn(user, last: await _lastSide(), kept: true);
       return kept.side == Side.coach ? kept : null;
     } on Object {
       return null;
