@@ -180,6 +180,7 @@ Compared with every setting the code reads (`backend/app`, `config`, `lib`, `db/
 | `DATABASE_HOST` | `/cloudsql/hicoach-live:asia-southeast1:hicoach-live` |
 | `WEB_BASE_URL` | `https://hicoach.app` |
 | `ADMIN_HOST` | `admin.hicoach.app` |
+| `REPORTS_EMAIL` | Left out, unless the reports should go somewhere else than hello@hicoach.app. When a chat, a coach's profile or a review is reported, HiCoach emails it, at most every 15 minutes, with no names. The test site sends none |
 | `CORS_ORIGINS` | `https://coach.hicoach.app,https://hicoach-coach.web.app` |
 | `LOAD_BALANCER_IPS` | The fixed address from step 5 |
 | `AIRWALLEX_LIVE` | `1` |
@@ -403,6 +404,7 @@ Email Communication**, check that `hicoach.app` is registered as a sender. Witho
    | `LIVE_APPLE_CLIENT_IDS`, `LIVE_APPLE_WEB_CLIENT_ID` | The same as the `STAGING_` ones |
    | `LIVE_FCM_PROJECT` | The same as `STAGING_FCM_PROJECT` |
    | `LIVE_LOAD_BALANCER_IPS` | From step 5 |
+   | `LIVE_REPORTS_EMAIL` | Only if the emails about reported people should go somewhere else than hello@hicoach.app. **Somebody must read that mailbox every day**: it is how HiCoach hears of a report. For two people, put a comma between them |
 
 4. Tell Claude. The workflow file (the draft at the end of this page) is added by a pull request then, not before.
 
@@ -632,6 +634,7 @@ In `https://console.cloud.google.com`, project `hicoach-live`. The button names 
 | The site is down | The `/up` check | 2 to 5 minutes |
 | The jobs stop: no charges, no notices | The `/up/jobs` check | 10 minutes |
 | Something fails while the site carries on | The error alert. Copy the line to Claude (`joshua-steps.md`, L, with the project `hicoach-live`) | A minute, then hourly |
+| Somebody reports a chat, a coach or a review | An email to hello@hicoach.app, with a link (`docs/staff-handbook.md`, section 8) | 15 minutes |
 | The app or a page crashes | Sentry, once it is on (`joshua-steps.md`, N) | A minute |
 
 What to do then, and what never to do: `bad-days.md`.
@@ -951,6 +954,7 @@ jobs:
           APPLE_CLIENT_IDS: ${{ vars.LIVE_APPLE_CLIENT_IDS }}
           APPLE_WEB_CLIENT_ID: ${{ vars.LIVE_APPLE_WEB_CLIENT_ID }}
           FCM_PROJECT: ${{ vars.LIVE_FCM_PROJECT }}
+          REPORTS_EMAIL: ${{ vars.LIVE_REPORTS_EMAIL }}
           LOAD_BALANCER_IPS: ${{ vars.LIVE_LOAD_BALANCER_IPS }}
           APPLE_PAY: ${{ vars.LIVE_APPLE_PAY || '0' }}
           GOOGLE_PAY: ${{ vars.LIVE_GOOGLE_PAY || '0' }}
@@ -971,6 +975,7 @@ jobs:
           settings="$settings|MEDIA_BUCKET=hicoach-live-media|MEDIA_SIGNER=$RUN_ACCOUNT|FCM_PROJECT=$FCM_PROJECT"
           settings="$settings|AIRWALLEX_LIVE=1|AIRWALLEX_APPLE_PAY=$APPLE_PAY|AIRWALLEX_GOOGLE_PAY=$GOOGLE_PAY|AIRWALLEX_PAYNOW=$PAYNOW"
           [ -z "$SENTRY_DSN" ] || settings="$settings|SENTRY_DSN=$SENTRY_DSN"
+          [ -z "$REPORTS_EMAIL" ] || settings="$settings|REPORTS_EMAIL=$REPORTS_EMAIL"
           secrets="HICOACH_DATABASE_PASSWORD=live-database-password:latest,SECRET_KEY_BASE=live-secret-key-base:latest"
           secrets="$secrets,DEVISE_JWT_SECRET_KEY=live-devise-jwt-secret-key:latest"
           secrets="$secrets,ACTIVE_RECORD_ENCRYPTION_PRIMARY_KEY=live-ar-primary-key:latest"

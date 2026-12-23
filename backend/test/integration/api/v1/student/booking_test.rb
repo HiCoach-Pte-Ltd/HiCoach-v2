@@ -355,7 +355,8 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
       send_it(times: [ SUNDAY ])
       assert_refused :conflict, "card_needed"
       assert_equal "https://hicoach.app/account/card?return_to=/daniel-reyes", response.parsed_body.dig("error", "web_url")
-      assert_equal({ "steps" => [ "Pick a time", "Add a card", "Book" ], "line" => "Add a card and your booking goes to Daniel.", "times" => [ "Sun 13 Dec, 9:00 to 10:00 am" ],
+      assert_equal({ "steps" => [ "Pick a time", "Add a card", "Book" ], "line" => "Add a card and your booking goes to Daniel.",
+                     "none_line" => "Lessons are paid by card. Add yours once and it is used for every lesson you book.", "times" => [ "Sun 13 Dec, 9:00 to 10:00 am" ],
                      "money_line" => "S$80 is held on your card, not taken. Free to cancel until 24 hours before.", "shown_cents" => 8000 },
                    response.parsed_body.dig("error", "asking"))
       assert_equal [ "Pick a time", "Add a card", "Book" ], screen["steps"]
@@ -365,6 +366,18 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
       ask("/details", params: { times: [ SUNDAY ] })
       assert_response :ok
       assert_empty Lesson.where(payer: lisa, created_via: "student_booking")
+    end
+  end
+
+  test "with no card but credit, the card step says the credit pays first" do
+    give_credit(lisa, 120)
+    with_payments do
+      send_it(times: [ SUNDAY ])
+      assert_refused :conflict, "card_needed"
+      asking = response.parsed_body.dig("error", "asking")
+      assert_match(/\APaid with your credit\./, asking["money_line"])
+      assert_equal "Lessons are paid by card, after any credit you have with Daniel. Add yours once and it is used for every lesson you book.",
+                   asking["none_line"]
     end
   end
 
