@@ -36,7 +36,7 @@ module Student
 
       def lines
         [ @page.intro, (@page.confirmed_line if @page.state == :confirmed), *([ *@page.weeks_off.map(&:line), @page.ends_line, @page.surcharge_line ] if details?),
-          (@page.hold_line if waiting?) ].compact
+          *([ @page.hold_line, @page.cancel_line ] if waiting?) ].compact
       end
 
       # The website shows the lesson's details only while it is open, or booked for this login.

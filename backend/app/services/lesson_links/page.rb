@@ -206,6 +206,28 @@ module LessonLinks
       [ credit_sentence, card_sentence ].compact.join(" ")
     end
 
+    # In place of payment_line until there is a card to charge. Before signing in, someone the coach picked may
+    # have credit, which isn't shown to whoever holds the link.
+    def signed_out_line
+      return payment_line unless card_needed?
+
+      [ "Lessons are paid by card#{", after any credit you have with #{coach_first_name}" if @lesson.payer_id}.", card_sentence ].join(" ")
+    end
+
+    def card_missing_line = "#{CARD_LINE} #{payment_line}"
+
+    # Until when cancelling is free, before accepting: "Free to cancel until Fri 8 Jan, 9:00 am. After that you pay
+    # for the lesson in full."
+    def cancel_line
+      late = @now > @lesson.free_to_cancel_until
+      if @link.recurring_series
+        first = "The first lesson is #{late_words}: once you accept, you pay for it even if you cancel. " if late
+        "#{first}#{late ? 'Each later' : 'Each'} lesson is free to cancel until #{window_words}. After that you pay for it in full."
+      elsif late then "This lesson is #{late_words}: once you accept, you pay for it even if you cancel."
+      else "Free to cancel until #{Copy.day_time(@lesson.free_to_cancel_until)}. After that you pay for the lesson in full."
+      end
+    end
+
     # What payment_line says the card pays, in cents: sent back on accepting (Confirm).
     def shown_cents = payment.card_cents
 
@@ -310,7 +332,8 @@ module LessonLinks
       if @link.recurring_series
         "#{coach_first_name} has been told. Your lessons are on #{when_line}."
       else
-        "#{coach_first_name} has been told. See you on #{Copy.day_time(@lesson.starts_at.in_time_zone)}."
+        [ "#{coach_first_name} has been told. See you on #{Copy.day_time(@lesson.starts_at.in_time_zone)}.",
+          Student::LessonPage.new(@lesson, @user, now: @now).free_to_cancel_line ].compact.join(" ")
       end
     end
 
@@ -319,6 +342,20 @@ module LessonLinks
     def payment = @payment ||= Lessons::Payment.new(@lesson, now: @now, confirming: @user)
 
     def noun = @link.recurring_series ? "weekly lesson" : "lesson"
+
+    # The window the lesson was made with: "24 hours before", "8 pm the night before".
+    def window_words
+      minute = @lesson.cancellation_night_before_minute
+      return "#{CancellationWindow.clock(minute)} the night before" if minute
+
+      "#{@lesson.cancellation_window_hours} #{'hour'.pluralize(@lesson.cancellation_window_hours)} before"
+    end
+
+    def late_words
+      return "past free cancelling, #{window_words}" if @lesson.cancellation_night_before_minute
+
+      "less than #{window_words.delete_suffix(' before')} away"
+    end
 
     # The one who declined it, the coach who sent it, or anyone else (who learns no more than that it closed).
     def declined_title
@@ -408,11 +445,15 @@ module LessonLinks
       return "Payment comes in a later update: on this test site you accept without paying." unless Payments.on? && cents.positive?
 
       amount = Copy.money(cents)
-      held = if Payments::PlaceHold.due?(@lesson, @now, confirming: @user) then "#{amount} is held on your card when you accept."
-      else "#{amount} is held on your card 6 days before the lesson."
+      due = Payments::PlaceHold.due?(@lesson, @now, confirming: @user)
+      held = if @link.recurring_series
+        "#{"#{amount} for the first lesson is held on your card when you accept. " if due}" \
+          "Each #{'later ' if due}lesson's price is held on your card 6 days before it. A lesson is charged when it ends."
+      else
+        "#{amount} is held on your card #{due ? 'when you accept' : '6 days before the lesson'}. It is charged when the lesson ends."
       end
       least = " #{Copy.least_payment(@lesson.fee)}." if payment.raised?
-      "#{held} It is charged when the lesson ends.#{least}#{test_site}"
+      "#{held}#{least}#{test_site}"
     end
 
     def test_site = (" This test site only takes test cards." if Payments.gateway.env == "sandbox")
