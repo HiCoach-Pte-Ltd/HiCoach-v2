@@ -54,11 +54,18 @@ module Emails
                   button: "Approve the payment", url: WebAddress.url("account/pay/class/#{@place.id}"))
     end
 
+    def started = whose == "your" ? "you started" : "#{Copy.first_name(@place.learner.name)} started"
+
     def place_lost
       lines = [ "We couldn't hold the payment for #{whose} place in #{title} on #{day_time}, so the place is given up. " \
                 "Nothing was charged." ]
-      lines << "It was the third time, so the later weeks are given up too." if @data["weekly_ended"]
-      lines << "Check your card, then join again if there is still space."
+      if @data["for_everyone"]
+        lines << (@data["weekly_ended"] ? "It was the third time, and #{started} it, so the entire series is cancelled for everyone." : "#{started.upcase_first} it, so the class is cancelled for everyone.")
+        lines << "Check your card before you book again."
+      else
+        lines << "It was the third time, so the later weeks are given up too." if @data["weekly_ended"]
+        lines << "Check your card, then join again if there is still space."
+      end
       Message.new(subject: "#{whose.upcase_first} place in the class on #{day} is given up", lines: lines,
                   button: "Check your card", url: WebAddress.url("account/card?return_to=/g/#{@class.shared_code}"))
     end

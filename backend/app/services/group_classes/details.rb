@@ -187,6 +187,8 @@ module GroupClasses
       when "holiday" then "Cancelled for your holiday. The students were told, and nobody was charged.#{back}#{point}"
       when "too_few" then "#{too_few_line(group_class)}#{back}"
       when "starter" then starter_line(group_class)
+      when "starter_card"
+        "The payment for #{Copy.first_name(group_class.started_by.name)}, who started this class, couldn't be held. The other students were told, and nobody was charged."
       when SwitchedOff::REASON then "#{SwitchedOff::CLASS_LINE}#{back}"
       when "weather" then "You cancelled this class for the weather. The students were told, and nobody was charged.#{back}"
       else

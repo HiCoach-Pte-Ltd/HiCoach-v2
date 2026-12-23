@@ -33,9 +33,10 @@ class GroupClass < ApplicationRecord
   # coach: the coach cancelled it (cancelled_why says why). weather: the coach cancelled it for the
   # weather. holiday: the coach set a holiday over it. too_few: fewer students than it needs were in
   # it at one of its two checks (GroupClasses::MinimumCheck). starter: the student who started it
-  # cancelled it (GroupClasses::GiveUp). account_switched_off: the account of its coach, or of the
+  # cancelled it (GroupClasses::GiveUp). starter_card: that student lost their place, because the payment for it couldn't be
+  # held (GroupClasses::PlaceLost). account_switched_off: the account of its coach, or of the
   # student who started it, was switched off (SwitchedOff).
-  CANCEL_REASONS = %w[coach weather holiday too_few starter account_switched_off].freeze
+  CANCEL_REASONS = %w[coach weather holiday too_few starter starter_card account_switched_off].freeze
 
   belongs_to :coach_profile
   belongs_to :sport

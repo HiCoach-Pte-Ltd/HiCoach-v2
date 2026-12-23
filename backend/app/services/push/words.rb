@@ -336,7 +336,8 @@ module Push
     def class_place_lost
       [ "Class place given up",
         "#{Copy.first_name(@data.fetch('payer_name'))}'s payment couldn't be held, so #{Copy.first_name(@data.fetch('learner_name'))}'s " \
-        "place in #{@data.fetch('title')} on #{Copy.day_time(Time.zone.parse(@data.fetch('starts_at')))} is given up.",
+        "place in #{@data.fetch('title')} on #{Copy.day_time(Time.zone.parse(@data.fetch('starts_at')))} is given up." \
+        "#{" #{Copy.first_name(@data.fetch('learner_name'))} started it, so the #{@data['weekly_ended'] ? 'entire series' : 'class'} is cancelled for everyone." if @data['for_everyone']}",
         "/classes/#{@data.fetch('group_class_id')}" ]
     end
 

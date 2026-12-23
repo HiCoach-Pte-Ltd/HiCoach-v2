@@ -21,7 +21,7 @@ module Payments
     end
 
     # amount_cents: the real price, when the class is over and its price is known.
-    def initialize(place, now:, amount_cents: GroupClasses::Price.most_cents(place.group_class))
+    def initialize(place, now:, amount_cents: GroupClasses::Price.most_for(place.group_class, place.learner_id))
       super(place, now: now, payer: place.payer)
       @amount_cents = amount_cents
     end
