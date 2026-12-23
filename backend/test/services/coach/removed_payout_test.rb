@@ -95,6 +95,7 @@ module Coach
         ActiveSupport::Notifications.subscribed(->(*) { count += 1 }, "sql.active_record") { waits("2026-12-27 10:00") }
         count
       end
+      queries.call # the first one in a process also reads what the tables look like
       before = queries.call
       3.times do |i|
         payment = CardPayment.create!(lesson: lessons(:mei_nina_completed), payer: users(:priya), payment_card: card, status: "charged", amount_cents: 8000,
