@@ -346,7 +346,7 @@ class CoachSetupApiTest < ActionDispatch::IntegrationTest
     get "/api/v1/coach/setup", headers: auth(:new_coach)
     assert_response :ok
     assert_matches_example "coach_setup.json", body
-    assert_equal [ "1 of 6 done", "sport", false ], body.values_at("label", "next_step", "complete")
+    assert_equal [ "Get set up", "1 of 6 done", "sport", false ], body.values_at("title", "label", "next_step", "complete")
     assert_equal [ "Account", "Sport", "Photo and showcase video", "Rate and packages", "Weekly hours", "Invite your students" ],
                  body["steps"].map { _1["title"] }
 
@@ -371,6 +371,29 @@ class CoachSetupApiTest < ActionDispatch::IntegrationTest
     coach_profiles(:new_coach).update!(video_key: "coaches/#{coach_profiles(:new_coach).id}/video/ben.mp4")
     get "/api/v1/coach/setup", headers: auth(:new_coach)
     assert_equal [ "6 of 6 done", nil, true ], body.values_at("label", "next_step", "complete")
+  end
+
+  test "a coach who moved from the old app is told what is still to do, their bank account too, and isn't welcomed as new" do
+    ben = coach_profiles(:new_coach)
+    travel_to(t("2026-12-12 08:45")) do
+      V1Import.create!(v1_table: "coaches", v1_id: SecureRandom.uuid, v2_table: "coach_profiles", v2_id: ben.id, created_at: Time.current)
+      CoachSport.create!(coach_profile: ben, sport: sports(:tennis), hourly_rate_cents: 8000)
+      put_hours(:new_coach, [ { weekday: 1, blocks: [ { starts: "07:00", ends: "10:00" } ] } ])
+      with_payments do
+        get "/api/v1/coach/setup", headers: auth(:new_coach)
+        assert_equal [ "Finish your move", "4 of 7 done", "bank_account" ], body.values_at("title", "label", "next_step")
+        assert_equal({ "key" => "bank_account", "title" => "Bank account", "line" => "Add your bank account to withdraw.", "done" => false },
+                     body["steps"][4])
+
+        coach_profiles(:daniel).bank_accounts.current.first.dup.update!(coach_profile: ben, recipient_id: "ben_moved")
+        get "/api/v1/coach/home", headers: auth(:new_coach)
+        assert_equal [ "5 of 7 done", "photo_video" ], body["setup"].values_at("label", "next_step")
+        assert_equal "DBS / POSB account ending 4321", body["setup"]["steps"][4]["line"]
+      end
+
+      get "/api/v1/coach/setup", headers: auth(:new_coach)
+      assert_equal "4 of 6 done", body["label"], "nothing can be paid out without Airwallex's keys, so no bank account is asked for"
+    end
   end
 
   test "a coach's reschedule limit caps the times the coach offers, and with reschedules off they offer one" do
