@@ -3,14 +3,15 @@
 # - An approved payout that hasn't reached Airwallex yet is sent again (Payouts::Send looks for the
 #   transfer first, so nothing is sent twice).
 # - A payout with Airwallex is asked after, in case Airwallex's message about it never came; so is
-#   one paid in the last few days, because a coach's bank can still turn a paid transfer away.
+#   one paid in the last few days, because a coach's bank can still turn a paid transfer away, and one that failed in
+#   them with no transfer found, because it can have been made all the same.
 # - One that fails for a reason nobody expected is reported, and the rest are still sent and asked after.
 class PayoutsJob < ApplicationJob
   queue_as :default
 
   # A new payout is left to its own SendPayoutJob for this long.
   LEFT_TO_ITS_JOB = 2.minutes
-  WATCHED_AFTER_PAID = 3.days
+  WATCHED_FOR = 3.days
 
   def perform
     return unless Payments.on?
@@ -19,7 +20,9 @@ class PayoutsJob < ApplicationJob
     Payout.where(status: "starting").where(created_at: ..(now - LEFT_TO_ITS_JOB)).find_each do |payout|
       attempt(payout) { Payouts::Send.new(payout, now: now).call }
     end
-    Payout.where(status: "sent").or(Payout.where(status: "paid", paid_at: (now - WATCHED_AFTER_PAID)..)).find_each do |payout|
+    lately = now - WATCHED_FOR
+    Payout.where(status: "sent").or(Payout.where(status: "paid", paid_at: lately..))
+          .or(Payout.where(status: "failed", airwallex_id: nil, failed_at: lately..)).find_each do |payout|
       attempt(payout) { Payouts::Sync.new(payout, now: now).call }
     end
   end
