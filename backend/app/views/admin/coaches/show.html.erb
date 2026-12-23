@@ -228,7 +228,7 @@
                 <span class="admin-pill">Shown</span>
               <% end %>
               <% reports.each do |report| %>
-                <p class="admin-review-state">Reported <%= sg_time(report.created_at) %> by <%= render "admin/shared/person", user: report.reporter %>: <span class="admin-text"><%= report.reason || "No reason given" %></span></p>
+                <p class="admin-review-state">Reported <%= sg_time(report.created_at) %> by <%= person_link report.reporter, class: "admin-review-author" %>: <span class="admin-text"><%= report.reason || "No reason given" %></span></p>
               <% end %>
               <%# The record, once it says more than the hiding in force above. %>
               <% if review.moderations.size > (review.hidden? ? 1 : 0) %>

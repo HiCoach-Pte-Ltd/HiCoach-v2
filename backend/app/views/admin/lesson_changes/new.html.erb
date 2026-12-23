@@ -2,7 +2,7 @@
 <% payer = @lesson.payer %>
 <% weekly = @lesson.recurring_series&.status == "active" && @lesson.series_usual_starts_at %>
 <% content_for :title, "Change a lesson" %>
-<% if payer %><p class="admin-back"><%= link_to "← #{payer.name}", admin_student_path(payer, anchor: "upcoming") %></p><% end %>
+<p class="admin-back"><%= student_page ? link_to("← #{payer.name}", student_page) : link_to("← Lesson", admin_lesson_path(@lesson)) %></p>
 <h1 class="admin-title">Change a lesson</h1>
 <p class="admin-hint"><%= @lesson.learner.name %>'s <%= @lesson.sport.name.downcase %> with <%= coach.name %>:
   <%= sg_time(@lesson.starts_at) %>, <%= Copy.duration(@lesson.duration_minutes) %>, at <%= @lesson.location_name.presence || "no place set" %>.
