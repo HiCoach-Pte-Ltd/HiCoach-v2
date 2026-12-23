@@ -161,4 +161,20 @@ class AdminStudentsPagesTest < ActionDispatch::IntegrationTest
     get admin_student_path(users(:daniel))
     assert_response :not_found
   end
+
+  test "someone who stopped halfway through signing up: staff read what is missing, until it is given" do
+    sign_in_staff
+    kim = User.create!(email: "kim@example.sg", name: "kim", name_needed: true, apple_uid: "a-kim", roles: [])
+    page = -> { get "/admin/students/#{kim.id}"; css_select("main").text.squish }
+
+    get "/admin/students"
+    assert_match(/kim kim@example.sg None yet/, css_select("tbody").text.squish)
+    assert_includes page.call, "No name typed yet: this one is the start of their email. No WhatsApp number yet: write to them by email. HiCoach asks for it"
+
+    kim.update!(name: "Kim Lee", name_needed: false)
+    assert_includes page.call, "No WhatsApp number yet"
+    assert_not_includes page.call, "No name typed yet"
+    kim.update!(whatsapp_number: "+6591230077")
+    assert_not_includes page.call, "HiCoach asks for it"
+  end
 end

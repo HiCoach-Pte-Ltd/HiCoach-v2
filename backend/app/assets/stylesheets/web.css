@@ -860,6 +860,13 @@ ol.web-lines { margin: 0; padding-left: var(--space-5); }
 .web-chat-back:hover, .web-chat-menu:hover { background: var(--paper-2); }
 .web-chat-back:active, .web-chat-menu:active { background: var(--emerald-50); }
 .web-chat-back:focus-visible, .web-chat-menu:focus-visible { outline-offset: 0; }
+.web-chat-book {
+  display: grid; place-items: center; flex: none; min-height: 48px; padding: 0 var(--space-3); border-radius: var(--radius-pill);
+  color: var(--emerald-700); font: 600 16px/24px var(--font-body); text-decoration: none;
+}
+.web-chat-book:hover { background: var(--paper-2); }
+.web-chat-book:active { background: var(--emerald-50); }
+.web-chat-book:focus-visible { outline-offset: 0; }
 .web-chat-head .web-avatar { width: 44px; height: 44px; }
 .web-chat-who { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .web-chat-name { margin: 0; font: 600 16px/24px var(--font-body); overflow-wrap: anywhere; }

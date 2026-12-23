@@ -42,7 +42,7 @@ module Admin
     end
 
     def lines
-      fresh = Lesson.includes(:unpaid_charge, card_payments: :card_refunds).find(lesson.id)
+      fresh = Lesson.includes(:unpaid_charge, card_payments: [ :card_refunds, :card_disputes ]).find(lesson.id)
       LessonMoney.new(fresh).lines.map { "#{_1.label}: #{_1.value}" }
     end
 
@@ -60,6 +60,16 @@ module Admin
       with_payments do
         teach
         assert_equal [ "Charged to the card: S$80", "Coach's earning: S$76.12" ], lines
+      end
+    end
+
+    test "a payment disputed with the bank says so, but not among the payer's lines, which the evidence page has" do
+      with_payments do
+        teach
+        CardDispute.create!(card_payment: lesson.card_payments.sole, airwallex_id: "dst_1", stage: "CHARGEBACK", status: "REQUIRES_RESPONSE",
+                            amount_cents: 8000, opened_at: t("2026-12-16 09:00"))
+        assert_equal [ "Charged to the card: S$80", "Disputed with their bank: S$80. Needs HiCoach's answer", "Coach's earning: S$76.12" ], lines
+        assert_equal [ "Charged to the card" ], LessonMoney.new(lesson.reload).payer_lines.map(&:label)
       end
     end
 
