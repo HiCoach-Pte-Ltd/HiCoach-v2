@@ -198,7 +198,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
       Notification.where(user: sarah, kind: "coach_holiday_changed").order(:created_at).last.body
     end
     assert_equal "Daniel is now away Wed 16 – Thu 17 Dec. Cancelled Thu 17 Dec. The S$80 already taken from your card came back as " \
-                 "1 h of credit to book with Daniel.", change.(Date.new(2026, 12, 17))
+                 "1 h of credit for booked or new lessons with Daniel.", change.(Date.new(2026, 12, 17))
     assert_equal "cancelled", lesson.reload.status
 
     # Another lesson, on a day added later: the notice is about that one.
