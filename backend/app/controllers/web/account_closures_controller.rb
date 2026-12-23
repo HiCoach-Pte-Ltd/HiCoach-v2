@@ -2,7 +2,7 @@ module Web
   # "Close your account", hicoach.app/account/close (spec, "A student or parent who leaves", built
   # 22 Dec 2026): the page the app's screen is, with the same sentences (Identity::CloseAccount). It
   # says what closing does, what HiCoach keeps, and either what to finish first or the word to type.
-  # Signed out, it goes to Account, which shows the sign-in buttons.
+  # Signed out, it goes to Account, which shows the sign-in buttons and comes back here after them.
   class AccountClosuresController < BaseController
     self.tab = :account
     PATH = "/account/close".freeze
@@ -14,7 +14,7 @@ module Web
 
     rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { connection }, with: -> { slow_down }
 
-    before_action -> { redirect_to(student_account_page_path) unless current_user }
+    before_action :sign_in_first, unless: :current_user
 
     # GET /account/close
     def show
@@ -35,6 +35,12 @@ module Web
     end
 
     private
+
+    # A line for them (a wrong password) goes along.
+    def sign_in_first
+      flash.keep
+      redirect_to student_account_page_path(return_to: PATH)
+    end
 
     def closure = ::Identity::CloseAccount.new(current_user, now: Time.current)
   end

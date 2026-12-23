@@ -188,8 +188,9 @@ class _ReviewState extends ConsumerState<StudentReviewScreen> {
                   // with the words under it.
                   Transform.translate(
                     offset: const Offset(-HiCoachShape.space4, 0),
+                    // No gap between them, or the fifth drops to a second line
+                    // on a phone 320 wide.
                     child: Wrap(
-                      spacing: HiCoachShape.space4,
                       children: [
                         for (final choice in screen.starChoices)
                           StarButton(
@@ -368,7 +369,7 @@ class _ReviewsState extends ConsumerState<StudentReviewsScreen> {
     final page = state.value;
     return StudentBandPage(
       onRefresh: () => ref.refresh(provider.future),
-      band: ReviewBand(title: page?.heading, coach: page?.coach),
+      band: ReviewBand(title: page?.heading ?? 'Reviews', coach: page?.coach),
       children: page == null
           ? [
               StudentNotLoaded(
@@ -435,16 +436,17 @@ class ReviewBand extends StatelessWidget {
               icon: Icon(Symbols.chevron_left_rounded, color: c.paper),
             ),
           ),
-          if ((title, coach) case (final title?, final coach?))
+          if (title != null)
             Row(
               spacing: HiCoachShape.space12,
               children: [
-                HcAvatar(
-                  name: coach.name,
-                  photoUrl: coach.photoUrl,
-                  onDark: true,
-                  size: 48,
-                ),
+                if (coach != null)
+                  HcAvatar(
+                    name: coach.name,
+                    photoUrl: coach.photoUrl,
+                    onDark: true,
+                    size: 48,
+                  ),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -457,10 +459,13 @@ class ReviewBand extends StatelessWidget {
                           style: HiCoachText.title2.copyWith(color: c.paper),
                         ),
                       ),
-                      Text(
-                        coach.name,
-                        style: HiCoachText.label.copyWith(color: c.greyOnDark),
-                      ),
+                      if (coach != null)
+                        Text(
+                          coach.name,
+                          style: HiCoachText.label.copyWith(
+                            color: c.greyOnDark,
+                          ),
+                        ),
                     ],
                   ),
                 ),

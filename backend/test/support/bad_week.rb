@@ -78,6 +78,8 @@ module BadWeek
     clocks = stops + plan.keys + plan.keys.map { _1 + 5.minutes }
     until clocks.empty?
       clock = clocks.uniq!&.min || clocks.min
+      raise "Somebody is still trying again long after the week: #{@refused&.last}" if clock > t(until_) + 3.days
+
       clocks.delete(clock)
       travel_to clock
       yield clock if block_given?
@@ -174,10 +176,17 @@ module BadWeek
       acts.("2027-01-06 12:30", -> { cancel(@eve, "2027-01-08 14:00") unless lesson(@eve, "2027-01-08 14:00").status == "cancelled" }),
       acts.("2027-01-07 11:02"),
       acts.("2027-01-07 13:30", -> { Disagreements::Write.new(lesson(@ann, "2027-01-07 10:00"), user: @ann, side: "student", text: "It was half an hour.", now: Time.current).call }),
-      acts.("2027-01-08 09:30", -> { Disagreements::Decide.new(lesson(@ann, "2027-01-07 10:00").reload_disagreement, choice: "refunded-30", decision: "It was.", by: @staff, now: Time.current).call }),
+      acts.("2027-01-08 09:30", -> { decide(lesson(@ann, "2027-01-07 10:00").reload_disagreement) }),
       acts.("2027-01-09 12:30", -> { Coach::Withdraw.new(@mia, now: Time.current).call if @mia.withdrawals.none? }),
       acts.("2027-01-10 10:30", -> { Payouts::Approve.new(staff: @staff, now: Time.current).call if Payouts::List.new(now: Time.current).ready.any? })
     ].to_h
+  end
+
+  # Killed once it was decided, staff see that it is and leave it: the jobs send the refund.
+  def decide(disagreement)
+    return if disagreement.outcome
+
+    Disagreements::Decide.new(disagreement, choice: "refunded-30", decision: "It was.", by: @staff, now: Time.current).call
   end
 
   # Cat presses Buy on the same link each time.

@@ -128,7 +128,13 @@ class StudentLessonsApiTest < ActionDispatch::IntegrationTest
     assert_equal [ group_class.id, "booked", "1 h 30 min", "Beginners' clinic with Daniel", "Priya", "Kallang Tennis Centre" ],
                  place.values_at("id", "state", "length", "title", "who", "place")
     wait = ask("lessons")["lessons"].find { _1["kind"] == "group_class" }
-    assert_equal [ "waiting_list", "Chloe", "Full. You're on the waiting list." ], wait.values_at("state", "who", "line")
+    assert_equal [ "waiting_list", "Chloe", "Full. Chloe is on the waiting list." ], wait.values_at("state", "who", "line")
+
+    # She asked to be told: once a place is open the card says so, as the class's page does.
+    GroupClassWait.sole.update!(way: "tell")
+    GroupClassPlace.sole.update!(status: "cancelled", cancelled_at: Time.current)
+    wait = ask("lessons")["lessons"].find { _1["kind"] == "group_class" }
+    assert_equal "There's a place now. Open the class to take it.", wait["line"]
   end
 
   test "someone new has an empty Home and Lessons" do
@@ -143,6 +149,10 @@ class StudentLessonsApiTest < ActionDispatch::IntegrationTest
     Conversation.create!(coach_profile: coach_profiles(:daniel), person: wei_ling)
     get "/api/v1/student/home", headers: headers
     assert_equal [ [], nil ], response.parsed_body.values_at("coaches", "find_coach")
+    coach_profiles(:daniel).user.update!(closed_at: Time.current)
+    get "/api/v1/student/home", headers: headers
+    assert_equal({ "title" => "Daniel is no longer on HiCoach", "line" => "Find a coach, or open another coach's link.", "button" => "Find a coach" },
+                 response.parsed_body["find_coach"], "Wei Ling's only coach closed their account")
     get "/api/v1/student/lessons", headers: headers
     assert_empty response.parsed_body["lessons"]
     get "/api/v1/student/lessons/history", headers: headers
@@ -286,7 +296,7 @@ class StudentLessonsApiTest < ActionDispatch::IntegrationTest
       [ today.id, SecureRandom.uuid, "nonsense" ].each do |id|
         get "/api/v1/student/lessons/#{id}", headers: headers
         assert_response :not_found
-        assert_equal "not_found", response.parsed_body.dig("error", "code")
+        assert_equal [ "not_found", "That lesson isn't one of yours." ], response.parsed_body["error"].values_at("code", "message")
       end
       get "/api/v1/student/lessons", headers: headers
       assert_not_includes response.body, today.id

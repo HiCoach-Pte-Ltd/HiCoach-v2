@@ -26,7 +26,7 @@ module Payouts
       rows = List.new(now: @now).ready
       rows = rows.select { _1.withdrawal.id == @only.id } if @only
       total = rows.sum { _1.withdrawal.amount_cents }
-      raise Admin::Refused, "There is nothing to send." if rows.empty?
+      raise Admin::Refused, @only ? CHANGED : "There is nothing to send." if rows.empty?
       if count && (rows.size != count.to_i || total != total_cents.to_i)
         raise Admin::Refused, CHANGED
       end

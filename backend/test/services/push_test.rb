@@ -24,8 +24,8 @@ class PushTest < ActiveSupport::TestCase
 
       assert_equal [ iphone, android ].map(&:id).sort, fake.sent.map { _1.first.id }.sort
       message = fake.sent.first.last
-      assert_equal [ "booking_requested", "Booking request", "Priya Lim asked for a lesson on Tue 15 Dec, 6:00 pm.", "/schedule?show=requests", true ],
-                   [ message.kind, message.title, message.body, message.address, message.alarm ]
+      assert_equal [ "booking_requested", "Booking request", "Priya Lim asked for a lesson on Tue 15 Dec, 6:00 pm.", "/schedule?show=requests", true, notification.id ],
+                   [ message.kind, message.title, message.body, message.address, message.alarm, message.notice ]
 
       rows = PushMessage.where(notification: notification).order(:created_at).to_a
       assert_equal [ iphone, android ].map(&:id).sort, rows.map(&:push_device_id).sort
@@ -79,6 +79,20 @@ class PushTest < ActiveSupport::TestCase
       assert_error_reported(Push::Busy) { perform_enqueued_jobs(only: PushJob) }
     end
     assert_no_enqueued_jobs only: PushJob
+  end
+
+  test "a push Firebase refuses for HiCoach's own fault is reported at once, and one to a phone it no longer knows isn't" do
+    give_phone(daniel)
+    with_push do |fake|
+      fake.answer(Push::Result.failed("401 THIRD_PARTY_AUTH_ERROR"), Push::Result.failed("404 UNREGISTERED", gone: true))
+      booking_requested
+      assert_error_reported(Push::Refused) { perform_enqueued_jobs(only: PushJob) }
+      assert PushDevice.exists?(user: daniel)
+
+      booking_requested
+      assert_no_error_reported { perform_enqueued_jobs(only: PushJob) }
+      assert_not PushDevice.exists?(user: daniel)
+    end
   end
 
   test "a switched-off account's cancelled lesson is never pushed" do
