@@ -731,6 +731,56 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_paid_in_two
   end
 
+  # What she paid by card for the lesson, early and at its end, and all the coach got for it.
+  def paid_and_earned = [ lesson.card_payments.where(status: %w[charged credited]).sum(:charged_cents), earnings.sum(&:last) ]
+
+  test "made longer with a promo code of the coach's: the code comes off the lesson once" do
+    lesson(promo_code: PromoCode.create!(code: "SUMMER10", coach_profile: daniel, amount_off_cents: 1000))
+    assert_equal 7000, taken_after(minutes: 120).charged_cents
+    jobs
+    assert_equal [ 8000 ], @bank.held.map(&:last)
+    finish
+    assert_equal [ 15_000, expected(7000) + expected(8000) ], paid_and_earned
+  end
+
+  test "made longer with a percentage of the coach's: it comes off both hours, as if the card had paid them together" do
+    lesson(promo_code: PromoCode.create!(code: "HALF", coach_profile: daniel, percent_off: 50))
+    taken_after(minutes: 120)
+    finish
+    assert_equal [ 8000, 2 * expected(4000) ], paid_and_earned
+  end
+
+  test "made longer with one of HiCoach's codes: she pays the price less the code, and the coach gets what both payments bring without it" do
+    lesson(promo_code: PromoCode.create!(code: "HALF50", percent_off: 50))
+    taken_after(minutes: 120)
+    assert_equal 2 * (expected(8000) - expected(4000)), Lessons::Payment.new(lesson, now: Time.current).hicoach_pays_cents
+    finish
+    assert_equal [ 8000, 2 * expected(8000) ], paid_and_earned
+    assert_equal 2 * (expected(8000) - expected(4000)), PromoCodes::HicoachPays.paid_cents(lesson)
+  end
+
+  test "made longer with one of HiCoach's codes that has taken off its most already: nothing more comes off, and the coach gets the same" do
+    lesson(promo_code: PromoCode.create!(code: "ALLBUT", percent_off: 50), promo_most_cents: 4000)
+    taken_after(minutes: 120)
+    finish
+    assert_equal [ 12_000, 2 * expected(8000) ], paid_and_earned
+  end
+
+  test "made longer with a code, cancelled free and booked again, or cancelled late: the code still comes off once" do
+    lesson(promo_code: PromoCode.create!(code: "SUMMER10", coach_profile: daniel, amount_off_cents: 1000))
+    taken_after(minutes: 120)
+    jobs
+    cancel
+    jobs
+    book_again
+    jobs
+    assert_equal [ 8000 ], @bank.held.map(&:last)
+    cancel(at: lesson.starts_at - 1.hour)
+    jobs
+    lesson.reload
+    assert_equal [ 15_000, expected(7000) + expected(8000) ], paid_and_earned
+  end
+
   test "a distance charge that came while her bank's screen was open: the money pays for the lesson, and the card for the distance" do
     taken_after(surcharge: 1000)
     assert_equal 60, lesson.reserved_credit_minutes
