@@ -98,6 +98,8 @@ module Push
       return unless words
 
       title, body, address = words
+      # The lesson page's words (page_intro) say it already.
+      body = Payments::TakenEarly.said(body, @lesson, whose: (@lesson.payer_id == user.id ? "your" : "#{payer}'s")) if @lesson && !coach? && body.match?(Payments::TakenEarly::NOTHING_CHARGED)
       # The words as they were sent (Notify.record keeps them): a lesson or class moved since, or a price
       # or report changed, doesn't change what an earlier notice said. Older rows have none and read as
       # what they are about is now. The address still opens what the notice is about as it is now.

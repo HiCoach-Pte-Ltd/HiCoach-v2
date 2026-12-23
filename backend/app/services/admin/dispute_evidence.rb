@@ -38,7 +38,11 @@ module Admin
     def learner = (@lesson || @place).learner
     def payer = (@purchase || @lesson || @place).payer
     def coach = (@purchase || @record).coach_profile.user
-    def what = @purchase ? "package" : @lesson ? "lesson" : "group class"
+    def what
+      return @lesson ? "lesson" : "group class" unless @purchase
+
+      @purchase.package? ? "package" : "payment"
+    end
 
     # What became of the package's credit, from its batch and the lessons' uses of it.
     def credit

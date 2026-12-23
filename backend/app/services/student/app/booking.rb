@@ -69,21 +69,23 @@ module Student
       # The details step for the request as it stands: the money line, the heading, and the weekly
       # question asked before sending when "Repeat every week" is off (null with it on, for a custom
       # time, or while the request would be refused). promo_line is what a promo code typed would take off, or
-      # why it can't be used (null with no code, or no time picked).
+      # why it can't be used (null with no code, or no time picked). shown_cents is what the card pays as this says it,
+      # which the app sends back with the request; the weekly question has its own, for a yes.
       def self.details(page, book, repeat:, custom:, class_size:)
         asked = book.asked
         money_line = page.request_money_line(book)
-        return { money_line: money_line, promo_line: book.promo_line, title: nil, line: nil, weekly: nil } unless asked
+        return { money_line: money_line, promo_line: book.promo_line, shown_cents: nil, title: nil, line: nil, weekly: nil } unless asked
 
         runs = asked.runs
         minutes = ((runs.first.last - runs.first.first) / 60).round
         size = Requests::Book.class_sizes(asked.coach_sport).find { _1.to_s == class_size.to_s }
         price = Copy.money(Requests::Book.price_cents(asked.coach_sport, minutes)) unless size
         what = "#{Copy.duration(minutes)} of #{asked.coach_sport.sport.name.downcase} with #{page.coach_first_name}"
-        { money_line: money_line, promo_line: book.promo_line,
+        { money_line: money_line, promo_line: book.promo_line, shown_cents: book.shown_cents,
           title: runs.one? ? Copy.day_time(runs.first.first) : "#{runs.size} lessons",
           line: "#{what}, #{size ? "a group class of up to #{size}" : "#{price}#{' each' unless runs.one?}"}",
-          weekly: (weekly(page, runs, price, [ book.promo_line_if_weekly, page.weekly_renewal_line(book) ], book.late_to_cancel) unless repeat || custom) }
+          weekly: (weekly(page, runs, price, [ book.promo_line_if_weekly, page.weekly_renewal_line(book) ], book.late_to_cancel)
+                     .merge(shown_cents: book.weekly_lesson_cents) unless repeat || custom) }
       end
 
       # What the app shows once the request is sent: the website's green tick (sent; its steps are the screen's) and
@@ -107,7 +109,7 @@ module Student
       # What "Your card" says for a request that only waits for a card: the app sends it again once one is saved.
       def self.asking(page, book, weekly:)
         { steps: page.steps, line: page.asking_line, times: page.asking_times(book.asked, weekly: weekly),
-          money_line: [ book.promo_line, page.request_money_line(book) ].compact.join(" ") }
+          money_line: [ book.promo_line, page.request_money_line(book) ].compact.join(" "), shown_cents: book.shown_cents }
       end
 
       def self.approve(held, user, now:)

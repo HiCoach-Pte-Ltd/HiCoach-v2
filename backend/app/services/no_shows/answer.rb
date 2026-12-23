@@ -12,7 +12,7 @@ module NoShows
   # A lesson cancelled another way while the report waited is left as it is: the report closes and no
   # one is told.
   #
-  # The student, or both parents of a child (StudentHolidays.told), are told: no_show_accepted or
+  # The student, or both parents of a child (StudentHolidays.told_of), are told: no_show_accepted or
   # no_show_declined. A coach who didn't answer is told it was accepted too.
   #
   # Refused (Requests::Refused): not_waiting (no report waits on the lesson; a second call gets this

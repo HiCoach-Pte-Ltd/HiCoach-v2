@@ -281,20 +281,23 @@ module Coach
       name = earning.learner&.name
       # A package's payment the bank took back, for its unused credit (Packages::Chargeback).
       if earning.card_dispute_id && earning.package_purchase_id
-        return buyer(earning, earning.source == "chargeback" ? "Disputed package payment" : "Disputed package payment returned")
+        paid = earning.package_purchase.package? ? "package payment" : "payment"
+        return buyer(earning, earning.source == "chargeback" ? "Disputed #{paid}" : "Disputed #{paid} returned")
       end
 
       case earning.source
       when "lesson_charge" then name ? "Lesson with #{name}" : "Lesson"
       when "cancellation_charge" then [ cancelled(earning), name ].compact.join(", ")
       when "class_charge", "class_month" then "#{earning.occasion&.shown_title || 'Group class'}#{", #{name}" if name}"
-      when "package_credit_used" then name ? "Lesson with #{name}, from a package" : "Lesson from a package"
+      when "package_credit_used"
+        from = earning.package_purchase&.package? == false ? "from credit" : "from a package"
+        name ? "Lesson with #{name}, #{from}" : "Lesson #{from}"
       when "chargeback" then name ? "Disputed payment, #{name}" : "Disputed payment"
       when "chargeback_returned" then name ? "Disputed payment returned, #{name}" : "Disputed payment returned"
       when "refund" then name ? "Given back, #{name}" : "Given back"
       when "promo_code" then [ "HiCoach paid for #{earning.lesson&.promo_code&.code || 'a promo code'}", name ].compact.join(", ")
       when "promo_code_returned" then [ "Taken back for #{earning.lesson&.promo_code&.code || 'a promo code'}, credit paid the lesson", name ].compact.join(", ")
-      when "package_credit_expired" then buyer(earning, "Package credit that expired unused")
+      when "package_credit_expired" then buyer(earning, "#{earning.package_purchase&.package? == false ? 'Credit' : 'Package credit'} that expired unused")
       when "package_paid_back" then buyer(earning, "Unused package credit paid back")
       else buyer(earning, "Package paid upfront")
       end

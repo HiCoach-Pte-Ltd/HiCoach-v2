@@ -15,6 +15,28 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     UnpaidCharge.create!(lesson: lesson, payer: lisa, amount_cents: 8000, reason: "issuer_declined")
   end
 
+  test "a lesson the old app was paid for, whose coach didn't show up, is listed with what to give back by hand" do
+    sign_in_staff
+    lesson = create_confirmed(learner: :chloe, payer: lisa, paid_in_old_app: true, starts_at: t("2026-12-10 10:00"), ends_at: t("2026-12-10 11:00"))
+    get admin_unpaid_lessons_path
+    assert_select "#give-back", 0
+
+    NoShows::Report.new(lisa, lesson, now: t("2026-12-10 10:20")).call
+    NoShows::Answer.new(lesson, agree: true, now: t("2026-12-10 10:30"), by: users(:daniel)).call
+    get admin_unpaid_lessons_path
+    assert_includes response.body, "Unpaid (1)"
+    assert_select "[aria-label='To give back by hand'] tbody tr", 1 do
+      [ lisa.name, lisa.email, "Daniel Reyes", "S$80", "Thu 10 Dec 2026, 10:00 am" ].each { |text| assert_select "td", /#{Regexp.escape(text)}/ }
+      assert_select "a[href=?]", admin_lesson_path(lesson)
+    end
+
+    # Nothing records that Stripe sent it: it stays listed, and the bar stops counting it after 14 days.
+    lesson.cancellation.update!(cancelled_at: 15.days.ago)
+    get admin_unpaid_lessons_path
+    assert_select "#give-back", 1
+    assert_includes response.body, ">Unpaid</a>"
+  end
+
   test "signed out, the page asks to sign in" do
     get admin_unpaid_lessons_path
     assert_redirected_to admin_sign_in_path
@@ -173,5 +195,39 @@ class AdminUnpaidLessonsTest < ActionDispatch::IntegrationTest
     post paid_admin_unpaid_lesson_path(owed), params: { to: "hicoach" }
     assert_redirected_to admin_sign_in_path
     assert_not owed.reload.paid?
+  end
+
+  # Money taken from a card that paid for nothing (LeftOverPayment): S$10 of the S$90 taken early for Lisa's lesson with a
+  # distance charge, cancelled with no trip made.
+  def left_over
+    lesson = create_confirmed(learner: :chloe, payer: lisa, status: "completed", starts_at: t("2026-12-10 10:00"), ends_at: t("2026-12-10 11:00"))
+    payment = CardPayment.create!(lesson: lesson, payer: lisa, payment_card: give_card(lisa), status: "charged", amount_cents: 9000,
+                                  charged_cents: 9000, intent_id: "int_left", settled_at: Time.current)
+    LeftOverPayment.record(payment, 1000, LeftOverPayment::DISTANCE)
+    LeftOverPayment.sole
+  end
+
+  test "money taken that paid for nothing is listed with whose it is and why, counted in the bar, and settled by an approver" do
+    left = left_over
+    sign_in_approver
+    get admin_unpaid_lessons_path
+    assert_includes response.body, "Unpaid (1)"
+    row = css_select("div[aria-label='Money taken that paid for nothing'] tbody tr").text.squish
+    [ lisa.name, lisa.email, "Daniel Reyes", "S$10", "S$90", "The distance charge: no trip was made, so nobody has earned it", "int_left" ].each { assert_includes row, _1 }
+
+    assert_no_difference([ "CoachEarning.count", "CardRefund.count" ]) { post settle_admin_left_over_payment_path(left) }
+    follow_redirect!
+    assert_includes response.body, "#{lisa.name}&#39;s S$10 is marked as settled."
+    assert_not_includes response.body, "Money taken that paid for nothing"
+    assert_not_nil left.reload.settled_by
+  end
+
+  test "staff who don't approve payouts see it, and can't mark it" do
+    left = left_over
+    sign_in_staff
+    get admin_unpaid_lessons_path
+    assert_select "form[action=?]", settle_admin_left_over_payment_path(left), 0
+    post settle_admin_left_over_payment_path(left)
+    assert_not left.reload.settled?
   end
 end

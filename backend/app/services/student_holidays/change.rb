@@ -132,6 +132,12 @@ module StudentHolidays
       list.reject { _1.user_id == @by.id }
     end
 
+    # Who hears of a change the coach of a coach's holiday makes, as when it was set (Set.told_by_coach).
+    def told_by_coach
+      (StudentHolidays.told(@learner) + @back.map { _1.series.payer } + class_back.map(&:payer) +
+        added_plans.flat_map { Set.told_by_coach(_1) }).compact.uniq
+    end
+
     # Whether a lesson cancelled in the days added would be charged (the review's waive switch).
     def charges? = added_plans.any? { |plan| plan.items.any? { _1.lesson && _1.decision.charged } }
 
@@ -376,11 +382,10 @@ module StudentHolidays
       payers.compact.uniq.reject { _1.id == @by.id }.each { |payer| record(payer, payer: payer) }
     end
 
-    # The coach changed a coach's holiday: everyone told when it was set hears all of it.
+    # The coach changed a coach's holiday: the family hears all of it, and someone else who pays what is theirs.
     def tell_family
-      people = StudentHolidays.told(@learner) + @back.map { _1.series.payer } + class_back.map(&:payer) +
-               added_plans.flat_map { Set.told_by_coach(_1) }
-      people.compact.uniq.each { record(_1, coach: @coach) }
+      family = StudentHolidays.told(@learner)
+      told_by_coach.each { |user| family.include?(user) ? record(user, coach: @coach) : record(user, payer: user) }
     end
 
     # The coach's own notification says to_coach (the push's words, Push::Words).

@@ -496,11 +496,11 @@ module GroupClasses
     # JoinWaitingList), so the form doesn't offer it again.
     def myself_in?(service) = service.in_ids(@group_class).include?(Learner.find_by(user: @user)&.id)
 
-    # The account's children, for the forms: name, and in when they have a place already by the
+    # The children the account acts for, for the forms: name, and in when they have a place already by the
     # rule of the service the form is sent to.
     def children(service)
       placed = service.in_ids(@group_class)
-      Children.of(@user).map { { name: _1.name, in: placed.include?(_1.id) } }
+      Children.acting_for(@user).map { { name: _1.name, in: placed.include?(_1.id) } }
     end
 
     # Whether the login is ticked on the waiting list form: not when they are in the class or in line already.

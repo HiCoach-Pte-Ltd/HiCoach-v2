@@ -265,6 +265,7 @@ module Copy
     "package_link_closed" => "This package can't be bought through this link any more.",
     "package_not_offered" => "That package isn't on offer any more.",
     "package_owed" => "A lesson you've had isn't paid for yet. Pay for it on Your card before you buy a package.",
+    "package_renewing" => "This package is already renewing for you, so nothing is taken here. Come back in an hour: if you don't have the new credit by then, you can buy it here.",
     "package_card_needed" => "Add a card before you buy.",
     "renew_card_needed" => "Add a card to turn it on.",
     "package_renew_closed" => "This package can't renew automatically any more.",
@@ -272,6 +273,8 @@ module Copy
     "package_needs_approval" => "Your bank wants to approve this payment with you.",
     "link_price_changed" => "What your card pays for this lesson changed. Check it and try again.",
     "package_price_changed" => "The price changed. Check the new price and try again.",
+    "book_price_changed" => "The price changed. Check the new price and try again.",
+    "amount_changed" => "The amount to pay changed. Check the new amount and try again.",
     "paynow_unavailable" => "PayNow couldn't be opened right now. Try again in a minute, or pay by card.",
     "paynow_promo_code" => "PayNow can't be used with a promo code. Pay by card, or take the code out.",
     "paynow_still_open" => "Your last PayNow code is still open. If you've paid it, your package shows here in a few minutes. " \
@@ -363,6 +366,9 @@ module Copy
   def self.not_parent(name)
     "You're no longer #{name}'s parent on HiCoach. To book for #{name} or change anything of #{name}'s, ask another of #{name}'s parents for a link."
   end
+
+  # The same, for the coach who picks that parent for the child (LessonLinks::Form).
+  def self.payer_not_parent(payer, name) = "#{first_name(payer)} can't book for #{name} any more. Choose another of #{name}'s parents."
 
   # A child's age for the coach: "9 this year" for a learner with a birth year, else nil (an adult,
   # or a child added before the birth year was asked).
@@ -570,6 +576,12 @@ module Copy
   # records for (Joshua, 21 Dec 2026). nil for a lesson v2 made, and where the import had nothing to say.
   def self.old_app_paid(lesson)
     { true => "Paid in the old app", false => "Not paid in the old app" }[lesson.paid_in_old_app]
+  end
+
+  # What a cancelled lesson costs when the coach didn't show up. One the old app took the money for isn't free yet:
+  # HiCoach gives that money back (Lesson.old_app_to_give_back).
+  def self.no_show_money(lesson)
+    lesson.paid_in_old_app ? "It was paid for in the old app, so HiCoach gives the money back." : "Nothing is charged."
   end
 
   # Credit is always shown in hours and minutes, and takes a singular verb ("is used", "goes back"):

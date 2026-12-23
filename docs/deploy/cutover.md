@@ -177,9 +177,12 @@ the person's list at Apple.
    - "stopped and nothing was written": run it again once. If it says so again, tell Claude.
 
    The list stays in Google Cloud and never goes into the repository or a chat. The last lines give, by v2 login id, the
-   people who have a lesson to come that needs a card and have none: they are the ones HiCoach asks each day. The line above
-   them also has people whose lessons their credit pays for, or who have none booked. A second list, for cards added after Stripe's
-   export, is read the same way on any later day. After a no-go, `v1:empty` counts these cards among its rows of cards: they are
+   people who have a lesson to come that needs a card and have none: HiCoach asks each of them once their lesson is within
+   6 days, then each day, for the first 2 weeks. Whoever's first such lesson is more than 20 days after the import is
+   never asked, and the lesson is cancelled 24 hours before it starts: the last line names them, so write to them
+   yourself. The line above them also has people whose lessons their credit pays for, or who have none booked. A second
+   list, for cards added after Stripe's export, is read the same way on any later day. After a no-go, `v1:empty` counts
+   these cards among its rows of cards: they are
    safe to delete, because the same list gives them back at the next try.
 
    **Then one real card, your own, before the go.** With the jobs still off, sign in to v2 as a student whose card moved
@@ -302,9 +305,9 @@ opened the new app. No coach is paid until they add a bank account.
 | moved credit | a moved balance has more reserved or used than it holds |
 | bookings v1 still owes a refund on | any are left: settle them in v1 first |
 
-The `note` lines fail nothing. One gives how many people have a lesson to come that needs a card and have none: the
-people HiCoach asks from the go on. The others list what the import left for a person to settle ("Before the
-night", above).
+The `note` lines fail nothing. One gives how many people have a lesson to come that needs a card and have none, and
+how many of those HiCoach never asks, because their first such lesson is more than 20 days after the import. The others
+list what the import left for a person to settle ("Before the night", above).
 
 ## How long each step took
 

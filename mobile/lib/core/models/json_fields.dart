@@ -41,6 +41,12 @@ int? jsonOptInt(Map<String, dynamic> j, String key) {
   return j[key] == null ? null : jsonInt(j, key);
 }
 
+/// `shown_cents`: what the screen says the card pays. The app sends it back as
+/// it came, and the server takes nothing when it is no longer that. Read only
+/// when sent, so an answer from before it existed loads.
+int? jsonShownCents(Map<String, dynamic> j) =>
+    j.containsKey('shown_cents') ? jsonOptInt(j, 'shown_cents') : null;
+
 bool jsonBool(Map<String, dynamic> j, String key) {
   final v = j[key];
   if (v is bool) return v;
