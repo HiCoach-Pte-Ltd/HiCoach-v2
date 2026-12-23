@@ -368,6 +368,17 @@ class GroupClasses::MonthlyTest < ActiveSupport::TestCase
     end
   end
 
+  test "what goes back is never more than the month took from the card" do
+    with_payments do
+      # An earlier class that was cancelled had come off this month: two classes were paid for, not three.
+      paid = paid_december
+      paid.update!(amount_cents: 7200)
+      %w[2026-12-16 2026-12-23 2026-12-30].each { cancel(week(_1), at: t("2026-12-14 10:00")) }
+      run_job(t("2026-12-14 10:05"))
+      assert_equal 7200, paid.card_refunds.sum(:amount_cents)
+    end
+  end
+
   test "weather gives nothing back, before the class or during it" do
     with_payments do
       paid_december
@@ -392,6 +403,17 @@ class GroupClasses::MonthlyTest < ActiveSupport::TestCase
       start_january
       assert_equal [ "cancelled", 1, [] ], [ member.status, fake.captured.size, fake.held ]
       assert_not week("2027-01-13").places.confirmed.exists?(learner: marcus)
+    end
+  end
+
+  test "someone who cancelled the entire series is in the class through the last day they paid for" do
+    with_payments do
+      paid_december
+      stop
+      run_job(t("2026-12-31 20:00"))
+      assert_equal "confirmed", member.status
+      run_job(t("2027-01-01 00:05"))
+      assert_equal "cancelled", member.status
     end
   end
 
@@ -485,7 +507,17 @@ class GroupClasses::MonthlyTest < ActiveSupport::TestCase
                      "S$36 of what you paid for your place in #{@series.shown_title} in December couldn't be sent back to your card.",
                      "/my/classes/#{week("2026-12-23").id}" ],
                    [ notice.user, notice.title, notice.body, Push::Words.for(notice).address ]
-      paid.update!(learner: learners(:chloe))
+      by_hand = CardRefund.sole.tap { _1.update!(status: "failed", failure_reason: "S$20 #{CardRefund::BACK_BY_HAND}, so this wasn't sent") }
+      why = "for now, because money from this payment already went back another way"
+      assert_equal "isn't sent to your card #{why}", ClassMonth.find(paid.id).back_words
+      place = week("2026-12-23").places.find_by!(payer: users(:marcus))
+      assert_equal "Paid monthly, S$36 isn't sent #{why}", Student::PaymentLine.new(place, users(:marcus)).call
+      # Another refund of the month that really failed is the one to say.
+      other = paid.card_refunds.create!(amount_cents: 1000, status: "failed", failure_reason: "refused")
+      assert_equal "couldn't be sent back to your card", ClassMonth.find(paid.id).back_words
+      other.destroy!
+      by_hand.update!(failure_reason: "refused")
+      paid.reload.update!(learner: learners(:chloe))
       notice.update_columns(title: nil, body: nil)
       assert_includes Push::Words.for(notice).body, "for Chloe's place in"
     end

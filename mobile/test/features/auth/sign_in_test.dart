@@ -299,7 +299,13 @@ void main() {
       await t.tap(find.text('Sign in'));
       await t.pumpAndSettle();
 
-      expect(find.text("That email and password don't match."), findsOneWidget);
+      expect(
+        find.text(
+          "That email and password don't match. If you joined with Google or "
+          'Apple, go back and sign in with that.',
+        ),
+        findsOneWidget,
+      );
       expect(find.text('Sign in with email'), findsOneWidget); // app bar title
       expect(await app.tokens.read(), isNull);
       expect(app.container.read(sessionControllerProvider), isA<SignedOut>());
@@ -541,6 +547,8 @@ void main() {
       });
       // A new login is asked first, and made a coach only if they say so.
       expect(find.text('How will you use HiCoach?'), findsOneWidget);
+      // Somebody from the old app who came in with another email.
+      expect(find.textContaining("They aren't in this account."), findsOne);
       expect(app.requestsTo('POST', '/api/v1/coach/profile'), isEmpty);
     });
 
@@ -785,6 +793,25 @@ void main() {
       // sending sent nothing.
       expect(app.requestsTo('POST', '/api/v1/sessions/google').length, 2);
     });
+
+    testOn(
+      TargetPlatform.iOS,
+      "who doesn't know the password can set one "
+      'with a code to that email',
+      (t) async {
+        final app = TestApp(
+          reply: googleReply(() => jsonReply(201, sessionJson())),
+        );
+        await openPasswordScreen(t, app);
+        await t.tap(find.text('Forgot password?'));
+        await t.pumpAndSettle();
+        expect(find.text('Email me a code'), findsOneWidget);
+        expect(find.text('daniel@example.sg'), findsOneWidget);
+        await t.tap(find.byTooltip('Back'));
+        await t.pumpAndSettle();
+        expect(find.text('Enter your HiCoach password'), findsOneWidget);
+      },
+    );
 
     testOn(TargetPlatform.iOS, 'back returns to Sign in', (t) async {
       final app = TestApp(

@@ -9,6 +9,7 @@
 #
 # - What such money was more than the lesson, made shorter while the student was paying, costs.
 # - What such money and the card's rest of the lesson, made longer meanwhile, come to more than it costs.
+# - What was taken for a lesson that is owed for, more than is owed by then (Payments::Sync).
 # - A payment that was only to be held, for a place in a group class; or one for something paid meanwhile (Payments::Sync).
 #
 # why: the reason, as staff read it. settled_at says staff have dealt with it, which moves no money.
@@ -16,6 +17,7 @@ class LeftOverPayment < ApplicationRecord
   DISTANCE = "the distance charge: no trip was made, so nobody has earned it".freeze
   CHANGED = "the lesson costs less than was taken: it was changed while the student was paying".freeze
   IN_TWO = "the lesson was changed while the student was paying, and its two payments come to more than it costs".freeze
+  OWED_LESS = "less was owed for the lesson than was taken: it was changed or called off, or credit paid part of it, while the student was paying".freeze
 
   belongs_to :card_payment
   belongs_to :card_refund, optional: true
