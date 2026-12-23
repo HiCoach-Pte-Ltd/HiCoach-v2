@@ -255,7 +255,8 @@ module Student
     def disputes
       open = CardDispute.where.not(status: CardDispute::OVER_STATUSES)
       return unless open.where(card_payment_id: CardPayment.where(payer_id: @user.id).select(:id))
-                        .or(open.where(package_purchase_id: PackagePurchase.where(payer_id: @user.id).select(:id))).exists?
+                        .or(open.where(package_purchase_id: PackagePurchase.where(payer_id: @user.id).select(:id)))
+                        .or(open.where(class_month_id: ClassMonth.where(payer_id: @user.id).select(:id))).exists?
 
       Item.new("my_disputes", "Your bank is still looking at a payment you disputed.", "You can close once the bank has decided.")
     end

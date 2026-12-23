@@ -40,6 +40,27 @@ answers.
 | The live server | Written as a draft: `docs/deploy/live.md` | Joshua's answers there, then making it |
 | Crash reports | Built, switched off | A sentence in the privacy policy, then `docs/deploy/joshua-steps.md`, section N |
 
+## Decided on 23 Dec 2026, being built now
+
+The rules are in `docs/requirements.md`. Before you start one, look for an open pull request or a branch with its name, so
+that nobody builds it twice. Take a row out when it merges.
+
+| Piece | Branch |
+| --- | --- |
+| Money taken early is kept as the lesson's payment (M42) | `claude/money-taken-early` |
+| HiCoach bears what a student got twice, after a part refund and a dispute (M120) | `claude/refund-then-dispute` |
+| At most S$80 from HiCoach for each use of its own promo codes (M8) | `claude/promo-code-cap` |
+| A small class counts in expected earnings once it can't be cancelled any more (Q5) | `claude/small-class-earnings` |
+| Moved credit pays for moved lessons booked on a card (M119) | `claude/moved-credit-pays` |
+| "1 credit used, 9 left" on a lesson and in the credit history | `claude/credit-used-words` |
+| An email when the coach cancels and no notice reached the student's phone (Q4) | `claude/cancelled-email` |
+| A list of offensive words, off until Joshua approves it (Q1) | `claude/word-filter` |
+| No calendar reading for a switched-off account (Q11) | `claude/calendar-switched-off` |
+| A student reports that the coach didn't come to a class, or that it rained | `claude/class-reports` |
+| Design changes D7, D8 and D11 | `claude/design-d7-d8-d11` |
+| Design changes D1 to D6, and the month of a lesson that ends at midnight (M200) | Free to take |
+| 18 as the youngest age for having your own sign-in (Q2) | Waits: how to ask for the age, and the old app's students under 18 |
+
 ## Next, in order
 
 1. A test build on a real iPhone and Android phone, and the tries below.
@@ -65,10 +86,12 @@ The steps, with every click, are in `docs/deploy/joshua-steps.md`. The letter is
 | Four emails to Airwallex: what a card check, a payout, a dispute and a refund cost; the answer of 11 Dec in writing; HICOACH on card statements; hicoach.app registered for Apple Pay and Google Pay | J | Before any real payment |
 | Crash reports | N | Knowing when the live app breaks |
 | Apple's key for people who close their account | P | The store release |
+| Make the code on GitHub private (decided 23 Dec 2026) | `docs/deploy/live.md`, step 4 | Before the live server opens |
 | Make the live server | `docs/deploy/live.md` | Cutover |
 | After cutover: take the rehearsal copy down | I | It costs about US$15 to US$25 a month while it exists |
 
-Two pull requests wait for his word: #670 (fixes on the live website) and #830 (telling moved people about their card).
+Two pull requests wait for him. #670 has the fixes on the live website: he decided on 23 Dec 2026 to publish them, and he merges
+it himself. #830 (telling moved people about their card) waits for his word.
 
 ## Not tried for real yet
 
@@ -124,9 +147,13 @@ worked.
 
 - A video filmed on an iPhone may not play in Chrome on Android or Windows. The fix may cost money, so it is Joshua's call.
 - "Find a coach" on hicoach.app says the page isn't there, until the live server is up.
-- When Airwallex takes money that HiCoach only meant to hold, staff see it in the server's log only. What happens to the
-  money is a question below.
+- When Airwallex takes money that HiCoach only meant to hold, staff see it in the server's log only. HiCoach is to
+  keep it as the lesson's payment (Decided, Joshua, 23 Dec 2026), which isn't built yet: `docs/requirements.md`, "Money
+  taken early".
 - A file sent with a disagreement could be replaced for 15 minutes after it is sent. The fix waits on section B above.
+- Nobody under 18 is to have their own sign-in (Decided, Joshua, 23 Dec 2026), and nothing checks it yet. The old app has 120
+  students under 18, and the import moves those with their own login like anyone else. How they come under a parent's
+  account has to be chosen and built before the move: `docs/requirements.md`, "The youngest age".
 - A push whose job runs late can tell of something already answered. Jobs normally run within seconds.
 - A weekly lesson or class of a switched-off account that can't be closed stays open until a developer mends it. No card
   is held or charged for it.
@@ -166,12 +193,14 @@ They are in `docs/decisions-to-check.md`, the money ones first. The longer notes
 
 ## Questions for Joshua
 
-The short list to answer from is at the top of `docs/decisions-to-check.md`. Here is each open question in full. Nothing
-in this section has been answered, so nothing was taken out when the page was shortened on 23 Dec 2026.
+The short list to answer from is at the top of `docs/decisions-to-check.md`. Here is each open question in full. On
+23 Dec 2026 Joshua's earlier messages were read again. A question he had already answered says "Answered" here, and his
+words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Don't ask those again.
 
 - From the many agents of 23 Dec 2026. Nothing is changed until you answer; each is told in full in
   `docs/decisions-to-check.md` under its number.
-  1. M200 (money): which month a lesson that ends at midnight on the last day counts in. Recommended: the month of the
+  1. Answered. M200 (money): which month a lesson that ends at midnight on the last day counts in. Recommended: the
+     month of the
      lesson.
   2. P4 (privacy): a sentence about crash reports in the privacy policy, before they are switched on.
   3. P20: may Lisa remove a parent that Tom added, once she has removed Tom? Recommended: yes.
@@ -181,9 +210,10 @@ in this section has been answered, so nothing was taken out when the page was sh
   7. P24 (legal): the app's terms sentence on hicoach.app's sign-in box too? Recommended: yes.
   8. P25 (privacy): the court or meeting point in the message a coach shares? Recommended: yes for a lesson link, no for a
      class.
-  9. D1 to D6: six design changes that are a matter of taste. Recommended: all six.
+  9. Answered: all six. D1 to D6: six design changes that are a matter of taste.
 - The booking and payment sweep (22 Dec 2026). Each is built on the cautious side or left as it was.
-  1. A late cancellation whose card says no. Lisa cancels a S$80 lesson 3 hours before it, nothing was held, and her
+  1. Answered: owed. A late cancellation whose card says no. Lisa cancels a S$80 lesson 3 hours before it, nothing was
+     held, and her
      card is declined. Reply "owed" (built: she pays before booking again) or "drop it" at the end of the day, your 7
      Dec rule. Recommended: owed.
   2. The same with no saved card at all. The page says she pays S$80, but nothing can be charged. Reply "owed" to
@@ -194,7 +224,8 @@ in this section has been answered, so nothing was taken out when the page was sh
   5. A lesson paid with credit, and less than 24 hours before it the coach picks a place S$30 further away. If the
      parent's card refuses the S$30, the whole lesson is cancelled today, while for a lesson paid by card the coach is
      asked what to do. Reply "ask the coach" or "leave it". Recommended: ask the coach.
-  6. A package that renews while another still has hours. Lisa has two packages with Daniel, books the last hour of
+  6. Answered: leave it. A package that renews while another still has hours. Lisa has two packages with Daniel, books
+     the last hour of
      one and pays S$750 for its renewal with 5 hours of the other unused. Reply "wait" to renew only once all her
      hours with Daniel in that sport are booked, or "leave it". Recommended: wait.
   7. A promo code with PayNow. Reply "allow", with the code given back when the PayNow code isn't paid within 30
@@ -205,7 +236,8 @@ in this section has been answered, so nothing was taken out when the page was sh
      (built). Recommended: send it back. For a paused package or a cancelled link the credit stays.
   10. A saved card that has expired, with lessons booked. Home on hicoach.app says so. Reply "tell them" to also send a
      notice about a week before the card is needed, or "no". Recommended: tell them.
-  11. "Your package renewed", "1 hour left" and "didn't renew" are told in the app and on Home, and not by email. Reply
+  11. Answered: no email. "Your package renewed", "1 hour left" and "didn't renew" are told in the app and on Home,
+      and not by email. Reply
      "email" to also email when money was taken, or "no". Recommended: email.
   12. Credit that comes back can go straight to the next lesson booked with that coach. The page then says "1 h of
      credit went back to your credits." and the balance still reads 0 h. Reply "say so" to add where it went, for the
@@ -218,12 +250,14 @@ in this section has been answered, so nothing was taken out when the page was sh
      8:45 am", as the coach's do, or "leave it". Recommended: keep a copy, after launch.
 - Small gaps found when the spec was read against the code (22 Dec 2026). Nothing is built for these until you
   answer.
-  1. A group class where the coach doesn't turn up. A student can report this for a lesson, but not for a class. The
+  1. Answered: build it, as for a lesson. Whether one report gives money back to everyone is still open. A group class
+     where the coach doesn't turn up. A student can report this for a lesson, but not for a class. The
      class charges each student when it ends. Example: 4 students paid S$25 each, and Daniel never came. Today they
      can only write to HiCoach, and staff give the money back by hand. Reply "build it" for the same button as on a
      lesson. Then say if one student's report should give money back to all 4 students ("everyone", recommended,
      once Daniel accepts it or staff agree) or only to the student who reported ("reporter only").
-  2. Rain during a group class. Only the coach can say that weather stopped it. Reply "students too" to let a student
+  2. Answered: students too, as for a lesson. Rain during a group class. Only the coach can say that weather stopped
+     it. Reply "students too" to let a student
      report it, as for a lesson, or "coach only" (recommended) to leave it.
   3. The price of one lesson. A coach can change their hourly rate, but not the price of one lesson that is already
      booked. Example: Daniel wants to give Marcus tomorrow's S$80 lesson for S$60. Reply "lower only" (recommended:
@@ -289,19 +323,22 @@ in this section has been answered, so nothing was taken out when the page was sh
   a student has used every hour of a package.
 - A coach closing their own account (built 22 Dec 2026). Each is built on the cautious side, which moves no
   money and deletes nothing extra, until you answer:
-  1. The wallet. "Paid on the next Sunday as usual" is built as HiCoach asking for the withdrawal in the
+  1. Answered: yes. The wallet. "Paid on the next Sunday as usual" is built as HiCoach asking for the withdrawal in the
      coach's name when they close, and every hour after for money that arrives later, because only the coach
      can ask for a payout and a closed coach can't sign in. Staff still approve it with the Sunday payouts.
      Reply "yes" to keep it, "by hand" for staff to pay closed coaches themselves, or "once" to pay only what
      was there at closing. Recommended: yes.
-  2. Earnings still pending, and any lesson or class that ended less than 48 hours ago, stop a coach closing
+  2. Answered: yes. Earnings still pending, and any lesson or class that ended less than 48 hours ago, stop a coach
+     closing
      until the 48 hours a student has to disagree are over. Reply "yes" to keep it, or "let them close" and the
      hourly run pays the money later. Recommended: yes, until it is decided who answers a disagreement for a
      coach who has left.
-  3. Requests waiting for the coach, and lesson links, new times and package links the coach sent that nobody
+  3. Answered: yes. Requests waiting for the coach, and lesson links, new times and package links the coach sent that
+     nobody
      has answered, stop a coach closing. Reply "yes" to keep it, or "close them" to decline and cancel them all
      when the coach closes. Recommended: yes.
-  4. A payout on hold or turned away by the bank, and money in the wallet with no bank account, stop a coach
+  4. Answered: yes. A payout on hold or turned away by the bank, and money in the wallet with no bank account, stop a
+     coach
      closing. Reply "yes" to keep it, or "allow" and staff settle it after. Recommended: yes.
   5. Credit that didn't come from a package payment (given back for weather, by the coach or by HiCoach) stops
      a coach closing, and removing the coach doesn't pay it back either, so that coach can only leave once staff
@@ -502,14 +539,14 @@ in this section has been answered, so nothing was taken out when the page was sh
   disagreement about. The student paid nothing, so nothing is given back, and the coach keeps S$76.12 from
   HiCoach. Recommended: take HiCoach's part back from the coach in the same share as the lesson given back.
   Reply "yes" to build that, or "keep" to leave it.
-- Promo codes, a limit on what HiCoach pays for one use: there is none (built that way, 22 Dec). HiCoach's
+- Answered: S$80 for each use. Promo codes, a limit on what HiCoach pays for one use: there is none (built that way, 22 Dec). HiCoach's
   part grows with the coach's price, and a coach can set a price up to S$1,000 an hour. Example: a coach sets
   S$1,000 an hour, a friend with a new login books 2 hours with a 100% HiCoach code, the lesson ends on its own,
   and HiCoach pays the coach S$1,927 with no student money at all. What limits it today: once for each login,
   the code's total uses, its coaches, sports and lesson days, and the days before Sunday's payout. Recommended:
   a most-HiCoach-pays amount on each code (say S$80), and "Paid to coaches" in the admin panel shown for each
-  coach. Until you answer, make percentage codes with a small "most uses", or use an amount off (S$20 off)
-  in place of a percentage. Reply with the cap you want, or "no cap".
+  coach. Until it is built, make percentage codes with a small "most uses", or use an amount off (S$20 off)
+  in place of a percentage.
 - Promo codes, a lesson cancelled for weather with a HiCoach code: it is charged as a late cancellation is, so
   the coach gets HiCoach's part and the student gets the hour back as credit (built that way, 22 Dec, from
   rules 10 and 11). The lesson later booked on that credit brings the coach nothing more. Reply "yes" to keep
@@ -631,10 +668,6 @@ in this section has been answered, so nothing was taken out when the page was sh
      value it at the fee HiCoach started with.
   These eleven, and the smaller money choices beside them, are in `docs/decisions-to-check.md` under
   "Changing the fee" (M70 to M83).
-- Airwallex's card screen took money that HiCoach only meant to hold for a lesson still ahead. Should HiCoach
-  send it back at once, as it already does for money taken after a class payment was given up
-  (`GroupClasses::PayMonth.after_failing`)? Recommended: yes, send it back and hold the card again. Until then,
-  staff are told by an error line (16 Dec, the card API).
 - The points still marked Recommended in open decisions 32, 33 and 34 stand until he changes one.
 - Which of the student app's design findings 5 and 6 should be fixed? (docs/reviews/2026-12-20-student-app-design-audit.md:
   two kinds of back control, the notifications list's own header.) The build loop fixed 1 and 2, which broke the
