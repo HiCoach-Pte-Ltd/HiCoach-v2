@@ -17,9 +17,14 @@ module Student
     OLD_APP_LINE = "Used HiCoach before? If your lessons aren't here, sign in with the email you used then, or write to #{Emails::HELP}.".freeze
     OLD_APP_SHOWN = 8.weeks
 
-    def self.find_line(now: Time.current)
+    def self.find_line(now: Time.current) = [ FIND_LINE, (OLD_APP_LINE if just_moved?(now)) ].compact.join(" ")
+
+    # Before signing in, in the words of the app's sign-in screen.
+    OLD_APP_SIGN_IN_LINE = "Had the old HiCoach app? Sign in the same way as before.".freeze
+
+    def self.just_moved?(now = Time.current)
       moved_at = V1Import.pick(:created_at)
-      [ FIND_LINE, (OLD_APP_LINE if moved_at && now < moved_at + OLD_APP_SHOWN) ].compact.join(" ")
+      moved_at.present? && now < moved_at + OLD_APP_SHOWN
     end
 
     # The same for someone whose coaches are all gone (Recommended: Claude's choice, 23 Dec 2026). Never why.
@@ -141,7 +146,9 @@ module Student
       @waiting_for_coach ||= @agenda.requests.map { cards.request(_1) } + @agenda.own_moves.map { cards.own_move(_1) }
     end
 
-    # What they asked for that wasn't booked lately. The app says it in a notice, which the website doesn't have.
+    # What they asked for that wasn't booked lately, and how long it stays (Agenda#not_booked). The app says it in a
+    # notice, which the website doesn't have.
+    NOT_BOOKED_LINE = "Shown here for #{Agenda::NOT_BOOKED_SHOWN.inspect}, or until you next book with the same coach.".freeze
     def not_booked = @not_booked ||= @agenda.not_booked.map { |notice, record| cards.not_booked(notice, record) }
 
     # The skipped weeks of the weekly lessons that another time can be picked for (SkippedWeeks),

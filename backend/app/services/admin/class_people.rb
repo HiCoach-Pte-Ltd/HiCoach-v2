@@ -30,10 +30,11 @@ module Admin
 
     private
 
-    def lost?(place) = place.cancelled_reason == "card"
+    def lost?(place) = GroupClassPlace::LOST.include?(place.cancelled_reason)
 
     def standing(place)
       return "Gave the place up late" if place.late?
+      return "Lost the place: Airwallex couldn't be reached to hold the money" if place.cancelled_reason == "out_of_reach"
       return "Lost the place: the money couldn't be held" if lost?(place)
 
       DisputeEvidence::PLACE_STATUSES.fetch(place.status)

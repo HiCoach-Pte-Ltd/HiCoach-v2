@@ -67,19 +67,25 @@ module Emails
     def needs_approval
       by = Time.zone.parse(@data.fetch("approve_by"))
       Message.new(subject: "Approve the payment for #{whose} class on #{day}",
-                  lines: [ "Your bank wants to approve the payment for #{whose} place in #{title} on #{day_time}.",
+                  lines: [ "Your bank wants to approve #{Copy.money(@data.fetch('amount_cents'))} for #{whose} place in #{title} on #{day_time}.",
                            "Approve it by #{Copy.day_time(by)}, or the place is given up." ],
                   button: "Approve the payment", url: WebAddress.url("account/pay/class/#{@place.id}"))
     end
 
     def place_lost
-      lines = [ "We couldn't hold the payment for #{whose} place in #{title} on #{day_time}, so the place is given up. " \
-                "Nothing was charged." ]
-      lines << "It was the third time, so the later weeks are given up too." if @data["weekly_ended"]
+      ours = @data["out_of_reach"]
+      lines = [ "We couldn't hold the payment for #{whose} place in #{title} on #{day_time}, so the place is given up. Nothing was charged." ]
+      if ours
+        lines = [ "HiCoach couldn't reach the bank to hold the payment for #{whose} place in #{title} on #{day_time}, so it's given up. " \
+                  "Nothing was charged, and nothing is wrong with your card." ]
+      end
+      if @data["weekly_ended"]
+        lines << "It was the third time#{" a payment couldn't be held" if ours}, so the later weeks are given up too."
+      end
       lines << "#{whose == "your" ? "You keep" : "#{Copy.first_name(@place.learner.name)} keeps"} the other weeks." if @data["keeps_other_weeks"]
-      lines << "Check your card, then join again if there is still space."
-      Message.new(subject: "#{whose.upcase_first} place in the class on #{day} is given up", lines: lines,
-                  button: "Check your card", url: WebAddress.url("account/card?return_to=/g/#{@class.shared_code}"))
+      lines << (ours ? "You can join again if there is still space." : "Check your card, then join again if there is still space.")
+      button, path = ours ? [ "See the class", "g/#{@class.shared_code}" ] : [ "Check your card", "account/card?return_to=/g/#{@class.shared_code}" ]
+      Message.new(subject: "#{whose.upcase_first} place in the class on #{day} is given up", lines: lines, button: button, url: WebAddress.url(path))
     end
 
     # From the waiting list: they are in the class without being asked again.

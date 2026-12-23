@@ -159,13 +159,7 @@ module LessonLinks
       false
     end
 
-    # Inside one block of the coach's hours on that weekday (Singapore time).
-    def outside_hours?
-      local = @form.starts_at.in_time_zone
-      first = local.hour * 60 + local.min
-      last = first + @form.duration_minutes
-      @coach.weekly_availabilities.where(weekday: local.to_date.cwday).none? { _1.start_minute <= first && last <= _1.end_minute }
-    end
+    def outside_hours? = Requests::CustomTime.outside_hours?(@coach, @form.starts_at, @form.ends_at)
 
     def calendar_busy?
       ends_at = @form.ends_at

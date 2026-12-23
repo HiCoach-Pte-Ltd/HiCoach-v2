@@ -18,8 +18,8 @@ module Student
     # what was paid; nil for one with no page to show (class_page).
     # cost: "S$80", "1 credit used, 9 left" or "Cancelled" (PaymentLine#short), or nil. The lesson's page has the whole line.
     Item = Data.define(:id, :class_id, :when_line, :title, :who, :cost, :path) do
-      # What credit paid is too long to stand beside the lesson: it goes under it.
-      def cost_under? = cost.to_s.match?(/credit|\. /)
+      # What credit paid, or why it was cancelled, is too long to stand beside the lesson: it goes under it.
+      def cost_under? = cost.to_s.match?(/credit|\. |n't /)
     end
     Month = Data.define(:name, :items)
 

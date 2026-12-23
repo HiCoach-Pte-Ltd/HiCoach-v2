@@ -416,6 +416,23 @@ class GroupClasses::WaitingListTest < ActiveSupport::TestCase
     end
   end
 
+  test "the first in line has a card Airwallex refuses: tried again at each run with a new payment, told to staff once" do
+    with_payments do |fake|
+      group_class = full_class
+      queue_up(group_class, :lisa, at: now + 1.minute)
+      no = ->(*, **) { raise Payments::Unavailable.new("refused", status: 404, code: "resource_not_found") }
+      fake.stub(:confirm_hold, no) do
+        report = assert_error_reported(Payments::Unavailable) { leave(group_class, :marcus, at: now + 1.hour); give(group_class, at: now + 1.hour) }
+        assert_match(/refuses the saved card for class/, report.context[:what_it_means])
+        assert_no_error_reported { give(group_class, at: now + 70.minutes) }
+      end
+      assert_equal [ [ "released", "resource_not_found" ] ] * 2, place_of(group_class, :lisa).card_payments.pluck(:status, :failure_code)
+
+      give(group_class, at: now + 80.minutes)
+      assert_equal "confirmed", place_of(group_class, :lisa).status
+    end
+  end
+
   test "a declined card gives up the place, which is then there for anyone" do
     with_payments do |fake|
       group_class = full_class

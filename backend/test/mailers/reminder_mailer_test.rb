@@ -28,7 +28,7 @@ class ReminderMailerTest < ActionMailer::TestCase
     assert_equal "HiCoach <no-reply@hicoach.app>", mail[:from].value
     text = words(mail)
     assert_includes text, "Hi Marcus,"
-    assert_includes text, "Your bank wants to approve the payment for your lesson with Daniel on Sat 12 Dec, 9:00 am."
+    assert_includes text, "Your bank wants to approve S$80 for your lesson with Daniel on Sat 12 Dec, 9:00 am."
     assert_includes text, "Approve it by Fri 11 Dec, 9:00 am, or the lesson is cancelled."
     assert_includes text, "Approve the payment: https://hicoach.app/account/pay/#{lesson.id}"
     assert_includes mail.html_part.body.to_s, "https://hicoach.app/account/pay/#{lesson.id}"
@@ -59,6 +59,7 @@ class ReminderMailerTest < ActionMailer::TestCase
     [ email_for("lesson_unpaid", amount_cents: 8000), CodeMailer.code("a@example.sg", "Marcus", "482913", EmailCodes::PURPOSES["password_reset"]) ].each do |mail|
       page = Nokogiri::HTML5(mail.html_part.body.to_s)
       assert_select page, "meta[name=color-scheme][content=light]"
+      assert_select page, "body > div[style*='overflow-wrap: anywhere']"
       page.css("p").each { |line| assert line.ancestors("div[style*='background: #FFFFFF']").any?, line.text }
     end
   end
@@ -92,6 +93,18 @@ class ReminderMailerTest < ActionMailer::TestCase
     assert_includes words(mail), "Your card failed, so your lesson with Daniel on Sat 12 Dec, 9:00 am is cancelled. " \
                                  "Nothing was charged. You can book it again with a new card."
     assert_includes words(mail), "Add a new card: https://hicoach.app/account/card"
+  end
+
+  test "Airwallex couldn't be reached: the email doesn't blame the card or send anyone to it" do
+    mail = email_for("lesson_hold_failed", series_ended: false, out_of_reach: true)
+    assert_includes words(mail), "HiCoach couldn't reach the bank to hold the payment for your lesson with Daniel on Sat 12 Dec, 9:00 am, so it's cancelled. " \
+                                 "Nothing was charged, and nothing is wrong with your card. You can book it again."
+    assert_includes words(mail), "Book again: https://hicoach.app/#{lesson.coach_profile.slug}"
+    assert_no_match "account/card", mail.html_part.body.to_s
+
+    mail, place = class_email("class_place_lost", weekly_ended: false, out_of_reach: true)
+    assert_includes words(mail), "so it's given up. Nothing was charged, and nothing is wrong with your card. You can join again if there is still space."
+    assert_includes words(mail), "See the class: https://hicoach.app/g/#{place.group_class.shared_code}"
   end
 
   test "a hold lost close to the lesson: fix it, or the coach can call the lesson off" do
@@ -170,7 +183,7 @@ class ReminderMailerTest < ActionMailer::TestCase
   test "a place in a class: approving its payment, losing it, and one that isn't paid for, to the payer only" do
     mail, place = class_email("class_needs_approval", approve_by: "2026-12-15T08:00:00+08:00", amount_cents: 6000)
     assert_equal [ users(:lisa).email ], mail.to
-    assert_includes words(mail), "Your bank wants to approve the payment for Chloe's place in Beginners' clinic with Daniel on Wed 16 Dec, 8:00 am. " \
+    assert_includes words(mail), "Your bank wants to approve S$60 for Chloe's place in Beginners' clinic with Daniel on Wed 16 Dec, 8:00 am. " \
                                  "Approve it by Tue 15 Dec, 8:00 am, or the place is given up."
     assert_includes words(mail), "https://hicoach.app/account/pay/class/#{place.id}"
 

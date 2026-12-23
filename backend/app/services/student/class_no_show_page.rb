@@ -4,7 +4,7 @@ module Student
   class ClassNoShowPage < NoShowPage
     TAKEN_BACK_NOTICE = "The report is taken back. The place stays as booked.".freeze
 
-    def self.done_notice(place) = super(place.group_class)
+    def self.done_notice(place, phone: true) = super(place.group_class, phone: phone)
 
     def self.check_open!(place, now:)
       raise Requests::Refused.new("not_reportable", NoShows.not_reportable(place)) unless NoShows::Report.open?(place, now: now)
