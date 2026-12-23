@@ -50,6 +50,16 @@ class MinimumChargeLinesTest < ActiveSupport::TestCase
     assert_equal "30 min of credit, S$0.55. #{LEAST}, so your card pays S$1.04", Student::LessonPage.new(lesson, marcus, now: now).price_line
   end
 
+  test "a lesson's page tells the child's other parent whose card pays it" do
+    tom = User.create!(email: "tom@example.sg", name: "Tom Lee", roles: %w[student])
+    GuardianLink.create!(parent: tom, learner: learners(:chloe))
+    lesson = create_confirmed(learner: :chloe, payer: users(:lisa), starts_at: t("2026-12-13 09:00"), ends_at: t("2026-12-13 10:00"), rate_cents: 110,
+                              reserved_credit_minutes: 30)
+    line = ->(user) { Student::LessonPage.new(lesson, user, now: now).price_line }
+    assert_equal [ "30 min of credit, S$0.55. #{LEAST}, so your card pays S$1.04", "30 min of credit, S$0.55. #{LEAST}, so Lisa's card pays S$1.04" ],
+                 [ line.call(users(:lisa)), line.call(tom) ]
+  end
+
   test "a class says it to the students and to the coach, only when a price is under the minimum" do
     make = lambda do |hour, minutes|
       params = { starts_at: "2026-12-16T0#{hour}:00:00+08:00", duration_minutes: minutes, location_name: "Kallang Tennis Centre", capacity: 2,
