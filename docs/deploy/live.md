@@ -625,6 +625,16 @@ In `https://console.cloud.google.com`, project `hicoach-live`. The button names 
 4. **Monitoring → Alerting → Create policy**, three times: Cloud SQL **PostgreSQL connections** above 150; Cloud SQL **disk utilization**
    above 80%; Cloud SQL **CPU utilization** above 90% for 15 minutes.
 5. **Billing → Budgets & alerts → Create budget** for the project `hicoach-live`: US$250 a month, email at 50%, 90% and 100%. It only tells you; it doesn't stop anything.
+6. **Keep link codes out of Google's list.** Google writes down every address that is opened, and Rails can't change that list. Whoever can
+   read it could open a lesson link or a parent's invitation while it still works. HiCoach's own log keeps a line for each, without the code.
+   In Cloud Shell **(not run yet)**:
+
+   ```sh
+   gcloud logging sinks update _Default --project hicoach-live \
+     --add-exclusion='name=link-codes,filter=httpRequest.requestUrl=~"/(l|lesson_links|parent|emails/stop)/"'
+   ```
+
+   To undo it: the same line with `--remove-exclusions=link-codes` in place of `--add-exclusion=...`.
 
 | If this happens | You are told by | Within about |
 |---|---|---|
