@@ -36,7 +36,7 @@ module Web
       return go_sign_in unless current_user
 
       @week = ::SkippedWeeks.find(current_user, params[:id], now: Time.current)
-      not_found unless @week
+      not_yours("lesson") unless @week
     end
 
     def week_path = "/home/weeks/#{params[:id]}"

@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/providers.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
+import 'package:hi_coach/core/widgets/ink_band.dart';
 import 'package:hi_coach/features/chat/chat_models.dart';
 import 'package:material_ui/material_ui.dart'
     show FilledButton, TextField, ValueKey;
@@ -946,6 +947,14 @@ void main() {
       },
     );
     await openMessages(t, app);
+    // On the tab's dark top, with the title.
+    expect(
+      find.descendant(
+        of: find.byType(HcInkBand),
+        matching: find.byKey(const ValueKey('messages-new')),
+      ),
+      findsOneWidget,
+    );
     await t.tap(find.byKey(const ValueKey('messages-new')));
     await t.pumpAndSettle();
     expect(find.text('Alex Tan'), findsOneWidget);

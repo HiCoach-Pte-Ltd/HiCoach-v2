@@ -2,6 +2,8 @@ import 'dart:ui' show Size;
 
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/core/widgets/page_list.dart';
+import 'package:hi_coach/core/widgets/side_menu.dart';
 import 'package:hi_coach/core/widgets/tab_bar.dart';
 import 'package:hi_coach/features/payments/wallet_models.dart';
 import 'package:material_ui/material_ui.dart'
@@ -415,7 +417,10 @@ void main() {
     expect(find.text(r'S$1,399.56'), findsOneWidget);
     expect(find.byKey(const ValueKey('wallet-withdraw')), findsOneWidget);
     expect(find.text('Lesson with Alex Tan'), findsOneWidget);
-    // The side menu stays.
+    // The side menu stays, and the one column is in the middle beside it.
     expect(find.text('Schedule'), findsOneWidget);
+    final column = t.getRect(find.byType(HcPageList));
+    expect(column.width, 680);
+    expect(column.center.dx, (HcSideMenu.width + 1280) / 2);
   });
 }
