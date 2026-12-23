@@ -475,7 +475,7 @@ send it to Claude, who puts it in `cutover.md`.
 | 4 | **The jobs on, then off, then on again** | Joshua | Row 9, after the rehearsal is emptied, never while moved people are in it: they would get emails | GitHub → **Actions → Live → Run workflow**, on `main`. **The jobs**: `on`. **Run workflow**, then **Review deployments → live → Approve and deploy**. Open `https://api.hicoach.app/up/jobs`: "Jobs are running." Then the same with `off` |
 | 5 | **Going back a version, and forward again** | Joshua | Row 9 | `live.md`, "Going back to the version before" |
 | 6 | **One real card, held and then cancelled.** What does the dashboard call a payment that is held? | Joshua, and a coach who helps | Row 9, once the real Airwallex account is approved | In v2: save your own card and ask the coach for a lesson in 2 to 5 days. Airwallex's dashboard: find the payment, send Claude what it says beside it. In v2: take the request back. The jobs are on, so within 10 minutes the dashboard should show it cancelled |
-| 7 | **How long the stores take to show a release** | Joshua | Can't be tried before the release itself. Say "within a day" in the announcement, not an hour | None |
+| 7 | **How long the stores take to show a release** | Joshua | Can't be tried before the release itself | None. Write down when you pressed Release, and when a phone first offered the update |
 
 Number 1 matters most. If nobody can try it, say so to Claude before the night is chosen: then the hour of the no-go is a guess.
 
