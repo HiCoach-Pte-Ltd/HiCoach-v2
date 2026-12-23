@@ -82,10 +82,18 @@ development:
     class: MoneyWatchJob
     queue: default
     schedule: every hour at minute 21
+  stuck_money:
+    class: StuckMoneyJob
+    queue: default
+    schedule: "13 9 * * * Asia/Singapore"
   report_alert:
     class: ReportAlertJob
     queue: default
     schedule: "12-59/15 * * * *"
+  books:
+    class: BooksJob
+    queue: default
+    schedule: "43 9 * * * Asia/Singapore"
   payouts:
     class: PayoutsJob
     queue: default
@@ -178,10 +186,18 @@ production:
     class: MoneyWatchJob
     queue: default
     schedule: every hour at minute 21
+  stuck_money:
+    class: StuckMoneyJob
+    queue: default
+    schedule: "13 9 * * * Asia/Singapore"
   report_alert:
     class: ReportAlertJob
     queue: default
     schedule: "12-59/15 * * * *"
+  books:
+    class: BooksJob
+    queue: default
+    schedule: "43 9 * * * Asia/Singapore"
   payouts:
     class: PayoutsJob
     queue: default
