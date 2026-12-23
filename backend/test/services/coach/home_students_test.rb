@@ -93,6 +93,26 @@ class Coach::HomeStudentsTest < ActiveSupport::TestCase
     assert_equal [ "1 package about to finish" ], students[:lines], "Sarah's is finished"
   end
 
+  # Seen in a browser, 24 Dec 2026: "Send Cara Teo a package", just after hers had renewed and left her 12 hours to book.
+  test "a package isn't about to finish while its buyer has the next one, or it renews by itself" do
+    travel_to now
+    buy_free(users(:sarah_koh), 2)
+    first = PackagePurchase.find_by!(payer: users(:sarah_koh))
+    with_payments do
+      give_card(users(:sarah_koh))
+      first.update!(auto_renew: true)
+      assert_equal [], students[:lines], "it renews by itself"
+
+      first.package.update!(status: "paused")
+      assert_equal [ "1 package about to finish" ], students[:lines], "a paused package doesn't renew"
+    end
+
+    first.update!(auto_renew: false)
+    create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-20 10:00"), ends_at: t("2026-12-20 12:00"))
+    buy_free(users(:sarah_koh), 10)
+    assert_equal [], students[:lines], "every hour of the first is booked, and the next has ten"
+  end
+
   test "a package that has expired, and credit that was never bought, are not packages about to finish" do
     travel_to now
     buy_free(users(:sarah_koh), 2)

@@ -317,7 +317,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
       if (!mounted || asked != _customAsked) return;
       if (e is ApiError && e.status == 401) return;
       // Custom times switched off meanwhile, or the coach's screen shut.
-      if (e is ApiError && e.status == 409) return _customOff(e);
+      if (e is ApiError && e.status == 409) return _backToTimes(e);
       setState(() {
         _customLoading = false;
         _customError = e;
@@ -325,9 +325,10 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
     }
   }
 
-  /// The custom time can't be asked for any more: said on the times, which
-  /// are read again (without the button when custom times are off).
-  void _customOff(ApiError e) => setState(() {
+  /// What was picked can't be asked for any more: said on the times, which are
+  /// read again (without the button when custom times are off, or shut with the
+  /// way to open them when a lesson isn't paid for).
+  void _backToTimes(ApiError e) => setState(() {
     _customAsked++;
     _customLoading = false;
     _sending = false;
@@ -382,9 +383,10 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
     } on Object catch (e) {
       if (!mounted || asked != _detailsAsked) return;
       if (e is ApiError && e.status == 401) return;
-      if (e is ApiError && e.code == 'book_custom_off') {
+      // Custom times switched off meanwhile, or the coach's screen shut.
+      if (e is ApiError && e.status == 409) {
         _detailsLoading = false;
-        return _customOff(e);
+        return _backToTimes(e);
       }
       setState(() {
         _detailsLoading = false;
@@ -654,7 +656,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
       if (saidOnceClosed(this, messenger, e)) return;
       if (!mounted || (e is ApiError && e.status == 401)) return;
       final code = e is ApiError ? e.code : '';
-      if (e is ApiError && code == 'book_custom_off') return _customOff(e);
+      if (e is ApiError && code == 'book_custom_off') return _backToTimes(e);
       // The custom time was taken meanwhile, or can't be read: said on the
       // custom time, which asks again.
       final customGone =
@@ -764,6 +766,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
   /// "Your card" in the app, then the screen read again (it may be open
   /// now); anything else on hicoach.app.
   Future<void> _open(String url) async {
+    _refusal = null; // the screen is shut for it, and is read again
     await openFix(GoRouter.of(context), ref.read(sharingProvider), url);
     if (mounted) ref.invalidate(bookingScreenProvider(_key));
   }

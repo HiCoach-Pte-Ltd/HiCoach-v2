@@ -16,19 +16,18 @@
     <p class="web-notice" role="status">Asked again. Only the newest code works.</p>
   <% end %>
   <div class="web-lines">
-    <p<%= ' role="status"'.html_safe unless flash[:code_again] %>>If <strong><%= session[:reset_email] %></strong> has a HiCoach password, a code is on its way
-      to it. The code lasts <%= EmailCodes::LASTS.in_minutes.to_i %> minutes.</p>
-  </div>
-  <div class="web-lines web-lines-quiet">
-    <p>Signed up with Google or Apple? There is no password to set. Go back and continue with Google or Apple.</p>
+    <p<%= ' role="status"'.html_safe unless flash[:code_again] %>>If <strong><%= session[:reset_email] %></strong> has a HiCoach password, HiCoach emails a code
+      to it. Each code lasts <%= EmailCodes::LASTS.in_minutes.to_i %> minutes.</p>
   </div>
   <%= form_with url: reset_password_page_path, method: :post, class: "web-form web-box" do %>
     <%= hidden_field_tag :return_to, return_path, id: nil %>
+    <%# For the phone's password keeper: without the email here it saves the code as the name of the account. %>
+    <input class="web-sr" type="email" value="<%= session[:reset_email] %>" autocomplete="username" aria-label="Email" readonly tabindex="-1" aria-hidden="true">
     <label class="web-field">
       <span class="web-label">Code from the email</span>
       <input type="text" name="code" required inputmode="numeric" autocomplete="one-time-code"
              aria-describedby="code-rule">
-      <span class="web-hint" id="code-rule"><%= EmailCodes::DIGITS %> digits.</span>
+      <span class="web-hint" id="code-rule"><%= EmailCodes::DIGITS %> digits. The email can take a few minutes. Look in your spam folder too.</span>
     </label>
     <label class="web-field">
       <span class="web-label">New password</span>
@@ -44,4 +43,8 @@
     <%= hidden_field_tag :email, session[:reset_email] %>
     <button type="submit" class="web-keep">Send a new code</button>
   <% end %>
+  <%# After the form: at large text it pushed the box for the code out of sight. %>
+  <div class="web-lines web-lines-quiet">
+    <p>Signed up with Google or Apple? There is no password to set. Go back and continue with Google or Apple.</p>
+  </div>
 </div>
