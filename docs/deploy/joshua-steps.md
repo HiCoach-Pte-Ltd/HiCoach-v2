@@ -18,6 +18,7 @@ Only a session that runs in the Default environment has that token.
 | 4 | Google Calendar | E, items 1 and 2 | Asking Google for its approval (E, item 3) |
 | 5 | A test build on your phones | Tell Claude "start the test build", then A from step 4 | You find what is wrong on a phone before Apple and Google do |
 | 6 | Put the website's repairs on hicoach.app, as you decided on 23 Dec | T | Correct answers on the website. Nothing else waits on it |
+| 7 | Four checks on Airwallex's test site | C2, one paste | You know before the first real payment that nobody is charged or paid twice |
 
 **What waits for somebody else's yes**
 
@@ -469,6 +470,31 @@ repository variable**, name `STAGING_AIRWALLEX`, value `1`; then **Actions → S
 
 For PayNow, also: in the sandbox, **Payments → Payment methods** (Airwallex may call it **Settings →
 Payment methods**), check that **PayNow** is on, and turn it on if it isn't. Tell Claude when it is.
+
+### C2. Four checks on Airwallex's test site, in one command (5 minutes, on a computer)
+
+Not run yet (23 Dec 2026): Claude tried it only against a stand-in for Airwallex and one for Google Cloud.
+
+What it shows: that nobody is charged, refunded or paid out twice when an answer from Airwallex gets lost. HiCoach asks again then,
+and counts on Airwallex saying no in certain words. Those words are from Airwallex's own pages, and nobody has seen the real ones. No
+real money moves, and nothing changes in the app.
+
+1. Once only: the test site needs a saved test card. Open `https://hicoach-backend-staging-139369729295.asia-southeast1.run.app/account/card`,
+   signed in as a student. If it shows a card that you typed in there, go to step 2. If not, add Airwallex's test card
+   `4035 5010 0000 0008`, with any later date and any 3 digits. A card added with Apple Pay or Google Pay isn't used.
+2. Open Cloud Shell ("Four things that come back in many steps", above). Paste this and press Enter:
+
+   ```sh
+   curl -fsSL https://raw.githubusercontent.com/HiCoach-Pte-Ltd/HiCoach-v2/main/deploy/staging/airwallex-checks.sh -o airwallex-checks.sh && bash airwallex-checks.sh
+   ```
+
+3. Wait about 3 minutes. It prints the four checks. Each says what should come out, what came out, and **right** or **tell Claude**.
+   The last line is one of these:
+   - "All 4 are right. Nothing more to do."
+   - "Not right yet", with the numbers. Copy everything it printed and send it to Claude. It holds no key and no card. If a check says
+     "Not tried" with something to do, do that first and paste the line from step 2 again.
+
+You can run it as often as you like. Each run leaves a test charge of S$10, a test refund of S$4 and a test payout of S$10 in the sandbox.
 
 ### D. Airwallex's messages (10 minutes, after C)
 
