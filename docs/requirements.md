@@ -2601,7 +2601,7 @@ Details of the booking page (Confirmed by Joshua, 11 Dec 2026; were Claude's cho
 - A coach with more than one sport: the student picks the sport, and the lesson takes that sport's rate. A coach with no rate or no weekly hours yet isn't taking bookings on the page; it says so and offers "Message Daniel".
 - The form also has: "Repeat every week"; who the lesson is for, when the login already pays for a child's lessons ("A new child" adds one); who books the court (the student, the coach, or not sure yet); and a note for the coach of up to 300 characters.
 - The form said under it "Your lesson is booked once Daniel accepts. If someone else is booked for a time first, we'll tell you and you can pick another time." until 12 Dec 2026, when the details step took it out.
-- While payments are on, a saved card is needed before a request can be sent (since 23 Dec 2026 asked for after the time is picked: see "Pick a time first, then add a card" under "Simpler booking screens"), and someone with a lesson that is still unpaid can't book until it is paid. Holding the card at booking and taking a booking back are in the next block (piece 3b).
+- While payments are on, a saved card is needed before a request can be sent, unless credit covers all of it (see "No card when credit covers all of it" under "Simpler booking screens") (since 23 Dec 2026 asked for after the time is picked: see "Pick a time first, then add a card" under "Simpler booking screens"), and someone with a lesson that is still unpaid can't book until it is paid. Holding the card at booking and taking a booking back are in the next block (piece 3b).
 - One booking opens its own page, marked "Waiting for Daniel" until the coach confirms; several go to the home, under "Waiting for your coach". The coach finds each on the Requests tab, as before.
 - A weekly request has no lesson until the coach accepts, so on the home it is one line under "Waiting for your coach" ("Wednesdays at 7:00 am, from Wed 16 Dec") that opens the request's own page. The same time can't be asked for twice by the same person while the first request waits.
 - Not yet, when this was written: travel time between lessons (came on 11 Dec 2026: see "Smart scheduling with travel time") and distance surcharges (built since: see "Distance surcharges"). The student's own Google Calendar came on 10 Dec 2026: see "The student's Google Calendar".
@@ -3098,14 +3098,14 @@ Steps, "Book now" and a finish (Decided, Joshua, 23 Dec 2026):
 
 Details (Recommended: Claude's choice, 23 Dec 2026):
 
-- The steps are "Pick a time", "Add a card" and "Book". Someone with a card has only the first and the last. They stay at the top of the screen while the booking form scrolls. Signed out there are none.
+- The steps are "Pick a time", "Add a card" and "Book". Someone with a card, or whose credit covers all they picked, has only the first and the last. They stay at the top of the screen while the booking form scrolls. Signed out there are none.
 - The tick says "Booking sent" ("2 bookings sent", "Weekly booking sent") and "Daniel has to accept before the lesson is confirmed. You'll be told when Daniel answers." It never says booked, because it isn't until the coach accepts. The sentence under it no longer starts "Daniel hasn't confirmed yet.", which the tick and the "Waiting for Daniel" label already say. It shows once, also after the bank's approval page.
 - Moving a lesson and picking another time for a skipped week keep "Ask Daniel".
 - The app shows the same steps, tick and days, on its own screens. There the steps scroll with the page, because the times, the details and the card are each a screen of their own.
 
 Pick a time first, then add a card (Decided, Joshua, 23 Dec 2026: "Pick time first"):
 
-- Someone signed in with no usable card sees the times and picks one like anyone else. Until then the times were hidden behind "Add a card to book". No request goes to the coach without a card, as before.
+- Someone signed in with no usable card sees the times and picks one like anyone else. Until then the times were hidden behind "Add a card to book". No request goes to the coach without a card, as before, unless credit covers all of it (below).
 - Pressing the button with no card opens "Your card", and the request goes out by itself once the card is saved. Nobody picks the time again.
 
 Details (Recommended: Claude's choice, 23 Dec 2026):
@@ -3116,6 +3116,14 @@ Details (Recommended: Claude's choice, 23 Dec 2026):
 - Nothing about the request is kept on the server before it goes out, a new child included.
 - Someone who owes for a lesson still pays for it first.
 - In the app it is the same: the details say "You add a card next…", "Book now" opens the app's "Your card" with the times and the money line, and saving the card sends the request. The person presses "Add a card" there themselves, because Airwallex's form covers the whole screen and would hide what is held. Leaving without a card keeps the booking as it was.
+
+No card when credit covers all of it (Recommended: Claude's choice, 23 Dec 2026, waiting for Joshua's yes: M159):
+
+- A request that credit covers in full needs no saved card, as on a lesson link. It can be for several single lessons, if credit covers every one. Ravi, with 2 h of credit with Daniel and no card, can ask for 1 h or 2 h, and is asked for a card for 3 h.
+- A card is still needed when credit covers only a part, when there is a distance charge, for a weekly request, for a group class and with a promo code.
+- The credit is kept for the lesson from the moment it is asked for, so it can't be used by another request or run out before Daniel answers. When two requests go out at once for the last hour, one gets it and the other is asked for a card.
+- Someone with no card but with credit isn't told "You add a card next" until what they picked costs more than their credit. Then the line and the "Add a card" step come in, and go again if they pick less.
+- What happens later follows the rules that are already there. A late cancellation or a no-show by the student uses the credit. When the coach cancels or doesn't show up, or HiCoach removes the coach, the credit is no longer kept for the lesson. The lesson can't move to a place with a distance charge until there is a card (`distance_needs_card`). One that staff make longer than the credit left, with no card for the rest, is cancelled free 24 hours before it starts, like any lesson with no hold on a card.
 
 The money line where the points above are silent (Recommended: Claude's choice, 12 Dec 2026, for Joshua to change):
 

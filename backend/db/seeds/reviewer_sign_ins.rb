@@ -18,8 +18,8 @@ module ReviewerSignIns
   PLACE = "Kallang Tennis Centre".freeze
   # Days from today, at 10:00 am, with the lesson's status.
   LESSONS = { -9 => "completed", -2 => "completed", 3 => "confirmed", 5 => "waiting_for_coach", 7 => "confirmed", 10 => "confirmed" }.freeze
-  # Two hours more than the lessons take, so the coach can add a lesson paid with it. Student Sample has no card,
-  # which booking asks for even when credit covers the lesson.
+  # Two hours more than the lessons take, so the coach can add a lesson paid with it, or Student Sample can ask for
+  # one: they have no card, and a lesson that credit covers needs none.
   CREDIT_HOURS = LESSONS.size + 2
   # [who wrote, minutes ago, what]
   CHAT = [ [ :student, 95, "Hi, should I bring my own racket for the next lesson?" ],
