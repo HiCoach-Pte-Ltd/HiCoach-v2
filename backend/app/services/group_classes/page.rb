@@ -321,11 +321,13 @@ module GroupClasses
       ]
     end
 
-    # "2 students: S$90 each (S$60 an hour)", one line per class size.
+    # "2 students: S$90 each (S$60 an hour)", one line per class size. In a class of 1 hour the price is the rate, so
+    # the rate is only said with the distance charge, which adds to it.
     def price_lines
       rates.map do |row|
         distance = " and #{Copy.money(Price.share(@group_class.surcharge_cents, row[:students]))} for the distance" if @group_class.surcharge_cents.positive?
-        "#{row[:label]}: #{row[:price]} each (#{row[:hourly_rate]} an hour#{distance})"
+        rate = " (#{row[:hourly_rate]} an hour#{distance})" if distance || row[:price] != row[:hourly_rate]
+        "#{row[:label]}: #{row[:price]}#{' each' if row[:students] > 1}#{rate}"
       end
     end
 

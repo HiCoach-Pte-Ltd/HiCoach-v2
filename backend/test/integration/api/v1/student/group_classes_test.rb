@@ -62,7 +62,7 @@ class StudentGroupClassesApiTest < ActionDispatch::IntegrationTest
                    [ "Price", "S$50 to S$60 each" ] ], body["rows"].map { _1.values_at("label", "value") }
     assert_equal "Grips, rallying and serving.", body["description"]
     assert_equal [ "What each student pays", "Before you join" ], body["notes"].pluck("label")
-    assert_includes body.dig("notes", 0, "lines"), "2 students: S$60 each (S$60 an hour)"
+    assert_includes body.dig("notes", 0, "lines"), "2 students: S$60 each"
     assert_includes body.dig("notes", 0, "lines"), "You pay the price for the number of students in the class when it starts."
     assert_equal [ "Bring a racket." ], body.dig("notes", 1, "lines")
     assert_equal [ { "id" => chloe.id, "name" => "Chloe", "button" => "Cancel Chloe's place", "question" => "Cancel Chloe's place in this class?",
