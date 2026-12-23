@@ -3057,6 +3057,7 @@ The phone app's booking screens (built 12 Dec 2026; Recommended: Claude's choice
 - The first sport is picked to start with, and the class size starts at the first the server sends.
 - If the price can't be loaded, the line says "Couldn't load the price." with "Try again", and the button to send waits until it loads.
 - Closing the weekly question without an answer sends nothing.
+- A new child's missing name or birth year is said first, before the weekly question, which would otherwise be asked twice. (Recommended: Claude's choice, 23 Dec 2026)
 - After sending, the app opens Lessons, then the lesson's page when the answer names one lesson. The page it lands on starts with the green tick and "Booking sent" (23 Dec 2026; until then the server's sentence showed at the bottom of the screen).
 - A refusal that needs a card, or a lesson paid, and a bank that wants to approve the hold, open the app's own "Your card" and "Approve your payment" (since 17 Dec 2026; until then hicoach.app). When the screen says a card is needed, it is read again when the student comes back to the app, and pulling down reads it again.
 
