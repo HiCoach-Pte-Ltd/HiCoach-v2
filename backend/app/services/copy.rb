@@ -149,6 +149,13 @@ module Copy
     # Chat
     "message_empty" => "Type a message.",
     "message_too_long" => "Keep a message to 2,000 characters.",
+    # A student's or parent's, for something of another login: their app has no "schedule", as the coach's has.
+    "lesson_not_yours" => "That lesson isn't one of yours.",
+    "class_not_yours" => "That class isn't one of yours.",
+    "request_not_yours" => "That request isn't one of yours.",
+    "package_not_yours" => "That package isn't one of yours.",
+    "payment_not_yours" => "That payment isn't one of yours.",
+    "holiday_gone" => "That holiday isn't on your list any more.",
     "chat_not_found" => "That chat isn't one of yours.",
     "review_not_found" => "That review isn't there any more.",
     "coach_not_found" => "That coach's page isn't open.",
@@ -350,6 +357,11 @@ module Copy
 
   # Children (spec, "Parents and children", 9 Dec 2026).
   def self.child_birth_year(name) = "Choose #{name}'s birth year."
+  # The other parent already asked for that time for the same child (book_asked_already).
+  def self.other_parent_asked(parent, child)
+    "#{first_name(parent)} already asked for that time for #{child}. It is on Home, under \"Waiting for your coach\"."
+  end
+
   def self.child_twice(name) = "You already have a child called #{name}."
   def self.child_in_use(name) = "#{name} has had a lesson or class booked, so #{name} can't be removed."
 
@@ -536,6 +548,11 @@ module Copy
   # Why a card pays more than a lesson's price: the lowest card payment (spec, "Telling people about the
   # minimum charge"). fee: the lesson's own, or Fees.now for one still to be made.
   def self.least_payment(fee) = "HiCoach doesn't allow a payment below #{money(fee.minimum_charge_cents)}"
+
+  # The same, for a lesson asked for that costs less (Lessons::Payment).
+  def self.least_line(payment)
+    "#{least_payment(payment.fee)}, so a lesson that costs less takes #{money(payment.card_cents)} from your card."
+  end
 
   # What a code would do to the lesson it comes off, on the booking page before asking.
   def self.promo_lesson(payment, first_of_several:)

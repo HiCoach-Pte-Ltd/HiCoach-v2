@@ -782,6 +782,17 @@ void main() {
       expect(sharing.copied, ['https://hicoach.app/g/K7QM4-XP2RD']);
     });
 
+    testPhone('a class of 1 hour says each price once', (t) async {
+      final details = classExample();
+      final rates = (details['group_class'] as Map<String, dynamic>)['rates'];
+      for (final rate in rates as List<dynamic>) {
+        (rate as Map<String, dynamic>)['price'] = rate['hourly_rate'];
+      }
+      await open(t, classApp(details: details), Routes.groupClass(classId));
+      expect(find.text(r'S$60 each'), findsOneWidget);
+      expect(find.textContaining('an hour'), findsNothing);
+    });
+
     testPhone('a week of a weekly class says when it repeats', (t) async {
       await open(
         t,
