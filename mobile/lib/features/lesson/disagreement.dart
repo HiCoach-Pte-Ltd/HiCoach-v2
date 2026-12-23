@@ -10,6 +10,7 @@ import '../../core/api/api_client.dart';
 import '../../core/api/api_error.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/sheet_answers.dart';
 import '../home/home_controller.dart';
 import '../schedule/schedule_controller.dart';
 import 'disagreement_files.dart';
@@ -137,31 +138,34 @@ class DisagreementBox extends StatelessWidget {
 
 /// Sends a form about the disagreement. The lesson then shows the answer, the
 /// requests, Home and Schedule are read again, the sheet closes and [done] is
-/// said. Answers what went wrong, or null.
+/// said. Answers what went wrong, or null: once the sheet was closed by hand,
+/// what went wrong is said over the page.
 Future<String?> _sendAndClose(
-  BuildContext context,
+  State sheet,
   String lessonId,
   Future<Map<String, dynamic>> Function(ApiClient api) send, {
   required String done,
 }) async {
-  final messenger = ScaffoldMessenger.of(context);
-  final container = ProviderScope.containerOf(context);
+  final messenger = ScaffoldMessenger.of(sheet.context);
+  final container = ProviderScope.containerOf(sheet.context);
+  String? wrong(String message) =>
+      saidOnceClosed(sheet, messenger, message) ? null : message;
   final LessonDetails details;
   try {
     details = LessonDetails.fromJson(
       await send(container.read(apiClientProvider)),
     );
   } on ApiError catch (e) {
-    return e.message;
+    return e.status == 401 ? null : wrong(e.message);
   } on FormatException {
-    return 'The server sent something the app does not understand.';
+    return wrong('The server sent something the app does not understand.');
   }
   container.read(lessonDetailsProvider(lessonId).notifier).replace(details);
   container
     ..invalidate(requestsProvider)
     ..invalidate(scheduleProvider)
     ..invalidate(homeControllerProvider);
-  if (context.mounted) Navigator.of(context).pop();
+  if (sheet.mounted) closeLessonSheet<void>(sheet.context);
   messenger
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(content: Text(done)));
@@ -216,7 +220,7 @@ class _DisagreeSheetState extends ConsumerState<_DisagreeSheet> {
       _error = null;
     });
     final error = await _sendAndClose(
-      context,
+      this,
       widget.lessonId,
       (api) => api.post(
         '/api/v1/coach/lessons/${widget.lessonId}/disagreement',
@@ -329,7 +333,7 @@ class _AddFilesSheetState extends State<_AddFilesSheet> {
       _error = null;
     });
     final error = await _sendAndClose(
-      context,
+      this,
       widget.lessonId,
       (api) => api.put(
         disagreementFilesPath(widget.lessonId),

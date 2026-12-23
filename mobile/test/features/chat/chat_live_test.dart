@@ -165,33 +165,41 @@ void main() {
     expect(changes, 2);
   });
 
-  test('with a fallback, the chat is asked for on a timer while the '
-      'connection is down, and no longer once it is back', () async {
-    listen(
+  // On the tester's own clock: on the machine's, a busy moment let the timer
+  // run once more, or once less, than was waited for.
+  testWidgets('with a fallback, the chat is asked for on a timer while the '
+      'connection is down, and no longer once it is back', (t) async {
+    final listening = listen(
       waits: const [Duration(milliseconds: 150)],
       fallback: const Duration(milliseconds: 10),
     );
-    await _settle();
+    await t.pump(Duration.zero);
     sockets.single
       ..receive({'type': 'welcome'})
       ..receive({'identifier': _identifier, 'type': 'confirm_subscription'})
       ..drop();
-    await _settle();
+    await t.pump(Duration.zero);
     expect(changes, 1);
 
-    await Future<void>.delayed(const Duration(milliseconds: 80));
-    expect(changes, greaterThan(3));
+    // Asked for every 10 ms.
+    await t.pump(const Duration(milliseconds: 80));
+    expect(changes, 9);
 
-    // Opened again: one more change for being back, then the timer is off.
-    await Future<void>.delayed(const Duration(milliseconds: 150));
+    // Opened again after 150 ms: one more change for being back, then the
+    // timer is off.
+    await t.pump(const Duration(milliseconds: 69));
+    expect(sockets, hasLength(1));
+    await t.pump(const Duration(milliseconds: 1));
     expect(sockets, hasLength(2));
+    final down = changes;
     sockets.last
       ..receive({'type': 'welcome'})
       ..receive({'identifier': _identifier, 'type': 'confirm_subscription'});
-    await _settle();
-    final back = changes;
-    await Future<void>.delayed(const Duration(milliseconds: 60));
-    expect(changes, back);
+    await t.pump(Duration.zero);
+    expect(changes, down + 1);
+    await t.pump(const Duration(milliseconds: 60));
+    expect(changes, down + 1);
+    unawaited(listening.cancel());
   });
 
   test('with no ticket to be had it keeps trying', () async {

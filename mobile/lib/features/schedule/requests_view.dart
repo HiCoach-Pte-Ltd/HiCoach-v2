@@ -126,10 +126,9 @@ class _RequestCardListState extends ConsumerState<RequestCardList> {
       stopAsking = answer.dontAskAgain;
     }
     setState(() => _onItsWay = (request: request.id, accept: accept));
-    if (stopAsking) {
-      await _stopAsking();
-      if (!mounted) return;
-    }
+    // Nothing waits for the setting, so it can't lose or hold up the answer.
+    final container = ProviderScope.containerOf(context, listen: false);
+    final stopped = stopAsking ? _stopAsking(container) : null;
     final result = await ref
         .read(requestsProvider.notifier)
         .answer(request, accept: accept, startsAt: _picked[request.id]);
@@ -143,22 +142,27 @@ class _RequestCardListState extends ConsumerState<RequestCardList> {
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(result.message)));
+    // The requests that came with the answer may have been read before the
+    // setting was saved: read again, the next Accept doesn't ask.
+    if (stopped != null && await stopped) {
+      container.invalidate(requestsProvider);
+    }
   }
 
-  /// "Don't ask me again": saved before the answer is sent, so the requests
-  /// it reloads already accept at once. If it can't be saved the coach is
-  /// simply asked again next time, so the answer still goes ahead.
-  Future<void> _stopAsking() async {
+  /// "Don't ask me again": whether it was saved. If not, the coach is simply
+  /// asked again next time.
+  Future<bool> _stopAsking(ProviderContainer container) async {
     try {
-      await ref
+      await container
           .read(apiClientProvider)
           .patch(
             '/api/v1/coach/settings',
             body: {'confirm_same_time_accept': false},
           );
-      ref.invalidate(settingsProvider);
+      container.invalidate(settingsProvider);
+      return true;
     } on ApiError {
-      // Asked again next time; nothing else depends on it.
+      return false;
     }
   }
 
@@ -167,6 +171,9 @@ class _RequestCardListState extends ConsumerState<RequestCardList> {
     String Function(String) nameOf, {
     bool inStack = false,
   }) {
+    final onItsWay = _onItsWay?.request == request.id
+        ? _onItsWay?.accept
+        : null;
     if (request.classCancel case final gone?) {
       return _ClassCancelCard(
         key: ValueKey(request.id),
@@ -174,6 +181,7 @@ class _RequestCardListState extends ConsumerState<RequestCardList> {
         nameOf: nameOf,
         photoUrl: request.learnerPhotoUrl,
         sending: _sending,
+        onItsWay: onItsWay,
         opens: widget.openLessons,
         onAnswer: (counts) => _answer(request, accept: counts),
       );
@@ -185,7 +193,7 @@ class _RequestCardListState extends ConsumerState<RequestCardList> {
       inStack: inStack,
       onLesson: widget.onLesson,
       sending: _sending,
-      onItsWay: _onItsWay?.request == request.id ? _onItsWay?.accept : null,
+      onItsWay: onItsWay,
       opens: widget.openLessons && !widget.onLesson,
       picked: _picked[request.id],
       onPick: (t) => setState(() => _picked[request.id] = t),
@@ -587,6 +595,7 @@ class _ClassCancelCard extends StatelessWidget {
     required this.nameOf,
     required this.photoUrl,
     required this.sending,
+    required this.onItsWay,
     required this.opens,
     required this.onAnswer,
   });
@@ -595,6 +604,9 @@ class _ClassCancelCard extends StatelessWidget {
   final String Function(String name) nameOf;
   final String? photoUrl;
   final bool sending;
+
+  /// The answer to this one on its way, whose button says so.
+  final bool? onItsWay;
   final bool opens;
   final ValueChanged<bool> onAnswer;
 
@@ -676,6 +688,7 @@ class _ClassCancelCard extends StatelessWidget {
                 child: LateCancelQuestion(
                   cancel: cancel,
                   sending: sending,
+                  onItsWay: onItsWay,
                   onAnswer: onAnswer,
                 ),
               ),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -86,6 +88,11 @@ class _SendPackageFormState extends ConsumerState<SendPackageForm> {
   bool _sending = false;
   String? _error;
 
+  /// Whether there are more students than fit on the list. It stays true, so
+  /// the search box doesn't go when a search finds only a few.
+  bool _canSearch = false;
+  Timer? _searchTimer;
+
   @override
   void initState() {
     super.initState();
@@ -94,48 +101,66 @@ class _SendPackageFormState extends ConsumerState<SendPackageForm> {
 
   @override
   void dispose() {
+    _searchTimer?.cancel();
     _query.dispose();
     super.dispose();
   }
 
-  Future<void> _loadStudents() async {
+  void _loadStudents() {
     setState(() => _students = const AsyncLoading());
+    _search(_query.text.trim());
+    final (learnerId, payerId) = (widget.learnerId, widget.payerId);
+    if (learnerId != null && payerId != null) _choose(learnerId, payerId);
+  }
+
+  void _onQuery(String text) {
+    _searchTimer?.cancel();
+    _searchTimer = Timer(
+      const Duration(milliseconds: 300),
+      () => _search(text.trim()),
+    );
+  }
+
+  Future<void> _search(String query) async {
+    // An answer to words since typed over is dropped, a failed one too.
+    bool stale() => !mounted || _query.text.trim() != query;
     try {
-      final json = await ref
-          .read(apiClientProvider)
-          .get('/api/v1/coach/students');
-      if (!mounted) return;
+      final json = await findStudents(ref.read(apiClientProvider), query);
+      if (stale()) return;
       final students = StudentOption.listFromJson(json);
       setState(() {
         _students = AsyncData(students);
-        if (_chosen == null && !_newStudent) {
-          _chosen = students
-              .where(
-                (s) =>
-                    s.learnerId == widget.learnerId &&
-                    s.payerId == widget.payerId,
-              )
-              .firstOrNull;
-        }
+        if (students.length > studentsShown) _canSearch = true;
       });
     } on ApiError catch (e, s) {
-      if (mounted) setState(() => _students = AsyncError(e, s));
+      if (!stale()) setState(() => _students = AsyncError(e, s));
     } on FormatException catch (e, s) {
-      if (mounted) setState(() => _students = AsyncError(e, s));
+      if (!stale()) setState(() => _students = AsyncError(e, s));
     }
   }
 
-  /// The students whose name, or whose child's name, has the words typed.
-  List<StudentOption> _matching(List<StudentOption> all) {
-    final words = _query.text.trim().toLowerCase();
-    if (words.isEmpty) return all;
-    return [
-      for (final s in all)
-        if (s.name.toLowerCase().contains(words) ||
-            s.learnerName.toLowerCase().contains(words))
-          s,
-    ];
+  /// Picks the student the form was opened for. Asked for by who pays, as
+  /// the list has only the first 50.
+  Future<void> _choose(String learnerId, String payerId) async {
+    try {
+      final json = await ref
+          .read(apiClientProvider)
+          .get('/api/v1/coach/students', query: {'payer_id': payerId});
+      if (!mounted || _chosen != null || _newStudent) return;
+      final match = StudentOption.listFromJson(json)
+          .where((s) => s.learnerId == learnerId && s.payerId == payerId)
+          .firstOrNull;
+      if (match != null) setState(() => _chosen = match);
+    } on ApiError {
+      // The coach picks from the list instead.
+    } on FormatException {
+      // The coach picks from the list instead.
+    }
   }
+
+  /// Whether [s] is the student picked. Each search reads the students anew.
+  bool _isChosen(StudentOption s) =>
+      s.learnerId == _chosen?.learnerId && s.payerId == _chosen?.payerId;
 
   Future<void> _send(CoachPackage? package) async {
     final chosen = _chosen;
@@ -306,22 +331,21 @@ class _SendPackageFormState extends ConsumerState<SendPackageForm> {
   List<Widget> _studentPicker(BuildContext context) {
     final c = context.colors;
     final students = _students;
-    final all = students.value ?? const <StudentOption>[];
+    final found = students.value ?? const <StudentOption>[];
     final chosen = _chosen;
-    final matching = _matching(all);
-    final shown = matching.take(studentsShown).toList();
+    final shown = found.take(studentsShown).toList();
     final listLine = students.hasValue
-        ? studentListLine(found: matching.length, name: _query.text)
+        ? studentListLine(found: found.length, name: _query.text)
         : null;
     // The student picked stays on the list whatever is typed.
-    final chosenAbove = chosen != null && !shown.contains(chosen);
+    final chosenAbove = chosen != null && !shown.any(_isChosen);
     return [
-      if (all.length > studentsShown)
+      if (_canSearch)
         HcTextField(
           key: const ValueKey('send-student-search'),
           label: 'Search your students',
           controller: _query,
-          onChanged: (_) => setState(() {}),
+          onChanged: _onQuery,
         ),
       if (students.isLoading)
         const LinearProgressIndicator()
@@ -346,7 +370,7 @@ class _SendPackageFormState extends ConsumerState<SendPackageForm> {
         label: 'Student',
         children: [
           if (chosenAbove) _studentRow(chosen, selected: true),
-          for (final s in shown) _studentRow(s, selected: identical(s, chosen)),
+          for (final s in shown) _studentRow(s, selected: _isChosen(s)),
           HcRadioRow(
             key: const ValueKey('send-student-new'),
             label: 'New student',

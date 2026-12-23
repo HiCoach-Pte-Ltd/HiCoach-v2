@@ -210,7 +210,7 @@ class _StudentSkippedWeekScreenState
               // room for the times.
               child: ListView(
                 padding: EdgeInsets.zero,
-                children: [
+                children: readInOrder([
                   _Band(screen: screen, onBack: _leave),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(
@@ -232,7 +232,7 @@ class _StudentSkippedWeekScreenState
                             children: _body(context, screen, live),
                           ),
                   ),
-                ],
+                ]),
               ),
             ),
           ),
