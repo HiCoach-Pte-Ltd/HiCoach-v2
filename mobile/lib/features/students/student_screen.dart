@@ -16,6 +16,7 @@ import '../../core/widgets/leave_unsaved.dart';
 import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/not_loaded.dart';
 import '../../core/widgets/page_band.dart';
+import '../../core/widgets/phone_back.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/section_label.dart';
 import 'student_card.dart';
@@ -258,7 +259,10 @@ class _NoteBoxState extends ConsumerState<_NoteBox>
     return PopScope(
       canPop: !unsaved,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) leavePage(context, Routes.students);
+        // With nothing under the page its band answers Back (HcPhoneBack).
+        if (!didPop && !nothingUnder(context)) {
+          leavePage(context, Routes.students);
+        }
       },
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
