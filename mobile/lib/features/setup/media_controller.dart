@@ -112,6 +112,8 @@ class MediaController extends AsyncNotifier<CoachMedia> {
     final ticket = await api.post(
       '/api/v1/coach/media/uploads',
       body: {'kind': kind, 'content_type': contentType, 'byte_size': byteSize},
+      // Only a link: with no answer, nothing was added.
+      asks: true,
     );
     final key = jsonString(ticket, 'key');
     await sendToBucket(
