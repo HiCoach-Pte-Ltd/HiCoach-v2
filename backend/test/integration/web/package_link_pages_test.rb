@@ -35,7 +35,7 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "10 hours of tennis with Daniel Reyes"
     assert_includes response.body, "S$955 · S$95.50 an hour"
     assert_includes response.body, "11 Dec 2027"
-    assert_includes response.body, "It pays for your tennis lessons with Daniel, of any length, until it is used up. It can&#39;t be used for group classes."
+    assert_includes response.body, "It pays for your tennis lessons in person with Daniel, of any length, until it is used up. It can&#39;t be used for group classes."
     assert_includes response.body, "Sign in to buy"
     assert_not_includes response.body, "Lisa"
     assert_equal "noindex, nofollow", response.headers["X-Robots-Tag"]
@@ -728,5 +728,35 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
       end
     end
     assert_select ".web-detail > p.web-error[role=alert]:first-child", text: /Your card was declined, so nothing was bought/
+  end
+
+  # A switched-off coach (spec, "switched off"): Buy refuses, so the page doesn't offer it, and nobody can ask them
+  # for another link. A bought package keeps its page, without the way to a booking page that isn't there.
+  test "a link of a coach whose account is switched off has closed, signed in or not, and says why" do
+    coach.user.update_columns(switched_off_at: Time.current)
+    at_sample_time do
+      get path
+      assert_select "h1", "This link has closed"
+      assert_includes css_select("main").text, Copy.refusal("coach_off")
+      assert_not_includes css_select("main").text, "Ask Daniel"
+      assert_select "main a.web-button[href='/explore']", "Find a coach"
+
+      sign_in
+      get path
+      assert_select "h1", "This link has closed"
+      assert_select "form[action$='/buy']", 0
+    end
+  end
+
+  test "a bought package of a coach who was switched off since still says what it holds, with no way to book" do
+    at_sample_time do
+      sign_in
+      post "#{path}/buy"
+      coach.user.update_columns(switched_off_at: Time.current)
+      get path
+      assert_select "h1", "Your package is bought"
+      assert_select "main a[href='/daniel-reyes']", 0
+      assert_select "main a[href='/home']", "Your lessons"
+    end
   end
 end
