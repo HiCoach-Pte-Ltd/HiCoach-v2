@@ -3,7 +3,7 @@ module Web
   # 9 Dec 2026): the person a parent sent it to signs in and joins as a parent of the child. A code
   # that matches no link is "not found".
   class ParentLinksController < BaseController
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down }
+    limit_open_pages
 
     before_action :find_invite
     before_action -> { ask_for_number(page_path) }

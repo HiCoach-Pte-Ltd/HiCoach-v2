@@ -23,7 +23,7 @@ class AdminAccountSwitchesTest < ActionDispatch::IntegrationTest
   test "staff switch Lisa's account off with a reason, her page says since when, and switching on lets her in again" do
     sam = sign_in_staff
     get admin_student_path(lisa)
-    assert_select "section#account form[action='#{admin_account_switch_path(lisa)}'][onsubmit*=confirm] input[name=reason][required]", count: 1
+    assert_select "section#account form[action='#{admin_account_switch_path(lisa)}'][data-ask] input[name=reason][required]", count: 1
     assert_select "section#account button[type=submit]", "Switch off the account"
 
     travel_to(t("2026-12-12 10:00")) { post admin_account_switch_path(lisa), params: { reason: "Card fraud reported by her bank" } }
@@ -40,7 +40,7 @@ class AdminAccountSwitchesTest < ActionDispatch::IntegrationTest
     assert_includes page, "Switched off since 12 Dec 2026."
     assert_select "p#not-cancelled-yet", count: 0
     assert_select "section#account li", /Switched off by Sam Staff,\s+Sat 12 Dec 2026, 10:00 am: Card fraud reported by her bank/
-    assert_select "section#account form[action='#{admin_account_switch_path(lisa)}'][onsubmit*=confirm] input[name=_method][value=delete]", count: 1
+    assert_select "section#account form[action='#{admin_account_switch_path(lisa)}'][data-ask] input[name=_method][value=delete]", count: 1
     assert_select "section#account button[type=submit]", "Switch on again"
 
     post admin_account_switch_path(lisa), params: { reason: "Again" }
@@ -208,7 +208,7 @@ class AdminAccountSwitchesTest < ActionDispatch::IntegrationTest
     sign_in_staff
     get admin_student_path(lisa)
     assert_select "section#account #switch-off-does", "This cancels 3 upcoming lessons and ends 1 weekly lesson. Nothing is charged."
-    assert_select "section#account form[onsubmit*='This cancels 3 upcoming lessons and ends 1 weekly lesson. Nothing is charged.']", count: 1
+    assert_select "section#account form[data-ask*='This cancels 3 upcoming lessons and ends 1 weekly lesson. Nothing is charged.']", count: 1
     assert_not_includes page, "charged as usual"
     get admin_student_path(users(:james_wong))
     assert_select "section#account #switch-off-does", "Nothing is booked, so nothing is cancelled."
@@ -298,8 +298,7 @@ class AdminAccountSwitchesTest < ActionDispatch::IntegrationTest
       assert_select "table#not-charged th", "Coach"
       assert_select "table#not-charged form[action='#{cover_admin_account_switch_path(lisa)}'] input[name=lesson_id][value='#{taught.id}']", count: 1
       assert_select "table#not-charged button", "HiCoach pays Daniel"
-      # The confirm, as the dialog reads it (the page escapes $ for JavaScript).
-      confirm = css_select("table#not-charged form").sole["onsubmit"].gsub("\\$", "$")
+      confirm = css_select("table#not-charged form").sole["data-ask"]
       assert_includes confirm, "Pay Daniel Reyes S$76.12 from HiCoach for this lesson? Lisa Moh still owes the full S$80."
 
       post cover_admin_account_switch_path(lisa), params: { lesson_id: taught.id }
