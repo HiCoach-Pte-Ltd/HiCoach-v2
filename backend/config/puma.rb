@@ -32,8 +32,7 @@ threads threads_count, threads_count
 
 # The most one request may hold: 2 MB. Anything bigger is refused (413) before the app reads it. HiCoach's own requests
 # are words and times (the largest is an iPhone's calendar, PhoneCalendars); photos and videos go straight to Google's
-# storage. Without it, six people sending 50 MB each, with no sign-in, took all of the server's 1 GB and it stopped for
-# everybody (tried 24 Dec 2026). config/initializers/json_requests.rb keeps small ones from doing the same.
+# storage. config/initializers/json_requests.rb limits how much a small one may hold.
 http_content_length_limit 2 * 1024 * 1024
 
 # Specifies the `port` that Puma will listen on to receive requests; default is 3000.

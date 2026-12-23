@@ -26,6 +26,7 @@ class CoachSkippedWeeksApiTest < ActionDispatch::IntegrationTest
     assert_equal %w[2027-01-18 2027-01-25], response.parsed_body["dates"]
     assert_equal "Ravi Nair's Mon 18 Jan and Mon 25 Jan lessons are skipped. Ravi Nair is told and can pick another time for each of those weeks.",
                  response.parsed_body["line"]
+    assert_same_when_sent_again(at: t("2026-12-12 08:46"))
   end
 
   test "dates that are not a list of dates, or an empty list, is 400 bad_request" do
@@ -37,9 +38,12 @@ class CoachSkippedWeeksApiTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "a second call is refused and changes nothing" do
+  test "sent again it answers the same and changes nothing; a week skipped for another reason is refused" do
     skip_week(:ravi_mondays, "2027-01-18")
-    assert_no_difference("SeriesWeek.count") { skip_week(:ravi_mondays, "2027-01-18") }
+    assert_response :created
+    assert_same_when_sent_again(at: t("2026-12-12 08:46"))
+    SeriesWeek.find_by!(recurring_series: recurring_series(:ravi_mondays), usual_starts_at: t("2027-01-18 19:00")).update!(reason: "holiday")
+    skip_week(:ravi_mondays, "2027-01-18")
     assert_response :conflict
     assert_equal "not_skippable", error_code
   end

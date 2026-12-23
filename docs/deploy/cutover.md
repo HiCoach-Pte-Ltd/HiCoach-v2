@@ -6,6 +6,10 @@ doing, and why, is "Cutover night: what to stop, in what order" in `docs/migrati
 section 5. The import itself is `docs/superpowers/plans/2026-12-12-v1-import.md`.
 What Joshua does before and after the night is in one table at the top of `joshua-steps.md`.
 
+**The point of no return: until the old app's card holds are released (step 9), the old app can be opened again as if nothing had
+happened, and once v2 is released in the stores, a little later in step 9, there is no way back.** What lies between is in "Going back".
+Empty v2 before the old app opens ("If it is a no-go").
+
 **Walked once from start to end, on made-up data (23 Dec 2026).** Claude ran every v2 command of the night in this page's order on its
 own machine, then a no-go, then the first two days. Nothing touched v1, Google Cloud or Airwallex.
 
@@ -19,17 +23,35 @@ steps below, are drafted in `docs/deploy/live.md`. None of it has been run. Clau
 
 ## Have beside you on the night
 
+**One command says whether everything is there. Run it a week before, and again the evening before.** In Cloud Shell:
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/HiCoach-Pte-Ltd/HiCoach-v2/main/deploy/live/setup.sh -o live.sh
+curl -fsSL https://raw.githubusercontent.com/HiCoach-Pte-Ltd/HiCoach-v2/main/deploy/rehearsal/setup.sh -o rehearsal.sh
+bash live.sh ready
+```
+
+It takes about a minute **(a guess)**, changes nothing and shows no key. Each line starts with one of three words:
+
+- **ready**: it is there. One of these lines is the version for your paper.
+- **MISSING**: what isn't there, and what to do. All of them stand together at the end, under "NOT READY".
+- **look**: only you can see it, such as the stores' yes, the announcement or who is awake. It says where to look.
+
+The last line is "READY" only when nothing is missing. Don't begin the night without it. If something is missing that you can't put right, send
+Claude the list: another night costs nothing. **Tried on 23 Dec 2026 against a stand-in for Google Cloud, not the real one:** each thing was
+taken away once, and each question to Google got no answer once.
+
 Each is an answer you can't find at 2 am. Get them the day before, except where it says otherwise.
 
 | What | Where it comes from |
 |---|---|
 | **The version**, on paper: 40 letters and numbers. You type the same one each time you press Live that night. It must not be older than the version the app in the stores was built from | The last dress rehearsal: **Actions → Live** → its run → the summary, "Version:" |
-| The script `rehearsal.sh`, fetched new **that day**. An older one can stop at every `live import` with "Not understood: ." | `joshua-steps.md`, "Four things that come back in many steps" |
+| The script `rehearsal.sh`, fetched new **that day**. An older one can stop at every `live import` with "Not understood: ." | `joshua-steps.md`, "Three things that come back in many steps" |
 | `bash rehearsal.sh live setup`, done the day before, and its key with Claude | `live.md`, "The night" |
 | Whoever stops the old app, awake, with a phone number | You |
 | A coach who helps, awake, and your own sign-in from the old app with its card, for the one real card | Step 7 |
 | Both stores' yes, with the release held | `joshua-steps.md`, O |
-| Claude's word that Amazon's email limit is enough. At 200 a day moved people get no sign-in code | `joshua-steps.md`, V, steps 11 to 13 |
+| Claude's word that Amazon's email limit is enough. At 200 a day moved people get no sign-in code | `joshua-steps.md`, V, steps 1 to 3 |
 | The test app at an address of its own. Without it the last step, coach.hicoach.app, stops red | `staging.md`, step 2 |
 | Paper, for the old app's holds and for anybody who joined | Step 9, and "If it is a no-go", step 3 |
 | The hour at which you call it off: 4 am is recommended | "Going back" |
@@ -55,7 +77,7 @@ also has to start the job each time.
 | 3. v2's jobs off | Joshua | The release workflow, jobs `off`, the version typed | Not measured | `api.hicoach.app/up/jobs`: "Jobs are not running." | It says they are running |
 | 4. Load the copy | Joshua | `live load` | 5 min 32 s **G** | "Loaded." and counts | STOPPED |
 | 5. Empty v2 | Joshua | `live import empty`, then `bash live.sh staff` | 5 to 8 s, and the backup before it (a few minutes on Google) | "v2 is empty." | It refuses. Deal with what it names first: "If it is a no-go", step 3 |
-| 6. The import | Joshua | `live import dry`, then `write` | 32 s, then 45 s **G** | Counts for every table, "written to v2" | "stopped and nothing was written" |
+| 6. The import | Joshua | `live import dry`, then `write` | 32 s, then 45 s **G** | The four numbers you noted in step 2. Counts for every table, "written to v2" | "stopped and nothing was written" |
 | 7. The weeks ahead | Joshua | `live import fill-dry`, then `fill` | 26 s, then 28 s **G** | "written to v2" and how many lessons | It stops |
 | 7. The saved cards | Joshua | `live import cards-dry`, then `cards-write` | 1 to 6 s each, asking a stand-in for Airwallex. The real one is slower: allow a minute | The number written, close to the number in the list | Never stops the night: go on without them |
 | 7. One real card | Joshua, and a coach who helps | In v2, by hand | 10 minutes | The price is held, not taken | The bank says no |
@@ -166,7 +188,7 @@ left, the biggest unknown first. The clicks are in `joshua-steps.md` under the l
 | 2 | **Every `live` command on Google Cloud**, with a new copy and today's code | Joshua, with Claude. The clicks are under the table | A week before the night, so that a fault can be repaired and tried again | Nobody's data is touched: the old app is only copied. Claude repairs it, and the rehearsal runs again |
 | 3 | **The live server itself**, which isn't made yet | Joshua: `live.md`, steps 1 to 6 | Before number 2, and before 4 to 8 | It can be taken away and made again (`live.md`, "Taking it away again") as long as nobody has used it |
 | 4 | **The jobs on, off and on again; going back a version; putting back a backup** | Joshua (S, rows 4 and 5; `live.md`, step 8) | Before the night, with no moved people in it | Don't set the date of the night. A no-go and a serious fault both need these |
-| 5 | **Opening the old app again** after it was stopped | Joshua decides whether it may be tried (S, row 1), whoever runs v1 does it | A week before the night | Without a try, call a no-go early: how long it takes is a guess. If it doesn't open on the night, nobody has an app until it is repaired: write to everybody ("If it is a no-go", step 6) |
+| 5 | **Opening the old app again** after it was stopped | Joshua decides whether it may be tried (Q35; S, row 1), whoever runs v1 does it | A week before the night | Without a try, call a no-go early: how long it takes is a guess. If it doesn't open on the night, nobody has an app until it is repaired: write to everybody ("If it is a no-go", step 6) |
 | 6 | **Stopping the old app**: the last charges, the last payout, its timed jobs | Whoever runs v1 | Can't be tried without doing it. It is timed on the night | Stop at step 1 and open the old app again. Nothing has moved yet |
 | 7 | **One real card, held, cancelled, then charged** | Joshua, and a coach who helps (S, row 6) | Before the night, once the real Airwallex account is approved and it has said yes in writing (J) | No go. Without cards nobody can pay for a lesson |
 | 8 | **One real payout** | The same two (S, row 7), once Airwallex has said yes in writing (J) | Before the first Sunday after the night | Coaches' money stays in HiCoach's account at Airwallex, and shows in their wallet. Approve no payout, tell the coaches, and ask Airwallex |
@@ -196,6 +218,20 @@ and `live.md`, "The night", has each one to paste.
    no-go needs both (changed 23 Dec 2026).
 2. **v1: take the final copy, then make v1's database read-only** (step 6). Switch off v1's Stripe
    webhook (step 7).
+
+   **Between the two, note four numbers from the old app's own admin pages. Only read, change nothing:** when the newest booking was
+   made, when the newest message was sent, how many users there are, and how many bookings. `live import dry`, `write` and `check` print the same
+   four from the copy, and **these four must be the same.** If they aren't, the copy was taken too early or lacks rows: "If a step stops halfway".
+   - The commands give Singapore's time. A time that is exactly 8 hours earlier in the old app is the same time.
+   - They give each count twice, without and with the deleted ones. The old app's must be one of the two.
+   - **Not checked:** what the old app's pages show, as Claude never opened them. Look once before the night. If one of the four isn't there,
+     whoever runs v1 gets it with this. It only reads:
+
+     ```sql
+     SELECT (SELECT max(created_at) + interval '8 hours' FROM bookings) AS newest_booking,
+            (SELECT max(created_at) + interval '8 hours' FROM messages) AS newest_message,
+            (SELECT count(*) FROM users) AS people, (SELECT count(*) FROM bookings) AS bookings;
+     ```
 3. **v2: job workers and the scheduler are off.** They stay off until step 9. Once the import's rows
    are saved, `CardHoldsJob`, `CardChargesJob`, `ExtendSeriesJob`, `PayoutsJob` and `LapseRequestsJob`
    would hold and charge cards, book weeks, pay coaches and lapse requests.
@@ -334,20 +370,49 @@ Airwallex returns, which step 7 reads.
 
 ## If a step stops halfway
 
-A closed Cloud Shell, a lost connection or a job that Google stops does no harm. **Run the same command again.** Each step
-writes all of its part or none of it, or goes on from where it was, so nothing is there twice.
+A closed Cloud Shell, a lost connection or a job that Google stops does no harm. **Wait 5 minutes and run the same command again.** Each
+step writes all of its part or none of it, or goes on from where it was, so nothing is there twice. One person types the commands.
 
 | The step that stopped | What is there | What to do |
 |---|---|---|
-| `live import empty` | Everything, nothing, or empty tables | Run it again. If it refuses, read what it names again: somebody may have joined or paid meanwhile. Cancel or pay back that payment first ("If it is a no-go", step 3). Only then give the new numbers, or none when it says 0. If it still refuses, tell Claude: the backup made just before is the way back |
+| `live load` | The old copy, none, or half of the new one. The import can't read a half one | Run it again. The download addresses work for one hour: ask Claude for new ones if they have run out |
+| `live import empty` | Everything, or empty tables | Run it again. If it refuses, read what it names again: somebody may have joined or paid meanwhile. Cancel or pay back that payment first ("If it is a no-go", step 3). Only then give the new numbers, or none when it says 0. If it still refuses, tell Claude: the backup made just before is the way back |
 | `live import write` | Nothing, or all of it | Run it again. "v2 already holds an import from v1": it had finished. Go on to step 7 |
 | `live import fill` | None of its lessons, or all | Run it again: it books nothing twice |
 | `live import cards-write` | None of the cards, or all | Run it again: a card that is there stays |
 | `live import files-write` | The files it got to | Run it again: it does the rest |
 | `dry`, `fill-dry`, `cards-dry`, `files-dry`, `check` | Nothing was written | Run it again |
 
-Tried on 23 Dec 2026 on Claude's machine: each writing step was killed at several moments and run again, and each was started
-twice at the same time. In the end v2 held the same rows as after a night with no stop. Google Cloud's own part wasn't tried.
+The steps that aren't a command:
+
+| The step that stopped | What is there | What to do |
+|---|---|---|
+| 1. The old app's last charges or its payout | Some may be done, some not | Don't start the payout a second time before Stripe shows what went out **(what a second start does isn't checked)**. Going back is still possible |
+| 2. The last copy | Nothing to use: the load refuses a copy that didn't end well | Take it again. The old app is stopped, so nothing is lost. Write down the new minute it began |
+| 3 and 9. The jobs `off` or `on` | `api.hicoach.app/up/jobs` says which | Press again (`releases.md`) |
+| 9. Releasing the old app's holds | Some released, some not | Tick each one on your list as it goes, and go on from the first without a tick. If you turn back, only the ticked lessons are charged by hand |
+| 9. The release in the stores | One store may have it and the other not | That is past the point of no return: go on. Whoever has no new app yet uses hicoach.app in a browser |
+
+**Why it stopped.** What the command prints tells you:
+
+| It says | What happened | What to do |
+|---|---|---|
+| "A step is still running at Google" | A window closed before its step ended, or somebody else started one | Wait 5 minutes and run it again |
+| `ConnectionNotEstablished`, `ConnectionFailed` or `NoDatabaseError` | The database couldn't be reached. Nothing of this step was written, unless it broke in its very last moment | Wait 5 minutes and run it again. The third time: tell Claude |
+| `DiskFull`, "No space left" or "could not write init file" | The database's disk is full. Google adds space by itself, so it shouldn't happen | Tell Claude, then run it again |
+| "Airwallex can't be asked about any card now" | Airwallex doesn't answer. It gives up after three cards in a row, about 2 minutes. No card was written | Go on with the night without the cards. Run `cards-write` later, also on another day |
+| "left out, airwallex_not_asked: 6" | Airwallex didn't answer about those 6. The others are written | Run `cards-write` again: it does the rest |
+| "relation ... does not exist" or "permission denied" about `bookings` | There is no whole copy of the old app: the last load didn't finish | `live load` again, then the same command |
+| One of the four numbers isn't what you noted in the old app (step 2), or far fewer "in v1" than at the last rehearsal | **The wrong copy, one taken too early, or one with rows missing.** "Every number passes." doesn't rule it out: that compares v2 with the copy | Before `write`: `live load` with the right copy, then `dry` again. After `write`: `live load`, `live import empty`, and everything from step 6 again |
+| "The backup didn't work, so nothing was emptied" | Google made no backup | Run `empty` again. The second time: tell Claude |
+| Nothing at all, and "The step ended with an error" | The job was stopped, or its lines aren't there yet | Wait 5 minutes and run it again |
+
+Tried on 23 Dec 2026 on Claude's machine, on made-up data of the real size: each writing step was killed at several moments and run again,
+and started twice at the same time; the database was switched off before and during a step; its disk was full; Airwallex (a stand-in)
+answered nothing, or not about every card; the copy was empty, half full, closed to the import, or replaced while it was read; and `empty` ran
+beside `write` and `fill`. Nothing was ever half there. In the end v2 held the same rows as after a night with no stop. **One fault was
+found and repaired:** an `empty` that stopped in the middle could leave v2 without one table, and running it again then failed each time.
+Not tried: Google Cloud's own part, and the steps that aren't a command.
 
 ## If something is wrong at a step
 

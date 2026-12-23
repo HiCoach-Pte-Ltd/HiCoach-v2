@@ -6,7 +6,7 @@ module Web
     self.tab = :account
     PATH = ::Student::HolidaysPage::PATH
 
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { connection }, with: -> { slow_down }
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down }
 
     before_action -> { ask_for_number(PATH) }
     before_action -> { redirect_to(PATH) unless current_user }, except: :index

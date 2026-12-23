@@ -107,7 +107,7 @@ You do nothing for these, unless it lasts a day. Where the table says that you h
 | Email | A code for a password doesn't come | Tries an email for about 11 hours, about every hour, so it comes late and once. A code is tried for a quarter of an hour; after that the person asks for another. You hear after a quarter of an hour |
 | Sign-in with Google or Apple | "Google sign-in isn't available right now. Try again in a minute." Whoever is signed in stays signed in, and an email and password still work | Works again within seconds of Google or Apple answering. You hear after 10 minutes. **You can't sign in to the admin panel while Google is down** |
 | Push (Firebase) | Phones stay quiet. The notices are in the app | Tries each 4 times, then leaves it: it doesn't come later. You hear at the first one given up. What a student could lose a lesson over is emailed after 5 minutes |
-| Google Calendar | A lesson shows late in the coach's calendar, or a busy hour is missed | Tries every 15 minutes. You hear after an hour. **A coach can be booked over something in their own calendar meanwhile** |
+| Google Calendar | A lesson shows late in the coach's calendar, or a busy hour is missed. One slow calendar holds up the others for a minute at most | Tries every 15 minutes. You hear after an hour. **A coach can be booked over something in their own calendar meanwhile** |
 | Place search (Google Maps) | "Place search isn't working right now. Type the place instead." | A typed place works for a booking, with no distance charge if the distance can't be measured. Changing a lesson's place can have to wait |
 | Weather | No rain notice | Tries every 5 minutes. Coaches can still report rain |
 | Photos and files | "Uploads aren't working right now. Try again soon." A coach's photo can be missing | Everything else works. You hear after 10 minutes |
@@ -152,9 +152,10 @@ Calendar, and Google's and Apple's sign-in keys, Firebase and the photo storage 
 
 The jobs program was run for real with its 10 threads (23 Dec 2026): 300 pushes and 200 emails waited at a Firebase and an Amazon that took 20 seconds for each,
 then 50 lessons had to be charged, 20 holds placed and 30 codes sent. The charges began within a second and the last was made after 27 seconds; in one queue in
-order of arrival that was after 14 and a half minutes. At most 3 emails, 3 pushes and 2 codes go at a time, so when Amazon takes 20 seconds for each code, the
-last of 30 people who asked in the same moment waits 5 minutes. With an Amazon that takes the connection and says nothing, charges and pushes still went at once.
-A second group of 3 threads for the urgent ones was tried and isn't used: a release at the busiest time would open 188 of the 190 database connections there are
-for HiCoach. Not tried: many calendars at a Google Calendar that says nothing, which can still hold up the others, up to 20 seconds for each question.
+order of arrival that was after 14 and a half minutes. At most 3 emails and codes go at a time (a code before the emails), 3 pushes, and 1 calendar or weather check, so
+at least 2 of the 10 places stay free for charges, holds and payouts. When Amazon takes 20 seconds for each code, the last of 30 people who asked in the same
+moment waits about 3 and a half minutes. With Amazon, Firebase, Google Calendar and Apple all saying nothing, charges and holds still began within a second. A
+second group of 3 threads for the urgent ones was tried and isn't used: a release at the busiest time would open 188 of the 190 database connections there are for
+HiCoach.
 
 Not tried: the live server, Google's own alerts, a real phone, and Airwallex itself.

@@ -47,6 +47,10 @@ module Import
           end
         end
         result
+      rescue NothingImported
+        raise
+      rescue StandardError => error
+        raise Run::Stopped.new(error), cause: nil
       end
 
       def self.fill(write, now)
