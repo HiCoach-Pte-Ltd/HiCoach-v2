@@ -1,4 +1,3 @@
-require "googleauth"
 require "net/http"
 
 module Push
@@ -130,7 +129,7 @@ module Push
     end
 
     def credentials
-      @credentials ||= Google::Auth.get_application_default([ SCOPE ])
+      @credentials ||= GoogleLogin.credentials(SCOPE)
     end
 
     def send_request(request)
