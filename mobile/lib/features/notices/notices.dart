@@ -84,16 +84,51 @@ class UnreadNotices extends Notifier<int> {
     if (ref.mounted && count >= 0) state = count;
   }
 
-  /// Asks the API again. A failure keeps the last number. Called without
-  /// waiting (resume, a push), so it lets no error out.
-  Future<void> refresh() async {
+  /// Asks the API again, and tells [newsProvider] the mark that comes along.
+  /// A failure keeps the last number and gives false. Called without waiting
+  /// (resume, a push), so it lets no error out.
+  Future<bool> refresh() async {
     try {
       final answer = await ref.read(apiClientProvider).get('$_notices/unread');
       set(jsonInt(answer, 'unread'));
+      // Newer than the number: a backend from before it sends none.
+      if (ref.mounted && answer.containsKey('news_mark')) {
+        ref.read(newsProvider.notifier).came(jsonString(answer, 'news_mark'));
+      }
+      return true;
     } on Object {
-      // Keep the last number.
+      return false;
     }
   }
+}
+
+/// The mark that changes with each new notice for the login
+/// (docs/api/README.md, `news_mark`): how the app in a browser, which has no
+/// push, knows that something happened. It comes with a coach's requests and
+/// with the bell's number. Looked at once a minute, by RequestsAlarm for a
+/// coach and AppFrame for a student. Null when the server sends none.
+final newsProvider =
+    NotifierProvider<News, ({String? screens, String? latest})>(News.new);
+
+/// `screens` is the mark the open screens were last read with, `latest` the
+/// newest one. They are kept apart because the requests and the bell's number
+/// are also read on their own, and the rest is then still old. For a coach
+/// `readLessonsAgain` starts this afresh, as it reads them all: the next mark
+/// is then the screens' own, so a push isn't followed by a second read.
+class News extends Notifier<({String? screens, String? latest})> {
+  @override
+  ({String? screens, String? latest}) build() => (screens: null, latest: null);
+
+  void came(String? mark) =>
+      state = (screens: state.screens ?? mark, latest: mark);
+
+  /// Whether there is news the open screens don't have yet.
+  bool get waiting =>
+      state.screens != null &&
+      state.latest != null &&
+      state.screens != state.latest;
+
+  void screensRead() => state = (screens: state.latest, latest: state.latest);
 }
 
 /// The "Notifications" list, newest first. Dropped when the screen goes, so

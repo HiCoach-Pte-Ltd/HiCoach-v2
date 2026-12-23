@@ -74,4 +74,9 @@ module WordsMatchMoney
   end
 
   def minutes(text) = text[/(\d+) h/, 1].to_i * 60 + text[/(\d+) min/, 1].to_i
+
+  # "1.5 credits refunded" or "55 min of credit refunded" (Credits::Said).
+  def refunded_minutes(line)
+    (line[/([\d.]+) credits? refunded/, 1].to_f * 60).round + minutes(line[/([\dhmin ]+)of credit refunded/].to_s)
+  end
 end

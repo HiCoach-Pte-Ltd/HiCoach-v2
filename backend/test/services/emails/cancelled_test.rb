@@ -51,7 +51,7 @@ class EmailsCancelledTest < ActiveSupport::TestCase
 
     assert_equal [ "Your lesson on Mon 14 Dec is cancelled" ], mails.map(&:subject)
     text = words(mails.first)
-    assert_includes text, "Hi Ravi, Daniel cancelled your lesson on Mon 14 Dec, 7:00 pm. Nothing is charged. Daniel's reason: Court closed"
+    assert_includes text, "Hi Ravi, Daniel cancelled your lesson on Mon 14 Dec, 7:00 pm. Nothing is charged. 1 credit refunded. Daniel's reason: Court closed"
     assert_includes text, "See the lesson: https://hicoach.app/home/lessons/#{ravi_lesson.id}"
     assert_includes mails.first.html_part.body.to_s, "https://hicoach.app/home/lessons/#{ravi_lesson.id}"
     assert_no_match(/reminders/, text)

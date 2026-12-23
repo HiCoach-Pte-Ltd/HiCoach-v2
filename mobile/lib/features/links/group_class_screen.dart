@@ -14,9 +14,12 @@ import '../../core/widgets/left_early.dart';
 import '../../core/widgets/link_line.dart';
 import '../../core/widgets/not_loaded.dart';
 import '../../core/widgets/page_band.dart';
+import '../lesson/lesson_details.dart' show StudentReportKind;
+import '../lesson/student_report.dart' show StudentReportWords;
 import '../places/open_in_maps.dart';
 import '../rain/rain.dart';
 import 'cancel_class_sheet.dart';
+import 'class_no_show.dart';
 import 'class_weather_sheet.dart';
 import 'class_words_sheet.dart';
 import 'group_class_controller.dart';
@@ -47,8 +50,9 @@ class _GroupClassScreenState extends ConsumerState<GroupClassScreen> {
   /// A change is on its way: the buttons are off until it lands.
   bool _sending = false;
 
-  /// The choice about a late cancel on its way: its button says so.
-  ({String cancel, bool counts})? _onItsWay;
+  /// The answer about a student's place (a late cancel, a no-show report) on
+  /// its way: its button says so.
+  ({String place, bool yes})? _onItsWay;
 
   /// Asks which classes (a week of a weekly class has two answers) and why,
   /// cancels them, and says who was told.
@@ -72,13 +76,27 @@ class _GroupClassScreenState extends ConsumerState<GroupClassScreen> {
   }
 
   /// The choice about a student who cancelled late.
-  Future<void> _answerLateCancel(LateCancel cancel, bool counts) async {
+  Future<void> _answerLateCancel(LateCancel cancel, bool counts) =>
+      _answer(cancel.id, counts, (it) async {
+        await it.answerLateCancel(cancel.id, counts: counts);
+        return 'Saved.';
+      });
+
+  /// The answer to a student's report that the coach didn't show up.
+  Future<void> _answerNoShow(ClassNoShow report, bool agree) =>
+      _answer(report.id, agree, (it) async {
+        await it.answerNoShow(report.id, agree: agree);
+        return classNoShowSaid(agree: agree);
+      });
+
+  Future<void> _answer(
+    String place,
+    bool yes,
+    Future<String> Function(GroupClassController it) change,
+  ) async {
     if (_sending) return;
-    setState(() => _onItsWay = (cancel: cancel.id, counts: counts));
-    await _send((it) async {
-      await it.answerLateCancel(cancel.id, counts: counts);
-      return 'Saved.';
-    });
+    setState(() => _onItsWay = (place: place, yes: yes));
+    await _send(change);
     if (mounted) setState(() => _onItsWay = null);
   }
 
@@ -164,6 +182,7 @@ class _GroupClassScreenState extends ConsumerState<GroupClassScreen> {
                 : null,
             onReportWeather: () => _reportWeather(details),
             onAnswerLateCancel: _answerLateCancel,
+            onAnswerNoShow: _answerNoShow,
             onList: _list,
             onHide: () => _hide(details),
             onAddToCalendar: switch (details.calendarFileUrl) {
@@ -194,6 +213,7 @@ class _Body extends StatelessWidget {
     required this.onCancel,
     required this.onReportWeather,
     required this.onAnswerLateCancel,
+    required this.onAnswerNoShow,
     required this.onList,
     required this.onHide,
     required this.onAddToCalendar,
@@ -202,10 +222,11 @@ class _Body extends StatelessWidget {
   final GroupClassDetails details;
   final bool sending;
 
-  /// The choice about a late cancel on its way, null when none is.
-  final ({String cancel, bool counts})? onItsWay;
+  /// The answer about a student's place on its way, null when none is.
+  final ({String place, bool yes})? onItsWay;
   final VoidCallback onReportWeather;
   final void Function(LateCancel cancel, bool counts) onAnswerLateCancel;
+  final void Function(ClassNoShow report, bool agree) onAnswerNoShow;
   final ValueChanged<bool> onList;
   final VoidCallback onHide;
 
@@ -279,6 +300,28 @@ class _Body extends StatelessWidget {
                       'the class link is closed.'
                 : details.cancelledLine ?? 'This class was cancelled.',
           ),
+        // First of what is asked: it is about the class that is on now.
+        if (details.noShowReports.isNotEmpty)
+          LinkSection(
+            title: StudentReportKind.noShow.title,
+            children: [
+              for (final report in details.noShowReports) ...[
+                Text(
+                  report.line,
+                  style: HiCoachText.bodyText.copyWith(color: c.ink),
+                ),
+                if (report.answerByLine case final line?)
+                  ClassNoShowAnswer(
+                    answerByLine: line,
+                    sending: sending,
+                    onItsWay: onItsWay?.place == report.id
+                        ? onItsWay?.yes
+                        : null,
+                    onAnswer: (agree) => onAnswerNoShow(report, agree),
+                  ),
+              ],
+            ],
+          ),
         if (details.weatherLine case final line?) LinkNotice(text: line),
         if (details.canReportWeather)
           OutlinedButton(
@@ -298,8 +341,8 @@ class _Body extends StatelessWidget {
                   LateCancelQuestion(
                     cancel: cancel,
                     sending: sending,
-                    onItsWay: onItsWay?.cancel == cancel.id
-                        ? onItsWay?.counts
+                    onItsWay: onItsWay?.place == cancel.id
+                        ? onItsWay?.yes
                         : null,
                     onAnswer: (counts) => onAnswerLateCancel(cancel, counts),
                   ),

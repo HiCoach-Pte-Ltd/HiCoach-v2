@@ -125,7 +125,7 @@ module Requests
       end
       (overlapping(waiting.where.not(id: BookingTime.select(:lesson_id)), wanted, except) + several).map do |lesson|
         close(lesson, "declined", now)
-        tell(lesson.payer, lesson: lesson, starts_at: lesson.starts_at, ends_at: lesson.ends_at)
+        Family.told_of_answer(lesson).each { tell(_1, lesson: lesson, starts_at: lesson.starts_at, ends_at: lesson.ends_at) }
         lesson.payer.name
       end
     end

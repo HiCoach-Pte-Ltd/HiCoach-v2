@@ -30,9 +30,9 @@ module Reviews
       Lesson.where(payer_id: author.id, coach_profile_id: coach_ids, status: TAUGHT).where(ends_at: ..now)
     end
 
-    # A place the author had when the class ended: confirmed, in a class that ran (not cancelled).
+    # A place the author had when the class ended: confirmed, in a class that ran (not cancelled) and the coach came to.
     def self.places(author, coach_ids, now)
-      GroupClassPlace.confirmed.where(payer_id: author.id).joins(:group_class)
+      GroupClassPlace.confirmed.not_missed.where(payer_id: author.id).joins(:group_class)
                      .where(group_classes: { coach_profile_id: coach_ids, status: "open", ends_at: ..now })
     end
     private_class_method :lessons, :places
