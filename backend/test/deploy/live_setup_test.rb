@@ -254,6 +254,38 @@ class LiveSetupTest < ActiveSupport::TestCase
     assert_equal 4, kept("iam-removed").lines.size
   end
 
+  # The look at hicoach.app is what keeps the real HiCoach from being deleted, so no answer never counts as "not here".
+  test "taking it away stops when it can't see whether hicoach.app is served from it" do
+    made!
+    write("dns", "hicoach.app A #{DOOR}\n")
+    { "addresses describe" => /didn't say whether something is there/, "projects describe hicoach-live" => /shows no project hicoach-live to this sign-in, so nothing was deleted/ }.each do |failing, words|
+      said, well = run_it("take-away", typed: "DELETE HICOACH LIVE", FAIL_ALL: failing)
+      assert_not well
+      assert_match words, said
+    end
+
+    write("dns", "")
+    said, well = run_it("take-away", typed: "DELETE HICOACH LIVE")
+    assert_not well
+    assert_match(/Couldn't see whether hicoach.app is served from here. Nothing was deleted/, said)
+    assert_includes made, "projects--hicoach-live"
+    assert_includes made, "sql_instances--hicoach-live"
+    assert_no_match(/ delete /, calls)
+  end
+
+  # PROJECT may be left over in that shell from something else, and hicoach-app is the test site, Firebase and the website.
+  test "every command refuses another project, and asks Google nothing" do
+    words = SCRIPT.read[/^#   bash live\.sh make.*?^#$/m].scan(/bash live\.sh ([a-z-]+)/).flatten
+    assert_operator words.size, :>=, 10
+    (words + [ "" ]).product(%w[hicoach-app hicoach-rehearsal hicoach-livery hicoach-live-]).each do |word, project|
+      said, well = run_it(*[ word ].compact_blank, typed: "yes\nDELETE HICOACH LIVE", PROJECT: project)
+      assert_not well, word
+      assert_match(/PROJECT is set to "#{project}"/, said)
+    end
+    assert_empty kept("calls") + kept("calls-curl")
+    assert_match(/shows no project hicoach-live-two /, run_it("take-away", PROJECT: "hicoach-live-two").first)
+  end
+
   test "the test copy of the database is the only thing restore-done deletes" do
     made!
     said, well = run_it("restore-test")

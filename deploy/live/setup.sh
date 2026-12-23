@@ -130,6 +130,15 @@ finish() {
 }
 trap finish EXIT
 
+# Google's tool says a lot about each thing it makes, and most of it reads like a warning. So for a command that changes
+# something its words are shown only when it fails. What a command was asked to tell is passed on as it is.
+gcloud() {
+  case " $* " in
+    *" describe "* | *" list "* | *" access "* | *" get-iam-policy "* | *" list-network-endpoints "* | *" list-configs "* | *" get-key-string "* | *" read "*) command gcloud "$@" ;;
+    *) command gcloud "$@" > "$WORK/words" 2>&1 || { cat "$WORK/words" >&2; return 1; } ;;
+  esac
+}
+
 # Is it there? Only a clear "not found" counts as no. Any other answer stops: taking a slip in the connection for "not
 # there" would make a thing twice, or give a new value to a key that is already in use.
 there() {
@@ -171,7 +180,8 @@ signed_in() {
 
 need_project() {
   signed_in
-  gcloud projects describe "$PROJECT" > /dev/null 2>&1 || halt "There is no live server yet. Run: bash live.sh make"
+  # For a project that isn't there Google says "no permission, or it may not exist", so these two can't tell which.
+  gcloud projects describe "$PROJECT" > /dev/null 2>&1 || halt "Google shows no project $PROJECT to this sign-in. If you haven't made the live server yet, run: bash live.sh make. If you have, wait a minute and paste the same command again."
   export CLOUDSDK_CORE_PROJECT=$PROJECT
 }
 
@@ -187,6 +197,7 @@ make_stand_in() {
   there gcloud secrets describe "$STANDS_IN" --project "$PROJECT" ||
     gcloud secrets create "$STANDS_IN" --project "$PROJECT" --labels=waiting=yes --replication-policy=user-managed --locations="$REGION" > /dev/null
   make_key "$STANDS_IN" 32
+  say "The webhook's key is a made-up one for now, until you have the real one."
 }
 
 has_value() { there gcloud secrets versions describe latest --secret="$1" --project "$PROJECT"; }
@@ -200,7 +211,6 @@ keep() {
     printf %s "$2" | gcloud secrets create "$1" --project "$PROJECT" --data-file=- \
       --replication-policy=user-managed --locations="$REGION" > /dev/null || halt "Couldn't keep $1. Paste the same command again."
   fi
-  say "Kept $1."
 }
 
 let_server_read() {
@@ -221,7 +231,7 @@ TYPED=""
 typed() {
   local value
   while :; do
-    read -r -s -p "  $1 (nothing shows): " value || halt "Nothing was typed."
+    read -r -s -p "  $1 (it stays invisible; press Enter after it): " value || halt "Nothing was typed."
     printf '\n'
     value=${value//[[:space:]]/}
     [ -n "$value" ] || return 1
@@ -264,6 +274,7 @@ SMTP_HOST="email-smtp.ap-southeast-1.amazonaws.com"
 ask_email() {
   local code
   while :; do
+    say "The login HiCoach sends its emails with, as Amazon gave it (docs/deploy/staging.md, \"Email\")."
     typed "Amazon SMTP user name" '^[A-Z0-9]{16,}$' "it is 20 capital letters and numbers" || return 0
     SMTP_USER=$TYPED
     typed "Amazon SMTP password" '^[A-Za-z0-9+/=]{20,}$' "it is one long line of letters and numbers" || { SMTP_USER=""; return 0; }
@@ -279,17 +290,19 @@ ask_email() {
   done
 }
 
-keep_airwallex() { [ -z "$AIRWALLEX_KEY" ] || { keep live-airwallex-client-id "$AIRWALLEX_ID"; keep live-airwallex-api-key "$AIRWALLEX_KEY"; }; }
+keep_airwallex() { [ -z "$AIRWALLEX_KEY" ] || { keep live-airwallex-client-id "$AIRWALLEX_ID"; keep live-airwallex-api-key "$AIRWALLEX_KEY"; say "Kept: Airwallex's keys."; }; }
 keep_webhook() {
   [ -n "$WEBHOOK" ] || return 0
   keep "$STANDS_IN" "$WEBHOOK"
   if stand_in; then gcloud secrets update "$STANDS_IN" --project "$PROJECT" --remove-labels=waiting > /dev/null; fi
+  say "Kept: the webhook's key."
 }
 keep_email() {
   [ -n "$SMTP_PASS" ] || return 0
   keep live-smtp-address "$SMTP_HOST"
   keep live-smtp-username "$SMTP_USER"
   keep live-smtp-password "$SMTP_PASS"
+  say "Kept: the email login."
 }
 
 test_site_has() { there gcloud secrets versions describe latest --secret="$1" --project "$TEST_PROJECT"; }
@@ -308,6 +321,7 @@ email_from_test_site() {
   copy_from_test_site staging-smtp-address live-smtp-address
   copy_from_test_site staging-smtp-username live-smtp-username
   copy_from_test_site staging-smtp-password live-smtp-password
+  say "Kept: the email login, the same as the test site's."
 }
 
 # The questions come before the waiting. $1 is 1 when the project is there and may hold some of the answers.
@@ -345,6 +359,7 @@ keys() {
       typed "Client secret" '^[A-Za-z0-9_-]{16,}$' "it is one line of letters and numbers" || return 0
       keep live-google-calendar-client-id "$id"
       keep live-google-calendar-client-secret "$TYPED"
+      say "Kept: the login for Google Calendar."
       ;;
     apple)
       test_site_has staging-apple-sign-in-key ||
@@ -352,17 +367,19 @@ keys() {
       copy_from_test_site staging-apple-team-id live-apple-team-id
       copy_from_test_site staging-apple-sign-in-key-id live-apple-sign-in-key-id
       copy_from_test_site staging-apple-sign-in-key live-apple-sign-in-key
+      say "Kept: Apple's key, the same as the test site's."
       ;;
     words)
       [ -s "$HOME/words.txt" ] || halt "Upload the list first, as a file called words.txt: the three dots at the top right, then Upload."
       keep live-blocked-words "$(cat "$HOME/words.txt")"
       rm "$HOME/words.txt"
+      say "Kept: the list of offensive words. The upload words.txt is deleted."
       ;;
     *) halt "There is no key called \"$1\". The names are: airwallex, webhook, email, calendar, apple, words." ;;
   esac
   let_server_read_all
   say ""
-  say "Done. A server that is already running reads a new key at the next release."
+  say "Done. A server that is already running uses a new key only after the next release: GitHub, Actions, Live, Run workflow."
 }
 
 let_server_read_all() {
@@ -375,10 +392,10 @@ let_server_read_all() {
 # ---- make -------------------------------------------------------------------
 
 plan() {
-  local database="one machine" a_month="130 to 200"
-  if [ "$SECOND_DATABASE" = yes ]; then database="two machines"; a_month="180 to 250"; fi
+  local database="one machine" costs=60 a_month="130 to 200"
+  if [ "$SECOND_DATABASE" = yes ]; then database="two machines"; costs=110; a_month="180 to 250"; fi
   say "This makes the live server's parts in Singapore, in the Google Cloud project $PROJECT:"
-  say "  - the database, $database, with a backup every night kept $BACKUPS days: about US\$60 a month and more, from today"
+  say "  - the database, $database, with a backup every night kept $BACKUPS days: about US\$$costs a month, a little more as it fills up, from today"
   if [ "$LOAD_BALANCER" = yes ]; then say "  - the front door for hicoach.app (a load balancer): about US\$18 a month, from today"; fi
   say "  - its keys, a private place for photos and videos, and two accounts: about US\$1 a month"
   say "  - an email from Google at half, 90% and all of US\$$ALERT_USD a month"
@@ -423,6 +440,7 @@ switch_on() {
   patiently gcloud sql instances list --project "$PROJECT"
   patiently gcloud compute addresses list --project "$PROJECT"
   patiently gcloud certificate-manager maps list --project "$PROJECT"
+  say "They are on."
 }
 
 find_budget() { gcloud billing budgets list --billing-account="$1" --billing-project="$PROJECT" --filter="displayName=\"$BUDGET\"" --format='value(name)'; }
@@ -443,7 +461,8 @@ make_budget() {
   if gcloud billing budgets create --billing-account="$billing" --billing-project="$PROJECT" --display-name="$BUDGET" \
     --budget-amount="$amount$currency" --filter-projects="projects/$PROJECT" --threshold-rule=percent=0.5 \
     --threshold-rule=percent=0.9 --threshold-rule=percent=1.0 > /dev/null 2> "$WORK/why"; then
-    say "Google emails you at half, 90% and all of $currency $amount a month."
+    if [ "$currency" = SGD ]; then amount="S\$$amount (about US\$$ALERT_USD)"; else amount="US\$$amount"; fi
+    say "Google emails you when a month's bill reaches half of $amount, 90% of it, and all of it."
   else
     tail -3 "$WORK/why"
     say "NOTE: Google didn't take it, so there is no email about the bill yet. The rest goes on."
@@ -506,7 +525,7 @@ make_keys() {
     keep live-google-maps-api-key "$key"
   fi
   let_server_read_all
-  say "The server may read them, and nobody else was let in."
+  say "The others were made here, and nobody has seen them. The server may read them all, and nobody else was let in."
 }
 
 make_bucket() {
@@ -536,6 +555,7 @@ start_database() {
     --backup-start-time=19:00 --retained-backups-count="$BACKUPS" \
     --enable-point-in-time-recovery --retained-transaction-log-days="$EXACT_DAYS" \
     --maintenance-window-day=TUE --maintenance-window-hour=19 --deletion-protection --async > /dev/null
+  say "Google has started on it."
 }
 
 wait_for_database() {
@@ -544,7 +564,7 @@ wait_for_database() {
   for n in $(seq 1 180); do
     state=$(gcloud sql instances describe "$name" --project "$PROJECT" --format='value(state)')
     case "$state" in
-      RUNNABLE) printf '\n'; return 0 ;;
+      RUNNABLE) printf '\nIt runs.\n'; return 0 ;;
       PENDING_CREATE | MAINTENANCE | "") [ $((n % 3)) != 0 ] || printf '.' ;;
       *) halt "Google says the database is \"$state\". Tell Claude." ;;
     esac
@@ -684,6 +704,7 @@ YAML
     gcloud compute forwarding-rules create "$DOOR-https" --global --load-balancing-scheme=EXTERNAL_MANAGED --address="$DOOR" --target-https-proxy="$DOOR" --ports=443 --project "$PROJECT"
   there gcloud compute forwarding-rules describe "$DOOR-http" --global --project "$PROJECT" ||
     gcloud compute forwarding-rules create "$DOOR-http" --global --load-balancing-scheme=EXTERNAL_MANAGED --address="$DOOR" --target-http-proxy="$DOOR-http" --ports=80 --project "$PROJECT"
+  say "It is made."
 }
 
 # The value Google wants to see at _acme-challenge for a domain: "name value".
@@ -723,7 +744,8 @@ make() {
   fi
   ask_first "$old"
   say ""
-  say "That was the last question. The rest takes about 20 minutes. Leave the window open and come back."
+  say "That was the last question. The rest takes about 20 minutes. Leave the window open and come back. If Cloud Shell
+went to sleep meanwhile, press Reconnect and paste the same command again: it goes on from there."
   make_project
   switch_on
   make_budget
@@ -739,10 +761,12 @@ make() {
   wait_for_database "$DATABASE"
   make_database_login
   if [ "$LOAD_BALANCER" = yes ]; then make_door; else say "No load balancer, as you chose. hicoach.app then needs another way to show the student pages: tell Claude."; fi
-  check || true
+  local well=1
+  check || well=0
   if [ "$LOAD_BALANCER" = yes ]; then records; fi
   say ""
-  say "Made. Next: the records above at GoDaddy, then docs/deploy/live.md, step 3."
+  if [ "$well" = 0 ]; then say "Made, but a line in the list above is RED. Do that one first. The page is docs/deploy/live.md."; return 0; fi
+  say "Made. Next: the records above at GoDaddy (step 2 of the page docs/deploy/live.md), then step 3."
 }
 
 # ---- check ------------------------------------------------------------------
@@ -847,11 +871,11 @@ check_door() {
     read -r name value < "$WORK/record" || true
     if [ -z "$value" ]; then red "Google has no certificate record for $domain" "Run: bash live.sh make"; continue; fi
     got=$(ask_google dns "$name" CNAME)
-    if [ "$got" = "$value" ]; then ok "GoDaddy: the CNAME ${name%.hicoach.app}"; elif [ -z "$got" ]; then later "GoDaddy: no CNAME ${name%.hicoach.app} yet" "Step 2. A new record can take 10 minutes to show"; else red "GoDaddy: the CNAME ${name%.hicoach.app} is $got" "It must be $value"; fi
+    if [ "$got" = "$value" ]; then ok "GoDaddy: the CNAME ${name%.hicoach.app}"; elif [ -z "$got" ]; then later "GoDaddy: no CNAME ${name%.hicoach.app} yet" "That is step 2. A new record can take 10 minutes to show"; else red "GoDaddy: the CNAME ${name%.hicoach.app} is $got" "It must be $value"; fi
   done
   for name in api admin; do
     got=$(ask_google dns "$name.hicoach.app" A)
-    if [ "$got" = "$ADDRESS" ]; then ok "GoDaddy: the A record $name"; elif [ -z "$got" ]; then later "GoDaddy: no A record $name yet" "Step 2. A new record can take 10 minutes to show"; else red "GoDaddy: the A record $name is ${got//$'\n'/ and }" "It must be $ADDRESS"; fi
+    if [ "$got" = "$ADDRESS" ]; then ok "GoDaddy: the A record $name"; elif [ -z "$got" ]; then later "GoDaddy: no A record $name yet" "That is step 2. A new record can take 10 minutes to show"; else red "GoDaddy: the A record $name is ${got//$'\n'/ and }" "It must be $ADDRESS"; fi
   done
   state=$(ask_google gcloud certificate-manager certificates describe "$DOOR" --project "$PROJECT" --format='value(managed.state)')
   case "$state" in
@@ -898,7 +922,7 @@ check_released() {
   say ""
   say "What is released"
   ask_google gcloud run services describe "$WEB" --region="$REGION" --project "$PROJECT" --format=json > "$WORK/web"
-  if [ ! -s "$WORK/web" ]; then later "The web server isn't released" "Step 4"; return 0; fi
+  if [ ! -s "$WORK/web" ]; then later "The web server isn't released" "That is step 4"; return 0; fi
   wrong=$(wrong_settings < "$WORK/web") || wrong="they couldn't be read"
   if [ -z "$wrong" ]; then ok "The web server is there with the live settings, and none of the test site's"; else red "The web server's settings: $wrong"; fi
   if [ -z "$ADDRESS" ]; then return 0; fi
@@ -943,7 +967,7 @@ check_released() {
   if [ "$find" = 404 ]; then later "\"Find a coach\" is closed on hicoach.app" "On the night: bash live.sh explore open"; else ok "\"Find a coach\" is open on hicoach.app"; fi
 
   got=$(ask_google dns hicoach.app A)
-  if [ "$got" = "$ADDRESS" ]; then ok "hicoach.app has moved to the front door"; else later "hicoach.app hasn't moved" "Step 5"; fi
+  if [ "$got" = "$ADDRESS" ]; then ok "hicoach.app has moved to the front door"; else later "hicoach.app hasn't moved" "That is step 5"; fi
 }
 
 check_watched() {
@@ -951,7 +975,7 @@ check_watched() {
   say ""
   say "What is watched"
   got=$(ask_google gcloud monitoring policies list --project "$PROJECT" --format='value(displayName)' | grep -c '^HiCoach' || true)
-  if [ "${got:-0}" -ge 6 ]; then ok "All six alerts are there"; elif [ "${got:-0}" = 0 ]; then later "No alerts" "Step 7"; else later "$got of the six alerts are there" "Run: bash live.sh watch, with the jobs on"; fi
+  if [ "${got:-0}" -ge 6 ]; then ok "All six alerts are there"; elif [ "${got:-0}" = 0 ]; then later "No alerts" "That is step 7"; else later "$got of the six alerts are there" "Run: bash live.sh watch, with the jobs on"; fi
   if answer_has "^$RESTORE\$" gcloud sql instances list --project "$PROJECT" --format='value(name)'; then red "The test copy of the database is still there, at about US\$1.80 a day" "Run: bash live.sh restore-done"; fi
 }
 
@@ -963,6 +987,7 @@ check() {
   check_watched
   say ""
   say "$GREEN right, $RED red, $LATER for later."
+  if [ "$RED" = 0 ] && [ "$LATER" -gt 0 ]; then say "Nothing is wrong. A \"later\" line belongs to a step of docs/deploy/live.md you haven't come to yet."; fi
   if [ "$RED" -gt 0 ]; then
     SAID=1
     say "Something is red. Do what its line says. If it says nothing you can do, copy this list to Claude."
@@ -1108,12 +1133,14 @@ restore_done() {
 take_away() {
   signed_in
   local answer address number member
-  gcloud projects describe "$PROJECT" > /dev/null 2>&1 || halt "There is no project $PROJECT. Nothing to take away."
+  gcloud projects describe "$PROJECT" > /dev/null 2>&1 || halt "Google shows no project $PROJECT to this sign-in, so nothing was deleted. If you know that it is there, wait a minute and try again: it goes on costing money until it is gone."
   export CLOUDSDK_CORE_PROJECT=$PROJECT
-  # Once hicoach.app points here, deleting this takes the website down, and after the night it is the real HiCoach.
-  address=$(ask_google fixed_address)
-  if [ -n "$address" ]; then
-    dns hicoach.app A > "$WORK/now" || halt "Couldn't see where hicoach.app points. Nothing was deleted."
+  # Once hicoach.app points here, deleting this takes the website down, and after the night it is the real HiCoach. So
+  # only a clear "there is no address" skips the look: no answer from Google stops here ("there"), and so does an empty one.
+  if there gcloud compute addresses describe "$DOOR" --global --project "$PROJECT"; then
+    address=$(fixed_address)
+    dns hicoach.app A > "$WORK/now" || true
+    if [ -z "$address" ] || [ ! -s "$WORK/now" ]; then halt "Couldn't see whether hicoach.app is served from here. Nothing was deleted. Wait a minute and try again."; fi
     if grep -qx "$address" "$WORK/now"; then
       halt "hicoach.app is served from here, so this would take HiCoach off the internet. Nothing was deleted. Tell Claude."
     fi
@@ -1137,7 +1164,7 @@ take_away() {
   [ -z "$budget" ] || gcloud billing budgets delete "$budget" --billing-project="$TEST_PROJECT" > /dev/null 2>&1 || say "NOTE: it is still there. It costs nothing."
 
   # A project with a protected database can't be deleted whole.
-  step "The database, then the project with all the rest"
+  step "The database, then the project with all the rest (some minutes)"
   local name
   gcloud sql instances list --project "$PROJECT" --format='value(name)' > "$WORK/databases"
   while read -r name; do
@@ -1149,6 +1176,13 @@ take_away() {
   say ""
   say "Taken away. It costs nothing from today. By hand: the six records at GoDaddy, and the webhook at Airwallex."
 }
+
+# PROJECT is a common name, and one left over from something else in this Cloud Shell would send "make" into the test
+# site's project, and "take-away" would delete it with its databases, Firebase and the website.
+case "$PROJECT" in
+  hicoach-live | hicoach-live-?*) ;;
+  *) halt "PROJECT is set to \"$PROJECT\" in this Cloud Shell, and that isn't the live server. Nothing was asked of Google, and nothing was changed. Type: unset PROJECT, press Enter, and paste the same command again." ;;
+esac
 
 case "${1:-}" in
   make) make ;;

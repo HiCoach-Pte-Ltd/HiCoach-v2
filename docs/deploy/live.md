@@ -656,6 +656,7 @@ variable, and a `LIVE_` one of the same name replaces it.
 | `FCM_PROJECT` | The test site's: the phone apps are built with it |
 | `GOOGLE_CLIENT_IDS`, `GOOGLE_WEB_CLIENT_ID` | The test site's own: the phone apps sign in with that web client, so a new one would be refused |
 | `APPLE_CLIENT_IDS`, `APPLE_WEB_CLIENT_ID` | The test site's: `com.app.hiCoach` and the Services ID; the Services ID |
+| `REPORTS_EMAIL` | Where HiCoach writes when a chat, a coach or a review is reported (#1280). `hello@hicoach.app`, and you needn't do anything. For another address: a GitHub **secret** named `LIVE_REPORTS_EMAIL`, made as in the next row |
 | `SENTRY_DSN` | The same as the test site's, once the privacy policy says so (`joshua-steps.md`, N). In GitHub as a **secret**, never a variable, because the log is public: **Settings → Secrets and variables → Actions → Secrets → New repository secret**, name `LIVE_SENTRY_DSN` |
 
 Left alone, because the code's own value is right: `COACH_APP_URL`, `EMAIL_FROM`, `SMTP_PORT`, `STAFF_GOOGLE_DOMAIN`,
