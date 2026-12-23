@@ -11,6 +11,7 @@ import 'package:hi_coach/core/widgets/avatar.dart';
 import 'package:hi_coach/core/widgets/hc_text_field.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:hi_coach/core/widgets/segmented_control.dart';
+import 'package:hi_coach/core/widgets/typed_text.dart';
 import 'package:hi_coach/features/links/link_models.dart';
 import 'package:hi_coach/features/links/link_times.dart';
 
@@ -1334,14 +1335,19 @@ void main() {
       await t.sendKeyEvent(LogicalKeyboardKey.escape);
       await t.pumpAndSettle();
       expect(find.text('Leave without saving?'), findsOneWidget);
-      await tapText(t, 'Keep editing');
+      await tapText(t, 'Keep writing');
       expect(find.text('Serve practice'), findsOneWidget);
 
+      // The browser's Back: its address changes first.
+      final shown = TypedText.address;
+      TypedText.address = () => Routes.schedule;
+      addTearDown(() => TypedText.address = shown);
       app.container.read(routerProvider).go(Routes.schedule);
       await t.pumpAndSettle();
       expect(find.text('Leave without saving?'), findsOneWidget);
-      await tapText(t, 'Keep editing');
+      await tapText(t, 'Keep writing');
       expect(find.text('Serve practice'), findsOneWidget);
+      TypedText.address = shown;
 
       await tapText(t, 'Go back');
       await tapText(t, 'Leave');
@@ -1477,6 +1483,17 @@ void main() {
       expect(find.text('hicoach.app/daniel-reyes'), findsOneWidget);
       expect(find.text(line), findsNothing);
       expect(find.text('Set your hours'), findsNothing);
+    });
+
+    testPhone('Done asks before a half-typed student is lost', (t) async {
+      await open(t, linksApp(), Routes.invite);
+      await typeIn(t, 'Name', 'Ann Lee');
+      await tapText(t, 'Done');
+      await tapText(t, 'Keep writing');
+      expect(find.text('Ann Lee'), findsOneWidget);
+      await tapText(t, 'Done');
+      await tapText(t, 'Leave');
+      expect(find.text('Ann Lee'), findsNothing);
     });
 
     testPhone('Send on WhatsApp opens the chat and marks it sent', (t) async {

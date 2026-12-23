@@ -8,7 +8,6 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/widgets/hc_text_field.dart';
-import '../../core/widgets/leave_unsaved.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
@@ -77,7 +76,6 @@ class _RateStepScreenState extends ConsumerState<RateStepScreen> {
         }
       });
       if (mounted) {
-        typedIsSaved(context);
         setupStepSaved(context, ref, 'Rate saved');
       } else {
         messenger.showSnackBar(const SnackBar(content: Text('Rate saved')));
@@ -143,9 +141,9 @@ class _RateStepScreenState extends ConsumerState<RateStepScreen> {
                   keyboardType: const TextInputType.numberWithOptions(
                     decimal: true,
                   ),
-                  errorText: _errors[s.id],
                   // Enter saves, from the last box.
                   onSubmitted: s == unrated.last ? (_) => _save(unrated) : null,
+                  errorText: _errors[s.id],
                   // The coach is putting it right: what Save said no longer
                   // holds.
                   onChanged: (_) {
@@ -177,13 +175,6 @@ class _RateStepScreenState extends ConsumerState<RateStepScreen> {
                   style: HiCoachText.label.copyWith(color: c.grey),
                 ),
               ],
-              if (unrated.isNotEmpty)
-                HcKeepTyped(
-                  boxes: [for (final s in unrated) _box(s)],
-                  typed: () =>
-                      !_sending &&
-                      unrated.any((s) => _box(s).text.trim().isNotEmpty),
-                ),
               if (_error != null) ...[
                 const SizedBox(height: HiCoachShape.space8),
                 HcRefusal(_error!),

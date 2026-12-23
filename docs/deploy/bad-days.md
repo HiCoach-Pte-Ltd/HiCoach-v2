@@ -17,8 +17,8 @@ any money, so it can stop anywhere and carry on without doing it twice. The dang
 
 ## Airwallex is down
 
-- **What you see.** An "Error report:" email that says "Airwallex can't be reached", within about 70 minutes. Students who pay
-  read "Your card couldn't be checked right now. Try again in a minute." Staff decisions that move money say nothing is decided yet.
+- **What you see.** An "Error report:" email that says "Airwallex can't be reached", within about 70 minutes: one, and one more each
+  day it lasts. Students who pay read "Your card couldn't be checked right now. Try again in a minute." Staff decisions that move money say nothing is decided yet.
 - **What HiCoach does.** Holds, charges, refunds and Sunday's payouts wait, and are tried again every 5 to 10 minutes. When Airwallex is
   back they all happen, once. A package that was renewing is asked about again within the hour.
 - **What you do.** Look at Airwallex's status page. If it is up, its key may have been refused: send Claude the email's line. The day

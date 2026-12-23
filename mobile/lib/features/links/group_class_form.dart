@@ -11,7 +11,6 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/hc_text_field.dart';
-import '../../core/widgets/leave_unsaved.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/refusal.dart';
 import '../home/home_controller.dart';
@@ -332,7 +331,6 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
         ..invalidate(requestsProvider)
         ..invalidate(homeControllerProvider);
       if (mounted && stillOpen(this)) {
-        typedIsSaved(context);
         context.go(Routes.groupClassShare(made.id));
       } else {
         messenger
@@ -362,21 +360,10 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
       spacing: HiCoachShape.space20,
       children: [
         ?widget.sportChoice,
-        HcKeepTyped(
-          boxes: [_place, _title, _description, _prerequisite],
-          typed: () =>
-              !_sending &&
-              [
-                _place.name,
-                _title.text,
-                _description.text,
-                _prerequisite.text,
-              ].any((words) => words.trim().isNotEmpty),
-          child: LinkSection(title: 'When', children: _when(context)),
-        ),
+        LinkSection(title: 'When', children: _when(context)),
         LinkSection(
           title: 'Place',
-          children: [HcPlaceField(controller: _place)],
+          children: [HcPlaceField(controller: _place, enabled: !_sending)],
         ),
         LinkSection(title: 'Class size', children: _size(context)),
         LinkSection(title: 'Rates', children: _rateBoxes(context)),
@@ -587,6 +574,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
       HcTextField(
         label: 'Title',
         controller: _title,
+        enabled: !_sending,
         maxLength: 60,
         textCapitalization: TextCapitalization.sentences,
       ),
@@ -597,6 +585,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
       HcTextField(
         label: 'What the class covers',
         controller: _description,
+        enabled: !_sending,
         maxLength: 600,
         maxLines: 5,
         textCapitalization: TextCapitalization.sentences,
@@ -613,6 +602,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
       HcTextField(
         label: 'What students need first',
         controller: _prerequisite,
+        enabled: !_sending,
         maxLength: 300,
         maxLines: 3,
         textCapitalization: TextCapitalization.sentences,

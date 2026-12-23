@@ -16,6 +16,7 @@ import '../../core/widgets/leave_unsaved.dart';
 import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/not_loaded.dart';
 import '../../core/widgets/page_band.dart';
+import '../../core/widgets/phone_back.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/section_label.dart';
 import 'student_card.dart';
@@ -253,9 +254,16 @@ class _NoteBoxState extends ConsumerState<_NoteBox>
     final unsaved = _changed && _text.text.trim() != _saving;
     ref.read(studentPageProvider(widget.learnerId).notifier).noteUnsaved =
         unsaved;
-    // The question itself is asked by the route (mayLeaveStudent).
-    return HcKeepTyped(
-      typed: () => unsaved,
+    // The question itself is asked by the route (mayLeaveStudent). This stops
+    // the iPhone's edge swipe, which would slide the page away before asking.
+    return PopScope(
+      canPop: !unsaved,
+      onPopInvokedWithResult: (didPop, _) {
+        // With nothing under the page its band answers Back (HcPhoneBack).
+        if (!didPop && !nothingUnder(context)) {
+          leavePage(context, Routes.students);
+        }
+      },
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

@@ -18,7 +18,6 @@ import '../../core/widgets/avatar.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/focus_ring.dart';
 import '../../core/widgets/hc_text_field.dart';
-import '../../core/widgets/leave_unsaved.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/page_band.dart';
 import '../../core/widgets/price_advice.dart';
@@ -547,10 +546,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         ..invalidate(requestsProvider)
         ..invalidate(homeControllerProvider)
         ..invalidate(studentsOverviewProvider);
-      if (mounted) {
-        typedIsSaved(context);
-        context.go(Routes.lesson(lessonId));
-      }
+      if (mounted) context.go(Routes.lesson(lessonId));
       // Told wherever the coach is now: the lesson is booked all the same.
       messenger.showSnackBar(SnackBar(content: Text(notice)));
     } on ApiError catch (e) {
@@ -600,7 +596,6 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
           ..invalidate(scheduleProvider)
           ..invalidate(homeControllerProvider);
         if (mounted && stillOpen(this)) {
-          typedIsSaved(context);
           context.canPop() ? context.pop() : context.go(Routes.chat(chatId));
         }
         return;
@@ -616,7 +611,6 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         ..invalidate(scheduleProvider)
         ..invalidate(homeControllerProvider);
       if (mounted) {
-        typedIsSaved(context);
         context.go(Routes.lessonShare(lessonId));
       } else {
         messenger.showSnackBar(
@@ -680,18 +674,6 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
               ),
       ),
       children: [
-        HcKeepTyped(
-          boxes: [_place, _title, _note, _private, _rate],
-          typed: () =>
-              !_sending &&
-              (_rateEdited ||
-                  [
-                    if (!_studentChoosesPlace) _place.name,
-                    _title.text,
-                    _note.text,
-                    _private.text,
-                  ].any((words) => words.trim().isNotEmpty)),
-        ),
         // One child holding both forms, each with a key, so the class form
         // keeps its place (and what was typed) when the lesson form comes and
         // goes above it.
@@ -1028,7 +1010,8 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
         onChanged: (i) =>
             _setTime(() => _studentChoosesPlace = i == 1, picksTime: false),
       ),
-      if (!_studentChoosesPlace) HcPlaceField(controller: _place),
+      if (!_studentChoosesPlace)
+        HcPlaceField(controller: _place, enabled: !_sending),
       Text(
         'Who books the court',
         style: HiCoachText.label.copyWith(color: c.ink),
@@ -1057,6 +1040,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       HcTextField(
         label: 'Title',
         controller: _title,
+        enabled: !_sending,
         maxLength: 60,
         textCapitalization: TextCapitalization.sentences,
       ),
@@ -1067,6 +1051,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       HcTextField(
         label: _chosen == null ? 'Note for the student' : 'Note for $_who',
         controller: _note,
+        enabled: !_sending,
         maxLength: 300,
         textCapitalization: TextCapitalization.sentences,
       ),
@@ -1077,6 +1062,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
       HcTextField(
         label: 'Your private note',
         controller: _private,
+        enabled: !_sending,
         maxLength: 300,
         textCapitalization: TextCapitalization.sentences,
       ),
@@ -1100,6 +1086,7 @@ class _NewLessonScreenState extends ConsumerState<NewLessonScreen> {
           HcTextField(
             label: r'Hourly rate (S$)',
             controller: _rate,
+            enabled: !_sending,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             errorText: _rateError,
             onChanged: _onRate,

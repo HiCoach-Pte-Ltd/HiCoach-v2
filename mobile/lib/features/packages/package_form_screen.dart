@@ -11,7 +11,6 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
-import '../../core/widgets/leave_unsaved.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/left_early.dart';
@@ -95,20 +94,6 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
 
   bool get _busy => _checking || _sending;
 
-  /// What the form was opened with, to tell when something has changed.
-  String _filledWith = '';
-
-  /// The form as it stands. A discount sets the price, so it stands for it.
-  String get _typed => [
-    _sportId,
-    _hours,
-    _hoursBox.text,
-    _discount.text,
-    if (!_discounted) _price.text,
-    _weeks.text,
-    _payout,
-  ].join('\n');
-
   /// A discount is typed: it sets the price, so the price box only shows it.
   bool get _discounted => _discount.text.trim().isNotEmpty;
 
@@ -131,7 +116,6 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
     } else if (data.sports.length == 1) {
       _sportId = data.sports.single.sportId;
     }
-    _filledWith = _typed;
   }
 
   /// Something changed: what Continue showed no longer holds, and the line
@@ -287,7 +271,6 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
     try {
       await call();
       if (!mounted || !stillOpen(this)) return;
-      typedIsSaved(context);
       context.canPop() ? context.pop() : context.go(Routes.settingsPackages);
     } on Object catch (e) {
       if (saidOnceClosed(this, messenger, e)) return;
@@ -393,10 +376,6 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
               child: Text(package == null ? 'Add package' : 'Save changes'),
             ),
       children: [
-        HcKeepTyped(
-          boxes: [_hoursBox, _discount, _price, _weeks],
-          typed: () => !_sending && _typed != _filledWith,
-        ),
         if (package == null) ..._sportAndHours(data),
         HcTextField(
           key: const ValueKey('package-discount'),

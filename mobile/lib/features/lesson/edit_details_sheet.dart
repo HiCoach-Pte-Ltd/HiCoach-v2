@@ -9,7 +9,6 @@ import '../../core/api/api_error.dart';
 import '../../core/models/json_fields.dart';
 import '../../core/models/short_name.dart';
 import '../../core/widgets/hc_text_field.dart';
-import '../../core/widgets/leave_unsaved.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/segmented_control.dart';
 import '../../core/widgets/left_early.dart';
@@ -72,16 +71,6 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
   );
   late CourtBooker? _courtBooker = widget.details.courtBooker;
   bool _saving = false;
-
-  /// What is typed, and what was there when the sheet opened.
-  String get _words => [
-    _title.text,
-    _place.name,
-    _place.detailText,
-    _forStudent.text,
-    _private.text,
-  ].join('\n');
-  late final String _wordsAtFirst;
   String? _error;
 
   /// The place last asked about, and what it does to the distance charge: the
@@ -93,7 +82,6 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
   @override
   void initState() {
     super.initState();
-    _wordsAtFirst = _words;
     _place.addListener(_placeChanged);
     _place.text.addListener(_placeChanged);
   }
@@ -243,17 +231,6 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
             spacing: HiCoachShape.space16,
             children: [
               const SheetGrabber(),
-              HcKeepTyped(
-                boxes: [
-                  _title,
-                  _place,
-                  _place.text,
-                  _place.detail,
-                  _forStudent,
-                  _private,
-                ],
-                typed: () => !_saving && _words != _wordsAtFirst,
-              ),
               Semantics(
                 header: true,
                 child: Text(
@@ -268,6 +245,7 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
               HcTextField(
                 label: 'Title',
                 controller: _title,
+                enabled: !_saving,
                 maxLength: 60,
                 textCapitalization: TextCapitalization.sentences,
               ),
@@ -275,7 +253,7 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
                 'Leave it empty for "${widget.details.sportName} lesson".',
                 style: HiCoachText.caption.copyWith(color: c.grey),
               ),
-              HcPlaceField(controller: _place),
+              HcPlaceField(controller: _place, enabled: !_saving),
               if (_asking || _chargeLine != null)
                 Semantics(
                   liveRegion: true,
@@ -313,6 +291,7 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
                     ? 'Note for $_student'
                     : 'Previous note for $_student',
                 controller: _forStudent,
+                enabled: !_saving,
                 maxLength: 300,
                 textCapitalization: TextCapitalization.sentences,
               ),
@@ -321,6 +300,7 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
                     ? 'Your private note'
                     : 'Your previous note',
                 controller: _private,
+                enabled: !_saving,
                 maxLength: 300,
                 textCapitalization: TextCapitalization.sentences,
               ),

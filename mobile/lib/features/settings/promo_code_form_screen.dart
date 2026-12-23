@@ -14,7 +14,6 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/hc_text_field.dart';
-import '../../core/widgets/leave_unsaved.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
 import '../../core/widgets/radio_row.dart';
@@ -177,7 +176,6 @@ class _PromoCodeFormScreenState extends ConsumerState<PromoCodeFormScreen> {
         if (_endsOn case final day?) 'ends_on': isoDate(day),
       });
       if (!mounted || !stillOpen(this)) return;
-      typedIsSaved(context);
       context.canPop() ? context.pop() : context.go(Routes.settingsPromoCodes);
     } on Object catch (e) {
       if (saidOnceClosed(this, messenger, e)) return;
@@ -239,17 +237,6 @@ class _PromoCodeFormScreenState extends ConsumerState<PromoCodeFormScreen> {
         ],
       ),
       children: [
-        HcKeepTyped(
-          boxes: [_code, _value, _weeks, _maxUses],
-          typed: () =>
-              !_sending &&
-              [
-                _code,
-                _value,
-                _weeks,
-                _maxUses,
-              ].any((box) => box.text.trim().isNotEmpty),
-        ),
         HcTextField(
           key: const ValueKey('promo-code'),
           label: form.codeLabel,

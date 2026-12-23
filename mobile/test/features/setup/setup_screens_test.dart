@@ -800,7 +800,7 @@ void main() {
     await t.tap(find.byTooltip('Back'));
     await t.pumpAndSettle();
     expect(find.text('Leave without saving?'), findsOneWidget);
-    await t.tap(find.text('Keep editing'));
+    await t.tap(find.text('Keep writing'));
     await t.pumpAndSettle();
 
     await t.showKeyboard(find.byType(TextField));

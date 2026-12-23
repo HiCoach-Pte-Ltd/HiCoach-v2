@@ -44,7 +44,7 @@ import '../features/auth/sign_in_screen.dart';
 import '../features/auth/welcome_screen.dart';
 import '../features/auth/whatsapp_number_screen.dart';
 import '../features/auth/your_name_screen.dart';
-import '../core/widgets/leave_unsaved.dart';
+import '../core/widgets/typed_text.dart';
 import '../core/widgets/page_band.dart';
 import '../core/widgets/tab_bar.dart';
 import '../features/chat/chat_screen.dart';
@@ -948,7 +948,7 @@ GoRouter buildRouter({
       ),
       GoRoute(
         path: Routes.settingsBankAccount,
-        onExit: mayLeaveTyped,
+        onExit: TypedText.mayExit,
         builder: (_, _) => const BankAccountScreen(),
       ),
       GoRoute(path: Routes.setup, builder: (_, _) => const SetupPathScreen()),
@@ -962,7 +962,7 @@ GoRouter buildRouter({
       ),
       GoRoute(
         path: Routes.setupRate,
-        onExit: mayLeaveTyped,
+        onExit: TypedText.mayExit,
         builder: (_, _) => const RateStepScreen(),
       ),
       GoRoute(
@@ -970,7 +970,11 @@ GoRouter buildRouter({
         onExit: (context, _) => mayLeaveHours(context),
         builder: (_, _) => const HoursStepScreen(),
       ),
-      GoRoute(path: Routes.settings, builder: (_, _) => const SettingsScreen()),
+      GoRoute(
+        path: Routes.settings,
+        onExit: TypedText.mayExit,
+        builder: (_, _) => const SettingsScreen(),
+      ),
       GoRoute(
         path: Routes.settingsRates,
         builder: (_, _) => const RatesScreen(),
@@ -997,7 +1001,7 @@ GoRouter buildRouter({
       ),
       GoRoute(
         path: Routes.settingsPromoCodeNew,
-        onExit: mayLeaveTyped,
+        onExit: TypedText.mayExit,
         builder: (_, _) => const PromoCodeFormScreen(),
       ),
       GoRoute(
@@ -1021,11 +1025,12 @@ GoRouter buildRouter({
       ),
       GoRoute(
         path: Routes.packageNew,
-        onExit: mayLeaveTyped,
+        onExit: TypedText.mayExit,
         builder: (_, _) => const PackageFormScreen(),
       ),
       GoRoute(
         path: Routes.packageSend,
+        onExit: TypedText.mayExit,
         builder: (_, state) => SendPackageScreen(
           learnerId: state.uri.queryParameters['learner'],
           payerId: state.uri.queryParameters['payer'],
@@ -1033,7 +1038,7 @@ GoRouter buildRouter({
       ),
       _ownScreen(
         path: '/settings/packages/:id',
-        onExit: mayLeaveTyped,
+        onExit: TypedText.mayExit,
         builder: (_, state) =>
             PackageFormScreen(packageId: state.pathParameters['id']!),
       ),
@@ -1079,7 +1084,7 @@ GoRouter buildRouter({
       ),
       GoRoute(
         path: Routes.lessonLink,
-        onExit: mayLeaveTyped,
+        onExit: TypedText.mayExit,
         builder: (_, state) => NewLessonScreen(
           tabIndex: _tabParam(state),
           learnerId: state.uri.queryParameters['learner'],
@@ -1094,7 +1099,7 @@ GoRouter buildRouter({
       ),
       _ownScreen(
         path: '/messages/chat/:id/lesson',
-        onExit: mayLeaveTyped,
+        onExit: TypedText.mayExit,
         builder: (_, state) => NewLessonScreen(
           tabIndex: HcTabBar.messagesIndex,
           chatId: state.pathParameters['id'],
@@ -1102,6 +1107,7 @@ GoRouter buildRouter({
       ),
       GoRoute(
         path: Routes.invite,
+        onExit: TypedText.mayExit,
         builder: (_, state) => InviteScreen(tabIndex: _tabParam(state)),
       ),
       GoRoute(
@@ -1163,6 +1169,7 @@ GoRouter buildRouter({
       ),
       _ownScreen(
         path: '/classes/:id',
+        onExit: TypedText.mayExit,
         builder: (_, state) => GroupClassScreen(
           id: state.pathParameters['id']!,
           openShare: state.uri.queryParameters['share'] == '1',
@@ -1170,7 +1177,7 @@ GoRouter buildRouter({
       ),
       _ownScreen(
         path: '/lessons/:id',
-        onExit: mayLeaveTyped,
+        onExit: TypedText.mayExit,
         builder: (_, state) => LessonScreen(
           id: state.pathParameters['id']!,
           openShare: state.uri.queryParameters['share'] == '1',

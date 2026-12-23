@@ -11,6 +11,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/widgets/leave_unsaved.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/milestone_row.dart';
+import '../../core/widgets/phone_back.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/refusal.dart';
 import '../lesson/series_scope_sheet.dart';
@@ -115,9 +116,14 @@ class _HoursStepScreenState extends ConsumerState<HoursStepScreen> {
     final unsaved =
         !_sending && week != null && days != null && !week.sameHours(days);
     ref.read(weeklyHoursProvider.notifier).unsaved = unsaved;
-    // The route asks (mayLeaveHours).
-    return HcKeepTyped(
-      typed: () => unsaved,
+    // The route asks (mayLeaveHours). This stops the iPhone's edge swipe, which
+    // would slide the screen away before asking.
+    return PopScope(
+      canPop: !unsaved,
+      onPopInvokedWithResult: (didPop, _) {
+        // With nothing under the page its band answers Back (HcPhoneBack).
+        if (!didPop && !nothingUnder(context)) leaveSetupStep(context);
+      },
       child: SetupStepScaffold(
         title: 'Weekly hours',
         line: week?.line,

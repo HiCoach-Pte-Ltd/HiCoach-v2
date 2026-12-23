@@ -274,12 +274,8 @@ class _ChangeReview extends StatelessWidget {
             change.warning!,
             style: HiCoachText.bodyStrong.copyWith(color: c.danger),
           ),
-        if (change.backLine != null) ...[
+        if (change.back.isNotEmpty) ...[
           const HcSectionLabel('Back on'),
-          Text(
-            change.backLine!,
-            style: HiCoachText.label.copyWith(color: c.ink),
-          ),
           HcList(
             children: [
               for (final l in change.back)
