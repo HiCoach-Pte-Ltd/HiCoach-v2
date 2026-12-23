@@ -68,6 +68,25 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a refund the card refuses in December and takes in January: staff read it as given back, and as January's, only then" do
+    story do
+      taught
+      decide(disagree, "refunded-30")
+      CardRefundsJob.perform_now
+      assert_equal "S$80 charged, S$40 given back", paid_as_staff_read
+      @airwallex.refund_becomes(@airwallex.refunds.keys.sole, "FAILED", failure_reason: "Card closed")
+      CardRefundsJob.perform_now
+      assert_equal "S$80 charged", paid_as_staff_read
+      books_agree(t("2027-01-05 09:00"))
+      assert_equal 0, Admin::Students::Page.new(sarah, now: Time.current).spent_cents
+      Payments::SendRefund.again!(CardRefund.sole, by: @staff)
+      CardRefundsJob.perform_now
+      assert_equal "S$80 charged, S$40 given back", paid_as_staff_read
+      books_agree(t("2027-01-05 10:00"))
+      assert_equal(-4000, Admin::Students::Page.new(sarah, now: Time.current).spent_cents)
+    end
+  end
+
   test "a disagreement: a lesson that wasn't charged is charged after all" do
     story do
       book
@@ -479,6 +498,7 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
   end
 
   def student_lesson = student_reads("lessons/#{@lesson.id}")
+  def paid_as_staff_read = Admin::Students::Page.new(sarah, now: Time.current).then { |page| page.paid_line(page.past.find(@lesson.id)) }
   def student_payment = student_lesson["rows"].find { _1["label"] == "Payment" }["value"]
   def renewals = student_reads("packages")["coaches"].flat_map { _1["packages"] }
   def home_page = Student::Home.new(sarah, now: Time.current).renewals(coach).map(&:line).join(" ")
