@@ -78,8 +78,12 @@ module LessonLinks
       return unless free
 
       # Not let_go: when one can't be let go, nothing is confirmed.
-      leftovers(lesson).find_each { Payments::ReleaseHold.new(_1, now: @now).call }
-      return unless due
+      leftovers(lesson).find_each do |payment|
+        Payments::ReleaseHold.new(payment, now: @now).call
+        MoneyBack.tell([ payment ]) unless payment.payer_id == @user.id
+      end
+      # Money let go just now can be credit that pays for all of it.
+      return unless Payments::PlaceHold.due?(lesson.reload, @now, confirming: @user)
 
       payment = Payments::PlaceHold.new(lesson, now: @now, payer: @user).call
       # No payment: the login isn't a customer at Airwallex yet, which adding a card makes it.
@@ -97,9 +101,12 @@ module LessonLinks
 
     # Holds from an earlier try that this confirmation must not use: another login's (a new student's link can be
     # opened by anyone, and that person's card would pay for this lesson), or for an amount the card no longer pays.
+    # Not money taken early from this login that covers the lesson, whatever credit they have since: it pays for it.
     def leftovers(lesson)
       cents = Lessons::Payment.new(lesson, now: @now, confirming: @user).card_cents
-      lesson.card_payments.open.where.not(payer: @user, amount_cents: cents)
+      own = Payments::TakenEarly.paid_by(@user, lesson)
+      open = lesson.card_payments.open.where.not(payer: @user, amount_cents: cents)
+      own&.held? && !Payments::TakenEarly.too_little?(own, lesson, now: @now) ? open.where.not(id: own.id) : open
     end
 
     def let_go(payment)
@@ -176,7 +183,7 @@ module LessonLinks
     end
 
     def taken(lesson)
-      Close.call(lesson, kind: "another_booking_accepted", now: @now)
+      Close.call(lesson, kind: "another_booking_accepted", now: @now, told: @user)
       Notify.record(user: @coach.user, kind: "link_taken", lesson: lesson,
                     data: { starts_at: lesson.starts_at.in_time_zone.iso8601, ends_at: lesson.ends_at.in_time_zone.iso8601,
                             learner_name: lesson.learner.name })

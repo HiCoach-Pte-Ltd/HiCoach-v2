@@ -37,6 +37,11 @@ class WebPageFrameTest < ActionDispatch::IntegrationTest
     assert_select "script", text: /addEventListener\("submit".*if \(sent\) \{ event\.preventDefault\(\); return; \}.*One moment.*addEventListener\("pageshow"/m
   end
 
+  test "every page opens its pop-ups itself on a phone without the popover attribute, before the page's own scripts" do
+    get "/home"
+    assert_select "head script", text: /if \("popover" in HTMLElement\.prototype\) return;.*web-no-popover/m
+  end
+
   test "a page with two sign-out buttons names each part of the page once" do
     post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: "/home" }
     get "/account"

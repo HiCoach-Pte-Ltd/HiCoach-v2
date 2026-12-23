@@ -258,6 +258,9 @@ class CoachLessonPlacesApiTest < ActionDispatch::IntegrationTest
 
       get "/api/v1/places", headers: auth(:lisa)
       assert_equal [], response.parsed_body["recent"]
+
+      # Another coach's list has none of Daniel's places.
+      assert_equal [], Places::Recent.call(coach_profiles(:mei))
     end
   end
 

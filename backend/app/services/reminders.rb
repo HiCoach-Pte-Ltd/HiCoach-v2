@@ -103,14 +103,21 @@ module Reminders
     def self.goes_at(thing, at)
       return at if allowed?(thing, at)
 
-      morning = at.in_time_zone.hour >= DAY_HOURS.last ? at.in_time_zone.tomorrow : at.in_time_zone.to_date
       last_hours = thing.lesson_at - LAST_HOURS if thing.lesson_at
-      [ morning.in_time_zone.change(hour: DAY_HOURS.first), (last_hours if last_hours && last_hours > at) ].compact.min
+      [ morning(at), (last_hours if last_hours && last_hours > at) ].compact.min
+    end
+
+    # 8 am at the end of the night at is in; nil by day.
+    def self.morning(at)
+      at = at.in_time_zone
+      return if DAY_HOURS.cover?(at.hour)
+
+      (at.hour >= DAY_HOURS.last ? at.tomorrow : at).change(hour: DAY_HOURS.first)
     end
 
     # A weather report's every 10 minutes and the last 3 hours ignore the night; the rest waits for 8 am.
     def self.allowed?(thing, at)
-      thing.weather? || (thing.lesson_at && at >= thing.lesson_at - LAST_HOURS) || DAY_HOURS.cover?(at.in_time_zone.hour)
+      thing.weather? || (thing.lesson_at && at >= thing.lesson_at - LAST_HOURS) || morning(at).nil?
     end
   end
 end

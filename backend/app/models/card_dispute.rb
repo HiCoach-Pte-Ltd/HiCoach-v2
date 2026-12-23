@@ -35,6 +35,11 @@ class CardDispute < ApplicationRecord
   # The same as over?, for queries.
   scope :over, -> { where(status: ENDED_STATUSES).or(where(status: "EXPIRED", stage: TAKEN_STAGES)) }
   scope :still_open, -> { where.not(id: over.select(:id)) }
+  # Those whose coach_profile is this coach.
+  scope :of_coach, ->(coach) {
+    left_joins(:package_purchase, card_payment: [ :lesson, { group_class_place: :group_class } ], class_month: :group_class_series)
+      .where("COALESCE(lessons.coach_profile_id, group_classes.coach_profile_id, package_purchases.coach_profile_id, group_class_series.coach_profile_id) = ?", coach.id)
+  }
   scope :needing_answer, -> { where(status: "REQUIRES_RESPONSE") }
 
   # Whether the student's bank has the money now, so it is off the coach's wallet.
