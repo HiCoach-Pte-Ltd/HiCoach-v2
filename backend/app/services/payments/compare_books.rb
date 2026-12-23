@@ -43,7 +43,8 @@ module Payments
     private
 
     # The payments HiCoach says were taken, also those that paid for nothing (LeftOverPayment). A class month and a package have a payment of their own; one that was refused
-    # after the money came isn't here, and its line is known by its refund (recorded?).
+    # after the money came isn't here, and its line is known by its refund (recorded?). Nor is credit made of money taken
+    # early (not in packages): its card payment is, with the distance charge in it.
     def payments(start)
       times = (start..)
       card = CardPayment.where(status: %w[charged credited]).or(CardPayment.where.not(taken_early_at: nil))
@@ -52,7 +53,7 @@ module Payments
       stray.map { record(:payment, _1.card_payment.intent_id, _1.amount_cents, _1.created_at, CARD_FEE) } +
         card.map { record(:payment, _1.intent_id, _1.charged_cents, _1.taken_early_at || _1.settled_at, CARD_FEE) } +
         ClassMonth.where(status: "paid", paid_at: times).where.not(intent_id: nil).map { record(:payment, _1.intent_id, _1.amount_cents, _1.paid_at, CARD_FEE) } +
-        PackagePurchase.where(status: "paid", paid_at: times).where.not(intent_id: nil)
+        PackagePurchase.packages.where(status: "paid", paid_at: times).where.not(intent_id: nil)
                        .map { record(:payment, _1.intent_id, _1.charged_cents, _1.paid_at, _1.paynow? ? PAYNOW_FEE : CARD_FEE) }
     end
 
