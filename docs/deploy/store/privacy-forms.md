@@ -13,7 +13,7 @@ opened from Claude's machine: its names, questions and definitions below are fro
 For every row HiCoach keeps the data on its server, linked to the person, to make the app work. None is used for tracking or
 advertising.
 
-| In HiCoach | Tick at Apple | Tick at Google | Must a person give it? |
+| In HiCoach | Tick at Apple | Tick at Google (check on the page) | Must a person give it? |
 | --- | --- | --- | --- |
 | Name on the account; a child's name | Name | Name | Yes. A child's only to book for a child |
 | Email | Email Address | Email address | Yes |
@@ -82,11 +82,14 @@ App Store Connect → HiCoach → **App Privacy → Data Types → Edit**. The a
 
 **4. Privacy Policy URL:** `https://hicoach.app/privacy`. Then **Publish**.
 
-## Google: Data safety, in the form's order
+## Google: Data safety
+
+**Every question and every Google name here is from memory: check each on the page.** The answers are facts about HiCoach.
+If a question reads differently, trust the page.
 
 Play Console → HiCoach → **Policy → App content → Data safety → Manage**.
 
-| Question | Answer |
+| Question (check on the page) | Answer |
 | --- | --- |
 | Does your app collect or share any of the required user data types? | Yes |
 | Is all of the user data collected by your app encrypted in transit? | Yes. The app talks to the server and to Airwallex over https only |

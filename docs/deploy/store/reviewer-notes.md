@@ -66,7 +66,7 @@ Notifications are asked for once, on Home. Calendar and photos are asked for onl
 ## Google: App access
 
 Play Console → HiCoach → **Policy → App content → App access** → "All or some functionality is restricted". Add two sets of
-instructions. Names of fields are from memory, not checked.
+instructions. Names of fields are from memory: check on the page.
 
 | Field | The first | The second |
 | --- | --- | --- |

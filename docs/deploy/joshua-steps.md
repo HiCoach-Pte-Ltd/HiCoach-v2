@@ -642,12 +642,9 @@ What has to be true first. Each is Claude's to build or yours to decide, not a f
 - A, "A test build on your phones", went well, with the new app icon and name showing.
 
 **What to paste is ready**, as drafts to read and change first, in the folder `docs/deploy/store/`. Each step below names
-its file. `guidelines.md` there compares the app with both stores' rules. Two things could get the app refused at once,
-and both are yours, so settle them before step 9:
-
-- **The list of offensive words** has to be on the live server (`docs/deploy/live.md`, `live-blocked-words`). Until then
-  the filter Apple asks for checks nothing.
-- **The privacy policy** has to say how long data is kept and how to ask for it to be deleted. It says neither today.
+its file. `guidelines.md` there compares the app with both stores' rules. Two things could get the app refused at once: the
+list of offensive words isn't on the live server yet, and the privacy policy doesn't say how long data is kept or how to
+be deleted. Step 9 has you check both.
 
 **The order**
 
@@ -697,7 +694,15 @@ and both are yours, so settle them before step 9:
      the 10-inch box), `google-feature-graphic.png` and `google-icon.png`. Google takes 8 pictures in each box at most, so
      leave out `student-4` and `coach-4`.
    - The words, field by field: `store/texts.md`. Read "Before you paste" at its top.
-9. **Send both, and hold the release.**
+9. **Send both, and hold the release.** First check three things, because the reviewers will look for them:
+   - The list of offensive words is on the live server (`docs/deploy/live.md`, `live-blocked-words`). `live.md` says it can
+     wait; for the stores' review it can't. The list never goes in the repository, which is public.
+   - The privacy policy on `hicoach.app/privacy` says how long data is kept and how to be deleted.
+   - A real coach shows in Find a coach, or the reviewer finds it empty. A coach who joins before cutover night is deleted
+     that night, when the server is emptied for the move, and has to join again (`docs/deploy/live.md`). So pick someone you
+     can tell. If nobody is listed, the notes already send the reviewer to "Your coach" on Home instead.
+
+   Then:
    - App Store Connect → HiCoach: press **+** beside **iOS App** and type `2.0.0` (if it isn't there from item 3).
      Under **Build**, choose the build from item 1. Under **App Store Version Release**, choose **Manually release
      this version**. Then **Add for Review** and **Submit**.

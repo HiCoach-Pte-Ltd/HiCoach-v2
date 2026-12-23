@@ -16,9 +16,9 @@ ratings**, and **Target audience and content**. Answer from this table. Neither 
 | Gambling, contests, loot boxes, violence, sex, drugs, medical advice | None made by HiCoach |
 | Parental controls, checking a person's age | None. A parent books and pays for a child, and gives the child's year of birth |
 
-**Which ages is the app for?** (Google: Target audience.) **18 and over** only. You decided on 23 Dec 2026 that 18 is the
+**Which ages is the app for?** (Google: Target audience. Check on the page.) **18 and over** only. You decided on 23 Dec 2026 that 18 is the
 youngest age for having your own sign-in; a child takes lessons through a parent's account. The terms don't say it yet, and
 the app doesn't ask.
 
-**Could the store page appeal to children?** (Google asks this too.) No: the pictures and words speak to adults. Apple
+**Could the store page appeal to children?** (Google asks this too: check on the page.) No: the pictures and words speak to adults. Apple
 doesn't allow words like "For Kids" outside its Kids Category (2.3.8), and none are used.
