@@ -243,7 +243,7 @@ module Payments
     # line in place of "Nothing is charged.", or after the words.
     def self.in_place(words, line) = words.sub(NOTHING_CHARGED, line).then { _1 == words ? "#{words} #{line}" : _1 }
 
-    # "The S$80 already taken from your card came back as 1 h of credit to book with Daniel.", for a payment that is credit now.
+    # "The S$80 already taken from your card came back as 1 h of credit for booked or new lessons with Daniel.", for a payment that is credit now.
     def self.came_back_line(taken, whose: "your")
       lesson = taken.lesson
       minutes = PackagePurchase.find_by(card_payment_id: taken.id)&.credit_batch&.minutes.to_i

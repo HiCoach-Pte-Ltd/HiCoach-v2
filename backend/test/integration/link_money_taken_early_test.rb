@@ -4,7 +4,7 @@ require "test_helper"
 # What the one who paid reads, on hicoach.app's link page and the app's screen of it, and the one notice they get when the
 # link closes and the money becomes credit. Sat 12 Dec 2026, 8:45 am; Daniel's lesson is Thu 17 Dec at 10:00 am, S$80.
 class LinkMoneyTakenEarlyTest < ActionDispatch::IntegrationTest
-  CAME_BACK = "The S$80 already taken from your card came back as 1 h of credit to book with Daniel.".freeze
+  CAME_BACK = "The S$80 already taken from your card came back as 1 h of credit for booked or new lessons with Daniel.".freeze
   NOT_BOOKED = "Your lesson with Daniel on Thu 17 Dec, 10:00 am isn't booked. #{CAME_BACK}".freeze
 
   setup do
