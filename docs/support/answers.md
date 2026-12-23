@@ -92,6 +92,10 @@ this page only links to it. What to reply once you have looked in the panel is i
 > Yes. Open Account, then "Your children", and add your child's name and birth year. When you book, pick your child under "Who is it for?". To share it, open your child there and tap "Add another parent", then send them the link. They sign in with their own account, and can then book for your child and see and change your child's lessons.
 
 - **They tap:** Account, Your children, the child, Add another parent.
+- **Lessons from the old app stay in the parent's name**, weekly ones too, also after the child is added. Nobody can change that on the lesson. If they
+  want the child's name on them: agree it with the coach first, cancel "This and all future lessons", then book the same time again for the child with
+  "Repeat every week". Until then somebody else can take the time. They need a card saved to book. Credit comes back and keeps its last day. **If that day has
+  gone by, tell them not to:** the credit would be lost.
 - **You look first:** "Children and coaches" on their page.
 
 ### 11. How do I move a lesson?
