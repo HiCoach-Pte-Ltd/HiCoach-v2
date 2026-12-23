@@ -80,7 +80,7 @@ class AdminStaffTest < ActionDispatch::IntegrationTest
 
     # Taking it away asks first, as giving it does.
     get "/admin/staff"
-    assert_select "form[action='/admin/staff/#{lee.id}/approver'][onsubmit*='Take away the approval from lee@hicoach.app?']", count: 1
+    assert_select "form[action='/admin/staff/#{lee.id}/approver'][data-ask*='Take away the approval from lee@hicoach.app?']", count: 1
 
     delete "/admin/staff/#{mine.id}/approver"
     assert_equal "You can't take this from yourself.", flash[:alert]

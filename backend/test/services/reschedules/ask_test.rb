@@ -47,6 +47,12 @@ module Reschedules
       assert_equal 0, RescheduleRequest.where(lesson: lesson).count
     end
 
+    test "the same request sent twice is one request, and the coach is told once" do
+      first = ask(t("2026-12-13 09:00"))
+      assert_equal first, ask(t("2026-12-13 09:00"), at: now + 1.minute)
+      assert_equal [ 1, 1 ], [ lesson.reschedule_requests.count, Notification.where(kind: "reschedule_requested", lesson: lesson).count ]
+    end
+
     test "a new time must be one of the coach's free times, not sooner than the coach's minimum notice" do
       assert_equal "slot_not_offered", refusal.code
       assert_equal "slot_not_offered", refusal(t("2026-12-13 09:00"), t("2026-12-13 09:00")).code

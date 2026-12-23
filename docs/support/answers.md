@@ -2,7 +2,7 @@
 
 For whoever answers WhatsApp on 9737 5966. The 30 questions students, parents and coaches are most likely to send, each with an answer to
 paste, where the person taps, and what you look at first. What to do in the admin panel is in [the staff handbook](../staff-handbook.md);
-this page only links to it.
+this page only links to it. What to reply once you have looked in the panel is in [a day at the desk](../staff-day.md).
 
 ## Before you paste
 

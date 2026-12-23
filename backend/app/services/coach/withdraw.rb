@@ -15,13 +15,21 @@ module Coach
         raise ::Requests::Refused.new("bank_account_needed", Copy.refusal("bank_account_needed")) if Wallet.bank_account_needed?(@coach)
 
         amount = Wallet.available_cents(@coach, @now)
-        raise ::Requests::Refused.new("nothing_to_withdraw", Copy.refusal("nothing_to_withdraw")) unless amount.positive?
+        raise ::Requests::Refused.new("nothing_to_withdraw", nothing_left) unless amount.positive?
 
         covered = Wallet.available_earnings(@coach, @now).where(withdrawal_id: nil).pluck(:id)
         withdrawal = @coach.withdrawals.create!(amount_cents: amount, requested_at: @now, paid_on: Wallet.withdraw_on(@now) + 1)
         CoachEarning.where(id: covered).update_all(withdrawal_id: withdrawal.id)
         withdrawal
       end
+    end
+
+    private
+
+    # Asked again after a lost answer, all of it is in the withdrawal already made: the wallet's own words for that one,
+    # "S$304 is to be paid on Sun 13 Dec."
+    def nothing_left
+      Wallet.new(@coach, now: @now).on_the_way&.fetch(:line) || Copy.refusal("nothing_to_withdraw")
     end
   end
 end

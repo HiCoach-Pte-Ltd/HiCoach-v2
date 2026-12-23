@@ -8,6 +8,7 @@
     <%= csrf_meta_tags %>
     <link rel="icon" href="/icon.svg" type="image/svg+xml">
     <%= stylesheet_link_tag "brand", "admin" %>
+    <%= render "admin/shared/ask" if current_staff %>
     <%= render "admin/shared/keep_typed" if current_staff %>
   </head>
 
@@ -141,7 +142,7 @@
         });
 
         // A form is sent once: a second press on its way would add a second point or send a message twice.
-        // It runs after a form's own question (onsubmit), so "Cancel" leaves the button as it was.
+        // It runs after a form's own question (admin/shared/_ask), so "Cancel" leaves the button as it was.
         document.addEventListener("submit", function (event) {
           if (event.defaultPrevented) return;
           event.target.querySelectorAll("button[type=submit]").forEach(function (button) { button.disabled = true; });

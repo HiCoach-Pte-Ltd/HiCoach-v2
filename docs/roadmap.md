@@ -71,7 +71,7 @@ The steps, with every click, are in `docs/deploy/joshua-steps.md`. The letter is
 | A test build on his phones, then the tries | A | Everything under "On a real phone" below |
 | The Google Calendar key now; Google's approval is asked for right after the night | E | Google Calendar. Until it is approved, at most 100 people can connect |
 | App Store Connect's privacy answers, Google Play's full-screen notice form | O (step 4), G | The store releases |
-| Four emails to Airwallex: what a card check, a payout, a dispute and a refund cost; the answer of 11 Dec in writing; HICOACH on card statements; hicoach.app registered for Apple Pay and Google Pay | J | Before any real payment |
+| Five emails to Airwallex: what a card check, a payout, a dispute and a refund cost; the answer of 11 Dec in writing; HICOACH on card statements; hicoach.app registered for Apple Pay and Google Pay | J | Before any real payment |
 | Crash reports | N | Knowing when the live app breaks |
 | Apple's key for people who close their account | P | The store release |
 | Make the code on GitHub private (decided 23 Dec 2026). It costs about US$19 to US$25 in an ordinary month, and needs a way to pay first: Q39 in `docs/decisions-to-check.md` | `docs/deploy/live.md`, step 3 | Before the live server opens |
@@ -202,6 +202,12 @@ password. No real money moves. Never type a real card.
   (`docs/reviews/2026-12-09-student-pages-design-audit.md`). Later work may have fixed some.
 - Firebase Analytics isn't built.
 - New code can't be put on the rehearsal site from GitHub yet.
+- While Airwallex is down, the checks of payouts and refunds stop at the first one it gives no answer about. Four others
+  still ask about every one, each up to 25 seconds, or 50 for a question asked twice: card holds, lesson charges and
+  class payments (every 5 minutes), and package renewals and purchases (every hour). They share 10 threads. Read in the
+  code on 24 Dec 2026, not measured. None is as small: a missing answer at a deadline decides whether a lesson or a
+  place goes on, and staff and the student are told of each purchase that waits too long. #1148, #1318 and others
+  change the first three, so do it after them.
 - The issues still open on GitHub (#247, #249, #252, #255, #260, #263, #265 and the list #266) are fixed or couldn't be
   made to happen again. Look at each once on the test site, then close it. Looked at on 23 Dec 2026 and fixed: #247
   (Withdraw with no bank account opens the Bank account screen), #255 (a search result opens the chat), and the fee in
@@ -225,6 +231,10 @@ on the test site on 23 Dec 2026, all but 6 (`docs/roadmap-history.md`, "The eigh
 ## After launch
 
 - AppsFlyer, for iPhone fresh-install links and install attribution (spec: planned for later).
+- Browsers told to run only HiCoach's own page scripts. The staff panel's questions are ready for it. The rule itself waits as the
+  draft "After launch: ..." on `claude/script-nonces`, first as a report that blocks nothing. On Claude's machine 1,951 pages
+  worked under it. Before it is switched on, the real scripts of Airwallex, Google and Apple have to be tried on the test site,
+  and every page added since has to follow it: no script inside a button, a form or a box, and the page's own mark on each `<script>`.
 
 ## Decisions made for Joshua
 
@@ -363,6 +373,39 @@ words are in `docs/decisions-to-check.md` under "Already answered by Joshua". Do
      go to your ..."? Recommended: yes.
   67. P56 (money words): a lesson that is over shows S$90 charged and not what the coach got: add "You earned S$85.76
      after HiCoach's S$4.24 fee."? Recommended: yes.
+  68. M181 (money rules): a student's card can't be held the day before. "Call it off" costs the coach nothing,
+     but "Cancel" costs a penalty point: no point while the coach still has to choose? Recommended: yes, until
+     they press "Teach it".
+  69. M221 (money): a bank takes one payment back in two parts, S$50 and then S$40 of S$90. Each part counts alone
+     today, so nothing is taken: count them together? Recommended: yes.
+  70. Q48: run the server's tests once a night with the clock a year ahead, so that a test that would fail by
+     itself later is found early? Recommended: yes.
+  71. Q49 (privacy): HiCoach keeps every visit to a coach's booking page for ever, and the retention list doesn't
+     say so: delete them after 2 years? Recommended: yes.
+  72. Q50 (privacy): HiCoach deletes finished background work after 1 day, and the retention list says 7: correct
+     the list? Recommended: yes, to 1 day.
+  73. Q51: an answer to one of HiCoach's emails goes to an address nobody reads: send answers to
+     hello@hicoach.app? Recommended: yes, if somebody reads that inbox.
+  74. Q52: "A place opened, you're in" leaves a short time to cancel free. If that email is hours late: count from
+     when it reached them? Recommended: yes.
+  75. Q53 (privacy): Google's form asks with whom you share people's details. Google and Amazon only work for
+     HiCoach: leave "Shared" empty for them? Recommended: yes, and wait for Airwallex's answer before the form is
+     sent.
+  76. Q54: somebody closes their account and comes back with the same email: may they? Today never. And a child
+     added again starts without the old lessons: right? Recommended: yes to the first, and as built for the child.
+  77. M222 (money rules): another price or place for a weekly class means ending it and starting a new one today:
+     let the coach change it from a date, as for weekly lessons? Recommended: yes, told 14 days before and free to
+     leave.
+  78. Q55: somebody waited for one week of a class and got no place: tell them when that week has passed, and when
+     a place for every week comes free? Recommended: yes, both.
+  79. Q56: a child grows up and wants an own login, which starts empty today: all right for the launch?
+     Recommended: yes, and decide the rest afterwards.
+  80. M223 (money): if HiCoach's data ever has to be set back by some hours, payments are given back and taken
+     once more, and Airwallex's fee is lost, about S$13.70 on S$400: who pays it? Recommended: HiCoach.
+  81. Q57: any of the staff can give a student's credit a later last day, and no rule says when: set one?
+     Recommended: yes, 4 weeks at most for illness or a coach who was away; longer only Joshua.
+  82. Q58: an all-day event marked "Busy" blocks the day at Google and never on the iPhone: make both the same?
+     Recommended: yes, it blocks the day.
 - The booking and payment sweep (22 Dec 2026). Each is built on the cautious side or left as it was.
   1. Answered: owed. A late cancellation whose card says no. Lisa cancels a S$80 lesson 3 hours before it, nothing was
      held, and her

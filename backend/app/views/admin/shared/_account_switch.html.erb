@@ -55,7 +55,7 @@
     <p class="admin-hint">Switching on again brings nothing back: cancelled lessons stay cancelled, weekly lessons stay ended
       and packages don't go back to renewing by themselves.</p>
     <%= button_to "Switch on again", admin_account_switch_path(user), method: :delete, class: "admin-button admin-button-secondary",
-                  form_class: "admin-inline-form", form: { onsubmit: "return confirm('#{j "Switch #{user.name}'s account on again? They can sign in again. Cancelled lessons stay cancelled. Nobody is told: #{tell_them(user)}."}')" } %>
+                  form_class: "admin-inline-form", form: { data: { ask: "Switch #{user.name}'s account on again? They can sign in again. Cancelled lessons stay cancelled. Nobody is told: #{tell_them(user)}." } } %>
   <% elsif user == current_staff %>
     <p class="admin-hint">This is your own account. Another staff member can switch it off, not you.</p>
   <% else %>
@@ -67,7 +67,7 @@
     <p class="admin-hint">Anyone on the other side of a cancelled lesson is told in the app. <%= user.name %> isn't told:
       <%= tell_them(user) %>. Switching on again brings nothing back.</p>
     <%= form_with url: admin_account_switch_path(user), method: :post, class: "admin-inline-form",
-                  html: { onsubmit: "return confirm('#{j "Switch off #{user.name}'s account? They are signed out everywhere and can't sign in. #{will}"}')" } do %>
+                  data: { ask: "Switch off #{user.name}'s account? They are signed out everywhere and can't sign in. #{will}" } do %>
       <label class="admin-field">
         <span class="admin-label">Why switch it off?</span>
         <input type="text" name="reason" required maxlength="<%= AccountSwitch::NOTE_MAX %>">

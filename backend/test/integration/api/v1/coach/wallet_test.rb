@@ -162,7 +162,8 @@ class CoachWalletApiTest < ActionDispatch::IntegrationTest
       post "/api/v1/coach/withdrawals", headers: headers
       post "/api/v1/coach/withdrawals", headers: headers
       assert_response :conflict
-      assert_equal "nothing_to_withdraw", response.parsed_body.dig("error", "code")
+      # The wallet's own line for the one already made.
+      assert_equal [ "nothing_to_withdraw", "S$1,399.56 is to be paid on Sun 13 Dec." ], response.parsed_body["error"].values_at("code", "message")
       assert_equal 1, daniel.withdrawals.where(status: "requested").count
 
       # Home's wallet is what can be withdrawn now, as the Wallet tab (issue #248): nothing, with

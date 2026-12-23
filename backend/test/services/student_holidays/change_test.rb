@@ -115,6 +115,35 @@ module StudentHolidays
       assert_equal [ "holiday", away, "cancelled" ], [ week.reason, week.coach_holiday, jan_2.reload.status ]
     end
 
+    test "a week Daniel's own holiday for Chloe covers too stays skipped until that one goes" do
+      holiday = set
+      his = Set.new(daniel, learners: [ chloe ], starts_on: day("2027-01-10"), ends_on: day("2027-01-20"), now: set_at, coach: coach).call.sole
+      his.update_columns(starts_on: day("2027-01-02"), ends_on: day("2027-01-02"))
+      done = change(holiday).call
+      assert_equal [ [ jan_2, "away" ] ], done.staying.map { [ _1.lesson, _1.why ] }
+      assert_equal [ "cancelled", "confirmed" ], [ jan_2.reload.status, dec_19.reload.status ]
+      assert_equal %w[2026-12-19 2027-01-09], told.sole.data["back_dates"]
+    end
+
+    test "a week whose time Daniel offered someone in a lesson link stays skipped, as taken" do
+      holiday = set
+      link = create_confirmed(learner: :marcus, starts_at: t("2027-01-02 11:00"), ends_at: t("2027-01-02 12:00"), status: "waiting_for_student")
+      done = change(holiday).call
+      assert_equal [ [ jan_2, "taken" ] ], done.staying.map { [ _1.lesson, _1.why ] }
+      assert_equal [ "cancelled", "waiting_for_student" ], [ jan_2.reload.status, link.reload.status ]
+    end
+
+    test "only a coach waives a late lesson: asked for by the family, it is charged all the same" do
+      Set.new(lisa, learners: [ chloe ], starts_on: day("2026-12-12"), ends_on: day("2026-12-12"), now: set_at, waive: true).call
+      c = lessons(:chloe_today).reload.cancellation
+      assert_equal [ true, nil, nil ], [ c.charged?, c.waived_minutes, c.waived_by ]
+
+      holiday = set(from: "2026-12-21", to: "2026-12-22")
+      Change.new(holiday, by: lisa, now: t("2026-12-18 20:00"), dates: [ day("2026-12-19"), day("2026-12-22") ], waive: true).call
+      c = dec_19.reload.cancellation
+      assert_equal [ true, nil, nil ], [ c.charged?, c.waived_minutes, c.waived_by ]
+    end
+
     test "a one-off lesson stays cancelled: the student books again" do
       alex = users(:alex)
       holiday = set(alex, [ learners(:alex) ], from: "2026-12-14", to: "2026-12-20")

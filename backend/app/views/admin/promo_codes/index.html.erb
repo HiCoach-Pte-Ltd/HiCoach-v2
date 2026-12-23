@@ -93,7 +93,7 @@
           <td class="admin-actions">
             <% if @approver && !code.stopped? %>
               <%= button_to "Stop", admin_promo_code_path(code), method: :delete, class: "admin-link-button admin-danger",
-                            form: { onsubmit: "return confirm('Stop #{j code.code}? It stays on lessons already booked with it.')" } %>
+                            form: { data: { ask: "Stop #{code.code}? It stays on lessons already booked with it." } } %>
             <% end %>
           </td>
         </tr>
