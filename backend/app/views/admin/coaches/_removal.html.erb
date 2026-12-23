@@ -51,6 +51,7 @@
           </tbody>
         </table>
       </div>
+      <% if !approver && refunds.any?(&:failed?) %><p class="admin-hint">Only staff named to approve payouts can send one again.<%= ask_an_approver %></p><% end %>
     <% else %>
       <p class="admin-hint">No student had unused package credit to pay back.</p>
     <% end %>
@@ -110,7 +111,7 @@
       <% end %>
       <p class="admin-hint"><%= user.name %> isn't told: tell them in WhatsApp. Each student is told in the app and by email what goes back.</p>
     <% else %>
-      <p class="admin-hint">Only staff named to approve payouts can remove a coach.</p>
+      <p class="admin-hint">Only staff named to approve payouts can remove a coach.<%= ask_an_approver %></p>
     <% end %>
   <% end %>
   <% if plan.left_out.any? %>

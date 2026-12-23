@@ -128,8 +128,8 @@
     </div>
   <% end %>
 
-  <% if ready.any? && !@approver %>
-    <p class="admin-note">Only staff named to approve payouts can send this list. The <%= link_to "Staff page", admin_staff_index_path %> shows who they are.</p>
+  <% if @list.due.any? && !@approver %>
+    <p class="admin-note">Only staff named to approve payouts can send this list.<%= ask_an_approver %></p>
   <% elsif Payments.on? && ready.any? && !@list.balance_cents.nil? && !@list.short? %>
     <% send_list = "Send #{Copy.money(@list.total_cents)} in #{pluralize(ready.size, "payout")}? #{no_way_back}" %>
     <%= form_with url: approve_admin_payouts_path, method: :post, class: "admin-inline-form", html: { id: "send", onsubmit: "return confirm('#{j send_list}')" } do %>

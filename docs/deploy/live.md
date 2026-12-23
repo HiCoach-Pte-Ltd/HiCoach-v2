@@ -310,7 +310,11 @@ What that means between the first release and the night:
 | The jobs stop: no charges, no notices | "HiCoach: the jobs have stopped" | 10 minutes |
 | Something fails while the site carries on | "HiCoach: something failed". Copy the line to Claude (`joshua-steps.md`, L, with the project `hicoach-live`) | A minute, then hourly at most |
 | The database has more than 185 of its 200 connections open for 5 minutes, its disk is over 80% full, or it is over 90% busy for 15 minutes | One alert for each | 10 to 20 minutes |
+| Money stops moving: a payout for 3 days, a refund for 7, or a lesson or class not settled a day after it ended | "HiCoach: something failed", once for each ("Money that has stopped moving") | The next morning, 9:13 am |
+| A lesson is still on with no money held after its deadline | "HiCoach: something failed", once for each lesson | Under 2 hours |
+| Airwallex's messages are refused, for example because its webhook's secret changed | "HiCoach: something failed" ("Airwallex's messages are refused") | An hour |
 | Somebody reports a chat, a coach or a review | An email to hello@hicoach.app, with a link (`docs/staff-handbook.md`, section 8) | 15 minutes |
+| Airwallex moved other money than HiCoach has, also one cent | The error alert ("Airwallex and HiCoach differ"), at most one a day | Two mornings later, 9:43 am |
 | The app or a page crashes | Sentry, once it is on (`joshua-steps.md`, N) | A minute |
 | The month's bill reaches half, 90% or all of US$250 | Google's billing. It only tells you; it stops nothing | A day |
 
