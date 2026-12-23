@@ -178,6 +178,24 @@ exit 1
     );
   });
 
+  test('the Android app trusts no certificate that was added to the phone', () {
+    // Airwallex's package has a file of this name that does. The app's own
+    // takes its place only under the same name.
+    expect(
+      read('android/app/src/main/AndroidManifest.xml'),
+      contains('android:networkSecurityConfig="@xml/network_security_config"'),
+    );
+    final rules = read(
+      'android/app/src/main/res/xml/network_security_config.xml',
+    );
+    expect(rules, contains('cleartextTrafficPermitted="false"'));
+    expect(rules, contains('<certificates src="system" />'));
+    expect(
+      rules,
+      isNot(matches('src="user"|cleartextTrafficPermitted="true"')),
+    );
+  });
+
   test("an Android backup or a new phone never gets the app's sign-in", () {
     final manifest = read('android/app/src/main/AndroidManifest.xml');
     expect(manifest, contains('android:allowBackup="false"'));

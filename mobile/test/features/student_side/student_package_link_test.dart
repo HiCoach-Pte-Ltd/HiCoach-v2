@@ -519,6 +519,9 @@ void main() {
       expect(_at(app), Routes.studentCard);
       expect(sharing.opened, isEmpty);
       expect(app.requestsTo('POST', _buyPath), isEmpty);
+      app.container.read(routerProvider).pop(true);
+      await t.pumpAndSettle();
+      expect(find.text('Your card is saved.'), findsOneWidget);
     });
 
     testPhone("a login HiCoach stopped: the line, and HiCoach's WhatsApp chat", (

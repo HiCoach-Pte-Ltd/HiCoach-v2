@@ -739,6 +739,26 @@ void main() {
       expect(find.textContaining('hicoach.app'), findsNothing);
     });
 
+    testPhone('a lesson still owed for has the button to "Your card"', (
+      t,
+    ) async {
+      final app = _app(
+        reply: _only('$_lessonsPath/owed', {
+          ..._example('lesson'),
+          'alerts': ["This lesson isn't paid yet: your card was declined."],
+          'approve': {
+            'label': "See what's owed",
+            'api_path': '/api/v1/student/card',
+          },
+        }),
+      );
+      await app.pump(t);
+      await _open(t, app, Routes.studentLesson('owed'));
+      await t.tap(find.text("See what's owed"));
+      await t.pumpAndSettle();
+      expect(_path(app), Routes.studentCard);
+    });
+
     testPhone("beside the coach's request, the payment's button is on Paper: "
         'Accept stays the Emerald one', (t) async {
       final app = _app(
