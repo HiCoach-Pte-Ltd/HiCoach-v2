@@ -107,16 +107,16 @@ class CardChargesJobTest < ActiveJob::TestCase
     end
   end
 
-  test "a card replaced during the lesson, the money already taken on the old one: it ends owed, and that money pays it" do
+  test "a card replaced during the lesson, the money already taken on the old one: that money pays it, and it is never owed" do
     booked = lesson
     with_payments do |fake|
       payment = card_replaced_during(booked, fake)
       fake.intent_becomes(payment.intent_id, "SUCCEEDED")
-      assert_ends_owed(booked, payment, fake)
+      run_at("2026-12-15 11:05")
+      assert_equal [ "completed", "charged", nil ], [ booked.reload.status, payment.reload.status, booked.unpaid_charge ]
 
-      # Airwallex's message about it arrives.
+      # Airwallex's message about it arrives after all.
       Payments::Sync.new(payment, now: t("2026-12-15 11:10")).call
-      assert_equal [ "charged", true ], [ payment.reload.status, booked.unpaid_charge.reload.paid? ]
       assert_equal [ [ 7612 ], [] ], [ CoachEarning.where(lesson: booked).pluck(:amount_cents), fake.held ]
     end
   end
@@ -296,7 +296,9 @@ class CardChargesJobTest < ActiveJob::TestCase
       travel_to(t("2026-12-14 12:05")) { CardHoldsJob.perform_now }
       assert_equal "released", free.card_payments.sole.status
       assert_equal "charged", late.card_payments.sole.status
-      assert_empty Payments::Charge.cancellations_owed, "a free cancellation whose hold was let go isn't looked at again"
+      travel_to(t("2026-12-14 12:10")) do
+        assert_empty Payments::Charge.cancellations_owed, "a free cancellation whose hold was let go isn't looked at again"
+      end
     end
   end
 
@@ -364,7 +366,9 @@ class CardChargesJobTest < ActiveJob::TestCase
       run_at("2026-12-14 12:05")
       assert_equal %w[released], late.card_payments.pluck(:status)
       assert_equal [ 8000 ], UnpaidCharge.where(lesson: late).pluck(:amount_cents)
-      assert_empty Payments::Charge.cancellations_owed, "once it is recorded as unpaid it isn't looked at again"
+      travel_to(t("2026-12-14 12:10")) do
+        assert_empty Payments::Charge.cancellations_owed, "once it is recorded as unpaid it isn't looked at again"
+      end
       assert_empty fake.captured
     end
   end
@@ -387,7 +391,7 @@ class CardChargesJobTest < ActiveJob::TestCase
       assert_equal [ 8000 ], fake.captured.map(&:last)
       assert_equal %w[charged released], late.card_payments.pluck(:status).sort
       assert_equal 1, CoachEarning.where(lesson: late, source: "cancellation_charge").count
-      assert_empty Payments::Charge.cancellations_owed
+      travel_to(t("2026-12-14 12:10")) { assert_empty Payments::Charge.cancellations_owed }
     end
   end
 
@@ -399,7 +403,7 @@ class CardChargesJobTest < ActiveJob::TestCase
       2.times { |n| run_at("2026-12-14 12:0#{5 + n}") }
       assert_equal [ 8000 ], UnpaidCharge.where(lesson: late).pluck(:amount_cents)
       assert_empty fake.captured
-      assert_empty Payments::Charge.cancellations_owed
+      travel_to(t("2026-12-14 12:10")) { assert_empty Payments::Charge.cancellations_owed }
     end
   end
 
@@ -430,6 +434,7 @@ class CardChargesJobTest < ActiveJob::TestCase
       assert_empty fake.captured
       assert_empty UnpaidCharge.where(lesson: late)
       now = t("2026-12-14 12:10")
+      travel_to now
       assert_empty Payments::Charge.still_to_charge(payer_id: sarah.id, now: now)
       assert_not_includes Student::CloseAccount.new(sarah, now: now).outstanding.map(&:code), "my_settling"
       Lesson.where(coach_profile: daniel, status: "confirmed", ends_at: ..now).update_all(status: "completed")

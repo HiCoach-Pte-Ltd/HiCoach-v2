@@ -116,7 +116,7 @@ Apple → Configure**. Add:
   `https://coach.hicoach.app/` (the coach app in the browser, with its last `/`).
 
 **Add, don't replace**: the test site's addresses and v1's stay. Then, under **Services → Sign in with Apple for Email Communication**, check that
-`hicoach.app` is there as a sender. Without it, codes to Apple's private addresses don't arrive.
+`hicoach.app` is there as a sender. Without it, codes to Apple's private addresses don't arrive. The clicks, and how to try it: `joshua-steps.md`, V.
 
 **GitHub.** The HiCoach-v2 repository:
 
