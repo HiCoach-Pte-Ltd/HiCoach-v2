@@ -14,7 +14,7 @@ module Admin
     # shortcut: the latest 300 messages of that stretch; page them if a dispute's chat is ever longer.
     CHAT_SHOWN = 300
     PLACE_STATUSES = { "confirmed" => "Has a place", "paying" => "Paying for the place",
-                       "giving" => "Giving the place up", "cancelled" => "Left the class" }.freeze
+                       "giving" => "Being given the place", "cancelled" => "Left the class" }.freeze
 
     # The bank reads this. HiCoach has no record of who came to a class, so one that wasn't cancelled is only said to be that.
     CLASS_STATUSES = { "open" => "Class not cancelled", "taken" => "Another booking took the class's time",

@@ -311,14 +311,8 @@ module Coach
 
     def credit?(entry) = entry.card[:credit].present?
 
-    # For a booking in place of a skipped week: "Instead of Chloe's Sat 26 Dec lesson, which was
-    # skipped."; nil for any other request.
-    def make_up_line(entry)
-      lesson = entry.request if entry.kind == "booking"
-      return unless lesson&.make_up?
-
-      "Instead of #{Copy.first_name(entry.learner.name)}'s #{Copy.day(lesson.make_up_usual_starts_at)} lesson, which was skipped."
-    end
+    # For a booking in place of a skipped week, as on the lesson's page; nil for any other request.
+    def make_up_line(entry) = (LessonDetailLines.make_up(entry.request) if entry.kind == "booking")
 
     # For a booking or a weekly request that asks for a group class: its size, what each student pays and
     # what the coach earns (GroupClasses::AskedFor); empty for any other request.

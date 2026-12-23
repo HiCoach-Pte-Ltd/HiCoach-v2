@@ -206,12 +206,19 @@ module Push
         was, starts, ends = at("was_starts_at"), at("starts_at"), at("ends_at")
         now = [ ("on #{Copy.day_time(starts)}" if starts != was),
                 ("#{Copy.duration(((ends - starts) / 60).round)} long" if ends - starts != at("was_ends_at") - was),
-                ("at #{@data['location_name']}" if @data["location_name"] != @data["was_location_name"]) ].compact
+                ("at #{changed_place}" if changed_place != changed_place("was_")) ].compact
         skipped = Array(@data["skipped_dates"]).map { Copy.day(Date.iso8601(_1)) }
         line = [ "HiCoach changed #{lesson_ref} on #{Copy.day_time(was)}#{": it is now #{now.to_sentence}" if now.any?}.",
                  ("The later lessons change with it." if @data["scope"] == "all_later"),
                  ("Skipped: #{skipped.join(', ')}." if skipped.any?) ].compact.join(" ")
         [ "Lesson changed by HiCoach", line, lesson_screen ]
+      end
+
+      # The place in the notice above, before (prefix "was_") or now, with its court or meeting point only for those
+      # who read it on the lesson's page: the coach, and the parents and student it is for.
+      def changed_place(prefix = nil)
+        detail = @data["#{prefix}location_detail"] if coach? || Family.member?(user, @lesson)
+        Places.words(@data["#{prefix}location_name"], detail)
       end
 
       # A lesson or class moved or deleted in Google Calendar, or in an iPhone's (data "calendar"

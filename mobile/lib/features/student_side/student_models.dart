@@ -1306,20 +1306,35 @@ MoveDay moveDay(Map<String, dynamic> d) => (
   ),
 );
 
-/// A long list of days: only the first [firstDays] show, and [more] ("Show 18
-/// more days") opens the rest. Null when they all show, and from a server from
-/// before it was sent (22 Dec 2026).
-typedef DayFold = ({int firstDays, String more, String fewer});
+/// A long list of days: only [firstDays] of them show, from the one at
+/// [firstShown]. [earlier] ("Show 3 earlier days") opens the ones before them
+/// and [more] ("Show 15 more days") the ones after, each null when it has none.
+/// Null when they all show, and from a server from before it was sent (22 Dec
+/// 2026). One from before 23 Dec 2026 starts at the first day.
+typedef DayFold = ({
+  int firstShown,
+  int firstDays,
+  String? earlier,
+  String? more,
+  String fewer,
+});
 
-DayFold? dayFold(Map<String, dynamic> j) =>
-    switch (j.containsKey('fold') ? jsonOptMap(j, 'fold') : null) {
-      final f? => (
-        firstDays: jsonInt(f, 'first_days'),
-        more: jsonString(f, 'more_label'),
-        fewer: jsonString(f, 'fewer_label'),
-      ),
-      null => null,
-    };
+DayFold? dayFold(Map<String, dynamic> j) => switch (j.containsKey('fold')
+    ? jsonOptMap(j, 'fold')
+    : null) {
+  final f? => (
+    firstShown: f.containsKey('first_shown') ? jsonInt(f, 'first_shown') : 0,
+    firstDays: jsonInt(f, 'first_days'),
+    earlier: f.containsKey('earlier_label')
+        ? jsonOptString(f, 'earlier_label')
+        : null,
+    more: f.containsKey('later_label')
+        ? jsonOptString(f, 'later_label')
+        : jsonString(f, 'more_label'),
+    fewer: jsonString(f, 'fewer_label'),
+  ),
+  null => null,
+};
 
 /// GET /api/v1/student/skipped_weeks/:id: another time for a week of a
 /// weekly lesson that has no lesson. The times have the move sheet's shape.
