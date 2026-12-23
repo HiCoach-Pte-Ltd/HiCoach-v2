@@ -1,14 +1,14 @@
 module Student
   # How a past lesson, or a past place in a group class, was paid, for the student or parent looking at
-  # it (spec, "Lesson history", Joshua, 11 Dec 2026): "S$80 charged to your card", "1 h of credit
-  # used", "S$40 charged to Tom's card, S$40 went back". It is read from what really happened
+  # it (spec, "Lesson history", Joshua, 11 Dec 2026): "S$80 charged to your card", "1 credit used,
+  # 9 left" (Credits::Said), "S$40 charged to Tom's card, S$40 went back". It is read from what really happened
   # (CardPayment, CardRefund, UnpaidCharge, CreditBatch), never worked out from the price. A lesson
   # that ended a moment ago and isn't charged yet says the credit reserved for it and what the card
   # still pays: "30 min of credit reserved, S$40 not charged yet".
   class PaymentLine
     # The records call reads, to load with a list of lessons or places.
     LESSON_RECORDS = [ :payer, :cancellation, :unpaid_charge, :credit_batches, :lost_hold, :disagreement,
-                       { card_payments: %i[card_refunds card_disputes] } ].freeze
+                       { card_payments: %i[card_refunds card_disputes], credit_uses: Credits::FREED_READS } ].freeze
     PLACE_RECORDS = [ :payer, :unpaid_charge, :month_share, { card_payments: %i[card_refunds card_disputes] } ].freeze
 
     # subject: a Lesson or a GroupClassPlace.
@@ -23,27 +23,30 @@ module Student
       return old_app if old_app
 
       parts = [ credit_used, *card, *owed, to_charge ].compact
-      parts << credit_back if credit_back
+      parts << refunded if refunded
       parts.any? ? parts.join(", ").upcase_first : nothing_recorded
     end
 
-    # What it cost, for History: "1 h of credit", "30 min of credit, S$40", "S$80, S$40 back",
-    # "Cancelled", "Cancelled, S$80". Credit that came back is a sentence of its own: "Cancelled. Your 1 h of credit
-    # came back", "S$80. 30 min of credit came back". The lesson's page has the whole line (call).
+    # What it cost, for History: "1 credit used, 9 left", "0.5 credits used, 0 left, S$40", "S$80, S$40 back",
+    # "Cancelled", "Cancelled, S$80". On a cancelled lesson credit is a sentence of its own, and so is credit that came
+    # back: "Cancelled. 1 credit used, 9 left", "S$80. 0.5 credits refunded, 3.5 left". When all of it came back only
+    # that is said. The lesson's page has the whole line (call).
     def short
-      return [ ("Cancelled" if cancelled?), "#{yours? ? 'Your' : "#{payer_name}'s"} #{credit_back}" ].compact.join(". ") if all_credit_back?
+      return [ ("Cancelled" if cancelled?), refunded ].compact.join(". ") if all_credit_back?
 
-      cost = [ ("cancelled" if cancelled?), *(monthly? ? "paid monthly" : old_app&.downcase_first || short_parts) ].compact.join(", ").upcase_first
-      [ cost.presence, credit_back ].compact.join(". ").presence
+      parts = monthly? ? [ "paid monthly" ] : [ *old_app&.downcase_first ].presence || short_parts
+      cost = [ ("cancelled" if cancelled?), parts.join(", ").presence ].compact.join(credit_minutes ? ". " : ", ").upcase_first
+      [ cost.presence, refunded ].compact.join(". ").presence
     end
 
     private
 
     def monthly? = !lesson? && @subject.monthly
-    def old_app = (Copy.old_app_paid(@subject) if lesson?)
+    # A lesson paid with credit in the old app says the credit, like any other (Joshua, 23 Dec 2026).
+    def old_app = (Copy.old_app_paid(@subject) if lesson? && !@subject.reserved_credit_minutes.positive?)
 
     def short_parts
-      parts = [ (Copy.credits(credit_minutes) if credit_minutes), *short_card, to_charge ].compact
+      parts = [ (used? ? credit_used : Copy.credits(credit_minutes) if credit_minutes), *short_card, to_charge ].compact
       return parts if parts.any?
       return [] unless to_pay?
 
@@ -113,13 +116,17 @@ module Student
     end
 
     # "Reserved" until the lesson is charged: it is used then.
+    def used? = @subject.status != "confirmed"
+
     def credit_used
       return unless credit_minutes
+      return Credits::Said.used(credit_minutes, left: (@subject.credit_left_minutes unless minutes_back), whose: whose) if used?
 
-      minutes = Copy.duration(credit_minutes)
-      verb = @subject.status == "confirmed" ? "reserved" : "used"
-      yours? ? "#{minutes} of credit #{verb}" : "#{minutes} of #{payer_name}'s credit #{verb}"
+      "#{Copy.duration(credit_minutes)} of #{"#{whose}'s " if whose}credit reserved"
     end
+
+    # The parent who pays, for the other parent; nil for the one whose credit it is.
+    def whose = (payer_name unless yours?)
 
     # The card's part of a lesson that takes credit and is still to be charged: "S$40 not charged yet".
     def to_charge
@@ -156,10 +163,23 @@ module Student
       end
     end
 
-    # Credit given back for this lesson: by the rules for weather, by the coach, or by HiCoach.
-    def minutes_back = (@subject.credit_batches.sum(&:minutes).nonzero? if lesson?)
+    # Credit given back for this lesson: by the rules for weather, by the coach, by HiCoach, or what it had reserved
+    # when it was cancelled free.
+    def minutes_back
+      return unless lesson?
 
-    def credit_back = ("#{Copy.credits(minutes_back)} came back" if minutes_back)
+      @minutes_back ||= @subject.credit_batches.sum(&:minutes) + minutes_returned
+      @minutes_back.nonzero?
+    end
+
+    def minutes_returned
+      return 0 unless @subject.cancellation && Credits::Settle.gone_back?(@subject)
+
+      Credits.back_minutes(@subject, on: Credits.today(@subject.cancellation.cancelled_at))
+    end
+
+    # The balance goes with the last thing that happened to the lesson's credit.
+    def refunded = (Credits::Said.refunded(minutes_back, left: @subject.credit_left_minutes, whose: whose) if minutes_back)
 
     def nothing_recorded
       if !to_pay? then "Nothing charged"

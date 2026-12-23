@@ -40,6 +40,7 @@ module Packages
 
         use = CreditUse.create!(credit_batch: batch, lesson: lesson, minutes: minutes, status: "used")
         lesson.update_columns(reserved_credit_minutes: lesson.reserved_credit_minutes + minutes)
+        Credits::Settle.keep_what_is_left(lesson, now: now)
         Earn.used(use, lesson, now: now)
         cents = Lessons::Payment.new(lesson, now: now).card_cents
         if cents.zero?

@@ -5,8 +5,8 @@ module Import
     # booking that step did not: the completed and the cancelled.
     #
     # A past lesson is history only. It comes in completed or cancelled, which v2 never holds, charges or
-    # pays out, and it gets no credit rows (credit rule, step 6). Its rate is worked out from v1's price, as
-    # for an upcoming lesson.
+    # pays out, and it gets no credit rows (credit rule, step 6), only the minutes it says it was paid with
+    # (credit_minutes). Its rate is worked out from v1's price, as for an upcoming lesson.
     #
     # Whether v1 was paid for it (Joshua, 21 Dec 2026: "yes"; lessons.paid_in_old_app, said by
     # Copy.old_app_paid and never used to charge or pay anyone). The reading is Claude's choice, 21 Dec 2026:
@@ -137,7 +137,7 @@ module Import
           starts_at: row["start_at"], ends_at: row["start_at"] + row["minutes"].to_i.minutes, status: row["status"], created_via: "student_booking",
           rate_cents: cents.positive? ? cents : @rates[coach.id].to_i, **coach.booked_settings, cancellation_window_hours: @window,
           cancellation_night_before_minute: nil, location_name: row["place"], court_booker: "student", recurring_series_id: nil,
-          series_usual_starts_at: nil, original_starts_at: nil, times_rescheduled: 0, reserved_credit_minutes: 0,
+          series_usual_starts_at: nil, original_starts_at: nil, times_rescheduled: 0, reserved_credit_minutes: credit_minutes(row),
           # As UpcomingLessons: the fee by when it was booked in the old app.
           paid_in_old_app: paid(row), fee_id: Fees.at(row["created_at"]).id, created_at: row["created_at"], updated_at: @now }
       end
@@ -149,6 +149,19 @@ module Import
         elsif truthy?(row["by_credit"]) && credit_text(row) == "cancelled_on_credit_no_credits" then true
         end
       end
+
+      # The credit the lesson says it used, or got back when it was cancelled ("1 credit used", with no balance, as v1 kept
+      # none; Joshua, 23 Dec 2026). Shown only: with no credit rows it takes nothing and gives nothing back. A lesson v1
+      # charged a card for, or whose text gives back another length than its own, says nothing of credit.
+      def credit_minutes(row)
+        return 0 if !truthy?(row["by_credit"]) || truthy?(row["charged"])
+
+        minutes = row["minutes"].to_i
+        paid(row) || (row["status"] == "cancelled" && given_back(row["refund_text"]) == minutes) ? minutes : 0
+      end
+
+      # "1 hour and 30 minutes" => 90.
+      def given_back(text) = text[/(\d+) hour/i, 1].to_i * 60 + text[/(\d+) minute/i, 1].to_i
 
       def credit_text(row) = CREDIT_TEXTS.find { |text, _| text.match?(row["refund_text"]) }.last
 

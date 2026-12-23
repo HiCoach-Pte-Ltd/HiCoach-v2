@@ -150,7 +150,7 @@ class StudentLessonChangesApiTest < ActionDispatch::IntegrationTest
     body = send_it(lesson, "cancel")
     assert_response :ok
     assert_includes body.dig("lesson", "lines"),
-                    "You cancelled this lesson on Sat 12 Dec. Nothing is charged. 1 h of credit went back to your credits."
+                    "You cancelled this lesson on Sat 12 Dec. Nothing is charged. 1 credit refunded, 1 left."
     assert_equal 60, CreditBatch.sole.left_minutes
   end
 

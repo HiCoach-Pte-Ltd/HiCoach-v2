@@ -151,7 +151,7 @@ class StudentWeatherApiTest < ActionDispatch::IntegrationTest
     assert_response :ok
 
     travel_to t("2026-12-12 11:40")
-    assert_includes lesson_screen["lines"], "Weather stopped play at 11:20 am: 30 min played. 30 min of credit comes back to book with Daniel again."
+    assert_includes lesson_screen["lines"], "Weather stopped play at 11:20 am: 30 min played. 0.5 credits refunded, 0.5 left to book with Daniel."
     assert_nil body["report_weather"]
     # The lesson is still charged at its end, but nobody plays: it isn't "Booked", or Home's next lesson.
     assert_equal [ "Stopped by weather", false ], body.values_at("status", "booked")
@@ -194,7 +194,7 @@ class StudentWeatherApiTest < ActionDispatch::IntegrationTest
     travel_to t("2026-12-12 11:35")
     post "/api/v1/coach/lessons/#{lesson.id}/weather_report", params: { stopped_at: "2026-12-12T11:30:00+08:00" }, headers: auth(:daniel), as: :json
     assert_response :created
-    assert_includes lesson_screen["lines"], "Weather stopped play at 11:30 am: 30 min played. 30 min of credit comes back to book with Daniel again."
+    assert_includes lesson_screen["lines"], "Weather stopped play at 11:30 am: 30 min played. 0.5 credits refunded, 0.5 left to book with Daniel."
     assert_not_includes body["lines"].join(" "), "charged in full"
   end
 
@@ -216,8 +216,8 @@ class StudentWeatherApiTest < ActionDispatch::IntegrationTest
     assert_response :ok
     travel_to t("2026-12-12 10:20")
     assert_equal "Cancelled", lesson_screen["status"]
-    assert_includes body["lines"], "Daniel cancelled this lesson for the weather on Sat 12 Dec. It is charged, and 1 h of credit " \
-                                   "comes back to book with Daniel again."
+    assert_includes body["lines"], "Daniel cancelled this lesson for the weather on Sat 12 Dec. It is charged. " \
+                                   "1 credit refunded, 1 left to book with Daniel."
   end
 
   test "Tom, Chloe's father, can report too, and Lisa's lesson says it was Tom" do

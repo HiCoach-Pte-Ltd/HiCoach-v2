@@ -443,6 +443,7 @@ module Packages
         assert_empty PayOwed.call(first, now: now)
         assert_equal 1, CoachEarning.where(lesson: plain).count
         assert_equal 540, first.credit_batch.reload.left_minutes
+        assert_equal 540, plain.reload.credit_left_minutes, "what the lesson says is left: 9 hours"
 
         # The card pays the held one, as CardChargesJob does within 5 minutes.
         CardChargesJob.perform_now

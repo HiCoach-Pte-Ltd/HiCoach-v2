@@ -496,10 +496,10 @@ void main() {
       expect(find.text('December'), findsOneWidget);
     });
 
-    testPhone('has a cost in sentences under the lesson, not beside it', (
+    testPhone('has what credit paid under the lesson, not beside it', (
       t,
     ) async {
-      const back = 'Cancelled. Your 1 h of credit came back';
+      const back = 'Cancelled. 1 credit refunded, 10 left';
       Map<String, dynamic> row(String title, String cost) => {
         'id': null,
         'when': 'Wed 25 Nov, 8:00 am',
@@ -515,7 +515,11 @@ void main() {
                 'months': [
                   {
                     'name': 'November',
-                    'lessons': [row('Short', 'S\$80'), row('Long', back)],
+                    'lessons': [
+                      row('Short', 'S\$80'),
+                      row('Long', back),
+                      row('Credit', '1 credit used, 9 left'),
+                    ],
                   },
                 ],
                 'next_page': null,
@@ -524,6 +528,7 @@ void main() {
       final when = t.getRect(find.text('Wed 25 Nov, 8:00 am').last);
       final cost = t.getRect(find.text(back));
       expect(cost.left, when.left);
+      expect(t.getRect(find.text('1 credit used, 9 left')).left, when.left);
       expect(cost.top, greaterThan(t.getRect(find.text('Chloe').last).top));
       expect(
         t.getRect(find.text('S\$80')).left,
