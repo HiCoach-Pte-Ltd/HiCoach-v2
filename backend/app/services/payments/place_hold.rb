@@ -57,6 +57,8 @@ module Payments
     rescue Unavailable => e
       # Callers tell the student or coach only that it didn't work, so why is recorded here.
       Rails.logger.warn("PlaceHold: hold for #{name} #{@lesson.id} not placed: #{e.message}")
+      # A class place is noted by the job that asked for it.
+      KeepsFailures.not_done("Lesson #{@lesson.id}", e) if @lesson.is_a?(Lesson)
       tell_staff(e, payment) if payment && answered_no?(e)
       raise
     end

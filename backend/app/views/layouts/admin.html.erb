@@ -28,9 +28,10 @@
         <% owed = UnpaidCharge.owing.count + LeftOverPayment.open.count + Lesson.old_app_to_give_back.where("cancellations.cancelled_at > ?", 14.days.ago).count %>
         <% disputed = CardDispute.needing_answer.count %>
         <% disagreed = Disagreement.undecided.count + CardRefund.waiting_for_staff.count %>
+        <% failing = Admin::TimedWork.failing(now: Time.current).count %>
         <%# A phone: the links and who is signed in open from here, with what waits on staff in all. The button
             shows only there, once the script below can work it. %>
-        <% waiting = chats + reviews + coaches + to_pay + owed + disputed + disagreed %>
+        <% waiting = chats + reviews + coaches + to_pay + owed + disputed + disagreed + failing %>
         <button type="button" class="admin-menu" id="admin-menu" aria-controls="admin-nav" aria-expanded="false" hidden><%= waiting.zero? ? "Menu" : "Menu (#{waiting})" %></button>
         <nav class="admin-nav" id="admin-nav" aria-label="Admin">
           <%# With reports waiting it opens them, as "Coaches" does below; the page's other tabs are one press away. %>
@@ -53,6 +54,7 @@
           <%= bar_link owed.zero? ? "Unpaid" : "Unpaid (#{owed})", admin_unpaid_lessons_path, on: "unpaid_lessons" %>
           <%= bar_link disputed.zero? ? "Disputes" : "Disputes (#{disputed})", admin_disputes_path, on: "disputes" %>
           <%= bar_link disagreed.zero? ? "Disagreements" : "Disagreements (#{disagreed})", admin_disagreements_path, on: "disagreements" %>
+          <%= bar_link failing.zero? ? "Timed work" : "Timed work (#{failing})", admin_timed_work_path, on: "timed_work" %>
           <%= bar_link "Staff", admin_staff_index_path, on: "staff" %>
         </nav>
         <%= form_with url: admin_sign_in_path, method: :delete, class: "admin-signout" do %>

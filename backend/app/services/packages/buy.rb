@@ -257,6 +257,7 @@ module Packages
         end
       rescue Payments::Unavailable => e
         Rails.logger.warn("Package purchase #{purchase.id}: #{e.message}")
+        KeepsFailures.not_done("PackagePurchase #{purchase.id}", e)
         # By then it stops this login buying through the link, so it is reported, not only noted.
         Rails.error.report(e, handled: true, context: { package_purchase: purchase.id }) if late
       rescue StandardError => e

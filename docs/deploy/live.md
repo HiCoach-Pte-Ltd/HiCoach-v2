@@ -639,6 +639,7 @@ In `https://console.cloud.google.com`, project `hicoach-live`. The button names 
 | Something fails while the site carries on | The error alert. Copy the line to Claude (`joshua-steps.md`, L, with the project `hicoach-live`) | A minute, then hourly |
 | Money stops moving: a payout for 3 days, a refund for 7, or a lesson or class not settled a day after it ended | The error alert, once for each ("Money that has stopped moving") | The next morning, 9:13 am |
 | A lesson is still on with no money held after its deadline | The error alert, once for each lesson | Under 2 hours |
+| A lesson, class, package, refund or payout fails in every run | A number behind "Timed work" in the admin panel, with its name on that page. An unexpected error is in the error alert too | 3 hours |
 | Airwallex's messages are refused, for example because its webhook's secret changed | The error alert ("Airwallex's messages are refused") | An hour |
 | Somebody reports a chat, a coach or a review | An email to hello@hicoach.app, with a link (`docs/staff-handbook.md`, section 8) | 15 minutes |
 | Airwallex moved other money than HiCoach has, also one cent | The error alert ("Airwallex and HiCoach differ"), at most one a day | Two mornings later, 9:43 am |

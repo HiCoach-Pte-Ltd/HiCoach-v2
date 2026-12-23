@@ -19,6 +19,8 @@
 #
 # What Airwallex can't be reached for is left for the next run.
 class ClassPaymentsJob < ApplicationJob
+  include KeepsFailures
+
   queue_as :default
 
   def perform
@@ -120,5 +122,8 @@ class ClassPaymentsJob < ApplicationJob
   rescue Payments::Unavailable => e
     Rails.logger.warn("ClassPaymentsJob: #{what}: #{e.message}")
     nil
+  ensure
+    take_up(what)
+    not_done(what, e) if e
   end
 end

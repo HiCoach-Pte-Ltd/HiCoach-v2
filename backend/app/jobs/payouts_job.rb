@@ -6,6 +6,8 @@
 #   one paid in the last few days, because a coach's bank can still turn a paid transfer away.
 # - One that fails for a reason nobody expected is reported, and the rest are still sent and asked after.
 class PayoutsJob < ApplicationJob
+  include KeepsFailures
+
   queue_as :default
 
   # A new payout is left to its own SendPayoutJob for this long.
@@ -27,9 +29,11 @@ class PayoutsJob < ApplicationJob
   private
 
   def attempt(payout)
+    take_up("Payout #{payout.id}")
     yield
   rescue Payments::Unavailable => e
     Rails.logger.warn("PayoutsJob: payout #{payout.id} left for the next run: #{e.message}")
+    not_done("Payout #{payout.id}", e)
   rescue StandardError => e
     Rails.error.report(e, handled: true, context: { payout_not_brought_up_to_date: "Payout #{payout.id}" })
   end
