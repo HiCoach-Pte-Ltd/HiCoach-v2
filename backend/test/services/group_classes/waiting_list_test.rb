@@ -465,6 +465,17 @@ class GroupClasses::WaitingListTest < ActiveSupport::TestCase
     end
   end
 
+  test "a class whose places can't be given is reported to staff, and the job doesn't fail" do
+    with_payments do
+      group_class = full_class
+      queue_up(group_class, :lisa, at: now + 1.minute)
+      reports = GroupClasses::GivePlaces.stub(:new, ->(*, **) { raise KeyError }) do
+        capture_error_reports(KeyError) { travel_to(now + 1.hour) { GiveClassPlacesJob.perform_now } }
+      end
+      assert_equal [ [ "GroupClass #{group_class.id}", true ] ], reports.map { [ _1.context[:places_not_given], _1.handled? ] }
+    end
+  end
+
   test "someone away that day is passed over and stays in line" do
     with_payments do
       group_class = full_class

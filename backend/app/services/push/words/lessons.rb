@@ -138,7 +138,7 @@ module Push
                                               "because #{coach_first} didn't show up. #{Copy.no_show_money(@lesson)}", "/my/lessons/#{@lesson.id}" ]
         end
 
-        paid = " and you aren't paid" unless Cancellations::Rules.free?(@lesson) || @lesson.paid_in_old_app
+        paid = Coach::LessonDetailLines.no_show_unpaid(@lesson, on: @lesson.cancellation&.cancelled_at || Time.current)
         [ "No-show report accepted", "You didn't answer #{no_show_by}'s report in time, so the lesson on #{Copy.day_time(@lesson.starts_at)} " \
                                      "is cancelled#{paid}. #{Disagreements::Page.later_line}", "/lessons/#{@lesson.id}" ]
       end

@@ -234,9 +234,14 @@ class _StudentLinkScreenState extends ConsumerState<StudentLinkScreen>
                 _askBox(link, question)
               else
                 for (final line in link.lines)
-                  Text(
-                    line,
-                    style: HiCoachText.bodyText.copyWith(color: c.ink),
+                  // Read out as it comes: it is the answer to Accept.
+                  Semantics(
+                    container: true,
+                    liveRegion: true,
+                    child: Text(
+                      line,
+                      style: HiCoachText.bodyText.copyWith(color: c.ink),
+                    ),
                   ),
               if (link.rows.isNotEmpty)
                 HcList(

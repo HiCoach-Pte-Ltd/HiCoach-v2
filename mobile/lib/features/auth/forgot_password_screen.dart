@@ -11,6 +11,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/page_band.dart';
 
 /// Forgotten password, for people who sign in with an email: first the email,
 /// then the emailed code with a new password, which signs them in
@@ -111,34 +112,29 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     final asked = _asked;
-    return Scaffold(
-      appBar: AppBar(
-        leading: BackButton(onPressed: _back),
-        title: Text(asked == null ? 'Forgot password' : 'Set a new password'),
+    return HcInnerPage(
+      band: HcPageBand(
+        onBack: _back,
+        title: asked == null ? 'Forgot password' : 'Set a new password',
+        about: asked == null
+            ? 'Enter the email you sign in with. HiCoach emails you a code to '
+                  'set a new password.'
+            : null,
       ),
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.all(HiCoachShape.margin),
-          child: AutofillGroup(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: asked == null ? _emailStep() : _codeStep(asked),
-            ),
+      children: [
+        AutofillGroup(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: asked == null ? _emailStep() : _codeStep(asked),
           ),
         ),
-      ),
+      ],
     );
   }
 
   List<Widget> _emailStep() {
     final ready = !_busy && _email.text.trim().isNotEmpty;
     return [
-      Text(
-        'Enter the email you sign in with. HiCoach emails you a code to set '
-        'a new password.',
-        style: HiCoachText.bodyText.copyWith(color: context.colors.ink),
-      ),
-      const SizedBox(height: HiCoachShape.space24),
       HcTextField(
         label: 'Email',
         controller: _email,

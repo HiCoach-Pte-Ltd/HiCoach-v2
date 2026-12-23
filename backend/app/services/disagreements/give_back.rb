@@ -72,7 +72,7 @@ module Disagreements
       # A lesson being booked takes credit under the same lock.
       CreditBatch.where(lesson_id: @lesson.id).lock.load
       raise Admin::Refused, problem if problem
-      raise Admin::Refused, "Pick how much of the lesson goes back." unless steps.include?(minutes)
+      raise Admin::Refused.new("Pick how much of the lesson goes back.", field: :choice) unless steps.include?(minutes)
 
       back = amounts(minutes)
       disagreement.update!(refunded_minutes: minutes, refunded_cents: back.card_cents, refunded_credit_minutes: back.credit_minutes,
