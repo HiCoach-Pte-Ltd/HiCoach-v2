@@ -981,6 +981,11 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   and cancelling says when credit that comes back has already expired.
 - **S128. A pop-up closed too early** (#828). When a cancellation, a move or a report is refused after its pop-up was closed,
   the app says so on the page. Before, a student could think a lesson was cancelled when it was not.
+- **S129. iPads and Android tablets** (#829). Screens keep a phone's width, at most 560 px, in the middle. Coaches get the
+  computer's menu on a wide tablet. Three matters of taste, not changed: the student side looks narrow on a large
+  iPad, message bars run the full width, and the coach's Students list sits to the left on wide screens.
+- **S130. Store pictures and words** (#831). Made from the real app with sample people. The words are suggestions, in
+  `docs/deploy/joshua-steps.md`, section O.
 - **S60. Where to write to HiCoach.** Five messages said "write to HiCoach" and gave no address: an account that is
   switched off, one that is closed, unused credit that stops a student or a coach closing their account, and a wallet
   below zero. They now say "write to hello@hicoach.app", the address you gave for the emails on 21 Dec. The messages that
