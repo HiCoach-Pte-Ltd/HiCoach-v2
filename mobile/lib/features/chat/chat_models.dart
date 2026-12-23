@@ -167,6 +167,15 @@ List<ChatMessage>? keepEarlier(
   return [...shown.take(at), ...fresh];
 }
 
+/// The ids of a person's own [messages] that [isIt] knows.
+Set<String> ownMessages(
+  List<ChatMessage> messages,
+  bool Function(ChatMessage message) isIt,
+) => {
+  for (final m in messages)
+    if (m.mine && isIt(m)) m.id,
+};
+
 /// One message on the chat screen.
 class ChatMessage {
   const ChatMessage({

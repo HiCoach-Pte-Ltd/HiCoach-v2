@@ -3,6 +3,11 @@ module Coach
   # boards, and "Undrawn copy" in the slice 2 plan). Formats come from Copy; the app shows the lines
   # as given.
   module LessonDetailLines
+    # What ended a booking nobody had agreed to, by its Cancellation reason: on the lesson, and in the student's history.
+    NEVER_AGREED = {
+      "no_answer_from_coach" => "You didn't answer in time", "no_answer_from_student" => "Nobody accepted this lesson before it ended",
+      "another_booking_accepted" => "Another booking took this time", "request_withdrawn" => "The request was taken back"
+    }.freeze
     EARNINGS_UNCHANGED = "Your earnings for this lesson don't change.".freeze
 
     # The lesson's own title, or "Tennis lesson".
@@ -144,6 +149,7 @@ module Coach
       when :teaching_unheld
         "#{payer}'s card isn't held. It's tried again when the lesson ends, and you're paid once the money arrives."
       when :charging then "It's charged within a few minutes."
+      when :charging_part then "#{Copy.money(cents)} of it is charged within a few minutes. The rest goes back to #{payer}'s card."
       when :unpaid_declined
         "#{payer}'s card was declined when the lesson ended. #{payer} can't book again until it's paid, and you're paid once the money arrives."
       when :unpaid_declined_cancelled
@@ -154,6 +160,8 @@ module Coach
         "#{payer} had no card to charge. #{payer} can't book again until it's paid, and you're paid once the money arrives."
       when :unpaid_covered then "#{payer} hasn't paid for this lesson yet. HiCoach has paid you for it."
       when :hold_failed then "The lesson was cancelled because #{payer}'s card couldn't be held."
+      when :out_of_reach
+        "The lesson was cancelled because HiCoach couldn't reach the bank to hold the payment. Nothing is wrong with #{payer}'s card."
       when :hold_no_card then "The lesson was cancelled because #{payer} had no saved card."
       when :no_card then "#{payer} hasn't saved a card with HiCoach, so HiCoach won't take this payment."
       when :taken_early then "It was taken before the lesson, and pays for it."
