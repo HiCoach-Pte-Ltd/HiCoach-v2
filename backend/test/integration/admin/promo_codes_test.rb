@@ -51,7 +51,8 @@ class AdminPromoCodesTest < ActionDispatch::IntegrationTest
     end
     queries = lambda do
       count = 0
-      ActiveSupport::Notifications.subscribed(->(*) { count += 1 }, "sql.active_record") { get "/admin/promo_codes" }
+      counter = ->(*, payload) { count += 1 unless %w[SCHEMA TRANSACTION].include?(payload[:name]) }
+      ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { get "/admin/promo_codes" }
       count
     end
     add.call("SUMMER10")
