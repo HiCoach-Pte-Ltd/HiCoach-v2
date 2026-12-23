@@ -6,11 +6,10 @@ class PushJob < ApplicationJob
   limits_concurrency(**PUSHES)
 
   # Firebase busy or failing: tried again with a growing pause, 4 tries in all. Each try is recorded
-  # already (PushMessage). After the last it is reported: with Firebase down, or HiCoach's way in to it broken,
-  # nobody's phone rings, and nobody at HiCoach would know. Told once while it lasts (Outage).
+  # already (PushMessage). After the last it is reported (Push.given_up).
   retry_on Push::Busy, wait: :polynomially_longer, attempts: 4 do |job, error|
     Rails.logger.warn("Push for notification #{job.arguments.first} given up after 4 tries: #{error.message}")
-    Outage.failed("firebase", error, what_it_means: "No phone is told of anything: Firebase doesn't answer. The notices are in the app")
+    Push.given_up(error)
   end
 
   def perform(notification_id, device_id)
