@@ -9,6 +9,9 @@ module Student
     def lesson = lessons(:chloe_dec_19)
     def said = LessonPage.new(lesson.reload, users(:lisa), now: now).intro
 
+    # The sample lesson has 1 credit reserved. Without it, what is said is only why and what it costs.
+    setup { lesson.update_columns(reserved_credit_minutes: 0) }
+
     def cancel(reason, **attributes)
       Cancellation.create!(lesson: lesson, reason: reason, inside_window: false, cancelled_at: now, **attributes)
       lesson.update!(status: "cancelled")
@@ -65,16 +68,16 @@ module Student
       travel_to(now) { Lessons::CancelByCoach.new(daniel, booked, reason: "other", note: "Sick", scope: "this_lesson", now: now).call }
 
       intro = ->(user) { LessonPage.new(booked.reload, user, now: now).intro }
-      assert_equal "Daniel cancelled this lesson on Sat 12 Dec. Nothing is charged. 1 h of credit went back to your credits. Daniel's reason: Sick",
+      assert_equal "Daniel cancelled this lesson on Sat 12 Dec. Nothing is charged. 1 credit refunded, 1 left. Daniel's reason: Sick",
                    intro.(users(:lisa))
       tom = User.create!(name: "Tom Moh", email: "tom.moh@example.sg")
-      assert_includes intro.(tom), "Nothing is charged. 1 h of credit went back to Lisa's credits."
+      assert_includes intro.(tom), "Nothing is charged. 1 of Lisa's credits refunded."
       { "coach_no_show" => "This lesson was cancelled because Daniel didn't show up.",
         "coach_holiday" => "This lesson was cancelled for Daniel's holiday.", "week_skipped" => "This week was skipped.",
         "failed_hold" => "This lesson was cancelled because the payment for it couldn't be held.",
         "series_cancelled" => "This lesson was cancelled because the weekly lessons stopped: the payment couldn't be held 3 times." }.each do |reason, why|
         booked.cancellation.update_columns(reason: reason, note: nil)
-        assert_equal "#{why} Nothing is charged. 1 h of credit went back to your credits.", intro.(users(:lisa)), reason
+        assert_equal "#{why} Nothing is charged. 1 credit refunded, 1 left.", intro.(users(:lisa)), reason
       end
     end
 
