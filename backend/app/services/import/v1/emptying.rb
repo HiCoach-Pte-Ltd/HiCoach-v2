@@ -73,7 +73,10 @@ module Import
         [ "Rows of real money or cards: #{money.values.sum}#{where}. Expected: #{@money_rows}." ]
       end
 
+      # Whoever is or was on the staff list has no page among the students.
       def self.page(user)
+        return "Staff, no page: #{user.id}" if user.coach_profile.nil? && StaffMember.exists?(user_id: user.id)
+
         user.coach_profile ? "#{PANEL}/coaches/#{user.coach_profile.id}" : "#{PANEL}/students/#{user.id}"
       end
       def page(user) = self.class.page(user)
@@ -105,7 +108,7 @@ module Import
         def standing
           unless taken?
             return "#{money(asked)} held, not taken: cancel it" if @record.status == "held" && @record.charged_cents.nil?
-            return "#{money(@record.try(:charged_cents) || asked)} asked for, not heard to be taken: see whether it was" if %w[starting needs_action held].include?(@record.status)
+            return "#{money(taken)} asked for, not heard to be taken: cancel it there if it wasn't" if %w[starting needs_action held].include?(@record.status)
 
             return
           end

@@ -113,8 +113,16 @@ class Import::V1::EmptyingTest < ActiveSupport::TestCase
     pay("int_unsure", "held", charged_cents: 6000)
 
     assert_equal({ "int_held" => "S$80 held, not taken: cancel it. #{page}", "int_taken" => "S$70 taken. #{page}",
-                   "int_asked" => "S$80 asked for, not heard to be taken: see whether it was. #{page}",
-                   "int_unsure" => "S$60 asked for, not heard to be taken: see whether it was. #{page}" }, named)
+                   "int_asked" => "S$80 asked for, not heard to be taken: cancel it there if it wasn't. #{page}",
+                   "int_unsure" => "S$60 asked for, not heard to be taken: cancel it there if it wasn't. #{page}" }, named)
+  end
+
+  test "a package whose form was opened and not finished is named with its price, and staff who paid by their id" do
+    buy("int_form", "starting")
+    buy("int_staff", "starting", payer: @staff)
+
+    assert_equal({ "int_form" => "S$300 asked for, not heard to be taken: cancel it there if it wasn't. #{page}",
+                   "int_staff" => "S$300 asked for, not heard to be taken: cancel it there if it wasn't. Staff, no page: #{@staff.id}" }, named)
   end
 
   test "no number lets money at Airwallex through, only its own id, and one that came in since still stops it" do
