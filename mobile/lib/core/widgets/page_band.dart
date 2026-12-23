@@ -125,9 +125,9 @@ class _BackButton extends StatelessWidget {
       offset: const Offset(-HiCoachShape.space12, 0),
       child: HcPhoneBack(
         onBack: onPressed,
-        child: IconButton(
+        builder: (back) => IconButton(
           tooltip: close ? 'Close' : 'Back',
-          onPressed: onPressed,
+          onPressed: back,
           icon: Icon(
             close ? Symbols.close_rounded : Symbols.chevron_left_rounded,
           ),
