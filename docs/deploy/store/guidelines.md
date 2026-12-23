@@ -10,10 +10,13 @@ Google's page**. Nothing here was tried on a real phone.
 | Risk | Rule | Today | What settles it |
 | --- | --- | --- | --- |
 | **High until done** | Apple 1.2: an app with chat needs "a method for filtering objectionable material from being posted" | Built, but it checks nothing until the list of words is on the live server | Joshua approves the list and stores it (`docs/deploy/live.md`, `live-blocked-words`) before sending the app in |
+| **High until done** | The same rule | The filter reads chats, reviews and coaches' profiles. It doesn't read a group class's title and description, which are public | Your yes to Q18 (`docs/decisions-to-check.md`). It is built and waits in #1063 |
 | **High until done** | Apple 5.1.1(i): the policy must "explain its data retention/deletion policies and describe how a user can revoke consent and/or request deletion" | `hicoach.app/privacy` says neither | Joshua's words to agree. The facts are in `docs/data-retention.md` |
 | **Medium** | Apple 5.1.1(v): apps may not require personal information "except when directly relevant to the core functionality of the app". 5.1.1(x): asking for contact details must be optional | The WhatsApp number is asked for before anything else and can't be skipped | Joshua decided that the number is part of signing up and not optional (`docs/requirements.md`, "WhatsApp numbers"). The reason is in `reviewer-notes.md` |
 | **Low** | Apple 5.1.1(v): "if your app doesn't include significant account-based features, let people use it without a login" | Everything needs a sign-in, Find a coach too. Bookings, payments and chat do belong to an account | The reason is in the notes |
 | **Low** | Apple 5.1.4(a): apps may ask for a birthdate only to comply with children's privacy laws | A child's year of birth, not the date, asked of the parent | Yours. The year could be made optional or dropped |
+| **Medium** | Apple 2.1: the reviewer must be able to try the app | Only cards issued in Singapore are taken, so a reviewer abroad can't add one, and can't finish a booking | The notes say so before they try. Keep a video of a card being added ready, in case Apple asks |
+| **Low** | Apple 2.3.7: screenshots "should not include prices" | Three pictures show what a lesson costs or earns, because those screens do: `student-2`, `student-3` and `coach-4`. None is the price of the app | Nothing, unless Apple asks. Then leave those three out |
 | **Low** | Apple 2.1: the reviewer must see the app's features | Find a coach is empty until a real coach is on the live server | One real coach listed before the app is sent in (section O, step 9). Failing that, the notes send the reviewer to "Your coach" on Home |
 
 ## Apple, point by point
@@ -25,7 +28,7 @@ Google's page**. Nothing here was tried on a real phone.
 | 2.1 A sign-in for the reviewer, with the server on | Two sign-ins, made by a command | Fine once made on the live server |
 | 2.3.1 New features named in the notes | `reviewer-notes.md` | Fine |
 | 2.3.3 Pictures show the app in use | The app's own screens | Fine. Compare them with a phone |
-| 2.3.7 A name of 30 characters at most, no prices or other apps' names in the texts | `texts.md` | Fine |
+| 2.3.7 A name of 30 characters at most, no prices or other apps' names in the texts | `texts.md` | Fine. For the pictures, see the table above |
 | 2.3.8 No "For Kids" words, one icon everywhere | None used; one icon | Fine |
 | 2.3.9 Made-up account details in pictures | Sample people only | Fine |
 | 2.3.10 No other phone systems named | Apple's texts name none | Fine |
