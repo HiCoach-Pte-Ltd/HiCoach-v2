@@ -87,7 +87,27 @@ class EmailsAnsweredTest < ActiveSupport::TestCase
     assert Notification.exists?(kind: "reschedule_accepted", user: users(:daniel))
   end
 
-  test "nothing for a weekly lesson the student accepted from a link or the coach booked: they didn't ask for it" do
+  test "a lesson the coach books as confirmed, once or weekly, is one email" do
+    lisa, chloe, tennis = users(:lisa), learners(:chloe), sports(:tennis)
+    CoachSport.create!(coach_profile: coach, sport: tennis, hourly_rate_cents: 8000)
+    CoachStudent.create!(coach_profile: coach, payer: lisa, learner: chloe, joined_on: Date.new(2026, 9, 1))
+    recurring_series(:chloe_saturdays).update_columns(status: "cancelled")
+    Lesson.where(payer: lisa, status: "confirmed").update_all(status: "cancelled")
+    CreditBatch.create!(payer: lisa, coach_profile: coach, sport: tennis, source: "package", minutes: 600, added_at: now, expires_on: Date.new(2030, 1, 1))
+    params = { student: { learner_id: chloe.id, payer_id: lisa.id }, duration_minutes: 60, place_chosen_by: "coach",
+               location_name: "Condo court, East Coast", court_booker: "student", title: "", note_for_student: "", private_note: "" }
+    book = lambda do |starts_at, repeats|
+      emails(to: lisa) { Lessons::BookConfirmed.new(coach, ActionController::Parameters.new(params.merge(starts_at:, repeats:)), now: Time.current).call }
+    end
+
+    once = book.call("2026-12-17T08:00:00+08:00", false)
+    assert_equal [ "Chloe's lesson is booked" ], once.map(&:subject)
+    assert_includes words(once.first), "Daniel booked Chloe's lesson on Thu 17 Dec, 8:00 am, paid with your credit. Free to cancel until Wed 16 Dec, 8:00 am."
+    assert_match %r{See the lesson: https://hicoach\.app/home/lessons/}, words(once.first)
+    assert_equal([ "Chloe's weekly lesson is booked" ], book.call("2026-12-16T08:00:00+08:00", true).map(&:subject))
+  end
+
+  test "nothing about being accepted for a weekly lesson the student accepted from a link or the coach booked" do
     series = recurring_series(:sarah_koh_wednesdays)
     data = { starts_at: "2026-12-16T19:00:00+08:00", skipped_dates: [] }
     tell = -> { Notify.record(user: users(:sarah_koh), kind: "series_accepted", series: series.reload, data: data) }

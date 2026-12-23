@@ -405,7 +405,8 @@ Notifications (Decided): only at critical times.
   - What became of something the student asked for, by the same rule: when no notice reached their phone (waits for Joshua, question Q27; Recommended: Claude's choice, 23 Dec 2026). Someone who only uses hicoach.app otherwise doesn't know whether to turn up.
     - What counts: a lesson, weekly lesson or class they asked for, or a lesson they asked to move, that the coach accepts, declines or doesn't answer in time, or whose time someone else gets. It says what the notice in the app says, with one button: "See the lesson", or "Pick another time" when it wasn't booked.
     - One email for each request. A weekly lesson is one request, and so is each lesson when they ask for several at once.
-    - None when the student accepts a lesson link, because the page says it is booked, and none about a lesson link that closes or a lesson the coach booked for them: they didn't ask for those.
+    - None when the student accepts a lesson link, because the page says it is booked, and none about a lesson link that closes: they didn't ask for that.
+    - A lesson or weekly lesson the coach books as confirmed is emailed too, once: the student may not know of it at all. It says when it is free to cancel until, as the notice does.
     - "I no longer want to receive reminders" doesn't stop it either.
   - A change to HiCoach's fee, sent to every coach, since 22 Dec 2026 (see "Changing the fee, built 22 Dec 2026").
   - Package credit paid back when a coach is removed, since 22 Dec 2026 (see "A coach who leaves").

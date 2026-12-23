@@ -9,18 +9,20 @@ module Emails
   #   request_expired                     the coach didn't answer in time
   #   reschedule_accepted, reschedule_declined, reschedule_lapsed   the same for a lesson they asked to move
   #   time_taken                          the coach accepted someone else for the time, of either kind
+  #   lesson_booked_by_coach              the coach booked a lesson as confirmed: they may not know of it at all
   module Answered
     KINDS = %w[booking_accepted booking_declined series_accepted series_declined request_expired time_taken
-               reschedule_accepted reschedule_declined reschedule_lapsed].freeze
+               reschedule_accepted reschedule_declined reschedule_lapsed lesson_booked_by_coach].freeze
 
     # Not the coach's own notice (a student answered their request), nor one about a lesson nobody asked for: the
-    # coach sent it as a link, whose page says it is booked when the student accepts, or booked it as confirmed.
+    # coach sent it as a link, whose page says it is booked when the student accepts. A lesson the coach booked as
+    # confirmed is told by lesson_booked_by_coach alone, a weekly one too.
     def self.wanted?(notification)
       lesson, series = notification.lesson, notification.recurring_series
       about = lesson || series
       return false if about.nil? || notification.user_id == about.coach_profile.user_id
       return lesson&.status == "confirmed" if notification.kind == "reschedule_accepted"
-      return lesson.status != "cancelled" if notification.kind == "booking_accepted"
+      return lesson.status != "cancelled" if %w[booking_accepted lesson_booked_by_coach].include?(notification.kind)
       return true if notification.kind.start_with?("reschedule_") || lesson&.status == "confirmed"
 
       [ lesson&.lesson_link, (lesson&.recurring_series || series)&.then { _1.lesson_link || _1.coach_confirmed_at } ].none?
