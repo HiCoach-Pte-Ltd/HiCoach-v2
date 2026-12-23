@@ -132,8 +132,9 @@ Calendar, and Google's and Apple's sign-in keys, Firebase and the photo storage 
 
 The jobs program was run for real with its 10 threads (23 Dec 2026): 300 pushes and 200 emails waited at a Firebase and an Amazon that took 20 seconds for each,
 then 50 lessons had to be charged, 20 holds placed and 30 codes sent. The charges began within a second and the last was made after 27 seconds; in one queue in
-order of arrival that was after 14 and a half minutes. The last code left after 82 seconds, because each one takes 20 seconds at such an Amazon. A second group of
-3 threads for the urgent ones was tried and isn't used: the last code left no sooner than 71 seconds, and a release at the busiest time would open 188 of the 190
-database connections there are for HiCoach.
+order of arrival that was after 14 and a half minutes. At most 3 emails, 3 pushes and 2 codes go at a time, so when Amazon takes 20 seconds for each code, the
+last of 30 people who asked in the same moment waits 5 minutes. With an Amazon that takes the connection and says nothing, charges and pushes still went at once.
+A second group of 3 threads for the urgent ones was tried and isn't used: a release at the busiest time would open 188 of the 190 database connections there are
+for HiCoach. Not tried: many calendars at a Google Calendar that says nothing, which can still hold up the others, up to 20 seconds for each question.
 
 Not tried: the live server, Google's own alerts, a real phone, and Airwallex itself.

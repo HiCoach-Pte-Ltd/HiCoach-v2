@@ -3,6 +3,7 @@
 # sent (EmailCodes.waited_too_long?).
 class PasswordResetCodeJob < ApplicationJob
   self.log_arguments = false # the argument is an email address
+  limits_concurrency(**CODES)
   retry_on *Emails::WAITS_FOR, wait: :polynomially_longer, attempts: 6 do |_job, error|
     # The person asks for another; staff are told once while it lasts (Emails.watched), not for each code.
     Rails.logger.warn("A code by email was given up: #{error.class}")

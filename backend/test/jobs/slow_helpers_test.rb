@@ -10,12 +10,15 @@ class SlowHelpersTest < ActiveSupport::TestCase
     assert_operator waiting.map { _1.new.priority }.min, :>, others.map { _1.new.priority.to_i }.max
   end
 
-  test "pushes and emails together leave job places free, whatever they wait for" do
+  test "pushes, emails and codes together leave job places free, whatever they wait for" do
     threads = ActiveSupport::ConfigurationFile.parse(Rails.root.join("config/queue.yml"))["production"]["workers"].sum { _1["threads"] }
     pushes = [ PushJob.new("n1", "p1"), PushJob.new("n2", "p2"), ChatPushJob.new("m", "r", "p"), ReminderPushJob.new("u", "p", []), ScheduledPushJob.new("u", "p", "k", "r") ]
     emails = [ CodeMailer.password_changed(users(:marcus)), CodeMailer.password_changed(users(:lisa)) ].map(&:deliver_later)
-    assert_equal [ 1, 1 ], [ pushes, emails ].map { |jobs| jobs.map(&:concurrency_key).uniq.size }, "one limit for all pushes, one for all emails"
-    assert_operator threads - PushJob.concurrency_limit - SendEmailJob.concurrency_limit, :>=, 3
+    codes = [ PasswordResetCodeJob.new("a@example.sg"), PasswordResetCodeJob.new("b@example.sg"), SignInCodeJob.new("u", "google") ]
+    kinds = [ pushes, emails, codes ]
+    assert_equal [ 1, 1, 1 ], kinds.map { |jobs| jobs.map(&:concurrency_key).uniq.size }, "one limit for each kind"
+    assert_equal 3, kinds.map { _1.first.concurrency_key }.uniq.size
+    assert_operator threads - kinds.sum { _1.first.class.concurrency_limit }, :>=, 2
   end
 
   test "calendars are read by one run at a time, and one person's own reading isn't held up by it" do
