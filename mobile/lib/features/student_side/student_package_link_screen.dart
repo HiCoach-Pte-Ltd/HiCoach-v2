@@ -16,6 +16,7 @@ import '../../core/widgets/whole_text.dart';
 import 'booking_details.dart' show BookingRowHead, PromoCodeField;
 import 'booking_models.dart' show PromoRow;
 import 'card_form.dart';
+import 'follows_others.dart';
 import 'package_models.dart';
 import 'student_card_screen.dart' show cardFailure;
 import 'student_lesson_screen.dart' show StudentFact, StudentPageBand;
@@ -41,7 +42,8 @@ class StudentPackageLinkScreen extends ConsumerStatefulWidget {
 }
 
 class _StudentPackageLinkScreenState
-    extends ConsumerState<StudentPackageLinkScreen> {
+    extends ConsumerState<StudentPackageLinkScreen>
+    with FollowsOthers {
   /// On its way: the button is off until it lands, so a double tap buys
   /// once.
   bool _sending = false;
@@ -277,8 +279,31 @@ class _StudentPackageLinkScreenState
       const {'payment_not_approved', 'card_not_singapore'}.contains(e.code) ||
       !const {404, 409, 422}.contains(e.status);
 
+  /// The bank's step is for the price Pay sent, so it stays as it is.
+  @override
+  bool get halfDone => _sending || _approval != null || _pricing;
+
+  @override
+  Future<void> readAgain() async {
+    final read = await ref.read(_provider.notifier).follow();
+    if (read == null || !mounted) return;
+    final (:before, :now) = read;
+    setState(() {
+      _priceFailed = false;
+      if ((before.buy?.shownCents, now.buy?.shownCents)
+          case (final was?, final price?) when was != price) {
+        _refusal = (
+          message: 'The price changed. Check it before you pay.',
+          webUrl: null,
+          promo: false,
+        );
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
+    followOthers();
     final c = context.colors;
     final state = ref.watch(_provider);
     final error = state.error;
