@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:dio/dio.dart';
-import 'package:flutter/widgets.dart' show RouteInformation;
+import 'package:flutter/widgets.dart' show RouteInformation, Size, SizedBox;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/auth/session_controller.dart';
@@ -30,13 +30,24 @@ void main() {
   ) async {
     t.platformDispatcher.defaultRouteNameTestValue = Routes.schedule;
     addTearDown(t.platformDispatcher.clearDefaultRouteNameTestValue);
-    final app = TestApp(
-      token: 'tok',
-      web: true,
-      reply: (o) => _meAs(o, ['coach']),
-    );
-    await app.pump(t);
-    expect(app.container.read(routerProvider).state.uri.path, Routes.schedule);
+    addTearDown(t.view.reset);
+    t.view.devicePixelRatio = 1;
+    // A phone, and a computer, where the menu comes once signed in.
+    for (final size in const [Size(390, 844), Size(1280, 800)]) {
+      t.view.physicalSize = size;
+      await t.pumpWidget(const SizedBox());
+      final app = TestApp(
+        token: 'tok',
+        web: true,
+        reply: (o) => _meAs(o, ['coach']),
+      );
+      await app.pump(t);
+      expect(
+        app.container.read(routerProvider).state.uri.path,
+        Routes.schedule,
+        reason: '$size',
+      );
+    }
   });
 
   testWidgets('a refresh that finds nobody signed in keeps no screen for the '
