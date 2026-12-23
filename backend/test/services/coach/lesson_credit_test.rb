@@ -87,6 +87,26 @@ class CoachLessonCreditTest < ActiveSupport::TestCase
     assert_equal "Last lesson of Sarah's 10-hour package", said.last[:line]
   end
 
+  test "a student whose package renews by itself isn't offered another, until the renewal is off or can't go ahead" do
+    with_payments do
+      card = give_card(sarah)
+      purchase = buy
+      purchase.update!(auto_renew: true)
+      last = [ book("2026-12-14 10:00", minutes: 540), book("2026-12-15 10:00", minutes: 30) ].last
+
+      assert_equal [ nil, nil ], card(last).values_at(:offer_line, :offer)
+      purchase.package.update!(price_cents: 99_000)
+      assert_equal NEXT, card(last)[:offer_line], "at a higher price Sarah is asked first"
+      purchase.package.update!(price_cents: 95_500)
+      card.destroy!
+      assert_equal NEXT, card(last)[:offer_line], "nothing renews without a card"
+      give_card(sarah)
+      assert_nil card(last)[:offer_line]
+      purchase.update!(auto_renew: false)
+      assert_equal NEXT, card(last)[:offer_line]
+    end
+  end
+
   test "the lesson that finishes a coach's first package says it unlocks Paid upfront, until they can offer it" do
     buy(hours: 2, price_cents: 20_000)
     first, last = book("2026-12-14 10:00"), book("2026-12-15 10:00")
