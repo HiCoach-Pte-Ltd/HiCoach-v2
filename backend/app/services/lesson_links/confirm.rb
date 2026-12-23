@@ -78,7 +78,10 @@ module LessonLinks
       return unless free
 
       # Not let_go: when one can't be let go, nothing is confirmed.
-      leftovers(lesson).find_each { Payments::ReleaseHold.new(_1, now: @now).call }
+      leftovers(lesson).find_each do |payment|
+        Payments::ReleaseHold.new(payment, now: @now).call
+        MoneyBack.tell([ payment ]) unless payment.payer_id == @user.id
+      end
       return unless due
 
       payment = Payments::PlaceHold.new(lesson, now: @now, payer: @user).call
@@ -176,7 +179,7 @@ module LessonLinks
     end
 
     def taken(lesson)
-      Close.call(lesson, kind: "another_booking_accepted", now: @now)
+      Close.call(lesson, kind: "another_booking_accepted", now: @now, told: @user)
       Notify.record(user: @coach.user, kind: "link_taken", lesson: lesson,
                     data: { starts_at: lesson.starts_at.in_time_zone.iso8601, ends_at: lesson.ends_at.in_time_zone.iso8601,
                             learner_name: lesson.learner.name })

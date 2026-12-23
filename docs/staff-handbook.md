@@ -109,6 +109,8 @@ on **Unpaid**: see [A lesson wasn't paid for](#6-a-lesson-wasnt-paid-for).
 4. Press "Approve and send S$… in … payouts", read the question and press OK.
 5. Come back later the same day. Each row moves from "Being sent" to "Paid" or "Failed". "Not with Airwallex yet"
    means that Airwallex hasn't confirmed it: HiCoach tries again by itself, and never sends it twice.
+6. If a row says "Waiting too long", 30 minutes have passed without a word from Airwallex. The money may have gone:
+   look in Airwallex under Transfers, and tell Joshua. Don't pay the coach another way until you know.
 
 **If it says "The list changed while you were looking at it."** your press sent
 nothing. Somebody held one back, or sent the list just before you: what they sent is under "With Airwallex". Read the
@@ -248,6 +250,10 @@ follows Airwallex by itself.
 the student has already paid.
 
 ## 8. Someone reports a chat, a profile or a review
+
+An email to hello@hicoach.app says, within about 15 minutes, how many were reported, with a link. It names nobody. Somebody must read
+that mailbox every day. The same number is in the menu,
+beside **Chats**, **Coaches** or **Reviews**.
 
 Any staff can do all of this. Nobody hears that they were reported, or what you decided. When you are done, write to
 the person who reported it if they should know.
