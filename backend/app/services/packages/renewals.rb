@@ -51,7 +51,8 @@ module Packages
     private
 
     def read(batch, now)
-      purchase = batch.package_purchase
+      # Credit for money taken early (Payments::TakenEarly) has a purchase too, of no package: it renews nothing.
+      purchase = batch.package_purchase if batch.from_package?
       Batch.new(left: batch.left_minutes, expires_on: batch.expires_on, minutes: purchase&.minutes, lasts_days: purchase && (purchase.package.expiry_weeks * 7),
                 price_cents: purchase && Renew.new(purchase, now: now).price_when_used_up_cents)
     end

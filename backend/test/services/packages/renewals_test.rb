@@ -21,6 +21,16 @@ module Packages
       end
     end
 
+    # A 2-hour lesson, 1 h of it on the card. Airwallex takes that money early and Lisa cancels: 1 h of credit with no package.
+    def taken_and_cancelled
+      lesson = create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-17 10:00"), ends_at: t("2026-12-17 12:00"))
+      intent = Payments::Approval.new(lesson, lisa, now: Time.current).start.fetch(:intent_id)
+      Payments.gateway.intent_becomes(intent, "SUCCEEDED")
+      Payments::Sync.new(lesson.card_payments.sole, now: Time.current).call
+      Lessons::CancelByStudent.new(lisa, lesson.reload, scope: "this_lesson", now: Time.current).call
+      assert_equal [ 60 ], CreditBatch.where(payer: lisa, source: Payments::TakenEarly::SOURCE).pluck(:minutes)
+    end
+
     def book(*starts, repeat: false)
       Requests::Book.new(lisa, daniel, times: starts.map { t(_1) }, length: 120, repeat: repeat, now: Time.current)
     end
@@ -110,6 +120,16 @@ module Packages
         assert_includes said(asked), "so they renew once Daniel accepts: at most S$560 in all is then taken from your card."
         asked.call.lessons.each { accept(_1) }
         assert_includes [ [ 16_000, 16_000, 20_000 ], [ 16_000, 20_000, 20_000 ] ], paid
+      end
+    end
+
+    test "credit for money taken before a lesson that was then cancelled is no package: the page opens, and the card pays what it says" do
+      with_payments do
+        has([ 2, 16_000, 52, 60 ])
+        taken_and_cancelled
+        assert_includes said(book("2027-01-06 07:00", repeat: true)), "renews it 4 times: 4 x S$160 is then taken from your card."
+        accept_weekly("2027-01-06 07:00", at: "2026-12-12 09:00")
+        assert_equal [ 16_000 ] * 4, paid
       end
     end
 
