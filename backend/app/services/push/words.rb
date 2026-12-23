@@ -367,19 +367,28 @@ module Push
 
     # The coach's side of the urgent kinds a coach is told of too.
 
+    # Why a hold failed: Airwallex couldn't be reached (Payments::OutOfReach), or anything else.
+    def not_held(name)
+      @data["out_of_reach"] ? "HiCoach couldn't reach the bank to hold #{name}'s payment" : "#{name}'s payment couldn't be held"
+    end
+
+    def our_fault(name) = (", and nothing is wrong with #{name}'s card" if @data["out_of_reach"])
+    def third_time = "It was the third time#{" a payment couldn't be held" if @data["out_of_reach"]}"
+
     def lesson_hold_failed
-      why = @data["no_card"] && !@data["card_failed"] ? "#{payer} has no card saved" : "#{payer}'s payment couldn't be held"
+      why = @data["no_card"] && !@data["card_failed"] ? "#{payer} has no card saved" : not_held(payer)
       line = "#{why}, so the lesson with #{@lesson.learner.name} on #{Copy.day_time(@lesson.starts_at)} " \
-             "is cancelled. Nothing was charged."
-      line += " It was the third time, so the weekly lessons have stopped too." if @data["series_ended"]
+             "is cancelled. Nothing was charged#{our_fault(payer)}."
+      line += " #{third_time}, so the weekly lessons have stopped too." if @data["series_ended"]
       [ "Lesson cancelled", line, "/lessons/#{@lesson.id}" ]
     end
 
     def class_place_lost
       name = Copy.first_name(@data.fetch("learner_name"))
-      line = "#{Copy.first_name(@data.fetch('payer_name'))}'s payment couldn't be held, so #{name}'s " \
+      line = "#{not_held(payer = Copy.first_name(@data.fetch('payer_name')))}, so #{name}'s " \
              "place in #{@data.fetch('title')} on #{Copy.day_time(Time.zone.parse(@data.fetch('starts_at')))} is given up."
-      line += " It was the third time, so #{name} is out of the weekly class." if @data["weekly_ended"]
+      line += " Nothing was charged#{our_fault(payer)}." if @data["out_of_reach"]
+      line += " #{third_time}, so #{name} is out of the weekly class." if @data["weekly_ended"]
       line += " #{name} keeps the other weeks." if @data["keeps_other_weeks"]
       [ "Class place given up", line, "/classes/#{@data.fetch('group_class_id')}" ]
     end
