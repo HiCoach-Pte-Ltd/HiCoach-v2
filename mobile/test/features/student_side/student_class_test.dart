@@ -32,7 +32,7 @@ const _cancelled = 'The place is cancelled. Daniel has been told.';
 const _leftLine = 'The place in line is given up.';
 const _lateLine =
     'Chloe cancelled after free cancellation ended, so you pay S\$50 for the '
-    'place. If someone else takes it, you pay nothing.';
+    'place. If the class still fills up, you pay nothing.';
 
 Map<String, dynamic> _example(String name) =>
     readExample('student_$name')! as Map<String, dynamic>;

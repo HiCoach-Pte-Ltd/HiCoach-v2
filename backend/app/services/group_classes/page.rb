@@ -185,7 +185,7 @@ module GroupClasses
     private :late_week_line
 
     # What this account pays for places cancelled late: "You cancelled after free cancellation ended,
-    # so you pay S$50 for your place. If someone else takes it, you pay nothing." ("Lisa pays ..."
+    # so you pay S$50 for your place. If the class still fills up, you pay nothing." ("Lisa pays ..."
     # when the other parent pays.)
     def late_lines
       return [] unless @user && @group_class.status == "open"
@@ -196,7 +196,7 @@ module GroupClasses
         pays = place.payer_id == @user.id ? "you pay" : "#{Copy.first_name(place.payer.name)} pays"
         line = "#{own ? 'You' : Copy.first_name(place.learner.name)} cancelled#{" #{Copy.day(@group_class.starts_at)}" if @series} after free " \
                "cancellation ended, so #{pays} #{Copy.money(Price.place_cents(place))} for #{own ? 'your' : 'the'} place."
-        @group_class.to_come?(@now) ? "#{line} If someone else takes it, #{pays} nothing." : line
+        @group_class.to_come?(@now) ? "#{line} If the class still fills up, #{pays} nothing." : line
       end
     end
 

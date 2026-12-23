@@ -366,13 +366,13 @@ class GroupClassStoryTest < ActionDispatch::IntegrationTest
           end
           follow_redirect!
           page_says "The place is cancelled. Daniel has been told."
-          page_says "Chloe cancelled after free cancellation ended, so you pay S$50 for the place. If someone else takes it, you pay nothing."
+          page_says "Chloe cancelled after free cancellation ended, so you pay S$50 for the place. If the class still fills up, you pay nothing."
         end
 
         # 2. Lisa and Daniel are told. Daniel is asked what the other two pay, with what each answer means.
         late = [ "Class place cancelled late",
                  "Chloe's place in #{TITLE} on Wed 16 Dec, 8:00 am was cancelled after free cancellation ended, so you pay S$50 for it. " \
-                 "If someone else takes it, you pay nothing.", "/my/classes/#{group_class.id}" ]
+                 "If the class still fills up, you pay nothing.", "/my/classes/#{group_class.id}" ]
         travel_to(t("2026-12-16 06:31")) do
           assert_equal [ late ], pushed(push, lisa)
           left = [ "Class place cancelled", "Chloe's place in #{TITLE} on Wed 16 Dec, 8:00 am is cancelled. Chloe cancelled late, and Lisa pays S$50. 2 of 3 places taken.",
