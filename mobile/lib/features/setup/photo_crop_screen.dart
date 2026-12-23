@@ -2,12 +2,12 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:image/image.dart' as img;
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/widgets/page_band.dart';
 
 /// The longest side the photo is worked on at, and the largest square sent.
 const _workingSide = 1440;
@@ -103,68 +103,70 @@ class _PhotoCropScreenState extends State<PhotoCropScreen> {
     final image = _image;
     final preview = _preview;
     return Scaffold(
-      backgroundColor: c.paper,
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: HiCoachShape.space20),
-          child: LayoutBuilder(
-            builder: (context, box) {
-              final side = math.min(box.maxWidth, 360.0);
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      IconButton(
-                        tooltip: 'Back',
-                        onPressed: () => Navigator.of(context).pop(),
-                        icon: Icon(Symbols.chevron_left_rounded, color: c.ink),
-                      ),
-                    ],
-                  ),
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      'Your photo',
-                      style: HiCoachText.title1.copyWith(color: c.ink),
-                    ),
-                  ),
-                  const SizedBox(height: HiCoachShape.space8),
-                  Text(
-                    _failure ??
-                        'Move and zoom it so your face fills the square.',
-                    style: HiCoachText.bodyText.copyWith(
-                      color: _failure != null ? c.danger : c.grey,
-                    ),
-                  ),
-                  const SizedBox(height: HiCoachShape.space20),
-                  Center(
-                    child: SizedBox.square(
-                      dimension: side,
-                      child: image != null && preview != null
-                          ? _frame(image, preview, side)
-                          : _failure == null
-                          ? Center(
-                              child: CircularProgressIndicator(
-                                color: c.emerald700,
-                              ),
-                            )
-                          : null,
-                    ),
-                  ),
-                  const Spacer(),
-                  FilledButton(
-                    onPressed: image == null
-                        ? null
-                        : () => Navigator.of(context).pop(_crop(image, side)),
-                    child: const Text('Use photo'),
-                  ),
-                  const SizedBox(height: HiCoachShape.space16),
-                ],
-              );
-            },
+      backgroundColor: c.paper2,
+      body: Column(
+        children: [
+          HcPageBand(
+            onBack: () => Navigator.of(context).pop(),
+            title: 'Your photo',
+            about: _failure == null
+                ? 'Move and zoom it so your face fills the square.'
+                : null,
           ),
-        ),
+          // Not a page that scrolls: a finger here moves the photo.
+          Expanded(
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: HiCoachShape.space20,
+                ),
+                child: LayoutBuilder(
+                  builder: (context, box) {
+                    final side = math.min(box.maxWidth, 360.0);
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const SizedBox(height: HiCoachShape.space20),
+                        if (_failure case final failure?)
+                          Text(
+                            failure,
+                            style: HiCoachText.bodyText.copyWith(
+                              color: c.danger,
+                            ),
+                          ),
+                        Center(
+                          child: SizedBox.square(
+                            dimension: side,
+                            child: image != null && preview != null
+                                ? _frame(image, preview, side)
+                                : _failure == null
+                                ? Center(
+                                    child: CircularProgressIndicator(
+                                      color: c.emerald700,
+                                    ),
+                                  )
+                                : null,
+                          ),
+                        ),
+                        const Spacer(),
+                        FilledButton(
+                          onPressed: image == null
+                              ? null
+                              : () =>
+                                    Navigator.of(context)
+                                        .pop(_crop(image, side)),
+                          child: const Text('Use photo'),
+                        ),
+                        const SizedBox(height: HiCoachShape.space16),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
