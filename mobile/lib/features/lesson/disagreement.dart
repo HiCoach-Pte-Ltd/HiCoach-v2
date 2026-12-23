@@ -112,7 +112,7 @@ class DisagreementBox extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(HiCoachShape.space16),
       decoration: BoxDecoration(
-        color: asked ? c.amberSoft : c.paper2,
+        color: asked ? c.amberSoft : c.paper,
         border: Border.all(color: asked ? c.amber : c.line),
         borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
       ),
