@@ -89,10 +89,16 @@ module Payments
       owed&.with_lock do
         next if (why_not = not_paid_because(owed, subject, intent))
 
-        @payment.update!(status: "charged", charged_cents: @payment.amount_cents, settled_at: @now)
+        # The bank's screen can still have asked for the most a class could cost, when it ended for less.
+        due = [ owed.amount_cents, intent.amount_cents ].min
+        left = intent.amount_cents - due
+        @payment.update!(status: "charged", charged_cents: intent.amount_cents, settled_at: @now)
+        # Heard of before it was owed, all of it was left over.
+        @payment.left_over_payment&.destroy!
+        LeftOverPayment.record(@payment, left, subject.is_a?(GroupClassPlace) ? LeftOverPayment::CLASS_COST_LESS : LeftOverPayment::CHANGED)
         owed.update!(paid_at: @now)
         # HiCoach has already paid the coach for an unpaid lesson it covered: this money is HiCoach's.
-        Charge.earn(subject, @payment.amount_cents, now: @now) unless owed.covered?
+        Charge.earn(subject, due, now: @now) unless owed.covered?
       end
       return false unless why_not
 
@@ -105,6 +111,7 @@ module Payments
     # Why money Airwallex took for something owed can't be recorded as its payment; nil when it can.
     def not_paid_because(owed, subject, intent)
       if owed.paid? then "what was owed is paid already"
+      elsif @payment.left_over_payment&.lock!&.settled? then "staff have settled it"
       elsif intent.amount_cents != @payment.amount_cents then "HiCoach asked for #{@payment.amount_cents} cents"
       elsif subject.card_payments.exists?(status: "charged") then "another payment has already paid for it"
       end

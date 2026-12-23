@@ -73,6 +73,7 @@ class _AddFilesFieldState extends ConsumerState<AddFilesField> {
       'Photo $number',
       'image/jpeg',
       () => compute(plainPhoto, photo.bytes),
+      unreadable: "This photo can't be read. Pick a JPG or PNG.",
     );
   }
 
@@ -84,14 +85,21 @@ class _AddFilesFieldState extends ConsumerState<AddFilesField> {
       _set(() => _error = 'A file can be up to $megabytes MB.');
       return;
     }
-    await _upload(pdf.name, 'application/pdf', pdf.read);
+    // The server looks at the start of the file too, but only once everything
+    // is sent, when it can't say which file it was.
+    await _upload(pdf.name, 'application/pdf', () async {
+      final bytes = await pdf.read();
+      return String.fromCharCodes(bytes.take(5)) == '%PDF-' ? bytes : null;
+    }, unreadable: "${pdf.name} isn't a PDF. Pick a PDF.");
   }
 
+  /// [unreadable] is said when [read] gives nothing: not the kind it should be.
   Future<void> _upload(
     String name,
     String contentType,
-    Future<Uint8List?> Function() read,
-  ) async {
+    Future<Uint8List?> Function() read, {
+    required String unreadable,
+  }) async {
     _set(() {
       _uploading = name;
       _error = null;
@@ -103,7 +111,7 @@ class _AddFilesFieldState extends ConsumerState<AddFilesField> {
     try {
       final bytes = await read();
       if (bytes == null) {
-        error = "This photo can't be read. Pick a JPG or PNG.";
+        error = unreadable;
         return;
       }
       final ticket = await api.post(
@@ -113,6 +121,8 @@ class _AddFilesFieldState extends ConsumerState<AddFilesField> {
           'content_type': contentType,
           'byte_size': bytes.length,
         },
+        // Only a link: with no answer, nothing was added.
+        asks: true,
       );
       await sendToBucket(
         dio,

@@ -77,7 +77,7 @@ module Web
       end
       return if @approval&.allowed?
 
-      action_name == "show" ? not_found : head(:not_found)
+      action_name == "show" ? not_yours("payment") : head(:not_found)
     end
 
     # Where the student goes afterwards when the page wasn't told: their card for an unpaid lesson,

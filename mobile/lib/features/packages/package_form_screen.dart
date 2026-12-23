@@ -22,8 +22,6 @@ import '../setup/setup_scaffold.dart' show SetupLoading;
 import 'package_controller.dart';
 import 'package_models.dart';
 
-const _notUnderstood = 'The server sent something the app does not understand.';
-
 /// How long typing pauses before the line under the price is asked for
 /// again, as on the rate screen.
 const packageLiveDelay = Duration(milliseconds: 400);
@@ -184,7 +182,7 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
     } on ApiError catch (e) {
       error = e.message;
     } on FormatException {
-      error = _notUnderstood;
+      error = unreadableAnswer;
     }
     if (!mounted || ask != _liveAsk) return;
     setState(() {
@@ -249,7 +247,7 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
     } on ApiError catch (e) {
       if (mounted) setState(() => _error = e.message);
     } on FormatException {
-      if (mounted) setState(() => _error = _notUnderstood);
+      if (mounted) setState(() => _error = unreadableAnswer);
     } finally {
       if (mounted) setState(() => _checking = false);
     }

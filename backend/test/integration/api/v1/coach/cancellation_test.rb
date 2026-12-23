@@ -69,7 +69,7 @@ class CoachCancellationApiTest < ActionDispatch::IntegrationTest
   test "test_second_call_changes_nothing" do
     2.times { post_cancel(:priya_next_sunday, { reason: "other", scope: "this_lesson", note: "The court is closed" }) }
     assert_response :conflict
-    assert_equal "not_cancellable", error_code
+    assert_equal [ "not_cancellable", "This lesson is already cancelled." ], response.parsed_body["error"].values_at("code", "message")
     assert_equal [ 1, 1, 1 ], [ Cancellation.where(lesson: lessons(:priya_next_sunday)).count, coach.penalty_points.count,
                                 Notification.where(kind: "lesson_cancelled_by_coach").count ]
   end

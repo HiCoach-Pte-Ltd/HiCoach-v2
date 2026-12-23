@@ -136,6 +136,31 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
     end
   end
 
+  test "Priya's own place: a sentence that names her says the class, not her place again" do
+    priya = users(:priya)
+    with_payments do
+      everyone_joins
+      report(place(:priya), by: priya)
+      answer(false, place(:priya))
+      CardPayment.where(group_class_place: place(:priya)).update_all(status: "released", settled_at: at("08:30"))
+      priya.payment_cards.update_all(status: "replaced")
+      run_job(at("09:01"))
+      write("student", "Nobody was at the court.", on: place(:priya), by: priya)
+      standing = "Priya disagrees about this class. Send your side, then HiCoach decides."
+      assert_equal standing, page("coach", on: place(:priya)).line
+      assert_equal standing, travel_to(at("10:01")) { Coach::Requests.new(coach).call(now: at("10:01")) }[:class_disagreements].sole[:line]
+      travel_to(at("10:02")) { Disagreements.tell_other_side(place(:priya), side: "student", by: priya, kind: "lesson_disagreement_files_added") }
+      write("coach", "I was on court 3.", on: place(:priya), time: at("11:00"))
+      clinic = "Beginners' clinic on Wed 16 Dec, 8:00 am"
+      assert_equal [ [ daniel, "Priya disagrees about #{clinic}. Send your side, then HiCoach decides." ] ], told("lesson_disagreed")
+      assert_equal [ [ daniel, "Priya added photos or PDFs about #{clinic}." ] ], told("lesson_disagreement_files_added")
+      assert_equal [ [ priya, "Daniel sent their side about your place in #{clinic}. HiCoach has both sides and decides next." ] ], told("lesson_disagreement_answered")
+      decide("refunded-60", on: place(:priya))
+      assert_equal "HiCoach looked into it. Priya no longer owes S$50 for this class, so it pays you nothing.", page("coach", on: place(:priya)).line
+      assert_equal "HiCoach looked into it. You don't owe anything for this class any more.", page("student", viewer: priya, on: place(:priya)).line
+    end
+  end
+
   test "it waits in Daniel's Requests until he answers, in a list of its own" do
     with_payments do
       held(agree: false)
@@ -400,6 +425,7 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
       assert_equal 3600, Coach::IncomeStatement.new(coach).send(:paid_for, CoachEarning.find_by!(group_class_place: place))
       decide("refunded-60", on: place, time: t("2026-12-17 11:00"))
       assert_equal [ [ lisa, 3600 ] ], CardRefund.all.map { [ _1.class_month.payer, _1.amount_cents ] }
+      assert_equal "Paid monthly, S$36 went back to Lisa's card", Student::PaymentLine.new(place.reload, place.payer).call
       assert_equal [ 3403, -3600 ], CoachEarning.where(group_class_place: place).order(:created_at).pluck(:amount_cents)
     end
   end
@@ -440,6 +466,70 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
       assert_empty CardRefund.all
       decide("unchanged")
       assert place.disagreement.decided?
+    end
+  end
+
+  test "the bank holds the month's payment before the S$36 is sent: nobody reads that it went back, until staff settle it" do
+    with_payments do |airwallex|
+      place = month_reported(agree: false)
+      run_job(t("2026-12-17 09:05"))
+      write("student", on: place, by: users(:marcus), time: t("2026-12-17 10:00"))
+      time = t("2026-12-17 11:00")
+      decide("refunded-60", on: place, time: time)
+      line = -> { Student::PaymentLine.new(place.reload, users(:marcus)).call }
+      said = ->(side) { page(side, viewer: side == "coach" ? daniel : users(:marcus), on: place, time: time).line }
+      staff_read = -> { Admin::ClassPlaceMoney.new(place.reload).lines.first.to_h.values.join(": ") }
+      assert_match(/S\$36 went back to your card/, line.call)
+      assert_match(/S\$36 goes back to your card/, said.("student"))
+      sent = place.paid_month_share.class_month.card_refunds.sole
+      sent.update!(status: "done")
+      assert_match(/S\$36 went back to your card/, said.("student"))
+      sent.update!(status: "starting")
+      assert_match(/S\$36 given back to the card/, staff_read.call)
+
+      month = place.paid_month_share.class_month
+      dispute(month, month.amount_cents)
+      travel_to(t("2026-12-17 13:00")) { CardRefundsJob.perform_now }
+      assert_empty airwallex.refunds
+      assert_equal "Paid monthly, S$36 couldn't be sent back", line.call
+      assert_equal "HiCoach looked into it. S$36 couldn't be sent back to your card.", said.("student")
+      assert_equal "HiCoach looked into it. S$36 couldn't be sent back to Marcus's card.", said.("coach")
+      assert_match(/S\$36 didn't go back to the card \(see Disagreements\)/, staff_read.call)
+      told_once = [ [ users(:marcus), "Your place in Tennis group class on Thu 17 Dec, 8:00 am: S$36 couldn't be sent back to your card." ] ]
+      assert_equal told_once, told("refund_failed")
+      month.card_disputes.sole.destroy!
+      month.card_refunds.sole.update!(status: "starting")
+      airwallex.refuse_refund = true
+      travel_to(t("2026-12-17 14:00")) { CardRefundsJob.perform_now }
+      assert_equal [ "failed", told_once ], [ month.card_refunds.sole.status, told("refund_failed") ], "not told again when it fails again"
+
+      month.card_refunds.sole.update!(settled_by: staff, settled_at: t("2026-12-18 10:00"), settled_note: "Refunded in Airwallex.")
+      assert_equal "Paid monthly, S$36 was settled another way", line.call
+      assert_equal "HiCoach looked into it. S$36 was settled another way.", said.("student")
+    end
+  end
+
+  test "the bank holds the payment of one class before its S$50 is sent: nobody reads that it went back" do
+    with_payments do |airwallex|
+      held(agree: false)
+      write("student")
+      decide("refunded-60")
+      dispute(place.card_payments.find_by!(status: "charged"), 5000)
+      travel_to(at("16:00")) { CardRefundsJob.perform_now }
+      assert_empty airwallex.refunds
+      assert_equal "HiCoach looked into it. S$50 couldn't be sent back to your card.", page("student").line
+      assert_equal "S$50 charged to your card, S$50 couldn't be sent back", Student::PaymentLine.new(place.reload, lisa).call
+      assert_equal [ [ lisa, "Chloe's place in Beginners' clinic on Wed 16 Dec, 8:00 am: S$50 couldn't be sent back to your card." ] ], told("refund_failed")
+    end
+  end
+
+  test "a month's refund that no decision sent tells nobody" do
+    with_payments do |airwallex|
+      place = month_reported(agree: false)
+      place.paid_month_share.class_month.card_refunds.create!(amount_cents: 3600)
+      airwallex.refuse_refund = true
+      travel_to(t("2026-12-17 14:00")) { CardRefundsJob.perform_now }
+      assert_equal [ [ "failed" ], [] ], [ CardRefund.pluck(:status), told("refund_failed") ]
     end
   end
 
@@ -556,7 +646,7 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
       assert_match(/Only staff named to approve payouts/, refused { decide("refunded-60", by: other) })
       decide("refunded-60")
       rows = Admin::LessonReports.place(place.reload)
-      assert_equal [ "Coach didn't show up, reported by the student", "Disagreement opened by the student", "HiCoach's decision" ], rows.map(&:what)
+      assert_equal [ "Coach didn't show up, reported by the student", "Disagreement opened by the student", "HiCoach's decision (Sam Staff)" ], rows.map(&:what)
       assert_equal [ "Nobody was at the court.", "The camera shows it." ], rows.last(2).map(&:text)
     end
   end

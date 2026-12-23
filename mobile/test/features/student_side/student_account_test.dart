@@ -324,6 +324,36 @@ void main() {
       expect(app.requestsTo('GET', _accountPath), hasLength(reads + 1));
     });
 
+    testPhone('help, the terms and the privacy policy open on hicoach.app', (
+      t,
+    ) async {
+      final sharing = FakeSharing();
+      final app = await _onAccount(t, _app(sharing: sharing));
+      for (final name in ['Help and contact', 'Terms', 'Privacy policy']) {
+        await _tap(t, _row(name));
+      }
+      expect(sharing.opened.map((uri) => '$uri'), [
+        'https://hicoach.app/support',
+        'https://hicoach.app/terms',
+        'https://hicoach.app/privacy',
+      ]);
+      expect(_at(app), Routes.studentAccount);
+      expect(find.byType(SnackBar), findsNothing);
+    });
+
+    testPhone('a help page that will not open says where to read it', (
+      t,
+    ) async {
+      await _onAccount(t, _app(sharing: FakeSharing(opens: false)));
+      await _tap(t, _row('Privacy policy'));
+      expect(
+        find.text(
+          "Couldn't open the page. You can read it at hicoach.app/privacy.",
+        ),
+        findsOneWidget,
+      );
+    });
+
     testPhone('Find a coach opens the app\'s own screen, and Back returns', (
       t,
     ) async {
@@ -679,7 +709,7 @@ void main() {
       );
     });
 
-    testPhone('removes a child after asking, and "Keep it" changes nothing', (
+    testPhone('removes a child after asking; "Keep Ethan" changes nothing', (
       t,
     ) async {
       final app = await _onChildren(
@@ -697,7 +727,7 @@ void main() {
       await _tap(t, find.text('Remove Ethan'));
       expect(find.text('Remove Ethan?'), findsOneWidget);
       expect(find.text('Ethan comes off your list.'), findsOneWidget);
-      await _tap(t, find.text('Keep it'));
+      await _tap(t, find.text('Keep Ethan'));
       expect(app.requestsTo('DELETE', '$_childrenPath/$_ethan'), isEmpty);
       expect(_card(_ethan), findsOneWidget);
 
@@ -728,6 +758,7 @@ void main() {
       );
       await _tap(t, find.text('Remove Tom Lee as a parent'));
       expect(find.text('Remove Tom Lee as a parent?'), findsOneWidget);
+      expect(find.text('Keep Tom Lee'), findsOneWidget);
       expect(
         find.textContaining(
           "Tom Lee can no longer book for Chloe or see the lessons others book for Chloe.",

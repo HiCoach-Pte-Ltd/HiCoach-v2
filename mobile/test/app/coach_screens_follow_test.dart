@@ -230,6 +230,34 @@ void main() {
     expect(_asked(app, '$_api/reviews'), before + 1);
   });
 
+  _testPhone(
+    'the cancelled lessons are read again when a student cancels one',
+    (t) async {
+      final phone = FakePushPhone(asked: true);
+      final app = _app(
+        phone: phone,
+        reply: (o) => o.path == '$_api/lessons'
+            ? jsonReply(200, _example('coach_lessons'))
+            : null,
+      );
+      await _open(t, app, Routes.schedule);
+      await t.tap(find.text('Cancelled'));
+      await t.pumpAndSettle();
+      final before = _asked(app, '$_api/lessons');
+      expect(before, greaterThan(0));
+      phone.arrive(
+        const PushNotice(
+          kind: 'lesson_cancelled_by_student',
+          address: '/lessons/$_lesson',
+          channel: 'other',
+          login: 'u1',
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(_asked(app, '$_api/lessons'), before + 1);
+    },
+  );
+
   // Taking a request back sends the coach nothing: the app's own check of the
   // requests, once a minute, is what finds out.
   _testPhone('a request taken back changes the lesson that is open', (t) async {

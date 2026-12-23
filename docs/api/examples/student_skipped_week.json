@@ -54,6 +54,11 @@
   "message_label": null,
   "note_label": "Note for Daniel (optional)",
   "note_max": 300,
+  "amounts": [
+    { "from": "2026-12-13T07:00:00+08:00", "shown_cents": 8000, "line": "S$80 is held on your card, not taken. For a time less than 24 hours away: once Daniel accepts, you pay for the lesson even if you cancel." },
+    { "from": "2026-12-13T09:00:00+08:00", "shown_cents": 8000, "line": "S$80 is held on your card, not taken." },
+    { "from": "2026-12-19T07:00:00+08:00", "shown_cents": 8000, "line": "S$80 is paid by card." }
+  ],
   "button": "Ask Daniel",
   "back_label": "Back to your lessons"
 }

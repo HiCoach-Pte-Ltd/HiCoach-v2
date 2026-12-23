@@ -42,7 +42,7 @@ module Admin
                            replied_by: daniel, replied_at: @starts + 3.hours, reply: "We played on.",
                            decided_by: users(:marcus), decided_at: @starts + 4.hours, decision: "It stays as it is.", outcome: "unchanged")
       assert_equal [ [ "Disagreement opened by the student", "We stopped early." ], [ "Reply", "We played on." ],
-                     [ "HiCoach's decision", "It stays as it is." ] ], rows
+                     [ "HiCoach's decision (#{users(:marcus).name})", "It stays as it is." ] ], rows
     end
   end
 end

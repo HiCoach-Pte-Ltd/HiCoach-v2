@@ -115,7 +115,7 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     nine = starts.find { _1["starts_at"] == SUNDAY }
     assert_equal [ true, "Sun 13 Dec, 9:00 to 10:00 am", "2026-12-13T10:00:00+08:00" ], nine.values_at("free", "span", "ends_at")
     assert_equal "Daniel isn't free 8:00 to 9:00 am.", starts.find { _1["starts_at"] == "2026-12-13T08:00:00+08:00" }["taken_line"], "Priya's lesson"
-    assert_equal [ [ "", "Me" ], [ learners(:chloe).id, "Chloe" ], [ "new", "A new child" ] ], screen["people"].map { _1.values_at("id", "name") }
+    assert_equal [ [ learners(:chloe).id, "Chloe" ], [ "", "Me" ], [ "new", "A new child" ] ], screen["people"].map { _1.values_at("id", "name") }
     assert_equal [ "Set a custom time", "Repeat every week", FREE, "Book now", 12, 300 ],
                  [ screen["custom_label"], screen["repeat_label"], screen["money_line"], screen["button"], screen["max_times"], screen.dig("note", "max") ]
     assert_equal({ "place" => "Place", "court" => "Court booking", "note" => "Title and note" }, screen["rows"])
@@ -355,7 +355,8 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
       send_it(times: [ SUNDAY ])
       assert_refused :conflict, "card_needed"
       assert_equal "https://hicoach.app/account/card?return_to=/daniel-reyes", response.parsed_body.dig("error", "web_url")
-      assert_equal({ "steps" => [ "Pick a time", "Add a card", "Book" ], "line" => "Add a card and your booking goes to Daniel.", "times" => [ "Sun 13 Dec, 9:00 to 10:00 am" ],
+      assert_equal({ "steps" => [ "Pick a time", "Add a card", "Book" ], "line" => "Add a card and your booking goes to Daniel.",
+                     "none_line" => "Lessons are paid by card. Add yours once and it is used for every lesson you book.", "times" => [ "Sun 13 Dec, 9:00 to 10:00 am" ],
                      "money_line" => "S$80 is held on your card, not taken. Free to cancel until 24 hours before.", "shown_cents" => 8000 },
                    response.parsed_body.dig("error", "asking"))
       assert_equal [ "Pick a time", "Add a card", "Book" ], screen["steps"]
@@ -365,6 +366,24 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
       ask("/details", params: { times: [ SUNDAY ] })
       assert_response :ok
       assert_empty Lesson.where(payer: lisa, created_via: "student_booking")
+    end
+  end
+
+  test "with no card but credit, the card step says the credit pays first" do
+    give_credit(lisa, 120)
+    with_payments do
+      send_it(times: [ SUNDAY ])
+      assert_refused :conflict, "card_needed"
+      asking = response.parsed_body.dig("error", "asking")
+      assert_match(/\APaid with your credit\./, asking["money_line"])
+      assert_equal "Lessons are paid by card, after any credit you have with Daniel. Add yours once and it is used for every lesson you book.",
+                   asking["none_line"]
+
+      # Credit doesn't pay for a class.
+      CoachSport.where(coach_profile: daniel).update_all(class_rates: { "2" => 6000, "3" => 5000 })
+      send_it(times: [ SUNDAY ], class_size: "3", location_name: "Kallang Tennis Centre")
+      assert_refused :conflict, "card_needed"
+      assert_equal "Lessons are paid by card. Add yours once and it is used for every lesson you book.", response.parsed_body.dig("error", "asking", "none_line")
     end
   end
 
@@ -468,6 +487,23 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "with credit for the first lesson, a weekly one names the price only as what the card pays after it" do
+    credit = give_credit(lisa, 60)
+    on_credit = "Paid with your credit, and by card if the credit runs out: S$80 a lesson."
+    free = "Each lesson is free to cancel until 24 hours before."
+    with_payments do
+      give_card(lisa)
+      question = ->(**asked) { ask("/details", params: { times: [ WEDNESDAY ], **asked }).dig("weekly", "lines") }
+      assert_equal [ "Every Wednesday, 7:00 to 8:00 am, with Daniel.", on_credit, free ], question.call
+      assert_equal "#{on_credit} #{FREE}", ask("/details", params: { times: [ WEDNESDAY ], repeat: true })["money_line"]
+      assert_equal [ "Every Wednesday, 7:00 to 9:00 am, with Daniel, at S$160 a lesson.", free ], question.call(length: "120"), "an hour of two"
+      credit.destroy!
+      assert_equal [ "Every Wednesday, 7:00 to 8:00 am, with Daniel, at S$80 a lesson.", free ], question.call
+    end
+    give_credit(lisa, 60)
+    assert_not_includes ask("/details", params: { times: [ WEDNESDAY ] }).dig("weekly", "lines").join, "by card", "payments off"
+  end
+
   # Four weeks take credit as soon as the coach accepts, so a small package renews more than once that day: what the
   # student read before sending is what the card then pays.
   { "2 hours, 1 left" => [ 2, 60, [ 16_000 ] * 2, " Booking the first 4 weekly lessons renews it twice: 2 x S$160 is then taken from your card." ],
@@ -487,7 +523,7 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
         airwallex.captured.clear
         length = name.end_with?("2-hour lessons") ? "120" : "60"
         details = ask("/details", params: { times: [ WEDNESDAY ], length: length })
-        assert_equal "Your package renews each time its credit is used up#{'.' unless says.start_with?(':')}#{says}", details.dig("weekly", "lines").second
+        assert_equal "Your package renews each time its credit is used up#{'.' unless says.start_with?(':')}#{says}", details.dig("weekly", "lines").find { _1.start_with?("Your package") }
         weekly = Requests::Book.new(lisa, daniel, times: [ WEDNESDAY ], length: length, repeat: true, learner_id: learners(:chloe).id, now: t("2026-12-12 08:45"))
         travel_to(t("2026-12-12 08:45")) do
           series = weekly.call.series.sole

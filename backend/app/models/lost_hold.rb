@@ -30,6 +30,13 @@ class LostHold < ApplicationRecord
 
   def waiting? = status == "waiting"
 
+  # What the one who pays can do, and what happens if they don't.
+  def next_step(coach_first_name)
+    if waiting? then "Fix it now: until it's held, #{coach_first_name} can call the lesson off."
+    else "#{coach_first_name} is still teaching it. Fix it now, or your card is tried again when the lesson ends."
+    end
+  end
+
   # The lesson is still to come and still has no money held.
   def unresolved?(now)
     lesson.status == "confirmed" && lesson.starts_at > now && lesson.card_payments.none?(&:held?)

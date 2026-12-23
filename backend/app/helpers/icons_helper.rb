@@ -67,7 +67,7 @@ module IconsHelper
     # A lesson link's and a package link's rows (LessonLinks::Page#rows, PackageLinks::Page#rows).
     "When" => :event, "Length" => :waiting, "For" => :person, "Use it by" => :date_range,
     # A group class's rows (GroupClasses::Page#rows) and a payment's (web/payments).
-    "Next class" => :lessons, "This class" => :lessons, "Until" => :date_range, "Places" => :group,
+    "Next class" => :lessons, "This class" => :lessons, "No class on" => :event, "Until" => :date_range, "Places" => :group,
     "Amount" => :payments, "Package" => :ticket
   }.freeze
 

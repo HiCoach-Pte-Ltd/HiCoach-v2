@@ -46,9 +46,11 @@ module Coach
       lessons.select { moved.key?(_1.id) && (_1.cancellation&.cancelled_at || _1.starts_at) < moved[_1.id] }.to_set(&:id)
     end
 
-    def initialize(coach_profile, range:)
+    # weather_only: call has only what weather took, and nothing else is read.
+    def initialize(coach_profile, range:, weather_only: false)
       @coach = coach_profile
       @range = range
+      @weather_only = weather_only
     end
 
     # Every loss in the range, the latest first.
@@ -93,7 +95,7 @@ module Coach
       case cancellation.reason
       when *NEVER_BOOKED then nil
       when "weather" then "weather"
-      when "failed_hold" then "card"
+      when "failed_hold", "series_cancelled" then "card" # the weekly lesson ended because its card kept failing
       when SwitchedOff::REASON then "account"
       when "student", "student_holiday" then "student"
       when "coach", "coach_holiday", "coach_no_show" then "coach"
@@ -118,7 +120,7 @@ module Coach
     end
 
     def unmade_weeks
-      @unmade_weeks ||= read_unmade_weeks
+      @unmade_weeks ||= @weather_only ? [] : read_unmade_weeks
     end
 
     def read_unmade_weeks
@@ -136,7 +138,9 @@ module Coach
 
     def cancelled_lessons
       @cancelled_lessons ||= begin
-        found = lessons.where(status: "cancelled").joins(:cancellation).includes(:learner, :cancellation).to_a
+        found = lessons.where(status: "cancelled").joins(:cancellation).includes(:learner, :cancellation)
+        found = found.where(cancellations: { reason: "weather" }) if @weather_only
+        found = found.to_a
         over_in_v1 = self.class.over_in_v1_ids(found)
         found.reject { over_in_v1.include?(_1.id) }
       end

@@ -68,6 +68,17 @@ class RemindersBriefingTest < ActiveSupport::TestCase
     end
   end
 
+  test "a briefing whose words fail is reported to staff, and isn't used up" do
+    give_phone(daniel)
+
+    with_push do |fake|
+      reports = Reminders::Briefing.stub(:message, ->(*, **) { raise ArgumentError }) { capture_error_reports(ArgumentError) { run_at("2026-12-13 20:00") } }
+      assert_includes reports.map { _1.context[:not_briefed] }, "CoachProfile #{coach.id}"
+      run_at("2026-12-13 20:01")
+      assert_equal 1, fake.sent.size
+    end
+  end
+
   test "lessons and group classes are counted apart, and the first is whichever starts first" do
     give_phone(daniel)
     lesson("2026-12-14 09:00")

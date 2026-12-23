@@ -23,7 +23,8 @@ module Api
         def cancel
           lessons = ::Lessons::CancelByStudent.new(current_user, @lesson, scope: params[:scope], note: text_param(:note),
                                                           shown_cost: text_param(:shown_cost), now: Time.current).call
-          done ::Student::CancelPage.done_notice(lessons, Copy.first_name(@lesson.coach_profile.user.name), scope: params[:scope])
+          done ::Student::CancelPage.done_notice(lessons, Copy.first_name(@lesson.coach_profile.user.name), scope: params[:scope],
+                                             user: current_user, now: Time.current)
         end
 
         # GET /api/v1/student/lessons/:id/move {scope, until_on}
@@ -67,7 +68,7 @@ module Api
         # POST /api/v1/student/lessons/:id/requests/:request_id/take_back: the login's, or the other parent's.
         def take_back_request
           request = @lesson.reschedule_requests.where.not(requested_by_id: @lesson.coach_profile.user_id).find_by(id: params[:request_id])
-          return not_found unless request
+          return not_found("request_not_yours") unless request
 
           ::Reschedules::TakeBack.new(request, by: current_user, now: Time.current).call
           done ::Student::OwnRequestCard.taken_back_notice(@lesson, own: request.requested_by_id == current_user.id)
@@ -81,7 +82,7 @@ module Api
         end
 
         def coach_request
-          @lesson.reschedule_requests.where(requested_by_id: @lesson.coach_profile.user_id).find_by(id: params[:request_id]) || (not_found && nil)
+          @lesson.reschedule_requests.where(requested_by_id: @lesson.coach_profile.user_id).find_by(id: params[:request_id]) || (not_found("request_not_yours") && nil)
         end
 
         def done(notice)

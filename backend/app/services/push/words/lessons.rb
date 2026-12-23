@@ -16,7 +16,16 @@ module Push
         title = later.positive? ? "#{whose.upcase_first} lessons from #{day} are cancelled" : "#{whose.upcase_first} lesson on #{day} is cancelled"
         line = page_intro || "#{coach_first} cancelled #{whose} lesson on #{Copy.day_time(@lesson.starts_at)}. Nothing is charged."
         line += " The #{later} later #{later == 1 ? 'lesson is' : 'lessons are'} cancelled too." if later.positive?
+        line = [ line, Credits.moved_line(cancelled_together, user, now: Time.current) ].compact.join(" ")
         [ title, line, "/my/lessons/#{@lesson.id}" ]
+      end
+
+      # The lesson, with the later ones the coach cancelled in the same press.
+      def cancelled_together
+        return [] unless @lesson.cancellation
+
+        Lesson.joins(:cancellation).where(payer: @lesson.payer, coach_profile: @lesson.coach_profile,
+                                          cancellations: { cancelled_at: @lesson.cancellation.cancelled_at }).order(:starts_at).to_a
       end
 
       # A lesson, or weekly lessons, cancelled because an account was switched off (SwitchedOff::Close).
@@ -59,7 +68,8 @@ module Push
       end
 
       # The coach gave credit back (Waivers::Set): on a late cancellation, on a weather report, or on a
-      # lesson that was taught. "comes back to book with Daniel again" is the lesson page's.
+      # lesson that was taught. It may go at once to a lesson already booked (Credits::TopUp), so it isn't said to be
+      # left to book with.
       def cancellation_waived = given_back("Late cancellation waived")
       def weather_waived = given_back("Credit given back")
       def lesson_credit_given = given_back("Credit given back")
@@ -74,12 +84,12 @@ module Push
         elsif previous.positive?
           [ "Credit changed", "#{coach_first} changed the credit given back for #{lesson} to #{Copy.credits(minutes)}.", lesson_screen ]
         else
-          [ title, "#{Copy.credits(minutes).upcase_first} comes back for #{lesson}, to book with #{coach_first} again.", lesson_screen ]
+          [ title, "#{Copy.credits(minutes).upcase_first} comes back for #{lesson}. It pays for booked or new lessons with #{coach_first}.", lesson_screen ]
         end
       end
 
       # The coach reported that weather stopped play: the lesson page's "Weather stopped play at 9:20 am: 30
-      # min played. 30 min of credit comes back to book with Daniel again."
+      # min played. 30 min of credit comes back for booked or new lessons with Daniel."
       def weather_reported
         report = @lesson&.weather_report or return
         played = report.played_minutes.zero? ? "nothing played" : "#{Copy.duration(report.played_minutes)} played"
@@ -87,7 +97,7 @@ module Push
         [ "Weather stopped play",
           [ "#{coach_first} reported that weather stopped play at #{Copy.time(report.stopped_at)} in #{whose} lesson on " \
             "#{Copy.day(@lesson.starts_at)}: #{played}.",
-            ("#{Copy.credits(back).upcase_first} comes back to book with #{coach_first} again." if back.positive?) ].compact.join(" "),
+            ("#{Copy.credits(back).upcase_first} comes back for booked or new lessons with #{coach_first}." if back.positive?) ].compact.join(" "),
           "/my/lessons/#{@lesson.id}" ]
       end
 
@@ -128,17 +138,18 @@ module Push
       end
 
       # The family's: the lesson page's "This lesson was cancelled because Daniel didn't show up. Nothing is
-      # charged." The coach is told only when they didn't answer, as the Requests list warned.
+      # charged. 1 credit refunded, 4 left." The coach is told only when they didn't answer, as the Requests list warned.
       def no_show_accepted
         return class_no_show_accepted unless @lesson
 
         late = "#{coach_first} didn't answer in time. " unless @data["answered"]
         unless coach?
+          money = Student::LessonPage.new(@lesson, user, now: Time.current).no_show_money
           return [ "No-show report accepted", "#{late}#{whose.upcase_first} lesson on #{Copy.day_time(@lesson.starts_at)} was cancelled " \
-                                              "because #{coach_first} didn't show up. #{Copy.no_show_money(@lesson)}", "/my/lessons/#{@lesson.id}" ]
+                                              "because #{coach_first} didn't show up. #{money}", "/my/lessons/#{@lesson.id}" ]
         end
 
-        paid = " and you aren't paid" unless Cancellations::Rules.free?(@lesson) || @lesson.paid_in_old_app
+        paid = Coach::LessonDetailLines.no_show_unpaid(@lesson, on: @lesson.cancellation&.cancelled_at || Time.current)
         [ "No-show report accepted", "You didn't answer #{no_show_by}'s report in time, so the lesson on #{Copy.day_time(@lesson.starts_at)} " \
                                      "is cancelled#{paid}. #{Disagreements::Page.later_line}", "/lessons/#{@lesson.id}" ]
       end
@@ -147,7 +158,7 @@ module Push
       def no_show_declined
         return class_no_show_declined unless @lesson
 
-        charge = ", so it is charged in full" unless Cancellations::Rules.free?(@lesson)
+        charge = ", so #{Copy.full_charge(@lesson, now: Time.current)}" unless Cancellations::Rules.free?(@lesson)
         [ "No-show report declined", "#{coach_first} says #{whose} lesson on #{Copy.day_time(@lesson.starts_at)} went ahead#{charge}. " \
                                      "#{Disagreements::Page.later_line}",
           "/my/lessons/#{@lesson.id}" ]
@@ -181,20 +192,20 @@ module Push
         return unless class_place
 
         asked = coach? && Disagreement.for_coach_to_answer.exists?(group_class_place_id: class_place.id)
-        [ "Disagreement", "#{by} disagrees about #{disagreed_about}. Send your side, then HiCoach decides.", asked ? REQUESTS : class_screen ]
+        [ "Disagreement", "#{by} disagrees about #{disagreed_about(by: @data.fetch('by'))}. Send your side, then HiCoach decides.", asked ? REQUESTS : class_screen ]
       end
 
       def lesson_disagreement_answered
         return unless @lesson || class_place
 
-        [ "Disagreement", "#{Copy.first_name(@data.fetch('by'))} sent their side about #{disagreed_about}. " \
+        [ "Disagreement", "#{Copy.first_name(@data.fetch('by'))} sent their side about #{disagreed_about(by: @data.fetch('by'))}. " \
                           "HiCoach has both sides and decides next.", disagreement_screen ]
       end
 
       def lesson_disagreement_files_added
         return unless @lesson || class_place
 
-        [ "Disagreement", "#{Copy.first_name(@data.fetch('by'))} added photos or PDFs about #{disagreed_about}.",
+        [ "Disagreement", "#{Copy.first_name(@data.fetch('by'))} added photos or PDFs about #{disagreed_about(by: @data.fetch('by'))}.",
           disagreement_screen ]
       end
 
@@ -207,17 +218,27 @@ module Push
         [ "Disagreement decided", "#{disagreed_about.upcase_first}: #{line}", disagreement_screen ]
       end
 
+      # The refund a decided notice promised failed: the page's "S$80 couldn't be sent back to your card."
+      def refund_failed
+        about = @lesson || class_place
+        return unless about&.disagreement&.decided?
+
+        said = Disagreements::Page.for(about, side: "student", viewer: user, now: Time.current).refund_failed_line or return
+        [ "Refund didn't go through", "#{disagreed_about.upcase_first}: #{said}", disagreement_screen ]
+      end
+
       def disagreement_screen
         return class_screen unless @lesson
 
         coach? ? "/lessons/#{@lesson.id}" : "/my/lessons/#{@lesson.id}/disagreement"
       end
 
-      # "Chloe's lesson on Sat 12 Dec, 11:00 am", or "your place in Beginners' clinic on Wed 16 Dec, 8:00 am".
-      def disagreed_about
+      # "Chloe's lesson on Sat 12 Dec, 11:00 am", or "your place in Beginners' clinic on Wed 16 Dec, 8:00 am". The class
+      # alone when it is their own place: by, whom the sentence names already.
+      def disagreed_about(by: nil)
         return "#{lesson_ref} on #{Copy.day_time(@lesson.starts_at)}" if @lesson
 
-        "#{named(@data.fetch('learner_name'))} place in #{class_title} on #{Copy.day_time(class_starts)}"
+        "#{"#{named(@data.fetch('learner_name'))} place in " unless by == @data.fetch('learner_name')}#{class_title} on #{Copy.day_time(class_starts)}"
       end
 
       # HiCoach's staff moved a lesson, changed its length or its place (Admin::ChangeLesson), for both sides.
@@ -229,13 +250,33 @@ module Push
                 ("#{Copy.duration(((ends - starts) / 60).round)} long" if ends - starts != at("was_ends_at") - was),
                 ("at #{changed_place}" if changed_place != changed_place("was_")) ].compact
         skipped = Array(@data["skipped_dates"]).map { Copy.day(Date.iso8601(_1)) }
+        them = @data["scope"] == "all_later" ? "them" : "it"
+        closed = @data["closed_requests"].to_i
         line = [ "HiCoach changed #{lesson_ref} on #{Copy.day_time(was)}#{": it is now #{now.to_sentence}" if now.any?}.",
                  ("The later lessons change with it." if @data["scope"] == "all_later"),
-                 ("Skipped: #{skipped.join(', ')}." if skipped.any?) ].compact.join(" ")
+                 ("Skipped: #{skipped.join(', ')}." if skipped.any?),
+                 ("The request#{'s' if closed > 1} to move #{them} #{closed > 1 ? 'are' : 'is'} closed." if closed.positive?) ].compact.join(" ")
         [ "Lesson changed by HiCoach", line, lesson_screen ]
       end
 
-      # The place in the notice above, before (prefix "was_") or now, with its court or meeting point only for those
+      # The coach set, changed or took away the place of a booked lesson, or its court or meeting point.
+      def lesson_place_changed
+        return unless @lesson
+
+        coach = Copy.first_name(@data.fetch("coach_name"))
+        count = @data["lessons"].to_i
+        which = "#{whose} lesson on #{Copy.day_time(at('starts_at'))}#{later_lessons(count)}"
+        line = if changed_place.nil? then "#{coach} removed the place from #{which}. Message #{coach} to agree where to meet."
+        else
+          "#{coach} #{@data['was_location_name'] ? 'changed' : 'set'} the place of #{which}: #{count > 1 ? 'they are' : 'it is'} now at #{changed_place}."
+        end
+        [ "Lesson place changed", line, "/my/lessons/#{@lesson.id}" ]
+      end
+
+      # " and 2 later lessons", for a notice about more than one; else nil.
+      def later_lessons(count) = (" and #{count - 1} later #{count == 2 ? 'lesson' : 'lessons'}" if count > 1)
+
+      # The place in the notices above, before (prefix "was_") or now, with its court or meeting point only for those
       # who read it on the lesson's page: the coach, and the parents and student it is for.
       def changed_place(prefix = nil)
         detail = @data["#{prefix}location_detail"] if coach? || Family.member?(user, @lesson)

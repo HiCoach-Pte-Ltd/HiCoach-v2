@@ -18,12 +18,14 @@ module Admin
                         starts_on: params[:starts_on], ends_on: params[:ends_on], staff: current_staff)
       redirect_to admin_banners_path, notice: "The banner is saved."
     rescue Refused => e
-      show_again(e.message)
+      show_again(e.message, field: e.field)
     end
 
     # DELETE /banners/:id
     def destroy
-      ::Banners.remove!(Banner.find(params[:id]))
+      banner = Banner.find(params[:id])
+      ::Banners.remove!(banner)
+      keep_action("Took down the banner \"#{banner.alt_text}\"")
       redirect_to admin_banners_path, notice: "The banner is taken down."
     end
 

@@ -850,22 +850,26 @@ class StudentCalendarController extends AsyncNotifier<StudentCalendar> {
     return Uri.parse(jsonString(json, 'url'));
   }
 
-  /// Disconnects and gives the API's notice; the screen shows as answered
+  /// Disconnects and gives the API's notice, and whether lessons may still be
+  /// in the calendar; the screen shows as answered
   /// and the Account line is read again. Sent twice, the API answers the
   /// same.
-  Future<String> disconnect() async {
+  Future<({String notice, bool left})> disconnect() async {
     final json = await ref.read(apiClientProvider).delete(calendarPath);
     final screen = StudentCalendar.fromJson(jsonMap(json, 'screen'));
-    final notice = jsonString(json, 'notice');
-    if (!ref.mounted) return notice;
+    final said = (
+      notice: jsonString(json, 'notice'),
+      left: json['lessons_left'] == true,
+    );
+    if (!ref.mounted) return said;
     state = AsyncData(screen);
     ref.invalidate(studentAccountProvider);
-    return notice;
+    return said;
   }
 
   /// Turns Apple Calendar on, on this iPhone ([PhoneCalendarSync.turnOn]),
   /// [replace] taking it over from Google Calendar or another iPhone.
-  Future<void> useApple({required bool replace}) => _thenReload(
+  Future<String?> useApple({required bool replace}) => _thenReload(
     () => ref.read(phoneCalendarSyncProvider).turnOn(replace: replace),
   );
 
@@ -876,9 +880,9 @@ class StudentCalendarController extends AsyncNotifier<StudentCalendar> {
   /// Runs [step], then reads the screen again whatever happened, so it shows
   /// what the server now says, and the Account line with it. A failed read
   /// shows as the screen's failed state and is thrown on.
-  Future<void> _thenReload(Future<void> Function() step) async {
+  Future<T> _thenReload<T>(Future<T> Function() step) async {
     try {
-      await step();
+      return await step();
     } finally {
       try {
         final json = await ref
@@ -1112,9 +1116,10 @@ class PaymentScreenController extends AsyncNotifier<PaymentScreen>
   /// Airwallex's screen finished: the server asks Airwallex whether the
   /// amount is held (`{done: true}`). Sent twice, it answers the same. What
   /// showed the payment is read again, an open lesson's page among them.
-  /// Returns the approval screen of the next place joined with this one
-  /// (`next`), or null when this was the last. Throws the API's refusal.
-  Future<String?> finish(String intentId) async {
+  /// Returns what it says was held or paid (`notice`), and the approval screen
+  /// of the next lesson or place that waits for the bank (`next`), null when
+  /// this was the last. Throws the API's refusal.
+  Future<({String? notice, String? next})> finish(String intentId) async {
     final json = await _api.post(path, body: {'intent_id': intentId});
     // `next` is sent only when there is one.
     final next = switch (json.containsKey('next')
@@ -1123,14 +1128,18 @@ class PaymentScreenController extends AsyncNotifier<PaymentScreen>
       final n? => paymentRouteFor(jsonString(n, 'api_path')),
       null => null,
     };
-    if (!ref.mounted) return next;
+    final answer = (
+      notice: json.containsKey('notice') ? jsonOptString(json, 'notice') : null,
+      next: next,
+    );
+    if (!ref.mounted) return answer;
     ref
       ..invalidate(studentLessonProvider)
       ..invalidate(cardScreenProvider)
       ..invalidate(studentAccountProvider)
       ..invalidate(studentHomeProvider)
       ..invalidate(comingUpProvider);
-    return next;
+    return answer;
   }
 }
 

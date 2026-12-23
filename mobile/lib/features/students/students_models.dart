@@ -8,6 +8,7 @@ class StudentsOverview {
     required this.countLine,
     required this.packagesOnOffer,
     required this.students,
+    this.invitedLine,
   });
 
   /// "12 students".
@@ -19,11 +20,19 @@ class StudentsOverview {
 
   final List<StudentRow> students;
 
+  /// Those the coach invited who haven't joined yet: "Mr Ong, Aaron Lee, Mrs
+  /// Goh and 2 more"; null for none.
+  final String? invitedLine;
+
   factory StudentsOverview.fromJson(Map<String, dynamic> json) =>
       StudentsOverview(
         countLine: jsonString(json, 'count_line'),
         packagesOnOffer: jsonBool(json, 'packages_on_offer'),
         students: jsonList(json, 'students', StudentRow.fromJson),
+        // A backend from before 23 Dec 2026 doesn't send it.
+        invitedLine: json.containsKey('invited_line')
+            ? jsonOptString(json, 'invited_line')
+            : null,
       );
 }
 

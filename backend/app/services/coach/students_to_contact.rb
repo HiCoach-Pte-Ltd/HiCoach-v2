@@ -3,7 +3,7 @@ module Coach
   # dashboard"), each with what to say it about:
   #   credit    their credit runs out in the next 30 days
   #   package   a package about to finish: 2 hours or less not yet booked
-  #   quiet     no lesson in the last 30 days and none booked
+  #   quiet     no lesson or group class in the last 30 days and none booked
   # Home counts the last two with the same rules (HomeStudents). Someone whose account is closed or
   # switched off is in none of them: nothing can be sent to them.
   class StudentsToContact
@@ -39,12 +39,15 @@ module Coach
       end
     end
 
-    # The ids of students who have had a lesson with the coach, whose latest lesson (cancelled and
+    # The ids of students who have had a lesson or a group class with the coach, whose latest (cancelled and
     # declined ones aside) started more than 30 days ago: nothing since, and nothing booked ahead.
     def quiet_learner_ids
-      @quiet_learner_ids ||= lessons.where(status: BOOKING_STATUSES).group(:learner_id)
-                                   .having("MAX(starts_at) < ?", @now - QUIET_DAYS.days)
-                                   .having("COUNT(*) FILTER (WHERE status IN (?)) > 0", HAD_STATUSES).pluck(:learner_id)
+      @quiet_learner_ids ||= begin
+        since = @now - QUIET_DAYS.days
+        booked = lessons.where(status: BOOKING_STATUSES).where(starts_at: since..).pluck(:learner_id) +
+                 reachable(StudentClasses.ahead(@coach, nil, since)).pluck(:learner_id)
+        had.flat_map { _1.distinct.pluck(:learner_id) }.uniq - booked
+      end
     end
 
     private
@@ -52,9 +55,14 @@ module Coach
     def lessons = reachable(Lesson.where(coach_profile: @coach))
     def reachable(scope) = scope.where.not(payer_id: Identity::Access.shut.select(:id))
 
-    # Credit that can still be booked with, the soonest to run out first.
+    # Every lesson and group class they had.
+    def had
+      [ lessons.where(status: HAD_STATUSES), reachable(StudentClasses.taught(@coach, nil, @now)) ]
+    end
+
+    # Credit that can still be booked with, the soonest to run out first. One that is all used up is in no list.
     def batches
-      @batches ||= reachable(CreditBatch.where(coach_profile_id: @coach.id)).bookable(@today)
+      @batches ||= reachable(CreditBatch.where(coach_profile_id: @coach.id)).bookable(@today).not_used_up
                    .includes(:credit_uses, :payer, :lesson, package_purchase: :package_link).to_a
     end
 
@@ -78,8 +86,8 @@ module Coach
 
     # The latest to have stopped first.
     def quiet_rows
-      latest = lessons.where(learner_id: quiet_learner_ids, status: HAD_STATUSES).order(starts_at: :desc)
-                      .pluck(:learner_id, :payer_id, :starts_at).uniq(&:first)
+      latest = had.flat_map { _1.where(learner_id: quiet_learner_ids).pluck(:learner_id, :payer_id, :starts_at) }
+                  .sort_by(&:last).reverse.uniq(&:first)
       latest.map { |learner_id, payer_id, starts_at| row(learner_id, payer_id, "Last lesson #{short(starts_at.in_time_zone.to_date)}", "message") }
     end
 

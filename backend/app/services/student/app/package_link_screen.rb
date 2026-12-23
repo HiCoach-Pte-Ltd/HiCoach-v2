@@ -53,7 +53,7 @@ module Student
         { api_path: ("#{PATH}/#{@link.display_code}/buy" unless blocked), blocked: blocked, shown_cents: @page.shown_cents,
           auto_renew: { label: PackageLinks::Page::AUTO_RENEW_LABEL, hint: @page.auto_renew_hint(told: PackageLinks::Page::TOLD_IN_APP), checked: true },
           promo: (promo unless blocked),
-          payment_line: @page.payment_line, paying_with: (@page.paying_with if card), card_url: (card_url if card),
+          payment_line: [ (@page.renews_too_line unless blocked), @page.payment_line ].compact.join(" "), paying_with: (@page.paying_with if card), card_url: (card_url if card),
           button: @page.buy_button }
       end
 
@@ -73,7 +73,7 @@ module Student
         if @page.stopped?
           { line: Copy.refusal("account_stopped"), button: WhatsappNumber::MESSAGE_HICOACH, web_url: WhatsappNumber.hicoach_url }
         elsif @page.owes? then { line: PackageLinks::Page::OWES_LINE, button: CardPage::OWED_BUTTON, web_url: card_url }
-        elsif @page.renewing? then { line: Copy.refusal("package_renewing"), button: nil, web_url: nil }
+        elsif @page.renewing? then { line: @page.renewing_line, button: nil, web_url: nil }
         elsif @page.card_missing? then { line: PackageLinks::Page::CARD_LINE, button: PackageLinks::Page::ADD_CARD_BUTTON, web_url: card_url }
         end
       end

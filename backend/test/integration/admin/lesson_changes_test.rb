@@ -46,6 +46,53 @@ class AdminLessonChangesTest < ActionDispatch::IntegrationTest
     assert_select "#staff-changes li", text: /#{Regexp.escape(changed)}/
   end
 
+  test "a lesson paid by someone with no student page goes back to the lesson" do
+    StaffMember.create!(email: "lisa@hicoach.app", user: lisa)
+    sign_in_staff
+    at_sample_time { get new_admin_lesson_change_path(lesson) }
+    assert_select ".admin-back a[href='#{admin_lesson_path(lesson)}']", "← Lesson"
+
+    at_sample_time { post admin_lesson_change_path(lesson), params: { scope: "this_lesson", date: "2026-12-18", time: "11:00", reason: "Agreed" } }
+    assert_redirected_to admin_lesson_path(lesson)
+    follow_redirect!
+    assert_response :ok
+    assert_includes page, "The lesson is changed. Daniel Reyes and Lisa Moh are told."
+  end
+
+  test "the form says which requests to move wait and that a new time closes them, before anything is saved" do
+    sign_in_staff
+    at_sample_time { get new_admin_lesson_change_path(lesson) }
+    assert_not_includes page, "waiting"
+
+    [ [ lesson, "2026-12-20 11:00" ], [ lessons(:chloe_jan_2), "2027-01-03 11:00" ] ].each do |moved, to|
+      RescheduleRequest.create!(lesson: moved, requested_by: lisa, scope: "this_lesson", new_starts_at: t(to), new_ends_at: t(to) + 1.hour)
+    end
+    at_sample_time { get new_admin_lesson_change_path(lesson) }
+    assert_select "h2", "Requests to move are waiting"
+    items = css_select("section.admin-card li").map { _1.text.squish }
+    assert_equal [ "Lisa Moh asked to move this lesson to Sun 20 Dec 2026, 11:00 am.",
+                   "Lisa Moh asked to move the lesson on Sat 2 Jan 2027, 11:00 am to Sun 3 Jan 2027, 11:00 am. It closes only if you change this and later lessons." ], items
+    assert_includes page, "A new place alone closes nothing."
+  end
+
+  test "the form says a longer lesson can be lost when the card says no" do
+    sign_in_staff
+    words = "If the card says no, the lesson is cancelled."
+    give_card(lisa)
+    with_payments { at_sample_time { get new_admin_lesson_change_path(lesson) } }
+    assert_not_includes page, words, "credit pays for all of it"
+    lesson.update!(reserved_credit_minutes: 0)
+    with_payments { at_sample_time { get new_admin_lesson_change_path(lesson) } }
+    assert_select "#lesson-change .admin-hint", text: /A longer lesson needs a bigger hold on Lisa Moh's card. #{words}/
+  end
+
+  test "the form says what can't be held when credit pays and there is no card" do
+    sign_in_staff
+    lisa.update!(airwallex_customer_id: "cus_lisa")
+    with_payments { at_sample_time { get new_admin_lesson_change_path(lesson) } }
+    assert_select "#lesson-change .admin-hint", text: /Lisa Moh has no card, so the card's part of a longer lesson can't be held: .* unless they add a card before\./
+  end
+
   test "a refusal says why and keeps what was typed, and nothing changes" do
     sign_in_staff
     at_sample_time do

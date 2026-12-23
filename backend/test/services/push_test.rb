@@ -5,6 +5,9 @@ require "test_helper"
 class PushTest < ActiveSupport::TestCase
   include ActiveJob::TestHelper
 
+  # Before Priya's request runs out: a push about one that has isn't sent.
+  setup { travel_to t("2026-12-12 08:45") }
+
   def daniel = users(:daniel)
   def request = lessons(:priya_request)
 
@@ -24,8 +27,8 @@ class PushTest < ActiveSupport::TestCase
 
       assert_equal [ iphone, android ].map(&:id).sort, fake.sent.map { _1.first.id }.sort
       message = fake.sent.first.last
-      assert_equal [ "booking_requested", "Booking request", "Priya Lim asked for a lesson on Tue 15 Dec, 6:00 pm.", "/schedule?show=requests", true ],
-                   [ message.kind, message.title, message.body, message.address, message.alarm ]
+      assert_equal [ "booking_requested", "Booking request", "Priya Lim asked for a lesson on Tue 15 Dec, 6:00 pm.", "/schedule?show=requests", true, notification.id ],
+                   [ message.kind, message.title, message.body, message.address, message.alarm, message.notice ]
 
       rows = PushMessage.where(notification: notification).order(:created_at).to_a
       assert_equal [ iphone, android ].map(&:id).sort, rows.map(&:push_device_id).sort
@@ -70,6 +73,21 @@ class PushTest < ActiveSupport::TestCase
     end
   end
 
+  test "a push that stopped being useful before it could go isn't sent: the push log says so, the notice stays, and no try follows" do
+    phone = give_phone(daniel)
+    with_push do |fake|
+      notice = booking_requested
+      travel_to notice.lesson.answer_by
+      perform_enqueued_jobs(only: PushJob)
+
+      assert_empty fake.sent
+      assert_equal [ [ notice.id, phone.id, "expired", nil ] ], PushMessage.pluck(:notification_id, :push_device_id, :outcome, :answer)
+      assert_not Push.reached?(notice)
+      assert Notification.exists?(notice.id)
+      assert_no_enqueued_jobs only: PushJob
+    end
+  end
+
   test "a push Firebase never took is reported after its last try, so staff hear that no phone rings" do
     give_phone(daniel)
     booking_requested
@@ -79,6 +97,20 @@ class PushTest < ActiveSupport::TestCase
       assert_error_reported(Push::Busy) { perform_enqueued_jobs(only: PushJob) }
     end
     assert_no_enqueued_jobs only: PushJob
+  end
+
+  test "a push Firebase refuses for HiCoach's own fault is reported at once, and one to a phone it no longer knows isn't" do
+    give_phone(daniel)
+    with_push do |fake|
+      fake.answer(Push::Result.failed("401 THIRD_PARTY_AUTH_ERROR"), Push::Result.failed("404 UNREGISTERED", gone: true))
+      booking_requested
+      assert_error_reported(Push::Refused) { perform_enqueued_jobs(only: PushJob) }
+      assert PushDevice.exists?(user: daniel)
+
+      booking_requested
+      assert_no_error_reported { perform_enqueued_jobs(only: PushJob) }
+      assert_not PushDevice.exists?(user: daniel)
+    end
   end
 
   test "a switched-off account's cancelled lesson is never pushed" do

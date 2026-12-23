@@ -1,6 +1,11 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart' show RequestOptions;
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/app/app.dart';
+import 'package:hi_coach/app/providers.dart';
+import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:hi_coach/core/offline/last_loaded.dart';
 import 'package:hi_coach/core/widgets/last_updated_strip.dart';
@@ -138,6 +143,171 @@ void main() {
   ) async {
     await startOffline(t, userJson(sides: ['student']));
     expect(find.text("Can't reach HiCoach right now."), findsOneWidget);
+  });
+
+  /// One bar of signal: the app of a login kept from before, where every
+  /// answer takes [wait], or fails then when [fails].
+  Future<TestApp> startWeak(
+    WidgetTester t, {
+    required String side,
+    required Duration wait,
+    bool fails = false,
+    bool ended = false,
+  }) async {
+    final answers = coachApp(() => true, user: userJson(sides: [side]));
+    await answers.pump(t);
+    final login = await answers.lastLogin.read();
+    await t.pumpWidget(const SizedBox());
+
+    final start = t.binding.clock.now();
+    final app = TestApp(
+      token: 'tok',
+      overrides: [
+        clockProvider.overrideWithValue(
+          () => saturdayMorning.add(t.binding.clock.now().difference(start)),
+        ),
+      ],
+      reply: (RequestOptions o) async {
+        await Future<void>.delayed(wait);
+        if (fails) return offline(o);
+        if (ended) return errorReply(401, 'unauthenticated');
+        return await answers.adapter.reply(o);
+      },
+    );
+    await app.lastLogin.write(login!);
+    await keep(app);
+    // Not app.pump: a loading circle never settles.
+    addTearDown(app.container.dispose);
+    await t.pumpWidget(
+      UncontrolledProviderScope(
+        container: app.container,
+        child: const HiCoachApp(),
+      ),
+    );
+    return app;
+  }
+
+  Future<void> seconds(WidgetTester t, int n) async {
+    for (var i = 0; i < n * 2; i++) {
+      await t.pump(const Duration(milliseconds: 500));
+    }
+  }
+
+  /// Closes the app and lets what it still waits for run out.
+  Future<void> close(WidgetTester t) async {
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(minutes: 5));
+  }
+
+  testPhone('on a weak signal the kept Home shows in seconds, and the answer '
+      'takes its place', (t) async {
+    await startWeak(t, side: 'coach', wait: const Duration(seconds: 14));
+    await seconds(t, 5);
+    // The copy is read from the phone.
+    for (var i = 0; i < 5; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    expect(find.text('Last updated 8:10 am'), findsOneWidget);
+    expect(find.text('Marcus Tan'), findsWidgets);
+    await seconds(t, 15);
+    expect(find.byType(LastUpdatedStrip), findsNothing);
+    expect(find.text('Marcus Tan'), findsWidgets);
+    await close(t);
+  });
+
+  testPhone('a sign-in checked slowly leaves Home the rest of the 5 seconds', (
+    t,
+  ) async {
+    await startWeak(t, side: 'coach', wait: const Duration(seconds: 4));
+    await seconds(t, 5);
+    // The copy is read from the phone.
+    for (var i = 0; i < 5; i++) {
+      await t.pump(const Duration(milliseconds: 10));
+    }
+    expect(find.text('Last updated 8:10 am'), findsOneWidget);
+    await seconds(t, 5);
+    expect(find.byType(LastUpdatedStrip), findsNothing);
+    expect(find.text('Marcus Tan'), findsWidgets);
+    await close(t);
+  });
+
+  testPhone('a press as the late answer moves the lessons opens none', (
+    t,
+  ) async {
+    final app = await startWeak(
+      t,
+      side: 'coach',
+      wait: const Duration(seconds: 14),
+    );
+    // The lesson's own page is where a press goes, on the copy too.
+    String at() => app.container.read(routerProvider).state.uri.toString();
+    await seconds(t, 11);
+    final card = find.text('Marcus Tan').first;
+    final finger = await t.startGesture(t.getCenter(card));
+    while (find.byType(LastUpdatedStrip).evaluate().isNotEmpty) {
+      await t.pump(const Duration(milliseconds: 100));
+    }
+    await t.pump();
+    await finger.up();
+    await t.pump();
+    expect(at(), Routes.home, reason: 'a press under way');
+    await t.tapAt(t.getCenter(card));
+    await t.pump();
+    expect(at(), Routes.home, reason: 'a press right after');
+
+    await t.pump(const Duration(seconds: 1));
+    await t.tapAt(t.getCenter(card));
+    await seconds(t, 1);
+    expect(at(), isNot(Routes.home));
+    await close(t);
+  });
+
+  testPhone('on a signal too weak for any answer the kept Home stays', (
+    t,
+  ) async {
+    await startWeak(
+      t,
+      side: 'coach',
+      wait: const Duration(seconds: 30),
+      fails: true,
+    );
+    await seconds(t, 70);
+    expect(find.text('Last updated 8:10 am'), findsOneWidget);
+    expect(find.text('Marcus Tan'), findsWidgets);
+    await close(t);
+  });
+
+  testPhone('a sign-in that has ended closes when its answer comes', (t) async {
+    await startWeak(
+      t,
+      side: 'coach',
+      wait: const Duration(seconds: 14),
+      ended: true,
+    );
+    await seconds(t, 11);
+    expect(find.text('Marcus Tan'), findsWidgets);
+    await seconds(t, 10);
+    expect(find.text('Marcus Tan'), findsNothing);
+    expect(find.byType(LastUpdatedStrip), findsNothing);
+    await close(t);
+  });
+
+  testPhone('a student on a weak signal reads why it takes long', (t) async {
+    const why = 'Still trying to reach HiCoach.\nYour signal may be weak.';
+    await startWeak(
+      t,
+      side: 'student',
+      wait: const Duration(seconds: 30),
+      fails: true,
+    );
+    await seconds(t, 3);
+    expect(find.text(why), findsNothing);
+    await seconds(t, 3);
+    expect(find.text(why), findsOneWidget);
+    await seconds(t, 26);
+    expect(find.text(why), findsNothing);
+    expect(find.text("Can't reach HiCoach right now."), findsOneWidget);
+    await close(t);
   });
 
   testPhone('a copy from another day says the day', (t) async {

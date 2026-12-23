@@ -9,6 +9,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/calendar/phone_calendar.dart';
+import '../../core/help_pages.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/list_row.dart';
@@ -183,6 +184,20 @@ class SettingsScreen extends ConsumerWidget {
               sub: 'What it does, and what to finish first',
               onTap: () => context.push(Routes.settingsCloseAccount),
             ),
+          ],
+        ),
+        const SizedBox(height: HiCoachShape.space24),
+        const HcSectionLabel('Help'),
+        const SizedBox(height: HiCoachShape.space8),
+        HcList(
+          children: [
+            for (final page in HelpPage.values)
+              HcListRow(
+                key: ValueKey('settings-${page.name}'),
+                icon: page.icon,
+                title: page.title,
+                onTap: () => page.open(context, ref),
+              ),
           ],
         ),
         const SizedBox(height: HiCoachShape.space12),

@@ -37,6 +37,19 @@ class WebPageFrameTest < ActionDispatch::IntegrationTest
     assert_select "script", text: /addEventListener\("submit".*if \(sent\) \{ event\.preventDefault\(\); return; \}.*One moment.*addEventListener\("pageshow"/m
   end
 
+  test "every page opens its pop-ups itself on a phone without the popover attribute, before the page's own scripts" do
+    get "/home"
+    assert_select "head script", text: /if \("popover" in HTMLElement\.prototype\) return;.*web-no-popover/m
+  end
+
+  test "a page with two sign-out buttons names each part of the page once" do
+    post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: "/home" }
+    get "/account"
+    assert_select "form[action='/auth']", minimum: 2
+    ids = css_select("[id]").map { _1["id"] }
+    assert_equal ids.uniq, ids
+  end
+
   test "the sign-in pop-up opens from its link, so Shift+Tab goes back to the link and not to the page behind" do
     CoachSport.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), hourly_rate_cents: 8000)
     get "/daniel-reyes"
@@ -63,6 +76,13 @@ class WebPageFrameTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Apple's sign-in is still loading. Try again in a moment."
   ensure
     ENV["APPLE_WEB_CLIENT_ID"] = before
+  end
+
+  test "without JavaScript the sign-in box says what Google and Apple need, and nothing about them when they aren't set up" do
+    with_google { get "/home" }
+    assert_select ".web-sign-in noscript", text: /signing in with Google\? Turn on JavaScript in your browser\./
+    get "/home"
+    assert_select ".web-sign-in noscript", 0
   end
 
   test "\"or\" stands between the buttons and the email row, and is gone when email is the only way in" do

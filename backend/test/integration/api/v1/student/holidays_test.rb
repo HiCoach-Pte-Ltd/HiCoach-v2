@@ -221,7 +221,7 @@ class StudentHolidaysApiTest < ActionDispatch::IntegrationTest
         [ [ :delete, {} ], [ :patch, { starts_on: "2026-12-19", ends_on: "2026-12-26" } ] ].each do |verb, params|
           ask(verb, "#{HOLIDAYS}/#{holiday.id}", params, auth(:lisa))
           assert_response :not_found
-          assert_equal [ "not_found", "That holiday isn't in your schedule." ], error
+          assert_equal [ "not_found", "That holiday isn't on your list any more." ], error
         end
       end
     end
@@ -274,7 +274,7 @@ class StudentHolidaysApiTest < ActionDispatch::IntegrationTest
       delete "#{HOLIDAYS}/#{holiday.id}", headers: auth(:lisa)
     end
     assert_response :not_found
-    assert_equal [ "not_found", "That holiday isn't in your schedule." ], error
+    assert_equal [ "not_found", "That holiday isn't on your list any more." ], error
   end
 
   test "a holiday that has started ends yesterday when removed; removed again, it is over" do
@@ -381,7 +381,7 @@ class StudentHolidaysApiTest < ActionDispatch::IntegrationTest
         paths.each do |verb, path|
           ask(verb, path, { starts_on: "2026-12-19", ends_on: "2026-12-20" }, headers)
           assert_response :not_found, "#{who} #{path}"
-          assert_equal [ "not_found", "That holiday isn't in your schedule." ], error
+          assert_equal [ "not_found", "That holiday isn't on your list any more." ], error
         end
         [ [ :get, "#{HOLIDAYS}/preview" ], [ :post, HOLIDAYS ] ].each do |verb, path|
           ask(verb, path, { starts_on: "2027-01-30", ends_on: "2027-01-31", learner_ids: [ chloe.id ] }, headers)

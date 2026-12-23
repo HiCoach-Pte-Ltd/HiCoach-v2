@@ -75,7 +75,8 @@ class WebHomePagesTest < ActionDispatch::IntegrationTest
     end
     assert_response :ok
     assert_includes response.body, "Booked"
-    assert_includes response.body, "Chloe&#39;s backhand with Daniel Reyes"
+    assert_select ".web-head-what", "Chloe's backhand with Daniel"
+    assert_select "title", "Lesson with Daniel Reyes · HiCoach" # no child's name in what a browser shares
     assert_includes response.body, "Condo court, East Coast"
     assert_includes response.body, "You book it"
     assert_includes response.body, "Every Saturday"
@@ -138,6 +139,9 @@ class WebHomePagesTest < ActionDispatch::IntegrationTest
       get "/home/lessons/#{lessons(:marcus_today).id}"
     end
     assert_response :not_found
+    assert_select "h1", "This lesson isn't one of yours"
+    assert_select "p", "If it was booked with another account, sign in with that one."
+    assert_select "a.web-button", text: "Go to your lessons"
   end
 
   test "signed out, a lesson's page goes to the home" do

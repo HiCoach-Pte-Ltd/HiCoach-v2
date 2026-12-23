@@ -64,12 +64,10 @@ module Student
       # Which class it is, where neither the title nor the sentences under it say ("This class is full").
       def class_line = ("#{@class.shown_title} with #{@page.coach_name}." if @page.attended? || %i[open joined].exclude?(@page.state))
 
-      # A payment for a place the bank wants approved: hicoach.app's page for it, which the app opens as its own
-      # approval screen (piece A5).
+      # A payment for a place the bank wants approved, or one that isn't paid: hicoach.app's page for it, which the app
+      # opens as its own screen (piece A5).
       def approvals
-        return [] unless Payments.on?
-
-        @page.places_to_approve.map { { line: _1.line, button: _1.button, web_url: WebAddress.url(_1.path.delete_prefix("/")) } }
+        @page.payments_waiting.map { { line: _1.line, button: _1.button, web_url: WebAddress.url(_1.path.delete_prefix("/")) } }
       end
 
       def rows
@@ -123,7 +121,7 @@ module Student
       # learners the lines say this week only for, and one_week_class that week's class: the app sends both back.
       def join_step
         { api_path: "#{api_path}/join", who: who("Who is joining?", @page.myself_ticked?, GroupClasses::Join),
-          one_week: @page.one_week_ids, one_week_class: @page.group_class.id, lines: [ @page.weekly_line, @page.payment_line ].compact, ways: nil, button: @page.join_button,
+          one_week: @page.one_week_ids, one_week_class: @page.group_class.id, lines: [ @page.weekly_line, @page.payment_line, *paying_with ].compact, ways: nil, button: @page.join_button,
           blocked: blocked("Add a card to join") }
       end
 
@@ -135,7 +133,7 @@ module Student
 
       # The waiting list's form, with what joining it means first, and the two ways to pick from (sent as way).
       def wait_step
-        { api_path: "#{api_path}/wait", who: who("Who is joining the waiting list?", @page.myself_waits?, GroupClasses::JoinWaitingList), lines: @page.wait_lines,
+        { api_path: "#{api_path}/wait", who: who("Who is joining the waiting list?", @page.myself_waits?, GroupClasses::JoinWaitingList), lines: [ *@page.wait_lines, *paying_with ],
           ways: { label: GroupClasses::Page::WAY_QUESTION,
                   options: @page.wait_ways.map { |way, label, line| { way: way, label: label, line: line } } },
           one_week: [], one_week_class: nil, # only joining the class has these, but the app reads both steps alike
@@ -166,6 +164,9 @@ module Student
                        max_length: GroupClasses::Join::NAME_MAX },
           most_children: @page.child_fields }
       end
+
+      # "Paying with Visa ending 4242.": the card is changed under Account.
+      def paying_with = @page.paying_with&.then { "#{_1}." }
 
       # What stops this login joining for now, with the hicoach.app page that fixes it; nil when nothing does.
       def blocked(card_button)

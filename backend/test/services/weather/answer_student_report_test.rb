@@ -90,5 +90,22 @@ module Weather
                    told("weather_report_accepted")
       assert_empty AcceptUnanswered.new(now: t("2026-12-12 13:05")).call
     end
+
+    test "a report that can't be accepted is reported to staff, and the next one is accepted all the same" do
+      other = create_confirmed(learner: :sarah_koh, coach_profile: coach_profiles(:mei), starts_at: lesson.starts_at, ends_at: lesson.ends_at)
+      [ lesson, other ].each { StudentReport.new(_1.payer, _1, stopped_at: t("2026-12-12 11:20"), now: t("2026-12-12 11:25")).call }
+      answers = AnswerStudentReport.method(:new)
+      # Whichever of the two is read first fails.
+      failed = nil
+      failing = ->(about, **with) { failed ||= about; about == failed ? raise(KeyError) : answers.call(about, **with) }
+
+      accepted = nil
+      reports = AnswerStudentReport.stub(:new, failing) do
+        capture_error_reports(KeyError) { accepted = AcceptUnanswered.new(now: t("2026-12-12 13:00")).call }
+      end
+      assert_equal [ [ lesson, other ] - [ failed ], [ "Lesson #{failed.id}" ] ],
+                   [ accepted.map(&:lesson), reports.map { _1.context[:weather_report_not_accepted] } ]
+      assert_equal [ failed ], AcceptUnanswered.new(now: t("2026-12-12 13:01")).call.map(&:lesson), "and it is tried again a minute later"
+    end
   end
 end

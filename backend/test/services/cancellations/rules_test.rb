@@ -69,6 +69,20 @@ module Cancellations
       assert_nil d.penalty_reason
     end
 
+    test "a holiday the student sets cancels like they do: charged inside the window, free before it" do
+      inside, before = decide(:priya_next_sunday, "student_holiday"), decide(:sarah_chen_dec_17, "student_holiday")
+      assert_equal [ true, false, 0 ], [ inside.charged, inside.reserved_credits_returned, inside.credit_back_minutes ]
+      assert_equal [ false, true, 0 ], [ before.charged, before.reserved_credits_returned, before.credit_back_minutes ]
+    end
+
+    test "a lesson the student never accepted costs nobody anything, whoever cancels it and however late" do
+      lessons(:priya_next_sunday).status = "waiting_for_student"
+      %w[student student_holiday coach_other coach_weather coach_student_asked].each do |kind|
+        d = decide(:priya_next_sunday, kind)
+        assert_equal [ false, true, 0, nil ], [ d.charged, d.reserved_credits_returned, d.credit_back_minutes, d.penalty_reason ], kind
+      end
+    end
+
     test "a free lesson is never charged and gives no credit back, for weather or a late cancellation" do
       lessons(:priya_next_sunday).update!(rate_cents: 0)
       %w[coach_weather coach_student_asked coach_other].each do |kind|

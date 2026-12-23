@@ -10,4 +10,12 @@ module ConnectsGoogleCalendar
 
     render json: { url: GoogleCalendar.connect_url(current_user, phone: params[:from] == "phone") }
   end
+
+  private
+
+  # Disconnects, and says what became of the coming lessons: lessons_left when they may still be in the calendar.
+  def disconnected
+    lessons = GoogleCalendar::Disconnect.new(current_user).call
+    { notice: ::Student::CalendarPage::DISCONNECTED.fetch(lessons), lessons_left: lessons != "gone" }
+  end
 end

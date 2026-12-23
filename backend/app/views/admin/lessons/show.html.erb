@@ -1,7 +1,7 @@
 <% content_for :title, "Lesson" %>
 <p class="admin-back"><%= link_to "← Lessons", admin_lessons_path(list_as_left("lessons")) %></p>
 <h1 class="admin-title"><%= @lesson.learner.name %> with <%= @lesson.coach_profile.user.name %></h1>
-<p class="admin-hint"><%= [ sg_time(@lesson.starts_at), Places.line(@lesson), Admin::Reasons.state(@lesson) ].compact.join(" · ") %><% if @lesson.payer %> · paid by <%= person_link @lesson.payer %><% end %> · Coach: <%= person_link @lesson.coach_profile.user %></p>
+<p class="admin-hint"><%= [ "#{sg_time(@lesson.starts_at)} to #{Copy.time(@lesson.ends_at)}", Places.line(@lesson), Admin::Reasons.state(@lesson) ].compact.join(" · ") %><% if @lesson.payer %> · paid by <%= person_link @lesson.payer %><% end %> · Coach: <%= person_link @lesson.coach_profile.user %></p>
 <% if @lesson.status == "confirmed" && @lesson.starts_at.future? %>
   <p><%= link_to "Change the day, length or place", new_admin_lesson_change_path(@lesson) %></p>
 <% end %>
@@ -12,7 +12,7 @@
   <% else %>
     <dl class="admin-facts">
       <% @money.each do |line| %>
-        <dt><%= line.label %></dt><dd><%= line.value %></dd>
+        <%= render "admin/lessons/money_line", line: line %>
       <% end %>
     </dl>
   <% end %>

@@ -30,8 +30,8 @@ module Api
 
         # DELETE /api/v1/coach/calendar
         def destroy
-          GoogleCalendar::Disconnect.new(current_user).call
-          render json: page
+          said = disconnected
+          render json: page.merge(said)
         end
 
         private

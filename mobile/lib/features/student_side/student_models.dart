@@ -1409,6 +1409,19 @@ class SkippedWeekScreen {
       messageLabel = jsonOptString(j, 'message_label'),
       noteLabel = jsonOptString(j, 'note_label'),
       noteMax = jsonInt(j, 'note_max'),
+      amounts = [
+        // Not sent by a server from before this.
+        if (j.containsKey('amounts'))
+          ...jsonList(
+            j,
+            'amounts',
+            (a) => (
+              from: jsonString(a, 'from'),
+              shownCents: jsonShownCents(a),
+              line: jsonOptString(a, 'line'),
+            ),
+          ),
+      ],
       button = jsonOptString(j, 'button'),
       backLabel = jsonString(j, 'back_label');
 
@@ -1443,8 +1456,22 @@ class SkippedWeekScreen {
   final String? messageLabel;
   final String? noteLabel;
   final int noteMax;
+
+  /// What asking costs from a start on, earliest first, in the server's words
+  /// and cents; empty when no card pays. The other parent has no line.
+  final List<({String from, int? shownCents, String? line})> amounts;
   final String? button;
   final String backLabel;
+
+  /// The amount for the times picked: the last one that isn't after the
+  /// earliest of them. The times are all written alike, so they sort as text.
+  ({String from, int? shownCents, String? line})? amountFor(
+    List<String> picked,
+  ) {
+    if (picked.isEmpty) return null;
+    final first = ([...picked]..sort()).first;
+    return amounts.where((a) => a.from.compareTo(first) <= 0).lastOrNull;
+  }
 
   /// Every time offered, once.
   Set<String> get offered => {

@@ -17,12 +17,16 @@ module Payments
       TakenEarly.let_go(@payment, now: @now) if @payment.held? && @payment.taken_early_at
       @payment
     rescue Unavailable
-      # Airwallex won't cancel a payment whose money it took.
-      raise unless TakenEarly.for?(@payment.subject) && @payment.intent_id && Payments.gateway.intent(@payment.intent_id).status == "SUCCEEDED"
+      # Airwallex won't cancel a payment whose money it took. Its message can have been lost, so what it says is recorded
+      # here: it pays for the lesson or class, or staff are told of it (LeftOverPayment).
+      raise unless @payment.intent_id && Payments.gateway.intent(@payment.intent_id).status == "SUCCEEDED"
 
       Sync.new(@payment, now: @now).call
-      raise unless @payment.taken_early_at || @payment.status == "charged"
+      return @payment if @payment.taken_early_at || @payment.status == "charged"
+      raise unless @payment.subject.unpaid_charge && @payment.left_over_payment&.settled?
 
+      # Staff have dealt with that money, so what is owed is paid another way.
+      @payment.update!(status: "released", settled_at: @now)
       @payment
     end
 

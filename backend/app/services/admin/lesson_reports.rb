@@ -30,7 +30,7 @@ module Admin
       files = it.files.map { Row.new(at: _1.attached_at, what: [ "File from the #{_1.side}", by ].compact.join(", "), text: _1.name) }
       [ Row.new(at: it.opened_at, what: [ "Disagreement opened by the #{it.side}", by ].compact.join(", "), text: it.reason),
         (Row.new(at: it.replied_at, what: [ "Reply", by ].compact.join(", "), text: it.reply) if it.replied_at),
-        (Row.new(at: it.decided_at, what: [ "HiCoach's decision", by ].compact.join(", "), text: it.decision) if it.decided_at), *files ].compact
+        (Row.new(at: it.decided_at, what: [ "HiCoach's decision#{" (#{it.decided_by.name})" if it.decided_by}", by ].compact.join(", "), text: it.decision) if it.decided_at), *files ].compact
     end
 
     # Both, for a place in a class.

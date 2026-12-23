@@ -44,7 +44,7 @@ module Web
       return go_sign_in unless current_user
 
       @place = Family.places(current_user).confirmed.includes(:learner, group_class: { coach_profile: :user }).find_by(id: params[:id])
-      not_found unless @place
+      not_yours("class") unless @place
     end
 
     def class_path = ::Student::ClassNoShowPage.class_path(@place)

@@ -18,12 +18,14 @@ module Disagreements
     end
 
     # "Charge it after all: S$80, from Lisa's credit first, then the card". A promo code comes off what the card
-    # pays, never off what credit pays (spec, "Promo codes", rule 3).
+    # pays, never off what credit pays (spec, "Promo codes", rule 3). Credit that is money taken early for this lesson
+    # was paid by card after the code, so it counts as that.
     def label
       return "It went ahead after all: nothing more to pay, it was paid for in the old app" if @lesson.paid_in_old_app
 
       payment = as_charged
-      cents = Lesson.price_cents_for(@lesson.rate_cents, payment.credit_minutes) + payment.card_lesson_cents + @lesson.surcharge_cents
+      cents = Lesson.price_cents_for(@lesson.rate_cents, payment.credit_minutes) + payment.lesson_part_cents -
+              payment.promo_off_in_all_cents + @lesson.surcharge_cents
       return "Charge it after all: nothing to pay, #{@lesson.promo_code.code} takes off the whole price" if cents.zero?
 
       "Charge it after all: #{Copy.money(cents)}, from #{Copy.first_name(@lesson.payer.name)}'s credit first, then the card"
@@ -40,11 +42,10 @@ module Disagreements
     private
 
     # The lesson as it would be paid: booked again, with the credit there is now (Credits::Settle).
+    # shortcut: two small questions to the database for each such lesson on the Disagreements page; load them for the page when hundreds wait.
     def as_charged
       left = Credits.balance(payer_id: @lesson.payer_id, coach_profile_id: @lesson.coach_profile_id, sport_id: @lesson.sport_id, now: @now).minutes
-      lesson = @lesson.dup
-      lesson.assign_attributes(status: "confirmed", reserved_credit_minutes: [ Credits::Settle.wanted_minutes(@lesson), left ].min)
-      Lessons::Payment.new(lesson, now: @now)
+      Lessons::Payment.new(@lesson, now: @now, credit: [ Credits::Settle.wanted_minutes(@lesson), left ].min)
     end
   end
 end

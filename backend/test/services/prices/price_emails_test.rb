@@ -37,10 +37,19 @@ class PricesPriceEmailsTest < ActionMailer::TestCase
     assert_equal "Daniel's price for tennis is going up", mail.subject
     assert_includes words(mail), "Your weekly lesson on Mondays at 7:00 pm goes up from S$80 an hour to S$90 an hour from Sun 27 Dec."
     assert_includes words(mail), CANCEL_FREE
-    assert_includes words(mail), "See your lessons: https://hicoach.app/home"
+    assert_includes words(mail), "See your lessons: https://hicoach.app/lessons"
     assert_includes words(mail), "I no longer want to receive reminders: #{Emails.stop_url(users(:ravi_nair))}"
     assert_includes words(email(mails, :lisa)), "Chloe's weekly lesson on Saturdays at 11:00 am goes up"
     assert Notification.where(kind: "price_rise").all?(&:emailed_at)
+  end
+
+  test "an email that can't be queued: the coach's change stands, and the notice doesn't say an email went" do
+    down = ->(*) { raise ActiveJob::EnqueueError }
+    ReminderMailer.stub(:price_change, down) { assert_empty change(9000, applies_to: "all_series") }
+    assert_equal 9000, @tennis.reload.hourly_rate_cents
+    assert_not_empty @lines
+    assert Notification.where(kind: "price_rise").any?
+    assert Notification.where(kind: "price_rise").none?(&:emailed_at)
   end
 
   test "lessons already booked keep their price" do

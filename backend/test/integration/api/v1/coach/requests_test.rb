@@ -90,6 +90,17 @@ class CoachRequestsApiTest < ActionDispatch::IntegrationTest
     assert_match(/\A\h{32}\z/, before)
   end
 
+  test "the Messages number comes along: this coach's unread chat messages" do
+    chat = Conversation.create!(coach_profile: coach_profiles(:daniel), person: users(:lisa))
+    messages = ->(as = :daniel) { get_requests(as: as); response.parsed_body.fetch("unread_messages") }
+    before = messages.call
+    travel_to(t("2026-12-12 08:44")) { chat.messages.create!(sender: users(:lisa), sent_by: "student", body: "Hi") }
+    assert_equal before + 1, messages.call
+    assert_equal 0, messages.call(:new_coach)
+    chat.update!(coach_read_at: t("2026-12-12 08:45"))
+    assert_equal before, messages.call
+  end
+
   test "signed out, a sign-in that was ended and a login that is no coach get no news mark" do
     signed_out = auth(:daniel)
     delete "/api/v1/session", headers: signed_out
@@ -121,7 +132,7 @@ class CoachRequestsApiTest < ActionDispatch::IntegrationTest
     assert_response :ok
     assert_equal({ "requests" => [], "weather_reports" => [], "no_show_reports" => [], "lost_holds" => [],
                    "disagreements" => [], "late_class_cancels" => [], "class_no_show_reports" => [], "class_disagreements" => [], "rain_notices" => [],
-                   "snoozed_until" => nil, "news_mark" => NoticeList.mark(users(:new_coach)) }, response.parsed_body)
+                   "snoozed_until" => nil, "news_mark" => NoticeList.mark(users(:new_coach)), "unread_messages" => 0 }, response.parsed_body)
   end
 
   test "another coach sees only her own request" do

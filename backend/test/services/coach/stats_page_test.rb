@@ -125,6 +125,7 @@ module Coach
       cancelled("2026-12-04 17:00", "student_holiday")
       cancelled("2026-12-05 17:00", "coach", by: coach.user)
       cancelled("2026-12-06 17:00", "failed_hold")
+      cancelled("2026-12-06 18:00", "series_cancelled") # its weekly lesson ended with it: not the coach's doing
       cancelled("2026-12-07 17:00", "no_answer_from_student")
       WeatherReport.create!(lesson: lesson("2026-12-08 17:00"), reported_by: coach.user, stopped_at: t("2026-12-08 17:45"), step_minutes: 15,
                             played_minutes: 45, unplayed_minutes: 15, reported_at: t("2026-12-08 17:50"))
@@ -164,6 +165,13 @@ module Coach
       page = stats
       assert_equal [ [ "You usually answer requests in", "45 min" ], [ "Requests not answered in time", "1" ] ], page[:lessons][:rows].first(2).map(&:values)
       assert_equal "10 pm to 10 am doesn't count in your answer time, unless you answer at night.", page[:lessons][:note]
+    end
+
+    test "credit that ends within 30 days is a reason to get in touch, credit that ends later isn't" do
+      travel_to now
+      credit(users(:priya), 60, "2027-01-11")
+      credit(users(:marcus), 60, "2027-01-12")
+      assert_equal [ [ "Priya Lim", "1 h of credit, ends 11 Jan" ] ], stats[:contacts].map { _1.values_at(:name, :line) }
     end
 
     test "students to get in touch with, the most urgent first and each once" do

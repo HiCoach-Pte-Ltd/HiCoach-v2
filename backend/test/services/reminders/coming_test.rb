@@ -381,7 +381,8 @@ class RemindersComingTest < ActiveSupport::TestCase
     failing = ->(record, user) { user.id == lisa.id ? raise(ArgumentError) : message.call(record, user) }
 
     with_push do |fake|
-      Coming.stub(:message, failing) { run_at("2026-12-17 09:00") }
+      reports = Coming.stub(:message, failing) { capture_error_reports(ArgumentError) { run_at("2026-12-17 09:00") } }
+      assert_equal [ "User #{lisa.id}" ], reports.map { _1.context[:no_lesson_reminder] }, "staff hear of it"
       assert_equal [ marcus.id ], fake.sent.map { _1.first.user_id }
       assert_not Reminder.exists?(user: lisa)
 

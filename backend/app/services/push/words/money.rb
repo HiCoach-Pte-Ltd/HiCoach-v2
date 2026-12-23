@@ -72,16 +72,17 @@ module Push
       def fee_change = [ Fees::Told.title(@kind, @data), Fees::Told.lines(@kind, @data).join(" "), "/wallet" ]
       def fee_change_cancelled = fee_change
 
-      # The coach moved a lesson to a new place, so its distance charge was worked out again.
+      # The coach, or HiCoach's staff for them, moved a lesson to a new place, so its distance charge was worked out again.
       def distance_charge_changed
         return unless @lesson
 
         old_cents, new_cents, count = @data.values_at("old_cents", "new_cents", "lessons").map(&:to_i)
-        later = " and #{count - 1} later #{count == 2 ? 'lesson' : 'lessons'}" if count > 1
+        to = " to #{changed_place}" if changed_place
+        who = @data["by_hicoach"] ? "HiCoach" : Copy.first_name(@data.fetch("coach_name"))
         charge = new_cents.zero? ? "there is no distance charge now" : "the distance charge is now #{Copy.money(new_cents)} a lesson"
         was = " It was #{Copy.money(old_cents)}." if old_cents.positive?
-        [ "Distance charge changed", "#{Copy.first_name(@data.fetch('coach_name'))} changed the place of #{whose} lesson on " \
-                                     "#{Copy.day_time(at('starts_at'))}#{later}, so #{charge}.#{was}", "/my/lessons/#{@lesson.id}" ]
+        [ "Distance charge changed", "#{who} changed the place of #{whose} lesson on " \
+                                     "#{Copy.day_time(at('starts_at'))}#{later_lessons(count)}#{to}, so #{charge}.#{was}", "/my/lessons/#{@lesson.id}" ]
       end
 
       # With the coach's own promo code: "Lisa bought 10 hours of tennis for S$915. Lisa used your code SUMMER10: S$40 off."
@@ -92,8 +93,14 @@ module Push
           "/wallet" ]
       end
 
-      # Home's "Your 10 hours of tennis renews automatically.", an hour before it does.
+      # Home's "Your 10 hours of tennis renews automatically.", an hour before it does; or what stops it, as Home says it.
       def package_renews_soon
+        stops = case @data["reason"]
+        when "price_changed" then "#{package_coach} has changed it since you bought it, so you are asked before anything is bought."
+        when "no_card" then "It needs a saved card to renew."
+        end
+        return [ "Your package is nearly used up", "Your #{package_title} with #{package_coach} is down to its last hour. #{stops}", "/my/packages" ] if stops
+
         [ "Your package renews soon", "Your #{package_title} with #{package_coach} renews automatically for " \
                                       "#{Copy.money(@data.fetch('price_cents'))} when its last hour is booked.", "/my/packages" ]
       end
@@ -122,6 +129,26 @@ module Push
           else [ "#{coach} doesn't offer it now.", nil ]
           end
         [ "Your package with #{coach} didn't renew", "Your #{package_title} with #{coach} didn't renew. #{why}", address || "/my/home" ]
+      end
+
+      # The price was held for a package bought by hand, and let go as Airwallex wouldn't take it (Packages::Buy.sweep).
+      def package_not_bought
+        [ "Your package with #{package_coach} wasn't bought",
+          "The payment for your #{package_title} with #{package_coach} didn't go through, and nothing was charged." \
+          "#{' You can buy it again.' if @data['link_url']}", package_link || "/my/home" ]
+      end
+
+      # Airwallex can't say after a day what became of a payment for a package that renews; or it could, and the
+      # payment they made by hand went through (Packages::Renew.tell_paid).
+      def package_renewal_waiting
+        coach = package_coach
+        if @data.fetch("reason") == "paid"
+          return [ "Your package with #{coach} is paid", "Your payment of #{Copy.money(@data.fetch('price_cents'))} for #{package_title} with #{coach} " \
+                                                         "went through, and you have the credit.", "/my/packages" ]
+        end
+
+        [ "Your package with #{coach} hasn't renewed yet", "A payment for your #{package_title} with #{coach} is still being checked with the bank. " \
+                                                           "Until we know what became of it, nothing more is taken from your card. We tell you then.", "/my/packages" ]
       end
 
       # Staff moved the last day of a batch of credit (Admin::ExtendCredit).

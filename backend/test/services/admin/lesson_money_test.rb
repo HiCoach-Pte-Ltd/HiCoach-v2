@@ -42,8 +42,18 @@ module Admin
     end
 
     def lines
-      fresh = Lesson.includes(:unpaid_charge, card_payments: :card_refunds).find(lesson.id)
+      fresh = Lesson.includes(:unpaid_charge, card_payments: [ :card_refunds, :card_disputes ]).find(lesson.id)
       LessonMoney.new(fresh).lines.map { "#{_1.label}: #{_1.value}" }
+    end
+
+    test "a lesson on credit from the old app says so, as its coach has no earning for it" do
+      book
+      batch = give_credit(sarah, 60, source: "moved")
+      Credits::TopUp.call(batch)
+      credit = ->(label) { LessonMoney.new(lesson.reload).lines.find { _1.label == label }&.value }
+      assert_equal "1 h, from the old app", credit.("Credit held")
+      batch.update!(source: "refund")
+      assert_equal "1 h", credit.("Credit held")
     end
 
     test "a lesson charged at its end shows the charge and the coach's earning after the fee" do
@@ -53,11 +63,21 @@ module Admin
       end
     end
 
+    test "a payment disputed with the bank says so, but not among the payer's lines, which the evidence page has" do
+      with_payments do
+        teach
+        CardDispute.create!(card_payment: lesson.card_payments.sole, airwallex_id: "dst_1", stage: "CHARGEBACK", status: "REQUIRES_RESPONSE",
+                            amount_cents: 8000, opened_at: t("2026-12-16 09:00"))
+        assert_equal [ "Charged to the card: S$80", "Disputed with their bank: S$80. Needs HiCoach's answer", "Coach's earning: S$76.12" ], lines
+        assert_equal [ "Charged to the card" ], LessonMoney.new(lesson.reload).payer_lines.map(&:label)
+      end
+    end
+
     test "a lesson HiCoach gave all of back: the refund where it stands, and the coach bears the fee" do
       with_payments do |fake|
         teach
         decide_all_back
-        assert_equal [ "Charged to the card: S$80", "Given back to the card: S$80, not with Airwallex yet",
+        assert_equal [ "Charged to the card: S$80", "To go back to the card: S$80, not with Airwallex yet",
                        "Coach's earning: S$76.12", "Off the coach for what went back to the card: -S$80",
                        "Coach's earning in all: -S$3.88" ], lines
         CardRefundsJob.perform_now

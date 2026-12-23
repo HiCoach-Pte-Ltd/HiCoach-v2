@@ -55,7 +55,7 @@ module Push
     # Who each kind is recorded for, as its Notify.record calls send it: only the coach, both sides, or
     # (every other kind) only the student's side: the student, a parent of the child, the one who pays.
     COACH_ONLY = %w[booking_requested series_requested reschedule_requested student_weather_reported no_show_reported
-                    rain_before_lesson link_confirmed link_taken link_declined class_joined class_taken class_left
+                    rain_before_lesson link_confirmed link_taken link_declined link_expired class_joined class_taken class_left
                     class_too_few lesson_cancelled_by_student lesson_charge_disputed lesson_dispute_returned lesson_dispute_lost payout_paid
                     payout_failed package_bought no_show_withdrawn review_left week_sent_as_link package_charge_disputed
                     package_dispute_returned package_dispute_lost fee_change fee_change_cancelled].freeze
@@ -106,7 +106,8 @@ module Push
       title, body = @notification.title, @notification.body if @notification.title
       request = coach? && COACH_ALARMS.include?(@kind)
       # A request that doesn't ring (at night, snoozed) still waits on the coach: it keeps its channel.
-      Message.new(kind: @kind, title: title, body: body, address: address, alarm: request && ring?, channel: channel(request))
+      Message.new(kind: @kind, title: title, body: body, address: address, alarm: request && ring?, channel: channel(request),
+                  expires_at: expires_at, notice: @notification.id)
     end
 
     # "coach" or "student": the side of the app the notice is for, as its address is.
@@ -126,6 +127,30 @@ module Push
       thing = Reminders::Thing.new(kind: REMINDER_KINDS.fetch(@kind), record: nil, user_id: @notification.user_id,
                                    made_at: asked, lesson_at: lesson_at(asked), stop_at: nil)
       Reminders::Schedule.allowed?(thing, asked)
+    end
+
+    # A request's notice is useful until the request runs out, and one to approve a payment, or of rain, until it is
+    # over; every other for a day.
+    def expires_at = answer_by || @notification.over_at || @notification.created_at + USEFUL_FOR
+
+    # When the request the notice is about runs out; nil when it is about none, or the request to move is closed.
+    def answer_by
+      case @kind
+      when "booking_requested" then @lesson.answer_by
+      when "series_requested" then series.answer_by
+      when "reschedule_requested", "reschedule_proposed" then waiting_move&.answer_by
+      when "student_weather_reported" then @lesson.student_weather_report.answer_by
+      when "no_show_reported" then (@lesson || class_place).no_show_report.answer_by
+      when "lesson_hold_lost" then (@lesson.starts_at if coach?)
+      end
+    end
+
+    # The other side's request to move the lesson that still waits, the newest.
+    def waiting_move
+      return @waiting_move if defined?(@waiting_move)
+
+      @waiting_move = @lesson.reschedule_requests.where(status: "waiting").where.not(requested_by_id: @notification.user_id)
+                             .order(:created_at).last
     end
 
     # When the lesson a coach's request is about starts, as Reminders::Waiting counts it: a booking's
@@ -196,6 +221,15 @@ module Push
       "/my/coaches/#{coach_profile.slug}/book?#{Student::BookingPage.wanted_query(wanted, (@lesson || series).duration_minutes)}"
     end
 
+    # What to do about a request that came to nothing, and where: "Pick another time on Daniel's booking page.". Another
+    # time for a skipped week is picked on that week's page, while it still can be.
+    def pick_again(which, wanted)
+      week = @lesson&.make_up? && SeriesWeek.find_by(recurring_series_id: @lesson.make_up_series_id, usual_starts_at: @lesson.make_up_usual_starts_at)
+      return [ "Pick #{which} time for the skipped week.", "/my/weeks/#{week.id}" ] if week && SkippedWeeks.week(week, Time.current)
+
+      [ "Pick #{which} time on #{coach_first}'s booking page.", booking_page(wanted) ]
+    end
+
     # "the lesson with Marcus Tan" for the coach, "your lesson" or "Chloe's lesson" for the family.
     def lesson_ref = coach? ? "the lesson with #{learner.name}" : "#{whose} lesson"
 
@@ -249,8 +283,7 @@ module Push
     end
 
     def reschedule_requested
-      request = @lesson.reschedule_requests.where(status: "waiting").where.not(requested_by_id: @notification.user_id)
-                       .order(:created_at).last
+      request = waiting_move
       who = Copy.first_name((request&.requested_by || @lesson.learner).name)
       [ "Reschedule request", "#{who} asked to move the lesson on #{Copy.day_time(@lesson.starts_at)} to #{new_time}.",
         answer_screen(request) ]
@@ -275,11 +308,12 @@ module Push
     end
 
     # What a no-show report is about, for the coach: "the lesson on Sat 12 Dec, 11:00 am", or "Mira's place in Saturday
-    # beginners on Sat 12 Dec, 9:00 am".
+    # beginners on Sat 12 Dec, 9:00 am", or the class alone when it is the reporter's own place.
     def no_show_of
       return "the lesson on #{Copy.day_time(@lesson.starts_at)}" if @lesson
 
-      "#{Copy.first_name(@data.fetch('learner_name'))}'s place in #{class_title} on #{Copy.day_time(class_starts)}"
+      whose = "#{Copy.first_name(@data.fetch('learner_name'))}'s place in " unless class_place&.no_show_report&.about_own_place?
+      "#{whose}#{class_title} on #{Copy.day_time(class_starts)}"
     end
 
     def no_show_screen(report)
@@ -336,10 +370,12 @@ module Push
     end
 
     def class_place_lost
-      [ "Class place given up",
-        "#{Copy.first_name(@data.fetch('payer_name'))}'s payment couldn't be held, so #{Copy.first_name(@data.fetch('learner_name'))}'s " \
-        "place in #{@data.fetch('title')} on #{Copy.day_time(Time.zone.parse(@data.fetch('starts_at')))} is given up.",
-        "/classes/#{@data.fetch('group_class_id')}" ]
+      name = Copy.first_name(@data.fetch("learner_name"))
+      line = "#{Copy.first_name(@data.fetch('payer_name'))}'s payment couldn't be held, so #{name}'s " \
+             "place in #{@data.fetch('title')} on #{Copy.day_time(Time.zone.parse(@data.fetch('starts_at')))} is given up."
+      line += " It was the third time, so #{name} is out of the weekly class." if @data["weekly_ended"]
+      line += " #{name} keeps the other weeks." if @data["keeps_other_weeks"]
+      [ "Class place given up", line, "/classes/#{@data.fetch('group_class_id')}" ]
     end
 
     def class_month_lost

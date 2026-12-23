@@ -47,6 +47,7 @@ module Student
     # until_on: the Date a change for a period ends on; nil until one of the choices is picked.
     def initialize(lesson, user, now:, scope: nil, until_on: nil)
       @lesson = lesson
+      @user = user
       @busy = BusyTimes.new(user, now: now)
       @coach = lesson.coach_profile
       @now = now
@@ -83,12 +84,12 @@ module Student
     def until_hint = "The lessons from #{Copy.day(@lesson.starts_at)} to the date you pick move. After it they go back to #{weekly_time}."
 
     # [what the form sends, label] for each date a period can end on.
-    def until_choices = until_dates.map { [ _1.iso8601, Copy.day(_1) ] }
+    def until_choices = until_dates.map { [ _1.iso8601, week_day(_1) ] }
 
     def title
       case @scope
       when "all_later" then "Move every lesson from #{Copy.day(@lesson.starts_at)}"
-      when "until" then @until_on ? "Move the lessons from #{Copy.day(@lesson.starts_at)} to #{Copy.day(@until_on)}" : until_question
+      when "until" then @until_on ? "Move the lessons from #{Copy.day(@lesson.starts_at)} to #{week_day(@until_on)}" : until_question
       when nil then scope_question
       else "Move #{Copy.day_time(@lesson.starts_at)}"
       end
@@ -96,11 +97,13 @@ module Student
 
     # The sentences under the title.
     def intro_lines
-      return [ pick_line, "Until #{coach_first_name} accepts, the lesson stays at #{Copy.day_time(@lesson.starts_at)}. Moving a lesson is free." ] unless series_change?
+      return [ pick_line, "Until #{coach_first_name} accepts, the lesson stays at #{Copy.day_time(@lesson.starts_at)}. Moving a lesson is free.",
+               late_line ].compact unless series_change?
 
       [ (ChangeLines.period(@lesson, @until_on) if @scope == "until"),
         "Pick the new time for #{Copy.day(@lesson.starts_at)}'s lesson: the later ones move with it. #{coach_first_name} accepts it, or declines.",
-        "Until #{coach_first_name} accepts, the lessons stay on #{weekly_time}. Moving a lesson is free." ].compact
+        "Until #{coach_first_name} accepts, the lessons stay on #{weekly_time}. Moving a lesson is free.",
+        late_line ].compact
     end
 
     # One time only: the form shows round buttons instead of tick boxes.
@@ -159,6 +162,12 @@ module Student
 
     private
 
+    # Read off the times shown.
+    def late_line
+      starts = days.flat_map(&:slots).map { Time.zone.iso8601(_1.value) }
+      LateNewTime.line(@lesson, @user, starts, accepts: "#{coach_first_name} accepts", now: @now)
+    end
+
     def limit = @coach.reschedule_times_limit
     def today = @now.in_time_zone.to_date
     def earliest = Reschedules::Ask.earliest(@coach, @now)
@@ -174,6 +183,9 @@ module Student
       else "Pick one or more times that suit you. #{coach_first_name} accepts one of them, or declines."
       end
     end
+
+    # "Fri 5 Feb": the day the week of a usual date has its lesson.
+    def week_day(usual_on) = Copy.day(Coach::RescheduleLines.week_start(@lesson, usual_on))
 
     # "Saturdays at 11:00 am": where this week sits in the weekly lesson's pattern.
     def weekly_time

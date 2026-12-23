@@ -108,7 +108,7 @@ class StudentNoShowApiTest < ActionDispatch::IntegrationTest
     assert_equal [ "Daniel didn't show up?", "Yes, report it", "Back to the lesson" ], body.values_at("title", "button", "back_label")
     assert_equal [ "Daniel is asked whether this is right, and can answer until midnight. If Daniel agrees or doesn't answer, the " \
                    "lesson is cancelled and nothing is charged.",
-                   "If Daniel says the lesson went ahead, it is charged in full.",
+                   "If Daniel says the lesson went ahead, 1 h of credit is used.",
                    "If Daniel turns out to be late, you can take this back." ], body["intro_lines"]
     assert_equal 0, NoShowReport.count
   end
@@ -235,7 +235,7 @@ class StudentNoShowApiTest < ActionDispatch::IntegrationTest
     assert_equal NOT_WAITING, [ response.status, *error ]
   end
 
-  test "Daniel says he was there: Lisa's lesson stays booked and says it is charged in full" do
+  test "Daniel says he was there: Lisa's lesson stays booked and says her credit is used" do
     travel_to t("2026-12-12 11:12")
     report
     travel_to t("2026-12-12 11:20")
@@ -243,7 +243,7 @@ class StudentNoShowApiTest < ActionDispatch::IntegrationTest
 
     travel_to t("2026-12-12 11:30")
     assert_equal "Booked", lesson_screen["status"]
-    assert_includes body["lines"], "Daniel says the lesson went ahead, so it is charged in full." \
+    assert_includes body["lines"], "Daniel says the lesson went ahead, so 1 h of credit is used." \
                                    " If you disagree, you can report it for 48 hours after the lesson."
     assert_equal [ nil, nil ], body.values_at("report_no_show", "take_back_no_show")
     assert_equal 1, Notification.where(user: users(:lisa), kind: "no_show_declined").count
@@ -252,16 +252,16 @@ class StudentNoShowApiTest < ActionDispatch::IntegrationTest
 
     # Once the lesson has ended, Report is there and the line needn't say so.
     travel_to t("2026-12-12 12:05")
-    assert_includes lesson_screen["lines"], "Daniel says the lesson went ahead, so it is charged in full."
+    assert_includes lesson_screen["lines"], "Daniel says the lesson went ahead, so 1 h of credit is used."
     assert_equal "Report", body.dig("report_disagreement", "label")
 
-    # What HiCoach gives back on a disagreement is said by the decision, not beside "charged in full".
+    # What HiCoach gives back on a disagreement is said by the decision, not beside "credit is used".
     decided = { lesson: lesson, side: "student", opened_by: users(:lisa), opened_at: Time.current, reason: "He came late.",
                 decided_at: Time.current, decided_by: users(:marcus), decision: "He was late." }
     log = Disagreement.create!(**decided, outcome: "unchanged")
-    assert_includes lesson_screen["lines"], "Daniel says the lesson went ahead, so it is charged in full."
+    assert_includes lesson_screen["lines"], "Daniel says the lesson went ahead, so 1 h of credit is used."
     log.update!(outcome: "refunded", refunded_minutes: 30, refunded_credit_minutes: 30)
-    assert_not_includes lesson_screen["lines"].join(" "), "charged in full"
+    assert_not_includes lesson_screen["lines"].join(" "), "credit is used"
   end
 
   test "Tom, Chloe's father, can report and take it back too, and Lisa's lesson says it was Tom" do

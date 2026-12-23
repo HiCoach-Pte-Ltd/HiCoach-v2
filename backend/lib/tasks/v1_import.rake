@@ -18,6 +18,8 @@ namespace :v1 do
     scrub = Import::V1::ContactScrub.from(ENV)
 
     Import::V1::Source.connect!(url: url)
+    newest = Import::V1::Source.newest
+    puts "The last booking or message in this copy of v1: #{newest ? "#{Copy.day_time(newest)} #{newest.year}" : 'none'}. Older than the moment v1 stopped? Then it's the wrong copy."
     puts Import::V1::Run.call(write: ENV["WRITE"] == "1", test_accounts: Import::V1::People::TEST_ACCOUNTS + extra, scrub: scrub)
   rescue Import::V1::Source::NotReadOnly, Import::V1::Run::AlreadyImported, Import::V1::Run::Stopped, Import::V1::Quiet::Reached,
          Import::V1::ContactScrub::Refused => error
@@ -26,13 +28,15 @@ namespace :v1 do
 
   # Before the import on the live server: deletes everything in v2 and builds its empty tables again. It refuses, and
   # changes nothing, when anything is there that the night doesn't expect (Import::V1::Emptying): the jobs running, a
-  # person who joined v2 themselves, or real money.
+  # person who joined v2 themselves, or real money. What it named is let go by giving it back, once each was looked at:
   #   bin/rails v1:empty
-  #   MONEY_ROWS=3 bin/rails v1:empty    after a no-go: the rows of money it named, once each is known to be a test
-  desc "Empty v2 before importing: only with the jobs off, and nobody and no money there that isn't expected"
+  #   MONEY_ROWS=42 PEOPLE=1 SETTLED=int_a,int_b bin/rails v1:empty
+  desc "Empty v2 before importing: only with the jobs off, and nobody and no money there that wasn't looked at first"
   task empty: :environment do
-    rows = Integer(ENV.fetch("MONEY_ROWS", "0"), 10, exception: false) || abort("MONEY_ROWS is a number. Nothing was deleted.")
-    Import::V1::Emptying.new(money_rows: rows).check!
+    rows, people = %w[MONEY_ROWS PEOPLE].map do |name|
+      Integer(ENV.fetch(name, "0"), 10, exception: false) || abort("#{name} is a number. Nothing was deleted.")
+    end
+    Import::V1::Emptying.new(money_rows: rows, people: people, settled: ENV.fetch("SETTLED", "").split(",")).check!
 
     # Rails refuses to load a schema over a production database unless told to. It is told here, after the check.
     ENV["DISABLE_DATABASE_ENVIRONMENT_CHECK"] = "1"
@@ -131,6 +135,18 @@ namespace :v1 do
     result = Import::V1::Checks.call
     puts result
     exit 1 unless result.go?
+  rescue Import::V1::Source::NotReadOnly, Import::V1::Checks::NothingImported => error
+    abort error.message
+  end
+
+  # After a rehearsal's import: whose credit in v1 the import left behind, how much and why (Import::V1::CreditLeft).
+  # Ids only, as what a job prints is kept in the server's log. Writes nothing.
+  #   V1_DATABASE_URL=postgres://... bin/rails v1:credit_left
+  desc "List the credit in v1 that didn't move, by v1 and v2 ids"
+  task credit_left: :environment do
+    url = ENV["V1_DATABASE_URL"].presence || abort("Give the restored copy of v1's database: V1_DATABASE_URL=postgres://...")
+    Import::V1::Source.connect!(url: url)
+    puts Import::V1::CreditLeft.list
   rescue Import::V1::Source::NotReadOnly, Import::V1::Checks::NothingImported => error
     abort error.message
   end

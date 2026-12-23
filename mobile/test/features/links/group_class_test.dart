@@ -536,7 +536,7 @@ void main() {
       // The coach's hourly rate for one student; the other sizes are empty.
       expect(find.text('80'), findsOneWidget);
       expect(
-        find.text('The class runs with any number of students, up to 4.'),
+        find.textContaining('If nobody has joined by 8 pm'),
         findsOneWidget,
       );
 
@@ -780,6 +780,17 @@ void main() {
       await t.tap(find.text('Copy'));
       await t.pumpAndSettle();
       expect(sharing.copied, ['https://hicoach.app/g/K7QM4-XP2RD']);
+    });
+
+    testPhone('a class of 1 hour says each price once', (t) async {
+      final details = classExample();
+      final rates = (details['group_class'] as Map<String, dynamic>)['rates'];
+      for (final rate in rates as List<dynamic>) {
+        (rate as Map<String, dynamic>)['price'] = rate['hourly_rate'];
+      }
+      await open(t, classApp(details: details), Routes.groupClass(classId));
+      expect(find.text(r'S$60 each'), findsOneWidget);
+      expect(find.textContaining('an hour'), findsNothing);
     });
 
     testPhone('a week of a weekly class says when it repeats', (t) async {

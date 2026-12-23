@@ -402,7 +402,13 @@ module SwitchedOff
   # while it is off, for staff: [{ starts_at, what, cents, lesson, subject }], soonest first (subject:
   # the lesson, or the place in a class). Once the account is switched on again the jobs charge these as
   # they charge any other (CardChargesJob, ClassPaymentsJob). One HiCoach covered (cover) is owed instead.
+  # A lesson taught is listed for what is left once credit the payer got since is used, as cover uses it first.
   def self.not_charged(user, now:)
+    waiting(user, now: now) { Credits::Settle.would_hold(_1, now: now) if _1.status == "confirmed" }
+  end
+
+  # The same as the lessons stand. The block: the minutes of credit to count for one, nil for what it has.
+  def self.waiting(user, now:)
     return [] unless Payments.on?
 
     lessons = Lesson.where(payer: user, status: "confirmed", ends_at: ..now).to_a +
@@ -411,11 +417,12 @@ module SwitchedOff
                             .reject { _1.card_payments.exists?(status: "charged") || _1.unpaid_charge }
     rows = lessons.map do |lesson|
       { starts_at: lesson.starts_at, what: lesson.status == "cancelled" ? "Lesson cancelled late" : "Lesson taught",
-        cents: Lessons::Payment.new(lesson, now: now).card_cents, lesson: lesson, subject: lesson }
+        cents: Lessons::Payment.new(lesson, now: now, credit: (yield lesson if block_given?)).card_cents, lesson: lesson, subject: lesson }
     end
     rows += places.map { { starts_at: _1.group_class.starts_at, what: "Group class", cents: GroupClasses::Price.place_cents(_1), subject: _1 } }
     rows.select { _1[:cents].positive? }.sort_by { _1[:starts_at] }
   end
+  private_class_method :waiting
 
   # Those of these logins that not_charged may list something for, so a page about many accounts asks
   # about few.
@@ -459,7 +466,7 @@ module SwitchedOff
 
       payer = User.uncached { User.lock("FOR SHARE").find(subject.payer_id) }
       raise Admin::Refused, "#{payer.name}'s account is switched on, so HiCoach charges the card as usual." unless Identity::Access.refused?(payer)
-      unless not_charged(payer, now: now).any? { _1[:subject] == subject }
+      unless waiting(payer, now: now).any? { _1[:subject] == subject }
         raise Admin::Refused, "That #{what} isn't waiting to be charged any more."
       end
 

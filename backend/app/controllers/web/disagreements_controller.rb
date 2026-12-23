@@ -100,7 +100,7 @@ module Web
       return go_sign_in unless current_user
 
       @lesson = ::Student::LessonPage.find(current_user, params[:id])
-      not_found unless @lesson
+      not_yours("lesson") unless @lesson
     end
 
     # The page of what it is about, and this one's own address.

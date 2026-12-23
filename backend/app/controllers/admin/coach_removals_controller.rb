@@ -12,16 +12,16 @@ module Admin
       left = SwitchedOff::Booked.new(coach.user, now: Time.current).left_line
       redirect_to page, **(left ? { alert: "#{name} is removed. #{back} #{AccountSwitchesController::LEFT}" } : { notice: "#{name} is removed. #{back}" })
     rescue Refused => e
-      redirect_to page, alert: e.message
+      redirect_to page, **refusal(e)
     end
 
     # POST /admin/coaches/:coach_id/removal/refunds/:refund_id/again
     def refund_again
-      refund = CardRefund.failed.where(package_purchase_id: coach.package_purchases.select(:id)).find(params[:refund_id])
+      refund = CardRefund.where(package_purchase_id: coach.package_purchases.select(:id)).find(params[:refund_id])
       Payments::SendRefund.again!(refund, by: current_staff)
       redirect_to page, notice: "#{Copy.money(refund.amount_cents)} is being sent back to the card again."
     rescue Refused => e
-      redirect_to page, alert: e.message
+      redirect_to page, **refusal(e)
     end
 
     private

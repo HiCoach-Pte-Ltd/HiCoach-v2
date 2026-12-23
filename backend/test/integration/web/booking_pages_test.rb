@@ -98,12 +98,38 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a lesson the coach cancelled offers other times, on hicoach.app and in the app; not when the student asked, or while it is owed for" do
+    lesson = create_confirmed(learner: :chloe, payer: lisa, starts_at: t("2026-12-16 15:00"), ends_at: t("2026-12-16 16:00"))
+    cancellation = Cancellation.create!(lesson: lesson, cancelled_by: coach.user, reason: "coach", inside_window: false, cancelled_at: t("2026-12-12 08:00"))
+    lesson.update!(status: "cancelled")
+    query = "length=60&wanted=2026-12-16T15%3A00%3A00%2B08%3A00"
+    app = -> { Student::App::LessonScreen.new(Student::LessonPage.new(Lesson.find(lesson.id), lisa, now: Time.current), lisa, now: Time.current).call[:other_times] }
+    with_payments do
+      at_sample_time do
+        sign_in_as_lisa
+        %w[coach weather coach_holiday].each do |reason|
+          cancellation.update!(reason: reason)
+          get "/home/lessons/#{lesson.id}"
+          assert_select "a.web-button[href=?]", "/daniel-reyes?#{query}", { text: "Pick another time" }, reason
+          assert_equal({ label: "Pick another time", address: "/my/coaches/daniel-reyes/book?#{query}" }, app.call, reason)
+        end
+        owed = UnpaidCharge.create!(lesson: lesson, payer: lisa, amount_cents: 8000, reason: "issuer_declined")
+        assert_nil app.call, "nothing can be booked until it is paid"
+        owed.destroy!
+        cancellation.update!(reason: "student")
+        assert_nil app.call
+        get "/home/lessons/#{lesson.id}"
+        assert_select "a.web-button", text: "Pick another time", count: 0
+      end
+    end
+  end
+
   test "a start taken meanwhile brings the page back with times near it, and one sent twice is one request" do
     at_sample_time do
       sign_in_as_lisa
       post "#{PAGE}/book", params: { length: "60", times: [ "2026-12-13T10:00:00+08:00", "2026-12-16T17:00:00+08:00" ] }
       follow_redirect!
-      assert_select ".web-error", Copy.refusal("slot_not_offered")
+      assert_select "#book-times [role=alert]", Copy.refusal("slot_not_offered")
       assert suggested.first.start_with?("Sun 13 Dec, "), "near the one that is gone, not the one still free: #{suggested.inspect}"
       assert_empty suggested.grep(/Wed 16 Dec, 5:00/)
 
@@ -235,7 +261,8 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       assert_select "[data-book-picked-list][data-weekly='Every week from ']"
     end
     assert_select "[data-book-form][data-sending='Sending your booking']"
-    assert_equal [ "me", "Chloe", "a new child" ], css_select("input[name=learner_id]").map { _1["data-for"] }
+    assert_equal [ "Chloe", "me", "a new child" ], css_select("input[name=learner_id]").map { _1["data-for"] }
+    assert_equal [ learners(:chloe).id ], css_select("input[name=learner_id][checked]").map { _1["value"] }, "whose lesson was the last"
   end
 
   test "the classes anyone can join are above the free times, three of them and the rest behind a line" do
@@ -307,7 +334,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       post "#{PAGE}/book", params: wanted.merge(location_name: "Kallang Tennis Centre")
       lesson = Lesson.find_by!(payer: lisa, status: "waiting_for_coach", starts_at: t("2026-12-16 07:00"))
       get "/home/lessons/#{lesson.id}"
-      [ "Tennis group class with Daniel", "Up to 4 students. You get a link to send your friends once Daniel accepts.",
+      [ "Tennis with Daniel", "Up to 4 students. You get a link to send your friends once Daniel accepts.",
         "Each student pays S$80 with 1 in the class, S$60 with 2, S$50 with 3 or S$55 with 4." ].each { assert_includes response.body, _1 }
 
       post "/api/v1/coach/bookings/#{lesson.id}/accept", headers: auth(:daniel)
@@ -319,7 +346,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       get "/home/lessons/#{lesson.id}"
       assert_redirected_to class_path
       follow_redirect!
-      [ "You started this class.", "Invite a friend", "1 of 4 taken", "1 student: S$80 each (S$80 an hour)", "Cancel this class?",
+      [ "You started this class.", "Invite a friend", "1 of 4 taken", "1 student: S$80", "Cancel this class?",
         "You started it, so it&#39;s cancelled for everyone.", "Keep the class" ].each { assert_includes response.body, _1 }
 
       reset!
@@ -460,6 +487,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       assert_equal [ "Lisa Moh" ], lessons.map { _1.learner.name }.uniq
       follow_redirect!
       assert_select ".web-sent h2", "2 bookings sent"
+      assert_select ".web-sent + .web-home-columns", 1, "right after it, which is what keeps them apart"
       assert_select ".web-sent p", "Daniel has to accept before each lesson is confirmed. You'll be told when Daniel answers."
     end
   end
@@ -512,19 +540,20 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "a time that has gone goes back to the page with the reason, and nothing is asked" do
+  test "a time that has gone, or none picked, goes back to the times with the reason, and nothing is asked" do
     at_sample_time do
       sign_in_as_lisa
       post "#{PAGE}/book", params: { times: [ "2026-12-13T08:00:00+08:00" ] }
-      assert_redirected_to "#{PAGE}?#{{ wanted: [ "2026-12-13T08:00:00+08:00" ] }.to_query}"
+      assert_redirected_to "#{PAGE}?#{{ wanted: [ "2026-12-13T08:00:00+08:00" ] }.to_query}#book-times"
       follow_redirect!
       assert_includes response.body, %(role="alert")
       post "#{PAGE}/book", params: { times: [ "not a time" ] }
-      assert_redirected_to PAGE
+      assert_redirected_to "#{PAGE}#book-times"
       follow_redirect!
-      assert_includes response.body, "Pick at least one time, and no more than 12."
+      assert_select "form #book-times [role=alert]", "Pick at least one time, and no more than 12."
+      assert_select "[role=alert]", 1
       post "#{PAGE}/book"
-      assert_redirected_to PAGE
+      assert_redirected_to "#{PAGE}#book-times"
     end
     assert_empty Lesson.where(payer: lisa, status: "waiting_for_coach")
   end
@@ -717,6 +746,27 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     assert_equal [ padel, 9000 ], Lesson.find_by!(payer: lisa, status: "waiting_for_coach").then { [ _1.sport, _1.rate_cents ] }
   end
 
+  test "with no card but credit, the card step says the credit pays first; Your card on its own doesn't name a coach" do
+    give_credit(lisa, 120)
+    with_payments do
+      at_sample_time do
+        sign_in_as_lisa
+        post "#{PAGE}/book", params: { times: [ "2026-12-13T09:00:00+08:00" ] }
+        assert_response :ok
+        assert_select ".web-book-money", /\APaid with your credit\./
+        assert_select ".web-card-page p", "Lessons are paid by card, after any credit you have with Daniel. Add yours once and it is used for every lesson you book."
+        alone = "Lessons are paid by card. Add yours once and it is used for every lesson you book."
+        get "/account/card"
+        assert_select ".web-card-page p", alone
+        # Credit doesn't pay for a class.
+        coach.coach_sports.sole.update!(class_rates: { "2" => 6000, "3" => 5000 })
+        post "#{PAGE}/book", params: { times: [ "2026-12-13T09:00:00+08:00" ], class_size: "3", location_name: "Kallang Tennis Centre" }
+        assert_select "h1", "Your card"
+        assert_select ".web-card-page p", alone
+      end
+    end
+  end
+
   # Joshua, 22 Dec 2026: "Pick time first".
   test "with no card yet the times show, and asking leads to the card page, which sends the same request once the card is saved" do
     with_payments do |fake|
@@ -762,7 +812,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
         sign_in_as_lisa
         post "#{PAGE}/book", params: { times: [ "2026-12-13T08:00:00+08:00" ] }
         follow_redirect!
-        assert_select ".web-error", Copy.refusal("slot_not_offered")
+        assert_select "#book-times [role=alert]", Copy.refusal("slot_not_offered")
         get "#{PAGE}/book"
         assert_redirected_to PAGE
       end
@@ -976,7 +1026,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       assert_select ".web-actions a.web-action[href='/daniel-reyes']", text: "Daniel's page"
       assert_includes response.body, "Waiting for Daniel"
       assert_select "button[data-busy='Taking it back…']", "Take back request"
-      assert_includes response.body, "Tennis lesson with Daniel Reyes"
+      assert_select ".web-head-what", "Tennis with Daniel"
       assert_includes response.body, "Wednesdays at 7:00 am"
       assert_includes response.body, "Wed 16 Dec"
       assert_includes response.body, "S$80 a lesson"
@@ -1118,5 +1168,14 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       get PAGE
     end
     assert_select "section.web-app-offer", count: 0
+  end
+
+  test "an address typed with capitals goes to the same one in small letters, with its query" do
+    get "/Daniel-Reyes?length=90"
+    assert_redirected_to "/daniel-reyes?length=90"
+    follow_redirect!
+    assert_response :ok
+    get "/Explore"
+    assert_redirected_to "/explore"
   end
 end

@@ -27,6 +27,14 @@ module Payments
             .map { new(_1, user, now: now) }.select(&:reason)
     end
 
+    # The Approvals for their lessons whose hold was lost close to the lesson (LostHold) and isn't placed again,
+    # soonest first.
+    def self.to_fix(user, now:)
+      Lesson.where(payer: user, status: "confirmed", starts_at: now.., id: LostHold.select(:lesson_id))
+            .includes(:sport, :learner, :lost_hold, :card_payments, coach_profile: :user).order(:starts_at)
+            .select { _1.lost_hold.unresolved?(now) }.map { new(_1, user, now: now) }.select(&:reason)
+    end
+
     def initialize(lesson, user, now:)
       @lesson = lesson
       @user = user
@@ -69,6 +77,9 @@ module Payments
     def when_line = Copy.day_time(occasion.starts_at)
     def button_label = hold_lost? ? "Enter card details" : "Approve with your bank"
 
+    # In place of the payment. Its money can have been taken all the same (LeftOverPayment.taken_for).
+    def nothing_line = taken_line || super
+
     def money_line
       money = Copy.money(amount_cents)
       if reason == :unpaid
@@ -93,8 +104,12 @@ module Payments
       "Approve it by #{Copy.day_time(approve_by)}, or the #{noun == "class" ? "place is given up" : "lesson is cancelled"}."
     end
 
-    # For Home: which payment waits for the bank, and until when.
+    def gone_line = ("This lesson is cancelled." if @lesson.status == "cancelled")
+
+    # For Home: which payment waits for the bank, and until when; or whose hold was lost, and what can happen.
     def home_line
+      return lost_home_line if hold_lost?
+
       money = "Your bank wants to approve the payment for your #{noun} on #{when_line}."
       return "#{money} #{deadline_line}" if deadline_line
       return "#{money} Approve it now, so the lesson can go ahead when #{Copy.first_name(coach_name)} accepts." if reason == :booking
@@ -107,12 +122,19 @@ module Payments
     def paid_cents(payment) = (payment.reload.charged_cents if @lesson.unpaid_charge&.reload&.paid?)
 
     # After the bank approved a hold: "Payment for Sun 27 Dec, 9:00 am approved. S$80 is held on your card, not taken."
-    # Taken where it was only to be held, it says that.
+    # Taken where it was only to be held, it says that. Cancelled or declined while the form was open, the hold is let go
+    # (CardHoldsJob, ClassPaymentsJob).
     def approved_line(payment)
-      return "Payment for #{when_line} approved. #{TakenEarly.paid_line(@lesson.reload)}" if payment.reload.taken_early_at && payment.held?
+      if payment.reload.taken_early_at && payment.held? && @lesson.reload.status == "waiting_for_student"
+        return "Payment for #{when_line} approved. #{TakenEarly.taken_line(payment)} It pays for this lesson once you accept."
+      end
+      return "Payment for #{when_line} approved. #{TakenEarly.paid_line(@lesson)}" if payment.taken_early_at && payment.held?
       return "Payment for #{when_line} approved. #{TakenEarly.credited_line(payment)}" if payment.status == "credited"
 
-      "Payment for #{when_line} approved. #{Copy.money(payment.amount_cents)} is held on your card, not taken."
+      money = Copy.money(payment.amount_cents)
+      return "Your #{noun} on #{when_line} isn't going ahead, so the #{money} your bank approved isn't taken. The hold on your card is let go within a few minutes." if called_off?
+
+      "Payment for #{when_line} approved. #{money} is held on your card, not taken."
     end
 
     # Another lesson of theirs the bank wants to approve as well: lessons asked for together each have a payment
@@ -125,13 +147,17 @@ module Payments
     # waiting is let go first, so the price is never asked for twice. Raises Requests::Refused
     # (nothing_to_approve, amount_changed, card_needed, card_hold_unavailable) or Unavailable.
     def start(shown_cents: nil)
-      refuse("nothing_to_approve") unless reason
+      not_waiting("nothing_to_approve") unless reason
       check_shown!(shown_cents)
       card = @user.payment_cards.active.first
       refuse("card_needed") unless card && @user.airwallex_customer_id
 
       @lesson.card_payments.open.find_each { ReleaseHold.new(_1, now: @now, keep_held: true).call }
       refuse("nothing_to_approve") if @lesson.card_payments.exists?(status: "held")
+      # Letting go of one whose money the bank had taken can have paid it.
+      if @lesson.card_payments.exists?(status: "charged")
+        raise ::Requests::Refused.new("nothing_to_approve", "Your payment went through: this #{noun} is paid.")
+      end
       payment = CardPayment.create!(payer: @user, payment_card: card, status: "needs_action", amount_cents: amount_cents, **paid_for)
       setup = Payments.gateway.start_payment(customer_id: @user.airwallex_customer_id, amount_cents: amount_cents,
                                              order_id: "#{noun}-#{payment.id}")
@@ -152,7 +178,7 @@ module Payments
 
       Sync.new(payment, now: @now).call
       refuse(Sync::NOT_SINGAPORE) if payment.failure_code == Sync::NOT_SINGAPORE
-      refuse("payment_not_approved") unless %w[held charged credited].include?(payment.status)
+      not_waiting("payment_not_approved") unless %w[held charged credited].include?(payment.status)
       owed = @lesson.unpaid_charge
       Unpaid.settle(owed, now: @now) if owed && !owed.paid?
       payment
@@ -160,6 +186,11 @@ module Payments
 
     private
 
+    def lost_home_line
+      "We can't hold the payment for your #{noun} on #{when_line} any more. #{@lesson.lost_hold.next_step(Copy.first_name(coach_name))}"
+    end
+
+    def called_off? = %w[cancelled declined].include?(@lesson.reload.status) && !@lesson.cancellation&.charged?
     def mine? = @lesson.payer_id == @user.id
     def paid_for = { lesson: @lesson }
 
@@ -183,6 +214,21 @@ module Payments
       when "waiting_for_student" then :link if link && PlaceHold.due?(@lesson, @now, confirming: @user)
       when "waiting_for_coach" then :booking if mine? && PlaceHold.due?(@lesson, @now)
       end
+    end
+
+    # Nothing to approve, or the bank didn't; or its money was taken and paid for nothing.
+    def not_waiting(code)
+      line = taken_line or refuse(code)
+
+      raise ::Requests::Refused.new("money_taken", line)
+    end
+
+    def taken_line
+      taken = LeftOverPayment.open.taken_for(@lesson) or return
+
+      # What is owed was to be paid, and had been paid another way by then.
+      [ "#{Copy.money(taken.amount_cents)} was taken from your card for this #{noun}.", ("It was only meant to be held." unless @lesson.unpaid_charge),
+        "HiCoach is sorting it out, so there is nothing to approve here." ].compact.join(" ")
     end
 
     def refuse(code)

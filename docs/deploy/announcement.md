@@ -19,8 +19,13 @@ Check these on the day you send. The drafts are wrong if one of them has changed
   coaches, keep one of the two lines marked CARDS.
 - **Photos and videos.** Keep one of the two lines marked PHOTOS in the coaches' drafts. Keep "moved" only after the
   photos have been copied, or when a dry run says they will be (`cutover.md`, "The night, in order").
+- **Old phones.** The drafts say which phones can't take the new app, and that coach.hicoach.app asks coaches for an email and a
+  password. If Google sign-in has been switched on there by then, change that sentence.
 - **Weekly lessons the import sets aside.** A few don't move, and `cutover.md` ("Before the night", item 6) lists them.
   Write to those coaches yourself, with the name and time of each lesson.
+- **Credit that stays behind.** A few students have credit that doesn't move, for example with a coach who closed their
+  account (`cutover.md`, "Before the night"). The drafts say credit moves by itself, which isn't true for them. Write to each
+  of them yourself.
 
 **Which version a student or parent gets**
 
@@ -63,7 +68,7 @@ Where a line starts with *CARDS* or *PHOTOS*, keep the one that is true, delete 
 > - Your account. Sign in as you do now, with the same email and password, or with Google or
 >   Apple. The first time, we may email you a code to check it's you.
 > - Your booked lessons and weekly lessons.
-> - Your students, and the lesson credit they have left with you.
+> - Your students, and the lesson credit they have left with you. Lessons on credit from the old app add nothing to your new Wallet.
 > - Your hours, rate, packages and reviews.
 > - Your chats from the last 2 years, without photos or files.
 > - *PHOTOS, moved:* Your profile photo and your intro video.
@@ -81,6 +86,11 @@ Where a line starts with *CARDS* or *PHOTOS*, keep the one that is true, delete 
 >
 > *CARDS, not moved:* Your students get their own message. They need to add their card again, so it helps if you remind them.
 >
+> **If your phone is old or full**
+> The new app needs Android 7 or iOS 15, or newer. If your phone says it has too little space, free about 1 GB and
+> try again. If it still can't update, open coach.hicoach.app on a newer phone or a computer. You need an email and a password
+> there. If you sign in with Google or Apple, write to hello@hicoach.app first.
+>
 > If something is missing or looks wrong, write to hello@hicoach.app or WhatsApp us at 9737 5966.
 >
 > Joshua
@@ -96,15 +106,20 @@ Where a line starts with *CARDS* or *PHOTOS*, keep the one that is true, delete 
 >
 > *PHOTOS, not moved:* Your lessons, students, their credit, your hours, rate, packages, reviews and chats move by themselves.
 >
+> Lessons on credit from the old app add nothing to your new Wallet.
+>
 > After the move, please:
 > 1. Update the app and sign in as you do now.
 > 2. Check your lessons for the next 4 weeks.
 > 3. Add your bank account in Wallet, before your first withdrawal.
-> 4. *PHOTOS, not moved:* Add your photo and video again.
+> 4. Add your WhatsApp number when the app asks for it.
+> 5. *PHOTOS, not moved:* Add your photo and video again.
 >
 > *CARDS, moved:* Most of your students' cards move too, and we tell the few whose card didn't.
 >
 > *CARDS, not moved:* Your students need to add their card again, so please remind them.
+>
+> The new app needs Android 7 or iOS 15, or newer. If your phone says it has too little space, free about 1 GB and try again. If it still can't update, use coach.hicoach.app on a newer phone or a computer. If you sign in with Google or Apple, tell me first.
 >
 > If anything looks wrong, reply here or write to hello@hicoach.app.
 
@@ -130,6 +145,10 @@ Where a line starts with *CARDS* or *PHOTOS*, keep the one that is true, delete 
 > **What you need to do after the move**
 > 1. Update HiCoach from the App Store or Google Play.
 > 2. Sign in, and check your lessons for the next 4 weeks.
+>
+> **If your phone is old or full**
+> The new app needs Android 7 or iOS 15, or newer. If your phone says it has too little space, free about 1 GB and
+> try again. If it still can't update, open hicoach.app in its browser and sign in there.
 >
 > If something is missing or looks wrong, write to hello@hicoach.app or WhatsApp us at 9737 5966.
 >
@@ -162,6 +181,10 @@ Where a line starts with *CARDS* or *PHOTOS*, keep the one that is true, delete 
 > earlier if your coach's free cancellation ends sooner. Without a card by then, the lesson is cancelled. A lesson in the
 > first 24 hours after the move isn't cancelled. If it is paid by card, we'll ask you to add your card for it at once.
 >
+> **If your phone is old or full**
+> The new app needs Android 7 or iOS 15, or newer. If your phone says it has too little space, free about 1 GB and
+> try again. If it still can't update, open hicoach.app in its browser and sign in there.
+>
 > If something is missing or looks wrong, write to hello@hicoach.app or WhatsApp us at 9737 5966.
 >
 > Joshua
@@ -179,6 +202,8 @@ Where a line starts with *CARDS* or *PHOTOS*, keep the one that is true, delete 
 > 1. Update the app and sign in as you do now.
 > 2. Check your lessons for the next 4 weeks.
 >
+> The new app needs Android 7 or iOS 15, or newer. If your phone says it has too little space, free about 1 GB and try again. If it still can't update, open hicoach.app in its browser.
+>
 > If anything looks wrong, reply here or write to hello@hicoach.app.
 
 ## Students and parents: WhatsApp, the card didn't move
@@ -192,5 +217,7 @@ Where a line starts with *CARDS* or *PHOTOS*, keep the one that is true, delete 
 > After the move, please:
 > 1. Update the app and sign in as you do now.
 > 2. Open Account, then Your card, and add your card on the first day. A lesson paid by card needs it at least 24 hours before it starts, or earlier with some coaches.
+>
+> The new app needs Android 7 or iOS 15, or newer. If your phone says it has too little space, free about 1 GB and try again. If it still can't update, open hicoach.app in its browser.
 >
 > If anything looks wrong, reply here or write to hello@hicoach.app.

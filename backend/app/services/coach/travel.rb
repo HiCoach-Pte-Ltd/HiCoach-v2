@@ -150,7 +150,7 @@ module Coach
         times = (@period.range.begin - 1.day)...@period.range.end
         lessons = Lesson.where(coach_profile: @coach, status: %w[confirmed completed], starts_at: times, ends_at: ..@now)
                         .includes(:learner, :place, :weather_report)
-        classes = @coach.group_classes.with_students.where(starts_at: times, ends_at: ..@now).includes(:place, :places)
+        classes = @coach.group_classes.given.where(starts_at: times, ends_at: ..@now).includes(:place, :places)
         (lessons.to_a + classes.to_a).sort_by(&:starts_at)
       end
     end

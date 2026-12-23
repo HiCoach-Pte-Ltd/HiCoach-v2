@@ -41,17 +41,17 @@ module Coach
     def records = @records ||= @lesson.card_payments.to_a
 
     # Charged, with what the student's bank has done since if they disputed it (the latest dispute), or else
-    # what HiCoach has sent back to the card.
+    # what HiCoach has sent back to the card, also after the bank gave the payment back.
     def charged_money(charged)
       dispute = charged.card_disputes.max_by(&:opened_at)
+      returned = dispute&.coach_earnings&.select { _1.source == "chargeback_returned" }&.max_by(&:earned_at)
       note = if dispute.nil? then nil
       elsif dispute.money_taken? && dispute.taken_cents.zero? then :dispute_no_more
       elsif dispute.money_taken? then dispute.over? ? :dispute_lost : :dispute_taken
-      elsif dispute.coach_earnings.any? then :dispute_returned
+      elsif returned then (:dispute_returned if charged.card_refunds.none? { _1.created_at > returned.earned_at })
       elsif !dispute.over? then :dispute_asked
       end
       if note
-        returned = dispute.coach_earnings.select { _1.source == "chargeback_returned" }.max_by(&:earned_at)
         cents = note == :dispute_returned ? returned.amount_cents : dispute.taken_cents
         return Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: cents)
       end
@@ -63,8 +63,12 @@ module Coach
         return Money.new(state: :charged, cents: charged.charged_cents, note: note)
       end
 
+      # A lesson has one refund. One that failed hasn't gone back, though it is off the coach's wallet.
       refunds = charged.card_refunds.to_a
-      note = refunds.all? { _1.status == "done" } ? :went_back : :going_back if refunds.any?
+      note = if refunds.any?(&:settled_by_hand?) then :settled_by_hand
+      elsif refunds.any?(&:failed?) then :not_back
+      elsif refunds.any? then refunds.all? { _1.status == "done" } ? :went_back : :going_back
+      end
       Money.new(state: :charged, cents: charged.charged_cents, note: note, note_cents: refunds.sum(&:amount_cents))
     end
 
@@ -83,6 +87,9 @@ module Coach
       end
       return Money.new(state: :open) unless @lesson.starts_at > @now
       return Money.new(state: :open, note: at_once_note) if @lesson.lost_hold.nil? && Payments::CardGrace.paid_at_once?(@lesson)
+      if moved_without_card?
+        return Money.new(state: :open, note: :no_card_yet, at: Payments::PlaceHold.deadline(@lesson))
+      end
       # Booked before payments were on, by someone who has never saved a card: left as it is.
       return Money.new(state: :open, note: :no_card) unless @lesson.payer&.airwallex_customer_id
 
@@ -96,6 +103,12 @@ module Coach
       else
         Money.new(state: :open, note: :hold_later, at: @lesson.starts_at - Lessons::Payment::HOLD_DAYS_BEFORE.days)
       end
+    end
+
+    # Someone moved from the old app whose card didn't move: the lesson is cancelled at the deadline without one
+    # (CardHoldsJob). Not a week that is sent to them as a lesson link then.
+    def moved_without_card?
+      @lesson.lost_hold.nil? && Payments::CardGrace.no_card?(@lesson.payer) && !Series::WeekAsLink.for?(@lesson)
     end
 
     # A lesson from the old app that goes ahead whatever its card does (Payments::CardGrace.paid_at_once).
@@ -135,7 +148,9 @@ module Coach
       cancellation = @lesson.cancellation
       return after_the_end if cancellation&.charged?
 
-      Money.new(state: :not_charged, note: (:hold_failed if cancellation&.reason == "failed_hold"))
+      Money.new(state: :not_charged, note: (hold_failed if cancellation&.reason == "failed_hold"))
     end
+
+    def hold_failed = Payments::HoldFailed.no_card?(@lesson) ? :hold_no_card : :hold_failed
   end
 end

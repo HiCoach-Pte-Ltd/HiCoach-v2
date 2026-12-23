@@ -6,6 +6,7 @@ module Places
   # a typed place is taken as before.
   module Choice
     DETAIL_MAX = 60
+    DETAIL_LABEL = "Court or meeting point (optional)".freeze
 
     # named: does the form have a place at all? pick_needed: false when the place isn't changing.
     # Raises Requests::Refused (422): place_pick, text_too_long.

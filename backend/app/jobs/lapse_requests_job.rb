@@ -29,14 +29,14 @@ class LapseRequestsJob < ApplicationJob
 
   private
 
-  # A fault in one of the reminder runs is logged (the time and the error's class, no words of anyone's)
+  # A fault in one of the reminder runs is reported, so that staff hear of it,
   # and doesn't stop the others or mark the lapses failed: they are done by then, and the next minute
   # tries again.
   def remind(now)
     [ Reminders::Run, Reminders::Coming, Reminders::Briefing, Emails::Missed ].each do |run|
       run.new(now: now).call
     rescue StandardError => e
-      Rails.logger.error("#{run.name} at #{now.iso8601} failed: #{e.class}")
+      Rails.error.report(e, handled: true, context: { run_failed: run.name })
     end
   end
 end

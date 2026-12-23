@@ -68,12 +68,12 @@ module Reminders
                "If #{who(record.learner, user)} can't make it, cancel #{whose} place in the app by " \
                "#{Copy.day_time(group_class.cancellation_window_closes_at)}."
         Push::Message.new(kind: KIND, title: "Class reminder", body: body, address: "/my/classes/#{group_class.id}", alarm: false,
-                          channel: "reminders")
+                          channel: "reminders", expires_at: group_class.starts_at)
       else
         body = "#{Emails.whose(record.learner, user).upcase_first} lesson with #{coach_first(record)} is on #{Copy.day_time(record.starts_at)}. " \
                "If #{who(record.learner, user)} can't make it, cancel in the app by #{Copy.day_time(record.free_to_cancel_until)}."
         Push::Message.new(kind: KIND, title: "Lesson reminder", body: body, address: "/my/lessons/#{record.id}", alarm: false,
-                          channel: "reminders")
+                          channel: "reminders", expires_at: record.starts_at)
       end
     end
 
@@ -154,8 +154,8 @@ module Reminders
       end
     end
 
-    # Writes the words, claims and queues each Due; returns those sent. A fault with one is logged by
-    # id and error class, and doesn't use its reminder up.
+    # Writes the words, claims and queues each Due; returns those sent. A fault with one is reported by
+    # the person's id, and doesn't use its reminder up.
     def deliver(plan)
       plan.select do |due|
         user = User.find(due.user_id)
@@ -166,7 +166,7 @@ module Reminders
         Push.send_scheduled(user, due.kind, due.record.id)
         true
       rescue StandardError => e
-        Rails.logger.error("Lesson reminder for user #{due.user_id} not sent: #{e.class}")
+        Rails.error.report(e, handled: true, context: { no_lesson_reminder: "User #{due.user_id}" })
         false
       end
     end

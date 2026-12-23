@@ -13,24 +13,28 @@ module Admin
     # GET /disagreements, and ?decided=all for every decided one
     def index
       all = Disagreement.includes(:opened_by, :replied_by, :decided_by, :files,
-                                  lesson: [ :payer, :cancellation, :unpaid_charge, { card_payments: %i[card_refunds card_disputes] },
-                                            { learner: :user, coach_profile: :user } ],
+                                  lesson: [ *Disagreements::GiveBack::READS, { learner: :user, coach_profile: :user } ],
                                   group_class_place: [ :payer, :unpaid_charge, :no_show_report, :month_share, { card_payments: %i[card_refunds card_disputes] },
                                                        { learner: :user, group_class: { coach_profile: :user } } ])
       @open = all.undecided.order(:opened_at)
       @decided_count = Disagreement.where.not(decided_at: nil).count
       @decided = all.where.not(decided_at: nil).order(decided_at: :desc).limit(params[:decided] == "all" ? nil : DECIDED_SHOWN)
-      @failed = CardRefund.failed.includes(class_month: [ :payer, { group_class_series: { coach_profile: :user } } ],
-                                           package_purchase: [ :payer, { coach_profile: :user } ],
-                                           card_payment: { lesson: [ :payer, :disagreement, { coach_profile: :user } ],
-                                                           group_class_place: [ :payer, :disagreement, { group_class: { coach_profile: :user } } ] })
+      @failed = CardRefund.waiting_for_staff.includes(class_month: [ :payer, :card_disputes, { group_class_series: { coach_profile: :user } } ],
+                                                      package_purchase: [ :payer, :card_disputes, { coach_profile: :user } ],
+                                                      card_payment: { card_disputes: :coach_earnings,
+                                                                      lesson: [ :payer, :disagreement, { coach_profile: :user } ],
+                                                                      group_class_place: [ :payer, :disagreement, { group_class: { coach_profile: :user } } ] })
                           .order(:created_at)
+      @by_hand = CardRefund.settled_by_hand.includes(:settled_by, card_payment: :payer, class_month: :payer, package_purchase: :payer)
+                           .order(settled_at: :desc).limit(DECIDED_SHOWN)
       @now = Time.current
       @approver = StaffMember.approves_payouts?(current_staff)
       lessons = @open.map(&:subject)
       earned = CoachEarning.where(card_dispute_id: nil)
       @earned = earned.where(lesson_id: lessons.map(&:id)).group(:lesson_id).sum(:amount_cents)
                       .merge(earned.where(group_class_place_id: lessons.map(&:id)).group(:group_class_place_id).sum(:amount_cents))
+      cancelled = @open.filter_map(&:lesson).select { _1.status == "cancelled" }.map(&:id)
+      @still_to_charge = Payments.on? && @approver && cancelled.any? ? Payments::Charge.still_to_charge(id: cancelled, now: @now).map(&:id).to_set : Set.new
       @chats = Conversation.where(coach_profile_id: lessons.map { _1.coach_profile.id }, person_id: lessons.map(&:payer_id))
                            .index_by { [ _1.coach_profile_id, _1.person_id ] }
     end
@@ -51,25 +55,36 @@ module Admin
       decided = format(NOTICES.fetch(disagreement.outcome), disagreement.group_class_place_id ? "place in the class" : "lesson")
       redirect_to admin_disagreements_path, notice: "Decided: #{decided} Both sides are told."
     rescue Refused => e
-      show_again(e.message)
+      show_again(e.message, field: e.field)
     rescue Payments::Unavailable
       show_again("Airwallex can't be reached just now, so nothing is decided yet. Try again in a few minutes.")
     end
 
-    # POST /disagreements/:id/refund_again: a refund that didn't go through.
+    # POST /disagreements/:id/refund_again: a refund that didn't go through. One sent or settled since the page was
+    # opened is found too, here and below: SendRefund then says that it isn't waiting any more.
     def refund_again
-      refund = CardRefund.failed.joins(:card_payment).merge(CardPayment.about(Disagreement.find(params[:id]).subject)).first!
+      refunds = CardRefund.joins(:card_payment).merge(CardPayment.about(Disagreement.find(params[:id]).subject))
+      refund = refunds.failed.first || refunds.first!
       Payments::SendRefund.again!(refund, by: current_staff)
       redirect_to admin_disagreements_path, notice: "#{Copy.money(refund.amount_cents)} is being sent back to the card again."
     rescue Refused => e
-      redirect_to admin_disagreements_path, alert: e.message
+      redirect_to admin_disagreements_path, **refusal(e)
     end
 
     # POST /disagreements/months/:refund_id/refund_again: the same for a class the coach cancelled, paid monthly.
     def month_refund_again
-      refund = CardRefund.failed.where.not(class_month_id: nil).find(params[:refund_id])
+      refund = CardRefund.where.not(class_month_id: nil).find(params[:refund_id])
       Payments::SendRefund.again!(refund, by: current_staff)
       redirect_to admin_disagreements_path, notice: "#{Copy.money(refund.amount_cents)} is being sent back to the card again."
+    rescue Refused => e
+      redirect_to admin_disagreements_path, **refusal(e)
+    end
+
+    # POST /disagreements/refunds/:refund_id/by_hand {note}: any of them, settled another way. Moves no money.
+    def by_hand
+      refund = CardRefund.find(params[:refund_id])
+      Payments::SendRefund.by_hand!(refund, note: text_param(:note), by: current_staff, now: Time.current)
+      redirect_to admin_disagreements_path, notice: "#{Copy.money(refund.amount_cents)} is marked as settled by hand. It won't be sent from here."
     rescue Refused => e
       redirect_to admin_disagreements_path, alert: e.message
     end
@@ -90,8 +105,8 @@ module Admin
       return "Stays as it is" if disagreement.outcome == "unchanged"
       return "Charged after all" if disagreement.charged?
 
-      refund = disagreement.subject.card_payments.flat_map(&:card_refunds).first
-      # A month's payment has one refund for all that goes back of it, so where this part of it stands isn't said.
+      refund = disagreement.subject.card_payments.flat_map(&:card_refunds).first || disagreement.failed_refund
+      # A month's refund isn't tied to its class, so where it stands is said only when one didn't go through.
       parts = [ if refund then "#{Copy.money(refund.amount_cents)} to the card (#{refund.standing})"
                 elsif disagreement.refunded_cents.positive? then "#{Copy.money(disagreement.refunded_cents)} to the card the month was paid with"
                 end,

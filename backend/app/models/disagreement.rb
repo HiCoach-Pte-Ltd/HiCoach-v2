@@ -46,6 +46,19 @@ class Disagreement < ApplicationRecord
   def refunded? = outcome == "refunded"
   def charged? = outcome == "charged"
 
+  # The refunds of what was given back.
+  # shortcut: a month's refund isn't tied to its class, so this is any of that parent's months in the class since the decision; tie them if months return.
+  def refunds
+    month = group_class_place.paid_month_share&.class_month if group_class_place&.monthly
+    return subject.card_payments.flat_map(&:card_refunds) unless month
+
+    CardRefund.where(class_month: ClassMonth.where(month.slice(:group_class_series_id, :learner_id, :payer_id)), created_at: decided_at..).order(:created_at)
+  end
+
+  # The one that didn't go through, or was held because the payer's bank has the payment (Payments::Chargeback.why_no_refund);
+  # nil when it did or is on its way.
+  def failed_refund = refunds.find(&:failed?)
+
   # Whether this side ("student" or "coach") can still send theirs.
   def waits_for?(asked) = !decided? && replied_at.nil? && side != asked
 

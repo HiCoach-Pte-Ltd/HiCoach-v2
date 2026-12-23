@@ -14,6 +14,7 @@ import '../../core/widgets/avatar.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/ink_band.dart';
 import '../../core/widgets/page_list.dart';
+import '../../core/widgets/phone_back.dart';
 import 'student_models.dart';
 import 'student_move_screen.dart'
     show MoveDays, MoveFooter, MoveTimesDay, chosenTimes;
@@ -94,9 +95,9 @@ class _StudentSkippedWeekScreenState
     leaveGoneLesson(context, message);
   }
 
-  /// Sends the times and the note. The body is made from the form alone, so
-  /// a second tap or a retry sends the very same request, which the server
-  /// refuses as `week_not_open`.
+  /// Sends the times and the note, with the amount the screen showed for
+  /// them. A second tap or a retry of one that worked is refused by the server
+  /// as `week_not_open`.
   Future<void> _send(SkippedWeekScreen screen) async {
     final times = _live(screen);
     if (_sending || times.isEmpty) return;
@@ -113,7 +114,11 @@ class _StudentSkippedWeekScreenState
           .read(apiClientProvider)
           .post(
             skippedWeekPath(widget.id),
-            body: {'times': times, if (note.isNotEmpty) 'note': note},
+            body: {
+              'times': times,
+              if (note.isNotEmpty) 'note': note,
+              'shown_cents': ?screen.amountFor(times)?.shownCents,
+            },
           );
       final sent = SkippedWeekSent.fromJson(json);
       container
@@ -137,8 +142,8 @@ class _StudentSkippedWeekScreenState
         _sending = false;
         _refusal = (message: refusalMessage(e), at: at);
       });
-      // A time that went meanwhile: the times are read again.
-      if (code == 'slot_not_offered') {
+      // A time that went meanwhile, or another price: read again.
+      if (const {'slot_not_offered', 'book_price_changed'}.contains(code)) {
         ref.invalidate(skippedWeekProvider(widget.id));
       }
       if (at != _At.send) _showRefusal();
@@ -246,6 +251,7 @@ class _StudentSkippedWeekScreenState
                 live,
                 suggested: screen.suggested,
               ),
+              moneyLine: screen.amountFor(live)?.line,
               onKeep: _sending ? null : _leave,
               onSend: _sending
                   ? null
@@ -277,6 +283,7 @@ class _StudentSkippedWeekScreenState
       if (screen.suggested case final day?)
         MoveTimesDay(
           day: day,
+          dated: true,
           picked: live,
           full: full,
           onPick: _sending ? null : (value) => _pick(screen, value),
@@ -334,10 +341,13 @@ class _Band extends StatelessWidget {
         children: [
           Transform.translate(
             offset: const Offset(-HiCoachShape.space12, 0),
-            child: IconButton(
-              tooltip: 'Back',
-              onPressed: onBack,
-              icon: Icon(Symbols.chevron_left_rounded, color: c.paper),
+            child: HcPhoneBack(
+              onBack: onBack,
+              builder: (back) => IconButton(
+                tooltip: 'Back',
+                onPressed: back,
+                icon: Icon(Symbols.chevron_left_rounded, color: c.paper),
+              ),
             ),
           ),
           if (screen != null) ...[

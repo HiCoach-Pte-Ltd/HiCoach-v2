@@ -148,7 +148,7 @@ class WebCancelPagesTest < ActionDispatch::IntegrationTest
       post "/home/lessons/#{dec_19.id}/cancel", params: { scope: "this_lesson" }
       follow_redirect!
     end
-    assert_includes response.body, "That lesson can&#39;t be cancelled: it has started, or it isn&#39;t booked."
+    assert_includes response.body, "This lesson is already cancelled."
     assert_equal 1, Cancellation.where(lesson: dec_19).count
   end
 

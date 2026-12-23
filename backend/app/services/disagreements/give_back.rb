@@ -21,12 +21,20 @@ module Disagreements
 
     CHANGED = "This lesson's payment changed a moment ago. Look at it again, then decide.".freeze
 
-    # For a lesson, or for a student's place in a group class.
-    def self.for(subject, now:) = (subject.is_a?(GroupClassPlace) ? ClassGiveBack : self).new(subject, now: now)
+    # What it reads of a lesson, for a list of lessons to load at once.
+    READS = [ :payer, :cancellation, :unpaid_charge, :promo_code, { credit_batches: :credit_uses,
+                                                                    card_payments: %i[card_refunds card_disputes left_over_payment] } ].freeze
 
-    def initialize(lesson, now:)
+    # For a lesson, or for a student's place in a group class. still_to_charge is a lesson's alone.
+    def self.for(subject, now:, still_to_charge: nil)
+      subject.is_a?(GroupClassPlace) ? ClassGiveBack.new(subject, now: now) : new(subject, now: now, still_to_charge: still_to_charge)
+    end
+
+    # still_to_charge: whether a card is about to pay for the lesson (still_to_charge?), when a list has asked for all of its lessons at once.
+    def initialize(lesson, now:, still_to_charge: nil)
       @lesson = lesson
       @now = now
+      @still_to_charge = still_to_charge
       @payment = Lessons::Payment.new(lesson, now: now)
     end
 
@@ -68,7 +76,7 @@ module Disagreements
     def call(disagreement, minutes, by:)
       lock_credit
       raise Admin::Refused, problem if problem
-      raise Admin::Refused, "Pick how much of the #{noun} goes back." unless steps.include?(minutes)
+      raise Admin::Refused.new("Pick how much of the #{noun} goes back.", field: :choice) unless steps.include?(minutes)
 
       back = amounts(minutes)
       disagreement.update!(refunded_minutes: minutes, refunded_cents: back.card_cents, refunded_credit_minutes: back.credit_minutes,
@@ -110,13 +118,24 @@ module Disagreements
     end
 
     # A late cancellation the charging job hasn't reached, or couldn't finish: a card is about to pay for it.
-    def still_to_charge? = Payments.on? && Payments::Charge.still_to_charge(id: @lesson.id, now: @now).any?
+    def still_to_charge?
+      return false unless Payments.on? && @lesson.status == "cancelled"
+      return @still_to_charge unless @still_to_charge.nil?
+
+      Payments::Charge.still_to_charge(id: @lesson.id, now: @now).any?
+    end
 
     def steps = @steps ||= (owing ? [ length ] : Waivers.steps(length)).reject { amounts(_1).none? }
 
     # Credit given back for the lesson before the decision, and how much of it lessons have taken.
     # Not the credit of an earlier payment for it (Payments::TakenEarly), which was no part of what is given back.
-    def given_batches = @given_batches ||= CreditBatch.where(lesson_id: @lesson.id).where.not(source: Payments::TakenEarly::SOURCE).includes(:credit_uses).to_a
+    def given_batches
+      @given_batches ||= begin
+        batches = @lesson.credit_batches
+        batches = CreditBatch.where(lesson_id: @lesson.id).includes(:credit_uses) unless batches.loaded?
+        batches.reject { _1.source == Payments::TakenEarly::SOURCE }
+      end
+    end
     def already_used = given_batches.sum(&:taken_minutes)
 
     def amounts(minutes)

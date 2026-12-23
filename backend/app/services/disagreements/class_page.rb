@@ -14,6 +14,8 @@ module Disagreements
 
     # "this class" for the student's own place, or "Chloe's place in this class".
     def about = own? ? "this class" : "#{student}'s place in this class"
+    # An adult's own place: "Priya disagrees about this class.", not "about Priya's place".
+    def about_from(person) = @lesson.learner.user_id == person.id ? "this class" : about
 
     # "so your place is charged in full.", or for one a paid month covers "so nothing comes back for Chloe's place."
     def charged_line

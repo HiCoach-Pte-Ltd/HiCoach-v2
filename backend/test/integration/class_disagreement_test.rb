@@ -32,7 +32,7 @@ class ClassDisagreementTest < ActionDispatch::IntegrationTest
     travel_to t("2026-12-16 09:30")
   end
 
-  teardown { MediaStore.current = nil }
+  teardown { MediaStore.current = MediaStore::Fake.new }
 
   def answer(agree) = NoShows::Answer.new(place, agree: agree, now: Time.current, by: daniel).call
 
@@ -182,7 +182,7 @@ class ClassDisagreementTest < ActionDispatch::IntegrationTest
       CardRefundsJob.perform_now
       assert_equal [ 5000 ], fake.refunds.values.map { _1[:amount_cents] }
       get admin_group_class_path(@class)
-      [ "Disagreement opened by the student, Chloe's place", "Nobody was at the court.", "HiCoach's decision, Chloe's place" ].each { assert_includes text, _1 }
+      [ "Disagreement opened by the student, Chloe's place", "Nobody was at the court.", "HiCoach's decision (Sam Staff), Chloe's place" ].each { assert_includes text, _1 }
     end
   end
 

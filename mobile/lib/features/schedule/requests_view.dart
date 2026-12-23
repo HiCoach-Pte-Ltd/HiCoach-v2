@@ -12,6 +12,7 @@ import '../../core/layout/wide_layout.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/models/line_names.dart';
+import '../../core/models/short_name.dart';
 import '../../core/push/lock_screen.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/empty_state_card.dart';
@@ -140,6 +141,9 @@ class _RequestCardListState extends ConsumerState<RequestCardList> {
         _picked.remove(request.id);
       });
     }
+    if (accept && result.ok && request.groupClass == null) {
+      await lessonReadAgain(container, request.lesson.id);
+    }
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(result.message)));
@@ -213,6 +217,7 @@ class _RequestCardListState extends ConsumerState<RequestCardList> {
         ? lineNames([
             for (final r in widget.requests) ...[
               r.learnerName,
+              if (r.groupClass == null) ?r.lesson.payerName,
               ...r.alsoRequestedBy,
             ],
           ])
@@ -256,8 +261,6 @@ List<List<CoachRequest>> sameTimeStacks(List<CoachRequest> requests) {
   }
   return items;
 }
-
-String _firstName(String name) => name.trim().split(RegExp(r'\s+')).first;
 
 class _RequestCard extends StatelessWidget {
   const _RequestCard({
@@ -316,8 +319,8 @@ class _RequestCard extends StatelessWidget {
   /// Priya and show your other open times."
   String get _sameTime {
     final others = request.alsoRequestedBy;
-    final first = _firstName(request.lesson.learnerName);
-    final whom = others.length == 1 ? _firstName(others.first) : 'them';
+    final first = shortName(request.lesson.learnerName);
+    final whom = others.length == 1 ? shortName(others.first) : 'them';
     return '${joinNames([for (final o in others) nameOf(o)])} also asked for '
         'this time. If you accept '
         "$first, we'll inform $whom and show your other open times.";
@@ -331,11 +334,12 @@ class _RequestCard extends StatelessWidget {
     final age = lesson.learnerAge;
     // Who wrote the note and offered the times: a child's parent, not the
     // child.
-    final asker = _firstName(lesson.payerName ?? lesson.learnerName);
+    final asker =
+        request.askedBy ?? shortName(lesson.payerName ?? lesson.learnerName);
     final start = SgFormat.toSingapore(lesson.startsAt);
     final large = HcLayout.largeTextOf(context);
     final length = SgFormat.length(lesson.duration);
-    final place = lesson.locationName;
+    final place = lesson.placeLine;
     final note = request.studentNote;
     final series = request.series;
     final report = request.report;
@@ -407,6 +411,14 @@ class _RequestCard extends StatelessWidget {
                               ),
                             ),
                           ),
+                          // Which parent it is, for a child.
+                          if (lesson.payerName case final payer?)
+                            Text(
+                              'Paid by ${nameOf(payer)}',
+                              style: HiCoachText.caption.copyWith(
+                                color: c.grey,
+                              ),
+                            ),
                           if (sameTime != null)
                             Text(
                               sameTime.historyLine,
@@ -451,8 +463,15 @@ class _RequestCard extends StatelessWidget {
                   _Line(icon: Symbols.groups_rounded, text: line)
                 else
                   Text(line, style: HiCoachText.label.copyWith(color: c.grey)),
+              if (request.sportLine case final line? when !onLesson)
+                _Line(icon: Symbols.sports_rounded, text: line),
               if (place != null && !onLesson)
                 _Line(icon: Symbols.location_on_rounded, text: place),
+              if (request.placeLine case final line? when !onLesson)
+                if (place == null)
+                  _Line(icon: Symbols.location_on_rounded, text: line)
+                else
+                  Text(line, style: HiCoachText.label.copyWith(color: c.grey)),
               if (report != null) ...[
                 _Line(icon: report.kind.icon, text: report.line),
                 _Line(
@@ -516,6 +535,8 @@ class _RequestCard extends StatelessWidget {
                         '$len';
                   }(),
                 ),
+                if (request.changeLine case final line?)
+                  _Line(icon: Symbols.repeat_rounded, text: line),
                 Text(
                   'The ${SgFormat.time(start)} lesson stands unless you accept.',
                   style: HiCoachText.label.copyWith(color: c.grey),

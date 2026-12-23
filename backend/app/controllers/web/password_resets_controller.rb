@@ -12,10 +12,11 @@ module Web
     # GET /auth/forgot
     def new; end
 
-    # POST /auth/forgot {email, return_to}. The same answer for every email.
+    # POST /auth/forgot {email, return_to, again}: again from "Send a new code", so the page says so. The same answer for every email.
     def create
       ::Identity::PasswordReset.ask(text(:email))
       session[:reset_email] = text(:email).strip.first(254)
+      flash[:code_again] = true if params[:again]
       redirect_to reset_password_page_path(return_to: return_path), status: :see_other
     end
 

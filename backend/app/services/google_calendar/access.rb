@@ -13,6 +13,19 @@ module GoogleCalendar
       @tell = tell
     end
 
+    # Yields the token for questions to Google. Access can end while the token held still has time on it:
+    # Google then refuses the token itself, so it is asked for another, which says whether access is lost.
+    def use
+      held = token
+      begin
+        yield held
+      rescue AccessLost
+        @connection.update!(token_expires_at: nil)
+        token
+        raise Unavailable, "Google refused a token it gave; it has given another"
+      end
+    end
+
     def token
       expires = @connection.token_expires_at
       return @connection.access_token if @connection.access_token.present? && expires && expires > @now + MARGIN

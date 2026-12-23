@@ -17,8 +17,8 @@ module Admin
       @paid_count = UnpaidCharge.where.not(paid_at: nil).count
       @paid = charges.where.not(paid_at: nil).order(paid_at: :desc).limit(params[:paid] == "all" ? nil : PAID_SHOWN)
       @left_over = LeftOverPayment.open.order(:created_at)
-                                  .includes(card_payment: [ :payer, { lesson: [ :learner, { coach_profile: :user } ],
-                                                                      group_class_place: [ :learner, { group_class: { coach_profile: :user } } ] } ])
+                                  .includes(card_payment: [ :payer, { lesson: [ :learner, :unpaid_charge, { coach_profile: :user } ],
+                                                                      group_class_place: [ :learner, :unpaid_charge, { group_class: { coach_profile: :user } } ] } ])
       @to_give_back = Lesson.old_app_to_give_back.includes(:payer, :cancellation, coach_profile: :user).order(:starts_at)
       @approver = StaffMember.approves_payouts?(current_staff)
     end
@@ -50,7 +50,7 @@ module Admin
     def act
       redirect_to admin_unpaid_lessons_path, notice: yield
     rescue Refused => e
-      redirect_to admin_unpaid_lessons_path, alert: e.message
+      redirect_to admin_unpaid_lessons_path, **refusal(e)
     rescue Payments::Unavailable
       redirect_to admin_unpaid_lessons_path, alert: "Airwallex can't be reached just now, so it isn't marked yet. Try again in a few minutes."
     end

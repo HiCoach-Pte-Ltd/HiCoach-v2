@@ -268,17 +268,22 @@ above; gradients, glows and stock photos stay out.
 1. **One dark area per screen.** An Ink band at the top holds the screen's most important thing,
    not just a title. Home: this month's money (Month to date in Sora 34 on Emerald 400, the
    wallet, the bar against the best month, when to withdraw). Schedule: the title and both
-   switches. Sign-in: the whole screen is Ink.
+   switches. Sign-in: the whole screen is Ink. Students (with how many) and Messages (with New
+   message) have the band on a phone too (Decided, Joshua, 23 Dec 2026), so all five coach tabs do;
+   on a computer their title is on the page (`HcTabBand`).
    **One kind of page top** (Decided, Joshua, 23 Dec 2026): every page opened from another, in the coach
    app as in the student app, has the same Ink band: Back, the title, then a line under it. A small word
    such as Done, or the status chip, sits at the right of Back. The rest is Recommended: Claude's
    choice, 23 Dec 2026. The band scrolls away with the page and the strip behind the phone's clock stays
    Ink. A step that is given up has a cross (Close) in place of Back. On a computer the side menu is
-   the dark area, so the same top is drawn on the page, in Ink words. In code: `HcInnerPage` with
-   `HcPageBand`.
+   the dark area, so the same top is drawn on the page, in Ink words. The pages opened from Sign in
+   (email, forgotten password, a code to type) have it too. A page with a fixed name shows it while it
+   loads and when it can't load. In code: `HcInnerPage` with `HcPageBand`.
 2. **Grey page, light cards.** Screens sit on Paper 2, the coach's inner pages too (Decided, Joshua,
    23 Dec 2026); cards and lists are Paper with a Line border, so they stand out by colour rather than
-   by lines alone. A box straight on the page is Paper, not Paper 2.
+   by lines alone. A box straight on the page is Paper, not Paper 2. On a computer a page that is one
+   column sits in the middle beside the menu, the Students list and the wallet's Balance included
+   (Decided, Joshua, 23 Dec 2026).
 3. **Emerald means now or yes.** Solid Emerald 500 marks the one thing that is next or picked:
    the next lesson's time block, the picked day, today in the week grid. Emerald 50 marks a
    confirmed lesson's time block, and the days between a holiday's first and last. Anything waiting, done or cancelled stays Paper 2. The block is as wide

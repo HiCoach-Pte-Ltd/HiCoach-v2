@@ -66,6 +66,18 @@ module StudentHolidays
       assert_equal [ users(:alex) ], StudentHolidays.told(learners(:alex))
     end
 
+    test "a parent whose account is switched off or closed isn't named as told" do
+      review = -> { Coach::StudentHolidayReview.new(plan, now: now).told_line }
+      tom
+      assert_equal %w[Lisa Tom], review.call.scan(/Lisa|Tom/).sort
+      %i[switched_off_at closed_at].each do |shut|
+        tom.update_columns(shut => now)
+        assert_equal "Lisa is told.", review.call
+        assert_equal " Lisa has been told.", Coach::StudentHolidayChangeReview.have_been_told(StudentHolidays::Set.told_by_coach(plan))
+        tom.update_columns(shut => nil)
+      end
+    end
+
     test "a lesson inside the window is charged unless Daniel waives it" do
       set(from: "2026-12-12", to: "2026-12-12")
       c = lessons(:chloe_today).reload.cancellation

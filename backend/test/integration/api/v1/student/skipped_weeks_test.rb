@@ -69,9 +69,12 @@ class StudentSkippedWeeksApiTest < ActionDispatch::IntegrationTest
   test "the example: a week Daniel skipped has suggestions first, the nearest times on that day" do
     Coach::SeriesWeekSkip.new(daniel, recurring_series(:chloe_saturdays), dates: [ "2027-01-02" ], now: Time.current).call
     week = SkippedWeeks.for_user(lisa, now: Time.current).find { _1.starts_at == t("2027-01-02 11:00") }
-    screen(week)
+    with_payments { screen(week) }
     assert_response :ok
     assert_matches_example "student_skipped_week.json", body
+    assert_equal [ [ "2026-12-12T10:00:00+08:00", 8000, "S$80 is held on your card, not taken. For a time less than 24 hours away: once Daniel accepts, you pay for the lesson even if you cancel." ],
+                   [ "2026-12-13T09:00:00+08:00", 8000, "S$80 is held on your card, not taken." ], [ "2026-12-19T07:00:00+08:00", 8000, "S$80 is paid by card." ] ],
+                 body["amounts"].map { _1.values_at("from", "shown_cents", "line") }
     assert_equal "Chloe's weekly lesson with Daniel has no lesson on Sat 2 Jan at 11:00 am: Daniel skipped this week.", body["intro_lines"].first
     assert_equal [ "Suggested", [ "Sat 2 Jan, 10:00 am", "Sat 2 Jan, 9:00 am", "Sat 2 Jan, 8:00 am" ] ],
                  [ body.dig("suggested", "label"), body.dig("suggested", "slots").map { _1["label"] } ]
@@ -143,6 +146,44 @@ class StudentSkippedWeeksApiTest < ActionDispatch::IntegrationTest
       assert_response :conflict
       assert_equal before, booked
       assert_equal 1, fake.held.size
+    end
+  end
+
+  # Spec, "Charging and credits", 13.
+  test "the price changes after the screen was read: nothing is asked or held, and the amount read again asks" do
+    give_card(lisa)
+    with_payments do |fake|
+      time = free_times(1)
+      shown = body["amounts"].first["shown_cents"]
+      recurring_series(:chloe_saturdays).update!(rate_cents: 9000)
+      before = booked
+      post path, params: { times: time, shown_cents: shown }, headers: auth(:lisa), as: :json
+      assert_equal [ 409, "book_price_changed", "The price changed. Check the new price and try again." ], [ response.status, *error ]
+      assert_equal [ before, [] ], [ booked, fake.held ]
+
+      shown = screen["amounts"].first["shown_cents"]
+      post path, params: { times: time, shown_cents: shown }, headers: auth(:lisa), as: :json
+      assert_response :ok
+      assert_equal [ 9000, 9000 ], [ shown, CardPayment.sole.amount_cents ]
+    end
+  end
+
+  test "Tom's screen has the price his page says and nothing about Lisa's card or credit; his ask is compared with it" do
+    give_card(lisa)
+    give_credit(lisa, 60)
+    headers = tom_headers
+    with_payments do
+      amount, free = screen(headers: headers)["amounts"].first(2)
+      assert_equal [ 8000, "For a time less than 24 hours away: once Daniel accepts, Lisa pays for the lesson even if you cancel." ],
+                   amount.values_at("shown_cents", "line")
+      assert_equal [ 8000, nil ], free.values_at("shown_cents", "line")
+      assert_not_includes response.body, "credit"
+      time = body["days"].first["slots"].first["value"]
+      post path, params: { times: [ time ], shown_cents: 7000 }, headers: headers, as: :json
+      assert_equal "book_price_changed", error.first
+      post path, params: { times: [ time ], shown_cents: amount["shown_cents"] }, headers: headers, as: :json
+      assert_response :ok
+      assert_equal 60, asked.sole.reserved_credit_minutes
     end
   end
 

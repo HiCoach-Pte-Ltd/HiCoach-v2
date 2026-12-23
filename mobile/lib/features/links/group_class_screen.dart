@@ -606,7 +606,8 @@ class _StudentRow extends StatelessWidget {
   }
 }
 
-/// "2 students" on the left; "S$90 each" and "S$60 an hour" on the right.
+/// "2 students" on the left; "S$90 each" and "S$60 an hour" on the right. In a
+/// class of 1 hour they are the same, and only the first is said.
 class _RateRow extends StatelessWidget {
   const _RateRow({required this.rate, required this.first});
 
@@ -637,10 +638,11 @@ class _RateRow extends StatelessWidget {
               rate.students == 1 ? rate.price : '${rate.price} each',
               style: HiCoachText.bodyStrong.copyWith(color: c.ink),
             ),
-            Text(
-              '${rate.hourlyRate} an hour',
-              style: HiCoachText.caption.copyWith(color: c.grey),
-            ),
+            if (rate.hourlyRate != rate.price)
+              Text(
+                '${rate.hourlyRate} an hour',
+                style: HiCoachText.caption.copyWith(color: c.grey),
+              ),
           ],
         ),
       ),

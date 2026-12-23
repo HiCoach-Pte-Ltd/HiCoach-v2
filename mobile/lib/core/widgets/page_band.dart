@@ -8,6 +8,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../layout/wide_layout.dart';
 import 'ink_band.dart';
 import 'page_list.dart';
+import 'phone_back.dart';
 import 'whole_text.dart';
 
 /// Goes back from a page, or to [back] when it was opened by its address.
@@ -60,23 +61,7 @@ class HcPageBand extends StatelessWidget {
       children: [
         Row(
           children: [
-            lead ??
-                // The arrow's own space lines it up with the edge.
-                Transform.translate(
-                  offset: const Offset(-HiCoachShape.space12, 0),
-                  child: IconButton(
-                    tooltip: close ? 'Close' : 'Back',
-                    onPressed: onBack,
-                    icon: Icon(
-                      close
-                          ? Symbols.close_rounded
-                          : Symbols.chevron_left_rounded,
-                    ),
-                    color: dark ? c.paper : c.ink,
-                    disabledColor: c.grey,
-                    style: ButtonStyle(side: hcButtonSide(c, onDark: dark)),
-                  ),
-                ),
+            lead ?? _BackButton(onPressed: onBack, close: close, dark: dark),
             if (trailing case final trailing?)
               Expanded(
                 child: Align(alignment: Alignment.centerRight, child: trailing),
@@ -120,24 +105,188 @@ class HcPageBand extends StatelessWidget {
   }
 }
 
+/// Back, or a cross that says Close.
+class _BackButton extends StatelessWidget {
+  const _BackButton({
+    required this.onPressed,
+    required this.dark,
+    this.close = false,
+  });
+
+  final VoidCallback? onPressed;
+  final bool dark;
+  final bool close;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    // The arrow's own space lines it up with the edge.
+    return Transform.translate(
+      offset: const Offset(-HiCoachShape.space12, 0),
+      child: HcPhoneBack(
+        onBack: onPressed,
+        builder: (back) => IconButton(
+          tooltip: close ? 'Close' : 'Back',
+          onPressed: back,
+          icon: Icon(
+            close ? Symbols.close_rounded : Symbols.chevron_left_rounded,
+          ),
+          color: dark ? c.paper : c.ink,
+          disabledColor: c.grey,
+          style: ButtonStyle(side: hcButtonSide(c, onDark: dark)),
+        ),
+      ),
+    );
+  }
+}
+
+/// A tab's screen, which has no Back of its own. Opened over another screen, as
+/// from the list of notices, it gets Back in a row above it; as a tab it is
+/// shown as it is. [dark] says its top is the dark area, which the row then
+/// joins on a phone.
+class HcTabPage extends StatelessWidget {
+  const HcTabPage({super.key, this.dark = true, required this.child});
+
+  final bool dark;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!(ModalRoute.canPopOf(context) ?? false)) return child;
+    final c = context.colors;
+    final dark = this.dark && HcPageBand.darkOf(context);
+    final side = HcLayout.wideOf(context)
+        ? HiCoachShape.space32
+        : HiCoachShape.space20;
+    final back = Padding(
+      padding: EdgeInsets.fromLTRB(side, HiCoachShape.space8, side, 0),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: _BackButton(onPressed: () => context.pop(), dark: dark),
+      ),
+    );
+    return Material(
+      color: c.paper2,
+      child: Column(
+        children: [
+          if (dark)
+            HcInkBand(padding: EdgeInsets.zero, joined: true, child: back)
+          else
+            SafeArea(bottom: false, child: back),
+          Expanded(
+            child: MediaQuery.removePadding(
+              context: context,
+              removeTop: true,
+              child: child,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The top of a tab that is a list (docs/brand.md, "One dark area per screen"):
+/// its [title], [about] under it and [trailing] at the right. It stays in place
+/// while the list scrolls. Dark on a phone, drawn on the page on a computer.
+class HcTabBand extends StatelessWidget {
+  const HcTabBand({super.key, required this.title, this.about, this.trailing});
+
+  final String title;
+  final String? about;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final dark = HcPageBand.darkOf(context);
+    final words = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 2,
+      children: [
+        Semantics(
+          header: true,
+          child: HcWholeText(
+            title,
+            style: HiCoachText.title1.copyWith(color: dark ? c.paper : c.ink),
+          ),
+        ),
+        if (about case final about?)
+          Text(
+            about,
+            style: HiCoachText.label.copyWith(
+              color: dark ? c.greyOnDark : c.grey,
+            ),
+          ),
+      ],
+    );
+    // With large text what is at the right goes under the title.
+    final content = switch (trailing) {
+      null => words,
+      final trailing when HcLayout.largeTextOf(context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [words, trailing],
+      ),
+      final trailing => Row(
+        children: [
+          Expanded(child: words),
+          trailing,
+        ],
+      ),
+    };
+    if (dark) {
+      return SizedBox(
+        width: double.infinity,
+        child: HcInkBand(
+          padding: const EdgeInsets.symmetric(
+            horizontal: HiCoachShape.space20,
+            vertical: HiCoachShape.space16,
+          ),
+          child: content,
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        HiCoachShape.space20,
+        HiCoachShape.space32,
+        HiCoachShape.space20,
+        0,
+      ),
+      child: SizedBox(width: double.infinity, child: content),
+    );
+  }
+}
+
 /// A word to tap in a page's top, as Skip and Done.
 class HcBandButton extends StatelessWidget {
-  const HcBandButton(this.label, {super.key, required this.onPressed});
+  const HcBandButton(
+    this.label, {
+    super.key,
+    this.icon,
+    this.semanticsLabel,
+    required this.onPressed,
+  });
 
   final String label;
+  final IconData? icon;
+
+  /// What a screen reader says, where [label] alone is too short.
+  final String? semanticsLabel;
   final VoidCallback? onPressed;
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
     final dark = HcPageBand.darkOf(context);
-    return TextButton(
+    return TextButton.icon(
       onPressed: onPressed,
+      icon: icon == null ? null : Icon(icon, size: 20),
       style: TextButton.styleFrom(
         foregroundColor: dark ? c.emerald400 : c.emerald700,
         disabledForegroundColor: c.grey,
       ).copyWith(side: hcButtonSide(c, onDark: dark)),
-      child: Text(label, softWrap: false),
+      label: Text(label, semanticsLabel: semanticsLabel, softWrap: false),
     );
   }
 }

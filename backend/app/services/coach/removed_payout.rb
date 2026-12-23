@@ -66,7 +66,7 @@ module Coach
 
     def dispute_open?
       Disagreement.undecided.of_coach(@coach).exists? ||
-        CardDispute.where.not(status: CardDispute::OVER_STATUSES).any? { _1.coach_profile == @coach }
+        CardDispute.still_open.of_coach(@coach).any? { !_1.nothing_bought? }
     end
   end
 end

@@ -102,16 +102,20 @@ class _StudentChildrenScreenState extends ConsumerState<StudentChildrenScreen> {
   );
 
   /// Asks before a change that can't be undone: "[label]?", with [label] as
-  /// the button and [line] saying what it does.
-  Future<bool> _sure(String label, String? line) async =>
+  /// the button and [line] saying what it does. [name] is who stays otherwise.
+  Future<bool> _sure(String label, String? line, String name) async =>
       await showLessonSheet<bool>(
         context,
-        (_) => SureSheet(label: label, line: line),
+        (_) => SureSheet(label: label, line: line, keepLabel: 'Keep $name'),
       ) ??
       false;
 
   Future<void> _remove(ChildEntry child, String label) async {
-    if (_sending || !await _sure(label, child.removeLine) || !mounted) return;
+    if (_sending ||
+        !await _sure(label, child.removeLine, child.name) ||
+        !mounted) {
+      return;
+    }
     await _send(child.id, (children) => children.remove(child.id));
   }
 
@@ -121,7 +125,8 @@ class _StudentChildrenScreenState extends ConsumerState<StudentChildrenScreen> {
     String label,
     String? line,
   ) async {
-    if (_sending || !await _sure(label, line) || !mounted) return;
+    final name = child.parents.firstWhere((p) => p.id == parentId).name;
+    if (_sending || !await _sure(label, line, name) || !mounted) return;
     await _send(
       child.id,
       (children) => children.removeParent(child.id, parentId),
@@ -150,7 +155,7 @@ class _StudentChildrenScreenState extends ConsumerState<StudentChildrenScreen> {
         return ref.refresh(childrenProvider.future);
       },
       band: StudentPageBand(
-        when: screen?.title,
+        when: screen?.title ?? 'Your children',
         about: screen?.intro,
         back: Routes.studentAccount,
       ),
@@ -326,6 +331,7 @@ class _ChildCardState extends State<_ChildCard> {
           HcTextField(
             label: words.name,
             controller: _name,
+            saved: child.name,
             enabled: on,
             maxLength: widget.nameMax,
             textCapitalization: TextCapitalization.words,

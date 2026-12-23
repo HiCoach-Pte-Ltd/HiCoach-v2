@@ -39,6 +39,9 @@ class NoShowReport < ApplicationRecord
   def overruled? = status == "overruled"
   def answerable? = waiting? && going?
 
+  # A student's report about their own place in a class, not a parent's about a child's.
+  def about_own_place? = group_class_place.present? && group_class_place.learner.user_id == reported_by_id
+
   # Whether what it is about is still on: a booked lesson, or a place in a class that isn't cancelled.
   def going? = subject.status == "confirmed" && (lesson.present? || occasion.status == "open")
 

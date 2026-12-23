@@ -8,7 +8,8 @@ module GroupClasses
   # time, they leave the weekly class, as a weekly lesson stops after 3 (Payments::HoldFailed). Only the
   # weeks of the parent who pays for the weekly class count: a week the other parent added is their own.
   #
-  # The payer and the coach are each told (class_place_lost).
+  # The payer and the coach are each told (class_place_lost). The payer also hears of money that was taken for it all the
+  # same (taken_cents; LeftOverPayment.taken_for), and never that nothing was charged, also once staff have settled it (taken_settled).
   class PlaceLost
     def initialize(place, now:)
       @place = place
@@ -20,6 +21,8 @@ module GroupClasses
     def call
       CoachLock.with(@coach) do
         next unless @place.reload.status == "confirmed" && @class.reload.to_come?(@now)
+        # Its bank approved the payment in the same moment.
+        next if @place.card_payments.exists?(status: "held", payer_id: @place.payer_id)
 
         give_up(@place, "card")
         ended = member.present? && times_lost >= Payments::HoldFailed::SERIES_LIMIT
@@ -51,8 +54,12 @@ module GroupClasses
 
     def tell(weekly_ended)
       data = GroupClasses.place_data(@place).merge(payer_name: @place.payer.name, coach_name: @coach.user.name, weekly_ended: weekly_ended,
+                                                   keeps_other_weeks: member.present? && !weekly_ended,
                                                    joined: @class.joined, capacity: @class.capacity)
-      [ @place.payer, @coach.user ].each { Notify.record(user: _1, kind: "class_place_lost", data: data) }
+      taken = LeftOverPayment.taken_for(@place)
+      money = taken.settled? ? { taken_settled: true } : { taken_cents: taken.amount_cents } if taken
+      Notify.record(user: @place.payer, kind: "class_place_lost", data: { **data, **money.to_h })
+      Notify.record(user: @coach.user, kind: "class_place_lost", data: data)
     end
   end
 end
