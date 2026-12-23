@@ -627,7 +627,7 @@ Used by one command only, never by the server: `EMAIL` (`live.sh staff`); `WRITE
 
 ## Where the test site's address could still reach real people
 
-Every place in the code and settings that holds it, looked for on 24 Dec 2026, with the step that changes it.
+Every place in the code and settings that holds it, looked for on 23 Dec 2026, with the step that changes it.
 
 | Where | Today | Changes in |
 |---|---|---|
