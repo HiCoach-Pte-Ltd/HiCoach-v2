@@ -9,10 +9,13 @@ module Admin
       @now = now
     end
 
-    def add!(note)
+    # press: the form's own id (AdminFormsHelper#press_field), which becomes the point's: the same form sent twice
+    # gives one point.
+    def add!(note, press: nil)
       note = checked(note, "Write why the point is added.")
       CoachLock.with(@coach) do
-        @coach.penalty_points.create!(reason: "added_by_staff", added_by: @by, note: note, given_at: @now)
+        @coach.penalty_points.find_by(id: press) ||
+          @coach.penalty_points.create!(id: press, reason: "added_by_staff", added_by: @by, note: note, given_at: @now)
       end
     end
 
@@ -20,7 +23,11 @@ module Admin
       note = checked(note, "Write why the point is removed.")
       CoachLock.with(@coach) do
         # Read again: another staff member may have removed it since, and their reason stays.
-        raise Refused, "That point was already removed." if point.reload.removed?
+        if point.reload.removed?
+          next if point.removed_by == @by && point.removed_note == note # their own second press
+
+          raise Refused, "That point was already removed."
+        end
 
         point.update!(removed_at: @now, removed_by: @by, removed_note: note)
       end
