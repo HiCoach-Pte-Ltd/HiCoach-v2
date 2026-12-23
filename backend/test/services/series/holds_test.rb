@@ -46,6 +46,19 @@ module Series
       assert_nil Holds.holder(coach, t("2027-01-20 19:00"), t("2027-01-20 20:00"))   # Sarah Koh's waiting Wednesdays
     end
 
+    test "everything held over a long time, asked for at once: no week that has a lesson, was skipped or is another series'" do
+      ravi = recurring_series(:ravi_mondays)
+      SeriesWeek.create!(recurring_series: ravi, usual_starts_at: t("2027-01-11 19:00"), status: "skipped", reason: "holiday")
+      SeriesWeek.create!(recurring_series: ravi, usual_starts_at: t("2027-01-18 19:00"), status: "moved",
+                         starts_at: t("2027-01-19 19:00"), ends_at: t("2027-01-19 20:00"), reason: "coach_choice")
+      held = ->(**options) { Holds.checker(coach, **options).holds(t("2026-12-20 00:00"), t("2027-01-26 00:00")).select { _1.first == ravi }.map(&:second) }
+      assert_equal [ t("2027-01-04 19:00"), t("2027-01-19 19:00"), t("2027-01-25 19:00") ], held.call
+      assert_empty held.call(except: ravi)
+
+      ravi.update!(lessons_created_until: nil)
+      assert_equal [ t("2027-01-04 19:00"), t("2027-01-19 19:00"), t("2027-01-25 19:00") ], held.call, "21 and 28 December have their lessons"
+    end
+
     test "except leaves one series out" do
       assert_nil Holds.holder(coach, t("2027-01-18 19:00"), t("2027-01-18 20:00"), except: recurring_series(:ravi_mondays))
     end
