@@ -191,7 +191,7 @@ module Push
         return "It can't go back to your card while your bank looks at your dispute of this payment. We tell you when that changes." if @data["stands"] == "bank_open"
 
         if @data["stands"] == "too_late"
-          return "You paid by PayNow more than 90 days ago, so it can't go back to that bank account. HiCoach still has to send it to you another way. We tell you then."
+          return "You paid by PayNow more than 90 days ago, so it may not be able to go back to that bank account. HiCoach is finding out how to send it to you. We tell you then."
         end
 
         part = @data["bank_cents"].to_i

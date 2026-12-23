@@ -15,7 +15,7 @@ module Packages
   #   CardRefund on the purchase's payment; CardRefundsJob sends it and tries again while Airwallex can't
   #   be reached), and the credit can't be booked with any more (CreditBatch#paid_back_minutes). Airwallex
   #   sends PayNow money back for 90 days only: after that the refund fails, staff see it, and the payer reads that
-  #   HiCoach still has to send it another way ("too_late").
+  #   HiCoach is finding out how to send it ("too_late").
   # - The payer is told (package_paid_back), unless their own account is switched off: the money goes
   #   back all the same. They also get one email with all of their packages in it (PaidBackMailer).
   # - While their bank has the payment, or asks about it, the refund isn't sent (Payments::Chargeback.why_no_refund) and
@@ -181,7 +181,7 @@ module Packages
 
     # Where the money is, for the payer: "going_back", "bank_open" (their bank hasn't decided), "bank_paid" (it gave them the
     # whole payment), "to_settle" (it gave part, or the refund is made at Airwallex: staff settle it), "too_late" (paid by PayNow
-    # too long ago for Airwallex to send it back: staff send it another way), "settled" (they did).
+    # so long ago that Airwallex will most likely refuse), "settled" (they did).
     # Nil when nothing stops it and it isn't sent yet, or when it failed for another reason.
     def self.stands(refund)
       return { stands: "settled" } if refund.settled_by_hand?

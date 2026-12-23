@@ -39,10 +39,12 @@ module Admin
                short_cents: [ wallet - [ has, 0 ].max, 0 ].max)
     end
 
-    # Of these PayBack::Rows, the PayNow money Airwallex won't send back any more; nil when there is none.
+    # Of these PayBack::Rows, the PayNow money Airwallex will most likely refuse to send back; nil when there is none.
+    # It is still asked, so staff wait for its answer: whoever paid the student at once could have paid twice.
     def self.too_late_line(rows)
       cents = rows.select(&:too_late?).sum(&:cents)
-      "#{Copy.money(cents)} of it was paid by PayNow more than 90 days ago. Airwallex doesn't send that back, so HiCoach still has to send it another way." if cents.positive?
+      "#{Copy.money(cents)} of it was paid by PayNow more than 90 days ago. Airwallex doesn't send that back as a rule, so it will most likely have to go " \
+        "another way. HiCoach asks Airwallex first: wait until this page says that it was refused." if cents.positive?
     end
 
     # The same for one refund (CardRefund), once Airwallex has said no and it isn't settled yet. Not while Airwallex may
@@ -50,7 +52,7 @@ module Admin
     def self.too_late_note(refund)
       return unless refund.package_purchase&.too_late_for_paynow_back? && refund.refused? && !refund.settled_by_hand?
 
-      "#{Copy.first_name(refund.paid.payer.name)} paid by PayNow more than 90 days ago, and Airwallex doesn't send that back. HiCoach still has to send the " \
+      "Airwallex refused this: #{Copy.first_name(refund.paid.payer.name)} paid by PayNow more than 90 days ago. HiCoach still has to send the " \
         "#{Copy.money(refund.amount_cents)} another way. Then mark it settled by hand on Disagreements."
     end
 

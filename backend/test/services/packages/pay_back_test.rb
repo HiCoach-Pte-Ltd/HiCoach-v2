@@ -354,12 +354,12 @@ module Packages
 
     # --- Paid by PayNow, which Airwallex sends back for 90 days only ---
 
-    TOO_LATE = "You paid by PayNow more than 90 days ago, so it can't go back to that bank account. HiCoach still has to send it to you another way. We tell you then.".freeze
+    TOO_LATE = "You paid by PayNow more than 90 days ago, so it may not be able to go back to that bank account. HiCoach is finding out how to send it to you. We tell you then.".freeze
 
     def paid_by_paynow(at:) = buy(at: at).tap { _1.update!(paynow: true) }
     def not_sent = Notification.where(kind: "refund_failed").map(&:body)
 
-    test "paid by PayNow over 90 days ago: she reads that HiCoach still has to send it another way, and hears it once it is settled" do
+    test "paid by PayNow over 90 days ago: she reads that HiCoach is finding out how to send it, and hears it once it is settled" do
       purchase = paid_by_paynow(at: "2026-09-12 10:00")
       @fake.refuse_refund = true
       remove

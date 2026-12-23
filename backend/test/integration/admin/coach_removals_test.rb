@@ -104,19 +104,28 @@ class AdminCoachRemovalsTest < ActionDispatch::IntegrationTest
                  flash[:notice]
   end
 
-  test "a package paid by PayNow over 90 days ago: staff read before and after that Airwallex won't send it back, and what to do" do
+  test "a package paid by PayNow over 90 days ago: staff read to wait for Airwallex's answer, and only then to send it another way" do
     sign_in_approver
     @purchase.update!(paynow: true, paid_at: 91.days.ago)
     get admin_coach_path(coach)
-    assert_includes page.squish, "S$915.12 of it was paid by PayNow more than 90 days ago. Airwallex doesn't send that back, so HiCoach still has to send it another way."
+    wait = "S$915.12 of it was paid by PayNow more than 90 days ago. Airwallex doesn't send that back as a rule, so it will most likely have to go another way. " \
+           "HiCoach asks Airwallex first: wait until this page says that it was refused."
+    assert_includes page.squish, wait
 
-    @fake.refuse_refund = true
-    perform_enqueued_jobs(only: CardRefundsJob) { post path, params: { reason: "Left" } }
-    assert_equal "Daniel Reyes is removed. S$915.12 is due to 1 student. S$915.12 of it was paid by PayNow more than 90 days ago. Airwallex doesn't send that back, " \
-                 "so HiCoach still has to send it another way.", flash[:notice]
+    post path, params: { reason: "Left" }
+    assert_equal "Daniel Reyes is removed. S$915.12 is due to 1 student. #{wait}", flash[:notice]
+    # Airwallex can still make it: whoever paid Sarah by bank transfer now would have paid twice.
+    assert_equal "starting", CardRefund.sole.status
     [ admin_coach_path(coach), admin_disagreements_path ].each do |shown|
       get shown
-      assert_includes page.squish, "Sarah paid by PayNow more than 90 days ago, and Airwallex doesn't send that back. HiCoach still has to send the S$915.12 another way. " \
+      assert_not_includes page, "HiCoach still has to send"
+    end
+
+    @fake.refuse_refund = true
+    perform_enqueued_jobs(only: CardRefundsJob)
+    [ admin_coach_path(coach), admin_disagreements_path ].each do |shown|
+      get shown
+      assert_includes page.squish, "Airwallex refused this: Sarah paid by PayNow more than 90 days ago. HiCoach still has to send the S$915.12 another way. " \
                                    "Then mark it settled by hand on Disagreements."
     end
 
