@@ -342,7 +342,9 @@ void main() {
 
       expect(app.requestsTo('POST', '$_path/accept'), hasLength(1));
       expect(_sent(app), {'shown_cents': 8000});
+      // Said once, by the page, and not again in the bar at the bottom.
       expect(find.text(_accepted), findsOneWidget);
+      expect(find.byType(SnackBar), findsNothing);
       expect(
         t.getSemantics(find.text(_accepted)).flagsCollection.isLiveRegion,
         isTrue,
@@ -1028,6 +1030,31 @@ void main() {
         expect(find.text('Message Daniel'), findsOneWidget);
       });
     }
+  });
+
+  testPhone('once accepted, the lesson opens from the page', (t) async {
+    final app = await _open(
+      t,
+      _app(
+        reply: (o) => switch ((o.method, o.path)) {
+          ('POST', '$_path/accept') => jsonReply(200, {
+            'notice': _accepted,
+            'lesson_link': {
+              ..._booked,
+              'lesson': {'id': _firstLesson, 'label': 'See the lesson'},
+            },
+          }),
+          _ => null,
+        },
+      ),
+    );
+    final see = find.widgetWithText(FilledButton, 'See the lesson');
+    expect(see, findsNothing);
+    await t.tap(_accept);
+    await t.pumpAndSettle();
+    await t.tap(see);
+    await t.pumpAndSettle();
+    expect(_at(app), Routes.studentLesson(_firstLesson));
   });
 
   testPhone('a weekly lesson is asked about as a whole', (t) async {

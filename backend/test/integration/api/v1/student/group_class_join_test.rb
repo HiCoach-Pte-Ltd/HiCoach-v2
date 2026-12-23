@@ -409,7 +409,7 @@ class StudentGroupClassJoinTest < ActionDispatch::IntegrationTest
         assert_response :ok
         body
       end
-      assert_equal [ "Beginners' clinic with Daniel Reyes.", "You're told when a place opens." ], body.dig("group_class", "lines")
+      assert_equal [ "Beginners' clinic with Daniel Reyes." ], body.dig("group_class", "lines")
       assert_equal answers.first, answers.last
       assert_equal [ "We'll tell you when there's a place. You won't join automatically.", "We'll tell you when there's a place for Chloe." ],
                    [ body["notice"], body.dig("group_class", "waits").sole["line"] ]

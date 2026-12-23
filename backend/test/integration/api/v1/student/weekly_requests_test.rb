@@ -35,6 +35,8 @@ class StudentWeeklyRequestsApiTest < ActionDispatch::IntegrationTest
     assert_matches_example "student_weekly_request.json", body
     assert_equal [ asked.id, "Waiting for Daniel", false, "Wednesdays at 7:00 am", "Tennis with Daniel", "Chloe, 1 h" ],
                  body.values_at("id", "status", "booked", "when", "title", "who")
+    assert_equal [ "Daniel has until Wed 16 Dec, 6:00 am to answer. If someone else is confirmed for this time first, you'll be told and can pick another time." ],
+                 body["lines"]
     assert_equal "daniel-reyes", body.dig("coach", "slug")
     assert_equal [ [ "First lesson", "Wed 16 Dec" ], [ "Place", "Condo court, East Coast" ], [ "Court", "You book it" ], [ "Price", "S$80 a lesson" ] ],
                  body["rows"].map { _1.values_at("label", "value") }

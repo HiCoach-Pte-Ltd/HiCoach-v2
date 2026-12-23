@@ -20,9 +20,11 @@ import '../../core/sharing/sharing.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/day_strip.dart';
 import '../../core/widgets/ink_band.dart';
+import '../../core/widgets/phone_back.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/segmented_control.dart';
 import '../../core/widgets/slot_chip.dart';
+import '../../core/widgets/typed_text.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import '../places/place_models.dart';
 import 'booking_coach.dart';
@@ -182,7 +184,10 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
   /// custom time still set; from the custom time to the times, with the
   /// starts picked before still picked.
   void _back() {
-    if (_step == _Step.times) return _leave();
+    if (_step == _Step.times) {
+      TypedText.of(context)?.leave(context, _leave, when: form.typed);
+      return;
+    }
     _promoWait?.cancel();
     setState(() {
       if (_step == _Step.custom) {
@@ -759,7 +764,7 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
     final details = _step == _Step.details ? _details : null;
     final custom = _step == _Step.custom ? _custom : null;
     return PopScope(
-      canPop: _step == _Step.times,
+      canPop: _step == _Step.times && !form.typed && !nothingUnder(context),
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && !_sending) _back();
       },
@@ -933,7 +938,11 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
                 },
                 _Step.times => _NextFooter(
                   spans: [for (final p in _picked) p.span],
-                  priceLines: screen.lengthPriceLines,
+                  // The price is one lesson's.
+                  priceLines: [
+                    for (final line in screen.lengthPriceLines)
+                      _picked.length > 1 ? '$line each' : line,
+                  ],
                   label: 'Next',
                   onNext: _picked.isEmpty ? null : () => _next(screen),
                 ),
@@ -1351,9 +1360,12 @@ class _Band extends StatelessWidget {
                         // Under the heading, as on hicoach.app's booking page.
                         if (screen.reviews case final reviews?)
                           RatingLine(reviews.rating, onDark: true),
-                        for (final price in screen.priceLines)
+                        for (final line in [
+                          ...screen.priceLines,
+                          ...screen.creditLines,
+                        ])
                           Text(
-                            price,
+                            line,
                             style: HiCoachText.label.copyWith(
                               color: c.greyOnDark,
                             ),

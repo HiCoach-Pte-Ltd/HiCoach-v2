@@ -13,7 +13,7 @@
   <% if current_user.nil? %>
     <p>Lessons are paid by card. Sign in to add yours.</p>
     <div class="web-sign-in-box">
-      <%= render "web/shared/sign_in", heading: "Sign in", return_to: "/account/card" %>
+      <%= render "web/shared/sign_in", heading: "Sign in", return_to: card_page_path({ return_to: @return_to }.compact) %>
     </div>
   <% else %>
     <% if flash[:card_error] %><p class="web-error" role="alert"><%= flash[:card_error] %></p><% end %>
@@ -45,6 +45,13 @@
         <% if @page.message_hicoach? %>
           <%= render "web/shared/message_hicoach" %>
         <% end %>
+      </section>
+    <% end %>
+    <% if (failed = @page.last_failed) %>
+      <section class="web-box" aria-labelledby="card-failed">
+        <h2 class="web-box-title" id="card-failed"><%= failed.title %></h2>
+        <p><%= failed.line %></p>
+        <p><a href="<%= failed.subject.is_a?(Lesson) ? "/home/lessons/#{failed.subject.id}" : "/g/#{failed.subject.group_class.shared_code}" %>"><%= failed.button %></a></p>
       </section>
     <% end %>
 

@@ -245,6 +245,7 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
               HcTextField(
                 label: 'Title',
                 controller: _title,
+                enabled: !_saving,
                 maxLength: 60,
                 textCapitalization: TextCapitalization.sentences,
               ),
@@ -252,7 +253,7 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
                 'Leave it empty for "${widget.details.sportName} lesson".',
                 style: HiCoachText.caption.copyWith(color: c.grey),
               ),
-              HcPlaceField(controller: _place),
+              HcPlaceField(controller: _place, enabled: !_saving),
               if (_asking || _chargeLine != null)
                 Semantics(
                   liveRegion: true,
@@ -290,6 +291,7 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
                     ? 'Note for $_student'
                     : 'Previous note for $_student',
                 controller: _forStudent,
+                enabled: !_saving,
                 maxLength: 300,
                 textCapitalization: TextCapitalization.sentences,
               ),
@@ -298,6 +300,7 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
                     ? 'Your private note'
                     : 'Your previous note',
                 controller: _private,
+                enabled: !_saving,
                 maxLength: 300,
                 textCapitalization: TextCapitalization.sentences,
               ),
@@ -307,7 +310,9 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
                 child: Text(_saving ? 'Saving…' : 'Save'),
               ),
               TextButton(
-                onPressed: _saving ? null : () => Navigator.of(context).pop(),
+                onPressed: _saving
+                    ? null
+                    : () => Navigator.of(context).maybePop(),
                 child: const Text('Go back'),
               ),
             ],

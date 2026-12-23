@@ -178,6 +178,15 @@ class WebChatPagesTest < ActionDispatch::IntegrationTest
     assert_select "#chat-messages[data-last=?] .web-msg[data-id]:last-of-type", css_select(".web-msg").last["data-id"]
   end
 
+  test "Book at the top opens the coach's booking page, before the first message too" do
+    at_sample_time do
+      sign_in_as(:lisa)
+      get PATH
+    end
+    assert_nil chat
+    assert_select "header.web-chat-head a[href='/daniel-reyes']", text: "Book a lesson with Daniel"
+  end
+
   test "the box to write in has a label and the send button a name; a refused send points at the reason" do
     at_sample_time do
       sign_in_as(:lisa)

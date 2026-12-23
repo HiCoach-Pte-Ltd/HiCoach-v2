@@ -135,7 +135,9 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
               Flexible(child: _costStep(context, sheet)),
             if (sheet != null && !state.isLoading)
               TextButton(
-                onPressed: _sending ? null : () => Navigator.of(context).pop(),
+                onPressed: _sending
+                    ? null
+                    : () => Navigator.of(context).maybePop(),
                 child: Text(sheet.keepLabel),
               ),
           ],

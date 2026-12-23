@@ -4,9 +4,8 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../app/theme/hicoach_colors.dart';
-import '../../app/theme/hicoach_theme.dart';
 import '../auth/session_controller.dart';
+import 'typed_text.dart';
 
 /// Whether one of the coach's screens may close, for its route's `onExit`:
 /// with something [unsaved] they are asked first, told [what] would be lost.
@@ -40,23 +39,10 @@ FutureOr<bool> mayLeaveUnsaved(
     context,
     rootNavigator: true,
   ).popUntil((route) => route.settings.name != question);
-  return showDialog<bool>(
-    context: context,
+  return askLeaveUnsaved(
+    context,
+    what: what,
+    stay: stay,
     routeSettings: const RouteSettings(name: question),
-    builder: (context) => AlertDialog(
-      title: const Text('Leave without saving?'),
-      content: Text(what),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: Text(stay),
-        ),
-        OutlinedButton(
-          onPressed: () => Navigator.of(context).pop(true),
-          style: dangerButtonStyle(context.colors),
-          child: const Text('Leave'),
-        ),
-      ],
-    ),
-  ).then((leave) => leave ?? false);
+  );
 }

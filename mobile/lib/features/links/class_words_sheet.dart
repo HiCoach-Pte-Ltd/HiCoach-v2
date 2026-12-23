@@ -107,6 +107,7 @@ class _ClassWordsSheetState extends ConsumerState<_ClassWordsSheet> {
               HcTextField(
                 label: 'Title',
                 controller: _title,
+                enabled: !_saving,
                 maxLength: 60,
                 textCapitalization: TextCapitalization.sentences,
               ),
@@ -117,6 +118,7 @@ class _ClassWordsSheetState extends ConsumerState<_ClassWordsSheet> {
               HcTextField(
                 label: 'What the class covers',
                 controller: _description,
+                enabled: !_saving,
                 maxLength: 600,
                 maxLines: 5,
                 textCapitalization: TextCapitalization.sentences,
@@ -146,7 +148,9 @@ class _ClassWordsSheetState extends ConsumerState<_ClassWordsSheet> {
                 child: Text(_saving ? 'Saving…' : 'Save'),
               ),
               TextButton(
-                onPressed: _saving ? null : () => Navigator.of(context).pop(),
+                onPressed: _saving
+                    ? null
+                    : () => Navigator.of(context).maybePop(),
                 child: const Text('Go back'),
               ),
             ],
