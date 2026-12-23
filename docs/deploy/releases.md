@@ -34,6 +34,50 @@ side on the same database. These rules keep that safe. They come from trying it 
    off the sign-in screen (`mobile/lib/features/auth/sign_in_screen.dart`).
 5. Raise "Oldest version allowed" (`joshua-steps.md`, K) only once the new version is in that store for everyone.
 
+## Every press of "Live" is a release, also when you only switch the jobs
+
+**Actions → Live** always does three things in this order: it prepares the database, changes the web server, then changes the jobs. With
+**Which version** left empty it takes whatever the test site runs at that minute, and Claude merges at all hours. So "jobs `off`" with an empty
+box can put code on the live server that nobody has tried there.
+
+**On the night of the move, and in any emergency, type the version. The same one each time.**
+
+- **Where it is:** Actions → Live → the newest green run → its summary, "Version:" and 40 letters and numbers. Copy all 40.
+- **For the night** it is the version of the last dress rehearsal. Write it on paper beforehand. It must not be older than the version the app
+  in the stores was built from.
+
+**Have these ready before the night. Each is an answer you can't find at 2 am:**
+
+| What | Where it comes from |
+|---|---|
+| The version above | The last dress rehearsal |
+| The script `rehearsal.sh`, fetched new that day. An older one can stop at every `live import` with "Not understood: ." | `joshua-steps.md`, "Four things that come back in many steps" |
+| `bash rehearsal.sh live setup`, done the day before, and its key with Claude | `live.md`, "The night" |
+| Whoever stops the old app, awake, with a phone number | You |
+| The block of download addresses for the last copy. **It works for one hour,** so it is made on the night, when you are ready to paste it. Too late? Ask for a new block: the copy itself is still there | Claude, once the copy is uploaded |
+| The test app at an address of its own. Without it the last step, coach.hicoach.app, stops red | `staging.md`, step 2 |
+
+The numbers after `import empty` (`rows=`, `people=`, `settled=`) can't be prepared: the refusal itself names them.
+
+**What you see, and what to do.** Acted out on 23 Dec 2026 with the draft of the workflow against a stand-in for Google, stopped at each step:
+
+| The run | What is true then | What you do |
+|---|---|---|
+| Green, "Jobs: OFF." | The jobs are off | Open `https://api.hicoach.app/up/jobs`: "Jobs are not running." Go on |
+| Green, "Jobs: on, and running." | Everything runs the version in the summary | Compare the 40 letters with your paper |
+| "Skipped" | Nothing happened | The two words `RELEASE LIVE` or the branch weren't right. Press again |
+| Red, or you stopped it, with the jobs `off` | **The jobs may still be on:** they are switched off last. Cards are still charged | Press again with the same words. `import empty` and the import refuse while the jobs are on |
+| Red at "The jobs worker", with the jobs `on` | The jobs count as on but don't answer | Press again. If it is red twice, copy the red line to Claude |
+| Red: "No version to release" | Nothing was changed | The box was empty while the test site was being released, or fewer than 40 letters were typed. Type all 40 |
+
+**Nothing on this button can only be done once.** Pressed again with the same version, each stop came out as if it had never happened. What can't be
+taken back on the night is in `cutover.md`, "Going back": the emails once the jobs are on, a payout, and the release in the stores.
+If a paste in Cloud Shell stops: `cutover.md`, "If a step stops halfway".
+
+**For a wrong charge, when each minute counts,** the button is slow, because the jobs go last. Faster: `https://console.cloud.google.com`, project
+`hicoach-live` → **Cloud Run → Worker pools → hicoach-live-jobs → Delete** **(the clicks aren't checked)**. What waits stays in the database. Then
+press Live with the jobs `off` and the version typed.
+
 ## Going back to an older server
 
 An older app on a newer server is what the rules protect. **A newer app on an older server is not protected.** Tried with
