@@ -256,7 +256,7 @@ ask_airwallex() {
       curl -sS -m 30 -o /dev/null -w '%{http_code}' -K - -H 'Content-Type: application/json' -d '' \
         https://api.airwallex.com/api/v1/authentication/login 2> /dev/null) || true
     case "$answer" in
-      200 | 201) say "  Airwallex took them. They are the real account's."; return 0 ;;
+      200 | 201) say "  Airwallex took them. They are the real account's. This can't see whether all six boxes are ticked: compare them once more with that page."; return 0 ;;
       400 | 401 | 403) AIRWALLEX_ID="" AIRWALLEX_KEY=""; say "  Airwallex refused these two. One was cut short, or they are the sandbox's. Paste both again, or press Enter to leave them for later." ;;
       *) say "  NOTE: Airwallex couldn't be asked just now, so these two are kept unchecked. Tell Claude."; return 0 ;;
     esac
