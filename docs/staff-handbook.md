@@ -106,9 +106,12 @@ on **Unpaid**: see [A lesson wasn't paid for](#6-a-lesson-wasnt-paid-for).
 3. Compare the total with "Airwallex has S$… available". If Airwallex has less, the list can't be sent. Tell
    Joshua, who adds money to Airwallex.
 4. Press "Approve and send S$… in … payouts", read the question and press OK.
-5. Come back later the same day. Each row moves from "Being sent" to "Paid" or "Failed".
+5. Come back later the same day. Each row moves from "Being sent" to "Paid" or "Failed". "Not with Airwallex yet"
+   means that Airwallex hasn't confirmed it: HiCoach tries again by itself, and never sends it twice.
 
-**If it says "The list changed while you were looking at it."** nothing was sent. Read the new list and press again.
+**If it says "The list changed while you were looking at it."** your press sent
+nothing. Somebody held one back, or sent the list just before you: what they sent is under "With Airwallex". Read the
+page, and press again only for what is still under "To send now".
 
 **Can't be undone:** money that Airwallex has sent. Holding back works only before you press "Approve and send".
 
@@ -178,7 +181,13 @@ try to even it out with another button. Write down the lesson, what was sent and
 **Can't be undone:** the decision is final for that lesson.
 
 **A refund that didn't go through** is at the top of the same page with the reason. An approver presses "Send it
-again".
+again". There is no button while the student's bank has the payment, because the student could get the money twice.
+The page says why, and what to do once the dispute is over. **While a dispute is open, wait. Don't pay it by hand.**
+
+If you did give the money back another way (in Airwallex's web app, or by PayNow), an approver presses "Settled another
+way?" under the refund, writes what they checked at Airwallex, and presses "Mark as settled by hand". It leaves the list,
+and HiCoach never sends it. **Can't be undone.** An answered or unanswered enquiry may never get an end from Airwallex:
+the page then says to ask them first.
 
 **Not settled:** how to judge a case, for example how many minutes late is worth how much. That is Joshua's.
 Until he writes a rule, look at how the last ones were decided, further down the page.
@@ -216,7 +225,8 @@ this list only when the student's bank was already asked about the payment.
 A student told their bank they don't recognise a charge, or don't agree with it. The bank calls this a dispute and
 takes the money while it decides.
 
-**Look first.** Open **Disputes** and find **Answer by**. After that day the bank decides without us.
+**Look first.** Open **Disputes** and read **Answer by**. The nearest day is on top and says "Tomorrow" or "Today" in red
+when it is that near. After that day the bank decides without us.
 
 1. Press "Evidence". It puts together the booking, the charge, the lesson's steps, the chat and any reports. Opening
    it is kept in the Chat log.
@@ -401,6 +411,7 @@ digits of the card on their statement, and find those lines.
 | Two lines "Taken", for two lessons or packages | They paid for two things | Tell them which two. |
 | One "Taken" and one "Held, not taken" | The second is money set aside for a lesson to come | Tell them which lesson. It is taken when that lesson ends. |
 | "Held, then let go: not taken" | The money was set aside and never taken | Nothing. Their bank can show it for some days. |
+| "Taken before the lesson, and became credit" | The lesson was cancelled, or was made longer, so this payment is credit with that coach | Tell them it is in "Credit and cards" on the same page, or already used. |
 | "Taken, and it paid for nothing", or "left over" | Money came in that wasn't owed | Follow the link to **Unpaid**, and ask Joshua what to do with it. |
 | Two lines "Taken" for the same lesson, and nothing given back under them | Something went wrong | Give Joshua both of "Airwallex's id". |
 | Only one of the two | The other was paid from somebody else's login, or in the old app | Ask who else pays, and look at that person's page. |

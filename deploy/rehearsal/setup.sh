@@ -17,7 +17,7 @@
 #   bash rehearsal.sh link      by hand only: make the one-time upload link for the AWS steps
 #   bash rehearsal.sh site      put the test site's newest code on the rehearsal site
 #   bash rehearsal.sh import X  run one step of the v1 import on the rehearsal site's database, where X is
-#                               dry | write | fill-dry | fill | check | cards | files | empty (docs/deploy/rehearsal.md,
+#                               dry | write | fill-dry | fill | check | credit | cards | files | empty (docs/deploy/rehearsal.md,
 #                               "Running the import")
 #   bash rehearsal.sh stop      switch the database machine off between rehearsals
 #   bash rehearsal.sh start     switch it on again
@@ -31,7 +31,7 @@
 #   bash rehearsal.sh live setup      the bucket, the key pair and the read-only login, in the live project
 #   bash rehearsal.sh live key        show the public half of its encryption key
 #   bash rehearsal.sh live load       load v1's last copy beside the live database, as a second one named v1_copy
-#   bash rehearsal.sh live import X   X is empty | dry | write | fill-dry | fill | check | cards | cards-dry | cards-write |
+#   bash rehearsal.sh live import X   X is empty | dry | write | fill-dry | fill | check | credit | cards | cards-dry | cards-write |
 #                                     files | files-dry | files-write, on the live database
 #   bash rehearsal.sh live cards-list FILE   keep Airwallex's list of moved cards, uploaded to Cloud Shell as FILE
 #   bash rehearsal.sh live cards-lookup      ask Airwallex about each card in that list; writes nothing
@@ -542,10 +542,11 @@ make_import_account() {
 #   fill-dry  bin/rails v1:fill_forward                 counts only
 #   fill      the same with WRITE=1
 #   check     bin/rails v1:check                        the go or no-go numbers; writes nothing
+#   credit    bin/rails v1:credit_left                  whose credit in v1 didn't move, by id; writes nothing
 #   cards     bin/rails v1:cards_expected               who should have a saved card in v2; writes nothing
 #   files     bin/rails v1:files                         the names of the photos and videos to copy; writes nothing
 #   empty     bin/rails db:schema:load                  empties the rehearsal v2, for another try
-# What the job prints is counts and v2 ids, never a name or an address (backend/lib/tasks/
+# What the job prints is counts, v1 and v2 ids, never a name or an address (backend/lib/tasks/
 # v1_import.rake), and this shows it. HICOACH_REHEARSAL_DATABASE is what makes the import replace
 # every contact: without it the import refuses to write here.
 run_import() {
@@ -556,10 +557,11 @@ run_import() {
     fill-dry) tasks="v1:fill_forward" ;;
     fill) tasks="v1:fill_forward"; write=1 ;;
     check) tasks="v1:check" ;;
+    credit) tasks="v1:credit_left" ;;
     cards) tasks="v1:cards_expected" ;;
     files) tasks="v1:files" ;;
     empty) tasks="db:schema:load" ;;
-    *) halt "Use: bash rehearsal.sh import dry | write | fill-dry | fill | check | cards | files | empty" ;;
+    *) halt "Use: bash rehearsal.sh import dry | write | fill-dry | fill | check | credit | cards | files | empty" ;;
   esac
   step "The v1 import on the rehearsal site: $what"
   need_running
@@ -646,12 +648,13 @@ run_live_import() {
     fill-dry) tasks="v1:fill_forward" ;;
     fill) tasks="v1:fill_forward"; write=1; word="WRITE LIVE"; warning="This books the moved weekly lessons in the live v2." ;;
     check) tasks="v1:check" ;;
+    credit) tasks="v1:credit_left" ;;
     cards) tasks="v1:cards_expected" ;;
     cards-dry) tasks="v1:cards" ;;
     cards-write) tasks="v1:cards"; write=1; word="WRITE LIVE"; warning="This gives people in the live v2 the cards in Airwallex's list. The jobs then charge those cards." ;;
     files | files-dry) tasks="v1:files" ;;
     files-write) tasks="v1:files"; write=1; word="WRITE LIVE"; warning="This puts coaches' photos and videos in the live v2, for everyone to see." ;;
-    *) halt "Use: $ME import empty | dry | write | fill-dry | fill | check | cards | cards-dry | cards-write | files | files-dry | files-write" ;;
+    *) halt "Use: $ME import empty | dry | write | fill-dry | fill | check | credit | cards | cards-dry | cards-write | files | files-dry | files-write" ;;
   esac
   [[ $money =~ ^[0-9]+$ ]] || halt "After 'empty' comes a number, or nothing. Nothing was changed."
   step "The v1 import on the LIVE server: $what"

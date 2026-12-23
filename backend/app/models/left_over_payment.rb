@@ -36,7 +36,7 @@ class LeftOverPayment < ApplicationRecord
     end
   end
 
-  def self.goes_back?(payment, why) = why == DISTANCE && payment.card_disputes.none? { _1.money_taken? || !_1.over? }
+  def self.goes_back?(payment, why) = why == DISTANCE && Payments::Chargeback.disputes_of(payment).none? { _1.money_taken? || !_1.over? }
 
   # Why cents of money taken before the lesson are left over.
   def self.why(lesson, cents) = lesson.status != "completed" && cents <= lesson.surcharge_cents ? DISTANCE : CHANGED
