@@ -51,7 +51,8 @@ module StudentHolidays
         holidays = @learners.to_h { [ _1.id, new_holiday(_1) ] }
         Set.apply(@plan, holidays, by: @user, now: @now, waive: @waive)
         if @coach
-          Set.told_by_coach(@plan).each { tell(_1, coach: @coach) }
+          family = Set.family(@plan)
+          Set.told_by_coach(@plan).each { |user| family.include?(user) ? tell(user, coach: @coach) : tell(user, payer: user) }
         else
           coaches.each { |coach| tell(coach.user, coach: coach) }
           Set.other_payers(@plan, @user).each { |payer| tell(payer, payer: payer) }
@@ -93,10 +94,12 @@ module StudentHolidays
     end
 
     # Who hears about a coach's holiday for a student: the student's login or every parent of a
-    # child, and a parent who pays for something it cancels and is neither.
+    # child, and a parent who pays for something it cancels and is neither, who hears only of that.
     def self.told_by_coach(plan)
-      (plan.learners.flat_map { StudentHolidays.told(_1) } + plan.items.map(&:payer) + plan.places.map(&:payer)).compact.uniq
+      (family(plan) + plan.items.map(&:payer) + plan.places.map(&:payer)).compact.uniq
     end
+
+    def self.family(plan) = plan.learners.flat_map { StudentHolidays.told(_1) }
 
     # The parents who pay for something the plan cancels, when another parent set it.
     def self.other_payers(plan, by)
