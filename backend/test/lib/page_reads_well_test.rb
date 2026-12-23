@@ -18,7 +18,20 @@ class PageReadsWellTest < ActiveSupport::TestCase
     HTML
   end
 
+  # Two things to do in a pop-up, as in a chat's menu.
+  CHOICES = '<div id="menu" popover role="dialog" aria-label="Report or block"><button>Send</button><p>Blocking stops both of you.</p>' \
+            '<button class="web-button-danger">Block</button><button popovertarget="menu">Close</button></div>'.freeze
+
+  test "a menu of choices, opened by its own button, needs no words as it opens" do
+    assert_empty problems(%(<h1>A</h1><button popovertarget="menu">Report or block</button>#{CHOICES}))
+  end
+
   {
+    "a menu no button is tied to" => [ "<h1>A</h1>#{CHOICES}", "without saying" ],
+    "a question with one thing to do, opened by its own button" => [
+      %(<h1>A</h1><button popovertarget="sure">Remove</button><div id="sure" popover role="dialog" aria-label="Remove Ethan?"><p>He comes off.</p>) +
+        %(<button class="web-button-danger">Remove</button><button popovertarget="sure">Keep</button></div>), "without saying"
+    ],
     "a heading level skipped" => [ "<h1>A</h1><h3>B</h3>", "h3 after h1" ],
     "a page with no heading" => [ "<p>A</p>", "0 h1" ],
     "a field with no label" => [ "<h1>A</h1><input name=a placeholder=Name>", "no label" ],

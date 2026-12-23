@@ -34,8 +34,15 @@ module PageReadsWell
     mismatched = page.css("button[aria-label], a[aria-label]").reject { _1["aria-label"].downcase.include?(shown(_1).downcase) }
                      .map { "called something else than it shows: #{line(_1)}" }
     # Asking before something that can't be undone, it says what that does as it opens.
-    unsaid = page.css("[popover]:has(.web-button-danger):has(p):not([aria-describedby])").map { "asks without saying what it does: #{line(_1)}" }
+    unsaid = page.css("[popover]:has(.web-button-danger):has(p):not([aria-describedby])").reject { menu?(page, _1) }
+                 .map { "asks without saying what it does: #{line(_1)}" }
     fields + controls + pictures + drawings + boxes + mismatched + unsaid
+  end
+
+  # A menu ("Report or block") offers more than one thing to do and asks nothing yet: each has its words beside it. Its
+  # button is tied to it with popovertarget, so the browser says that it opens something, and whether it is open.
+  def self.menu?(page, box)
+    box.css("button:not([popovertarget])").size > 1 && page.css("button[popovertarget]").any? { _1["popovertarget"] == box["id"] && !box.css("button").include?(_1) }
   end
 
   # An id is on one element, and what points at an id finds it.
