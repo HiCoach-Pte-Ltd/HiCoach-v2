@@ -1132,7 +1132,7 @@ void main() {
 
   group('waiting link on the lesson', () {
     testPhone('says who it waits for and shares again', (t) async {
-      final sharing = FakeSharing();
+      final sharing = FakeSharing(opens: false);
       await pumpLesson(
         t,
         change: (j) => j['link'] = lessonWithLink()['link'],
@@ -1148,7 +1148,16 @@ void main() {
       await t.tap(find.text('Copy'));
       await t.pumpAndSettle();
       expect(sharing.copied, [linkJson['url']]);
-      expect(find.text('Link copied'), findsOneWidget);
+      // On the sheet, not on the page it covers.
+      expect(find.text('Link copied').hitTestable(), findsOneWidget);
+      await t.tap(find.text('WhatsApp'));
+      await t.pumpAndSettle();
+      expect(
+        find
+            .text("Couldn't open that app. Copy the link instead.")
+            .hitTestable(),
+        findsOneWidget,
+      );
       await t.tap(find.text('More'));
       await t.pumpAndSettle();
       expect(sharing.shared, [linkJson['message']]);
@@ -1203,6 +1212,35 @@ void main() {
       expect(find.text('Note for the student'), findsWidgets);
       expect(find.text('New'), findsNothing);
       expect(find.textContaining('for New'), findsNothing);
+    });
+
+    testPhone('a new place says its distance charge before saving', (t) async {
+      final lesson =
+          deepCopy(readExample('coach_lesson')) as Map<String, dynamic>;
+      lesson['edit'] = {
+        'scopes': ['this_lesson'],
+      };
+      final charge = readExample('coach_place_charge') as Map<String, dynamic>;
+      final path = '/api/v1/coach/lessons/$lessonId/place_charge';
+      final app = await open(
+        t,
+        linksApp(
+          lesson: lesson,
+          reply: (o) => o.path == path ? jsonReply(200, charge) : null,
+        ),
+        Routes.lesson(lessonId),
+      );
+      await tapText(t, 'Edit details');
+      await typeIn(t, 'Place', '');
+      expect(find.text(charge['line'] as String), findsOneWidget);
+      expect(sentBody(app, 'POST', path), {
+        'scope': 'this_lesson',
+        'location_name': '',
+      });
+      expect(
+        app.requestsTo('PATCH', '/api/v1/coach/lessons/$lessonId'),
+        isEmpty,
+      );
     });
 
     testPhone('a lesson outside a series skips the scope question', (t) async {

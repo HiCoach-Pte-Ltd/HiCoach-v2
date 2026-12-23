@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
+import 'package:hi_coach/features/student_side/student_providers.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
@@ -197,6 +198,40 @@ void main() {
     );
     expect(find.text('You have no packages or credit yet.'), findsOneWidget);
     expect(find.text('Turn off'), findsNothing);
+  });
+
+  testPhone('with none, the way on opens its screen, one button for each '
+      'coach', (t) async {
+    var next = [
+      {
+        'label': 'Packages with Daniel Reyes',
+        'address': '/my/coaches/daniel-reyes/packages',
+      },
+      {
+        'label': 'Packages with Mei Tan',
+        'address': '/my/coaches/mei-tan/packages',
+      },
+    ];
+    Map<String, dynamic> none() => {
+      ..._screen,
+      'coaches': <Object>[],
+      'none_line': 'You have no packages or credit yet.',
+      'next': next,
+    };
+    final app = await _onPackages(t, _app(screen: none));
+    expect(_button('Packages with Daniel Reyes'), findsOneWidget);
+    await _tap(t, _button('Packages with Mei Tan'));
+    expect(_router(app).state.uri.path, Routes.studentCoachPackages('mei-tan'));
+    _router(app).pop();
+    await t.pumpAndSettle();
+
+    next = [
+      {'label': 'Find a coach', 'address': '/my/find'},
+    ];
+    app.container.invalidate(studentPackagesProvider);
+    await t.pumpAndSettle();
+    await _tap(t, _button('Find a coach'));
+    expect(_router(app).state.uri.path, Routes.studentFind);
   });
 
   testPhone('shows the wait, then the screen', (t) async {

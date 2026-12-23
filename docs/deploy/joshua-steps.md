@@ -380,9 +380,17 @@ What has to be true first. Each is Claude's to build or yours to decide, not a f
    own making. It uses https, and the phone's own locked storage for the sign-in. The card screens are
    Airwallex's. If you answered this for v1 the same facts applied. Tell Claude the answer and it can go into the
    app, so Apple stops asking for each build.
-8. **Pictures and words.** The store pictures are still v1's. They have to show v2, so take new ones on the test
-   build: an iPhone set, an iPad set (the app also runs on iPads) and an Android set. Claude can take them in a
-   browser at the sizes the stores name; tell it which sizes the page asks for.
+8. **Pictures and words.** The store pictures are still v1's, and they have to show v2. Claude made new ones from the
+   app itself with made-up people (23 Dec 2026, `mobile/tool/store_pictures.py`): 6 of the student side and 4 of the
+   coach side, in each size below, and Google's wide banner. Ask Claude for the files, and for new ones after a
+   change to a screen they show.
+   - App Store Connect → the 2.0.0 version → **Previews and Screenshots**: `iphone-6.3-inch`, `iphone-6.9-inch` and
+     `ipad-13-inch`. Apple takes up to 10 of each. From April 2027 it also asks for iPhone Duo pictures with apps
+     built with its newest tools.
+   - Play Console → **Grow → Store presence → Main store listing**: `android-phone` and `google-feature-graphic.png`.
+     Google takes 8 phone pictures at most, so leave two out. Suggested: the student's "Keep all your lessons in
+     one list" and the coach's "Send a student a lesson link".
+   - The words: "Suggested words for the store pages" below.
 9. **Send both, and hold the release.**
    - App Store Connect → HiCoach: press **+** beside **iOS App** and type `2.0.0` (if it isn't there from item 3).
      Under **Build**, choose the build from item 1. Under **App Store Version Release**, choose **Manually release
@@ -449,6 +457,48 @@ their answers for these forms. Copy theirs as well.
 
 The terms and the app name no lowest age for having a sign-in of your own. Google's form asks which ages the app is
 for, so decide that first.
+
+**Suggested words for the store pages**
+
+These are Claude's suggestions (23 Dec 2026), for you to change or refuse. Nothing here is on a store page yet. The
+number is the most the store takes.
+
+| Field | Suggestion |
+| --- | --- |
+| Name (30, both stores) | HiCoach |
+| Subtitle (30, Apple) | Book lessons with a coach |
+| Short description (80, Google) | Find a coach in Singapore, book lessons, and run your coaching in one app. |
+| Keywords (100, Apple) | tennis,pickleball,padel,badminton,lesson,booking,court,student,schedule,singapore |
+
+Description (4,000, both stores):
+
+> HiCoach is for sports lessons in Singapore, for students, parents and coaches.
+>
+> Students and parents
+> - Find a coach by sport and area, and see their rate before you book.
+> - Pick from the times your coach has open, for yourself or your child.
+> - Pay by card, or buy a package of hours and use it lesson by lesson.
+> - See your coming lessons, and ask to move one or cancel it.
+> - Message your coach.
+>
+> Coaches
+> - See your lessons, requests and earnings on one screen.
+> - Set your weekly hours, and let students book the times you have open.
+> - Send a student a link for a lesson, a group class or a package.
+> - Connect Google Calendar, so your busy times can't be booked.
+> - Mark a holiday, and see which lessons it changes before you set it.
+> - Withdraw your earnings to your bank account.
+>
+> Lessons take place in person, in Singapore. Cancelling late can cost the price of the lesson; the app shows your
+> coach's rule before you book. Prices are in Singapore dollars.
+
+What's new in 2.0.0 (both stores; keep it under 500 characters):
+
+> HiCoach is rebuilt from the start. Coaches get a new schedule, earnings and packages. Students and parents can
+> find a coach, book open times, buy packages and message their coach. Your account and lessons come with you.
+
+Check before you use them: keep a sport in the keywords only if a coach teaches it on the day, and "Your account and
+lessons come with you" is true only once the move on cutover night has gone well.
 
 ### P. Ending Sign in with Apple when an account closes: Apple's key (15 minutes, before the store release)
 

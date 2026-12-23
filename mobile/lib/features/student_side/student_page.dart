@@ -14,6 +14,7 @@ import '../../core/sharing/sharing.dart';
 import '../../core/widgets/ink_band.dart';
 import '../../core/widgets/not_loaded.dart';
 import '../../core/widgets/refusal.dart';
+import '../../core/widgets/sheet_answers.dart';
 import '../../core/widgets/tab_bar.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber;
 import 'card_models.dart' show closeOnceSaved;
@@ -70,7 +71,7 @@ void leaveGoneLesson(
 }) {
   final messenger = ScaffoldMessenger.of(context);
   final router = GoRouter.of(context);
-  if (fromSheet) Navigator.of(context).pop();
+  if (fromSheet) closeLessonSheet<Object>(context);
   messenger
     ..hideCurrentSnackBar()
     ..showSnackBar(SnackBar(content: Text(message)));
@@ -88,23 +89,6 @@ void sayRefusal(BuildContext context, Object error) =>
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(refusalMessage(error))));
-
-/// For a refusal that may arrive once its sheet was closed by hand: says it
-/// over the page on the screen, through the [messenger] taken before the call,
-/// and answers true. False while the sheet is open, which says it itself.
-bool saidOnceClosed(
-  State sheet,
-  ScaffoldMessengerState messenger,
-  Object error,
-) {
-  if (sheet.mounted && (ModalRoute.of(sheet.context)?.isActive ?? false)) {
-    return false;
-  }
-  messenger
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(refusalMessage(error))));
-  return true;
-}
 
 /// Whether the server gave no answer to [error]'s request, or one that can't be
 /// read: what was asked may have been done all the same, so the page is read
@@ -282,6 +266,14 @@ class StudentTabBar extends ConsumerWidget {
   );
 }
 
+/// The [children] of a scrolling list, each read out in the order it is on the
+/// screen: Flutter otherwise joins the loose words of one child into one
+/// piece, read before the headings and buttons between them.
+List<Widget> readInOrder(List<Widget> children) => [
+  for (final child in children)
+    Semantics(explicitChildNodes: true, child: child),
+];
+
 /// A list that is read again when it is pulled down. When that fails it says
 /// so, as what it had stays on the screen looking current.
 class StudentList extends StatelessWidget {
@@ -324,7 +316,7 @@ class StudentList extends StatelessWidget {
     child: ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: padding,
-      children: children,
+      children: readInOrder(children),
     ),
   );
 }

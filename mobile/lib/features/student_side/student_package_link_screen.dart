@@ -342,6 +342,7 @@ class _StudentPackageLinkScreenState
     final step = approval.step;
     return Semantics(
       container: true,
+      explicitChildNodes: true,
       child: Container(
         key: const ValueKey('package-approval'),
         padding: const EdgeInsets.all(HiCoachShape.space16),
@@ -413,6 +414,7 @@ class _StudentPackageLinkScreenState
     );
     return Semantics(
       container: true,
+      explicitChildNodes: true,
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: HiCoachShape.space16),
         decoration: BoxDecoration(

@@ -6,9 +6,11 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
+import '../../core/models/json_fields.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/segmented_control.dart';
+import '../../core/widgets/sheet_answers.dart';
 import '../home/home_controller.dart';
 import '../places/place_field.dart';
 import '../schedule/schedule_controller.dart';
@@ -70,6 +72,59 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
   bool _saving = false;
   String? _error;
 
+  /// The place last asked about, and what it does to the distance charge: the
+  /// server's sentence, or why the place can't be saved.
+  late (String, String?) _asked = (_place.name, _place.placeId);
+  bool _asking = false;
+  String? _chargeLine;
+
+  @override
+  void initState() {
+    super.initState();
+    _place.addListener(_placeChanged);
+    _place.text.addListener(_placeChanged);
+  }
+
+  /// Asks once a place is picked, or the box is emptied. A place only typed
+  /// has no distance to measure.
+  Future<void> _placeChanged() async {
+    final now = (_place.name, _place.placeId);
+    if (now == _asked) return;
+    _asked = now;
+    final d = widget.details;
+    final same = now == (d.card.locationName?.trim() ?? '', d.place.id);
+    final ask = !same && (_place.placeId != null || _place.name.isEmpty);
+    setState(() {
+      _asking = ask;
+      _chargeLine = null;
+    });
+    if (!ask) return;
+    String? line;
+    try {
+      final json = await ref
+          .read(apiClientProvider)
+          .post(
+            '/api/v1/coach/lessons/${d.card.id}/place_charge',
+            body: {
+              'scope': widget.scope.wire,
+              'location_name': _place.name,
+              'place_id': ?_place.placeId,
+            },
+          );
+      line = jsonOptString(json, 'line');
+    } on ApiError catch (e) {
+      // The server's own reason. Without an answer, saving says what's wrong.
+      if (e.status == 409 || e.status == 422) line = e.message;
+    } on FormatException {
+      line = null;
+    }
+    if (!mounted || now != _asked) return;
+    setState(() {
+      _asking = false;
+      _chargeLine = line;
+    });
+  }
+
   /// The lesson's own title; "Tennis lesson" is the default, not a title.
   String get _ownTitle {
     final d = widget.details;
@@ -126,11 +181,11 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
     // its way, and the answer still belongs on the lesson.
     final container = ProviderScope.containerOf(context);
     final messenger = ScaffoldMessenger.of(context);
-    void failed(String message) => mounted
-        ? setState(() => _error = message)
-        : (messenger
-            ..hideCurrentSnackBar()
-            ..showSnackBar(SnackBar(content: Text(message))));
+    void failed(String message) {
+      if (saidOnceClosed(this, messenger, message) || !mounted) return;
+      setState(() => _error = message);
+    }
+
     try {
       final json = await container
           .read(apiClientProvider)
@@ -197,6 +252,14 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
                 style: HiCoachText.caption.copyWith(color: c.grey),
               ),
               HcPlaceField(controller: _place),
+              if (_asking || _chargeLine != null)
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    _chargeLine ?? 'Working out the distance charge…',
+                    style: HiCoachText.label.copyWith(color: c.grey),
+                  ),
+                ),
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 spacing: 6,
@@ -239,7 +302,7 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
               ),
               if (_error != null) HcRefusal(_error!),
               FilledButton(
-                onPressed: _saving ? null : _save,
+                onPressed: _saving || _asking ? null : _save,
                 child: Text(_saving ? 'Saving…' : 'Save'),
               ),
               TextButton(

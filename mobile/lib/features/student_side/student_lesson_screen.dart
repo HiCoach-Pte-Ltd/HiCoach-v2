@@ -124,6 +124,9 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen>
     setState(() => _refusal = null);
     final before = ref.read(_provider).value;
     await open();
+    if (!mounted) return;
+    // Closed by hand with the change on its way: its answer comes first.
+    await ref.read(_provider.notifier).changing;
     if (mounted && identical(ref.read(_provider).value, before)) {
       ref.invalidate(_provider);
     }
@@ -457,6 +460,7 @@ class _CoachRequestBox extends StatelessWidget {
     final paired = free.length == 1 && request.choices.length == 1;
     return Semantics(
       container: true,
+      explicitChildNodes: true,
       child: Container(
         padding: const EdgeInsets.all(HiCoachShape.space16),
         decoration: BoxDecoration(
@@ -522,6 +526,7 @@ class _OwnRequestBox extends StatelessWidget {
     final c = context.colors;
     return Semantics(
       container: true,
+      explicitChildNodes: true,
       child: Container(
         padding: const EdgeInsets.all(HiCoachShape.space16),
         decoration: BoxDecoration(
@@ -677,6 +682,7 @@ class _Alert extends StatelessWidget {
     final button = this.button;
     return Semantics(
       container: true,
+      explicitChildNodes: true,
       child: Container(
         padding: const EdgeInsets.all(HiCoachShape.space16),
         decoration: BoxDecoration(

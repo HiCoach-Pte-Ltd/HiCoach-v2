@@ -1111,6 +1111,16 @@ The next ones (S200 to S249) come from 23 Dec 2026, when many agents worked at o
 - **S241. Leaving before a package link is made** (#804). The coach is told "Your package link is ready. Open it under Links
   sent, in Packages, to share it.", or why it couldn't be made.
 - **S242. Answering a request** (#804). The button tapped says "Sending…" until the answer has gone.
+- **S243. "Accept" with "Don't ask me again"** (#819). The Accept goes at once, whether or not that setting could be saved.
+  If it couldn't, the coach is asked again next time.
+- **S244. "← Chats" in the admin panel** (#820). It opens the tab and search it was left on. That link's address doesn't hold
+  the search.
+- **S245. "Last pushes" on a person's admin page** (#820). Each notice is called by its title in the app, without names and
+  dates.
+- **S246. Decided disagreements** (#820). Names link to the person's admin page. A child has none, so "Paid by" and the
+  parent's linked name are shown.
+- **S247. "Your packages" in the app, with none** (#821). It offers "Packages with Daniel Reyes" for each of the person's
+  coaches with a package on offer, else "Book a lesson with Daniel" for each coach, else "Find a coach".
 
 ## Design findings waiting for your pick
 
@@ -1133,7 +1143,7 @@ read.
 
 Still open from earlier:
 
-- The student app's findings 3 to 6 (`docs/reviews/2026-12-20-student-app-design-audit.md`).
+- The student app's findings 5 and 6 (`docs/reviews/2026-12-20-student-app-design-audit.md`).
 - Whether hicoach.app's home page swaps its mockup screens for photos of the built app.
 - The admin panel's "Fee" page, five matters of taste. The first four are how every admin page is built, not
   this page alone, so nothing was changed:

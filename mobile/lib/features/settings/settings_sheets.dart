@@ -11,6 +11,7 @@ import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/radio_row.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/segmented_control.dart';
+import '../../core/widgets/sheet_answers.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import '../places/place_field.dart';
 import 'settings_controller.dart';
@@ -89,12 +90,19 @@ class _RuleSheetState extends ConsumerState<_RuleSheet> {
       _sending = true;
       _error = null;
     });
+    final messenger = ScaffoldMessenger.of(context);
+    void failed(String message) {
+      if (saidOnceClosed(this, messenger, message) || !mounted) return;
+      setState(() => _error = message);
+    }
+
     try {
       await ref.read(settingsProvider.notifier).change(choice.body);
     } on ApiError catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      if (e.status == 401) return;
+      failed(e.message);
     } on FormatException {
-      if (mounted) setState(() => _error = settingsNotUnderstood);
+      failed(settingsNotUnderstood);
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -290,7 +298,11 @@ class _SurchargeSheetState extends ConsumerState<_SurchargeSheet> {
       _error = null;
     });
     final messenger = ScaffoldMessenger.of(context);
-    final navigator = Navigator.of(context);
+    void failed(String message) {
+      if (saidOnceClosed(this, messenger, message) || !mounted) return;
+      setState(() => _error = message);
+    }
+
     try {
       await ref.read(settingsProvider.notifier).change({
         'surcharge_tiers': [for (final t in tiers) t.toBody()],
@@ -298,15 +310,15 @@ class _SurchargeSheetState extends ConsumerState<_SurchargeSheet> {
         'trips_start_place_id': ?_start.placeId,
         'surcharge_when_no_trip': _whenNoTrip,
       });
-      if (!mounted) return;
-      navigator.pop();
+      if (mounted) closeLessonSheet<void>(context);
       messenger.showSnackBar(
         const SnackBar(content: Text('Distance surcharges saved')),
       );
     } on ApiError catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      if (e.status == 401) return;
+      failed(e.message);
     } on FormatException {
-      if (mounted) setState(() => _error = settingsNotUnderstood);
+      failed(settingsNotUnderstood);
     } finally {
       if (mounted) setState(() => _sending = false);
     }
