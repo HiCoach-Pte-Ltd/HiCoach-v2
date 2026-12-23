@@ -141,6 +141,22 @@ class Push::FcmTest < ActiveSupport::TestCase
     assert_nil sent.dig("apns", "payload", "aps", "thread-id")
   end
 
+  test "a notice's push says which notice it is, and shows once on the phone when it is sent twice" do
+    id = "3f0c2f0e-6d0b-4a51-8f0a-1c2d3e4f5a6b"
+    android = give_phone(users(:daniel), platform: "android")
+    @replies.push(*Array.new(3) { reply(200, name: "projects/hicoach-test/messages/0:7") })
+
+    @fcm.deliver(@phone, push_message(alarm: false).with(notice: id))
+    @fcm.deliver(android, push_message(alarm: true).with(notice: id))
+    @fcm.deliver(@phone, push_message(alarm: false))
+
+    sent, alarm, other = @requests.map { JSON.parse(_1.body).fetch("message") }
+    assert_equal [ id, id, nil ], [ sent, alarm, other ].map { _1.dig("data", "notice") }
+    assert_equal "notice-#{id}", sent.dig("android", "notification", "tag")
+    assert_equal({ "apns-collapse-id" => "notice-#{id}" }, sent.dig("apns", "headers"))
+    assert_nil sent.dig("apns", "payload", "aps", "thread-id")
+  end
+
   test "a phone Firebase calls unregistered, or whose token it calls invalid, is gone" do
     unregistered = fcm_error(404, "NOT_FOUND", "Requested entity was not found.",
                              [ { "@type" => "type.googleapis.com/google.firebase.fcm.v1.FcmError", errorCode: "UNREGISTERED" } ])

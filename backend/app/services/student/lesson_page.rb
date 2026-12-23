@@ -20,7 +20,8 @@ module Student
     # What the home says once a booking or weekly request is taken back.
     TAKEN_BACK_NOTICE = "You took your request back. Nothing is charged.".freeze
     # A booking or lesson link whose time went to another booking first.
-    TAKEN_LINE = "Someone else was confirmed for this time first. Nothing is charged.".freeze
+    # By another booking, or a class the coach made then.
+    TAKEN_LINE = "This time was taken first. Nothing is charged.".freeze
 
     attr_reader :lesson
 
