@@ -191,8 +191,8 @@ module GroupClasses
       when "starter" then starter_line(group_class)
       when "starter_card"
         others = group_class.places.confirmed.count
-        told = others == 1 ? "The other student was told, and nobody" : "The other students were told, and nobody" if others.positive?
-        "The payment for #{Copy.first_name(group_class.started_by.name)}, who started this class, couldn't be held. #{told || 'Nobody'} was charged."
+        after = others.zero? ? "Nobody was charged." : "The other #{others == 1 ? 'student was' : 'students were'} told, and nobody was charged."
+        "The payment for #{Copy.first_name(group_class.started_by.name)}, who started this class, couldn't be held. #{after}"
       when SwitchedOff::REASON then "#{SwitchedOff::CLASS_LINE}#{back}"
       when "weather" then "You cancelled this class for the weather. #{told}#{back}"
       else
