@@ -11,6 +11,7 @@
   <%= user.last_seen_at ? "Last seen #{sg_time(user.last_seen_at)}" : "Not seen since this was recorded" %></p>
 
 <%= render "admin/shared/account_switch", user: user %>
+<%= render "admin/shared/name", user: user %>
 
 <section class="admin-card" id="booking">
   <h2 class="admin-subtitle">Booking</h2>

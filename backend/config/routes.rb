@@ -458,6 +458,7 @@ Rails.application.routes.draw do
         resource :switch, only: %i[create destroy], controller: "account_switches" do
           # HiCoach pays the coach for a lesson the switched-off account isn't charged for.
           post :cover
+          post :name
         end
       end
       resources :credit_batches, only: [] do
@@ -547,6 +548,8 @@ Rails.application.routes.draw do
     # The number changed later, from Account's WhatsApp row.
     get "account/whatsapp", to: "accounts#edit_whatsapp"
     post "account/whatsapp", to: "accounts#update_whatsapp"
+    # "Your name": asked of a login moved without one, and changed later from Account.
+    get "account/name", to: "accounts#edit_name"
     post "account/name", to: "accounts#name"
     # The link at the foot of a reminder email: stop the reminders, or turn them back on.
     get "emails/stop/:token", to: "emails#show", as: :stop_emails_page

@@ -1,5 +1,6 @@
 module Admin
-  # Switching a whole account off and on again, from the person's page (Admin::AccountSwitches).
+  # Switching a whole account off and on again, and correcting its name, from the person's page
+  # (Admin::AccountSwitches, Admin::Names).
   class AccountSwitchesController < BaseController
     # Said when the account is off but something it had booked is still open (SwitchedOff keeps
     # trying; the Account card says what is left).
@@ -17,6 +18,15 @@ module Admin
     # DELETE /admin/accounts/:account_id/switch
     def destroy
       act { AccountSwitches.on(user, by: current_staff, now: Time.current) && { notice: "#{user.name}'s account is switched on again." } }
+    end
+
+    # POST /admin/accounts/:account_id/switch/name {name, reason}
+    def name
+      act do
+        old = user.name
+        Names.correct(user, name: text_param(:name), reason: text_param(:reason), by: current_staff, now: Time.current)
+        { notice: "#{old} is now #{user.name}." }
+      end
     end
 
     # POST /admin/accounts/:account_id/switch/cover {lesson_id | place_id}: HiCoach pays the coach for a

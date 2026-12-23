@@ -149,7 +149,7 @@ void main() {
     final app = settingsApp();
     await openSettings(t, app);
     expect(find.text('Your profile and settings'), findsOneWidget);
-    expect(find.text('Mei Tan'), findsOneWidget);
+    expect(find.text('Mei Tan'), findsNWidgets(2));
     for (final row in [
       'Photo and showcase video',
       'Sports and rates',

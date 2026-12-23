@@ -202,9 +202,10 @@ abstract final class Routes {
   static String studentChat(String slug) => '/my/chat/$slug';
   static const studentAccount = '/my/account';
 
-  /// "Your children" and changing the WhatsApp number, from Account. Open
+  /// "Your children" and changing the name or WhatsApp number, from Account. Open
   /// them with `push`, so Back returns to Account.
   static const studentChildren = '/my/account/children';
+  static const studentName = '/my/account/name';
   static const studentNumber = '/my/account/whatsapp-number';
 
   /// "Holidays", from Account (push), and new dates for one of them (push,
@@ -266,7 +267,8 @@ abstract final class Routes {
   /// Open them with `push`; the price sheet pops with what changed.
   static const settingsRates = '/settings/rates';
 
-  /// Changing the WhatsApp number from Settings. Open it with `push`.
+  /// Changing the name or WhatsApp number from Settings. Open them with `push`.
+  static const settingsName = '/settings/name';
   static const settingsNumber = '/settings/whatsapp-number';
 
   /// Where payouts go, from Settings or the Wallet tab. Open it with `push`.
@@ -845,6 +847,11 @@ GoRouter buildRouter({
         ),
       ),
       GoRoute(
+        path: Routes.studentName,
+        builder: (_, _) =>
+            const YourNameScreen(edit: true, back: Routes.studentAccount),
+      ),
+      GoRoute(
         path: Routes.studentNumber,
         builder: (_, _) =>
             const WhatsappNumberScreen(edit: true, back: Routes.studentAccount),
@@ -881,6 +888,10 @@ GoRouter buildRouter({
       GoRoute(
         path: Routes.yourNumber,
         builder: (_, _) => const WhatsappNumberScreen(),
+      ),
+      GoRoute(
+        path: Routes.settingsName,
+        builder: (_, _) => const YourNameScreen(edit: true),
       ),
       GoRoute(
         path: Routes.settingsNumber,
