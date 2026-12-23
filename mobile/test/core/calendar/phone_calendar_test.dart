@@ -250,22 +250,19 @@ void main() {
             'declined': false,
             'cancelled': true,
           },
-          for (final busy in [true, false])
+          for (final (day, says) in [
+            (19, 'busy'),
+            (22, 'out_of_office'),
+            (25, ''),
+          ])
             {
               'calendar': 'home',
-              'starts_at': DateTime(
-                2026,
-                12,
-                busy ? 19 : 25,
-              ).millisecondsSinceEpoch,
-              'ends_at': DateTime(
-                2026,
-                12,
-                busy ? 20 : 26,
-              ).millisecondsSinceEpoch,
+              'starts_at': DateTime(2026, 12, day).millisecondsSinceEpoch,
+              'ends_at': DateTime(2026, 12, day + 1).millisecondsSinceEpoch,
               'all_day': true,
               'free': false,
-              'busy': busy,
+              'busy': says == 'busy',
+              'out_of_office': says == 'out_of_office',
               'declined': false,
             },
           {
@@ -289,6 +286,10 @@ void main() {
         BusySpan(
           DateTime.utc(2026, 12, 18, 16),
           DateTime.utc(2026, 12, 19, 16),
+        ),
+        BusySpan(
+          DateTime.utc(2026, 12, 21, 16),
+          DateTime.utc(2026, 12, 22, 16),
         ),
       ]);
       final asked = calls.singleWhere((c) => c.method == 'events');
