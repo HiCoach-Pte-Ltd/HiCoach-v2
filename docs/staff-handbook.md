@@ -232,6 +232,7 @@ try to even it out with another button. Write down the lesson, what was sent and
 **A refund that didn't go through** is at the top of the same page with the reason. An approver presses "Send it
 again", then opens the page again after a few minutes. Still there? Read the new reason, and don't press it over and over. Give
 Joshua the student's name, the amount and the reason, and tell the student that it isn't forgotten.
+[A proposal](staff-rules.md#4-a-refund-that-cant-go-back-to-the-card) for how they are paid then waits for him.
 There is no button while the student's bank has the payment, because the student could get the money twice.
 The page says why, and what to do once the dispute is over. **While a dispute is open, wait. Don't pay it by hand.**
 
@@ -246,6 +247,7 @@ left to do.
 
 **Not settled:** how to judge a case, for example how many minutes late is worth how much. That is Joshua's.
 Until he writes a rule, look at how the last ones were decided, further down the page.
+[A proposal](staff-rules.md#1-how-to-judge-a-disagreement) waits for him.
 
 ## 6. A lesson wasn't paid for
 
@@ -265,6 +267,7 @@ first. The rest is for an approver, one button for each thing that really happen
 **Can't be undone:** any of the three.
 
 **Not settled:** when HiCoach pays for a student who doesn't. Ask Joshua each time.
+[A proposal](staff-rules.md#2-when-hicoach-pays-the-coach-for-a-student-who-doesnt) waits for him.
 
 **To give back by hand.** Sometimes this list is first on the page. The old app took the money for these lessons, and
 the coach didn't come. The student is told that HiCoach gives it back. Refund the payment in Stripe, and check the amount
@@ -328,6 +331,7 @@ until 14 days after the last one. Staff can add or remove a point on the coach's
 **Somebody may be in danger, or a child is involved:** don't only mark it. Tell Joshua at once.
 
 **Not settled:** what earns a warning and what gets an account switched off. Ask Joshua.
+[A proposal](staff-rules.md#3-what-gets-an-account-switched-off) waits for him.
 
 ## 9. Someone can't sign in
 
