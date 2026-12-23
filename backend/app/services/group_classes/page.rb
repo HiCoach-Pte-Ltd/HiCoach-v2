@@ -162,11 +162,16 @@ module GroupClasses
     def cancel_line
       return unless Payments.on? && self.class.open?(@group_class, @now)
       closes_at = @group_class.cancellation_window_closes_at
+      other = other_payer(my_places.presence || my_members.presence || my_waits.select(&:automatic?))
       if @series
-        return "You can cancel a week for free until #{window_line} its class. After that you pay for that week's place.#{late_week_line if @now > closes_at}"
+        pays = other ? "#{other} pays" : "you pay"
+        return "You can cancel a week for free until #{window_line} its class. After that #{pays} for that week's place.#{late_week_line if @now > closes_at}"
       end
 
-      return "Free to cancel until #{Copy.day_time(closes_at)}. After that you pay for your place." if @now <= closes_at
+      if @now <= closes_at
+        pays = other ? "#{other} pays for the place" : "you pay for your place"
+        return "Free to cancel until #{Copy.day_time(closes_at)}. After that #{pays}."
+      end
       # Someone in the class: whoever booked the place pays, and a place from the waiting list can still be free
       # to cancel (given_lines says so).
       return "#{LateCancel.why(@group_class)}, so a place cancelled now is still paid for." if state == :joined && given_lines.empty?
@@ -442,7 +447,10 @@ module GroupClasses
     def card_missing? = Payments.on? && !@user.nil? && card.nil?
     def card_page = "/account/card?return_to=/g/#{@group_class.shared_code}"
 
-    CARD_LINE = "Classes are paid by card. Nothing is taken when you add it.".freeze
+    # With no card saved: what stops this account joining, and the button that adds one. A child the other
+    # parent booked has their place, so then it is only for adding someone else.
+    def card_line = "#{state == :joined ? 'To add someone else to the class, add a card first' : 'Classes are paid by card'}. Nothing is taken when you add it."
+    def card_button = state == :joined ? "Add a card" : "Add a card to join"
 
     # Someone who owes for something can't join until it is paid.
     OWES_LINE = "#{Copy::OWES} Pay it before you join.".freeze
@@ -465,6 +473,12 @@ module GroupClasses
                                               "#{Copy.day_time(by)}, or the place is given up.")
       end
     end
+
+    # The coach opening their own class's link: students join it, so it offers them no form (Join refuses them).
+    def own_class? = @user&.id == @coach.user_id
+    def own_line = ("This is your own class. Students join it here." if own_class? && details?)
+    def join_form? = can_join? && !own_class?
+    def wait_form? = can_wait? && !own_class?
 
     # Whether the join form shows: open, with space, to anyone (signed in or not yet). Not while
     # a place that has opened is going to someone on the waiting list.
@@ -565,7 +579,15 @@ module GroupClasses
 
       mine = booked.one? && own?(booked.first)
       who = mine ? "You're" : "#{booked.map { _1.learner.name }.to_sentence} #{booked.one? ? 'is' : 'are'}"
-      "#{who} in the class as soon as a place opens and it's #{mine ? 'your' : 'their'} turn#{", and it's charged like any class" if Payments.on?}."
+      other = other_payer(booked)
+      card = " to #{other}'s card" if other
+      "#{who} in the class as soon as a place opens and it's #{mine ? 'your' : 'their'} turn#{", and it's charged#{card} like any class" if Payments.on?}."
+    end
+
+    # The first name of the other parent, when they pay for all of these (places, members or waits); else nil.
+    def other_payer(records)
+      payers = records.map(&:payer).uniq
+      Copy.first_name(payers.first.name) if payers.one? && payers.first != @user
     end
 
     # "You're next in line.", or "2 people are ahead of Chloe Moh.": among those who join automatically.
@@ -636,12 +658,16 @@ module GroupClasses
       end.join(" ")
     end
 
-    # "Every place has been taken. 2 people are on the waiting list."
+    # "Every place has been taken. 2 people are on the waiting list." A place just given up is on its way to the
+    # next in line.
     def full_intro
       return "Every place has been taken. Ask #{coach_first_name} if another class is coming up." unless can_wait?
 
       waiting = WaitingList.waits(@group_class).count
-      start = @series && @joined < @group_class.capacity ? "There is no place every week just now." : "Every place has been taken."
+      start = if @joined >= @group_class.capacity then "Every place has been taken."
+      elsif WaitingList.ahead?(@group_class, @now, @reads.line(@group_class)) then "A place has opened, and it goes to the next in line."
+      else "There is no place every week just now."
+      end
       "#{start} #{waiting.zero? ? 'Nobody is on the waiting list yet.' : "#{people(waiting)} on the waiting list."}"
     end
 

@@ -77,7 +77,7 @@ module Web
       now = Time.current
       GroupClasses::WaitingList.change_way(@group_class, current_user, params[:learner_id], way: params[:way].to_s, now: now)
       GroupClasses::GivePlaces.new(@group_class, now: now).call
-      flash[:wait_notice] = GroupClasses::WaitingList::WAY_NOTICES.fetch(params[:way])
+      flash[:wait_notice] = GroupClasses::WaitingList.way_notice(params[:way], current_user, params[:learner_id])
       redirect_to page_path
     rescue Requests::Refused => e
       flash[:join_error] = e.message

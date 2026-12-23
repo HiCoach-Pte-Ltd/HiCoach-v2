@@ -65,11 +65,11 @@ module Api
           way = params[:way].to_s
           ::GroupClasses::WaitingList.change_way(@group_class, current_user, params[:learner_id], way: way, now: now)
           ::GroupClasses::GivePlaces.new(@group_class, now: now).call
-          answer(::GroupClasses::WaitingList::WAY_NOTICES.fetch(way))
+          answer(way_notice(way))
         rescue ::Requests::Refused => e
           given = e.code == "class_not_in_line" && way == "automatic" &&
                   GroupClassWait.exists?(group_class: @group_class, learner_id: params[:learner_id].to_s, status: "given", id: Family.waits(current_user).select(:id))
-          given ? answer(::GroupClasses::WaitingList::WAY_NOTICES.fetch(way)) : refused(e)
+          given ? answer(way_notice(way)) : refused(e)
         end
 
         # POST /api/v1/student/group_classes/:id/stop_waiting {learner_id}. Sent again, it answers as the first time.
@@ -84,6 +84,8 @@ module Api
         end
 
         private
+
+        def way_notice(way) = ::GroupClasses::WaitingList.way_notice(way, current_user, params[:learner_id])
 
         # A login whose family only had a place or a place in line may send leave and stop_waiting again. A class its
         # coach hid from this login says only that it is no longer available, as its link does on hicoach.app.

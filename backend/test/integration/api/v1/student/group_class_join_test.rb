@@ -146,7 +146,7 @@ class StudentGroupClassJoinTest < ActionDispatch::IntegrationTest
     join_chloe(group_class)
     with_payments do
       get path(group_class), headers: auth(:lisa)
-      assert_equal [ "Classes are paid by card. Nothing is taken when you add it.", "Add a card to join",
+      assert_equal [ "To add someone else to the class, add a card first. Nothing is taken when you add it.", "Add a card",
                      "https://hicoach.app/account/card?return_to=/g/#{group_class.display_code}" ],
                    body.dig("join", "blocked").values_at("line", "button", "web_url")
       send_join(group_class)
@@ -402,7 +402,8 @@ class StudentGroupClassJoinTest < ActionDispatch::IntegrationTest
       headers = tom_headers
       get path(group_class), headers: headers
       assert_equal [ "Beginners' clinic with Daniel Reyes.",
-                     "Chloe is in the class as soon as a place opens and it's their turn, and it's charged like any class." ], body["lines"]
+                     "Chloe is in the class as soon as a place opens and it's their turn, and it's charged to Lisa's card like any class." ], body["lines"]
+      assert_includes body["notes"].first["lines"].last, "After that Lisa pays for the place."
 
       answers = Array.new(2) do
         send_way(group_class, chloe, "tell", headers: headers)
@@ -411,7 +412,7 @@ class StudentGroupClassJoinTest < ActionDispatch::IntegrationTest
       end
       assert_equal [ "Beginners' clinic with Daniel Reyes.", "You're told when a place opens." ], body.dig("group_class", "lines")
       assert_equal answers.first, answers.last
-      assert_equal [ "We'll tell you when there's a place. You won't join automatically.", "We'll tell you when there's a place for Chloe." ],
+      assert_equal [ "We'll tell you when there's a place for Chloe. Chloe won't join automatically.", "We'll tell you when there's a place for Chloe." ],
                    [ body["notice"], body.dig("group_class", "waits").sole["line"] ]
       assert_equal "tell", GroupClassWait.sole.way
 

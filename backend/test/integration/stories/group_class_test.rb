@@ -454,9 +454,9 @@ class GroupClassStoryTest < ActionDispatch::IntegrationTest
         # Nina is told why, and where to check her card; Alex is in the class and told; Daniel is told that
         # Marcus left and then that Alex got a place from the list.
         travel_to(t("2026-12-12 11:15")) do
-          assert_equal [ [ "Your place in the class on Wed 16 Dec went to the next in line",
-                           "A place opened in #{TITLE} with Daniel on Wed 16 Dec, 8:00 am. Your card was declined, so it went to the next in line. " \
-                           "Nothing was charged. You're off the waiting list now. Check your card, then join the list again.",
+          assert_equal [ [ "You didn't get the place in the class on Wed 16 Dec",
+                           "A place opened in #{TITLE} with Daniel on Wed 16 Dec, 8:00 am. Your card was declined, so you didn't get it. " \
+                           "Nothing was charged. You're off the waiting list now. Check your card, then join the class or its waiting list again.",
                            "https://hicoach.app/account/card?return_to=/g/#{group_class.shared_code}" ] ],
                        pushed(push, users(:nina))
           assert_equal [ [ "You're in the class on Wed 16 Dec",
