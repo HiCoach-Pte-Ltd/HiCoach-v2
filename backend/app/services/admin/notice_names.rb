@@ -48,6 +48,7 @@ module Admin
       "lesson_disagreement_files_added" => "Disagreement",
       "lesson_disagreement_decided" => "Disagreement decided",
       "calendar_event_restored" => "Back in the calendar",
+      "calendar_access_lost" => "Google Calendar is disconnected",
       # Group classes.
       "class_joined" => "Class joined",
       "class_taken" => "Class closed",

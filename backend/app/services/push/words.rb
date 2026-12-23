@@ -62,9 +62,10 @@ module Push
     BOTH_SIDES = %w[lesson_hold_lost lesson_hold_failed lesson_disagreed class_place_lost class_month_lost reschedule_accepted
                     reschedule_declined reschedule_lapsed no_show_accepted lesson_disagreement_answered
                     lesson_disagreement_files_added lesson_disagreement_decided lesson_changed_by_hicoach calendar_event_restored
+                    calendar_access_lost
                     student_holiday_set student_holiday_changed student_holiday_removed lesson_cancelled_account_off].freeze
     # Told to the coach and the family alike, and about no one lesson: the coach's own says to_coach.
-    STUDENT_HOLIDAYS = %w[student_holiday_set student_holiday_changed student_holiday_removed].freeze
+    SAYS_TO_COACH = %w[student_holiday_set student_holiday_changed student_holiday_removed calendar_access_lost].freeze
 
     REQUESTS = "/schedule?show=requests".freeze
 
@@ -152,7 +153,7 @@ module Push
       sides = Words.sides(@kind)
       @coach = if @notification.side then @notification.side == "coach"
       elsif sides.one? then sides.first == :coach
-      elsif STUDENT_HOLIDAYS.include?(@kind) then @data["to_coach"] == true
+      elsif SAYS_TO_COACH.include?(@kind) then @data["to_coach"] == true
       elsif coach_profile then coach_profile.user_id == @notification.user_id
       else only_a_coach?
       end
