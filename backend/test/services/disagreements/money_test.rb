@@ -438,7 +438,7 @@ module Disagreements
       end
     end
 
-    test "a refund whose answer was lost, and that Airwallex's list then misses, isn't sent twice by sending it again" do
+    test "a refund whose answer was lost, and that Airwallex's list then misses, isn't called failed: staff would send the money another way too" do
       with_payments do |fake|
         teach
         disagree
@@ -447,14 +447,10 @@ module Disagreements
         CardRefundsJob.perform_now
         fake.lose_answer = false
         fake.stub(:find_refund, nil) do
-          CardRefundsJob.perform_now
-          assert_equal [ "failed", "Airwallex wouldn't make the refund (duplicate_request)" ], [ refund.status, refund.failure_reason ]
-          Payments::SendRefund.again!(refund, by: staff)
-          CardRefundsJob.perform_now
-          assert_equal [ "failed", [ 4000 ] ], [ refund.status, fake.refunds.values.map { _1[:amount_cents] } ]
+          2.times { CardRefundsJob.perform_now }
+          assert_equal [ "starting", nil, [ 4000 ] ], [ refund.status, refund.failure_reason, fake.refunds.values.map { _1[:amount_cents] } ]
+          assert_raises(Admin::Refused) { Payments::SendRefund.by_hand!(refund, note: "Sent by PayNow", by: staff, now: Time.current) }
         end
-        # Once the list has it, sending it again finds the one that was made.
-        Payments::SendRefund.again!(refund, by: staff)
         CardRefundsJob.perform_now
         assert_equal [ "sent", 1 ], [ refund.status, fake.refunds.size ]
       end

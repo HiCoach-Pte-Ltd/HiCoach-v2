@@ -1,8 +1,9 @@
 module Payments
   # Asks Airwallex to send a CardRefund back to the card, and later what came of it. Airwallex is
   # first asked whether it already has one for this request_id (an earlier try whose answer was
-  # lost), so money never goes back twice. Raises Unavailable when Airwallex can't be reached: the
-  # refund stays as it is and CardRefundsJob tries again. One whose payment the student's bank has isn't sent
+  # lost), so money never goes back twice. Raises Unavailable when Airwallex can't be reached, or says that the
+  # request_id was used before though its list doesn't show the refund yet: the refund stays as it is and
+  # CardRefundsJob tries again. One whose payment the student's bank has isn't sent
   # (Chargeback.why_no_refund): it fails, so that staff see it.
   class SendRefund
     DISPUTED = "The payment was disputed with the bank before the refund was sent".freeze
