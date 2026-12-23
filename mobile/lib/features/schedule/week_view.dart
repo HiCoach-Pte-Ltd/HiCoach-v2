@@ -18,6 +18,7 @@ import '../../core/widgets/class_card.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/new_lesson_button.dart';
+import '../../core/widgets/page_list.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/status_chip.dart';
@@ -84,21 +85,26 @@ class WeekView extends StatelessWidget {
     final mondays = [for (var i = 0; i < weekCount; i++) addDays(first, 7 * i)];
     final calendar = [
       _Grid(data: data, today: today, mondays: mondays, onPickDay: onPickDay),
-      Wrap(
-        spacing: HiCoachShape.space8,
+      // On one line, or each on its own where the three don't fit; never two
+      // and one.
+      OverflowBar(
+        alignment: MainAxisAlignment.spaceBetween,
+        spacing: HiCoachShape.space4,
         children: [
-          TextButton(
-            onPressed: () => context.push(Routes.holidayWho),
-            child: const Text('Set a holiday'),
-          ),
-          TextButton(
-            onPressed: () => context.push(Routes.holidays),
-            child: const Text('Your holidays'),
-          ),
-          TextButton(
-            onPressed: () => context.push(Routes.studentsAway),
-            child: const Text('Students away'),
-          ),
+          for (final (label, page) in const [
+            ('Set a holiday', Routes.holidayWho),
+            ('Your holidays', Routes.holidays),
+            ('Students away', Routes.studentsAway),
+          ])
+            TextButton(
+              onPressed: () => context.push(page),
+              style: TextButton.styleFrom(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: HiCoachShape.space4,
+                ),
+              ),
+              child: Text(label),
+            ),
         ],
       ),
     ];
@@ -113,7 +119,7 @@ class WeekView extends StatelessWidget {
             children: [
               SizedBox(
                 width: 420,
-                child: ListView(
+                child: HcPageList(
                   padding: const EdgeInsets.fromLTRB(
                     HiCoachShape.space32,
                     HiCoachShape.space20,
@@ -125,7 +131,7 @@ class WeekView extends StatelessWidget {
               ),
               const SizedBox(width: HiCoachShape.space24),
               Expanded(
-                child: ListView(
+                child: HcPageList(
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.fromLTRB(
                     0,
@@ -146,7 +152,7 @@ class WeekView extends StatelessWidget {
         ),
       );
     }
-    return ListView(
+    return HcPageList(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(
         HiCoachShape.space20,

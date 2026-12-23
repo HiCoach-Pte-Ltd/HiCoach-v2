@@ -2,10 +2,22 @@ import 'dart:ui' show Tristate;
 
 import 'package:flutter/semantics.dart' show SemanticsRole;
 import 'package:flutter/widgets.dart'
-    show Center, Container, EdgeInsets, Padding, Size, SizedBox, ValueKey;
+    show
+        Border,
+        BoxDecoration,
+        Center,
+        Color,
+        Container,
+        EdgeInsets,
+        Padding,
+        Size,
+        SizedBox,
+        ValueKey;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/app/theme/hicoach_colors.dart';
 import 'package:hi_coach/core/widgets/segmented_control.dart';
 
+import '../../app/theme/hicoach_theme_test.dart' show contrast;
 import '../../support/pump.dart';
 
 void main() {
@@ -70,9 +82,7 @@ void main() {
     );
   });
 
-  testWidgets('track has a Line border; count pill is at least 20x20', (
-    t,
-  ) async {
+  testWidgets('count pill is at least 20x20', (t) async {
     await t.pumpWidget(
       wrap(
         HcSegmentedControl(
@@ -90,6 +100,39 @@ void main() {
     );
     expect(size.width, greaterThanOrEqualTo(20));
     expect(size.height, greaterThanOrEqualTo(20));
+  });
+
+  testWidgets('the track and the picked segment have an edge of 3:1, in the '
+      'light and on Ink', (t) async {
+    const c = HiCoachColors.brand;
+    for (final dark in [false, true]) {
+      await t.pumpWidget(
+        wrap(
+          HcSegmentedControl(
+            segments: const [HcSegment('Day'), HcSegment('Week')],
+            selectedIndex: 0,
+            onChanged: (_) {},
+            onDark: dark,
+          ),
+        ),
+      );
+      final boxes = t
+          .widgetList<Container>(
+            find.descendant(
+              of: find.byType(HcSegmentedControl),
+              matching: find.byType(Container),
+            ),
+          )
+          .map((box) => box.decoration)
+          .whereType<BoxDecoration>()
+          .toList();
+      Color edge(BoxDecoration box) => (box.border! as Border).top.color;
+      final [track, picked, ...] = boxes;
+      for (final around in dark ? [c.ink, c.ink2] : [c.paper, c.paper2]) {
+        expect(contrast(edge(track), around), greaterThanOrEqualTo(3));
+        expect(contrast(edge(picked), around), greaterThanOrEqualTo(3));
+      }
+    }
   });
 
   // On a phone the count pill was as wide as the segment and "Completed" broke

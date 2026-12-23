@@ -27,6 +27,16 @@ module Import
 
       def self.call(today: Date.current) = Run.without_sql_log { new(today).call }
 
+      # After the import: whose login moved, and which of them can pay by card in v2.
+      def self.in_v2(cards)
+        return [ "v2 holds no import yet, so who has a card there isn't counted." ] unless V1Import.exists?
+
+        logins = V1Import.where(v1_table: "users", v2_table: "users", v1_id: cards.keys).pluck(:v2_id)
+        without = User.where(id: logins).reject { Payments::PlaceHold.card_for(_1) }.map(&:id)
+        [ "of those #{cards.size}, in v2: #{logins.size} #{'login'.pluralize(logins.size)} moved, #{logins.size - without.size} with a card, #{without.size} still without one",
+          ("    v2 login ids without one: #{without.sort.join(', ')}" if without.any?) ].compact
+      end
+
       def initialize(today)
         @today = today
       end
@@ -40,28 +50,17 @@ module Import
           "saved cards in v1: #{Source.rows(TOTAL).first['n']}, of them switched on: #{on.size}",
           "people with a card that is switched on: #{people.size}",
           "  whose default card should move: #{cards.size}",
-          "    of them, past its expiry date in v1: #{cards.values.count { expired?(_1) }}",
+          "    of them, past its expiry date in v1: #{cards.values.count { self.class.expired?(_1, @today) }}",
           "    of them, with no Stripe customer in v1, so they can't be matched: #{cards.values.count { _1['customer_id'].nil? }}",
           "    of them, with a card lesson still to come: #{(cards.keys & waiting).size}",
           "  with no default card, so none moves: #{people.size - cards.size}",
-          *in_v2(cards) ].join("\n")
+          *self.class.in_v2(cards) ].join("\n")
       end
 
-      private
-
-      # After the import: whose login moved, and which of them can pay by card in v2.
-      def in_v2(cards)
-        return [ "v2 holds no import yet, so who has a card there isn't counted." ] unless V1Import.exists?
-
-        logins = V1Import.where(v1_table: "users", v2_table: "users", v1_id: cards.keys).pluck(:v2_id)
-        without = User.where(id: logins).reject { Payments::PlaceHold.card_for(_1) }.map(&:id)
-        [ "of those #{cards.size}, in v2: #{logins.size} #{'login'.pluralize(logins.size)} moved, #{logins.size - without.size} with a card, #{without.size} still without one",
-          ("    v2 login ids without one: #{without.sort.join(', ')}" if without.any?) ].compact
-      end
-
-      def expired?(card)
+      # Whether a card's date in v1 had passed by today. One with no readable date isn't said to have.
+      def self.expired?(card, today)
         month, year = card.values_at("expiry_month", "expiry_year").map(&:to_i)
-        (1..12).cover?(month) && year > 2000 && Date.new(year, month, -1) < @today
+        (1..12).cover?(month) && year > 2000 && Date.new(year, month, -1) < today
       end
     end
   end

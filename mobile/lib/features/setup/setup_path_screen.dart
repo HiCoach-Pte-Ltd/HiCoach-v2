@@ -8,6 +8,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/widgets/avatar.dart';
+import '../../core/widgets/page_list.dart';
 import 'setup_controller.dart';
 import 'setup_scaffold.dart';
 import 'setup_steps_card.dart';
@@ -67,7 +68,7 @@ class SetupPathScreen extends ConsumerWidget {
                     // The screen shows the failure.
                   }
                 },
-                child: ListView(
+                child: HcPageList(
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.fromLTRB(
                     HiCoachShape.space20,

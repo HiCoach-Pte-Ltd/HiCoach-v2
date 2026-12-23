@@ -14,6 +14,7 @@ import '../../core/api/api_error.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/left_early.dart';
+import '../../core/widgets/page_list.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import '../setup/setup_controller.dart';
 import '../setup/setup_steps_card.dart' show setupStepAction, setupStepRoute;
@@ -285,7 +286,7 @@ class _InviteScreenState extends ConsumerState<InviteScreen> {
     final picker = ref.watch(contactsPickerProvider);
     final students = list.students;
     final example = students.isEmpty ? null : students.first.message;
-    return ListView(
+    return HcPageList(
       padding: const EdgeInsets.fromLTRB(
         HiCoachShape.space20,
         HiCoachShape.space8,

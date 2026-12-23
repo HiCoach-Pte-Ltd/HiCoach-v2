@@ -82,6 +82,12 @@ module Books
     Requests::AcceptSeries.new(coach, series, now: Time.current).call
   end
 
+  def book_for(user, start, weekly: false)
+    params = { student: { learner_id: own(user).id, payer_id: user.id }, starts_at: t(start).iso8601, duration_minutes: 60, repeats: weekly,
+               place_chosen_by: "coach", location_name: "Kallang Tennis Centre", court_booker: "coach" }
+    Lessons::BookConfirmed.new(@mia, ActionController::Parameters.new(params), now: Time.current).call
+  end
+
   def package(hours, price, payout: "per_lesson", weeks: 52)
     Package.create!(coach_profile: @mia, sport: @tennis, hours: hours, price_cents: price, payout: payout, expiry_weeks: weeks)
   end
@@ -222,5 +228,58 @@ module Books
                      .map { "#{_1.payer.name}'s credit ran out and the coach wasn't paid the rest" } +
       CardRefund.where(status: %w[starting failed], created_at: ..now - 1.day).map { "a refund of #{_1.amount_cents} is #{_1.status}" } +
       GroupClass.where(coach_profile: coaches, status: "open", settled_at: nil, ends_at: ..now - 1.hour).map { "the class of #{_1.starts_at.in_time_zone} was never settled" }
+  end
+
+  # A class nobody is in yet takes no time: it is offered beside others, and the first to be booked closes them.
+  def twice_booked
+    booked = lessons.where(status: %w[confirmed completed]).pluck(:coach_profile_id, :starts_at, :ends_at) +
+             GroupClass.where(coach_profile: coaches, status: "open", id: GroupClassPlace.confirmed.select(:group_class_id)).pluck(:coach_profile_id, :starts_at, :ends_at)
+    booked.combination(2).select { |a, b| a[0] == b[0] && a[1] < b[2] && b[1] < a[2] }.map { |a, _| "#{a[1].in_time_zone} is booked twice" }
+  end
+
+  # A weekly lesson that runs has one lesson in each week, at that week's time, or a week that is skipped, as far as
+  # they are made. One that has ended has no lesson to come, and nobody is asked about it any more.
+  def wrong_weeks(now)
+    RecurringSeries.where(coach_profile: coaches).includes(:payer).flat_map do |series|
+      whose = "#{series.payer.name}'s weekly lesson"
+      to_come = series.lessons.where(status: Lesson::OPEN_STATUSES, starts_at: now..)
+      next to_come.map { "#{whose} is #{series.status}, and #{_1.starts_at.in_time_zone} is still booked" } unless series.status == "active"
+
+      weeks = Series::Occurrences.new(series).between(now, (series.lessons_created_until + 1).in_time_zone)
+      weeks.filter_map do |week|
+        made = series.lessons.where(series_usual_starts_at: week.usual_starts_at)
+        open = made.select { Lesson::OPEN_STATUSES.include?(_1.status) }
+        if open.size > 1 then "#{whose} has #{open.size} lessons in the week of #{week.usual_starts_at}"
+        elsif made.empty? && week.status != "skipped" then "#{whose} has no lesson in the week of #{week.usual_starts_at}"
+        elsif open.any? && week.status == "skipped" then "#{whose} skips #{week.usual_starts_at}, and its lesson is still booked"
+        elsif open.any? && open.first.starts_at != week.starts_at then "#{whose} is at #{week.starts_at}, and that week's lesson at #{open.first.starts_at.in_time_zone}"
+        end
+      end
+    end + RescheduleRequest.where(status: "waiting").joins(:lesson).where.not(lessons: { status: "confirmed" }).map { "a move of #{title(_1.lesson)} (#{_1.lesson.status}) still waits for an answer" }
+  end
+
+  # Ann's lesson with Mia every Thursday at 10 am from 7 Jan, paid for by a package of 5 hours that renews and has an
+  # hour left. Mia has asked to move it to 3 pm for good. What can happen to it: a name, and how.
+  def a_weekly_lesson
+    bought = buy(@ann, package(5, 40_000), renew: true)
+    weekly_asked(@ann, "2027-01-07 10:00")
+    series = RecurringSeries.find_by!(payer: @ann)
+    later = ->(at = "2027-01-14 10:00") { series.lessons.find_by!(series_usual_starts_at: t(at)) }
+    move = Reschedules::Propose.new(@mia, later.call, starts_at: t("2027-01-14 15:00"), scope: "all_later", now: now).call
+    off = ->(who) { -> { Admin::AccountSwitches.off(User.find(who), reason: "Asked to", by: User.find(@staff.id), now: now) } }
+    { "Ann accepts the new time for all" => -> { Reschedules::Answer.new(RescheduleRequest.find(move.id), by: ann, accept: true, now: now).call },
+      "the coach takes it back" => -> { Reschedules::TakeBack.new(RescheduleRequest.find(move.id), by: mia.user, now: now).call },
+      "Ann ends it" => -> { Lessons::CancelByStudent.new(ann, later.call, scope: "all_later", now: now).call },
+      "the coach ends it" => -> { Lessons::CancelByCoach.new(mia, later.call, reason: "student_asked", scope: "all_later", now: now).call },
+      "the coach skips a week" => -> { Coach::SeriesWeekSkip.new(mia, RecurringSeries.find(series.id), date: "2027-01-21", now: now).call },
+      "Ann cancels a week" => -> { Lessons::CancelByStudent.new(ann, later.call("2027-01-21 10:00"), scope: "this_lesson", now: now).call },
+      "the coach goes on holiday" => -> { Holidays::Set.new(mia, starts_on: Date.new(2027, 1, 20), ends_on: Date.new(2027, 2, 10), now: now).call },
+      "Ann goes on holiday" => -> { StudentHolidays::Set.new(ann, learners: [ own(ann) ], starts_on: Date.new(2027, 1, 20), ends_on: Date.new(2027, 2, 10), now: now).call },
+      "four weeks ahead" => -> { ExtendSeriesJob.perform_now },
+      "the package renews" => -> { RenewPackageJob.perform_now(bought.id) },
+      "the holds job" => -> { CardHoldsJob.perform_now },
+      "Ben books the new time" => -> { Requests::Book.new(User.find(@ben.id), mia, times: [ t("2027-01-28 15:00") ], now: now).call },
+      "the coach books Ben at the usual time" => -> { book_for(@ben, "2027-02-11 10:00") },
+      "Ann's account is switched off" => off.(@ann.id), "the coach's account is switched off" => off.(@mia.user_id) }
   end
 end

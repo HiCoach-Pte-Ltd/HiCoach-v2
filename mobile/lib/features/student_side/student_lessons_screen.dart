@@ -215,7 +215,7 @@ class _History extends ConsumerWidget {
 }
 
 /// A lesson that is over: when, what, whose, and what it cost at the right, or
-/// under them with large text.
+/// under them with large text or when it is a sentence.
 class _Past extends StatelessWidget {
   const _Past(this.lesson);
 
@@ -241,9 +241,18 @@ class _Past extends StatelessWidget {
           Text(who, style: label.copyWith(color: c.grey)),
       ],
     );
+    // Large text puts the cost under the lesson: beside it, a word would split
+    // ("Cancell / ed"). So does a cost in sentences ("Cancelled. Your 1 h of
+    // credit came back"), which would be three short lines there.
+    final under =
+        HcLayout.largeTextOf(context) || (lesson.cost ?? '').contains('. ');
     final cost = switch (lesson.cost) {
       null => null,
-      final cost => Text(cost, textAlign: TextAlign.end, style: label),
+      final cost => Text(
+        cost,
+        textAlign: under ? TextAlign.start : TextAlign.end,
+        style: label,
+      ),
     };
     return HcPressable(
       onTap: open,
@@ -258,9 +267,7 @@ class _Past extends StatelessWidget {
             vertical: HiCoachShape.space12,
           ),
           color: pressed ? c.emerald50 : c.paper,
-          // Large text puts the cost under the lesson: beside it, a word
-          // would split ("Cancell / ed").
-          child: HcLayout.largeTextOf(context)
+          child: under
               ? Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   spacing: 2,

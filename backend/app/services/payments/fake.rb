@@ -63,7 +63,7 @@ module Payments
 
     def consent(id)
       check!
-      @consents.fetch(id) { raise Unavailable, "no such consent" }
+      @consents.fetch(id) { raise Unavailable.new("no such consent", code: "resource_not_found", status: 404) }
     end
 
     def disable_consent(id)

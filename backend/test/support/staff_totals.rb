@@ -43,6 +43,8 @@ module StaffTotals
     back = CardRefund.all.reject(&:failed?).sum(&:amount_cents) + CardDispute.all.select(&:money_taken?).sum(&:amount_cents)
     by_year = (2026..at.year).map { Admin::Students::Page.new(sarah, now: [ at, Time.zone.local(_1).end_of_year ].min).spent_cents }
     assert_equal airwallex.captured.sum(&:last) - back, by_year.sum, "Spent"
+    get "/admin/students/#{sarah.id}"
+    assert_equal by_year.last, cents_of(css_select("#year strong").last.text), "Spent, this year"
   end
 
   # A lesson that went ahead is owed for until its card pays, staff mark it paid or HiCoach decides it isn't owed; so is

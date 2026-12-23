@@ -241,7 +241,7 @@ module Push
       else lesson ? "/lessons/#{lesson.id}" : "/schedule"
       end
       what = series.for_class? ? "a weekly group class of up to #{series.capacity}" : "weekly lessons"
-      [ "Series request",
+      [ series.for_class? ? "Weekly class request" : "Weekly lesson request",
         "#{series.learner.name} asked for #{what}, #{Copy.weekday_plural(first.to_date.cwday)} at #{Copy.time(first)}, " \
         "from #{Copy.day(first)}.", address ]
     end
@@ -288,7 +288,7 @@ module Push
         [ "Disagreement", "#{by} disagrees about the lesson on #{Copy.day_time(@lesson.starts_at)}. Send your side, then HiCoach decides.",
           answer_screen(Disagreement.for_coach_to_answer.exists?(lesson_id: @lesson.id)) ]
       else
-        [ "Disagreement", "#{by} disagrees about #{whose} lesson on #{Copy.day_time(@lesson.starts_at)}. Send your side.",
+        [ "Disagreement", "#{by} disagrees about #{whose} lesson on #{Copy.day_time(@lesson.starts_at)}. Send your side, then HiCoach decides.",
           "/my/lessons/#{@lesson.id}/disagreement" ]
       end
     end

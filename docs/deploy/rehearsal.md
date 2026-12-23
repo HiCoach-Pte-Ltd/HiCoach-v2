@@ -359,7 +359,16 @@ Do them in this order. After each one, copy what is printed between the two blan
    What you should see: "v1 saved cards. Nothing was written." and a few counts, then the v2 ids of the people who
    have no card in v2. On the rehearsal site that is everyone, because no card has moved. Added 23 Dec 2026, not run.
 
-7. When you are done for the day:
+7. The names of the coaches' photos and videos to copy from v1's storage. It writes nothing. Needs step 2's import.
+
+   ```bash
+   bash rehearsal.sh import files | tee ~/v1-files.txt
+   ```
+
+   What you should see: "Files to copy from v1's storage: " and a number, then a line for each that starts "file: ". What
+   to do with them: `docs/deploy/joshua-steps.md`, R. Added 23 Dec 2026, not run.
+
+8. When you are done for the day:
 
    ```bash
    bash rehearsal.sh stop

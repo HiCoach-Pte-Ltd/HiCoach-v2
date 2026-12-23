@@ -29,6 +29,6 @@ class CardPayment < ApplicationRecord
 
   def held? = status == "held"
 
-  # What HiCoach sent back to the card after a disagreement; one that failed is still to be sent again.
-  def refunded_cents = card_refunds.sum(&:amount_cents)
+  # What HiCoach sent back to the card after a disagreement. One that failed hasn't gone back: it is still to be sent again.
+  def refunded_cents = card_refunds.reject(&:failed?).sum(&:amount_cents)
 end

@@ -22,6 +22,7 @@ class ClassMonth < ApplicationRecord
   has_many :shares, class_name: "ClassMonthShare", dependent: :destroy
   has_many :taken_off, class_name: "ClassMonthShare", foreign_key: :taken_off_id, inverse_of: :taken_off, dependent: :nullify
   has_many :card_refunds, dependent: :destroy
+  has_many :card_disputes, dependent: :destroy
 
   validates :status, inclusion: { in: STATUSES }
   validates :month, presence: true
@@ -33,6 +34,8 @@ class ClassMonth < ApplicationRecord
   delegate :coach_profile, to: :group_class_series
 
   def paid? = status == "paid"
+  # What the card was charged, as a CardPayment's or a PackagePurchase's.
+  def charged_cents = amount_cents
   def open? = status.in?(%w[starting unpaid])
 
   # "December".
