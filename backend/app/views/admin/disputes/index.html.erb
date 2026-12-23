@@ -17,8 +17,8 @@
   <p class="admin-empty">No open disputes.</p>
 <% else %>
   <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Open disputes">
-  <table class="admin-table">
-    <thead><tr><th>What was paid for</th><th>Answer by</th><th>Paid by</th><th>Student</th><th>Coach</th><th>Disputed</th><th>Reason</th><th>Where it stands</th><th>Airwallex's id</th><th></th></tr></thead>
+  <table class="admin-table admin-table-id-last">
+    <thead><tr><th>What was paid for</th><th>Answer by</th><th>Paid by</th><th>Student</th><th>Coach</th><th>Disputed</th><th>Reason</th><th>Where it stands</th><th>Airwallex's id</th></tr></thead>
     <tbody>
       <% @open.each do |dispute| %>
         <tr>
@@ -31,7 +31,6 @@
           <td><%= dispute.reason.to_s.tr("_", " ").downcase.presence || "not given" %></td>
           <td><%= dispute.standing %></td>
           <td><%= dispute.airwallex_id %></td>
-          <td><%= link_to "Evidence", evidence_admin_dispute_path(dispute) if dispute.evidence? %></td>
         </tr>
       <% end %>
     </tbody>
@@ -42,8 +41,8 @@
 <% if @over.any? %>
   <h2 class="admin-subtitle" id="over">Over</h2>
   <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Disputes that are over">
-  <table class="admin-table admin-table-quiet">
-    <thead><tr><th>What was paid for</th><th>Paid by</th><th>Coach</th><th>Disputed</th><th>How it ended</th><th>Airwallex's id</th><th></th></tr></thead>
+  <table class="admin-table admin-table-quiet admin-table-id-last">
+    <thead><tr><th>What was paid for</th><th>Paid by</th><th>Coach</th><th>Disputed</th><th>How it ended</th><th>Airwallex's id</th></tr></thead>
     <tbody>
       <% @over.each do |dispute| %>
         <tr>
@@ -53,7 +52,6 @@
           <td><%= render "disputed", dispute: dispute %></td>
           <td><%= dispute.standing %></td>
           <td><%= dispute.airwallex_id %></td>
-          <td><%= link_to "Evidence", evidence_admin_dispute_path(dispute) if dispute.evidence? %></td>
         </tr>
       <% end %>
     </tbody>

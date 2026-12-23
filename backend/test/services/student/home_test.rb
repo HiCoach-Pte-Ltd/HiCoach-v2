@@ -16,6 +16,21 @@ module Student
       assert_equal "/home/lessons/#{lessons(:chloe_today).id}", item[:path]
     end
 
+    test "a card names the court, and a class's only to those with a place, not to someone waiting for one" do
+      travel_to now
+      lessons(:chloe_today).update!(location_detail: "Court 2")
+      joined, full = %w[Court\ 3 Court\ 5].map do |court|
+        GroupClass.create!(coach_profile: coach, sport: sports(:tennis), starts_at: now + 1.day, ends_at: now + 25.hours, location_name: "Kallang Tennis Centre",
+                           location_detail: court, capacity: 6, rates: [ { students: 1, hourly_rate_cents: 6000 } ])
+      end
+      GroupClassPlace.create!(group_class: joined, learner: learners(:chloe), payer: users(:lisa))
+      wait = GroupClassWait.create!(group_class: full, learner: learners(:chloe), payer: users(:lisa))
+      assert_equal "Condo court, East Coast · Court 2", home(:lisa).next_lesson[:place]
+      cards = App::Cards.new(users(:lisa), now: now)
+      assert_equal "Kallang Tennis Centre · Court 3", cards.booked(joined.places.sole)[:place]
+      assert_equal "Kallang Tennis Centre", cards.wait(Agenda.new(users(:lisa), now: now).waits.find { _1.record == wait })[:place]
+    end
+
     test "the lessons after it reach 4 weeks ahead, soonest first" do
       days = home(:lisa).later_lessons.map { _1[:day] }
       assert_includes days, "Sat 19 Dec"
@@ -242,13 +257,29 @@ module Student
         renewed = "Your 10 hours of tennis renews automatically. It last renewed on Thu 10 Dec for S$955."
         assert_equal [ renewed ], renewal_lines
         purchase.credit_batch.update!(minutes: 60)
-        assert_equal [ "#{renewed} It is down to its last hour: once that is booked, S$955 is taken from your card." ], renewal_lines
+        assert_equal [ "#{renewed} It is down to its last hour: once that is booked, S$955 is taken from your card. " \
+                       "Your weekly lesson can book it by itself, as soon as Sun 13 Dec." ], renewal_lines
 
         purchase.package.update!(price_cents: 99_000)
         assert_equal [ "#{renewed} Daniel has changed it since, so you are asked before anything is bought." ], renewal_lines
         purchase.package.update!(price_cents: 95_500)
         users(:lisa).payment_cards.each { _1.update!(expiry_year: 2025) }
         assert_equal [ "#{renewed} It needs a saved card to renew." ], renewal_lines
+      end
+    end
+
+    test "a package's last hour says when the weekly lesson can book it by itself" do
+      give_card(users(:lisa))
+      renewing_package(left_minutes: 60)
+      line = "It is down to its last hour: once that is booked, S$955 is taken from your card."
+      with_payments do
+        # Chloe's Saturday lessons are made up to Fri 8 Jan. The one of Sat 9 Jan is made 27 days before it.
+        assert renewal_lines.sole.end_with?("#{line} Your weekly lesson can book it by itself, as soon as Sun 13 Dec."), renewal_lines.sole
+        chloe = RecurringSeries.find_by!(payer: users(:lisa), status: "active")
+        chloe.update!(ends_on: Date.new(2027, 1, 8))
+        assert renewal_lines.sole.end_with?(line), "no week is left to book"
+        chloe.update!(ends_on: nil, status: "cancelled")
+        assert renewal_lines.sole.end_with?(line)
       end
     end
 

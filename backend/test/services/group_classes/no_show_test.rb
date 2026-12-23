@@ -56,6 +56,20 @@ class GroupClasses::NoShowTest < ActiveSupport::TestCase
     end
   end
 
+  test "agreed, and that place's hold can't be let go: the others are still charged, once" do
+    with_payments do |fake|
+      everyone_joins
+      report(place(:marcus), by: users(:marcus))
+      answer(true, place(:marcus))
+      fake.intent_becomes(place(:marcus).card_payments.sole.intent_id, "SUCCEEDED")
+
+      2.times { run_job(at("09:00")) }
+      assert_equal({ "Priya" => 5000, "Chloe" => 5000 }, charged)
+      assert_equal 2, CoachEarning.where(group_class_place: @class.places).count
+      assert_nil @class.reload.settled_at
+    end
+  end
+
   test "while it waits only that place isn't charged; unanswered at midnight it is settled for the family" do
     with_payments do
       everyone_joins
@@ -143,6 +157,26 @@ class GroupClasses::NoShowTest < ActiveSupport::TestCase
       answer(false)
       run_job(at("09:00"))
       assert_equal({ "Priya" => 5000, "Chloe" => 5000 }, charged)
+    end
+  end
+
+  test "an adult's own place isn't named after them again, to the coach" do
+    with_payments do
+      everyone_joins
+      priya = users(:priya)
+      line = ->(clock) { GroupClasses::Details.call(@class.reload, now: at(clock))[:no_show_reports].sole[:line] }
+      report(place(:priya), by: priya)
+      assert_includes words("no_show_reported").sole.last, "Priya reported that you didn't show up for Beginners' clinic on Wed 16 Dec, 8:00 am. "
+      travel_to(at("08:14")) { NoShows::TakeBack.new(place(:priya), now: at("08:14")).call }
+      assert_equal "Priya took back the report that you didn't show up for Beginners' clinic on Wed 16 Dec, 8:00 am. The place stays as booked.",
+                   words("no_show_withdrawn").sole.last
+      report(place(:priya), by: priya, clock: "08:15")
+      answer(false, place(:priya))
+      assert_equal "Priya reported that you didn't show up. You said the class went ahead.", line.("08:21")
+      place(:priya).no_show_report.update!(status: "accepted")
+      assert_equal "You agreed that you didn't show up, so Priya isn't charged.", line.("08:21")
+      place(:priya).no_show_report.update!(answered_by: nil)
+      assert_equal "You didn't answer Priya's report in time, so Priya isn't charged.", line.("08:21")
     end
   end
 

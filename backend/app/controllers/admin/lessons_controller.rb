@@ -20,7 +20,7 @@ module Admin
     # GET /lessons/:id
     def show
       @lesson = Lesson.includes(:learner, :payer, :unpaid_charge, :credit_refund, :cancellation, :weather_report,
-                                { card_payments: :card_refunds }, coach_profile: :user).find(params[:id])
+                                { card_payments: [ :card_refunds, :card_disputes ] }, coach_profile: :user).find(params[:id])
       @money = LessonMoney.new(@lesson).lines
       @rows = LessonTimeline.new(@lesson).rows
       @reports = LessonReports.new(@lesson).rows

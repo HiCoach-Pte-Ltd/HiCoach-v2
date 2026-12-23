@@ -52,7 +52,7 @@ module Push
         return unless @lesson
 
         again, address = pick_again("another", @lesson.starts_at)
-        [ "#{asked_for.upcase_first} not booked", "#{coach_first} couldn't take #{whose} #{asked_for} on #{Copy.day_time(@lesson.starts_at)}. Nothing is charged. #{again}", address ]
+        [ "#{noun_asked.upcase_first} not booked", "#{coach_first} couldn't take #{whose} #{noun_asked} on #{Copy.day_time(@lesson.starts_at)}. Nothing is charged. #{again}", address ]
       end
 
       # The coach accepted someone else, or made a class, for the time a booking, a weekly request, a lesson link or a request
@@ -75,7 +75,7 @@ module Push
 
         again, address = pick_again("another", at("starts_at"))
         weekly = series && !@lesson
-        what = weekly ? asked_for_weekly : asked_for
+        what = weekly ? asked_for_weekly : noun_asked
         time = weekly ? "from #{Copy.day(at('starts_at'))}" : "on #{Copy.day_time(at('starts_at'))}"
         [ "#{what.upcase_first} not booked",
           "#{coach_first} didn't answer in time, so #{whose} #{what} #{time} #{what.end_with?('lessons') ? "aren't" : "isn't"} booked. Nothing is charged. #{again}", address ]
@@ -108,7 +108,7 @@ module Push
       end
 
       # What the student asked for: a lesson or a group class, or one every week.
-      def asked_for = @lesson&.for_class? ? "class" : "lesson"
+      def noun_asked = @lesson&.for_class? ? "class" : "lesson"
       def asked_for_weekly = series.for_class? ? "weekly class" : "weekly lessons"
 
       # Home's card for a skipped week: "Daniel is away. Pick another time by Sat 23 Jan."

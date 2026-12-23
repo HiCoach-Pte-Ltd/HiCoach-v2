@@ -10,7 +10,7 @@ module GroupClasses
     def self.call(group_class, joined, now:, rain: nil)
       { id: group_class.id, title: group_class.shown_title,
         starts_at: group_class.starts_at.in_time_zone.iso8601, ends_at: group_class.ends_at.in_time_zone.iso8601,
-        location_name: group_class.location_name, capacity: group_class.capacity, joined: joined,
+        location_name: group_class.location_name, place_line: Places.line(group_class), capacity: group_class.capacity, joined: joined,
         joined_line: group_class.joined_line(joined), weekly: group_class.weekly?,
         ended: ended(group_class, now), rain: rain }
     end

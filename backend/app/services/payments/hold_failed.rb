@@ -13,6 +13,9 @@ module Payments
   class HoldFailed
     SERIES_LIMIT = 3
 
+    # Whether a lesson this cancelled had no card to try. A hold that was tried left a CardPayment, whatever became of it.
+    def self.no_card?(lesson) = lesson.card_payments.none?
+
     def initialize(lesson, now:, by: nil)
       @lesson = lesson
       @by = by
@@ -20,11 +23,13 @@ module Payments
       @coach = lesson.coach_profile
     end
 
-    # The lessons cancelled: none when the lesson was no longer confirmed.
+    # The lessons cancelled: none when the lesson was no longer confirmed, or its bank approved the payment in the same
+    # moment, so that its money is held after all.
     def call
       CoachLock.with(@coach) do
         @lesson.reload
         next [] unless @lesson.status == "confirmed"
+        next [] if @by.nil? && @lesson.card_payments.exists?(status: "held")
 
         cancel(@lesson, "failed_hold")
         ended = series_over?

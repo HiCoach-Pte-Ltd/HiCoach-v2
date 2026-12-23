@@ -16,7 +16,8 @@ class ClassCard {
     this.weekly = false,
     this.ended,
     this.rain,
-  });
+    String? placeLine,
+  }) : placeLine = placeLine ?? locationName;
 
   final String id;
 
@@ -27,6 +28,10 @@ class ClassCard {
   final DateTime startsAt;
   final DateTime endsAt;
   final String locationName;
+
+  /// The place with its court or meeting point: "Kallang Tennis Centre · Court
+  /// 3". The place alone from a server from before it was sent.
+  final String placeLine;
   final int capacity;
 
   /// How many students are in the class.
@@ -60,6 +65,7 @@ class ClassCard {
     startsAt: jsonInstant(j, 'starts_at'),
     endsAt: jsonInstant(j, 'ends_at'),
     locationName: jsonString(j, 'location_name'),
+    placeLine: j.containsKey('place_line') ? jsonString(j, 'place_line') : null,
     capacity: jsonInt(j, 'capacity'),
     joined: jsonInt(j, 'joined'),
     joinedLine: jsonString(j, 'joined_line'),
