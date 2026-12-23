@@ -16,7 +16,7 @@ Never paste a password or a key into a chat, an email or the repository. The rep
 - **Your own time is about 1 hour 35 minutes, in eight steps** (Claude's estimate; the draft before this took about 3 hours). They don't have to be on one day.
 - Until step 6 the jobs are off: no lesson is charged, nobody is paid and no notice goes out. One thing does work without them: **somebody
   who books a lesson within 6 days has its price held on their card at once** ("What works while the jobs are off").
-- It runs the code the test site runs. You start each release by hand.
+- You start each release by hand: a version you type, or `newest` for what the test site runs.
 
 | Step | Your time | Waiting | What has to be there first |
 |---|---|---|---|
@@ -147,7 +147,8 @@ runs, picked at random. Pull request #1160 makes the checks shorter, and that is
 
 ### 4. The first release (10 minutes, and 10 of waiting)
 
-1. GitHub → **Actions → Live → Run workflow**, on `main`. Type `RELEASE LIVE` in the first box. **The jobs**: `off`. Leave the rest as it is. Press **Run workflow**.
+1. GitHub → **Actions → Live → Run workflow**, on `main`. Type `RELEASE LIVE` in the first box. **The jobs**: `off`. **Which version**: type `newest`, which is what
+   the test site runs. Leave the rest as it is. Press **Run workflow**. Later, an empty box means the version that is live already.
 2. **What you should see:** a green run. Its summary names the version. If it says "skipped", the words or your user name weren't right, and nothing happened.
 3. If you left Airwallex's webhook for later, make it now: the address answers. Then `bash live.sh keys webhook`, and run the workflow once more.
 4. Put yourself on the staff list. It asks for your @hicoach.app address:
@@ -318,7 +319,8 @@ What to do then, and what never to do: `bad-days.md`.
 
 These go with `cutover.md`. Do them only when Claude has read the last dress rehearsal.
 
-**Step 3, jobs off.** Run the workflow with the jobs `off`. `https://api.hicoach.app/up/jobs` must say "Jobs are not running." No lesson is charged and no
+**Step 3, jobs off.** Run the workflow with the jobs `off`, and **type the version**: the 40 letters and numbers of the last dress rehearsal, from its run's summary. Have them on
+paper, and type the same ones in steps 9 and 10. The jobs go first, so they are off even when the run turns red later; its summary says so. `https://api.hicoach.app/up/jobs` must say "Jobs are not running." No lesson is charged and no
 notice goes out from here on, but a booking within 6 days still holds a card at once ("What works while the jobs are off"). So tell nobody about the new site before the go.
 
 **Get the script.** In Cloud Shell. It is the rehearsal's own script, with `live` as the first word. If the first line says 404, the repository is
@@ -332,7 +334,8 @@ bash rehearsal.sh live setup
 This makes a private bucket, a key pair and a read-only login in the live project. It can be done the day before. **What you should see:** a block that starts
 `BEGIN PGP PUBLIC KEY BLOCK`. Paste it to Claude: it can only lock a file, not open one.
 
-**Step 4, v1's last copy.** The AWS side is `rehearsal.md`, "Loading a copy of v1", with this key instead of the rehearsal's. Then:
+**Step 4, v1's last copy.** The AWS side is `rehearsal.md`, "Loading a copy of v1", with this key instead of the rehearsal's. **The download addresses Claude gives
+you work for one hour**, so ask for them only when you are ready to paste. If they run out, ask for new ones: the copy itself stays. Then:
 
 ```sh
 bash rehearsal.sh live load
@@ -438,14 +441,15 @@ It prints the one line that deletes the copies of v1's photos and videos, if the
 
 After the go nothing here can be undone without losing what people did since.
 
-**Step 9, go.** First the old app's holds (`cutover.md`, step 9). Its timed jobs stay until the morning after the release. Then run the workflow with the jobs `on`. The first emails go out within 5 minutes. `https://api.hicoach.app/up/jobs` must say "Jobs are running." Then the reviewers' two sign-ins, if a
+**Step 9, go.** First the old app's holds (`cutover.md`, step 9). Its timed jobs stay until the morning after the release. Then run the workflow with the jobs `on`, and **type the version**, the same as in step 3. The first emails go out within 5 minutes. `https://api.hicoach.app/up/jobs` must say "Jobs are running." Then the reviewers' two sign-ins, if a
 store may still look at the app:
 
 ```sh
 bash live.sh reviewers
 ```
 
-**Step 10, coach.hicoach.app.** Run the workflow with **Publish coach.hicoach.app** ticked. First the test app needs its own address (`staging.md`, step 2, "An address of its own").
+**Step 10, coach.hicoach.app.** Run the workflow with **Publish coach.hicoach.app** ticked, and **type the version**, the same as in step 3. The test app needs its own address before the night (`staging.md`, step 2,
+"An address of its own"); `bash live.sh check` says whether it has one.
 
 **Step 10, "Find a coach".** Until now it says "page isn't here" on hicoach.app. Once the stores have the release:
 

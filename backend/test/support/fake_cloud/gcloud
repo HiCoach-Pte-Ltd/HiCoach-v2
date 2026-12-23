@@ -100,6 +100,7 @@ case "$kind $verb" in
     [ ! -e "$thing" ] || { echo "$kind $name" >> "$FAKE/twice"; [ "$kind" = services_identity ] || no "ALREADY_EXISTS: $kind $name"; }
     [ "$kind" = services_identity ] || printf '%s\n' "$@" > "$thing"
     ;;
+  "run_worker-pools delete") rm "$FAKE/jobs-on" ;;
   *" delete") need; rm "$thing" ;;
   "services enable") printf '%s\n' "${words[@]:2}" >> "$FAKE/on" ;;
   "services list") [ ! -e "$FAKE/on" ] || cat "$FAKE/on" ;;
@@ -144,7 +145,10 @@ case "$kind $verb" in
     ;;
   "certificate-manager_certificates describe") need; [ -z "$format" ] || echo "${CERTIFICATE:-ACTIVE}" ;;
   "storage_buckets describe") need; [ -z "$format" ] || echo '{"public_access_prevention": "enforced"}' ;;
-  "run_services describe") [ -e "$FAKE/web.json" ] || no "Cannot find service"; cat "$FAKE/web.json" ;;
+  "run_services describe")
+    if [ "$name" = hicoach-backend-staging ]; then if [ -e "$FAKE/test-site.json" ]; then cat "$FAKE/test-site.json"; else echo '{}'; fi; exit 0; fi
+    [ -e "$FAKE/web.json" ] || no "Cannot find service"; cat "$FAKE/web.json" ;;
+  "run_revisions describe") [ -e "$FAKE/$name.json" ] || no "Cannot find revision"; cat "$FAKE/$name.json" ;;
   "run_worker-pools list") if [ -e "$FAKE/jobs-on" ]; then echo '[{"metadata": {"name": "hicoach-live-jobs"}}]'; else echo '[]'; fi ;;
   "run_jobs describe") [ -e "$FAKE/web.json" ] || no "NOT_FOUND: Cannot find job" ;;
   "logging read") echo "[id] Started GET \"/explore?x=1\" for ${SEEN:-198.51.100.7} at 2026-12-24 01:00:00 +0800" ;;

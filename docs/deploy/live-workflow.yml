@@ -4,8 +4,8 @@
 # It is in docs/ and not in .github/workflows/, so it can't run. Claude moves it there by a pull request when Joshua says
 # that `bash live.sh check` has no red line (docs/deploy/live.md, step 3).
 #
-# Started by hand only: there is no "push" in it. It takes the version the test site runs, prepares the database once,
-# then changes the web server and the jobs worker, in that order.
+# Started by hand only: there is no "push" in it. Jobs "off" takes the jobs away first of all: for a wrong charge each
+# minute counts. Then it prepares the database once, and changes the web server and the jobs worker, in that order.
 #
 # Who may release: three things at once. It runs from "main", the words RELEASE LIVE were typed, and the GitHub user who
 # pressed the button is the one named in the repository variable LIVE_RELEASER. Without that variable nobody can. A run
@@ -28,7 +28,7 @@ on:
         options: ["as they are", "on", "off"]
         default: "as they are"
       version:
-        description: "Which version: empty for what the test site runs now, or an earlier run's 40 letters and numbers"
+        description: "Which version: 40 letters and numbers. Empty: the one that is live now. The word newest: what the test site runs"
         type: string
         default: ""
       coach_app:
@@ -78,18 +78,37 @@ jobs:
       - name: Set up the Google Cloud command line
         uses: google-github-actions/setup-gcloud@v3
 
+      # Before anything that can fail. It takes the worker away: what is waiting stays in the database, and "on" makes the
+      # worker again.
+      - name: The jobs off
+        id: jobs_off
+        if: inputs.jobs == 'off'
+        run: |
+          gcloud run worker-pools list --project "$PROJECT" --region "$REGION" --format json > pools.json
+          if grep -q "$WORKER" pools.json; then gcloud run worker-pools delete "$WORKER" --project "$PROJECT" --region "$REGION" --quiet; fi
+          echo "Jobs: OFF. No lesson is charged and no notice goes out. A booking within 6 days still holds a card." >> "$GITHUB_STEP_SUMMARY"
+
+      # Left empty, the code doesn't change: a merge between two presses on the night can't slip in. The live version is the
+      # one visitors get, so after a release that didn't start it is still the one before.
       - name: Which version
         id: version
         env:
           ASKED: ${{ inputs.version }}
         run: |
           version="$ASKED"
-          if [ -z "$version" ]; then
+          if [ "$ASKED" = newest ]; then
             image=$(gcloud run services describe hicoach-backend-staging --project hicoach-app --region "$REGION" --format json \
               | jq -r 'select(.status.latestCreatedRevisionName == .status.latestReadyRevisionName) | .spec.template.spec.containers[0].image')
             version=${image##*:}
+          elif [ -z "$ASKED" ]; then
+            live=$(gcloud run services describe "$WEB" --project "$PROJECT" --region "$REGION" --format json \
+              | jq -r '[.status.traffic[]? | select((.percent // 0) > 0)] | max_by(.percent) | .revisionName // empty')
+            [ -n "$live" ] || { echo "::error::Couldn't see which version is live. For the first release type newest. After it, type the version: 40 letters and numbers from the last green run."; exit 1; }
+            # Google may show the image by its fingerprint. The name it was released by is then in the note beside it.
+            version=$(gcloud run revisions describe "$live" --project "$PROJECT" --region "$REGION" --format json \
+              | jq -r '.spec.containers[0].image, .metadata.annotations["client.knative.dev/user-image"] // empty' | sed -nE 's/^.*:([0-9a-f]{40})$/\1/p' | head -1)
           fi
-          [[ "$version" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::No version to release: the test site is in the middle of a release, or what was typed isn't 40 letters and numbers."; exit 1; }
+          [[ "$version" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::No version to release. Type its 40 letters and numbers, from the last green run. (Empty: the live version couldn't be read. newest: the test site is in the middle of a release.)"; exit 1; }
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "Version: $version" >> "$GITHUB_STEP_SUMMARY"
 
@@ -201,8 +220,8 @@ jobs:
           # After someone sent visitors to an older revision by hand, a release would otherwise get none.
           gcloud run services update-traffic "$WEB" --project "$PROJECT" --region "$REGION" --to-latest --quiet
 
-      # "off" takes the worker away: what is waiting stays in the database, and "on" makes the worker again.
       - name: The jobs worker
+        if: inputs.jobs != 'off'
         env:
           VERSION: ${{ steps.version.outputs.version }}
           JOBS: ${{ inputs.jobs }}
@@ -210,10 +229,6 @@ jobs:
           there=0
           gcloud run worker-pools list --project "$PROJECT" --region "$REGION" --format json > pools.json
           if grep -q "$WORKER" pools.json; then there=1; fi
-          if [ "$JOBS" = "off" ]; then
-            [ "$there" = 0 ] || gcloud run worker-pools delete "$WORKER" --project "$PROJECT" --region "$REGION" --quiet
-            echo "Jobs: OFF. No lesson is charged and no notice goes out. A booking within 6 days still holds a card." >> "$GITHUB_STEP_SUMMARY"; exit 0
-          fi
           if [ "$JOBS" != "on" ] && [ "$there" = 0 ]; then
             echo "Jobs: still OFF." >> "$GITHUB_STEP_SUMMARY"; exit 0
           fi
@@ -226,6 +241,18 @@ jobs:
             sleep 10
           done
           echo "::error::The jobs worker was released, but https://api.hicoach.app/up/jobs doesn't say it is running."; exit 1
+
+      - name: Say whether the jobs are off, when the run is red
+        if: (failure() || cancelled()) && inputs.jobs == 'off'
+        env:
+          ENDED: ${{ steps.jobs_off.outcome }}
+        run: |
+          if [ "$ENDED" = success ]; then
+            echo "This run is red, but the jobs were switched off before it stopped. The release itself isn't finished." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "**THE JOBS MAY STILL BE ON, and cards may still be charged.** Run this again with the jobs off." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "To see it: https://api.hicoach.app/up/jobs says \"Jobs are not running.\" within 5 minutes. If it doesn't: https://console.cloud.google.com/run/worker-pools?project=$PROJECT, $WORKER, Delete." >> "$GITHUB_STEP_SUMMARY"
 
   coach-app:
     name: Publish coach.hicoach.app

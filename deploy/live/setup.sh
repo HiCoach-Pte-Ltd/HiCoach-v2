@@ -921,6 +921,16 @@ check_released() {
   local got wrong path wanted bad="" on=0 find=200
   say ""
   say "What is released"
+  # The test site is told its app's own address, and only when it has one (.github/workflows/staging.yml).
+  ask_google gcloud run services describe hicoach-backend-staging --region="$REGION" --project "$TEST_PROJECT" --format=json > "$WORK/answer"
+  got=$(tr -d ' \n' < "$WORK/answer" | sed -n 's/.*"COACH_APP_URL","value":"\([^"]*\)".*/\1/p')
+  if [ ! -s "$WORK/answer" ]; then
+    red "Couldn't see where the test app is" "Check again in a few minutes."
+  elif [[ $got == https://* && $got != *//coach.hicoach.app* && $got != *//hicoach-coach.web.app* ]]; then
+    ok "The test app has an address of its own, so coach.hicoach.app is free for the live one"
+  else
+    later "The test app is still at coach.hicoach.app, where the live one goes on the night" "Do it in the week before: docs/deploy/staging.md, step 2, \"An address of its own\""
+  fi
   ask_google gcloud run services describe "$WEB" --region="$REGION" --project "$PROJECT" --format=json > "$WORK/web"
   if [ ! -s "$WORK/web" ]; then later "The web server isn't released" "That is step 4"; return 0; fi
   wrong=$(wrong_settings < "$WORK/web") || wrong="they couldn't be read"
@@ -1148,7 +1158,7 @@ take_away() {
   read -r -p "This DELETES the live server and everything in it. Type DELETE HICOACH LIVE: " answer || true
   [ "$answer" = "DELETE HICOACH LIVE" ] || halt "Nothing was deleted."
 
-  step "What it was allowed in $TEST_PROJECT"
+  step "Taking back what it was allowed at the test site. The test site itself stays as it is"
   number=$(project_number "$PROJECT")
   # Any of these may never have been given.
   gcloud projects remove-iam-policy-binding "$TEST_PROJECT" --member="serviceAccount:$RUN_SA" --role=roles/firebasecloudmessaging.admin --condition=None > /dev/null 2>&1 || true
@@ -1157,14 +1167,14 @@ take_away() {
   done
   gcloud run services remove-iam-policy-binding hicoach-backend-staging --project "$TEST_PROJECT" --region="$REGION" --member="serviceAccount:$DEPLOY_SA" --role=roles/run.viewer > /dev/null 2>&1 || true
 
-  step "The email about the bill"
+  step "Taking away the email about the bill"
   local billing budget
   billing=$(ask_google billing_account "$PROJECT")
   budget=$(ask_google find_budget "$billing")
   [ -z "$budget" ] || gcloud billing budgets delete "$budget" --billing-project="$TEST_PROJECT" > /dev/null 2>&1 || say "NOTE: it is still there. It costs nothing."
 
   # A project with a protected database can't be deleted whole.
-  step "The database, then the project with all the rest (some minutes)"
+  step "Deleting the live database, then its project with all the rest (some minutes)"
   local name
   gcloud sql instances list --project "$PROJECT" --format='value(name)' > "$WORK/databases"
   while read -r name; do

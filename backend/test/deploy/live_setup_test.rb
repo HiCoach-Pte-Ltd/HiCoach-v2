@@ -341,6 +341,97 @@ class LiveSetupTest < ActiveSupport::TestCase
     assert_empty ServerSettings::NOT_LIVE & given
   end
 
+  # The draft's own shell steps, by name, against the stand-in. Returns what the last one said, whether it went well, and
+  # the run's summary.
+  def workflow(*names, **env)
+    draft = YAML.load(WORKFLOW.read)
+    steps = draft["jobs"]["backend"]["steps"].index_by { _1["name"] }
+    files = %w[GITHUB_STEP_SUMMARY GITHUB_OUTPUT GITHUB_ENV].to_h { |name| [ name, File.join(@fake, name).tap { |file| File.write(file, "") } ] }
+    path = "#{Rails.root.join('test/support/fake_cloud')}:#{ENV['PATH']}"
+    said = well = nil
+    names.each do |name|
+      said, status = Open3.capture2e(draft["env"].merge(files, { "PATH" => path, "FAKE" => @fake }, env.transform_keys(&:to_s)), "bash", "-e", "-c", steps.fetch(name)["run"], chdir: @home)
+      break unless (well = status.success?)
+    end
+    [ said, well, File.read(files["GITHUB_STEP_SUMMARY"]), File.read(files["GITHUB_OUTPUT"]) ]
+  end
+
+  # For a wrong charge each minute counts, and whatever fails later must not leave the jobs on.
+  test "a release with the jobs off takes them away before anything else" do
+    steps = YAML.load(WORKFLOW.read)["jobs"]["backend"]["steps"]
+    assert_equal [ "The jobs off", "Which version" ], steps.select { _1["run"] }.first(2).pluck("name")
+    assert_equal "inputs.jobs == 'off'", steps.find { _1["name"] == "The jobs off" }["if"]
+    assert_equal "inputs.jobs != 'off'", steps.find { _1["name"] == "The jobs worker" }["if"]
+
+    write("jobs-on", "")
+    2.times do # pressed again, there is nothing left to take away
+      said, well, summary = workflow("The jobs off")
+      assert well, said
+      assert_match(/Jobs: OFF/, summary)
+      assert_not File.exist?(File.join(@fake, "jobs-on"))
+    end
+    assert_equal 1, calls.scan("worker-pools delete hicoach-live-jobs").size
+  end
+
+  test "a red release with the jobs off says whether they may still be on, and how to see it" do
+    last = YAML.load(WORKFLOW.read)["jobs"]["backend"]["steps"].last
+    assert_equal "(failure() || cancelled()) && inputs.jobs == 'off'", last["if"]
+    assert_equal "${{ steps.jobs_off.outcome }}", last["env"]["ENDED"]
+
+    write("jobs-on", "")
+    said, well, summary = workflow("The jobs off", FAIL_ALL: "worker-pools delete")
+    assert_not well, said
+    assert_empty summary
+
+    [ "failure", "skipped", "cancelled", "" ].each do |off|
+      _, _, summary = workflow(last["name"], ENDED: off)
+      assert_match(/MAY STILL BE ON.*api\.hicoach\.app\/up\/jobs/m, summary)
+    end
+    _, _, summary = workflow(last["name"], ENDED: "success")
+    assert_match(/were switched off.*api\.hicoach\.app\/up\/jobs/m, summary)
+    assert_no_match(/STILL BE ON/, summary)
+  end
+
+  # A merge at 2 am must not change the code between the check and the go.
+  test "without a version a release keeps the one that is live, and newest takes the test site's" do
+    live, newest, broken = %w[a b c].map { _1 * 40 }
+    image = ->(version) { { containers: [ { image: "asia-southeast1-docker.pkg.dev/hicoach-app/hicoach/backend:#{version}" } ] } }
+    write("test-site.json", { spec: { template: { spec: image.(newest) } }, status: { latestCreatedRevisionName: "t-2", latestReadyRevisionName: "t-2" } }.to_json)
+
+    said, well = workflow("Which version", ASKED: "")
+    assert_not well
+    assert_match(/For the first release type newest/, said)
+    assert_match(/version=#{newest}$/, workflow("Which version", ASKED: "newest").last)
+
+    # The last release didn't start, so visitors still get the one before.
+    write("web.json", { spec: { template: { spec: image.(broken) } }, status: { latestCreatedRevisionName: "w-2", latestReadyRevisionName: "w-1", traffic: [ { revisionName: "w-1", percent: 100 }, { revisionName: "w-2", tag: "x" } ] } }.to_json)
+    write("w-1.json", { spec: image.(live) }.to_json)
+    assert_match(/version=#{live}$/, workflow("Which version", ASKED: "").last)
+
+    write("w-1.json", { metadata: { annotations: { "client.knative.dev/user-image": "x/backend:#{live}" } }, spec: { containers: [ { image: "x/backend@sha256:#{'d' * 64}" } ] } }.to_json)
+    assert_match(/version=#{live}$/, workflow("Which version", ASKED: "").last)
+
+    write("w-1.json", { spec: { containers: [ { image: "x/backend@sha256:#{'d' * 64}" } ] } }.to_json)
+    [ "", "a" * 39, "main" ].each do |asked|
+      said, well, _, output = workflow("Which version", ASKED: asked)
+      assert_not well, asked
+      assert_match(/Type its 40 letters and numbers/, said)
+      assert_empty output
+    end
+    assert_match(/version=#{broken}$/, workflow("Which version", ASKED: broken).last)
+  end
+
+  test "the list says early that the test app is still where the live coach app goes" do
+    made!
+    assert_match(/later +The test app is still at coach\.hicoach\.app/, run_it("check").first)
+    site = ->(url) { write("test-site.json", JSON.pretty_generate(spec: { template: { spec: { containers: [ { env: [ { name: "COACH_APP_URL", value: url } ] } ] } } })) }
+    site.("https://hicoach-coach.web.app")
+    assert_match(/later +The test app is still at coach\.hicoach\.app/, run_it("check").first)
+    site.("https://hicoach-coach-test.web.app")
+    assert_match(/OK +The test app has an address of its own/, run_it("check").first)
+    assert_match(/RED +Couldn't see where the test app is/, run_it("check", FAIL_ALL: "describe hicoach-backend-staging").first)
+  end
+
   # The sum of the connections (test/config/connections_test.rb) counts on both.
   test "the live database allows 200 connections and there are at most 4 web servers" do
     assert_equal "200", SCRIPT.read[/^CONNECTIONS=(\d+)/, 1]
