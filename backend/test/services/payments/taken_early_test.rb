@@ -1152,6 +1152,32 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal [ [ [ "charged", 7000 ] ], [ 7000, expected(7000) ] ], [ lesson.card_payments.pluck(:status, :charged_cents), paid_and_earned ]
   end
 
+  # 30 min of her credit, and the card for the other half. Both come back when Daniel doesn't show up.
+  def half_by_credit(**attributes)
+    CreditBatch.create!(payer: sarah, coach_profile: daniel, sport: sports(:tennis), source: "waiver", minutes: 30, added_at: Time.current, expires_on: "2027-06-30")
+    lesson(**attributes)
+    taken
+  end
+
+  test "money taken early beside credit that is in another lesson since, charged after all: the money pays its half, and the card the other" do
+    half_by_credit
+    charge_after_all(says: "S$80") do
+      create_confirmed(learner: :sarah_koh, starts_at: lesson.starts_at + 3.days, ends_at: lesson.starts_at + 3.days + 30.minutes)
+      assert_equal [ 0, 30 ], CreditBatch.where(payer: sarah).order(:added_at).map(&:left_minutes)
+    end
+    assert_equal [ [ [ "taken_early", 30, "used" ] ], [ 4000 ], [ 8000, 2 * expected(4000) ] ],
+                 [ lesson.credit_uses.map { [ _1.credit_batch.source, _1.minutes, _1.status ] }, @bank.captured.map(&:last), paid_and_earned ]
+  end
+
+  test "the same with a code and new credit since: the money pays its half again, and the button counts the code" do
+    half_by_credit(promo_code: PromoCode.create!(code: "SUMMER10", coach_profile: daniel, amount_off_cents: 1000))
+    charge_after_all(says: "S$70") do
+      CreditBatch.create!(payer: sarah, coach_profile: daniel, sport: sports(:tennis), source: "waiver", minutes: 60, added_at: Time.current, expires_on: "2027-06-30")
+    end
+    assert_equal [ 30, [ [ "charged", 3000 ] ], [ 3000, expected(3000) ], [] ],
+                 [ lesson.reserved_credit_minutes, lesson.card_payments.pluck(:status, :charged_cents), paid_and_earned, @bank.captured ]
+  end
+
   # Half of S$80 an hour with the code. Her 30 min of credit end on the day of the lesson, a day before HiCoach decides.
   def beside_credit_that_ends
     CreditBatch.create!(payer: sarah, coach_profile: daniel, sport: sports(:tennis), source: "waiver", minutes: 30, added_at: Time.current, expires_on: "2026-12-17")
