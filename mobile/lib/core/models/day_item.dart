@@ -14,13 +14,13 @@ class DayItem {
           (lesson.status == LessonStatus.confirmed && !lesson.weatherStopped) ||
           lesson.status == LessonStatus.waitingForStudent;
 
-  /// A class nobody has joined does not hold the time, so it is never what
-  /// is next.
+  /// A class nobody has joined does not hold the time, and one weather stopped
+  /// won't go on, so neither is ever what is next.
   DayItem.groupClass(ClassCard this.groupClass)
     : lesson = null,
       startsAt = groupClass.startsAt,
       endsAt = groupClass.endsAt,
-      on = groupClass.held;
+      on = groupClass.held && groupClass.ended == null;
 
   final LessonCard? lesson;
   final ClassCard? groupClass;

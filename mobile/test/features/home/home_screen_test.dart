@@ -946,6 +946,17 @@ void main() {
       expect(find.text('Free today'), findsNothing);
     });
 
+    testPhone('a class weather stopped is never Next', (t) async {
+      await appWith(
+        home({
+          'today.lessons': <Object?>[],
+          'today.group_classes': [classCard(ended: 'stopped_by_weather')],
+        }),
+      ).pump(t);
+      expect(find.text('Stopped by weather'), findsOneWidget);
+      expect(find.text('Next'), findsNothing);
+    });
+
     testPhone('a free day shows the class that is next', (t) async {
       await appWith(
         home({
