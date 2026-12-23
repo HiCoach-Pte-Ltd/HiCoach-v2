@@ -6,9 +6,11 @@ module Admin
     def settle
       return redirect_to(admin_unpaid_lessons_path, alert: "Only staff named to approve payouts can mark this.") unless StaffMember.approves_payouts?(current_staff)
 
-      left = LeftOverPayment.where(card_refund_id: nil).find(params[:id])
-      left.with_lock { left.update!(settled_at: Time.current, settled_by: current_staff) unless left.settled? }
-      redirect_to admin_unpaid_lessons_path, notice: "#{left.card_payment.payer.name}'s #{Copy.money(left.amount_cents)} is marked as settled."
+      left = LeftOverPayment.find(params[:id])
+      money = "#{left.card_payment.payer.name}'s #{Copy.money(left.amount_cents)}"
+      if left.settle(by: current_staff) then redirect_to admin_unpaid_lessons_path, notice: "#{money} is marked as settled."
+      else redirect_to admin_unpaid_lessons_path, alert: "#{money} goes back to the card by itself, so there is nothing to settle."
+      end
     end
 
     # POST /left_over_payments/:id/refund_again: a refund that didn't go through.

@@ -31,4 +31,32 @@ class LeftOverPayment < ApplicationRecord
   def self.why(lesson, cents) = lesson.status != "completed" && cents <= lesson.surcharge_cents ? DISTANCE : CHANGED
 
   def settled? = settled_at.present?
+
+  # Staff have dealt with it by hand. False, and nothing is marked, when it goes back to the card by itself.
+  def settle(by:)
+    with_lock do
+      next false if card_refund_id
+
+      update!(settled_at: Time.current, settled_by: by) unless settled?
+      true
+    end
+  end
+
+  # Of a payment for a place in a class that the student's bank is dealing with or took back: what staff read in place of
+  # why. Nil for any other.
+  def bank_note
+    return unless why == ONLY_HELD
+
+    taken = card_payment.card_disputes.select(&:money_taken?).sum(&:amount_cents)
+    name = Copy.first_name(card_payment.payer.name)
+    if with_the_bank?
+      "#{name} disputed this payment with the bank (see Disputes). Wait until the dispute is over: if HiCoach wins, the money can still go back to the card by itself"
+    elsif taken >= amount_cents then "The bank gave #{name} #{Copy.money(taken)} of this payment back (see Disputes), so nothing is left to give back. Mark it settled"
+    elsif taken.positive?
+      "The bank gave #{name} #{Copy.money(taken)} of this payment back (see Disputes). #{Copy.money(amount_cents - taken)} is still #{name}'s, so settle that by hand"
+    end
+  end
+
+  # The bank hasn't decided, so nobody can say yet whose the money is.
+  def with_the_bank? = why == ONLY_HELD && card_payment.card_disputes.any? { !_1.over? && !_1.may_never_end? }
 end

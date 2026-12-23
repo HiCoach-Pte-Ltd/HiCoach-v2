@@ -22,7 +22,7 @@ module Payments
       return unless nothing_to_pay?(payment.group_class_place)
 
       payment.with_lock do
-        next if left.reload.settled? || left.card_refund_id || with_the_bank?(payment)
+        next if left.lock!.settled? || left.card_refund_id || with_the_bank?(payment)
 
         left.update!(card_refund: payment.card_refunds.create!(amount_cents: left.amount_cents))
         payment.update!(status: "returned", charged_cents: left.amount_cents, settled_at: now)

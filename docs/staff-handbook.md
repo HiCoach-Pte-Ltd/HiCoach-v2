@@ -220,7 +220,7 @@ there. The lesson stays on the list after that, because HiCoach can't see Stripe
 nobody has earned it or got credit for it: a distance charge when no trip was made, the part that a lesson made shorter
 no longer costs, or a place in a class that was only to be held. "Why" says which. Ask Joshua what to do with it, settle it with the student, and only then press
 "Settled". The button moves no money. Money for a place in a class leaves the list by itself when the place or the class is
-cancelled: it goes back to the card.
+cancelled: it goes back to the card. If the student's bank is dealing with that payment, or took it back, "Why" says so and what to do.
 
 ## 7. The bank took a payment back
 

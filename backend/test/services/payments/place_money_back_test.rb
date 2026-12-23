@@ -87,11 +87,40 @@ class PaymentsPlaceMoneyBackTest < ActiveSupport::TestCase
     leave
     jobs
     assert_empty sent_back
-    assert_equal 1, LeftOverPayment.open.count
+    left = LeftOverPayment.open.sole
+    assert left.with_the_bank?
+    assert_match(/\ASarah disputed this payment with the bank \(see Disputes\)\. Wait until the dispute is over/, left.bank_note)
 
     @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: "WON", amount_cents: 6000)
     Payments::Chargeback.new("dst_1", now: Time.current).call
     assert_all_back(payment)
+  end
+
+  { 6000 => "The bank gave Sarah S$60 of this payment back (see Disputes), so nothing is left to give back. Mark it settled",
+    2000 => "The bank gave Sarah S$20 of this payment back (see Disputes). S$40 is still Sarah's, so settle that by hand" }.each do |cents, note|
+    test "her bank took #{Copy.money(cents)} of it back, and then she leaves: nothing is sent, and staff read what the bank did" do
+      payment = taken
+      @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: "LOST", amount_cents: cents)
+      Payments::Chargeback.new("dst_1", now: Time.current).call
+      leave
+      jobs
+      assert_empty sent_back
+      left = LeftOverPayment.open.sole
+      assert_equal [ note, false ], [ left.bank_note, left.with_the_bank? ]
+    end
+  end
+
+  test "marked settled by staff first: it isn't sent; on its way to the card first: it can't be marked" do
+    taken
+    LeftOverPayment.sole.settle(by: users(:nina))
+    leave
+    jobs
+    assert_empty sent_back
+
+    LeftOverPayment.sole.update!(settled_at: nil, settled_by: nil)
+    jobs
+    assert_not LeftOverPayment.sole.settle(by: users(:nina))
+    assert_equal [ 1, false ], [ sent_back.size, LeftOverPayment.sole.settled? ]
   end
 
   test "she joins again after it went back: the card is held as for any place" do
