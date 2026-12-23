@@ -59,6 +59,39 @@ class GroupClasses::OtherParentTest < ActiveSupport::TestCase
   # What each parent was told about places given up: [[ kind, words ], ...].
   def told(user) = Notification.where(user: user, kind: %w[class_left_by_parent class_late_charge]).order(:created_at, :id).pluck(:kind, :body)
 
+  # Lisa's holiday gave up 23 and 30 Dec, she cancelled the entire series, and Tom booked Chloe in anew.
+  test "a holiday removed after Tom took over the weekly class gives its weeks back on Tom's card, not Lisa's" do
+    with_payments do
+      add_chloe(lisa)
+      holiday = travel_to(now) { StudentHolidays::Set.new(lisa, learners: [ chloe ], starts_on: Date.new(2026, 12, 21), ends_on: Date.new(2027, 1, 1), now: now).call.sole }
+      give_up(lisa, at: now + 1.hour, scope: "every_week")
+      add_chloe(@tom, at: now + 2.hours)
+      assert_equal({ "16 Dec" => "Tom", "6 Jan" => "Tom" }, payers)
+
+      later = now + 3.hours
+      done = travel_to(later) { StudentHolidays::Change.new(holiday, by: lisa, now: later).call }
+      assert_equal [ @tom ], done.class_back.map(&:payer).uniq
+      assert_equal({ "16 Dec" => "Tom", "23 Dec" => "Tom", "30 Dec" => "Tom", "6 Jan" => "Tom" }, payers)
+      assert Notification.exists?(user: @tom, kind: "student_holiday_removed"), "the parent who now pays is told"
+      run_job(t("2026-12-18 10:00"))
+      assert_equal [ [ "Tom", "23 Dec" ] ], holds
+    end
+  end
+
+  test "a week Tom added Chloe back for stays Tom's when a holiday that gave it up is removed" do
+    with_payments do
+      add_chloe(lisa)
+      give_up(lisa, week("2026-12-23"))
+      add_chloe(@tom, to: week("2026-12-23"), at: now + 1.hour)
+      set_at = now + 2.hours
+      holiday = travel_to(set_at) { StudentHolidays::Set.new(lisa, learners: [ chloe ], starts_on: Date.new(2026, 12, 21), ends_on: Date.new(2027, 1, 1), now: set_at).call.sole }
+      assert_equal({ "16 Dec" => "Lisa", "6 Jan" => "Lisa" }, payers)
+      later = now + 3.hours
+      travel_to(later) { StudentHolidays::Change.new(holiday, by: lisa, now: later).call }
+      assert_equal({ "16 Dec" => "Lisa", "23 Dec" => "Tom", "30 Dec" => "Lisa", "6 Jan" => "Lisa" }, payers)
+    end
+  end
+
   test "Tom gives up a place Lisa pays for: she is told once, and nobody is told of their own" do
     with_payments do
       add_chloe(lisa)

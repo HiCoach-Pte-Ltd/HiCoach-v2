@@ -379,14 +379,15 @@ module GroupClasses
     # Under the join button of a weekly class, or nil. For a child the other parent booked every week, who has
     # given up this one, it adds what adding them back means: "Adding Chloe back is for Wed 16 Dec only: you pay
     # for that class, and Lisa still pays for the other weeks." Not when a paid month covers this one already.
+    # A one-off class has only the line about a holiday (away_here_line).
     def weekly_line
-      return unless @series
+      return away_here_line unless @series
 
       back = one_week_members.group_by(&:payer).map do |payer, members|
         "Adding #{members.map { |m| Copy.first_name(m.learner.name) }.to_sentence} back is for #{Copy.day(@group_class.starts_at)} only: " \
           "you pay for that class, and #{Copy.first_name(payer.name)} still pays for the other weeks."
       end
-      [ every_week_line, *back, *holiday_lines ].join(" ")
+      [ every_week_line, *back, *away_here_line, *holiday_lines ].join(" ")
     end
 
     # The learners that line says this week only for. The join form sends them (Join's one_week), so the line
@@ -605,6 +606,21 @@ module GroupClasses
 
       names = members_away.map { own?(_1) ? "you" : Copy.first_name(_1.learner.name) }
       "There's no place every week just now. Only #{names.to_sentence} can be added, for #{Copy.day(@group_class.starts_at)}."
+    end
+
+    # The class on the page is joined also when they are away that day (Join), and held and paid for: "You're away on
+    # Thu 28 Jan. If you join, you still get the place in that class."
+    def away_here_line
+      return unless @user
+
+      here = my_places.map(&:learner_id)
+      away = StudentHolidays.people(@user).reject { here.include?(_1.id) }
+      ids = StudentHolidays.away_ids(away.map(&:id), @coach, @group_class.starts_at.in_time_zone.to_date)
+      away.select { ids.include?(_1.id) }.map do |learner|
+        name = Copy.first_name(learner.name)
+        mine = learner.user_id == @user.id
+        "#{mine ? "You're" : "#{name} is"} away on #{Copy.day(@group_class.starts_at)}. If #{mine ? 'you join, you still get' : "#{name} joins, #{name} still gets"} the place in that class."
+      end.join(" ").presence
     end
 
     # The later weeks someone who can join is away for, which joining gives them no place in (Join):
