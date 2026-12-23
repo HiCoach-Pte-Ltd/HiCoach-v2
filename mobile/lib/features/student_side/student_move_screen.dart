@@ -13,6 +13,7 @@ import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/ink_band.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
+import '../../core/widgets/page_list.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/slot_chip.dart';
 import 'student_models.dart';
@@ -183,9 +184,9 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
                 removeTop: true,
                 // The band scrolls away with the rest, so large text keeps
                 // room for the times.
-                child: ListView(
+                child: HcPageList(
                   padding: EdgeInsets.zero,
-                  children: readInOrder([
+                  children: [
                     _Band(title: sheet?.title, onBack: _back),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(
@@ -207,7 +208,7 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
                               children: _steps(context, sheet),
                             ),
                     ),
-                  ]),
+                  ],
                 ),
               ),
             ),

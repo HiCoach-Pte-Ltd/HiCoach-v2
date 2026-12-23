@@ -13,6 +13,7 @@ import '../../core/widgets/avatar.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
+import '../../core/widgets/page_list.dart';
 import '../../core/widgets/section_label.dart';
 import '../holiday/coach_holidays.dart';
 import '../holiday/date_range_grid.dart';
@@ -121,7 +122,7 @@ class _WhoIsAwayScreenState extends ConsumerState<WhoIsAwayScreen> {
           children: [
             const HolidayHeader(),
             Expanded(
-              child: ListView(
+              child: HcPageList(
                 padding: _pagePadding,
                 children: [
                   const _Heading(
@@ -571,7 +572,7 @@ class _Review extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final c = context.colors;
     final small = HiCoachText.label.copyWith(color: c.grey);
-    return ListView(
+    return HcPageList(
       padding: _pagePadding,
       children: [
         _Heading(title: review.title, lines: review.introLines),
@@ -769,7 +770,7 @@ class StudentHolidayDoneScreen extends ConsumerWidget {
           child: Column(
             children: [
               Expanded(
-                child: ListView(
+                child: HcPageList(
                   padding: const EdgeInsets.fromLTRB(
                     HiCoachShape.space20,
                     HiCoachShape.space40,

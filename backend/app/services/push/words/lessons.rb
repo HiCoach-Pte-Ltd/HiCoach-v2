@@ -136,7 +136,7 @@ module Push
         who = Copy.first_name((@lesson.no_show_report&.reported_by || @lesson.payer).name)
         paid = " and you aren't paid" unless Cancellations::Rules.free?(@lesson)
         [ "No-show report accepted", "You didn't answer #{who}'s report in time, so the lesson on #{Copy.day_time(@lesson.starts_at)} " \
-                                     "is cancelled#{paid}.", "/lessons/#{@lesson.id}" ]
+                                     "is cancelled#{paid}. #{Disagreements::Page.later_line}", "/lessons/#{@lesson.id}" ]
       end
 
       # The lesson page's "Daniel says the lesson went ahead, so it is charged in full."

@@ -104,8 +104,10 @@ module Web
       @current_user = user
     end
 
+    # The browser drops the pages it kept too, or the next person on a shared computer reads them by going Back.
     def sign_out
       reset_session
+      response.headers["Clear-Site-Data"] = '"cache"'
       @current_user = nil
     end
 

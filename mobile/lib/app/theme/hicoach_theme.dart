@@ -213,18 +213,18 @@ ThemeData buildHiCoachTheme() {
     // screens audit, finding 4: the default was 1.2:1); on is Emerald 700
     // with a Paper thumb at the right. The thumb's place says it too.
     switchTheme: SwitchThemeData(
+      // Switched off while it works, it is Grey and still says on or off.
       trackColor: WidgetStateProperty.resolveWith((states) {
-        if (states.contains(WidgetState.disabled)) return c.paper2;
-        return states.contains(WidgetState.selected) ? c.emerald700 : c.paper2;
+        if (!states.contains(WidgetState.selected)) return c.paper2;
+        return states.contains(WidgetState.disabled) ? c.grey : c.emerald700;
       }),
       trackOutlineColor: WidgetStateProperty.resolveWith((states) {
-        if (states.contains(WidgetState.disabled)) return c.line;
+        if (states.contains(WidgetState.disabled)) return c.grey;
         return states.contains(WidgetState.selected) ? c.emerald700 : c.grey;
       }),
-      thumbColor: WidgetStateProperty.resolveWith((states) {
-        if (states.contains(WidgetState.disabled)) return c.line;
-        return states.contains(WidgetState.selected) ? c.paper : c.grey;
-      }),
+      thumbColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected) ? c.paper : c.grey,
+      ),
     ),
     cardTheme: CardThemeData(
       color: c.paper,

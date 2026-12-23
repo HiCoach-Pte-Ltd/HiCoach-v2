@@ -82,6 +82,9 @@
               <% if withdrawal.status == "failed" && last %>
                 <span class="admin-pill admin-pill-danger">Failed</span>
                 <%= sg_time(last.failed_at) %>, to the <%= last.bank_line %>: <span class="admin-text"><%= last.failure_reason %></span>
+                <% if row.bank_account && row.bank_account.recipient_id == last.recipient_id %>
+                  <br><strong>The coach hasn't changed their bank account since, so it may fail again.</strong>
+                <% end %>
               <% elsif row.problem == "No bank account" %>
                 Waiting for the coach to add a bank account
               <% elsif row.ready? %>

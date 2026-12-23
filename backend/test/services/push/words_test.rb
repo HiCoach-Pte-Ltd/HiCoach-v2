@@ -114,11 +114,11 @@ class Push::WordsTest < ActiveSupport::TestCase
                  said(words(lisa, "booking_accepted", lesson: lesson))
     assert_equal [ "Your lesson is booked", "Daniel accepted your lesson on Sat 12 Dec, 9:00 am.", "/my/lessons/#{today.id}", false ],
                  said(words(marcus, "booking_accepted", lesson: today))
-    assert_equal [ "Lesson not booked", "Daniel couldn't take your lesson on Sat 19 Dec, 9:00 am. Pick another time on Daniel's booking page.", book.("19T09"), false ],
+    assert_equal [ "Lesson not booked", "Daniel couldn't take your lesson on Sat 19 Dec, 9:00 am. Nothing is charged. Pick another time on Daniel's booking page.", book.("19T09"), false ],
                  said(words(marcus, "booking_declined", lesson: asked))
     assert_equal [ "This time has been taken", "Someone else booked Sun 20 Dec, 10:00 am with Daniel first, so Chloe's lesson stays on Sat 19 Dec, 9:00 am.",
                    "/my/lessons/#{lesson.id}", false ], said(words(lisa, "time_taken", lesson: lesson, data: { starts_at: "2026-12-20T10:00:00+08:00" }))
-    assert_equal [ "This time has been taken", "Someone else booked Wed 16 Dec, 7:00 pm with Daniel before it was confirmed. " \
+    assert_equal [ "This time has been taken", "Someone else booked Wed 16 Dec, 7:00 pm with Daniel before it was confirmed. Nothing is charged. " \
                                                "Pick a new time on Daniel's booking page.", book.("16T19"), false ],
                  said(words(sarah, "time_taken", series: wednesdays, data: { starts_at: "2026-12-16T19:00:00+08:00" }))
     assert_equal [ "Lesson not booked", "Daniel didn't answer in time, so your lesson on Sat 19 Dec, 9:00 am isn't booked. Nothing is charged. " \
@@ -130,7 +130,7 @@ class Push::WordsTest < ActiveSupport::TestCase
     assert_equal [ "Chloe's weekly lesson is booked", "Daniel accepted Chloe's weekly lesson, Saturdays at 11:00 am, from Sat 12 Dec. Skipped: Sat 26 Dec.",
                    "/my/lessons/#{lessons(:chloe_today).id}", false ],
                  said(words(lisa, "series_accepted", series: saturdays, data: { starts_at: "2026-12-12T11:00:00+08:00", skipped_dates: [ "2026-12-26" ] }))
-    assert_equal [ "Weekly lessons not booked", "Daniel couldn't take your weekly lessons, Wednesdays at 7:00 pm. Pick another time on Daniel's booking page.",
+    assert_equal [ "Weekly lessons not booked", "Daniel couldn't take your weekly lessons, Wednesdays at 7:00 pm. Nothing is charged. Pick another time on Daniel's booking page.",
                    book.("16T19"), false ], said(words(sarah, "series_declined", series: wednesdays, data: { starts_at: "2026-12-16T19:00:00+08:00" }))
     assert_equal [ "No lesson for Chloe on Sat 26 Dec", "Daniel is away. Pick another time by Sat 23 Jan.", "/my/weeks/#{series_weeks(:chloe_dec_26_holiday).id}", false ],
                  said(words(lisa, "week_skipped", series: saturdays, data: { date: "2026-12-26", usual_date: "2026-12-26", reason: "holiday" }))
@@ -258,7 +258,8 @@ class Push::WordsTest < ActiveSupport::TestCase
                                                 "The lesson stays as booked.", "/lessons/#{today.id}", false ], said(words(daniel, "no_show_withdrawn", lesson: today))
     assert_equal [ "No-show report accepted", "Daniel didn't answer in time. Your lesson on Sat 12 Dec, 9:00 am was cancelled because Daniel didn't show up. " \
                                               "Nothing is charged.", on_today, false ], said(words(marcus, "no_show_accepted", lesson: today, data: { answered: false }))
-    assert_equal [ "No-show report accepted", "You didn't answer Marcus's report in time, so the lesson on Sat 12 Dec, 9:00 am is cancelled and you aren't paid.",
+    assert_equal [ "No-show report accepted", "You didn't answer Marcus's report in time, so the lesson on Sat 12 Dec, 9:00 am is cancelled and you aren't paid. " \
+                                              "If you disagree, you can report it for 48 hours after the lesson.",
                    "/lessons/#{today.id}", false ], said(words(daniel, "no_show_accepted", lesson: today, data: { answered: false }))
     assert_equal [ "No-show report declined", "Daniel says your lesson on Sat 12 Dec, 9:00 am went ahead, so it is charged in full. " \
                                               "If you disagree, you can report it for 48 hours after the lesson.", on_today, false ],
@@ -538,8 +539,9 @@ class Push::WordsTest < ActiveSupport::TestCase
     data = { starts_at: "2026-12-16T19:00:00+08:00", ends_at: "2026-12-16T20:00:00+08:00" }
     assert_equal "Sarah Koh asked for weekly lessons, Wednesdays at 7:00 pm, from Wed 16 Dec.", words(daniel, "series_requested", series: wednesdays, data: data).body
     wednesdays.update!(class_rates: rates)
-    assert_equal "Sarah Koh asked for a weekly group class of up to 3, Wednesdays at 7:00 pm, from Wed 16 Dec.",
-                 words(daniel, "series_requested", series: wednesdays.reload, data: data).body
+    asked = words(daniel, "series_requested", series: wednesdays.reload, data: data)
+    assert_equal [ "Weekly class request", "Sarah Koh asked for a weekly group class of up to 3, Wednesdays at 7:00 pm, from Wed 16 Dec." ],
+                 [ asked.title, asked.body ]
   end
 
   test "at night a request's first notice comes without the alarm, in its channel, unless the lesson starts within 3 hours" do
@@ -606,7 +608,7 @@ class Push::WordsTest < ActiveSupport::TestCase
     message = words(daniel, "series_requested", series: recurring_series(:sarah_koh_wednesdays),
                                                 data: { starts_at: "2026-12-16T19:00:00+08:00", ends_at: "2026-12-16T20:00:00+08:00" })
 
-    assert_equal [ "Series request", "Sarah Koh asked for weekly lessons, Wednesdays at 7:00 pm, from Wed 16 Dec.", "/schedule?show=requests", true ],
+    assert_equal [ "Weekly lesson request", "Sarah Koh asked for weekly lessons, Wednesdays at 7:00 pm, from Wed 16 Dec.", "/schedule?show=requests", true ],
                  said(message)
   end
 
@@ -730,7 +732,7 @@ class Push::WordsTest < ActiveSupport::TestCase
 
     assert_equal [ "Disagreement", "Lisa disagrees about the lesson on Sat 19 Dec, 9:00 am. Send your side, then HiCoach decides.",
                    "/schedule?show=requests", false ], said(words(daniel, "lesson_disagreed", lesson: lesson, data: { by: "Lisa Moh" }))
-    assert_equal [ "Disagreement", "Daniel disagrees about Chloe's lesson on Sat 19 Dec, 9:00 am. Send your side.",
+    assert_equal [ "Disagreement", "Daniel disagrees about Chloe's lesson on Sat 19 Dec, 9:00 am. Send your side, then HiCoach decides.",
                    "/my/lessons/#{lesson.id}/disagreement", false ], said(words(lisa, "lesson_disagreed", lesson: lesson, data: { by: "Daniel Reyes" }))
 
     open.update!(reply: "It ran its full hour.", replied_by: daniel, replied_at: now)

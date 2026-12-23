@@ -80,11 +80,6 @@ module Admin
 
       attr_reader :user
 
-      # "Google, password": how they can sign in.
-      def sign_in_ways
-        [ ("Google" if user.google_uid), ("Apple" if user.apple_uid), ("password" if user.encrypted_password.present?) ].compact
-      end
-
       def children = @children ||= GuardianLink.where(parent: user).includes(:learner).map(&:learner).uniq
 
       # The children's other parents, by child.
@@ -149,8 +144,8 @@ module Admin
         range = @now.in_time_zone.beginning_of_year..@now
         charges = CardPayment.where(payer: user, status: "charged", settled_at: range).sum(:charged_cents)
         packages = PackagePurchase.where(payer: user, status: "paid", paid_at: range).sum(:charged_cents)
-        taken = CardDispute.left_joins(:card_payment, :package_purchase).where(opened_at: range)
-                           .where("card_payments.payer_id = :id OR package_purchases.payer_id = :id", id: user.id)
+        taken = CardDispute.left_joins(:card_payment, :package_purchase, :class_month).where(opened_at: range)
+                           .where("card_payments.payer_id = :id OR package_purchases.payer_id = :id OR class_months.payer_id = :id", id: user.id)
                            .select(&:money_taken?).sum(&:amount_cents)
         months = ClassMonth.paid.where(payer: user, paid_at: range).sum(:amount_cents)
         back = CardRefund.where.not(status: "failed").left_joins(:card_payment, :class_month, :package_purchase).where(updated_at: range)

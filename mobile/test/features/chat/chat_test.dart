@@ -14,6 +14,7 @@ import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
 import '../../support/slow_answer.dart';
 import '../../support/slow_sheet.dart';
+import '../../support/student_screens.dart' show spoken;
 import '../links/links_test.dart'
     show FakeSharing, checkJson, field, tapText, typeIn;
 
@@ -358,6 +359,8 @@ void main() {
           .text,
       isEmpty,
     );
+    // Theirs is said to have gone, not read back.
+    expect(t.takeAnnouncements().map((a) => a.message), ['Sent']);
   });
 
   testPhone('a message the API refuses stays in the box with the reason', (
@@ -1100,6 +1103,8 @@ void main() {
     expect(app.live.listening, {_lisa});
     expect(find.text('Running 5 minutes late.'), findsNothing);
     expect(app.requestsTo('POST', '$_chats/$_lisa/read'), isEmpty);
+    // What was there already is found by moving through the chat.
+    expect(t.takeAnnouncements(), isEmpty);
 
     arrived = true;
     app.live.signal(_lisa);
@@ -1107,11 +1112,75 @@ void main() {
     expect(find.text('Running 5 minutes late.'), findsOneWidget);
     // It is on screen, so it is read.
     expect(app.requestsTo('POST', '$_chats/$_lisa/read'), hasLength(1));
+    // A screen reader hears it, once.
+    expect(t.takeAnnouncements().map((a) => a.message), [
+      'Lisa: Running 5 minutes late.',
+    ]);
+    app.live.signal(_lisa);
+    await t.pumpAndSettle();
+    expect(t.takeAnnouncements(), isEmpty);
 
     await t.tap(find.byTooltip('Back'));
     await t.pumpAndSettle();
     await t.pump();
     expect(app.live.listening, isEmpty);
+  });
+
+  testPhone('a message that arrives under another screen stays silent', (
+    t,
+  ) async {
+    var arrived = false;
+    final app = chatApp(
+      replies: {
+        ('GET', '$_chats/$_lisa'): (_) => jsonReply(
+          200,
+          _thread(
+            messages: [
+              _message('m-1', 'On my way.'),
+              if (arrived) _message('m-2', 'Thanks!', mine: false),
+            ],
+          ),
+        ),
+      },
+    );
+    await openLisa(t, app);
+    await t.tap(find.byKey(const ValueKey('chat-menu')));
+    await t.pumpAndSettle();
+    arrived = true;
+    app.live.signal(_lisa);
+    await t.pumpAndSettle();
+    expect(find.text('Thanks!'), findsOneWidget);
+    expect(t.takeAnnouncements(), isEmpty);
+  });
+
+  testPhone('a screen reader hears who wrote each message', (t) async {
+    final h = t.ensureSemantics();
+    final app = chatApp(
+      replies: {
+        ('GET', '$_chats/$_lisa'): (_) =>
+            jsonReply(200, _example('coach_conversation_cards')),
+      },
+    );
+    await openLisa(t, app);
+    final words = [
+      for (final s in spoken(t))
+        if (s.words.contains(RegExp('^(You:|Lisa:|8:4)'))) s.words,
+    ];
+    expect(words, [
+      'Lisa: Can Chloe do Wednesday morning instead?\n8:30 am',
+      startsWith("You: Chloe's serve\n"),
+      '8:40 am',
+      startsWith('You: Book a lesson with Daniel\n'),
+      '8:41 am',
+    ]);
+    // The card's words and its tap are one stop.
+    t.semantics.tap(find.semantics.byLabel(RegExp("You: Chloe's serve")));
+    await t.pumpAndSettle();
+    expect(
+      app.requestsTo('GET', '/api/v1/coach/lessons/$_cardLesson'),
+      isNotEmpty,
+    );
+    h.dispose();
   });
 
   testPhone('Seen shows as soon as the other person has read the chat', (

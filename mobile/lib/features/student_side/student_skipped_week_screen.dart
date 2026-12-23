@@ -13,6 +13,7 @@ import '../../core/api/api_error.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/ink_band.dart';
+import '../../core/widgets/page_list.dart';
 import 'student_models.dart';
 import 'student_move_screen.dart'
     show MoveDays, MoveFooter, MoveTimesDay, chosenTimes;
@@ -207,9 +208,9 @@ class _StudentSkippedWeekScreenState
               removeTop: true,
               // The band scrolls away with the rest, so large text keeps
               // room for the times.
-              child: ListView(
+              child: HcPageList(
                 padding: EdgeInsets.zero,
-                children: readInOrder([
+                children: [
                   _Band(screen: screen, onBack: _leave),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(
@@ -231,7 +232,7 @@ class _StudentSkippedWeekScreenState
                             children: _body(context, screen, live),
                           ),
                   ),
-                ]),
+                ],
               ),
             ),
           ),
