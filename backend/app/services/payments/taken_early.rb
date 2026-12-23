@@ -277,6 +277,10 @@ module Payments
       in_place(words, came_back_line(taken, whose: whose))
     end
 
+    # Whether the lesson's money had been taken and is credit now. The coach and staff read that beside the payment, so
+    # what they read about the cancellation leaves out that nothing is charged.
+    def self.came_back?(lesson) = payment(lesson)&.status == "credited"
+
     # line in place of "Nothing is charged.", or after the words.
     def self.in_place(words, line) = words.sub(NOTHING_CHARGED, line).then { _1 == words ? "#{words} #{line}" : _1 }
 

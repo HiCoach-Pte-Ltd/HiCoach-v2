@@ -189,6 +189,20 @@ module Payments
       id && refund(id)
     end
 
+    def refunds_of(intent_id)
+      check!
+      @refunds.select { |_, made| made[:intent_id] == intent_id }.map do |id, made|
+        RefundMade.new(refund: refund(id), request_id: made[:request_id], amount_cents: made[:amount_cents], made_at: made[:made_at])
+      end
+    end
+
+    # A refund staff make in Airwallex's web app: it has no request_id. Its id.
+    def refund_in_web_app(intent_id, amount_cents, state: "ACCEPTED")
+      id = create_refund(intent_id, amount_cents: amount_cents, request_id: "web_#{@count}").id
+      @refunds[id].merge!(request_id: nil, state: state, made_at: Time.current)
+      id
+    end
+
     # What happens at Airwallex without HiCoach asking: the card's side accepts a refund, or it fails.
     def refund_becomes(id, state, failure_reason: nil)
       @refunds.fetch(id).merge!(state: state, failure_reason: failure_reason)

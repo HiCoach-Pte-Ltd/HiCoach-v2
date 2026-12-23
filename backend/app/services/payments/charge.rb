@@ -41,6 +41,22 @@ module Payments
       CoachEarning.create!(**what, earned_at: now, amount_cents: subject.fee.coach_receives_cents(cents))
     end
 
+    class LessTaken < StandardError; end
+
+    # Staff are told when less was taken than there was to pay and nobody is asked for the rest: a lesson made longer while
+    # the bank's screen was open, which HiCoach had paid the coach for before the money came. Otherwise the rest is owed
+    # (TakenEarly.pay_part).
+    def self.tell_of_less(subject, taken_cents, due_cents)
+      return if taken_cents >= due_cents
+
+      what = "#{subject.is_a?(GroupClassPlace) ? "Class place" : "Lesson"} #{subject.id}"
+      ActiveRecord.after_all_transactions_commit do
+        Rails.error.report(LessTaken.new("#{what}: #{Copy.money(taken_cents)} was taken and #{Copy.money(due_cents)} was to be paid"), handled: true,
+                           context: { what_it_means: "It counts as paid. The student isn't asked for the other #{Copy.money(due_cents - taken_cents)}, " \
+                                                     "and the coach isn't paid for that part unless HiCoach had covered them. Decide by hand what to do about it" })
+      end
+    end
+
     # The cancelled lessons whose cancellation is charged and may still have money to take
     # (CardChargesJob charges them; SwitchedOff lists them for staff). Nothing is charged or recorded
     # as unpaid for them yet, and one of these is so:
@@ -242,6 +258,7 @@ module Payments
       # HiCoach has already paid the coach for an unpaid lesson it covered: this money is HiCoach's.
       self.class.earn(@lesson, cents, now: @now) unless owed&.covered?
       owed.update!(paid_at: @now) if owed && !owed.paid?
+      self.class.tell_of_less(@lesson, cents, amount)
     end
 
     # False when what was owed for the lesson has been settled another way since this charge began, or
