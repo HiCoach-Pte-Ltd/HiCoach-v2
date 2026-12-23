@@ -47,5 +47,5 @@
     </tbody>
   </table>
   </div>
-  <%= cut_short @reports, "last", link_to("Show all", admin_reviews_path(view: @view, all: 1)) if @view == "dealt_with" %>
+  <%= page_links(@reports) { |page| admin_reviews_path(view: @view, page: page) } if @view == "dealt_with" %>
 <% end %>

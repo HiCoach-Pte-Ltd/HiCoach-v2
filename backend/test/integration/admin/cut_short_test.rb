@@ -10,29 +10,29 @@ class AdminCutShortTest < ActionDispatch::IntegrationTest
   def daniel = coach_profiles(:daniel)
   def hints = css_select(".admin-hint").map { _1.text.squish }
 
-  test "reports dealt with stop at the last ones, say how many there are and open whole" do
+  test "reports dealt with come a page at a time and say how many there are" do
     3.times { ProfileReport.create!(coach_profile: daniel, reporter: users(:lisa), reason: "No #{_1}", dealt_with_at: Time.current, dealt_with_by: @sam) }
     get "/admin/profile_reports?view=dealt_with"
-    assert_select ".admin-hint", text: /are shown/, count: 0
+    assert_select ".admin-hint", text: / of 3/, count: 0
 
-    stub_const(Admin::ProfileReportsController, :LIST_SIZE, 2) do
+    stub_const(Admin::BaseController, :ROWS_A_PAGE, 2) do
       get "/admin/profile_reports?view=dealt_with"
       assert_select "tbody tr", 2
-      assert_includes hints, "The last 2 of 3 are shown. Show all"
+      assert_includes hints, "1 to 2 of 3. Older"
       get css_select(".admin-hint a").sole["href"]
-      assert_select "tbody tr", 3
-      assert_select ".admin-hint", text: /are shown/, count: 0
+      assert_select "tbody tr", 1
+      assert_includes hints, "3 to 3 of 3. Newer"
     end
   end
 
-  test "dealt-with review reports open whole too" do
+  test "dealt-with review reports come a page at a time too" do
     review = Review.create!(coach_profile: daniel, author: users(:lisa), stars: 1, words: "Late.")
     3.times { ReviewReport.create!(review: review, reporter: users(:daniel), handled_at: Time.current, handled_by: @sam, outcome: "left") }
-    stub_const(Admin::ReviewsController, :LIST_SIZE, 2) do
+    stub_const(Admin::BaseController, :ROWS_A_PAGE, 2) do
       get "/admin/reviews?view=dealt_with"
-      assert_includes hints, "The last 2 of 3 are shown. Show all"
+      assert_includes hints, "1 to 2 of 3. Older"
       get css_select(".admin-hint a").sole["href"]
-      assert_select "tbody tr", 3
+      assert_select "tbody tr", 1
     end
   end
 
