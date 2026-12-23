@@ -214,7 +214,7 @@ void main() {
     expect(find.byKey(const ValueKey('calendar-result')), findsNothing);
     expect(_reads(app), [null]);
 
-    await _tap(t, find.text("Google's page"));
+    await _tap(t, find.text("Open Google's page"));
     expect(sharing.opened, [Uri.parse(part['apple_url'] as String)]);
     expect(t.takeException(), isNull);
   });
@@ -499,7 +499,7 @@ void main() {
   });
 
   for (final (part, screen, labels) in [
-    ('connected', () => _connected, ["Google's page", 'Disconnect']),
+    ('connected', () => _connected, ["Open Google's page", 'Disconnect']),
     ('connect', () => _accessLost, ['Connect Google Calendar']),
     ('off', () => _off, ['See your lessons']),
   ]) {
