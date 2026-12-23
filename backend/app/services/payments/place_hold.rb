@@ -40,7 +40,7 @@ module Payments
     # (an Unavailable) for a payer whose account is switched off: their card is never held.
     def call
       Identity::Access.check_payer!(@payer)
-      payment = open_payment || start
+      payment = on_card_now(open_payment) || start
       return payment if payment.nil? || payment.status != "starting"
 
       # Two steps, the payment's id at Airwallex saved before the hold is asked for: a server that stops in the
@@ -48,7 +48,8 @@ module Payments
       # the rest, and the card was held a second time (23 Dec 2026).
       payment.with_lock { make(payment) if payment.status == "starting" && payment.intent_id.nil? }
       payment.with_lock { finish(payment, ask(payment)) if payment.status == "starting" }
-      payment
+      # The card was replaced while its bank said no: the new one is asked.
+      payment.status == "failed" && replaced?(payment) ? call : payment
     rescue AccountOff
       raise
     rescue Unavailable => e
@@ -62,6 +63,24 @@ module Payments
     def gateway = Payments.gateway
 
     def open_payment = @lesson.card_payments.open.first
+
+    # The payment follows the card its payer has now (23 Dec 2026). One still waiting on a card they have replaced is let
+    # go, and nil is returned so the new card is asked; before, the old card was declined, or never approved, and the
+    # lesson was cancelled although the new card is good. Airwallex is asked first: money it already holds stays held,
+    # whichever card it is on, so there are never two holds. When it can't be asked, or won't let go, it raises and
+    # nothing new is started.
+    def on_card_now(payment)
+      return payment if payment.nil? || payment.held? || !replaced?(payment)
+
+      Sync.new(payment, now: @now).call
+      ReleaseHold.new(payment, now: @now, keep_held: true).call
+      payment unless %w[released failed].include?(payment.status)
+    end
+
+    def replaced?(payment)
+      card = self.class.card_for(@payer) if payment.payer_id == @payer&.id
+      card.present? && card.id != payment.payment_card_id
+    end
 
     # What a class's hold does differently (ClassHold): what it is for, how much, and its name.
     def what_for = { lesson: @lesson, amount_cents: Lessons::Payment.new(@lesson, now: @now, confirming: @payer).card_cents }

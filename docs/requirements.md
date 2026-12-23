@@ -654,6 +654,7 @@ Build notes from Airwallex's docs ([Place a hold on a payment method](https://ww
 - Visa and Mastercard allow up to 30 days with a pre-authorisation, at higher scheme fees. Visa's 30 days are reserved for cruise, lodging and vehicle rental businesses.
 - Issuers may expire a hold early. A late capture can still succeed but may cost more or raise chargeback risk.
 - Airwallex can charge less than the amount held, never more. The hold must include any distance surcharge.
+- A hold follows the card the student has now (Recommended: Claude's choice, 23 Dec 2026). If they replace their card while its hold is still waiting (Airwallex was down, or their bank wanted an approval), the wait on the old card is let go and the new card is asked. Money already held on the old card stays held there, so there are never two holds for one lesson.
 - Payments made through Airwallex's own Payment Links product cannot be held. HiCoach's lesson links need their own checkout in the web app.
 
 Current app, for reference: credits are deducted at booking. Cards are authorised about 23.5 hours before the lesson and captured 30 minutes after it starts. One credit equals one hour.
