@@ -9,6 +9,7 @@ import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:hi_coach/core/calendar/phone_calendar.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/core/widgets/day_strip.dart';
+import 'package:hi_coach/features/student_side/student_providers.dart';
 import 'package:hi_coach/features/student_side/booking_coach.dart';
 import 'package:hi_coach/features/student_side/booking_models.dart';
 import 'package:hi_coach/features/student_side/booking_steps.dart';
@@ -264,7 +265,12 @@ TestApp _app({
           }),
           ('POST', _booking) => jsonReply(200, _sent()),
           (_, final p) when p.startsWith('/api/v1/student/lessons/') =>
-            jsonReply(200, _example('lesson')),
+            // As the server answers right after a booking.
+            jsonReply(200, {
+              ..._example('lesson'),
+              'status': 'Waiting for Daniel',
+              'tone': 'waiting',
+            }),
           (_, final p) when p.startsWith('/api/v1/student/weekly_requests/') =>
             jsonReply(200, _example('weekly_request')),
           (_, '/api/v1/student/calendar') => jsonReply(
@@ -1428,6 +1434,30 @@ void main() {
       unawaited(router.push(Routes.studentLesson(_lessonId)));
       await t.pumpAndSettle();
       expect(find.text('Booking sent'), findsNothing);
+    });
+
+    testPhone('the tick goes when the coach accepts while the page is open', (
+      t,
+    ) async {
+      var accepted = false;
+      final app = await _book(
+        t,
+        _app(
+          reply: (o) =>
+              accepted && o.path == '/api/v1/student/lessons/$_lessonId'
+              ? jsonReply(200, _example('lesson'))
+              : null,
+        ),
+      );
+      await _toDetails(t);
+      await _ask(t);
+      expect(find.text('Booking sent'), findsOneWidget);
+      accepted = true;
+      app.container.invalidate(studentLessonProvider(_lessonId));
+      await t.pumpAndSettle();
+      expect(find.text('Booked'), findsOneWidget);
+      expect(find.text('Booking sent'), findsNothing);
+      expect(find.textContaining('has to accept'), findsNothing);
     });
 
     testPhone('the tick is still at once with motion turned off', (t) async {

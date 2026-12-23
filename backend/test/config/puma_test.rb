@@ -7,6 +7,10 @@ class PumaConfigTest < ActiveSupport::TestCase
     assert_equal :async, options("SOLID_QUEUE_IN_PUMA" => "1")[:solid_queue_mode]
   end
 
+  test "a request of more than 2 MB is refused before the app reads it" do
+    [ {}, { "SOLID_QUEUE_IN_PUMA" => "1" } ].each { |env| assert_equal 2.megabytes, options(env)[:http_content_length_limit] }
+  end
+
   test "every thread that answers people can have a database connection" do
     [ {}, { "SOLID_QUEUE_IN_PUMA" => "1" }, { "RAILS_MAX_THREADS" => "20" } ].each do |env|
       assert_operator connections(env), :>=, options(env)[:max_threads], env.inspect

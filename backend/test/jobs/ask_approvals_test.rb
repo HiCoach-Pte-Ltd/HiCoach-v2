@@ -118,11 +118,49 @@ class AskApprovalsTest < ActiveJob::TestCase
       fake.approve(open_form(fake, lesson))
       fake.down = true
       jobs(deadline + 30.minutes)
-      assert_equal [ "cancelled", "failed_hold" ], [ lesson.reload.status, lesson.cancellation.reason ]
+      # They did approve it, so nobody reads that they didn't.
+      assert_equal [ "cancelled", "failed_hold", "out_of_reach" ], [ lesson.reload.status, lesson.cancellation.reason, lesson.cancellation.detail ]
+      assert_match "HiCoach couldn't reach the bank", Notification.find_by!(user: sarah, kind: "lesson_hold_failed").body
       fake.down = false
       jobs(deadline + 35.minutes)
       assert_empty fake.held
       assert_empty fake.captured
+    end
+  end
+
+  test "never approved: the student, the coach and staff read that, and nobody is sent to their card" do
+    lesson = booked
+    with_payments do |fake|
+      open_form(fake, lesson)
+      place, = place_form(fake)
+      jobs(deadline)
+      jobs(Payments::ClassHold.deadline(place.group_class))
+
+      assert_equal [ "cancelled", "not_approved" ], [ lesson.reload.status, lesson.cancellation.detail ]
+      assert_equal [ "cancelled", "not_approved" ], [ place.reload.status, place.cancelled_reason ]
+      said = ->(kind) { Notification.where(kind: kind).index_by(&:user).values_at(sarah, users(:daniel)).map(&:body) }
+      assert_equal [ "You didn't approve the payment in time, so your lesson with Daniel on Tue 15 Dec, 10:00 am is cancelled. Nothing was charged. You can book it again.",
+                     "Sarah's payment wasn't approved in time, so the lesson with Sarah Koh on Tue 15 Dec, 10:00 am is cancelled. Nothing was charged." ],
+                   said.call("lesson_hold_failed")
+      student, coach = said.call("class_place_lost")
+      assert_match(/\AYou didn't approve the payment for your place in .+ in time, so it's given up\. Nothing was charged\. You can join again if there is still space\.\z/, student)
+      assert_match(/\ASarah's payment wasn't approved in time, so Sarah's place in .+ is given up\.\z/, coach)
+
+      assert_equal "This lesson was cancelled because you didn't approve the payment in time. Nothing is charged.",
+                   Student::LessonPage.new(lesson, sarah, now: deadline).intro
+      assert_equal "The lesson was cancelled because the payment wasn't approved in time.",
+                   Coach::LessonDetails.new(lesson.coach_profile, lesson, now: deadline).call.dig(:payment, :note)
+      assert_equal "the money couldn't be held on the card: the payment wasn't approved with the bank in time",
+                   Admin::Reasons.cancelled("failed_hold", lesson.cancellation.detail)
+    end
+  end
+
+  test "a bank that asks only at the deadline: nobody reads that they didn't approve in time" do
+    lesson = booked
+    with_payments do |fake|
+      fake.needs_action = true
+      jobs(deadline)
+      assert_equal [ "cancelled", nil ], [ lesson.reload.status, lesson.cancellation.detail ]
     end
   end
 

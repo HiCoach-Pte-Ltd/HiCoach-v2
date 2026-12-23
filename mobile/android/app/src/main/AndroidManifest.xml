@@ -121,7 +121,7 @@
              Before the app has made them, Firebase uses its own. -->
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
-            android:value="other" />
+            android:value="hicoach_other" />
         <!-- The small icon of a push the phone shows itself, and its colour.
              Without them Android draws the launcher icon as a plain square. -->
         <meta-data
