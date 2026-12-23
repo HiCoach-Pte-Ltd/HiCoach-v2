@@ -19,6 +19,31 @@ void main() {
     }
   });
 
+  testWidgets('a holiday says Holiday, and is read out as one', (t) async {
+    final handle = t.ensureSemantics();
+    await t.pumpWidget(
+      wrap(
+        HcDayStrip(
+          days: const [
+            HcDayStripDay(
+              name: 'Fri',
+              date: '18',
+              label: 'Fri 18 Dec',
+              off: true,
+              offWord: 'Holiday',
+            ),
+          ],
+          selectedIndex: null,
+          onSelected: (_) {},
+        ),
+      ),
+    );
+    expect(find.text('Holiday'), findsOneWidget);
+    expect(find.text('Day off'), findsNothing);
+    expect(find.bySemanticsLabel('Fri 18 Dec, holiday'), findsOneWidget);
+    handle.dispose();
+  });
+
   testWidgets('a tap picks a day; a day off cannot be picked', (t) async {
     final picked = <int>[];
     await t.pumpWidget(

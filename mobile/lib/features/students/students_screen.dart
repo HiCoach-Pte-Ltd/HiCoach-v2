@@ -10,6 +10,8 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/layout/wide_layout.dart';
+import '../../core/widgets/list_row.dart';
+import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/page_band.dart';
 import '../../core/widgets/page_list.dart';
 import '../../core/widgets/tab_bar.dart';
@@ -124,7 +126,29 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
 
   List<Widget> _list(BuildContext context, StudentsOverview overview) {
     final c = context.colors;
-    if (overview.students.isEmpty) return [const _NoStudents()];
+    final invited = switch (overview.invitedLine) {
+      final line? => HcList(
+        children: [
+          HcListRow(
+            icon: Symbols.person_add_rounded,
+            title: 'Invited, not joined yet',
+            sub: line,
+            onTap: () =>
+                context.push(Routes.inviteFrom(HcTabBar.studentsIndex)),
+          ),
+        ],
+      ),
+      _ => null,
+    };
+    if (overview.students.isEmpty) {
+      return [
+        const _NoStudents(),
+        if (invited != null) ...[
+          const SizedBox(height: HiCoachShape.space16),
+          invited,
+        ],
+      ];
+    }
     final shown = overview.students.where((s) => s.matches(_query)).toList();
     return [
       TextField(
@@ -158,6 +182,7 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
             onOpen: () => context.push(Routes.student(s.learnerId)),
           ),
         ),
+      if (_query.trim().isEmpty) ?invited,
     ];
   }
 }
