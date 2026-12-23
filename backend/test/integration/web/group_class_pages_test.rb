@@ -649,6 +649,43 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     assert_select "#leave-#{chloe.id} button.web-button-danger[name=scope][value=this_class]"
   end
 
+  test "Daniel opening his own class's link reads that students join it here, with no form, open or full" do
+    small = make_class(capacity: 2, starts_at: "2026-12-17T08:00:00+08:00")
+    at_sample_time do
+      sign_in_on_the_page(:daniel)
+      %i[marcus priya].each { GroupClasses::Join.new(small, users(_1), now: now, myself: true).call }
+      [ path, "/g/#{small.display_code}" ].each do |page|
+        get page
+        assert_select ".web-lines p", text: "This is your own class. Students join it here."
+        assert_select "form[action$='/join'], form[action$='/wait']", count: 0
+      end
+    end
+  end
+
+  test "a place going to the next in line isn't said to be taken" do
+    small = make_class(capacity: 2)
+    at_sample_time do
+      %i[marcus priya].each { GroupClasses::Join.new(small, users(_1), now: now, myself: true).call }
+      GroupClasses::JoinWaitingList.new(small, users(:nina), way: "automatic", now: now, myself: true).call
+      small.places.confirmed.first.update!(status: "cancelled", cancelled_at: now)
+      get "/g/#{small.display_code}"
+      assert_select ".web-lines p", text: "A place has opened, and it goes to the next in line. 1 person is on the waiting list."
+    end
+  end
+
+  test "someone in line who is away that day reads that they are passed over, not that they are next" do
+    small = make_class(capacity: 2)
+    at_sample_time do
+      %i[nina marcus].each { GroupClasses::Join.new(small, users(_1), now: now, myself: true).call }
+      GroupClasses::JoinWaitingList.new(small, users(:lisa), way: "automatic", now: now, myself: true).call
+      StudentHoliday.create!(learner: GroupClassWait.sole.learner, set_by: users(:lisa), starts_on: Date.new(2026, 12, 15), ends_on: Date.new(2026, 12, 17))
+      sign_in_on_the_page(:lisa)
+      get "/g/#{small.display_code}"
+      assert_select ".web-box-lead", text: "You're away on Wed 16 Dec, so a place that opens goes to someone else. You keep your place in line in case the holiday changes."
+      assert_select "p", text: /next in line|as soon as a place opens and it's your turn/, count: 0
+    end
+  end
+
   test "a class Daniel cancelled says so in the band, with no form to join" do
     at_sample_time do
       GroupClasses::Cancel.new(coach, @class, scope: "this_class", now: now, reason: "other", note: "My knee needs a rest.").call

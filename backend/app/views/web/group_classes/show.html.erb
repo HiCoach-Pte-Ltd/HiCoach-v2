@@ -25,7 +25,7 @@
     <p class="web-notice" role="status"><%= notice %></p>
   <% end %>
 
-  <% lines = [ @page.intro, @page.weather_line, *@page.no_show_lines, *@page.month_lines, *@page.given_lines, *@page.late_lines ].compact %>
+  <% lines = [ @page.intro, @page.own_line, @page.weather_line, *@page.no_show_lines, *@page.month_lines, *@page.given_lines, *@page.late_lines ].compact %>
   <% if lines.any? || @page.other_weeks.any? || @page.no_show_take_backs.any? %>
     <div class="web-lines">
       <% lines.each do |line| %>
@@ -131,7 +131,7 @@
     </script>
   <% end %>
 
-  <% if @page.can_join? %>
+  <% if @page.join_form? %>
     <% if current_user.nil? %>
       <div class="web-sign-in-box">
         <%= render "web/shared/sign_in", heading: "Sign in to join", return_to: request.path %>
@@ -143,8 +143,8 @@
       </div>
     <% elsif @page.card_missing? %>
       <div class="web-box">
-        <p class="web-money"><%= GroupClasses::Page::CARD_LINE %></p>
-        <a class="web-button" href="<%= @page.card_page %>">Add a card to join</a>
+        <p class="web-money"><%= @page.card_line %></p>
+        <a class="web-button" href="<%= @page.card_page %>"><%= @page.card_button %></a>
       </div>
     <% else %>
       <%= form_with url: "/g/#{@group_class.shared_code}/join", method: :post, class: "web-box web-form" do %>
@@ -161,7 +161,7 @@
         <button type="submit" class="web-button"><%= @page.join_button %></button>
       <% end %>
     <% end %>
-  <% elsif @page.can_wait? %>
+  <% elsif @page.wait_form? %>
     <% if current_user.nil? %>
       <%= render "wait_lines" %>
       <div class="web-sign-in-box">

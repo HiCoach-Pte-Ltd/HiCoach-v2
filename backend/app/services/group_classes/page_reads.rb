@@ -42,7 +42,7 @@ module GroupClasses
     end
 
     def waits(group_class)
-      @waits ||= WaitingList.waits(@classes.values).where(id: Family.waits(@user).select(:id)).includes(:learner).group_by(&:group_class_id)
+      @waits ||= WaitingList.waits(@classes.values).where(id: Family.waits(@user).select(:id)).includes(:learner, :payer).group_by(&:group_class_id)
       @waits.fetch(group_class.id, [])
     end
 
