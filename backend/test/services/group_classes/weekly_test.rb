@@ -292,7 +292,7 @@ class GroupClasses::WeeklyTest < ActiveSupport::TestCase
     assert_equal [ t("2026-12-12 11:00"), "waiting" ], [ lesson.reload.starts_at, request.reload.status ]
   end
 
-  test "the daily job makes the next week with every member in it, once, and skips a holiday week" do
+  test "the daily job makes the next week with every member in it, once, and tells them of a holiday week" do
     series = make_weekly.group_class_series
     GroupClassMember.create!(group_class_series: series, learner: learners(:chloe), payer: users(:lisa))
     CoachHoliday.create!(coach_profile: coach, starts_on: Date.new(2027, 1, 20), ends_on: Date.new(2027, 1, 20))
@@ -304,9 +304,26 @@ class GroupClasses::WeeklyTest < ActiveSupport::TestCase
     assert_equal Date.new(2027, 1, 16), series.reload.weeks_created_until
 
     travel_to(t("2026-12-27 03:23")) { ExtendWeeklyClassesJob.perform_now }
-    assert_equal 5, series.group_classes.count
-    assert_not held?("2027-01-20 08:00", "2027-01-20 09:30"), "the holiday week was skipped"
+    away = series.group_classes.where.not(status: "open").sole
+    assert_equal [ 5, t("2027-01-20 08:00"), "holiday" ], [ series.group_classes.where(status: "open").count, away.starts_at, away.cancelled_reason ]
+    assert_not held?("2027-01-20 08:00", "2027-01-20 09:30"), "nobody comes that week, so its time is free"
+    told = -> { Notification.where(user: users(:lisa), kind: "class_cancelled").map { Push::Words.for(_1).body } }
+    travel_to(t("2026-12-27 03:24")) do
+      assert_equal [ "Chloe's class, Beginners' clinic, is cancelled on Wed 20 Jan, 8:00 am. Daniel is away then. Nobody is charged. " \
+                     "The class is back on Wed 27 Jan, 8:00 am." ], told.call
+    end
+    assert_equal 0, PenaltyPoint.where(coach_profile: coach).count
+
+    travel_to(t("2026-12-28 03:23")) { ExtendWeeklyClassesJob.perform_now }
+    assert_equal 1, told.call.size
     assert held?("2027-01-27 08:00", "2027-01-27 09:30")
+  end
+
+  test "a week off that nobody comes to is only skipped" do
+    series = make_weekly.group_class_series
+    CoachHoliday.create!(coach_profile: coach, starts_on: Date.new(2027, 1, 13), ends_on: Date.new(2027, 1, 13))
+    travel_to(t("2026-12-27 03:23")) { ExtendWeeklyClassesJob.perform_now }
+    assert_equal [ "16 Dec 08:00", "23 Dec 08:00", "30 Dec 08:00", "6 Jan 08:00", "20 Jan 08:00" ], starts(series)
   end
 
   test "the job runs daily at 3:23 am Singapore time in development and production" do

@@ -59,6 +59,12 @@ module Coach
       "Cancelled. #{joined == 1 ? 'Its student is' : "Its #{joined} students are"} told, and nobody is charged.#{" #{POINT}" if point}"
     end
 
+    # "Saturday drills has no class on Sat 1 May. Its students are told 4 weeks before."
+    def self.later_classes(title, days)
+      on = days.one? ? "on #{Copy.day(days.first)}" : "from #{Copy.day(days.first)} to #{Copy.day(days.last)}"
+      "#{title} has no class #{on}. Its students are told 4 weeks before."
+    end
+
     # "2 requests in these dates are declined: James Wu and Priya Lim."; nil for none.
     def self.requests(names)
       return if names.empty?

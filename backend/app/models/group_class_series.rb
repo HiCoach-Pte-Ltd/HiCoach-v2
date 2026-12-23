@@ -64,6 +64,21 @@ class GroupClassSeries < ApplicationRecord
   # "Every Wednesday", or "Every Wednesday until Wed 31 Mar 2027".
   def repeats_line = [ "Every #{weekday_name}", ("until #{until_words}" if ends_on) ].compact.join(" ")
 
+  # When it runs next after the weeks that are made, or nil when it doesn't: not while its coach, or the student who
+  # started it, is away.
+  def next_unmade_week(now)
+    return unless status == "active"
+
+    from = [ weeks_created_until, now.in_time_zone.to_date ].compact.max.next_day
+    date = (from..(from + Holidays::LONGEST + 1.week)).find do |day|
+      runs_on?(day) && !coach_away_on(day) && !(started_by_id && StudentHolidays.away_ids([ started_by_id ], coach_profile, day).any?)
+    end
+    starts_at_on(date) if date
+  end
+
+  # The coach's holiday that this week's class falls in, or nil.
+  def coach_away_on(date) = CoachHoliday.overlapping(coach_profile_id, starts_at_on(date), starts_at_on(date) + duration_minutes.minutes)
+
   # The week's class a student opening the link sees: the next one to come, or the last one made.
   def class_to_show(now)
     group_classes.where(status: "open").where("starts_at > ?", now).order(:starts_at).first ||
