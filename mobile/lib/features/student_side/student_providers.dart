@@ -252,6 +252,11 @@ class GroupClassController extends AsyncNotifier<GroupClassPage> {
   Future<ClassAnswer> changeWay(String apiPath, String learnerId, String way) =>
       _send(apiPath, {'learner_id': learnerId, 'way': way});
 
+  /// Reports at [apiPath] that the coach didn't show up for [learnerId]'s
+  /// place, or takes the report back.
+  Future<ClassAnswer> answerNoShow(String apiPath, String learnerId) =>
+      _send(apiPath, {'learner_id': learnerId});
+
   /// Joins the class or its waiting list at the step's [apiPath], for who
   /// [body] names.
   Future<ClassAnswer> join(String apiPath, Map<String, dynamic> body) =>
@@ -327,6 +332,22 @@ final noShowScreenProvider = FutureProvider.autoDispose
       retry: (_, _) => null,
       (ref, id) async => LessonReportScreen.fromJson(
         await ref.watch(apiClientProvider).get(noShowPath(id)),
+      ),
+    );
+
+/// The same for one learner's place in class [id]: the address its
+/// `report_no_show` names. Reported through
+/// [GroupClassController.answerNoShow].
+String classNoShowPath(String id) =>
+    '/api/v1/student/group_classes/$id/no_show';
+
+final classNoShowScreenProvider = FutureProvider.autoDispose
+    .family<LessonReportScreen, ({String id, String learnerId})>(
+      retry: (_, _) => null,
+      (ref, key) async => LessonReportScreen.fromJson(
+        await ref
+            .watch(apiClientProvider)
+            .get(classNoShowPath(key.id), query: {'learner_id': key.learnerId}),
       ),
     );
 
@@ -985,15 +1006,22 @@ class CardScreenController extends AsyncNotifier<CardScreen> with ReadsQuietly {
   /// Airwallex's screen finished: the server checks the card with Airwallex
   /// and keeps it, paying what is owed with it. Sent twice, it answers the
   /// same. Throws the API's refusal; the screen stays as it was.
-  Future<void> save(String intentId) async => _show(
+  /// [shownCents] is the screen's own: owing anything else, nothing is paid.
+  Future<void> save(String intentId, {int? shownCents}) async => _show(
     CardScreen.fromJson(
-      await _api.post(cardPath, body: {'intent_id': intentId}),
+      await _api.post(
+        cardPath,
+        body: {'intent_id': intentId, 'shown_cents': ?shownCents},
+      ),
     ),
   );
 
-  /// "Pay S$80 now": everything owed is tried on the saved card.
-  Future<PayAnswer> pay() async {
-    final json = await ref.read(apiClientProvider).post('$cardPath/pay');
+  /// "Pay S$80 now": everything owed is tried on the saved card, while it is
+  /// still the [shownCents] of the screen.
+  Future<PayAnswer> pay({int? shownCents}) async {
+    final json = await ref
+        .read(apiClientProvider)
+        .post('$cardPath/pay', body: {'shown_cents': ?shownCents});
     final screen = CardScreen.fromJson(jsonMap(json, 'screen'));
     _show(screen);
     return (
@@ -1050,9 +1078,15 @@ class PaymentScreenController extends AsyncNotifier<PaymentScreen>
   late ApiClient _api;
 
   /// What Airwallex's card screen needs for the payment. Sent again, the
-  /// server lets the first go: the newest is used.
-  Future<CardSession> setup() async => CardSession.fromJson(
-    jsonMap(await ref.read(apiClientProvider).post('$path/setup'), 'session'),
+  /// server lets the first go: the newest is used. Refused when the amount is
+  /// no longer the [shownCents] of the screen.
+  Future<CardSession> setup({int? shownCents}) async => CardSession.fromJson(
+    jsonMap(
+      await ref
+          .read(apiClientProvider)
+          .post('$path/setup', body: {'shown_cents': ?shownCents}),
+      'session',
+    ),
   );
 
   /// Airwallex's screen finished: the server asks Airwallex whether the

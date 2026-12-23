@@ -42,7 +42,7 @@ class CardChargesJob < ApplicationJob
 
   def finish_lessons(now)
     ended = Lesson.where(status: "confirmed", ends_at: ..now)
-    ended.where.not(id: NoShowReport.waiting.select(:lesson_id)).find_each do |lesson|
+    ended.where.not(id: NoShowReport.waiting.for_lessons.select(:lesson_id)).find_each do |lesson|
       charge = Payments::Charge.new(lesson, now: now)
       # Under the coach's lock, as credit that arrives is given to booked lessons under it
       # (Credits::TopUp): the lesson's credit is settled by one or the other, never both at once.

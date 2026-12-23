@@ -93,8 +93,9 @@ module Reminders
 
     # No lesson ahead: only the 4-hourly reminders, until the coach can't answer any more.
     def no_shows
-      each_thing(asked(NoShowReport.answerable, "no_show").includes(lesson: :coach_profile)) do |report|
-        thing("no_show", report, report.lesson.coach_profile.user_id, report.reported_at, nil, report.answer_by)
+      found = asked(NoShowReport.answerable, "no_show").includes(lesson: :coach_profile, group_class_place: { group_class: :coach_profile })
+      each_thing(found) do |report|
+        thing("no_show", report, report.occasion.coach_profile.user_id, report.reported_at, nil, report.answer_by)
       end
     end
 

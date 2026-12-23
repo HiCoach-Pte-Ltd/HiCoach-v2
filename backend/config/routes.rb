@@ -110,6 +110,10 @@ Rails.application.routes.draw do
             post :leave
             post :wait_way
             post :stop_waiting
+            # Reporting that the coach didn't show up for one learner's place, and taking it back (ClassNoShowsController).
+            get :no_show, to: "class_no_shows#show"
+            post :no_show, to: "class_no_shows#create"
+            post "no_show/take_back", to: "class_no_shows#take_back"
           end
         end
         # The person's chats, by the coach's address, as on hicoach.app/chat/daniel-reyes (Api::V1::Student::ChatsController).
@@ -291,6 +295,8 @@ Rails.application.routes.draw do
           member do
             post :cancel
             post "late_cancels/:place_id", action: :late_cancel, as: :late_cancel
+            post "no_show_reports/:place_id/agree", action: :agree_no_show, as: :agree_no_show
+            post "no_show_reports/:place_id/decline", action: :decline_no_show, as: :decline_no_show
             get :weather_options
             post :weather_report
             get :hiding
@@ -468,6 +474,10 @@ Rails.application.routes.draw do
           post :paid
         end
       end
+      # Money taken from a card that paid for nothing, listed on the Unpaid page.
+      resources :left_over_payments, only: [] do
+        post :settle, on: :member
+      end
       resources :disputes, only: :index do
         # A disputed lesson's, class place's or package's evidence in one page (Admin::DisputeEvidence).
         get :evidence, on: :member
@@ -588,6 +598,10 @@ Rails.application.routes.draw do
     get "home/lessons/:id/no-show", to: "no_shows#show", as: :student_no_show_page
     post "home/lessons/:id/no-show", to: "no_shows#create"
     post "home/lessons/:id/no-show/take_back", to: "no_shows#take_back"
+    # The same for one student's place in a group class, by the place's id.
+    get "home/classes/:id/no-show", to: "class_no_shows#show", as: :student_class_no_show_page
+    post "home/classes/:id/no-show", to: "class_no_shows#create"
+    post "home/classes/:id/no-show/take_back", to: "class_no_shows#take_back"
     get "home/lessons/:id/disagree", to: "disagreements#show", as: :student_disagree_page
     post "home/lessons/:id/disagree", to: "disagreements#create"
     get "home/lessons/:id/disagree/files", to: "disagreements#files", as: :student_disagree_files_page

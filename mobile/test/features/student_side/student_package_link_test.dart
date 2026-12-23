@@ -277,7 +277,7 @@ void main() {
       expect(app.requestsTo('POST', _buyPath), hasLength(1));
       // The price the button was drawn with goes back as it came.
       expect(_sent(app), {'auto_renew': true, 'shown_cents': 95500});
-      expect(find.text(_notice), findsWidgets);
+      expect(find.text(_notice), findsOneWidget);
       expect(find.text('Your package is bought'), findsOneWidget);
       expect(_pay, findsNothing);
       expect(_at(app), Routes.studentPackageLink(_code));
@@ -1041,7 +1041,7 @@ void main() {
         'intent_id': intentId,
       });
       expect(find.text('Your package is bought'), findsOneWidget);
-      expect(find.text(_notice), findsWidgets);
+      expect(find.text(_notice), findsOneWidget);
       expect(find.text(line), findsNothing);
       expect(sharing.opened, isEmpty);
       await _tap(t, find.byTooltip('Back'));

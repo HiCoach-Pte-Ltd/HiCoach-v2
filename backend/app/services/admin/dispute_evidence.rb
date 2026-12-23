@@ -38,7 +38,11 @@ module Admin
     def learner = (@lesson || @place).learner
     def payer = (@purchase || @lesson || @place).payer
     def coach = (@purchase || @record).coach_profile.user
-    def what = @purchase ? "package" : @lesson ? "lesson" : "group class"
+    def what
+      return @lesson ? "lesson" : "group class" unless @purchase
+
+      @purchase.package? ? "package" : "payment"
+    end
 
     # What became of the package's credit, from its batch and the lessons' uses of it.
     def credit
@@ -91,10 +95,11 @@ module Admin
       CalendarEvent.where(record_type: @record.class.name, record_id: @record.id).includes(calendar_connection: :user).order(:created_at)
     end
 
-    # The weather, no-show and disagreement reports (LessonReports) and staff changes, oldest first. A class has
-    # none of these: its weather stop and who left are in its history.
+    # The weather, no-show and disagreement reports (LessonReports) and staff changes, oldest first. A class place has
+    # only its student's no-show report: the class's weather stop and who left are in its history.
     def reports
-      return [] unless @lesson
+      return [] if @purchase
+      return [ LessonReports.no_show(@place.no_show_report) ].compact unless @lesson
 
       changes = @lesson.lesson_changes.includes(:staff).map do |change|
         LessonReports::Row.new(at: change.created_at, what: "Changed by HiCoach (#{change.staff.name})", text: change.reason)

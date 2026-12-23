@@ -23,13 +23,14 @@ module Student
       @lesson = lesson
     end
 
-    def lesson_path = "/home/lessons/#{@lesson.id}"
-    def path = "#{lesson_path}/no-show"
+    def back_path = "/home/lessons/#{@lesson.id}"
+    def path = "#{back_path}/no-show"
     def title = "#{coach_first_name} didn't show up?"
 
     def intro_lines
+      money = @lesson.paid_in_old_app ? "HiCoach gives back what was paid for it in the old app" : "nothing is charged"
       [ "#{coach_first_name} is asked whether this is right, and can answer until #{answer_by_words}. If #{coach_first_name} " \
-        "agrees or doesn't answer, the lesson is cancelled and nothing is charged.",
+        "agrees or doesn't answer, the lesson is cancelled and #{money}.",
         ("If #{coach_first_name} says the lesson went ahead, it is charged in full." unless Lessons::Payment.new(@lesson, now: Time.current).nothing_to_pay?),
         "If #{coach_first_name} turns out to be late, you can take this back." ].compact
     end

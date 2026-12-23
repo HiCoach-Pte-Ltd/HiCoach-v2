@@ -123,7 +123,7 @@ module Web
                                                         sport_id: params[:sport_id], repeat: params[:repeat], class_size: params[:class_size],
                                                         place_ticket: params[:place_ticket], place_charge_cents: params[:place_charge_cents],
                                                         promo_code: text_param(:promo_code), learner_id: params[:learner_id])
-      render partial: "money", locals: { line: money_words(page, book) }
+      render partial: "money", locals: { line: money_words(page, book), shown_cents: book.shown_cents }
     end
 
     # POST /:slug/place {ticket, session}: the place picked in the booking form, before asking. Answers
@@ -143,7 +143,8 @@ module Web
 
     # POST /:slug/book {length (minutes), times: [ISO 8601 start], sport_id, repeat,
     # learner_id, child_name, child_birth_year, location_name, place_ticket, place_charge_cents, place_session, location_detail, class_size,
-    # court_booker, title, note, promo_code}; for a custom time {day, starts, minutes} in place of length and times.
+    # court_booker, title, note, promo_code, shown_cents (what the money line said the card pays)}; for a custom time
+    # {day, starts, minutes} in place of length and times.
     def create
       return redirect_to("/#{@coach.slug}") unless current_user
 
@@ -157,7 +158,8 @@ module Web
                                                           place_charge_cents: params[:place_charge_cents],
                                                           place_session: params[:place_session],
                                                           location_detail: text_param(:location_detail),
-                                                          class_size: params[:class_size], promo_code: text_param(:promo_code), again: true)
+                                                          class_size: params[:class_size], promo_code: text_param(:promo_code), again: true,
+                                                          shown_cents: params[:shown_cents])
       result = book.call
       made = result.lessons + result.series
       flash[:sent] = ::Student::BookingPage.sent(@coach, made, weekly: result.series.any?, card: params[:card_added].present?)
@@ -210,7 +212,7 @@ module Web
       @asking = { path: page.book_path, line: page.asking_line, sending: page.asking_sending, steps: page.steps,
                   times: page.asking_times(book.asked, weekly: params[:repeat].present?),
                   money: money_words(page, book),
-                  fields: params.permit(*KEPT, :length, :day, :starts, :minutes, times: []).to_h.merge("card_added" => "1") }
+                  fields: params.permit(*KEPT, :length, :day, :starts, :minutes, times: []).to_h.merge("card_added" => "1", "shown_cents" => book.shown_cents) }
       # Going back by the page's own link finds the picks as they were.
       flash[:book_kept] = keep_picks
       render "web/cards/show"

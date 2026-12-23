@@ -62,6 +62,7 @@ module GroupClasses
     def booking_page_shown = WebAddress.shown(booking_page_url)
 
     def title
+      return "#{coach_first_name} didn't show up" if missed?
       return "This class has ended" if attended?
 
       {
@@ -94,6 +95,7 @@ module GroupClasses
 
     # The sentence under the title, or nil.
     def intro
+      return if missed?
       return paid_line if attended?
 
       {
@@ -107,13 +109,16 @@ module GroupClasses
       }[state]
     end
 
-    # This account had a place in it, and it is over.
-    def attended? = state == :joined && @group_class.ends_at <= @now
+    # This account had a place in it, and it is over: it has ended, or the coach never came (missed?).
+    def attended? = state == :joined && (@group_class.ends_at <= @now || missed?)
+
+    # Every place of this account was reported as one the coach didn't show up for, and that is accepted.
+    def missed? = state == :joined && my_places.any? && my_places.all?(&:missed_by_coach?)
 
     # What each of its places cost, as History says it: "S$50 charged to your card.", or for a child
     # "Mira: S$50 charged to your card."
     def paid_line
-      lines = my_places.filter_map do |place|
+      lines = my_places.reject(&:missed_by_coach?).filter_map do |place|
         paid = Student::PaymentLine.new(place, @user).call
         "#{"#{Copy.first_name(place.learner.name)}: " unless own?(place)}#{paid}." if paid
       end
@@ -195,8 +200,34 @@ module GroupClasses
       end
     end
 
-    # What weather stopping the class partway means for this account's places, or nil.
-    def weather_line = (WeatherStop.student_line(@group_class, my_places, @user) if my_places.any?)
+    # What weather stopping the class partway means for this account's places, or nil. Not for one the coach didn't
+    # show up for: nothing is paid for it.
+    def weather_line
+      played = my_places.reject(&:missed_by_coach?)
+      WeatherStop.student_line(@group_class, played, @user) if played.any?
+    end
+
+    # How each report that the coach didn't show up stands, one for each of this account's places.
+    def no_show_lines = my_places.filter_map { |place| NoShowWords.new(place.no_show_report).student_line(@user) if place.no_show_report }
+
+    # A button about one of this account's places: reporting that the coach didn't show up (from 10 minutes into the
+    # class until it ends), and taking that report back while the coach hasn't answered. path: hicoach.app's.
+    PlaceButton = Data.define(:learner_id, :label, :path)
+
+    def no_show_buttons
+      my_places.select { NoShows::Report.open?(_1, now: @now) }.map do |place|
+        PlaceButton.new(learner_id: place.learner_id, path: "/home/classes/#{place.id}/no-show",
+                        label: my_places.one? ? Student::LessonPage::NO_SHOW_LABEL : "My coach didn't show up for #{own?(place) ? 'me' : Copy.first_name(place.learner.name)}")
+      end
+    end
+
+    def no_show_take_backs
+      my_places.select { _1.no_show_report&.answerable? }.map do |place|
+        came = @group_class.ends_at > @now ? "#{coach_first_name} is here now" : "#{coach_first_name} did come"
+        PlaceButton.new(learner_id: place.learner_id, path: "/home/classes/#{place.id}/no-show/take_back",
+                        label: my_places.one? ? came : "Take back #{own?(place) ? 'my' : "#{Copy.first_name(place.learner.name)}'s"} report")
+      end
+    end
 
     def details? = %i[open joined waiting full].include?(state)
 
@@ -447,11 +478,11 @@ module GroupClasses
     # JoinWaitingList), so the form doesn't offer it again.
     def myself_in?(service) = service.in_ids(@group_class).include?(Learner.find_by(user: @user)&.id)
 
-    # The account's children, for the forms: name, and in when they have a place already by the
+    # The children the account acts for, for the forms: name, and in when they have a place already by the
     # rule of the service the form is sent to.
     def children(service)
       placed = service.in_ids(@group_class)
-      Children.of(@user).map { { name: _1.name, in: placed.include?(_1.id) } }
+      Children.acting_for(@user).map { { name: _1.name, in: placed.include?(_1.id) } }
     end
 
     # Whether the login is ticked on the waiting list form: not when they are in the class or in line already.

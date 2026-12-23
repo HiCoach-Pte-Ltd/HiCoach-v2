@@ -28,10 +28,11 @@ module Api
           render json: ::Student::App::PaymentScreen.new(@approval).call
         end
 
-        # POST .../setup: what Airwallex's screen needs to start. An earlier try for the same lesson is let go
-        # first, so the price is never asked for twice.
+        # POST .../setup {shown_cents}: what Airwallex's screen needs to start. An earlier try for the same lesson is let go
+        # first, so the price is never asked for twice. shown_cents is the screen's, sent back as it came: when the
+        # amount is no longer that, nothing is started (amount_changed) and the app reads the screen again.
         def setup
-          render json: { session: ::Payments::AppSession.payment(@approval.start, amount_cents: @approval.amount_cents) }
+          render json: { session: ::Payments::AppSession.payment(@approval.start(shown_cents: params[:shown_cents]), amount_cents: @approval.amount_cents) }
         end
 
         # POST ... {intent_id}: Airwallex's screen finished; check with Airwallex and record it. next: the approval

@@ -356,7 +356,16 @@ class _Body extends ConsumerWidget {
                 reschedule.lines.isNotEmpty)
               _WhatChanged(lines: reschedule.lines),
             if (waiting) actions,
-            _Notes(notes: details.notes, student: student),
+            _Notes(
+              notes: details.notes,
+              student: student,
+              onRequest:
+                  card.status == LessonStatus.waitingForCoach &&
+                  _bookingRequests(
+                    ref.watch(requestsProvider),
+                    card.id,
+                  ).isNotEmpty,
+            ),
             if (details.edit != null)
               Align(
                 alignment: Alignment.centerLeft,
@@ -698,6 +707,15 @@ class _Proposal extends StatelessWidget {
   }
 }
 
+/// The booking request for this lesson, as Requests has it, or none.
+List<CoachRequest> _bookingRequests(
+  AsyncValue<List<CoachRequest>> requests,
+  String lessonId,
+) => [
+  for (final r in requests.value ?? const <CoachRequest>[])
+    if (r.kind == CoachRequestKind.booking && r.lesson.id == lessonId) r,
+];
+
 /// Accept or Decline for a booking still waiting, as on the Requests tab. A
 /// request that isn't on that list (a weekly one, or just answered) shows
 /// nothing.
@@ -709,10 +727,7 @@ class _AnswerBooking extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final requests = ref.watch(requestsProvider);
-    final found = [
-      for (final r in requests.value ?? const <CoachRequest>[])
-        if (r.kind == CoachRequestKind.booking && r.lesson.id == lessonId) r,
-    ];
+    final found = _bookingRequests(requests, lessonId);
     if (found.isNotEmpty) {
       return RequestCardList(requests: found, onLesson: true);
     }
@@ -1121,10 +1136,18 @@ class _WhatChanged extends StatelessWidget {
 }
 
 class _Notes extends StatelessWidget {
-  const _Notes({required this.notes, required this.student});
+  const _Notes({
+    required this.notes,
+    required this.student,
+    required this.onRequest,
+  });
 
   final LessonNotes notes;
   final String student;
+
+  /// The request above, which is waiting for an answer, already has the
+  /// student's note on it.
+  final bool onRequest;
 
   @override
   Widget build(BuildContext context) {
@@ -1151,7 +1174,7 @@ class _Notes extends StatelessWidget {
               : '${notes.forStudentFrom} · $student sees this',
           text: notes.forStudent!,
         ),
-      if (notes.fromStudent != null)
+      if (notes.fromStudent != null && !onRequest)
         _NoteRow(
           icon: Symbols.chat_bubble_rounded,
           who: _sentence("$student's note"),

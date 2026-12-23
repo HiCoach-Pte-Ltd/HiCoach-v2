@@ -15,9 +15,10 @@ module Student
     # Whether Home offers "Find a coach": only to someone who has no coach yet (HasCoach).
     def self.find_coach?(user) = !HasCoach.call(user)
 
-    # A weekly class's week opens a page of its own for someone who doesn't come every week.
+    # A weekly class's week opens a page of its own for someone who doesn't come every week, and for everyone once it
+    # has started: the class's own link shows the next one then.
     def self.class_path(group_class, every_week)
-      group_class.weekly? && !every_week ? GroupClasses::Page.week_path(group_class) : "/g/#{group_class.shared_code}"
+      group_class.weekly? && (!every_week || group_class.starts_at <= Time.current) ? GroupClasses::Page.week_path(group_class) : "/g/#{group_class.shared_code}"
     end
     # One of the student's coaches: where to book and to message them, and the credit the student
     # has with them ("3 h of credit until 1 Oct"; Agenda#credit_lines).
@@ -158,7 +159,7 @@ module Student
 
     # { coach id => the packages that can still renew }, read once for every coach: Home has a card for each.
     def still_to_renew
-      @still_to_renew ||= PackagePurchase.paid.where(payer_id: @user.id, renewed_at: nil).includes(:package, :credit_batch, :card_disputes).order(:paid_at)
+      @still_to_renew ||= PackagePurchase.packages.paid.where(payer_id: @user.id, renewed_at: nil).includes(:package, :credit_batch, :card_disputes).order(:paid_at)
                                          .select { Packages::Renew.switchable?(_1, now: @now) }.group_by(&:coach_profile_id)
     end
 

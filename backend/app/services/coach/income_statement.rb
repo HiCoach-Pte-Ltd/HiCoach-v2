@@ -68,7 +68,7 @@ module Coach
 
     def by_month
       times = from.in_time_zone...Date.new(@year + 1, 1, 1).in_time_zone
-      @by_month ||= @coach.coach_earnings.counted_in(times).select("coach_earnings.*, #{CoachEarning::COUNTS_AT} AS counts_at").includes(:package_purchase, lesson: %i[card_payments unpaid_charge], group_class_place: %i[card_payments unpaid_charge month_share])
+      @by_month ||= @coach.coach_earnings.counted_in(times).select("coach_earnings.*, #{CoachEarning::COUNTS_AT} AS counts_at").includes(:package_purchase, lesson: [ :unpaid_charge, { card_payments: :left_over_payment } ], group_class_place: %i[card_payments unpaid_charge month_share])
                           .group_by { _1.counts_at.in_time_zone.month }
     end
 
@@ -77,7 +77,7 @@ module Coach
       case earning.source
       when "lesson_charge", "cancellation_charge", "class_charge"
         lesson = earning.subject
-        lesson&.card_payments&.find { _1.status == "charged" }&.charged_cents || lesson&.unpaid_charge&.amount_cents || earning.amount_cents
+        lesson&.card_payments&.find { _1.status == "charged" }&.earned_from_cents || lesson&.unpaid_charge&.amount_cents || earning.amount_cents
       when "class_month" then earning.group_class_place&.month_share&.cents || earning.amount_cents
       when "package_upfront", "package_credit_used", "package_credit_expired" then package_shares.fetch(earning.id, earning.amount_cents)
       else earning.amount_cents

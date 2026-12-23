@@ -80,8 +80,8 @@
   <% end %>
 </section>
 
-<%# A class has no reports of its own: its weather stop and who left are in the history above. %>
-<% if lesson %>
+<%# For a class place, only a report that the coach didn't show up: its weather stop and who left are in the history above. %>
+<% if lesson || @evidence.reports.any? %>
 <%= render "admin/lessons/reports", reports: @evidence.reports,
       none: "Nobody reported weather, a no-show or a disagreement, and HiCoach changed nothing." %>
 <% end %>

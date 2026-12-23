@@ -65,6 +65,13 @@ module Coach
       today + ((SATURDAY - today.cwday) % 7)
     end
 
+    # What took money off the wallet, in the words that follow "for". entries: the CoachEarnings to look at.
+    def self.taken_for(entries, went_back: "a payment that went back")
+      sources = entries.where(amount_cents: ...0).distinct.pluck(:source)
+      promo = "HiCoach's part of a promo code" if sources.include?("promo_code_returned")
+      [ (went_back if promo.nil? || sources.many?), promo ].compact.join(" and ")
+    end
+
     def initialize(coach_profile, now: Time.current)
       @coach = coach_profile
       @now = now.in_time_zone
@@ -160,7 +167,8 @@ module Coach
     def owed_line(available)
       return nil unless available.negative?
 
-      "You owe #{Copy.money(-available)} for a payment that went back to a student. It comes off your next earnings, and you can withdraw again once it's cleared."
+      what = self.class.taken_for(@coach.coach_earnings.where(withdrawal_id: nil), went_back: "a payment that went back to a student")
+      "You owe #{Copy.money(-available)} for #{what}. It comes off your next earnings, and you can withdraw again once it's cleared."
     end
 
     # Withdrawals asked for and not paid yet: one amount, and a sentence for each way they stand, so each names the
@@ -216,7 +224,7 @@ module Coach
 
     # ", less S$80 for a payment that went back" for a withdrawal a chargeback or a refund came off.
     def reduced(withdrawal)
-      ", less #{Copy.money(withdrawal.reduced_cents)} for a payment that went back" if withdrawal.reduced_cents.positive?
+      ", less #{Copy.money(withdrawal.reduced_cents)} for #{withdrawal.reduced_for}" if withdrawal.reduced_cents.positive?
     end
 
     # The latest earnings, newest first; available_on is set while one is still pending, and
@@ -263,20 +271,23 @@ module Coach
       name = earning.learner&.name
       # A package's payment the bank took back, for its unused credit (Packages::Chargeback).
       if earning.card_dispute_id && earning.package_purchase_id
-        return buyer(earning, earning.source == "chargeback" ? "Disputed package payment" : "Disputed package payment returned")
+        paid = earning.package_purchase.package? ? "package payment" : "payment"
+        return buyer(earning, earning.source == "chargeback" ? "Disputed #{paid}" : "Disputed #{paid} returned")
       end
 
       case earning.source
       when "lesson_charge" then name ? "Lesson with #{name}" : "Lesson"
       when "cancellation_charge" then [ cancelled(earning), name ].compact.join(", ")
       when "class_charge", "class_month" then "#{earning.occasion&.shown_title || 'Group class'}#{", #{name}" if name}"
-      when "package_credit_used" then name ? "Lesson with #{name}, from a package" : "Lesson from a package"
+      when "package_credit_used"
+        from = earning.package_purchase&.package? == false ? "from credit" : "from a package"
+        name ? "Lesson with #{name}, #{from}" : "Lesson #{from}"
       when "chargeback" then name ? "Disputed payment, #{name}" : "Disputed payment"
       when "chargeback_returned" then name ? "Disputed payment returned, #{name}" : "Disputed payment returned"
       when "refund" then name ? "Given back, #{name}" : "Given back"
       when "promo_code" then [ "HiCoach paid for #{earning.lesson&.promo_code&.code || 'a promo code'}", name ].compact.join(", ")
       when "promo_code_returned" then [ "Taken back for #{earning.lesson&.promo_code&.code || 'a promo code'}, credit paid the lesson", name ].compact.join(", ")
-      when "package_credit_expired" then buyer(earning, "Package credit that expired unused")
+      when "package_credit_expired" then buyer(earning, "#{earning.package_purchase&.package? == false ? 'Credit' : 'Package credit'} that expired unused")
       when "package_paid_back" then buyer(earning, "Unused package credit paid back")
       else buyer(earning, "Package paid upfront")
       end

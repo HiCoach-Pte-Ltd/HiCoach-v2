@@ -558,6 +558,7 @@ class BookingDetails {
       promoLine = j['promo_line'] == null ? null : jsonString(j, 'promo_line'),
       title = jsonOptString(j, 'title'),
       line = jsonOptString(j, 'line'),
+      shownCents = jsonShownCents(j),
       weekly = switch (jsonOptMap(j, 'weekly')) {
         final w? => (
           question: jsonString(w, 'question'),
@@ -565,6 +566,10 @@ class BookingDetails {
           yesLabel: jsonString(w, 'yes_label'),
           noLabel: jsonString(w, 'no_label'),
         ),
+        null => null,
+      },
+      weeklyShownCents = switch (jsonOptMap(j, 'weekly')) {
+        final w? => jsonShownCents(w),
         null => null,
       };
 
@@ -581,6 +586,10 @@ class BookingDetails {
   final String? title;
   final String? line;
 
+  /// What the card pays as these words say it, sent back with the booking as
+  /// it came; null while the request would be refused.
+  final int? shownCents;
+
   /// Asked before sending while "Repeat every week" is off.
   final ({
     String question,
@@ -589,6 +598,10 @@ class BookingDetails {
     String noLabel,
   })?
   weekly;
+
+  /// What is sent back in place of [shownCents] after a yes to [weekly]: what
+  /// each lesson costs, as the question says.
+  final int? weeklyShownCents;
 }
 
 /// The place picked from the suggestions, with the coach's distance charge.

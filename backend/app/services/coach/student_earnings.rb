@@ -4,7 +4,7 @@ module Coach
   # Money from a lesson or a place in a group class counts for its student, a chargeback taking its amount off; package
   # money with no lesson (paid upfront, or for credit that expired unused) counts for the student the
   # package was sent to, or else the first student its buyer booked for with the coach. Until they
-  # book, it is in nobody's total.
+  # book, it is in nobody's total. Credit for money taken early counts for the student of its lesson.
   class StudentEarnings
     def initialize(coach_profile)
       @coach = coach_profile
@@ -25,7 +25,7 @@ module Coach
       # Listed latest first, so the earliest student of each payer is the one kept.
       first_student = CoachStudent.where(coach_profile_id: @coach.id, payer_id: purchases.map(&:payer_id))
                                   .order(joined_on: :desc, created_at: :desc, id: :desc).pluck(:payer_id, :learner_id).to_h
-      purchases.to_h { [ _1.id, _1.package_link&.learner_id || first_student[_1.payer_id] ] }.compact
+      purchases.to_h { [ _1.id, _1.package_link&.learner_id || _1.card_payment&.lesson&.learner_id || first_student[_1.payer_id] ] }.compact
     end
 
     private

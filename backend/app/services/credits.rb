@@ -90,11 +90,16 @@ module Credits
 
   # The minutes a lesson cancelled free gives back to be booked with: what it reserved (or, once it is cancelled,
   # what was returned) from credit that hadn't expired by `on`. Not from a package whose payment the payer's bank
-  # has taken back, which takes it as it comes free (Packages::Chargeback).
+  # has taken back, which takes it as it comes free (Packages::Chargeback). A lesson from the old app, and sample data,
+  # has the minutes on the lesson and no uses (Settle).
   def self.back_minutes(lesson, on:)
-    CreditUse.where(lesson_id: lesson.id, status: %w[reserved returned]).includes(credit_batch: { package_purchase: :card_disputes })
-             .reject { |use| use.credit_batch.expires_on < on || use.credit_batch.package_purchase&.card_disputes&.any?(&:money_taken?) }
-             .sum(&:minutes)
+    uses = lesson.credit_uses
+    uses = uses.includes(FREED_READS) unless uses.loaded?
+    return lesson.reserved_credit_minutes if uses.empty?
+
+    uses.select { %w[reserved returned].include?(_1.status) }
+        .reject { |use| use.credit_batch.expires_on < on || use.credit_batch.package_purchase&.card_disputes&.any?(&:money_taken?) }
+        .sum(&:minutes)
   end
 
   # "1 Oct", or "8 Dec 2027" in another year than today's.
