@@ -316,8 +316,13 @@ module Coach
 
     # "Answer by midnight. If you don't, the lesson is cancelled and you aren't paid."
     def self.no_show_answer_by(report)
-      paid = " and you aren't paid" unless Cancellations::Rules.free?(report.lesson) || report.lesson.paid_in_old_app
-      "Answer by #{report.answer_by_words}. If you don't, the lesson is cancelled#{paid}."
+      "Answer by #{report.answer_by_words}. If you don't, the lesson is cancelled#{no_show_unpaid(report.lesson, on: report.answer_by)}."
+    end
+
+    # Nothing for a lesson that costs nothing, one paid for in the old app, or one whose credit pays the coach anyway.
+    # on: when the lesson is cancelled.
+    def self.no_show_unpaid(lesson, on:)
+      " and you aren't paid" unless Cancellations::Rules.free?(lesson) || lesson.paid_in_old_app || Credits.expired_pays_coach?(lesson, on: on)
     end
 
     # "Chloe didn't show up. You recorded it on Sat 12 Dec, 11:20 am."

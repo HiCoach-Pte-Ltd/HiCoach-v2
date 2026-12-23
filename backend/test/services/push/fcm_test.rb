@@ -15,6 +15,7 @@ class Push::FcmTest < ActiveSupport::TestCase
   end
 
   setup do
+    freeze_time # what is sent and what is expected count from the same second
     @requests = []
     @replies = []
     @fcm = Push::Fcm.new(project: "hicoach-test", http: method(:answer), credentials: Signed.new("access-1"))

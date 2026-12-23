@@ -47,3 +47,49 @@ account didn't open. So:
   that app would miss. Nothing listed means that nothing the examples show is missing.
 
 `live.md`, "Going back to the version before", has the steps, and the one release that must not be gone back past.
+
+## A fault in the app
+
+A rehearsal on paper, 23 Dec 2026: on day 3 after the move, chat closes the iPhone app each time it is opened. Nothing was uploaded.
+The times come from where the last column says. Those marked "not checked" are not promises.
+
+| When | Who | What | Where the time comes from |
+|---|---|---|---|
+| 0 min | A person writes in, or an "Error report:" email comes | Send Claude the words, the phone and the version (its student or coach page in the admin panel shows the version) | |
+| 5 min | Any staff member | **App versions → The line on top of the app**, iPhones, up to version 2.0.0: "Chat isn't working on iPhones. For now, students use hicoach.app and coaches use coach.hicoach.app." It shows the next time each phone opens HiCoach | Tried in a browser |
+| At once | Claude | Is it the server's answer that the app trips over? Then the server can be repaired alone, and no phone needs an update | |
+| 1 to 2 hours | Claude, then Joshua | A repair on the server: the change and its checks (25 to 35 min), then **Actions → Live** (9 to 30 min on the test site, GitHub's queue included) | Measured on 23 Dec |
+| 2 to 3 hours | Claude, then Joshua | A repair in the app: the change with a new version name (2.0.1), its checks (22 to 32 min), a build on Codemagic (about 45 min), and a try on a real phone from TestFlight | Measured, but the try |
+| The same day | Joshua | Send it to Apple and to Google. **Apple:** also ask for an expedited review, with the steps that show the fault. **Google:** no such request is known (not checked) | |
+| 1 to 2 days | Apple | Half of all apps are reviewed in under 24 hours, 9 in 10 in under 48 | Apple's review page, 23 Dec |
+| Hours to some days | Google | Its review time was not confirmed | Not checked |
+| Then | Joshua | Release to everyone at once, not in steps. On Apple that means no **Phased Release**, which takes 7 days | Apple's help |
+| When it is in the store | Any staff member | Change the line: "Chat works again. Update HiCoach." Phones that update by themselves follow over days; how many was not measured | |
+| Only if the old version does harm | Any staff member | Raise **Oldest version allowed** to 2.0.1 (`joshua-steps.md`, K), once it is in that store for everyone. Then take the line down | |
+
+**A store can't put the version before back on a phone.** Google can stop a release that is on its way: who has it keeps it, and new
+phones get the one before. **Never do that with the first v2 release:** the one before is the old app, which no longer works after the move.
+Release a repair instead, and don't use steps for the first release for the same reason.
+This is from extracts of Google's help; the page itself couldn't be opened from here on 23 Dec.
+
+### What can be turned off from the server, today
+
+| Part | When its service fails | What can be turned off at once | What can't |
+|---|---|---|---|
+| Card payments | The person reads that the card couldn't be checked and to try again. Nothing is taken twice (`bad-days.md`) | PayNow, Apple Pay and Google Pay, each alone, on hicoach.app: `LIVE_` settings in GitHub, then the Live workflow | Cards. Don't take the Airwallex keys away to stop them: refunds, held cards and payouts would stop too |
+| Bookings | A refused booking says why. One cut off in the middle lapses and the student is told | Nothing. One coach can put a holiday in the app, so nobody books those days | All bookings. "Close HiCoach" (#1148) does it, and waits for Joshua (Q29) |
+| Chat | "Couldn't load your messages." with **Try again**. The rest of the app works | Nothing | Chat alone. Use the line on top |
+| Calendars | Google: tried again every 15 minutes, lessons go on. Apple: the phone writes them itself, the server plays no part | All of Google Calendar: `LIVE_GOOGLE_CALENDAR`, then the Live workflow. Lessons are then not written and busy hours not read, so a coach can be booked over something of their own | Apple Calendar on the phone. Each person can turn it off in Settings |
+| One request of one broken version | | With a small server release: each phone app says its kind and version with every request (`X-HiCoach-App: ios 2.0.0 (41)`), so the server can refuse just that request, with a sentence and `"on_top": true`, which the app shows on top of the screen | A fault that never asks the server. Then only the line and an update help |
+
+The line, the header and `on_top` work only in an app that has them, so they must be in the first v2 release.
+
+### A phone too old for v2
+
+v2 needs Android 7 or iOS 15. A phone below that can't get v2 from its store, and the old app stops on the night of the move.
+
+- **Students and parents** use hicoach.app in the phone's browser. It is made of plain pages (not tried on a phone that old).
+- **Coaches** use coach.hicoach.app on a newer phone or a computer. It doesn't open on an iPhone below iOS 15.6.
+- **Coaches who sign in with Google or Apple** can't do that there yet: it asks for an email and a password. They write to hello@hicoach.app.
+
+`announcement.md` tells people so a week ahead. The "Update HiCoach" screen says the first two.
