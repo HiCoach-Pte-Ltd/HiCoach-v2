@@ -470,7 +470,7 @@ module Packages
         tell = lambda do
           travel 1.minute
           kinds = %w[price_changed no_card not_finished].map { [ "package_renewal_stopped", { reason: _1 } ] } +
-                  [ [ "package_renewal_declined", {} ], [ "package_renewal_needs_approval", {} ] ]
+                  [ [ Buy::LET_GO_KIND, {} ], [ "package_renewal_declined", {} ], [ "package_renewal_needs_approval", {} ] ]
           kinds.map do |kind, more|
             Notify.record(user: sarah, kind: kind, data: { purchase_id: purchase.id, coach_name: daniel.user.name, hours: 10, sport_name: "Tennis",
                                                            price_cents: 95_500, link_url: link.url }.merge(more))

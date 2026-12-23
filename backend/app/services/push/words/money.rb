@@ -135,6 +135,13 @@ module Push
         [ "Your package with #{coach} didn't renew", "Your #{package_title} with #{coach} didn't renew. #{why}", address || "/my/home" ]
       end
 
+      # The price was held for a package bought by hand, and let go as Airwallex wouldn't take it (Packages::Buy.sweep).
+      def package_not_bought
+        [ "Your package with #{package_coach} wasn't bought",
+          "The payment for your #{package_title} with #{package_coach} didn't go through, and nothing was charged." \
+          "#{" #{owed_first || 'You can buy it again.'}" if @data['link_url']}", buy_again_address || "/my/home" ]
+      end
+
       # Airwallex can't say after a day what became of a payment for a package that renews; or it could, and the
       # payment they made by hand went through (Packages::Renew.tell_paid).
       def package_renewal_waiting
