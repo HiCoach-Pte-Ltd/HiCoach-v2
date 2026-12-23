@@ -469,15 +469,23 @@ send it to Claude, who puts it in `cutover.md`.
 
 | | What to try | Who | When | The clicks |
 |---|---|---|---|---|
-| 1 | **Stop the old app and open it again**, with a clock running. A no-go at 4 am rests on this | Whoever runs v1 | Once before the night, late in the evening: people can't use HiCoach meanwhile | `docs/migration/v1-findings.md`, section 5, to stop it. `cutover.md`, "If it is a no-go", steps 4 and 5, to open it |
-| 2 | **How long the last charges, the last payout and the last copy take** | The same person | The payout and a copy: any day before | The same section 5, steps 1 to 7 |
+| 1 | **A question first: may the old app be stopped and opened again once, before the night?** A no-go at 4 am rests on how long that takes, and nobody knows | Joshua decides, whoever runs v1 does it | Not before Joshua has said yes, and when. See below | None yet |
+| 2 | **How long a copy of the old app's data takes.** A copy only: nothing in the old app is stopped | Joshua, with Claude | The rehearsal | H |
 | 3 | **Every `live` command**, with its time | Joshua | The rehearsal | `cutover.md`, "The night on one page", from the top. Each command is in its row |
 | 4 | **The jobs on, then off, then on again** | Joshua | Row 9, after the rehearsal is emptied, never while moved people are in it: they would get emails | GitHub → **Actions → Live → Run workflow**, on `main`. **The jobs**: `on`. **Run workflow**, then **Review deployments → live → Approve and deploy**. Open `https://api.hicoach.app/up/jobs`: "Jobs are running." Then the same with `off` |
 | 5 | **Going back a version, and forward again** | Joshua | Row 9 | `live.md`, "Going back to the version before" |
 | 6 | **One real card, held and then cancelled.** What does the dashboard call a payment that is held? | Joshua, and a coach who helps | Row 9, once the real Airwallex account is approved | In v2: save your own card and ask the coach for a lesson in 2 to 5 days. Airwallex's dashboard: find the payment, send Claude what it says beside it. In v2: take the request back. The jobs are on, so within 10 minutes the dashboard should show it cancelled |
-| 7 | **How long the stores take to show a release** | Joshua | Can't be tried before the release itself | None. Write down when you pressed Release, and when a phone first offered the update |
+| 7 | **One real payout** to a coach who helps. No coach has money in HiCoach on the night itself, so it can't be tried then | Joshua, and the same coach | Row 9, the Sunday after a test lesson paid with your own card has ended | The coach adds a bank account and asks for the payout. Admin → **Payouts**: approve it. Send Claude what the page says the next day. It can't be called back |
+| 8 | **How long the stores take to show a release** | Joshua | Can't be tried before the release itself | None. Write down when you pressed Release, and when a phone first offered the update |
 
-Number 1 matters most. If nobody can try it, say so to Claude before the night is chosen: then the hour of the no-go is a guess.
+**Number 1, for Joshua to decide.** Stopping the old app means nobody can use HiCoach until it is open again: no booking, no
+cancelling, no chat. Holds and charges that fall due meanwhile come late. How long it lasts is the very thing nobody knows.
+
+- **Yes, once** (recommended, late on an evening with no lessons the next morning, with users told the day before): you know the hour by which a
+  no-go must be called, and that the way back works.
+- **No:** nothing is disturbed. The hour of the no-go is then a guess, and the first try of the way back is the night it is needed.
+
+The last charges and the last payout can't be tried without doing them for real, so they are timed on the night.
 
 ### I. After the move to v2 is checked (15 minutes, once)
 
