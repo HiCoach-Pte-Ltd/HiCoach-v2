@@ -50,7 +50,6 @@ works, for the ones that have a recommendation.
 | P24 | Show the terms sentence on hicoach.app's sign-in box, as the app does? | Yes |
 | P27 | Only people who approve payouts can take one of them off the staff list? | Yes |
 | P26 | Add a sentence about the camera to the iPhone app, in case Apple asks? | Yes |
-| P25 | Put the court or meeting point in the message a coach shares? | For a lesson link yes, for a class no |
 
 **Before the live server is made** (each has more in `docs/deploy/live.md`, "Questions for Joshua"; "live 1 to 8 as recommended" answers all)
 
@@ -782,6 +781,7 @@ Nothing is waiting here now.
   has the link never does, because the line can hold something private, such as a flat's unit number. Recommended: put it
   in the message for a lesson link, which goes to one family, and leave it out for a class, which is often posted in a
   group. Reply "P25: yes" (as recommended), "P25: both" or "P25: neither" (as today).
+  Answered: yes for a lesson link, no for a class, as recommended. Built.
 - **P29. WhatsApp after blocking.** Lisa blocks her coach in the chat. The coach still sees her WhatsApp button and can write to her
   there. Recommended: take that button away while she blocks the coach. HiCoach can't stop someone who saved her number.
 - **P30. A child's name on a lesson link.** Daniel sends Ann a link for Chloe's lesson. Whoever opens that link reads Chloe's
