@@ -1057,6 +1057,11 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   type "EMPTY LIVE" before it empties and "WRITE LIVE" before the old data goes in.
 - **S142. The test version of the coach app** (#862). It can move to an address of its own, so that it never takes the place of the
   live one at coach.hicoach.app. Nothing changes until you make that address (`docs/deploy/staging.md`, step 2).
+- **S143. What staff and coaches see when money goes wrong** (#849, #857). A failed payout keeps its record when a dispute then
+  takes all of it. A coach gets one notice when a dispute is lost. Staff are warned when a student has had more back than
+  they paid. That warning stays off the page that is sent to the bank.
+- **S144. A weekly booking that renews a package more than once** (#852). Before it is sent, the page says how many times and the
+  sum: "renews it twice: 2 x S$160 is then taken from your card". Your answer to M121 may change this.
 - **S60. Where to write to HiCoach.** Five messages said "write to HiCoach" and gave no address: an account that is
   switched off, one that is closed, unused credit that stops a student or a coach closing their account, and a wallet
   below zero. They now say "write to hello@hicoach.app", the address you gave for the emails on 21 Dec. The messages that
