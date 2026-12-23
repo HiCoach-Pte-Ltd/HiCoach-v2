@@ -125,7 +125,9 @@ module Payments
     def call
       early = TakenEarly.unspent(@lesson)
       if early && !TakenEarly.anothers?(early, @lesson)
-        return TakenEarly.too_little?(early, @lesson, now: @now) ? TakenEarly.pay_part(early, now: @now) : keep(early)
+        # A place in a class is never short: what was asked for it is the most it could cost.
+        short = TakenEarly.for?(@lesson) && TakenEarly.too_little?(early, @lesson, now: @now)
+        return short ? TakenEarly.pay_part(early, now: @now) : keep(early)
       end
 
       TakenEarly.let_go(early, now: @now) if early
