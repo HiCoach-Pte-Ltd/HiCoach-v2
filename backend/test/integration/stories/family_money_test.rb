@@ -28,6 +28,9 @@ require_relative "../admin/admin_test_helper"
 #   13 Jan  Chloe leaves the class in time: S$60 was held for 19 Jan, let go     0.00   570.00
 #   18 Jan  5 hours with Mei by PayNow                                         275.00   845.00     Mei 6 h
 #   20 Jan  Adam, 1 h 30 min with credit                                         0.00   845.00     Mei 4 h 30 min
+#   22 Jan  her bank takes back the S$30 of 8 Jan                              -30.00   815.00
+#   23 Jan  HiCoach wins that dispute, so the bank gives it back                 30.00   845.00
+#   24 Jan  her bank takes back the renewal, none of it used: she owes nothing -375.00   470.00     Daniel 0
 class FamilyMoneyStoryTest < ActionDispatch::IntegrationTest
   include ActiveJob::TestHelper
   include AdminTestHelper
@@ -59,6 +62,7 @@ class FamilyMoneyStoryTest < ActionDispatch::IntegrationTest
     @costs = {}
     @credit = {}
     @packages = Hash.new(0)
+    @disputed = {}
     @read = []
   end
 
@@ -238,6 +242,27 @@ class FamilyMoneyStoryTest < ActionDispatch::IntegrationTest
       @costs["Tue 19 Jan, 8:00 am"] = [ "Cancelled" ]
       @costs[:adam_6] = [ "1.5 credits used, 4.5 left", "1.5 credits used, 4.5 left", "1 h 30 min of credit" ]
       everyone_reads spent: 84_500
+
+      # Lisa disputes the S$30 of 8 Jan with her bank, which takes it back until HiCoach wins.
+      travel_to t("2027-01-22 10:00")
+      disputed lesson(:adam_4).card_payments.sole, "REQUIRES_RESPONSE", 3000
+      paid = @costs[:adam_4]
+      @costs[:adam_4] = [ "#{paid[0]}, S$30 back", "#{paid[1]}, S$30 taken back by the bank", "#{paid[2]}, S$30 taken back by the bank" ]
+      everyone_reads spent: 81_500
+      travel_to t("2027-01-23 10:00")
+      disputed lesson(:adam_4).card_payments.sole, "WON", 3000
+      @costs[:adam_4] = paid
+      everyone_reads spent: 84_500
+
+      # And the renewal: its credit goes with the money.
+      travel_to t("2027-01-24 10:00")
+      renewed = PackagePurchase.where(payer: lisa, coach_profile: daniel).order(:paid_at).last
+      disputed renewed, "REQUIRES_RESPONSE", 37_500
+      @packages[2027] -= 37_500
+      @credit.delete("Daniel Reyes")
+      everyone_reads spent: 47_000
+      disputed renewed, "LOST", 37_500
+      everyone_reads spent: 47_000
     end
   end
 
@@ -290,6 +315,13 @@ class FamilyMoneyStoryTest < ActionDispatch::IntegrationTest
     perform_enqueued_jobs { Payments::Sync.new(payment, now: Time.current).call }
   end
 
+  # Lisa's bank takes the money of a payment back, or gives it back once HiCoach wins.
+  def disputed(paid, status, cents)
+    @bank.dispute_becomes("dispute_#{paid.intent_id}", intent_id: paid.intent_id, stage: "CHARGEBACK", status: status, amount_cents: cents)
+    perform_enqueued_jobs { Payments::Chargeback.new("dispute_#{paid.intent_id}", now: Time.current).call }
+    status == "WON" ? @disputed.delete(paid.intent_id) : @disputed[paid.intent_id] = cents
+  end
+
   def package_page(coach, cents)
     package = Package.create!(coach_profile: coach, sport: sports(:tennis), hours: 5, price_cents: cents)
     URI(PackageLink.create!(coach_profile: coach, package: package).url).path
@@ -334,7 +366,7 @@ class FamilyMoneyStoryTest < ActionDispatch::IntegrationTest
 
     card = app_reads("card")
     assert_equal [ owed ].compact, card.dig("owed", "lines").to_a.map { _1["line"] }, "Your card"
-    lines = app_reads("packages")["coaches"].to_h { [ _1["name"], _1["credit_lines"].sole ] }
+    lines = app_reads("packages")["coaches"].to_h { [ _1["name"], _1["credit_lines"].first ] }.compact
     assert_equal @credit, lines.transform_values { _1[/\A(.*?) of credit/, 1] }, "Your packages"
     details = @costs.keys.grep(Symbol).to_h { |name| [ name, app_reads("lessons/#{@lessons[name]}")["rows"].find { _1["label"] == "Payment" }&.fetch("value") ] }
     assert_equal @costs.slice(*details.keys).transform_values(&:second), details, "each lesson's page"
@@ -387,9 +419,10 @@ class FamilyMoneyStoryTest < ActionDispatch::IntegrationTest
     sees "Spent: #{Copy.money(spent)}."
     rows = css_select("#payments tbody tr").map { |row| row.css("td").map { _1.text.squish } }
     of_year = rows.select { _1.first.include?(Time.current.in_time_zone.year.to_s) }
-    taken = of_year.select { |row| TAKEN.include?(row[3][/\A(.*?)(?: Giv(?:ing|en) back|\z)/, 1]) }
+    taken = of_year.select { |row| TAKEN.include?(row[3][/\A(.*?)(?: Giv(?:ing|en) back| S\$[\d.]+ disputed|\z)/, 1]) }
     back = of_year.sum { |row| row[3].scan(/Giv(?:ing|en) back S\$([\d.]+)/).sum { |(amount)| (amount.to_r * 100).to_i } }
-    assert_equal spent, taken.sum { cents_in(_1[2]) } - back, "staff's list of payments"
+    assert_equal spent, taken.sum { cents_in(_1[2]) } - back - @disputed.values.sum, "staff's list of payments"
+    @disputed.each { |id, cents| assert_includes rows.find { _1.last == id }[3], "#{Copy.money(cents)} disputed with their bank" }
     assert_equal held, rows.select { _1[3] == "Held, not taken" }.sum { cents_in(_1[2]) }, "what staff read as held"
     past = css_select("#past tbody tr").to_h { |row| row.css("td").map { _1.text.squish }.values_at(0, -1) }
     assert_equal @costs.keys.grep(Symbol).to_h { |name| [ lesson(name).starts_at.in_time_zone.strftime("%a %-d %b %Y, %-I:%M %P"), @costs[name].third ] }, past, "staff's list of lessons"
@@ -399,7 +432,7 @@ class FamilyMoneyStoryTest < ActionDispatch::IntegrationTest
 
   def the_bank_has(held)
     hers = CardPayment.where(payer: lisa).pluck(:intent_id) + PackagePurchase.where(payer: lisa).pluck(:intent_id)
-    came = @bank.captured.select { hers.include?(_1.first) }.sum(&:last) - @bank.refunds.values.sum { _1[:amount_cents] }
+    came = @bank.captured.select { hers.include?(_1.first) }.sum(&:last) - @bank.refunds.values.sum { _1[:amount_cents] } - @disputed.values.sum
     first_year = Time.current.in_time_zone.year == 2026
     assert_equal came, Admin::Students::Page.new(lisa, now: Time.current).spent_cents + (first_year ? 0 : 58_750), "the bank"
     assert_equal held, @bank.held.select { hers.include?(_1.first) }.sum(&:last), "held at the bank"

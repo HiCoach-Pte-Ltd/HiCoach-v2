@@ -176,6 +176,8 @@ module Admin
         done, under_way = refunds.select(&:done?).sum(&:amount_cents), refunds.select(&:under_way?).sum(&:amount_cents)
         parts << "#{Copy.money(done)} given back" if done.positive?
         parts << "#{Copy.money(under_way)} being sent back" if under_way.positive?
+        disputed = charged ? charged.card_disputes.select(&:money_taken?).sum(&:amount_cents) : 0
+        parts << "#{Copy.money(disputed)} taken back by the bank" if disputed.positive?
         unpaid = lesson.unpaid_charge
         parts << "#{Copy.money(unpaid.amount_cents)} owed" if unpaid && !unpaid.paid?
         # "S$60 charged, 1 h of credit given back".
@@ -190,7 +192,7 @@ module Admin
       def theirs = Lesson.where(payer: user).or(Lesson.where(learner_id: user.learners.select(:id)))
 
       def lessons
-        theirs.includes(:learner, :sport, :cancellation, :unpaid_charge, :credit_batches, card_payments: :card_refunds, coach_profile: :user)
+        theirs.includes(:learner, :sport, :cancellation, :unpaid_charge, :credit_batches, card_payments: %i[card_refunds card_disputes], coach_profile: :user)
       end
     end
   end
