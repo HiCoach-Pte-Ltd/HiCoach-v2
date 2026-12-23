@@ -12,20 +12,20 @@ module Banners
   # image: the uploaded file (anything with read). Returns the banner.
   def self.create!(image:, alt_text:, link:, starts_on:, ends_on:, staff:, store: MediaStore.current)
     alt_text = alt_text.to_s.squish
-    raise Admin::Refused, "Add the image." unless image.respond_to?(:read)
-    raise Admin::Refused, "Write what the image shows, for people who can't see it." if alt_text.empty?
-    raise Admin::Refused, "Keep what the image shows to #{ALT_MAX} characters." if alt_text.length > ALT_MAX
+    raise Admin::Refused.new("Add the image.", field: :image) unless image.respond_to?(:read)
+    raise Admin::Refused.new("Write what the image shows, for people who can't see it.", field: :alt_text) if alt_text.empty?
+    raise Admin::Refused.new("Keep what the image shows to #{ALT_MAX} characters.", field: :alt_text) if alt_text.length > ALT_MAX
 
-    first = day(starts_on, "first")
-    last = day(ends_on, "last")
-    raise Admin::Refused, "The last day can't be before the first day." if last < first
+    first = day(starts_on, "first", :starts_on)
+    last = day(ends_on, "last", :ends_on)
+    raise Admin::Refused.new("The last day can't be before the first day.", field: :ends_on) if last < first
 
     path = link_path(link)
     data = image.read(MAX_BYTES + 1).to_s.b
-    raise Admin::Refused, "The image is bigger than 5 MB." if data.bytesize > MAX_BYTES
+    raise Admin::Refused.new("The image is bigger than 5 MB.", field: :image) if data.bytesize > MAX_BYTES
 
     content_type, (extension, _) = TYPES.find { |_, (_, start)| data.start_with?(start) }
-    raise Admin::Refused, "The image must be a JPEG or PNG." unless content_type
+    raise Admin::Refused.new("The image must be a JPEG or PNG.", field: :image) unless content_type
     raise Admin::Refused, "Images can't be saved right now. Try again later." unless store
 
     key = "banners/#{SecureRandom.uuid}.#{extension}"
@@ -52,16 +52,16 @@ module Banners
     path = link.sub(SITE, "")
     path = "/" if path.empty?
     unless path.start_with?("/") && !path.start_with?("//") && !path.match?(/[\s\\]/) && path.length <= 300
-      raise Admin::Refused, "The link must be a page on hicoach.app."
+      raise Admin::Refused.new("The link must be a page on hicoach.app.", field: :link)
     end
 
     path
   end
 
-  def self.day(value, which)
+  def self.day(value, which, field)
     Date.iso8601(value.to_s)
   rescue Date::Error
-    raise Admin::Refused, "Pick the #{which} day."
+    raise Admin::Refused.new("Pick the #{which} day.", field: field)
   end
   private_class_method :day
 end

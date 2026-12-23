@@ -1,7 +1,7 @@
 # Gives the open places of full classes to their waiting lists, or tells of them
 # (GroupClasses::GivePlaces). Asked for as soon as a place opens, with the class; and every 10
 # minutes for every class with a list, for whatever that missed: Airwallex was down, or automatic
-# joining stopped with a place still open.
+# joining stopped with a place still open. In that run a class that fails is reported, and the rest still get theirs.
 class GiveClassPlacesJob < ApplicationJob
   queue_as :default
 
@@ -11,7 +11,11 @@ class GiveClassPlacesJob < ApplicationJob
 
     GroupClasses::GivePlaces.clear_stale(now: now)
     GroupClass.where(status: "open").where("starts_at > ?", now)
-              .where(id: GroupClassWait.waiting.select(:group_class_id)).find_each { give(_1, now) }
+              .where(id: GroupClassWait.waiting.select(:group_class_id)).find_each do |group_class|
+      give(group_class, now)
+    rescue StandardError => e
+      Rails.error.report(e, handled: true, context: { places_not_given: "GroupClass #{group_class.id}" })
+    end
   end
 
   private
