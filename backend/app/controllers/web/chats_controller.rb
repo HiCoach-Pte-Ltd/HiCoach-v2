@@ -9,9 +9,9 @@ module Web
     # than the pages people type an address or a message into.
     LIVE_REQUESTS_A_MINUTE = 120
 
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down },
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { connection }, with: -> { slow_down },
                only: %i[show create report block unblock]
-    rate_limit to: LIVE_REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip },
+    rate_limit to: LIVE_REQUESTS_A_MINUTE, within: 1.minute, by: -> { connection },
                with: -> { head :too_many_requests }, only: %i[messages live_ticket], name: "live"
 
     before_action :find_coach
