@@ -383,6 +383,16 @@ class WebChatPagesTest < ActionDispatch::IntegrationTest
     assert conversation.reload.blocked_by_coach_at
   end
 
+  test "signing out on hicoach.app closes the open chat's live connection at once" do
+    at_sample_time do
+      chat_with([ "coach", "Hi Lisa.", "2026-12-11 18:00" ])
+      sign_in_as(:lisa)
+      assert_broadcast_on("action_cable/#{lisa.to_gid_param}", type: "disconnect", reconnect: true) { delete "/auth" }
+      post "#{PATH}/live_ticket"
+      assert_response :forbidden
+    end
+  end
+
   test "the live ticket opens the connection for the person in the chat only" do
     at_sample_time do
       post "#{PATH}/live_ticket"

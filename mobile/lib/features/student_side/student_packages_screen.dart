@@ -13,6 +13,7 @@ import '../../core/sharing/sharing.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../lesson/series_scope_sheet.dart' show showLessonSheet;
+import 'follows_others.dart';
 import 'package_models.dart';
 import 'student_lesson_screen.dart' show StudentPageBand;
 import 'student_page.dart';
@@ -35,7 +36,8 @@ class StudentPackagesScreen extends ConsumerStatefulWidget {
       _StudentPackagesScreenState();
 }
 
-class _StudentPackagesScreenState extends ConsumerState<StudentPackagesScreen> {
+class _StudentPackagesScreenState extends ConsumerState<StudentPackagesScreen>
+    with FollowsOthers {
   bool _busy = false;
 
   /// The package whose switch is on its way; its button shows it.
@@ -177,7 +179,32 @@ class _StudentPackagesScreenState extends ConsumerState<StudentPackagesScreen> {
       );
 
   @override
+  bool get halfDone => _busy;
+
+  @override
+  Future<void> readAgain() async {
+    final read = await ref.read(studentPackagesProvider.notifier).follow();
+    if (read == null || !mounted) return;
+    final before = {
+      for (final coach in read.before.coaches)
+        for (final package in coach.packages) package.id: package.shownCents,
+    };
+    for (final package in read.now.coaches.expand((c) => c.packages)) {
+      final (was, price) = (before[package.id], package.shownCents);
+      if (was == null || price == null || was == price) continue;
+      setState(
+        () => _refusal = (
+          id: package.id,
+          message: 'The price changed. Check it before you turn it on.',
+          webUrl: null,
+        ),
+      );
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    followOthers();
     final state = ref.watch(studentPackagesProvider);
     final screen = state.value;
     final refusal = _refusal;

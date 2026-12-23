@@ -51,6 +51,7 @@ module Api
       def destroy
         token = Warden::JWTAuth::HeaderParser.from_env(request.env)
         User.revoke_jwt(Warden::JWTAuth::TokenDecoder.new.call(token), current_user)
+        ::Chat::Live.signed_out(current_user)
         head :no_content
       end
 

@@ -76,6 +76,8 @@ Where the prices come from: Google's pages for
 [monitoring](https://cloud.google.com/stackdriver/pricing), read on 23 Dec 2026, for a month of 730 hours, before the free
 amounts. The pages show Claude one price and not Singapore's own. For Cloud Run, Singapore was about 20% more on 11 Dec
 (`staging.md`). To see the exact figure: `https://cloud.google.com/products/calculator`, region **Singapore**.
+A chat kept open counts as a request that never ends, so long open chats keep a web server at its busy price instead of its
+quiet one. That is a reading of Google's price page, not measured.
 
 ### Why a project of its own
 
@@ -165,6 +167,7 @@ Compared with every setting the code reads (`backend/app`, `config`, `lib`, `db/
 | `live-review-coach-password`, `live-review-student-password` | `REVIEW_COACH_PASSWORD`, `REVIEW_STUDENT_PASSWORD` | You: two new passwords (`joshua-steps.md`, O, item 3). Only the one-off job reads them |
 | `live-google-calendar-client-id`, `live-google-calendar-client-secret` | `GOOGLE_CALENDAR_CLIENT_ID`, `GOOGLE_CALENDAR_CLIENT_SECRET` | You: a new client in `hicoach-app` (step 3). Can wait: without it the Google Calendar row isn't shown |
 | `live-apple-sign-in-key` | `APPLE_SIGN_IN_KEY` | You: `joshua-steps.md`, P. Can wait: accounts still close without it |
+| `live-blocked-words` | `BLOCKED_WORDS` | You: the list of offensive words you approved, one on each line. Can wait: without it no word is blocked. It isn't in this repository, which is public |
 | `live-v1-database-url` | `V1_DATABASE_URL` | Cutover night only, then deleted ("The night") |
 
 `DATA_GOV_SG_API_KEY` (the weather) is optional and left out: the weather service answers without a key.
@@ -933,6 +936,7 @@ jobs:
           PAYNOW: ${{ vars.LIVE_PAYNOW || '0' }}
           SENTRY_DSN: ${{ vars.LIVE_SENTRY_DSN }}
           GOOGLE_CALENDAR: ${{ vars.LIVE_GOOGLE_CALENDAR }}
+          BLOCKED_WORDS: ${{ vars.LIVE_BLOCKED_WORDS }}
           APPLE_TEAM_ID: ${{ vars.LIVE_APPLE_TEAM_ID }}
           APPLE_SIGN_IN_KEY_ID: ${{ vars.LIVE_APPLE_SIGN_IN_KEY_ID }}
         run: |
@@ -958,6 +962,7 @@ jobs:
           if [ "$GOOGLE_CALENDAR" = "1" ]; then
             secrets="$secrets,GOOGLE_CALENDAR_CLIENT_ID=live-google-calendar-client-id:latest,GOOGLE_CALENDAR_CLIENT_SECRET=live-google-calendar-client-secret:latest"
           fi
+          [ "$BLOCKED_WORDS" != "1" ] || secrets="$secrets,BLOCKED_WORDS=live-blocked-words:latest"
           if [ -n "$APPLE_SIGN_IN_KEY_ID" ]; then
             settings="$settings|APPLE_TEAM_ID=$APPLE_TEAM_ID|APPLE_SIGN_IN_KEY_ID=$APPLE_SIGN_IN_KEY_ID"
             secrets="$secrets,APPLE_SIGN_IN_KEY=live-apple-sign-in-key:latest"

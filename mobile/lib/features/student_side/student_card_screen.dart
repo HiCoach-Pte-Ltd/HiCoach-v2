@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -14,6 +15,7 @@ import '../../core/widgets/milestone_row.dart' show HcList;
 import 'booking_steps.dart';
 import 'card_form.dart';
 import 'card_models.dart';
+import 'follows_others.dart';
 import 'student_lesson_screen.dart'
     show StudentFact, StudentNotice, StudentPageBand;
 import 'student_page.dart';
@@ -68,7 +70,8 @@ class StudentCardScreen extends ConsumerStatefulWidget {
   ConsumerState<StudentCardScreen> createState() => _StudentCardScreenState();
 }
 
-class _StudentCardScreenState extends ConsumerState<StudentCardScreen> {
+class _StudentCardScreenState extends ConsumerState<StudentCardScreen>
+    with FollowsOthers {
   /// The button whose request is on its way; null when none is.
   _At? _busy;
 
@@ -154,6 +157,27 @@ class _StudentCardScreenState extends ConsumerState<StudentCardScreen> {
     if (now.card != before) _unanswered = null;
   }
 
+  @override
+  bool get halfDone => _busy != null;
+
+  @override
+  Future<void> readAgain() async {
+    final read = await ref.read(cardScreenProvider.notifier).follow();
+    if (read == null || !mounted) return;
+    final (:before, :now) = read;
+    if (now.card != before.card) _unanswered = null;
+    final pay = (before.owed?.payButton, now.owed?.payButton);
+    if (pay case (final was?, final label?) when was != label) {
+      setState(() {
+        _clear();
+        _refusal = (
+          at: _At.pay,
+          message: 'What you owe changed. Check it before you pay.',
+        );
+      });
+    }
+  }
+
   /// "Pay S$80 now". A payment the bank wants to approve opens its screen
   /// at once. Left meanwhile, what came of it is said over the page they are on.
   void _pay() => _run(_At.pay, () async {
@@ -180,6 +204,7 @@ class _StudentCardScreenState extends ConsumerState<StudentCardScreen> {
 
   @override
   Widget build(BuildContext context) {
+    followOthers();
     final c = context.colors;
     final state = ref.watch(cardScreenProvider);
     final screen = state.value;
@@ -515,7 +540,8 @@ class StudentPaymentScreen extends ConsumerStatefulWidget {
       _StudentPaymentScreenState();
 }
 
-class _StudentPaymentScreenState extends ConsumerState<StudentPaymentScreen> {
+class _StudentPaymentScreenState extends ConsumerState<StudentPaymentScreen>
+    with FollowsOthers {
   bool _busy = false;
 
   /// Airwallex's screen has closed and the server is checking the hold.
@@ -579,7 +605,26 @@ class _StudentPaymentScreenState extends ConsumerState<StudentPaymentScreen> {
   }
 
   @override
+  bool get halfDone => _busy;
+
+  @override
+  Future<void> readAgain() async {
+    final read = await ref.read(_provider.notifier).follow();
+    if (read == null || !mounted) return;
+    final (:before, :now) = read;
+    final same = listEquals(
+      [for (final row in before.rows) row.value],
+      [for (final row in now.rows) row.value],
+    );
+    if (same || before.button == null || now.button == null) return;
+    setState(
+      () => _refusal = 'This payment changed. Check it before you approve it.',
+    );
+  }
+
+  @override
   Widget build(BuildContext context) {
+    followOthers();
     final c = context.colors;
     final state = ref.watch(_provider);
     final screen = state.value;
