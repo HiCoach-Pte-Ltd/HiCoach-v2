@@ -163,7 +163,7 @@ class CardHoldsJobTest < ActiveJob::TestCase
       assert_equal t("2026-12-14 22:00"), Payments::Approval.new(booked, sarah, now: day_before + 6.hours).approve_by
 
       travel_to(day_before + 12.hours) { CardHoldsJob.perform_now }
-      assert_equal [ "cancelled", nil ], [ booked.reload.status, booked.cancellation.detail ]
+      assert_equal [ "cancelled", "not_approved" ], [ booked.reload.status, booked.cancellation.detail ]
     end
   end
 
