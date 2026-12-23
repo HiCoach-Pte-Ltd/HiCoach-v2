@@ -159,6 +159,10 @@ class SessionController extends Notifier<SessionState> {
 
   Future<void>? _expiry;
 
+  /// Every token is plain letters, digits and signs. The phone refuses to send
+  /// anything else, which would read as "Can't reach HiCoach" at every try.
+  static final _canBeSent = RegExp(r'^[\x20-\x7e]*$');
+
   /// Checks a saved token. 200 signs in, 401 clears it, anything else
   /// (no connection, server trouble, an answer the app cannot read) keeps it
   /// and waits for a retry. With no connection a coach still gets in, as the
@@ -172,9 +176,12 @@ class SessionController extends Notifier<SessionState> {
     final String? token;
     try {
       token = await tokens.read();
+      if (token != null && !_canBeSent.hasMatch(token)) {
+        throw const FormatException('Not a token');
+      }
     } on Object {
-      // Unreadable storage (e.g. after a backup restore): start clean rather
-      // than loop on it.
+      // Unreadable storage (e.g. after a backup restore), or something no
+      // request can carry: start clean rather than loop on it.
       try {
         await tokens.clear();
       } on Object {

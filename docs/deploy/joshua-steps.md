@@ -385,6 +385,32 @@ Claude can do steps 1 to 3: tell it "start the test build", in a session that ru
       can take some minutes to show. If Play offers only **Open**, wait and look again.
 6. Do the tries: `docs/roadmap.md`, "The tries on a test build". They take about 30 minutes. Send Claude what you saw.
 
+**The try over the old app (15 minutes)**
+
+On the night, everybody's new app lands on top of the old one. Only a phone that has the old app can show what happens then.
+Do this before step 4.4 on the iPhone and step 5.4 on the Android phone. If the test app is on the phone already, get today's
+HiCoach back first ("Before you start" says how).
+
+1. On both phones, install today's HiCoach from the App Store or Google Play. Sign in as yourself, and allow notices if it asks.
+2. Put its icon on the first page of the home screen. Then leave something unread, such as a chat message, so that the iPhone's
+   icon has a red number. If no number comes, go on without it, and tell Claude.
+3. Don't delete the app. Install the test app over it: step 4.4 (TestFlight) and step 5.4 (Google Play's link). Don't use a
+   file downloaded from Codemagic: Android takes an update only when it is signed like the app that is there, and Google Play
+   does that signing.
+   - If the phone refuses the update, send Claude its words, and stop.
+4. Before you open it, look at the home screen.
+   - You should see: the icon in the same place on both phones, now green. If the Android icon is gone, or says that the app
+     isn't installed, tell Claude: it can be mended, but only before the new app goes to everyone.
+5. Tap that icon.
+   - You should see: "Sign in or create an account", with "Had the old HiCoach app? Sign in the same way as before." under it.
+     On the iPhone, the red number is gone when you go back to the home screen.
+   - If it closes by itself, or says "Can't reach HiCoach right now" again and again, stop and tell Claude.
+6. Press **Sign in with email** and sign in as `daniel@example.sg`, with the sample people's password.
+   - You should see: Daniel's Home. If you allowed notices in the old app, HiCoach doesn't ask again. Tell Claude if it does.
+7. Swipe the app away and open it again. You are still signed in as Daniel.
+8. For the next two days, look out for a notice in the old app's words. Tapping one should open HiCoach, and nothing else. Send
+   Claude a picture of any that comes.
+
 **If a step turns red**
 
 Nothing is broken: the build stopped before it sent anything, unless the red step is **Publishing**. Click the red step to
