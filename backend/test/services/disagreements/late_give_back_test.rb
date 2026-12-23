@@ -53,7 +53,7 @@ module Disagreements
         assert_equal "HiCoach looked into it. S$80 goes back to your card. The bank can take some days to show it.", line("student")
         assert_equal "HiCoach looked into it. S$80 goes back to Sarah's card. HiCoach pays it, so nothing comes off your wallet.", line("coach")
         assert_equal [ daniel.user_id, sarah.id ].sort, told.map(&:user_id).sort
-        assert_equal [ "Money given back" ], told.map { Push::Words.new(_1).title }.uniq
+        assert_equal [ "Money given back" ], told.map { Push::Words.for(_1).title }.uniq
 
         # Nobody wrote anything, so only what staff typed is shown, and nobody can answer it.
         page = Page.new(lesson.reload, side: "coach", viewer: daniel.user, now: Time.current)
@@ -89,7 +89,8 @@ module Disagreements
       with_payments do
         teach(credit: 30)
         assert_equal [ [ 30, "30 min (all of it): S$40 to Sarah's card" ] ], LateGiveBack.for(lesson.reload, now: t("2026-12-18 09:00")).choices.first(1)
-        CreditBatch.create!(lesson: lesson, payer: sarah, coach_profile: daniel, sport: sports(:tennis), source: "waiver", minutes: 60, added_at: Time.current)
+        CreditBatch.create!(lesson: lesson, payer: sarah, coach_profile: daniel, sport: sports(:tennis), source: "waiver", minutes: 60, added_at: Time.current,
+                            expires_on: Date.new(2027, 12, 15))
         assert_match(/got credit back for it already/, refused { give_back(30) })
         assert_equal 0, CardRefund.count
       end
