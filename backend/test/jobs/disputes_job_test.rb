@@ -74,4 +74,14 @@ class DisputesJobTest < ActiveSupport::TestCase
     DisputesJob.perform_now
     assert_equal "PRE_CHARGEBACK", @dispute.reload.stage
   end
+
+  test "it runs every hour, on the live server and in development" do
+    config = YAML.load_file(Rails.root.join("config/recurring.yml"))
+    %w[production development].each do |env|
+      task = config.fetch(env).values.find { _1["class"] == "DisputesJob" }
+      due = Fugit.parse(task.fetch("schedule"))
+      hours = (0...24 * 60).filter_map { |minute| (minute / 60) if due.match?(t("2026-12-15 00:00").utc + minute.minutes) }
+      assert_equal (0..23).to_a, hours, env
+    end
+  end
 end
