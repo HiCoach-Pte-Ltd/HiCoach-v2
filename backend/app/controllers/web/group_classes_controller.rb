@@ -89,7 +89,7 @@ module Web
       redirect_to page_path
     rescue Requests::Refused => e
       given = e.code == "class_not_in_line" && params[:way] == "automatic" && GroupClasses::WaitingList.given?(@group_class, current_user, params[:learner_id])
-      given ? flash[:wait_notice] = GroupClasses::WaitingList::WAY_NOTICES.fetch("automatic") : flash[:join_error] = e.message
+      given ? flash[:wait_notice] = GroupClasses::WaitingList.way_notice(@group_class, params[:way], current_user, params[:learner_id]) : flash[:join_error] = e.message
       redirect_to page_path
     end
 
