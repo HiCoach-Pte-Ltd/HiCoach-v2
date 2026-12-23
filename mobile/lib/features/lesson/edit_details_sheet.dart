@@ -313,10 +313,7 @@ class _EditDetailsSheetState extends ConsumerState<EditDetailsSheet> {
                 onPressed: _saving
                     ? null
                     : () => Navigator.of(context).maybePop(),
-                child: Text(
-                  'Go back',
-                  style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-                ),
+                child: const Text('Go back'),
               ),
             ],
           ),

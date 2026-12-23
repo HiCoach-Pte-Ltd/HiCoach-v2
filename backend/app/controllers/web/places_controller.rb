@@ -5,7 +5,7 @@ module Web
   # address, so a home address doesn't end up in a log. Each person may ask 30 times a minute, so
   # nobody can run up Google's bill.
   class PlacesController < BaseController
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { session[:user_id] || connection },
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor },
                with: -> { refuse(:too_many_requests, "places_slow_down") }
 
     # POST /account/places {q, session}

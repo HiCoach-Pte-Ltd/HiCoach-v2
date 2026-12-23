@@ -3,20 +3,20 @@ module Web
   # 8 Dec 2026"): the coach's free times, and asking for one or more of them. Anyone sees the page;
   # asking needs a sign-in. An address the coach used before forwards to the current one.
   class BookingPagesController < BaseController
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { connection }, with: -> { slow_down }, only: %i[create place package]
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down }, only: %i[create place package]
     # The custom time asks the server each time the day, start or end changes: its own count, so
     # trying times never stops the booking itself.
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { connection }, with: -> { slow_down },
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down },
                only: %i[custom check keep], name: "custom"
     # The money line is asked for again as starts are picked: its own count too.
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { connection }, with: -> { slow_down },
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down },
                only: :money, name: "money"
     # Opening the page asks for the other three lengths, and each change of length asks again: its own count,
     # four for each page a person could open.
-    rate_limit to: 4 * REQUESTS_A_MINUTE, within: 1.minute, by: -> { connection }, with: -> { slow_down },
+    rate_limit to: 4 * REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down },
                only: :times, name: "times"
     # So the reviews can't be read in bulk, as Find a coach can't.
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { connection }, with: -> { slow_down },
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down },
                only: :reviews, name: "reviews"
 
     before_action :find_coach

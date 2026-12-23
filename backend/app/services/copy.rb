@@ -284,7 +284,9 @@ module Copy
     "package_not_offered" => "That package isn't on offer any more.",
     "package_owed" => "#{OWES} Pay it on Your card before you buy a package.",
     "package_renewing" => "This package is already renewing for you, so nothing is taken here. You usually have the new credit within an hour. If it takes longer than a day, we tell you.",
-    "package_renewing_late" => "A payment for this package is still being checked with the bank. Until we know what became of it, nothing more is taken from your card. We tell you then.",
+    "package_renewing_late" => "A payment for this package is still being checked with the bank. Until we know what became of it, nothing more is taken for this package. We tell you then.",
+    # To a press that waited for the one before it, when that wait was stopped (Packages::Buy#locked).
+    "package_still_checked" => "A payment for this package is still being checked, so it may or may not go through. Look here again in a minute before you pay.",
     "package_bought_other_link" => "You bought this package through another link, and you have the credit. Nothing more is taken.",
     "package_renewed" => "This package renewed by itself while you were paying, so nothing more was taken. You already have the new credit.",
     "package_renewed_sent_back" => "This package renewed by itself while you were paying, so you already have the new credit. This payment is going back to you in full.",
@@ -308,6 +310,13 @@ module Copy
   }.freeze
 
   # The lowest rate a coach can set is the lowest card payment of the fee in force now (CoachSport.rate_range).
+  # A press on a page or screen that is older than somebody's change: nothing is overwritten unseen, and what is there
+  # now is shown with it. The same words in the app, on hicoach.app and in the admin panel.
+  # who: "Ana Ong". where: "on Wed 23 Dec 2026, 3:06 pm", "on another phone or computer".
+  def self.changed_since(who, where = nil)
+    "Nothing was done: #{[ who, 'changed this', where ].compact.join(' ')}, after you opened it."
+  end
+
   def self.refusal(code)
     REFUSALS.fetch(code).sub(LOWEST_RATE) { money(CoachSport.rate_range.min) }
   end

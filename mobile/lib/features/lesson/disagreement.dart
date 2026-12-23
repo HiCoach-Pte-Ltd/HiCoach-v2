@@ -294,10 +294,7 @@ class _DisagreeSheetState extends ConsumerState<_DisagreeSheet> {
             ),
             TextButton(
               onPressed: () => Navigator.of(context).maybePop(),
-              child: Text(
-                'Go back',
-                style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-              ),
+              child: const Text('Go back'),
             ),
           ],
         ),
@@ -397,10 +394,7 @@ class _AddFilesSheetState extends State<_AddFilesSheet> {
             ),
             TextButton(
               onPressed: () => Navigator.of(context).pop(),
-              child: Text(
-                'Go back',
-                style: HiCoachText.bodyStrong.copyWith(color: c.ink),
-              ),
+              child: const Text('Go back'),
             ),
           ],
         ),

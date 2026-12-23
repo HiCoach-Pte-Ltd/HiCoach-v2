@@ -242,7 +242,9 @@ App scale (proposed, logical px):
 
 Support system text scaling; don't clamp text, let containers grow. On the student pages the sizes are written
 in px as above and sent as rem, so they follow the browser's text size. The one exception is the four tabs on a
-phone, whose words grow only as far as all four fit (Recommended: Claude's choice, 23 Dec 2026). In the coach
+phone, whose words grow only as far as all four fit (Recommended: Claude's choice, 23 Dec 2026), also when the
+phone itself draws text larger. On a narrow screen with large text the edges shrink from 20 to 12px and what stands
+side by side is stacked (`web_large_text.css`; Recommended: Claude's choice, 24 Dec 2026). In the coach
 app the calendar a day is picked from stops growing at 130%: seven days share a phone's width, and at 200% "10"
 broke in two (Recommended: Claude's choice, 23 Dec 2026).
 
@@ -309,6 +311,8 @@ above; gradients, glows and stock photos stay out.
 | --- | --- |
 | Primary button | Emerald 500 fill, Ink text 18px semibold, radius 13px, padding 14px |
 | Secondary button | Paper2 fill, 1px Line border, semibold text, radius 13px |
+| Text button | No fill or edge, Emerald 700 semibold text: a quiet way out ("Go back", "Keep the lesson", "Not now") or an action at the top of a page. Never Ink, so it reads as a button |
+| A button that can't be undone | Paper fill, 1.5px Danger edge, Danger text, in a sheet and in a question over a page ("Cancel lesson", "Delete", "Leave" without saving); the way out beside it is a text button. Both as in `design/system/project/components/Button/README.md` |
 | Compact "Book" pill | Emerald 500 fill, Ink text 13px semibold, padding 7×14px, radius 100px, tap area ≥ 44px |
 | Verified badge | 26px Emerald 500 circle seal, check stroke 3.4, "Verified Coach"; screen-reader label "Verified coach" |
 | "ID checked" badge | The same circle as an outline only: 2px stroke and check in the words' green, no fill; "ID checked" (Recommended: Claude's choice, 22 Dec 2026) |

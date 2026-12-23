@@ -144,16 +144,21 @@ class _StudentCardScreenState extends ConsumerState<StudentCardScreen>
       final session = await control.setup();
       // Left while it was opening: no form over another screen.
       if (!stillOpen(this)) return;
-      if (await form.open(session) == CardFormEnd.closed) return;
-      _unanswered = session.intentId;
+      if (session != null) {
+        if (await form.open(session) == CardFormEnd.closed) return;
+        _unanswered = session.intentId;
+      }
     }
-    if (mounted) setState(() => _saving = true);
-    try {
-      await control.save(_unanswered!, shownCents: shown);
-      _unanswered = null;
-    } on ApiError catch (e) {
-      if (_turnedDown(e)) _unanswered = null;
-      rethrow;
+    // Null: a card added before was found, and no form was needed.
+    if (_unanswered case final intent?) {
+      if (mounted) setState(() => _saving = true);
+      try {
+        await control.save(intent, shownCents: shown);
+        _unanswered = null;
+      } on ApiError catch (e) {
+        if (_turnedDown(e)) _unanswered = null;
+        rethrow;
+      }
     }
     if (!mounted || !stillOpen(this) || !widget.closes) return;
     if (ref.read(cardScreenProvider).value?.owed == null) context.pop(true);
@@ -742,7 +747,6 @@ class _StudentPaymentScreenState extends ConsumerState<StudentPaymentScreen>
               if (screen.button != null)
                 TextButton(
                   onPressed: _busy ? null : _back,
-                  style: TextButton.styleFrom(foregroundColor: c.ink),
                   child: Text(screen.notNowLabel),
                 ),
               Text(
