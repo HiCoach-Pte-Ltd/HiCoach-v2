@@ -61,14 +61,14 @@
               <% to_hicoach = "Mark #{charge.payer.name}'s #{owed} as paid to HiCoach? " +
                               (coach_paid ? "#{coach} was paid already." : "#{coach} is paid #{earning} as usual.") %>
               <%= button_to "Paid to HiCoach", paid_admin_unpaid_lesson_path(charge), params: { to: "hicoach" }, class: "admin-link-button",
-                            form_class: "admin-row-form", form: { onsubmit: "return confirm('#{j to_hicoach}')" } %>
+                            form_class: "admin-row-form", form: { data: { ask: to_hicoach } } %>
               <% unless coach_paid %>
                 <% to_coach = "Mark #{charge.payer.name}'s #{owed} as paid to #{coach} in person? HiCoach pays #{coach} nothing for it and takes no fee." %>
                 <%= button_to "Paid the coach directly", paid_admin_unpaid_lesson_path(charge), params: { to: "coach" }, class: "admin-link-button",
-                              form_class: "admin-row-form", form: { onsubmit: "return confirm('#{j to_coach}')" } %>
+                              form_class: "admin-row-form", form: { data: { ask: to_coach } } %>
                 <% cover = "Pay #{coach} #{earning} from HiCoach for this #{charge.noun}? #{charge.payer.name} still owes #{owed}." %>
                 <%= button_to "HiCoach pays the coach", cover_admin_unpaid_lesson_path(charge), class: "admin-link-button",
-                              form_class: "admin-row-form", form: { onsubmit: "return confirm('#{j cover}')" } %>
+                              form_class: "admin-row-form", form: { data: { ask: cover } } %>
               <% end %>
             <% end %>
           </td>
@@ -104,7 +104,7 @@
             <% if @approver && !left.with_the_bank? %>
               <% ask = "Mark #{payment.payer.name}'s #{Copy.money(left.amount_cents)} as settled? This moves no money: do it once you have dealt with it." %>
               <%= button_to "Settled", settle_admin_left_over_payment_path(left), class: "admin-link-button",
-                            form_class: "admin-row-form", form: { onsubmit: "return confirm('#{j ask}')" } %>
+                            form_class: "admin-row-form", form: { data: { ask: ask } } %>
             <% end %>
           </td>
         </tr>
