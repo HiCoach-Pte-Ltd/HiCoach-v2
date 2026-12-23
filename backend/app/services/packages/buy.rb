@@ -53,8 +53,10 @@ module Packages
     RENEWED = "package_renewed".freeze
     BOUGHT_BY_HAND = "bought_by_hand".freeze
     # How long an unfinished payment is still asked about (Airwallex's message usually settles it
-    # within seconds); after that it is given up.
+    # within seconds); after that it is given up. One whose price Airwallex holds and won't take has Renew::LIMIT.
     GIVE_UP_AFTER = 2.days
+    # What tells the student that such a hold was let go (tell_let_go).
+    LET_GO_KIND = "package_not_bought".freeze
 
     # auto_renew: the student left "Renew automatically" checked (Renew). promo_code: what they typed.
     # shown_cents: what the button they pressed said the card pays, in cents (PackageLinks::Page#shown_cents);
@@ -226,8 +228,13 @@ module Packages
       raise NoSuchPayment.new(e.message, code: e.code, status: e.status)
     end
 
+    # The price is held on the card and Airwallex wouldn't take it, or its answer was lost.
+    class NotTaken < Payments::Unavailable; end
+
     # Every hour: payments left unfinished are asked about again, and given up after 2 days. A renewal isn't
-    # waited for: Renew.cut_short gives it up within the hour.
+    # waited for: Renew.cut_short gives it up within the hour. A price that is held and that Airwallex still won't take
+    # a day after the payment was opened is let go, as for a renewal (Renew::LIMIT): the student and staff are told.
+    # One whose money was taken all the same gives its credit (give_up asks again first).
     def self.sweep(now:)
       # A try that stopped before its payment was opened (the server fell over): nothing was asked of the
       # card, and it is given up after the same wait, so the use of its promo code comes back.
@@ -238,13 +245,48 @@ module Packages
       # counted, so trying again never makes it longer.
       PromoCodes::Uses.give_back_waiting(before: now - GIVE_UP_AFTER, now: now)
       PackagePurchase.where(status: "starting").where.not(intent_id: nil).where(created_at: ..(now - 10.minutes)).find_each do |purchase|
-        purchase.created_at < now - GIVE_UP_AFTER ? give_up(purchase, "abandoned", now: now) : settle(purchase, now: now)
+        # Renew.cut_short lets go of a renewal, and reports it.
+        late = purchase.renewed_from_id.nil? && purchase.created_at < now - Renew::LIMIT
+        begin
+          purchase.created_at < now - GIVE_UP_AFTER ? give_up(purchase, "abandoned", now: now) : settle(purchase, now: now)
+        rescue NotTaken
+          raise unless late
+
+          # "none": the hold is for no price anybody pressed, so it is let go (settle).
+          give_up(purchase, Renew::NOT_FINISHED, now: now, pressed_cents: "none")
+        end
       rescue Payments::Unavailable => e
         Rails.logger.warn("Package purchase #{purchase.id}: #{e.message}")
-        # Past the 2 days it stops this login buying through the link, so it is reported, not only noted.
-        Rails.error.report(e, handled: true, context: { package_purchase: purchase.id }) if purchase.created_at < now - GIVE_UP_AFTER
+        # By then it stops this login buying through the link, so it is reported, not only noted.
+        Rails.error.report(e, handled: true, context: { package_purchase: purchase.id }) if late
       rescue StandardError => e
         # Whatever is wrong with one purchase, the rest are still settled.
+        Rails.error.report(e, handled: true, context: { package_purchase: purchase.id })
+      end
+      tell_let_go(now: now)
+    end
+
+    # Tells the student, once, that the hold for a payment they made by hand was let go (sweep), and staff with an
+    # "Error report:" line, which is emailed. Also for one Airwallex cancelled without its answer arriving, which its own
+    # message or a later hour ends. With a link to buy it again, unless the package is renewing by itself meanwhile.
+    def self.tell_let_go(now:)
+      PackagePurchase.where(renewed_from_id: nil, status: "failed", failure_code: Renew::NOT_FINISHED, updated_at: (now - 1.day)..).find_each do |purchase|
+        payer = purchase.payer
+        next if Identity::Access.refused_now?(payer)
+
+        # Under the lock, so two jobs at once tell them once.
+        CoachLock.with(purchase.coach_profile) do
+          next if Notification.where(user: payer, kind: LET_GO_KIND).exists?([ "data ->> 'purchase_id' = ?", purchase.id ])
+
+          link = purchase.package_link
+          again = PackageLinks::Page.open?(link) && PackageLinks::Page.for_user?(link, payer) && !Renew.under_way?(purchase.package, payer, now: now)
+          Notify.record(user: payer, kind: LET_GO_KIND,
+                        data: { purchase_id: purchase.id, coach_name: purchase.coach_profile.user.name, hours: purchase.hours,
+                                sport_name: purchase.sport.name, link_url: (link.url if again) })
+          Rails.error.report(Payments::Unavailable.new("a package payment Airwallex held couldn't be taken in a day and was let go: nothing was taken, and the student is told"),
+                             handled: true, context: { package_purchase: purchase.id })
+        end
+      rescue StandardError => e
         Rails.error.report(e, handled: true, context: { package_purchase: purchase.id })
       end
     end
@@ -317,7 +359,11 @@ module Packages
         purchase.update!(status: "failed", failure_code: refusal)
         Payments.gateway.release(purchase.intent_id)
       else
-        Payments.gateway.capture(purchase.intent_id, purchase.due_cents)
+        begin
+          Payments.gateway.capture(purchase.intent_id, purchase.due_cents)
+        rescue Payments::Unavailable => e
+          raise NotTaken.new(e.message, code: e.code, status: e.status)
+        end
         grant(purchase, charged_cents: purchase.due_cents, now: now)
       end
     end
@@ -382,7 +428,7 @@ module Packages
       end
     end
 
-    private_class_method :given_up?, :ask, :take, :card_taken?, :taken, :send_back, :stands_in_for_renewal
+    private_class_method :given_up?, :ask, :take, :card_taken?, :taken, :send_back, :stands_in_for_renewal, :tell_let_go
 
     private
 
