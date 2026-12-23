@@ -149,8 +149,8 @@ class AdminCoachRemovalsTest < ActionDispatch::IntegrationTest
     assert_includes page, "Students got back what"
     assert_not_includes page, "still being sent"
     refund.update!(status: "sent")
-    post again
-    assert_response :not_found
+    perform_enqueued_jobs(only: CardRefundsJob) { post again }
+    assert_equal "That refund isn't waiting to be sent again.", flash[:alert]
     assert_equal 1, @fake.refunds.size
   end
 

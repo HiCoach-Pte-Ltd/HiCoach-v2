@@ -42,10 +42,11 @@ module Admin
 
     # What making the lesson longer can do to it (CardHoldsJob: the hold that is too small is let go, and a new one is
     # tried), said on the form before staff save. Nil when no card pays for a longer one or none can say no: payments
-    # off, credit or a code pays for all of it, no saved card, the longest length, money already taken (check_not_paid!),
-    # or a lesson from the old app that goes ahead whatever the card says.
+    # off, credit or a code pays for all of it, the longest length, money already taken (check_not_paid!),
+    # or a lesson from the old app that goes ahead whatever the card says. With no saved card: no_card_line.
     def self.longer_line(lesson, now:)
-      return unless Payments.on? && lesson.duration_minutes < LENGTHS.last && Payments::PlaceHold.card_for(lesson.payer)
+      return unless Payments.on? && lesson.duration_minutes < LENGTHS.last
+      return no_card_line(lesson, now: now) unless Payments::PlaceHold.card_for(lesson.payer)
       return unless Lessons::Payment.new(lesson, now: now).card_cents.positive?
 
       held = lesson.card_payments.find_by(status: "held")
@@ -58,6 +59,30 @@ module Admin
       return "A longer lesson needs a bigger hold on #{card}. If the card says no, #{no}." unless held
 
       "#{Copy.money(held.amount_cents)} is held on #{card} now. A longer lesson that costs more needs a bigger hold. If the card says no, #{no}."
+    end
+
+    # For a lesson that needs no card as it is, because credit or a code pays for all of it: what a card would have to pay
+    # for each longer length, and when CardHoldsJob then cancels it. Nil when every length is paid for too, and where
+    # CardHoldsJob does something else: a payer never set up to pay by card is left alone, a coach-confirmed week goes
+    # out as a link.
+    def self.no_card_line(lesson, now:)
+      payer = lesson.payer
+      return unless payer && (payer.airwallex_customer_id || payer.moved_from_v1?)
+      return if lesson.card_payments.any? || Lessons::Payment.new(lesson, now: now).card_cents.positive?
+      return if Series::WeekAsLink.for?(lesson) || Payments::CardGrace.paid_at_once?(lesson)
+
+      longer = Lesson.find(lesson.id) # changed here only, never saved
+      parts = LENGTHS.select { _1 > lesson.duration_minutes }.filter_map do |minutes|
+        longer.ends_at = longer.starts_at + minutes.minutes
+        cents = Lessons::Payment.new(longer, now: now, credit: Credits::Settle.would_hold(longer, now: now)).card_cents
+        "#{Copy.money(cents)} for #{Copy.duration(minutes)}" if cents.positive?
+      end
+      return if parts.empty?
+
+      deadline = Payments::PlaceHold.deadline(lesson)
+      cancelled = now < deadline ? "on #{Copy.day_time(deadline)}, unless they add a card before" : "within 5 minutes, unless they add a card first"
+      "#{payer.name} has no card, so the card's part of a longer lesson can't be held: #{parts.to_sentence(last_word_connector: " and ")}. " \
+        "It is then cancelled #{cancelled}. A new day or time changes when."
     end
 
     def initialize(lesson, by:, now:, reason:, scope: "this_lesson", starts_at: nil, minutes: nil, place_ticket: nil,

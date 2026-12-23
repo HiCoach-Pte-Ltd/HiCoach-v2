@@ -93,12 +93,23 @@ module Packages
       new(earlier, now: purchase.paid_at).tell_paid(purchase)
     end
 
+    # Opens only the packages in their last hour of credit that hasn't expired: call does nothing for any other, and
+    # checks each again.
     def self.sweep(now:)
-      PackagePurchase.paid.where(auto_renew: true, renewed_at: nil).find_each do |purchase|
+      PackagePurchase.paid.where(auto_renew: true, renewed_at: nil, id: last_hour(now).select(:package_purchase_id)).find_each do |purchase|
         new(purchase, now: now).call
       rescue Payments::Unavailable => e
         Rails.logger.warn("Package renewal #{purchase.id}: #{e.message}")
       end
+    end
+
+    # CreditBatch#left_minutes is NOTICE_MINUTES or less, asked of the database.
+    def self.last_hour(now)
+      CreditBatch.where(expires_on: Credits.today(now)..).where(<<~SQL.squish, NOTICE_MINUTES)
+        credit_batches.minutes - credit_batches.paid_back_minutes -
+          (SELECT COALESCE(SUM(credit_uses.minutes), 0) FROM credit_uses
+           WHERE credit_uses.credit_batch_id = credit_batches.id AND credit_uses.status <> 'returned') <= ?
+      SQL
     end
 
     # Every hour: a renewal that stopped in the middle, because the server died or Airwallex stopped answering. One the
@@ -211,7 +222,21 @@ module Packages
     # (PackageLinks::Page).
     def last_hour_line
       cents = price_soon_cents
-      "It is down to its last hour: once that is booked, #{Copy.money(cents)} is taken from your card." if cents
+      return unless cents
+
+      [ "It is down to its last hour: once that is booked, #{Copy.money(cents)} is taken from your card.", weekly_line ].compact.join(" ")
+    end
+
+    # A weekly lesson's next week is made by itself, 4 weeks ahead, and takes that hour without anybody booking:
+    # "Your weekly lesson can book it by itself, as soon as Wed 10 Mar." The day that week is made. Nil with no such
+    # week, or with none before the credit's last day. Recommended: Claude's choice, 23 Dec 2026.
+    def weekly_line
+      batch = @purchase.credit_batch
+      return unless batch.left_minutes.positive?
+
+      day = RecurringSeries.where(status: "active", payer: payer, coach_profile: @purchase.coach_profile, sport_id: batch.sport_id)
+                           .filter_map { Series::Extend.new(_1, now: @now).next_made_on(before: batch.expires_on) }.min
+      "Your weekly lesson can book it by itself, as soon as #{Copy.day(day)}." if day
     end
 
     # The price of the first of these packages that renews once its credit is used up, in cents, or nil.
