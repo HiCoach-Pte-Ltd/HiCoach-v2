@@ -35,14 +35,15 @@ module Identity
                      "Reviews you wrote stay, without your name.",
                      "Requests still waiting for an answer, links sent to you and waiting-list places are cancelled. Nothing is charged.",
                      "Your photo, showcase video, password and calendar connection are deleted at once.",
-                     "You are signed out on every phone and browser, and can't sign in again." ], closing.call.dig(:does, :lines)
+                     "You are signed out on every phone and browser. This account can't be opened again.",
+                     "If you sign in with the same email later, you start a new account with nothing in it." ], closing.call.dig(:does, :lines)
       assert_equal "CLOSE", closing.call.dig(:confirm, :word)
     end
 
     test "someone on the staff list is told the admin panel closes to them too" do
       user.update!(email: "ben@hicoach.app")
       StaffMember.create!(email: user.email, user: user)
-      assert_equal "You are on HiCoach's staff list: you can't open the admin panel any more either.", closing.call.dig(:does, :lines).last
+      assert_equal "You are on HiCoach's staff list: signing in to the admin panel starts a new account too.", closing.call.dig(:does, :lines).last
     end
 
     test "what is outstanding on both sides is listed together, each with the screens it is on, and nothing closes until both are clear" do
@@ -81,7 +82,7 @@ module Identity
       lesson(ben, learners(:sarah_koh), users(:sarah_koh), "2026-12-14 10:00")
 
       assert_equal [ "Schedule. Teach or cancel each one first." ], items.pluck(:where)
-      assert_equal 5, closing.call.dig(:does, :lines).size
+      assert_equal 6, closing.call.dig(:does, :lines).size
     end
 
     test "closing a login with both sides removes the saved card too, and the hourly run tries again what Airwallex didn't answer" do

@@ -25,6 +25,9 @@ module Identity
       "Chat messages are deleted 2 years after they were sent.",
       "Reports and blocks in your chats are deleted 2 years after your account closes."
     ].freeze
+    # What the person can and can't do afterwards.
+    AFTER = [ "You are signed out on every phone and browser. This account can't be opened again.",
+              "If you sign in with the same email later, you start a new account with nothing in it." ].freeze
     # The page at hicoach.app/account/close before anyone has signed in (Recommended: Claude's choice, 24 Dec 2026):
     # the screen's own sentences (does), a coach's where theirs says more, and nothing docs/data-retention.md doesn't.
     SIGNED_OUT = {
@@ -37,7 +40,7 @@ module Identity
       does: { title: "What closing does",
               lines: [ "Your photo, showcase video, password and calendar connection are deleted at once.",
                        "Your saved card is removed. The records of your payments stay.",
-                       "You are signed out on every phone and browser, and can't sign in again." ] },
+                       *AFTER ] },
       kept: { title: "What HiCoach keeps", lines: KEPT }
     }.freeze
 
@@ -174,8 +177,8 @@ module Identity
       spoken = sides.select { student? || _1.is_a?(Coach::CloseAccount) }
       [ *spoken.flat_map(&:does),
         "Your #{[ *spoken.flat_map(&:deleted), 'password', 'calendar connection' ].to_sentence(last_word_connector: ' and ')} are deleted at once.",
-        "You are signed out on every phone and browser, and can't sign in again.",
-        ("You are on HiCoach's staff list: you can't open the admin panel any more either." if StaffMember.active_user?(@user)) ].compact
+        *AFTER,
+        ("You are on HiCoach's staff list: signing in to the admin panel starts a new account too." if StaffMember.active_user?(@user)) ].compact
     end
 
     # Beside what closing does, with Apple Calendar on: its HiCoach calendar goes from the iPhone, and events the

@@ -369,7 +369,8 @@ They do it themselves, signed in. There is no button for staff.
 **What they hear.** The screen says what is deleted before they confirm. Payments and lesson records are kept, as
 the law asks. How long for each is in [the retention policy](data-retention.md).
 
-**Can't be undone.** A closed account can't be opened again, by them or by you.
+**Can't be undone.** A closed account can't be opened again, by them or by you. They can sign in with Google or Apple and
+the same email: that starts a new account with nothing in it. You then find two with that email, and the old one says "Closed".
 
 **Not settled:** unused credit stops an account closing, and you can't take credit away or pay it back for one
 student. If somebody insists, ask Joshua. If they can't sign in to do it, start with
