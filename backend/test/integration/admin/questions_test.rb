@@ -19,9 +19,9 @@ class AdminQuestionsTest < ActionDispatch::IntegrationTest
   test "a line in the app is asked about with its words, and shown as it is typed" do
     get "/admin/app_versions"
     assert_equal "Show this on top of every screen on iPhones?\n\n{words}", css_select("form[action='/admin/app_versions/ios/notice']").sole["data-ask"]
-    assert_select "textarea[data-shown-in]" do |boxes|
-      boxes.each { |box| assert_select "##{box["data-shown-in"]}", count: 1 }
-    end
+    assert_equal %w[preview-ios preview-android], css_select("textarea[data-shown-in]").pluck("data-shown-in")
+    assert_select "#preview-ios", count: 1
+    assert_select "#preview-android", count: 1
   end
 
   test "a merge is asked about with the sport chosen, also for a name with an apostrophe" do
