@@ -919,13 +919,14 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal [ 1000 ], @bank.held.map(&:last)
   end
 
-  test "a place in a class has no credit to give back, so nothing is decided: it isn't recorded, and staff are told" do
+  test "a place in a class given up while the bank's screen was open has no credit to give back: the money isn't recorded, and staff are told" do
     CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
     params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 2,
                min_students: 2, title: "Clinic", rates: [ { students: 2, hourly_rate_cents: 6000 } ] }
     group_class = GroupClasses::Create.new(daniel, ActionController::Parameters.new(params), now: Time.current).call
     place = group_class.places.create!(learner: learners(:sarah_koh), payer: sarah, status: "confirmed")
     intent = Payments::ClassApproval.new(place, sarah, now: Time.current).start.fetch(:intent_id)
+    place.update!(status: "cancelled", cancelled_at: Time.current)
     @bank.intent_becomes(intent, "SUCCEEDED")
     logged = []
     Rails.logger.stub(:error, ->(line) { logged << line }) { hear(intent) }

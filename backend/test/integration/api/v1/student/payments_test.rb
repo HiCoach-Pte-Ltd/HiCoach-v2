@@ -473,9 +473,54 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a lesson paid another way while the bank's screen was open, then taken again: it says so, not that it wasn't approved" do
+    give_card(lisa)
+    lesson = chloes_lesson(status: "completed", starts_at: t("2026-12-10 10:00"), ends_at: t("2026-12-10 11:00"))
+    owed = UnpaidCharge.create!(lesson: lesson, payer: lisa, amount_cents: 8000, reason: "needs_approval")
+    with_payments do |fake|
+      headers = auth(:lisa)
+      intent = start(path(lesson), headers)["intent_id"]
+      owed.update!(paid_at: Time.current)
+      fake.intent_becomes(intent, "SUCCEEDED")
+
+      finish(path(lesson), headers, intent)
+      taken = "S$80 was taken from your card for this lesson. HiCoach is sorting it out, so there is nothing to approve here."
+      assert_equal [ "money_taken", taken ], error
+      get path(lesson), headers: headers
+      assert_equal taken, body["nothing_line"]
+    end
+  end
+
+  test "a class paid another way while the bank's screen was open, then taken again: the page doesn't say it was only to be held" do
+    give_card(lisa)
+    CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
+    params = { starts_at: "2026-12-10T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 2,
+               min_students: 2, title: "Beginners' clinic", rates: [ { students: 2, hourly_rate_cents: 6000 } ] }
+    group_class = GroupClasses::Create.new(daniel, ActionController::Parameters.new(params), now: t("2026-12-08 08:45")).call
+    place = group_class.places.create!(learner: learners(:chloe), payer: lisa, status: "confirmed")
+    owed = UnpaidCharge.create!(group_class_place: place, payer: lisa, amount_cents: 6000, reason: "needs_approval")
+    with_payments do |fake|
+      headers = auth(:lisa)
+      intent = start(place_path(place), headers)["intent_id"]
+      owed.update!(paid_at: Time.current)
+      fake.intent_becomes(intent, "SUCCEEDED")
+
+      finish(place_path(place), headers, intent)
+      assert_equal [ "money_taken", "S$60 was taken from your card for this class. HiCoach is sorting it out, so there is nothing to approve here." ], error
+
+      # Still owed: asked for once staff have settled the money taken, not before.
+      owed.update!(paid_at: nil)
+      get place_path(place), headers: headers
+      assert_nil body["money_line"]
+      LeftOverPayment.sole.update!(settled_at: Time.current)
+      get place_path(place), headers: headers
+      assert_equal [ nil, "S$60 is taken from your card." ], [ body["nothing_line"], body["money_line"].to_s[/S\$60 is taken.*/] ]
+    end
+  end
+
   # The money can't count as the place's payment yet (spec, "Money taken early", M127). Until staff have settled it, whoever
   # paid is told so, and isn't asked again for a payment that can't be started.
-  test "a place in a class whose money was taken at the approval: every page says so, and none asks to approve again" do
+  test "a place in a class given up while the bank's screen was open, whose money was then taken: every page says so, and none asks to approve again" do
     travel_to t("2026-12-08 08:45")
     give_card(lisa)
     CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
@@ -489,6 +534,7 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
       session = start(place_path(place), headers)
       get "/api/v1/student/home", headers: headers
       assert_includes response.body, place_path(place)
+      place.update!(status: "cancelled", cancelled_at: Time.current)
       fake.intent_becomes(session["intent_id"], "SUCCEEDED")
 
       finish(place_path(place), headers, session["intent_id"])
@@ -500,6 +546,8 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
       get "/api/v1/student/home", headers: headers
       assert_not_includes response.body, place_path(place)
 
+      # A place that is still theirs and couldn't be paid from it.
+      place.update!(status: "confirmed", cancelled_reason: nil, cancelled_at: nil)
       ClassPaymentsJob.perform_now
       assert_empty Notification.where(user: lisa, kind: "class_needs_approval")
       travel_to Payments::ClassHold.deadline(group_class) + 1.minute
@@ -515,6 +563,12 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
       LeftOverPayment.sole.update!(settled_at: Time.current)
       get place_path(place), headers: headers
       assert_equal "There is nothing to approve for this class.", body["nothing_line"]
+
+      # Settled before the place is given up: the email still can't say that nothing was charged.
+      Notification.where(kind: "class_place_lost").delete_all
+      place.update!(status: "confirmed", cancelled_reason: nil, cancelled_at: nil)
+      ClassPaymentsJob.perform_now
+      assert_equal [ true, nil ], lost.find_by!(user: lisa).data.values_at("taken_settled", "taken_cents")
     end
   end
 
