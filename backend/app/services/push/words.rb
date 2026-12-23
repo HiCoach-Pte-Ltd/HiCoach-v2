@@ -48,7 +48,7 @@ module Push
                        "lesson_hold_lost" => "lost_hold" }.freeze
     URGENT = (Emails::Urgent::KINDS + Emails::UrgentClass::KINDS + Emails::Urgent::PACKAGE_KINDS).freeze
     # Not alarms, but each asks this person for an answer.
-    ANSWER = %w[lesson_disagreed reschedule_proposed].freeze
+    ANSWER = %w[lesson_disagreed reschedule_proposed lesson_link_sent].freeze
     KINDS = (Notification::KINDS - NEVER).freeze
     CHANNELS = %w[requests reminders messages other].freeze
 
@@ -142,6 +142,7 @@ module Push
       when "student_weather_reported" then @lesson.student_weather_report.answer_by
       when "no_show_reported" then (@lesson || class_place).no_show_report.answer_by
       when "lesson_hold_lost" then (@lesson.starts_at if coach?)
+      when "lesson_link_sent" then @lesson.starts_at
       end
     end
 
