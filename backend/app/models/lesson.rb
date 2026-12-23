@@ -71,6 +71,9 @@ class Lesson < ApplicationRecord
   validates :series_usual_starts_at, presence: true, if: :recurring_series_id?
   validate :ends_after_start
 
+  # The lessons of weekly weeks that are back on after a holiday: the one cancelled, or the one made since.
+  def self.back_on(weeks) = weeks.filter_map { _1.lesson || find_by(recurring_series: _1.series, starts_at: _1.starts_at, status: "confirmed") }
+
   # A lesson that is booked, moved, finished, cancelled or declined takes, keeps or gives back its
   # credit (Credits::Settle).
   after_save :settle_credit, if: -> { saved_change_to_status? || saved_change_to_starts_at? || saved_change_to_ends_at? }

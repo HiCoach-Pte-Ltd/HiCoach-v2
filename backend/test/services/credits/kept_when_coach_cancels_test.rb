@@ -153,4 +153,48 @@ class CreditsKeptWhenCoachCancelsTest < ActiveSupport::TestCase
     assert_includes Notification.find_by!(user: sarah, kind: "lesson_cancelled_by_coach").body,
                     "Nothing is charged. Your 1 h of credit for the lesson comes back, to book with until 9 Jan 2027."
   end
+
+  def no_show(at: @lesson.starts_at + 15.minutes)
+    travel_to at
+    NoShows::Report.new(sarah, @lesson.reload, now: Time.current).call
+    NoShows::Answer.new(@lesson, agree: true, now: Time.current, by: daniel.user).call
+    jobs
+  end
+
+  test "the coach didn't show up: the hour comes back for 4 weeks, the coach is paid once, and the student reads it" do
+    no_show
+    assert_equal [ 60, Date.new(2027, 1, 11), 60, 40_216 ], [ kept.minutes, kept.expires_on, bookable, coach_got ]
+    line = "Nothing is charged. Your 1 h of credit for the lesson comes back, to book with until 11 Jan 2027."
+    assert_includes Notification.find_by!(user: sarah, kind: "no_show_accepted").body, line
+    assert_includes Student::LessonPage.new(Lesson.find(@lesson.id), sarah, now: Time.current).intro, line
+    later = book("2027-01-05 13:00")
+    assert_equal [ 60, 0 ], [ later.reserved_credit_minutes, bookable ]
+    teach(later)
+    assert_card_untouched
+    assert_equal 40_216, coach_got
+  end
+
+  test "nobody answered the no-show report by midnight: the same" do
+    travel_to @lesson.starts_at + 15.minutes
+    NoShows::Report.new(sarah, @lesson.reload, now: Time.current).call
+    travel_to t("2026-12-15 00:01")
+    2.times { NoShows::AcceptUnanswered.new(now: Time.current).call }
+    jobs
+    assert_equal [ 60, 60, 40_216 ], [ kept.minutes, bookable, coach_got ]
+  end
+
+  test "HiCoach decides the lesson went ahead after all: the hour is used, once, and the button says so" do
+    CreditUse.where(lesson: @lesson).sole.update!(minutes: 30)
+    @lesson.update_columns(reserved_credit_minutes: 30)
+    no_show
+    assert_equal 30, bookable
+    after_all = Disagreements::ChargeAfterAll.new(@lesson.reload, now: Time.current)
+    assert_match(/\ACharge it after all: S\$80, /, after_all.label)
+    after_all.call
+    assert_equal [ 30, nil, 0 ], [ @lesson.reload.reserved_credit_minutes, kept, bookable ]
+    teach(@lesson)
+    # Half by card: S$40 less S$2.44.
+    assert_equal 4000, CardPayment.where(lesson: @lesson).sum(:charged_cents)
+    assert_equal 40_216 + 3_756, coach_got
+  end
 end

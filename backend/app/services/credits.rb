@@ -18,8 +18,8 @@ module Credits
   # the cancellation (M158, waits for Joshua).
   KEPT_LASTS = 4.weeks
   KEPT_SOURCE = "coach_cancelled".freeze
-  # The cancellations that are the coach's: one lesson or later ones cancelled, and a holiday.
-  KEPT_REASONS = %w[coach coach_holiday].freeze
+  # The cancellations that are the coach's: one lesson or later ones cancelled, a holiday, and a coach who didn't show up.
+  KEPT_REASONS = %w[coach coach_holiday coach_no_show].freeze
 
   def self.kept_until(cancelled_at) = today(cancelled_at) + KEPT_LASTS
 

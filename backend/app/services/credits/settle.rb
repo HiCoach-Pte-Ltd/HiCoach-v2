@@ -52,11 +52,12 @@ module Credits
     end
 
     # The credit past its last day that the lesson was booked with in time and gets back when it is booked again: a
-    # holiday that cancelled it was removed. Not what is no longer in its batch, or goes to the payer's bank.
+    # holiday that cancelled it was removed. Not what is no longer in its batch. A dispute at the payer's bank takes no
+    # credit past its last day, so it doesn't matter here: once used, the hour is owed (Packages::Chargeback).
     def self.still_booked(uses, now:)
       uses.select do |use|
         batch = use.credit_batch
-        use.returned? && batch.expires_on < Credits.today(now) && batch.left_minutes >= use.minutes && !Credits.taken_by_bank?(use)
+        use.returned? && batch.expires_on < Credits.today(now) && batch.left_minutes >= use.minutes
       end
     end
 
@@ -208,7 +209,7 @@ module Credits
     # Gives `minutes` back, to the batch that expires last first. Returns the minutes given back.
     def let_go(minutes)
       back = 0
-      uses.sort_by { [ _1.credit_batch.expires_on, _1.credit_batch.added_at ] }.reverse_each do |use|
+      uses.sort_by { [ _1.credit_batch.expires_on, _1.credit_batch.added_at, _1.credit_batch_id ] }.reverse_each do |use|
         part = [ use.minutes, minutes - back ].min
         part == use.minutes ? use.destroy! : use.update!(minutes: use.minutes - part)
         @freed = true

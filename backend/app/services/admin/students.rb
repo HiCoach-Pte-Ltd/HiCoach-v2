@@ -119,7 +119,12 @@ module Admin
 
       def upcoming = @upcoming ||= lessons.where(status: Lesson::OPEN_STATUSES).where("lessons.starts_at > ?", @now).order(:starts_at)
 
-      def past = @past ||= lessons.where("lessons.starts_at <= ?", @now).order(starts_at: :desc).limit(PAST_SHOWN)
+      # Those that have started, and one still ahead that was cancelled with a charge, as in the student's own history.
+      def past
+        @past ||= lessons.where("lessons.starts_at <= ?", @now)
+                         .or(lessons.where(id: ::Student::History.past_lessons(theirs, @now).select(:id)))
+                         .order(starts_at: :desc).limit(PAST_SHOWN)
+      end
 
       # This year, from 1 Jan in Singapore: lessons booked for a day this year, and those the student
       # cancelled.
@@ -171,6 +176,9 @@ module Admin
         parts << "#{Copy.money(charged.refunded_cents)} given back" if charged&.refunded_cents&.positive?
         unpaid = lesson.unpaid_charge
         parts << "#{Copy.money(unpaid.amount_cents)} owed" if unpaid && !unpaid.paid?
+        # "S$60 charged, 1 h of credit given back".
+        given = lesson.credit_batches.sum(&:minutes)
+        parts << "#{Copy.duration(given)} of credit given back" if given.positive?
         parts.join(", ").presence
       end
 
@@ -180,7 +188,7 @@ module Admin
       def theirs = Lesson.where(payer: user).or(Lesson.where(learner_id: user.learners.select(:id)))
 
       def lessons
-        theirs.includes(:learner, :sport, :cancellation, :unpaid_charge, card_payments: :card_refunds, coach_profile: :user)
+        theirs.includes(:learner, :sport, :cancellation, :unpaid_charge, :credit_batches, card_payments: :card_refunds, coach_profile: :user)
       end
     end
   end

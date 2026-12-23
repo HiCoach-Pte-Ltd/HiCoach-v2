@@ -39,10 +39,13 @@ module Disagreements
     private
 
     # The lesson as it would be paid: booked again, with the credit there is now and what it was booked with
-    # (Credits::Settle).
+    # (Credits::Settle). The hour that came back for the no-show (Credits::KEPT_SOURCE) is that same credit: it counts once,
+    # or not at all once another lesson has it.
     def as_charged
-      left = Credits.balance(payer_id: @lesson.payer_id, coach_profile_id: @lesson.coach_profile_id, sport_id: @lesson.sport_id, now: @now).minutes +
-             Credits::Settle.still_booked(@lesson.credit_uses, now: @now).sum(&:minutes)
+      kept = @lesson.credit_batches.find_by(source: Credits::KEPT_SOURCE)
+      again = Credits::Settle.still_booked(@lesson.credit_uses, now: @now).sum(&:minutes)
+      again = kept.taken_minutes.positive? ? 0 : again - kept.left_minutes if kept
+      left = Credits.balance(payer_id: @lesson.payer_id, coach_profile_id: @lesson.coach_profile_id, sport_id: @lesson.sport_id, now: @now).minutes + again
       Lessons::Payment.new(@lesson, now: @now, credit: [ Credits::Settle.wanted_minutes(@lesson), left ].min)
     end
   end

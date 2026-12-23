@@ -150,8 +150,9 @@ module Push
 
         late = "#{coach_first} didn't answer in time. " unless @data["answered"]
         unless coach?
-          return [ "No-show report accepted", "#{late}#{whose.upcase_first} lesson on #{Copy.day_time(@lesson.starts_at)} was cancelled " \
-                                              "because #{coach_first} didn't show up. #{Copy.no_show_money(@lesson)}", "/my/lessons/#{@lesson.id}" ]
+          said = "#{late}#{whose.upcase_first} lesson on #{Copy.day_time(@lesson.starts_at)} was cancelled because #{coach_first} didn't show up."
+          return [ "No-show report accepted", [ said, Copy.no_show_money(@lesson), credit_gone([ @lesson ]) ].compact_blank.join(" "),
+                   "/my/lessons/#{@lesson.id}" ]
         end
 
         paid = " and you aren't paid" unless Cancellations::Rules.free?(@lesson) || @lesson.paid_in_old_app
