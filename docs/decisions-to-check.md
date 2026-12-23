@@ -25,11 +25,12 @@ The rest of this file can wait. These can't be settled without you. Each has mor
 You can answer several in one message, for example "Q4 yes, M42 yes, P22 only approvers". "All as recommended" also
 works, for the ones that have a recommendation.
 
-**Can go live today**
+**Can be done today**
 
 | Number | The question | Recommended |
 |---|---|---|
 | #670 | Publish the website fixes to the live hicoach.app? | Yes |
+| #830 | Merge the words that tell moved people the last day to add a card? | Yes |
 
 **Before anyone uses the new HiCoach**
 
@@ -39,6 +40,8 @@ works, for the ones that have a recommendation.
 | M42 | Send money back when Airwallex took it and HiCoach only meant to hold it? | Yes |
 | Q7 | A late cancellation whose card is declined: is it owed? | Yes, as built |
 | M113 | A week charged because of a late holiday: does another time for it cost the full price again? | None: your money rule |
+| M120 | A lesson partly refunded, then disputed: who bears the part that the student got twice? | HiCoach |
+| M121 | A weekly booking that needs two packages: buy both that day? | No, one at a time |
 | P20 | Can a parent remove someone added by a parent they removed? | Yes |
 | P22 | Only people who approve payouts can switch off someone who approves payouts? | Yes |
 | P21 | Keep the names staff search for out of web addresses? | Yes |
@@ -50,6 +53,7 @@ works, for the ones that have a recommendation.
 |---|---|---|
 | M110 | In the old app, does "No Credits" mean that the student lost that hour? | None: only you know |
 | M116 | Keep moved lessons in the first 48 hours, not only 24, when there is no card? | Yes |
+| M119 | Use a student's moved credit for moved lessons that were booked on a card? | Yes |
 | M111 | Can a coach give credit in the new app for a lesson paid for in the old one? | Yes, for 2 weeks, as built |
 | M114, M115 | A lesson under way at the move, and one whose payment can't be told | Staff settle the few by hand |
 
@@ -70,6 +74,8 @@ works, for the ones that have a recommendation.
 | M200 | A lesson that ends at midnight counts in the month of the lesson? | Yes |
 | Q5 | Count a small class in a coach's expected earnings once it can't be cancelled any more? | Yes |
 | Q6 | Email a receipt for each payment? | None: your choice |
+| Q11 | Stop reading the Google calendar of a switched-off person? | Yes |
+| Q10 | Another time for a skipped week keeps the price that the student was shown? | Yes, as built |
 | P23 | May people change their own name? | Yes |
 | D1 to D6 | Six design changes that are a matter of taste ("Design findings waiting for your pick") | Yes to all six |
 
@@ -187,8 +193,9 @@ questions, with what is built for each, are in `docs/roadmap.md` under "Question
 are in `docs/requirements.md`, "A student or parent who leaves".
 
 - **M60. Unused credit stops a student or parent closing.** Built: credit of every kind counts, bought or
-  given back with no price. The screen says how much with which coach and "Use it first, or write to
-  HiCoach." Nothing in the admin panel ends one student's credit yet, so credit nobody uses can stop a person
+  given back with no price, and also credit kept for a request the coach hasn't answered (23 Dec 2026): closing
+  would cancel the request and give the hour to an account nobody can book with. The screen says how much with
+  which coach and "Use it first, or write to HiCoach.", and for a kept hour "Take the request back" first. Nothing in the admin panel ends one student's credit yet, so credit nobody uses can stop a person
   closing until its last day, up to 52 weeks. Closing pays nothing back and takes nothing away. The other choices: pay it back as removing a
   coach does, or let them give it up by typing a word.
 - **M61. Lessons, weekly lessons and class places stop closing.** Built: closing cancels nothing, so they
@@ -210,6 +217,8 @@ are in `docs/requirements.md`, "A student or parent who leaves".
   is to let the student close too.
 - **M65. What closing cancels, free.** Built: requests still waiting, lesson links, new times and package
   links sent to them, and waiting-list places. Nobody is charged, and packages stop renewing by themselves.
+  A request that keeps credit isn't cancelled by closing: it stops the closing until it is answered or taken
+  back (M60, 23 Dec 2026).
 - **M66. The saved card.** Built: closing takes away HiCoach's permission to charge it at Airwallex, and
   for a card they had replaced too. If
   Airwallex can't be reached the account still closes, HiCoach tries again every hour, never charges the card
@@ -521,6 +530,11 @@ use 10 hours of tennis at S$955.
 - **M118. A card replaced while the bank still wants approval on the old one** (left as it was). When a student adds a new
   card during the lesson, the lesson ends owed and "Pay now" charges the new card once. Charging the new card by
   itself was tried and taken out: a review showed that a payment could get stuck and leave the coach unpaid.
+- **M119. A moved lesson booked on a card, when the student also has credit with that coach.** Lisa has 5 h 50 min of
+  credit, and a lesson next week that she booked on her card in the old app. Her card didn't move. If she adds none,
+  the lesson is cancelled, though her credit would cover it. In the new app, credit bought later is used for lessons
+  already booked (your words of 12 Dec); credit that moved isn't. Shall it be? Yes: her credit pays, and she needs no
+  card. No: as it is now. Recommended: yes. Not built until you answer.
 - **M114. A lesson under way at the moment of the move.** As it stands, it ends with nothing charged and the coach unpaid.
   The move is planned for the night, so there may be none. The other choice is that staff settle it by hand.
 - **M115. A moved lesson whose payment can't be told,** for example one the old app refunded. As it stands, the coach
@@ -544,6 +558,15 @@ Nothing is waiting here now.
   money on a card from abroad, which HiCoach doesn't accept. Airwallex won't cancel a payment it has taken, so
   neither the student paying again nor staff marking the lesson paid works, and only the server's log says so.
   Nothing is charged twice. Recommended: send that money back too, and let the student pay with another card.
+- **M120. A lesson partly refunded, and then disputed at the bank.** A lesson cost S$80 and HiCoach refunded S$40. The
+  student then disputes the payment, and the bank takes the full S$80. The student has had S$120 back for S$80. Today
+  the coach's wallet goes down by both, S$120. Who should bear the extra S$40? The coach, as now; HiCoach; or HiCoach
+  first, taken from the coach only if the dispute is lost. Recommended: HiCoach bears the extra S$40, because a coach
+  shouldn't lose more than the lesson brought in.
+- **M121. A weekly lesson that renews a package twice in one day.** A weekly lesson keeps credit for 4 weeks at once. With a
+  package of 2 hours at S$160 and 1 hour left, the card buys 2 packages on the day of booking: S$320. That follows
+  your rule for renewing, and the page is being changed to say it before the student books. The other choice is to renew
+  once, and buy the next when it is needed. Recommended: once at a time, so that nobody pays weeks ahead.
 - **M200. Which month a lesson that ends at midnight counts in.** Daniel teaches from 11:00 pm to midnight on 31 December.
   The card is charged just after midnight, so today the money counts in January. The spec says two things: the day it
   was earned, and the month the lesson was taught. Recommended: the month of the lesson, for money taken at a lesson's
@@ -636,6 +659,14 @@ Nothing is waiting here now.
   later one: the late cancellation is owed. Is that right? Yes: nothing changes. No: the charge is dropped at the end
   of the day and the coach gets nothing for it. It can only happen with a coach whose free cancellation is longer
   than 6 days, or with a moved lesson in the first day (M117).
+
+- **Q11. The Google calendar of a switched-off person.** HiCoach reads a connected calendar every 15 minutes, to see when
+  the person is busy. It keeps doing so when staff have switched the account off. Shall it stop until the account is
+  switched on again? Yes: nothing is read in that time. No: it stays as it is. Recommended: yes.
+- **Q10. Another time for a skipped week, offered as several times.** The price asked is the one of the earliest time. If the
+  coach accepts a later one, and the coach's new rate has started by then, the old price stays. Is that right? Yes:
+  nothing changes, and the student pays what they were shown. No: the later time takes the new rate, and the page has
+  to show both prices. Recommended: yes.
 
 ## Choices on screens: no reply needed unless you want a change
 
@@ -954,6 +985,33 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
 - **S119. Cancelling the entire series of a weekly class from a later week's page** (#781). It gives up the nearer weeks
   too, as before. The pop-up now names the first week and what it costs. It could say "You aren't charged" and then
   charge for a week that was past free cancelling.
+- **S123. Hours that touch are one block** (#769). With 9 to 12 and 12 to 3, a lesson at 11:30 can now be booked. A coach
+  who saved such hours before saves them once more.
+- **S124. A student whose account is closed or switched off** (#784). Their card says why and keeps only "Message". They are
+  left out of New lesson, Send package, "Students to contact" and Home's count. If a child's other parent is still
+  here, the card is for that parent.
+- **S125. Names on a locked phone** (#790). The request alarm and the daily briefing show first names until the phone is
+  unlocked. Two students with the same first name keep their whole names, so that the coach can tell them apart.
+- **S126. "Busy for you"** (#786) also shows when a student moves a lesson or picks another time for a skipped week.
+- **S127. What the screens promise about money** (#788, #789, #799, #800, #805, #808, #811, #817). Every sentence that says
+  what will be charged or given back was checked against what happens, and these were corrected. No sum has changed.
+  Two examples: booking the last credit of a package that renews now names what the card will pay for the next one,
+  and cancelling says when credit that comes back has already expired.
+- **S128. A pop-up closed too early** (#828). When a cancellation, a move or a report is refused after its pop-up was closed,
+  the app says so on the page. Before, a student could think a lesson was cancelled when it was not.
+- **S129. iPads and Android tablets** (#829). Screens keep a phone's width, at most 560 px, in the middle. Coaches get the
+  computer's menu on a wide tablet. Three matters of taste, not changed: the student side looks narrow on a large
+  iPad, message bars run the full width, and the coach's Students list sits to the left on wide screens.
+- **S130. Store pictures and words** (#831). Made from the real app with sample people. The words are suggestions, in
+  `docs/deploy/joshua-steps.md`, section O.
+- **S131. Google Calendar** (#807, #815). When a coach connects another Google account, the lessons in the old one are
+  removed. A calendar that Google can't read counts as "no answer", not as free. HiCoach waits at most 6 seconds for
+  Google while someone books. Moving a lesson reads the coach's calendar first, as booking does.
+- **S132. Travel time over midnight** (#814). The gap after a lesson that ends late carries on into the next day.
+- **S133. Changing a lesson's place** (#823). Before saving, the coach reads what the new place does to the student's distance
+  charge and who is told.
+- **S134. Refunds, disputes and failed payouts** (#827). The figures were compared in 20 made-up cases and agreed. Three
+  sentences were corrected. "Renews automatically" is hidden while the bank holds that package's payment.
 - **S60. Where to write to HiCoach.** Five messages said "write to HiCoach" and gave no address: an account that is
   switched off, one that is closed, unused credit that stops a student or a coach closing their account, and a wallet
   below zero. They now say "write to hello@hicoach.app", the address you gave for the emails on 21 Dec. The messages that

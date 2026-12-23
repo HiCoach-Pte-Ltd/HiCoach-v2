@@ -134,10 +134,12 @@ body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: va
 .admin-inline-form { display: flex; align-items: flex-end; gap: var(--space-3); margin: 0 0 var(--space-6); flex-wrap: wrap; }
 .admin-field { display: flex; flex-direction: column; gap: var(--space-1); }
 .admin-label { font-weight: 600; font-size: 13px; }
+/* A box to type or pick in has a Grey edge, as on the student pages and in the app (docs/brand.md, "Design rules"). */
 .admin-field input, .admin-field textarea {
-  font: 400 15px var(--font-body); color: var(--ink); background: var(--white);
-  border: 1px solid var(--line); border-radius: var(--radius-sm); padding: var(--space-2) var(--space-3); min-height: 44px; min-width: 320px;
+  font: 400 15px var(--font-body); color: var(--ink); background: var(--paper);
+  border: 1px solid var(--grey); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); min-height: 44px; min-width: 320px;
 }
+.admin-field ::placeholder { color: var(--grey); opacity: 1; }
 /* A file picker is wider than 320px; on a phone it stays inside the page. */
 .admin-field { max-width: 100%; }
 .admin-field input[type="file"] { min-width: 0; max-width: 100%; }
@@ -150,7 +152,7 @@ body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: va
 }
 
 .admin-button {
-  min-height: 44px; padding: 0 var(--space-5); border: 0; border-radius: var(--radius-pill); cursor: pointer;
+  min-height: 44px; padding: 0 var(--space-5); border: 0; border-radius: var(--radius-md); cursor: pointer;
   font: 700 15px var(--font-body); color: var(--ink); background: var(--emerald-500);
 }
 .admin-button:hover { background: var(--emerald-400); }
@@ -185,8 +187,8 @@ body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: va
 .admin-pill-danger { background: var(--paper); border-color: var(--danger); color: var(--danger); }
 .admin-row-form { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; }
 .admin-row-form input, .admin-row-form select {
-  font: 400 14px var(--font-body); color: var(--ink); background: var(--white);
-  border: 1px solid var(--line); border-radius: var(--radius-sm); padding: var(--space-1) var(--space-2); min-height: 36px;
+  font: 400 14px var(--font-body); color: var(--ink); background: var(--paper);
+  border: 1px solid var(--grey); border-radius: var(--radius-sm); padding: var(--space-1) var(--space-2); min-height: 36px;
 }
 .admin-card .admin-inline-form { margin-bottom: var(--space-4); }
 .admin-card .admin-table { margin-top: var(--space-3); }
@@ -214,19 +216,21 @@ body.admin { margin: 0; min-height: 100vh; background: var(--paper-2); color: va
 .admin-field input[type="date"], .admin-field input[type="time"] { min-width: 0; }
 .admin-field input[type="radio"], .admin-field input[type="checkbox"] { min-width: 0; min-height: 0; margin: 0 var(--space-2) 0 0; accent-color: var(--emerald-700); }
 .admin-field select {
-  font: 400 15px var(--font-body); color: var(--ink); background: var(--white);
-  border: 1px solid var(--line); border-radius: var(--radius-sm); padding: var(--space-2) var(--space-3); min-height: 44px; max-width: 100%;
+  font: 400 15px var(--font-body); color: var(--ink); background: var(--paper);
+  border: 1px solid var(--grey); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); min-height: 44px; max-width: 100%;
 }
 fieldset.admin-field { border: 0; margin: 0; padding: 0; }
 fieldset.admin-field legend { padding: 0; }
 fieldset.admin-field label { display: flex; align-items: center; min-height: 32px; }
+/* Tick boxes in a form of boxes side by side (a promo code's sports) take a line of their own, so the boxes beside them stay level. */
+.admin-inline-form > fieldset.admin-field { flex: 1 0 100%; flex-direction: row; flex-wrap: wrap; column-gap: var(--space-5); }
 .admin-place p { margin: 0; }
 .admin-place [hidden] { display: none; }
 .admin-place-list { list-style: none; margin: 0; padding: 0; min-width: 320px; border: 1px solid var(--line); border-radius: var(--radius-sm); overflow: hidden; }
 .admin-place-list li + li { border-top: 1px solid var(--line); }
 .admin-place-list .web-place-option {
   display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; min-height: 44px;
-  padding: var(--space-2) var(--space-3); border: 0; background: var(--white); font: 400 15px var(--font-body); color: var(--ink);
+  padding: var(--space-2) var(--space-3); border: 0; background: var(--paper); font: 400 15px var(--font-body); color: var(--ink);
   text-align: left; cursor: pointer;
 }
 .admin-place-list .web-place-option:hover, .admin-place-list .web-place-option:focus-visible { background: var(--emerald-50); }

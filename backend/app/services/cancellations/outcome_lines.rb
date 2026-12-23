@@ -29,14 +29,16 @@ module Cancellations
     def charge_clause
       credits = "#{@payer}'s #{Copy.credits(@payment.credit_minutes)} for the lesson is used" if @payment.credit_minutes.positive?
       card = Copy.money(@payment.no_trip_card_cents) if @payment.no_trip_card_cents.positive?
-      if credits && card then "#{credits} and the card is charged #{card}"
+      if credits && card then "#{credits} and #{@payment.no_card? ? owes(card) : "the card is charged #{card}"}"
       elsif credits then credits
-      elsif card then "#{@payer} is charged #{card}"
+      elsif card then @payment.no_card? ? owes(card) : "#{@payer} is charged #{card}"
       else "#{@payer} isn't charged"
       end
     end
 
     private
+
+    def owes(card) = "#{@payer} owes #{card} (no card saved)"
 
     def money_line
       return not_charged_line unless @decision.charged
@@ -62,6 +64,7 @@ module Cancellations
       credit = Copy.credits(@decision.credit_back_minutes)
       card = @payment.no_trip_card_cents
       if card.zero? then "#{@payer} gets #{credit} back for this weather cancellation."
+      elsif @payment.no_card? then "#{owes(Copy.money(card))} and gets #{credit} for this weather cancellation."
       elsif @payment.credit_minutes.zero? then "#{@payer} is charged #{Copy.money(card)} and gets #{credit} for this weather cancellation."
       else "#{@payer}'s card is charged #{Copy.money(card)}, and #{@payer} gets #{credit} for this weather cancellation."
       end

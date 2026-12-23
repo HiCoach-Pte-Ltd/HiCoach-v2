@@ -27,6 +27,17 @@ class WebAccountClosureTest < ActionDispatch::IntegrationTest
     assert_select "a[href='/account/close']", "Close your account"
   end
 
+  test "credit kept for a request opens that request's page" do
+    give_credit(sarah, 60)
+    asked = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-16 10:00"), ends_at: t("2026-12-16 11:00"), status: "waiting_for_coach")
+    sign_in_on_web(sarah)
+    get "/account/close"
+    assert_select "a[href=?]", "/home/lessons/#{asked.id}"
+    get "/home/lessons/#{asked.id}"
+    assert_response :ok
+    assert_select "button", "Take back request"
+  end
+
   test "with things outstanding the page lists them, with where each is dealt with, and has no word to type" do
     give_credit(users(:lisa), 180)
     sign_in_on_web(users(:lisa))

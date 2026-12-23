@@ -1283,6 +1283,14 @@ void main() {
       await _ask(t);
       expect(_path(app), Routes.studentWeeklyRequest('w1'));
       expect(find.byType(BookingSentCard), findsOneWidget);
+      // Said as it appears, with the title alone as the heading.
+      final h = t.ensureSemantics();
+      await t.pump();
+      expect(
+        t.getSemantics(find.text('Booking sent')),
+        isSemantics(label: 'Booking sent', isHeader: true, isLiveRegion: true),
+      );
+      h.dispose();
     });
 
     testPhone('lessons and weekly requests together open Lessons', (t) async {

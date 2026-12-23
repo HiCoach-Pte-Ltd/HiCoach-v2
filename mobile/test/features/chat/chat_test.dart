@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart' show TextField, ValueKey;
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
+import '../../support/slow_sheet.dart';
 import '../links/links_test.dart'
     show FakeSharing, checkJson, field, tapText, typeIn;
 
@@ -734,6 +735,40 @@ void main() {
       'reason': 'Rude messages late at night.',
     });
     expect(find.text('Send to HiCoach'), findsNothing);
+    expect(
+      find.text("Sent to HiCoach. We'll look at this chat."),
+      findsOneWidget,
+    );
+  });
+
+  testPhone('a report whose sheet was closed early is still answered', (
+    t,
+  ) async {
+    var refuse = true;
+    final app = chatApp(
+      replies: {
+        ('POST', '$_chats/$_lisa/report'): (_) => refuse
+            ? errorReply(422, 'invalid_report')
+            : jsonReply(201, {'reported': true}),
+      },
+    );
+    await openLisa(t, app);
+    Future<void> report() async {
+      await t.tap(find.byKey(const ValueKey('chat-menu')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('menu-report')));
+      await t.pumpAndSettle();
+      await t.enterText(field('What happened?'), 'Rude messages.');
+      await t.pumpAndSettle();
+      await closeSheetBeforeAnswer(t, app, find.text('Send to HiCoach'));
+      // The chat is still there.
+      expect(find.byKey(const ValueKey('chat-menu')), findsOneWidget);
+    }
+
+    await report();
+    expect(find.text('test message for invalid_report'), findsOneWidget);
+    refuse = false;
+    await report();
     expect(
       find.text("Sent to HiCoach. We'll look at this chat."),
       findsOneWidget,

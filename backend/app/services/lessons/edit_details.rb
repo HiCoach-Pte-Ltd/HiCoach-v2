@@ -35,25 +35,48 @@ module Lessons
     def call
       CoachLock.with(@coach) do
         @lesson.reload
-        refuse("not_editable") unless EDITABLE_STATUSES.include?(@lesson.status) && @lesson.ends_at > @now
-        scope = @params[:scope].presence || "this_lesson"
-        series = @lesson.recurring_series if @lesson.recurring_series&.status == "active"
-        refuse("invalid_scope", "edit_scope") unless SCOPES.include?(scope) && (scope == "this_lesson" || series)
-
+        series = series_changed
         changes = read_changes
-        lessons = scope == "all_later" ? [ @lesson, *later(series) ] : [ @lesson ]
+        lessons = [ @lesson, *(later(series) if series) ]
         charges = lessons.map { surcharge_changes(_1, changes) }
-        series_charge = surcharge_changes(series, changes) if scope == "all_later"
-        repriced = lessons.zip(charges).select { |lesson, charge| charge.key?(:surcharge_cents) && charge[:surcharge_cents] != lesson.surcharge_cents }
+        series_charge = surcharge_changes(series, changes) if series
+        repriced = repriced(lessons, charges)
         check_card!(repriced)
         tell_payer(repriced) if repriced.any?
         lessons.zip(charges) { |lesson, charge| lesson.update!(changes.merge(charge)) }
-        series.update!(changes.slice(*SERIES_FIELDS).merge(series_charge)) if scope == "all_later"
+        series&.update!(changes.slice(*SERIES_FIELDS).merge(series_charge))
         lessons
       end
     end
 
+    # What changing the place would do to the distance charge, for the coach to read before saving; nil when there is
+    # no charge before or after. Changes nothing. Raises what `call` would.
+    def charge_line
+      series = series_changed
+      lessons = [ @lesson, *(later(series) if series) ]
+      charges = lessons.map { surcharge_changes(_1, read_changes) }
+      repriced = repriced(lessons, charges)
+      check_card!(repriced)
+      return Copy.distance_charge_change(repriced.first[0], repriced.first[1][:surcharge_cents], each: lessons.many?) if repriced.any?
+
+      "The distance charge stays #{Copy.money(@lesson.surcharge_cents)}#{' a lesson' if lessons.many?}." if @lesson.surcharge_cents.positive?
+    end
+
     private
+
+    # The weekly lesson that changes too, or nil for this lesson only.
+    def series_changed
+      refuse("not_editable") unless EDITABLE_STATUSES.include?(@lesson.status) && @lesson.ends_at > @now
+      scope = @params[:scope].presence || "this_lesson"
+      series = @lesson.recurring_series if @lesson.recurring_series&.status == "active"
+      refuse("invalid_scope", "edit_scope") unless SCOPES.include?(scope) && (scope == "this_lesson" || series)
+      series if scope == "all_later"
+    end
+
+    # [[lesson, its new charge]] for the lessons whose distance charge changes.
+    def repriced(lessons, charges)
+      lessons.zip(charges).select { |lesson, charge| charge.key?(:surcharge_cents) && charge[:surcharge_cents] != lesson.surcharge_cents }
+    end
 
     def read_changes
       changes = {}

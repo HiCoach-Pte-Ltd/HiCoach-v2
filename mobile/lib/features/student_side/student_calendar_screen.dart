@@ -14,6 +14,7 @@ import '../../core/calendar/phone_calendar.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/section_label.dart';
+import '../../core/widgets/whole_text.dart';
 import '../calendar/calendar_controller.dart' show openGoogleProvider;
 import '../lesson/series_scope_sheet.dart' show showLessonSheet;
 import 'account_models.dart';
@@ -513,7 +514,10 @@ class _Heading extends StatelessWidget {
             ),
           ),
           Expanded(
-            child: Text(text, style: HiCoachText.title2.copyWith(color: c.ink)),
+            child: HcWholeWords(
+              text,
+              style: HiCoachText.title2.copyWith(color: c.ink),
+            ),
           ),
         ],
       ),

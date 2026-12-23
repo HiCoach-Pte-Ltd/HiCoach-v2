@@ -32,7 +32,7 @@ module GoogleCalendar
       to_come = connection.calendar_events.select { (_1.starts_at || now) > now }
       return if to_come.empty?
 
-      token = Access.new(connection, now: now).token
+      token = Access.new(connection, now: now, tell: false).token
       to_come.each { GoogleCalendar.client.delete_event(token, connection.hicoach_calendar_id, _1.google_event_id) }
     rescue Unavailable, AccessLost, CalendarGone => e
       Rails.logger.warn("Lessons not taken out of Google Calendar on disconnecting: #{e.message}")

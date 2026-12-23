@@ -8,6 +8,7 @@ import '../../core/api/api_error.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/radio_row.dart';
 import '../../core/widgets/refusal.dart';
+import '../../core/widgets/sheet_answers.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import 'group_class_controller.dart';
 import 'group_class_models.dart';
@@ -53,6 +54,12 @@ class _ClassWordsSheetState extends ConsumerState<_ClassWordsSheet> {
       _saving = true;
       _error = null;
     });
+    final messenger = ScaffoldMessenger.of(context);
+    void failed(String message) {
+      if (saidOnceClosed(this, messenger, message) || !mounted) return;
+      setState(() => _error = message);
+    }
+
     try {
       await ref
           .read(groupClassProvider(widget.details.id).notifier)
@@ -61,16 +68,12 @@ class _ClassWordsSheetState extends ConsumerState<_ClassWordsSheet> {
             title: _title.text.trim(),
             description: _description.text.trim(),
           );
-      if (mounted) Navigator.of(context).pop();
+      if (mounted) closeLessonSheet<void>(context);
     } on ApiError catch (e) {
-      if (mounted) setState(() => _error = e.message);
+      if (e.status == 401) return;
+      failed(e.message);
     } on FormatException {
-      if (mounted) {
-        setState(
-          () =>
-              _error = 'The server sent something the app does not understand.',
-        );
-      }
+      failed('The server sent something the app does not understand.');
     } finally {
       if (mounted) setState(() => _saving = false);
     }

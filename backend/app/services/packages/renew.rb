@@ -30,12 +30,12 @@ module Packages
   class Renew
     NOTICE_MINUTES = 60
 
-    # Whether auto-renew can be switched on or off for it: not renewed yet, still on offer, and its
-    # credit still bookable.
+    # Whether auto-renew can be switched on or off for it: not renewed yet, still on offer, its credit
+    # still bookable, and its payment not back with the payer's bank (nothing renews then).
     def self.switchable?(purchase, now:)
       batch = purchase.credit_batch
       purchase.paid? && purchase.renewed_at.nil? && purchase.package.on_sale? && batch.present? &&
-        batch.expires_on >= Credits.today(now)
+        batch.expires_on >= Credits.today(now) && purchase.card_disputes.none?(&:money_taken?)
     end
 
     def self.sweep(now:)
@@ -92,6 +92,11 @@ module Packages
 
       used_up = batches.take_while { |batch| (minutes -= batch.left_minutes) >= 0 }.filter_map(&:package_purchase)
       used_up.filter_map { new(_1, now: now).price_when_used_up_cents }.sum.then { _1 if _1.positive? }
+    end
+
+    # The price of the first of these packages that renews once its credit is used up, in cents, or nil.
+    def self.next_cents(batches, now:)
+      batches.filter_map(&:package_purchase).lazy.filter_map { new(_1, now: now).price_when_used_up_cents }.first if Payments.on?
     end
 
     def price_when_used_up_cents
