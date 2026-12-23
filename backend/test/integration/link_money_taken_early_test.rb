@@ -147,6 +147,9 @@ class LinkMoneyTakenEarlyTest < ActionDispatch::IntegrationTest
       assert_equal "It wasn't confirmed before the lesson's end. Ask Daniel for a new link. The S$80 already taken from the card comes back as 1 h of credit.",
                    page(made).intro
       3.times { LessonLinks::Expire.new(now: now).call }
+      # That the link was sent is told once, as it was made: nothing about accepting it comes now, nor could its push still go.
+      sent = Notification.where(user: sarah, kind: "lesson_link_sent")
+      assert_equal (for_sarah ? [ [ t("2026-12-12 08:45"), true ] ] : []), sent.map { [ _1.created_at, Push::Words.for(_1).expires_at < now ] }
       assert_equal [ NOT_BOOKED.sub("10:00 am", for_sarah ? "12:00 pm" : "10:00 am") ], told.map(&:second)
       assert_equal "It wasn't confirmed before the lesson's end. Ask Daniel for a new link. #{CAME_BACK}", page(made).intro
       assert_equal 60, credit
