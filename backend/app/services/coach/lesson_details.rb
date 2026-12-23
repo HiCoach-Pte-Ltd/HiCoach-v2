@@ -98,9 +98,17 @@ module Coach
                                                     given_minutes: @lesson.credit_batches.sum(&:minutes), left: @lesson.credit_left_minutes),
           note: Copy.sentences([ LessonDetailLines.payment_note(money&.note, payer: @payment.payer_first_name, at: money&.at,
                                                                                cents: money&.note_cents),
-                                 LessonDetailLines.promo_note(@payment) ].compact.join(" ").presence),
+                                 LessonDetailLines.promo_note(@payment), moved_credit_note ].compact.join(" ").presence),
           credit_left: (credit_left unless left_said?(state)) }
       end
+    end
+
+    # Credit from the old app pays the coach nothing here (Credits::Settle pays for package credit alone), so say why
+    # the wallet doesn't grow. Nil when it went back to the student.
+    def moved_credit_note
+      return if back_minutes || @lesson.credit_uses.none? { _1.credit_batch.source == "moved" }
+
+      Wallet::MOVED_CREDIT
     end
 
     def left_said?(state) = @lesson.credit_left_minutes && !%i[waiting open held].include?(state) && back_minutes != 0
@@ -432,11 +440,11 @@ module Coach
       cancellation.charged? ? "Counts as #{payer}'s late cancellation." : "#{payer} isn't charged."
     end
 
-    # A holiday removed since leaves no dates to say.
+    # A holiday removed since, or whose dates no longer have the lesson in them, leaves no dates to say.
     def holiday_words(cancellation)
       yours = cancellation.reason == "coach_holiday"
       holiday = yours ? cancellation.coach_holiday : cancellation.student_holiday
-      dates = ", #{HolidayLines.range(holiday.starts_on, holiday.ends_on)}" if holiday
+      dates = ", #{HolidayLines.range(holiday.starts_on, holiday.ends_on)}" if holiday&.covers?(@lesson.starts_at, @lesson.ends_at)
       "For #{yours ? 'your' : "#{Copy.first_name(@lesson.learner.name)}'s"} holiday#{dates}"
     end
 

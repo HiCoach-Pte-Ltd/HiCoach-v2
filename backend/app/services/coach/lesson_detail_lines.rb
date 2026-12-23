@@ -77,15 +77,17 @@ module Coach
     end
     private_class_method :back_parts
 
-    # The lesson's distance charge, for its own row on the lesson screen; nil when it has none.
+    # The lesson's distance charge, for its own row on the lesson screen; nil when it has none, or when the lesson
+    # was cancelled and the charge isn't taken.
     # line: "S$30 · 5 km or more from where your trips start"; note: what happens to it when no
-    # trip is made. The payment line's card amount includes it.
+    # trip is made, while that can still happen. The payment line's card amount includes it.
     def self.surcharge(lesson)
       return unless lesson.surcharge_cents.positive?
+      return if lesson.status == "cancelled" && !(lesson.cancellation&.charged? && lesson.surcharge_when_no_trip)
 
       { cents: lesson.surcharge_cents,
         line: "#{Copy.money(lesson.surcharge_cents)} · #{Copy.surcharge_band(lesson.surcharge_km, 'your')}",
-        note: Copy.surcharge_no_trip_line(lesson, late: "the student cancels late") }
+        note: (Copy.surcharge_no_trip_line(lesson, late: "the student cancels late") unless %w[completed cancelled].include?(lesson.status)) }
     end
 
     def self.paid_line(used, card_part, given) = [ used, card_part, given ].compact.join(", ")
@@ -131,6 +133,7 @@ module Coach
       when :held_more then "#{Copy.money(cents)} of it is charged when the lesson ends. The rest goes back to #{payer}'s card."
       when :not_held_yet
         "The card isn't held yet. HiCoach keeps trying, and if it still isn't held by #{Copy.day_time(at)}, the lesson is cancelled."
+      when :no_card_yet then "#{payer} has no card saved yet. Without one by #{Copy.day_time(at)}, the lesson is cancelled."
       when :needs_approval
         "#{payer}'s bank wants #{payer} to approve the payment. If it isn't approved by #{Copy.day_time(at)}, the lesson is cancelled."
       when :goes_ahead_no_card then "#{payer} has no card saved yet. #{GOES_AHEAD}"

@@ -1,12 +1,12 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../../core/api/api_client.dart';
 import '../../core/api/api_error.dart';
-import '../../core/app_hidden.dart';
 import '../../core/live/live_socket.dart';
 import '../../core/models/json_fields.dart';
 
@@ -17,6 +17,8 @@ abstract class ChatLive {
   /// again: a new message, the other person has read it, or the connection is
   /// up (something may have been missed while it wasn't). Listening opens the
   /// connection and cancelling closes it, so it is open only while a chat is.
+  /// It closes for good when the app goes to the background, where a message
+  /// that arrives isn't seen; coming back, the app listens anew (AppFrame).
   Stream<void> changes(String conversationId);
 }
 
@@ -45,8 +47,6 @@ final studentChatLiveProvider = Provider<ChatLive>(
 /// drops, goes silent or can't be made is tried again after a wait that
 /// grows; meanwhile the chat is asked for every 20 seconds, as hicoach.app's
 /// open chat page does (docs/requirements.md, "The student's chat page").
-/// While nobody can see the app it asks for nothing: coming back opens the
-/// chat again, over a new connection (AppFrame).
 class CableChatLive implements ChatLive {
   CableChatLive({
     required this.api,
@@ -106,18 +106,16 @@ class CableChatLive implements ChatLive {
     Timer? asking;
     Timer? quiet;
 
-    late final Future<void> Function() connect;
+    AppLifecycleListener? hiding;
 
-    void changed() {
-      if (!appIsHidden()) out.add(null);
-    }
+    late final Future<void> Function() connect;
 
     void tryAgain() {
       if (stopped) return;
       final wait = waits[failures < waits.length ? failures : waits.length - 1];
       failures++;
       retry = Timer(wait, connect);
-      asking ??= Timer.periodic(fallback, (_) => changed());
+      asking ??= Timer.periodic(fallback, (_) => out.add(null));
     }
 
     /// [from] has closed, or is given up on. Once for each socket.
@@ -136,6 +134,8 @@ class CableChatLive implements ChatLive {
 
     void stop() {
       stopped = true;
+      hiding?.dispose();
+      hiding = null;
       retry?.cancel();
       asking?.cancel();
       quiet?.cancel();
@@ -160,7 +160,7 @@ class CableChatLive implements ChatLive {
           failures = 0;
           asking?.cancel();
           asking = null;
-          changed();
+          out.add(null);
         case 'reject_subscription':
           // Not this login's chat: there is nothing to wait for.
           stop();
@@ -168,13 +168,12 @@ class CableChatLive implements ChatLive {
           final signal = frame['message'];
           if (signal is! Map<String, dynamic>) return;
           final ownRead = signal['event'] == 'read' && signal['by'] == me;
-          if (!ownRead) changed();
+          if (!ownRead) out.add(null);
       }
     }
 
     connect = () async {
       if (stopped) return;
-      if (appIsHidden()) return tryAgain();
       final String ticket;
       try {
         ticket = jsonString(await api.post('/api/v1/live_ticket'), 'ticket');
@@ -195,7 +194,13 @@ class CableChatLive implements ChatLive {
       }, onDone: () => lost(opened));
     };
 
-    out = StreamController<void>(onListen: connect, onCancel: stop);
+    out = StreamController<void>(
+      onListen: () {
+        hiding = AppLifecycleListener(onHide: stop);
+        connect();
+      },
+      onCancel: stop,
+    );
     return out.stream;
   }
 }

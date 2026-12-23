@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
+import '../../core/app_in_view.dart';
 import '../../core/offline/last_loaded.dart';
 import 'home_summary.dart';
 
@@ -20,7 +21,10 @@ final homeControllerProvider = FutureProvider.autoDispose<HomeSummary>((
 ) async {
   void againIn(Duration wait) {
     if (!ref.mounted) return;
-    final again = Timer(wait, ref.invalidateSelf);
+    // Coming back from the background reads Home by itself.
+    final again = Timer(wait, () {
+      if (appInView) ref.invalidateSelf();
+    });
     ref.onDispose(again.cancel);
   }
 

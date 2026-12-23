@@ -164,9 +164,7 @@ working days left on it when it gets it: send it on as soon as you have it.
      file. Get the script (`docs/deploy/live.md`, "Get the script") and run these, with the file's own name:
 
      ```bash
-     bash rehearsal.sh live cards-list ~/list.csv
-     rm ~/list.csv
-     bash rehearsal.sh live cards-lookup
+     bash rehearsal.sh live cards-list ~/list.csv && rm ~/list.csv && bash rehearsal.sh live cards-lookup
      ```
 
      What you should see: "The list is kept", then counts. Compare "rows in the list" with the number Airwallex says it
@@ -305,6 +303,7 @@ gives the names of the files. Only coaches' photos and intro videos are copied: 
 2. Paste this. It asks for the bucket's name and the two values of the key. The secret doesn't show while you paste it.
 
    ```bash
+   (
    read -r -p "v1's bucket name: " V1_BUCKET
    read -r -p "Access key ID: " AWS_ACCESS_KEY_ID
    read -r -s -p "Secret access key: " AWS_SECRET_ACCESS_KEY; echo
@@ -314,7 +313,7 @@ gives the names of the files. Only coaches' photos and intro videos are copied: 
    sed -n 's/^file: //p' ~/v1-files.txt | sed "s#^#s3://$V1_BUCKET/#" |
      gcloud storage cp --read-paths-from-stdin gs://hicoach-live-v1-files/
    gcloud storage ls gs://hicoach-live-v1-files | wc -l
-   unset AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
+   )
    ```
 
    What you should see: the last number is the number from step 1. If a line says `AccessDenied` or names `KMS`, send
@@ -608,6 +607,7 @@ send it to Claude, who puts it in `cutover.md`.
 | 6 | **One real card, held and then cancelled.** What does the dashboard call a payment that is held? | Joshua, and a coach who helps | Row 9, once the real Airwallex account is approved | In v2: save your own card and ask the coach for a lesson in 2 to 5 days. Airwallex's dashboard: find the payment, send Claude what it says beside it. In v2: take the request back. The jobs are on, so within 10 minutes the dashboard should show it cancelled |
 | 7 | **One real payout** to a coach who helps. No coach has money in HiCoach on the night itself, so it can't be tried then | Joshua, and the same coach | Row 9, once Airwallex has said yes in writing to paying coaches (J), the Sunday after a test lesson paid with your own card has ended | The coach adds a bank account and asks for the payout. Admin → **Payouts**: approve it. Send Claude what the page says the next day. It can't be called back |
 | 8 | **How long the stores take to show a release** | Joshua | Can't be tried before the release itself | None. Write down when you pressed Release, and when a phone first offered the update |
+| 9 | **The last look at the old app**: did it take anything after the copy? | Whoever runs v1 | Once as soon as they can, to see that it works. Again on the night, just before "Go" | The message and the query are below |
 
 **Rows 6 and 7 leave real things on the live server**: a coach who joined, a saved card, a payment, a bank account and a payout. The
 emptying on the night names them and refuses until each is dealt with. So:
@@ -627,6 +627,32 @@ cancelling, no chat. Holds and charges that fall due meanwhile come late. How lo
 - **No:** nothing is disturbed. The hour of the no-go is then a guess, and the first try of the way back is the night it is needed.
 
 The last charges and the last payout can't be tried without doing them for real, so they are timed on the night.
+
+**Number 9, to send to whoever runs v1.** v2's own check reads the copy, so it can't see a booking the old app took after the copy: tried with one,
+it still said "Every number passes." Send them this:
+
+> One request for the night HiCoach moves, to do twice. Please run the query below on the live database, and send me the six lines it prints. It only reads
+> and changes nothing. The times are Singapore's.
+>
+> 1. Once now, on any day, to see that it works.
+> 2. Again on the night, just before I say "Go". Please also write down the minute the final copy began.
+
+```sql
+SELECT 'bookings' AS what, max(updated_at) + interval '8 hours' AS last_change FROM bookings
+UNION ALL SELECT 'payments', max(updated_at) + interval '8 hours' FROM payment_transactions
+UNION ALL SELECT 'credit', max(updated_at) + interval '8 hours' FROM wallets
+UNION ALL SELECT 'cards', max(updated_at) + interval '8 hours' FROM payment_methods
+UNION ALL SELECT 'weekly lessons', max(updated_at) + interval '8 hours' FROM recurring_lessons
+UNION ALL SELECT 'messages', max(created_at) + interval '8 hours' FROM messages;
+```
+
+| On the night, with a copy that began at 1:40 am | What it means |
+|---|---|
+| **Good:** all six times are before it, for example `bookings 2027-01-13 01:12:09`. A line with no time is good too: that table is empty | Go on |
+| **Bad:** one is later, for example `bookings 2027-01-13 01:52:30` | The old app took something that v2 doesn't have. Don't say "Go". What to do: `cutover.md`, "If something is wrong at a step" |
+| An error that names a table or a column | v1 is a little different from what Claude read. Send Claude the error, on the day of the first try and not on the night |
+
+The six lines hold no name and no amount, so they can be sent to Claude as they are. Tried on a made-up copy, not on v1.
 
 ### I. After the move to v2 is checked (15 minutes, once)
 
@@ -850,6 +876,28 @@ its file. `guidelines.md` there compares the app with both stores' rules. Three 
 list of offensive words isn't on the live server yet, the filter doesn't read what coaches write about a group class until your yes to
 Q18, and the privacy policy doesn't say how long data is kept or how to be deleted. Step 9 has you check all three.
 
+**Before anything else: is HiCoach registered on Android? (2 minutes, any day; best this week)**
+
+Since 30 Sep 2026 an Android phone in Singapore installs and updates an app from Google Play only if Google has registered it to a checked developer. Google says it did this by itself for 99% of
+the apps on Play, and asks everyone to look ([its guide](https://developer.android.com/developer-verification/guides/google-play-console), read 24 Dec 2026).
+
+Use a computer if you can. On a phone, open the website in the phone's browser and ask for the computer version of the page (Chrome: the three dots →
+**Desktop site**). The Play Console app may not show this. **No screen here was seen by Claude**: Google's pages name the places, but not every word.
+
+1. Open `https://play.google.com/console` and sign in with the Google account that owns HiCoach on Google Play.
+2. You land on **Home**, a list of your apps. Look **above the list** for a message about "Android developer verification", and press the link in it. If there is
+   no message, look for **Android developer verification** in the left column (on a phone: the three lines at the top left), or type it in the search box at the top.
+3. The page lists your apps, each with its status. Find **HiCoach**, `com.app.hiCoach`.
+
+| What you read | What it means | What to do |
+| --- | --- | --- |
+| "Registered", or words like it, beside HiCoach | All is well | Nothing. Tell Claude "HiCoach is registered" |
+| "Not registered", "Draft", or a button to register | Google hasn't linked the app to you yet | **Press nothing.** Send Claude a screenshot |
+| A request to verify who you are, or your company | The account comes first, then the app | **Press nothing.** Send Claude a screenshot |
+| No such page or message anywhere | Not known | Send a screenshot of **Home**, and one of **Settings → Developer account** |
+
+Cover the address and phone number on a screenshot before you send it.
+
 **The order**
 
 1. Tell Claude "start the store build", or start it yourself (A, steps 1 to 3). The build number sets itself. The version is 2.0.0, above
@@ -888,7 +936,8 @@ Q18, and the privacy policy doesn't say how long data is kept or how to be delet
    save it earlier.
 6. **Age rating**: App Store Connect → HiCoach → **App Information**, under **Age Ratings** → **Edit** (or **Set Up Age Ratings**), and
    Play Console → **Monitor and improve → Policy and programs → App content → Content ratings** and **Target audience and
-   content**. Answer from `store/age-forms.md`. In Apple's form, don't choose 18+ yourself: Apple then stops everyone in Singapore from
+   content**. Answer from `store/age-forms.md`. **App content** may also ask about financial features, health, news and government apps. HiCoach
+   is none of these, but send Claude a screenshot of the financial and health questions before you answer: their words couldn't be read from here. In Apple's form, don't choose 18+ yourself: Apple then stops everyone in Singapore from
    downloading HiCoach until it has confirmed that they are adults, and some parents would be turned away
    ([Apple, 24 Feb 2026](https://developer.apple.com/news/?id=f5zj08ey), read 24 Dec 2026).
 7. **Encryption.** If a build says "Missing Compliance" in **TestFlight**, answer as in A, step 4. It is a declaration to Apple, so it is

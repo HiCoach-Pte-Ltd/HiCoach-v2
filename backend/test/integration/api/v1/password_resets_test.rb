@@ -335,6 +335,19 @@ class Api::V1::PasswordResetsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a code whose job waited longer than a code lasts isn't sent, and one asked for afterwards is" do
+    now = t("2026-12-12 08:45")
+    travel_to(now) { 2.times { post "/api/v1/password_resets", params: { email: DANIEL }, as: :json } }
+    first, second = enqueued_jobs.dup
+    clear_enqueued_jobs
+    travel_to(now + 15.minutes) { ActiveJob::Base.execute(first) }
+    assert_emails 1
+    travel_to(now + 15.minutes + 1.second) { ActiveJob::Base.execute(second) }
+    assert_emails 1
+    travel_to(now + 3.days) { ask(DANIEL) }
+    assert_emails 2
+  end
+
   test "the code is in no answer and in no log, even a log that keeps everything" do
     log = StringIO.new
     logger = ActiveSupport::Logger.new(log, level: :debug)
