@@ -69,8 +69,8 @@ class ParentTakesOverTest < ActionDispatch::IntegrationTest
   end
 
   test "a login with only Google or Apple is asked for no password, and is signed out all the same" do
-    lisa.update_columns(encrypted_password: "", google_uid: "g-lisa")
     phone = auth(:lisa)
+    lisa.update_columns(encrypted_password: "", google_uid: "g-lisa")
     get "/api/v1/me", headers: phone
     assert_nil response.parsed_body.dig("user", "parent_question", "new_password")
 
