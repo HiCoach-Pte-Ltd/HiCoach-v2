@@ -310,9 +310,9 @@ module Coach
       end
     end
 
-    # "Answer by 12:00 pm. If you don't, it is accepted."
+    # "Answer by 12:00 pm. If you don't, it is accepted.", or "Answer by Fri 25 Dec, 12:30 am. ..."
     def self.student_weather_answer_by(report)
-      "Answer by #{Copy.time(report.answer_by)}. If you don't, it is accepted."
+      "Answer by #{Copy.until_time(report.answer_by, asked_at: report.reported_at)}. If you don't, it is accepted."
     end
 
     # "Lisa reported at 11:12 am that you didn't show up. If you agree, the lesson is cancelled and

@@ -226,7 +226,7 @@ void main() {
     expect(links.map((l) => l.id), [_waitingLink, _boughtLink]);
     expect(links.map((l) => l.student), ['New student', 'Lisa Moh, for Chloe']);
     expect(links.map((l) => l.bought), [false, true]);
-    expect(links.first.line, 'Sent Sat 12 Dec · not bought yet');
+    expect(links.first.line, 'Sent Sat 12 Dec, 9:00 am · not bought yet');
     expect(links.first.share!.shown, 'hicoach.app/p/K7QM4-XP2RD');
     expect(links.last.share, isNull);
     final sent = PackageLinkSent.fromJson(
@@ -1166,7 +1166,10 @@ void main() {
     await openPackages(t, app);
     expect(find.text('Links sent'), findsOneWidget);
     expect(find.text('New student'), findsOneWidget);
-    expect(find.text('Sent Sat 12 Dec · not bought yet'), findsOneWidget);
+    expect(
+      find.text('Sent Sat 12 Dec, 9:00 am · not bought yet'),
+      findsOneWidget,
+    );
     expect(find.text(r'Bought Sun 13 Dec for S$750'), findsOneWidget);
 
     // A bought link has nothing to open.
@@ -1198,7 +1201,10 @@ void main() {
       app.requestsTo('DELETE', '/api/v1/coach/package_links/$_waitingLink'),
       hasLength(1),
     );
-    expect(find.text('Sent Sat 12 Dec · not bought yet'), findsNothing);
+    expect(
+      find.text('Sent Sat 12 Dec, 9:00 am · not bought yet'),
+      findsNothing,
+    );
     expect(find.text(r'Bought Sun 13 Dec for S$750'), findsOneWidget);
   });
 

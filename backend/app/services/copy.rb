@@ -654,7 +654,7 @@ module Copy
   # 5 -> "5 min", 60 -> "1 h", 75 -> "1 h 15 min".
   def self.duration(minutes)
     hours, rest = minutes.divmod(60)
-    [ ("#{hours} h" if hours.positive?), ("#{rest} min" if rest.positive? || hours.zero?) ].compact.join(" ")
+    [ ("#{hours.to_fs(:delimited)} h" if hours.positive?), ("#{rest} min" if rest.positive? || hours.zero?) ].compact.join(" ")
   end
 
   # A lesson's length before a noun: whole hours in hours, else minutes. 60 -> "1-hour",
@@ -695,6 +695,11 @@ module Copy
   # "Sat 12 Dec, 11:00 am".
   def self.day_time(time)
     "#{day(time)}, #{time(time)}"
+  end
+
+  # Until when something can be answered: "1:00 pm", or "Fri 25 Dec, 12:30 am" when that isn't the day it was asked on.
+  def self.until_time(time, asked_at:)
+    time.in_time_zone.to_date == asked_at.in_time_zone.to_date ? time(time) : day_time(time)
   end
 
   # "6:00 to 7:00 pm", or "11:30 am to 12:30 pm" across noon (times in Singapore time).
