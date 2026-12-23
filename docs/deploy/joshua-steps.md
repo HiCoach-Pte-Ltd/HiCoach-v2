@@ -607,6 +607,7 @@ send it to Claude, who puts it in `cutover.md`.
 | 6 | **One real card, held and then cancelled.** What does the dashboard call a payment that is held? | Joshua, and a coach who helps | Row 9, once the real Airwallex account is approved | In v2: save your own card and ask the coach for a lesson in 2 to 5 days. Airwallex's dashboard: find the payment, send Claude what it says beside it. In v2: take the request back. The jobs are on, so within 10 minutes the dashboard should show it cancelled |
 | 7 | **One real payout** to a coach who helps. No coach has money in HiCoach on the night itself, so it can't be tried then | Joshua, and the same coach | Row 9, once Airwallex has said yes in writing to paying coaches (J), the Sunday after a test lesson paid with your own card has ended | The coach adds a bank account and asks for the payout. Admin → **Payouts**: approve it. Send Claude what the page says the next day. It can't be called back |
 | 8 | **How long the stores take to show a release** | Joshua | Can't be tried before the release itself | None. Write down when you pressed Release, and when a phone first offered the update |
+| 9 | **The last look at the old app**: did it take anything after the copy? | Whoever runs v1 | Once as soon as they can, to see that it works. Again on the night, just before "Go" | The message and the query are below |
 
 **Rows 6 and 7 leave real things on the live server**: a coach who joined, a saved card, a payment, a bank account and a payout. The
 emptying on the night names them and refuses until each is dealt with. So:
@@ -626,6 +627,32 @@ cancelling, no chat. Holds and charges that fall due meanwhile come late. How lo
 - **No:** nothing is disturbed. The hour of the no-go is then a guess, and the first try of the way back is the night it is needed.
 
 The last charges and the last payout can't be tried without doing them for real, so they are timed on the night.
+
+**Number 9, to send to whoever runs v1.** v2's own check reads the copy, so it can't see a booking the old app took after the copy: tried with one,
+it still said "Every number passes." Send them this:
+
+> One request for the night HiCoach moves, to do twice. Please run the query below on the live database, and send me the six lines it prints. It only reads
+> and changes nothing. The times are Singapore's.
+>
+> 1. Once now, on any day, to see that it works.
+> 2. Again on the night, just before I say "Go". Please also write down the minute the final copy began.
+
+```sql
+SELECT 'bookings' AS what, max(updated_at) + interval '8 hours' AS last_change FROM bookings
+UNION ALL SELECT 'payments', max(updated_at) + interval '8 hours' FROM payment_transactions
+UNION ALL SELECT 'credit', max(updated_at) + interval '8 hours' FROM wallets
+UNION ALL SELECT 'cards', max(updated_at) + interval '8 hours' FROM payment_methods
+UNION ALL SELECT 'weekly lessons', max(updated_at) + interval '8 hours' FROM recurring_lessons
+UNION ALL SELECT 'messages', max(created_at) + interval '8 hours' FROM messages;
+```
+
+| On the night, with a copy that began at 1:40 am | What it means |
+|---|---|
+| **Good:** all six times are before it, for example `bookings 2027-01-13 01:12:09`. A line with no time is good too: that table is empty | Go on |
+| **Bad:** one is later, for example `bookings 2027-01-13 01:52:30` | The old app took something that v2 doesn't have. Don't say "Go". What to do: `cutover.md`, "If something is wrong at a step" |
+| An error that names a table or a column | v1 is a little different from what Claude read. Send Claude the error, on the day of the first try and not on the night |
+
+The six lines hold no name and no amount, so they can be sent to Claude as they are. Tried on a made-up copy, not on v1.
 
 ### I. After the move to v2 is checked (15 minutes, once)
 
