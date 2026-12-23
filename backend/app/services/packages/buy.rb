@@ -70,7 +70,7 @@ module Packages
 
     # Returns the PackagePurchase, paid: the one this login already bought through the link when the
     # click is sent again. Raises Requests::Refused (package_link_closed, link_other_account,
-    # package_owed, package_renewing, package_renewed, package_card_needed, package_card_declined, package_needs_approval,
+    # package_owed, package_renewing(_late), package_renewed, package_stopped, package_card_needed, package_card_declined, package_needs_approval,
     # card_hold_unavailable, package_price_changed, or promo_code with why the code can't be used).
     def call
       one_at_a_time do
@@ -90,7 +90,7 @@ module Packages
         intent_id = opening(purchase) do
           gateway.create_payment(customer_id: @user.airwallex_customer_id, amount_cents: purchase.due_cents, order_id: "package-#{purchase.id}")
         end
-        purchase.update!(intent_id: intent_id)
+        opened(purchase, intent_id)
         hold = gateway.confirm_hold(purchase.intent_id, customer_id: @user.airwallex_customer_id, consent_id: card.consent_id)
         finish_hold(purchase, hold)
       end
@@ -118,15 +118,15 @@ module Packages
         setup = opening(purchase) do
           gateway.start_payment(customer_id: customer_id, amount_cents: purchase.due_cents, order_id: "package-#{purchase.id}")
         end
-        purchase.update!(intent_id: setup.intent_id)
+        opened(purchase, setup.intent_id)
         { intent_id: setup.intent_id, client_secret: setup.client_secret, currency: Payments::CURRENCY,
           env: gateway.env, customer_id: @user.airwallex_customer_id, amount_cents: purchase.due_cents }
       end
     end
 
     # The form says the payment went through: Airwallex is asked, the money taken and the credit
-    # given. Returns the PackagePurchase, paid. Raises Requests::Refused (payment_not_approved, package_renewing,
-    # package_renewed, package_renewed_sent_back, card_not_singapore, package_link_closed) or Payments::Unavailable.
+    # given. Returns the PackagePurchase, paid. Raises Requests::Refused (payment_not_approved, package_renewing(_late),
+    # package_renewed, package_stopped, either with _sent_back, card_not_singapore, package_link_closed) or Payments::Unavailable.
     def finish(intent_id)
       purchase = PackagePurchase.find_by(intent_id: intent_id.to_s, payer: @user, package_link: @link) if intent_id.present?
       refuse("payment_not_approved") unless purchase
@@ -338,7 +338,10 @@ module Packages
       CreditBatch.create!(payer: payer, coach_profile: purchase.coach_profile, sport: purchase.sport, source: "package",
                           package_purchase: purchase, minutes: purchase.minutes, added_at: now,
                           expires_on: Credits.today(now) + purchase.expiry_weeks.weeks)
-      stands_in_for_renewal(purchase, now) unless purchase.renewed_from_id
+      unless purchase.renewed_from_id
+        stands_in_for_renewal(purchase, now)
+        Renew.tell_paid(purchase)
+      end
       # The card is charged by now: something else wrong with the login (an old WhatsApp number) never undoes it.
       unless payer.has_role?("student") || payer.has_role?("parent")
         payer.roles |= [ "student" ]
@@ -407,7 +410,7 @@ module Packages
       refuse("coach_off") unless Identity::Access.bookable?(@link.coach_profile)
       refuse("account_stopped") if BookingStop.stopped?(@user)
       refuse("package_owed") if Payments.on? && UnpaidCharge.owing_by?(@user)
-      refuse("package_renewing") if Renew.under_way?(@link.package, @user, now: @now)
+      refuse(Renew.under_way_code(@link.package, @user, now: @now)) if Renew.under_way?(@link.package, @user, now: @now)
     end
 
     # The purchase this login has already paid for through the link, as the link stands when asked.
@@ -486,6 +489,24 @@ module Packages
       raise
     end
 
+    # Airwallex has opened the payment. The try is read again under the coach's lock: the package can have begun to renew
+    # meanwhile, which gave the try up with no payment to cancel (Renew#paid_by_hand?). The payment is then cancelled
+    # before anyone is shown it or asked to pay it. It is written on the try all the same, so money that comes for it
+    # goes back (settle).
+    def opened(purchase, intent_id)
+      open = CoachLock.with(purchase.coach_profile) do
+        purchase.lock!
+        purchase.update!(intent_id: intent_id)
+        purchase.status == "starting"
+      end
+      return if open
+
+      gateway.release(intent_id)
+      refuse_switched_off(purchase)
+      refuse_renewed(purchase)
+      refuse("card_hold_unavailable")
+    end
+
     def finish_hold(purchase, hold)
       if hold.status == "held"
         self.class.settle(purchase, now: @now)
@@ -514,13 +535,16 @@ module Packages
       raise ::Requests::Refused.new(code, Copy.refusal(code))
     end
 
-    # The package renewed by itself, or is renewing, while she was paying for it by hand: nothing was taken, or it is
-    # going back.
+    # The package renewed by itself, or was about to, while she was paying for it by hand: nothing was taken, or it is
+    # going back. She has the credit only when the renewal was paid: its card can have been declined since.
     def refuse_renewed(purchase)
       return unless purchase.failure_code == RENEWED
 
-      refuse("package_renewed_sent_back") if purchase.card_refunds.any?
-      refuse(self.class.paid_the_other_way?(purchase) ? "package_renewed" : "package_renewing")
+      renewed = self.class.paid_the_other_way?(purchase)
+      refuse(renewed ? "package_renewed_sent_back" : "package_stopped_sent_back") if purchase.card_refunds.any?
+      refuse("package_renewed") if renewed
+      package = purchase.package
+      refuse(Renew.under_way?(package, @user, now: @now) ? Renew.under_way_code(package, @user, now: @now) : "package_stopped")
     end
 
     # The account was switched off while the payment was being made: nothing was taken, and the words
