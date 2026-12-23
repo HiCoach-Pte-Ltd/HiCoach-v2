@@ -257,6 +257,7 @@ jobs:
         if: (failure() || cancelled()) && inputs.jobs != 'off' && env.JOBS_WERE_ON == '1'
         run: |
           echo "**THE JOBS ARE OFF, or don't answer: no lesson is charged and no notice goes out.** Run this again with the jobs \`on\`, not \`as they are\`, within 20 hours and before the first class of the day. If the new version is what stopped it, type the version before." >> "$GITHUB_STEP_SUMMARY"
+          echo "Stopped at \"The old jobs stop\"? Then the old ones may still be running, and charging: look at https://api.hicoach.app/up/jobs" >> "$GITHUB_STEP_SUMMARY"
           echo "::error::The jobs are off. Run this again with the jobs on (docs/deploy/releases.md)."
 
       - name: Say whether the jobs are off, when the run is red

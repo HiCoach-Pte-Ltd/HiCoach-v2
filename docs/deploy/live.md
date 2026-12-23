@@ -5,7 +5,7 @@ script has only run against a stand-in for it ("How this was checked", near the 
 Claude couldn't open.
 
 `cutover.md` is the night itself. `joshua-steps.md`, O, is the stores. The order of everything, from today to the week after the move, is
-one table at the top of `joshua-steps.md`.
+one table at the top of `joshua-steps.md`, with what costs money from when and what can't be undone.
 
 Never paste a password or a key into a chat, an email or the repository. The repository is public: anyone can read this page.
 
@@ -17,6 +17,7 @@ Never paste a password or a key into a chat, an email or the repository. The rep
 - Until step 6 the jobs are off: no lesson is charged, nobody is paid and no notice goes out. One thing does work without them: **somebody
   who books a lesson within 6 days has its price held on their card at once** ("What works while the jobs are off").
 - You start each release by hand: a version you type, or `newest` for what the test site runs.
+- **Why you:** each step needs your sign-in at Google Cloud, GoDaddy, Apple, Airwallex or GitHub, and Claude has none of them.
 
 | Step | Your time | Waiting | What has to be there first |
 |---|---|---|---|
@@ -134,6 +135,7 @@ Apple → Configure**. Add:
 | GitHub Free, for an organization | US$12 | about 2,000 |
 | GitHub Team | US$18 | about 3,000 |
 | **What HiCoach used from 1 to 23 Dec 2026** | **about US$160** | **about 27,000**, half of them on 22 and 23 Dec |
+| An ordinary month, without the many agents (Q39) | About US$37 | About 6,200, so about US$19 to US$25 is yours to pay |
 
 Over the limit, each minute costs US$0.006 **if the organization has a way to pay. If it hasn't, GitHub stops every check and every release until the next month**, and the
 release of the live server is one of them. So before you press it:
@@ -222,9 +224,10 @@ Items 1 to 4 have to be done **before the apps are sent for review**.
    You can be that coach, or a coach who agreed to it. **Don't put a coach on the staff list for this**: staff can read everybody's chats. Send Claude their name. The night's emptying
    names everybody who joined, deletes this coach's page with the rest, and needs to be told that they are expected. Until then anybody who finds the page can ask them for a lesson.
 5. Email: use "Forgot password?" with an address that has joined the live site, and see the code arrive.
-6. Apple Pay and Google Pay: `staging.md`, steps 13 and 14, in the **real** Airwallex account. Tell Claude after each one. PayNow: `joshua-steps.md`, W. Cards work without all three.
+6. Apple Pay and Google Pay: `staging.md`, steps 13 and 14, in the **real** Airwallex account. After each one add its variable in GitHub, as in step 3, with the value
+   `1`: `LIVE_APPLE_PAY` or `LIVE_GOOGLE_PAY`. Then run the workflow with the jobs `as they are`. PayNow: `joshua-steps.md`, W. Cards work without all three.
 
-Codemagic, for the build that goes to the stores: `API_BASE_URL` is `https://api.hicoach.app` and `APPLE_REDIRECT_URI` is
+Codemagic, for the build that goes to the stores (Claude changes these when you say so: `joshua-steps.md`, O): `API_BASE_URL` is `https://api.hicoach.app` and `APPLE_REDIRECT_URI` is
 `https://api.hicoach.app/api/v1/sessions/apple/callback`.
 
 **To undo it:** run the workflow with the jobs `off`. Forgotten, the jobs worker costs US$36 a month, and it charges real cards and sends notices to whoever is there.
@@ -273,8 +276,8 @@ After each, run the workflow again with the jobs `as they are`, because a server
 
 | What you see | What it is | What you do |
 |---|---|---|
-| "HiCoach didn't start: Not set: …" in the log | A setting or key is missing, so the new version refused to start. **The version before keeps showing the site, but the jobs are off** (`releases.md`, "Red, and the jobs are off"). The sentence names each one and never shows what a key holds | `bash live.sh check`, then `bash live.sh keys` for a key it calls missing. For anything else copy the sentence to Claude |
-| The workflow stops at "The web server" | Most often the line above. To see it: `https://console.cloud.google.com`, project `hicoach-live` → **Logs Explorer**, search `"HiCoach didn't start"`, **Run query** | As above, then the workflow with the jobs `on`. On a first release nothing was running before, so nothing is lost |
+| "HiCoach didn't start: Not set: …" in the log | A setting or key is missing, so the new version refused to start. **The version before keeps showing the site, but the jobs are off if they were on** (`releases.md`, "Red, and the jobs are off"). The sentence names each one and never shows what a key holds | `bash live.sh check`, then `bash live.sh keys` for a key it calls missing. For anything else copy the sentence to Claude |
+| The workflow stops at "The web server" | Most often the line above. To see it: `https://console.cloud.google.com`, project `hicoach-live` → **Logs Explorer**, search `"HiCoach didn't start"`, **Run query** | As above, then the workflow again with the jobs `as they are`. Choose `on` only if the summary of the red run says **THE JOBS ARE OFF**. On a first release nothing was running before, so nothing is lost |
 | The workflow stops at "The jobs worker", after 5 minutes | The same sentence, from the jobs. **The jobs don't run meanwhile** | The same search, then the workflow again with the jobs `on` |
 | "There is an issue connecting to your database with your username/password" in the log | **The password isn't wrong.** The database had too many connections open, and Rails words it this way | Don't change the password or run `make`. It passes by itself within minutes. Tell Claude if it comes back |
 | "The webhook's key is only a stand-in" | Airwallex's real key was left for later. HiCoach refuses every message from Airwallex until it is there | `bash live.sh keys webhook`, then the workflow again |
@@ -314,7 +317,7 @@ What that means between the first release and the night:
 | A lesson is still on with no money held after its deadline | "HiCoach: something failed", once for each lesson | Under 2 hours |
 | Airwallex's messages are refused, for example because its webhook's secret changed | "HiCoach: something failed" ("Airwallex's messages are refused") | An hour |
 | Somebody reports a chat, a coach or a review | An email to hello@hicoach.app, with a link (`docs/staff-handbook.md`, section 8) | 15 minutes |
-| Airwallex moved other money than HiCoach has, also one cent | The error alert ("Airwallex and HiCoach differ"), at most one a day | Two mornings later, 9:43 am |
+| Airwallex moved other money than HiCoach has, also one cent | "HiCoach: something failed" ("Airwallex and HiCoach differ"), at most one a day | Two mornings later, 9:43 am |
 | The app or a page crashes | Sentry, once it is on (`joshua-steps.md`, N) | A minute |
 | The month's bill reaches half, 90% or all of US$250 | Google's billing. It only tells you; it stops nothing | A day |
 
@@ -478,11 +481,24 @@ sign-in page. Claude makes the pull request and **you say yes before it is merge
 **On the way back there is nothing to put back.** A no-go comes before this step, so the link still opens the test site as it does today. After the release there is no way back to the old app
 (`cutover.md`), so the link stays. To undo a slip, undo that pull request: the link is then the test site's again.
 
+## Making everybody update the app
+
+**App versions** in the admin panel does it, with one box for iPhones and one for Android phones: `joshua-steps.md`, K (2 minutes).
+
+| When | What to do |
+|---|---|
+| A normal new version | Nothing. Phones that update by themselves follow over days, and the server goes on answering the older app |
+| A part doesn't work in the older app, but there is a way round it | **The line on top of the app** says so. Nobody is stopped |
+| The older app does harm (a wrong amount, a lost message), or Claude says the server can't answer it any more | Raise **Oldest version allowed** in each box |
+
+Raise it only once the new version is in that store **for everyone**. Before that, people are told to get a version they can't. Clearing the box undoes it.
+It works only for v2's own versions, not for the old app.
+
 ## Going back to the version before
 
 **The site broke after a release (5 minutes).** GitHub → **Actions → Live**: open the last good run and copy the version from its
-summary (40 letters and numbers). Then **Run workflow**, type `RELEASE LIVE`, paste it in **Which version**, and set the jobs to `on`. The server and
-the jobs both go back.
+summary (40 letters and numbers). Then **Run workflow**, type `RELEASE LIVE`, paste it in **Which version**, and leave the jobs `as they are`. The server and
+the jobs both go back. Choose `on` only if the summary of the red run says **THE JOBS ARE OFF**: where they are off on purpose, `on` starts charging cards and sending emails.
 
 **Faster, web pages only:** `https://console.cloud.google.com` → **Cloud Run → hicoach-live-web → Revisions**, the three dots beside the one
 before → **Manage traffic → 100%** **(not checked)**. Do the full way after: the jobs still run the new version until then.

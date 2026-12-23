@@ -422,6 +422,7 @@ class LiveSetupTest < ActiveSupport::TestCase
     assert_equal "(failure() || cancelled()) && inputs.jobs != 'off' && env.JOBS_WERE_ON == '1'", step["if"]
     _, _, summary = workflow(step["name"])
     assert_match(/THE JOBS ARE OFF.*with the jobs `on`.*within 20 hours/, summary)
+    assert_match(%r{old ones may still be running, and charging: look at https://api.hicoach.app/up/jobs}, summary)
   end
 
   # A merge at 2 am must not change the code between the check and the go.
