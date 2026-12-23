@@ -33,7 +33,9 @@ module PageReadsWell
     # What a person says to press it ("Pay now") is in what it is called.
     mismatched = page.css("button[aria-label], a[aria-label]").reject { _1["aria-label"].downcase.include?(shown(_1).downcase) }
                      .map { "called something else than it shows: #{line(_1)}" }
-    fields + controls + pictures + drawings + boxes + mismatched
+    # Asking before something that can't be undone, it says what that does as it opens.
+    unsaid = page.css("[popover]:has(.web-button-danger):has(p):not([aria-describedby])").map { "asks without saying what it does: #{line(_1)}" }
+    fields + controls + pictures + drawings + boxes + mismatched + unsaid
   end
 
   # An id is on one element, and what points at an id finds it.
@@ -50,7 +52,13 @@ module PageReadsWell
   # A refused field says which words are its reason, and a refusal is read out.
   def self.errors(page)
     page.css("[aria-invalid=true]:not([aria-describedby])").map { "refused with no reason: #{line(_1)}" } +
-      page.css(".web-error:not([role=alert])").map { "refusal not read out: #{line(_1)}" }
+      page.css(".web-error:not([role=alert])").reject { said_with_pop_up?(_1) }.map { "refusal not read out: #{line(_1)}" }
+  end
+
+  # Words the pop-up around them is described by ("so you pay S$60 for the place") are read as it opens.
+  def self.said_with_pop_up?(node)
+    words = node.ancestors("[popover][aria-describedby]").first&.[]("aria-describedby").to_s.split
+    [ node, *node.ancestors ].any? { words.include?(_1["id"]) }
   end
 
   # A set of choices has the question with it, and a table's columns their names.
@@ -67,7 +75,7 @@ module PageReadsWell
     return true if name_given(page, field)
 
     label = field.ancestors("label").first || (field["id"] && page.css("label[for]").find { _1["for"] == field["id"] })
-    label && shown(label).present?
+    label && shown(label, read: true).present?
   end
 
   def self.name_given(page, node)

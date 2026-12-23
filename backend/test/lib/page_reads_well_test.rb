@@ -12,7 +12,9 @@ class PageReadsWellTest < ActiveSupport::TestCase
       <label><input type="checkbox"> Tell me</label>
       <button aria-label="Pay now, S$80">Pay now</button>
       <fieldset><legend>For</legend><label><input type="radio" name="for"> Chloe</label></fieldset>
-      <div id="sure" popover role="dialog" aria-label="Remove Chloe?"><h2>Remove Chloe?</h2></div>
+      <div id="sure" popover role="dialog" aria-label="Remove Chloe?" aria-describedby="does">
+        <h2>Remove Chloe?</h2><div id="does"><p class="web-error">You pay S$60.</p></div><button class="web-button-danger">Remove</button>
+      </div>
     HTML
   end
 
@@ -28,6 +30,10 @@ class PageReadsWellTest < ActiveSupport::TestCase
     "a refusal nobody hears" => [ "<h1>A</h1><p class=web-error>No.</p>", "not read out" ],
     "choices with no question" => [ "<h1>A</h1><label><input type=radio> B</label>", "no question" ],
     "a table with no headings" => [ "<h1>A</h1><table><tr><td>1</td></tr></table>", "no headings" ],
+    "a cost no pop-up says" => [ %(<h1>A</h1><div popover role=dialog aria-label=B><p class=web-error>You pay S$60.</p></div>), "not read out" ],
+    "a pop-up that doesn't say what it does" => [
+      %(<h1>A</h1><div popover role=dialog aria-label=B><p>He comes off.</p><button class="web-button-danger">Remove</button></div>), "without saying"
+    ],
     "a pop-up with no name" => [ "<h1>A</h1><div popover role=dialog>B</div>", "no name" ]
   }.each do |what, (main, said)|
     test("it finds #{what}") { assert_match said, problems(main).join("\n") }
