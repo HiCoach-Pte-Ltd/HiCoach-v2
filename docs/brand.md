@@ -268,11 +268,19 @@ above; gradients, glows and stock photos stay out.
    not just a title. Home: this month's money (Month to date in Sora 34 on Emerald 400, the
    wallet, the bar against the best month, when to withdraw). Schedule: the title and both
    switches. Sign-in: the whole screen is Ink.
-2. **Grey page, light cards.** Screens sit on Paper 2; cards and lists are Paper with a Line
-   border, so they stand out by colour rather than by lines alone.
+   **One kind of page top** (Decided, Joshua, 23 Dec 2026): every page opened from another, in the coach
+   app as in the student app, has the same Ink band: Back, the title, then a line under it. A small word
+   such as Done, or the status chip, sits at the right of Back. The rest is Recommended: Claude's
+   choice, 23 Dec 2026. The band scrolls away with the page and the strip behind the phone's clock stays
+   Ink. A step that is given up has a cross (Close) in place of Back. On a computer the side menu is
+   the dark area, so the same top is drawn on the page, in Ink words. In code: `HcInnerPage` with
+   `HcPageBand`.
+2. **Grey page, light cards.** Screens sit on Paper 2, the coach's inner pages too (Decided, Joshua,
+   23 Dec 2026); cards and lists are Paper with a Line border, so they stand out by colour rather than
+   by lines alone. A box straight on the page is Paper, not Paper 2.
 3. **Emerald means now or yes.** Solid Emerald 500 marks the one thing that is next or picked:
    the next lesson's time block, the picked day, today in the week grid. Emerald 50 marks a
-   confirmed lesson's time block. Anything waiting, done or cancelled stays Paper 2. The block is as wide
+   confirmed lesson's time block, and the days between a holiday's first and last. Anything waiting, done or cancelled stays Paper 2. The block is as wide
    at every hour, and a Paper 2 one has a Line edge, as Paper 2 is also the page's colour (Recommended:
    Claude's choice, 23 Dec 2026). Emerald is
    never decoration.
@@ -298,7 +306,7 @@ above; gradients, glows and stock photos stay out.
 | "ID checked" badge | The same circle as an outline only: 2px stroke and check in the words' green, no fill; "ID checked" (Recommended: Claude's choice, 22 Dec 2026) |
 | Coach card | White, 1px Line, radius 18–22px; photo, name, sport · years, ★ rating, "From $X" (price in Sora; rating and price on one row) |
 
-States for every interactive component: default, pressed (Emerald 600), disabled (Paper2 fill, Grey text), loading, focus ring (2px Emerald 700, web only).
+States for every interactive component: default, pressed (Emerald 600), disabled (Paper2 fill, 1px Line border, Grey text), loading, focus ring (2px Emerald 700, web only).
 On Ink the ring is Emerald 400: 9.84:1, where Emerald 700 is 3.64:1. In a browser Tab goes through the screen and then the side menu,
 and what it reaches is scrolled into view (Recommended: Claude's choice, 23 Dec 2026).
 
