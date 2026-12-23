@@ -66,12 +66,29 @@ module Student
     end
 
     # The payments their bank wants to approve with them, each with its line and the page where they do it. A lesson
-    # or a place not approved in time is lost, so Home says it (Payments::Approval, ClassApproval).
+    # or a place not approved in time is lost, so Home says it (Payments::Approval, ClassApproval). First the lessons
+    # whose hold was lost close to them, which the coach can call off (LostHold).
     def to_approve
-      @to_approve ||= Payments.on? ? [ Payments::Approval, Payments::ClassApproval ].flat_map { _1.waiting(@user, now: @now) } : []
+      @to_approve ||= if Payments.on?
+        lost = Payments::Approval.to_fix(@user, now: @now)
+        waiting = [ Payments::Approval, Payments::ClassApproval ].flat_map { _1.waiting(@user, now: @now) }
+        lost + waiting.reject(&:hold_lost?)
+      else []
+      end
     end
 
-    def to_approve_title = "#{to_approve.size} #{'payment'.pluralize(to_approve.size)} to approve"
+    # "2 payments to approve", "1 payment to fix"; "2 payments need you" with some of each.
+    def to_approve_title
+      what = case to_approve.map(&:hold_lost?).uniq
+      when [ true ] then "to fix"
+      when [ false ] then "to approve"
+      else "need you"
+      end
+      "#{to_approve.size} #{'payment'.pluralize(to_approve.size)} #{what}"
+    end
+
+    # The button under a line of to_approve, as the lesson's own page has it.
+    def approve_label(approval) = approval.hold_lost? ? LessonPage::FIX_LABEL : LessonPage::APPROVE_LABEL
 
     # A card that has expired with lessons still to be held on it (CardPage.expired_on_home); or nil.
     def expired_card = @expired_card ||= CardPage.expired_on_home(@user, now: @now)
