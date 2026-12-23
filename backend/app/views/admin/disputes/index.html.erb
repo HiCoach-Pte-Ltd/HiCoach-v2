@@ -54,8 +54,7 @@
           <td><%= dispute.standing %>
             <% if dispute.refund_recorded_at %><br><span class="admin-muted">Recorded by <%= dispute.refund_recorded_by.name %>, <%= sg_time(dispute.refund_recorded_at) %></span><% end %>
             <% if @approver && dispute.refund_to_record? %>
-              <%= button_to "Record the refund", record_refund_admin_dispute_path(dispute), class: "admin-button admin-button-secondary",
-                            form: { onsubmit: "return confirm('#{j "Record what was refunded at Airwallex? HiCoach asks Airwallex how much, and it comes off #{dispute.coach_profile.user.name}'s wallet once."}')" } %>
+              <br><%= link_to "Record the refund", refunds_admin_dispute_path(dispute), class: "admin-button admin-button-secondary" %>
             <% end %></td>
           <td><%= dispute.airwallex_id %></td>
           <td><%= link_to "Evidence", evidence_admin_dispute_path(dispute) if dispute.evidence? %></td>

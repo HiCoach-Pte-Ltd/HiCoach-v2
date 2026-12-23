@@ -4,6 +4,7 @@ module Admin
   # The Disputes link in the bar shows how many need an answer.
   class DisputesController < BaseController
     OVER_SHOWN = 50
+    NOT_REACHED = "Airwallex can't be reached just now, so nothing is recorded. Try again in a few minutes.".freeze
 
     # GET /admin/disputes, and ?over=all for every one that is over
     def index
@@ -17,14 +18,25 @@ module Admin
       @approver = StaffMember.approves_payouts?(current_staff)
     end
 
-    # POST /admin/disputes/:id/record_refund: HiCoach accepted the bank's enquiry and refunded it at Airwallex.
-    def record_refund
-      dispute = Payments::Chargeback.new(CardDispute.find(params[:id]).airwallex_id, now: Time.current).record_refund(by: current_staff)
-      redirect_to admin_disputes_path, notice: "#{Copy.money(dispute.refunded_cents)} is recorded as refunded at Airwallex."
+    # GET /admin/disputes/:id/refunds: HiCoach accepted the bank's enquiry; which refund at Airwallex was for it.
+    def refunds
+      @dispute = CardDispute.find(params[:id])
+      @refunds = chargeback(@dispute).refunds_to_record(by: current_staff)
     rescue Refused => e
       redirect_to admin_disputes_path, alert: e.message
     rescue Payments::Unavailable
-      redirect_to admin_disputes_path, alert: "Airwallex can't be reached just now, so nothing is recorded. Try again in a few minutes."
+      redirect_to admin_disputes_path, alert: NOT_REACHED
+    end
+
+    # POST /admin/disputes/:id/record_refund {refund_ids}
+    def record_refund
+      dispute = CardDispute.find(params[:id])
+      recorded = chargeback(dispute).record_refund(Array.wrap(params[:refund_ids]).grep(String), by: current_staff)
+      redirect_to admin_disputes_path, notice: "#{Copy.money(recorded.refunded_cents)} is recorded as refunded for the bank's enquiry."
+    rescue Refused => e
+      redirect_to refunds_admin_dispute_path(dispute), alert: e.message
+    rescue Payments::Unavailable
+      redirect_to admin_disputes_path, alert: NOT_REACHED
     end
 
     # GET /admin/disputes/:id/evidence: a lesson's or class place's booking, answers, calendar events, chat and
@@ -40,5 +52,9 @@ module Admin
       @evidence = DisputeEvidence.new(dispute, now: Time.current)
       ChatOpening.create!(staff: current_staff, conversation: @evidence.chat, opened_at: Time.current) if @evidence.chat
     end
+
+    private
+
+    def chargeback(dispute) = Payments::Chargeback.new(dispute.airwallex_id, now: Time.current)
   end
 end

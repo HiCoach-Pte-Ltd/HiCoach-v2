@@ -27,6 +27,8 @@ module Payments
   # moves no money. Until it is, the month runs on as if there were none: the coach is paid for each class to come, and
   # one they cancel is refunded (GroupClasses::Subscriptions) unless the bank has the payment (why_no_refund).
   class Chargeback
+    NO_REFUND_TO_RECORD = "There is no refund to record for this one.".freeze
+
     def initialize(airwallex_id, now:)
       @airwallex_id = airwallex_id
       @now = now
@@ -245,45 +247,53 @@ module Payments
       end
     end
 
-    # Staff say that HiCoach refunded the enquiry it accepted in Airwallex's web app. How much is asked of Airwallex: every
-    # finished refund of the payment that HiCoach didn't send itself, since the first enquiry it accepted came, less what is
-    # recorded for the payment's other enquiries. It comes off the coach as if the bank had taken it, once. Raises
-    # Admin::Refused, or Unavailable when Airwallex can't be asked.
-    def record_refund(by:)
-      raise Admin::Refused, "Only staff named to approve payouts can record a refund." unless StaffMember.approves_payouts?(by)
+    # The refunds of an accepted enquiry's payment (RefundMade) for staff to choose from: those that went through since the
+    # enquiry came, that HiCoach didn't send itself and that aren't recorded yet. HiCoach can't tell what one was for, and who
+    # pays for one that wasn't for the enquiry isn't decided (M177). Raises Admin::Refused when there is none, or Unavailable
+    # when Airwallex can't be asked.
+    def refunds_to_record(by:)
+      dispute = enquiry_to_record(by)
+      from_web_app(Payments.gateway.refunds_of(dispute.card_payment.intent_id), dispute)
+    end
 
-      dispute = call
-      raise Admin::Refused, "There is no refund to record for this one." unless dispute&.refund_to_record?
-
-      payment = dispute.card_payment
-      made = Payments.gateway.refunds_of(payment.intent_id)
+    # Staff say which of them were for the enquiry (Airwallex's ids). Those come off the coach as if the bank had taken the
+    # money, once. Raises as refunds_to_record does.
+    def record_refund(refund_ids, by:)
+      dispute = enquiry_to_record(by)
+      made = Payments.gateway.refunds_of(dispute.card_payment.intent_id)
       CoachLock.with(dispute.coach_profile) do
         dispute.reload
-        payment = dispute.card_payment
-        # Until it is known whether that one went through, nobody knows if this one stands in for it.
-        raise Admin::Refused, "HiCoach's own refund of this payment is still under way. Try again once it has gone through or failed." if payment.card_refunds.under_way.any?
+        raise Admin::Refused, NO_REFUND_TO_RECORD unless dispute.refund_to_record?
 
-        accepted = payment.card_disputes.order(:opened_at).select { _1.accepted_enquiry? || _1.refunded_cents.positive? }
-        found = from_web_app(made, accepted.first.opened_at, payment)
-        others = accepted - [ dispute ]
-        cents = found.select { _1.refund.status == "done" }.sum(&:amount_cents) - others.sum(&:refunded_cents)
-        # The rest is for another enquiry whose refund staff haven't recorded yet.
-        cents = [ cents, dispute.amount_cents ].min if others.any?(&:refund_to_record?)
-        raise Admin::Refused, why_not_recorded(found, dispute) unless dispute.refund_to_record? && cents > dispute.refunded_cents
+        chosen = from_web_app(made, dispute).select { refund_ids.include?(_1.refund.id) }
+        raise Admin::Refused, "Tick each refund that was made for the bank's enquiry." if chosen.empty?
 
-        dispute.update!(refunded_cents: cents, refund_recorded_by: by, refund_recorded_at: @now)
-        settle_all(dispute, payment, dispute.coach_profile)
+        dispute.update!(refunded_cents: dispute.refunded_cents + chosen.sum(&:amount_cents), recorded_refund_ids: dispute.recorded_refund_ids + chosen.map { _1.refund.id },
+                        refund_recorded_by: by, refund_recorded_at: @now)
+        settle_all(dispute, dispute.card_payment, dispute.coach_profile)
       end
       dispute
     end
 
     private
 
-    # shortcut: opened_at is when HiCoach first heard of the enquiry, so a refund made before that is refused; ask Airwallex for
+    def enquiry_to_record(by)
+      raise Admin::Refused, "Only staff named to approve payouts can record a refund." unless StaffMember.approves_payouts?(by)
+
+      call.tap { |dispute| raise Admin::Refused, NO_REFUND_TO_RECORD unless dispute&.refund_to_record? }
+    end
+
+    # shortcut: opened_at is when HiCoach first heard of the enquiry, so a refund made before that isn't found; ask Airwallex for
     # the enquiry's own time if that ever happens.
-    def from_web_app(made, since, payment)
-      ours = payment.card_refunds.flat_map { [ _1.request_id, _1.airwallex_id ] }
-      made.select { _1.made_at && _1.made_at >= since && !ours.include?(_1.request_id) && !ours.include?(_1.refund.id) }
+    def from_web_app(made, dispute)
+      payment = dispute.card_payment
+      # Until it is known whether that one went through, nobody knows if another stands in for it.
+      raise Admin::Refused, "HiCoach's own refund of this payment is still under way. Try again once it has gone through or failed." if payment.card_refunds.under_way.any?
+
+      known = payment.card_refunds.pluck(:request_id, :airwallex_id).flatten + CardDispute.where(card_payment: payment).pluck(:recorded_refund_ids).flatten
+      found = made.select { _1.made_at && _1.made_at >= dispute.opened_at && !known.include?(_1.request_id) && !known.include?(_1.refund.id) }
+      done = found.select { _1.refund.status == "done" }
+      done.presence || raise(Admin::Refused, why_not_recorded(found, dispute))
     end
 
     def why_not_recorded(found, dispute)

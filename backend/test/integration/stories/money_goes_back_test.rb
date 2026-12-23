@@ -432,7 +432,7 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       assert_equal fee_taken, in_wallet(t("2026-12-17 13:00"))
       assert_empty notices
 
-      assert_equal "S$80 is recorded as refunded at Airwallex.", record_refund
+      assert_equal "S$80 is recorded as refunded for the bank's enquiry.", record_refund
       assert_equal fee_taken - PRICE, in_wallet(t("2026-12-17 14:00"))
       lost = "Sarah disputed this payment, so HiCoach gave money back. S$80 is off your wallet."
       assert_equal [ lost, [ lost ] ], [ coach_lesson.dig("payment", "note"), notices ]
@@ -443,7 +443,7 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       # Pressed again by someone whose page is old, and Airwallex's message once more.
       get "/admin/disputes"
       assert_select "[aria-label='Disputes that are over'] td", /Recorded by #{@staff.name}, Thu 17 Dec 2026/
-      assert_select "form[action$='record_refund']", count: 0
+      assert_select "a[href$='/refunds']", count: 0
       assert_equal "There is no refund to record for this one.", record_refund
       dispute(%w[RFI ACCEPTED])
       assert_equal fee_taken - PRICE, in_wallet(t("2026-12-17 15:00"))
@@ -508,7 +508,7 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       assert_equal 4000, @airwallex.captured.sole.last
       dispute(%w[RFI ACCEPTED])
       refund_in_web_app(4000)
-      assert_equal "S$40 is recorded as refunded at Airwallex.", record_refund
+      assert_equal "S$40 is recorded as refunded for the bank's enquiry.", record_refund
       assert_equal earned - 4000, in_wallet(t("2026-12-17 14:00"))
       assert_equal 30, @lesson.reload.reserved_credit_minutes
     end
@@ -559,18 +559,35 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a refund made by hand for something else after the enquiry came: only what staff say was for the enquiry comes off the coach" do
+    story do
+      taught
+      dispute(%w[RFI ACCEPTED])
+      enquiry, other = refund_in_web_app(4000), refund_in_web_app(2000)
+      assert_equal "Tick each refund that was made for the bank's enquiry.", record_refund(tick: [])
+      assert_equal fee_taken, in_wallet(t("2026-12-17 13:00"))
+      assert_equal "S$40 is recorded as refunded for the bank's enquiry.", record_refund(tick: [ enquiry ])
+      assert_equal "Tick each refund that was made for the bank's enquiry.", record_refund(tick: [ enquiry ]), "it is recorded once"
+      assert_equal fee_taken - 4000, in_wallet(t("2026-12-17 14:00"))
+      assert_equal [ enquiry ], CardDispute.sole.recorded_refund_ids
+      get "/admin/disputes/#{CardDispute.sole.id}/refunds"
+      assert_equal [ other ], css_select("input[name='refund_ids[]']").map { _1["value"] }
+      assert_equal fee - 2000, hicoach_keeps(@airwallex), "HiCoach bears it until it is decided who pays (M177)"
+    end
+  end
+
   test "a second enquiry about the other S$40, a day later: its refund comes off the coach too" do
     story do
       taught
       dispute(%w[RFI ACCEPTED], 4000)
       refund_in_web_app(4000)
-      assert_equal "S$40 is recorded as refunded at Airwallex.", record_refund
+      assert_equal "S$40 is recorded as refunded for the bank's enquiry.", record_refund
       travel 1.day
       dispute(%w[RFI ACCEPTED], 4000, id: "second")
       assert_match(/finds no refund/, record_refund("second"), "the first enquiry's refund isn't the second's")
       assert_equal fee_taken - 4000, in_wallet(t("2026-12-18 13:00"))
       refund_in_web_app(4000)
-      assert_equal "S$40 is recorded as refunded at Airwallex.", record_refund("second")
+      assert_equal "S$40 is recorded as refunded for the bank's enquiry.", record_refund("second")
       assert_equal "There is no refund to record for this one.", record_refund("second")
       assert_equal [ fee_taken - PRICE, fee ], [ in_wallet(t("2026-12-18 14:00")), hicoach_keeps(@airwallex) ]
       assert_equal "S$80 charged to your card, S$80 went back", student_payment
@@ -585,7 +602,7 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       travel 1.day
       dispute(%w[RFI ACCEPTED], 4000, id: "second")
       refund_in_web_app(4000)
-      assert_equal [ "S$40 is recorded as refunded at Airwallex." ] * 2, [ record_refund("second"), record_refund ]
+      assert_equal [ "S$40 is recorded as refunded for the bank's enquiry." ] * 2, [ record_refund("second"), record_refund ]
       assert_equal [ 4000, 4000 ], CardDispute.pluck(:refunded_cents)
       assert_equal [ fee_taken - PRICE, fee ], [ in_wallet(t("2026-12-18 14:00")), hicoach_keeps(@airwallex) ]
     end
@@ -603,7 +620,7 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       travel 1.day
       dispute(%w[RFI ACCEPTED], 4000, id: "second")
       refund_in_web_app(4000)
-      assert_equal "S$40 is recorded as refunded at Airwallex.", record_refund("second")
+      assert_equal "S$40 is recorded as refunded for the bank's enquiry.", record_refund("second")
       assert_equal [ fee_taken - PRICE, fee ], [ in_wallet(t("2026-12-18 14:00")), hicoach_keeps(@airwallex) ]
       assert_equal "S$80 charged to your card, S$80 went back", student_payment
     end
@@ -635,7 +652,7 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
       refund_in_web_app(1000)
       StaffMember.update_all(approves_payouts: false)
       get "/admin/disputes"
-      assert_select "form[action$='record_refund']", count: 0
+      assert_select "a[href$='/refunds']", count: 0
       assert_equal "Only staff named to approve payouts can record a refund.", record_refund
       assert_equal 0, CardDispute.sole.refunded_cents
     end
@@ -1118,9 +1135,14 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
 
   def refund_in_web_app(cents, state: "ACCEPTED") = @airwallex.refund_in_web_app(@airwallex.captured.first.first, cents, state: state)
 
-  # What staff read after pressing "Record the refund".
-  def record_refund(id = "dispute")
-    post "/admin/disputes/#{CardDispute.find_by!(airwallex_id: id).id}/record_refund"
+  # What staff read after "Record the refund": they tick all the refunds listed, or those with these ids.
+  def record_refund(id = "dispute", tick: nil)
+    page = "/admin/disputes/#{CardDispute.find_by!(airwallex_id: id).id}"
+    get "#{page}/refunds"
+    unless response.redirect?
+      assert_response :ok
+      post "#{page}/record_refund", params: { refund_ids: tick || css_select("input[name='refund_ids[]']").map { _1["value"] } }
+    end
     (flash[:notice] || flash[:alert]).tap { follow_redirect! }
   end
 

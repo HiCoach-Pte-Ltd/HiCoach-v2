@@ -189,6 +189,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_233000) do
     t.integer "credit_cents", default: 0, null: false
     t.uuid "class_month_id"
     t.integer "refunded_cents", default: 0, null: false
+    t.string "recorded_refund_ids", default: [], null: false, array: true
     t.datetime "refund_recorded_at"
     t.uuid "refund_recorded_by_id"
     t.index ["airwallex_id"], name: "index_card_disputes_on_airwallex_id", unique: true

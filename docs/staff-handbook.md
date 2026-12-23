@@ -253,8 +253,8 @@ follows Airwallex by itself.
 
 **You accepted an enquiry** (the bank only asked, and hadn't taken the money). Accepting it at Airwallex doesn't always
 refund the student, so look there, and refund it there if it isn't done. Once Airwallex shows the refund as accepted, an
-approver presses **Record the refund** beside it on **Disputes**. HiCoach asks Airwallex how much it was, and that comes off
-the coach's wallet once. **Can't be undone.** If HiCoach doesn't find a refund that you see at Airwallex, don't make it
+approver opens **Record the refund** beside it on **Disputes**. HiCoach lists the refunds it finds at Airwallex. Tick only
+those made for the enquiry, not one made for a report about the lesson: what you tick comes off the coach's wallet once. **Can't be undone.** If HiCoach doesn't find a refund that you see at Airwallex, don't make it
 again: tell Joshua. A package or a month of a weekly class has no button: tell Joshua.
 
 **Who may do it:** any staff in the panel. Answering needs a sign-in for Airwallex.
