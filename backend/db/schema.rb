@@ -234,6 +234,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_030000) do
     t.uuid "settled_by_id"
     t.datetime "settled_at"
     t.string "settled_note"
+    t.integer "by_hand_cents", default: 0, null: false
     t.index ["airwallex_id"], name: "index_card_refunds_on_airwallex_id", unique: true
     t.index ["card_payment_id"], name: "index_card_refunds_on_card_payment_id"
     t.index ["class_month_id"], name: "index_card_refunds_on_class_month_id"
@@ -550,6 +551,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_030000) do
     t.integer "refunded_cents", default: 0, null: false
     t.integer "refunded_credit_minutes", default: 0, null: false
     t.integer "credit_taken_back_minutes", default: 0, null: false
+    t.integer "by_hand_cents", default: 0, null: false
     t.index ["decided_at"], name: "index_disagreements_on_decided_at"
     t.index ["decided_by_id"], name: "index_disagreements_on_decided_by_id"
     t.index ["lesson_id"], name: "index_disagreements_on_lesson_id", unique: true
