@@ -591,6 +591,8 @@ void main() {
               as Map<String, dynamic>;
       final days = sent['days'] as List<Object?>;
       expect(days, hasLength(7));
+      // The others stay as the server has them.
+      expect(sent['changed'], [5]);
       expect(days[4], {
         'weekday': 5,
         'blocks': [

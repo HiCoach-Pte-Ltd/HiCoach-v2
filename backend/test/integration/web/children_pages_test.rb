@@ -116,6 +116,21 @@ class WebChildrenPagesTest < ActionDispatch::IntegrationTest
     assert_equal [ "Chloe Moh", 2016 ], chloe.reload.then { [ _1.name, _1.birth_year ] }
   end
 
+  test "a page opened before Chloe's name was changed elsewhere keeps the new name when only the year is changed" do
+    sign_in_as_lisa
+    get "/account/children"
+    form = css_select("form.web-kid-form[action$='#{chloe.id}']").first
+    shown = form.css("input[name^=shown_]").to_h { [ _1["name"], _1["value"] ] }
+    assert_equal({ "shown_name" => "Chloe", "shown_birth_year" => "2017" }, shown)
+    chloe.update!(name: "Chloe Moh")
+
+    post "/account/children/#{chloe.id}", params: { name: "Chloe", birth_year: "2016", **shown }
+    assert_equal [ "Chloe Moh", 2016 ], chloe.reload.values_at(:name, :birth_year)
+    # A name typed on purpose is saved.
+    post "/account/children/#{chloe.id}", params: { name: "Chloe M", birth_year: "2017", **shown }
+    assert_equal [ "Chloe M", 2016 ], chloe.reload.values_at(:name, :birth_year)
+  end
+
   test "removing a child who has had a lesson is refused, and someone else's child is not found" do
     at_sample_time do
       sign_in_as_lisa
