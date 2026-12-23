@@ -130,6 +130,10 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
   /// The request is on its way: everything is off until it lands.
   bool _sending = false;
 
+  /// The lines of the weekly question answered with "Just this lesson": a
+  /// request that was refused is pressed again without asking it twice.
+  String? _justThese;
+
   /// The weekly question, or "Your card" for this request, is open.
   bool _asking = false;
 
@@ -517,14 +521,21 @@ class _BookingState extends ConsumerState<StudentBookingScreen>
     // A class with no place yet, or a new child with no name or birth year,
     // is refused first, so the weekly question isn't asked for nothing.
     if (_details?.weekly case final weekly?
-        when !form.repeat && !form.needsPlace && !form.needsChild) {
+        when !form.repeat &&
+            !form.needsPlace &&
+            !form.needsChild &&
+            _justThese != '${weekly.lines}') {
       _asking = true;
       final yes = await _askWeekly(weekly);
       if (!mounted) return;
       setState(() => _asking = false);
       // Closed without an answer: nothing is sent.
       if (yes == null) return;
-      if (yes) setState(() => form.repeat = true);
+      if (yes) {
+        setState(() => form.repeat = true);
+      } else {
+        _justThese = '${weekly.lines}';
+      }
     }
     await _send(screen, shown: _shownCents);
   }
