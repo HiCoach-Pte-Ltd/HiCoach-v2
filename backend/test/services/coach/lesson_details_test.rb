@@ -165,7 +165,7 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
   test "a coach's cancellation says whose it counts as: the coach's own reason" do
     assert_equal "Your reason: Sick. Away all week. Priya isn't charged.",
                  cancelled_by_coach("coach", inside_window: true, detail: "unwell", note: "Away all week.")
-    assert_nil details(:james_wong_cancelled).dig(:cancellation, :reason_line)
+    assert_equal "Inside your 24-hour cancellation window", details(:james_wong_cancelled).dig(:cancellation, :reason_line)
   end
 
   test "what a student gave as the reason reads as theirs, not the coach's" do
@@ -174,7 +174,31 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     cancellation = Cancellation.create!(lesson: lesson, cancelled_by: lesson.payer, reason: "student", inside_window: true, note: "Fever, sorry.")
     assert_equal "Priya's reason: Fever, sorry", details(lesson).dig(:cancellation, :reason_line)
     cancellation.update!(note: nil)
+    assert_equal "Inside your 24-hour cancellation window", details(lesson.reload).dig(:cancellation, :reason_line)
+    lesson.update_columns(cancellation_night_before_minute: 20 * 60)
+    assert_equal "Inside your cancellation window (from 8 pm the night before)", details(lesson.reload).dig(:cancellation, :reason_line)
+    cancellation.update!(inside_window: false)
     assert_nil details(lesson.reload).dig(:cancellation, :reason_line)
+  end
+
+  test "a cancellation nobody gave a reason for says what happened" do
+    lesson = lessons(:priya_next_sunday)
+    lesson.update!(status: "cancelled")
+    cancellation = Cancellation.create!(lesson: lesson, reason: "no_answer_from_coach", inside_window: false)
+    line = lambda do |reason, by: nil|
+      cancellation.update!(reason: reason, cancelled_by: by)
+      details(Lesson.find(lesson.id)).dig(:cancellation, :reason_line)
+    end
+    assert_equal "You didn't answer in time", line.call("no_answer_from_coach")
+    assert_equal "Nobody accepted this lesson before it ended", line.call("no_answer_from_student")
+    assert_equal "Another booking took this time", line.call("another_booking_accepted")
+    assert_equal "The weekly lessons stopped: the payment couldn't be held 3 times", line.call("series_cancelled")
+    assert_equal "The request was taken back", line.call("request_withdrawn", by: lesson.payer)
+    assert_equal "The lesson was declined", line.call("link_declined", by: lesson.payer)
+    assert_equal "For the weather", line.call("weather", by: users(:daniel))
+    # The coach didn't come: never the student's late cancellation. The app says there is no penalty point.
+    cancellation.update!(inside_window: true)
+    assert_nil line.call("coach_no_show", by: lesson.payer)
   end
 
   test "what the cancel sheet offers: weather from 2 hours before the start, and for one lesson only" do
