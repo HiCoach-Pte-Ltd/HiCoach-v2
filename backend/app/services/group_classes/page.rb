@@ -431,11 +431,11 @@ module GroupClasses
         end
         next unless ClassMonth.paid.exists?(group_class_series: @series, learner_id: member.learner_id, month: month)
 
-        back = ClassMonthShare.waiting_back.where(class_months: { group_class_series_id: @series.id, learner_id: member.learner_id }).sum(:cents)
+        back = ClassMonthShare.waiting_back.where(class_months: { group_class_series_id: @series.id, learner_id: member.learner_id }).to_a
         goes_on = @series.ends_on.nil? || @series.ends_on >= month.next_month
         "#{month.strftime('%B')} is paid for#{" for #{name}" unless own}." \
           "#{" From #{month.next_month.strftime('%-d %B')} you pay for each class." if goes_on}" \
-          "#{" #{Copy.money(back)} for a class that was cancelled goes back to your card." if back.positive?}"
+          "#{" #{Copy.money(back.sum(&:cents))} for a class that was cancelled #{back.first.class_month.back_words}." if back.any?}"
       end
     end
 
@@ -489,6 +489,14 @@ module GroupClasses
     # Ticked to start with, unless the family has a place already, or only its children wait for one: a parent
     # there for a child would join the class themselves with one press.
     def myself_ticked? = (my_places + my_members).empty? && (my_waits.empty? || my_waits.any? { own?(_1) })
+
+    # The one child ticked to start with: when another of the family's children has a place or is in line, and only
+    # this one hasn't. A place costs money, so with several left the page doesn't guess.
+    def child_left(service)
+      done = service.in_ids(@group_class) | my_waits.map(&:learner_id)
+      placed, left = Children.acting_for(@user).partition { done.include?(_1.id) }
+      left.first.name if placed.any? && left.one?
+    end
 
     # The account's own learner has a place already, by the rule of the service its form is sent to (Join or
     # JoinWaitingList), so the form doesn't offer it again.
@@ -831,13 +839,13 @@ module GroupClasses
     end
 
     # For someone whose paid month covered a cancelled class: "S$45 of the month you paid goes back to your
-    # card. ", or for weather "The month you paid isn't refunded for weather. "
+    # card. ", "S$45 of the month you paid can't go back to your card while your bank looks at your dispute. ", or for weather "The month you paid isn't refunded for weather. "
     def month_back_line
       return unless @user
       return ("The month you paid isn't refunded for weather. " if my_places.any? { _1.monthly && _1.month_payer == @user }) if @group_class.cancelled_reason == "weather"
 
-      cents = ClassMonthShare.of_paid_months.where(status: "back", group_class: @group_class, class_months: { payer_id: @user.id }).sum(:cents)
-      "#{Copy.money(cents)} of the month you paid goes back to your card. " if cents.positive?
+      shares = ClassMonthShare.of_paid_months.where(status: "back", group_class: @group_class, class_months: { payer_id: @user.id }).to_a
+      "#{Copy.money(shares.sum(&:cents))} of the month you paid #{shares.first.class_month.back_words}. " if shares.any?
     end
 
     # "Fewer than 3 students had joined by 8 pm the night before", or, for the second check, "Fewer
