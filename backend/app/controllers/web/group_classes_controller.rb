@@ -148,7 +148,8 @@ module Web
 
       week = Date.iso8601(params[:week].to_s)
       shown = @group_class.starts_at.in_time_zone.to_date
-      "You don't have a place on #{Copy.day(week)}, so this page shows the class on #{Copy.day(shown)}." unless week == shown
+      day = ->(date) { Copy.past_day(date, Time.current) }
+      "You don't have a place on #{day.(week)}, so this page shows the class on #{day.(shown)}." unless week == shown
     rescue Date::Error
       nil
     end
