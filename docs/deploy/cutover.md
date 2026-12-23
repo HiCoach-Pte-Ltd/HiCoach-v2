@@ -114,6 +114,11 @@ bash rehearsal.sh import credit
 Each line is one balance, the most hours first, for example "6 h, coach_not_moved: v2 login 5ffff91d-..., v1 student ...,
 v1 coach ...". It gives ids and no names, because Google keeps what it prints in its log.
 
+Under the balances is a second list: what v1 had taken, credit or card money, for lessons it hasn't finished and that don't move.
+`cancellation_pending_in_v1`, `weather_request_open`, `hot_slot_open`, `still_open_after_its_end` and
+`credit_lesson_with_no_usable_wallet`: settle those in v1, as items 2 to 4 above say. `coach_not_moved`, `student_not_moved` and
+`account_switched_off`: what these people get isn't decided either (step 3 below).
+
 1. Open the student in the rehearsal site's admin panel: Students, any student, then put the v2 login id in the address in
    place of the one that is there. Their name is the real one. Their email and phone number aren't: look those up by name in v1.
    "not in v2" means the student's own account doesn't move: look them up in v1.
@@ -125,8 +130,8 @@ v1 coach ...". It gives ids and no names, because Google keeps what it prints in
 Apple Pay on hicoach.app needs `docs/deploy/staging.md`, step 13, done again in the real Airwallex account once
 v2 answers on that address. Leave `AIRWALLEX_APPLE_PAY` off until then: cards work without it.
 Google Pay is the same with step 14 and `AIRWALLEX_GOOGLE_PAY`.
-PayNow for packages is the same with step 15, item 1, and `AIRWALLEX_PAYNOW`. Leave it off until it has been tried on the
-test site: nothing about it has been yet.
+PayNow for packages: `docs/deploy/joshua-steps.md`, W. It was tried on the test site on 23 Dec 2026; what wasn't tried is in
+`docs/deploy/staging.md`, step 15.
 
 Crash reports: put `SENTRY_DSN` on the live backend, the same value as the test site's `STAGING_SENTRY_DSN`
 (`docs/deploy/joshua-steps.md`, N), once the privacy policy says so (N, "Before you start"). Without it nothing breaks,
@@ -603,14 +608,20 @@ the credit v1 still shows somebody and v2 doesn't, for each reason (step 8). One
 how many of those HiCoach never asks, because their first such lesson is more than 20 days after the import. The others
 list what the import left for a person to settle ("Before the night", above).
 
-Three more notes, best read on the rehearsal's check, a week before the night:
+Five more notes, best read on the rehearsal's check, a week before the night:
 
 - **"credit below zero in v1":** those students start with no credit in v2. What they owe in lessons isn't carried over.
 - **"pairs of lessons to come at the same time with one coach":** both lessons moved. Ask the coach which one stays.
+- **"taken in v1 for lessons that didn't move":** v1 took this credit or card money for a lesson it hasn't finished, and the
+  lesson isn't in v2. No other note says how much. "Before the night" says what to do for each reason. One settled in v1 is
+  gone from the next check. `bash rehearsal.sh import credit` lists them by id, under the balances.
+- **"WhatsApp numbers that look like a Singapore mobile behind another country's code":** for example +44 and 9123 4567. The
+  import keeps the number as v1 has it. Ask the person, who corrects it in the app.
 - **"card lessons to come with no price in v1":** v2 charges the coach's rate for each, as shown beside it. If the lesson was
   meant to be free, ask Claude before the jobs are turned on.
 
-**"dates to come on which a coach had other hours in v1":** v2 offers the coach's usual hours on these dates. A week before the
+**"dates to come on which a coach had other hours in v1":** the import moves these hours, so only the few it couldn't tell for sure are
+listed (no hours given, past midnight, or no date). v2 offers the coach's usual hours on them. If the number is 0, there is nothing to do. A week before the
 night, from the rehearsal's check, open each coach by the id in the rehearsal site's admin panel (`rehearsal.md`, "Running the
 import", step 5, says how) and write to them. After the move they block hours with a busy event in the calendar they connected, or the
 whole day with "Set a holiday" in Schedule, which cancels that day's lessons. Extra hours on one date can't be opened: a student

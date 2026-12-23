@@ -37,7 +37,7 @@ build. With Apple's part it takes about 45 minutes, and rows 1 to 3 fit into tha
 | Stripe | A copy of the saved cards | On the day you write to Airwallex about the cards | 10 days, once it has everything it asked for |
 | Airwallex | Reading that copy in | When Stripe's file is ready | Not said for the whole of it. Q has what is known |
 | Google | HiCoach reading and writing calendars | Right after the night (E, item 3) | Up to 10 days. Its check of the name and logo comes first, 2 to 3 working days |
-| Airwallex | Apple Pay, Google Pay and PayNow on hicoach.app | After the live server is up | PayNow at once. The other two: not said |
+| Airwallex | Apple Pay, Google Pay and PayNow on hicoach.app | After the live server is up. PayNow's clicks are in W | PayNow at once. The other two: not said |
 | Apple | The new app | Row 10 below | Half within 24 hours, 9 out of 10 within 48 hours |
 | Google Play | The new app | Row 10 below | Up to 7 days, longer in exceptional cases. Google says to allow at least a week |
 
@@ -79,9 +79,9 @@ leaves out the waiting. Rows 1 to 5 are "Today's order", above.
 |---|---|---|---|---|
 | **Weeks before the night** | | | | |
 | 6 | Make the live server, with its jobs off | `live.md`, steps 1 to 4 | About 50 minutes | Row 1, and Airwallex's approval of the real account |
-| 7 | Crash reports, Apple's key for closed accounts, and HiCoach as a sender to Apple's private addresses | N, P, V | 50 minutes | Row 6, and your sentence in the privacy policy for N. V waits only for Amazon (`staging.md`, step 10), and must be done before the night |
+| 7 | Crash reports, Apple's key for closed accounts, HiCoach as a sender to Apple's private addresses, and Google and Apple in the coach app's browser version | N, P, V, X | 1 hour | Row 6, and your sentence in the privacy policy for N. X waits for nothing. V waits only for Amazon (`staging.md`, step 10), and must be done before the night |
 | 8 | Rehearse the night on the live server while it is empty, then empty it. The old app keeps running, and v2's jobs stay off the whole time | H, then `cutover.md`, "The night on one page", and S for what only a trial can answer | An evening | Row 6, and Claude beside you |
-| 9 | hicoach.app moves, jobs on, the reviewers' sign-ins, watching | `live.md`, steps 5 to 8 | About 45 minutes | Row 8 |
+| 9 | hicoach.app moves, jobs on, the reviewers' sign-ins, watching. Then PayNow, 10 minutes more | `live.md`, steps 5 to 8. PayNow is W | About 45 minutes | Row 8 |
 | 10 | Send the app to both stores, and hold the release | O (F is part of it) | About 1 hour | Rows 4, 7 and 9, then the stores |
 | 11 | Put Airwallex's list of cards in, and look each card up | Q, step 5 | 15 minutes | Rows 2 and 6 |
 | 12 | Copy the coaches' photos and videos | R | 20 minutes | Row 6 |
@@ -512,7 +512,7 @@ real money moves, and nothing changes in the app.
 You can run it as often as you like. Each run leaves two test charges of S$10, two test refunds (S$4 and S$10) and a test payout of S$10
 in the sandbox.
 
-### U. Google and Apple in the browser version of the coach app (10 minutes, before the night)
+### X. Google and Apple in the browser version of the coach app (10 minutes, before the night)
 
 A coach whose phone is too old for the new app has only the browser, `https://coach.hicoach.app`. Until this is done, a coach who
 joined with Google or Apple can't get in there. The buttons are built and hidden. Do both parts first: a button that shows before its
@@ -705,7 +705,7 @@ itself, so its order may differ.
    | Core Resources | **Balances** | Read | Reads how much there is to pay coaches from. Also how HiCoach checks every hour that Airwallex answers | No payout can be approved. You get an email that says "Airwallex can't be reached", though cards work |
    | Payouts | **Beneficiaries** | Read and Write | Saves and removes a coach's bank account | No coach can add a bank account |
    | Payouts | **Transfers** | Read and Write | Sends a payout and asks whether it arrived | An approved payout stays on its way and never leaves. **There may be no email about it** |
-   | Finance | **Financial Transactions** | Read | Nothing yet. A daily check of HiCoach's money against Airwallex's list is being built, and needs it | That daily check can't run |
+   | Finance | **Financial Transactions** | Read | Compares HiCoach's money with Airwallex's own list every morning | Nobody is told when the two differ. After 3 days without the list you get an email that says so |
 
 5. If it offers a list of allowed addresses (Airwallex calls it IP whitelisting), leave it empty. The live server has no fixed address, and
    a list would lock it out.
@@ -1105,6 +1105,34 @@ Steps 1 to 6 were read on Apple's help page on 23 Dec 2026. The names marked * a
 
 Tell Claude how it went. The live server sends from the same address, so this is done once for both.
 
+### W. Switch PayNow on for hicoach.app (10 minutes, after `live.md`, step 6)
+
+PayNow is for packages only, and only on hicoach.app in a browser. The app takes cards. Everything works without it, so it never holds
+up the night.
+
+**When:** once hicoach.app has moved to the live server and the jobs are on (row 9). Do it before the night if you can, while nobody
+is buying yet. After the night is fine too.
+
+Claude can't sign in to Airwallex, so a button there may be named a little differently. If one isn't there, send Claude a picture.
+
+1. Open `https://www.airwallex.com/app` and sign in. This is the **real** account, not the sandbox.
+2. If the top left shows more than one company, choose **HICOACH PTE. LTD.**
+3. Open **Payments → Payment methods**, find **PayNow** and press **Activate** or **Enable**.
+   - What you should see: PayNow marked as active. If it says that it is being checked, stop here and come back when it is active.
+   - If **Payments** still says **Get started**, taking payments isn't approved yet: Q, step 1.
+4. On GitHub open the HiCoach-v2 repository → **Settings → Secrets and variables → Actions → Variables → New repository variable**.
+   Name `LIVE_PAYNOW`, value `1`. If the name is there already, change its value to `1`.
+5. Open **Actions → Live → Run workflow**. Type `RELEASE LIVE` in the first box. Leave **The jobs** on "as they are", **Which version** empty and
+   the coach app unticked. Press **Run workflow**.
+6. **See that it works.** Once a coach on the live server has a package for sale, sign in to hicoach.app as a student and open that
+   package. The first button says "Pay S$... with PayNow". Press it: a QR code shows. **Don't scan it, unless you mean to pay: it is
+   real money.** Press **Not now**.
+
+Not tried on the test site: a code that runs out or is cancelled before anybody pays, and a refund (`staging.md`, step 15). So look at
+the first real PayNow payment in Airwallex, and tell Claude if anything looks wrong.
+
+**To undo it:** set `LIVE_PAYNOW` to `0` and run the workflow again. Cards go on as before.
+
 ## 1b. Renew the signing profile Codemagic keeps (5 minutes, only when a build asks for it)
 
 Do it when a build says the profile "doesn't include" something, or can't find a profile. The profile also ends by itself after a year.
@@ -1138,7 +1166,7 @@ If one of these ever has to be done again, its clicks are in the page named besi
 - **D.** Airwallex's messages to the test site: step 9. The setting was on in the run of 23 Dec 2026. Nobody has seen a message arrive; Claude looks
   for one during the tries.
 - **D2 and D3.** Apple Pay, Google Pay and PayNow in the sandbox: steps 13 to 15. Done 22 and 23 Dec 2026. hicoach.app needs the same in the real
-  account (`docs/deploy/live.md`).
+  account: PayNow is W, the other two are in `docs/deploy/live.md`, step 6.
 - Apple's four ticks on the App ID `com.app.hiCoach`: Sign In with Apple, Associated Domains, Push Notifications, Time Sensitive Notifications.
   Done 16 Dec 2026.
 - Firebase's six values in Codemagic (the list at the top of `codemagic.yaml`), and pushes from the test site: step 12. Done 16 Dec 2026.

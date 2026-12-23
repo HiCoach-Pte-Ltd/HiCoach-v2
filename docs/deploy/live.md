@@ -222,7 +222,7 @@ Items 1 to 4 have to be done **before the apps are sent for review**.
    You can be that coach, or a coach who agreed to it. **Don't put a coach on the staff list for this**: staff can read everybody's chats. Send Claude their name. The night's emptying
    names everybody who joined, deletes this coach's page with the rest, and needs to be told that they are expected. Until then anybody who finds the page can ask them for a lesson.
 5. Email: use "Forgot password?" with an address that has joined the live site, and see the code arrive.
-6. Apple Pay, Google Pay and PayNow: `staging.md`, steps 13 to 15, in the **real** Airwallex account. Tell Claude after each one. Cards work without them.
+6. Apple Pay and Google Pay: `staging.md`, steps 13 and 14, in the **real** Airwallex account. Tell Claude after each one. PayNow: `joshua-steps.md`, W. Cards work without all three.
 
 Codemagic, for the build that goes to the stores: `API_BASE_URL` is `https://api.hicoach.app` and `APPLE_REDIRECT_URI` is
 `https://api.hicoach.app/api/v1/sessions/apple/callback`.
@@ -711,7 +711,8 @@ because they are at different times:
 payment of theirs would be real money. So the emptying names them first and refuses until they are dealt with.
 
 **The emptying also clears what staff typed**: the staff list, a changed fee, promo codes, banners and the oldest app version.
-Put those in after the import, not before.
+Put those in after the import, not before. The old app's 2 banners don't move either: add the ones you still want under **Banners**, which asks
+for the picture, what it says and its dates.
 
 ## Not built yet
 

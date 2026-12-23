@@ -146,6 +146,11 @@ class WebPageFrameTest < ActionDispatch::IntegrationTest
     ENV["APPLE_WEB_CLIENT_ID"] = "app.hicoach.web"
     with_google { get "/home" }
     assert_includes response.body, "New to HiCoach? Continue with Google or Apple to make your account."
+
+    # For 8 weeks after the move, somebody from the old app is told to come in the way they did there.
+    V1Import.create!(v1_table: "users", v1_id: SecureRandom.uuid, skip_reason: "deleted", created_at: 55.days.ago)
+    with_google { get "/home" }
+    assert_select "#sign-in-new", "New here? Start with Google or Apple. Had the old HiCoach app? Sign in the same way as before."
   ensure
     ENV["GOOGLE_WEB_CLIENT_ID"], ENV["APPLE_WEB_CLIENT_ID"] = before
   end

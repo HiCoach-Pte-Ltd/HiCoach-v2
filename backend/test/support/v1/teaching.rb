@@ -69,7 +69,7 @@ module V1Database
     date.call(:jan_10, :daniel, Date.new(2027, 1, 10), time_zone: "Asia/Singapore"),
     # Midnight on 20 Jan at +13:00 is still 19 Jan in Singapore, the day v1 showed.
     date.call(:jan_20_far_east, :daniel, Date.new(2027, 1, 20), time_zone: "+13:00"),
-    # Special hours on one date: v2 has no place for them.
+    # Other hours than usual on one date.
     date.call(:special, :daniel, Date.new(2027, 2, 1), unavailable: false),
     # The same, later: a Monday with 9 to 11am in two pieces; a Tuesday v1 doesn't say is blocked or not, with no hours;
     # a Monday with his usual hours; a Wednesday late at night; no date; and a coach who isn't moved.
