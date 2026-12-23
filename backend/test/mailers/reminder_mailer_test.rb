@@ -95,6 +95,18 @@ class ReminderMailerTest < ActionMailer::TestCase
     assert_includes words(mail), "Add a new card: https://hicoach.app/account/card"
   end
 
+  test "Airwallex couldn't be reached: the email doesn't blame the card or send anyone to it" do
+    mail = email_for("lesson_hold_failed", series_ended: false, out_of_reach: true)
+    assert_includes words(mail), "HiCoach couldn't reach the bank to hold the payment for your lesson with Daniel on Sat 12 Dec, 9:00 am, so it's cancelled. " \
+                                 "Nothing was charged, and nothing is wrong with your card. You can book it again."
+    assert_includes words(mail), "Book again: https://hicoach.app/#{lesson.coach_profile.slug}"
+    assert_no_match "account/card", mail.html_part.body.to_s
+
+    mail, place = class_email("class_place_lost", weekly_ended: false, out_of_reach: true)
+    assert_includes words(mail), "so it's given up. Nothing was charged, and nothing is wrong with your card. You can join again if there is still space."
+    assert_includes words(mail), "See the class: https://hicoach.app/g/#{place.group_class.shared_code}"
+  end
+
   test "a hold lost close to the lesson: fix it, or the coach can call the lesson off" do
     mail = email_for("lesson_hold_lost", amount_cents: 8000)
     assert_equal "Fix the payment for your lesson on Sat 12 Dec", mail.subject
