@@ -77,9 +77,9 @@ class ChatHeader extends StatelessWidget {
       children: [
         HcPhoneBack(
           onBack: onBack,
-          child: IconButton(
+          builder: (back) => IconButton(
             tooltip: 'Back',
-            onPressed: onBack,
+            onPressed: back,
             icon: Icon(Symbols.chevron_left_rounded, color: ink),
             style: side,
           ),
@@ -942,6 +942,7 @@ class _ChatReportSheetState extends State<ChatReportSheet> {
         HcTextField(
           label: 'What happened?',
           controller: _reason,
+          enabled: !_sending,
           maxLength: 500,
           maxLines: 4,
           textCapitalization: TextCapitalization.sentences,
@@ -952,7 +953,7 @@ class _ChatReportSheetState extends State<ChatReportSheet> {
           child: Text(_sending ? 'Sending…' : 'Send to HiCoach'),
         ),
         TextButton(
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: () => Navigator.of(context).maybePop(),
           child: Text(
             'Go back',
             style: HiCoachText.bodyStrong.copyWith(color: c.ink),

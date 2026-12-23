@@ -20,6 +20,36 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
   # The booking steps on the page: those done, and the one to do.
   def steps = [ ".web-step-done", ".web-step[aria-current=step]" ].map { |kind| css_select("#{kind} .web-step-name").map { _1.children.find(&:text?)&.text.to_s } }
 
+  # A coach's link after the move from the old app: another email makes a new, empty account, which would pay beside its old credit.
+  test "for 8 weeks after the move, a login with no coach is told where its credit from the old app may be, with a way to sign out" do
+    line = "Used HiCoach before? If your credit with Daniel isn't here, sign out and sign in with the email you used then, or write to hello@hicoach.app."
+    newcomer = User.create!(email: "new.login@example.sg", name: "Hui Min", password: "correct-horse", whatsapp_number: "+6591110004", roles: [])
+    sign_in = -> { post "/auth/password", params: { email: newcomer.email, password: "correct-horse", return_to: PAGE } }
+    at_sample_time do
+      get PAGE
+      assert_select "#sign-in", text: /Had the old HiCoach app/, count: 0
+      sign_in.call
+      get PAGE
+      assert_not_includes response.body, "Used HiCoach before?"
+
+      V1Import.create!(v1_table: "users", v1_id: SecureRandom.uuid, skip_reason: "deleted", created_at: 1.day.ago)
+      get PAGE
+      assert_select ".web-box p", line
+      assert_select ".web-box form[action='/auth'] input[name=return_to][value='#{PAGE}']"
+
+      # Someone with a coach, Daniel or another, is in the right account.
+      sign_in_as_lisa
+      get PAGE
+      assert_not_includes response.body, "Used HiCoach before?"
+    end
+
+    travel_to(t("2026-12-11 08:45") + 8.weeks) do
+      sign_in.call
+      get PAGE
+      assert_not_includes response.body, "Used HiCoach before?"
+    end
+  end
+
   test "anyone sees the price, the cancellation rule and the free times; booking asks to sign in" do
     at_sample_time { get PAGE }
     assert_response :ok
@@ -308,6 +338,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, %(name="learner_id" value="#{learners(:chloe).id}")
     assert_equal "A new child", css_select("input[name=learner_id][value=new]:not([checked]) + span").sole.text
     assert_includes response.body, %(name="child_name")
+    assert_select "[data-book-child] noscript", 'Only if you chose "A new child".', "the page's script hides these fields until then"
     assert_includes response.body, %(<select id="book-child-year" name="child_birth_year">)
     assert_includes response.body, %(<option value="2009">2009</option>)
     assert_includes response.body, "Daniel books the court"
@@ -755,8 +786,14 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
         assert_response :ok
         assert_select ".web-book-money", /\APaid with your credit\./
         assert_select ".web-card-page p", "Lessons are paid by card, after any credit you have with Daniel. Add yours once and it is used for every lesson you book."
+        alone = "Lessons are paid by card. Add yours once and it is used for every lesson you book."
         get "/account/card"
-        assert_select ".web-card-page p", "Lessons are paid by card. Add yours once and it is used for every lesson you book."
+        assert_select ".web-card-page p", alone
+        # Credit doesn't pay for a class.
+        coach.coach_sports.sole.update!(class_rates: { "2" => 6000, "3" => 5000 })
+        post "#{PAGE}/book", params: { times: [ "2026-12-13T09:00:00+08:00" ], class_size: "3", location_name: "Kallang Tennis Centre" }
+        assert_select "h1", "Your card"
+        assert_select ".web-card-page p", alone
       end
     end
   end
