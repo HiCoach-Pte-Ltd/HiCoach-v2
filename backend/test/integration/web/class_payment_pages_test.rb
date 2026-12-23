@@ -255,6 +255,12 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
         get path
         assert_includes shown, "Your place is booked"
         assert_includes shown, "December is paid for. From 1 January you pay for each class."
+        # The email's link, opened once it is paid or too late.
+        get page
+        assert_select "main p", "December is paid for."
+        month.update_columns(status: "failed")
+        get page
+        assert_select "main p", "December can't be paid for any more."
 
         month.update!(payer: users(:marcus))
         get page

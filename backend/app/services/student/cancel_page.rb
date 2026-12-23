@@ -13,6 +13,7 @@ module Student
     # "Lisa pays S$80".
     def initialize(lesson, scope:, now:, user: nil)
       @lesson = lesson
+      @user = user
       @payer_name = Copy.first_name(Family.payer_for(user, lesson)&.name) if user
       @scope = scope.presence
       @scope = "this_lesson" if @scope.nil? && !series?
@@ -46,7 +47,8 @@ module Student
     def intro_lines
       return [ cost_line(@lesson), free_until_line ].compact unless all_later?
 
-      [ "Your #{weekly_time} lessons with #{coach_first_name} stop, and #{coach_first_name} can give the time to someone else." ]
+      whose = @user.nil? || @lesson.learner.user_id == @user.id ? "Your" : "#{Copy.first_name(@lesson.learner.name)}'s"
+      [ "#{whose} #{weekly_time} lessons with #{coach_first_name} stop, and #{coach_first_name} can give the time to someone else." ]
     end
 
     # For this and all future lessons: each lesson with what it costs.
@@ -70,9 +72,10 @@ module Student
     def keep_label = all_later? ? "Keep the lessons" : "Keep the lesson"
 
     # What the lesson's page says once it is done. scope: what was cancelled, this_lesson or all_later.
-    def self.done_notice(lessons, coach_first_name, scope:)
+    def self.done_notice(lessons, coach_first_name, scope:, user:, now:)
       done = lessons.size == 1 ? "The lesson is cancelled" : "#{lessons.size} lessons are cancelled"
-      "#{done}#{', and the weekly lesson has stopped' if scope == 'all_later'}. #{coach_first_name} has been told."
+      [ "#{done}#{', and the weekly lesson has stopped' if scope == 'all_later'}. #{coach_first_name} has been told.",
+        Credits.moved_line(lessons, user, now: now) ].compact.join(" ")
     end
 
     private

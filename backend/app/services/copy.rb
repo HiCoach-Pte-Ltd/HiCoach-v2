@@ -335,9 +335,9 @@ module Copy
     "Students still have #{sport_name.downcase} credit with you. You can stop teaching it once that credit is used or has expired."
   end
 
-  # A sport with lessons still to come can't be removed (sport_in_use).
-  def self.sport_in_use(sport_name)
-    "You have #{sport_name} lessons still to come. Cancel them, or let them finish, first."
+  # A sport with lessons or group classes still to come can't be removed (sport_in_use).
+  def self.sport_in_use(sport_name, what = "lessons")
+    "You have #{sport_name} #{what} still to come. Cancel them, or let them finish, first."
   end
 
   # A lesson link for a sport without its rate yet (rate_needed).
@@ -665,6 +665,9 @@ module Copy
   def self.day_year(date)
     date.strftime("%-d %b %Y")
   end
+
+  # As the app says it. provider: "google" or "apple".
+  def self.provider_unavailable(provider) = "#{provider.capitalize} sign-in isn't available right now. Try again in a minute."
 
   # "Sat 12 Dec, 11:00 am".
   def self.day_time(time)

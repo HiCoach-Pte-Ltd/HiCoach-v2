@@ -68,7 +68,7 @@ Where a line starts with *CARDS* or *PHOTOS*, keep the one that is true, delete 
 > - Your account. Sign in as you do now, with the same email and password, or with Google or
 >   Apple. The first time, we may email you a code to check it's you.
 > - Your booked lessons and weekly lessons.
-> - Your students, and the lesson credit they have left with you.
+> - Your students, and the lesson credit they have left with you. Lessons on credit from the old app add nothing to your new Wallet.
 > - Your hours, rate, packages and reviews.
 > - Your chats from the last 2 years, without photos or files.
 > - *PHOTOS, moved:* Your profile photo and your intro video.
@@ -105,6 +105,8 @@ Where a line starts with *CARDS* or *PHOTOS*, keep the one that is true, delete 
 > *PHOTOS, moved:* Your lessons, students, their credit, your hours, rate, packages, reviews, chats, photo and video move by themselves.
 >
 > *PHOTOS, not moved:* Your lessons, students, their credit, your hours, rate, packages, reviews and chats move by themselves.
+>
+> Lessons on credit from the old app add nothing to your new Wallet.
 >
 > After the move, please:
 > 1. Update the app and sign in as you do now.

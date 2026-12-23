@@ -21,11 +21,11 @@
   <% [ flash[:leave_error], flash[:join_error], flash[:error] ].compact.each do |refusal| %>
     <p class="web-error" role="alert"><%= refusal %></p>
   <% end %>
-  <% [ flash[:left_notice], flash[:wait_notice], flash[:notice], @other_week_line ].compact.each do |notice| %>
+  <% [ flash[:card_paid], flash[:left_notice], flash[:wait_notice], flash[:notice], @other_week_line ].compact.each do |notice| %>
     <p class="web-notice" role="status"><%= notice %></p>
   <% end %>
 
-  <% lines = [ @page.intro, @page.own_line, @page.weather_line, *@page.no_show_lines, *@page.month_lines, *@page.given_lines, *@page.late_lines ].compact %>
+  <% lines = [ @page.intro(told: @other_week_line.nil?), @page.own_line, @page.weather_line, *@page.no_show_lines, *@page.month_lines, *@page.given_lines, *@page.late_lines ].compact %>
   <% if lines.any? || @page.other_weeks.any? || @page.no_show_take_backs.any? %>
     <div class="web-lines">
       <% lines.each do |line| %>
@@ -187,7 +187,7 @@
   <%# Message, the coach's page and, with a place, cancelling it, as the app's action tiles (the coach's own
       page has none of them). Each Cancel opens a pop-up that asks first (HTML popover, no script). %>
   <% leavers = state == :joined ? @page.my_learners : [] %>
-  <% chat_path, coach_page_path = @page.chat_path, @page.coach_page_path unless current_user && current_user.id == @page.coach.user_id %>
+  <% chat_path, coach_page_path = @page.chat_path, @page.coach_page_path unless @page.own_class? %>
   <% if chat_path || coach_page_path || leavers.any? || @page.no_show_buttons.any? %>
     <div class="web-actions" role="group" aria-label="About this class">
       <% if chat_path %>

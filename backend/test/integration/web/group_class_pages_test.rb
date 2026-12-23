@@ -401,6 +401,7 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
       GroupClasses::Cancel.new(week.coach_profile, week, scope: "this_class", reason: "other", now: Time.current).call
       get "#{weekly_path}?week=2026-12-30"
       assert_includes CGI.unescapeHTML(response.body), "The class on Wed 30 Dec is cancelled, so this page shows the class on Wed 16 Dec."
+      assert_not_includes response.body, "Daniel has been told.", "of joining, which was long ago"
     end
   end
 
@@ -737,7 +738,7 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
       %i[marcus priya].each { GroupClasses::Join.new(small, users(_1), now: now, myself: true).call }
       [ path, "/g/#{small.display_code}" ].each do |page|
         get page
-        assert_select ".web-lines p", text: "This is your own class. Students join it here."
+        assert_select ".web-lines p", text: "This is your own class. Students join here."
         assert_select "form[action$='/join'], form[action$='/wait']", count: 0
       end
     end
@@ -775,5 +776,20 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
     assert_select ".web-head h1", text: "Daniel cancelled this class"
     assert_select ".web-head .web-chip-cancelled", text: "Cancelled"
     assert_select "form[action$='/join']", count: 0
+  end
+
+  test "Daniel's own class page says students join here, with no form he could only be refused by" do
+    users(:daniel).update!(password: "correct-horse", whatsapp_number: "+6591234567")
+    at_sample_time do
+      sign_in_on_the_page(:daniel)
+      get path
+      assert_includes css_select("main").text, "This is your own class. Students join here."
+      assert_select "form[action$='/join']", count: 0
+    end
+    travel_to(@class.ends_at + 1.day) do
+      get path
+      assert_select "h1", "This class has started"
+      assert_no_match(/Ask Daniel/, response.body)
+    end
   end
 end

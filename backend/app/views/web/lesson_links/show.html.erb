@@ -10,13 +10,17 @@
     while it waits for an answer and the title after, then the coach's photo and name with the lesson. %>
 <%= render "web/shared/head", title: @page.band_title, sheet: false, line: @page.intro, page: @page,
       **(current_user ? { back_path: "/lessons", back_label: "Lessons" } : {}),
-      **(state == :confirmed ? { tone: :booked, word: "Booked" } : {}) %>
+      **(state == :confirmed && !@page.over? ? { tone: :booked, word: "Booked" } : {}) %>
 
 <div class="web-detail">
   <%# A refused Accept or Decline says why at the top, where the page opens again (a card the bank turned down,
       a link closed meanwhile); a stopped or owing account has its own line in the box instead. %>
   <% if flash[:confirm_error] && !(current_user && state == :waiting && (@page.stopped? || @page.owes?)) %>
     <p class="web-error" role="alert"><%= flash[:confirm_error] %></p>
+  <% end %>
+  <%# Back from the card page, at the top again: the card is there, and nothing is booked yet. %>
+  <% if flash[:card_paid] %>
+    <p class="web-notice" role="status"><%= [ flash[:card_paid], (@page.accept_below_line if state == :waiting) ].compact.join(" ") %></p>
   <% end %>
   <% if state == :confirmed %>
     <div class="web-lines web-lines-lead">
@@ -127,7 +131,7 @@
     <a class="web-button" href="<%= @page.chat_path %>"><%= @page.message_label %></a>
   <% end %>
 
-  <% if (state == :other_account && !@page.other_parent) || (state == :booked && current_user) %>
+  <% if (state == :other_account && !@page.other_parent) || (state == :booked && current_user && !@page.by_coach?) %>
     <%= form_with url: "/auth", method: :delete do %>
       <%= hidden_field_tag :return_to, request.path %>
       <button type="submit" class="web-button web-button-secondary">Sign out</button>
@@ -140,26 +144,26 @@
     </div>
   <% end %>
 
-  <% if state == :taken && @page.booking_page? %>
+  <% if state == :taken && @page.booking_page? && !@page.by_coach? %>
     <a class="web-button" href="<%= @page.other_times_url %>" rel="noreferrer">Go to <%= @page.coach_first_name %>'s booking page</a>
     <p class="web-hint web-center"><%= @page.booking_page_shown %></p>
   <% end %>
 
   <% if @page.still_booked.any? %>
     <a class="web-button" href="/lessons">See your lessons</a>
-  <% elsif @page.cancelled_lesson_path %>
-    <a class="web-button" href="<%= @page.cancelled_lesson_path %>">See the lesson</a>
+  <% elsif (lesson_id = @page.lesson_to_see_id) %>
+    <a class="web-button" href="/home/lessons/<%= lesson_id %>">See the lesson</a>
   <% end %>
 
   <%# Message, as the app's action bar has it; the coach's own link and a declined one leave it out (the declined
       page has it as its one button). %>
-  <% if @page.chat_path && !(current_user && current_user.id == @link.coach_profile.user_id) && !@page.declined_by_viewer? %>
+  <% if @page.chat_path && !@page.by_coach? && !@page.declined_by_viewer? %>
     <div class="web-actions" role="group" aria-label="Ask about this lesson">
       <a class="web-action" href="<%= @page.chat_path %>"><%= @page.message_label %><%= icon(:messages) %></a>
     </div>
   <% end %>
 
-  <% unless current_user && current_user.id == @link.coach_profile.user_id %>
+  <% unless @page.by_coach? %>
     <%= render "web/shared/app_offer", offer: Student::AppOffer.lesson_link %>
   <% end %>
 </div>

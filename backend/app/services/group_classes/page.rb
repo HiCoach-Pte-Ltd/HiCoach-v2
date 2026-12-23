@@ -93,16 +93,16 @@ module GroupClasses
     # The fields for children in the join and waiting list forms open from this.
     CHILD_BUTTON = "Add a child".freeze
 
-    # The sentence under the title, or nil.
-    def intro
+    # The sentence under the title, or nil. told: not when the page says why it shows another week than asked for.
+    def intro(told: true)
       return if missed?
       return paid_line if attended?
 
       {
-        joined: [ told_line_once_joined, joined_line, guest_line, away_line ].compact.join(" "),
+        joined: [ told_line_once_joined(told), joined_line, guest_line, away_line ].compact.join(" "),
         waiting: waiting_line,
         full: full_intro,
-        started: "It's too late to join this one. Ask #{coach_first_name} if another class is coming up.",
+        started: [ "It's too late to join this one.", ("Ask #{coach_first_name} if another class is coming up." unless @user&.id == @coach.user_id) ].compact.join(" "),
         taken: "Someone booked this time with #{coach_first_name} before anyone joined the class. Ask " \
                "#{coach_first_name} for a new class, or pick a time on their booking page.",
         cancelled: cancelled_intro
@@ -509,7 +509,7 @@ module GroupClasses
 
     # The coach opening their own class's link: students join it, so it offers them no form (Join refuses them).
     def own_class? = @user&.id == @coach.user_id
-    def own_line = ("This is your own class. Students join it here." if own_class? && details?)
+    def own_line = (Copy.refusal("class_own") if own_class? && details?)
     def join_form? = can_join? && !own_class?
     def wait_form? = can_wait? && !own_class?
 
@@ -1084,10 +1084,10 @@ module GroupClasses
     end
 
     # "Daniel has been told." of joining, not of anything that happens once the class is on.
-    def told_line_once_joined
+    def told_line_once_joined(told)
       return "You started this class." if mine?
 
-      "#{coach_first_name} has been told." unless started?
+      "#{coach_first_name} has been told." if told && !started?
     end
 
     # "S$75 to S$90 each", or "S$90 each" when every size pays the same.
