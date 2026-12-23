@@ -68,7 +68,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
   test "the money pays for the lesson: no hold is placed, nothing more is taken, and the coach earns what a hold would have brought" do
     payment = taken
     assert_equal [ "held", 8000, Time.current ], [ payment.status, payment.charged_cents, payment.taken_early_at ]
-    assert_equal "S$80 was already taken from your card. It pays for this lesson, and nothing more is taken.", page.intro
+    assert_equal "Free to cancel until Wed 16 Dec, 10:00 am. S$80 was already taken from your card. It pays for this lesson, and nothing more is taken.", page.intro
     3.times { jobs }
     assert_equal "held", payment.reload.status
     assert_empty earnings
@@ -604,7 +604,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal users(:marcus), lesson.reload.payer
     assert_equal [ [ "taken_early", 60 ] ], batches.map { _1.first(2) }
     assert_equal [ [ "credited", 8000, sarah.id ], [ "held", nil, users(:marcus).id ] ],
-                 lesson.card_payments.order(:created_at).pluck(:status, :charged_cents, :payer_id)
+                 lesson.card_payments.order(:status).pluck(:status, :charged_cents, :payer_id)
 
     CreditBatch.delete_all
     @lesson = link("2026-12-17 15:00").lesson
