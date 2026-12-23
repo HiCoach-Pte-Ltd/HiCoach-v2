@@ -638,6 +638,7 @@ In `https://console.cloud.google.com`, project `hicoach-live`. The button names 
 | A lesson is still on with no money held after its deadline | The error alert, once for each lesson | Under 2 hours |
 | Airwallex's messages are refused, for example because its webhook's secret changed | The error alert ("Airwallex's messages are refused") | An hour |
 | Somebody reports a chat, a coach or a review | An email to hello@hicoach.app, with a link (`docs/staff-handbook.md`, section 8) | 15 minutes |
+| Airwallex moved other money than HiCoach has, also one cent | The error alert ("Airwallex and HiCoach differ"), at most one a day | Two mornings later, 9:43 am |
 | The app or a page crashes | Sentry, once it is on (`joshua-steps.md`, N) | A minute |
 
 What to do then, and what never to do: `bad-days.md`.

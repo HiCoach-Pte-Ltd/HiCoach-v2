@@ -90,6 +90,10 @@ development:
     class: ReportAlertJob
     queue: default
     schedule: "12-59/15 * * * *"
+  books:
+    class: BooksJob
+    queue: default
+    schedule: "43 9 * * * Asia/Singapore"
   payouts:
     class: PayoutsJob
     queue: default
@@ -190,6 +194,10 @@ production:
     class: ReportAlertJob
     queue: default
     schedule: "12-59/15 * * * *"
+  books:
+    class: BooksJob
+    queue: default
+    schedule: "43 9 * * * Asia/Singapore"
   payouts:
     class: PayoutsJob
     queue: default

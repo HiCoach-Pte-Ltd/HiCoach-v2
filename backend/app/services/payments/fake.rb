@@ -6,10 +6,12 @@ module Payments
     # needs_action: the bank wants every hold approved by the student.
     # refuse_recipient: no bank account is accepted. keep_recipients: none can be removed just now.
     # balance: what HiCoach's Airwallex account has, in cents. refuse_payout: no transfer is made.
+    # transactions: Airwallex's list of what moved, as the test writes it. attempts: a payment's last try, by its id.
     # lose_answer: a charge, a transfer or a refund is made but its answer never arrives.
     # refuse_refund: no money can go back to a card.
     attr_accessor :down, :decline_with, :needs_action, :refuse_recipient, :keep_recipients, :balance, :refuse_payout,
                   :lose_answer, :refuse_refund
+    attr_writer :transactions, :attempts
 
     def initialize
       @count = 0
@@ -235,6 +237,16 @@ module Payments
     # What happens at Airwallex without HiCoach asking: the transfer is paid, or fails with a reason.
     def payout_becomes(id, state, failure_reason: nil)
       @payouts.fetch(id).merge!(state: state, failure_reason: failure_reason)
+    end
+
+    def transactions(from:)
+      check!
+      Array(@transactions).select { _1.at >= from }
+    end
+
+    def attempt_id(intent_id)
+      check!
+      @attempts&.fetch(intent_id, nil)
     end
 
     def balance_cents

@@ -3,6 +3,7 @@
 # can end up unpaid only when that check isn't running. One row a job, by name.
 # And when a message from Airwallex was last taken in and last refused, and what staff were told of, so that it is told once
 # (MoneyWatchJob, StuckMoneyJob).
+# And until when the comparison with Airwallex's list has come (BooksJob).
 class JobRun < ApplicationRecord
   def self.finished!(name, at:) = upsert({ name: name, finished_at: at }, unique_by: :name)
 

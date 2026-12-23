@@ -50,8 +50,9 @@ class MoneyWatchJob < ApplicationJob
 
   # Not one that is meant to be on without: its payer never paid by card, it is owed at its end instead (CardGrace), its
   # hold was lost late and the coach decides (LostHold), or its payer's account is switched off.
+  # updated_at: one accepted or moved in its last day is past its deadline already.
   def not_held?(lesson, now)
-    now >= Payments::PlaceHold.deadline(lesson) + NOT_HELD_AFTER && Payments::PlaceHold.due?(lesson, now) &&
+    now >= [ Payments::PlaceHold.deadline(lesson), lesson.updated_at ].max + NOT_HELD_AFTER && Payments::PlaceHold.due?(lesson, now) &&
       (lesson.payer.airwallex_customer_id || lesson.payer.moved_from_v1?) && !Payments::CardGrace.paid_at_once?(lesson) &&
       !LostHold.payment_for(lesson) && !Identity::Access.refused?(lesson.payer)
   end

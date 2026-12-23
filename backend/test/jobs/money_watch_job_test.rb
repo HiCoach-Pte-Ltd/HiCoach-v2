@@ -41,16 +41,25 @@ class MoneyWatchJobTest < ActiveSupport::TestCase
   end
 
   test "a lesson still on with no money held 45 minutes after its deadline is told of, once" do
-    travel_to t("2026-12-14 10:44")
+    travel_to t("2026-12-14 09:00")
     give_card(users(:sarah_koh))
     booked = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-15 10:00"), ends_at: t("2026-12-15 11:00"))
     with_payments do
+      travel_to t("2026-12-14 10:44")
       assert_no_error_reported { MoneyWatchJob.perform_now }
       travel 1.minute
       report = assert_error_reported(MoneyWatchJob::LessonNotHeld) { MoneyWatchJob.perform_now }
       assert_includes report.error.message, booked.id
       assert_no_error_reported { MoneyWatchJob.perform_now }
       assert_equal "confirmed", booked.reload.status
+
+      # Moved into its last day: from then.
+      JobRun.delete_all
+      booked.update!(starts_at: t("2026-12-14 18:00"), ends_at: t("2026-12-14 19:00"))
+      travel 44.minutes
+      assert_no_error_reported { MoneyWatchJob.perform_now }
+      travel 1.minute
+      assert_error_reported(MoneyWatchJob::LessonNotHeld) { MoneyWatchJob.perform_now }
     end
   end
 
