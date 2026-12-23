@@ -3,6 +3,7 @@
 # hours (Rain::Refresh). Then tells the coaches whose next lesson had rain near it (Rain::Notices).
 class RefreshRainJob < ApplicationJob
   queue_as :default
+  limits_concurrency(**ONE_AT_A_TIME)
 
   def perform
     now = Time.current

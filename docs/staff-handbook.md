@@ -542,7 +542,8 @@ They get an email about it, and another each day.
 |---|---|
 | "Moved from the old app" with hours left | It is there, on Home, with the coach's name. |
 | No credit left, and lessons to come | Weekly lessons are booked 4 weeks ahead and hold the credit. Each one says "1 h of credit". Cancelled in time, it comes back. |
-| Neither | It may be credit that doesn't move: with a coach who closed their account, or with no last day. Don't promise anything. Send Joshua their name, the coach and the hours they say they had. |
+| "Credit with nothing left to book" | It says what became of the hours: used, kept for booked lessons, or ended on its last day. Ended credit can't be extended. |
+| None of these | It may be credit that doesn't move: with a coach who closed their account, or with no last day. Don't promise anything. Send Joshua their name, the coach and the hours they say they had. |
 
 **"I can't sign in", or "my account is empty".**
 
