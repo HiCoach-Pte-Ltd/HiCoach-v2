@@ -236,11 +236,10 @@ module Emails
       return cards_missing if @data["lessons"]
       return pay_now if @data["pay_now"]
 
-      by = Time.zone.parse(@data.fetch("add_by"))
       Message.new(subject: "Add your card to keep #{whose} lesson on #{day}",
                   lines: [ "Your card didn't move over from the old HiCoach app, so the payment for #{whose} lesson " \
                            "with #{coach} on #{day_time} can't be held yet.",
-                           "Add your card by #{Copy.day_time(by)}, or the lesson is cancelled." ],
+                           "Add your card #{passed?(@data) ? 'now' : "by #{Copy.day_time(add_by(@data))}"}, or the lesson is cancelled." ],
                   button: "Add your card", url: WebAddress.url("account/card"))
     end
 
@@ -263,8 +262,13 @@ module Emails
       name = "#{whose} lesson with #{Copy.first_name(lesson.coach_profile.user.name)} on #{Copy.day_time(lesson.starts_at)}"
       return "#{name} goes ahead, and #{Copy.money(ask.fetch('amount_cents'))} is taken when it ends." if ask["pay_now"]
 
-      "#{name} is cancelled if there is no card by #{Copy.day_time(Time.zone.parse(ask.fetch('add_by')))}."
+      by = passed?(ask) ? "unless you add a card now" : "if there is no card by #{Copy.day_time(add_by(ask))}"
+      "#{name} is cancelled #{by}."
     end
+
+    def add_by(ask) = Time.zone.parse(ask.fetch("add_by"))
+    # An email can go hours late, and a lesson is cancelled some minutes after its time.
+    def passed?(ask) = add_by(ask) <= Time.current
 
     # The same, for a lesson too close to the move to be cancelled for its card (Payments::CardGrace.paid_at_once).
     def pay_now
