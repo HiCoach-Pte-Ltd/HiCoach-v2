@@ -16,8 +16,10 @@ module ReviewerSignIns
   STUDENT_NUMBER = "+12025550144".freeze
   RATE_CENTS = 8000
   PLACE = "Kallang Tennis Centre".freeze
-  # Days from today, at 10:00 am, with the lesson's status.
-  LESSONS = { -9 => "completed", -2 => "completed", 3 => "confirmed", 5 => "waiting_for_coach", 7 => "confirmed", 10 => "confirmed" }.freeze
+  # Days from today, at 10:00 am, with the lesson's status. A review can come weeks after the app is sent in, and a
+  # request ends an hour before its lesson: for a month there is always a lesson ahead and a request to answer.
+  LESSONS = { -9 => "completed", -2 => "completed", 3 => "confirmed", 5 => "waiting_for_coach", 7 => "confirmed", 10 => "confirmed",
+              17 => "confirmed", 19 => "waiting_for_coach", 24 => "confirmed", 31 => "confirmed", 33 => "waiting_for_coach", 38 => "confirmed" }.freeze
   # Two hours more than the lessons take, so the coach can add a lesson paid with it. Student Sample has no card,
   # which booking asks for even when credit covers the lesson.
   CREDIT_HOURS = LESSONS.size + 2

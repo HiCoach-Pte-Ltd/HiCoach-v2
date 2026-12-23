@@ -52,6 +52,9 @@ class LockOrderTest < ActiveSupport::TestCase
   def go_on(places, side) = places.fetch(side).last << true
   def one_waits = wait_until("the other waits for a row") { waiting_for_a_row == 1 }
 
+  # A job that charges one after another reports the one that was stopped and goes on with the next (#1039).
+  def deadlock_reported(&) = assert_error_reported(ActiveRecord::Deadlocked, &)
+
   def ended(*sides)
     assert sides.all? { _1.join(30) }, "they wait for each other for ever"
     ActiveRecord::Base.connection.clear_query_cache
@@ -81,14 +84,14 @@ class LockOrderTest < ActiveSupport::TestCase
 
     # The first is as the job settles the lesson's credit under the coach's lock, the second as it ends the lesson.
     job, message = stopping(Packages::Chargeback, :settle, nth: 2, at: [ :job ]) do |places|
-      job = as(:job) { CardChargesJob.perform_now }
+      job = as(:job) { deadlock_reported { CardChargesJob.perform_now } }
       arrived(places, :job)
       message = as(:message, patient: true) { Payments::Chargeback.new("dst_1", now: now).call }
       one_waits
       go_on(places, :job)
       ended(job, message)
     end
-    assert_equal [ DEADLOCK, :done ], [ job, message ]
+    assert_equal [ :done, :done ], [ job, message ]
     assert_equal [ "confirmed", [ "reserved" ], 0 ], [ anns.status, anns.credit_uses.pluck(:status), earnings.where(lesson: anns).count ]
 
     CardChargesJob.perform_now
@@ -105,7 +108,7 @@ class LockOrderTest < ActiveSupport::TestCase
     cancel(@ann, "2027-01-07 10:00")
     card_fails(@ann, anns.card_payments.sole)
 
-    assert_equal [ DEADLOCK, :done ], recorded_and_covered(:record, -> { CardChargesJob.perform_now }, -> { anns })
+    assert_equal [ :done, :done ], recorded_and_covered(:record, -> { deadlock_reported { CardChargesJob.perform_now } }, -> { anns })
     charge = UnpaidCharge.sole
     assert_equal [ anns, true, false ], [ charge.lesson, charge.covered?, charge.paid? ]
     assert_equal [ [ "cancellation_charge", anns.fee.coach_receives_cents(8000) ] ], earnings.pluck(:source, :amount_cents)

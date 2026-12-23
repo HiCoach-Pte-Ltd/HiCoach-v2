@@ -306,6 +306,7 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
       if (sheet.suggested case final suggested?)
         MoveTimesDay(
           day: suggested,
+          dated: true,
           picked: _live(sheet),
           onPick: _sending ? null : (value) => _pick(sheet, value),
         ),
@@ -499,9 +500,13 @@ class MoveTimesDay extends StatelessWidget {
     required this.picked,
     required this.onPick,
     this.full = false,
+    this.dated = false,
   });
 
   final MoveDay day;
+
+  /// The suggested times: each says its day, so it needs more room.
+  final bool dated;
   final List<String> picked;
   final ValueChanged<String>? onPick;
 
@@ -526,7 +531,8 @@ class MoveTimesDay extends StatelessWidget {
             const gap = HiCoachShape.space8;
             // Room for "Chosen" or "Busy for you" under a time: three to a
             // row on a phone.
-            final least = MediaQuery.textScalerOf(context).scale(96);
+            final least = MediaQuery.textScalerOf(context)
+                .scale(dated ? 152 : 96);
             final columns = ((box.maxWidth + gap) / (least + gap))
                 .floor()
                 .clamp(1, 3);

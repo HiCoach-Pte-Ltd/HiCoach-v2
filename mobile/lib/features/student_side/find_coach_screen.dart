@@ -252,6 +252,10 @@ class _Banner extends ConsumerWidget {
               banner.imageUrl,
               width: double.infinity,
               fit: BoxFit.fitWidth,
+              cacheWidth: shownPixels(
+                context,
+                MediaQuery.sizeOf(context).width,
+              ),
               webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
               errorBuilder: (context, _, _) {
                 final c = context.colors;
