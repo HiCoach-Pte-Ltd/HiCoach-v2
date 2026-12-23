@@ -78,5 +78,70 @@ module Packages
         assert_equal 120, purchase.renewal.credit_batch.left_minutes
       end
     end
+
+    # The server died, or Airwallex stopped answering, in the middle of a renewal.
+    def cut_short(fake, at)
+      purchase = buy(fake)
+      use_up
+      fake.define_singleton_method(at) { |*args, **options| (super(*args, **options) if at == :confirm_hold); raise Interrupt }
+      assert_raises(Interrupt) { Renew.new(purchase, now: Time.current).call }
+      fake.singleton_class.remove_method(at)
+      assert_equal "starting", purchase.reload.renewal.status
+      purchase.renewal
+    end
+
+    def hourly(after)
+      travel after
+      PackageCreditsJob.perform_now
+    end
+
+    test "a renewal the server died in before the card was asked: nothing is charged, and she is told once, with a link to buy it" do
+      with_payments do |fake|
+        renewal = cut_short(fake, :create_payment)
+        hourly(5.minutes)
+        assert_empty told("package_renewal_stopped"), "it may still be going on"
+        3.times { hourly(1.hour) }
+        assert_equal [ "failed", "not_finished" ], renewal.reload.values_at(:status, :failure_code)
+        assert_empty fake.captured
+        assert_match "The payment didn't go through, and nothing was charged. You can buy it again.",
+                     Push::Words.for(told("package_renewal_stopped").sole).body
+      end
+    end
+
+    test "a renewal the server died in once the card was held: she gets the credit and isn't told it stopped" do
+      with_payments do |fake|
+        renewal = cut_short(fake, :confirm_hold)
+        2.times { hourly(1.hour) }
+        assert_equal [ "paid", [ 19_000 ] ], [ renewal.reload.status, fake.captured.map(&:last) ]
+        assert_equal [ 0, 1 ], [ told("package_renewal_stopped").count, told("package_renewed").count ]
+      end
+    end
+
+    test "while Airwallex is down nothing is said, and she is told once it can say that nothing was held" do
+      with_payments do |fake|
+        purchase = buy(fake)
+        use_up
+        fake.define_singleton_method(:confirm_hold) { |*, **| raise Payments::Unavailable, "down" }
+        Renew.sweep(now: Time.current)
+        fake.singleton_class.remove_method(:confirm_hold)
+        fake.down = true
+        3.times { hourly(1.hour) }
+        assert_empty told("package_renewal_stopped")
+        fake.down = false
+        2.times { hourly(1.hour) }
+        assert_equal [ "failed", 1 ], [ purchase.reload.renewal.status, told("package_renewal_stopped").count ]
+        assert_empty fake.captured
+      end
+    end
+
+    test "the cancel's answer is lost: she is still told, once" do
+      with_payments do |fake|
+        renewal = cut_short(fake, :create_payment)
+        renewal.update!(intent_id: fake.create_payment(customer_id: sarah.airwallex_customer_id, amount_cents: 19_000, order_id: "x"))
+        fake.define_singleton_method(:release) { |id| super(id) && nil; raise Payments::Unavailable, "the answer was lost" }
+        3.times { hourly(1.hour) }
+        assert_equal [ "failed", 1 ], [ renewal.reload.status, told("package_renewal_stopped").count ]
+      end
+    end
   end
 end

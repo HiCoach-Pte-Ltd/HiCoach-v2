@@ -29,6 +29,7 @@ module Packages
   # PackageCreditsJob runs it every hour too, in case that was missed.
   class Renew
     NOTICE_MINUTES = 60
+    NOT_FINISHED = "not_finished".freeze
 
     # Whether auto-renew can be switched on or off for it: not renewed yet, still on offer, its credit
     # still bookable, and its payment not back with the payer's bank (nothing renews then).
@@ -43,6 +44,21 @@ module Packages
         new(purchase, now: now).call
       rescue Payments::Unavailable => e
         Rails.logger.warn("Package renewal #{purchase.id}: #{e.message}")
+      end
+    end
+
+    # Every hour: a renewal that stopped in the middle, because the server died or Airwallex stopped answering, with
+    # the student told nothing. One the card was held for gives its credit after all (Buy.settle). Any other is given up,
+    # since a renewal is tried once, and the student hears it didn't renew. While Airwallex can't say which it is, nothing
+    # is said and it is asked again an hour later.
+    def self.cut_short(now:)
+      PackagePurchase.where(status: "starting", failure_code: nil, created_at: ..(now - 10.minutes))
+                     .where.not(renewed_from_id: nil).includes(:renewed_from).find_each do |renewal|
+        new(renewal.renewed_from, now: now).cut_short(renewal)
+      rescue Payments::Unavailable => e
+        Rails.logger.warn("Package renewal #{renewal.id}: #{e.message}")
+      rescue StandardError => e
+        Rails.error.report(e, handled: true, context: { package_purchase: renewal.id })
       end
     end
 
@@ -64,6 +80,21 @@ module Packages
       if left.zero? && !waiting_for_coach?(batch) then renew
       elsif left <= NOTICE_MINUTES then tell_soon
       end
+    end
+
+    def cut_short(renewal)
+      begin
+        Buy.settle(renewal, now: @now)
+      rescue Buy::NoSuchPayment
+        nil # Buy.give_up knows what to do with it.
+      end
+      return if renewal.paid?
+
+      # Before anything that can fail, so the student is told once.
+      PackagePurchase.where(id: renewal.id, status: "starting").update_all(failure_code: NOT_FINISHED)
+      return if paid_after_all?(renewal, NOT_FINISHED)
+
+      stop(NOT_FINISHED) unless Identity::Access.refused_now?(payer) || !Identity::Access.bookable?(@purchase.coach_profile)
     end
 
     # Why it wouldn't renew now, or nil: Home says it before the last hour is booked (Student::Home).
@@ -196,10 +227,8 @@ module Packages
         raise
       end
       card = payer.usable_card(Credits.today(@now))
-      # shortcut: when Airwallex can't be reached from here on, the purchase stays "starting" and
-      # Buy.sweep settles it within the hour (the credit is given if the card was held); one it gives
-      # up after 2 days leaves the student without a renewal and without being told. Tell them if
-      # that is ever seen.
+      # When Airwallex can't be reached from here on, or the server dies, the purchase stays "starting" and
+      # cut_short finishes it within the hour.
       hold = gateway.confirm_hold(purchase.intent_id, customer_id: payer.airwallex_customer_id, consent_id: card.consent_id)
       if hold.status == "held"
         Buy.settle(purchase, now: @now)
