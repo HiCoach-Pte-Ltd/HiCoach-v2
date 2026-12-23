@@ -242,7 +242,7 @@ class Api::V1::SessionsTest < ActionDispatch::IntegrationTest
       google_sign_in({ uid: "g-3", email: "mei@example.sg" }, **params)
       assert_response :conflict
       assert_equal({ "error" => { "code" => "sign_in_another_way",
-                                  "message" => "This email already has a HiCoach account. Sign in the way you did before." } },
+                                  "message" => "This email already has a HiCoach account. Sign in with Apple, as you did before." } },
                    response.parsed_body)
     end
     assert_nil apple.reload.google_uid
