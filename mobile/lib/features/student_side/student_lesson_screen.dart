@@ -457,6 +457,7 @@ class _CoachRequestBox extends StatelessWidget {
     final paired = free.length == 1 && request.choices.length == 1;
     return Semantics(
       container: true,
+      explicitChildNodes: true,
       child: Container(
         padding: const EdgeInsets.all(HiCoachShape.space16),
         decoration: BoxDecoration(
@@ -522,6 +523,7 @@ class _OwnRequestBox extends StatelessWidget {
     final c = context.colors;
     return Semantics(
       container: true,
+      explicitChildNodes: true,
       child: Container(
         padding: const EdgeInsets.all(HiCoachShape.space16),
         decoration: BoxDecoration(
@@ -677,6 +679,7 @@ class _Alert extends StatelessWidget {
     final button = this.button;
     return Semantics(
       container: true,
+      explicitChildNodes: true,
       child: Container(
         padding: const EdgeInsets.all(HiCoachShape.space16),
         decoration: BoxDecoration(

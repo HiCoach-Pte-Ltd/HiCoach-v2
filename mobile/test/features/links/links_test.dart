@@ -466,7 +466,7 @@ void main() {
         'question': 'Book this lesson as confirmed?',
         'lines': [
           "Only do this if Lisa has agreed to it. Lisa isn't asked to accept.",
-          "It is paid with 1 h of Lisa's tennis credit. No card is charged.",
+          "It is paid with 1 h of Lisa's tennis credit. No card is charged for the lesson.",
           'Lisa is told now and can cancel free for 24 hours. After that, '
               'your usual cancellation rules apply.',
         ],
@@ -1132,7 +1132,7 @@ void main() {
 
   group('waiting link on the lesson', () {
     testPhone('says who it waits for and shares again', (t) async {
-      final sharing = FakeSharing();
+      final sharing = FakeSharing(opens: false);
       await pumpLesson(
         t,
         change: (j) => j['link'] = lessonWithLink()['link'],
@@ -1148,7 +1148,16 @@ void main() {
       await t.tap(find.text('Copy'));
       await t.pumpAndSettle();
       expect(sharing.copied, [linkJson['url']]);
-      expect(find.text('Link copied'), findsOneWidget);
+      // On the sheet, not on the page it covers.
+      expect(find.text('Link copied').hitTestable(), findsOneWidget);
+      await t.tap(find.text('WhatsApp'));
+      await t.pumpAndSettle();
+      expect(
+        find
+            .text("Couldn't open that app. Copy the link instead.")
+            .hitTestable(),
+        findsOneWidget,
+      );
       await t.tap(find.text('More'));
       await t.pumpAndSettle();
       expect(sharing.shared, [linkJson['message']]);

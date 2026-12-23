@@ -13,8 +13,8 @@ module Admin
     # GET /disagreements, and ?decided=all for every decided one
     def index
       all = Disagreement.includes(:opened_by, :replied_by, :decided_by, :files,
-                                  lesson: [ :learner, :payer, :cancellation, :unpaid_charge, { card_payments: %i[card_refunds card_disputes] },
-                                            { coach_profile: :user } ])
+                                  lesson: [ :payer, :cancellation, :unpaid_charge, { card_payments: %i[card_refunds card_disputes] },
+                                            { learner: :user, coach_profile: :user } ])
       @open = all.undecided.order(:opened_at)
       @decided_count = Disagreement.where.not(decided_at: nil).count
       @decided = all.where.not(decided_at: nil).order(decided_at: :desc).limit(params[:decided] == "all" ? nil : DECIDED_SHOWN)

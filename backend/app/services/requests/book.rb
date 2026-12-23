@@ -237,6 +237,20 @@ module Requests
       nil
     end
 
+    # What the card pays for a package that renews because this request uses up its credit, in cents, or nil. Not said
+    # of a weekly request, as credit_pays?.
+    def renewal_cents
+      return if @repeat
+
+      minutes = planned.sum(&:reserved_credit_minutes)
+      return unless minutes.positive?
+
+      Packages::Renew.cents_after(Credits.open_batches(payer_id: @user.id, coach_profile_id: @coach.id, sport_id: coach_sport!.sport_id, now: @now),
+                                  minutes, now: @now)
+    rescue Refused
+      nil
+    end
+
     # How many of the lessons asked for (a weekly lesson: its first ones) are already past their free cancelling, so
     # they are paid for once the coach accepts, for the money line. 0 when none of those would cost anything, and
     # while the request would be refused.

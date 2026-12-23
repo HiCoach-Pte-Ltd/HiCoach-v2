@@ -205,6 +205,17 @@ class _StudentPackagesScreenState extends ConsumerState<StudentPackagesScreen> {
               if (refusal != null && !listed) _refusalBox(refusal),
               if (screen.noneLine case final line?)
                 Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+              // One way on is the page's main button; of several, none is.
+              for (final step in screen.next)
+                screen.next.length == 1
+                    ? FilledButton(
+                        onPressed: () => context.push(step.address),
+                        child: Text(step.label, textAlign: TextAlign.center),
+                      )
+                    : OutlinedButton(
+                        onPressed: () => context.push(step.address),
+                        child: Text(step.label, textAlign: TextAlign.center),
+                      ),
               for (final coach in screen.coaches)
                 _CoachPackages(
                   coach: coach,

@@ -534,7 +534,10 @@ class _Choice extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 6,
       children: [
-        Text(label, style: HiCoachText.label.copyWith(color: c.ink)),
+        // It names the choice below it, so it isn't read twice.
+        ExcludeSemantics(
+          child: Text(label, style: HiCoachText.label.copyWith(color: c.ink)),
+        ),
         if (choices.length >= 2 && choices.length <= 4)
           Semantics(
             label: label,

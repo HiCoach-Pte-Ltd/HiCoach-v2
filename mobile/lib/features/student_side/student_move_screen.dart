@@ -180,7 +180,7 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
                 // room for the times.
                 child: ListView(
                   padding: EdgeInsets.zero,
-                  children: [
+                  children: readInOrder([
                     _Band(title: sheet?.title, onBack: _back),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(
@@ -202,7 +202,7 @@ class _StudentMoveScreenState extends ConsumerState<StudentMoveScreen> {
                               children: _steps(context, sheet),
                             ),
                     ),
-                  ],
+                  ]),
                 ),
               ),
             ),
