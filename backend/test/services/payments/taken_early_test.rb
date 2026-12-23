@@ -139,6 +139,23 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     told = Notification.find_by!(user: sarah, kind: "lesson_cancelled_by_coach")
     assert_includes Push::Words.for(told).body, "The S$80 already taken from your card came back as 1 h of credit to book with Daniel."
     assert_not_includes Push::Words.for(told).body, "Nothing is charged"
+
+    # The coach's own page of it, and staff's.
+    sees = Coach::LessonDetails.new(daniel, Lesson.find(lesson.id), now: Time.current).call[:payment].to_s
+    assert_includes sees, "S$80 charged to Sarah's card"
+    assert_includes sees, "It was taken before the lesson, so it came back to Sarah as credit with you."
+    lines = Admin::LessonMoney.new(Lesson.find(lesson.id)).lines.map { [ _1.label, _1.value ] }
+    assert_equal [ [ "Taken from the card before the lesson", "S$80" ], [ "Given back as credit", "1 h" ] ], lines
+  end
+
+  test "before the coach cancels, the sheet says what becomes of the money, for this lesson and in a holiday" do
+    taken
+    payment = Lessons::Payment.new(Lesson.find(lesson.id), now: Time.current)
+    decision = Cancellations::Rules.decide(lesson: lesson, kind: "coach_other", now: Time.current)
+    line = Cancellations::OutcomeLines.for(lesson: payment.lesson, decision: decision, payment: payment, coach_connected: false,
+                                           student_connected: false, google: false).first
+    assert_equal "The S$80 already taken from the card comes back as 1 h of credit for Sarah.", line
+    assert_equal line, Coach::HolidayLines.money(payment, within_24_hours: false)
   end
 
   test "money found once the lesson was already cancelled, or declined, becomes credit at once" do
