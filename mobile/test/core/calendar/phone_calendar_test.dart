@@ -44,15 +44,34 @@ void main() {
       });
     });
 
-    test('free, all-day and declined events never count', () {
+    test('free and declined events never count', () {
       expect(
         _busy([
           _event(9, 10, free: true),
-          _event(0, 23, allDay: true),
+          _event(0, 23, allDay: true, free: true),
           _event(11, 12, declined: true),
         ]),
         isEmpty,
       );
+    });
+
+    test('an all-day event closes its days in Singapore, on any clock', () {
+      // As the iPhone gives them: midnight to 11:59:59 pm by its own clock.
+      PhoneEvent days(int first, DateTime end) => PhoneEvent(
+        calendarId: 'home',
+        startsAt: DateTime(2026, 12, first).toUtc(),
+        endsAt: end.toUtc(),
+        allDay: true,
+      );
+      final saturday = BusySpan(
+        DateTime.utc(2026, 12, 18, 16),
+        DateTime.utc(2026, 12, 19, 16),
+      );
+      expect(_busy([days(19, DateTime(2026, 12, 19, 23, 59, 59))]), [saturday]);
+      expect(_busy([days(19, DateTime(2026, 12, 20))]), [saturday]);
+      expect(_busy([days(19, DateTime(2026, 12, 20, 23, 59, 59))]), [
+        BusySpan(saturday.startsAt, DateTime.utc(2026, 12, 20, 16)),
+      ]);
     });
 
     test('an event its organiser cancelled never counts', () {

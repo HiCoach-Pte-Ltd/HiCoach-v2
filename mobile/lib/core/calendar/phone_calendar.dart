@@ -118,8 +118,8 @@ List<BusySpan> inPieces(Iterable<BusySpan> spans) => [
 ];
 
 /// The busy times in [events] (spec, "Slice 9's choices", what counts as
-/// busy): events of the [chosen] calendars that aren't marked free, aren't
-/// all-day, weren't declined and weren't cancelled by their organiser, never
+/// busy): events of the [chosen] calendars that aren't marked free, weren't
+/// declined and weren't cancelled by their organiser, never
 /// one of a [hicoach] calendar, in time order, with spans that touch or
 /// overlap made one.
 List<BusySpan> busySpansFrom(
@@ -133,12 +133,12 @@ List<BusySpan> busySpansFrom(
             (e) =>
                 chosen.contains(e.calendarId) &&
                 !hicoach.contains(e.calendarId) &&
-                !e.allDay &&
                 !e.free &&
                 !e.declined &&
                 !e.cancelled &&
                 e.endsAt.isAfter(e.startsAt),
           )
+          .map((e) => e.allDay ? _wholeDays(e) : BusySpan(e.startsAt, e.endsAt))
           .toList()
         ..sort((a, b) => a.startsAt.compareTo(b.startsAt));
   final spans = <BusySpan>[];
@@ -149,11 +149,26 @@ List<BusySpan> busySpansFrom(
         spans[spans.length - 1] = BusySpan(last.startsAt, e.endsAt);
       }
     } else {
-      spans.add(BusySpan(e.startsAt, e.endsAt));
+      spans.add(e);
     }
   }
   return spans;
 }
+
+/// An all-day event as Singapore's days. The phone gives it from midnight to
+/// the last second of its last day by its own clock, so on a trip its hours
+/// are another place's; the days it is written on are what the person meant.
+BusySpan _wholeDays(PhoneEvent e) {
+  final first = e.startsAt.toLocal();
+  final last = e.endsAt.subtract(const Duration(seconds: 1)).toLocal();
+  return BusySpan(
+    _sgMidnight(first.year, first.month, first.day),
+    _sgMidnight(last.year, last.month, last.day + 1),
+  );
+}
+
+DateTime _sgMidnight(int year, int month, int day) =>
+    DateTime.utc(year, month, day).subtract(const Duration(hours: 8));
 
 /// An event of the phone's HiCoach calendar, as `POST
 /// /api/v1/calendar/phone/sync` sends and answers it. [key] is the server's
