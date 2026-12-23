@@ -116,8 +116,8 @@ class HomeSummary {
       nextLesson: _optLesson(today, 'next_lesson'),
       groupClasses: ClassCard.listFromJson(today, 'group_classes'),
       nextClass: ClassCard.optFromJson(today, 'next_class'),
-      walletCents: _cents(money, 'wallet_cents'),
-      pendingCents: _cents(money, 'pending_cents'),
+      walletCents: _signedCents(money, 'wallet_cents'),
+      pendingCents: _signedCents(money, 'pending_cents'),
       canWithdraw: _bool(money, 'can_withdraw'),
       withdrawBy: _instant(money, 'withdraw_by'),
       paidOn: _date(money, 'paid_on'),
@@ -243,9 +243,16 @@ int _count(Map<String, dynamic> j, String key) {
 
 int _cents(Map<String, dynamic> j, String key) => _count(j, key);
 
+/// Below zero when payments that went back took more than came in.
+int _signedCents(Map<String, dynamic> j, String key) {
+  final v = j[key];
+  if (v is int) return v;
+  throw FormatException('"$key" must be whole cents, got $v');
+}
+
 int? _optCents(Map<String, dynamic> j, String key) {
   if (!j.containsKey(key)) throw FormatException('"$key" is missing');
-  return j[key] == null ? null : _cents(j, key);
+  return j[key] == null ? null : _signedCents(j, key);
 }
 
 DateTime _instant(Map<String, dynamic> j, String key) {

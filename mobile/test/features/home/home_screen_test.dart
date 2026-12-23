@@ -522,6 +522,23 @@ void main() {
     expect(find.text('Wallet'), findsOneWidget); // the tab only
   });
 
+  testPhone('a wallet and a month below zero show on Home', (t) async {
+    await appWith(
+      home({
+        'money.wallet_cents': -180000,
+        'money.pending_cents': -400,
+        'money.can_withdraw': false,
+        'month.earned_cents': -8000,
+      }),
+    ).pump(t);
+    expect(find.text(r'-S$1,800'), findsOneWidget);
+    expect(find.text(r'-S$4 pending'), findsOneWidget);
+    expect(find.text(r'-S$80'), findsOneWidget);
+    // No bar towards the best month from below zero.
+    expect(find.textContaining('of your best month'), findsNothing);
+    expect(find.text("Couldn't load your day."), findsNothing);
+  });
+
   testPhone('Invite on the day-one money card opens Invite', (t) async {
     await appWith(
       home({
