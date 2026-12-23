@@ -59,7 +59,8 @@ class AdminOutOfReachTest < ActionDispatch::IntegrationTest
 
   private
 
-  def line = css_select(".admin-main > .admin-note").first&.text&.squish
+  # Not on paper: a page printed for a bank's dispute has no word of other lessons.
+  def line = css_select(".admin-main > .admin-note.admin-no-print").first&.text&.squish
 
   def place_in_class
     coach = coach_profiles(:daniel)
