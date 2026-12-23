@@ -1954,7 +1954,7 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   own, and the Google button always says "Continue with Google". Google's own version showed the name and email of the
   account signed in to the browser; people now see that only after they press it.
 
-The next ones (S200 to S411) come from 23 and 24 Dec 2026, when many agents worked at once. S335 to S399 aren't used here.
+The next ones (S200 to S413) come from 23 and 24 Dec 2026, when many agents worked at once. S335 to S399 aren't used here.
 
 - **S200. Crash reports** (#683, #688). Built and switched off: nothing is sent until you fill in Sentry's address
   (`docs/deploy/joshua-steps.md`, section N). A report says where in the code it broke. It never holds the error's own
@@ -2176,6 +2176,10 @@ The next ones (S200 to S411) come from 23 and 24 Dec 2026, when many agents work
   the card shows only what the coach earns. Beside another request for the same time, no comparison is shown for such a lesson.
 - **S410. Credit left, on the app's booking page** (#1339), under the coach's name, as hicoach.app has it: "10 h of credit until 22 Dec 2027".
 - **S411. "See the lesson"** (#1339) opens the lesson after a lesson link is accepted in the app; for a weekly lesson, the next one.
+- **S412. A payment that the student disputes with their bank** (#1360) is on staff's page of that lesson too: "Disputed with their bank: S$80.
+  Needs HiCoach's answer". Before, only the Disputes page and the student's page said so. A place in a group class says it as well.
+- **S413. A cancelled lesson's card in the chat shows no price** (#1360). "S$80, Cancelled" read as charged, even when credit had paid. The
+  lesson's page says what was charged, also for a late cancellation.
 
 ## Design findings
 
