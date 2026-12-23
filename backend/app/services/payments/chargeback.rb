@@ -300,10 +300,12 @@ module Payments
 
     # What of the charge the coach hasn't given back yet, for a refund or another dispute. A refund came off the wallet
     # when it was decided (Disagreements::GiveBack), so one that failed counts too. What nobody earned of money taken early
-    # (LeftOverPayment) is never the coach's to give back.
+    # (LeftOverPayment) is never the coach's to give back. What HiCoach made up to the coach of a refund that was too much
+    # is with the coach again (Disagreements::MakeUp).
     def left_to_take(dispute, payment)
       others = CoachEarning.where(card_dispute: payment.card_disputes.where.not(id: dispute.id)).sum(:amount_cents)
-      [ payment.earned_from_cents - payment.card_refunds.sum(:amount_cents) + others, 0 ].max
+      made_up = payment.lesson&.disagreement&.made_up_cents.to_i
+      [ payment.earned_from_cents - payment.card_refunds.sum(:amount_cents) + made_up + others, 0 ].max
     end
   end
 end

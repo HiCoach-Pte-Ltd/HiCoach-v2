@@ -40,6 +40,76 @@ module Disagreements
       lesson.reload
     end
 
+    def make_up(amount, reason: "Half was meant.", by: staff)
+      MakeUp.new(@disagreement.reload, by: by, now: Time.current).call(amount: amount, reason: reason)
+    end
+
+    test "S$80 went back where S$40 was meant: HiCoach makes up the S$40, and the coach has what S$40 back would have left" do
+      with_payments do
+        before = wallet_cents
+        teach
+        disagree
+        decide("refunded-60")
+        assert_equal before - 388, wallet_cents
+
+        make_up("40")
+        # S$76.12 for the lesson, less S$40.
+        assert_equal before + 3612, wallet_cents
+        entry = daniel.coach_earnings.find_by!(source: "refund_made_up")
+        assert_equal [ 4000, lesson.id, "Paid by HiCoach, too much was given back, Sarah Koh" ],
+                     [ entry.amount_cents, entry.lesson_id, Coach::Wallet.new(daniel, now: Time.current).title(entry) ]
+        assert_equal [ 4000, "Half was meant.", staff, Time.current ], @disagreement.reload.then { [ _1.made_up_cents, _1.made_up_reason, _1.made_up_by, _1.made_up_at ] }
+        assert_equal 8000, lesson.card_payments.sole.card_refunds.sole.amount_cents
+        assert_equal "S$40 was paid to Daniel for this already.", refused { make_up("40") }
+        assert_equal before + 3612, wallet_cents
+      end
+    end
+
+    test "after it is made up, the bank taking the whole payment leaves the coach as if S$40 had gone back" do
+      with_payments do |fake|
+        staff
+        left = [ [ "refunded-30", nil ], [ "refunded-60", "40" ], [ "refunded-45", "20" ] ].map do |choice, made_up|
+          ActiveRecord::Base.transaction do
+            before = wallet_cents
+            teach
+            disagree
+            decide(choice)
+            make_up(made_up) if made_up
+            fake.dispute_becomes("dst_#{choice}", intent_id: lesson.card_payments.sole.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE",
+                                                  amount_cents: 8000, respond_by: 5.days.from_now)
+            Payments::Chargeback.new("dst_#{choice}", now: Time.current).call
+            @change = wallet_cents - before
+            raise ActiveRecord::Rollback
+          end
+          @change
+        end
+        # S$76.12 for the lesson, less the S$80 the student paid.
+        assert_equal [ -388, -388, -388 ], left
+      end
+    end
+
+    test "nothing is made up without a decision that took it, for more than it took, by other staff, or while the bank has the payment" do
+      with_payments do |fake|
+        teach
+        disagree
+        assert_equal "Nothing came off Daniel's wallet for this lesson, so there is nothing to make up.", refused { make_up("40") }
+        decide("refunded-30")
+        assert_equal "S$40 came off Daniel's wallet for this lesson. Type that much or less.", refused { make_up("40.01") }
+        [ "", "0", "-5", "4,0", "1e3" ].each { |typed| assert_equal "The amount is in dollars, like 40 or 40.50.", refused { make_up(typed) } }
+        assert_equal "Type what went wrong, in up to 1,000 characters. Only staff read it.", refused { make_up("10", reason: " ") }
+        assert_match(/Only staff named to approve payouts/, refused { make_up("10", by: users(:priya)) })
+
+        refund = lesson.card_payments.sole.card_refunds.sole
+        refund.update!(status: "failed")
+        assert_match(/Settle the refund first/, refused { make_up("10") })
+        refund.update!(status: "done")
+        CardDispute.create!(card_payment: lesson.card_payments.sole, airwallex_id: "dst_open", stage: "RFI", status: "REQUIRES_RESPONSE", amount_cents: 8000,
+                            reason: "FRAUDULENT", respond_by: 5.days.from_now, opened_at: Time.current)
+        assert_match(/See Disputes/, refused { make_up("10") })
+        assert_equal 0, @disagreement.reload.made_up_cents
+      end
+    end
+
     test "nothing can be given back while a late cancellation is still to be charged; once it is, it can" do
       with_payments do
         book

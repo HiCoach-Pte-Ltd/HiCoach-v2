@@ -10,6 +10,8 @@ class Disagreement < ApplicationRecord
   #   card and refunded_credit_minutes of new credit, or it isn't owed any more. Credit given back for
   #   it before and not used, credit_taken_back_minutes, is gone (Disagreements::GiveBack).
   # by_hand_cents: what had gone back to the card at Airwallex before the decision, without HiCoach.
+  # made_up_cents: what HiCoach then paid the coach because staff had sent back too much, with made_up_reason
+  # (Disagreements::MakeUp).
   # - charged: for the coach. A lesson cancelled because the coach didn't show up went ahead after
   #   all, and is charged (Disagreements::ChargeAfterAll).
   OUTCOMES = %w[unchanged refunded charged].freeze
@@ -19,6 +21,7 @@ class Disagreement < ApplicationRecord
   belongs_to :opened_by, class_name: "User"
   belongs_to :replied_by, class_name: "User", optional: true
   belongs_to :decided_by, class_name: "User", optional: true
+  belongs_to :made_up_by, class_name: "User", optional: true
   # What each side added to show what happened, in the order it was sent.
   has_many :files, -> { order(:attached_at, :created_at, :id) }, class_name: "DisagreementFile", dependent: :destroy,
                                                                  inverse_of: :disagreement
