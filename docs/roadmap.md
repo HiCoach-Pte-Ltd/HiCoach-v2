@@ -57,8 +57,8 @@ that nobody builds it twice. Take a row out when it merges.
 | A list of offensive words, off until Joshua approves it (Q1) | `claude/word-filter` |
 | No calendar reading for a switched-off account (Q11) | `claude/calendar-switched-off` |
 | A student reports that the coach didn't come to a class, or that it rained | `claude/class-reports` |
-| Design changes D7, D8 and D11 | `claude/design-d7-d8-d11` |
-| Design changes D1 to D6, and the month of a lesson that ends at midnight (M200) | Free to take |
+| Design changes D1 to D8 and D11 | `claude/design-d7-d8-d11`, then `claude/design-d1-to-d6` |
+| A lesson that ends at midnight counts in the month of the lesson (M200) | `claude/midnight-month` |
 | 18 as the youngest age for having your own sign-in (Q2) | Waits: how to ask for the age, and the old app's students under 18 |
 
 ## Next, in order
