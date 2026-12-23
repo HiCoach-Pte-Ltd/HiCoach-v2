@@ -25,6 +25,7 @@ tell Joshua, so this can be corrected.
 13. [A lesson must be moved for them](#13-a-lesson-must-be-moved-for-them)
 14. [A promo code](#14-a-promo-code)
 15. [The fee changes](#15-the-fee-changes)
+16. [A student says money was taken twice](#16-a-student-says-money-was-taken-twice)
 
 ## Before you start
 
@@ -374,3 +375,23 @@ fee.
 
 **Undo:** "Cancel this change", until an hour before it starts. Every coach is then told a second time. After that, the
 only way back is another change, 14 days later.
+
+## 16. A student says money was taken twice
+
+**Look first.** Open the student's page on **Students** and go to "Payments". It lists everything HiCoach asked of their
+cards, with the time, the lesson or package, the amount and the card. Ask them for the day, the amount and the last 4
+digits of the card on their statement, and find those lines.
+
+| What you see | What it means | What to do |
+|---|---|---|
+| Two lines "Taken", for two lessons or packages | They paid for two things | Tell them which two. |
+| One "Taken" and one "Held, not taken" | The second is money set aside for a lesson to come | Tell them which lesson. It is taken when that lesson ends. |
+| "Held, then let go: not taken" | The money was set aside and never taken | Nothing. Their bank can show it for some days. |
+| "Taken, and it paid for nothing", or "left over" | Money came in that wasn't owed | Follow the link to **Unpaid**, and ask Joshua what to do with it. |
+| Two lines "Taken" for the same lesson, and nothing given back under them | Something went wrong | Give Joshua both of "Airwallex's id". |
+| Only one of the two | The other was paid from somebody else's login, or in the old app | Ask who else pays, and look at that person's page. |
+
+**A lesson paid by card although they have a package:** the credit was used up, is with another coach or for another
+sport, or the card paid only the distance charge. "Credit and cards" on the same page shows what is left.
+
+**Don't promise money.** You can't send a payment back from this page.
