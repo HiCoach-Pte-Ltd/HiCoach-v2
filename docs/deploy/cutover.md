@@ -298,7 +298,8 @@ real card you tried yourself. In this order:
    - **People who joined v2 themselves**, each with a page in the admin panel. A stranger doesn't stop the no-go. Open each page and
      write down the name and the email: emptying deletes their account. They are written to in step 6.
    - **Money at Airwallex that HiCoach would forget**, each with its id, the amount, where it stands and the page of who paid.
-     Write down the name and the email. Then open each id in Airwallex's dashboard. Cancel what is held. Return only what Airwallex
+     Write down the name and the email. Then open each id in Airwallex's dashboard. Cancel what is held or still waits
+     for the student: left open, they could still finish paying. Return only what Airwallex
      shows as still taken and not disputed: part of it may be back already. A payout sent to a coach can't be called back: write it
      down. Returning money by hand is right on this night alone, because emptied, HiCoach can't do it any more.
    - **Rows of real money or cards.** After a night with moved cards that is mostly those cards.
@@ -314,6 +315,8 @@ real card you tried yourself. In this order:
    lesson whose hold was released in step 9 of the night: it has neither, and is charged by hand from the list you wrote.
 6. **Write to whoever you wrote down in step 3.** Who joined: the account is gone, and they can join again later. Who booked or paid:
    the lesson or package isn't there, and their money is on its way back. Claude drafts it, you send it.
+   HiCoach can't name who booked without paying, or with credit, nor their coaches. So the message to everybody says: "Anything you
+   booked or changed on hicoach.app that night is gone. Please book it again."
    **Then tell coaches, students and parents the new date** (`announcement.md`, "Who sends it").
 7. **Before the next try**, run `live import empty` again (step 3: what it names, you deal with first), and take a new copy of v1: the old one is out of date once v1 opens.
 
