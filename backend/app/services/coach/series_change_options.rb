@@ -81,10 +81,7 @@ module Coach
     def page_start = @from
 
     def scope_line
-      return RescheduleLines::ALL_LATER if @scope == "all_later"
-
-      back = Series::Occurrences.new(series).pattern_start((@until_on + 7).in_time_zone + series.start_minute.minutes)
-      RescheduleLines.period(from_on, @until_on, back)
+      @scope == "all_later" ? RescheduleLines::ALL_LATER : RescheduleLines.period(@lesson, @until_on)
     end
 
     def taken_weeks

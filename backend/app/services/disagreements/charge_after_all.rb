@@ -41,6 +41,7 @@ module Disagreements
     # The lesson as it would be paid: booked again, with the credit there is now and what it was booked with
     # (Credits::Settle). The hour that came back for the no-show (Credits::KEPT_SOURCE) is that same credit: it counts once,
     # or not at all once another lesson has it.
+    # shortcut: two small questions to the database for each such lesson on the Disagreements page; load them for the page when hundreds wait.
     def as_charged
       kept = @lesson.credit_batches.find_by(source: Credits::KEPT_SOURCE)
       again = Credits::Settle.still_booked(@lesson.credit_uses, now: @now).sum(&:minutes)

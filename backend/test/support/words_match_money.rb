@@ -70,7 +70,7 @@ module WordsMatchMoney
   # What the words promise, in the same two figures.
   def promised(said)
     { cents: said.scan(/(?:you pay|is charged) S\$([\d,.]+\d)/).sum { |(sum)| (sum.delete(",").to_r * 100).to_i },
-      minutes: said.scan(/((?:\d+ h )?(?:\d+ min )?)of credit (?:goes back|comes back|back for|for this weather)|lesson back as ((?:\d+ h )?(?:\d+ min )?)of credit/)
+      minutes: said.scan(/((?:\d+ h )?(?:\d+ min )?)of credit (?:goes back|comes back|back for|for this weather)|lesson back as ((?:\d+ h )?(?:\d+ min )?)of credit|[Tt]he other ((?:\d+ h )?(?:\d+ min )?)goes back too/)
                    .sum { |found| minutes(found.compact.first) } }
   end
 
