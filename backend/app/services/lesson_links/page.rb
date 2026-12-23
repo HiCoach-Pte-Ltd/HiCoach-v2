@@ -283,7 +283,7 @@ module LessonLinks
     # The signed-in person's card, when it can still be charged.
     def card = @user&.usable_card(@now.in_time_zone("Asia/Singapore").to_date)
 
-    CARD_LINE = "Lessons are paid by card. Nothing is taken when you add it.".freeze
+    CARD_LINE = "Lessons are paid by card. Nothing is taken when you add your card.".freeze
     def card_missing? = card_needed? && !@user.nil? && card.nil?
 
     # A login HiCoach's staff stopped from booking (BookingStop).

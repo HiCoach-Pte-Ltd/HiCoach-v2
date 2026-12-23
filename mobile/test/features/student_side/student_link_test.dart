@@ -53,7 +53,7 @@ Map<String, dynamic> _closed(String title, List<String> lines) => _link({
 });
 
 const _accepted = 'Daniel has been told. See you on Wed 16 Dec, 8:00 am.';
-const _cardLine = 'Lessons are paid by card. Nothing is taken when you add it.';
+const _cardLine = 'Lessons are paid by card. Nothing is taken when you add your card.';
 const _cardUrl =
     'https://hicoach.app/account/card?return_to=%2Fl%2FK7QM4-XP2RD';
 const _approveLine =

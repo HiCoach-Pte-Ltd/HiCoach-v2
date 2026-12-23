@@ -96,7 +96,7 @@ module Student
       when "waiting_for_coach" then "Waiting for #{coach_first_name}"
       when "waiting_for_student" then "Waiting for #{Family.payer_for(@user, @lesson)&.then { Copy.first_name(_1.name) } || 'you'}"
       when "completed" then "Completed"
-      when "cancelled" then "Cancelled"
+      when "cancelled" then @lesson.expired? ? "Not booked" : "Cancelled"
       when "declined" then "Not booked"
       when "class_made" then "Booked"
       end
@@ -238,10 +238,14 @@ module Student
         (by ? "Approve it by #{Copy.day_time(by)}, or the lesson is cancelled." : "Approve it now, so it's paid for when it ends. The lesson goes ahead.")
     end
 
-    # A lesson from the old app that is never cancelled for its card (Payments::CardGrace.paid_at_once) and has no
-    # card that can pay: what to do. nil for the other parent.
+    # A lesson that is cancelled because its payer's card didn't move from the old app (Payments::CardGrace.needs_card_by),
+    # or one that is never cancelled for it (paid_at_once) and has no card that can pay: what to do. nil for the other parent.
     def add_card_line
-      return if other_payer || !Payments.on? || @lesson.status != "confirmed" || !Payments::PlaceHold.due?(@lesson, @now)
+      return if other_payer
+
+      by = Payments::CardGrace.needs_card_by(@lesson, @now)
+      return "This lesson is cancelled if there is no card by #{Copy.day_time(by)}. Add your card in Account, Your card." if by
+      return if !Payments.on? || @lesson.status != "confirmed" || !Payments::PlaceHold.due?(@lesson, @now)
       return if @lesson.card_payments.any?(&:held?) || !Payments::CardGrace.paid_at_once?(@lesson)
 
       declined = Payments::CardGrace.declined_payment(@lesson)

@@ -17,6 +17,9 @@ module Packages
   #   sends PayNow money back for 90 days only: after that the refund fails, and staff see it.
   # - The payer is told (package_paid_back), unless their own account is switched off: the money goes
   #   back all the same. They also get one email with all of their packages in it (PaidBackMailer).
+  # - While their bank has the payment, or asks about it, the refund isn't sent (Payments::Chargeback.why_no_refund) and
+  #   the payer reads that. They are told again when that changes (follow_up): it is sent, the bank paid them, or staff
+  #   settled it by hand.
   #
   # Only credit that can still be booked with: credit past its last day is the coach's, as always
   # (Earn.expired). Credit a lesson that has started still holds stays with that lesson. Credit with
@@ -28,9 +31,10 @@ module Packages
   # for credit that came back after the removal: a lesson that couldn't be cancelled at once.
   module PayBack
     # One batch of credit: the minutes unused and what goes back for them.
-    # notice: what the payer was told once it is paid back; nil when nobody is told.
-    Row = Data.define(:batch, :minutes, :cents, :notice) do
-      def initialize(notice: nil, **rest) = super(notice: notice, **rest)
+    # notice: what the payer was told once it is paid back; nil when nobody is told. waits: it isn't sent yet, because
+    # of the payer's bank.
+    Row = Data.define(:batch, :minutes, :cents, :notice, :waits) do
+      def initialize(notice: nil, waits: false, **rest) = super(notice: notice, waits: waits, **rest)
 
       def purchase = batch.package_purchase
       def payer = batch.payer
@@ -74,6 +78,30 @@ module Packages
         Rails.error.report(e, handled: true, context: { credit_not_paid_back: "CoachProfile #{coach.id}" })
       end
     end
+
+    # Tells the payer once more when what they last read about this refund isn't so any more. Safe at any time; it never raises.
+    def self.follow_up(refund)
+      return unless refund.package_purchase&.paid?
+
+      notice = refund.with_lock do
+        payer = refund.paid.payer
+        last = last_told(refund)
+        now = stands(refund)
+        next if last.nil? || now.nil? || Identity::Access.refused?(payer)
+
+        before = last.data["stands"] || "going_back"
+        # Staff also mark one as settled when the bank paid it all: nothing new for the payer.
+        next if before == now[:stands] || (before == "bank_paid" && now[:stands] == "settled")
+
+        Notify.record(user: payer, kind: "package_paid_back", data: last.data.symbolize_keys.except(:stands, :bank_cents).merge(now, again: true))
+      end
+      email([ notice ]) if notice
+    rescue StandardError => e
+      Rails.error.report(e, handled: true, context: { paid_back_not_told: "CardRefund #{refund.id}" })
+    end
+
+    # Whether package_paid_back tells the payer why this refund isn't sent, so that refund_failed doesn't say it as well.
+    def self.says_why?(refund) = refund.package_purchase&.paid? && last_told(refund).present? && stands(refund).present?
 
     # What `minutes` of a batch's unused credit are worth, in cents.
     def self.worth(batch, minutes)
@@ -126,8 +154,9 @@ module Packages
         settled = purchase.settled_at || (now if last?(batch, minutes))
         batch.update!(paid_back_minutes: batch.paid_back_minutes + minutes)
         purchase.update!(paid_back_cents: purchase.paid_back_cents + row.cents, settled_at: settled)
-        send_back(coach, row, now) if row.cents.positive?
-        row.with(notice: tell(row))
+        refund = send_back(coach, row, now) if row.cents.positive?
+        held = stands(refund) if refund
+        row.with(notice: tell(row, refund, held), waits: held.present?)
       end
     rescue StandardError => e
       Rails.error.report(e, handled: true, context: { credit_not_paid_back: "CreditBatch #{batch_id}" })
@@ -143,12 +172,32 @@ module Packages
       row.purchase.card_refunds.create!(amount_cents: row.cents)
     end
 
-    def self.tell(row)
+    def self.last_told(refund)
+      Notification.where(user: refund.paid.payer, kind: "package_paid_back").where("data->>'refund_id' = ?", refund.id).order(:created_at).last
+    end
+
+    # Where the money is, for the payer: "going_back", "bank_open" (their bank hasn't decided), "bank_paid" (it gave them the
+    # whole payment), "to_settle" (it gave part, or the refund is made at Airwallex: staff settle it), "settled" (they did).
+    # Nil when nothing stops it and it isn't sent yet, or when it failed for another reason.
+    def self.stands(refund)
+      return { stands: "settled" } if refund.settled_by_hand?
+      return { stands: "going_back" } if %w[sent done].include?(refund.status)
+      return unless Payments::Chargeback.why_no_refund(refund)
+
+      disputes = refund.paid.card_disputes
+      return { stands: "bank_open" } unless disputes.all?(&:over?)
+
+      taken = disputes.select(&:money_taken?)
+      { stands: taken.any? { Chargeback.whole?(_1) } ? "bank_paid" : "to_settle", bank_cents: taken.sum(&:amount_cents) }
+    end
+
+    def self.tell(row, refund, held)
       return if Identity::Access.refused?(row.payer)
 
       Notify.record(user: row.payer, kind: "package_paid_back",
                     data: { coach_name: row.batch.coach_profile.user.name, sport_name: row.batch.sport.name,
-                            minutes: row.minutes, amount_cents: row.cents, paynow: row.purchase.paynow? || nil }.compact)
+                            minutes: row.minutes, amount_cents: row.cents, paynow: row.purchase.paynow? || nil,
+                            refund_id: refund&.id, **held.to_h }.compact)
     end
 
     # Queued first and marked after, so a notice never says an email went that didn't. A fault never stops the
@@ -162,6 +211,6 @@ module Packages
     rescue StandardError => e
       Rails.error.report(e, handled: true, context: { paid_back_not_emailed: "User #{user&.id}" })
     end
-    private_class_method :open_batches, :paid_for?, :coming_back, :one, :send_back, :tell, :email
+    private_class_method :open_batches, :paid_for?, :coming_back, :one, :send_back, :last_told, :stands, :tell, :email
   end
 end

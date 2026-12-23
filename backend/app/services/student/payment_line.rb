@@ -56,11 +56,11 @@ module Student
 
     private
 
-    # "cancelled", or what cancelled it when no one did: "Daniel didn't show up", "your card couldn't be held".
+    # "cancelled", or what cancelled it when no one did: "Daniel didn't show up", "your payment couldn't be held".
     def cancelled_words
       case (@subject.cancellation&.reason if lesson?)
       when "coach_no_show" then "#{coach_name} didn't show up"
-      when "failed_hold", "series_cancelled" then not_the_card || "#{yours? ? 'your' : "#{payer_name}'s"} card couldn't be held"
+      when "failed_hold", "series_cancelled" then not_the_card || "#{yours? ? 'your' : "#{payer_name}'s"} payment couldn't be held"
       else "cancelled"
       end
     end
@@ -120,8 +120,7 @@ module Student
 
       went = if share.taken_off_id then "came off a later month"
       # Said of each class of the month that went back (ClassMonth#back_words).
-      elsif share.refunded_at && (failed = share.class_month.card_refunds.select(&:failed?)).any?
-        failed.all?(&:settled_by_hand?) ? "was settled another way" : "couldn't be sent back"
+      elsif share.refunded_at && (why = CardRefund.not_sent(share.class_month.card_refunds)) then why
       elsif share.refunded_at then "went back to #{yours? ? 'your' : "#{payer_name}'s"} card"
       else "comes off a later month"
       end
@@ -186,13 +185,11 @@ module Student
       return [] unless charged
 
       failed, refunds = charged.card_refunds.partition(&:failed?)
-      settled, failed = failed.partition(&:settled_by_hand?)
-      back, stuck, by_hand = [ refunds, failed, settled ].map { _1.sum(&:amount_cents) }
+      back = refunds.sum(&:amount_cents)
       disputed = charged.card_disputes.select(&:money_taken?).sum(&:amount_cents)
       [ "#{Copy.money(charged.charged_cents)} charged to #{yours? ? 'your' : "#{payer_name}'s"} card",
         ("#{Copy.money(back)} #{refunds.all? { _1.status == 'done' } ? 'went' : 'is going'} back" if back.positive?),
-        ("#{Copy.money(stuck)} couldn't be sent back" if stuck.positive?),
-        ("#{Copy.money(by_hand)} was settled another way" if by_hand.positive?),
+        *failed.group_by { CardRefund.not_sent([ _1 ]) }.map { |why, those| "#{Copy.money(those.sum(&:amount_cents))} #{why}" },
         ("#{Copy.money(disputed)} taken back by the bank" if disputed.positive?) ]
     end
 

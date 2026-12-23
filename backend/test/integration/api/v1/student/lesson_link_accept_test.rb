@@ -190,7 +190,7 @@ class StudentLessonLinkAcceptTest < ActionDispatch::IntegrationTest
   test "with no card, accepting is refused with the hicoach.app card page, and the screen says so" do
     with_payments do
       blocked = accept_screen.dig("accept", "blocked")
-      assert_equal [ "Lessons are paid by card. Nothing is taken when you add it.", "Add a card to accept",
+      assert_equal [ "Lessons are paid by card. Nothing is taken when you add your card.", "Add a card to accept",
                      "https://hicoach.app/account/card?return_to=/l/#{@link.display_code}" ],
                    blocked.values_at("line", "button", "web_url")
       post path("accept"), headers: auth(:lisa)
