@@ -150,6 +150,11 @@ is safe: it stays on this list, not in the coach's wallet.
 - If the reason is **"Airwallex says it had this before, but shows nothing for it"**, look in Airwallex under
   Transfers first. Send it again only when it isn't there. Ask Joshua if you aren't sure.
 
+**"Sent more than once"** at the top of the page means that Airwallex made a payout after all that was called failed,
+and another was sent for the same withdrawal. It names the coach, both amounts and when each was approved. Nothing is
+taken back by itself, and what happens with the second payout **is Joshua's decision and not settled**: tell him, and
+don't promise or ask the coach anything before. It goes from the page when one of the two comes back.
+
 **Can't be undone:** a payout sent again to the wrong account. Wait for the new one.
 
 ## 4. A student wants money back
@@ -384,6 +389,11 @@ are cancelled are told in the app. When a coach is removed, each student is also
 
 **Easy to get wrong.** Switching off for an afternoon costs a coach every lesson they have booked. If you only want
 to keep a student from booking, use "Stop booking". If you want to keep a payout back, use "Hold back" on Payouts.
+
+**"Credit that is not paid back"** on the coach's page names the students who keep hours that nobody pays back: hours
+that were bought in the old app, or given for free. Read it before you press "Remove coach and pay students back". They
+aren't told by HiCoach, and can't book with the hours any more. What they get **is Joshua's decision and not settled**:
+send him the names and the hours first.
 
 **A lesson that was taught just before** may be listed on the page as not charged. An approver can press "HiCoach pays
 …" there. Ask Joshua first, as it is HiCoach's money.

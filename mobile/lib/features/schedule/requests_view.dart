@@ -338,7 +338,7 @@ class _RequestCard extends StatelessWidget {
     final start = SgFormat.toSingapore(lesson.startsAt);
     final large = HcLayout.largeTextOf(context);
     final length = SgFormat.length(lesson.duration);
-    final place = lesson.locationName;
+    final place = lesson.placeLine;
     final note = request.studentNote;
     final series = request.series;
     final report = request.report;

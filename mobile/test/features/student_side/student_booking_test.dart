@@ -2522,6 +2522,27 @@ void main() {
     });
   });
 
+  testWidgets("the credit left is under the coach's price", (t) async {
+    const credit = '10 h of credit until 22 Dec 2027';
+    await _book(
+      t,
+      _app(
+        screen: _screen(
+          changes: {
+            'credit_lines': [credit],
+          },
+        ),
+      ),
+    );
+    expect(
+      t.getTopLeft(find.text(credit)).dy,
+      greaterThan(t.getTopLeft(find.text('Tennis · S\$80 an hour')).dy),
+    );
+    // A server from before it sends none.
+    final older = _screen()..remove('credit_lines');
+    expect(BookingScreen.fromJson(older).creditLines, isEmpty);
+  });
+
   for (final scale in [1.3, 2.0]) {
     testWidgets('the times and the details fit a small phone at ${scale}x '
         'text', (t) async {

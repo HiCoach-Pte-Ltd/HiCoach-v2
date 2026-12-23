@@ -22,6 +22,12 @@ module Admin
     Plan = Data.define(:rows, :left_out, :wallet_cents, :short_cents) do
       def cents = rows.sum(&:cents)
       def payers = rows.map(&:payer).uniq.size
+
+      # "2 students have unused credit that isn't paid back.", or nil.
+      def left_line
+        count = left_out.map { |batch, _| batch.payer_id }.uniq.size
+        "#{count == 1 ? '1 student has' : "#{count} students have"} unused credit that isn't paid back." if count.positive?
+      end
     end
 
     def self.plan(coach, now:)

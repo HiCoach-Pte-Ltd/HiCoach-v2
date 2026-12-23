@@ -246,4 +246,14 @@ class WebSkippedWeekPagesTest < ActionDispatch::IntegrationTest
     end
     assert_equal 0, Lesson.where(created_via: "skipped_week").count
   end
+  test "a week of hers that can't be picked for any more says so, not that it isn't hers" do
+    page_path = path
+    travel_to(t("2027-03-01 09:00")) do
+      sign_in(lisa)
+      get page_path
+      assert_response :not_found
+      assert_select "h1", "Another time can't be picked for that week any more"
+      assert_not_includes response.body, "one of yours"
+    end
+  end
 end

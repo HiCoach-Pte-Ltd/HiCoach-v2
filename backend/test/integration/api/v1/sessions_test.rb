@@ -207,6 +207,24 @@ class Api::V1::SessionsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a Google account made again with the same email is told how to get in, and is never linked" do
+    said = lambda do
+      google_sign_in({ uid: "g-new", email: "daniel@example.sg" }, password: "correct-horse")
+      refute response.successful?
+      assert_equal "g-old", users(:daniel).reload.google_uid
+      response.parsed_body.dig("error", "message")
+    end
+    start = "This email's HiCoach account is linked to a different Google account."
+    users(:daniel).update_columns(google_uid: "g-old")
+    assert_equal "#{start} Sign in with your email and password.", said.call
+    users(:daniel).update_columns(encrypted_password: nil, apple_uid: "a-1")
+    assert_equal "#{start} Sign in with Apple.", said.call
+    users(:daniel).update_columns(apple_uid: nil)
+    assert_equal "#{start} Use that one. If you can't any more, write to hello@hicoach.app.", said.call
+    users(:daniel).update_columns(switched_off_at: Time.current)
+    assert_equal Identity::Access::SWITCHED_OFF, said.call
+  end
+
   test "a blank password counts as no password" do
     google_sign_in({ uid: "g-2", email: "daniel@example.sg" }, password: "")
     assert_response :conflict
