@@ -22,6 +22,7 @@
     var sorry = "<%= script_text Copy.refusal("paynow_unavailable") %>";
     var form = null, asking = false, unchecked = null; // the paid code HiCoach hasn't been able to check
     root.hidden = false;
+    hicoachKeepFocus(button, box);
 
     function say(text) { error.textContent = text || ""; error.hidden = !text; }
 

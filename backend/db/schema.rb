@@ -1600,6 +1600,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_030000) do
     t.datetime "switched_off_at"
     t.datetime "sign_ins_ended_at"
     t.boolean "name_needed", default: false, null: false
+    t.datetime "card_permissions_ended_at"
     t.datetime "closed_at"
     t.datetime "inactive_told_at"
     t.index ["airwallex_customer_id"], name: "index_users_on_airwallex_customer_id", unique: true

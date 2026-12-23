@@ -107,7 +107,7 @@ module Payments
     def home_line
       return lost_home_line if hold_lost?
 
-      money = "Your bank wants to approve the payment for your #{noun} on #{when_line}."
+      money = "Your bank wants to approve the payment for #{whose} #{noun} on #{when_line}."
       return "#{money} #{deadline_line}" if deadline_line
       return "#{money} Approve it now, so the lesson can go ahead when #{Copy.first_name(coach_name)} accepts." if reason == :booking
 
@@ -179,8 +179,11 @@ module Payments
 
     private
 
+    # "your", or "Chloe's" when it is a child's.
+    def whose = Emails.whose(@lesson.learner, @user)
+
     def lost_home_line
-      "We can't hold the payment for your #{noun} on #{when_line} any more. #{@lesson.lost_hold.next_step(Copy.first_name(coach_name))}"
+      "We can't hold the payment for #{whose} #{noun} on #{when_line} any more. #{@lesson.lost_hold.next_step(Copy.first_name(coach_name))}"
     end
 
     def called_off? = %w[cancelled declined].include?(@lesson.reload.status) && !@lesson.cancellation&.charged?
