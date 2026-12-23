@@ -30,6 +30,9 @@ const _lessonPath = '/api/v1/student/lessons/$_lessonId';
 const _payNow = 'Pay S\$80 now';
 const _approveLine = 'Approve it with your bank';
 const _paid = 'Paid. Thank you.';
+const _held =
+    'Payment for Sun 27 Dec, 9:00 am approved. S\$80 is held on your card, '
+    'not taken.';
 const _browserLine =
     "The app can't open the card form in a browser. Add or change your card "
     'on hicoach.app.';
@@ -173,7 +176,7 @@ TestApp _app({
         ),
         ('POST', _approval) => () {
           current = _saved;
-          return jsonReply(200, {'done': true});
+          return jsonReply(200, {'done': true, 'notice': _held});
         }(),
         _ => errorReply(404, 'not_found'),
       };
@@ -817,6 +820,7 @@ void main() {
       expect(_path(app), Routes.studentCard);
       expect(_count(app, 'GET', _card), reads + 1);
       expect(find.text('S\$80 to pay'), findsNothing);
+      expect(find.text(_held), findsOneWidget);
     });
 
     testPhone('the amount changed since the screen was read: no payment is '
@@ -1098,44 +1102,54 @@ void main() {
       expect(find.text('Try again'), findsOneWidget);
     });
 
-    testPhone('two places joined together: approving the first opens the '
-        'second\'s screen, and approving that goes back from both', (t) async {
-      const places = '/api/v1/student/payments/class_places';
-      const first = '00000000-0000-4000-8000-000000000601';
-      const second = '00000000-0000-4000-8000-000000000602';
-      final form = FakeCardForm();
-      final app = _app(
-        form: form,
-        reply: (o) => switch ((o.method, o.path)) {
-          ('GET', '$places/$first' || '$places/$second') => jsonReply(
-            200,
-            _example('payment'),
-          ),
-          ('POST', '$places/$first/setup' || '$places/$second/setup') =>
-            jsonReply(200, _example('payment_setup')),
-          ('POST', '$places/$first') => jsonReply(200, {
-            'done': true,
-            'next': {'api_path': '$places/$second'},
-          }),
-          ('POST', '$places/$second') => jsonReply(200, {'done': true}),
-          _ => null,
-        },
-      );
-      await _open(t, app);
-      app.container
-          .read(routerProvider)
-          .push(Routes.studentClassPlacePayment(first));
-      await t.pumpAndSettle();
-      await _tap(t, _filled('Approve with your bank'));
-      expect(_path(app), Routes.studentClassPlacePayment(second));
-      expect(_count(app, 'POST', '$places/$second'), 0);
+    for (final (what, places, route) in [
+      (
+        'places joined together',
+        '/api/v1/student/payments/class_places',
+        Routes.studentClassPlacePayment,
+      ),
+      (
+        'lessons asked for together',
+        '/api/v1/student/payments/lessons',
+        Routes.studentLessonPayment,
+      ),
+    ]) {
+      testPhone('two $what: approving the first opens the '
+          'second\'s screen, and approving that goes back from both', (
+        t,
+      ) async {
+        const first = '00000000-0000-4000-8000-000000000601';
+        const second = '00000000-0000-4000-8000-000000000602';
+        final form = FakeCardForm();
+        final app = _app(
+          form: form,
+          reply: (o) {
+            if (!o.path.startsWith(places)) return null;
+            if (o.method == 'GET') return jsonReply(200, _example('payment'));
+            if (o.path.endsWith('/setup')) {
+              return jsonReply(200, _example('payment_setup'));
+            }
+            return jsonReply(200, {
+              'done': true,
+              if (o.path == '$places/$first')
+                'next': {'api_path': '$places/$second'},
+            });
+          },
+        );
+        await _open(t, app);
+        app.container.read(routerProvider).push(route(first));
+        await t.pumpAndSettle();
+        await _tap(t, _filled('Approve with your bank'));
+        expect(_path(app), route(second));
+        expect(_count(app, 'POST', '$places/$second'), 0);
 
-      await _tap(t, _filled('Approve with your bank').last);
-      expect(_path(app), Routes.studentCard);
-      expect(_count(app, 'POST', '$places/$first'), 1);
-      expect(_count(app, 'POST', '$places/$second'), 1);
-      expect(form.sessions, hasLength(2));
-    });
+        await _tap(t, _filled('Approve with your bank').last);
+        expect(_path(app), Routes.studentCard);
+        expect(_count(app, 'POST', '$places/$first'), 1);
+        expect(_count(app, 'POST', '$places/$second'), 1);
+        expect(form.sessions, hasLength(2));
+      });
+    }
 
     testPhone('from a lesson\'s alert, and back on the lesson read again', (
       t,
