@@ -333,7 +333,7 @@ module Packages
     # same, by the page or Airwallex's message while Airwallex didn't answer here, or before another couldn't be
     # cancelled. After LIMIT the student is told that it is being looked into.
     def paid_by_hand?(purchase)
-      open = PackagePurchase.where(package: package, payer: payer, renewed_from_id: nil, status: "starting").to_a
+      open = PackagePurchase.where(package: package, payer: payer, renewed_from_id: nil, status: "starting").order(:created_at).to_a
       open.each { Buy.give_up(_1, Buy::RENEWED, now: @now) }
       return false unless open.any?(&:paid?) || Buy.paid_the_other_way?(purchase)
 
