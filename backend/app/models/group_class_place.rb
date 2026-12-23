@@ -57,6 +57,14 @@ class GroupClassPlace < ApplicationRecord
   scope :paid_for, -> { confirmed.or(late) }
   # Not those whose student reported that the coach didn't show up, once that is accepted (NoShows).
   scope :not_missed, -> { where.not(id: NoShowReport.for_classes.where(status: "accepted").select(:group_class_place_id)) }
+  # Those HiCoach decided are charged after all (charged_after_all?) once their class was settled, and that nothing has been
+  # taken or is owed for yet.
+  scope :to_charge_after_all, lambda {
+    confirmed.where(monthly: false, id: NoShowReport.for_classes.where(status: "overruled").select(:group_class_place_id),
+                    group_class_id: GroupClass.where(status: "open").where.not(settled_at: nil).select(:id))
+             .where.not(id: CardPayment.for_classes.where(status: "charged").select(:group_class_place_id))
+             .where.not(id: UnpaidCharge.where.not(group_class_place_id: nil).select(:group_class_place_id))
+  }
   scope :counted, -> { confirmed.or(late.where(still_counts: [ true, nil ])) }
 
   # The money for it is held on the payer's card.

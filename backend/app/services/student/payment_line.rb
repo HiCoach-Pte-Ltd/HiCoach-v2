@@ -106,7 +106,8 @@ module Student
     # Ended a moment ago, waiting for the coach's answer to a report, or cancelled late a moment ago: the charge comes after.
     def still_to_charge?
       return false unless Payments.on?
-      return @subject.group_class.settled_at.nil? unless lesson?
+      # A place HiCoach decided is charged after all is, by itself, once its class is settled.
+      return @subject.group_class.settled_at.nil? || @subject.charged_after_all? unless lesson?
 
       @subject.status == "confirmed" || @subject.card_payments.any?(&:held?) ||
         (@subject.status == "cancelled" && charged.nil? && Payments::Charge.still_to_charge(id: @subject.id, now: Time.current).any?)

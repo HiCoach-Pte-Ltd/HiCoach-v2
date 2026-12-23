@@ -24,16 +24,9 @@ module GroupClasses
       @class.update!(settled_at: @now) if waiting.empty?
     end
 
-    private
-
-    # Nothing more to do for it: never set up to pay by card, owed for, or charged.
-    # One HiCoach decided is charged after all is owed for without a card, as a lesson is.
-    def settled?(place)
-      (place.payer.airwallex_customer_id.nil? && !place.charged_after_all?) || place.unpaid_charge.present? || place.card_payments.exists?(status: "charged")
-    end
-
     # True once nothing more is to do for the place; false for one that waits for its payer's account
-    # to be switched on again, or for an answer to a report that the coach didn't show up.
+    # to be switched on again, or for an answer to a report that the coach didn't show up. ClassPaymentsJob asks it alone
+    # for a place HiCoach decided is charged after all, once the class is settled.
     def finish(place)
       return true if settled?(place)
       return false if place.no_show_report&.waiting?
@@ -48,6 +41,14 @@ module GroupClasses
       payment = Payments::Charge.for(place, now: @now).call
       Payments::Unpaid.record_class(place, payment, now: @now) unless payment&.status == "charged"
       true
+    end
+
+    private
+
+    # Nothing more to do for it: never set up to pay by card, owed for, or charged.
+    # One HiCoach decided is charged after all is owed for without a card, as a lesson is.
+    def settled?(place)
+      (place.payer.airwallex_customer_id.nil? && !place.charged_after_all?) || place.unpaid_charge.present? || place.card_payments.exists?(status: "charged")
     end
 
     def let_go(place) = place.card_payments.open.find_each { Payments::ReleaseHold.new(_1, now: @now).call }

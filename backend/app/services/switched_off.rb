@@ -407,8 +407,7 @@ module SwitchedOff
 
     lessons = Lesson.where(payer: user, status: "confirmed", ends_at: ..now).to_a +
               Payments::Charge.still_to_charge(payer: user, now: now)
-    places = GroupClassPlace.paid_for.where(payer: user, monthly: false).includes(:group_class, :no_show_report)
-                            .where(group_class_id: GroupClass.where(status: "open", settled_at: nil, ends_at: ..now).select(:id))
+    places = class_places_to_charge(now).where(payer: user).includes(:group_class, :no_show_report)
                             .reject { _1.card_payments.exists?(status: "charged") || _1.unpaid_charge }
     rows = lessons.map do |lesson|
       { starts_at: lesson.starts_at, what: lesson.status == "cancelled" ? "Lesson cancelled late" : "Lesson taught",
@@ -424,11 +423,18 @@ module SwitchedOff
     return User.none unless Payments.on?
 
     theirs = { payer_id: users.select(:id) }
-    ended = GroupClass.where(status: "open", settled_at: nil, ends_at: ..now)
     users.where(id: Lesson.where(status: "confirmed", ends_at: ..now, **theirs).select(:payer_id))
          .or(users.where(id: Payments::Charge.cancellations_owed.where(**theirs).select(:payer_id)))
-         .or(users.where(id: GroupClassPlace.paid_for.where(monthly: false, group_class_id: ended.select(:id), **theirs).select(:payer_id)))
+         .or(users.where(id: class_places_to_charge(now).where(**theirs).select(:payer_id)))
   end
+
+  # Places of classes that ended and aren't settled, and those HiCoach decided since are charged after all.
+  def self.class_places_to_charge(now)
+    ended = GroupClass.where(status: "open", settled_at: nil, ends_at: ..now)
+    GroupClassPlace.where(id: GroupClassPlace.paid_for.where(monthly: false, group_class_id: ended.select(:id)).select(:id))
+                   .or(GroupClassPlace.where(id: GroupClassPlace.to_charge_after_all.select(:id)))
+  end
+  private_class_method :class_places_to_charge
 
   # Staff named to approve payouts have HiCoach pay the coach now for something not_charged lists: a
   # lesson taught, a late cancellation or a place in a group class (Recommended: Claude's choice,

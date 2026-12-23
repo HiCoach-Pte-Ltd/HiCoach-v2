@@ -186,11 +186,15 @@ module GroupClasses
         share.with_lock do
           next unless share.status == "kept"
 
+          # The child's place now: the other parent can have taken back a week the payer of the month gave up. A report about
+          # it, and what HiCoach decides, are about that place.
+          place = GroupClassPlace.confirmed.find_by(group_class_id: share.group_class_id, learner_id: share.class_month.learner_id) ||
+                  share.group_class_place
           if share.coach_cents.positive?
-            CoachEarning.create!(coach_profile: share.group_class.coach_profile, group_class_place: share.group_class_place,
+            CoachEarning.create!(coach_profile: share.group_class.coach_profile, group_class_place: place,
                                  source: "class_month", amount_cents: share.coach_cents, earned_at: @now)
           end
-          share.update!(status: "earned")
+          share.update!(status: "earned", group_class_place: place)
         end
       end
     end

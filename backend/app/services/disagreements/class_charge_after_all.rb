@@ -1,8 +1,9 @@
 module Disagreements
   # HiCoach decides for the coach about a student's place in a group class: they did show up, though the report had been
   # agreed or left unanswered. The place is paid for after all: ClassPaymentsJob charges it within 5 minutes of the
-  # class's end, and a card that says no leaves it unpaid, as a lesson's does (ChargeAfterAll). Nobody else in the class is
-  # charged again (GroupClasses::Settle).
+  # class's end, and a card that says no leaves it unpaid, as a lesson's does (ChargeAfterAll). A class that is settled stays
+  # so, and only this place is charged (GroupClassPlace.to_charge_after_all): someone nobody could charge then may have
+  # saved a card since.
   #
   # A place a paid month covered: its money stays with the coach while it hasn't gone back to the card yet. Once it has, the
   # same amount is charged to the parent who got it back.
@@ -23,8 +24,6 @@ module Disagreements
 
       pay_again(disagreement) if share
       @lesson.no_show_report.update!(status: "overruled")
-      # The place's money is taken as if the class had just ended.
-      @lesson.group_class.update!(settled_at: nil)
     end
 
     private

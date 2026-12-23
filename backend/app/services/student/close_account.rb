@@ -218,7 +218,7 @@ module Student
 
       return unless theirs(Lesson).where(status: "confirmed", ends_at: ..@now).exists? ||
                     Payments::Charge.still_to_charge(payer_id: @user.id, now: @now).any? ||
-                    ended_classes.where(settled_at: nil).exists? ||
+                    ended_classes.where(settled_at: nil).exists? || theirs(GroupClassPlace).to_charge_after_all.exists? ||
                     GroupClass.exists?(status: "cancelled", cancelled_reason: "starter", settled_at: nil, id: late_in_classes)
 
       Item.new("my_settling", "A lesson or class you booked that ended, or was cancelled late, is still being charged.",

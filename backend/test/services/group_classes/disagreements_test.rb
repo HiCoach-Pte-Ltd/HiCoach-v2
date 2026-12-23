@@ -260,8 +260,30 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
       assert_equal({ "Marcus" => 5000, "Priya" => 5000, "Chloe" => 5000 }, charged)
       assert_equal 3, CardPayment.where(status: "charged", group_class_place: @class.places).count
       assert_equal before + 4720, wallet_cents
-      assert_equal time + 5.minutes, @class.reload.settled_at
+      assert_equal t("2026-12-17 00:05"), @class.reload.settled_at, "the class was settled before, and stays so"
       assert_equal [ said, said ], [ page("coach", time: time + 6.minutes).line, page("student", time: time + 6.minutes).line ]
+    end
+  end
+
+  test "Daniel is right about Chloe, and Priya, who joined before payments were on, saved a card since: Priya isn't charged" do
+    PaymentCard.where(user: users(:priya)).delete_all
+    users(:priya).update!(airwallex_customer_id: nil)
+    everyone_joins
+    with_payments do
+      report
+      answer(true)
+      run_job(at("09:01"))
+      assert_equal({ "Marcus" => 5000 }, charged)
+      settled = @class.reload.settled_at
+      assert settled
+      give_card(users(:priya))
+      write("coach")
+      decide("charged")
+      2.times { |n| run_job(at("15:05") + n * 5.minutes) }
+      assert_equal({ "Marcus" => 5000, "Chloe" => 5000 }, charged)
+      assert_nil place(:priya).unpaid_charge
+      assert_empty place(:priya).card_payments
+      assert_equal settled, @class.reload.settled_at
     end
   end
 
@@ -352,6 +374,36 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
     end
   end
 
+  test "a month Lisa paid and a week Tom took back: the month's money for it waits for HiCoach's decision, and the coach's yearly statement still has what she paid" do
+    tom = User.create!(email: "tom@example.sg", name: "Tom Lee", roles: [], password: "correct-horse")
+    give_card(tom)
+    with_payments do
+      weekly = travel_to(now) do
+        ParentLinks.accept(ParentLinks.create(lisa, learners(:chloe), now: now), tom, now: now)
+        create_class(starts_at: "2026-12-17T08:00:00+08:00", repeats: true, min_students: 1, title: nil, rates: (1..4).map { { students: _1, hourly_rate_cents: 6000 } })
+      end
+      weekly.group_class_series.update!(monthly_price_cents: 18_000)
+      travel_to(now) do
+        give_month(weekly.group_class_series, learner: learners(:chloe), payer: lisa, now: now)
+        GroupClasses::Leave.new(weekly, lisa, learner_id: learners(:chloe).id, scope: "this_class", now: now).call
+        GroupClasses::Join.new(weekly, tom, now: now, child_names: [ "Chloe" ], child_birth_years: []).call
+      end
+      place = weekly.places.confirmed.sole
+      assert_equal tom, place.payer
+      report(place, by: tom, time: t("2026-12-17 08:12"))
+      answer(false, place, time: t("2026-12-17 08:20"))
+      before = wallet_cents
+      run_job(t("2026-12-17 09:05"))
+      assert_equal 3403, wallet_cents - before
+      write("student", on: place, by: tom, time: t("2026-12-17 10:00"))
+      assert_equal before, wallet_cents, "not to be withdrawn while HiCoach decides, however long that takes"
+      assert_equal 3600, Coach::IncomeStatement.new(coach).send(:paid_for, CoachEarning.find_by!(group_class_place: place))
+      decide("refunded-60", on: place, time: t("2026-12-17 11:00"))
+      assert_equal [ [ lisa, 3600 ] ], CardRefund.all.map { [ _1.class_month.payer, _1.amount_cents ] }
+      assert_equal [ 3403, -3600 ], CoachEarning.where(group_class_place: place).order(:created_at).pluck(:amount_cents)
+    end
+  end
+
   test "a month paid ahead, Daniel is right after the money went back: the same S$36 is charged again, once" do
     with_payments do
       place = month_reported(agree: true)
@@ -423,6 +475,8 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
   end
 
   test "Lisa's account is switched off when Daniel is found right: nothing is charged until it is on again" do
+    # The sample lessons are charged by a job of their own.
+    Lesson.where(status: "confirmed").update_all(status: "declined")
     with_payments do
       held(agree: true)
       write("coach")
@@ -430,9 +484,18 @@ class GroupClasses::DisagreementsTest < ActiveJob::TestCase
       decide("charged")
       run_job(at("15:05"))
       assert_nil charged["Chloe"]
+      travel_to(at("15:06")) do
+        assert_equal [ [ "Group class", 5000, place ] ], SwitchedOff.not_charged(lisa, now: Time.current).map { _1.values_at(:what, :cents, :subject) }
+        assert_includes SwitchedOff.not_charged_payers(User.all, now: Time.current), lisa
+        assert_empty SwitchedOff.not_charged(users(:priya), now: Time.current)
+        assert_includes Coach::CloseAccount.new(coach, now: Time.current).outstanding.map(&:code), "settling"
+        assert_includes Student::CloseAccount.new(lisa, now: Time.current).outstanding.map(&:code), "my_settling"
+        assert_not_includes Student::CloseAccount.new(users(:priya), now: Time.current).outstanding.map(&:code), "my_settling"
+      end
       lisa.update!(switched_off_at: nil)
       run_job(at("15:10"))
       assert_equal 5000, charged["Chloe"]
+      assert_not_includes travel_to(at("15:11")) { Student::CloseAccount.new(lisa, now: Time.current).outstanding.map(&:code) }, "my_settling"
     end
   end
 

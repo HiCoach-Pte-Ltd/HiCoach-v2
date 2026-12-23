@@ -242,7 +242,8 @@ module Coach
 
       return unless Lesson.where(coach_profile: @coach, status: "confirmed", ends_at: ..@now).exists? ||
                     Payments::Charge.still_to_charge(coach_profile: @coach, now: @now).any? ||
-                    GroupClass.where(coach_profile: @coach, status: "open", settled_at: nil, ends_at: ..@now).exists?
+                    GroupClass.where(coach_profile: @coach, status: "open", settled_at: nil, ends_at: ..@now).exists? ||
+                    GroupClassPlace.to_charge_after_all.exists?(group_class_id: GroupClass.where(coach_profile: @coach).select(:id))
 
       Item.new("settling", "A lesson or class that ended, or was cancelled late, is still being charged.",
                "Nothing to do. This takes a few minutes, or longer while a report about it waits. Then try again.")
