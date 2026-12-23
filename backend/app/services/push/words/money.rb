@@ -72,15 +72,16 @@ module Push
       def fee_change = [ Fees::Told.title(@kind, @data), Fees::Told.lines(@kind, @data).join(" "), "/wallet" ]
       def fee_change_cancelled = fee_change
 
-      # The coach moved a lesson to a new place, so its distance charge was worked out again.
+      # The coach, or HiCoach's staff for them, moved a lesson to a new place, so its distance charge was worked out again.
       def distance_charge_changed
         return unless @lesson
 
         old_cents, new_cents, count = @data.values_at("old_cents", "new_cents", "lessons").map(&:to_i)
         to = " to #{changed_place}" if changed_place
+        who = @data["by_hicoach"] ? "HiCoach" : Copy.first_name(@data.fetch("coach_name"))
         charge = new_cents.zero? ? "there is no distance charge now" : "the distance charge is now #{Copy.money(new_cents)} a lesson"
         was = " It was #{Copy.money(old_cents)}." if old_cents.positive?
-        [ "Distance charge changed", "#{Copy.first_name(@data.fetch('coach_name'))} changed the place of #{whose} lesson on " \
+        [ "Distance charge changed", "#{who} changed the place of #{whose} lesson on " \
                                      "#{Copy.day_time(at('starts_at'))}#{later_lessons(count)}#{to}, so #{charge}.#{was}", "/my/lessons/#{@lesson.id}" ]
       end
 

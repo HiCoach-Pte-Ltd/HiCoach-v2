@@ -215,6 +215,9 @@ module Student
         refund.update!(status: "done")
         assert_equal "S$80 charged to your card, S$40 went back", payment
         assert_equal "S$80, S$40 back", cost
+        refund.update!(status: "failed", failure_reason: "Card closed")
+        assert_equal "S$80 charged to your card, S$40 couldn't be sent back", payment
+        assert_equal "S$80", cost
       end
     end
 
