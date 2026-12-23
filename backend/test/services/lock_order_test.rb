@@ -9,13 +9,11 @@ require "support/at_once"
 # further down, whatever order each takes its rows in. What doesn't take it, and so can meet the others:
 #
 #   what a card pays is taken, or recorded      payment, then lesson or place, then what is owed
-#   what a lesson or place leaves owed          what is owed, then lesson or place
-#   staff cover a lesson, or mark it paid       what is owed, then lesson or place
-#   a lesson ends (CardChargesJob)              lesson, credit, package, then the coach (of disputed credit only)
+#   staff cover an unpaid lesson, or mark it paid   what is owed, then lesson or place
 #   credit past its last day pays the coach     package
 #
-# The tests that end in a deadlock say what the app does today: nothing is lost or paid twice, as all of one side is
-# undone and it is tried again. They are to change to "both go through" when the order is made one.
+# One pair still ends in a deadlock, and its test says so: nothing is lost or paid twice, as all of one side is undone
+# and it is tried again. It is to change to "both go through" when the order is made one.
 class LockOrderTest < ActiveSupport::TestCase
   include AtOnce
 
@@ -52,9 +50,6 @@ class LockOrderTest < ActiveSupport::TestCase
   def go_on(places, side) = places.fetch(side).last << true
   def one_waits = wait_until("the other waits for a row") { waiting_for_a_row == 1 }
 
-  # A job that charges one after another reports the one that was stopped and goes on with the next (#1039).
-  def deadlock_reported(&) = assert_error_reported(ActiveRecord::Deadlocked, &)
-
   def ended(*sides)
     assert sides.all? { _1.join(30) }, "they wait for each other for ever"
     ActiveRecord::Base.connection.clear_query_cache
@@ -67,12 +62,27 @@ class LockOrderTest < ActiveSupport::TestCase
     @bank.declines << user.airwallex_customer_id
   end
 
+  # What the jobs report and go on after: a deadlock in one is such an error.
+  def reported
+    Rails.error.subscribe(errors = Errors.new)
+    yield
+    errors.all
+  ensure
+    Rails.error.unsubscribe(errors)
+  end
+
+  # The other has nothing of its own in hand while it waits, so neither can be waiting for it.
+  def waits_with_nothing_in_hand(count = 1)
+    wait_until("the other waits for the coach's lock") { waiting_for_a_coach == count }
+    assert_empty rows_in_hand
+  end
+
   def switched_off(user) = User.where(id: user.id).update_all(switched_off_at: now)
   def switched_on(user) = User.where(id: user.id).update_all(switched_off_at: nil)
 
   # --- lesson, credit and package, then the coach; the coach, then package -----------------------------
 
-  test "a lesson of disputed credit ends as the bank's next message comes: a deadlock, and the next run finishes the lesson" do
+  test "a lesson of disputed credit ends as the bank's next message comes: both go through" do
     bought = buy(@ann, package(2, 16_000), renew: false)
     ask(@ann, "2027-01-07 10:00")
     accept(@ann, "2027-01-07 10:00")
@@ -82,72 +92,207 @@ class LockOrderTest < ActiveSupport::TestCase
     travel_to t("2027-01-07 11:00")
     says.("CHARGEBACK")
 
-    # The first is as the job settles the lesson's credit under the coach's lock, the second as it ends the lesson.
-    job, message = stopping(Packages::Chargeback, :settle, nth: 2, at: [ :job ]) do |places|
-      job = as(:job) { deadlock_reported { CardChargesJob.perform_now } }
-      arrived(places, :job)
-      message = as(:message, patient: true) { Payments::Chargeback.new("dst_1", now: now).call }
-      one_waits
-      go_on(places, :job)
-      ended(job, message)
+    # The first is as the job settles the lesson's credit, the second as it ends the lesson, with the lesson, its credit
+    # and the package in hand.
+    errors = reported do
+      both = stopping(Packages::Chargeback, :settle, nth: 2, at: [ :job ]) do |places|
+        job = as(:job) { CardChargesJob.perform_now }
+        arrived(places, :job)
+        message = as(:message) { Payments::Chargeback.new("dst_1", now: now).call }
+        waits_with_nothing_in_hand
+        go_on(places, :job)
+        ended(job, message)
+      end
+      assert_equal [ :done, :done ], both
     end
-    assert_equal [ :done, :done ], [ job, message ]
-    assert_equal [ "confirmed", [ "reserved" ], 0 ], [ anns.status, anns.credit_uses.pluck(:status), earnings.where(lesson: anns).count ]
-
-    CardChargesJob.perform_now
+    assert_empty errors
     assert_equal [ "completed", [ "used" ] ], [ anns.status, anns.credit_uses.pluck(:status) ]
     assert_equal [ bought.coach_cents / 2 ], earnings.where(source: "package_credit_used").pluck(:amount_cents)
+    assert_equal 0, CreditBatch.sole.left_minutes
   end
 
   # --- what is owed, then lesson or place; lesson or place, then what is owed ---------------------------
 
-  test "a late cancellation is recorded as owed as staff pay the coach for it: a deadlock, and Mia earns once" do
+  # Ann's late cancellation, or her place in a class that is over, whose card says no: what charges it, and which it is.
+  def cancelled_late
     ask(@ann, "2027-01-07 10:00")
     accept(@ann, "2027-01-07 10:00")
     travel_to t("2027-01-07 09:00")
     cancel(@ann, "2027-01-07 10:00")
     card_fails(@ann, anns.card_payments.sole)
-
-    assert_equal [ :done, :done ], recorded_and_covered(:record, -> { deadlock_reported { CardChargesJob.perform_now } }, -> { anns })
-    charge = UnpaidCharge.sole
-    assert_equal [ anns, true, false ], [ charge.lesson, charge.covered?, charge.paid? ]
-    assert_equal [ [ "cancellation_charge", anns.fee.coach_receives_cents(8000) ] ], earnings.pluck(:source, :amount_cents)
-    assert_owed_once("2027-01-07 12:00")
+    [ :record, -> { CardChargesJob.perform_now }, -> { anns } ]
   end
 
-  test "a place in a class is recorded as owed as staff pay the coach for it: a deadlock, and Mia earns once" do
+  def class_over
     group_class = group_class("2027-01-07 10:00", weekly: false)
     join(group_class, @ann, @ben)
     place = -> { GroupClassPlace.find_by!(payer: @ann) }
     travel_to t("2027-01-07 11:00")
     card_fails(@ann, place.call.card_payments.sole)
+    [ :record_class, -> { GroupClasses::Settle.new(GroupClass.find(group_class.id), now: now).call }, place ]
+  end
 
-    assert_equal [ DEADLOCK, :done ], recorded_and_covered(:record_class, -> { GroupClasses::Settle.new(GroupClass.find(group_class.id), now: now).call }, place)
-    charge = UnpaidCharge.sole
-    assert_equal [ place.call, true, false ], [ charge.group_class_place, charge.covered?, charge.paid? ]
-    assert_equal 1, earnings.where(group_class_place: place.call).count
-    assert_owed_once("2027-01-07 12:00")
+  def lesson_over
+    ask(@ann, "2027-01-07 10:00")
+    accept(@ann, "2027-01-07 10:00")
+    travel_to t("2027-01-07 11:00")
+    card_fails(@ann, anns.card_payments.sole)
+    [ :record, -> { CardChargesJob.perform_now }, -> { anns } ]
   end
 
   # The charge that failed is about to be recorded when the account is switched off and staff pay the coach.
-  def recorded_and_covered(name, charging, subject)
-    stopping(Payments::Unpaid, name, at: %i[job staff]) do |places|
-      job = as(:job, &charging)
-      arrived(places, :job)
-      switched_off(@ann)
-      covering = as(:staff, patient: true) { SwitchedOff.cover(subject.call, by: staff, now: now) }
-      arrived(places, :staff)
-      go_on(places, :job)
-      one_waits
-      go_on(places, :staff)
-      ended(job, covering)
+  %i[cancelled_late class_over lesson_over].each do |what|
+    test "#{what}: it is recorded as owed as staff pay the coach for it: both go through, and staff then cover what is owed" do
+      name, charging, subject = send(what)
+      said = nil
+      errors = reported do
+        both = stopping(Payments::Unpaid, name, at: [ :job ]) do |places|
+          job = as(:job, &charging)
+          arrived(places, :job)
+          switched_off(@ann)
+          covering = as(:staff) do
+            SwitchedOff.cover(subject.call, by: staff, now: now)
+          rescue Admin::Refused => e
+            said = e.message
+          end
+          waits_with_nothing_in_hand
+          go_on(places, :job)
+          ended(job, covering)
+        end
+        assert_equal [ :done, :done ], both
+      end
+      assert_empty errors
+      # It is on the Unpaid page by then, where they press the same.
+      assert_match(/isn't waiting to be charged any more/, said)
+      Payments::Unpaid.cover(UnpaidCharge.sole, by: staff, now: now)
+      assert_covered_once(subject.call)
+    end
+
+    test "#{what}: staff pay the coach for it as it is about to be recorded as owed: both go through, and it is owed once" do
+      name, charging, subject = send(what)
+      # What the job does under the coach's lock before it asks the card: a lesson's credit is settled.
+      before = what == :lesson_over ? 2 : 1
+      errors = reported do
+        both = stopping(CoachLock, :with, nth: before, at: [ :job ]) do |job_at|
+          job = as(:job, &charging)
+          arrived(job_at, :job)
+          switched_off(@ann)
+          stopping(Payments::Unpaid, name, at: [ :staff ]) do |staff_at|
+            covering = as(:staff) { SwitchedOff.cover(subject.call, by: staff, now: now) }
+            arrived(staff_at, :staff)
+            go_on(job_at, :job)
+            waits_with_nothing_in_hand
+            go_on(staff_at, :staff)
+            ended(job, covering)
+          end
+        end
+        assert_equal [ :done, :done ], both
+      end
+      assert_empty errors
+      assert_covered_once(subject.call)
     end
   end
 
-  def assert_owed_once(over)
+  # Mia earned what a charge would have brought, once, and Ann owes it once.
+  def assert_covered_once(subject)
+    charge = UnpaidCharge.sole
+    assert_equal [ subject, true, false ], [ charge.subject, charge.covered?, charge.paid? ]
+    theirs = subject.is_a?(Lesson) ? { lesson: subject } : { group_class_place: subject }
+    assert_equal [ subject.fee.coach_receives_cents(charge.amount_cents) ], earnings.where(theirs).pluck(:amount_cents)
     switched_on(@ann)
-    assert_books(over)
+    assert_books("2027-01-07 12:00")
     assert_equal 1, UnpaidCharge.count
+  end
+
+  # Twenty coaches' lessons end in the same moment. The job runs four times at once, and staff pay the coaches of the
+  # payer who is switched off meanwhile.
+  test "twenty coaches' lessons end at once: every one is ended once, and nobody waits for a coach while holding another" do
+    @many = 20.times.map { coach("Coach #{_1}", "coach-#{_1}") }
+    cat = student("Cat")
+    payers = [ @ann, @ben, cat ]
+    @many.each_with_index do |coach, i|
+      payer = payers[i % 3]
+      at = t("2027-01-06 07:00") + (i % 3).days + (i / 3).hours
+      asked = Requests::Book.new(payer, coach, times: [ at ], now: now).call.lessons.sole
+      Requests::AcceptBooking.new(coach, asked, now: now).call
+    end
+    travel_to t("2027-01-08 21:00")
+    # Ann's card says no, Ben's account is switched off, and Cat pays.
+    CardPayment.where(payer: @ann).each { card_fails(@ann, _1) }
+    switched_off(@ben)
+    bens = Lesson.where(payer: @ben).to_a
+    held = Queue.new
+    lock = CoachLock.method(:with)
+    counting = lambda do |coach, &work|
+      lock.call(coach) do
+        held << ActiveRecord::Base.uncached { ActiveRecord::Base.connection.select_value("SELECT count(*) FROM pg_locks WHERE pid = pg_backend_pid() AND locktype = 'advisory' AND granted") }
+        work.call
+      end
+    end
+
+    errors = reported do
+      go = gate
+      done = CoachLock.stub(:with, counting) do
+        jobs = 4.times.map { on_its_own_connection { go.pop; CardChargesJob.perform_now } }
+        covering = bens.each_slice(4).map do |some|
+          on_its_own_connection { go.pop; some.each { SwitchedOff.cover(Lesson.find(_1.id), by: staff, now: now) } }
+        end
+        (jobs + covering).tap { |all| all.size.times { go << true } }.then { ended(*_1) }
+      end
+      assert_equal [ :done ], done.uniq
+    end
+    assert_empty errors
+    assert_equal [ 1 ], Array.new(held.size) { held.pop }.uniq
+
+    assert_equal({ "completed" => 20 }, lessons.group(:status).count)
+    assert_equal [ 7, 7 ], [ UnpaidCharge.where(payer: @ann, covered_at: nil).count, UnpaidCharge.where(payer: @ben).where.not(covered_at: nil).count ]
+    assert_equal({ @ben.id => 7, cat.id => 6 }, earnings.joins(:lesson).group("lessons.payer_id").count)
+    switched_on(@ben)
+    assert_books("2027-01-08 22:00")
+  end
+
+  def coaches = @many || super
+
+  # --- the account, then the coach; the coach, then the account ------------------------------------------
+
+  def switch_on = Admin::AccountSwitches.on(User.find(@mia.user_id), by: staff, now: now)
+  def remove = Admin::CoachRemovals.remove(mia, reason: "Moved away", by: staff, now: now)
+
+  test "one of the staff switches a coach on as another removes them: both go through" do
+    Admin::AccountSwitches.off(mia.user, reason: "Asked to", by: staff, now: now)
+    both = stopping(AccountSwitch, :create!, at: [ :remove ]) do |places|
+      removing = as(:remove) { remove }
+      arrived(places, :remove)
+      switching = as(:on) { switch_on }
+      one_waits
+      go_on(places, :remove)
+      ended(removing, switching)
+    end
+    assert_equal [ :done, :done ], both
+    # Switched on last, so Mia is a coach again.
+    assert_equal [ nil, nil ], [ mia.removed_at, mia.user.switched_off_at ]
+    assert_equal %w[removed switched_off switched_on], AccountSwitch.pluck(:action).sort
+  end
+
+  test "the coach is switched on first: removing them is refused, and nobody is paid back" do
+    bought = buy(@ann, package(2, 16_000), renew: false)
+    Admin::AccountSwitches.off(mia.user, reason: "Asked to", by: staff, now: now)
+    said = nil
+    both = stopping(AccountSwitch, :create!, at: [ :on ]) do |places|
+      switching = as(:on) { switch_on }
+      arrived(places, :on)
+      removing = as(:remove) do
+        remove
+      rescue Admin::Refused => e
+        said = e.message
+      end
+      one_waits
+      go_on(places, :on)
+      ended(switching, removing)
+    end
+    assert_equal [ :done, :done ], both
+    assert_equal "Mia Seah's account was switched on again just now, so nothing is removed or paid back. Look again.", said
+    assert_equal [ nil, 0, 120 ], [ mia.removed_at, bought.reload.paid_back_cents, CreditBatch.sole.left_minutes ]
   end
 
   # --- the payment, then what is owed; what is owed, then the payment ------------------------------------

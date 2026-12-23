@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_12_23_210000) do
+ActiveRecord::Schema[8.1].define(version: 2026_12_24_011837) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -555,6 +555,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_210000) do
     t.index ["lesson_id"], name: "index_disagreements_on_lesson_id", unique: true
     t.index ["opened_by_id"], name: "index_disagreements_on_opened_by_id"
     t.index ["replied_by_id"], name: "index_disagreements_on_replied_by_id"
+  end
+
+  create_table "disposals", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.string "kind", null: false
+    t.integer "deleted", null: false
+    t.datetime "created_at", null: false
+    t.index ["created_at"], name: "index_disposals_on_created_at"
   end
 
   create_table "email_codes", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -1110,6 +1117,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_23_210000) do
     t.datetime "failed_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "sending_since"
     t.index ["airwallex_id"], name: "index_payouts_on_airwallex_id", unique: true
     t.index ["request_id"], name: "index_payouts_on_request_id", unique: true
     t.index ["staff_id"], name: "index_payouts_on_staff_id"

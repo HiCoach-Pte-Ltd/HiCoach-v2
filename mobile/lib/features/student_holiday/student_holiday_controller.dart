@@ -10,7 +10,9 @@ import 'student_holiday_models.dart';
 
 /// The holidays the coach set for students that haven't ended.
 final studentHolidaysProvider =
-    FutureProvider.autoDispose<List<StudentHoliday>>((ref) async {
+    FutureProvider.autoDispose<List<StudentHoliday>>(retry: (_, _) => null, (
+      ref,
+    ) async {
       final json = await ref
           .read(apiClientProvider)
           .get('/api/v1/coach/student_holidays');

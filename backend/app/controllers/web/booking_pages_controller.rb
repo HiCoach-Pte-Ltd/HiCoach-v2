@@ -209,7 +209,7 @@ module Web
       page = ::Student::BookingPage.new(@coach, current_user, now: Time.current, length: params[:length])
       @page = ::Student::CardPage.new(current_user, now: Time.current)
       @return_to = custom_param ? custom_page.form_path : "#{page.path}?length=#{page.length}"
-      @asking = { path: page.book_path, line: page.asking_line, credit_with: page.credit_with, sending: page.asking_sending, steps: page.steps(book),
+      @asking = { path: page.book_path, line: page.asking_line, credit_with: page.credit_with(book), sending: page.asking_sending, steps: page.steps(book),
                   times: page.asking_times(book.asked, weekly: params[:repeat].present?),
                   money: money_words(page, book),
                   fields: params.permit(*KEPT, :length, :day, :starts, :minutes, times: []).to_h.merge("card_added" => "1", "shown_cents" => book.shown_cents) }

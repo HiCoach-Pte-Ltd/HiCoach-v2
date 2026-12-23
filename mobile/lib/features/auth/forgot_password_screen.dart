@@ -72,7 +72,18 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
     });
   }
 
+  /// Has something on both sides of an @. The API answers the same for every
+  /// email, so only the phone can say that a code will never come.
+  static final _emailShape = RegExp(r'^[^@\s]+@[^@\s]+$');
+
   Future<void> _ask({bool again = false}) => _run(() async {
+    if (!_emailShape.hasMatch(_email.text.trim())) {
+      throw const ApiError(
+        'not_an_email',
+        'Enter a full email, like name@example.com.',
+        0,
+      );
+    }
     final rules = await _session.askForPasswordCode(_email.text);
     if (!mounted) return;
     setState(() {

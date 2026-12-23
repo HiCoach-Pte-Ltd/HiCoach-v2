@@ -29,6 +29,12 @@
     "pay_button": "Pay S$80 now",
     "help": null
   },
+  "last_failed": {
+    "title": "Your last payment didn't go through",
+    "line": "S$80 for Chloe's lesson on Wed 16 Dec, 10:00 am was declined by your bank on Thu 10 Dec. Nothing was taken.",
+    "button": "See the lesson",
+    "address": "/my/lessons/00000000-0000-4000-8000-000000000311"
+  },
   "shown_cents": 8000,
   "add_button": "Use a different card",
   "opening_label": "Opening the card form",

@@ -2,6 +2,8 @@ import 'package:dio/dio.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/providers.dart';
+import 'package:hi_coach/app/router.dart';
+import 'package:hi_coach/features/schedule/schedule_controller.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
@@ -31,8 +33,10 @@ TestApp alarmApp({
   Map<String, dynamic>? home,
   ResponseBody Function(RequestOptions)? post,
   DateTime Function()? clock,
+  bool web = false,
 }) => TestApp(
   token: 'tok',
+  web: web,
   alarm: true,
   overrides: [clockProvider.overrideWithValue(clock ?? () => saturdayMorning)],
   reply: (o) => switch (o.path) {
@@ -44,6 +48,24 @@ TestApp alarmApp({
     _ => errorReply(404, 'not_found'),
   },
 );
+
+/// What Android is told before Back is pressed: whether the app has something
+/// to go back to. If not, a newer Android leaves the app without asking.
+List<bool> backToldToAndroid(WidgetTester t) {
+  final told = <bool>[];
+  t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+    SystemChannels.platform,
+    (call) async {
+      if (call.method == 'SystemNavigator.setFrameworkHandlesBack') {
+        told.add(call.arguments as bool);
+      }
+      return null;
+    },
+  );
+  // Flutter says it only once the app is in front.
+  t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+  return told;
+}
 
 void main() {
   testPhone('requests waiting cover the app when it opens, with Accept, '
@@ -293,11 +315,35 @@ void main() {
     expect(alarm, findsNothing);
   });
 
-  testPhone('a closed alarm is back when the app is opened again', (t) async {
+  testPhone('a closed alarm is back when the app is opened again, not after '
+      "a question of the phone's own over it", (t) async {
     await alarmApp(requests: () => waiting(4)).pump(t);
     await t.tap(find.byKey(const ValueKey('alarm-close')));
     await t.pumpAndSettle();
     expect(alarm, findsNothing);
+    Future<void> away(List<AppLifecycleState> states) async {
+      states.forEach(t.binding.handleAppLifecycleStateChanged);
+      await t.pumpAndSettle();
+    }
+
+    await away([AppLifecycleState.inactive, AppLifecycleState.resumed]);
+    expect(alarm, findsNothing);
+    await away([
+      AppLifecycleState.inactive,
+      AppLifecycleState.hidden,
+      AppLifecycleState.paused,
+      AppLifecycleState.hidden,
+      AppLifecycleState.inactive,
+      AppLifecycleState.resumed,
+    ]);
+    expect(alarm, findsOneWidget);
+  });
+
+  testPhone('in a browser a closed alarm is back when the window comes to the '
+      'front', (t) async {
+    await alarmApp(requests: () => waiting(4), web: true).pump(t);
+    await t.tap(find.byKey(const ValueKey('alarm-close')));
+    await t.pumpAndSettle();
     t.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     t.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     await t.pumpAndSettle();
@@ -354,5 +400,64 @@ void main() {
     await pressTab(t);
     expect(FocusManager.instance.primaryFocus!.rect.isEmpty, isFalse);
     expect(await wearsFocusRing(t), isTrue);
+  });
+
+  testPhone(
+    "Android's Back closes the alarm, not the app or the page under it, "
+    'and works as before once it is gone',
+    (t) async {
+      final toAndroid = backToldToAndroid(t);
+      var count = 0;
+      final app = alarmApp(requests: () => waiting(count));
+      await app.pump(t);
+      await t.tap(find.byKey(const ValueKey('home-profile')));
+      await t.pumpAndSettle();
+      final router = app.container.read(routerProvider);
+      expect(router.canPop(), isTrue);
+      count = 4;
+      app.container.invalidate(requestsProvider);
+      await t.pumpAndSettle();
+      expect(alarm, findsOneWidget);
+      expect(toAndroid.last, isTrue);
+
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(alarm, findsNothing);
+      expect(router.canPop(), isTrue, reason: 'the page under it stays');
+      expect(toAndroid.last, isTrue);
+
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(router.canPop(), isFalse);
+      expect(toAndroid.last, isFalse, reason: 'on Home, Back leaves the app');
+    },
+  );
+
+  testPhone('on Home, Back closes the alarm and the next one leaves the app', (
+    t,
+  ) async {
+    final toAndroid = backToldToAndroid(t);
+    await alarmApp(requests: () => waiting(4)).pump(t);
+    expect(toAndroid.last, isTrue);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(alarm, findsNothing);
+    expect(toAndroid.last, isFalse);
+  });
+
+  testPhone('Back on the question over the alarm closes only the question', (
+    t,
+  ) async {
+    await alarmApp(requests: () => waiting(4)).pump(t);
+    await t.ensureVisible(
+      inAlarm(find.widgetWithText(OutlinedButton, 'Accept')).first,
+    );
+    await t.tap(inAlarm(find.widgetWithText(OutlinedButton, 'Accept')).first);
+    await t.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsOneWidget);
+    await t.binding.handlePopRoute();
+    await t.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(alarm, findsOneWidget);
   });
 }
