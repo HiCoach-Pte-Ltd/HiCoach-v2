@@ -621,12 +621,13 @@ Nothing is waiting here now.
   that Lisa gets credit for the S$80. Your words don't say whether Mei is paid when Lisa uses it. Being built: yes, Mei earns what
   the cancelled lesson would have earned. Otherwise she would teach an hour for nothing and HiCoach would keep the S$80.
   Weather credit pays nothing later because the coach was already paid for that lesson.
-- **M126. Money taken too early that had a distance charge in it.** S$90 was taken: S$80 for the lesson and S$10 for the trip. Lisa
-  cancels late, so the S$80 is charged, but nobody travelled. Normally she would pay S$80. Being built: the S$10 stays with
-  HiCoach until you answer, and staff are shown it. The choices: send the S$10 back to her card, which may cost HiCoach a
-  small fee, or keep it. Recommended: send it back, because it isn't owed.
+- **M126. Money taken too early that had a distance charge in it.** S$90 was taken: S$80 for the lesson and S$10 for the trip. Then
+  the lesson is cancelled and nobody travels. Cancelled late, the S$80 is charged. Cancelled in time, Lisa gets 1 h of
+  credit. Both times the S$10 is left over, and normally she would never have paid it. Being built: it stays with HiCoach
+  until you answer, and staff see it on the Unpaid page under "Money taken that paid for nothing". The choices: send the
+  S$10 back to her card, which may cost HiCoach a small fee, or keep it. Recommended: send it back, because it isn't owed.
 - **M127. Money taken too early for a place in a class.** You decided credit for a cancelled lesson. A class has no credit
-  to give back. Today that money isn't recorded, and the place is later given up as unpaid. The choices: send the money
+  to give back. Being built: staff see the money on the same list, and the place is later given up as unpaid. The choices: send the money
   back to the card if the place is cancelled, which may cost a fee; give credit for a one-to-one lesson with that coach
   worth the same; or money towards the next class with that coach, which would be new to build. Recommended: send it
   back. It should be rare, and an hour of lesson isn't worth the same as a place in a class.
