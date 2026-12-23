@@ -52,7 +52,7 @@ Q54 (#1554), Q65 (#1575), Q66 (#1568). Three more are written but are being repa
 - Nothing here counts as answered until you say so. What happens today, the amounts and what each answer means are further down,
   under the number.
 - Not counted: older small questions in `docs/roadmap.md`, "Questions for Joshua". Each is built the careful way until you say otherwise.
-  Nor are the matters of taste, D13 to D76, under "Design findings".
+  Nor are the matters of taste, D13 to D78, under "Design findings".
 
 ### Group 1. These hold something up
 
@@ -3041,12 +3041,12 @@ Six more are from looking at every screen side by side (23 Dec). Claude recommen
 Six more are from a walk through both apps (23 Dec), not built. Reply with the numbers you want, for example "D14, D15".
 
 - **D13. "Evening, Daniel" wraps to two lines** on a phone. Make it a little smaller so that a short name stays on one line.
-  Recommended: leave it, because a long name wraps at any size.
+  **Done, nothing to answer.**
 - **D14. "Who is it for?"** Done, nothing to answer: since 23 Dec it starts on whoever had the latest lesson (#1106), so on the child for a parent who books
   for a child.
 - **D15. A cancelled class still lists "What each student pays".** Hide it once the class is cancelled. Recommended: yes.
 - **D16. "Block Marcus" is a solid red button,** and "Delete review" and "Remove holiday" are red outlines. Make all three the
-  same outline. Recommended: yes.
+  same outline. Recommended: yes. **Nothing to answer:** the design rules settle it. Not built yet.
 - **D17. A package's page says the coach's name and "10 hours of tennis" three times.** Say each once at the top and once by
   the button. Recommended: yes.
 - **D18. The coach's list of banks opens over its own field,** so the field is hidden while picking. Open it under the field.
@@ -3064,12 +3064,12 @@ Eleven more are from the last looks at both apps (23 Dec), not built. All are ma
 - **D21. "Couldn't load" sits in two places.** It is in the middle of the page on Home and Schedule, and near the top on Students and Wallet.
   Recommended: near the top everywhere.
 - **D22. The way out of a sheet has two colours.** "Go back" and "Keep the lesson" are green on two sheets and black on the others. Recommended: black
-  everywhere, so that green means going on.
-- **D23. "Delete" is green** in the box that asks "Delete this package?", like "Keep it" beside it. Recommended: red, as "Cancel lesson" is.
+  everywhere, so that green means going on. **Done, nothing to answer.**
+- **D23. "Delete" is green** in the box that asks "Delete this package?", like "Keep it" beside it. Recommended: red, as "Cancel lesson" is. **Done, nothing to answer.**
 - **D24. Empty lists look three ways:** a green card, a white card with a picture and a button, and a line of text. Recommended: the green card
-  everywhere.
+  everywhere. **Nothing to answer:** the design rules settle it. Not built yet.
 - **D25. Two pages of signing up are white with the logo,** such as "Your WhatsApp number", and the steps after them have the dark top.
-  Recommended: leave it, because the logo tells new people where they are.
+  Recommended: the dark top with the logo in it.
 - **D26. Schedule's dark top takes half of the screen** when the phone is held sideways or the text is at twice its size. Let it scroll away with the
   page then. Recommended: yes.
 - **D27. Android's Back on another tab than Home** leaves the app. Many apps go to Home first. Recommended: go to Home first.
@@ -3104,12 +3104,12 @@ D35 to D45 are from reading the emails and from a walk with credit only.
 D46 to D60 come from a walk through the student's side on 23 Dec. Plain faults found there are being repaired and aren't listed. Reply with the numbers
 you want changed.
 
-- **D46. A booked lesson says "Price S$80",** and not that the money is held on the card.
+- **D46. A booked lesson says "Price S$80",** and not that the money is held on the card. **Done, nothing to answer.**
 - **D47. Home in the app shows only the next lesson.**
 - **D48. After joining a class "Add a child" stands open** and makes the page long.
 - **D49. When the place is wrong or missing in the form for a new class,** the form says so only above its button, not beside the place.
-- **D50. The times on the coach's Home** have the same grey as the page.
-- **D51. "Just this class" is the green main button,** and "all future" has a red edge.
+- **D50. The times on the coach's Home** have the same grey as the page. **Done, nothing to answer.**
+- **D51. "Just this class" is the green main button,** and "all future" has a red edge. **Nothing to answer:** the design rules settle it. Not built yet.
 - **D52. The class page still says "... has been told."** weeks later.
 - **D53. Home still lists a removed coach** when there is credit with that coach.
 - **D54. The numbers on Messages and on the bell** cover their pictures when the text is large.
@@ -3142,6 +3142,10 @@ D64 to D70 are taste again.
 - **D74. hicoach.app shows a browser that is signed out** the public page, without a reason. Recommended: one line that says so.
 - **D75. The same question sits in two places.** It is in the middle of the screen for coaches and slides up from below for students. Recommended: leave it.
 - **D76. "Withdraw" and "Replace"** look the same as "Not now" beside them. Recommended: make them stronger than "Not now".
+- **D77. The coach's Day view** has no dots on the days that have lessons.
+- **D78. "Done" is the largest button** when a coach sends a link.
+
+**Twelve of these are on a page of their own, with pictures:** D20, D21, D25, D30, D43, D47, D58, D59, D75, D76, D77 and D78.
 
 Left as it is unless you say otherwise: on a laptop, hicoach.app's detail pages stay one narrow column, which is easy to
 read.
