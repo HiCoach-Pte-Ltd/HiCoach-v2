@@ -87,6 +87,7 @@ class BookingForm {
       'place_charge_cents': '${p.chargeCents}',
     },
     if (_promoCode.isNotEmpty) 'promo_code': _promoCode,
+    if (who.isNotEmpty) 'learner_id': who,
   };
 
   /// Everything but the times and the length, or the custom time, which is
@@ -215,7 +216,7 @@ class BookingDetailsStep extends StatelessWidget {
           onChanged: enabled
               ? (v) {
                   form.who = v;
-                  onChanged();
+                  onRequestChanged();
                 }
               : null,
         ),

@@ -12,11 +12,11 @@ class ExamplesApiTest < ActionDispatch::IntegrationTest
 
   def example(name) = JSON.parse(EXAMPLES.join(name).read)
 
-  # Drops every "id", and keeps only the path of every "*photo_url".
+  # Drops every "id" and the news mark, which is made from the login's id, and keeps only the path of every "*photo_url".
   def comparable(value)
     case value
     when Hash
-      value.except("id").to_h { |k, v| [ k, k.end_with?("photo_url") && v ? URI(v).path : comparable(v) ] }
+      value.except("id", "news_mark").to_h { |k, v| [ k, k.end_with?("photo_url") && v ? URI(v).path : comparable(v) ] }
     when Array then value.map { comparable(_1) }
     else value
     end

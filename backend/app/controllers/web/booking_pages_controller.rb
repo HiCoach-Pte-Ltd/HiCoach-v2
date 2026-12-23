@@ -3,20 +3,20 @@ module Web
   # 8 Dec 2026"): the coach's free times, and asking for one or more of them. Anyone sees the page;
   # asking needs a sign-in. An address the coach used before forwards to the current one.
   class BookingPagesController < BaseController
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down }, only: %i[create place package]
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { connection }, with: -> { slow_down }, only: %i[create place package]
     # The custom time asks the server each time the day, start or end changes: its own count, so
     # trying times never stops the booking itself.
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down },
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { connection }, with: -> { slow_down },
                only: %i[custom check keep], name: "custom"
     # The money line is asked for again as starts are picked: its own count too.
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down },
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { connection }, with: -> { slow_down },
                only: :money, name: "money"
     # Opening the page asks for the other three lengths, and each change of length asks again: its own count,
     # four for each page a person could open.
-    rate_limit to: 4 * REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down },
+    rate_limit to: 4 * REQUESTS_A_MINUTE, within: 1.minute, by: -> { connection }, with: -> { slow_down },
                only: :times, name: "times"
     # So the reviews can't be read in bulk, as Find a coach can't.
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down },
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { connection }, with: -> { slow_down },
                only: :reviews, name: "reviews"
 
     before_action :find_coach
@@ -110,7 +110,7 @@ module Web
       render partial: "custom_panel", locals: { custom: @custom }
     end
 
-    # GET /:slug/money?times[]=&length=&sport_id=&repeat=&class_size=&place_ticket=&place_charge_cents=&promo_code=
+    # GET /:slug/money?times[]=&length=&sport_id=&repeat=&class_size=&place_ticket=&place_charge_cents=&promo_code=&learner_id=
     # (or day, starts and minutes for a custom time): the line above "Book now" about the money and
     # cancelling, from what Requests::Book would hold for that request, after what a promo code typed would
     # take off or why it can't be used. The page puts it in place as the form changes. Nothing is saved.
@@ -122,7 +122,7 @@ module Web
       book = ::Requests::Book.new(current_user, @coach, times: times_param, length: params[:length], now: now, custom: custom_param,
                                                         sport_id: params[:sport_id], repeat: params[:repeat], class_size: params[:class_size],
                                                         place_ticket: params[:place_ticket], place_charge_cents: params[:place_charge_cents],
-                                                        promo_code: text_param(:promo_code))
+                                                        promo_code: text_param(:promo_code), learner_id: params[:learner_id])
       render partial: "money", locals: { line: money_words(page, book) }
     end
 

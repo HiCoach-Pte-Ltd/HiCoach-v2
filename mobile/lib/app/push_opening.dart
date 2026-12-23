@@ -86,6 +86,7 @@ void readLessonsAgain(
           earningsTrendProvider,
           scheduleProvider,
           requestsProvider,
+          coachNewsProvider,
           lessonDetailsProvider,
           coach_class.groupClassProvider,
           studentsOverviewProvider,
@@ -310,9 +311,11 @@ class PushOpening {
         // The lesson it is about may be open, or on the schedule.
         readLessonsAgain(_ref.invalidate, student: false);
       case PushFamily.rain:
-        // The rain card comes with the requests.
+        // The rain card comes with the requests, and needs no other screen
+        // read, now or at the next check.
         _ref
           ..invalidate(requestsProvider)
+          ..invalidate(coachNewsProvider)
           ..invalidate(homeControllerProvider);
       case PushFamily.chat:
         _ref.read(unreadMessagesProvider.notifier).refresh();
