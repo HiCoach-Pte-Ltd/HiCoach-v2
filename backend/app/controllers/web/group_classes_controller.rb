@@ -5,7 +5,7 @@ module Web
   # place in. A full class has a waiting list.
   class GroupClassesController < BaseController
     self.tab = :lessons
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down }
+    limit_open_pages
 
     before_action :find_class
     before_action -> { ask_for_number(page_path) }

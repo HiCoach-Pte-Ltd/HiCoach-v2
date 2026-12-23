@@ -16,6 +16,13 @@ class LoadBalancerTest < ActiveSupport::TestCase
     assert_equal PERSON, caller_seen("#{PERSON}, 2001:db8::20", ips: "#{BALANCER}, 2001:db8::20")
   end
 
+  test "any address of the load balancer's IPv6 range is its own, and a person who comes by IPv6 is seen" do
+    ips = "#{BALANCER},2001:db8:0:9::/64"
+    assert_equal "2001:db8:5:5::7", caller_seen("2001:db8:5:5::7, 2001:db8:0:9:1:2:3:4", ips:)
+    assert_equal "2001:db8:5:5::7", caller_seen("192.0.2.99, 2001:db8:5:5::7, 2001:db8:0:9::", ips:)
+    assert_equal PERSON, caller_seen("#{PERSON}, #{BALANCER}", ips:)
+  end
+
   test "an address the person made up in front of their own is not believed" do
     assert_equal PERSON, caller_seen("192.0.2.99, #{PERSON}, #{BALANCER}", ips: BALANCER)
     assert_equal PERSON, caller_seen("192.0.2.99, #{PERSON}", ips: BALANCER)

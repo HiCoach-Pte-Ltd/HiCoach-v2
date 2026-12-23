@@ -365,6 +365,7 @@ void main() {
         app.requestsTo('PATCH', '/api/v1/coach/calendar').single.data
             as Map<String, dynamic>;
     expect(sent['blocking_ids'], [_main, _family]);
+    expect(sent['changed'], [_family]);
   });
 
   // Coach screens audit, finding 19: no heading over an empty list.
