@@ -32,7 +32,7 @@
                     form: { class: "admin-inline-form", onsubmit: "return confirm('Take the line down on #{j row[:phones]}?')" } %>
     <% end %>
     <%= form_with url: notice_admin_app_version_path(row[:platform]), method: :put, class: "admin-stack-form",
-                  html: { "aria-labelledby": "line-#{row[:platform]}",
+                  html: { "aria-labelledby": "versions-#{row[:platform]} line-#{row[:platform]}",
                           onsubmit: "return confirm('Show this on top of every screen on #{j row[:phones]}?\\n\\n' + this.words.value.trim())" } do %>
       <label class="admin-field">
         <span class="admin-label"><%= row[:notice] ? "A new line in its place" : "What it says" %> (<%= AppVersion::NOTICE_MAX %> characters at most)</span>

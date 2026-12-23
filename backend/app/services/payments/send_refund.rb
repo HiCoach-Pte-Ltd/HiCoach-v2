@@ -23,8 +23,8 @@ module Payments
     # Staff settled a refund that failed another way: it is never sent from here again, and leaves the count. It moves no
     # money. note: what they checked at Airwallex. Raises Admin::Refused.
     def self.by_hand!(refund, note:, by:, now:)
-      raise Admin::Refused, "Write what you checked at Airwallex and how it was settled." if note.blank?
-      raise Admin::Refused, "Keep it to #{NOTE_LENGTH} characters." if note.length > NOTE_LENGTH
+      raise Admin::Refused.new("Write what you checked at Airwallex and how it was settled.", field: :note) if note.blank?
+      raise Admin::Refused.new("Keep it to #{NOTE_LENGTH} characters.", field: :note) if note.length > NOTE_LENGTH
 
       waiting(refund, by) do
         raise Admin::Refused, Chargeback.why_no_refund(refund) unless Chargeback.can_settle?(refund)

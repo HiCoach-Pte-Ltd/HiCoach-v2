@@ -181,7 +181,7 @@
     <% if lessons.any? %>
       <div class="admin-table-scroll" role="region" tabindex="0" aria-label="<%= title %>">
       <table class="admin-table">
-        <thead><tr><th>When</th><th>Who</th><th>Coach</th><th>Where</th><th>State</th><th>Paid</th><% if upcoming %><th></th><% end %></tr></thead>
+        <thead><tr><th>When</th><th>Who</th><th>Coach</th><th>Where</th><th>State</th><th>Paid</th><% if upcoming %><th>Actions</th><% end %></tr></thead>
         <tbody>
           <% lessons.each do |lesson| %>
             <tr>

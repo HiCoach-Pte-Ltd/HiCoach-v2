@@ -24,7 +24,7 @@ module Admin
       redirect_to admin_app_versions_path,
                   notice: version.empty? ? "#{phones} on every version can use HiCoach." : "#{phones} need HiCoach #{version} or newer."
     rescue Refused => e
-      redirect_to admin_app_versions_path, alert: e.message
+      redirect_to admin_app_versions_path, **refusal(e)
     end
 
     # PUT /app_versions/:id/notice {words, to_version}: the line on top of every screen of the app
@@ -35,7 +35,7 @@ module Admin
       keep_action("Put a line in the app on #{phones}#{" up to #{notice.to_version}" if notice.to_version}: #{notice.words}")
       redirect_to admin_app_versions_path, notice: "The line is up for #{phones}. Each shows it the next time HiCoach is opened."
     rescue Refused => e
-      redirect_to admin_app_versions_path, alert: e.message
+      redirect_to admin_app_versions_path, **refusal(e)
     end
 
     # DELETE /app_versions/:id/notice

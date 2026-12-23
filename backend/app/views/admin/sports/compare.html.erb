@@ -22,7 +22,7 @@
       <table class="admin-table admin-compare">
         <thead>
           <tr>
-            <th></th>
+            <td></td>
             <% sides.each_with_index do |side, i| %>
               <th><%= side.sport.name %><% if totals[i] > totals[1 - i] %> <span class="admin-pill">More lessons</span><% end %></th>
             <% end %>
@@ -38,7 +38,7 @@
           <tr><th>Classes to come</th><% sides.each do |s| %><td><%= s.classes_to_come %></td><% end %></tr>
           <tr><th>Price rise waiting</th><% sides.each do |s| %><td><%= s.waiting_rise ? "#{Copy.money(s.waiting_rise.rate_cents)} from #{sg_time(s.waiting_rise.rises_from)}" : "None" %></td><% end %></tr>
           <tr>
-            <th></th>
+            <td></td>
             <% sides.each_with_index do |side, i| %>
               <% other = sides[1 - i] %>
               <td>
