@@ -18,6 +18,8 @@ import '../../core/widgets/last_updated_strip.dart';
 import '../../core/widgets/new_lesson_button.dart';
 import '../../core/widgets/segmented_control.dart';
 import '../../core/widgets/tab_bar.dart';
+import '../../core/widgets/settling.dart';
+import '../../core/widgets/waiting.dart';
 import 'day_view.dart';
 import 'lesson_list_view.dart';
 import 'requests_view.dart';
@@ -131,7 +133,10 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                 color: c.emerald700,
                 backgroundColor: c.paper,
                 onRefresh: _reload,
-                child: _body(today),
+                child: HcSettling(
+                  shown: ref.watch(scheduleOfflineSinceProvider) != null,
+                  child: _body(today),
+                ),
               ),
             ),
           ],
@@ -258,9 +263,7 @@ class _Loaded<T> extends StatelessWidget {
         ),
       );
     }
-    return Center(
-      child: CircularProgressIndicator(color: context.colors.emerald700),
-    );
+    return const Center(child: HcWaiting());
   }
 }
 
