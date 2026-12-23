@@ -73,6 +73,13 @@ class AdminSignInTest < ActionDispatch::IntegrationTest
     assert_equal "That sign-in didn't work. Try again.", response.parsed_body["error"]
   end
 
+  test "with Google's keys out of reach staff read that it's Google, not their sign-in" do
+    Identity::GoogleToken.stub(:verify, ->(_) { raise Identity::ProviderUnavailable }) do
+      post "/admin/sign_in/google", params: { credential: "good" }, as: :json
+    end
+    assert_equal "Google sign-in isn't available right now. Try again in a minute.", response.parsed_body["error"]
+  end
+
   test "someone taken off the staff list is out at their next click" do
     sam = sign_in_staff("sam@hicoach.app")
     other = User.create!(email: "lee@hicoach.app", name: "Lee Staff", roles: %w[admin])

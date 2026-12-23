@@ -42,7 +42,7 @@
     "add_button": "Use a different card",
     "opening_label": "Opening the card form",
     "form_failed_line": "That card couldn't be saved. Check the details and try again.",
-    "facts_line": "Your card details go straight to Airwallex, the payment company HiCoach uses. HiCoach never sees your card number. Only cards issued in Singapore are taken.",
+    "facts_line": "Your card details go straight to Airwallex, the payment company HiCoach uses. HiCoach never sees your card number. Only cards issued in Singapore are taken. To take this card off, add another in its place or close your account.",
     "browser_line": "The app can't open the card form in a browser. Add or change your card on hicoach.app.",
     "web_url": "https://hicoach.app/account/card"
   }
