@@ -14,6 +14,7 @@
     {
       "id": "8a1d3e70-2b4f-4f6a-8c11-6e2a9d5b0c11",
       "text": "Can Chloe do Wednesday morning instead?",
+      "parts": null,
       "sent_by": "student",
       "mine": false,
       "from": null,
@@ -26,6 +27,7 @@
     {
       "id": "8a1d3e70-2b4f-4f6a-8c11-6e2a9d5b0c12",
       "text": "Lesson: Wed 16 Dec, 8:00 am",
+      "parts": null,
       "sent_by": "coach",
       "mine": true,
       "from": null,
@@ -50,6 +52,7 @@
     {
       "id": "8a1d3e70-2b4f-4f6a-8c11-6e2a9d5b0c13",
       "text": "Booking page",
+      "parts": null,
       "sent_by": "coach",
       "mine": true,
       "from": null,
