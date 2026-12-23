@@ -1,2 +1,0 @@
-<%# A login's name, linked to its admin page: the coach's for a coach, otherwise the student's. Local: user. %>
-<%= link_to user.name, user.coach_profile ? admin_coach_path(user.coach_profile) : admin_student_path(user), class: "admin-review-author" -%>
