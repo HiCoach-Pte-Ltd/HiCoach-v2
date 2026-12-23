@@ -786,6 +786,17 @@ void main() {
       expect(find.text(_held), findsNothing);
     });
 
+    testPhone('who it is for is asked about too: their holidays are not '
+        'counted in what a weekly lesson renews', (t) async {
+      final app = await _book(t, _app());
+      await _toDetails(t);
+      await _tapText(t, 'Chloe');
+      final asked = _requests(app, 'GET', '$_booking/details').last;
+      await _ask(t);
+      expect(asked.queryParameters['learner_id'], isNotEmpty);
+      expect(asked.queryParameters['learner_id'], _lastBody(app)['learner_id']);
+    });
+
     testPhone('the money line failed: said, with a way to try again', (
       t,
     ) async {

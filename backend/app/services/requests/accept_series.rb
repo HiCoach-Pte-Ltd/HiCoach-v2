@@ -69,6 +69,15 @@ module Requests
       end
     end
 
+    # The weeks whose lessons accepting makes at once (Series::Extend::AHEAD_DAYS), found by the same steps, with
+    # nothing saved and nobody told: for a request that isn't sent yet (Requests::Book#first_weeks_renewals).
+    # Raises Refused where a weekly class or another weekly lesson has the time.
+    def first_weeks
+      stop_before_weekly_class!
+      held = held_weeks!.map(&:usual_starts_at)
+      Series::Extend.new(@series, now: @now, links_take_time: false).weeks_to_make.reject { held.include?(_1.usual_starts_at) }
+    end
+
     private
 
     def refuse_unless_waiting!

@@ -258,13 +258,15 @@ module Requests
       nil
     end
 
-    # The lessons made first once the coach accepts (Series::Extend::AHEAD_DAYS) take their credit at once, so a small
-    # package can renew more than once for them: [ how many lessons, what the card pays each time in cents ].
-    # shortcut: a series that a weekly class ends before its 4th lesson is counted as 4, when that is ever seen.
+    # The lessons of a weekly request's first 4 weeks (Series::Extend::AHEAD_DAYS) take their credit as they are made,
+    # all at once when the coach accepts just before the first, so a small package can renew more than once for them:
+    # [ how many lessons, what the card pays each time in cents ]. Only the weeks accepting would really make a lesson
+    # for: not one in a holiday or already taken, nor any after a weekly class ends it (AcceptSeries#first_weeks).
     def first_weeks_renewals
-      lessons = planned
-      weeks = Series::Extend::AHEAD_DAYS / 7
-      [ lessons.size * weeks, Packages::Renew.each_cents(credit_batches, lessons.sum { Credits::Settle.wanted_minutes(_1) } * weeks, now: @now) ]
+      coach_sport = coach_sport!
+      weeks = apart_each_week(planned).map { [ _1, first_weeks(coach_sport, _1) ] }
+      minutes = weeks.sum { |lesson, made| Credits::Settle.wanted_minutes(lesson) * made.size }
+      [ weeks.sum { |_, made| made.size }, Packages::Renew.each_cents(credit_batches, minutes, now: @now) ]
     rescue Refused
       [ 0, [] ]
     end
@@ -348,6 +350,25 @@ module Requests
     end
 
     private
+
+    # Without those that have an earlier one's weekly time (Sunday 9:00 am twice): the coach can accept only one of them.
+    def apart_each_week(lessons)
+      lessons.each_with_object([]) do |lesson, kept|
+        length = lesson.duration_minutes.minutes
+        kept << lesson if kept.all? { ((lesson.starts_at - _1.starts_at) % 1.week).between?(length, 1.week - length) }
+      end
+    end
+
+    # The weeks a weekly request from this lesson makes first, once the coach accepts it.
+    def first_weeks(coach_sport, lesson)
+      series = RecurringSeries.new(series_columns(coach_sport, known_learner, lesson.starts_at, lesson.ends_at))
+      AcceptSeries.new(@coach, series, now: lesson.starts_at).first_weeks
+    end
+
+    # Who it is for, when they are on record already.
+    def known_learner
+      @learner_id ? Children.acting_for(@user).find { _1.id == @learner_id } : Learner.find_by(user: @user)
+    end
 
     # The credit the request would take, in the order it is taken.
     def credit_batches
@@ -540,12 +561,17 @@ module Requests
     end
 
     def make_series(coach_sport, learner, starts_at, ends_at)
-      RecurringSeries.create!(coach_profile: @coach, sport: coach_sport.sport, learner: learner, payer: @user,
-                              weekday: starts_at.to_date.cwday, start_minute: minute_of_day(starts_at),
-                              duration_minutes: ((ends_at - starts_at) / 60).round, starts_on: starts_at.to_date,
-                              court_booker: @court_booker, title: @title, student_note_for_coach: @note,
-                              status: "waiting_for_coach", class_rates: @class_rates, rate_cents: coach_sport.hourly_rate_cents, created_at: @now,
-                              **@coach.booked_settings, **place_columns)
+      RecurringSeries.create!(**series_columns(coach_sport, learner, starts_at, ends_at), **place_columns)
+    end
+
+    # What a weekly request keeps, but its place: first_weeks builds the same series.
+    def series_columns(coach_sport, learner, starts_at, ends_at)
+      { coach_profile: @coach, sport: coach_sport.sport, learner: learner, payer: @user,
+        weekday: starts_at.to_date.cwday, start_minute: minute_of_day(starts_at),
+        duration_minutes: ((ends_at - starts_at) / 60).round, starts_on: starts_at.to_date,
+        court_booker: @court_booker, title: @title, student_note_for_coach: @note,
+        status: "waiting_for_coach", class_rates: @class_rates, rate_cents: coach_sport.hourly_rate_cents, created_at: @now,
+        **@coach.booked_settings }
     end
 
     def tell_coach(record)

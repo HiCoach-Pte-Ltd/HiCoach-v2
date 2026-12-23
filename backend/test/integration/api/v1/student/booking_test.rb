@@ -42,6 +42,19 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     bearer(response.parsed_body.fetch("token"))
   end
 
+  # A 2-hour tennis package of Daniel's at S$160 that Lisa has 1 h left of, set to renew.
+  def small_package_with_an_hour_left
+    package = Package.create!(coach_profile: daniel, sport: sports(:tennis), hours: 2, price_cents: 16_000)
+    Packages::Buy.new(PackageLink.create!(coach_profile: daniel, package: package), lisa, now: Time.current, auto_renew: true).call
+    package.package_purchases.sole.credit_batch.update!(minutes: 60)
+  end
+
+  def weekly_class_from(starts_at)
+    form = { starts_at: starts_at, duration_minutes: 60, repeats: true, location_name: "Kallang Tennis Centre", capacity: 2,
+             min_students: 2, title: "Beginners' clinic", rates: [ { students: 2, hourly_rate_cents: 6000 } ] }
+    GroupClasses::Create.new(daniel, ActionController::Parameters.new(form), now: Time.current).call
+  end
+
   test "wanted times bring suggested starts the screen has on their days too; the declined lesson's screen opens it" do
     assert_nil ask["suggested"]
     screen = ask(params: { length: 60, wanted: [ SUNDAY, WEDNESDAY ] })
@@ -484,6 +497,48 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
         end
         assert_equal taken, airwallex.captured.map(&:last)
       end
+    end
+  end
+
+  # The weeks that won't have a lesson aren't counted: 2-hour lessons on Wednesdays from 16 Dec, each renewing a
+  # 2-hour package with 1 h left. The card is then asked for exactly what was said.
+  { "a weekly class ends it after 2 weeks" => [ 2, ->(test) { test.weekly_class_from("2026-12-30T07:00:00+08:00") } ],
+    "the coach is away one week" => [ 3, ->(test) { CoachHoliday.create!(coach_profile: test.daniel, starts_on: "2026-12-23", ends_on: "2026-12-23", set_at: Time.current) } ],
+    "the child is away one week" => [ 3, ->(test) { StudentHoliday.create!(learner: test.learners(:chloe), set_by: test.lisa, starts_on: "2026-12-30", ends_on: "2026-12-30") } ],
+    "a lesson has the time one week" => [ 3, ->(test) { test.create_request(learner: :alex, starts_at: test.t("2026-12-30 08:00"), ends_at: test.t("2026-12-30 09:00")).update!(status: "confirmed") } ],
+    "its first lesson is weeks away" => [ 4, ->(_) { }, "2027-01-06T07:00:00+08:00" ]
+  }.each do |name, (lessons, arrange, first)|
+    test "the weekly question counts only the lessons that will be made: #{name}" do
+      with_payments do |airwallex|
+        first ||= WEDNESDAY
+        give_card(lisa)
+        small_package_with_an_hour_left
+        arrange.call(self)
+        airwallex.captured.clear
+        times = lessons == 2 ? "twice" : "#{lessons} times"
+        line = ask("/details", params: { times: [ first ], length: "120", learner_id: learners(:chloe).id }).dig("weekly", "lines").second
+        assert_equal "Your package renews each time its credit is used up. Booking the first #{lessons} weekly lessons renews it #{times}: " \
+                     "#{lessons} x S$160 is then taken from your card.", line
+        assert_equal 0, RecurringSeries.where(payer: lisa, status: "waiting_for_coach").count, "nothing is saved"
+
+        series = RecurringSeries.find(send_it(times: [ first ], length: 120, repeat: true, learner_id: learners(:chloe).id)["weekly_request_ids"].sole)
+        perform_enqueued_jobs(only: RenewPackageJob) { post "/api/v1/coach/series/#{series.id}/accept", headers: auth(:daniel) }
+        assert_response :ok
+        # The daily job makes the ones more than 4 weeks ahead later.
+        travel_to(Time.zone.iso8601(first) - 1.hour)
+        perform_enqueued_jobs(only: RenewPackageJob) { Series::Extend.new(series.reload, now: Time.current).call }
+        assert_equal lessons, series.lessons.count
+        assert_equal [ 16_000 ] * lessons, airwallex.captured.map(&:last)
+      end
+    end
+  end
+
+  test "the same weekly time picked twice is counted once: the coach can accept only one" do
+    with_payments do
+      give_card(lisa)
+      small_package_with_an_hour_left
+      lines = ask("/details", params: { times: [ WEDNESDAY, "2026-12-23T07:00:00+08:00" ], length: "120" }).dig("weekly", "lines").join(" ")
+      assert_includes lines, "Booking the first 4 weekly lessons renews it 4 times: 4 x S$160"
     end
   end
 
