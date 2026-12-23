@@ -19,7 +19,8 @@ class Api::V1::AnotherAccountsIdsTest < ActionDispatch::IntegrationTest
     lesson = lessons(:alex_sun)
     package = Package.create!(coach_profile: coach, sport: tennis, hours: 10, price_cents: 72_000)
     group_class = GroupClass.create!(coach_profile: coach, sport: tennis, title: "Beginners", starts_at: t("2026-12-16 08:00"),
-                                     ends_at: t("2026-12-16 09:00"), capacity: 4, status: "open", location_name: "Kallang Tennis Centre")
+                                     ends_at: t("2026-12-16 09:00"), capacity: 4, status: "open", location_name: "Kallang Tennis Centre",
+                                     rates: { "1" => 10_000, "2" => 7000, "3" => 6000, "4" => 5000 })
     link = PackageLink.create!(coach_profile: coach, package: package, payer: lisa, learner: chloe)
     series = recurring_series(:ravi_mondays)
     file = DisagreementFile.create!(lesson: lesson, attached_at: Time.current, uploaded_by: users(:alex), side: "student",
@@ -29,6 +30,7 @@ class Api::V1::AnotherAccountsIdsTest < ActionDispatch::IntegrationTest
              "weekly_requests" => series, "reschedule_requests" => reschedule_requests(:alex_moves_sunday), "requests" => reschedule_requests(:alex_moves_sunday),
              "skipped_weeks" => series_weeks(:chloe_dec_26_holiday), "files" => file, "students" => chloe, "children" => chloe, "parents" => lisa,
              "conversations" => Conversation.create!(coach_profile: coach, person: lisa), "package_links" => link,
+             "lesson_links" => LessonLink.create!(coach_profile: coach, lesson: lesson, for_child: false, place_chosen_by: "coach"),
              "late_cancels" => (place = group_class.places.create!(learner: chloe, payer: lisa, status: "confirmed")), "no_show_reports" => place, "student_weather" => place,
              "sports" => CoachSport.create!(coach_profile: coach, sport: tennis, hourly_rate_cents: 8000),
              "price_changes" => PriceChange.create!(coach_profile: coach, sport: tennis, applies_to: "all_series", rate_cents: 9000),
@@ -74,7 +76,40 @@ class Api::V1::AnotherAccountsIdsTest < ActionDispatch::IntegrationTest
     assert_equal before, records.map { _1.reload.attributes }
   end
 
+  # A chat's own page has the button that opens WhatsApp with the other person in it, each side's.
+  WHATSAPP = %r{/coach/conversations|/student/chats}
+
+  test "what the API shows a coach or a student never holds anyone else's email or number, or a child's birth year for a coach" do
+    learners(:chloe).update!(birth_year: 2017)
+    [ [ :daniel, "coach" ], [ :lisa, "student" ], [ :alex, "student" ], [ :ravi_nair, "student" ] ].each do |name, side|
+      user = users(name)
+      user.update!(password: "correct-horse") if user.encrypted_password.blank?
+      headers = auth(name)
+      others = User.where.not(id: user.id)
+      emails = others.pluck(:email).compact
+      numbers = others.pluck(:whatsapp_number).compact.map { _1.delete("+") }
+      assert emails.any? && numbers.any?
+      opened = own_addresses(side).count do |spec|
+        get fill(spec, side), headers: headers
+        body = response.body
+        assert_empty emails.select { body.include?(_1) }, "#{name}, GET #{spec}"
+        assert_empty numbers.select { body.delete("+ ").include?(_1) }, "#{name}, GET #{spec}" unless spec.match?(WHATSAPP)
+        assert_not_includes body, '"birth_year":2017', "#{name}, GET #{spec}" unless name == :lisa
+        response.successful?
+      end
+      assert_operator opened, :>, 20, name
+    end
+  end
+
   private
+
+  # Each address of the side that only reads.
+  def own_addresses(side)
+    Rails.application.routes.routes.filter_map do |route|
+      spec = route.path.spec.to_s.delete_suffix("(.:format)")
+      spec if route.verb == "GET" && spec.start_with?("/api/v1/#{side}/") && !spec.match?(NOT_A_RECORD)
+    end
+  end
 
   def token_of(email)
     post "/api/v1/sessions", params: { email: email, password: "correct-horse" }, as: :json
@@ -95,6 +130,7 @@ class Api::V1::AnotherAccountsIdsTest < ActionDispatch::IntegrationTest
     parts.each_with_index.map do |part, i|
       next part unless part.start_with?(":")
       next "lessons" if part == ":kind"
+      next "daniel-reyes" if part.end_with?("slug")
 
       record = @theirs.fetch(side)[parts[i - 1] == ":kind" ? "lessons" : parts[i - 1]]
       flunk "#{spec} names a kind of record this test has none of: add one in setup." unless record

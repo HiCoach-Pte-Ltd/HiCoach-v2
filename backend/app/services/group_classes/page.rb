@@ -102,7 +102,7 @@ module GroupClasses
         joined: [ (mine? ? "You started this class." : "#{coach_first_name} has been told."), joined_line, guest_line, away_line ].compact.join(" "),
         waiting: waiting_line,
         full: full_intro,
-        started: "It's too late to join this one. Ask #{coach_first_name} if another class is coming up.",
+        started: [ "It's too late to join this one.", ("Ask #{coach_first_name} if another class is coming up." unless @user&.id == @coach.user_id) ].compact.join(" "),
         taken: "Someone booked this time with #{coach_first_name} before anyone joined the class. Ask " \
                "#{coach_first_name} for a new class, or pick a time on their booking page.",
         cancelled: cancelled_intro
@@ -465,11 +465,23 @@ module GroupClasses
     OWES_LINE = "#{Copy::OWES} Pay it before you join.".freeze
     def owes? = Payments.on? && UnpaidCharge.owing_by?(@user)
 
-    # A payment for a place this account has that needs them: the bank wants to approve it. line: whose
-    # it is, and by when. path: the page where they approve it.
+    # A payment for a place this account has that needs them: the bank wants to approve it, or the class is over and
+    # it isn't paid. line: whose it is, and by when. path: the page where they approve or pay it.
     Waiting = Data.define(:path, :line, :button)
 
-    def waiting_for_bank = Payments.on? ? places_to_approve : []
+    def payments_waiting = Payments.on? ? [ *places_to_approve, *places_owed ] : []
+
+    # Paid on "Your card", as a lesson is, by the one who pays for the place.
+    def places_owed
+      my_places.filter_map do |place|
+        charge = place.unpaid_charge
+        next if charge.nil? || charge.paid? || place.payer_id != @user.id
+
+        whose = place.learner.user_id == @user.id ? "Your" : "#{Copy.first_name(place.learner.name)}'s"
+        Waiting.new(path: "/#{Student::CardPage::WEB_PATH}", button: Student::CardPage::OWED_BUTTON,
+                    line: "#{whose} place isn't paid yet: #{charge.why}. Pay it on Your card.")
+      end
+    end
 
     def places_to_approve
       my_places.filter_map do |place|
