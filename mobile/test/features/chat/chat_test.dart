@@ -1024,6 +1024,24 @@ void main() {
     expect(find.textContaining('Say hello'), findsNothing);
   });
 
+  testPhone('New message with no students offers the ways to get one', (
+    t,
+  ) async {
+    final app = chatApp(
+      replies: {
+        ('GET', '$_chats/people'): (_) => jsonReply(200, {'people': []}),
+      },
+    );
+    await openMessages(t, app);
+    await t.tap(find.byKey(const ValueKey('messages-new')));
+    await t.pumpAndSettle();
+    expect(find.textContaining('once they have a lesson'), findsOneWidget);
+    expect(find.text('New lesson'), findsOneWidget);
+    await t.tap(find.text('Invite students'));
+    await t.pumpAndSettle();
+    expect(find.text('Your booking page'), findsWidgets);
+  });
+
   testPhone('New message finds a person and opens their chat', (t) async {
     final alex = {
       'id': 'p-alex',
