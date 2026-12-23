@@ -19,6 +19,9 @@ module Coach
   # - So is what the unused credit of a "Paid upfront" package was worth when HiCoach removed the
   #   coach (Packages::PayBack): it counts at once.
   #
+  # - A withdrawal that was sent twice and arrived twice takes both amounts (Withdrawal#extra_cents; M212). The next
+  #   earnings make it up, as for a chargeback.
+  #
   # A withdrawal asked for by Saturday 11:59 pm Singapore time is paid that Sunday.
   #
   # A coach needs a bank account to withdraw (spec, 9 Dec 2026). Where HiCoach has no Airwallex keys
@@ -59,7 +62,7 @@ module Coach
 
     # Below zero after a chargeback the wallet couldn't cover; then nothing can be withdrawn.
     def self.available_cents(coach, now)
-      available_earnings(coach, now).sum("coach_earnings.amount_cents") - coach.withdrawals.sum(:amount_cents)
+      available_earnings(coach, now).sum("coach_earnings.amount_cents") - coach.withdrawals.sum("amount_cents + extra_cents")
     end
 
     # The Saturday whose midnight a withdrawal made now must beat: today on a Saturday.
@@ -68,11 +71,13 @@ module Coach
       today + ((SATURDAY - today.cwday) % 7)
     end
 
-    # What took money off the wallet, in the words that follow "for". entries: the CoachEarnings to look at.
-    def self.taken_for(entries, went_back: "a payment that went back")
+    # What took money off the wallet, in the words that follow "for". entries: the CoachEarnings to look at. twice: whether
+    # a withdrawal that arrived twice did.
+    def self.taken_for(entries, went_back: "a payment that went back", twice: false)
       sources = entries.where(amount_cents: ...0).distinct.pluck(:source)
       promo = "HiCoach's part of a promo code" if sources.include?("promo_code_returned")
-      [ (went_back if promo.nil? || sources.many?), promo ].compact.join(" and ")
+      went_back = nil if (promo || twice) && (sources - [ "promo_code_returned" ]).empty?
+      [ went_back, promo, ("a withdrawal that was paid twice" if twice) ].compact.to_sentence
     end
 
     def initialize(coach_profile, now: Time.current)
@@ -185,8 +190,14 @@ module Coach
     def owed_line(available)
       return nil unless available.negative?
 
-      what = self.class.taken_for(@coach.coach_earnings.where(withdrawal_id: nil), went_back: "a payment that went back to a student")
+      what = self.class.taken_for(@coach.coach_earnings.where(withdrawal_id: nil), went_back: "a payment that went back to a student", twice: owes_for_twice?)
       "You owe #{Copy.money(-available)} for #{what}. It comes off your next earnings, and you can withdraw again once it's cleared."
+    end
+
+    # One that arrived twice, and no withdrawal since: the wallet can only be withdrawn from once it is made up.
+    def owes_for_twice?
+      since = @coach.withdrawals.maximum(:extra_at)
+      since.present? && !@coach.withdrawals.exists?(requested_at: since..)
     end
 
     # Withdrawals asked for and not paid yet: one amount, and a sentence for each way they stand, so each names the
@@ -226,7 +237,7 @@ module Coach
       @coach.withdrawals.where.not(status: "used_up").order(requested_at: :desc, id: :desc).limit(every ? nil : WITHDRAWALS_SHOWN).map do |withdrawal|
         { id: withdrawal.id, amount_cents: withdrawal.amount_cents, status: withdrawal.status,
           requested_at: withdrawal.requested_at.in_time_zone.iso8601, paid_on: withdrawal.paid_on.iso8601,
-          line: "#{standing(withdrawal)}#{reduced(withdrawal)}" }
+          line: "#{standing(withdrawal)}#{reduced(withdrawal)}#{twice(withdrawal)}" }
       end
     end
 
@@ -248,6 +259,11 @@ module Coach
     # ", less S$80 for a payment that went back" for a withdrawal a chargeback or a refund came off.
     def reduced(withdrawal)
       ", less #{Copy.money(withdrawal.reduced_cents)} for #{withdrawal.reduced_for}" if withdrawal.reduced_cents.positive?
+    end
+
+    # ", and S$1,319.56 was paid a second time" for one that arrived twice.
+    def twice(withdrawal)
+      ", and #{Copy.money(withdrawal.extra_cents)} was paid a second time" if withdrawal.extra_cents.positive?
     end
 
     # The latest earnings, newest first; available_on is set while one is still pending. waiting_line is what a row
