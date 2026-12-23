@@ -2,7 +2,7 @@
     says at that moment (a list's chosen line, a day as "12 Dec 2026", the words typed); data-ask-empty is asked instead when that box is empty.
     It listens before the page's other scripts (true, at the end), so "Cancel" leaves the form and its button as they were.
     Also: data-shown-in names the element that shows what is typed, and data-print prints the page. %>
-<script>
+<script nonce="<%= content_security_policy_nonce %>">
   document.addEventListener("submit", function (event) {
     var form = event.target, question = form.getAttribute("data-ask"), empty = false;
     if (!question) return;

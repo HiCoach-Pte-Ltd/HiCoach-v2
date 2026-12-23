@@ -6,7 +6,7 @@
     and so does Back after a booking was sent (web/shared/_request_sent). Of the hidden fields only the place picked is put back: the
     rest is the page's own, as what the card pays. Last on the page, so its other scripts read the form on pageshow
     as it is put back here. %>
-<script>
+<script nonce="<%= content_security_policy_nonce %>">
   (function () {
     var KEPT = "form-typed";
     var form = document.querySelector("form[data-keep]");

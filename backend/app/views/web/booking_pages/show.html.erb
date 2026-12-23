@@ -265,7 +265,7 @@
       <%= render "details_script" %>
       <% if @page.class_choices.any? %>
         <%# A group class needs a place; a lesson's can be agreed later. The server checks it too. %>
-        <script>
+        <script nonce="<%= content_security_policy_nonce %>">
           (function () {
             var size = document.getElementById("book-class-size");
             var place = document.getElementById("book-place");
@@ -283,7 +283,7 @@
       <% end %>
       <% if @page.place_search? %>
         <%= render "web/shared/place_search_script" %>
-        <script>
+        <script nonce="<%= content_security_policy_nonce %>">
           (function () {
             var input = document.getElementById("book-place");
             var ticket = document.getElementById("book-place-ticket");

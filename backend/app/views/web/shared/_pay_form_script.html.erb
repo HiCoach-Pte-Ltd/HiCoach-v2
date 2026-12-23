@@ -7,7 +7,7 @@
     sorry: said when the form can't be opened. failed: when it fails without saying why. options: this form's own. %>
 <%= render "web/shared/send_script" %>
 <p class="web-sr" id="<%= id %>-status" role="status"></p>
-<script>
+<script nonce="<%= content_security_policy_nonce %>">
   (function () {
     var button = document.getElementById("<%= id %>-start");
     var box = document.getElementById("<%= id %>-form");

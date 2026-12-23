@@ -2,7 +2,7 @@
     before 114), where their buttons did nothing and every box lay open in the page. It does what the pages use:
     a popovertarget button opens and closes its box, so do Escape, a tap outside, showPopover and hidePopover, and
     a "toggle" event says so. Without JavaScript the boxes stay in the page. %>
-<script>
+<script nonce="<%= content_security_policy_nonce %>">
   (function () {
     if ("popover" in HTMLElement.prototype) return;
     document.documentElement.classList.add("web-no-popover");

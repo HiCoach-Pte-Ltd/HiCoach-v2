@@ -3,7 +3,7 @@
     server's sentence, sorry when it gave none, or that HiCoach couldn't be reached. Its unanswered is true when the
     same request can be sent again: lost on the way (lost is true too), too many at once, or Airwallex couldn't be asked.
     An answer with reload opens the page again (page, else this address): it was out of date, or the price changed. %>
-<script>
+<script nonce="<%= content_security_policy_nonce %>">
   window.hicoachSend = function (to, body, sorry, page) {
     var token = document.querySelector('meta[name="csrf-token"]');
     function problem(words, unanswered, lost) {

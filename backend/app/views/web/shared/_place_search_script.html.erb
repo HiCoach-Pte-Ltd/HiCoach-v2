@@ -6,7 +6,7 @@
       onType()                     the text changed
       onOff()                      place search stopped working; the place is typed from here on
     It answers {say(text), clear(), off()}. %>
-<script>
+<script nonce="<%= content_security_policy_nonce %>">
   window.hicoachPlaceSearch = function (options) {
     var input = options.input, list = options.list, status = options.status, credit = options.credit;
     var token = document.querySelector('meta[name="csrf-token"]');

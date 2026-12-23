@@ -3,6 +3,7 @@ require_relative "boot"
 require "rails/all"
 
 require_relative "../lib/middleware/api_cors"
+require_relative "../lib/middleware/script_policy"
 
 # Require the gems listed in Gemfile, including any gems
 # you've limited to :test, :development, or :production.
@@ -35,6 +36,8 @@ module Hicoach
     # styles was 153 KB on the wire in place of 29 (23 Dec 2026). Pictures and fonts are compressed already.
     config.middleware.insert_after ApiCors, Rack::Deflater,
                                    include: %w[text/html text/css text/javascript application/json image/svg+xml]
+    # Which scripts a page may run, for now only reported (lib/middleware/script_policy.rb).
+    config.middleware.insert_before ActionDispatch::ContentSecurityPolicy::Middleware, ScriptPolicy
 
     # Active Record encryption keys (CalendarConnection tokens) come from the environment
     # (Secret Manager in production), never from committed files. Generate with

@@ -5,7 +5,7 @@
     the server's line instead of a broken player.
     shortcut: no new link is fetched, the line asks for a reload; add a request for a fresh signed link if
     people meet it often. %>
-<script>
+<script nonce="<%= content_security_policy_nonce %>">
   (function () {
     var badge = document.querySelector("[data-book-badge]");
     if (badge) {

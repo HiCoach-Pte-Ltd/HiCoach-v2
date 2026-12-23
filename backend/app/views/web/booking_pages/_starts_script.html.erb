@@ -2,7 +2,7 @@
     overlap it can't be ticked, nor more than the most one request takes, and the ones picked are listed ("Every
     week from ..." while the repeat switch is on).
     The server checks all of it again. %>
-<script>
+<script nonce="<%= content_security_policy_nonce %>">
   (function () {
     document.addEventListener("click", function (event) {
       var taken = event.target.closest("[data-taken]");

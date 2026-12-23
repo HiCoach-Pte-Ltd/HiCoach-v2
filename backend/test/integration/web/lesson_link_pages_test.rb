@@ -49,7 +49,7 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
 
   test "the coach's photo comes with their initial to show if it can't load; with no photo the initial shows" do
     at_sample_time { get path }
-    assert_select "img.web-avatar[src=?][onerror]", coach.photo_url
+    assert_select "img.web-avatar[src=?][data-or-initial]", coach.photo_url
     assert_select "span.web-avatar-initial[hidden]", text: "D"
 
     coach.update!(photo_url: nil)

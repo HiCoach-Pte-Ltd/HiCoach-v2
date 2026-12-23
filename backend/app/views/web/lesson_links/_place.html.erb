@@ -39,7 +39,7 @@
       <%= hidden_field_tag :location_detail, nil, id: nil %>
     <% end %>
     <%= render "web/shared/place_search_script" %>
-    <script>
+    <script nonce="<%= content_security_policy_nonce %>">
       (function () {
         var input = document.getElementById("place-input");
         var box = document.getElementById("place-search");

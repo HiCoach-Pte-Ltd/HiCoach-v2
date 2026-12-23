@@ -60,7 +60,7 @@
           <span><%= current_staff.email %></span>
           <button type="submit" class="admin-link-button">Sign out</button>
         <% end %>
-        <script>
+        <script nonce="<%= content_security_policy_nonce %>">
           (function () {
             var menu = document.getElementById("admin-menu");
             menu.hidden = false;
@@ -86,7 +86,7 @@
     </main>
 
     <% if current_staff %>
-      <script>
+      <script nonce="<%= content_security_policy_nonce %>">
         // On a phone a table's rows stack, each cell with its column's name (admin.css, is-stacked). The roles keep it a
         // table for a screen reader, which the stacking would end. A table with names down its side as well stays as it is.
         document.querySelectorAll(".admin-table").forEach(function (table) {

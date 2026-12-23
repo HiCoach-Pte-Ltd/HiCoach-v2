@@ -6,7 +6,7 @@
   <%= render "web/shared/sign_in", heading: heading, return_to: return_to %>
   <button type="button" class="web-link-button web-popover-close" popovertarget="sign-in" popovertargetaction="hide">Close</button>
 </div>
-<script>
+<script nonce="<%= content_security_policy_nonce %>">
   (function () {
     var pop = document.getElementById("sign-in");
     if (!pop || !pop.showPopover) return;

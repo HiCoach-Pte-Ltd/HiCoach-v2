@@ -107,7 +107,7 @@
       <p class="web-hint web-center" id="invite-status" role="status"></p>
       <button type="button" class="web-link-button web-popover-close" popovertarget="invite-friend" popovertargetaction="hide">Close</button>
     </div>
-    <script>
+    <script nonce="<%= content_security_policy_nonce %>">
       (function () {
         var url = <%= invite.url.to_json.html_safe %>;
         var message = <%= invite.message.to_json.html_safe %>;
