@@ -62,7 +62,7 @@ Map<String, dynamic> shortNotice() {
   };
   final chloe = (b['lessons'] as List)[1] as Map<String, dynamic>;
   chloe['outcome'] = [
-    '1 h of credit goes back to Lisa\'s package.',
+    '1 h of credit goes back to Lisa\'s credits.',
     'No penalty: more than 24 hours away.',
   ];
   return b
@@ -307,14 +307,13 @@ void main() {
     await openReview(t);
     for (final s in [
       'Review your holiday',
-      'Thu 24 – Sun 27 Dec',
-      '· 4 days',
+      'Thu 24 – Sun 27 Dec · 4 days',
       'Thu 24 Dec',
       'Sarah Chen',
       'Sat 26 Dec',
       'Chloe (Lisa Moh)',
       "Sarah isn't charged. Nothing is taken from the card.",
-      "1 h of credit goes back to Lisa's package.",
+      "1 h of credit goes back to Lisa's credits.",
       'Students who will be told',
       'Lessons to cancel · 2',
       'Lessons resume Thu 31 Dec.',
@@ -346,9 +345,8 @@ void main() {
         last: 'Wed 16 Dec',
       );
       for (final s in [
-        'Mon 14 – Wed 16 Dec',
-        '· 3 days',
-        'If you set it now, Sun 13 Dec, 8:00 pm',
+        'Mon 14 – Wed 16 Dec · 3 days\n'
+            'If you set it now, Sun 13 Dec, 8:00 pm',
         'Within 24 hours',
         'Ravi Nair',
         'Ravi gets the lesson back as 1 h of credit.',
@@ -524,7 +522,7 @@ void main() {
       'Thu 24 – Sun 27 Dec',
       '2 lessons cancelled',
       "Sarah Chen on Thu 24 Dec and Chloe on Sat 26 Dec. Sarah isn't charged; "
-          "Lisa's credit is back in the package.",
+          "Lisa has the credit back.",
       'Sarah Chen and Lisa Moh have been told',
       'Series resume after your holiday',
       'Sarah Chen on Thu 31 Dec. Chloe on Sat 2 Jan.',
@@ -618,7 +616,10 @@ void main() {
       app.requestsTo('GET', '/api/v1/coach/holidays/preview'),
       hasLength(2),
     );
-    expect(find.text('If you set it now, Sun 13 Dec, 8:00 pm'), findsOneWidget);
+    expect(
+      find.textContaining('If you set it now, Sun 13 Dec, 8:00 pm'),
+      findsOneWidget,
+    );
     expect(find.text('You get 1 penalty point.'), findsOneWidget);
     expect(
       find.text('No penalty: every lesson is more than 24 hours away.'),

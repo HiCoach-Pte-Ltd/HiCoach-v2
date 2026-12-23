@@ -337,7 +337,7 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
         assert_includes shown, "S$60 for your class on Wed 16 Dec, 8:00 am isn't paid"
         assert_includes response.body, "/account/pay/class/#{place.id}"
         get path
-        assert_includes shown, "Pay for it before you join."
+        assert_includes shown, "You still have something to pay. Pay it before you join."
       end
       sign_in_staff
       get admin_unpaid_lessons_path

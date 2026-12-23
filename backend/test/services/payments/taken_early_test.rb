@@ -201,6 +201,23 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
                                            student_connected: false, google: false).first
     assert_equal "The S$80 already taken from the card comes back as 1 h of credit for Sarah.", line
     assert_equal line, Coach::HolidayLines.money(payment, within_24_hours: false)
+
+    away = StudentHolidays::Plan.new(daniel.user, learners: [ lesson.learner ], coach: daniel, now: Time.current,
+                                     starts_on: lesson.starts_at.to_date, ends_on: lesson.starts_at.to_date)
+    assert_equal [ "Cancelled. #{line}" ], Coach::StudentHolidayReview.new(away, now: Time.current).lines.map(&:detail)
+  end
+
+  test "she reports that the coach didn't come: before and while it waits, she reads that the money comes back as credit" do
+    taken
+    travel_to lesson.starts_at + 12.minutes
+    comes_back = "the lesson is cancelled and the S$80 already taken from the card comes back as 1 h of credit."
+    assert_includes Student::NoShowPage.new(Lesson.find(lesson.id)).intro_lines.first, comes_back
+
+    NoShows::Report.new(sarah, Lesson.find(lesson.id), now: Time.current).call
+    assert_includes page.no_show_line, "If Daniel doesn't, #{comes_back}"
+
+    NoShows::Answer.new(Lesson.find(lesson.id), agree: true, now: Time.current, by: daniel.user).call
+    assert_equal [ 60 ], batches.map(&:second)
   end
 
   test "money found once the lesson was already cancelled, or declined, becomes credit at once" do
