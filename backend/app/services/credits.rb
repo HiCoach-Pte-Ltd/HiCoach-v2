@@ -105,7 +105,7 @@ module Credits
   # back: it expired on 8 Dec." part: some of it did come back, "The other 30 min doesn't come back: it expired on 8 Dec."
   # payer: the first name of the parent who pays, for the other parent, who reads no dates (as Student::CancelPage says it).
   # Nil when none of it had passed its last day. When the coach cancelled, it does come back: "Your 1 h of credit for the
-  # lesson comes back, to book with until 9 Jan."
+  # lesson comes back, to book with until 9 Jan.", and only "comes back." once a booked lesson uses it.
   def self.gone_line(lessons, now:, part: false, payer: nil)
     gone = lessons.flat_map do |lesson|
       ended = lesson.cancellation&.cancelled_at or next []
@@ -115,8 +115,12 @@ module Credits
 
     length = gone.sum(&:minutes)
     credit = part ? "The other #{Copy.duration(length)}" : "#{payer ? "#{payer}'s" : 'Your'} #{Copy.credits(length)} for the #{'lesson'.pluralize(lessons.size)}"
-    kept = CreditBatch.where(lesson: lessons, source: KEPT_SOURCE, paid_back_minutes: 0).maximum(:expires_on)
-    return "#{credit} comes back#{' too' if part}, to book with#{" until #{expiry_day(kept, now)}" unless payer}." if kept
+    kept = CreditBatch.where(lesson: lessons, source: KEPT_SOURCE, paid_back_minutes: 0).includes(:credit_uses).to_a
+    if kept.any?
+      # Some of it can have gone to a lesson already booked (TopUp): then it isn't there to book with.
+      free = ", to book with#{" until #{expiry_day(kept.map(&:expires_on).max, now)}" unless payer}" if kept.all? { _1.left_minutes == _1.minutes }
+      return "#{credit} comes back#{' too' if part}#{free}."
+    end
 
     "#{credit} doesn't come back: #{payer ? 'it has expired' : "it expired on #{expiry_day(gone.map { _1.credit_batch.expires_on }.max, now)}"}."
   end

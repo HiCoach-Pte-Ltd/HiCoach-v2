@@ -154,6 +154,20 @@ class CreditsKeptWhenCoachCancelsTest < ActiveSupport::TestCase
                     "Nothing is charged. Your 1 h of credit for the lesson comes back, to book with until 9 Jan 2027."
   end
 
+  test "the hour goes straight to a lesson booked on a card: neither the notice nor the page says it is there to book with" do
+    travel_to t("2026-12-12 08:45")
+    later = book("2026-12-20 13:00")
+    assert_equal 0, later.reserved_credit_minutes
+    cancel(@lesson, at: "2026-12-12 08:50")
+    assert_equal [ 60, 0 ], [ later.reload.reserved_credit_minutes, bookable ]
+    line = "Nothing is charged. Your 1 h of credit for the lesson comes back."
+    said = Notification.find_by!(user: sarah, kind: "lesson_cancelled_by_coach").body
+    assert_includes said, "#{line} 1 h of the credit that came back now pays for your coming lessons, in place of your card."
+    page = Student::LessonPage.new(Lesson.find(@lesson.id), sarah, now: Time.current).intro
+    assert_includes page, line
+    [ said, page ].each { assert_no_match(/to book with/, _1) }
+  end
+
   def no_show(at: @lesson.starts_at + 15.minutes)
     travel_to at
     NoShows::Report.new(sarah, @lesson.reload, now: Time.current).call
