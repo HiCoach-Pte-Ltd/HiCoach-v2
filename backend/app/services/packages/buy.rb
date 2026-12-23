@@ -143,7 +143,7 @@ module Packages
         purchase.lock!
         case [ purchase.status, intent.status ]
         when %w[starting REQUIRES_CAPTURE]
-          if pressed_cents ? pressed_cents == purchase.due_cents.to_s : purchase.failure_code != "replaced"
+          if pressed_cents ? pressed_cents == purchase.due_cents.to_s : !given_up?(purchase)
             take(purchase, intent, now)
           elsif pressed_cents.nil?
             Payments.gateway.release(purchase.intent_id)
@@ -160,6 +160,12 @@ module Packages
         end
         purchase
       end
+    end
+
+    # A try that is still "starting" only because Airwallex hasn't cancelled its payment yet: another took its place, or
+    # it is a renewal the student may have been told didn't go ahead, and may have bought again by hand.
+    def self.given_up?(purchase)
+      purchase.failure_code == "replaced" || (purchase.renewed_from_id.present? && purchase.failure_code.present?)
     end
 
     # Gives up a try that is still "starting", for good: Airwallex is asked what became of its payment first
@@ -209,7 +215,8 @@ module Packages
       raise NoSuchPayment.new(e.message, code: e.code, status: e.status)
     end
 
-    # Every hour: payments left unfinished are asked about again, and given up after 2 days.
+    # Every hour: payments left unfinished are asked about again, and given up after 2 days. A renewal isn't
+    # waited for: Renew.cut_short gives it up within the hour.
     def self.sweep(now:)
       # A try that stopped before its payment was opened (the server fell over): nothing was asked of the
       # card, and it is given up after the same wait, so the use of its promo code comes back.
@@ -331,7 +338,7 @@ module Packages
       purchase
     end
 
-    private_class_method :ask, :take, :card_taken?, :taken, :send_back
+    private_class_method :given_up?, :ask, :take, :card_taken?, :taken, :send_back
 
     private
 

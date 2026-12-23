@@ -118,6 +118,7 @@ module Push
           when "price_changed" then [ "#{coach} has changed it. You can buy it again at the new price.", package_link ]
           when "account_stopped" then [ Copy.refusal("account_stopped"), nil ]
           when "no_card" then [ "You have no saved card. Add a card, then buy it again.", package_link ]
+          when "not_finished" then [ "The payment didn't go through, and nothing was charged.#{' You can buy it again.' if @data['link_url']}", package_link ]
           else [ "#{coach} doesn't offer it now.", nil ]
           end
         [ "Your package with #{coach} didn't renew", "Your #{package_title} with #{coach} didn't renew. #{why}", address || "/my/home" ]

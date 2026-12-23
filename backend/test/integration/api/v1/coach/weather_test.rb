@@ -34,7 +34,7 @@ class CoachWeatherApiTest < ActionDispatch::IntegrationTest
     assert_response :created
     body = response.parsed_body
     assert_equal "confirmed", body.dig("lesson", "status")
-    assert_equal "Weather stopped play at 9:20 am: 30 min played. Marcus gets 30 min of credit back.", body.dig("weather", "line")
+    assert_equal "Weather stopped play at 9:20 am: 30 min played. 0.5 credits refunded to Marcus.", body.dig("weather", "line")
     assert_equal 30, body.dig("weather", "waiver", "max_minutes")
     assert_includes body["actions"], "waive"
     assert_not_includes body["actions"], "report_weather"

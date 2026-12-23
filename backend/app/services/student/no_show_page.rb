@@ -23,8 +23,8 @@ module Student
       @lesson = lesson
     end
 
-    def lesson_path = "/home/lessons/#{@lesson.id}"
-    def path = "#{lesson_path}/no-show"
+    def back_path = "/home/lessons/#{@lesson.id}"
+    def path = "#{back_path}/no-show"
     def title = "#{coach_first_name} didn't show up?"
 
     def intro_lines
