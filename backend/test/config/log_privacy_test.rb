@@ -33,6 +33,32 @@ class LogPrivacyTest < ActionDispatch::IntegrationTest
                  filter.filter("X-Goog-Signature" => "ab12", "X-Goog-Expires" => "300"))
   end
 
+  test "the logs hide the code of a link that says who a child is, makes someone a parent or stops their reminders" do
+    invite = ParentInvite.create!(learner: learners(:chloe), invited_by: users(:lisa), expires_at: 7.days.from_now)
+    stop = Emails.stop_url(users(:lisa)).split("/").last
+    link = "K7QM4-XP2RD"
+    log = logged do
+      get "/parent/#{invite.display_code}"
+      post "/parent/#{invite.display_code}/join" # signed out: sent back to the link's page
+      post "/auth/password", params: { email: "x@example.sg", password: "wrong", return_to: "/parent/#{invite.display_code}" }
+      get "/home?return_to=%2Fparent%2F#{invite.display_code}"
+      get "/emails/stop/#{stop}"
+      post "/emails/stop/#{stop}"
+      get "/l/#{link}"
+      get "/l/#{link}/decline"
+      get "/api/v1/student/lesson_links/#{link}"
+    end
+    [ invite.display_code, invite.code, stop, link ].each { assert_not_includes log, _1 }
+    # Which page it was stays.
+    [ %(GET "/parent/[FILTERED]"), %(POST "/parent/[FILTERED]/join"), %(GET "/l/[FILTERED]/decline"),
+      %(GET "/api/v1/student/lesson_links/[FILTERED]"), %(GET "/emails/stop/[FILTERED]") ].each { assert_includes log, _1 }
+  end
+
+  test "a package's and a class's address, and any other page's, are logged as they are" do
+    log = logged { [ "/p/K7QM4-XP2RD", "/g/K7QM4-XP2RD", "/home/lessons/7", "/daniel-reyes/book" ].each { get _1 } }
+    [ "/p/K7QM4-XP2RD", "/g/K7QM4-XP2RD", "/home/lessons/7", "/daniel-reyes/book" ].each { assert_includes log, %(GET "#{_1}") }
+  end
+
   test "a message from Airwallex is logged without what it is about" do
     log = logged do
       post "/webhooks/airwallex", params: { id: "evt_1", data: { object: { phone_number: "+6590000001", card: { last4: "4242" } } } }, as: :json

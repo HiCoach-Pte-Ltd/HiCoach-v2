@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/sharing/sharing.dart';
 import '../core/widgets/hicoach_logo.dart';
+import '../core/widgets/phone_frame.dart';
+import 'app_line.dart';
 import 'install_referrer.dart' show isAndroidProvider;
 import 'providers.dart';
 import 'theme/hicoach_colors.dart';
@@ -61,6 +63,7 @@ class UpdateCheck extends Notifier<UpdateRequired?> {
             },
           );
       if (!ref.mounted) return;
+      ref.read(appLineProvider.notifier).fromStaff(answer['notice']);
       if (answer['update_required'] == false) {
         state = null;
         return;
@@ -114,6 +117,7 @@ class _UpdateRequiredGateState extends ConsumerState<UpdateRequiredGate>
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
+      ref.read(appLineProvider.notifier).forgetRefusal();
       ref.read(updateRequiredProvider.notifier).check();
     }
   }
@@ -129,7 +133,9 @@ class _UpdateRequiredGateState extends ConsumerState<UpdateRequiredGate>
     final update = ref.watch(updateRequiredProvider);
     // The app itself isn't built under the screen: an app too old to use
     // stops asking the server for anything else.
-    return update == null ? widget.child : UpdateRequiredScreen(update: update);
+    return update == null
+        ? AppLineFrame(child: widget.child)
+        : PhoneFrame(child: UpdateRequiredScreen(update: update));
   }
 }
 

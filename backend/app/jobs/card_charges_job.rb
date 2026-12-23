@@ -25,7 +25,8 @@
 # - An unpaid lesson whose late payment got as far as the hold (Airwallex stopped answering before
 #   the money was taken) has it taken.
 #
-# When Airwallex can't be reached, that lesson is left as it is for the next run.
+# When Airwallex can't be reached, that lesson is left as it is for the next run. So is one that fails for another
+# reason, which is reported; the rest are still charged.
 class CardChargesJob < ApplicationJob
   queue_as :default
 
@@ -55,6 +56,8 @@ class CardChargesJob < ApplicationJob
       end
     rescue Payments::Unavailable => e
       Rails.logger.warn("CardChargesJob: lesson #{lesson.id} not charged yet: #{e.message}")
+    rescue StandardError => e
+      Rails.error.report(e, handled: true, context: { lesson_not_charged: "Lesson #{lesson.id}" })
     end
   end
 
@@ -67,6 +70,8 @@ class CardChargesJob < ApplicationJob
       owe(lesson, Payments::Charge.new(lesson, now: now).call, now)
     rescue Payments::Unavailable => e
       Rails.logger.warn("CardChargesJob: cancellation of lesson #{lesson.id} not charged yet: #{e.message}")
+    rescue StandardError => e
+      Rails.error.report(e, handled: true, context: { cancellation_not_charged: "Lesson #{lesson.id}" })
     end
   end
 
@@ -90,6 +95,8 @@ class CardChargesJob < ApplicationJob
       Payments::Unpaid.settle(charge, now: now)
     rescue Payments::Unavailable => e
       Rails.logger.warn("CardChargesJob: unpaid lesson #{charge.lesson_id} not charged yet: #{e.message}")
+    rescue StandardError => e
+      Rails.error.report(e, handled: true, context: { late_payment_not_taken: "Lesson #{charge.lesson_id}" })
     end
   end
 end

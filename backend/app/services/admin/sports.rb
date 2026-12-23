@@ -10,11 +10,11 @@ module Admin
     def rename!(sport, name)
       name = name.to_s.squish
       unless Coach::Sports::NAME_LENGTH.cover?(name.length) && Coach::Sports::NAME_FORMAT.match?(name)
-        raise Refused, "Type the sport's name, 2 to 40 letters."
+        raise Refused.new("Type the sport's name, 2 to 40 letters.", field: :name)
       end
 
       other = Sport.where.not(id: sport.id).find_by("lower(name) = ?", name.downcase)
-      raise Refused, "#{other.name} is already a sport. Merge #{sport.name} into it instead." if other
+      raise Refused.new("#{other.name} is already a sport. Merge #{sport.name} into it instead.", field: :name) if other
 
       sport.update!(name: name)
       sport
@@ -34,7 +34,7 @@ module Admin
     # Everything on `from` moves to `into`, then `from` goes. A coach who teaches both has a rate for
     # each, so the merge waits until staff have kept one of that coach's two listings (keep_one!).
     def merge!(from, into)
-      raise Refused, "Pick a different sport to merge into." if from.id == into.id
+      raise Refused.new("Pick a different sport to merge into.", field: :into_id) if from.id == into.id
 
       both = ListingComparison.coaches_teaching_both(from, into)
       if both.any?
@@ -74,7 +74,7 @@ module Admin
     # One coach's listing, with their lessons, series, classes and price changes for it, moves from
     # `from` to `to`.
     def move!(coach_profile, from, to)
-      raise Refused, "Pick a different sport to move to." if from.id == to.id
+      raise Refused.new("Pick a different sport to move to.", field: :to_sport_id) if from.id == to.id
 
       CoachLock.with(coach_profile) do
         listing = coach_profile.coach_sports.find_by(sport: from) || raise(Refused, "#{coach_profile.user.name} doesn't teach #{from.name}.")

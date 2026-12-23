@@ -720,6 +720,21 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     assert_equal [ padel, 9000 ], Lesson.find_by!(payer: lisa, status: "waiting_for_coach").then { [ _1.sport, _1.rate_cents ] }
   end
 
+  test "with no card but credit, the card step says the credit pays first; Your card on its own doesn't name a coach" do
+    give_credit(lisa, 120)
+    with_payments do
+      at_sample_time do
+        sign_in_as_lisa
+        post "#{PAGE}/book", params: { times: [ "2026-12-13T09:00:00+08:00" ] }
+        assert_response :ok
+        assert_select ".web-book-money", /\APaid with your credit\./
+        assert_select ".web-card-page p", "Lessons are paid by card, after any credit you have with Daniel. Add yours once and it is used for every lesson you book."
+        get "/account/card"
+        assert_select ".web-card-page p", "Lessons are paid by card. Add yours once and it is used for every lesson you book."
+      end
+    end
+  end
+
   # Joshua, 22 Dec 2026: "Pick time first".
   test "with no card yet the times show, and asking leads to the card page, which sends the same request once the card is saved" do
     with_payments do |fake|
