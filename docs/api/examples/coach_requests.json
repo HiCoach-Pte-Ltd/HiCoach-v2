@@ -34,6 +34,8 @@
         "Priya Lim"
       ],
       "outside_hours_line": null,
+      "sport_line": null,
+      "place_line": null,
       "same_time": {
         "id": "4e57bce6-9a07-5033-b826-857ac6b2bae0",
         "history_line": "New student",
@@ -79,6 +81,8 @@
       "class_lines": [],
       "also_requested_by": [],
       "outside_hours_line": null,
+      "sport_line": null,
+      "place_line": null,
       "same_time": null
     },
     {
@@ -115,6 +119,8 @@
         "James Wu"
       ],
       "outside_hours_line": null,
+      "sport_line": null,
+      "place_line": null,
       "same_time": {
         "id": "4e57bce6-9a07-5033-b826-857ac6b2bae0",
         "history_line": "4 lessons with you since Dec 2026",
@@ -158,6 +164,8 @@
       "class_lines": [],
       "also_requested_by": [],
       "outside_hours_line": null,
+      "sport_line": null,
+      "place_line": null,
       "same_time": null
     }
   ],
@@ -166,6 +174,9 @@
   "lost_holds": [],
   "disagreements": [],
   "late_class_cancels": [],
+  "class_no_show_reports": [],
   "rain_notices": [],
-  "snoozed_until": null
+  "snoozed_until": null,
+  "news_mark": "3791a3199962f0039e330c3b51138b1b",
+  "unread_messages": 0
 }

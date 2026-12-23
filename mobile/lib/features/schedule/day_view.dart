@@ -14,7 +14,7 @@ import '../../core/widgets/class_card.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/milestone_row.dart';
-import '../../core/widgets/new_lesson_button.dart';
+import '../../core/widgets/page_list.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/whole_text.dart';
 import '../rain/rain.dart';
@@ -93,13 +93,13 @@ class DayView extends StatelessWidget {
         .where((h) => !day.isBefore(h.startsOn) && !day.isAfter(h.endsOn))
         .firstOrNull;
     final title = isToday ? 'Today · ${SgFormat.day(day)}' : SgFormat.day(day);
-    return ListView(
+    return HcPageList(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.fromLTRB(
         HiCoachShape.space20,
         HiCoachShape.space16,
         HiCoachShape.space20,
-        HiCoachShape.space20 + NewLessonButton.clearance,
+        HiCoachShape.space20,
       ),
       children: [
         _WeekStepper(day: day, from: data.from, to: data.to, onPick: onPickDay),

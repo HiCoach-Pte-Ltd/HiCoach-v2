@@ -10,8 +10,8 @@ module Reminders
   # payer of a lesson the coach asks to move, who was told of the request.
   #
   # only: { kind => [record ids] } reads just those, when a reminder's push goes (ReminderPushJob): a
-  # thing answered since the run is no longer among them. A record that can't be read is logged (its
-  # class and id, the error's class) and left out, so it holds up nobody else's reminders.
+  # thing answered since the run is no longer among them. A record that can't be read is reported by
+  # its class and id and left out, so it holds up nobody else's reminders.
   class Waiting
     FAMILIES = %i[bookings series reschedules weather no_shows lost_holds late_cancels links].freeze
 
@@ -31,7 +31,7 @@ module Reminders
     def family(name)
       send(name)
     rescue StandardError => e
-      Rails.logger.error("Reminders skipped #{name}: #{e.class}")
+      Rails.error.report(e, handled: true, context: { reminders_skipped: name.to_s })
       []
     end
 
@@ -47,7 +47,7 @@ module Reminders
       records.filter_map do |record|
         yield record
       rescue StandardError => e
-        Rails.logger.error("Reminder skipped for #{record.class.name} #{record.id}: #{e.class}")
+        Rails.error.report(e, handled: true, context: { not_reminded: "#{record.class.name} #{record.id}" })
         nil
       end
     end
@@ -93,8 +93,9 @@ module Reminders
 
     # No lesson ahead: only the 4-hourly reminders, until the coach can't answer any more.
     def no_shows
-      each_thing(asked(NoShowReport.answerable, "no_show").includes(lesson: :coach_profile)) do |report|
-        thing("no_show", report, report.lesson.coach_profile.user_id, report.reported_at, nil, report.answer_by)
+      found = asked(NoShowReport.answerable, "no_show").includes(lesson: :coach_profile, group_class_place: { group_class: :coach_profile })
+      each_thing(found) do |report|
+        thing("no_show", report, report.occasion.coach_profile.user_id, report.reported_at, nil, report.answer_by)
       end
     end
 

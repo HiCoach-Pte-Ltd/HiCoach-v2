@@ -10,6 +10,7 @@ import 'account_models.dart';
 import 'booking_models.dart';
 import 'card_models.dart';
 import 'find_coach_models.dart';
+import 'follows_others.dart';
 import 'holiday_models.dart';
 import 'package_models.dart';
 import 'review_models.dart';
@@ -69,20 +70,34 @@ class StudentLessonController extends AsyncNotifier<StudentLesson> {
   /// `/requests/:id/accept`...) and shows its answer: the API's notice and the
   /// lesson as it now is. Home and Lessons are read again. Throws the API's
   /// refusal; the lesson stays as it was ([readAgain] says how it stands
-  /// after one). [put] sends a PUT (adding files to
-  /// a disagreement).
-  Future<void> change(
+  /// after one). [put] sends a PUT (adding files to a disagreement). Answers
+  /// the notice.
+  Future<String?> change(
     String path, {
     Map<String, dynamic>? body,
     bool put = false,
+  }) {
+    final sent = _send(path, body: body, put: put);
+    changing = sent.then((_) {}, onError: (_) {});
+    return sent;
+  }
+
+  /// Done when the last [change] is answered, whatever the answer. A read sent
+  /// before then can land after it and show the lesson as it was.
+  Future<void>? changing;
+
+  Future<String?> _send(
+    String path, {
+    required Map<String, dynamic>? body,
+    required bool put,
   }) async {
     final api = ref.read(apiClientProvider);
     final json = put
         ? await api.put('$_path/$path', body: body)
         : await api.post('$_path/$path', body: body);
     final lesson = _changed(json);
-    if (!ref.mounted) return;
-    _show(lesson);
+    if (ref.mounted) _show(lesson);
+    return lesson.notice;
   }
 
   /// The lesson as it stands after a change that wasn't answered, or was
@@ -136,7 +151,8 @@ final lessonLinkProvider = AsyncNotifierProvider.autoDispose
       retry: (_, _) => null,
     );
 
-class LessonLinkController extends AsyncNotifier<LessonLinkPage> {
+class LessonLinkController extends AsyncNotifier<LessonLinkPage>
+    with ReadsQuietly {
   LessonLinkController(this.code);
 
   final String code;
@@ -144,8 +160,17 @@ class LessonLinkController extends AsyncNotifier<LessonLinkPage> {
   String get _path => '/api/v1/student/lesson_links/$code';
 
   @override
-  Future<LessonLinkPage> build() async =>
-      LessonLinkPage.fromJson(await ref.watch(apiClientProvider).get(_path));
+  Future<LessonLinkPage> build() {
+    ref.watch(apiClientProvider);
+    return _read();
+  }
+
+  Future<LessonLinkPage> _read() async =>
+      LessonLinkPage.fromJson(await ref.read(apiClientProvider).get(_path));
+
+  /// The link as it stands now ([readQuietly]).
+  Future<({LessonLinkPage before, LessonLinkPage now})?> follow() =>
+      readQuietly(_read);
 
   /// Declines it and gives the API's notice. Sent twice, the API answers as
   /// the first time. Home and Lessons are read again. Throws the API's
@@ -193,6 +218,10 @@ final groupClassProvider = AsyncNotifierProvider.autoDispose
       retry: (_, _) => null,
     );
 
+/// What a change of a class answers: the API's notice, if any, and the class as
+/// it [now] reads, null once this login can't read it any more.
+typedef ClassAnswer = ({String? notice, GroupClassPage? now});
+
 class GroupClassController extends AsyncNotifier<GroupClassPage> {
   GroupClassController(this.key);
 
@@ -212,48 +241,45 @@ class GroupClassController extends AsyncNotifier<GroupClassPage> {
   );
 
   /// Cancels [learnerId]'s place, for [scope] (`this_class` or `every_week`).
-  Future<({String? notice, bool gone})> leave(String learnerId, String scope) =>
+  Future<ClassAnswer> leave(String learnerId, String scope) =>
       _send('$_path/leave', {'learner_id': learnerId, 'scope': scope});
 
   /// Takes [learnerId] off the waiting list.
-  Future<({String? notice, bool gone})> stopWaiting(String learnerId) =>
+  Future<ClassAnswer> stopWaiting(String learnerId) =>
       _send('$_path/stop_waiting', {'learner_id': learnerId});
 
   /// Changes [learnerId], in line, to the other [way] of waiting.
-  Future<({String? notice, bool gone})> changeWay(
-    String apiPath,
-    String learnerId,
-    String way,
-  ) => _send(apiPath, {'learner_id': learnerId, 'way': way});
+  Future<ClassAnswer> changeWay(String apiPath, String learnerId, String way) =>
+      _send(apiPath, {'learner_id': learnerId, 'way': way});
+
+  /// Reports at [apiPath] that the coach didn't show up for [learnerId]'s
+  /// place, or takes the report back.
+  Future<ClassAnswer> answerNoShow(String apiPath, String learnerId) =>
+      _send(apiPath, {'learner_id': learnerId});
 
   /// Joins the class or its waiting list at the step's [apiPath], for who
   /// [body] names.
-  Future<({String? notice, bool gone})> join(
-    String apiPath,
-    Map<String, dynamic> body,
-  ) => _send(apiPath, body);
+  Future<ClassAnswer> join(String apiPath, Map<String, dynamic> body) =>
+      _send(apiPath, body);
 
-  /// Sends a change and gives the API's notice, if any; [gone] when this
-  /// login can't read the class any more. Otherwise the page shows as it now
-  /// reads. Sent twice, the API answers as the first time. Home and Lessons
-  /// are read again. Throws the API's refusal; the page stays as it was.
-  Future<({String? notice, bool gone})> _send(
-    String path,
-    Map<String, dynamic> body,
-  ) async {
+  /// Sends a change and gives the API's notice, if any, and the class as it
+  /// now reads, which the page shows. Sent twice, the API answers as the
+  /// first time. Home and Lessons are read again. Throws the API's refusal;
+  /// the page stays as it was.
+  Future<ClassAnswer> _send(String path, Map<String, dynamic> body) async {
     final json = await ref.read(apiClientProvider).post(path, body: body);
     final notice = jsonOptString(json, 'notice');
-    final page = switch (jsonOptMap(json, 'group_class')) {
+    final now = switch (jsonOptMap(json, 'group_class')) {
       final p? => GroupClassPage.fromJson(p),
       null => null,
     };
-    if (!ref.mounted) return (notice: notice, gone: page == null);
-    if (page != null) state = AsyncData(page);
+    if (!ref.mounted) return (notice: notice, now: now);
+    if (now != null) state = AsyncData(now);
     ref
       ..invalidate(studentHomeProvider)
       ..invalidate(comingUpProvider)
       ..invalidate(pastLessonsProvider);
-    return (notice: notice, gone: page == null);
+    return (notice: notice, now: now);
   }
 }
 
@@ -306,6 +332,22 @@ final noShowScreenProvider = FutureProvider.autoDispose
       retry: (_, _) => null,
       (ref, id) async => LessonReportScreen.fromJson(
         await ref.watch(apiClientProvider).get(noShowPath(id)),
+      ),
+    );
+
+/// The same for one learner's place in class [id]: the address its
+/// `report_no_show` names. Reported through
+/// [GroupClassController.answerNoShow].
+String classNoShowPath(String id) =>
+    '/api/v1/student/group_classes/$id/no_show';
+
+final classNoShowScreenProvider = FutureProvider.autoDispose
+    .family<LessonReportScreen, ({String id, String learnerId})>(
+      retry: (_, _) => null,
+      (ref, key) async => LessonReportScreen.fromJson(
+        await ref
+            .watch(apiClientProvider)
+            .get(classNoShowPath(key.id), query: {'learner_id': key.learnerId}),
       ),
     );
 
@@ -430,8 +472,18 @@ class CoachReviewsController extends AsyncNotifier<ReviewsPage> {
 
   final String slug;
 
+  /// Read again, the list keeps as many reviews as were shown.
   @override
-  Future<ReviewsPage> build() => _page(1);
+  Future<ReviewsPage> build() async {
+    final shown = state.value?.reviews.length ?? 0;
+    var list = await _page(1);
+    while (list.reviews.length < shown) {
+      final next = list.nextPage;
+      if (next == null) break;
+      list = list.followedBy(await _page(next));
+    }
+    return list;
+  }
 
   /// "Older reviews": adds the next 20 to the ones shown.
   Future<void> showMore() async {
@@ -463,8 +515,18 @@ class FindCoachController extends AsyncNotifier<FindCoachPage> {
 
   final FindCoachQuery query;
 
+  /// Read again, the list keeps as many coaches as were shown.
   @override
-  Future<FindCoachPage> build() => _page(1);
+  Future<FindCoachPage> build() async {
+    final shown = state.value?.coaches.length ?? 0;
+    var list = await _page(1);
+    while (list.coaches.length < shown) {
+      final next = list.nextPage;
+      if (next == null) break;
+      list = list.followedBy(await _page(next));
+    }
+    return list;
+  }
 
   /// "Show more coaches": adds the next 20 under the ones shown.
   Future<void> showMore() async {
@@ -552,8 +614,19 @@ final pastLessonsProvider =
     );
 
 class PastLessonsController extends AsyncNotifier<PastLessons> {
+  /// Read again, the list keeps as many lessons as were shown, so someone
+  /// further down stays where they were.
   @override
-  Future<PastLessons> build() => _page(1);
+  Future<PastLessons> build() async {
+    final shown = state.value?.count ?? 0;
+    var list = await _page(1);
+    while (list.count < shown) {
+      final next = list.nextPage;
+      if (next == null) break;
+      list = list.followedBy(await _page(next));
+    }
+    return list;
+  }
 
   /// Adds the next 20 to the ones shown.
   Future<void> showMore() async {
@@ -671,10 +744,16 @@ final studentPackagesProvider =
 /// notice and the whole screen, shown as it comes; Home is read again, as its
 /// coach card links here only while there is a switch. Throws the API's
 /// refusal, and the screen stays as it was.
-class StudentPackagesController extends AsyncNotifier<StudentPackages> {
+class StudentPackagesController extends AsyncNotifier<StudentPackages>
+    with ReadsQuietly {
   @override
-  Future<StudentPackages> build() async => StudentPackages.fromJson(
-    await ref.watch(apiClientProvider).get('/api/v1/student/packages'),
+  Future<StudentPackages> build() {
+    ref.watch(apiClientProvider);
+    return _read();
+  }
+
+  Future<StudentPackages> _read() async => StudentPackages.fromJson(
+    await ref.read(apiClientProvider).get('/api/v1/student/packages'),
   );
 
   /// Posts the package's `api_path`, with the price its button named when it
@@ -689,6 +768,24 @@ class StudentPackagesController extends AsyncNotifier<StudentPackages> {
     state = AsyncData(screen);
     ref.invalidate(studentHomeProvider);
     return notice;
+  }
+
+  /// The packages as they stand now ([readQuietly]).
+  Future<({StudentPackages before, StudentPackages now})?> follow() =>
+      readQuietly(_read);
+
+  /// The packages as they stand after an answer that was lost. Null while the
+  /// server still can't be reached.
+  Future<StudentPackages?> readAgain() async {
+    try {
+      final screen = await _read();
+      if (!ref.mounted) return screen;
+      state = AsyncData(screen);
+      ref.invalidate(studentHomeProvider);
+      return screen;
+    } on Object {
+      return null;
+    }
   }
 }
 
@@ -729,6 +826,7 @@ class StudentCalendarController extends AsyncNotifier<StudentCalendar> {
             if (!ref.read(isWebProvider)) 'from': 'phone',
             'finishes': true,
           },
+          asks: true,
         );
     return Uri.parse(jsonString(json, 'url'));
   }
@@ -880,11 +978,18 @@ final cardScreenProvider =
       retry: (_, _) => null,
     );
 
-class CardScreenController extends AsyncNotifier<CardScreen> {
+class CardScreenController extends AsyncNotifier<CardScreen> with ReadsQuietly {
   @override
-  Future<CardScreen> build() async => CardScreen.fromJson(
-    await (_api = ref.watch(apiClientProvider)).get(cardPath),
-  );
+  Future<CardScreen> build() {
+    _api = ref.watch(apiClientProvider);
+    return _read();
+  }
+
+  Future<CardScreen> _read() async =>
+      CardScreen.fromJson(await _api.get(cardPath));
+
+  /// The card and what is owed as they stand now ([readQuietly]).
+  Future<({CardScreen before, CardScreen now})?> follow() => readQuietly(_read);
 
   /// Kept, so [save] still reaches the server when the screen was left while
   /// Airwallex's was open.
@@ -894,7 +999,7 @@ class CardScreenController extends AsyncNotifier<CardScreen> {
   /// until [save].
   Future<CardSession> setup() async => CardSession.fromJson(
     jsonMap(
-      await ref.read(apiClientProvider).post('$cardPath/setup'),
+      await ref.read(apiClientProvider).post('$cardPath/setup', asks: true),
       'session',
     ),
   );
@@ -902,15 +1007,22 @@ class CardScreenController extends AsyncNotifier<CardScreen> {
   /// Airwallex's screen finished: the server checks the card with Airwallex
   /// and keeps it, paying what is owed with it. Sent twice, it answers the
   /// same. Throws the API's refusal; the screen stays as it was.
-  Future<void> save(String intentId) async => _show(
+  /// [shownCents] is the screen's own: owing anything else, nothing is paid.
+  Future<void> save(String intentId, {int? shownCents}) async => _show(
     CardScreen.fromJson(
-      await _api.post(cardPath, body: {'intent_id': intentId}),
+      await _api.post(
+        cardPath,
+        body: {'intent_id': intentId, 'shown_cents': ?shownCents},
+      ),
     ),
   );
 
-  /// "Pay S$80 now": everything owed is tried on the saved card.
-  Future<PayAnswer> pay() async {
-    final json = await ref.read(apiClientProvider).post('$cardPath/pay');
+  /// "Pay S$80 now": everything owed is tried on the saved card, while it is
+  /// still the [shownCents] of the screen.
+  Future<PayAnswer> pay({int? shownCents}) async {
+    final json = await ref
+        .read(apiClientProvider)
+        .post('$cardPath/pay', body: {'shown_cents': ?shownCents});
     final screen = CardScreen.fromJson(jsonMap(json, 'screen'));
     _show(screen);
     return (
@@ -943,32 +1055,48 @@ final paymentScreenProvider = AsyncNotifierProvider.autoDispose
       retry: (_, _) => null,
     );
 
-class PaymentScreenController extends AsyncNotifier<PaymentScreen> {
+class PaymentScreenController extends AsyncNotifier<PaymentScreen>
+    with ReadsQuietly {
   PaymentScreenController(this.path);
 
   final String path;
 
   @override
-  Future<PaymentScreen> build() async => PaymentScreen.fromJson(
-    await (_api = ref.watch(apiClientProvider)).get(path),
-  );
+  Future<PaymentScreen> build() {
+    _api = ref.watch(apiClientProvider);
+    return _read();
+  }
+
+  Future<PaymentScreen> _read() async =>
+      PaymentScreen.fromJson(await _api.get(path));
+
+  /// The payment as it stands now ([readQuietly]).
+  Future<({PaymentScreen before, PaymentScreen now})?> follow() =>
+      readQuietly(_read);
 
   /// Kept, so [finish] still reaches the server when the screen was left while
   /// Airwallex's was open.
   late ApiClient _api;
 
   /// What Airwallex's card screen needs for the payment. Sent again, the
-  /// server lets the first go: the newest is used.
-  Future<CardSession> setup() async => CardSession.fromJson(
-    jsonMap(await ref.read(apiClientProvider).post('$path/setup'), 'session'),
+  /// server lets the first go: the newest is used. Refused when the amount is
+  /// no longer the [shownCents] of the screen.
+  Future<CardSession> setup({int? shownCents}) async => CardSession.fromJson(
+    jsonMap(
+      await ref
+          .read(apiClientProvider)
+          .post('$path/setup', body: {'shown_cents': ?shownCents}, asks: true),
+      'session',
+    ),
   );
 
   /// Airwallex's screen finished: the server asks Airwallex whether the
   /// amount is held (`{done: true}`). Sent twice, it answers the same. What
   /// showed the payment is read again, an open lesson's page among them.
-  /// Returns the approval screen of the next place joined with this one
-  /// (`next`), or null when this was the last. Throws the API's refusal.
-  Future<String?> finish(String intentId) async {
+  /// Returns what it says was held or paid (`notice`), and the approval screen
+  /// of the next lesson or place that waits for the bank (`next`), null when
+  /// this was the last. Throws the API's refusal.
+  Future<({String? notice, String? next})> finish(String intentId) async {
     final json = await _api.post(path, body: {'intent_id': intentId});
     // `next` is sent only when there is one.
     final next = switch (json.containsKey('next')
@@ -977,14 +1105,18 @@ class PaymentScreenController extends AsyncNotifier<PaymentScreen> {
       final n? => paymentRouteFor(jsonString(n, 'api_path')),
       null => null,
     };
-    if (!ref.mounted) return next;
+    final answer = (
+      notice: json.containsKey('notice') ? jsonOptString(json, 'notice') : null,
+      next: next,
+    );
+    if (!ref.mounted) return answer;
     ref
       ..invalidate(studentLessonProvider)
       ..invalidate(cardScreenProvider)
       ..invalidate(studentAccountProvider)
       ..invalidate(studentHomeProvider)
       ..invalidate(comingUpProvider);
-    return next;
+    return answer;
   }
 }
 
@@ -1007,7 +1139,8 @@ final packageLinkProvider = AsyncNotifierProvider.autoDispose
       retry: (_, _) => null,
     );
 
-class PackageLinkController extends AsyncNotifier<PackageLinkPage> {
+class PackageLinkController extends AsyncNotifier<PackageLinkPage>
+    with ReadsQuietly {
   PackageLinkController(this.code);
 
   final String code;
@@ -1034,6 +1167,10 @@ class PackageLinkController extends AsyncNotifier<PackageLinkPage> {
   /// Kept, so [finishApproval] still reaches the server when the page was left
   /// while Airwallex's screen was open.
   late ApiClient _api;
+
+  /// The link as it stands now, with the code typed so far ([readQuietly]).
+  Future<({PackageLinkPage before, PackageLinkPage now})?> follow() =>
+      readQuietly(_read);
 
   /// Reads the link again with [promo] typed: the API says what the code
   /// takes off or why it can't be used. An answer about a code that has
@@ -1093,6 +1230,24 @@ class PackageLinkController extends AsyncNotifier<PackageLinkPage> {
   /// takes the money and gives the credit. The notice, as [buy].
   Future<String> finishApproval(PackageApproval step, String intentId) async =>
       _bought(await _api.post(step.payPath, body: {'intent_id': intentId}));
+
+  /// How the link stands after an answer that was lost: bought, it was a yes.
+  /// Null while the server still can't be reached.
+  Future<PackageLinkPage?> readAgain() async {
+    try {
+      final page = await _read();
+      if (!ref.mounted) return page;
+      state = AsyncData(page);
+      if (page.bookButton != null) {
+        ref
+          ..invalidate(studentHomeProvider)
+          ..invalidate(studentPackagesProvider);
+      }
+      return page;
+    } on Object {
+      return null;
+    }
+  }
 
   /// The package bought, as the API answers it.
   String _bought(Map<String, dynamic> json) {

@@ -24,8 +24,8 @@ class PushTest < ActiveSupport::TestCase
 
       assert_equal [ iphone, android ].map(&:id).sort, fake.sent.map { _1.first.id }.sort
       message = fake.sent.first.last
-      assert_equal [ "booking_requested", "Booking request", "Priya Lim asked for a lesson on Tue 15 Dec, 6:00 pm.", "/schedule?show=requests", true ],
-                   [ message.kind, message.title, message.body, message.address, message.alarm ]
+      assert_equal [ "booking_requested", "Booking request", "Priya Lim asked for a lesson on Tue 15 Dec, 6:00 pm.", "/schedule?show=requests", true, notification.id ],
+                   [ message.kind, message.title, message.body, message.address, message.alarm, message.notice ]
 
       rows = PushMessage.where(notification: notification).order(:created_at).to_a
       assert_equal [ iphone, android ].map(&:id).sort, rows.map(&:push_device_id).sort
@@ -47,6 +47,51 @@ class PushTest < ActiveSupport::TestCase
 
       assert_equal [ "Priya Lim asked for a lesson on Tue 15 Dec, 6:00 pm.", "Daniel accepted your lesson on Tue 15 Dec, 6:00 pm." ],
                    fake.sent.map { _1.last.body }
+    end
+  end
+
+  test "kept waiting past the moment it was about, a payment to approve is neither pushed nor emailed, and rain isn't pushed" do
+    travel_to t("2026-12-14 17:00")
+    lisa, chloes = users(:lisa), create_confirmed(learner: :chloe, payer: users(:lisa), starts_at: t("2026-12-15 18:00"), ends_at: t("2026-12-15 19:00"))
+    [ daniel, lisa ].each { give_phone(_1) }
+
+    { "the jobs run on time" => [ "2026-12-14 17:30", 2, 1 ], "the jobs were stopped for 3 hours" => [ "2026-12-14 20:00", 0, 0 ] }.each do |what, (at, pushes, emails)|
+      with_push do |fake|
+        travel_to t("2026-12-14 17:00")
+        notice = Notify.record(user: lisa, kind: "lesson_needs_approval", lesson: chloes, data: { approve_by: t("2026-12-14 18:00").iso8601 })
+        Notify.record(user: daniel, kind: "rain_before_lesson", lesson: chloes, data: { starts_at: t("2026-12-14 18:00").iso8601 })
+        travel_to t(at)
+        ActionMailer::Base.deliveries.clear
+        perform_enqueued_jobs(only: PushJob)
+        ReminderMailer.urgent(notice).deliver_now
+        assert_equal [ pushes, emails ], [ fake.sent.size, ActionMailer::Base.deliveries.size ], what
+        clear_enqueued_jobs
+      end
+    end
+  end
+
+  test "a push Firebase never took is reported after its last try, so staff hear that no phone rings" do
+    give_phone(daniel)
+    booking_requested
+    busy = ->(*, **) { raise Push::Busy, "Firebase answered 503" }
+    Push.stub(:deliver, busy) do
+      3.times { assert_no_error_reported { perform_enqueued_jobs(only: PushJob) } }
+      assert_error_reported(Push::Busy) { perform_enqueued_jobs(only: PushJob) }
+    end
+    assert_no_enqueued_jobs only: PushJob
+  end
+
+  test "a push Firebase refuses for HiCoach's own fault is reported at once, and one to a phone it no longer knows isn't" do
+    give_phone(daniel)
+    with_push do |fake|
+      fake.answer(Push::Result.failed("401 THIRD_PARTY_AUTH_ERROR"), Push::Result.failed("404 UNREGISTERED", gone: true))
+      booking_requested
+      assert_error_reported(Push::Refused) { perform_enqueued_jobs(only: PushJob) }
+      assert PushDevice.exists?(user: daniel)
+
+      booking_requested
+      assert_no_error_reported { perform_enqueued_jobs(only: PushJob) }
+      assert_not PushDevice.exists?(user: daniel)
     end
   end
 

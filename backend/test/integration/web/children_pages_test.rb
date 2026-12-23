@@ -144,7 +144,7 @@ class WebChildrenPagesTest < ActionDispatch::IntegrationTest
     assert_select "details.web-kid label", text: "Name"
     assert_select "div[popover][role=dialog][autofocus][aria-labelledby] h2", "Remove Ethan?"
     assert_select "div[popover] p", "Ethan comes off your list."
-    assert_select "div[popover] button[popovertargetaction=hide]", "Keep it"
+    assert_select "div[popover] button[popovertargetaction=hide]", "Keep Ethan"
     assert_select "div[popover] form button.web-button-danger", "Remove Ethan"
   end
 
@@ -171,7 +171,7 @@ class WebChildrenPagesTest < ActionDispatch::IntegrationTest
       post "/auth/password", params: { email: tom.email, password: "correct-horse", return_to: PAGE }
       get PAGE
     end
-    assert_select ".web-empty", text: /You haven't added a child yet\./
+    assert_select ".web-empty", text: /You haven't added a child yet/
     assert_select ".web-empty", text: /Add one below, and you can then book lessons for them\./
     assert_select "#new-child-name"
   end

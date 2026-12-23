@@ -65,6 +65,7 @@ module Coach
       existing = Sport.find_by("lower(name) = ?", name.downcase)
       return existing if existing
 
+      BlockedWords.check!(name, code: "sport_name")
       Sport.create!(name: name)
     rescue ActiveRecord::RecordNotUnique, ActiveRecord::RecordInvalid
       Sport.find_by!("lower(name) = ?", name.downcase)

@@ -3,6 +3,13 @@ require "test_helper"
 # The one rule for a switched-off account (spec, "Accounts that are switched off"), and each way of
 # signing in asked through it.
 class Identity::AccessTest < ActiveSupport::TestCase
+  test "the name sent with a first Apple sign-in is tidied and kept to a name's length; anything but text is left out" do
+    named = ->(name, uid) { Identity::SocialLogin.apple({ uid: uid, email: "#{uid}@example.sg" }, name: name).name }
+    assert_equal "Mei Tan", named.call("  Mei \n Tan ", "a-mei")
+    assert_equal User::NAME_MAX, named.call("x" * 5000, "a-long").length
+    assert_equal "a-odd", named.call({ "first" => "Mei" }, "a-odd")
+  end
+
   include ActiveJob::TestHelper
 
   SENTENCE = "This account has been switched off. Write to hello@hicoach.app if you think this is a mistake.".freeze

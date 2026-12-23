@@ -56,15 +56,16 @@ module Push
     # (every other kind) only the student's side: the student, a parent of the child, the one who pays.
     COACH_ONLY = %w[booking_requested series_requested reschedule_requested student_weather_reported no_show_reported
                     rain_before_lesson link_confirmed link_taken link_declined class_joined class_taken class_left
-                    class_too_few lesson_cancelled_by_student lesson_charge_disputed lesson_dispute_returned payout_paid
+                    class_too_few lesson_cancelled_by_student lesson_charge_disputed lesson_dispute_returned lesson_dispute_lost payout_paid
                     payout_failed package_bought no_show_withdrawn review_left week_sent_as_link package_charge_disputed
-                    package_dispute_returned fee_change fee_change_cancelled].freeze
+                    package_dispute_returned package_dispute_lost fee_change fee_change_cancelled].freeze
     BOTH_SIDES = %w[lesson_hold_lost lesson_hold_failed lesson_disagreed class_place_lost class_month_lost reschedule_accepted
                     reschedule_declined reschedule_lapsed no_show_accepted lesson_disagreement_answered
                     lesson_disagreement_files_added lesson_disagreement_decided lesson_changed_by_hicoach calendar_event_restored
+                    calendar_access_lost
                     student_holiday_set student_holiday_changed student_holiday_removed lesson_cancelled_account_off].freeze
     # Told to the coach and the family alike, and about no one lesson: the coach's own says to_coach.
-    STUDENT_HOLIDAYS = %w[student_holiday_set student_holiday_changed student_holiday_removed].freeze
+    SAYS_TO_COACH = %w[student_holiday_set student_holiday_changed student_holiday_removed calendar_access_lost].freeze
 
     REQUESTS = "/schedule?show=requests".freeze
 
@@ -97,13 +98,16 @@ module Push
       return unless words
 
       title, body, address = words
+      # The lesson page's words (page_intro) say it already.
+      body = Payments::TakenEarly.said(body, @lesson, whose: (@lesson.payer_id == user.id ? "your" : "#{payer}'s")) if @lesson && !coach? && body.match?(Payments::TakenEarly::NOTHING_CHARGED)
       # The words as they were sent (Notify.record keeps them): a lesson or class moved since, or a price
       # or report changed, doesn't change what an earlier notice said. Older rows have none and read as
       # what they are about is now. The address still opens what the notice is about as it is now.
       title, body = @notification.title, @notification.body if @notification.title
       request = coach? && COACH_ALARMS.include?(@kind)
       # A request that doesn't ring (at night, snoozed) still waits on the coach: it keeps its channel.
-      Message.new(kind: @kind, title: title, body: body, address: address, alarm: request && ring?, channel: channel(request))
+      Message.new(kind: @kind, title: title, body: body, address: address, alarm: request && ring?, channel: channel(request),
+                  notice: @notification.id)
     end
 
     # "coach" or "student": the side of the app the notice is for, as its address is.
@@ -152,7 +156,7 @@ module Push
       sides = Words.sides(@kind)
       @coach = if @notification.side then @notification.side == "coach"
       elsif sides.one? then sides.first == :coach
-      elsif STUDENT_HOLIDAYS.include?(@kind) then @data["to_coach"] == true
+      elsif SAYS_TO_COACH.include?(@kind) then @data["to_coach"] == true
       elsif coach_profile then coach_profile.user_id == @notification.user_id
       else only_a_coach?
       end
@@ -240,7 +244,7 @@ module Push
       else lesson ? "/lessons/#{lesson.id}" : "/schedule"
       end
       what = series.for_class? ? "a weekly group class of up to #{series.capacity}" : "weekly lessons"
-      [ "Series request",
+      [ series.for_class? ? "Weekly class request" : "Weekly lesson request",
         "#{series.learner.name} asked for #{what}, #{Copy.weekday_plural(first.to_date.cwday)} at #{Copy.time(first)}, " \
         "from #{Copy.day(first)}.", address ]
     end
@@ -265,10 +269,31 @@ module Push
     end
 
     def no_show_reported
-      report = @lesson.no_show_report or return
-      [ "No-show report",
-        "#{Copy.first_name(report.reported_by.name)} reported that you didn't show up for the lesson on " \
-        "#{Copy.day_time(@lesson.starts_at)}. #{Coach::LessonDetailLines.no_show_answer_by(report)}", answer_screen(report.answerable?) ]
+      report = (@lesson || class_place)&.no_show_report or return
+      answer_by = @lesson ? Coach::LessonDetailLines.no_show_answer_by(report) : GroupClasses::NoShowWords.new(report).answer_by_line
+      [ "No-show report", "#{Copy.first_name(report.reported_by.name)} reported that you didn't show up for #{no_show_of}. #{answer_by}",
+        no_show_screen(report) ]
+    end
+
+    # What a no-show report is about, for the coach: "the lesson on Sat 12 Dec, 11:00 am", or "Mira's place in Saturday
+    # beginners on Sat 12 Dec, 9:00 am".
+    def no_show_of
+      return "the lesson on #{Copy.day_time(@lesson.starts_at)}" if @lesson
+
+      "#{Copy.first_name(@data.fetch('learner_name'))}'s place in #{class_title} on #{Copy.day_time(class_starts)}"
+    end
+
+    def no_show_screen(report)
+      return REQUESTS if report.answerable?
+
+      @lesson ? lesson_screen : class_screen
+    end
+
+    # The student's place in a class the notice is about.
+    def class_place
+      return @class_place if defined?(@class_place)
+
+      @class_place = (GroupClassPlace.find_by(id: @data["place_id"]) if @data["place_id"])
     end
 
     # Only the coach's: the student's is the urgent email's words.
@@ -287,7 +312,7 @@ module Push
         [ "Disagreement", "#{by} disagrees about the lesson on #{Copy.day_time(@lesson.starts_at)}. Send your side, then HiCoach decides.",
           answer_screen(Disagreement.for_coach_to_answer.exists?(lesson_id: @lesson.id)) ]
       else
-        [ "Disagreement", "#{by} disagrees about #{whose} lesson on #{Copy.day_time(@lesson.starts_at)}. Send your side.",
+        [ "Disagreement", "#{by} disagrees about #{whose} lesson on #{Copy.day_time(@lesson.starts_at)}. Send your side, then HiCoach decides.",
           "/my/lessons/#{@lesson.id}/disagreement" ]
       end
     end
@@ -310,10 +335,12 @@ module Push
     end
 
     def class_place_lost
-      [ "Class place given up",
-        "#{Copy.first_name(@data.fetch('payer_name'))}'s payment couldn't be held, so #{Copy.first_name(@data.fetch('learner_name'))}'s " \
-        "place in #{@data.fetch('title')} on #{Copy.day_time(Time.zone.parse(@data.fetch('starts_at')))} is given up.",
-        "/classes/#{@data.fetch('group_class_id')}" ]
+      name = Copy.first_name(@data.fetch("learner_name"))
+      line = "#{Copy.first_name(@data.fetch('payer_name'))}'s payment couldn't be held, so #{name}'s " \
+             "place in #{@data.fetch('title')} on #{Copy.day_time(Time.zone.parse(@data.fetch('starts_at')))} is given up."
+      line += " It was the third time, so #{name} is out of the weekly class." if @data["weekly_ended"]
+      line += " #{name} keeps the other weeks." if @data["keeps_other_weeks"]
+      [ "Class place given up", line, "/classes/#{@data.fetch('group_class_id')}" ]
     end
 
     def class_month_lost

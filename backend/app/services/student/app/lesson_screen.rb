@@ -12,7 +12,7 @@ module Student
 
       def call
         approve_line, lost_hold_line, booking_line = @page.approve_line, @page.lost_hold_line, @page.approve_booking_line
-        { id: @lesson.id, status: @page.status_word, booked: @page.booked?, when: @page.heading, title: @page.about,
+        { id: @lesson.id, status: @page.status_word, tone: @page.status_tone, booked: @page.booked?, when: @page.heading, title: @page.about,
           who: @page.who_line,
           coach: { id: coach.id, slug: coach.slug, name: @page.coach_name, first_name: @page.coach_first_name, photo_url: @page.coach_photo_url },
           alerts: [ approve_line, lost_hold_line, booking_line, @page.add_card_line ].compact,
@@ -20,7 +20,7 @@ module Student
           lines: [ @page.intro, @page.weather_line, @page.no_show_line, @page.make_up_line ].compact,
           rows: @page.rows.map { |label, value| { label: label, value: value, maps_url: (@page.maps_url if label == "Place") } },
           notes: notes, buttons: Changes.buttons(@page), coach_request: Changes.coach_request(@page.request_card),
-          own_request: Changes.own_request(@page.own_request_card), other_times: Changes.other_times(@page), report_weather: report_weather,
+          own_request: Changes.own_request(@page.own_request_card), other_times: Changes.other_times(@page, week: @page.skipped_week), report_weather: report_weather,
           report_no_show: report_no_show, take_back_no_show: take_back_no_show,
           disagreement: DisagreementScreen.box(@page.disagreement, @lesson), report_disagreement: report_disagreement,
           add_disagreement_files: add_disagreement_files, review: App::Home.review(@page.review_link, coach) }

@@ -141,8 +141,13 @@ ThemeData buildHiCoachTheme() {
           return c.ink;
         }),
         overlayColor: const WidgetStatePropertyAll(Colors.transparent),
-        // The overlay is off, so keyboard focus needs a ring of its own.
-        side: hcButtonSide(c),
+        // The overlay is off, so keyboard focus needs a ring of its own. Off,
+        // it has a Line edge: its Paper 2 is also the page's colour.
+        side: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.disabled)
+              ? BorderSide(color: c.line)
+              : hcButtonSide(c).resolve(states),
+        ),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -180,7 +185,7 @@ ThemeData buildHiCoachTheme() {
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: Colors.white,
+      fillColor: c.paper,
       // A box's edge and its example text are Grey, not Line and Grey 2: a
       // control's edge needs 3:1 (docs/brand.md, "Boxes to type or pick in
       // have a Grey edge"; coach screens audit, finding 5).
@@ -213,21 +218,21 @@ ThemeData buildHiCoachTheme() {
     // screens audit, finding 4: the default was 1.2:1); on is Emerald 700
     // with a Paper thumb at the right. The thumb's place says it too.
     switchTheme: SwitchThemeData(
+      // Switched off while it works, it is Grey and still says on or off.
       trackColor: WidgetStateProperty.resolveWith((states) {
-        if (states.contains(WidgetState.disabled)) return c.paper2;
-        return states.contains(WidgetState.selected) ? c.emerald700 : c.paper2;
+        if (!states.contains(WidgetState.selected)) return c.paper2;
+        return states.contains(WidgetState.disabled) ? c.grey : c.emerald700;
       }),
       trackOutlineColor: WidgetStateProperty.resolveWith((states) {
-        if (states.contains(WidgetState.disabled)) return c.line;
+        if (states.contains(WidgetState.disabled)) return c.grey;
         return states.contains(WidgetState.selected) ? c.emerald700 : c.grey;
       }),
-      thumbColor: WidgetStateProperty.resolveWith((states) {
-        if (states.contains(WidgetState.disabled)) return c.line;
-        return states.contains(WidgetState.selected) ? c.paper : c.grey;
-      }),
+      thumbColor: WidgetStateProperty.resolveWith(
+        (states) => states.contains(WidgetState.selected) ? c.paper : c.grey,
+      ),
     ),
     cardTheme: CardThemeData(
-      color: Colors.white,
+      color: c.paper,
       elevation: 0,
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(

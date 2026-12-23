@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
+import 'package:hi_coach/core/widgets/page_band.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
@@ -55,7 +56,10 @@ Map<String, dynamic> _kid(
 Map<String, dynamic> _screenWith(List<Map<String, dynamic>> children) => {
   ..._screen,
   'children': children,
-  'none_line': children.isEmpty ? "You haven't added a child yet." : null,
+  'none_line': children.isEmpty ? "You haven't added a child yet" : null,
+  'none_hint': children.isEmpty
+      ? 'Add one below, and you can then book lessons for them.'
+      : null,
 };
 
 Map<String, dynamic> get _mia => _kid(_ethan, {
@@ -172,7 +176,7 @@ void main() {
       final rows = [
         ('Your card', 'Visa ending 4242'),
         ('Your children', 'Chloe'),
-        ('Holidays', 'No holidays set.'),
+        ('Holidays', 'No holidays set'),
         ('Google Calendar', 'Connected to lisa.moh@gmail.example'),
         ('WhatsApp', '+65 9123 4567'),
         ('Find a coach', null),
@@ -242,7 +246,7 @@ void main() {
       answer.complete();
       app.adapter.hold = null;
       await t.pumpAndSettle();
-      expect(find.text('No holidays set.'), findsOneWidget);
+      expect(find.text('No holidays set'), findsOneWidget);
     });
 
     testPhone('Sign out goes to Sign in without reading the account again', (
@@ -278,7 +282,7 @@ void main() {
       fail = false;
       await _tap(t, find.text('Try again'));
       expect(find.text("Couldn't load your account."), findsNothing);
-      expect(find.text('No holidays set.'), findsOneWidget);
+      expect(find.text('No holidays set'), findsOneWidget);
       expect(app.requestsTo('GET', _accountPath), hasLength(2));
     });
 
@@ -318,6 +322,36 @@ void main() {
       await _tap(t, find.byTooltip('Back'));
       expect(_at(app), Routes.studentAccount);
       expect(app.requestsTo('GET', _accountPath), hasLength(reads + 1));
+    });
+
+    testPhone('help, the terms and the privacy policy open on hicoach.app', (
+      t,
+    ) async {
+      final sharing = FakeSharing();
+      final app = await _onAccount(t, _app(sharing: sharing));
+      for (final name in ['Help and contact', 'Terms', 'Privacy policy']) {
+        await _tap(t, _row(name));
+      }
+      expect(sharing.opened.map((uri) => '$uri'), [
+        'https://hicoach.app/support',
+        'https://hicoach.app/terms',
+        'https://hicoach.app/privacy',
+      ]);
+      expect(_at(app), Routes.studentAccount);
+      expect(find.byType(SnackBar), findsNothing);
+    });
+
+    testPhone('a help page that will not open says where to read it', (
+      t,
+    ) async {
+      await _onAccount(t, _app(sharing: FakeSharing(opens: false)));
+      await _tap(t, _row('Privacy policy'));
+      expect(
+        find.text(
+          "Couldn't open the page. You can read it at hicoach.app/privacy.",
+        ),
+        findsOneWidget,
+      );
     });
 
     testPhone('Find a coach opens the app\'s own screen, and Back returns', (
@@ -399,6 +433,8 @@ void main() {
       );
       await _tap(t, _row('WhatsApp'));
       expect(_at(app), Routes.studentNumber);
+      // The Ink band of every Account page.
+      expect(find.byType(HcPageBand), findsOneWidget);
       expect(find.textContaining('Your coach uses it'), findsOneWidget);
       await t.enterText(find.byType(TextField), '8000 0001');
       await _tap(t, find.text('Save'));
@@ -571,7 +607,11 @@ void main() {
               : null,
         ),
       );
-      expect(find.text("You haven't added a child yet."), findsOneWidget);
+      expect(find.text("You haven't added a child yet"), findsOneWidget);
+      expect(
+        find.text('Add one below, and you can then book lessons for them.'),
+        findsOneWidget,
+      );
       expect(find.text('Add a child'), findsOneWidget);
       expect(find.byType(TextField), findsOneWidget);
     });
@@ -669,7 +709,7 @@ void main() {
       );
     });
 
-    testPhone('removes a child after asking, and "Keep it" changes nothing', (
+    testPhone('removes a child after asking; "Keep Ethan" changes nothing', (
       t,
     ) async {
       final app = await _onChildren(
@@ -687,7 +727,7 @@ void main() {
       await _tap(t, find.text('Remove Ethan'));
       expect(find.text('Remove Ethan?'), findsOneWidget);
       expect(find.text('Ethan comes off your list.'), findsOneWidget);
-      await _tap(t, find.text('Keep it'));
+      await _tap(t, find.text('Keep Ethan'));
       expect(app.requestsTo('DELETE', '$_childrenPath/$_ethan'), isEmpty);
       expect(_card(_ethan), findsOneWidget);
 
@@ -718,6 +758,7 @@ void main() {
       );
       await _tap(t, find.text('Remove Tom Lee as a parent'));
       expect(find.text('Remove Tom Lee as a parent?'), findsOneWidget);
+      expect(find.text('Keep Tom Lee'), findsOneWidget);
       expect(
         find.textContaining(
           "Tom Lee can no longer book for Chloe or see the lessons others book for Chloe.",
@@ -1024,6 +1065,9 @@ void main() {
       ),
     );
     _router(app).push(Routes.studentNumber);
+    await t.pumpAndSettle();
+    // At this size the words above the box fill the screen.
+    await t.scrollUntilVisible(find.byType(TextField), 200);
     await t.pumpAndSettle();
     await t.enterText(find.byType(TextField), '12');
     await t.ensureVisible(find.text('Save'));

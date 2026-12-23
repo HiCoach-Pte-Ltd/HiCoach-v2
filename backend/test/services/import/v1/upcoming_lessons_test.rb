@@ -113,9 +113,31 @@ class Import::V1::UpcomingLessonsTest < ActiveSupport::TestCase
     # Ended this morning: not this step's. The past lessons step sets it aside.
     assert_equal "still_open_after_its_end", where(:lisa_this_morning).skip_reason
     upcoming = report.tables["upcoming bookings"]
-    assert_equal 8, upcoming.written
+    assert_equal 9, upcoming.written
     assert_equal upcoming.in_v1, upcoming.written + upcoming.skipped.values.sum
     assert_not CreditBatch.exists?(payer: users(:priya))
+  end
+
+  test "a lesson v1 took the money for already says so, and is never paid for again: no credit, no card" do
+    report = import
+    paid = lesson(:lisa_under_way)
+    assert_equal [ true, 1 ], [ paid.paid_in_old_app, report.tables["upcoming bookings"].notes["paid_in_old_app"] ]
+    assert_nil lesson(:lisa_single).paid_in_old_app
+
+    # Lisa has credit with Daniel, and her card has moved.
+    lisa = moved(:lisa)
+    travel_to(NOW) do
+      lisa.update!(airwallex_customer_id: "cus_lisa")
+      lisa.payment_cards.create!(consent_id: "cst_lisa", last4: "4242", expiry_month: 12, expiry_year: 2030)
+      Credits::TopUp.call(CreditBatch.find_by!(source: "moved", payer: lisa, coach_profile: paid.coach_profile))
+    end
+    with_payments { travel_to(paid.ends_at + 1.minute) { CardChargesJob.perform_now } }
+
+    assert_equal [ "completed", 0 ], paid.reload.values_at(:status, :reserved_credit_minutes)
+    assert_empty CreditUse.where(lesson: paid)
+    assert_empty CardPayment.where(lesson: paid)
+    assert_not UnpaidCharge.exists?(lesson: paid)
+    assert_not CoachEarning.exists?(lesson: paid)
   end
 
   test "each moved lesson has its first history line, for the admin panel" do
@@ -124,6 +146,16 @@ class Import::V1::UpcomingLessonsTest < ActiveSupport::TestCase
     event = LessonEvent.find_by!(lesson: lesson(:lisa_single))
     assert_equal [ "made", moved(:lisa).id ], [ event.kind, event.user_id ]
     assert_equal({ "status" => "confirmed", "created_via" => "student_booking" }, event.data)
+  end
+
+  test "moved credit of somebody who never was in v1, such as the store reviewers' student, doesn't stop the run" do
+    reviewer = User.create!(name: "Sam", email: "student@app-review.example", password: "old-password-1", roles: %w[student])
+    theirs = CreditBatch.create!(payer: reviewer, coach_profile: coach_profiles(:daniel), sport: sports(:tennis),
+                                 source: "moved", minutes: 480, expires_on: 1.year.from_now.to_date, added_at: Time.current)
+
+    import
+
+    assert_equal 480, theirs.reload.minutes
   end
 
   test "the run stops, and writes nothing, when a moved student's credit left is one minute off v1's" do

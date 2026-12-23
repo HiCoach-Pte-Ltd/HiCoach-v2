@@ -13,7 +13,11 @@ module Lessons
   # while it can't, the place isn't changed (distance_unmeasured). A place that is cleared, or only
   # typed while place search is down, has no charge. The card always pays the charge, so a lesson that credit pays for
   # can't move to a place that has one while whoever pays has no saved card (distance_needs_card): nobody would be
-  # asked for it, and the coach would be shown money that never comes.
+  # asked for it, and the coach would be shown money that never comes. A lesson whose money Airwallex has taken already
+  # keeps the charge it was paid with (Payments::TakenEarly).
+  #
+  # Whoever pays for a booked lesson is told where it is now when its place, or its court or meeting point, changes
+  # (lesson_place_changed, once for all the lessons changed). For a lesson whose charge changes, the notice above says it.
   class EditDetails
     FIELDS = { title: [ :title, LessonLinks::Form::TITLE_MAX ], note_for_student: [ :coach_note_for_student, LessonLinks::Form::TEXT_MAX ],
                private_note: [ :coach_private_note, LessonLinks::Form::TEXT_MAX ],
@@ -24,36 +28,64 @@ module Lessons
     SCOPES = %w[this_lesson all_later].freeze
     EDITABLE_STATUSES = %w[confirmed waiting_for_student].freeze
 
-    def initialize(coach_profile, lesson, params, now:)
+    # tell_place: false when the caller tells of the new place itself (Admin::ChangeLesson).
+    def initialize(coach_profile, lesson, params, now:, tell_place: true)
       @coach = coach_profile
       @lesson = lesson
       @params = params
       @now = now
+      @tell_place = tell_place
     end
 
     # The lessons changed.
     def call
       CoachLock.with(@coach) do
         @lesson.reload
-        refuse("not_editable") unless EDITABLE_STATUSES.include?(@lesson.status) && @lesson.ends_at > @now
-        scope = @params[:scope].presence || "this_lesson"
-        series = @lesson.recurring_series if @lesson.recurring_series&.status == "active"
-        refuse("invalid_scope", "edit_scope") unless SCOPES.include?(scope) && (scope == "this_lesson" || series)
-
+        series = series_changed
         changes = read_changes
-        lessons = scope == "all_later" ? [ @lesson, *later(series) ] : [ @lesson ]
+        lessons = [ @lesson, *(later(series) if series) ]
         charges = lessons.map { surcharge_changes(_1, changes) }
-        series_charge = surcharge_changes(series, changes) if scope == "all_later"
-        repriced = lessons.zip(charges).select { |lesson, charge| charge.key?(:surcharge_cents) && charge[:surcharge_cents] != lesson.surcharge_cents }
+        series_charge = surcharge_changes(series, changes) if series
+        repriced = repriced(lessons, charges)
         check_card!(repriced)
-        tell_payer(repriced) if repriced.any?
+        tell_payer(repriced, changes) if repriced.any?
+        tell_place(lessons - repriced.map(&:first), changes) if @tell_place
         lessons.zip(charges) { |lesson, charge| lesson.update!(changes.merge(charge)) }
-        series.update!(changes.slice(*SERIES_FIELDS).merge(series_charge)) if scope == "all_later"
+        series&.update!(changes.slice(*SERIES_FIELDS).merge(series_charge))
         lessons
       end
     end
 
+    # What changing the place would do to the distance charge, for the coach to read before saving; nil when there is
+    # no charge before or after. Changes nothing. Raises what `call` would.
+    def charge_line
+      series = series_changed
+      lessons = [ @lesson, *(later(series) if series) ]
+      charges = lessons.map { surcharge_changes(_1, read_changes) }
+      repriced = repriced(lessons, charges)
+      check_card!(repriced)
+      return Copy.distance_charge_change(repriced.first[0], repriced.first[1][:surcharge_cents], each: lessons.many?) if repriced.any?
+
+      "The distance charge stays #{Copy.money(@lesson.surcharge_cents)}#{' a lesson' if lessons.many?}." if @lesson.surcharge_cents.positive?
+    end
+
     private
+
+    # The weekly lesson that changes too, or nil for this lesson only.
+    def series_changed
+      unless EDITABLE_STATUSES.include?(@lesson.status) && @lesson.ends_at > @now
+        raise ::Requests::Refused.new("not_editable", Copy.lesson_refusal("not_editable", @lesson))
+      end
+      scope = @params[:scope].presence || "this_lesson"
+      series = @lesson.recurring_series if @lesson.recurring_series&.status == "active"
+      refuse("invalid_scope", "edit_scope") unless SCOPES.include?(scope) && (scope == "this_lesson" || series)
+      series if scope == "all_later"
+    end
+
+    # [[lesson, its new charge]] for the lessons whose distance charge changes.
+    def repriced(lessons, charges)
+      lessons.zip(charges).select { |lesson, charge| charge.key?(:surcharge_cents) && charge[:surcharge_cents] != lesson.surcharge_cents }
+    end
 
     def read_changes
       changes = {}
@@ -93,6 +125,8 @@ module Lessons
     # The distance charge for the place the lesson moves to, when the place changes.
     def surcharge_changes(record, changes)
       return {} unless changes.key?(:place_id)
+      # Paid for already (Payments::TakenEarly): what was agreed then stays.
+      return {} if record.is_a?(Lesson) && Payments::TakenEarly.waiting(record)
 
       @new_place ||= changes[:place_id] && Place.find(changes[:place_id])
       (@quotes ||= {})[record.surcharge_tiers] ||= Surcharges.quote(@coach, @new_place, tiers: record.surcharge_tiers, strict: true)
@@ -114,14 +148,31 @@ module Lessons
     end
 
     # repriced: [[lesson, its new charge]], the first being the earliest. Called before they are saved.
-    def tell_payer(repriced)
+    def tell_payer(repriced, changes)
       lesson, charge = repriced.first
       return unless lesson.payer
 
       Notify.record(user: lesson.payer, kind: "distance_charge_changed", lesson: lesson,
                     data: { starts_at: lesson.starts_at.in_time_zone.iso8601, lessons: repriced.size,
                             old_cents: lesson.surcharge_cents, new_cents: charge[:surcharge_cents],
-                            coach_name: @coach.user.name })
+                            coach_name: @coach.user.name, **place_of(lesson, changes) })
+    end
+
+    # lessons: those whose charge stays, the earliest first. Called before they are saved. A lesson link nobody has
+    # accepted shows its place itself.
+    def tell_place(lessons, changes)
+      moved = lessons.select { _1.status == "confirmed" && _1.payer && place_of(_1, changes) != place_of(_1) }
+      return if moved.empty?
+
+      lesson = moved.first
+      Notify.record(user: lesson.payer, kind: "lesson_place_changed", lesson: lesson,
+                    data: { starts_at: lesson.starts_at.in_time_zone.iso8601, lessons: moved.size, coach_name: @coach.user.name,
+                            was_location_name: lesson.location_name, **place_of(lesson, changes) })
+    end
+
+    # The lesson's place, and its court or meeting point, once the changes are saved.
+    def place_of(lesson, changes = {})
+      %i[location_name location_detail].to_h { |column| [ column, changes.fetch(column, lesson[column]).presence ] }
     end
 
     def later(series)

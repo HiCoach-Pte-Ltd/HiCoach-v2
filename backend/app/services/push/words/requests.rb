@@ -51,21 +51,21 @@ module Push
       def booking_declined
         return unless @lesson
 
-        [ "Lesson not booked", "#{coach_first} couldn't take #{whose} lesson on #{Copy.day_time(@lesson.starts_at)}. " \
+        [ "Lesson not booked", "#{coach_first} couldn't take #{whose} lesson on #{Copy.day_time(@lesson.starts_at)}. Nothing is charged. " \
                                "Pick another time on #{coach_first}'s booking page.", booking_page(@lesson.starts_at) ]
       end
 
-      # The coach accepted someone else for the time a booking, a weekly request, a lesson link or a request
+      # The coach accepted someone else, or made a class, for the time a booking, a weekly request, a lesson link or a request
       # to move a lesson wanted (the link page's "This time has been taken"). A lesson that was to move stays.
       def time_taken
         wanted = Copy.day_time(at("starts_at"))
         if @lesson&.status == "confirmed"
-          return [ "This time has been taken", "Someone else booked #{wanted} with #{coach_first} first, so #{whose} lesson stays on " \
+          return [ "This time has been taken", "#{wanted} with #{coach_first} was taken first, so #{whose} lesson stays on " \
                                                "#{Copy.day_time(@lesson.starts_at)}.", "/my/lessons/#{@lesson.id}" ]
         end
         return unless coach_profile
 
-        [ "This time has been taken", "Someone else booked #{wanted} with #{coach_first} before it was confirmed. " \
+        [ "This time has been taken", "#{wanted} with #{coach_first} was taken before it was confirmed. Nothing is charged. " \
                                       "Pick a new time on #{coach_first}'s booking page.", booking_page(at("starts_at")) ]
       end
 
@@ -101,7 +101,7 @@ module Push
       def series_declined
         return unless series
 
-        [ "Weekly lessons not booked", "#{coach_first} couldn't take #{whose} weekly lessons, #{Prices::Lines.series_when(series)}. " \
+        [ "Weekly lessons not booked", "#{coach_first} couldn't take #{whose} weekly lessons, #{Prices::Lines.series_when(series)}. Nothing is charged. " \
                                        "Pick another time on #{coach_first}'s booking page.", booking_page(series.first_starts_at) ]
       end
 
@@ -129,21 +129,22 @@ module Push
         request = answered("accepted")
         moved = request ? moved_time(request) : Copy.day_time(at("starts_at"))
         skipped = Array(@data["skipped_dates"]).map { Copy.day(Date.iso8601(_1)) }
-        [ "Lesson moved", [ "#{answerer(request)} accepted the new time for #{lesson_ref}: #{moved}.",
+        [ "Lesson moved", [ "#{answerer(request)} accepted the new time for #{answered_ref(request)}: #{moved}.",
                             ("Skipped: #{skipped.join(', ')}." if skipped.any?) ].compact.join(" "), lesson_screen ]
       end
 
       def reschedule_declined
         return unless @lesson
 
-        [ "Lesson not moved", "#{answerer(answered('declined'))} declined the new time, so #{lesson_ref} stays on " \
+        request = answered("declined")
+        [ "Lesson not moved", "#{answerer(request)} declined the new time, so #{answered_ref(request)} stays on " \
                               "#{Copy.day_time(@lesson.starts_at)}.", lesson_screen ]
       end
 
       def reschedule_lapsed
         return unless @lesson
 
-        [ "Lesson not moved", "#{answerer(nil)} didn't answer in time, so #{lesson_ref} stays on " \
+        [ "Lesson not moved", "#{answerer(nil)} didn't answer in time, so #{answered_ref(nil)} stays on " \
                               "#{Copy.day_time(at('lesson_starts_at'))}.", lesson_screen ]
       end
 
@@ -165,6 +166,12 @@ module Push
         return coach_first unless coach?
 
         Copy.first_name((request&.answered_by || @lesson.payer).name)
+      end
+
+      # The lesson an answer is about. The coach reads "the lesson" when its student is the one who answered, so the
+      # sentence doesn't name them twice.
+      def answered_ref(request)
+        coach? && (request&.answered_by || @lesson.payer)&.id == learner.user_id ? "the lesson" : lesson_ref
       end
 
       def moved_time(request) = with_later(Copy.day_time(request.new_starts_at), request.scope, request.until_on)

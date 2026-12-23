@@ -5,10 +5,17 @@ import 'package:hi_coach/core/sharing/sharing.dart';
 import 'package:hi_coach/features/calendar/calendar_controller.dart';
 import 'package:hi_coach/features/calendar/calendar_screen.dart';
 import 'package:material_ui/material_ui.dart'
-    show AppLifecycleState, RouteInformation, Size, ValueKey;
+    show
+        AppLifecycleState,
+        Checkbox,
+        RouteInformation,
+        Size,
+        SnackBar,
+        ValueKey;
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
+import '../../support/slow_answer.dart';
 
 /// Sat 12 Dec 2026, 8:45 am Singapore time, as an instant.
 final _saturdayMorning = DateTime.utc(2026, 12, 12, 0, 45);
@@ -61,6 +68,7 @@ TestApp _app(
   Sharing? sharing,
   bool web = false,
   ResponseBody Function()? finish,
+  bool changeRefused = false,
 }) => TestApp(
   token: 'tok',
   web: web,
@@ -87,6 +95,8 @@ TestApp _app(
       'url': 'https://accounts.google.com/o/oauth2/v2/auth?state=s',
     }),
     ('POST', _finishPath) when finish != null => finish(),
+    ('PATCH' || 'DELETE', '/api/v1/coach/calendar') when changeRefused =>
+      errorReply(422, 'refused'),
     ('PATCH', '/api/v1/coach/calendar') ||
     ('DELETE', '/api/v1/coach/calendar') => jsonReply(200, after ?? calendar),
     _ => errorReply(404, 'not_found'),
@@ -376,5 +386,47 @@ void main() {
     await t.tap(find.byKey(const ValueKey('calendar-apple')));
     await t.pumpAndSettle();
     expect(sharing.opened.single, appleSync);
+  });
+
+  group('leaving before the answer', () {
+    testPhone('a calendar ticked but refused is told', (t) async {
+      final app = _app(_calendar(), changeRefused: true);
+      await _open(t, app);
+      await answeredAfter(
+        t,
+        app,
+        find.byType(Checkbox).first,
+        () => goTo(t, app, Routes.home),
+      );
+      expect(find.text('test message for refused'), findsOneWidget);
+    });
+
+    testPhone('Disconnect refused is told', (t) async {
+      final app = _app(_calendar(), changeRefused: true);
+      await _open(t, app);
+      await t.tap(find.byKey(const ValueKey('calendar-disconnect')));
+      await t.pumpAndSettle();
+      await answeredAfter(
+        t,
+        app,
+        find.byKey(const ValueKey('calendar-disconnect-sure')),
+        () => goTo(t, app, Routes.home),
+      );
+      expect(find.text('test message for refused'), findsOneWidget);
+    });
+
+    testPhone("Google's page doesn't open over another page", (t) async {
+      final opened = <Uri>[];
+      final app = _app(_calendar(connected: false), opened: opened);
+      await _open(t, app);
+      await answeredAfter(
+        t,
+        app,
+        find.byKey(const ValueKey('calendar-connect')),
+        () => goTo(t, app, Routes.home),
+      );
+      expect(opened, isEmpty);
+      expect(find.byType(SnackBar), findsNothing);
+    });
   });
 }

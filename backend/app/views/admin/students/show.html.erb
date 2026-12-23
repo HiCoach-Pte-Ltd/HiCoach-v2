@@ -7,7 +7,7 @@
   <% if @page.stop %><span class="admin-pill admin-pill-danger">Booking stopped</span><% end %>
 </h1>
 <p class="admin-hint"><%= user.email %><% if user.whatsapp_number %> · <%= user.whatsapp_number %><% end %> ·
-  Signs in with <%= @page.sign_in_ways.to_sentence.presence || "nothing yet" %> · Joined <%= sg_time(user.created_at) %> ·
+  <% if (ways = Admin::SignIns.ways_line(user)) %><%= ways %> · <% end %>Joined <%= sg_time(user.created_at) %> ·
   <%= user.last_seen_at ? "Last seen #{sg_time(user.last_seen_at)}" : "Not seen since this was recorded" %></p>
 
 <%= render "admin/shared/account_switch", user: user %>
@@ -19,6 +19,8 @@
       <%= sg_time(stop.stopped_at) %>: <span class="admin-text"><%= stop.reason %></span></p>
     <%= button_to "Let them book again", admin_student_booking_stop_path(user), method: :delete, class: "admin-button admin-button-secondary",
                   form: { onsubmit: "return confirm('#{j "Let #{user.name} book again? Nobody is told: tell them in WhatsApp."}')" } %>
+  <% elsif Identity::Access.closed?(user) %>
+    <p class="admin-hint">The account is closed, so <%= user.name %> can't book.</p>
   <% else %>
     <p class="admin-hint">Stopping <%= user.name %> booking keeps lessons already booked, weekly ones included, and charges them as usual.
       They can still move or cancel them. Coaches aren't told, and nor is <%= user.name %>: tell them in WhatsApp.</p>
@@ -44,9 +46,10 @@
 <section class="admin-card" id="year">
   <h2 class="admin-subtitle">This year so far</h2>
   <p>Cancelled by them: <strong><%= @page.cancellation_line %></strong>.
-    Spent: <strong><%= Copy.money(@page.spent_cents) %></strong>.</p>
+    Spent: <strong><%= Copy.signed_money(@page.spent_cents) %></strong>.</p>
   <p class="admin-hint">Lessons for a day this year, for them and their children. Spent is what was charged to their cards for
-    lessons and packages, less money their bank took back in a dispute.</p>
+    lessons and packages, less money their bank took back in a dispute and what HiCoach sent back to the card. It is below zero
+    when more went back than was charged this year.</p>
 </section>
 
 <% if @page.owed.any? %>
@@ -166,6 +169,8 @@
     <p class="admin-muted">No card saved.</p>
   <% end %>
 </section>
+
+<%= render "admin/students/payments", user: user, payments: @page.payments %>
 
 <% [ [ "Upcoming lessons", @page.upcoming, "None booked." ], [ "Past lessons", @page.past, "None yet." ] ].each do |title, lessons, none| %>
   <% upcoming = title == "Upcoming lessons" %>

@@ -19,6 +19,8 @@ module Credits
   #   what lessons have already taken from it.
   # - A lesson that was taught gives what the coach chose to give back (CreditRefund), as a batch
   #   of its own that follows the amount in the same way.
+  # - A lesson whose money Airwallex took early (Payments::TakenEarly) reserves no more than the credit it had beside
+  #   that money. Cancelled free, or declined, it gives the minutes the money paid for as new credit.
   # - When HiCoach decides a disagreement for the student, the credit that goes back is a batch of its
   #   own, and all of the above is taken back, down to what lessons have taken (Disagreements::GiveBack).
   #
@@ -33,9 +35,29 @@ module Credits
     # The statuses of a lesson that is booked: it reserves credit.
     BOOKED = %w[confirmed waiting_for_coach].freeze
 
-    # What a booked lesson reserves from the payer's credit: its length, or nothing for a free lesson
-    # or a booking that asks for a group class (classes are paid by card).
-    def self.wanted_minutes(lesson) = Cancellations::Rules.free?(lesson) || lesson.for_class? ? 0 : lesson.duration_minutes
+    # What a booked lesson reserves from the payer's credit: its length, or nothing for a free lesson,
+    # a booking that asks for a group class (classes are paid by card), or a lesson the old app took the money for.
+    # One whose money has been taken already: what that money doesn't pay for.
+    def self.wanted_minutes(lesson)
+      return 0 if Cancellations::Rules.free?(lesson) || lesson.for_class? || lesson.paid_in_old_app
+
+      taken = Payments::TakenEarly.waiting(lesson) if lesson.persisted?
+      taken ? Payments::TakenEarly.credit_beside(lesson, taken.charged_cents, now: Time.current) : lesson.duration_minutes
+    end
+
+    # Whether the credit the lesson held went back to its batches: cancelled free, or declined. The lesson keeps its
+    # number (reserved_credit_minutes), so a page that says what it was paid with asks this first.
+    def self.gone_back?(lesson)
+      lesson.status == "declined" || (lesson.status == "cancelled" && !lesson.cancellation&.charged?)
+    end
+
+    # What the payer can still book with right after the lesson's credit was used or given back, kept with the lesson
+    # because it says so from then on ("1 credit used, 9 left"; Credits::Said) and later changes must not move it. It is
+    # before the credit that came free goes to the payer's other lessons (TopUp).
+    def self.keep_what_is_left(lesson, now:)
+      left = Credits.balance(payer_id: lesson.payer_id, coach_profile_id: lesson.coach_profile_id, sport_id: lesson.sport_id, now: now)
+      lesson.update_columns(credit_left_minutes: left.minutes)
+    end
 
     def initialize(lesson, now:)
       @lesson = lesson
@@ -43,6 +65,13 @@ module Credits
     end
 
     def call
+      # First, and for a lesson link nobody confirmed, or another login did: the money is its own payer's.
+      taken = Payments::TakenEarly.unspent(@lesson) if state
+      if taken && (state == :back || Payments::TakenEarly.anothers?(taken, @lesson))
+        Payments::TakenEarly.to_credit(taken, now: @now)
+        @changed = true unless Payments::TakenEarly.anothers?(taken, @lesson)
+      end
+      Payments::TakenEarly.take_back(@lesson, now: @now) if state == :booked
       return if @lesson.payer_id.nil?
 
       CreditBatch.transaction do
@@ -56,6 +85,7 @@ module Credits
         # Credit of a package whose payment the payer's bank has taken back is taken as it comes free,
         # and owed for once it is used.
         Packages::Chargeback.follow(bought, now: @now)
+        self.class.keep_what_is_left(@lesson, now: @now) if @changed
         TopUp.soon(@lesson) if @freed
       end
     end
@@ -79,12 +109,13 @@ module Credits
 
     def use!(credit_use)
       credit_use.update!(status: "used")
+      @changed = true
       Packages::Earn.used(credit_use, @lesson, now: @now)
     end
 
     def give_up(credit_use)
       credit_use.update!(status: "returned")
-      @freed = true
+      @freed = @changed = true
     end
 
     def reserve
@@ -127,7 +158,7 @@ module Credits
 
     # A package nearly used up is told about, or renewed, once this is saved (Packages::Renew).
     def renew_soon(batch)
-      return if batch.package_purchase_id.nil?
+      return unless batch.from_package?
 
       ActiveRecord.after_all_transactions_commit { RenewPackageJob.perform_later(batch.package_purchase_id) }
     end
@@ -163,6 +194,7 @@ module Credits
       if batch
         minutes = [ minutes, batch.taken_minutes ].max
         @freed ||= minutes > batch.minutes
+        @changed ||= minutes != batch.minutes
         if minutes.zero? then batch.destroy!
         elsif batch.minutes != minutes then batch.update!(minutes: minutes)
         end
@@ -171,7 +203,7 @@ module Credits
         CreditBatch.create!(payer_id: @lesson.payer_id, coach_profile_id: @lesson.coach_profile_id, sport_id: @lesson.sport_id,
                             lesson: @lesson, source: source, minutes: minutes, added_at: added_at,
                             expires_on: Credits.given_back_expires_on(added_at))
-        @freed = true
+        @freed = @changed = true
       end
     end
   end

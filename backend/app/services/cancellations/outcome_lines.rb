@@ -29,14 +29,16 @@ module Cancellations
     def charge_clause
       credits = "#{@payer}'s #{Copy.credits(@payment.credit_minutes)} for the lesson is used" if @payment.credit_minutes.positive?
       card = Copy.money(@payment.no_trip_card_cents) if @payment.no_trip_card_cents.positive?
-      if credits && card then "#{credits} and the card is charged #{card}"
+      if credits && card then "#{credits} and #{@payment.no_card? ? owes(card) : "the card is charged #{card}"}"
       elsif credits then credits
-      elsif card then "#{@payer} is charged #{card}"
+      elsif card then @payment.no_card? ? owes(card) : "#{@payer} is charged #{card}"
       else "#{@payer} isn't charged"
       end
     end
 
     private
+
+    def owes(card) = "#{@payer} owes #{card} (no card saved)"
 
     def money_line
       return not_charged_line unless @decision.charged
@@ -62,6 +64,7 @@ module Cancellations
       credit = Copy.credits(@decision.credit_back_minutes)
       card = @payment.no_trip_card_cents
       if card.zero? then "#{@payer} gets #{credit} back for this weather cancellation."
+      elsif @payment.no_card? then "#{owes(Copy.money(card))} and gets #{credit} for this weather cancellation."
       elsif @payment.credit_minutes.zero? then "#{@payer} is charged #{Copy.money(card)} and gets #{credit} for this weather cancellation."
       else "#{@payer}'s card is charged #{Copy.money(card)}, and #{@payer} gets #{credit} for this weather cancellation."
       end
@@ -75,7 +78,8 @@ module Cancellations
     # "Priya isn't charged." then what happens to the card and to the reserved credits.
     def not_charged_line
       parts = [ "#{@payer} isn't charged." ]
-      if @payment.card_cents.positive?
+      if (taken = Payments::TakenEarly.back_clause(@lesson, now: Time.current)) then parts = [ "#{taken.upcase_first} for #{@payer}." ]
+      elsif @payment.card_cents.positive?
         parts << (@payment.hold_placed? ? "The #{Copy.money(@payment.held_cents)} hold on the card is released." : "Nothing is taken from the card.")
       end
       parts += Credits.back_clauses(@payment.back_minutes, @payment.expired_minutes, @payer).map { "#{_1.upcase_first}." }

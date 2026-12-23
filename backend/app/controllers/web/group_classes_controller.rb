@@ -5,7 +5,7 @@ module Web
   # place in. A full class has a waiting list.
   class GroupClassesController < BaseController
     self.tab = :lessons
-    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { request.remote_ip }, with: -> { slow_down }
+    rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { connection }, with: -> { slow_down }
 
     before_action :find_class
     before_action -> { ask_for_number(page_path) }
@@ -108,7 +108,7 @@ module Web
       names, years = [ params[:child_names], params[:child_birth_years] ].map do |sent|
         Array(sent).first(GroupClasses::Page::CHILD_FIELDS).map { _1.to_s.first(GroupClasses::Join::NAME_MAX) }
       end
-      ticked = Children.of(current_user).map(&:name) & Array(params[:children])
+      ticked = Children.acting_for(current_user).map(&:name) & Array(params[:children])
       flash[:who_sent] = { "myself" => params[:myself].present?, "children" => ticked, "names" => names, "years" => years }
     end
 

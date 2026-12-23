@@ -10,55 +10,24 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/widgets/page_band.dart';
 import '../schedule/week_view.dart' show dayRange, sgDay;
 import 'date_range_grid.dart';
 import 'holiday_controller.dart';
 import 'holiday_preview.dart';
 
-/// The top of every holiday screen: Back and a grey "Holiday".
-class HolidayHeader extends StatelessWidget {
-  const HolidayHeader({super.key, this.enabled = true});
-
-  /// False while a call is on its way: Back does nothing.
-  final bool enabled;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        HiCoachShape.space8,
-        HiCoachShape.space4,
-        HiCoachShape.space8,
-        0,
-      ),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 48,
-            child: IconButton(
-              tooltip: 'Back',
-              onPressed: !enabled
-                  ? null
-                  : () => context.canPop()
-                        ? context.pop()
-                        : context.go(Routes.schedule),
-              icon: Icon(Symbols.chevron_left_rounded, color: c.ink),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              'Holiday',
-              textAlign: TextAlign.center,
-              style: HiCoachText.label.copyWith(color: c.grey),
-            ),
-          ),
-          const SizedBox(width: 48),
-        ],
-      ),
-    );
-  }
-}
+/// The top of every holiday screen: Back, off while a call is on its way
+/// ([enabled] false), and what the screen is.
+HcPageBand holidayBand(
+  BuildContext context, {
+  String? title,
+  String? about,
+  bool enabled = true,
+}) => HcPageBand(
+  onBack: enabled ? () => leavePage(context, Routes.schedule) : null,
+  title: title,
+  about: about,
+);
 
 /// "Set a holiday": tap the first day away, then the last
 /// (design/canvas/project/Holiday-dates). How many lessons fall in the dates
@@ -95,95 +64,45 @@ class _HolidayDatesScreenState extends ConsumerState<HolidayDatesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final today = sgDay(ref.watch(clockProvider)());
     final draft = ref.watch(holidayControllerProvider);
     final controller = ref.read(holidayControllerProvider.notifier);
     final month = _month ?? DateTime.utc(today.year, today.month);
     final preview = draft.preview;
-    return Scaffold(
-      backgroundColor: c.paper,
-      body: SafeArea(
-        child: Column(
-          children: [
-            const HolidayHeader(),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(
-                  HiCoachShape.space20,
-                  HiCoachShape.space8,
-                  HiCoachShape.space20,
-                  HiCoachShape.space16,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: HiCoachShape.space16,
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: HiCoachShape.space4,
-                      children: [
-                        Semantics(
-                          header: true,
-                          child: Text(
-                            'Set a holiday',
-                            style: HiCoachText.title1.copyWith(color: c.ink),
-                          ),
-                        ),
-                        Text(
-                          'Tap your first day away, then your last.',
-                          style: HiCoachText.label.copyWith(color: c.grey),
-                        ),
-                      ],
-                    ),
-                    if (draft.from != null)
-                      HolidayRangePill(from: draft.from!, to: draft.to),
-                    DateRangeGrid(
-                      month: month,
-                      today: today,
-                      from: draft.from,
-                      to: draft.to,
-                      unavailable: controller.unavailable,
-                      onPick: controller.pick,
-                      onMonth: (delta) => setState(
-                        () => _month = DateTime.utc(
-                          month.year,
-                          month.month + delta,
-                        ),
-                      ),
-                    ),
-                    if (preview != null)
-                      _Status(
-                        preview: preview,
-                        onRetry: () => controller.preview().then<void>(
-                          (_) {},
-                          onError: (Object _) {},
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                HiCoachShape.space20,
-                HiCoachShape.space8,
-                HiCoachShape.space20,
-                HiCoachShape.space16,
-              ),
-              child: SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: preview?.hasValue == true && !preview!.isLoading
-                      ? () => context.push(Routes.holidayReview)
-                      : null,
-                  child: const Text('Continue'),
-                ),
-              ),
-            ),
-          ],
-        ),
+    return HcInnerPage(
+      band: holidayBand(
+        context,
+        title: 'Set a holiday',
+        about: 'Tap your first day away, then your last.',
       ),
+      spacing: HiCoachShape.space16,
+      footer: FilledButton(
+        onPressed: preview?.hasValue == true && !preview!.isLoading
+            ? () => context.push(Routes.holidayReview)
+            : null,
+        child: const Text('Continue'),
+      ),
+      children: [
+        if (draft.from != null)
+          HolidayRangePill(from: draft.from!, to: draft.to),
+        DateRangeGrid(
+          month: month,
+          today: today,
+          from: draft.from,
+          to: draft.to,
+          unavailable: controller.unavailable,
+          onPick: controller.pick,
+          onMonth: (delta) => setState(
+            () => _month = DateTime.utc(month.year, month.month + delta),
+          ),
+        ),
+        if (preview != null)
+          _Status(
+            preview: preview,
+            onRetry: () =>
+                controller.preview().then<void>((_) {}, onError: (Object _) {}),
+          ),
+      ],
     );
   }
 }
@@ -306,7 +225,7 @@ class _Status extends StatelessWidget {
           vertical: HiCoachShape.space12,
         ),
         decoration: BoxDecoration(
-          color: c.paper2,
+          color: c.paper,
           border: Border.all(color: c.line),
           borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
         ),

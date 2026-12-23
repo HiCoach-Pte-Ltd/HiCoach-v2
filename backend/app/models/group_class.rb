@@ -46,11 +46,18 @@ class GroupClass < ApplicationRecord
   # The place picked from Google's suggestions; nil for a place that was only typed.
   belongs_to :place, optional: true
   has_many :places, class_name: "GroupClassPlace", dependent: :destroy
+  # Who is in it or cancelled late, in the order they cancelled, for a list that only shows classes: it loads these
+  # for all of them at once (GroupClasses::DetailReads, LateCancel.waiting_in), and joined and counted then count
+  # them. Nothing that changes a place loads it, so there the database is always asked.
+  has_many :shown_places, -> { paid_for.order(:cancelled_at, :id) }, class_name: "GroupClassPlace", inverse_of: :group_class
   has_many :month_shares, class_name: "ClassMonthShare", dependent: :destroy
   has_one :penalty_point, dependent: :destroy
 
   # Open classes with at least one student in.
   scope :with_students, -> { where(status: "open").where(id: GroupClassPlace.confirmed.select(:group_class_id)) }
+  # Open classes the coach came to for at least one student in them: each report that the coach didn't show up is about
+  # one place (NoShows), so one family's doesn't undo the class for the others.
+  scope :given, -> { where(status: "open").where(id: GroupClassPlace.confirmed.not_missed.select(:group_class_id)) }
   # The classes that hold their coach's time: open, and either a week of a weekly class or a
   # one-off class with at least one student in.
   scope :holding_time, lambda {
@@ -122,6 +129,9 @@ class GroupClass < ApplicationRecord
   # The class's own title, or "Tennis group class".
   def shown_title = title.presence || "#{sport.name} group class"
 
+  # What a sentence about every week calls it: the weekly class's title, as one week can have its own.
+  def every_week_title = weekly? ? group_class_series.shown_title : shown_title
+
   def duration_minutes = ((ends_at - starts_at) / 60).round
 
   # The row a learner's place goes on when payer takes it, new if need be: the place they are in the class
@@ -135,10 +145,10 @@ class GroupClass < ApplicationRecord
   end
 
   # How many students have joined.
-  def joined = places.confirmed.count
+  def joined = shown_places.loaded? ? shown_places.count { _1.status == "confirmed" } : places.confirmed.count
 
   # How many set what each student pays: those in it, and those who cancelled late and still count.
-  def counted = places.counted.count
+  def counted = shown_places.loaded? ? shown_places.count(&:counts?) : places.counted.count
 
   # "2 of 4 joined".
   def joined_line(count = joined) = "#{count} of #{capacity} joined"

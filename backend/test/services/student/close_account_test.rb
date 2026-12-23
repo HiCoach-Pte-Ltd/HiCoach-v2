@@ -103,6 +103,65 @@ module Student
       assert_equal [ 60, 180 ], CreditBatch.where(payer: sarah).map(&:left_minutes).sort, "nothing is given up or paid back"
     end
 
+    # Closing cancels the request, which gives the hour back to an account nobody can book with.
+    test "credit kept for a request the coach hasn't answered stops closing too" do
+      give_credit(sarah, 60)
+      asked = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-16 10:00"), ends_at: t("2026-12-16 11:00"), status: "waiting_for_coach")
+      assert_equal 60, asked.reload.reserved_credit_minutes
+      assert_equal [ "1 h of credit is kept for the lesson you asked Daniel Reyes for on Wed 16 Dec, 10:00 am.",
+                     "Take the request back, then use the credit or write to hello@hicoach.app. Closing gives nothing up and pays nothing back." ],
+                   item("my_kept_credit")
+      assert_equal [ %w[my_kept_credit], "/my/lessons/#{asked.id}" ], [ codes, address("my_kept_credit") ]
+      assert_not_closed
+      Requests::TakeBack.new(sarah, asked, now: Time.current).call
+      assert_equal "You still have 1 h of credit with Daniel Reyes.", item("my_credit").first, "the hour is back, to be used"
+      assert_equal %w[my_credit], codes
+    end
+
+    test "credit left and credit kept for a request are told apart" do
+      give_credit(sarah, 90)
+      create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-16 10:00"), ends_at: t("2026-12-16 11:00"), status: "waiting_for_coach")
+      assert_equal [ "You still have 30 min of credit with Daniel Reyes.", "1 h of credit is kept for the lesson you asked Daniel Reyes for on Wed 16 Dec, 10:00 am." ],
+                   items.map { _1[:line] }
+    end
+
+    # The bank took back what she paid for the package, for good: once the request is taken back that hour is gone too.
+    test "credit kept from a package the bank took back never comes back: taking the request back lets her close" do
+      with_payments do |airwallex|
+        give_card(sarah)
+        package = Package.create!(coach_profile: daniel, sport: tennis, hours: 2, price_cents: 16_000)
+        Packages::Buy.new(PackageLink.create!(coach_profile: daniel, package: package), sarah, now: Time.current).call
+        asked = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-16 10:00"), ends_at: t("2026-12-16 11:00"), status: "waiting_for_coach")
+        airwallex.dispute_becomes("d", intent_id: package.package_purchases.sole.intent_id, stage: "CHARGEBACK", status: "LOST", amount_cents: 16_000)
+        Payments::Chargeback.new("d", now: Time.current).call
+        assert_equal [ [ "1 h of credit is kept for the lesson you asked Daniel Reyes for on Wed 16 Dec, 10:00 am. " \
+                         "It doesn't come back to you, because your bank took back what you paid for it.",
+                         "Take the request back. This credit then no longer stops you from closing." ], %w[my_kept_credit] ], [ item("my_kept_credit"), codes ]
+        assert_not_closed
+        Requests::TakeBack.new(sarah, asked, now: Time.current).call
+        assert_empty codes
+        close
+        assert sarah.reload.closed_at
+      end
+    end
+
+    # A dispute of part of the payment takes no credit (Packages::Chargeback), so it does come back.
+    test "credit kept from a package the bank took back in part is hers to use once the request is taken back" do
+      with_payments do |airwallex|
+        give_card(sarah)
+        package = Package.create!(coach_profile: daniel, sport: tennis, hours: 2, price_cents: 16_000)
+        Packages::Buy.new(PackageLink.create!(coach_profile: daniel, package: package), sarah, now: Time.current).call
+        asked = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-16 10:00"), ends_at: t("2026-12-16 12:00"), status: "waiting_for_coach")
+        airwallex.dispute_becomes("d", intent_id: package.package_purchases.sole.intent_id, stage: "CHARGEBACK", status: "LOST", amount_cents: 3_000)
+        Payments::Chargeback.new("d", now: Time.current).call
+        assert_equal [ "2 h of credit is kept for the lesson you asked Daniel Reyes for on Wed 16 Dec, 10:00 am.",
+                       "Take the request back, then use the credit or write to hello@hicoach.app. Closing gives nothing up and pays nothing back." ],
+                     item("my_kept_credit")
+        Requests::TakeBack.new(sarah, asked, now: Time.current).call
+        assert_equal "You still have 2 h of credit with Daniel Reyes.", item("my_credit").first
+      end
+    end
+
     test "credit with no price, given back by a coach or by HiCoach, stops closing the same way" do
       give_credit(sarah, 60, source: "weather")
       assert_equal "You still have 1 h of credit with Daniel Reyes.", item("my_credit").first
@@ -163,7 +222,7 @@ module Student
 
       with_payments do
         assert_equal [ "A lesson or class you booked that ended, or was cancelled late, is still being charged.",
-                       "Nothing to do. This takes a few minutes, or longer while a report about the lesson waits. Then try again." ], item("my_settling")
+                       "Nothing to do. This takes a few minutes, or longer while a report about it waits. Then try again." ], item("my_settling")
         assert_nil address("my_settling")
         assert_equal %w[my_settling], codes
         assert_not_closed

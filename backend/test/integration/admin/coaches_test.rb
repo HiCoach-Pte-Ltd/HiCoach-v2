@@ -25,6 +25,19 @@ class AdminCoachesTest < ActionDispatch::IntegrationTest
     assert_includes section, "S$76.12"
   end
 
+  test "a coach's page shows how they sign in, and each withdrawal as the coach reads it" do
+    coach.withdrawals.delete_all
+    at_sample_time { get "/admin/coaches/#{coach.id}" }
+    assert_includes response.body, "Signs in with password"
+    assert_includes response.body, "The coach hasn't asked for a withdrawal yet."
+
+    coach.withdrawals.create!(amount_cents: 45_000, requested_at: t("2026-12-10 09:00"), paid_on: Date.new(2026, 12, 13))
+    coach.withdrawals.create!(amount_cents: 12_000, requested_at: t("2026-12-03 09:00"), paid_on: Date.new(2026, 12, 6), status: "paid")
+    at_sample_time { get "/admin/coaches/#{coach.id}" }
+    assert_equal [ [ "Thu 10 Dec 2026, 9:00 am", "S$450", "To be paid on Sun 13 Dec" ], [ "Thu 3 Dec 2026, 9:00 am", "S$120", "Paid on Sun 6 Dec" ] ],
+                 css_select("[aria-label=Withdrawals] tbody tr").map { |row| row.css("td").map { _1.text.strip } }
+  end
+
   test "a coach who took themselves out of Find a coach says so on their page" do
     at_sample_time { get "/admin/coaches/#{coach.id}" }
     assert_select ".admin-pill", text: "Not in Find a coach", count: 0

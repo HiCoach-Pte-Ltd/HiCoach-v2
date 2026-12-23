@@ -1,6 +1,7 @@
 import '../../core/models/json_fields.dart';
 import '../../core/models/lesson_card.dart';
 import '../places/place_models.dart';
+import 'class_no_show.dart';
 import 'late_cancel.dart';
 import 'link_models.dart';
 
@@ -261,6 +262,7 @@ class GroupClassDetails {
     this.cancelledLine,
     this.calendarFileUrl,
     this.lateCancels = const [],
+    this.noShowReports = const [],
     this.canReportWeather = false,
     this.canShare = true,
     this.weatherLine,
@@ -340,6 +342,9 @@ class GroupClassDetails {
   /// The students who cancelled late and pay for their place, with the
   /// coach's choice about each while there is one.
   final List<LateCancel> lateCancels;
+
+  /// Students' reports that the coach didn't show up, waiting and settled.
+  final List<ClassNoShow> noShowReports;
 
   /// The class is on, so the coach can say that weather stopped it.
   final bool canReportWeather;
@@ -421,6 +426,10 @@ class GroupClassDetails {
       // Not sent by a server from before cancelling late was charged.
       lateCancels: j.containsKey('late_cancels')
           ? jsonList(j, 'late_cancels', LateCancel.fromJson)
+          : const [],
+      // Not sent by a server of before 23 Dec 2026.
+      noShowReports: j.containsKey('no_show_reports')
+          ? jsonList(j, 'no_show_reports', ClassNoShow.fromJson)
           : const [],
       canReportWeather:
           j.containsKey('can_report_weather') &&

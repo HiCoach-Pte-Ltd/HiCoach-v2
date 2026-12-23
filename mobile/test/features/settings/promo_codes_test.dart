@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
+import '../../support/slow_answer.dart';
 import '../lesson/lesson_support.dart' show deepCopy;
 import 'settings_screen_test.dart' show settingsWith;
 
@@ -132,7 +133,7 @@ Future<void> _scrollTo(WidgetTester t, Finder target) async {
     // The page's own list, not a text box's.
     scrollable: find
         .descendant(
-          of: find.byType(SingleChildScrollView).last,
+          of: find.byType(CustomScrollView).last,
           matching: find.byType(Scrollable),
         )
         .first,
@@ -717,5 +718,35 @@ void main() {
       greaterThanOrEqualTo(48),
     );
     semantics.dispose();
+  });
+
+  group('leaving before the answer', () {
+    testPhone('a code refused is told', (t) async {
+      final app = _app(
+        replies: {('POST', _path): (_) => errorReply(422, 'code_taken')},
+      );
+      await _openForm(t, app);
+      await t.enterText(_box('promo-code'), 'SUMMER10');
+      await t.enterText(_box('promo-value'), '50');
+      await t.pumpAndSettle();
+      await answeredAfter(t, app, _save, () => goTo(t, app, Routes.home));
+      expect(find.text('test message for code_taken'), findsOneWidget);
+    });
+
+    testPhone('a code saved as Back is tapped: only the form closes', (
+      t,
+    ) async {
+      final app = _app();
+      await _openForm(t, app);
+      await t.enterText(_box('promo-code'), 'SUMMER10');
+      await t.enterText(_box('promo-value'), '50');
+      await t.pumpAndSettle();
+      await answeredAfter(t, app, _save, () async {
+        app.container.read(routerProvider).pop();
+        await t.pump();
+        await t.pump(const Duration(milliseconds: 50));
+      });
+      expect(_at(app), Routes.settingsPromoCodes);
+    });
   });
 }

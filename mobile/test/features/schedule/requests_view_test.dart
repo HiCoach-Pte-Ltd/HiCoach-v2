@@ -6,8 +6,10 @@ import 'package:hi_coach/app/providers.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:hi_coach/features/lesson/lesson_screen.dart';
 import 'package:hi_coach/features/schedule/requests_view.dart';
 import 'package:hi_coach/features/schedule/same_time_stack.dart';
+import 'package:hi_coach/features/schedule/schedule_controller.dart';
 import 'package:hi_coach/features/schedule/schedule_models.dart';
 
 import '../../support/fake_api.dart';
@@ -177,8 +179,18 @@ void main() {
       (<String>[], 'Every Wed confirmed.'),
     ]) {
       testPhone('skipped $skipped', (t) async {
+        final schedule = example('coach_schedule');
+        final requests = example('coach_requests');
         final app = scheduleApp(
-          answerReply: (_) => answered({sarahSeries}, skippedDates: skipped),
+          schedule: schedule,
+          requests: requests,
+          answerReply: (_) {
+            (requests['requests'] as List).removeWhere(
+              (r) => (r as Map)['id'] == sarahSeries,
+            );
+            schedule['requests_waiting'] = 3;
+            return answered({sarahSeries}, waiting: 3, skippedDates: skipped);
+          },
         );
         await openRequests(t, app);
         await t.tap(find.widgetWithText(OutlinedButton, 'Accept every Wed'));
@@ -264,7 +276,9 @@ void main() {
     );
   });
 
-  testPhone("a request for a child shows the child's age", (t) async {
+  testPhone("a request for a child shows the child's age and who pays", (
+    t,
+  ) async {
     final body = example('coach_requests');
     (((body['requests'] as List).first as Map<String, dynamic>)['lesson']
           as Map<String, dynamic>)
@@ -273,6 +287,7 @@ void main() {
       ..['payer_name'] = 'Lisa Moh';
     await openRequests(t, scheduleApp(requests: body));
     expect(find.text('Chloe, 9 this year'), findsOneWidget);
+    expect(find.text('Paid by Lisa Moh'), findsOneWidget);
     // Nobody else in the example is a child.
     expect(find.textContaining('this year'), findsOneWidget);
     expect(find.text('Sarah Koh'), findsOneWidget);
@@ -306,6 +321,52 @@ void main() {
       find.text('Lesson moved. Kim Lee was told the time is taken.'),
       findsOneWidget,
     );
+  });
+
+  testPhone('"Lesson moved." waits until the schedule has the new time', (
+    t,
+  ) async {
+    late final TestApp app;
+    final read = Completer<void>();
+    app = scheduleApp(
+      answerReply: (_) {
+        // The answer comes at once, the schedule read after it doesn't.
+        app.adapter.hold = read.future;
+        return answered({alexRequest});
+      },
+    );
+    await openRequests(t, app);
+    await t.tap(buttonOn('Alex Tan', 'Accept'));
+    await t.pump(const Duration(milliseconds: 100));
+    await t.pump(const Duration(seconds: 1));
+    expect(find.text('Alex Tan'), findsNothing);
+    expect(find.text('Lesson moved.'), findsNothing);
+    read.complete();
+    app.adapter.hold = null;
+    await t.pumpAndSettle();
+    expect(find.text('Lesson moved.'), findsOneWidget);
+  });
+
+  testPhone('"Lesson moved." is said all the same when the schedule is slow', (
+    t,
+  ) async {
+    late final TestApp app;
+    final read = Completer<void>();
+    app = scheduleApp(
+      answerReply: (_) {
+        app.adapter.hold = read.future;
+        return answered({alexRequest});
+      },
+    );
+    await openRequests(t, app);
+    await t.tap(buttonOn('Alex Tan', 'Accept'));
+    await t.pump(const Duration(milliseconds: 100));
+    await t.pump(const Duration(seconds: 5));
+    await t.pump();
+    expect(find.text('Lesson moved.'), findsOneWidget);
+    read.complete();
+    app.adapter.hold = null;
+    await t.pumpAndSettle();
   });
 
   group('Alex Tan offers three times', () {
@@ -356,6 +417,25 @@ void main() {
         expect(find.text(s), findsOneWidget, reason: s);
       }
       expect(accept(t), isNull);
+    });
+
+    testPhone("a parent's words and times are the parent's, not the child's", (
+      t,
+    ) async {
+      final body = offered();
+      final request = (body['requests'] as List).cast<Map>().singleWhere(
+        (r) => r['id'] == alexRequest,
+      );
+      (request['lesson'] as Map)
+        ..['learner_name'] = 'Chloe'
+        ..['payer_name'] = 'Lisa Moh';
+      await openRequests(t, scheduleApp(requests: body));
+      expect(
+        find.text('Pick one of the times Lisa offered · 1 h'),
+        findsOneWidget,
+      );
+      expect(find.text("Lisa's note"), findsOneWidget);
+      expect(find.text("Chloe's note"), findsNothing);
     });
 
     testPhone('a time no longer free cannot be picked', (t) async {
@@ -459,6 +539,26 @@ void main() {
     });
   });
 
+  testPhone('a request says who books the court, and which sport', (t) async {
+    final body = example('coach_requests');
+    final request = (body['requests'] as List).cast<Map>().singleWhere(
+      (r) => r['id'] == james,
+    );
+    request['sport_line'] = 'Pickleball';
+    request['place_line'] = 'You book the court';
+    await openRequests(t, scheduleApp(requests: body));
+    expect(find.text('Pickleball'), findsOneWidget);
+    expect(find.text('You book the court'), findsOneWidget);
+
+    (request['lesson'] as Map)['location_name'] = null;
+    request['place_line'] = 'No place agreed yet. You book the court';
+    await openRequests(t, scheduleApp(requests: body));
+    expect(
+      find.text('No place agreed yet. You book the court'),
+      findsOneWidget,
+    );
+  });
+
   // Spec, "A custom time, 11 Dec 2026".
   testPhone('a custom time outside the weekly hours says so on its card '
       'only', (t) async {
@@ -533,6 +633,27 @@ void main() {
     }
   });
 
+  testPhone('a count that changed elsewhere reads the list again', (t) async {
+    final body = example('coach_requests');
+    final all = List.of(body['requests'] as List);
+    body['requests'] = <Object?>[];
+    final schedule = example('coach_schedule')..['requests_waiting'] = 0;
+    final app = scheduleApp(requests: body, schedule: schedule);
+    await openRequests(t, app);
+    expect(find.text('James Wu'), findsNothing);
+    int reads() => app.requestsTo('GET', '/api/v1/coach/requests').length;
+    final before = reads();
+
+    // They arrive, and Schedule is the first to hear of them.
+    body['requests'] = all;
+    schedule['requests_waiting'] = all.length;
+    app.container.invalidate(scheduleProvider);
+    await t.pumpAndSettle();
+    expect(find.text('James Wu'), findsWidgets);
+    // Once, and not again while the two agree.
+    expect(reads(), before + 1);
+  });
+
   testPhone('a request the student took back leaves the list, both counts and '
       'the schedule', (t) async {
     final body = example('coach_requests');
@@ -602,7 +723,7 @@ void main() {
     await t.pump();
     expect(app.adapter.requests.where((r) => r.method == 'POST'), hasLength(1));
     await t.pumpAndSettle(const Duration(milliseconds: 50));
-    expect(find.text('Lesson'), findsNothing);
+    expect(find.byType(LessonScreen), findsNothing);
     expect(app.requestsTo('GET', '/api/v1/coach/lessons/$james'), isEmpty);
     reply.complete(answered({james}));
     await t.pumpAndSettle();
@@ -662,7 +783,7 @@ void main() {
     await openRequests(t, app);
     await t.tap(find.widgetWithText(OutlinedButton, 'Decline').first);
     await t.pumpAndSettle();
-    expect(find.text('Lesson'), findsNothing); // the lesson screen's title
+    expect(find.byType(LessonScreen), findsNothing);
     expect(find.text('Requests'), findsOneWidget);
     expect(app.requestsTo('GET', '/api/v1/coach/lessons/$james'), isEmpty);
   });
@@ -681,6 +802,10 @@ void main() {
       RegExp('^Booking request from James Wu'),
     );
     expect(t.getSemantics(card), isSemantics(isButton: true));
+    expect(
+      find.bySemanticsLabel(RegExp('^Weekly lesson request from Sarah Koh')),
+      findsOneWidget,
+    );
     handle.dispose();
   });
 

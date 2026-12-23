@@ -11,16 +11,16 @@ class Notification < ApplicationRecord
     price_rise price_drop price_rise_cancelled rate_rise_for_new_bookings price_rise_kept lesson_hold_failed lesson_unpaid lesson_needs_approval
     lesson_hold_lost lesson_card_missing
     lesson_cancelled_by_student series_cancelled_by_student reschedule_requested booking_requested series_requested
-    lesson_charge_disputed lesson_dispute_returned payout_paid payout_failed distance_charge_changed
+    lesson_charge_disputed lesson_dispute_returned lesson_dispute_lost payout_paid payout_failed distance_charge_changed
     package_bought package_renews_soon package_renewed package_renewal_stopped package_renewal_declined
     package_renewal_needs_approval package_paid_back parent_joined parent_removed lesson_credit_given lesson_changed_by_parent student_holiday_set
-    student_holiday_removed student_holiday_changed calendar_event_restored credit_extended lesson_changed_by_hicoach
+    student_holiday_removed student_holiday_changed calendar_event_restored calendar_access_lost credit_extended lesson_changed_by_hicoach
     student_weather_reported weather_report_accepted weather_report_declined
     no_show_reported no_show_withdrawn no_show_accepted no_show_declined rain_before_lesson
     lesson_disagreed lesson_disagreement_answered lesson_disagreement_files_added lesson_disagreement_decided
     lesson_cancelled_account_off review_left lesson_booked_by_coach week_sent_as_link
-    package_charge_disputed package_dispute_returned package_payment_taken_back package_payment_given_back
-    fee_change fee_change_cancelled
+    package_charge_disputed package_dispute_returned package_dispute_lost package_payment_taken_back package_payment_given_back
+    fee_change fee_change_cancelled lesson_place_changed
   ].freeze
   CHANNELS = %w[in_app push email].freeze
   # The side of the app it is for, set by Notify.record (Push::Words#side); empty on older rows.
@@ -34,4 +34,12 @@ class Notification < ApplicationRecord
   validates :kind, inclusion: { in: KINDS }
   validates :channel, inclusion: { in: CHANNELS }
   validates :side, inclusion: { in: SIDES }, allow_nil: true
+
+  # What it asks can't be done any more, or what it warns of has begun: a payment to approve by a time that has passed,
+  # rain before a lesson that has started. Sent late, after the jobs or Firebase were down, it would be wrong, so it
+  # isn't pushed or emailed then. It stays in the list.
+  def over?(now = Time.current)
+    till = data["approve_by"] || (data["starts_at"] if kind == Rain::Notices::KIND)
+    till.present? && Time.zone.parse(till) <= now
+  end
 end

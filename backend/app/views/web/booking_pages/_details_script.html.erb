@@ -1,6 +1,6 @@
 <%# The details step's small helpers. Each row says what is set as it changes, in the server's words
     while nothing is (data-empty). The new child's fields show, and must be filled in, only once "A new child" is
-    picked. A field the browser finds missing opens its row. "Custom time" and "Change the time" take what is
+    picked. A field the browser finds missing opens its row. "Set a custom time" and "Change the time" take what is
     filled in along (POST /:slug/custom), and "Book now" is off while the booking is sent. The money line is
     asked for again from the server (GET /:slug/money) when the form changes; while that can't be had, it is
     the general line. No money is worked out here. %>
@@ -15,6 +15,9 @@
     var promo = form.querySelector("#book-promo");
     var child = form.querySelector("[data-book-child]");
     var money = form.querySelector("[data-book-money-line]");
+    // What the money line says the card pays, sent back with the booking. Empty while the line isn't about what is
+    // picked now.
+    var shown = form.querySelector('[name="shown_cents"]');
 
     function say(row, text, empty) {
       var value = form.querySelector('[data-book-row="' + row + '"]');
@@ -38,7 +41,7 @@
     var asked = 0;
     var line; // the request the money line was last asked for
     var wait;
-    var sent = ["length", "times[]", "sport_id", "repeat", "class_size", "place_ticket", "place_charge_cents", "day", "starts", "minutes", "promo_code"];
+    var sent = ["length", "times[]", "sport_id", "repeat", "class_size", "place_ticket", "place_charge_cents", "day", "starts", "minutes", "promo_code", "learner_id"];
 
     function request() {
       var query = new URLSearchParams();
@@ -59,12 +62,17 @@
           var fresh = document.createElement("div");
           fresh.innerHTML = html;
           var words = fresh.querySelector("[data-book-money-line]");
-          if (words) money.textContent = words.textContent;
+          if (!words) return;
+          money.textContent = words.textContent;
+          shown.value = words.getAttribute("data-shown-cents");
         })
         .catch(function () { if (mine === asked) money.textContent = form.getAttribute("data-money-general"); });
     }
 
+    // An answer on its way for what was picked before isn't put in.
     function later() {
+      asked++;
+      shown.value = "";
       clearTimeout(wait);
       wait = setTimeout(ask, 250);
     }
@@ -72,11 +80,8 @@
     form.addEventListener("input", rows);
     form.addEventListener("change", function (event) {
       rows();
-      // Another length: the picks are cleared, so the money line for them goes at once, and one on its way isn't put in.
-      if (event.target.name === "length") {
-        asked++;
-        money.textContent = form.getAttribute("data-money-general");
-      }
+      // Another length: the picks are cleared, so the money line for them goes at once.
+      if (event.target.name === "length") money.textContent = form.getAttribute("data-money-general");
       if (sent.indexOf(event.target.name) >= 0) later();
     });
     form.addEventListener("invalid", function (event) {
@@ -84,7 +89,7 @@
       if (row) row.open = true;
     }, true);
 
-    // On the document: with no free start for a length, "Custom time" is outside the form (_length_none).
+    // On the document: with no free start for a length, "Set a custom time" is outside the form (_length_none).
     document.addEventListener("click", function (event) {
       var link = event.target.closest("[data-book-keep]");
       if (!link || event.metaKey || event.ctrlKey || event.shiftKey) return;

@@ -21,15 +21,18 @@ module Coach
       return credit_only(payment, within_24_hours) if payment.back_minutes.positive? && payment.expired_minutes.zero? && !card
 
       lines = [ "#{payer} isn't charged." ]
-      lines << (payment.hold_placed? ? "The #{Copy.money(payment.held_cents)} hold on the card is released." : "Nothing is taken from the card.") if card
-      lines += Credits.back_clauses(payment.back_minutes, payment.expired_minutes, payer, to: "package").map { "#{_1.upcase_first}." }
+      if (taken = Payments::TakenEarly.back_clause(payment.lesson, now: Time.current)) then lines = [ "#{taken.upcase_first} for #{payer}." ]
+      elsif card
+        lines << (payment.hold_placed? ? "The #{Copy.money(payment.held_cents)} hold on the card is released." : "Nothing is taken from the card.")
+      end
+      lines += Credits.back_clauses(payment.back_minutes, payment.expired_minutes, payer).map { "#{_1.upcase_first}." }
       Copy.sentences(lines.join(" "))
     end
 
     def self.credit_only(payment, within_24_hours)
       payer = payment.payer_first_name
       credits = Copy.credits(payment.credit_minutes)
-      Copy.sentences(within_24_hours ? "#{payer} gets the lesson back as #{credits}." : "#{credits} goes back to #{payer}'s package.")
+      Copy.sentences(within_24_hours ? "#{payer} gets the lesson back as #{credits}." : "#{credits} goes back to #{payer}'s credits.")
     end
     private_class_method :credit_only
 
@@ -164,7 +167,7 @@ module Coach
     end
     private_class_method :who
 
-    # "Sarah isn't charged; Lisa's credit is back in the package"; payers who aren't charged share one
+    # "Sarah isn't charged; Lisa has the credit back"; payers who aren't charged share one
     # clause: "Sarah Koh and Sarah Chen aren't charged".
     def self.payers(lessons)
       by_payer = lessons.group_by { _1[1] }.transform_values { |group| group.map(&:last) }
@@ -172,7 +175,7 @@ module Coach
       credit_only = with_credit.select { |payer| by_payer[payer].all? { _1.card_cents.zero? && _1.expired_minutes.zero? } }
       not_charged = by_payer.keys - credit_only
       [ ("#{not_charged.to_sentence} #{not_charged.size == 1 ? "isn't" : "aren't"} charged" if not_charged.any?),
-        *with_credit.map { "#{_1}'s credit is back in the package" } ].compact.join("; ")
+        *with_credit.map { "#{_1} has the credit back" } ].compact.join("; ")
     end
     private_class_method :payers
   end

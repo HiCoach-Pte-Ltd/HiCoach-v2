@@ -595,7 +595,7 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
       at_sample_time do
         sign_in
         get path
-        assert_includes response.body, "A lesson you&#39;ve had isn&#39;t paid for yet. Pay for it before you buy a package."
+        assert_includes response.body, "You still have something to pay. Pay it before you buy a package."
         assert_includes response.body, "/account/card?return_to=#{path}"
         assert_not_includes response.body, "Pay S$955"
 
@@ -604,6 +604,29 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
       end
       assert_empty fake.captured
       assert_empty purchases
+    end
+  end
+
+  test "a package that is renewing for her can't be bought by hand meanwhile, and the page says so in place of the button" do
+    give_card(lisa)
+    with_payments do |fake|
+      at_sample_time do
+        link = PackageLink.find_by_code(path.delete_prefix("/p/"))
+        before = PackagePurchase.create!(package: link.package, coach_profile: link.coach_profile, sport: link.package.sport, payer: lisa, hours: 10,
+                                         price_cents: 95_500, expiry_weeks: 4, payout: "per_lesson", status: "paid", renewed_at: Time.current)
+        PackagePurchase.create!(before.slice(:package, :coach_profile, :sport, :payer, :hours, :price_cents, :expiry_weeks, :payout)
+                                      .merge(renewed_from: before, status: "starting"))
+        sign_in
+        [ path, "#{path}?approve=1" ].each do |address|
+          get address
+          assert_select ".web-box p", text: Copy.refusal("package_renewing"), count: 1
+          assert_select "#buy", false
+        end
+        post "#{path}/buy"
+        follow_redirect!
+        assert_select "p", text: Copy.refusal("package_renewing"), count: 1
+      end
+      assert_empty fake.captured
     end
   end
 

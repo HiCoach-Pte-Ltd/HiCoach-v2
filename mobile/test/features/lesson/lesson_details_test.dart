@@ -23,7 +23,7 @@ void main() {
     expect(d.courtBooker, CourtBooker.student);
     expect(d.payment?.creditMinutes, 60);
     expect(d.payment?.cardCents, 0);
-    expect(d.paymentLine, "1 h of credit reserved from Lisa's package");
+    expect(d.paymentLine, "1 h of Lisa's credit reserved");
     expect(d.payment?.note, isNull);
     expect(d.payment?.creditLeft, isNull);
     expect(d.payment?.sub, isNull);

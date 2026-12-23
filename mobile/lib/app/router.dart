@@ -24,6 +24,7 @@ import '../features/student_side/student_link_screen.dart';
 import '../features/student_side/student_lessons_screen.dart';
 import '../features/student_side/student_disagreement_screen.dart';
 import '../features/student_side/student_move_screen.dart';
+import '../features/student_side/student_class_no_show_screen.dart';
 import '../features/student_side/student_no_show_screen.dart';
 import '../features/student_side/student_package_link_screen.dart';
 import '../features/student_side/student_packages_screen.dart';
@@ -47,7 +48,6 @@ import '../core/widgets/tab_bar.dart';
 import '../features/chat/chat_screen.dart';
 import '../features/chat/messages_screen.dart';
 import '../features/chat/new_chat_screen.dart';
-import '../features/home/coming_later_screen.dart';
 import '../features/holiday/holiday_change_screens.dart';
 import '../features/holiday/holiday_dates_screen.dart';
 import '../features/holiday/holiday_done_screen.dart';
@@ -158,6 +158,10 @@ abstract final class Routes {
 
   /// Reporting that the coach didn't show up, from the lesson's page.
   static String studentNoShow(String id) => '/my/lessons/$id/no_show';
+
+  /// The same for [learnerId]'s place in a group class, from the class's page.
+  static String studentClassNoShow(String id, String learnerId) =>
+      '/my/classes/$id/no_show/$learnerId';
 
   /// Reporting a problem with a lesson (a disagreement), or adding files to
   /// what was sent, from the lesson's page.
@@ -395,10 +399,6 @@ abstract final class Routes {
 
   /// A class just made, with "Share the link" open.
   static String groupClassShare(String id) => '/classes/$id?share=1';
-
-  /// The coming-later page for a lesson action whose journey is built later
-  /// ([action] is the API's action code, e.g. `message`). Open it with `push`.
-  static String lessonLater(String id, String action) => '/lessons/$id/$action';
 
   /// Pick a new time for a lesson. Open it with `push`; it pops back to the
   /// lesson once the request is sent. [until] (`YYYY-MM-DD`) only goes with
@@ -729,6 +729,13 @@ GoRouter buildRouter({
         builder: (_, state) => StudentClassScreen(
           id: state.pathParameters['id']!,
           week: state.uri.queryParameters['week'],
+        ),
+      ),
+      _ownScreen(
+        path: '/my/classes/:id/no_show/:learner_id',
+        builder: (_, state) => StudentClassNoShowScreen(
+          id: state.pathParameters['id']!,
+          learnerId: state.pathParameters['learner_id']!,
         ),
       ),
       _ownScreen(
@@ -1103,13 +1110,6 @@ GoRouter buildRouter({
           lessonId: state.pathParameters['id']!,
           scope: _rescheduleScope(state)!,
           untilOn: state.uri.queryParameters['until'],
-        ),
-      ),
-      _ownScreen(
-        path: '/lessons/:id/:action',
-        builder: (_, state) => ComingLaterScreen(
-          tabIndex: 1,
-          message: lessonLaterMessage(state.pathParameters['action']!),
         ),
       ),
       GoRoute(

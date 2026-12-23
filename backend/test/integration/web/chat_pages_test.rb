@@ -245,6 +245,14 @@ class WebChatPagesTest < ActionDispatch::IntegrationTest
     assert_redirected_to PATH
   end
 
+  # Tried in a browser; the words here only keep it from being taken out.
+  test "a new message doesn't pull someone who reads further up down to the end" do
+    chat_with([ "coach", "Hi Lisa.", "2026-12-11 18:00" ])
+    sign_in_as(:lisa)
+    get PATH
+    assert_select "script", text: /follow = grew && atEnd\(\);.*if \(follow\) toEnd\(\);/m, count: 1
+  end
+
   test "earlier messages come a page at a time" do
     conversation = Conversation.create!(coach_profile: coach, person: lisa)
     start = t("2026-12-10 09:00")
@@ -341,6 +349,15 @@ class WebChatPagesTest < ActionDispatch::IntegrationTest
     assert_select "script", text: /addEventListener\("submit", function \(\) \{ leaving = true.*if \(leaving\) return;/m, count: 1
   end
 
+  # What this does in a browser was tried with a connection that goes silent without closing; the words here only
+  # keep it from being taken out.
+  test "the open page gives up on a live connection that has gone silent" do
+    chat_with([ "coach", "Hi Lisa.", "2026-12-11 18:00" ])
+    sign_in_as(:lisa)
+    get PATH
+    assert_select "script", text: /setTimeout\(lost, 10000\).*socket\.onclose = lost;/m, count: 1
+  end
+
   test "Block stops both sides until the one who blocked unblocks" do
     conversation = chat_with([ "coach", "Hi Lisa.", "2026-12-11 18:00" ])
     at_sample_time do
@@ -381,6 +398,16 @@ class WebChatPagesTest < ActionDispatch::IntegrationTest
       delete "#{PATH}/block"
     end
     assert conversation.reload.blocked_by_coach_at
+  end
+
+  test "signing out on hicoach.app closes the open chat's live connection at once" do
+    at_sample_time do
+      chat_with([ "coach", "Hi Lisa.", "2026-12-11 18:00" ])
+      sign_in_as(:lisa)
+      assert_broadcast_on("action_cable/#{lisa.to_gid_param}", type: "disconnect", reconnect: true) { delete "/auth" }
+      post "#{PATH}/live_ticket"
+      assert_response :forbidden
+    end
   end
 
   test "the live ticket opens the connection for the person in the chat only" do

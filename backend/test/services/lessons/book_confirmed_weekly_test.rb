@@ -285,6 +285,27 @@ module Lessons
       end
     end
 
+    test "Tom's weekly lesson stays his once Lisa removes him: he still accepts the week that goes out as a link" do
+      CoachStudent.create!(coach_profile: coach, payer: tom, learner: chloe, joined_on: Date.new(2026, 12, 1))
+      GuardianLink.find_or_create_by!(parent: lisa, learner: chloe)
+      GuardianLink.where(parent: tom).update_all(invited_by_id: lisa.id)
+      credit(60, payer: tom)
+      his = { learner_id: chloe.id, payer_id: tom.id }
+      book(student: his)
+      ParentLinks.remove(lisa, chloe, tom.id, now: now)
+      with_payments do
+        run_jobs("2026-12-17 09:05", CardHoldsJob)
+        give_card(tom)
+        at = t("2026-12-18 10:00")
+        link = LessonLink.find_by!(lesson: week("2026-12-23"))
+        assert_equal :confirmed, travel_to(at) { LessonLinks::Confirm.new(link, tom, now: at).call }.status
+      end
+
+      credit(60, payer: tom)
+      assert_nil offer(student: his)
+      assert_equal "not_parent", assert_raises(::Requests::Refused) { book(student: his, starts_at: "2026-12-18T08:00:00+08:00") }.code
+    end
+
     test "a week accepted and then left with no hold and no card goes out again through the same link; one whose hold is lost close to the lesson is the coach's to decide" do
       credit(60)
       book
@@ -617,7 +638,9 @@ module Lessons
                    offer)
 
       CreditBatch.update_all(minutes: 30)
-      assert_equal({ allowed: false, line: "Lisa has 30 min of tennis credit left, which doesn't cover the first lesson. Send it as a lesson link." }, offer)
+      assert_equal({ allowed: false, line: "Lisa has 30 min of tennis credit left, which doesn't cover the first lesson. Send it as a lesson link.",
+                     price_note: "Lisa sees the price before confirming. The lessons are paid with Lisa's tennis credit, 30 min now, " \
+                                 "then by Lisa's saved card." }, offer)
     end
   end
 end

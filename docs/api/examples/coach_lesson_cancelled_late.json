@@ -40,6 +40,7 @@
     "for_student_from": null
   },
   "original_starts_at": null,
+  "make_up_line": null,
   "series": null,
   "reschedule": null,
   "cancellation": {
@@ -49,7 +50,8 @@
     "detail_label": null,
     "cancelled_at": "2026-12-12T08:30:00+08:00",
     "cancelled_by": "student",
-    "reason_line": null,
+    "cancelled_by_name": "James",
+    "reason_line": "Inside your 24-hour cancellation window",
     "inside_window": true,
     "window_hours": 24,
     "charged_line": "S$80 charged to James's card",

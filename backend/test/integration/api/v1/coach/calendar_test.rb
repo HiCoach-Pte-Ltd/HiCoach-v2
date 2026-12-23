@@ -196,6 +196,55 @@ class CoachCalendarApiTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a fault with one calendar is reported to staff, and the next one is read all the same" do
+    with_google_calendar do
+      travel_to(now) { connect }
+      first = daniel.calendar_connections.sole
+      other = first.dup.tap { _1.update!(user: coach_profiles(:mei).user) }
+      read = GoogleCalendar::BusyTimes.method(:new)
+      failing = ->(connection, **with) { connection == first ? raise(KeyError) : read.call(connection, **with) }
+
+      GoogleCalendar::BusyTimes.stub(:new, failing) do
+        assert_enqueued_with(job: CalendarEventsJob, args: [ other.id ]) do
+          reports = capture_error_reports(KeyError) { CalendarBusyJob.perform_now(now: now + 15.minutes) }
+          assert_equal [ "CalendarConnection #{first.id}" ], reports.map { _1.context[:calendar_not_brought_up_to_date] }
+        end
+      end
+    end
+  end
+
+  test "a switched-off account's calendar isn't read until it is on again, and its cancelled lessons still leave it" do
+    with_google_calendar do |google|
+      google.busy_times = { MAIN => [ span("2026-12-14 10:00", "2026-12-14 11:00") ] }
+      travel_to(now) { connect }
+      connection = daniel.calendar_connections.sole
+      CalendarEventsJob.perform_now(connection.id, now: now)
+      assert connection.calendar_events.exists?
+      StaffMember.create!(email: "nina@hicoach.app", user: users(:nina))
+
+      travel_to(now + 5.minutes) { Admin::AccountSwitches.off(daniel, reason: "Asked to look into it", by: users(:nina), now: now + 5.minutes) }
+      google.busy_times = { MAIN => [ span("2026-12-15 10:00", "2026-12-15 11:00") ] }
+      asked = google.questions.size
+      connection.update!(busy_read_at: now)
+
+      assert_enqueued_with(job: CalendarEventsJob, args: [ connection.id ]) { CalendarBusyJob.perform_now(now: now + 15.minutes) }
+      GoogleCalendar::BusyNow.read(daniel, now: now + 15.minutes)
+      assert_equal asked, google.questions.size
+      assert_equal [ [ t("2026-12-14 10:00"), t("2026-12-14 11:00") ] ], busy, "what was read before stays"
+
+      # The cancelled lessons are taken out of the HiCoach calendar, and then nothing asks Google any more.
+      CalendarEventsJob.perform_now(connection.id, now: now + 15.minutes)
+      assert_empty connection.calendar_events.reload
+      assert_no_enqueued_jobs(only: CalendarEventsJob) { CalendarBusyJob.perform_now(now: now + 30.minutes) }
+
+      travel_to(now + 1.hour) do
+        assert_enqueued_with(job: CalendarBusyJob, args: [ { user_id: daniel.id } ]) { Admin::AccountSwitches.on(daniel, by: users(:nina), now: now + 1.hour) }
+        CalendarBusyJob.perform_now(user_id: daniel.id)
+      end
+      assert_equal [ [ t("2026-12-15 10:00"), t("2026-12-15 11:00") ] ], busy
+    end
+  end
+
   test "Google stops HiCoach's access: busy times stop blocking, and the screen asks to connect again" do
     with_google_calendar do |google|
       google.busy_times = { MAIN => [ span("2026-12-14 10:00", "2026-12-14 11:00") ] }
@@ -208,6 +257,13 @@ class CoachCalendarApiTest < ActionDispatch::IntegrationTest
       assert_equal now + 2.hours, connection.access_lost_at
       assert_nil connection.refresh_token
       assert_empty busy
+      told = -> { Notification.where(user: daniel, kind: "calendar_access_lost") }
+      assert_equal [ "coach", "Google Calendar is disconnected",
+                     "Google stopped HiCoach's access. Busy times there no longer block bookings, and new lessons don't go into it. Connect it again to fix this." ],
+                   told.call.sole.then { [ _1.side, _1.title, _1.body ] }
+      assert_equal "/settings/calendar", Push::Words.for(told.call.sole).address
+      CalendarBusyJob.perform_now(now: now + 135.minutes)
+      assert_equal 1, told.call.count
 
       get "/api/v1/coach/calendar", headers: auth(:daniel)
       assert_equal [ true, true ], [ page["connected"], page["access_lost"] ]
@@ -217,6 +273,22 @@ class CoachCalendarApiTest < ActionDispatch::IntegrationTest
       travel_to(now + 3.hours) { connect }
       assert_equal "connected", @result
       assert_not daniel.calendar_connections.sole.access_lost?
+
+      # Lost again after connecting again: told again.
+      google.lost = true
+      CalendarBusyJob.perform_now(now: now + 6.hours)
+      assert_equal 2, told.call.count
+    end
+  end
+
+  test "disconnecting a calendar Google has already ended access to tells nobody" do
+    with_google_calendar do |google|
+      travel_to(now) { connect }
+      CalendarEventsJob.perform_now(daniel.calendar_connections.sole.id, now: now)
+      google.lost = true
+      GoogleCalendar::Disconnect.new(daniel).call(now: now + 2.hours)
+      assert_empty daniel.calendar_connections
+      assert_empty Notification.where(kind: "calendar_access_lost")
     end
   end
 

@@ -91,7 +91,7 @@ module Student
       end
       assert_equal 3, grown[:web] # the fee in force, for whether each package is still on sale
       paths = Home.new(@user, now: now).coaches.map { |card| card.not_renewed.sole.path }
-      assert_equal PackageLink.where(payer: @user).order(:created_at).map { "/p/#{_1.display_code}" }, paths
+      assert_equal PackageLink.where(payer: @user).sort_by { _1.coach_profile.user.name }.map { "/p/#{_1.display_code}" }, paths
     end
 
     # What a renewal is decided by is asked for each package, as before a card is charged (Packages::Renew): 8 queries.

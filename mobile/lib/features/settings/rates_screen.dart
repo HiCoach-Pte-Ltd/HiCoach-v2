@@ -12,6 +12,7 @@ import '../../core/format/sg_format.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
+import '../../core/widgets/page_band.dart';
 import '../../core/widgets/refusal.dart';
 import '../links/group_class_models.dart' show studentsLabel;
 import '../setup/setup_controller.dart';
@@ -72,7 +73,7 @@ class _RatesScreenState extends ConsumerState<RatesScreen> {
       _stopping = sport.id;
       _refusal = null;
     });
-    final refusal = await stopTeaching(ref, sport);
+    final refusal = await stopTeaching(this, sport);
     if (!mounted) return;
     setState(() {
       _refusal = refusal;
@@ -388,7 +389,7 @@ class _LoadingOrRetry extends StatelessWidget {
 /// A page under Settings: Back, a [title] and [line], its [children], and an
 /// optional [action] fixed at the bottom. [back] is where Back goes when the
 /// page was opened by its address: Settings, unless the page is also opened
-/// from somewhere else.
+/// from somewhere else. The student's Account pages use it too.
 class SettingsPage extends StatelessWidget {
   const SettingsPage({
     super.key,
@@ -406,75 +407,13 @@ class SettingsPage extends StatelessWidget {
   final String back;
 
   @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    final action = this.action;
-    return Scaffold(
-      backgroundColor: c.paper,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                HiCoachShape.space8,
-                HiCoachShape.space4,
-                HiCoachShape.space8,
-                0,
-              ),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: IconButton(
-                  tooltip: 'Back',
-                  onPressed: () =>
-                      context.canPop() ? context.pop() : context.go(back),
-                  icon: Icon(Symbols.chevron_left_rounded, color: c.ink),
-                ),
-              ),
-            ),
-            Expanded(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(
-                  HiCoachShape.space20,
-                  HiCoachShape.space8,
-                  HiCoachShape.space20,
-                  HiCoachShape.space32,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Semantics(
-                      header: true,
-                      child: Text(
-                        title,
-                        style: HiCoachText.title1.copyWith(color: c.ink),
-                      ),
-                    ),
-                    if (line != null) ...[
-                      const SizedBox(height: HiCoachShape.space8),
-                      Text(
-                        line!,
-                        style: HiCoachText.bodyText.copyWith(color: c.grey),
-                      ),
-                    ],
-                    const SizedBox(height: HiCoachShape.space20),
-                    ...children,
-                  ],
-                ),
-              ),
-            ),
-            if (action != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(
-                  HiCoachShape.space20,
-                  HiCoachShape.space8,
-                  HiCoachShape.space20,
-                  HiCoachShape.space16,
-                ),
-                child: SizedBox(width: double.infinity, child: action),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => HcInnerPage(
+    band: HcPageBand(
+      onBack: () => leavePage(context, back),
+      title: title,
+      about: line,
+    ),
+    footer: action,
+    children: children,
+  );
 }

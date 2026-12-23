@@ -14,6 +14,7 @@ class HcDayStripDay {
     required this.date,
     required this.label,
     this.off = false,
+    this.offWord = 'Day off',
     this.today = false,
   });
 
@@ -26,8 +27,11 @@ class HcDayStripDay {
   /// The full date for screen readers, "Sun 13 Dec".
   final String label;
 
-  /// A day off: says "Day off" and can't be picked.
+  /// A day off: says [offWord] and can't be picked.
   final bool off;
+
+  /// "Day off", or "Holiday".
+  final String offWord;
 
   /// Ringed in Ink when it is not the chosen day.
   final bool today;
@@ -92,7 +96,11 @@ class _Day extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final radius = BorderRadius.circular(HiCoachShape.radiusMd);
-    final spoken = [day.label, if (day.today) 'today', if (day.off) 'day off'];
+    final spoken = [
+      day.label,
+      if (day.today) 'today',
+      if (day.off) day.offWord.toLowerCase(),
+    ];
     return Semantics(
       button: true,
       selected: selected,
@@ -118,10 +126,14 @@ class _Day extends StatelessWidget {
               ? c.emerald500
               : day.today
               ? c.ink
-              : c.paper;
+              : c.grey;
           final picked = selected && !pressed && !day.off;
           final dayStyle = HiCoachText.caption.copyWith(
             color: picked ? c.ink : c.grey,
+          );
+          final offStyle = HiCoachText.caption.copyWith(
+            color: c.grey,
+            fontWeight: FontWeight.w600,
           );
           return CustomPaint(
             foregroundPainter: day.off
@@ -152,15 +164,22 @@ class _Day extends StatelessWidget {
                     ),
                     alignment: Alignment.center,
                   ),
+                  // "Day off" can take two lines; one word is kept whole.
                   if (day.off)
-                    Text(
-                      'Day off',
-                      textAlign: TextAlign.center,
-                      style: HiCoachText.caption.copyWith(
-                        color: c.grey,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+                    day.offWord.contains(' ')
+                        ? Text(
+                            day.offWord,
+                            textAlign: TextAlign.center,
+                            style: offStyle,
+                          )
+                        : Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 3),
+                            child: HcWholeText(
+                              day.offWord,
+                              style: offStyle,
+                              alignment: Alignment.center,
+                            ),
+                          ),
                 ],
               ),
             ),

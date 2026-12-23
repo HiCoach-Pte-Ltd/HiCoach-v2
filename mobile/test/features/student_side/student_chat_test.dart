@@ -170,6 +170,27 @@ void main() {
       expect(_at(app), Routes.studentChat('daniel-reyes'));
     });
 
+    testPhone('with no chats and no coach, leads to Find a coach', (t) async {
+      final app = _app(
+        replies: {
+          ('GET', '/api/v1/student/home'): (_) => jsonReply(200, {
+            ..._example('home'),
+            'find_coach': {
+              'title': 'No lessons yet',
+              'line': "Find a coach, or open your coach's link.",
+              'button': 'Find a coach',
+            },
+          }),
+          ('GET', _chats): (_) =>
+              jsonReply(200, {'chats': <Object?>[], 'unread': 0}),
+        },
+      );
+      await _openMessages(t, app);
+      await t.tap(find.text('Find a coach'));
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.studentFind);
+    });
+
     testPhone('with no chats, says how one starts', (t) async {
       final app = _app(
         replies: {
@@ -373,6 +394,63 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('Type a message.'), findsOneWidget);
       expect(t.widget<TextField>(_box).controller!.text, 'Hello');
+    });
+
+    testPhone('what is typed while a message is on its way stays in the box', (
+      t,
+    ) async {
+      final gate = Completer<void>();
+      final app = _app(
+        replies: {
+          ('POST', '$_daniel/messages'): (_) async {
+            await gate.future;
+            return jsonReply(
+              200,
+              _withMessage(_message('m9', 'Hello', mine: true)),
+            );
+          },
+        },
+      );
+      await _openDaniel(t, app);
+      await t.enterText(_box, 'Hello');
+      await t.pump();
+      await t.tap(_send);
+      await t.pump();
+      await t.enterText(_box, 'Hello and thanks');
+      gate.complete();
+      await t.pumpAndSettle();
+      expect(t.widget<TextField>(_box).controller!.text, 'and thanks');
+    });
+
+    testPhone('a message that got there though its answer was lost leaves the '
+        'box', (t) async {
+      var taken = false;
+      final app = _app(
+        replies: {
+          ('GET', _daniel): (_) => jsonReply(
+            200,
+            taken ? _withMessage(_message('m9', 'Hello', mine: true)) : _chat(),
+          ),
+          // It was saved before the answer broke.
+          ('POST', '$_daniel/messages'): (_) {
+            taken = true;
+            return _refusal(502, 'server_error', 'Something went wrong.');
+          },
+        },
+      );
+      await _openDaniel(t, app);
+      await t.enterText(_box, 'Hello');
+      await t.pump();
+      await t.tap(_send);
+      await t.pumpAndSettle();
+      expect(t.widget<TextField>(_box).controller!.text, 'Hello');
+      expect(find.text('Something went wrong.'), findsOneWidget);
+
+      app.live.signal(app.live.listening.single);
+      await t.pumpAndSettle();
+      expect(t.widget<TextField>(_box).controller!.text, isEmpty);
+      expect(find.text('Something went wrong.'), findsNothing);
+      expect(_sent(app, 'POST', '$_daniel/messages'), hasLength(1));
     });
 
     testPhone('a second tap while sending does nothing', (t) async {
@@ -595,6 +673,8 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('Last week we said Wed.'), findsOneWidget);
       expect(find.text('Earlier messages'), findsNothing);
+      // They are above, not new.
+      expect(t.takeAnnouncements(), isEmpty);
       expect(
         t.getTopLeft(find.text('Last week we said Wed.')).dy,
         lessThan(t.getTopLeft(find.text('Hi both, HiCoach here.')).dy),
@@ -620,6 +700,9 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('Court 3, see you.'), findsOneWidget);
       expect(_sent(app, 'POST', '$_daniel/read'), hasLength(2));
+      expect(t.takeAnnouncements().map((a) => a.message), [
+        'Daniel: Court 3, see you.',
+      ]);
 
       // A signal with nothing new from Daniel is not read again.
       app.live.signal(_danielChat);
@@ -648,7 +731,8 @@ void main() {
       expect(app.live.listening, isEmpty);
     });
 
-    testPhone("a chat that isn't theirs shows the API's sentence", (t) async {
+    testPhone("a chat that isn't theirs shows the API's sentence and the way "
+        'to Messages', (t) async {
       final app = _app(
         replies: {
           ('GET', _daniel): (_) =>
@@ -657,7 +741,10 @@ void main() {
       );
       await _openDaniel(t, app);
       expect(find.text("That chat isn't one of yours."), findsOneWidget);
-      expect(find.text('Try again'), findsOneWidget);
+      expect(find.text('Try again'), findsNothing);
+      await t.tap(find.text('Go to your messages'));
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.studentMessages);
     });
   });
 
@@ -711,6 +798,21 @@ void main() {
       expect(find.widgetWithText(OutlinedButton, 'Message'), findsNothing);
     });
 
+    testPhone("beside it on a lesson, the coach's page", (t) async {
+      final app = _app(
+        replies: {
+          ('GET', '/api/v1/student/lessons/l1'): (_) =>
+              jsonReply(200, _example('lesson')),
+        },
+      );
+      await app.pump(t);
+      app.container.read(routerProvider).go(Routes.studentLesson('l1'));
+      await t.pumpAndSettle();
+      await t.tap(find.text("Daniel's page"));
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.studentBook('daniel-reyes'));
+    });
+
     testPhone("not from a lesson whose coach's chat can't be opened", (
       t,
     ) async {
@@ -725,7 +827,9 @@ void main() {
           ('GET', '/api/v1/student/lessons/l2'): (_) => jsonReply(200, {
             ...lesson,
             // A server from before it was sent.
-            'buttons': {...buttons}..remove('message'),
+            'buttons': {...buttons}
+              ..remove('message')
+              ..remove('coach_page'),
           }),
         },
       );
@@ -737,6 +841,7 @@ void main() {
       app.container.read(routerProvider).go(Routes.studentLesson('l2'));
       await t.pumpAndSettle();
       expect(find.text('Message'), findsOneWidget);
+      expect(find.text("Daniel's page"), findsNothing);
     });
 
     testPhone("from a lesson's page", (t) async {

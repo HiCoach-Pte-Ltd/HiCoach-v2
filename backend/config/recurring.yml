@@ -74,6 +74,14 @@ development:
     class: RefreshRainJob
     queue: default
     schedule: "3-59/5 * * * *"
+  lost_jobs:
+    class: LostJobsJob
+    queue: default
+    schedule: "4-59/10 * * * *"
+  money_watch:
+    class: MoneyWatchJob
+    queue: default
+    schedule: every hour at minute 21
   payouts:
     class: PayoutsJob
     queue: default
@@ -85,7 +93,7 @@ development:
   day_hours:
     class: DayHoursJob
     queue: default
-    schedule: "34 3 * * * Asia/Singapore"
+    schedule: "32 3 * * * Asia/Singapore"
   clear_email_codes:
     command: "EmailCodes.sweep"
     schedule: "29 3 * * * Asia/Singapore"
@@ -158,6 +166,14 @@ production:
     class: RefreshRainJob
     queue: default
     schedule: "3-59/5 * * * *"
+  lost_jobs:
+    class: LostJobsJob
+    queue: default
+    schedule: "4-59/10 * * * *"
+  money_watch:
+    class: MoneyWatchJob
+    queue: default
+    schedule: every hour at minute 21
   payouts:
     class: PayoutsJob
     queue: default
@@ -169,7 +185,7 @@ production:
   day_hours:
     class: DayHoursJob
     queue: default
-    schedule: "34 3 * * * Asia/Singapore"
+    schedule: "32 3 * * * Asia/Singapore"
   clear_email_codes:
     command: "EmailCodes.sweep"
     schedule: "29 3 * * * Asia/Singapore"

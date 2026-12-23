@@ -36,6 +36,16 @@ class AdminNavTest < ActionDispatch::IntegrationTest
     assert_select "button.admin-menu", "Menu (1)"
   end
 
+  test "a reported chat and a reported coach are counted on their links, which open them, and in the Menu's number" do
+    sign_in_staff
+    ChatReport.create!(conversation: Conversation.create!(coach_profile: coach_profiles(:daniel), person: users(:lisa)), reporter: users(:lisa), reported_by: "student", reason: "Rude words")
+    ProfileReport.create!(coach_profile: coach_profiles(:daniel), reporter: users(:lisa), reason: "Not his photo")
+    get admin_staff_index_path
+    links = css_select("nav#admin-nav a").to_h { [ _1.text, _1["href"] ] }
+    assert_equal [ admin_chats_path(view: "reported"), admin_profile_reports_path ], links.values_at("Chats (1)", "Coaches (1)")
+    assert_select "button.admin-menu", "Menu (2)"
+  end
+
   test "signed out, the sign-in page has no nav" do
     get admin_sign_in_path
     assert_select "nav", count: 0

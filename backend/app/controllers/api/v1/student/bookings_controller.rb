@@ -24,9 +24,9 @@ module Api
           render json: ::Student::App::Booking.custom(time)
         end
 
-        # GET /api/v1/student/coaches/:slug/booking/details {as POST, but who it is for and the place's words}
+        # GET /api/v1/student/coaches/:slug/booking/details {as POST, but a new child's name and the place's words}
         def details
-          render json: ::Student::App::Booking.details(page, book, repeat: book_repeat?, custom: custom_param, class_size: params[:class_size])
+          render json: ::Student::App::Booking.details(page, book(learner_id: params[:learner_id]), repeat: book_repeat?, custom: custom_param, class_size: params[:class_size])
         end
 
         # POST /api/v1/student/coaches/:slug/booking/place {ticket, session}: the place picked, with the
@@ -37,12 +37,14 @@ module Api
                          charge_line: Copy.surcharge_booking_line(@coach, pick.quote, classes: ::Student::BookingPage.classes?(@coach)) }
         end
 
-        # POST /api/v1/student/coaches/:slug/booking: the website's form, as JSON.
+        # POST /api/v1/student/coaches/:slug/booking: the website's form, as JSON. shown_cents: the details step's, sent
+        # back as it came.
         def create
           @asked = book(learner_id: params[:learner_id], child_name: text_param(:child_name), child_birth_year: params[:child_birth_year],
                         location_name: text_param(:location_name), court_booker: text_param(:court_booker),
                         title: text_param(:title), note: text_param(:note),
-                        place_session: params[:place_session], location_detail: text_param(:location_detail), again: true)
+                        place_session: params[:place_session], location_detail: text_param(:location_detail), again: true,
+                        shown_cents: params[:shown_cents])
           render json: ::Student::App::Booking.sent(@asked.call, @coach, current_user, now: Time.current)
         end
 

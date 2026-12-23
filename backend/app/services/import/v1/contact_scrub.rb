@@ -180,6 +180,14 @@ module Import
                        "contact. #{SITE} is not set, so the import did not start."
       end
 
+      # For a step after the import that writes what an outside service knows a person by (Cards): a rehearsal is any
+      # site that is told so (SITE, as in .from) and any database named like one.
+      def self.check_no_rehearsal!(env = ENV)
+        return check_plain_import! if env[SITE].blank?
+
+        raise Refused, "#{SITE} is set, so this is a rehearsal and only a dry run works here. Nothing was done."
+      end
+
       def initialize(env:)
         @env = env
         @keep = keep_list(env[KEEP])

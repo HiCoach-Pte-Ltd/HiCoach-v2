@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hi_coach/app/theme/hicoach_colors.dart';
 import 'package:hi_coach/core/widgets/slot_chip.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -19,6 +20,10 @@ void main() {
     await t.tap(find.text('9:00 am'));
     expect(taps, 1);
     expect(find.text('Chosen'), findsNothing);
+    // Its edge can be seen: Grey, as a box to type in (docs/brand.md).
+    final box = t.widget<Container>(find.byType(Container).first);
+    final edge = (box.decoration! as BoxDecoration).border! as Border;
+    expect(edge.top.color, HiCoachColors.brand.grey);
   });
 
   testWidgets('a chosen chip says "Chosen", not colour alone', (t) async {

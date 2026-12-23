@@ -16,10 +16,10 @@ import '../../core/sharing/sharing.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/lesson_action_bar.dart';
-import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/not_loaded.dart';
+import '../../core/widgets/page_band.dart';
 import '../../core/widgets/radio_row.dart';
 import '../../core/widgets/status_chip.dart';
 import '../home/home_controller.dart';
@@ -45,16 +45,6 @@ import 'student_report.dart';
 import 'until_picker_sheet.dart';
 import 'weather_sheet.dart';
 import 'waive_section.dart';
-
-/// What a lesson action says while its journey is built later. Keyed by the
-/// action's code; the routes `Routes.lessonLater` use it.
-String lessonLaterMessage(String action) {
-  final what = switch (action) {
-    'message' => 'Messaging',
-    _ => 'This',
-  };
-  return '$what is coming in a later update.';
-}
 
 /// One lesson of the coach (design/canvas/project/Lesson-details,
 /// Reschedule-sent, Reschedule-accepted and Late-cancel-waive). Shows what the
@@ -94,80 +84,37 @@ class _LessonScreenState extends ConsumerState<LessonScreen> {
         }
       });
     }
-    return Scaffold(
-      backgroundColor: c.paper,
-      body: SafeArea(
-        child: Column(
-          children: [
-            const _Header(),
-            Expanded(
-              child: details != null
-                  ? _Body(details: details)
-                  : lesson.hasError && !_isSignOut(lesson.error)
-                  ? Center(
-                      child: Padding(
-                        padding: const EdgeInsets.all(HiCoachShape.margin),
-                        child: HcNotLoaded(
-                          error: lesson.error,
-                          failed: "Couldn't load this lesson.",
-                          onRetry: () =>
-                              ref.invalidate(lessonDetailsProvider(id)),
-                          wayOnLabel: 'Go to your schedule',
-                          wayOn: Routes.schedule,
-                        ),
-                      ),
-                    )
-                  : Center(
-                      child: CircularProgressIndicator(color: c.emerald700),
-                    ),
-            ),
-          ],
-        ),
+    final card = details?.card;
+    return HcInnerPage(
+      band: HcPageBand(
+        onBack: () => leavePage(context, Routes.schedule),
+        trailing: card == null ? null : HcStatusChip.forLesson(card),
+        title: details?.title,
+        about: switch (card?.series) {
+          final series? => SgFormat.everyWeekday(series.weekday),
+          null => null,
+        },
       ),
+      fill: details != null
+          ? null
+          : lesson.hasError && !_isSignOut(lesson.error)
+          ? Padding(
+              padding: const EdgeInsets.all(HiCoachShape.margin),
+              child: HcNotLoaded(
+                error: lesson.error,
+                failed: "Couldn't load this lesson.",
+                onRetry: () => ref.invalidate(lessonDetailsProvider(id)),
+                wayOnLabel: 'Go to your schedule',
+                wayOn: Routes.schedule,
+              ),
+            )
+          : CircularProgressIndicator(color: c.emerald700),
+      children: [if (details != null) _Body(details: details)],
     );
   }
 }
 
 bool _isSignOut(Object? error) => error is ApiError && error.status == 401;
-
-class _Header extends StatelessWidget {
-  const _Header();
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.colors;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-        HiCoachShape.space8,
-        HiCoachShape.space4,
-        HiCoachShape.space8,
-        0,
-      ),
-      child: Row(
-        children: [
-          SizedBox(
-            width: 48,
-            child: IconButton(
-              tooltip: 'Back',
-              onPressed: () => context.canPop()
-                  ? context.pop()
-                  : context.go(Routes.schedule),
-              icon: Icon(Symbols.chevron_left_rounded, color: c.ink),
-            ),
-          ),
-          Expanded(
-            child: Text(
-              'Lesson',
-              textAlign: TextAlign.center,
-              style: HiCoachText.label.copyWith(color: c.grey),
-            ),
-          ),
-          const SizedBox(width: 48),
-        ],
-      ),
-    );
-  }
-}
 
 /// "Lisa" from "Lisa Moh". A lesson link's "New student" is a placeholder,
 /// not a name: it reads "the student" (issue #258), so a line that starts
@@ -229,8 +176,12 @@ class _Body extends ConsumerWidget {
     final student = _firstName(card.payerName ?? card.learnerName);
     final waiting = reschedule?.status == RescheduleStatus.waiting;
     final sent = waiting && reschedule!.requestedBy == RescheduleBy.coach;
-    // Fresh news only: once the lesson has started the banner is old.
+    // Who asked for the new time the coach answers: either parent.
+    final asker = reschedule?.requestedByName ?? student;
+    // Fresh news only: once the lesson has started the banner is old, and one
+    // cancelled since hasn't moved anywhere.
     final accepted =
+        card.status != LessonStatus.cancelled &&
         reschedule?.status == RescheduleStatus.accepted &&
         reschedule!.requestedBy == RescheduleBy.coach &&
         card.startsAt.isAfter(now);
@@ -240,7 +191,8 @@ class _Body extends ConsumerWidget {
         : accepted
         ? (
             Symbols.check_circle_rounded,
-            "$student accepted. ${_firstName(card.learnerName)}'s lesson has "
+            "${reschedule.answeredByName ?? student} accepted. "
+                "${_firstName(card.learnerName)}'s lesson has "
                 'moved.',
           )
         : null;
@@ -271,96 +223,93 @@ class _Body extends ConsumerWidget {
       ],
     );
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(
-        HiCoachShape.space20,
-        HiCoachShape.space8,
-        HiCoachShape.space20,
-        HiCoachShape.space24,
-      ),
+    // Nothing to show takes no room: an empty child would double the gap.
+    final hasActions = actions.actions.isNotEmpty;
+    final notes = _Notes(
+      notes: details.notes,
+      student: student,
+      onRequest:
+          card.status == LessonStatus.waitingForCoach &&
+          _bookingRequests(ref.watch(requestsProvider), card.id).isNotEmpty,
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: HiCoachShape.space16,
       children: [
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: HiCoachShape.space16,
-          children: [
-            if (banner != null) _Banner(icon: banner.$1, text: banner.$2),
-            _Title(details: details),
-            if (details.link != null)
-              _LinkWaiting(
-                link: details.link!,
-                onShare: () => showShareLinkSheet(
-                  context,
-                  details.link!.share,
-                  recipient: _recipient(details),
-                ),
-              ),
-            if (details.studentReport case final report?)
-              StudentReportSection(lessonId: card.id, report: report),
-            if (details.disagreement case final disagreement?)
-              DisagreementSection(
-                lessonId: card.id,
-                disagreement: disagreement,
-                form: details.disagree,
-              ),
-            if (!waiting) actions,
-            if (card.status == LessonStatus.waitingForCoach)
-              _AnswerBooking(lessonId: card.id),
-            if (waiting)
-              _Proposal(
-                reschedule: reschedule!,
-                student: student,
-                booked: _range(card.startsAt, card.endsAt),
-              ),
-            // A request the student sent is answered here too, as on the
-            // Requests tab.
-            if (waiting && !sent)
-              _AnswerReschedule(
-                lessonId: card.id,
-                reschedule: reschedule!,
-                student: student,
-              ),
-            _Facts(
-              details: details,
-              now: now,
-              student: student,
-              waiting: waiting,
-              onChangeWaiver: waivable
-                  ? () => _changeWaiver(context, student)
-                  : null,
-              onOpenMap: mapsUrl == null
-                  ? null
-                  : () => openInMaps(ref, mapsUrl),
-              onAddToCalendar: switch (details.calendarFileUrl) {
-                final url? =>
-                  () => ref.read(sharingProvider).open(Uri.parse(url)),
-                null => null,
-              },
-              onAskAboutRain: () => askAboutRain(context, card),
+        if (banner != null) _Banner(icon: banner.$1, text: banner.$2),
+        if (details.link != null)
+          _LinkWaiting(
+            link: details.link!,
+            onShare: () => showShareLinkSheet(
+              context,
+              details.link!.share,
+              recipient: _recipient(details),
             ),
-            if (card.rain != null) const RainCredit(),
-            if (openWaiver != null)
-              WaiveSection(
-                lessonId: details.card.id,
-                name: student,
-                waiver: openWaiver,
-              ),
-            if (reschedule != null &&
-                reschedule.status == RescheduleStatus.accepted &&
-                reschedule.lines.isNotEmpty)
-              _WhatChanged(lines: reschedule.lines),
-            if (waiting) actions,
-            _Notes(notes: details.notes, student: student),
-            if (details.edit != null)
-              Align(
-                alignment: Alignment.centerLeft,
-                child: TextButton.icon(
-                  onPressed: () => showEditDetails(context, details),
-                  icon: const Icon(Symbols.edit_rounded, size: 18),
-                  label: const Text('Edit details'),
-                ),
-              ),
-          ],
+          ),
+        if (details.studentReport case final report?)
+          StudentReportSection(lessonId: card.id, report: report),
+        if (details.disagreement case final disagreement?)
+          DisagreementSection(
+            lessonId: card.id,
+            disagreement: disagreement,
+            form: details.disagree,
+          ),
+        if (!waiting && hasActions) actions,
+        if (card.status == LessonStatus.waitingForCoach)
+          _AnswerBooking(lessonId: card.id),
+        if (waiting)
+          _Proposal(
+            reschedule: reschedule!,
+            student: sent ? student : asker,
+            booked: _range(card.startsAt, card.endsAt),
+          ),
+        // A request the student sent is answered here too, as on the
+        // Requests tab.
+        if (waiting && !sent)
+          _AnswerReschedule(
+            lessonId: card.id,
+            reschedule: reschedule!,
+            student: asker,
+          ),
+        _Facts(
+          details: details,
+          now: now,
+          student: student,
+          waiting: waiting,
+          onChangeWaiver: waivable
+              ? () => _changeWaiver(context, student)
+              : null,
+          onOpenMap: mapsUrl == null ? null : () => openInMaps(ref, mapsUrl),
+          onAddToCalendar: switch (details.calendarFileUrl) {
+            final url? => () => ref.read(sharingProvider).open(Uri.parse(url)),
+            null => null,
+          },
+          onAskAboutRain: () => askAboutRain(context, card),
         ),
+        if (card.rain != null) const RainCredit(),
+        if (openWaiver != null)
+          WaiveSection(
+            lessonId: details.card.id,
+            name: student,
+            waiver: openWaiver,
+          ),
+        if (reschedule != null &&
+            card.status != LessonStatus.cancelled &&
+            reschedule.status == RescheduleStatus.accepted &&
+            reschedule.lines.isNotEmpty)
+          _WhatChanged(lines: reschedule.lines),
+        if (waiting && hasActions) actions,
+        if (notes.isNotEmpty) notes,
+        if (details.edit != null)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => showEditDetails(context, details),
+              icon: const Icon(Symbols.edit_rounded, size: 18),
+              label: const Text('Edit details'),
+            ),
+          ),
       ],
     );
   }
@@ -520,7 +469,7 @@ class _Banner extends StatelessWidget {
           vertical: 10,
         ),
         decoration: BoxDecoration(
-          color: c.paper2,
+          color: c.paper,
           border: Border.all(color: c.line),
           borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
         ),
@@ -537,40 +486,6 @@ class _Banner extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _Title extends StatelessWidget {
-  const _Title({required this.details});
-
-  final LessonDetails details;
-
-  @override
-  Widget build(BuildContext context) {
-    final card = details.card;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: HiCoachShape.space8,
-      children: [
-        Semantics(
-          header: true,
-          child: Text(
-            details.title,
-            style: HiCoachText.title1.copyWith(color: context.colors.ink),
-          ),
-        ),
-        Wrap(
-          spacing: HiCoachShape.space12,
-          runSpacing: HiCoachShape.space8,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            HcStatusChip.forLesson(card),
-            if (card.series != null)
-              HcSeriesMark(weekday: card.series!.weekday),
-          ],
-        ),
-      ],
     );
   }
 }
@@ -691,23 +606,55 @@ class _Proposal extends StatelessWidget {
   }
 }
 
+/// The booking request for this lesson, as Requests has it, or none.
+List<CoachRequest> _bookingRequests(
+  AsyncValue<List<CoachRequest>> requests,
+  String lessonId,
+) => [
+  for (final r in requests.value ?? const <CoachRequest>[])
+    if (r.kind == CoachRequestKind.booking && r.lesson.id == lessonId) r,
+];
+
 /// Accept or Decline for a booking still waiting, as on the Requests tab. A
 /// request that isn't on that list (a weekly one, or just answered) shows
-/// nothing.
-class _AnswerBooking extends ConsumerWidget {
+/// nothing. The requests pop-up keeps the list all day, so it can be older than
+/// this booking: it is read again as the lesson opens.
+class _AnswerBooking extends ConsumerStatefulWidget {
   const _AnswerBooking({required this.lessonId});
 
   final String lessonId;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_AnswerBooking> createState() => _AnswerBookingState();
+}
+
+class _AnswerBookingState extends ConsumerState<_AnswerBooking> {
+  bool _askedAgain = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      // One already on its way is new enough.
+      if (!ref.read(requestsProvider).isLoading) {
+        ref.invalidate(requestsProvider);
+      }
+      setState(() => _askedAgain = true);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final requests = ref.watch(requestsProvider);
-    final found = [
-      for (final r in requests.value ?? const <CoachRequest>[])
-        if (r.kind == CoachRequestKind.booking && r.lesson.id == lessonId) r,
-    ];
+    final found = _bookingRequests(requests, widget.lessonId);
     if (found.isNotEmpty) {
       return RequestCardList(requests: found, onLesson: true);
+    }
+    if (!_askedAgain || requests.isLoading) {
+      return Center(
+        child: CircularProgressIndicator(color: context.colors.emerald700),
+      );
     }
     if (!requests.hasError || _isSignOut(requests.error)) {
       return const SizedBox.shrink();
@@ -743,7 +690,7 @@ class _AnswerReschedule extends ConsumerStatefulWidget {
   final String lessonId;
   final RescheduleInfo reschedule;
 
-  /// Who pays, by first name: the person told of the answer.
+  /// Who asked, by first name: the person told of the answer.
   final String student;
 
   @override
@@ -801,6 +748,7 @@ class _AnswerRescheduleState extends ConsumerState<_AnswerReschedule> {
       ..invalidate(requestsProvider)
       ..invalidate(scheduleProvider)
       ..invalidate(homeControllerProvider);
+    await lessonReadAgain(container, widget.lessonId);
     if (mounted) setState(() => _sending = false);
     messenger
       ..hideCurrentSnackBar()
@@ -939,7 +887,7 @@ class _Facts extends StatelessWidget {
       _ => 'on ${SgFormat.day(at)}',
     };
     final who = switch (c.cancelledBy) {
-      'student' => _sentence('$student cancelled'),
+      'student' => _sentence('${c.cancelledByName ?? student} cancelled'),
       'coach' => 'You cancelled',
       _ => 'Cancelled',
     };
@@ -954,12 +902,19 @@ class _Facts extends StatelessWidget {
     final moved = details.originalStartsAt != null
         ? 'Moved from ${_dayAndTime(details.originalStartsAt!)}'
         : null;
+    final whenLines = [?details.makeUpLine, ?moved];
     final booker = switch (details.courtBooker) {
       CourtBooker.student => _sentence('$student books the court'),
       CourtBooker.coach => 'You book the court',
       null => null,
     };
     final place = card.locationName;
+    final stillOn = switch (card.status) {
+      LessonStatus.waitingForCoach ||
+      LessonStatus.waitingForStudent ||
+      LessonStatus.confirmed => true,
+      _ => false,
+    };
     final rain = card.rain;
     final rainCheck = rain?.check;
     // "Court 3 · You book the court".
@@ -974,7 +929,7 @@ class _Facts extends StatelessWidget {
           icon: Symbols.calendar_today_rounded,
           caption: waiting ? 'Booked time' : 'When',
           title: _range(card.startsAt, card.endsAt),
-          sub: moved,
+          sub: whenLines.isEmpty ? null : whenLines.join('\n'),
         ),
         HcListRow(
           lead: HcAvatar(name: card.learnerName, photoUrl: null),
@@ -982,11 +937,13 @@ class _Facts extends StatelessWidget {
           title: card.whoLabel,
           sub: card.learnerAge,
         ),
-        if (place != null)
+        // Until the lesson is over, a place still to agree is said, with who
+        // books the court.
+        if (place != null || stillOn)
           HcListRow(
             icon: Symbols.location_on_rounded,
             caption: 'Place',
-            title: place,
+            title: place ?? 'Not agreed yet',
             sub: placeLines.isEmpty ? null : placeLines.join(' · '),
           ),
         if (place != null && onOpenMap != null)
@@ -1113,10 +1070,23 @@ class _WhatChanged extends StatelessWidget {
 }
 
 class _Notes extends StatelessWidget {
-  const _Notes({required this.notes, required this.student});
+  const _Notes({
+    required this.notes,
+    required this.student,
+    required this.onRequest,
+  });
 
   final LessonNotes notes;
   final String student;
+
+  /// The request above, which is waiting for an answer, already has the
+  /// student's note on it.
+  final bool onRequest;
+
+  bool get isNotEmpty =>
+      notes.private != null ||
+      notes.forStudent != null ||
+      (notes.fromStudent != null && !onRequest);
 
   @override
   Widget build(BuildContext context) {
@@ -1143,7 +1113,7 @@ class _Notes extends StatelessWidget {
               : '${notes.forStudentFrom} · $student sees this',
           text: notes.forStudent!,
         ),
-      if (notes.fromStudent != null)
+      if (notes.fromStudent != null && !onRequest)
         _NoteRow(
           icon: Symbols.chat_bubble_rounded,
           who: _sentence("$student's note"),
@@ -1151,7 +1121,6 @@ class _Notes extends StatelessWidget {
           text: notes.fromStudent!,
         ),
     ];
-    if (rows.isEmpty) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: HiCoachShape.space8,

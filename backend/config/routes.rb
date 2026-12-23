@@ -4,6 +4,8 @@ Rails.application.routes.draw do
   # Reveal health status on /up that returns 200 if the app boots with no exceptions, otherwise 500.
   # Can be used by load balancers and uptime monitors to verify that the app is live.
   get "up" => "rails/health#show", as: :rails_health_check
+  # The same for the background jobs, which the check above knows nothing about (JobsHealth).
+  get "up/jobs", to: "jobs_health#show", format: false
 
   # What Apple reads to check that this address is HiCoach's, before Apple Pay works on it.
   get ".well-known/apple-developer-merchantid-domain-association", to: "web/apple_pay#domain_file", format: false
@@ -108,6 +110,10 @@ Rails.application.routes.draw do
             post :leave
             post :wait_way
             post :stop_waiting
+            # Reporting that the coach didn't show up for one learner's place, and taking it back (ClassNoShowsController).
+            get :no_show, to: "class_no_shows#show"
+            post :no_show, to: "class_no_shows#create"
+            post "no_show/take_back", to: "class_no_shows#take_back"
           end
         end
         # The person's chats, by the coach's address, as on hicoach.app/chat/daniel-reyes (Api::V1::Student::ChatsController).
@@ -289,6 +295,8 @@ Rails.application.routes.draw do
           member do
             post :cancel
             post "late_cancels/:place_id", action: :late_cancel, as: :late_cancel
+            post "no_show_reports/:place_id/agree", action: :agree_no_show, as: :agree_no_show
+            post "no_show_reports/:place_id/decline", action: :decline_no_show, as: :decline_no_show
             get :weather_options
             post :weather_report
             get :hiding
@@ -303,6 +311,7 @@ Rails.application.routes.draw do
         resources :lessons, only: %i[index show create update], format: false do
           resource :reschedule_options, only: :show, format: false
           resource :week_options, only: :show, format: false
+          post :place_charge, on: :member
           resources :reschedule_requests, only: :create, format: false, controller: "lesson_reschedule_requests"
           get :cancellation_preview, to: "cancellations#preview", format: false
           resource :cancellation, only: :create, format: false
@@ -465,6 +474,10 @@ Rails.application.routes.draw do
           post :paid
         end
       end
+      # Money taken from a card that paid for nothing, listed on the Unpaid page.
+      resources :left_over_payments, only: [] do
+        post :settle, on: :member
+      end
       resources :disputes, only: :index do
         # A disputed lesson's, class place's or package's evidence in one page (Admin::DisputeEvidence).
         get :evidence, on: :member
@@ -483,6 +496,18 @@ Rails.application.routes.draw do
 
   # Airwallex's messages to HiCoach (webhooks): app/controllers/webhooks.
   post "webhooks/airwallex", to: "webhooks/airwallex#create", format: false
+
+  # The live server also answers on admin.hicoach.app and api.hicoach.app (ADMIN_HOST, above). The student pages are
+  # on hicoach.app alone: anything else asked of the panel's host goes to the panel's start, and a page asked of the
+  # API's host to the same page on hicoach.app.
+  if ENV["ADMIN_HOST"].present?
+    elsewhere = lambda do |request|
+      request.host != URI(WebAddress.base).host && !request.path.start_with?("/api/", "/rails/")
+    end
+    match "(*page)", via: :all, format: false, constraints: elsewhere, to: redirect(status: 302) { |_, request|
+      request.host == ENV["ADMIN_HOST"] ? "/" : "#{WebAddress.base}#{request.fullpath}"
+    }
+  end
 
   # The pages students open in a browser (app/controllers/web): lesson links, group class links and signing in.
   scope module: :web, format: false do
@@ -585,6 +610,10 @@ Rails.application.routes.draw do
     get "home/lessons/:id/no-show", to: "no_shows#show", as: :student_no_show_page
     post "home/lessons/:id/no-show", to: "no_shows#create"
     post "home/lessons/:id/no-show/take_back", to: "no_shows#take_back"
+    # The same for one student's place in a group class, by the place's id.
+    get "home/classes/:id/no-show", to: "class_no_shows#show", as: :student_class_no_show_page
+    post "home/classes/:id/no-show", to: "class_no_shows#create"
+    post "home/classes/:id/no-show/take_back", to: "class_no_shows#take_back"
     get "home/lessons/:id/disagree", to: "disagreements#show", as: :student_disagree_page
     post "home/lessons/:id/disagree", to: "disagreements#create"
     get "home/lessons/:id/disagree/files", to: "disagreements#files", as: :student_disagree_files_page
@@ -639,6 +668,9 @@ Rails.application.routes.draw do
     end
   end
 
+  # An address of one word typed with capitals (hicoach.app/Daniel-Reyes, on a name card): the same in small letters.
+  get ":slug", to: redirect { |params, request| [ "/#{params[:slug].downcase}", request.query_string.presence ].compact.join("?") },
+               format: false, constraints: { slug: /[A-Za-z0-9-]*[A-Z][A-Za-z0-9-]*/ }
   # A coach's booking page, hicoach.app/daniel-reyes; last, so every other address wins.
   get ":slug", to: "web/booking_pages#show", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }, as: :booking_page
   get ":slug/book", to: "web/booking_pages#book", format: false, constraints: { slug: /[a-z0-9]+(?:-[a-z0-9]+)*/ }

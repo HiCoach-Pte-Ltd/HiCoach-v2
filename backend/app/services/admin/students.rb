@@ -64,7 +64,8 @@ module Admin
 
     # Where a batch of credit came from: "10 h package", "Weather credit" ...
     ORIGINS = { "weather" => "Weather credit", "waiver" => "Waived by the coach", "refund" => "Given back by the coach",
-                "decision" => "Given back by HiCoach", "moved" => "Moved from the old app" }.freeze
+                "decision" => "Given back by HiCoach", "moved" => "Moved from the old app",
+                "taken_early" => "Paid before a cancelled lesson" }.freeze
 
     def self.origin(batch)
       batch.source == "package" ? "#{Copy.duration(batch.minutes)} package" : ORIGINS.fetch(batch.source, batch.source)
@@ -79,11 +80,6 @@ module Admin
       end
 
       attr_reader :user
-
-      # "Google, password": how they can sign in.
-      def sign_in_ways
-        [ ("Google" if user.google_uid), ("Apple" if user.apple_uid), ("password" if user.encrypted_password.present?) ].compact
-      end
 
       def children = @children ||= GuardianLink.where(parent: user).includes(:learner).map(&:learner).uniq
 
@@ -111,6 +107,8 @@ module Admin
       def extend_until = @today + ExtendCredit::LONGEST
 
       def cards = @cards ||= user.payment_cards.order(created_at: :desc)
+
+      def payments = @payments ||= StudentPayments.new(user)
 
       def owed
         @owed ||= UnpaidCharge.owing.where(payer: user).includes(:lesson, :package_purchase, group_class_place: :group_class).order(:created_at)
@@ -142,28 +140,32 @@ module Admin
       end
 
       # Card charges for lessons, packages and months of a weekly class this year, less money their bank took back in a dispute
-      # and what HiCoach sent back to the card. Money that came in and went back for a package payment that was
+      # and what HiCoach sent back to the card. A refund that failed hasn't gone back, and one sent again later counts from
+      # then: updated_at is when it last moved on (Payments::SendRefund). Money that came in and went back for a package payment that was
       # never a purchase is in neither (Packages::Buy.send_back).
       def spent_cents
         range = @now.in_time_zone.beginning_of_year..@now
-        charges = CardPayment.where(payer: user, status: "charged", settled_at: range).sum(:charged_cents)
-        packages = PackagePurchase.where(payer: user, status: "paid", paid_at: range).sum(:charged_cents)
-        taken = CardDispute.left_joins(:card_payment, :package_purchase).where(opened_at: range)
-                           .where("card_payments.payer_id = :id OR package_purchases.payer_id = :id", id: user.id)
+        charges = CardPayment.where(payer: user, status: "charged", settled_at: range)
+                             .or(CardPayment.where(payer: user, status: %w[held credited], taken_early_at: range)).sum(:charged_cents)
+        packages = PackagePurchase.packages.where(payer: user, status: "paid", paid_at: range).sum(:charged_cents)
+        taken = CardDispute.left_joins(:card_payment, :package_purchase, :class_month).where(opened_at: range)
+                           .where("card_payments.payer_id = :id OR package_purchases.payer_id = :id OR class_months.payer_id = :id", id: user.id)
                            .select(&:money_taken?).sum(&:amount_cents)
         months = ClassMonth.paid.where(payer: user, paid_at: range).sum(:amount_cents)
-        back = CardRefund.left_joins(:card_payment, :class_month, :package_purchase).where(created_at: range)
+        back = CardRefund.where.not(status: "failed").left_joins(:card_payment, :class_month, :package_purchase).where(updated_at: range)
                          .where("card_payments.payer_id = :id OR class_months.payer_id = :id OR " \
                                 "(package_purchases.payer_id = :id AND package_purchases.status = 'paid')", id: user.id)
                          .sum(:amount_cents)
         charges + packages + months - taken - back
       end
 
-      # How a lesson was or will be paid: "S$80 charged", "1 h of credit", "S$80 owed", or nil.
+      # How a lesson was or will be paid: "S$80 charged", "1 h of credit, S$80 held", "S$80 owed", or nil.
       def paid_line(lesson)
         parts = []
-        parts << "#{Copy.duration(lesson.reserved_credit_minutes)} of credit" if lesson.reserved_credit_minutes.positive?
-        charged = lesson.card_payments.find { _1.status == "charged" }
+        parts << "#{Copy.duration(lesson.reserved_credit_minutes)} of credit" if lesson.reserved_credit_minutes.positive? && !Credits::Settle.gone_back?(lesson)
+        charged = CardPayment.taken(lesson)
+        held = lesson.card_payments.find(&:held?) unless charged
+        parts << "#{Copy.money(held.amount_cents)} held" if held
         parts << "#{Copy.money(charged.charged_cents)} charged" if charged
         parts << "#{Copy.money(charged.refunded_cents)} given back" if charged&.refunded_cents&.positive?
         unpaid = lesson.unpaid_charge

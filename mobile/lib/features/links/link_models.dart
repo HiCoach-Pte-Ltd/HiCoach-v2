@@ -54,10 +54,21 @@ class StudentOption {
 
 /// The coach's students as the API sends them, matching [name] when it isn't
 /// empty. The name goes in the body, out of the address, which servers log.
-Future<Map<String, dynamic>> findStudents(ApiClient api, String name) =>
-    name.isEmpty
-    ? api.get('/api/v1/coach/students')
-    : api.post('/api/v1/coach/students/search', body: {'query': name});
+/// [forLesson] leaves out who a lesson can't be sent to.
+Future<Map<String, dynamic>> findStudents(
+  ApiClient api,
+  String name, {
+  bool forLesson = false,
+}) => name.isEmpty
+    ? api.get(
+        '/api/v1/coach/students',
+        query: forLesson ? {'for_lesson': 'true'} : null,
+      )
+    : api.post(
+        '/api/v1/coach/students/search',
+        body: {'query': name, if (forLesson) 'for_lesson': true},
+        asks: true,
+      );
 
 /// How many of the coach's students a form lists before they search.
 const studentsShown = 8;
@@ -146,9 +157,12 @@ class ConfirmOffer {
   final String? question;
   final List<String> lines;
 
-  /// The form's heading and the note under its price, which then speak of
-  /// sending it and of booking it as confirmed. Sent only when [allowed].
+  /// The form's heading, which then speaks of sending it and of booking it as
+  /// confirmed. Sent only when [allowed].
   final String? heading;
+
+  /// The note under the price: what the credit pays for, both ways when
+  /// [allowed]. Null when the student can't be booked in right now.
   final String? priceNote;
 
   factory ConfirmOffer.fromJson(Map<String, dynamic> j) {
@@ -160,7 +174,9 @@ class ConfirmOffer {
       question: allowed ? jsonString(j, 'question') : null,
       lines: allowed ? jsonStrings(j, 'lines') : const [],
       heading: allowed ? jsonString(j, 'heading') : null,
-      priceNote: allowed ? jsonString(j, 'price_note') : null,
+      priceNote: j.containsKey('price_note')
+          ? jsonString(j, 'price_note')
+          : null,
     );
   }
 }

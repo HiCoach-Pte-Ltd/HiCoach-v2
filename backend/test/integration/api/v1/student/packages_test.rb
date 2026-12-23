@@ -148,6 +148,9 @@ class StudentPackagesApiTest < ActionDispatch::IntegrationTest
           assert_equal "Your 10 hours of tennis renews automatically. The next package is being bought now for S$955.", body["notice"]
         end
       end
+      # Read again before it is bought, it doesn't promise a later charge as well.
+      get PACKAGES, headers: lisa_headers
+      assert_equal "Your 10 hours of tennis renews automatically.", packages.sole["line"]
       perform_enqueued_jobs(only: RenewPackageJob)
       assert_equal 95_500, PackagePurchase.paid.find_by!(renewed_from: @purchase).price_cents
 
@@ -168,6 +171,11 @@ class StudentPackagesApiTest < ActionDispatch::IntegrationTest
     assert_equal 0, @purchase.credit_batch.reload.left_minutes
     get PACKAGES, headers: lisa_headers
     assert_nil packages.sole["renew_now_line"]
+    # On, it still says what the last hour takes: his yes is what books it.
+    @purchase.update!(auto_renew: true)
+    with_payments { get PACKAGES, headers: lisa_headers }
+    assert_match(/once that is booked, S\$955 is taken from your card\.\z/, packages.sole["line"])
+    @purchase.update!(auto_renew: false)
 
     Lesson.where(status: "waiting_for_coach").update_all(status: "confirmed")
     with_payments do
@@ -191,7 +199,7 @@ class StudentPackagesApiTest < ActionDispatch::IntegrationTest
     give_card(lisa)
 
     get PACKAGES, headers: lisa_headers
-    assert_equal [ [], "You have no packages or credit yet." ], [ body["coaches"], body["none_line"] ]
+    assert_equal [ [], "No credit left to book with" ], [ body["coaches"], body["none_line"] ]
     assert_equal [ { "label" => "Packages with Daniel Reyes", "address" => "/my/coaches/daniel-reyes/packages" } ], body["next"]
 
     # Nothing to buy from Daniel: booking a lesson with them is the way on.
@@ -208,7 +216,7 @@ class StudentPackagesApiTest < ActionDispatch::IntegrationTest
     newcomer = User.create!(email: "new@example.sg", name: "Nur Aisyah", roles: [ "student" ], password: "correct-horse")
     post "/api/v1/sessions", params: { email: newcomer.email, password: "correct-horse" }, as: :json
     get PACKAGES, headers: bearer(body.fetch("token"))
-    assert_equal [ "You have no packages or credit yet.", [ { "label" => "Find a coach", "address" => "/my/find" } ] ],
+    assert_equal [ "No packages or credit yet", [ { "label" => "Find a coach", "address" => "/my/find" } ] ],
                  body.values_at("none_line", "next")
   end
 
@@ -224,7 +232,7 @@ class StudentPackagesApiTest < ActionDispatch::IntegrationTest
       [ off_path, on_path, "#{PACKAGES}/#{SecureRandom.uuid}/auto_renew_off" ].each do |path|
         post path, headers: headers, as: :json
         assert_response :not_found
-        assert_equal "not_found", body.dig("error", "code")
+        assert_equal [ "not_found", "That package isn't one of yours." ], body["error"].values_at("code", "message")
       end
     end
     assert @purchase.reload.auto_renew

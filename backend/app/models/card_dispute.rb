@@ -11,7 +11,8 @@
 #
 # It is of a lesson's or class place's card payment, or of a package purchase (spec, "Chargebacks",
 # Joshua, 21 Dec 2026; Packages::Chargeback). While the bank has a package's money the dispute holds
-# what it took: credit_minutes of the package's unused credit, worth credit_cents to the coach.
+# what it took: credit_minutes of the package's unused credit, worth credit_cents to the coach. Or it is of the one
+# payment that took a month of a weekly class (ClassMonth): that is only recorded, and staff settle it by hand.
 class CardDispute < ApplicationRecord
   # From these stages on the bank has the money, until the dispute is won or dropped.
   TAKEN_STAGES = %w[CHARGEBACK PRE_ARBITRATION ARBITRATION].freeze
@@ -22,12 +23,13 @@ class CardDispute < ApplicationRecord
 
   belongs_to :card_payment, optional: true
   belongs_to :package_purchase, optional: true
+  belongs_to :class_month, optional: true
   has_one :lesson, through: :card_payment
   has_many :coach_earnings, dependent: :nullify
 
   validates :airwallex_id, :stage, :status, :opened_at, presence: true
   validates :amount_cents, numericality: { only_integer: true, greater_than: 0 }
-  validate { errors.add(:base, "is of one card payment or one package purchase") unless card_payment_id.present? ^ package_purchase_id.present? }
+  validate { errors.add(:base, "is of one payment") unless [ card_payment_id, package_purchase_id, class_month_id ].one?(&:present?) }
 
   scope :needing_answer, -> { where(status: "REQUIRES_RESPONSE") }
 
@@ -38,11 +40,20 @@ class CardDispute < ApplicationRecord
     TAKEN_STAGES.include?(stage) || (stage == "PRE_CHARGEBACK" && CONCEDED_STATUSES.include?(status))
   end
 
+  # What it holds of the coach's wallet: less than the disputed amount when some of the payment had been refunded.
+  def taken_cents = -coach_earnings.sum(&:amount_cents)
+
+  # Whether it holds something of the coach's: money off their wallet, or a package's unused credit.
+  def off_coach? = credit_minutes.positive? || coach_earnings.sum(:amount_cents).negative?
+
+  def needs_answer? = status == "REQUIRES_RESPONSE"
   def over? = OVER_STATUSES.include?(status)
 
-  # Who paid, and the coach they paid: the card payment's or the package purchase's.
-  def payer = (card_payment || package_purchase).payer
-  def coach_profile = package_purchase ? package_purchase.coach_profile : card_payment.occasion.coach_profile
+  # What it is of, who paid it, the coach they paid, and the student it was for (nil for a package).
+  def paid = card_payment || package_purchase || class_month
+  def payer = paid.payer
+  def coach_profile = card_payment ? card_payment.occasion.coach_profile : paid.coach_profile
+  def learner = (card_payment || class_month)&.learner
 
   # Where it stands, in words, for HiCoach's staff.
   def standing

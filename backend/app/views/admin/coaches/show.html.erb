@@ -14,7 +14,8 @@
   <%# The address is hicoach.app plus the coach's checked name (CoachProfile::SLUG_FORMAT). %>
   <a href="<%= WebAddress.url(@coach.slug) %>" target="_blank" rel="noopener">Booking page</a> ·
   <%= link_to "Their lessons", admin_lessons_path(q: user.email) %> ·
-  <%= link_to "Their chats", admin_chats_path(view: "all", q: user.email) %> · Joined <%= sg_time(@coach.created_at) %></p>
+  <%= link_to "Their chats", admin_chats_path(view: "all", q: user.email) %> ·
+  <% if (ways = Admin::SignIns.ways_line(user)) %><%= ways %> · <% end %>Joined <%= sg_time(@coach.created_at) %></p>
 <% bank_account = @coach.bank_accounts.current.first %>
 <p class="admin-hint">Payouts go to: <%= bank_account ? "#{bank_account.line} (added #{sg_time(bank_account.created_at)})" : "no bank account yet" %>.
   The account number is with Airwallex only.</p>
@@ -48,7 +49,27 @@
       </table>
     </div>
   <% end %>
-  <p class="admin-hint">After HiCoach's fee, as the coach sees it in their wallet. Withdrawals are on <%= link_to "Payouts", admin_payouts_path %>.</p>
+  <p class="admin-hint">After HiCoach's fee, as the coach sees it in their wallet.</p>
+  <h3 class="admin-table-title">Withdrawals</h3>
+  <% if @wallet[:withdrawals].empty? %>
+    <p class="admin-empty">The coach hasn't asked for a withdrawal yet. HiCoach pays out only what a coach asks for.</p>
+  <% else %>
+    <div class="admin-table-scroll" role="region" tabindex="0" aria-label="Withdrawals">
+      <table class="admin-table">
+        <thead><tr><th>Asked for</th><th>Amount</th><th>What the coach reads</th></tr></thead>
+        <tbody>
+          <% @wallet[:withdrawals].first(Admin::CoachesController::EARNINGS_SHOWN).each do |withdrawal| %>
+            <tr>
+              <td><%= sg_time(Time.zone.parse(withdrawal[:requested_at])) %></td>
+              <td><%= Copy.money(withdrawal[:amount_cents]) %></td>
+              <td><%= withdrawal[:line] %></td>
+            </tr>
+          <% end %>
+        </tbody>
+      </table>
+    </div>
+  <% end %>
+  <p class="admin-hint">Why one failed or is held back, and the buttons for it, are on <%= link_to "Payouts", admin_payouts_path %>.</p>
 </section>
 
 <section class="admin-card" id="badge">
@@ -258,6 +279,9 @@
       <% end %>
     </div>
   </div>
+  <% StaffAction.where(coach_profile: @coach).includes(:staff).order(created_at: :desc, id: :desc).limit(10).each do |action| %>
+    <p class="admin-muted"><%= action.words %>: <%= action.staff.name %>, <%= sg_time(action.created_at) %></p>
+  <% end %>
 </section>
 
 <%= render "admin/shared/phone_notices", user: user %>

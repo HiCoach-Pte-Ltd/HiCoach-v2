@@ -62,10 +62,14 @@ module Coach
       l = lessons(:ravi_nair_dec_21).reload
       assert_equal [ "cancelled", "week_skipped", false ], [ l.status, l.cancellation.reason, l.cancellation.charged? ]
       assert_nil l.penalty_point   # more than 24 hours away
+      assert_equal coach.user, LessonEvent.for(l).find_by!(kind: "cancelled").user, "the history says who skipped it"
+      assert_equal [ "coach", "You skipped this week. Ravi isn't charged." ],
+                   LessonDetails.new(coach, l, now: now).call[:cancellation].values_at(:cancelled_by, :reason_line)
     end
 
     test "test_skip_within_24_hours_gives_a_point" do
-      skip(chloe, "2026-12-12")
+      said = skip(chloe, "2026-12-12")[:line]
+      assert said.end_with?("can pick another time for that week. You got 1 penalty point."), said
       point = lessons(:chloe_today).reload.penalty_point
       assert_equal [ coach, "cancelled_within_24_hours", now ], [ point.coach_profile, point.reason, point.given_at ]
     end

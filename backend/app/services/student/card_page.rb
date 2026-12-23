@@ -54,11 +54,12 @@ module Student
     # The card form finished: the card is kept if Airwallex says it passed (Payments::SaveCard), and it pays
     # what is still owed at once. If Airwallex can't be reached for that just now the card is still saved, and
     # the page goes on saying what is owed. Sent again, the same card is answered and nothing is paid twice.
+    # shown_cents: what the page said is owed, as pay takes it: when that changed, the card is kept and pays nothing.
     # Returns Saved: the PaymentCard, and what became of what was owed. Raises Requests::Refused (card_not_saved,
     # card_not_singapore) or Payments::Unavailable.
-    def self.save(user, intent_id:, now:)
+    def self.save(user, intent_id:, now:, shown_cents: nil)
       card = Payments::SaveCard.new(user, intent_id: intent_id, now: now).call
-      Saved.new(card: card, paid: pay(user, now: now))
+      Saved.new(card: card, paid: pay(user, now: now, shown_cents: shown_cents))
     rescue Payments::Unavailable => e
       raise unless card
 
@@ -67,9 +68,11 @@ module Student
     end
 
     # Pay now: tries what the login still owes on its saved card (Payments::Unpaid.pay). Sent again, nothing is
-    # owed any more and nothing is tried. Raises Payments::Unavailable; what was paid before that stays paid.
-    def self.pay(user, now:)
-      charges = Payments::Unpaid.pay(user, now: now)
+    # owed any more and nothing is tried. Nor is it when what is owed isn't shown_cents any more (refusal
+    # amount_changed). Raises Payments::Unavailable; what was paid before that stays paid.
+    def self.pay(user, now:, shown_cents: nil)
+      charges = Payments::Unpaid.pay(user, now: now, shown_cents: shown_cents)
+      return Paid.new(approve: nil, notice: nil, refusal: "amount_changed") if charges.nil?
       return NOTHING_OWED if charges.empty?
 
       waiting = charges.reject(&:paid?).find { _1.subject.card_payments.exists?(status: "needs_action") }
@@ -158,6 +161,7 @@ module Student
     # package: they came from a package they are buying.
     def none_line(package: false)
       return if @card
+      return "Add your card once and it is used for every lesson you book, and for each package you pay for by card." if package && Payments.paynow?
       return "Packages are paid by card. Add yours once and it is used for every package you buy and lesson you book." if package
 
       "Lessons are paid by card. Add yours once and it is used for every lesson you book."
@@ -167,8 +171,11 @@ module Student
     # The amber box's heading, as the drawing has it: "S$80 to pay".
     def owed_title = "#{Copy.money(@owed.sum(&:amount_cents))} to pay"
 
+    # What Pay now, or a card added here, takes, in cents: the page sends it back with either. 0 with nothing owed.
+    def shown_cents = @by_card.sum(&:amount_cents)
+
     # Only with a card to try, and something a card can pay.
-    def pay_button = ("Pay #{Copy.money(@by_card.sum(&:amount_cents))} now" if usable? && @by_card.any?)
+    def pay_button = ("Pay #{Copy.money(shown_cents)} now" if usable? && @by_card.any?)
 
     def owed_hint
       return BLOCKED if @by_card.empty?

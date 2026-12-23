@@ -8,6 +8,8 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/layout/wide_layout.dart';
+import '../../core/widgets/page_band.dart';
+import '../../core/widgets/page_list.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/whole_text.dart';
 import '../payments/wallet_frame.dart';
@@ -57,33 +59,30 @@ class _Frame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    final wide = HcLayout.wideOf(context);
-    final ink = wide ? c.ink : c.paper;
-    // The arrow's own space lines it up with the edge.
-    final title = Transform.translate(
-      offset: const Offset(-HiCoachShape.space12, 0),
-      child: Row(
-        mainAxisSize: wide ? MainAxisSize.min : MainAxisSize.max,
-        children: [
-          IconButton(
-            tooltip: 'Back',
-            onPressed: () =>
-                context.canPop() ? context.pop() : context.go(Routes.schedule),
-            icon: Icon(Symbols.chevron_left_rounded, color: ink),
-          ),
-          Flexible(
-            child: Semantics(
-              header: true,
-              child: Text(
-                'Students away',
-                style: HiCoachText.title1.copyWith(color: ink),
+    if (HcLayout.wideOf(context)) {
+      // The arrow's own space lines it up with the edge.
+      final title = Transform.translate(
+        offset: const Offset(-HiCoachShape.space12, 0),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+              tooltip: 'Back',
+              onPressed: () => leavePage(context, Routes.schedule),
+              icon: Icon(Symbols.chevron_left_rounded, color: c.ink),
+            ),
+            Flexible(
+              child: Semantics(
+                header: true,
+                child: Text(
+                  'Students away',
+                  style: HiCoachText.title1.copyWith(color: c.ink),
+                ),
               ),
             ),
-          ),
-        ],
-      ),
-    );
-    if (wide) {
+          ],
+        ),
+      );
       return Scaffold(
         backgroundColor: c.paper2,
         body: SafeArea(
@@ -125,27 +124,11 @@ class _Frame extends StatelessWidget {
       backgroundColor: c.paper2,
       body: Column(
         children: [
-          Container(
-            width: double.infinity,
-            padding: EdgeInsets.fromLTRB(
-              HiCoachShape.space20,
-              MediaQuery.paddingOf(context).top + HiCoachShape.space12,
-              HiCoachShape.space20,
-              HiCoachShape.space16,
-            ),
-            decoration: BoxDecoration(
-              color: c.ink,
-              borderRadius: joined
-                  ? null
-                  : const BorderRadius.vertical(
-                      bottom: Radius.circular(HiCoachShape.radiusLg),
-                    ),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: HiCoachShape.space8,
-              children: [title, ?period],
-            ),
+          HcPageBand(
+            onBack: () => leavePage(context, Routes.schedule),
+            title: 'Students away',
+            below: period,
+            joined: joined,
           ),
           Expanded(child: child),
         ],
@@ -220,7 +203,7 @@ class _MonthState extends ConsumerState<_Month> {
     Widget band({required bool card}) =>
         _Band(page: widget.page, card: card, onWeek: _show);
     if (wide && MediaQuery.sizeOf(context).width >= 860) {
-      return ListView(
+      return HcPageList(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.only(bottom: HiCoachShape.space32),
         children: [

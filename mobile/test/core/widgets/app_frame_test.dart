@@ -1,13 +1,16 @@
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/widgets/app_frame.dart';
+import 'package:hi_coach/core/widgets/ink_band.dart';
 import 'package:hi_coach/core/widgets/side_menu.dart';
 import 'package:material_ui/material_ui.dart'
-    show FilledButton, FloatingActionButton, OutlinedButton, Size, ValueKey;
+    show FilledButton, Offset, OutlinedButton, Size, TextField, ValueKey;
 
 import '../../features/home/home_screen_test.dart'
     show appWith, home, requestsExample;
 import '../../support/fake_api.dart';
+import '../../support/parse_example.dart';
 
 /// A window [width] wide, as on a computer.
 Future<void> window(WidgetTester t, double width) async {
@@ -72,16 +75,46 @@ void main() {
     await appWith(home(), requests: requestsExample()).pump(t);
     expect(find.byKey(const ValueKey('side-menu-0')), findsNothing);
     expect(find.byKey(const ValueKey('hc-tab-badge')), findsOneWidget);
-    // And the floating New lesson button.
-    expect(find.byType(FloatingActionButton), findsOneWidget);
+    // And New lesson at the top.
+    expect(find.widgetWithText(FilledButton, 'New lesson'), findsOneWidget);
   });
 
-  testWidgets('on a computer New lesson is in the menu, not floating', (
-    t,
-  ) async {
+  testWidgets('turning an iPad with words half typed keeps them', (t) async {
+    t.view.padding = const FakeViewPadding(top: 24);
+    await window(t, 820);
+    final app = TestApp(
+      token: 'tok',
+      reply: (o) => switch (o.path) {
+        '/api/v1/me' => jsonReply(200, {'user': userJson()}),
+        '/api/v1/coach/promo_codes' => jsonReply(
+          200,
+          readExample('coach_promo_codes'),
+        ),
+        _ => errorReply(404, 'not_found'),
+      },
+    );
+    await app.pump(t);
+    app.container.read(routerProvider).go(Routes.settingsPromoCodeNew);
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).first, 'HALFTYPED');
+    await window(t, 1180);
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('side-menu-0')), findsOneWidget);
+    expect(find.text('HALFTYPED'), findsOneWidget);
+    // The clock and the battery are light, over one dark strip.
+    final clock = t.binding.renderViews.first.debugLayer!
+        .find<SystemUiOverlayStyle>(const Offset(590, 5));
+    expect(clock, lightStatusBar);
+    expect(t.getTopLeft(find.byKey(const ValueKey('wide-main'))).dy, 24);
+    await window(t, 820);
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('side-menu-0')), findsNothing);
+    expect(find.text('HALFTYPED'), findsOneWidget);
+  });
+
+  testWidgets('on a computer New lesson is in the menu alone', (t) async {
     await window(t, 1280);
     await appWith(home()).pump(t);
-    expect(find.byType(FloatingActionButton), findsNothing);
     expect(find.widgetWithText(FilledButton, 'New lesson'), findsOneWidget);
     expect(
       find.widgetWithText(OutlinedButton, 'Invite students'),

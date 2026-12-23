@@ -16,15 +16,36 @@ class WebAccountClosureTest < ActionDispatch::IntegrationTest
   def sign_in_on_web(user) = post("/auth/password", params: { email: user.email, password: "correct-horse", return_to: "/account" })
 
   test "Account has the way in, and signed out the page goes to Account's sign-in buttons" do
+    to_sign_in = "/account?return_to=%2Faccount%2Fclose"
     get PATH
-    assert_redirected_to "/account"
+    assert_redirected_to to_sign_in
     post PATH, params: { confirm: "CLOSE" }
-    assert_redirected_to "/account"
+    assert_redirected_to to_sign_in
     assert_nil sarah.reload.closed_at
+
+    # The stores publish this address: after a slip in the password too, signing in goes on to it.
+    get to_sign_in
+    assert_select "form[action='/auth/password'] input[name='return_to'][value=?]", PATH
+    post "/auth/password", params: { email: sarah.email, password: "wrong", return_to: PATH }
+    follow_redirect!
+    assert_redirected_to to_sign_in
+    follow_redirect!
+    assert_includes response.body, "Email or password is not right."
 
     sign_in_on_web(sarah)
     get "/account"
     assert_select "a[href='/account/close']", "Close your account"
+  end
+
+  test "credit kept for a request opens that request's page" do
+    give_credit(sarah, 60)
+    asked = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-16 10:00"), ends_at: t("2026-12-16 11:00"), status: "waiting_for_coach")
+    sign_in_on_web(sarah)
+    get "/account/close"
+    assert_select "a[href=?]", "/home/lessons/#{asked.id}"
+    get "/home/lessons/#{asked.id}"
+    assert_response :ok
+    assert_select "button", "Take back request"
   end
 
   test "with things outstanding the page lists them, with where each is dealt with, and has no word to type" do
@@ -97,7 +118,7 @@ class WebAccountClosureTest < ActionDispatch::IntegrationTest
     get "/account"
     assert_select "a[href='/account/close']", count: 0, text: "Close your account"
     get PATH
-    assert_redirected_to "/account"
+    assert_redirected_to "/account?return_to=%2Faccount%2Fclose"
 
     # A Google sign-in to the closed account is told why it can't be used, by the sign-in buttons.
     sarah.update_columns(google_uid: "g-sarah")

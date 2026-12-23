@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
@@ -102,9 +104,10 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
         builder: (context, box) => Column(
           children: [
             // With large text on a small phone the header alone could fill
-            // the screen: it keeps to half and scrolls inside that.
+            // the screen: it keeps to three fifths, which holds all of it at
+            // the usual text size, and scrolls inside that.
             ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: box.maxHeight / 2),
+              constraints: BoxConstraints(maxHeight: box.maxHeight * 0.6),
               child: SingleChildScrollView(
                 primary: false,
                 child: _Header(
@@ -133,9 +136,6 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
             ),
           ],
         ),
-      ),
-      floatingActionButton: const NewLessonButton(
-        tabIndex: HcTabBar.scheduleIndex,
       ),
       bottomNavigationBar: HcTabBar(
         currentIndex: HcTabBar.scheduleIndex,
@@ -304,6 +304,7 @@ class _Header extends StatelessWidget {
           ? _wide(context)
           : _column(
               Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: HiCoachShape.space12,
                 children: [
                   // With large text Day and Week go under the title, which
@@ -328,6 +329,7 @@ class _Header extends StatelessWidget {
                         SizedBox(width: 144, child: _views()),
                       ],
                     ),
+                  const NewLessonButton(tabIndex: HcTabBar.scheduleIndex),
                   HcSegmentedControl(
                     segments: [
                       HcSegment(
@@ -348,16 +350,23 @@ class _Header extends StatelessWidget {
     );
   }
 
-  /// On a computer: the title, then both switches, on one line.
+  /// On a computer: the title, then both switches, on one line. Beside the
+  /// menu on an upright 13-inch iPad the filters take half, or the title had
+  /// no room for its words.
   Widget _wide(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(child: _title(context)),
-        const SizedBox(width: HiCoachShape.space16),
-        SizedBox(width: 480, child: _filters()),
-        const SizedBox(width: HiCoachShape.space12),
-        SizedBox(width: 144, child: _views()),
-      ],
+    return LayoutBuilder(
+      builder: (context, constraints) => Row(
+        children: [
+          Expanded(child: _title(context)),
+          const SizedBox(width: HiCoachShape.space16),
+          SizedBox(
+            width: math.min(480, constraints.maxWidth / 2),
+            child: _filters(),
+          ),
+          const SizedBox(width: HiCoachShape.space12),
+          SizedBox(width: 144, child: _views()),
+        ],
+      ),
     );
   }
 

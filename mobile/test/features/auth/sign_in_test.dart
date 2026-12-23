@@ -57,6 +57,7 @@ Future<void> _signIn(WidgetTester t, _Pages pages) async {
 }
 
 Future<void> _openEmail(WidgetTester t) async {
+  await t.ensureVisible(find.text('Sign in with email'));
   await t.tap(find.text('Sign in with email'));
   await t.pumpAndSettle();
 }
@@ -701,16 +702,20 @@ void main() {
       },
     );
 
-    testOn(TargetPlatform.iOS, 'other errors show the generic message', (
-      t,
-    ) async {
-      final app = TestApp(reply: googleReply(() => errorReply(500, 'boom')));
-      await openPasswordScreen(t, app);
-      await enterPassword(t, 'pw');
-      await t.tap(find.text('Continue'));
-      await t.pumpAndSettle();
-      expect(find.text('Something went wrong. Try again.'), findsOneWidget);
-    });
+    testOn(
+      TargetPlatform.iOS,
+      "a refusal the app doesn't know is said in the server's words",
+      (t) async {
+        final app = TestApp(
+          reply: googleReply(() => errorReply(429, 'new_code')),
+        );
+        await openPasswordScreen(t, app);
+        await enterPassword(t, 'pw');
+        await t.tap(find.text('Continue'));
+        await t.pumpAndSettle();
+        expect(find.text('test message for new_code'), findsOneWidget);
+      },
+    );
 
     testOn(
       TargetPlatform.iOS,
@@ -803,6 +808,7 @@ void main() {
       ),
       findsOneWidget,
     );
+    await t.ensureVisible(find.text('Sign in with email'));
     await t.tap(find.text('Sign in with email'));
     await t.pumpAndSettle();
     expect(find.text('Password'), findsOneWidget, reason: 'the email screen');

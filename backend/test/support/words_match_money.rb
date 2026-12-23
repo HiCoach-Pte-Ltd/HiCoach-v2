@@ -15,6 +15,7 @@ module WordsMatchMoney
     "distance charge only with a trip" => { surcharge_cents: 1000, surcharge_when_no_trip: false },
     "the lowest card payment" => { rate_cents: 300, credit: [ [ 55 ] ] },
     "free" => { rate_cents: 0 },
+    "paid in the old app" => { paid_in_old_app: true },
     "expired credit" => { credit: [ [ 60, EXPIRED ] ] },
     "part expired credit" => { credit: [ [ 30, EXPIRED ], [ 30 ] ] }
   }.freeze
@@ -74,4 +75,9 @@ module WordsMatchMoney
   end
 
   def minutes(text) = text[/(\d+) h/, 1].to_i * 60 + text[/(\d+) min/, 1].to_i
+
+  # "1.5 credits refunded" or "55 min of credit refunded" (Credits::Said).
+  def refunded_minutes(line)
+    (line[/([\d.]+) credits? refunded/, 1].to_f * 60).round + minutes(line[/([\dhmin ]+)of credit refunded/].to_s)
+  end
 end

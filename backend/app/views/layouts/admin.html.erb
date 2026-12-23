@@ -19,23 +19,27 @@
         <span class="admin-tag">Admin</span>
       </span>
       <% if current_staff %>
-        <% reported = ReviewReport.open.count %>
+        <% chats = ChatReport.not_dealt_with.count %>
+        <% reviews = ReviewReport.open.count %>
+        <% coaches = ProfileReport.not_dealt_with.count %>
         <% to_pay = Payouts::List.due_count(Time.current) %>
-        <% owed = UnpaidCharge.owing.count %>
+        <%# With what the old app took to give back by hand, for its first 14 days: nothing records that it is done. %>
+        <% owed = UnpaidCharge.owing.count + LeftOverPayment.open.count + Lesson.old_app_to_give_back.where("cancellations.cancelled_at > ?", 14.days.ago).count %>
         <% disputed = CardDispute.needing_answer.count %>
         <% disagreed = Disagreement.undecided.count + CardRefund.failed.count %>
         <%# A phone: the links and who is signed in open from here, with what waits on staff in all. The button
             shows only there, once the script below can work it. %>
-        <% waiting = reported + to_pay + owed + disputed + disagreed %>
+        <% waiting = chats + reviews + coaches + to_pay + owed + disputed + disagreed %>
         <button type="button" class="admin-menu" id="admin-menu" aria-controls="admin-nav" aria-expanded="false" hidden><%= waiting.zero? ? "Menu" : "Menu (#{waiting})" %></button>
         <nav class="admin-nav" id="admin-nav" aria-label="Admin">
-          <%= link_to "Chats", admin_chats_path, class: ("is-current" if controller_name.in?(%w[chats chat_messages chat_reports])) %>
+          <%# With reports waiting it opens them, as "Coaches" does below; the page's other tabs are one press away. %>
+          <%= link_to(chats.zero? ? "Chats" : "Chats (#{chats})", chats.zero? ? admin_chats_path : admin_chats_path(view: "reported"),
+                      class: ("is-current" if controller_name.in?(%w[chats chat_messages chat_reports]))) %>
           <%= link_to "Chat log", admin_chat_openings_path, class: ("is-current" if controller_name == "chat_openings") %>
-          <%= link_to(reported.zero? ? "Reviews" : "Reviews (#{reported})", admin_reviews_path,
+          <%= link_to(reviews.zero? ? "Reviews" : "Reviews (#{reviews})", admin_reviews_path,
                       class: ("is-current" if controller_name == "reviews")) %>
           <%# With reports waiting it opens them (ProfileReportsController), which has a tab for every coach. %>
-          <% reported = ProfileReport.not_dealt_with.count %>
-          <%= link_to(reported.zero? ? "Coaches" : "Coaches (#{reported})", reported.zero? ? admin_coaches_path : admin_profile_reports_path,
+          <%= link_to(coaches.zero? ? "Coaches" : "Coaches (#{coaches})", coaches.zero? ? admin_coaches_path : admin_profile_reports_path,
                       class: ("is-current" if controller_name.in?(%w[coaches coach_verifications penalty_points coach_media coach_sports profile_reports]))) %>
           <%= link_to "Students", admin_students_path, class: ("is-current" if controller_name == "students") %>
           <%= link_to "Lessons", admin_lessons_path, class: ("is-current" if controller_name.in?(%w[lessons lesson_changes group_classes])) %>
@@ -80,6 +84,26 @@
 
     <% if current_staff %>
       <script>
+        // On a phone a table's rows stack, each cell with its column's name (admin.css, is-stacked). The roles keep it a
+        // table for a screen reader, which the stacking would end. A table with names down its side as well stays as it is.
+        document.querySelectorAll(".admin-table").forEach(function (table) {
+          var names = Array.from(table.querySelectorAll("thead th"), function (th) { return th.textContent.trim(); });
+          if (!names.length || table.querySelector("tbody th")) return;
+          table.classList.add("is-stacked");
+          table.setAttribute("role", "table");
+          table.querySelectorAll("thead, tbody").forEach(function (part) { part.setAttribute("role", "rowgroup"); });
+          table.querySelectorAll("tr").forEach(function (row) { row.setAttribute("role", "row"); });
+          table.querySelectorAll("thead th").forEach(function (th) { th.setAttribute("role", "columnheader"); });
+          table.querySelectorAll("tbody tr").forEach(function (row) {
+            Array.from(row.cells).forEach(function (cell, at) {
+              cell.setAttribute("role", "cell");
+              if (names[at] && cell.colSpan === 1) cell.dataset.label = names[at];
+              cell.classList.toggle("has-form", !!cell.querySelector("form"));
+              cell.classList.toggle("is-blank", !cell.textContent.trim() && !cell.querySelector("img, input, button"));
+            });
+          });
+        });
+
         // A form is sent once: a second press on its way would add a second point or send a message twice.
         // It runs after a form's own question (onsubmit), so "Cancel" leaves the button as it was.
         document.addEventListener("submit", function (event) {

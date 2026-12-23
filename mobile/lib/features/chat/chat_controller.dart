@@ -19,11 +19,23 @@ final chatListProvider =
     );
 
 class ChatListController extends AsyncNotifier<ChatList> {
+  /// Read again, the list keeps as many chats as were shown, so a coach
+  /// further down stays where they were.
   @override
   Future<ChatList> build() async {
-    final list = ChatList.fromJson(
-      await ref.watch(apiClientProvider).get(_chats),
-    );
+    final api = ref.watch(apiClientProvider);
+    // A number that goes up is a message this list doesn't show yet.
+    ref.listen(unreadMessagesProvider, (before, count) {
+      if (state.isLoading || count <= (before ?? count)) return;
+      ref.invalidateSelf();
+    });
+    final shown = state.value?.chats.length ?? 0;
+    var list = ChatList.fromJson(await api.get(_chats));
+    while (list.chats.length < shown) {
+      final next = list.nextPage;
+      if (next == null) break;
+      list = _adding(list, await _page(next));
+    }
     if (ref.mounted) ref.read(unreadMessagesProvider.notifier).set(list.unread);
     return list;
   }
@@ -33,16 +45,26 @@ class ChatListController extends AsyncNotifier<ChatList> {
     final shown = state.value;
     final page = shown?.nextPage;
     if (shown == null || page == null) return;
-    final more = ChatList.fromJson(
-      await ref.read(apiClientProvider).get(_chats, query: {'page': '$page'}),
-    );
+    final more = await _page(page);
     if (!ref.mounted) return;
-    state = AsyncData(
-      ChatList(
-        chats: [...shown.chats, ...more.chats],
-        nextPage: more.nextPage,
-        unread: more.unread,
-      ),
+    state = AsyncData(_adding(state.value ?? shown, more));
+  }
+
+  Future<ChatList> _page(int page) async => ChatList.fromJson(
+    await ref.read(apiClientProvider).get(_chats, query: {'page': '$page'}),
+  );
+
+  /// A message since the last page was read moves the rest down one, so a
+  /// chat already shown can come again: it is left out.
+  static ChatList _adding(ChatList list, ChatList more) {
+    final shown = {for (final chat in list.chats) chat.id};
+    return ChatList(
+      chats: [
+        ...list.chats,
+        ...more.chats.where((chat) => !shown.contains(chat.id)),
+      ],
+      nextPage: more.nextPage,
+      unread: more.unread,
     );
   }
 }
@@ -64,6 +86,8 @@ class ChatThreadController extends AsyncNotifier<ChatThread> {
   bool _refreshing = false;
   bool _changedMeanwhile = false;
 
+  /// Read again (the app is back from the background), the chat opens a new
+  /// live connection and keeps the earlier messages already shown.
   @override
   Future<ChatThread> build() async {
     final live = ref
@@ -75,7 +99,7 @@ class ChatThreadController extends AsyncNotifier<ChatThread> {
       await ref.watch(apiClientProvider).get(_path),
     );
     if (thread.unread > 0) unawaited(_markRead());
-    return thread;
+    return state.value?.refreshedWith(thread) ?? thread;
   }
 
   /// The server says the chat changed: shows it as the API now has it. One
@@ -192,7 +216,11 @@ final chatPeopleProvider = FutureProvider.autoDispose
       // A name typed goes in the body, out of the address, which servers log.
       final answer = query.isEmpty
           ? await api.get('$_chats/people')
-          : await api.post('$_chats/people', body: {'query': query});
+          : await api.post(
+              '$_chats/people',
+              body: {'query': query},
+              asks: true,
+            );
       return jsonList(answer, 'people', ChatPerson.fromJson);
     });
 

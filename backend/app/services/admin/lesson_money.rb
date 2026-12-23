@@ -5,13 +5,19 @@ module Admin
   # a refund is each CardRefund with where it stands, and the coach's earnings are the coach's wallet
   # rows for this lesson, added up when there is more than one.
   class LessonMoney
-    Line = Data.define(:label, :value)
+    # at: when it happened, and by: the staff member who did it, where the records say. word: what happened then,
+    # when the line itself doesn't say ("since", "decided").
+    Line = Data.define(:label, :value, :at, :by, :word) do
+      def initialize(label:, value:, at: nil, by: nil, word: nil) = super
+    end
 
     EARNING_LABELS = {
       "lesson_charge" => "Coach's earning", "cancellation_charge" => "Coach's earning for the late cancellation",
-      "package_credit_used" => "Coach's earning from the package", "refund" => "Off the coach for what went back to the card",
+      "package_credit_used" => "Coach's earning from the package", "class_charge" => "Coach's earning",
+      "class_month" => "Coach's earning from the month's payment", "refund" => "Off the coach for what went back to the card",
       "chargeback" => "Taken from the coach for a disputed payment", "chargeback_returned" => "Returned to the coach after a dispute",
-      "promo_code" => "Paid to the coach by HiCoach for its promo code"
+      "promo_code" => "Paid to the coach by HiCoach for its promo code",
+      "promo_code_returned" => "Taken back from the coach for the promo code: credit paid the lesson"
     }.freeze
 
     # How an unpaid charge stopped being owed (UnpaidCharge#paid_to); a charge paid by card has no
@@ -26,8 +32,11 @@ module Admin
     end
 
     # Lines in the order staff read them; empty when no money is recorded for the lesson.
-    def lines
-      [ *old_app, *owed, *waiting, *held, *charged, *credit, *refunds, *credit_back, *earnings ]
+    def lines = [ *payer_lines, *earnings ]
+
+    # Only what the payer paid, owes and got back: for a page the bank reads, where the coach's wallet has no place.
+    def payer_lines
+      [ *old_app, *to_give_back, *owed, *waiting, *held, *charged, *credit, *refunds, *credit_back ]
     end
 
     private
@@ -38,15 +47,24 @@ module Admin
       Line.new("Payment", paid) if paid
     end
 
+    # The old app took the money and the coach didn't show up. Its price here is worked out from what the old app asked.
+    def to_give_back
+      return unless Lesson.old_app_to_give_back.exists?(@lesson.id)
+
+      Line.new("To give back by hand, in Stripe", "#{Copy.money(@lesson.price_cents)}: the coach didn't show up")
+    end
+
     def owed
       charge = @lesson.unpaid_charge
       return unless charge
 
       cents = "#{Copy.money(charge.amount_cents)} (#{Reasons.unpaid(charge)})"
       if !charge.paid?
-        Line.new("Owed", charge.covered? ? "#{cents}, HiCoach paid the coach meanwhile" : cents)
+        return Line.new(label: "Owed", value: cents, at: charge.created_at, word: "since") unless charge.covered?
+
+        Line.new("Owed", "#{cents}, HiCoach paid the coach meanwhile", charge.covered_at, charge.covered_by&.name)
       elsif SETTLED.key?(charge.paid_to)
-        Line.new("Was owed", "#{cents}, #{SETTLED.fetch(charge.paid_to)}")
+        Line.new("Was owed", "#{cents}, #{SETTLED.fetch(charge.paid_to)}", charge.paid_at, charge.marked_paid_by&.name)
       end
     end
 
@@ -57,22 +75,36 @@ module Admin
 
     def held
       payment = @lesson.card_payments.find(&:held?)
-      Line.new("Held on the card", Copy.money(payment.amount_cents)) if payment
+      return unless payment
+      return Line.new("Taken from the card before the lesson", Copy.money(payment.charged_cents), payment.taken_early_at) if payment.taken_early_at
+
+      Line.new("Held on the card", Copy.money(payment.amount_cents), payment.held_at)
     end
 
     def charged
-      payment = @lesson.card_payments.find { _1.status == "charged" }
-      Line.new("Charged to the card", Copy.money(payment.charged_cents)) if payment
+      payment = CardPayment.taken(@lesson)
+      return unless payment
+
+      Line.new(payment.taken_early_at ? "Taken from the card before the lesson" : "Charged to the card",
+               Copy.money(payment.charged_cents), payment.taken_early_at || payment.settled_at)
     end
 
+    # Held while the lesson is booked; used once it has been taught or cancelled late; back with the student once it
+    # is cancelled free or declined, though the lesson keeps its number (Credits::Settle).
     def credit
       minutes = @lesson.reserved_credit_minutes
-      Line.new("Paid with credit", Copy.duration(minutes)) if minutes.positive?
+      return unless minutes.positive?
+
+      label = if Credits::Settle::BOOKED.include?(@lesson.status) then "Credit held"
+      elsif Credits::Settle.gone_back?(@lesson) then "Credit held, then given back"
+      else "Paid with credit"
+      end
+      Line.new(label, Copy.duration(minutes))
     end
 
     def refunds
       @lesson.card_payments.flat_map(&:card_refunds).sort_by(&:created_at).map do |refund|
-        Line.new("Given back to the card", "#{Copy.money(refund.amount_cents)}, #{refund.standing}")
+        Line.new(label: "Given back to the card", value: "#{Copy.money(refund.amount_cents)}, #{refund.standing}", at: refund.created_at, word: "decided")
       end
     end
 
@@ -81,9 +113,11 @@ module Admin
       Line.new("Given back as credit", Copy.duration(minutes)) if minutes.positive?
     end
 
+    def earned = CoachEarning.where(lesson: @lesson).to_a
+
     def earnings
-      rows = CoachEarning.where(lesson: @lesson).order(:earned_at, :id).to_a
-      lines = rows.map { Line.new(EARNING_LABELS.fetch(_1.source, _1.source.tr("_", " ").capitalize), Copy.signed_money(_1.amount_cents)) }
+      rows = earned.sort_by { [ _1.earned_at, _1.id ] }
+      lines = rows.map { Line.new(EARNING_LABELS.fetch(_1.source, _1.source.tr("_", " ").capitalize), Copy.signed_money(_1.amount_cents), _1.earned_at) }
       lines << Line.new("Coach's earning in all", Copy.signed_money(rows.sum(&:amount_cents))) if rows.size > 1
       lines
     end

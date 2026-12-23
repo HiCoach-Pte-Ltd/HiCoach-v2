@@ -1,3 +1,4 @@
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
@@ -5,12 +6,14 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
-import '../../core/api/api_error.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/ink_band.dart';
+import '../../core/widgets/left_early.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
+import '../../core/widgets/page_band.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/refusal.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber;
@@ -31,7 +34,8 @@ enum ChatSide { coach, student }
 enum ChatMenu { report, block, unblock }
 
 /// The top of a chat: Back, the other person's photo and name, a line under
-/// it, and the menu once the chat has loaded.
+/// it, and the menu once the chat has loaded. Dark on a phone, as every page's
+/// top (docs/brand.md, "One kind of page top").
 class ChatHeader extends StatelessWidget {
   const ChatHeader({
     super.key,
@@ -56,68 +60,84 @@ class ChatHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final name = this.name;
-    return Container(
-      color: c.paper,
-      padding: const EdgeInsets.fromLTRB(
-        HiCoachShape.space8,
-        HiCoachShape.space4,
-        HiCoachShape.space16,
-        HiCoachShape.space8,
-      ),
-      child: Row(
-        children: [
-          IconButton(
-            tooltip: 'Back',
-            onPressed: onBack,
-            icon: Icon(Symbols.chevron_left_rounded, color: c.ink),
-          ),
-          if (name != null) ...[
-            HcAvatar(name: name, photoUrl: photoUrl),
-            const SizedBox(width: HiCoachShape.space12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      name,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: HiCoachText.bodyStrong.copyWith(color: c.ink),
+    final dark = HcPageBand.darkOf(context);
+    final ink = dark ? c.paper : c.ink;
+    final side = ButtonStyle(side: hcButtonSide(c, onDark: dark));
+    // Large text gives the name and the line a second row before cutting.
+    final large = HcLayout.largeTextOf(context);
+    final row = Row(
+      children: [
+        IconButton(
+          tooltip: 'Back',
+          onPressed: onBack,
+          icon: Icon(Symbols.chevron_left_rounded, color: ink),
+          style: side,
+        ),
+        if (name != null) ...[
+          HcAvatar(name: name, photoUrl: photoUrl, onDark: dark),
+          const SizedBox(width: HiCoachShape.space12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Semantics(
+                  header: true,
+                  child: Text(
+                    name,
+                    maxLines: large ? 2 : 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: HiCoachText.bodyStrong.copyWith(color: ink),
+                  ),
+                ),
+                if (line case final line?)
+                  Text(
+                    line,
+                    maxLines: large ? 2 : 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: HiCoachText.caption.copyWith(
+                      color: dark ? c.greyOnDark : c.grey,
                     ),
                   ),
-                  if (line case final line?)
-                    Text(
-                      line,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: HiCoachText.caption.copyWith(color: c.grey),
-                    ),
-                ],
-              ),
+              ],
             ),
-            if (onMenu != null)
-              IconButton(
-                key: const ValueKey('chat-menu'),
-                tooltip: 'Report or block',
-                onPressed: onMenu,
-                icon: Icon(Symbols.more_horiz_rounded, color: c.ink),
-              ),
-          ],
+          ),
+          if (onMenu != null)
+            IconButton(
+              key: const ValueKey('chat-menu'),
+              tooltip: 'Report or block',
+              onPressed: onMenu,
+              icon: Icon(Symbols.more_horiz_rounded, color: ink),
+              style: side,
+            ),
         ],
-      ),
+      ],
     );
+    const padding = EdgeInsets.fromLTRB(
+      HiCoachShape.space8,
+      HiCoachShape.space8,
+      HiCoachShape.space16,
+      HiCoachShape.space12,
+    );
+    return dark
+        ? HcInkBand(padding: padding, child: row)
+        : DecoratedBox(
+            decoration: BoxDecoration(
+              border: Border(bottom: BorderSide(color: c.line)),
+            ),
+            child: Padding(padding: padding, child: row),
+          );
   }
 }
 
 /// The messages, the oldest at the top, drawn from the bottom so the chat
 /// opens at the latest; the day above the first message of each day, "Seen"
 /// under the person's own last one once it is read, and "Earlier messages"
-/// at the top while there are more.
-class ChatMessageList extends StatelessWidget {
+/// at the top while there are more. A screen reader hears who wrote each
+/// message, and one from the other person or HiCoach as it arrives.
+class ChatMessageList extends StatefulWidget {
   const ChatMessageList({
     super.key,
+    required this.other,
     required this.messages,
     required this.hasEarlier,
     required this.loadingEarlier,
@@ -125,6 +145,9 @@ class ChatMessageList extends StatelessWidget {
     required this.emptyLine,
     required this.card,
   });
+
+  /// The other person's first name.
+  final String other;
 
   final List<ChatMessage> messages;
   final bool hasEarlier;
@@ -134,18 +157,46 @@ class ChatMessageList extends StatelessWidget {
   /// What shows while there are no messages.
   final String emptyLine;
 
-  /// How a card is drawn on this side.
-  final Widget Function(ChatCard card) card;
+  /// How a card is drawn on this side; a screen reader hears who sent it.
+  final Widget Function(ChatCard card, String saidBy) card;
+
+  @override
+  State<ChatMessageList> createState() => _ChatMessageListState();
+}
+
+class _ChatMessageListState extends State<ChatMessageList> {
+  String _saidBy(ChatMessage m) => m.mine ? 'You' : m.from ?? widget.other;
+
+  /// Says what arrived since the last build, once: "Lisa: See you at 8."
+  /// Earlier messages are put in front, so they stay silent, as does a chat
+  /// with another screen on top.
+  @override
+  void didUpdateWidget(ChatMessageList old) {
+    super.didUpdateWidget(old);
+    final known = {for (final m in old.messages) m.id};
+    final arrived = widget.messages.reversed
+        .takeWhile((m) => !known.contains(m.id))
+        .where((m) => !m.mine)
+        .toList()
+        .reversed;
+    if (arrived.isEmpty || !(ModalRoute.isCurrentOf(context) ?? true)) return;
+    SemanticsService.sendAnnouncement(
+      View.of(context),
+      [for (final m in arrived) '${_saidBy(m)}: ${m.text}'].join(' '),
+      TextDirection.ltr,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
+    final messages = widget.messages;
     if (messages.isEmpty) {
       return Center(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(HiCoachShape.margin),
           child: Text(
-            emptyLine,
+            widget.emptyLine,
             textAlign: TextAlign.center,
             style: HiCoachText.bodyText.copyWith(color: c.grey),
           ),
@@ -159,10 +210,10 @@ class ChatMessageList extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, box) {
         final items = <Widget>[
-          if (hasEarlier)
+          if (widget.hasEarlier)
             Center(
               child: TextButton(
-                onPressed: loadingEarlier ? null : onEarlier,
+                onPressed: widget.loadingEarlier ? null : widget.onEarlier,
                 child: const Text('Earlier messages'),
               ),
             ),
@@ -176,9 +227,10 @@ class ChatMessageList extends StatelessWidget {
           items.add(
             _Bubble(
               message: m,
+              saidBy: _saidBy(m),
               seen: m.seen && m.id == lastMine,
               maxWidth: box.maxWidth * 0.78,
-              card: card,
+              card: widget.card,
             ),
           );
         }
@@ -218,15 +270,17 @@ class _DayLabel extends StatelessWidget {
 class _Bubble extends StatelessWidget {
   const _Bubble({
     required this.message,
+    required this.saidBy,
     required this.seen,
     required this.maxWidth,
     required this.card,
   });
 
   final ChatMessage message;
+  final String saidBy;
   final bool seen;
   final double maxWidth;
-  final Widget Function(ChatCard card) card;
+  final Widget Function(ChatCard card, String saidBy) card;
 
   @override
   Widget build(BuildContext context) {
@@ -244,7 +298,7 @@ class _Bubble extends StatelessWidget {
                 : CrossAxisAlignment.start,
             children: [
               if (message.card case final cardJson?)
-                card(cardJson)
+                card(cardJson, saidBy)
               else
                 Container(
                   padding: const EdgeInsets.symmetric(
@@ -272,15 +326,24 @@ class _Bubble extends StatelessWidget {
                         ),
                       Text(
                         message.text,
+                        // Which side it is on says who wrote it; HiCoach's
+                        // has its name above.
+                        semanticsLabel: message.from == null
+                            ? '$saidBy: ${message.text}'
+                            : null,
                         style: HiCoachText.bodyText.copyWith(color: c.ink),
                       ),
                     ],
                   ),
                 ),
               const SizedBox(height: 2),
-              Text(
-                seen ? '${message.time} · Seen' : message.time,
-                style: HiCoachText.caption.copyWith(color: c.grey),
+              // After a card's own button, as it is drawn.
+              Semantics(
+                container: message.card != null,
+                child: Text(
+                  seen ? '${message.time} · Seen' : message.time,
+                  style: HiCoachText.caption.copyWith(color: c.grey),
+                ),
               ),
             ],
           ),
@@ -294,9 +357,18 @@ class _Bubble extends StatelessWidget {
 /// lines and status line. The coach's opens its lesson when [onTap] is given;
 /// the student's has its [action] under the lines.
 class ChatCardView extends StatelessWidget {
-  const ChatCardView({super.key, required this.card, this.onTap, this.action});
+  const ChatCardView({
+    super.key,
+    required this.card,
+    required this.saidBy,
+    this.onTap,
+    this.action,
+  });
 
   final ChatCard card;
+
+  /// Who sent it, for a screen reader: "You", "Lisa" or "HiCoach".
+  final String saidBy;
   final VoidCallback? onTap;
   final Widget? action;
 
@@ -331,6 +403,7 @@ class ChatCardView extends StatelessWidget {
               children: [
                 Text(
                   card.title,
+                  semanticsLabel: '$saidBy: ${card.title}',
                   style: HiCoachText.bodyStrong.copyWith(color: c.ink),
                 ),
                 for (final line in card.lines)
@@ -365,8 +438,45 @@ class ChatCardView extends StatelessWidget {
     if (tap == null) return box(false);
     return HcPressable(
       onTap: tap,
-      builder: (context, pressed) =>
-          Semantics(button: true, container: true, child: box(pressed)),
+      tapInBuilder: true,
+      builder: (context, pressed) => Semantics(
+        button: true,
+        container: true,
+        onTap: tap,
+        child: box(pressed),
+      ),
+    );
+  }
+}
+
+/// A message on its way from the box ([box]) to a chat that shows [shown].
+class ChatSending {
+  ChatSending(this.box, List<ChatMessage> shown)
+    : _typed = box.text,
+      _last = shown.lastOrNull?.id;
+
+  final TextEditingController box;
+  final String _typed;
+
+  /// The last message before it.
+  final String? _last;
+
+  String get text => _typed.trim();
+
+  /// Whether it is in the chat as it now stands ([shown]). A send whose
+  /// answer was lost on the way may have been taken all the same.
+  bool landedIn(List<ChatMessage> shown) => shown.reversed
+      .takeWhile((m) => m.id != _last)
+      .any((m) => m.mine && m.card == null && m.text == text);
+
+  /// Takes it out of the box. What was typed after it while it was on its way
+  /// stays.
+  void clear() {
+    if (!box.text.startsWith(_typed)) return;
+    final rest = box.text.substring(_typed.length).trimLeft();
+    box.value = TextEditingValue(
+      text: rest,
+      selection: TextSelection.collapsed(offset: rest.length),
     );
   }
 }
@@ -674,7 +784,8 @@ class ChatBlockSheet extends StatelessWidget {
 }
 
 /// "Report this chat": what happened, sent to HiCoach with the chat. [onSend]
-/// gives the notice to show once it is sent, and the sheet pops with it.
+/// gives the notice to show once it is sent, and the sheet pops with it, or
+/// says it over the chat when it was closed by hand meanwhile.
 class ChatReportSheet extends StatefulWidget {
   const ChatReportSheet({super.key, required this.onSend});
 
@@ -705,18 +816,14 @@ class _ChatReportSheetState extends State<ChatReportSheet> {
       _sending = true;
       _error = null;
     });
+    final messenger = ScaffoldMessenger.of(context);
     try {
       final notice = await widget.onSend(reason);
-      if (mounted) Navigator.of(context).pop(notice);
-    } on ApiError catch (e) {
-      if (mounted) setState(() => _error = e.message);
-    } on FormatException {
-      if (mounted) {
-        setState(
-          () =>
-              _error = 'The server sent something the app does not understand.',
-        );
-      }
+      if (saidOnceClosed(this, messenger, notice) || !mounted) return;
+      closeLessonSheet(context, notice);
+    } on Object catch (e) {
+      if (saidOnceClosed(this, messenger, e)) return;
+      setState(() => _error = refusalMessage(e));
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -787,9 +894,10 @@ class ChatRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final hasUnread = unread > 0;
+    final large = HcLayout.largeTextOf(context);
     final nameText = Text(
       name,
-      maxLines: 1,
+      maxLines: large ? 2 : 1,
       overflow: TextOverflow.ellipsis,
       style: HiCoachText.bodyStrong.copyWith(color: c.ink),
     );
@@ -823,7 +931,7 @@ class ChatRow extends StatelessWidget {
                   children: [
                     // With large text, when goes under the name, which
                     // no longer leaves it room beside.
-                    if (HcLayout.largeTextOf(context)) ...[
+                    if (large) ...[
                       nameText,
                       whenText,
                     ] else
@@ -837,7 +945,7 @@ class ChatRow extends StatelessWidget {
                     if (line case final line?)
                       Text(
                         line,
-                        maxLines: 1,
+                        maxLines: large ? 2 : 1,
                         overflow: TextOverflow.ellipsis,
                         style: HiCoachText.caption.copyWith(color: c.grey),
                       ),

@@ -1,6 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
@@ -13,6 +14,7 @@ import '../../core/widgets/avatar.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
+import '../../core/widgets/page_band.dart';
 import 'chat_controller.dart';
 import 'chat_models.dart';
 
@@ -30,12 +32,22 @@ class NewChatScreen extends ConsumerStatefulWidget {
 class _NewChatScreenState extends ConsumerState<NewChatScreen> {
   final _search = TextEditingController();
   String _query = '';
+  Timer? _searchTimer;
   bool _opening = false;
 
   @override
   void dispose() {
+    _searchTimer?.cancel();
     _search.dispose();
     super.dispose();
+  }
+
+  void _searchSoon(String text) {
+    _searchTimer?.cancel();
+    _searchTimer = Timer(
+      const Duration(milliseconds: 300),
+      () => setState(() => _query = text.trim()),
+    );
   }
 
   Future<void> _open(ChatPerson person) async {
@@ -67,96 +79,56 @@ class _NewChatScreenState extends ConsumerState<NewChatScreen> {
     final c = context.colors;
     final people = ref.watch(chatPeopleProvider(_query));
     final found = people.value;
-    return Scaffold(
-      backgroundColor: c.paper,
-      body: SafeArea(
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                HiCoachShape.space8,
-                HiCoachShape.space4,
-                HiCoachShape.space8,
-                0,
-              ),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: IconButton(
-                  tooltip: 'Back',
-                  onPressed: () => context.canPop()
-                      ? context.pop()
-                      : context.go(Routes.messages),
-                  icon: Icon(Symbols.chevron_left_rounded, color: c.ink),
-                ),
-              ),
-            ),
-            Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(
-                  HiCoachShape.space20,
-                  HiCoachShape.space8,
-                  HiCoachShape.space20,
-                  HiCoachShape.space32,
-                ),
-                children: [
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      'New message',
-                      style: HiCoachText.title1.copyWith(color: c.ink),
-                    ),
-                  ),
-                  const SizedBox(height: HiCoachShape.space16),
-                  HcTextField(
-                    label: 'Find a student or parent',
-                    controller: _search,
-                    textInputAction: TextInputAction.search,
-                    textCapitalization: TextCapitalization.words,
-                    maxLength: 60,
-                    onChanged: (text) => setState(() => _query = text.trim()),
-                  ),
-                  const SizedBox(height: HiCoachShape.space16),
-                  if (found == null && people.hasError)
-                    Text(
-                      "Couldn't load your students. Check your connection "
-                      'and try again.',
-                      style: HiCoachText.bodyText.copyWith(color: c.grey),
-                    )
-                  else if (found == null)
-                    Padding(
-                      padding: const EdgeInsets.all(HiCoachShape.space24),
-                      child: Center(
-                        child: CircularProgressIndicator(color: c.emerald700),
-                      ),
-                    )
-                  else if (found.isEmpty)
-                    Text(
-                      _query.isEmpty
-                          ? 'You can write to a student once they have a '
-                                'lesson, a lesson link or a package with you.'
-                          : 'Nobody with that name has a lesson or a package '
-                                'with you.',
-                      style: HiCoachText.bodyText.copyWith(color: c.grey),
-                    )
-                  else
-                    HcList(
-                      children: [
-                        for (final person in found)
-                          HcListRow(
-                            key: ValueKey('person-${person.id}'),
-                            lead: HcAvatar(name: person.name, photoUrl: null),
-                            title: person.name,
-                            sub: person.line,
-                            onTap: _opening ? null : () => _open(person),
-                          ),
-                      ],
-                    ),
-                ],
-              ),
-            ),
-          ],
-        ),
+    return HcInnerPage(
+      band: HcPageBand(
+        onBack: () => leavePage(context, Routes.messages),
+        title: 'New message',
       ),
+      spacing: HiCoachShape.space16,
+      children: [
+        HcTextField(
+          label: 'Find a student or parent',
+          controller: _search,
+          textInputAction: TextInputAction.search,
+          textCapitalization: TextCapitalization.words,
+          maxLength: 60,
+          onChanged: _searchSoon,
+        ),
+        if (found == null && people.hasError)
+          Text(
+            "Couldn't load your students. Check your connection and try "
+            'again.',
+            style: HiCoachText.bodyText.copyWith(color: c.grey),
+          )
+        else if (found == null)
+          Padding(
+            padding: const EdgeInsets.all(HiCoachShape.space24),
+            child: Center(
+              child: CircularProgressIndicator(color: c.emerald700),
+            ),
+          )
+        else if (found.isEmpty)
+          Text(
+            _query.isEmpty
+                ? 'You can write to a student once they have a lesson, a '
+                      'lesson link or a package with you.'
+                : 'Nobody with that name has a lesson or a package with you.',
+            style: HiCoachText.bodyText.copyWith(color: c.grey),
+          )
+        else
+          HcList(
+            children: [
+              for (final person in found)
+                HcListRow(
+                  key: ValueKey('person-${person.id}'),
+                  lead: HcAvatar(name: person.name, photoUrl: null),
+                  title: person.name,
+                  sub: person.line,
+                  onTap: _opening ? null : () => _open(person),
+                ),
+            ],
+          ),
+      ],
     );
   }
 }
@@ -212,38 +184,28 @@ class _ChatFromLessonScreenState extends ConsumerState<ChatFromLessonScreen> {
   Widget build(BuildContext context) {
     final c = context.colors;
     final error = _error;
-    return Scaffold(
-      backgroundColor: c.paper,
-      body: SafeArea(
-        child: Center(
-          child: error == null
-              ? CircularProgressIndicator(color: c.emerald700)
-              : Padding(
-                  padding: const EdgeInsets.all(HiCoachShape.margin),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        error,
-                        textAlign: TextAlign.center,
-                        style: HiCoachText.bodyText.copyWith(color: c.ink),
-                      ),
-                      const SizedBox(height: HiCoachShape.space16),
-                      OutlinedButton(
-                        onPressed: _open,
-                        child: const Text('Try again'),
-                      ),
-                      TextButton(
-                        onPressed: () => context.canPop()
-                            ? context.pop()
-                            : context.go(Routes.messages),
-                        child: const Text('Go back'),
-                      ),
-                    ],
+    return HcInnerPage(
+      band: HcPageBand(onBack: () => leavePage(context, Routes.messages)),
+      fill: error == null
+          ? CircularProgressIndicator(color: c.emerald700)
+          : Padding(
+              padding: const EdgeInsets.all(HiCoachShape.margin),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    error,
+                    textAlign: TextAlign.center,
+                    style: HiCoachText.bodyText.copyWith(color: c.ink),
                   ),
-                ),
-        ),
-      ),
+                  const SizedBox(height: HiCoachShape.space16),
+                  OutlinedButton(
+                    onPressed: _open,
+                    child: const Text('Try again'),
+                  ),
+                ],
+              ),
+            ),
     );
   }
 }

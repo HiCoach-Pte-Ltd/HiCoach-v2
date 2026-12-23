@@ -9,7 +9,7 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
 
   test "Chloe's lesson, as the Lesson-details board" do
     d = details(:chloe_today)
-    assert_equal [ "Chloe's backhand", "1 h of credit reserved from Lisa's package" ], [ d[:title], d.dig(:payment, :line) ]
+    assert_equal [ "Chloe's backhand", "1 h of Lisa's credit reserved" ], [ d[:title], d.dig(:payment, :line) ]
     assert_equal %w[reschedule message report_weather cancel skip_week student_holiday], d[:actions]
     assert_equal({ id: learners(:chloe).id, name: "Chloe" }, d[:learner])
   end
@@ -31,7 +31,7 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
   test "Chloe's lesson: sport, court, notes, series line and payment figures" do
     d = details(:chloe_today)
     assert_equal [ "Tennis", "student" ], [ d[:sport_name], d[:court_booker] ]
-    assert_equal({ credit_minutes: 60, card_cents: 0, line: "1 h of credit reserved from Lisa's package", note: nil, credit_left: nil },
+    assert_equal({ credit_minutes: 60, card_cents: 0, line: "1 h of Lisa's credit reserved", note: nil, credit_left: nil },
                  d[:payment])
     assert_equal({ private: "Unit #12-04, tell the guard it's the tennis coach",
                    for_student: "Two-handed backhand today. Bring water.",
@@ -145,6 +145,14 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     assert_equal "For your holiday, Sat 12 – Mon 14 Dec. Lisa isn't charged.", line.call
   end
 
+  test "a code that takes the whole price says there is nothing to pay, and whose code it was" do
+    lesson = lessons(:priya_next_sunday)
+    lesson.update!(promo_code: PromoCode.create!(code: "FREEHIT", percent_off: 100, coach_profile: coach))
+    assert_equal [ "Nothing to pay", "Priya used your code FREEHIT: S$80 off." ], details(lesson)[:payment].values_at(:line, :note)
+    lesson.update!(promo_code: nil, rate_cents: 0)
+    assert_nil details(lesson).dig(:payment, :line)
+  end
+
   def cancelled_by_coach(reason, inside_window:, detail: nil, note: nil)
     lesson = lessons(:priya_next_sunday)
     lesson.update!(status: "cancelled")
@@ -165,7 +173,7 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
   test "a coach's cancellation says whose it counts as: the coach's own reason" do
     assert_equal "Your reason: Sick. Away all week. Priya isn't charged.",
                  cancelled_by_coach("coach", inside_window: true, detail: "unwell", note: "Away all week.")
-    assert_nil details(:james_wong_cancelled).dig(:cancellation, :reason_line)
+    assert_equal "Inside your 24-hour cancellation window", details(:james_wong_cancelled).dig(:cancellation, :reason_line)
   end
 
   test "what a student gave as the reason reads as theirs, not the coach's" do
@@ -174,7 +182,31 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     cancellation = Cancellation.create!(lesson: lesson, cancelled_by: lesson.payer, reason: "student", inside_window: true, note: "Fever, sorry.")
     assert_equal "Priya's reason: Fever, sorry", details(lesson).dig(:cancellation, :reason_line)
     cancellation.update!(note: nil)
+    assert_equal "Inside your 24-hour cancellation window", details(lesson.reload).dig(:cancellation, :reason_line)
+    lesson.update_columns(cancellation_night_before_minute: 20 * 60)
+    assert_equal "Inside your cancellation window (from 8 pm the night before)", details(lesson.reload).dig(:cancellation, :reason_line)
+    cancellation.update!(inside_window: false)
     assert_nil details(lesson.reload).dig(:cancellation, :reason_line)
+  end
+
+  test "a cancellation nobody gave a reason for says what happened" do
+    lesson = lessons(:priya_next_sunday)
+    lesson.update!(status: "cancelled")
+    cancellation = Cancellation.create!(lesson: lesson, reason: "no_answer_from_coach", inside_window: false)
+    line = lambda do |reason, by: nil|
+      cancellation.update!(reason: reason, cancelled_by: by)
+      details(Lesson.find(lesson.id)).dig(:cancellation, :reason_line)
+    end
+    assert_equal "You didn't answer in time", line.call("no_answer_from_coach")
+    assert_equal "Nobody accepted this lesson before it ended", line.call("no_answer_from_student")
+    assert_equal "Another booking took this time", line.call("another_booking_accepted")
+    assert_equal "The weekly lessons stopped: the payment couldn't be held 3 times", line.call("series_cancelled")
+    assert_equal "The request was taken back", line.call("request_withdrawn", by: lesson.payer)
+    assert_equal "The lesson was declined", line.call("link_declined", by: lesson.payer)
+    assert_equal "For the weather", line.call("weather", by: users(:daniel))
+    # The coach didn't come: never the student's late cancellation. The app says there is no penalty point.
+    cancellation.update!(inside_window: true)
+    assert_nil line.call("coach_no_show", by: lesson.payer)
   end
 
   test "what the cancel sheet offers: weather from 2 hours before the start, and for one lesson only" do
@@ -220,10 +252,10 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
 
   test "Alex Tan's waiting request, as asked" do
     r = details(:alex_next_sunday)[:reschedule]
-    assert_equal({ id: reschedule_requests(:alex_moves_sunday).id, requested_by: "student",
+    assert_equal({ id: reschedule_requests(:alex_moves_sunday).id, requested_by: "student", requested_by_name: "Alex",
                    new_starts_at: "2026-12-13T07:00:00+08:00", new_ends_at: "2026-12-13T08:00:00+08:00",
                    scope: "this_lesson", until_on: nil, skipped_dates: [], times: nil, status: "waiting", answered_at: nil,
-                   lines: [] }, r)
+                   answered_by_name: nil, lines: [] }, r)
   end
 
   test "a coach request for one series lesson says the series stays" do
@@ -364,27 +396,27 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
 
   test "charged: a completed lesson, by card, by credit and by both" do
     assert_equal "S$80 charged to Priya's card", payment_line(lessons(:priya_next_sunday), status: "completed")
-    assert_equal "1 h of credit used from Lisa's package", payment_line(lessons(:chloe_today), status: "completed")
-    assert_equal "1 h of credit used, S$40 charged to Ravi's card", payment_line(part_credit_lesson, status: "completed")
+    assert_equal "1 credit used", payment_line(lessons(:chloe_today), status: "completed")
+    assert_equal "1 credit used, S$40 charged to Ravi's card", payment_line(part_credit_lesson, status: "completed")
   end
 
   test "charged: a credit lesson cancelled for weather" do
-    assert_equal "1 h of credit used from Lisa's package", payment_line(lessons(:chloe_today), status: "cancelled", cancellation: "weather")
-    assert_equal "1 h of credit used from Lisa's package", details(:chloe_today).dig(:cancellation, :charged_line)
+    assert_equal "1 credit used, 1 credit refunded, 1 left", payment_line(lessons(:chloe_today), status: "cancelled", cancellation: "weather")
+    assert_equal "1 credit used, 1 credit refunded, 1 left", details(:chloe_today).dig(:cancellation, :charged_line)
   end
 
   test "not charged: a free cancellation, a declined and a lapsed request" do
-    assert_equal "1 h of credit back in Lisa's package", payment_line(lessons(:chloe_today), status: "cancelled", cancellation: "coach")
-    assert_equal "1 h of credit back in Ravi's package, nothing charged to the card", payment_line(part_credit_lesson, status: "declined")
+    assert_equal "1 credit refunded", payment_line(lessons(:chloe_today), status: "cancelled", cancellation: "coach")
+    assert_equal "1 credit refunded, nothing charged to the card", payment_line(part_credit_lesson, status: "declined")
     assert_equal "Nothing charged to Priya's card", payment_line(lessons(:priya_request), status: "cancelled", cancellation: "no_answer_from_coach")
   end
 
-  test "more than an hour of credit reads in hours and minutes" do
+  test "more than an hour of credit reads in hours and minutes while it is reserved, and in credits once it is used or back" do
     two = create_confirmed(learner: :marcus, starts_at: t("2026-12-15 07:00"), ends_at: t("2026-12-15 08:30"), reserved_credit_minutes: 90)
-    assert_equal "1 h 30 min of credit reserved from Marcus's package", payment_line(two)
-    assert_equal "1 h 30 min of credit used from Marcus's package", payment_line(two, status: "completed")
+    assert_equal "1 h 30 min of Marcus's credit reserved", payment_line(two)
+    assert_equal "1.5 credits used", payment_line(two, status: "completed")
     two.update!(status: "declined")
-    assert_equal "1 h 30 min of credit back in Marcus's package", payment_line(two)
+    assert_equal "1.5 credits refunded", payment_line(two)
   end
 
   test "a lesson without a title of its own is a <sport> lesson" do
@@ -404,10 +436,12 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
   test "skip choices: up to 12 weeks that can be skipped, this lesson's own week first" do
     choices = details(:chloe_today).dig(:series, :skip_choices)
     assert_equal 12, choices.size
-    assert_equal({ date: "2026-12-12", label: "Sat 12 Dec" }, choices.first)
+    assert_equal({ date: "2026-12-12", label: "Sat 12 Dec",
+                   penalty_line: "You get 1 penalty point for Sat 12 Dec, because the lesson is less than 24 hours away." }, choices.first)
     # Sat 26 Dec is already skipped (a holiday week), so it is not offered.
     assert_not_includes choices.map { _1[:date] }, "2026-12-26"
-    assert_equal({ date: "2027-03-06", label: "Sat 6 Mar" }, choices.last)
+    assert_equal({ date: "2027-03-06", label: "Sat 6 Mar", penalty_line: nil }, choices.last)
+    assert_equal 1, choices.count { _1[:penalty_line] }
   end
 
   test "a lesson that has started leaves its own week out; a skipped or cancelled week is not offered" do
@@ -441,7 +475,7 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
   test "the lesson details show the weather line and a waiver up to the time played" do
     report_weather
     d = details(:marcus_today, at: t("2026-12-12 09:30"))
-    assert_equal "Weather stopped play at 9:20 am: 30 min played. Marcus gets 30 min of credit back.", d.dig(:weather, :line)
+    assert_equal "Weather stopped play at 9:20 am: 30 min played. 0.5 credits refunded to Marcus.", d.dig(:weather, :line)
     assert_equal 30, d.dig(:weather, :waiver, :max_minutes)
     assert_equal [ 5, 10, 15, 20, 25, 30 ], d.dig(:weather, :waiver, :options).map { _1[:minutes] }
     assert_includes d[:actions], "waive"
@@ -468,7 +502,7 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
   test "nothing played, nothing to waive, and the line says so" do
     report_weather(stopped_at: "2026-12-12 09:00")
     d = details(:marcus_today, at: t("2026-12-12 09:30"))
-    assert_equal "Weather stopped play at 9:00 am: nothing played. Marcus gets 1 h of credit back.", d.dig(:weather, :line)
+    assert_equal "Weather stopped play at 9:00 am: nothing played. 1 credit refunded to Marcus.", d.dig(:weather, :line)
     assert_nil d.dig(:weather, :waiver)
     assert_not_includes d[:actions], "waive"
   end
@@ -499,7 +533,7 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
   test "what was given back shows with its date, and can be changed until 2 weeks after the lesson" do
     Waivers::Set.new(coach, lessons(:alex_sun), minutes: 30, now: now).call
     d = details(lessons(:alex_sun).reload)
-    assert_equal [ 30, "2026-12-12T08:45:00+08:00", "Given back Sat 12 Dec: Alex gets 30 min of credit." ],
+    assert_equal [ 30, "2026-12-12T08:45:00+08:00", "Given back Sat 12 Dec: 0.5 credits refunded to Alex." ],
                  d[:refund].values_at(:waived_minutes, :waived_at, :waived_line)
     options = d.dig(:refund, :waiver, :options)
     assert_equal [ 30, nil, "Change to 1 h" ], [ d.dig(:refund, :waiver, :current_minutes), options[5][:button], options.last[:button] ]

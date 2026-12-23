@@ -71,7 +71,7 @@
           <% last = withdrawal.latest_payout %>
           <tr>
             <td><%= link_to withdrawal.coach_profile.user.name, admin_coach_path(withdrawal.coach_profile) %></td>
-            <td><%= Copy.money(withdrawal.amount_cents) %><% if withdrawal.reduced_cents.positive? %><br><span class="admin-muted">less <%= Copy.money(withdrawal.reduced_cents) %> for a payment that went back</span><% end %></td>
+            <td><%= Copy.money(withdrawal.amount_cents) %><% if withdrawal.reduced_cents.positive? %><br><span class="admin-muted">less <%= Copy.money(withdrawal.reduced_cents) %> for <%= withdrawal.reduced_for %></span><% end %></td>
             <td><%= row.bank_account ? row.bank_account.line : "None yet" %></td>
             <td><%= sg_time(withdrawal.requested_at) %></td>
             <td class="admin-words">
@@ -82,6 +82,9 @@
               <% if withdrawal.status == "failed" && last %>
                 <span class="admin-pill admin-pill-danger">Failed</span>
                 <%= sg_time(last.failed_at) %>, to the <%= last.bank_line %>: <span class="admin-text"><%= last.failure_reason %></span>
+                <% if row.bank_account && row.bank_account.recipient_id == last.recipient_id %>
+                  <br><strong>The coach hasn't changed their bank account since, so it may fail again.</strong>
+                <% end %>
               <% elsif row.problem == "No bank account" %>
                 Waiting for the coach to add a bank account
               <% elsif row.ready? %>
@@ -154,7 +157,9 @@
     <%= form_with url: check_admin_payouts_path, method: :post, class: "admin-inline-form" do %>
       <button type="submit" class="admin-button admin-button-secondary">Check with Airwallex now</button>
     <% end %>
-    <p class="admin-hint">Airwallex tells HiCoach when a payout is paid or fails, and HiCoach also asks every 5 minutes.</p>
+    <p class="admin-hint">Airwallex tells HiCoach when a payout is paid or fails, and HiCoach also asks every 5 minutes.
+      <% if with_airwallex.any? { _1.status == "starting" } %>"Not with Airwallex yet" means that Airwallex hasn't confirmed it: HiCoach
+        tries again by itself, and never sends it twice.<% end %></p>
   </section>
 <% end %>
 
@@ -211,6 +216,13 @@
               Paid <%= sg_time(payout.paid_at) %>
             <% else %>
               Failed <%= sg_time(payout.failed_at) %>: <span class="admin-text"><%= payout.failure_reason %></span>
+              <% took = @list.took(payout) %>
+              <% if took.any? %>
+                <br>Not sent again: what came off the wallet took all of it. Since the coach asked for it:
+                <% took.each do |cents, title, dispute| %>
+                  <br><%= Copy.money(cents) %>, <%= title.downcase_first %><% if dispute %> (<%= link_to "dispute #{dispute.airwallex_id}", evidence_admin_dispute_path(dispute) %>)<% end %>
+                <% end %>
+              <% end %>
             <% end %>
           </td>
           <td><%= payout.airwallex_id %></td>

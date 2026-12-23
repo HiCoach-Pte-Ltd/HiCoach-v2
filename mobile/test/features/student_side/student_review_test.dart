@@ -65,6 +65,7 @@ Map<String, dynamic> _shownReview(int n) => {
 Map<String, dynamic> _taught(String label) => {
   ..._example('lesson'),
   'status': 'Done',
+  'tone': 'done',
   'booked': false,
   'buttons': {
     'move': null,
@@ -236,6 +237,19 @@ void main() {
       );
       expect(icon.color, _colors.emerald700);
       semantics.dispose();
+    });
+
+    testWidgets('the five stars stay on one line on a small phone', (t) async {
+      t.view.physicalSize = const Size(320, 640);
+      t.view.devicePixelRatio = 1;
+      addTearDown(t.view.reset);
+      final app = _app();
+      await app.pump(t);
+      await _open(t, app, Routes.studentReview('daniel-reyes'));
+      final stars = find.byType(StarButton);
+      expect(stars, findsNWidgets(5));
+      expect(t.getTopLeft(stars.last).dy, t.getTopLeft(stars.first).dy);
+      expect(t.getSize(stars.last).width, greaterThanOrEqualTo(48));
     });
 
     testPhone('saving sends the stars and words and shows the API\'s notice', (
@@ -709,6 +723,16 @@ void main() {
       await t.scrollUntilVisible(find.text('Ana21 T.'), 300);
       expect(find.text('Ana21 T.'), findsOneWidget);
       expect(find.text('Older reviews'), findsNothing);
+
+      // Read again, by pulling it down: it stays as long as it was.
+      await t.scrollUntilVisible(find.text('Ana1 T.'), -300);
+      await t.drag(find.byType(Scrollable).first, const Offset(0, 1200));
+      await t.pumpAndSettle();
+      await t.drag(find.byType(Scrollable).first, const Offset(0, 500));
+      await t.pumpAndSettle();
+      expect(app.requestsTo('GET', _reviews).length, 4);
+      await t.scrollUntilVisible(find.text('Ana21 T.'), 300);
+      expect(find.text('Older reviews'), findsNothing);
     });
 
     testPhone('with none, the API\'s No reviews yet', (t) async {
@@ -731,6 +755,8 @@ void main() {
       await _open(t, app, Routes.studentReviews('daniel-reyes'));
       expect(find.text('No reviews yet'), findsOneWidget);
       expect(find.text('Older reviews'), findsNothing);
+      await _tap(t, find.text('Book a lesson'));
+      expect(_path(app), Routes.studentBook('daniel-reyes'));
     });
   });
 }

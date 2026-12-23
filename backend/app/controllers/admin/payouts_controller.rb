@@ -55,12 +55,20 @@ module Admin
       act do
         raise Refused, "Payouts can't be checked here: this site has no Airwallex keys." unless Payments.on?
 
+        airwallex_answers!
         PayoutsJob.new.perform
         "Checked with Airwallex."
       end
     end
 
     private
+
+    # PayoutsJob leaves what it can't ask for its next run without saying so, so Airwallex is asked something first.
+    def airwallex_answers!
+      Payments.gateway.balance_cents
+    rescue Payments::Unavailable
+      raise Refused, "Airwallex couldn't be reached, so nothing was checked. HiCoach asks again by itself every 5 minutes."
+    end
 
     def withdrawal = @withdrawal ||= Withdrawal.includes(coach_profile: :user).find(params[:id])
     def coach_name = withdrawal.coach_profile.user.name

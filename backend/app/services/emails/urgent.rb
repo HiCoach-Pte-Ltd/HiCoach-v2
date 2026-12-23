@@ -100,6 +100,34 @@ module Emails
       purchase.present? && purchase.payer_id == notification.user_id && Emails.reminds?(notification.user)
     end
 
+    # Whether what the email asks for is done, or can't be done any more: the payment was approved or paid, or the
+    # lesson, place or month it is about is gone. An email that waited would then say something untrue. One that only
+    # says what happened (a lesson cancelled, a place given up) stays true.
+    def self.settled?(notification, now = Time.current)
+      case notification.kind
+      when "lesson_needs_approval", "lesson_hold_lost" then !needs_money?(notification.lesson, now)
+      when "lesson_card_missing"
+        Lesson.where(id: notification.data["lessons"]&.pluck("id") || notification.lesson_id).none? { needs_money?(_1, now) }
+      when "lesson_unpaid" then notification.lesson&.unpaid_charge&.paid? || false
+      when *UrgentClass::KINDS then UrgentClass.settled?(notification, now)
+      when *PACKAGE_KINDS then bought_since?(notification)
+      else false
+      end
+    end
+
+    # Booked, not over, and with no money held or taken for it.
+    def self.needs_money?(lesson, now)
+      lesson&.status == "confirmed" && lesson.ends_at > now && !lesson.card_payments.exists?(status: %w[held charged])
+    end
+
+    # The same package was bought after the notice, as Home asks before it offers it again (Student::Home).
+    def self.bought_since?(notification)
+      ended = PackagePurchase.where(id: notification.data["purchase_id"])
+      PackagePurchase.paid.where.not(id: ended).exists?(payer_id: notification.user_id, package_id: ended.select(:package_id),
+                                                        paid_at: notification.created_at..)
+    end
+    private_class_method :needs_money?, :bought_since?
+
     def self.message(notification)
       if PACKAGE_KINDS.include?(notification.kind)
         return notification.kind == "package_renewal_declined" ? package_declined(notification.data) : package_approve(notification.data)
@@ -192,6 +220,7 @@ module Emails
 
     # Payments::CardGrace: a card that didn't move from the old app.
     def card_missing
+      return cards_missing if @data["lessons"]
       return pay_now if @data["pay_now"]
 
       by = Time.zone.parse(@data.fetch("add_by"))
@@ -200,6 +229,25 @@ module Emails
                            "with #{coach} on #{day_time} can't be held yet.",
                            "Add your card by #{Copy.day_time(by)}, or the lesson is cancelled." ],
                   button: "Add your card", url: WebAddress.url("account/card"))
+    end
+
+    # The same for several lessons at once: each with the time it needs the card by, or what is taken for it.
+    def cards_missing
+      lessons = Lesson.where(id: @data["lessons"].pluck("id")).includes(:learner, coach_profile: :user).index_by(&:id)
+      why, card, button = @data["declined"] ? [ "Your card was declined", "another card", "Add a new card" ] :
+                                              [ "Your card didn't move over from the old HiCoach app", "your card", "Add your card" ]
+      Message.new(subject: "Add #{card} for #{@data['lessons'].size} lessons",
+                  lines: [ "#{why}. These lessons need #{@data['declined'] ? 'another one' : 'one'}:",
+                           *@data["lessons"].filter_map { |ask| (lesson = lessons[ask["id"]]) && lesson_needs_card(lesson, ask) } ],
+                  button: button, url: WebAddress.url("account/card"))
+    end
+
+    def lesson_needs_card(lesson, ask)
+      whose = Emails.whose(lesson.learner, @notification.user).upcase_first
+      name = "#{whose} lesson with #{Copy.first_name(lesson.coach_profile.user.name)} on #{Copy.day_time(lesson.starts_at)}"
+      return "#{name} goes ahead, and #{Copy.money(ask.fetch('amount_cents'))} is taken when it ends." if ask["pay_now"]
+
+      "#{name} is cancelled if there is no card by #{Copy.day_time(Time.zone.parse(ask.fetch('add_by')))}."
     end
 
     # The same, for a lesson too close to the move to be cancelled for its card (Payments::CardGrace.paid_at_once).

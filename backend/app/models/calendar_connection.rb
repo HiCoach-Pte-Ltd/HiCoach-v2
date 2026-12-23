@@ -43,10 +43,19 @@ class CalendarConnection < ApplicationRecord
   def access_lost? = access_lost_at.present?
 
   # Google stopped HiCoach's access: the tokens go, and so do the busy times still to come, which
-  # can no longer be kept up to date. The coach is asked to connect again.
+  # can no longer be kept up to date. The person is asked to connect again. Returns whether it was lost
+  # by this call: false when another run lost it first, or the person has connected again or disconnected.
   def lose_access!(now)
-    update!(access_lost_at: now, access_token: nil, refresh_token: nil, token_expires_at: nil)
-    calendar_busy_blocks.where("ends_at > ?", now).delete_all
+    refused = refresh_token
+    with_lock do
+      next false if access_lost? || refresh_token != refused
+
+      update!(access_lost_at: now, access_token: nil, refresh_token: nil, token_expires_at: nil)
+      calendar_busy_blocks.where("ends_at > ?", now).delete_all
+      true
+    end
+  rescue ActiveRecord::RecordNotFound
+    false
   end
 
   # The calendar ids that block lesson times, among the calendars the account still has.

@@ -14,6 +14,7 @@ import '../../core/calendar/phone_calendar.dart';
 import '../../core/sharing/sharing.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/section_label.dart';
+import '../../core/widgets/whole_text.dart';
 import '../calendar/calendar_controller.dart' show openGoogleProvider;
 import '../lesson/series_scope_sheet.dart' show showLessonSheet;
 import 'account_models.dart';
@@ -46,6 +47,8 @@ class StudentCalendarScreen extends ConsumerStatefulWidget {
   ConsumerState<StudentCalendarScreen> createState() =>
       _StudentCalendarScreenState();
 }
+
+const _couldNotLoad = "Couldn't load your calendar.";
 
 class _StudentCalendarScreenState extends ConsumerState<StudentCalendarScreen> {
   bool _busy = false;
@@ -99,17 +102,24 @@ class _StudentCalendarScreenState extends ConsumerState<StudentCalendarScreen> {
     _failed = false;
   }
 
-  Future<void> _run(Future<void> Function() action) async {
+  /// [action]'s answer: a refusal shows under the button, or over the page a
+  /// person who has left the screen is on.
+  Future<void> _run(
+    Future<void> Function(StudentCalendarController calendar) action,
+  ) async {
     if (_busy) return;
     setState(() {
       _busy = true;
       _clear();
     });
+    final messenger = ScaffoldMessenger.of(context);
+    final calendar = ref.read(_provider.notifier);
     try {
-      await action();
+      await keepUntilDone(context, _provider, () => action(calendar));
     } on Object catch (e) {
+      if (saidOnceClosed(this, messenger, e)) return;
       // A 401 is a sign-out the session is already acting on.
-      if (!mounted || (e is ApiError && e.status == 401)) return;
+      if (e is ApiError && e.status == 401) return;
       setState(() => _refusal = refusalMessage(e));
       // Switched off meanwhile: read again, so the screen shows the "off"
       // part with its way to the lessons.
@@ -123,17 +133,22 @@ class _StudentCalendarScreenState extends ConsumerState<StudentCalendarScreen> {
   /// read again by the time it fails: a refusal shows the server's words in
   /// the Apple part; anything else, or a refusal whose read failed too, the
   /// failed line with Try again.
-  Future<void> _runApple(Future<void> Function() action) async {
+  Future<void> _runApple(
+    Future<void> Function(StudentCalendarController calendar) action,
+  ) async {
     if (_busy) return;
     setState(() {
       _busy = true;
       _clear();
     });
+    final messenger = ScaffoldMessenger.of(context);
+    final calendar = ref.read(_provider.notifier);
     try {
-      await action();
+      await keepUntilDone(context, _provider, () => action(calendar));
     } on Object catch (e) {
+      if (saidOnceClosed(this, messenger, e, other: _couldNotLoad)) return;
       // A 401 is a sign-out the session is already acting on.
-      if (!mounted || (e is ApiError && e.status == 401)) return;
+      if (e is ApiError && e.status == 401) return;
       // The screen read again after the change failed too: it may be out
       // of date, so it isn't shown.
       final unread = ref.read(_provider).hasError;
@@ -159,7 +174,7 @@ class _StudentCalendarScreenState extends ConsumerState<StudentCalendarScreen> {
   /// Opens Google's page: the phone's own browser, or this tab in the
   /// browser build. With Apple Calendar on, wherever it is on, it asks first
   /// (`replace_apple`).
-  void _connect(StudentCalendar screen) => _run(() async {
+  void _connect(StudentCalendar screen) => _run((calendar) async {
     final apple = screen.apple;
     if (apple != null &&
         apple.on &&
@@ -167,7 +182,9 @@ class _StudentCalendarScreenState extends ConsumerState<StudentCalendarScreen> {
       return;
     }
     if (!mounted) return;
-    final url = await ref.read(_provider.notifier).connectUrl();
+    final url = await calendar.connectUrl();
+    // Google's page doesn't open over the page the person went to.
+    if (!stillOpen(this)) return;
     final opened = await ref.read(openGoogleProvider)(url);
     if (!opened && mounted) {
       setState(() => _refusal = "Google's page couldn't be opened.");
@@ -175,7 +192,7 @@ class _StudentCalendarScreenState extends ConsumerState<StudentCalendarScreen> {
   });
 
   void _disconnect(StudentCalendar screen, CalendarConnected part) =>
-      _run(() async {
+      _run((calendar) async {
         final messenger = ScaffoldMessenger.of(context);
         final sure =
             await showLessonSheet<bool>(
@@ -187,8 +204,8 @@ class _StudentCalendarScreenState extends ConsumerState<StudentCalendarScreen> {
               ),
             ) ??
             false;
-        if (!sure || !mounted) return;
-        final notice = await ref.read(_provider.notifier).disconnect();
+        if (!sure) return;
+        final notice = await calendar.disconnect();
         messenger
           ..hideCurrentSnackBar()
           ..showSnackBar(SnackBar(content: Text(notice)));
@@ -201,26 +218,27 @@ class _StudentCalendarScreenState extends ConsumerState<StudentCalendarScreen> {
     AppleCalendarPart apple, {
     bool replace = false,
   }) => _runApple(
-    () => useAppleCalendar(
+    (calendar) => useAppleCalendar(
       context,
-      ref,
       apple: apple,
       googleConnected: screen.googleConnected,
       replace: replace,
       asking: (asking) {
         if (mounted) setState(() => _asking = asking);
       },
-      turnOn: ({required replace}) =>
-          ref.read(_provider.notifier).useApple(replace: replace),
+      turnOn: calendar.useApple,
     ),
   );
 
-  void _turnOffApple(AppleCalendarPart apple) => _runApple(() async {
-    if (!await askFirst(context, apple.turnOff, danger: true) || !mounted) {
-      return;
+  void _turnOffApple(AppleCalendarPart apple) => _runApple((calendar) async {
+    final messenger = ScaffoldMessenger.of(context);
+    if (!await askFirst(context, apple.turnOff, danger: true)) return;
+    await calendar.turnOffApple();
+    if (stillOpen(this)) {
+      setState(() => _done = apple.doneLine);
+    } else {
+      messenger.showSnackBar(SnackBar(content: Text(apple.doneLine)));
     }
-    await ref.read(_provider.notifier).turnOffApple();
-    if (mounted) setState(() => _done = apple.doneLine);
   });
 
   @override
@@ -240,7 +258,10 @@ class _StudentCalendarScreenState extends ConsumerState<StudentCalendarScreen> {
         return ref.refresh(_provider.future);
       },
       band: StudentPageBand(
-        when: apple?.rowLabel ?? screen?.title,
+        when:
+            apple?.rowLabel ??
+            screen?.title ??
+            (iphone ? 'Calendar' : 'Google Calendar'),
         // On an iPhone the intro is Google's part's own.
         about: apple == null ? screen?.intro : null,
         back: Routes.studentAccount,
@@ -255,7 +276,7 @@ class _StudentCalendarScreenState extends ConsumerState<StudentCalendarScreen> {
                       )
                     : state,
                 // Names no calendar: the app can't tell which one it was.
-                failed: "Couldn't load your calendar.",
+                failed: _couldNotLoad,
                 onRetry: _retry,
               ),
             ]
@@ -513,7 +534,10 @@ class _Heading extends StatelessWidget {
             ),
           ),
           Expanded(
-            child: Text(text, style: HiCoachText.title2.copyWith(color: c.ink)),
+            child: HcWholeWords(
+              text,
+              style: HiCoachText.title2.copyWith(color: c.ink),
+            ),
           ),
         ],
       ),

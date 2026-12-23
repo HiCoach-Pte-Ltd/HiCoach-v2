@@ -55,7 +55,7 @@ module Credits
     return Freed.new(back: Balance.new(lesson.reserved_credit_minutes, nil, 0), expired_minutes: 0, expired_on: nil) if uses.empty?
 
     expired, open = uses.partition { _1.credit_batch.expires_on < today(now) }
-    open.reject! { _1.credit_batch.package_purchase&.card_disputes&.any? { |dispute| Packages::Chargeback.taking?(dispute) } }
+    open.reject! { taken_by_bank?(_1) }
     first_day = open.map { _1.credit_batch.expires_on }.min
     Freed.new(back: Balance.new(open.sum(&:minutes), first_day, open.select { _1.credit_batch.expires_on == first_day }.sum(&:minutes)),
               expired_minutes: expired.sum(&:minutes), expired_on: expired.map { _1.credit_batch.expires_on }.max)
@@ -63,8 +63,8 @@ module Credits
 
   # The same for the coach's screens, as clauses: "1 h of credit goes back to Lisa's credits", "Lisa's 1 h of credit for
   # the lesson doesn't go back, because it has expired", or both for part of it. Nothing when no credit was reserved.
-  def self.back_clauses(back_minutes, expired_minutes, payer, to: "credits")
-    back = "#{Copy.credits(back_minutes)} goes back to #{payer}'s #{to}" if back_minutes.positive?
+  def self.back_clauses(back_minutes, expired_minutes, payer)
+    back = "#{Copy.credits(back_minutes)} goes back to #{payer}'s credits" if back_minutes.positive?
     left = back ? "the other #{Copy.duration(expired_minutes)}" : "#{payer}'s #{Copy.credits(expired_minutes)}"
     [ back, ("#{left} doesn't go back, because it has expired" if expired_minutes.positive?) ].compact
   end
@@ -90,12 +90,21 @@ module Credits
 
   # The minutes a lesson cancelled free gives back to be booked with: what it reserved (or, once it is cancelled,
   # what was returned) from credit that hadn't expired by `on`. Not from a package whose payment the payer's bank
-  # has taken back, which takes it as it comes free (Packages::Chargeback).
+  # has taken back, which takes it as it comes free (Packages::Chargeback). A lesson from the old app, and sample data,
+  # has the minutes on the lesson and no uses (Settle).
   def self.back_minutes(lesson, on:)
-    CreditUse.where(lesson_id: lesson.id, status: %w[reserved returned]).includes(credit_batch: { package_purchase: :card_disputes })
-             .reject { |use| use.credit_batch.expires_on < on || use.credit_batch.package_purchase&.card_disputes&.any?(&:money_taken?) }
-             .sum(&:minutes)
+    uses = lesson.credit_uses
+    uses = uses.includes(FREED_READS) unless uses.loaded?
+    return lesson.reserved_credit_minutes if uses.empty?
+
+    uses.select { %w[reserved returned].include?(_1.status) }
+        .reject { _1.credit_batch.expires_on < on || taken_by_bank?(_1) }
+        .sum(&:minutes)
   end
+
+  # Whether this credit is taken as it comes free: its package's whole payment is with the payer's bank. A dispute of
+  # part of the payment takes no credit (Packages::Chargeback).
+  def self.taken_by_bank?(use) = use.credit_batch.package_purchase&.card_disputes&.any? { Packages::Chargeback.taking?(_1) }
 
   # "1 Oct", or "8 Dec 2027" in another year than today's.
   def self.expiry_day(date, now)

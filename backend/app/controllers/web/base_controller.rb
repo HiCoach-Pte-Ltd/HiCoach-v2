@@ -6,9 +6,11 @@ module Web
   # welcome here (the coach app's modern-browser rule doesn't apply).
   class BaseController < ActionController::Base
     include TextParams
+    include RequestConnection
     layout "web"
 
-    # Wrong codes and sign-in attempts are slowed down: this many requests a minute from one address.
+    # Wrong codes and sign-in attempts are slowed down: this many requests a minute from one connection
+    # (RequestConnection: an IPv4 address, or an IPv6 /64).
     REQUESTS_A_MINUTE = 30
 
     # The tab a signed-in page sits under, of the app's four: :home, :lessons, :messages or :account
@@ -104,8 +106,10 @@ module Web
       @current_user = user
     end
 
+    # The browser drops the pages it kept too, or the next person on a shared computer reads them by going Back.
     def sign_out
       reset_session
+      response.headers["Clear-Site-Data"] = '"cache"'
       @current_user = nil
     end
 
@@ -133,6 +137,12 @@ module Web
     # words: other words than a coach's link's (web/shared/not_found).
     def not_found(**words)
       render "web/shared/not_found", status: :not_found, locals: words
+    end
+
+    # A lesson, package or payment that isn't the signed-in login's: most often opened from an email or a message
+    # with another account. The words of the app's API (Copy.refusal, "lesson_not_yours").
+    def not_yours(what)
+      not_found(title: "This #{what} isn't one of yours", line: "If it was booked with another account, sign in with that one.")
     end
 
     # The Google web client id (one of GOOGLE_CLIENT_IDS) and the Apple Services ID (one of

@@ -37,10 +37,6 @@ String _field(Object error) =>
 /// A 401 is a sign-out the session is already acting on.
 bool _signedOut(Object error) => error is ApiError && error.status == 401;
 
-void _notice(ScaffoldMessengerState messenger, String notice) => messenger
-  ..hideCurrentSnackBar()
-  ..showSnackBar(SnackBar(content: Text(notice)));
-
 /// The days picked so far: a tap on a day is the first day, the next tap on
 /// it or later the last, and a third tap starts again. With [fixedFrom] (a
 /// holiday that has started) every tap is the last day.
@@ -110,19 +106,25 @@ class _StudentHolidaysScreenState extends ConsumerState<StudentHolidaysScreen> {
       _refusal = null;
     });
     final messenger = ScaffoldMessenger.of(context);
+    var confirmed = false;
     try {
       final asked = await review();
-      if (!mounted || !await _confirmed(asked) || !mounted) return;
-      final notice = await send(asked);
-      if (!mounted) return;
-      done?.call();
-      _notice(messenger, notice);
+      if (!stillOpen(this) || !await _confirmed(asked) || !mounted) return;
+      confirmed = true;
+      final notice = await keepUntilDone(
+        context,
+        myHolidaysProvider,
+        () => send(asked),
+      );
+      sayNotice(messenger, notice);
+      if (mounted) done?.call();
     } on Object catch (e) {
+      if (confirmed && saidOnceClosed(this, messenger, e)) return;
       if (!mounted || _signedOut(e)) return;
       // Gone already (removed on another phone): say so and read the list
       // again, so its card does not stay.
       if (e is ApiError && e.status == 404) {
-        _notice(messenger, refusalMessage(e));
+        sayNotice(messenger, refusalMessage(e));
         ref.invalidate(myHolidaysProvider);
         return;
       }
@@ -173,7 +175,7 @@ class _StudentHolidaysScreenState extends ConsumerState<StudentHolidaysScreen> {
         return ref.refresh(myHolidaysProvider.future);
       },
       band: StudentPageBand(
-        when: screen?.title,
+        when: screen?.title ?? 'Holidays',
         about: screen?.intro,
         back: Routes.studentAccount,
       ),
@@ -190,6 +192,10 @@ class _StudentHolidaysScreenState extends ConsumerState<StudentHolidaysScreen> {
                 HcEmptyStateCard(
                   title: screen.noneLine ?? '',
                   text: screen.noneHint ?? screen.nobodyLine ?? '',
+                  actionLabel: screen.nobodyLine == null
+                      ? null
+                      : 'Find a coach',
+                  onAction: () => context.push(Routes.studentFind),
                 )
               else
                 for (final holiday in screen.holidays)
@@ -454,19 +460,26 @@ class _StudentHolidayChangeScreenState
     });
     final holidays = ref.read(myHolidaysProvider.notifier);
     final messenger = ScaffoldMessenger.of(context);
-    final router = GoRouter.of(context);
+    var confirmed = false;
     try {
       final review = await holidays.changePreview(holiday.id, from, to);
-      if (!mounted) return;
+      if (!mounted || !stillOpen(this)) return;
       final sure = await showLessonSheet<bool>(
         context,
         (_) => HolidayReviewSheet(review: review),
       );
       if (sure != true || !mounted) return;
-      final notice = await holidays.change(holiday.id, review);
-      _notice(messenger, notice);
-      router.canPop() ? router.pop() : router.go(Routes.studentHolidays);
+      confirmed = true;
+      final notice = await keepUntilDone(
+        context,
+        myHolidaysProvider,
+        () => holidays.change(holiday.id, review),
+      );
+      sayNotice(messenger, notice);
+      if (!mounted || !stillOpen(this)) return;
+      context.canPop() ? context.pop() : context.go(Routes.studentHolidays);
     } on Object catch (e) {
+      if (confirmed && saidOnceClosed(this, messenger, e)) return;
       if (!mounted || _signedOut(e)) return;
       setState(() => _refusal = refusalMessage(e));
     } finally {

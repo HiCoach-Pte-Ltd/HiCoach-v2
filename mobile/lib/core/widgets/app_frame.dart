@@ -1,5 +1,7 @@
-import 'package:flutter/foundation.dart';
+import 'dart:async';
+
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -8,13 +10,17 @@ import '../../app/providers.dart';
 import '../../app/push_opening.dart';
 import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
+import '../../features/chat/chat_controller.dart';
 import '../../features/notices/notices.dart';
 import '../../features/rain/rain_notice.dart';
 import '../../features/schedule/requests_alarm.dart';
+import '../../features/student_side/student_chat_controller.dart';
+import '../../features/student_side/student_providers.dart';
 import '../auth/session_controller.dart';
 import '../calendar/phone_calendar_sync.dart';
 import '../layout/wide_layout.dart';
 import '../push/push_devices.dart';
+import 'ink_band.dart';
 import 'lock_screen_cover.dart';
 import 'phone_frame.dart';
 import 'side_menu.dart';
@@ -23,15 +29,12 @@ import 'side_menu.dart';
 /// browser"). A window at least [wideLayoutMinWidth] wide, once signed in,
 /// gets the side menu: the tab screens fill the rest of the window and other
 /// screens sit beside the menu at [wideReadingWidth]. Narrower windows, and
-/// sign-in, keep the phone layout ([PhoneFrame] in the browser).
+/// sign-in and the student side at any width, keep the phone layout
+/// ([PhoneFrame]).
 class AppFrame extends ConsumerStatefulWidget {
-  const AppFrame({super.key, required this.child, this.phoneFrame = kIsWeb});
+  const AppFrame({super.key, required this.child});
 
   final Widget child;
-
-  /// Whether narrower windows centre the app at a phone's width (the
-  /// browser); tests turn it on.
-  final bool phoneFrame;
 
   @override
   ConsumerState<AppFrame> createState() => _AppFrameState();
@@ -44,9 +47,15 @@ class _AppFrameState extends ConsumerState<AppFrame>
   /// The app left the screen and hasn't come back to the front yet.
   bool _wasHidden = false;
 
+  /// Looks for news once a minute, in a browser ([_lookForNews]).
+  Timer? _news;
+
   @override
   void initState() {
     super.initState();
+    if (ref.read(isWebProvider)) {
+      _news = Timer.periodic(const Duration(minutes: 1), (_) => _lookForNews());
+    }
     WidgetsBinding.instance.addObserver(this);
     FocusManager.instance.addListener(_showFocused);
     // Each sign-in tells the server about this phone, for push, opens a
@@ -67,15 +76,41 @@ class _AppFrameState extends ConsumerState<AppFrame>
           calendar.run();
         }
       }
+      // The mark the screens opened now start from.
+      if (_news != null && _isStudent(now) && !_isStudent(before)) {
+        ref.read(unreadNoticesProvider.notifier).refresh();
+      }
     }, fireImmediately: true);
+  }
+
+  static bool _isStudent(SessionState? session) =>
+      session is SignedIn && session.side == Side.student;
+
+  /// A browser gets no push. While a student's tab is in view, the bell's
+  /// number is asked for with the mark that says whether there is a new
+  /// notice, and only then are the open screens read again, as after a push.
+  /// A coach's app hears it with the requests (RequestsAlarm).
+  Future<void> _lookForNews() async {
+    if (_wasHidden || !_isStudent(ref.read(sessionControllerProvider))) return;
+    // Not read: the next minute tries again.
+    if (!await ref.read(unreadNoticesProvider.notifier).refresh()) return;
+    if (!mounted || !_isStudent(ref.read(sessionControllerProvider))) return;
+    final news = ref.read(newsProvider.notifier);
+    if (!news.waiting) return;
+    ref
+      ..invalidate(noticesProvider)
+      ..invalidate(pastLessonsProvider);
+    readLessonsAgain(ref.invalidate, student: true);
+    news.screensRead();
   }
 
   /// Back at the front: a signed-in coach's or student's unread counts (the
   /// Messages tab's, docs/requirements.md, "Chat, 8 Dec 2026", and the
   /// bell's, with the list of notices) are asked for again, the server
   /// hears about this phone again, and Apple Calendar is brought up to date.
-  /// After the background, so are the lessons on screen; not after the
-  /// phone's own notices or a click in another window, which only cover it.
+  /// After the background, so are the lessons and chats on screen; not after
+  /// the phone's own notices or a click in another window, which only cover
+  /// it.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.hidden) _wasHidden = true;
@@ -87,11 +122,34 @@ class _AppFrameState extends ConsumerState<AppFrame>
     final session = ref.read(sessionControllerProvider);
     if (session is SignedIn && session.side != null) {
       ref.read(unreadMessagesProvider.notifier).refresh();
-      ref.read(unreadNoticesProvider.notifier).refresh();
+      final asked = ref.read(unreadNoticesProvider.notifier).refresh();
       // And the list of notices, if it is open.
       ref.invalidate(noticesProvider);
       if (wasHidden) {
-        readLessonsAgain(ref.invalidate, student: session.side == Side.student);
+        final student = session.side == Side.student;
+        readLessonsAgain((open) {
+          if (open != newsProvider) ref.invalidate(open);
+        }, student: student);
+        // Not a second time at the next look for news, unless there was no
+        // connection.
+        asked.then((answered) {
+          if (answered && mounted) {
+            ref.read(newsProvider.notifier).screensRead();
+          }
+        });
+        // The Messages list, and an open chat with its live connection: the
+        // phone may have cut it in the background without the app hearing.
+        if (student) {
+          ref
+            ..invalidate(studentChatListProvider)
+            ..invalidate(studentChatProvider)
+            // Find a coach: a coach may have paused or changed their price.
+            ..invalidate(findCoachProvider);
+        } else {
+          ref
+            ..invalidate(chatListProvider)
+            ..invalidate(chatThreadProvider);
+        }
       }
     }
   }
@@ -141,6 +199,7 @@ class _AppFrameState extends ConsumerState<AppFrame>
 
   @override
   void dispose() {
+    _news?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     FocusManager.instance.removeListener(_showFocused);
     _router?.routerDelegate.removeListener(_changed);
@@ -168,7 +227,6 @@ class _AppFrameState extends ConsumerState<AppFrame>
           child: LockScreenCover(
             alarm: briefing,
             child: PhoneFrame(
-              enabled: widget.phoneFrame,
               child: RainNoticeFrame(active: signedIn, child: widget.child),
             ),
           ),
@@ -265,7 +323,7 @@ class _WideShell extends ConsumerWidget {
     final width = fills
         ? mainWidth
         : (mainWidth < wideReadingWidth ? mainWidth : wideReadingWidth);
-    return ColoredBox(
+    final row = ColoredBox(
       color: c.paper2,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -298,7 +356,7 @@ class _WideShell extends ConsumerWidget {
                   child: MediaQuery(
                     data: media.copyWith(
                       size: Size(width, media.size.height),
-                      padding: media.padding.copyWith(left: 0),
+                      padding: media.padding.copyWith(left: 0, top: 0),
                     ),
                     child: fills
                         ? child
@@ -317,6 +375,26 @@ class _WideShell extends ConsumerWidget {
           ),
         ],
       ),
+    );
+    // On a tablet the clock is over the dark menu and the battery over the
+    // screen, so both sit on one dark strip.
+    return Column(
+      children: [
+        AnnotatedRegion<SystemUiOverlayStyle>(
+          value: lightStatusBar,
+          child: ColoredBox(
+            color: c.ink,
+            child: SizedBox(width: double.infinity, height: media.padding.top),
+          ),
+        ),
+        Expanded(
+          child: MediaQuery.removePadding(
+            context: context,
+            removeTop: true,
+            child: row,
+          ),
+        ),
+      ],
     );
   }
 }

@@ -17,9 +17,10 @@
 module Push
   # What a push says, the app address it opens, whether it is an alarm and the Android notice channel
   # it shows in (Push::Words). chat: the conversation of a chat message's push (Push::ChatWords), so
-  # the phone keeps one notice for each chat; nil on a notice's.
-  Message = Data.define(:kind, :title, :body, :address, :alarm, :channel, :chat) do
-    def initialize(chat: nil, **) = super
+  # the phone keeps one notice for each chat; nil on a notice's. notice: the id of a notice in the list of
+  # notices (Push::Words), so a tap marks it read; nil on every other push.
+  Message = Data.define(:kind, :title, :body, :address, :alarm, :channel, :chat, :notice) do
+    def initialize(chat: nil, notice: nil, **) = super
   end
 
   # How long a chat message's push waits before it goes: long enough for a chat open on the reader's
@@ -36,6 +37,9 @@ module Push
 
   # Firebase was busy or failing: PushJob tries again with a pause.
   class Busy < StandardError; end
+
+  # Firebase refused a push for a reason that isn't the phone's: a missing role or Apple key, say. Reported.
+  class Refused < StandardError; end
 
   # Firebase's answer is kept this long at most.
   ANSWER_LIMIT = 500
@@ -87,15 +91,18 @@ module Push
   # a sign-in whose 30 days haven't run out. One phone is enough. "recorded only" (Push::Recorder: no
   # FCM_PROJECT, as on the test site) never left the server, so it doesn't count; nor does "failed", nor
   # a phone that has signed out since (its rows lose it).
-  def self.reached?(notification, now: Time.current)
+  # seen_since: only a phone that has opened HiCoach since then counts (Emails::Cancelled).
+  def self.reached?(notification, now: Time.current, seen_since: nil)
     PushMessage.where(notification_id: notification.id, user_id: notification.user_id, outcome: "sent",
-                      push_device_id: phones(notification.user, now: now).select(:id)).exists?
+                      push_device_id: phones(notification.user, now: now).where(last_seen_at: seen_since..).select(:id)).exists?
   end
 
   # Sends one notice to one phone and records the try (PushJob). Nothing goes to a phone that no longer
   # allows notifications or whose sign-in has run out. A phone Firebase no longer knows is removed;
   # its rows stay, without it. Raises Busy when Firebase should be tried again.
   def self.deliver(notification, device, now: Time.current)
+    return if notification.over?(now)
+
     message = Words.for(notification) or return
     return unless phones(notification.user, now: now).exists?(device.id)
 
@@ -213,13 +220,18 @@ module Push
     User.uncached { Identity::Access.chats_hidden.exists?(id: conversation.coach_profile.user_id) }
   end
 
-  # The try's row in the push log. A chat message's row keeps no words of the message.
+  # The try's row in the push log. A chat message's row keeps no words of the message. A refusal that
+  # isn't about the phone is reported: it isn't tried again, and nobody at HiCoach would know that
+  # phones stay silent.
   def self.record(result, device, user_id:, message:, notification: nil, chat_message: nil)
     PushMessage.create!(user_id: user_id, push_device: device, notification: notification, message: chat_message,
                         kind: message.kind, title: message.title, body: chat_message ? "" : message.body,
                         address: message.address, alarm: message.alarm, outcome: result.outcome,
                         answer: result.answer&.truncate(ANSWER_LIMIT))
     device.delete if result.gone
+    if result.outcome == "failed" && !result.gone && !result.again
+      Rails.error.report(Refused.new("Firebase answered #{result.answer&.truncate(100)}"), handled: true, context: { push_kind: message.kind })
+    end
     raise Busy, "Firebase answered #{result.answer&.truncate(100)}" if result.again
   end
   private_class_method :chat_readers, :read_since?, :coach_off?, :record, :record_fault

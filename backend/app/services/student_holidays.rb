@@ -48,15 +48,22 @@ module StudentHolidays
   end
 
   # Who hears about a holiday a coach sets for a learner (Joshua, 9 Dec 2026): the learner's own
-  # login, or every parent of a child (Lisa and Tom), in one fixed order. As for Children.of, a
-  # parent is one linked to the child or one who pays for the child's lessons.
+  # login, or every parent of a child (Lisa and Tom), in one fixed order. As for Children.acting_for,
+  # whoever pays is a parent of a child nobody is linked to yet; one another parent removed is not.
   def self.told(learner)
     ids = if learner.user_id then [ learner.user_id ]
     else
-      GuardianLink.where(learner_id: learner.id).pluck(:parent_id) | CoachStudent.where(learner_id: learner.id).pluck(:payer_id) |
-        Lesson.where(learner_id: learner.id).distinct.pluck(:payer_id) | RecurringSeries.where(learner_id: learner.id).distinct.pluck(:payer_id)
+      GuardianLink.where(learner_id: learner.id).pluck(:parent_id).presence ||
+        CoachStudent.where(learner_id: learner.id).pluck(:payer_id) | Lesson.where(learner_id: learner.id).distinct.pluck(:payer_id) |
+        RecurringSeries.where(learner_id: learner.id).distinct.pluck(:payer_id)
     end
     User.where(id: ids.compact).order(:id).to_a
+  end
+
+  # Who hears about one lesson, or one place in a class: the same, and for a child whoever pays for it, who keeps
+  # it after another parent removed them.
+  def self.told_of(lesson)
+    told(lesson.learner) | (lesson.learner.user_id ? [] : [ lesson.payer ].compact)
   end
 
   # Every coach the learner has a lesson, a weekly lesson or a class place with, in one fixed order.

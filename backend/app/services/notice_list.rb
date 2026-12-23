@@ -20,6 +20,15 @@ class NoticeList
 
   def self.unread(user, now: Time.current) = recent(user, now: now).where(read_at: nil).count
 
+  # A mark that changes with each new notice for the login, for an app without push (either app in a
+  # browser) to know that something happened. Not with one being read. The count is in it because a
+  # notice can be saved after a newer one. A digest, so it says neither how many there are nor when.
+  # The daily clearing of old notices changes it too, which costs the app one more read.
+  def self.mark(user)
+    count, latest = Notification.where(user_id: user.id).pick(Arel.star.count, Notification.arel_table[:created_at].maximum)
+    Digest::SHA256.hexdigest([ user.id, count, latest&.iso8601(6) ].join(":")).first(32)
+  end
+
   # Marks one of the login's recent notices read; nil when it isn't one. Sent twice, it stays read
   # from the first time.
   def self.read(user, id, now: Time.current)
@@ -34,7 +43,7 @@ class NoticeList
 
   # What the words read on every row, loaded for the page at once. A class (by the id in a notice's
   # data) and the few records one kind reads (a report, a request to move) are still read row by row.
-  PRELOAD = [ :user, { lesson: [ :learner, :booking_times, { coach_profile: :user } ] },
+  PRELOAD = [ :user, { lesson: [ :learner, :booking_times, :card_payments, { coach_profile: :user } ] },
               { recurring_series: [ :learner, { coach_profile: :user } ] }, { coach_holiday: { coach_profile: :user } } ].freeze
 
   def initialize(user, page: 1, now: Time.current)

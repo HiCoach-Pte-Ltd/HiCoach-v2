@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:dio/dio.dart' show RequestOptions;
+import 'package:dio/dio.dart' show RequestOptions, ResponseBody;
 import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hi_coach/app/router.dart';
@@ -57,6 +57,7 @@ String? _exampleFor(String path) {
   const prefix = '/api/v1/student/';
   if (!path.startsWith(prefix)) return null;
   return switch (path.substring(prefix.length).split('/')) {
+    ['lessons', 'history'] => 'student_history',
     ['lessons', _] => 'student_lesson',
     ['lessons', _, final page] => 'student_$page',
     ['weekly_requests', _] => 'student_weekly_request',
@@ -77,27 +78,35 @@ String? _exampleFor(String path) {
 }
 
 /// A parent's app that answers every page's request with its example.
-TestApp studentApp() => TestApp(
-  token: 'tok',
-  now: DateTime.utc(2026, 12, 12, 0, 45),
-  reply: (RequestOptions o) {
-    if (o.path == '/api/v1/me') {
-      return jsonReply(200, {
-        'user': userJson(sides: ['student']),
-      });
-    }
-    final name = _exampleFor(o.path);
-    return name != null && File('../docs/api/examples/$name.json').existsSync()
-        ? jsonReply(200, readExample(name))
-        : errorReply(404, 'not_found');
-  },
-);
+TestApp studentApp() => studentAppWith((_) => null);
 
-/// Opens [route] in [app] and waits for it.
+/// The same, with [first] asked before the examples.
+TestApp studentAppWith(ResponseBody? Function(RequestOptions o) first) =>
+    TestApp(
+      token: 'tok',
+      now: DateTime.utc(2026, 12, 12, 0, 45),
+      reply: (RequestOptions o) {
+        if (first(o) case final answer?) return answer;
+        if (o.path == '/api/v1/me') {
+          return jsonReply(200, {
+            'user': userJson(sides: ['student']),
+          });
+        }
+        final name = _exampleFor(o.path);
+        return name != null &&
+                File('../docs/api/examples/$name.json').existsSync()
+            ? jsonReply(200, readExample(name))
+            : errorReply(404, 'not_found');
+      },
+    );
+
+/// Opens [route] in [app] and waits for it, with what it asks for answered.
 Future<void> openStudent(WidgetTester t, TestApp app, String route) async {
   await app.pump(t);
   app.container.read(routerProvider).go(route);
   await t.pumpAndSettle();
+  expect(find.text('Try again'), findsNothing);
+  expect(find.textContaining('test message for'), findsNothing);
 }
 
 /// One stop of a screen reader: its words, and whether it is a heading.

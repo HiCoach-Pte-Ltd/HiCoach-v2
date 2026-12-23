@@ -71,9 +71,10 @@ module Cancellations
       card_cents = payments(group).sum(&:no_trip_card_cents)
       credits = "#{@payer}'s #{Copy.credits(credit_minutes)} for #{noun(group)} is used" if credit_minutes.positive?
       card = Copy.money(card_cents) if card_cents.positive?
-      if credits && card then "#{credits} and the card is charged #{card}"
+      owes = "#{@payer} owes #{card} (no card saved)" if card && payments(group).all? { _1.no_trip_card_cents.zero? || _1.no_card? }
+      if credits && card then "#{credits} and #{owes || "the card is charged #{card}"}"
       elsif credits then credits
-      elsif card then "#{@payer} is charged #{card}"
+      elsif card then owes || "#{@payer} is charged #{card}"
       else "#{@payer} isn't charged"
       end
     end
@@ -90,12 +91,14 @@ module Cancellations
     # "Lisa isn't charged; the S$80 hold on the card is released and 3 h of credit goes back to Lisa's
     # credits." Lessons not held yet need no words beside a released hold.
     def not_charged_sentence(group, subject = "#{@payer} isn't charged")
-      held = payments(group).select(&:hold_placed?).sum(&:held_cents)
+      taken = group.filter_map { Payments::TakenEarly.back_clause(_1[0], now: Time.current) }
+      held = payments(group).reject { Payments::TakenEarly.payment(_1.lesson) }.select(&:hold_placed?).sum(&:held_cents)
       card = payments(group).sum(&:card_cents)
       parts = []
       if held.positive? then parts << "the #{Copy.money(held)} hold on the card is released"
-      elsif card.positive? then parts << "nothing is taken from the card"
+      elsif card.positive? && taken.empty? then parts << "nothing is taken from the card"
       end
+      parts += taken
       parts += Credits.back_clauses(payments(group).sum(&:back_minutes), payments(group).sum(&:expired_minutes), @payer)
       parts.empty? ? "#{subject}." : "#{subject}; #{parts.to_sentence}."
     end

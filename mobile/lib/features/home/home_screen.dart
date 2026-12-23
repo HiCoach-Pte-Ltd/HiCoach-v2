@@ -19,6 +19,7 @@ import '../../core/widgets/focus_ring.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/new_lesson_button.dart';
+import '../../core/widgets/page_list.dart';
 import '../../core/widgets/pressable.dart';
 import '../../core/widgets/label_and_value.dart';
 import '../../core/widgets/tab_bar.dart';
@@ -165,7 +166,6 @@ class HomeScreen extends ConsumerWidget {
           ),
         ],
       ),
-      floatingActionButton: const NewLessonButton(tabIndex: 0),
       bottomNavigationBar: HcTabBar(
         currentIndex: 0,
         requestsWaiting: ref.watch(requestsWaitingProvider),
@@ -196,9 +196,9 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final s = summary;
-    final date = s != null
-        ? _longDate(s.date)
-        : _longDate(SgFormat.toSingapore(now));
+    // "Sat 12 Dec", as every other date: beside the bell and Invite the whole
+    // words broke over two lines on a phone.
+    final date = SgFormat.day(s?.date ?? SgFormat.toSingapore(now));
     final greeting = homeGreeting(now);
     final profile = Tooltip(
       message: 'Your profile and settings',
@@ -238,14 +238,10 @@ class _Header extends StatelessWidget {
         ),
       ],
     );
-    const actions = [
-      SizedBox(width: HiCoachShape.space4),
-      NoticeBell(route: Routes.notices),
-      SizedBox(width: HiCoachShape.space4),
-      _InvitePill(),
-    ];
+    const bell = NoticeBell(route: Routes.notices);
     // With large text the greeting would be squeezed to a word a line
-    // between the photo and the buttons, so it goes under them.
+    // between the photo and the bell, so it goes under them, and Invite goes
+    // under New lesson.
     final large = HcLayout.largeTextOf(context);
     return Container(
       width: double.infinity,
@@ -263,83 +259,58 @@ class _Header extends StatelessWidget {
                 bottom: Radius.circular(HiCoachShape.radiusLg),
               ),
       ),
-      child: large
-          ? Column(
-              // Stretched, so the row's buttons keep to the right edge.
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: HiCoachShape.space8,
-              children: [
-                // On a narrow phone the bell and Invite go to their own
-                // line rather than past the edge.
-                Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    profile,
-                    const Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: actions,
-                    ),
-                  ],
-                ),
-                words,
-              ],
-            )
-          : Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: HiCoachShape.space12,
+        children: [
+          if (large) ...[
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [profile, bell],
+            ),
+            words,
+            const NewLessonButton(tabIndex: 0),
+            const _InviteButton(),
+          ] else ...[
+            Row(
               children: [
                 profile,
                 const SizedBox(width: HiCoachShape.space8),
                 Expanded(child: words),
-                ...actions,
+                const SizedBox(width: HiCoachShape.space4),
+                bell,
               ],
             ),
+            const Row(
+              spacing: HiCoachShape.space8,
+              children: [
+                Expanded(child: NewLessonButton(tabIndex: 0)),
+                _InviteButton(),
+              ],
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
 
-/// "Invite" in the header (the compact pill). Opens a coming-later page: inviting
-/// students is built in a later slice.
-class _InvitePill extends StatelessWidget {
-  const _InvitePill();
+/// "Invite" beside New lesson, quiet so that New lesson is the main button.
+class _InviteButton extends StatelessWidget {
+  const _InviteButton();
 
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return HcPressable(
-      onDark: true,
-      radius: BorderRadius.circular(HiCoachShape.radiusPill),
-      onTap: () => context.go(Routes.inviteFrom(0)),
-      builder: (context, pressed) => Semantics(
-        button: true,
-        label: 'Invite',
-        excludeSemantics: true,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
-          child: Center(
-            child: Container(
-              padding: const EdgeInsets.fromLTRB(12, 7, 14, 7),
-              decoration: BoxDecoration(
-                color: pressed ? c.emerald600 : c.emerald500,
-                borderRadius: BorderRadius.circular(HiCoachShape.radiusPill),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Symbols.person_add_rounded, size: 18, color: c.ink),
-                  const SizedBox(width: 6),
-                  Text(
-                    'Invite',
-                    style: HiCoachText.label.copyWith(
-                      color: c.ink,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
+    return OutlinedButton.icon(
+      onPressed: () => context.go(Routes.inviteFrom(0)),
+      style: ButtonStyle(
+        backgroundColor: WidgetStatePropertyAll(c.ink2),
+        foregroundColor: WidgetStatePropertyAll(c.paper),
+        side: hcButtonSide(c, rest: BorderSide(color: c.grey2), onDark: true),
       ),
+      icon: const Icon(Symbols.person_add_rounded, size: 20),
+      label: const Text('Invite'),
     );
   }
 }
@@ -391,7 +362,7 @@ class _HomeBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final s = summary;
     final neverEarned = s.earnedCents == null;
-    return ListView(
+    return HcPageList(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.zero,
       children: [
@@ -401,7 +372,7 @@ class _HomeBody extends StatelessWidget {
             HiCoachShape.space20,
             HiCoachShape.space20,
             HiCoachShape.space20,
-            HiCoachShape.space20 + NewLessonButton.clearance,
+            HiCoachShape.space20,
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -572,7 +543,7 @@ class _WideHome extends StatelessWidget {
         child: Center(child: CircularProgressIndicator(color: c.emerald700)),
       );
     }
-    return ListView(
+    return HcPageList(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: const EdgeInsets.all(HiCoachShape.space32),
       children: [
@@ -816,87 +787,94 @@ class _StudentsCard extends StatelessWidget {
         key: const ValueKey('home-students'),
         radius: BorderRadius.circular(HiCoachShape.radiusLg),
         onTap: () => context.go(Routes.earningsStudents),
-        builder: (context, pressed) => Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(HiCoachShape.space16),
-          decoration: BoxDecoration(
-            color: c.paper,
-            border: Border.all(color: pressed ? c.emerald600 : c.line),
-            borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (top.isNotEmpty) ...[
-                Row(
-                  children: [
-                    ExcludeSemantics(
-                      child: Icon(
-                        Symbols.emoji_events_rounded,
-                        size: 18,
-                        color: c.emerald700,
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: Text(
-                        students.heading,
-                        style: HiCoachText.labelStrong.copyWith(color: c.grey),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: HiCoachShape.space4),
-                for (var i = 0; i < top.length; i++) ...[
-                  const SizedBox(height: HiCoachShape.space4),
-                  _StudentBar(
-                    rank: i + 1,
-                    place: places[i],
-                    joint: places.where((p) => p == places[i]).length > 1,
-                    student: top[i],
-                    share: most > 0 ? top[i].earnedCents / most : 0.0,
-                    note: i == 0 ? _leaderNote(top, places) : null,
-                  ),
-                ],
-                if (lines.isNotEmpty) ...[
-                  const SizedBox(height: HiCoachShape.space16),
-                  Divider(color: c.line, height: 1),
-                  const SizedBox(height: HiCoachShape.space12),
-                ],
-              ],
-              for (var i = 0; i < lines.length; i++) ...[
-                if (i > 0) const SizedBox(height: HiCoachShape.space8),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(top: 7),
-                      child: Container(
-                        width: 6,
-                        height: 6,
-                        decoration: BoxDecoration(
-                          color: c.gold,
-                          shape: BoxShape.circle,
+        tapInBuilder: true,
+        // Each line where it stands; the last one carries the tap.
+        builder: (context, pressed) => Semantics(
+          explicitChildNodes: true,
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(HiCoachShape.space16),
+            decoration: BoxDecoration(
+              color: c.paper,
+              border: Border.all(color: pressed ? c.emerald600 : c.line),
+              borderRadius: BorderRadius.circular(HiCoachShape.radiusLg),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (top.isNotEmpty) ...[
+                  Row(
+                    children: [
+                      ExcludeSemantics(
+                        child: Icon(
+                          Symbols.emoji_events_rounded,
+                          size: 18,
+                          color: c.emerald700,
                         ),
                       ),
-                    ),
-                    const SizedBox(width: HiCoachShape.space8),
-                    Expanded(
-                      child: Text(
-                        lines[i],
-                        style: HiCoachText.label.copyWith(color: c.ink),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          students.heading,
+                          style: HiCoachText.labelStrong.copyWith(
+                            color: c.grey,
+                          ),
+                        ),
                       ),
+                    ],
+                  ),
+                  const SizedBox(height: HiCoachShape.space4),
+                  for (var i = 0; i < top.length; i++) ...[
+                    const SizedBox(height: HiCoachShape.space4),
+                    _StudentBar(
+                      rank: i + 1,
+                      place: places[i],
+                      joint: places.where((p) => p == places[i]).length > 1,
+                      student: top[i],
+                      share: most > 0 ? top[i].earnedCents / most : 0.0,
+                      note: i == 0 ? _leaderNote(top, places) : null,
                     ),
                   ],
+                  if (lines.isNotEmpty) ...[
+                    const SizedBox(height: HiCoachShape.space16),
+                    Divider(color: c.line, height: 1),
+                    const SizedBox(height: HiCoachShape.space12),
+                  ],
+                ],
+                for (var i = 0; i < lines.length; i++) ...[
+                  if (i > 0) const SizedBox(height: HiCoachShape.space8),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(top: 7),
+                        child: Container(
+                          width: 6,
+                          height: 6,
+                          decoration: BoxDecoration(
+                            color: c.gold,
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: HiCoachShape.space8),
+                      Expanded(
+                        child: Text(
+                          lines[i],
+                          style: HiCoachText.label.copyWith(color: c.ink),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+                const SizedBox(height: HiCoachShape.space16),
+                Semantics(
+                  button: true,
+                  onTap: () => context.go(Routes.earningsStudents),
+                  child: _SeeMore('See all rankings', color: c.emerald700),
                 ),
               ],
-              const SizedBox(height: HiCoachShape.space16),
-              Semantics(
-                button: true,
-                onTap: () => context.go(Routes.earningsStudents),
-                child: _SeeMore('See all rankings', color: c.emerald700),
-              ),
-            ],
+            ),
           ),
         ),
       ),
@@ -982,7 +960,8 @@ class _StudentBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final amount = SgFormat.money(student.earnedCents);
-    final top = place == 1;
+    // The first row alone, as its crown, also when two students tie for it.
+    final top = rank == 1;
     final placeWords = joint ? 'Joint ${_ordinal(place)}' : _ordinal(place);
     final large = HcLayout.largeTextOf(context);
     final still = MediaQuery.disableAnimationsOf(context);
@@ -1315,12 +1294,12 @@ class _MoneyBand extends StatelessWidget {
   /// Shown once the coach has earned something or has money in the wallet;
   /// before that, Home shows "Invite a student" instead.
   static bool shows(HomeSummary s) =>
-      s.earnedCents != null || s.walletCents > 0 || s.pendingCents > 0;
+      s.earnedCents != null || s.walletCents != 0 || s.pendingCents != 0;
 
   /// "S$76.12 pending" under the wallet, so Home's figure reads as the
   /// Wallet tab's available amount; null with nothing pending.
-  String? get _pendingLine => summary.pendingCents > 0
-      ? '${SgFormat.money(summary.pendingCents)} pending'
+  String? get _pendingLine => summary.pendingCents != 0
+      ? '${SgFormat.signedMoney(summary.pendingCents)} pending'
       : null;
 
   /// The Wallet's words, "Withdraw by Sat 19 Dec, 11:59 pm to be paid on Sun
@@ -1341,8 +1320,9 @@ class _MoneyBand extends StatelessWidget {
     final c = context.colors;
     final earned = summary.earnedCents;
     final best = summary.bestMonthCents;
-    final showMonth = earned != null && best != null && best > 0;
-    final wallet = SgFormat.money(summary.walletCents);
+    final showMonth = earned != null && earned >= 0 && best != null && best > 0;
+    final since = summary.bestSinceMoving ? ' in the new app' : '';
+    final wallet = SgFormat.signedMoney(summary.walletCents);
     final large = HcLayout.largeTextOf(context);
     return Container(
       width: double.infinity,
@@ -1391,7 +1371,7 @@ class _MoneyBand extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         first: _Figure(
                           label: 'Month to date',
-                          amount: SgFormat.money(earned),
+                          amount: SgFormat.signedMoney(earned),
                           big: true,
                           caption: summary.bookedCents > 0
                               ? '${SgFormat.money(summary.bookedCents)} expected from booked lessons'
@@ -1409,10 +1389,10 @@ class _MoneyBand extends StatelessWidget {
                         _MonthBar(
                           title: '${summary.monthName} to date',
                           sub: earned > best
-                              ? 'Your best month so far. The best before it '
-                                    'was ${SgFormat.money(best)}'
-                              : '${SgFormat.money(earned)} of your best month, '
-                                    '${SgFormat.money(best)}',
+                              ? 'Your best month$since so far. The best before '
+                                    'it was ${SgFormat.money(best)}'
+                              : '${SgFormat.money(earned)} of your best '
+                                    'month$since, ${SgFormat.money(best)}',
                           progress: earned / best,
                         ),
                       ],
@@ -1564,39 +1544,36 @@ class _MonthBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.colors;
-    return Semantics(
-      container: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title, style: HiCoachText.label.copyWith(color: c.paper)),
-          const SizedBox(height: 2),
-          Text(sub, style: HiCoachText.caption.copyWith(color: c.greyOnDark)),
-          const SizedBox(height: HiCoachShape.space8),
-          ExcludeSemantics(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(HiCoachShape.radiusPill),
-              child: Container(
-                height: 6,
-                color: c.lineDark,
-                alignment: Alignment.centerLeft,
-                child: FractionallySizedBox(
-                  key: const ValueKey('milestone-bar-fill'),
-                  widthFactor: progress.clamp(0.0, 1.0),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: c.emerald500,
-                      borderRadius: BorderRadius.circular(
-                        HiCoachShape.radiusPill,
-                      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: HiCoachText.label.copyWith(color: c.paper)),
+        const SizedBox(height: 2),
+        Text(sub, style: HiCoachText.caption.copyWith(color: c.greyOnDark)),
+        const SizedBox(height: HiCoachShape.space8),
+        ExcludeSemantics(
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(HiCoachShape.radiusPill),
+            child: Container(
+              height: 6,
+              color: c.lineDark,
+              alignment: Alignment.centerLeft,
+              child: FractionallySizedBox(
+                key: const ValueKey('milestone-bar-fill'),
+                widthFactor: progress.clamp(0.0, 1.0),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: c.emerald500,
+                    borderRadius: BorderRadius.circular(
+                      HiCoachShape.radiusPill,
                     ),
                   ),
                 ),
               ),
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

@@ -11,16 +11,17 @@ module Coach
     def cents(range) = lessons(range).sum { |_, cents| cents } + class_cents(range)
 
     # [[lesson, cents]] for the confirmed lessons in the range, not charged yet (a lesson is charged
-    # at its end time): the card's part after the fee, its distance charge included, and the credit it
-    # holds at what that credit will put in the wallet (a "Paid per lesson" package's share; nothing
-    # for credit that was paid upfront or given back).
+    # at its end time): the card's part after the fee, its distance charge included, what HiCoach pays for
+    # a code of its own, and the credit it holds at what that credit will put in the wallet (a "Paid per
+    # lesson" package's share; nothing for credit that was paid upfront or given back).
     def lessons(range)
       lessons = Lesson.where(coach_profile: @coach, status: "confirmed", starts_at: range)
-                      .where("ends_at > ?", @now).includes(:payer).to_a
+                      .where("ends_at > ?", @now).includes(:payer, :promo_code).to_a
       credit = LessonCredit.for(lessons, now: @now)
       lessons.map do |lesson|
-        card_cents = Lessons::Payment.new(lesson, now: @now).card_cents
-        [ lesson, (card_cents.positive? ? lesson.fee.coach_receives_cents(card_cents) : 0) + credit.dig(lesson.id, :wallet_cents).to_i ]
+        payment = Lessons::Payment.new(lesson, now: @now)
+        card = payment.card_cents.positive? ? lesson.fee.coach_receives_cents(payment.card_cents) : 0
+        [ lesson, card + payment.hicoach_pays_cents + credit.dig(lesson.id, :wallet_cents).to_i ]
       end
     end
 
@@ -30,12 +31,14 @@ module Coach
     # one pays the rate for the number who have joined, so a class counts that many payments, each
     # after the fee, and one for each student who cancelled late. A student who pays monthly counts the
     # class's share of their month (GroupClasses::Monthly). A class with fewer students than it
-    # needs is left out: it is cancelled the night before unless more join.
+    # needs is left out until its last check for that is behind it, or it has started: it can't be
+    # cancelled for it any more.
     def classes(range)
-      classes = @coach.group_classes.with_students.where(starts_at: range).where("ends_at > ?", @now).includes(:places)
+      classes = @coach.group_classes.with_students.where(starts_at: range).where("ends_at > ?", @now)
+                      .includes(:group_class_series, places: :no_show_report, month_shares: :class_month)
       classes.filter_map do |group_class|
         counted = group_class.places.count(&:counts?)
-        next if counted < group_class.min_students
+        next if counted < group_class.min_students && !group_class.runs_with_any? && group_class.starts_at > @now
 
         [ group_class, self.class.class_worth(group_class) ]
       end
@@ -44,7 +47,7 @@ module Coach
     # What a class with these students in it pays the coach, less what weather stopped of it.
     def self.class_worth(group_class)
       price = GroupClasses::Price.cents(group_class, group_class.places.count(&:counts?))
-      paid = group_class.places.reject(&:monthly).filter_map { _1.late? ? _1.late_charge_cents : (price if _1.status == "confirmed") }
+      paid = group_class.places.reject { _1.monthly || _1.missed_by_coach? }.filter_map { _1.late? ? _1.late_charge_cents : (price if _1.status == "confirmed") }
       paid.sum { group_class.fee.coach_receives_cents(GroupClasses::Price.due_cents(group_class, _1)) } + GroupClasses::Monthly.coach_cents(group_class)
     end
   end

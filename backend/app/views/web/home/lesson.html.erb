@@ -30,6 +30,8 @@
 
   <% if @page.other_times_query %>
     <a class="web-button" href="/<%= @page.coach.slug %>?<%= @page.other_times_query %>"><%= Student::BookingPage::OTHER_TIMES_LABEL %></a>
+  <% elsif @page.skipped_week %>
+    <a class="web-button" href="<%= Student::SkippedWeekPage.path(@page.skipped_week) %>"><%= Student::BookingPage::OTHER_TIMES_LABEL %></a>
   <% end %>
 
   <% [ [ @page.approve_line, Student::LessonPage::APPROVE_LABEL ], [ @page.lost_hold_line, Student::LessonPage::FIX_LABEL ],
@@ -101,17 +103,20 @@
     <p class="web-hint"><%= @page.make_up_line %></p>
   <% end %>
 
-  <%# The lesson's buttons in the app's order: Message first, the destructive one last. Each says its words
-      first, so a screen reader hears "Move lesson"; the icon is drawn above them. %>
+  <%# The lesson's buttons in the app's order: Message and the coach's page first, the destructive one
+      last. Each says its words first, so a screen reader hears "Move lesson"; the icon is drawn above them. %>
   <div class="web-actions" role="group" aria-label="<%= Student::LessonPage::ACTIONS_LABEL %>">
     <% if @page.chat_path %>
       <a class="web-action" href="<%= @page.chat_path %>"><span><%= Student::LessonPage::MESSAGE_LABEL %><span class="web-sr"> <%= @page.coach_first_name %></span></span><%= icon(:messages) %></a>
+    <% end %>
+    <% if @page.coach_page_path %>
+      <a class="web-action" href="<%= @page.coach_page_path %>"><%= @page.coach_page_label %><%= icon(:person) %></a>
     <% end %>
     <% if @page.move_path %>
       <a class="web-action" href="<%= @page.move_path %>"><%= Student::LessonPage::MOVE_LABEL %><%= icon(:move) %></a>
     <% end %>
     <% if @page.weather_path %>
-      <a class="web-action" href="<%= @page.weather_path %>"><%= Student::LessonPage::WEATHER_LABEL %><%= icon(:rainy) %></a>
+      <a class="web-action" href="<%= @page.weather_path %>"><%= Student::LessonPage::WEATHER_LABEL %><%= icon(:cloud) %></a>
     <% end %>
     <% if @page.no_show_path %>
       <a class="web-action" href="<%= @page.no_show_path %>">My coach didn't show up<%= icon(:person_off) %></a>
@@ -123,7 +128,7 @@
       <a class="web-action" href="<%= review.path %>"><%= review.label %><%= icon(:star) %></a>
     <% end %>
     <% if @page.cancel_path %>
-      <a class="web-action web-action-danger" href="<%= @page.cancel_path %>"><%= Student::LessonPage::CANCEL_LABEL %><%= icon(:close) %></a>
+      <a class="web-action web-action-danger" href="<%= @page.cancel_path %>"><%= Student::LessonPage::CANCEL_LABEL %><%= icon(:cancel) %></a>
     <% end %>
   </div>
   <% if @page.take_back_path %>

@@ -136,6 +136,7 @@ class GroupClasses::WaitingListTest < ActiveSupport::TestCase
       queue_up(group_class, :lisa, at: now + 1.minute)
       queue_up(group_class, :nina, at: now + 2.minutes, way: "tell")
       late = t("2026-12-16 05:01")
+      assert_equal "Automatic joining has stopped. We'll tell you when there's a place.", wait_line(group_class, :lisa, at: late)
       leave(group_class, :marcus, at: late)
       give(group_class, at: late)
 
@@ -143,7 +144,8 @@ class GroupClasses::WaitingListTest < ActiveSupport::TestCase
       assert_equal 3, fake.held.size, "a card was held after automatic joining stopped"
       assert_equal [ 1, 1 ], [ told(:lisa, "class_place_open").count, told(:nina, "class_place_open").count ]
       assert_empty told(:lisa, "class_place_given")
-      assert_equal "Automatic joining has stopped. We'll tell you when there's a place.", wait_line(group_class, :lisa, at: late)
+      assert_equal "Automatic joining has stopped. There's a place now. Join the class to take it.", wait_line(group_class, :lisa, at: late)
+      assert_equal "There's a place now. Join the class to take it.", wait_line(group_class, :nina, at: late)
       assert_equal "You're told when a place opens.", GroupClasses::Page.new(group_class.reload, users(:lisa), now: late).intro
       # The spec lets her change way at any time (Decided); now nothing is held for it either.
       assert_equal "automatic", GroupClasses::Page.new(group_class, users(:nina), now: late).my_wait_rows.sole.other_way
@@ -153,6 +155,21 @@ class GroupClasses::WaitingListTest < ActiveSupport::TestCase
       assert_equal :joined, join(group_class, :alex, at: late).status
       assert_equal 4, fake.held.size
     end
+  end
+
+  test "once the class has started there is no place to wait for: the page offers no waiting list" do
+    group_class = full_class
+    queue_up(group_class, :lisa, at: now)
+    page = ->(at) { GroupClasses::Page.new(group_class.reload, users(:lisa), now: at) }
+    assert_equal [ :waiting, 1 ], page.(t("2026-12-16 07:59")).then { [ _1.state, _1.my_wait_rows.size ] }
+    assert_equal [ :started, 0 ], page.(t("2026-12-16 08:00")).then { [ _1.state, _1.my_wait_rows.size ] }
+  end
+
+  test "the court or meeting point is read by those with a place, not by everyone with the link" do
+    group_class = make_class(location_detail: "Court 5")
+    join(group_class, :marcus)
+    place = ->(user) { GroupClasses::Page.new(group_class.reload, user && users(user), now: now).rows.to_h["Place"] }
+    assert_equal [ "Kallang Tennis Centre · Court 5", "Kallang Tennis Centre", "Kallang Tennis Centre" ], [ place.(:marcus), place.(:lisa), place.(nil) ]
   end
 
   test "the last moment of automatic joining is 3 hours before the class" do
@@ -549,6 +566,36 @@ class GroupClasses::WaitingListTest < ActiveSupport::TestCase
     GroupClasses::Cancel.new(coach, group_class, scope: "this_class", reason: "other", now: now + 1.hour).call
     assert_equal "closed", wait_of(:lisa).status
     assert_equal 1, told(:lisa, "class_wait_ended").count
+  end
+
+  test "a parent another parent removes gives up the places in line they took for the child: a place that opens isn't theirs, and nothing is held" do
+    tom = User.create!(email: "tom@example.sg", name: "Tom Lee", roles: [])
+    give_card(tom)
+    ParentLinks.accept(ParentLinks.create(users(:lisa), learners(:chloe), now: now), tom, now: now)
+    group_class, other_week = full_class, make_class(starts_at: "2026-12-17T08:00:00+08:00", capacity: 2, rates: [ { students: 2, hourly_rate_cents: 6000 } ])
+    %i[marcus priya].each { join(other_week, _1) }
+    wait = lambda do |user, a_class, **who|
+      travel_to(now) { GroupClasses::JoinWaitingList.new(a_class, user, way: "automatic", now: now, **who).call }
+    end
+    wait.(tom, group_class, child_names: [ "Chloe" ])
+    wait.(tom, group_class, myself: true)
+    wait.(users(:lisa), other_week, child_names: [ "Chloe" ])
+
+    page = Student::ChildrenPage.new(users(:lisa), now: now)
+    child = page.children.find { _1.name == "Chloe" }
+    assert_includes page.remove_parent_lines(child.parents.sole, child), "Tom's places in line for Chloe are given up. Nothing is charged."
+    ParentLinks.remove(users(:lisa), learners(:chloe), tom.id, now: now)
+
+    assert_equal [ [ "Chloe", "Lisa Moh", "waiting" ], [ "Chloe", "Tom Lee", "left" ], [ "Tom Lee", "Tom Lee", "waiting" ] ],
+                 GroupClassWait.all.map { [ _1.learner.name, _1.payer.name, _1.status ] }.sort
+    GroupClassWait.where(learner: Learner.find_by!(user: tom)).delete_all
+    with_payments do |fake|
+      leave(group_class, :marcus, at: now + 1.hour)
+      give(group_class, at: now + 1.hour)
+      assert_empty fake.held
+    end
+    assert_not group_class.places.exists?(learner: learners(:chloe))
+    assert_not Notification.exists?(user: tom, kind: %w[class_place_given class_place_missed])
   end
 
   test "nobody is in line twice, or when they are in the class already" do

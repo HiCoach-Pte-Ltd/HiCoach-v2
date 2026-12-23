@@ -18,12 +18,24 @@ module Student
     COACH_BUTTON = "Go to the coach app".freeze
     def self.coach_url = GoogleCalendar.app_link("home")
 
-    # Whether Home offers "Find a coach": only to someone who has no coach yet (HasCoach).
-    def self.find_coach?(user) = !HasCoach.call(user)
+    # The same for someone whose coaches are all gone (Recommended: Claude's choice, 23 Dec 2026). Never why.
+    GONE_LINE = "Find a coach, or open another coach's link.".freeze
 
-    # A weekly class's week opens a page of its own for someone who doesn't come every week.
+    # What Home says with its "Find a coach" button: only to someone who has no coach (HasCoach); else nil.
+    def self.find_coach(user)
+      return if HasCoach.call(user)
+
+      gone = HasCoach.gone(user)
+      return { title: NEW_TITLE, line: FIND_LINE, button: Explore::Words::TITLE } if gone.empty?
+
+      who = gone.one? ? "#{Copy.first_name(gone.first.user.name)} is" : "Your coaches are"
+      { title: "#{who} no longer on HiCoach", line: GONE_LINE, button: Explore::Words::TITLE }
+    end
+
+    # A weekly class's week opens a page of its own for someone who doesn't come every week, and for everyone once it
+    # has started: the class's own link shows the next one then.
     def self.class_path(group_class, every_week)
-      group_class.weekly? && !every_week ? GroupClasses::Page.week_path(group_class) : "/g/#{group_class.shared_code}"
+      group_class.weekly? && (!every_week || group_class.starts_at <= Time.current) ? GroupClasses::Page.week_path(group_class) : "/g/#{group_class.shared_code}"
     end
     # One of the student's coaches: where to book and to message them, and the credit the student
     # has with them ("3 h of credit until 1 Oct"; Agenda#credit_lines).
@@ -71,12 +83,29 @@ module Student
     end
 
     # The payments their bank wants to approve with them, each with its line and the page where they do it. A lesson
-    # or a place not approved in time is lost, so Home says it (Payments::Approval, ClassApproval).
+    # or a place not approved in time is lost, so Home says it (Payments::Approval, ClassApproval). First the lessons
+    # whose hold was lost close to them, which the coach can call off (LostHold).
     def to_approve
-      @to_approve ||= Payments.on? ? [ Payments::Approval, Payments::ClassApproval ].flat_map { _1.waiting(@user, now: @now) } : []
+      @to_approve ||= if Payments.on?
+        lost = Payments::Approval.to_fix(@user, now: @now)
+        waiting = [ Payments::Approval, Payments::ClassApproval ].flat_map { _1.waiting(@user, now: @now) }
+        lost + waiting.reject(&:hold_lost?)
+      else []
+      end
     end
 
-    def to_approve_title = "#{to_approve.size} #{'payment'.pluralize(to_approve.size)} to approve"
+    # "2 payments to approve", "1 payment to fix"; "2 payments need you" with some of each.
+    def to_approve_title
+      what = case to_approve.map(&:hold_lost?).uniq
+      when [ true ] then "to fix"
+      when [ false ] then "to approve"
+      else "need you"
+      end
+      "#{to_approve.size} #{'payment'.pluralize(to_approve.size)} #{what}"
+    end
+
+    # The button under a line of to_approve, as the lesson's own page has it.
+    def approve_label(approval) = approval.hold_lost? ? LessonPage::FIX_LABEL : LessonPage::APPROVE_LABEL
 
     # A card that has expired with lessons still to be held on it (CardPage.expired_on_home), or one that didn't move
     # over from the old app (missing_on_home); or nil.
@@ -165,7 +194,7 @@ module Student
 
     # { coach id => the packages that can still renew }, read once for every coach: Home has a card for each.
     def still_to_renew
-      @still_to_renew ||= PackagePurchase.paid.where(payer_id: @user.id, renewed_at: nil).includes(:package, :credit_batch).order(:paid_at)
+      @still_to_renew ||= PackagePurchase.packages.paid.where(payer_id: @user.id, renewed_at: nil).includes(:package, :credit_batch, :card_disputes).order(:paid_at)
                                          .select { Packages::Renew.switchable?(_1, now: @now) }.group_by(&:coach_profile_id)
     end
 
@@ -173,7 +202,7 @@ module Student
     def load_renewals
       @load_renewals ||= ActiveRecord::Associations::Preloader.new(
         records: still_to_renew.values.flatten,
-        associations: [ :sport, :payer, :card_disputes, { coach_profile: :user, credit_batch: :credit_uses } ]
+        associations: [ :sport, :payer, { coach_profile: :user, credit_batch: :credit_uses } ]
       ).call
     end
 

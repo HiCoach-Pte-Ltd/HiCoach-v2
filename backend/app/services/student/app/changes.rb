@@ -5,14 +5,19 @@ module Student
     module Changes
       # What a lesson's screen can do now: each button's words, or nil when it isn't offered.
       def self.buttons(page)
-        { message: (LessonPage::MESSAGE_LABEL if page.chat_path), move: (LessonPage::MOVE_LABEL if page.move_path),
+        { message: (LessonPage::MESSAGE_LABEL if page.chat_path), coach_page: (page.coach_page_label if page.coach_page_path),
+          move: (LessonPage::MOVE_LABEL if page.move_path),
           cancel: (LessonPage::CANCEL_LABEL if page.cancel_path), take_back: (LessonPage::TAKE_BACK_LABEL if page.take_back_path), no_moves_line: page.no_moves_line }
       end
 
-      # "Pick another time" for a request that came to nothing, with the app's booking screen it opens; or nil.
-      def self.other_times(page)
+      # "Pick another time" for a request that came to nothing, with the app's booking screen it opens, or for a
+      # skipped week (week: SkippedWeeks::Week), with the screen that picks its time; or nil.
+      def self.other_times(page, week: nil)
         query = page.other_times_query
-        { label: BookingPage::OTHER_TIMES_LABEL, address: "/my/coaches/#{page.coach.slug}/book?#{query}" } if query
+        address = if query then "/my/coaches/#{page.coach.slug}/book?#{query}"
+        elsif week then "/my/weeks/#{week.id}"
+        end
+        { label: BookingPage::OTHER_TIMES_LABEL, address: address } if address
       end
 
       # The coach's request to move the lesson, for the login to answer; or nil.
@@ -61,7 +66,7 @@ module Student
           continue_label: (page.continue_label if page.ask_until?),
           intro_lines: picking && days.any? ? page.intro_lines : [], one_time: page.one_time?,
           busy_line: (page.busy_line if picking), suggested: (day(page.suggested.label, page.suggested.slots) if picking && page.suggested),
-          days: days.map { day(_1.label, _1.slots) }, fold: MovePage.fold(days),
+          days: days.map { day(_1.label, _1.slots) }, fold: MovePage.fold(days, first: picking ? page.first_shown : 0),
           none_line: (page.none_line if picking && days.empty?), message_label: (page.message_label if picking && days.empty?),
           note_label: (page.note_label if picking && days.any?), note_max: page.note_max, button: (page.button if picking && days.any?) }
       end

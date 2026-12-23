@@ -45,7 +45,8 @@ module Payouts
                         failure_reason: (reason.to_s.first(200) if status == "failed"),
                         paid_at: (@payout.paid_at || @now if status == "paid"),
                         failed_at: (@payout.failed_at || @now if status == "failed"))
-        if @payout.id == withdrawal.payouts.order(:created_at, :id).last.id
+        # A late word about one whose money all went back changes only the payout's own record.
+        if !withdrawal.used_up? && @payout.id == withdrawal.payouts.order(:created_at, :id).last.id
           follow(withdrawal, withdrawal_status)
           tell_coach(withdrawal, withdrawal_status) if was != status
         end
@@ -55,7 +56,8 @@ module Payouts
 
     def follow(withdrawal, status)
       case status
-      when "paid" then withdrawal.update!(status: "paid", paid_on: @now.to_date)
+      # The day it was first said to be paid: it is asked about for 3 days after (PayoutsJob).
+      when "paid" then withdrawal.update!(status: "paid", paid_on: @payout.paid_at.in_time_zone.to_date)
       when "failed", "requested"
         withdrawal.update!(status: status)
         Payments::Chargeback.recover(withdrawal.coach_profile, @now)
@@ -66,8 +68,12 @@ module Payouts
     def tell_coach(withdrawal, status)
       return unless %w[paid failed].include?(status)
 
-      Notify.record(user: withdrawal.coach_profile.user, kind: "payout_#{status}",
-                    data: { amount_cents: @payout.amount_cents, bank_account: @payout.bank_line })
+      data = { amount_cents: @payout.amount_cents, bank_account: @payout.bank_line }
+      # What a payment that went back took off a failed one before it is sent again (recover, in follow): all of it
+      # when nothing is left.
+      less = status == "failed" ? @payout.amount_cents - withdrawal.reload.amount_cents : 0
+      data.merge!(less_cents: less, less_for: withdrawal.reduced_for, covers: withdrawal.reduced_for(went_back: "a payment that went back to a student")) if less.positive?
+      Notify.record(user: withdrawal.coach_profile.user, kind: "payout_#{status}", data: data)
     end
   end
 end

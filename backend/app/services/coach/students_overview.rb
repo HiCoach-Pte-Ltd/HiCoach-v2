@@ -1,6 +1,6 @@
 module Coach
   # The Students tab (docs/superpowers/specs/2026-12-09-students-tab-design.md): one row for each
-  # learner the coach has, with the lessons taught, what the coach earned from them after HiCoach's
+  # learner the coach has, with the lessons taught (a group class counts as one, StudentClasses), what the coach earned from them after HiCoach's
   # fee, the last lesson, the next one, and the credit left to book with. Every figure is worked out here; the app
   # only shows it.
   class StudentsOverview
@@ -30,7 +30,9 @@ module Coach
 
     # The coach's students in scope, by learner, with everything their rows need read once.
     def read(coach_students)
-      pairs = coach_students.includes(:payer, learner: :user).to_a.group_by(&:learner_id)
+      pairs = coach_students.includes(:payer, learner: :user).to_a
+      @acting = Children.acting(pairs).to_set(&:id)
+      pairs = pairs.group_by(&:learner_id)
       @earned = StudentEarnings.new(@coach).by_learner
       @taught = taught_by_learner(pairs.keys)
       @latest_payer = latest_payer_by_learner(pairs.keys)
@@ -45,7 +47,8 @@ module Coach
       payers = learner_pairs.map(&:payer).uniq.sort_by(&:name)
       # With two parents and one gone, the card is for the one who is still here.
       still_here = learner_pairs.reject { Identity::Access.student_shut?(_1) }.presence
-      candidates = still_here || learner_pairs
+      # And with one removed as the child's parent, for one who can still book for the child.
+      candidates = (still_here || learner_pairs).select { @acting.include?(_1.id) }.presence || still_here || learner_pairs
       payer = candidates.map(&:payer).find { _1.id == @latest_payer[learner_id] } || candidates.max_by(&:joined_on).payer
       taught = @taught[learner_id]
       count = taught&.first.to_i
@@ -74,11 +77,13 @@ module Coach
       Identity::Access.closed?(person) ? "#{name} is no longer on HiCoach." : "#{name}'s account is switched off."
     end
 
-    # { learner id => [completed lessons, latest completed start] }
+    # { learner id => [completed lessons and classes, latest start of them] }
     def taught_by_learner(learner_ids)
-      Lesson.where(coach_profile: @coach, learner_id: learner_ids, status: "completed")
-            .group(:learner_id).pluck(:learner_id, Arel.sql("COUNT(*)"), Arel.sql("MAX(starts_at)"))
-            .to_h { |id, count, latest| [ id, [ count, latest ] ] }
+      lessons = Lesson.where(coach_profile: @coach, learner_id: learner_ids, status: "completed")
+                      .group(:learner_id).pluck(:learner_id, Arel.sql("COUNT(*)"), Arel.sql("MAX(starts_at)"))
+      classes = StudentClasses.taught(@coach, learner_ids, @now)
+                              .group(:learner_id).pluck(:learner_id, Arel.sql("COUNT(*)"), Arel.sql("MAX(group_classes.starts_at)"))
+      (lessons + classes).group_by(&:first).transform_values { |rows| [ rows.sum { _1[1] }, rows.map(&:last).max ] }
     end
 
     # { learner id => the payer of their latest lesson with the coach, whatever became of it }
@@ -87,10 +92,13 @@ module Coach
             .order(:starts_at, :created_at).pluck(:learner_id, :payer_id).to_h
     end
 
-    # { learner id => the start of their earliest lesson still to come, waiting or confirmed }
+    # { learner id => the start of their earliest lesson still to come, waiting or confirmed, or group class }
     def next_by_learner(learner_ids)
-      Lesson.where(coach_profile: @coach, learner_id: learner_ids, status: Lesson::OPEN_STATUSES)
-            .where("starts_at > ?", @now).group(:learner_id).minimum(:starts_at)
+      lessons = Lesson.where(coach_profile: @coach, learner_id: learner_ids, status: Lesson::OPEN_STATUSES)
+                      .where("starts_at > ?", @now).group(:learner_id).minimum(:starts_at)
+      classes = StudentClasses.ahead(@coach, learner_ids, @now).where("group_classes.starts_at > ?", @now)
+                              .group(:learner_id).minimum("group_classes.starts_at")
+      lessons.merge(classes) { |_id, lesson, group_class| [ lesson, group_class ].min }
     end
 
     # { [payer id, sport id] => their batches with something left, as Credits.open_batches }, read once.
@@ -111,7 +119,7 @@ module Coach
     # How much of the package behind the soonest-expiring credit (batch) is booked or used; nil when
     # that credit didn't come from a package.
     def package_used(batch)
-      return nil unless batch.package_purchase_id && batch.minutes.positive?
+      return nil unless batch.from_package? && batch.minutes.positive?
       (batch.taken_minutes.to_f / batch.minutes).round(2)
     end
 

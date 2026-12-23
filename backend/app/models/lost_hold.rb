@@ -21,13 +21,21 @@ class LostHold < ApplicationRecord
            .where.not(lesson_id: CardPayment.where(status: "held").for_lessons.select(:lesson_id))
   }
 
-  # The hold the lesson lost after its deadline, the latest; nil when it lost none.
+  # The hold the lesson lost after its deadline, the latest; nil when it lost none. Money taken early that is credit now,
+  # because the lesson came to cost more (Payments::TakenEarly), is one too. Not another login's, from a lesson link.
   def self.payment_for(lesson)
-    lesson.card_payments.where(status: "released", settled_at: Payments::PlaceHold.deadline(lesson)..)
+    lesson.card_payments.where(status: %w[released credited], payer_id: lesson.payer_id, settled_at: Payments::PlaceHold.deadline(lesson)..)
           .where.not(held_at: nil).order(:settled_at).last
   end
 
   def waiting? = status == "waiting"
+
+  # What the one who pays can do, and what happens if they don't.
+  def next_step(coach_first_name)
+    if waiting? then "Fix it now: until it's held, #{coach_first_name} can call the lesson off."
+    else "#{coach_first_name} is still teaching it. Fix it now, or your card is tried again when the lesson ends."
+    end
+  end
 
   # The lesson is still to come and still has no money held.
   def unresolved?(now)

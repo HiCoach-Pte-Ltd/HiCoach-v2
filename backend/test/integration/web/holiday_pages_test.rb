@@ -35,13 +35,24 @@ class WebHolidayPagesTest < ActionDispatch::IntegrationTest
       get PATH
     end
     assert_response :ok
-    assert_includes response.body, "No holidays set."
+    assert_includes response.body, "No holidays set"
     assert_includes response.body, "Add a holiday"
+    assert_select ".web-empty a", false
     assert_includes response.body, %(type="date" name="starts_on" min="2026-12-12")
     assert_includes response.body, %(type="date" name="ends_on" min="2026-12-12")
     assert_includes response.body, "See what it changes"
     # Lisa has no lessons of her own, so there is nobody to choose between.
     assert_not_includes response.body, "Who is away?"
+  end
+
+  test "someone with nobody to set one for is told why, with the way to find a coach" do
+    at_sample_time do
+      post "/auth/password", params: { email: users(:daniel).email, password: "correct-horse", return_to: PATH }
+      get PATH
+    end
+    assert_select ".web-empty-text", "A holiday is for lessons you have booked. Book a lesson first."
+    assert_select ".web-empty a[href='/explore']", "Find a coach"
+    assert_not_includes response.body, "Add a holiday"
   end
 
   test "the review says what the holiday changes before anything is set" do
@@ -94,7 +105,7 @@ class WebHolidayPagesTest < ActionDispatch::IntegrationTest
       follow_redirect!
       assert_includes response.body, "Your holiday, Sat 19 Dec – Sat 9 Jan, is set. Daniel has been told."
       assert_includes response.body, "Chloe</span>"
-      assert_not_includes response.body, "No holidays set."
+      assert_not_includes response.body, "No holidays set"
       holiday = StudentHoliday.sole
       assert_equal [ chloe, lisa ], [ holiday.learner, holiday.set_by ]
       assert_equal "cancelled", dec_19.reload.status

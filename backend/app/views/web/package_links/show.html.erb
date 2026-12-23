@@ -3,7 +3,7 @@
 <% content_for :preview_line, "Open it to see what the package gives and its price." %>
 <% content_for :main_class, "web-main-detail" %>
 <% state = @page.state %>
-<% approving = @approve && state == :open && current_user && !@page.stopped? && !@page.owes? %>
+<% approving = @approve && state == :open && current_user && !@page.stopped? && !@page.owes? && !@page.renewing? %>
 
 <%# The same frame as a lesson link (there is no drawing of this page): the coach in the Ink band with the way
     back to Home for someone signed in, "Bought" once it is, then what the package gives as the app's rows,
@@ -14,9 +14,12 @@
 
 <div class="web-detail">
   <%# A refused Buy says why at the top, where the page opens again (a card the bank turned down, a link closed
-      meanwhile); a stopped or owing account has its own line lower down instead. %>
-  <% if flash[:buy_error] && !(current_user && state == :open && (@page.stopped? || @page.owes?)) %>
+      meanwhile); a stopped or owing account, or a package that is renewing, has its own line lower down instead. %>
+  <% if flash[:buy_error] && !(current_user && state == :open && (@page.stopped? || @page.owes? || @page.renewing?)) %>
     <p class="web-error" role="alert"><%= flash[:buy_error] %></p>
+    <% if flash[:buy_card_declined] %>
+      <a class="web-button web-button-secondary" href="<%= card_page_path(return_to: page_with(@page.promo_code)) %>">Change your card</a>
+    <% end %>
   <% end %>
   <% if approving %>
     <%= render "approve" %>
@@ -45,7 +48,12 @@
     <% elsif @page.owes? %>
       <div class="web-box">
         <p class="web-error" role="alert"><%= PackageLinks::Page::OWES_LINE %></p>
-        <a class="web-button" href="<%= @page.card_page %>"><%= PackageLinks::Page::PAY_OWED_BUTTON %></a>
+        <a class="web-button" href="<%= @page.card_page %>"><%= Student::CardPage::OWED_BUTTON %></a>
+      </div>
+    <% elsif @page.renewing? %>
+      <div class="web-box">
+        <p role="status"><%= Copy.refusal("package_renewing") %></p>
+        <a class="web-button web-button-secondary" href="/home">Your lessons</a>
       </div>
     <% elsif @page.card_missing? %>
       <div class="web-box">

@@ -137,7 +137,7 @@ module Student
     # Each mirrors the coach's (Coach::CloseAccount), seen from the side that pays. Requests still
     # waiting for an answer, links and waiting-list places are not here: closing closes them free.
     def outstanding
-      [ credit, lessons, weekly, classes, late_places, settling, reports, deciding, owed, disputes, pending ].compact
+      [ credit, *kept_credit, lessons, weekly, classes, late_places, settling, reports, deciding, owed, disputes, pending ].compact
     end
 
     private
@@ -152,6 +152,28 @@ module Student
 
       Item.new("my_credit", "You still have #{self.class.with_coaches(batches)}.",
                "Use it first, or write to #{Emails::HELP}. Closing gives nothing up and pays nothing back.", "/my/home")
+    end
+
+    # Credit kept for a request the coach hasn't answered, one item for each request: closing cancels the request, and
+    # the credit would come back to an account nobody can book with. Credit of a package whose payment the bank has
+    # taken back goes to nobody once the request is taken back (Packages::Chargeback.follow), so nothing is left to use.
+    def kept_credit
+      asked = Lesson.where(payer_id: @user.id, status: "waiting_for_coach").order(:starts_at, :id).includes(coach_profile: :user)
+      asked.filter_map do |lesson|
+        uses = CreditUse.where(status: "reserved", lesson_id: lesson.id).includes(credit_batch: { package_purchase: :card_disputes })
+                        .select { _1.credit_batch.expires_on >= Credits.today(@now) }
+        next if uses.empty?
+
+        gone, back = uses.partition { Credits.taken_by_bank?(_1) }
+        coach = lesson.coach_profile.user.name
+        kept = "is kept for the lesson you asked #{coach} for on #{Copy.day_time(lesson.starts_at)}."
+        Item.new("my_kept_credit",
+                 [ ("#{Copy.credits(back.sum(&:minutes))} #{kept}" if back.any?),
+                   ("#{Copy.credits(gone.sum(&:minutes))} #{kept} It doesn't come back to you, because your bank took back what you paid for it." if gone.any?) ].compact.join(" "),
+                 if back.any? then "Take the request back, then use the credit or write to #{Emails::HELP}. Closing gives nothing up and pays nothing back."
+                 else "Take the request back. This credit then no longer stops you from closing."
+                 end, "/my/lessons/#{lesson.id}")
+      end
     end
 
     def lessons
@@ -200,7 +222,7 @@ module Student
                     GroupClass.exists?(status: "cancelled", cancelled_reason: "starter", settled_at: nil, id: late_in_classes)
 
       Item.new("my_settling", "A lesson or class you booked that ended, or was cancelled late, is still being charged.",
-               "Nothing to do. This takes a few minutes, or longer while a report about the lesson waits. Then try again.")
+               "Nothing to do. This takes a few minutes, or longer while a report about it waits. Then try again.")
     end
 
     # The classes that have ended in which they had a place they pay for.
@@ -211,9 +233,12 @@ module Student
     # A weather report or a report that the coach didn't show up, still waiting for the coach's answer.
     def reports
       lessons = theirs(Lesson).select(:id)
-      return unless StudentWeatherReport.answerable.exists?(lesson_id: lessons) || NoShowReport.answerable.exists?(lesson_id: lessons)
+      if StudentWeatherReport.answerable.exists?(lesson_id: lessons) || NoShowReport.answerable.exists?(lesson_id: lessons) then what = "lesson"
+      elsif NoShowReport.answerable.exists?(group_class_place_id: theirs(GroupClassPlace).select(:id)) then what = "class"
+      else return
+      end
 
-      Item.new("my_reports", "A report you sent about a lesson is waiting for the coach's answer.", "You can close once it has been answered.")
+      Item.new("my_reports", "A report you sent about a #{what} is waiting for the coach's answer.", "You can close once it has been answered.")
     end
 
     def deciding
@@ -233,7 +258,8 @@ module Student
     def disputes
       open = CardDispute.where.not(status: CardDispute::OVER_STATUSES)
       return unless open.where(card_payment_id: CardPayment.where(payer_id: @user.id).select(:id))
-                        .or(open.where(package_purchase_id: PackagePurchase.where(payer_id: @user.id).select(:id))).exists?
+                        .or(open.where(package_purchase_id: PackagePurchase.where(payer_id: @user.id).select(:id)))
+                        .or(open.where(class_month_id: ClassMonth.where(payer_id: @user.id).select(:id))).exists?
 
       Item.new("my_disputes", "Your bank is still looking at a payment you disputed.", "You can close once the bank has decided.")
     end

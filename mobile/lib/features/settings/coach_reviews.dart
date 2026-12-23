@@ -66,8 +66,8 @@ class CoachReviewsPage {
   final int? nextPage;
   final String olderLabel;
 
-  /// "No reviews yet. Students who have had a lesson with you can rate you
-  /// from their lesson."
+  /// Under "No reviews yet": "Students who have had a lesson with you can
+  /// rate you from their lesson."
   final String emptyLine;
   final String reportLabel;
   final String reportTitle;
@@ -115,8 +115,18 @@ final coachOwnReviewsProvider =
 class CoachReviewsController extends AsyncNotifier<CoachReviewsPage> {
   static const _path = '/api/v1/coach/reviews';
 
+  /// Read again, the list keeps as many reviews as were shown.
   @override
-  Future<CoachReviewsPage> build() => _page(1);
+  Future<CoachReviewsPage> build() async {
+    final shown = state.value?.reviews.length ?? 0;
+    var list = await _page(1);
+    while (list.reviews.length < shown) {
+      final next = list.nextPage;
+      if (next == null) break;
+      list = list.followedBy(await _page(next));
+    }
+    return list;
+  }
 
   /// "Older reviews": adds the next 20 to the ones shown.
   Future<void> showMore() async {

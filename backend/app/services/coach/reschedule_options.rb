@@ -33,7 +33,9 @@ module Coach
     # (not_reschedulable), a reschedule request from either side waiting on it, or a series change
     # waiting on an earlier lesson of its series that covers its week (reschedule_waiting).
     def self.refuse_unless_reschedulable!(lesson, now)
-      refuse("not_reschedulable") unless lesson.status == "confirmed" && lesson.starts_at > now
+      unless lesson.status == "confirmed" && lesson.starts_at > now
+        raise ::Requests::Refused.new("not_reschedulable", Copy.lesson_refusal("not_reschedulable", lesson))
+      end
       refuse("reschedule_waiting") if lesson.reschedule_requests.exists?(status: "waiting")
       refuse_if_series_change_waiting!(lesson, covering_only: true)
     end
@@ -69,7 +71,7 @@ module Coach
       raise ::Requests::Refused.new(code, Copy.refusal(message_key))
     end
 
-    # from: a Date or nil (today). travel_minutes and step_minutes: as offered?.
+    # from: a Date or nil (lesson_page). travel_minutes and step_minutes: as offered?.
     def initialize(coach_profile, lesson, from: nil, scope: "this_lesson", now: Time.current, travel_minutes: 0, step_minutes: 60)
       @travel_minutes = travel_minutes
       @step_minutes = step_minutes
@@ -79,7 +81,7 @@ module Coach
       @today = now.in_time_zone.to_date
       @first_date = page_first_date
       @last_date = page_last_date
-      @from = from || @first_date
+      @from = from || lesson_page
       @scope = scope.presence || "this_lesson"
     end
 
@@ -118,6 +120,13 @@ module Coach
     def page_first_date = @today
     def page_last_date = self.class.last_date(@now)
 
+    # The week the picker opens on: the one with the lesson's own day, counting weeks from the first date, or the last
+    # week for a lesson after it.
+    def lesson_page
+      day = @lesson.starts_at.in_time_zone.to_date.clamp(@first_date, [ @first_date, @last_date ].max)
+      @first_date + ((day - @first_date).to_i / DAYS * DAYS)
+    end
+
     def page_start = [ [ @from, @last_date - (DAYS - 1) ].min, @first_date ].max
 
     def slots_on(date)
@@ -144,6 +153,7 @@ module Coach
       next_free = next_free_after(date) if empty
       { date: date.iso8601,
         day_off: hours.empty?,
+        holiday: @diary.holiday_on?(date),
         hours: hours,
         hours_line: RescheduleLines.hours(date, hours.map { [ Time.iso8601(_1[:starts_at]), Time.iso8601(_1[:ends_at]) ] }),
         slots: result[:slots].map { slot(_1) },

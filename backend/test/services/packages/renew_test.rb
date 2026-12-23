@@ -69,7 +69,10 @@ module Packages
       with_payments do |fake|
         buy(fake)
         @package.update!(price_cents: 99_000)
-        book(3, 3, 3, 1)
+        book(3, 3, 3)
+        assert_equal [ "price_changed" ], told("package_renews_soon").map { _1.data["reason"] }, "not that it renews for the new price"
+
+        book(1)
         assert_empty fake.captured
         assert_equal [ "price_changed", 99_000 ], told("package_renewal_stopped").sole.data.values_at("reason", "price_cents")
       end
@@ -207,6 +210,7 @@ module Packages
         sarah.payment_cards.each { _1.update!(expiry_year: 2025) }
         book(3, 3, 3, 1)
         assert_empty fake.captured
+        assert_equal [ "no_card" ], told("package_renews_soon").map { _1.data["reason"] }
         assert_equal [ "no_card" ], told("package_renewal_stopped").map { _1.data["reason"] }
       end
     end
@@ -443,11 +447,75 @@ module Packages
         assert_empty PayOwed.call(first, now: now)
         assert_equal 1, CoachEarning.where(lesson: plain).count
         assert_equal 540, first.credit_batch.reload.left_minutes
+        assert_equal 540, plain.reload.credit_left_minutes, "what the lesson says is left: 9 hours"
 
         # The card pays the held one, as CardChargesJob does within 5 minutes.
         CardChargesJob.perform_now
         assert_equal [ [ "lesson_charge", 7612 ] ], CoachEarning.where(lesson: held).pluck(:source, :amount_cents)
         assert_equal [ true, nil ], held.reload.unpaid_charge.then { [ _1.paid?, _1.paid_to ] }
+      end
+    end
+
+    # What HiCoach has paid the coach for the lesson's promo code, less what came off again.
+    def hicoach_paid(lesson) = CoachEarning.where(lesson: lesson, source: %w[promo_code promo_code_returned]).sum(:amount_cents)
+
+    # Spec, "Lesson packages" and "Promo codes", rule 3: the lesson is paid as if the credit had been there when it
+    # ended, so HiCoach's part for its code, in the wallet since then, comes down to what the card's part leaves of it.
+    test "credit that pays an unpaid lesson with HiCoach's code takes HiCoach's part back off the coach" do
+      with_payments do |fake|
+        first = buy(fake)
+        code = PromoCode.create!(code: "SUMMER", percent_off: 50)
+        first.credit_batch.update!(expires_on: now.to_date - 1)
+        whole = owed_for("2026-12-07", promo_code: code)
+        far = owed_for("2026-12-08", promo_code: code, surcharge_cents: 1_000)
+        late = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-09 09:00"), ends_at: t("2026-12-09 10:00"), promo_code: code)
+        Cancellation.create!(lesson: late, reason: "student", inside_window: true, cancelled_by: sarah, cancelled_at: t("2026-12-09 08:00"))
+        late.update!(status: "cancelled")
+        Payments::Unpaid.record(late, nil, now: t("2026-12-09 10:00"))
+        half = owed_for("2026-12-10", promo_code: code)
+        # Enough for three of them and half of the last.
+        first.credit_batch.update!(minutes: 210, expires_on: now.to_date + 90)
+        lessons = [ whole, far, late, half ]
+        assert_equal [ 3_856 ] * 4, lessons.map { hicoach_paid(_1) }
+
+        2.times { PayOwed.call(first, now: now) }
+
+        hour = first.hour_cents
+        assert_equal [ [ hour, 0 ], [ hour, 0 ], [ hour, 0 ], [ hour / 2, 3_856 - 1_928 ] ],
+                     lessons.map { |lesson| [ CoachEarning.where(lesson: lesson, source: "package_credit_used").sum(:amount_cents), hicoach_paid(lesson) ] }
+        assert_equal [ nil, 1_000, nil, 2_000 ], lessons.map { |lesson| lesson.reload.unpaid_charge.then { _1.amount_cents unless _1.paid? } }
+        # What was paid out with the lesson is never rewritten: the difference has its own row.
+        assert_equal [ [ "package_credit_used", hour ], [ "promo_code", 3_856 ], [ "promo_code_returned", -3_856 ] ],
+                     CoachEarning.where(lesson: whole).order(:source).pluck(:source, :amount_cents)
+        wallet = Coach::Wallet.new(whole.coach_profile, now: now).call
+        assert_includes wallet[:earnings].pluck(:title), "Taken back for SUMMER, credit paid the lesson, Sarah Koh"
+        assert_includes Admin::LessonMoney.new(whole).lines.map(&:label), "Taken back from the coach for the promo code: credit paid the lesson"
+        assert_match "S$20 off. HiCoach paid you S$19.28 for it.", Coach::LessonDetailLines.promo_note(Lessons::Payment.new(half, now: now))
+      end
+    end
+
+    # A package at S$12 an hour brings less than HiCoach's part did, and the wallet is already withdrawn.
+    test "what comes off HiCoach's part is taken from a withdrawal that isn't sent yet when the wallet has too little" do
+      with_payments do |fake|
+        first = buy(fake)
+        first.update!(charged_cents: 12_000)
+        coach = first.coach_profile
+        CoachEarning.where(coach_profile: coach).delete_all
+        coach.withdrawals.destroy_all
+        lesson = owed_for("2026-12-08", promo_code: PromoCode.create!(code: "FREE", percent_off: 100), surcharge_cents: 1_000)
+        assert_equal 7_712, hicoach_paid(lesson)
+        withdrawal = coach.withdrawals.create!(amount_cents: 7_712, status: "requested", requested_at: now, paid_on: now.to_date + 7)
+
+        PayOwed.call(first, now: now)
+
+        assert_equal [ 0, first.hour_cents ], [ Coach::Wallet.available_cents(coach, now), withdrawal.reload.amount_cents ]
+        # No payment went back to anyone, so the wallet doesn't say one did.
+        shown = -> { Coach::Wallet.new(coach, now: now).call }
+        assert_match(/, less S\$66\.11 for HiCoach's part of a promo code\z/, shown.call[:withdrawals].sole[:line])
+        CoachEarning.create!(coach_profile: coach, source: "refund", amount_cents: -8_000, earned_at: now)
+        assert_equal "You owe S$80 for a payment that went back to a student and HiCoach's part of a promo code. " \
+                     "It comes off your next earnings, and you can withdraw again once it's cleared.", shown.call[:owed_line]
+        assert_match(/, less S\$66\.11 for a payment that went back and HiCoach's part of a promo code\z/, shown.call[:withdrawals].sole[:line])
       end
     end
 

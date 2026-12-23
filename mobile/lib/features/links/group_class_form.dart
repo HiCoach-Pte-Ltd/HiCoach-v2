@@ -11,6 +11,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/left_early.dart';
 import '../../core/widgets/refusal.dart';
 import '../home/home_controller.dart';
 import '../places/place_field.dart';
@@ -176,14 +177,16 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
 
   /// What "Needs at least" means at this time.
   String _minimumLine() {
-    if (_minimum == 1) {
-      return 'The class runs with any number of students, up to $_capacity.';
-    }
+    // A class for 1 or more is checked too: with nobody in it, it is cancelled.
+    final few = _minimum == 1
+        ? 'nobody has joined'
+        : 'fewer than $_minimum have joined';
+    final free = _minimum == 1 ? '' : ' and nobody is charged';
     final check = _check?.value;
     final by = check == null ? '8 pm the night before' : check.tooFewCheck;
     if (_repeats) {
-      return 'Each week, if fewer than $_minimum have joined by 8 pm the '
-          "night before, that week's class is cancelled and nobody is charged."
+      return 'Each week, if $few by 8 pm the night before, '
+          "that week's class is cancelled$free."
           '${by == null ? " It's too late to check the first class, so it runs "
                     'with however many join.' : ''}';
     }
@@ -191,8 +194,7 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
       return "It's too late to check for too few students, so this class runs "
           'with however many join.';
     }
-    return 'If fewer than $_minimum have joined by $by, the class is '
-        'cancelled and nobody is charged.';
+    return 'If $few by $by, the class is cancelled$free.';
   }
 
   /// Reads what the API says about the time (a refusal, warnings).
@@ -293,6 +295,8 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
     });
     if (missing != null) return;
     setState(() => _sending = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final container = ProviderScope.containerOf(context);
     try {
       final json = await ref
           .read(apiClientProvider)
@@ -322,20 +326,26 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
           );
       final made = GroupClassDetails.fromJson(json);
       // A weekly class takes its time at once: the requests for it are declined.
-      ref
+      container
         ..invalidate(scheduleProvider)
         ..invalidate(requestsProvider)
         ..invalidate(homeControllerProvider);
-      if (mounted) context.go(Routes.groupClassShare(made.id));
-    } on ApiError catch (e) {
-      if (mounted) setState(() => _error = e.message);
-    } on FormatException {
-      if (mounted) {
-        setState(
-          () =>
-              _error = 'The server sent something the app does not understand.',
-        );
+      if (mounted && stillOpen(this)) {
+        context.go(Routes.groupClassShare(made.id));
+      } else {
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Your class is ready. Open it on Schedule to share its link.',
+              ),
+            ),
+          );
       }
+    } on Object catch (e) {
+      if (saidOnceClosed(this, messenger, e)) return;
+      setState(() => _error = refusalMessage(e));
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -349,13 +359,6 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: HiCoachShape.space20,
       children: [
-        Semantics(
-          header: true,
-          child: Text(
-            'Create a group class',
-            style: HiCoachText.title1.copyWith(color: c.ink),
-          ),
-        ),
         ?widget.sportChoice,
         LinkSection(title: 'When', children: _when(context)),
         LinkSection(

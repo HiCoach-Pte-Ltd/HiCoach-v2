@@ -10,12 +10,12 @@
 #   cancellation ends if that is earlier) is cancelled the same way, whatever the reason: the bank
 #   wants an approval the student hasn't given, Airwallex couldn't be reached, or there is no card.
 #   Until then the hold is tried again every run, and a student whose bank wants to approve it is
-#   told once (lesson_needs_approval). The one lesson left alone is one whose payer was
+#   told once for each card (lesson_needs_approval). The one lesson left alone is one whose payer was
 #   never set up to pay by card: it was booked before payments were turned on. A payer moved from
 #   the old app with no Airwallex customer isn't left alone: they have no card, like a moved payer
 #   whose card didn't move, and the lesson is cancelled at its deadline (Joshua, 21 Dec 2026; spec,
 #   "Cards that don't transfer"). For 2 weeks after the move such a payer is told to add a card, at
-#   once and then daily at 10 am, and the coach sees "card missing" (Payments::CardGrace). A lesson
+#   once and then daily at 10 am, in one notice for all their lessons, and the coach sees "card missing" (Payments::CardGrace). A lesson
 #   that came over as booked for the 24 hours after the move is never cancelled for its card: its payer is asked
 #   to pay at once, and what isn't paid at its end is owed (CardGrace.paid_at_once).
 # - A week of a weekly lesson the coach booked as confirmed, whose payer has no saved card, isn't
@@ -79,6 +79,9 @@ class CardHoldsJob < ApplicationJob
   # back to the card when the lesson is charged. Swap it if banks or students mind the larger hold.
   def outdated?(payment, now)
     lesson = payment.lesson
+    # Paid for: nothing to renew, unless the lesson came to cost more (Payments::TakenEarly).
+    return Payments::TakenEarly.short?(payment, lesson, now: now) if payment.taken_early_at
+
     payment.held_at < lesson.starts_at - Lessons::Payment::HOLD_DAYS_BEFORE.days ||
       payment.amount_cents < Lessons::Payment.new(lesson, now: now).card_cents
   end
@@ -87,6 +90,7 @@ class CardHoldsJob < ApplicationJob
     due = Lesson.where(status: "confirmed").where.not(payer_id: nil)
                 .where(starts_at: now..(now + Lessons::Payment::HOLD_DAYS_BEFORE.days))
                 .where.not(id: CardPayment.where(status: "held").for_lessons.select(:lesson_id))
+    needs_card = {}
     due.includes(:payer, :recurring_series).find_each do |lesson|
       next unless Payments::PlaceHold.due?(lesson, now)
       # Got past the switching off: SwitchedOff.sweep cancels it as every lesson of that account was,
@@ -103,27 +107,34 @@ class CardHoldsJob < ApplicationJob
       if lost
         Payments::AskCoach.new(lesson, lost).call
       elsif at_once
-        payment&.status == "needs_action" ? ask_to_approve(lesson, payment, at_once: true) : Payments::CardGrace.ask(lesson, now)
+        if payment&.status == "needs_action" then ask_to_approve(lesson, payment, at_once: true)
+        else needs_card[lesson] = Payments::CardGrace.pay_now(lesson, now)
+        end
       elsif payment&.status == "failed" || now >= Payments::PlaceHold.deadline(lesson)
         Payments::HoldFailed.new(lesson, now: now).call
       elsif payment&.status == "needs_action"
         ask_to_approve(lesson, payment)
       elsif payment.nil?
-        Payments::CardGrace.remind(lesson, now)
+        needs_card[lesson] = Payments::CardGrace.add_by(lesson)
       end
     end
+    needs_card.compact.group_by { |lesson, _| lesson.payer }.each { |payer, asks| Payments::CardGrace.remind(payer, asks.to_h, now) }
   end
 
-  # The bank wants to approve the hold with the student, who isn't there: they are told once, with
-  # the time to approve it by (lesson_needs_approval; Payments::Approval is where they do it). A lesson that
-  # goes ahead whatever happens (at_once) has no such time.
+  # The bank wants to approve the hold with the student, who isn't there: they are told once for each
+  # payment that needs them (CardPayment#asked_since), with the time to approve it by (lesson_needs_approval;
+  # Payments::Approval is where they do it). A lesson that goes ahead whatever happens (at_once) has no such
+  # time. The lesson is locked while it is looked up, so that two runs at once (one still waiting for Airwallex when
+  # the next starts) tell them once.
   def ask_to_approve(lesson, payment, at_once: false)
-    return if Notification.exists?(user: lesson.payer, lesson: lesson, kind: "lesson_needs_approval")
+    lesson.with_lock("FOR NO KEY UPDATE") do
+      next if Notification.exists?(user: lesson.payer, lesson: lesson, kind: "lesson_needs_approval", created_at: payment.asked_since..)
 
-    Notify.record(user: lesson.payer, kind: "lesson_needs_approval", lesson: lesson,
-                  data: { starts_at: lesson.starts_at.in_time_zone.iso8601, ends_at: lesson.ends_at.in_time_zone.iso8601,
-                          amount_cents: payment.amount_cents, coach_name: lesson.coach_profile.user.name,
-                          approve_by: (Payments::PlaceHold.deadline(lesson).in_time_zone.iso8601 unless at_once) })
+      Notify.record(user: lesson.payer, kind: "lesson_needs_approval", lesson: lesson,
+                    data: { starts_at: lesson.starts_at.in_time_zone.iso8601, ends_at: lesson.ends_at.in_time_zone.iso8601,
+                            amount_cents: payment.amount_cents, coach_name: lesson.coach_profile.user.name,
+                            approve_by: (Payments::PlaceHold.deadline(lesson).in_time_zone.iso8601 unless at_once) })
+    end
   end
 
   # The CardPayment, or nil when there is no card to hold or Airwallex can't be reached (PlaceHold
@@ -177,6 +188,9 @@ class CardHoldsJob < ApplicationJob
     lesson = payment.lesson
     # Placed in the moment another one was charged: there is nothing left for it to pay.
     return true if %w[cancelled completed].include?(lesson.status) && lesson.card_payments.exists?(status: "charged")
+
+    # Taken before the lesson: it stays with a booked one, and with a charged cancellation until CardChargesJob.
+    return Credits::Settle.gone_back?(lesson) || Payments::TakenEarly.anothers?(payment, lesson) if payment.taken_early_at
 
     case lesson.status
     # Booked, and credit the payer got since pays for all of it: nothing is left for the card.

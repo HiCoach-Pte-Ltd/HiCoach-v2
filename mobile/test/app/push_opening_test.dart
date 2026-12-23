@@ -13,6 +13,7 @@ import 'package:hi_coach/core/push/firebase_push_phone.dart'
     show noticeFromPayload;
 import 'package:hi_coach/core/push/push_phone.dart';
 import 'package:hi_coach/core/sharing/sharing.dart';
+import 'package:hi_coach/features/notices/notices.dart';
 import 'package:material_ui/material_ui.dart' show SnackBar;
 
 import '../features/links/links_test.dart' show FakeSharing;
@@ -43,7 +44,14 @@ PushNotice _notice(
   String kind = 'booking_requested',
   String channel = 'requests',
   String? login = 'u1',
-}) => PushNotice(kind: kind, address: address, channel: channel, login: login);
+  String? id,
+}) => PushNotice(
+  kind: kind,
+  address: address,
+  channel: channel,
+  login: login,
+  id: id,
+);
 
 final _bookingRequest = _notice('/schedule?show=requests');
 
@@ -70,14 +78,18 @@ ResponseBody _reply(
     'device': {'platform': 'android'},
   }),
   ('DELETE', '/api/v1/devices') => ResponseBody.fromString('', 204),
-  ('GET', '/api/v1/coach/home') => jsonReply(200, readExample('coach_home')),
+  // No request waits, and Home and Schedule count what the list has.
+  ('GET', '/api/v1/coach/home') => jsonReply(200, {
+    ...readExample('coach_home')! as Map<String, dynamic>,
+    'requests_waiting': 0,
+  }),
   ('GET', '/api/v1/coach/requests') => jsonReply(200, {
     'requests': <Object?>[],
   }),
-  ('GET', '/api/v1/coach/schedule') => jsonReply(
-    200,
-    readExample('coach_schedule'),
-  ),
+  ('GET', '/api/v1/coach/schedule') => jsonReply(200, {
+    ...readExample('coach_schedule')! as Map<String, dynamic>,
+    'requests_waiting': 0,
+  }),
   ('GET', '/api/v1/coach/lessons/$_coachLesson') => jsonReply(
     200,
     readExample('coach_lesson'),
@@ -116,6 +128,7 @@ ResponseBody _reply(
     200,
     readExample('student_lesson'),
   ),
+  ('POST', '/api/v1/notifications/n1/read') => jsonReply(200, {'unread': 4}),
   _ => errorReply(404, 'not_found'),
 };
 
@@ -339,6 +352,35 @@ void main() {
       phone.tap(_notice('/lessons/$_coachLesson', channel: 'other'));
       await t.pumpAndSettle();
       expect(_at(app), Routes.lesson(_coachLesson));
+    });
+
+    testPhone('is marked read, and the bell takes the new number', (t) async {
+      final phone = FakePushPhone(asked: true);
+      final app = _app(phone);
+      await app.pump(t);
+      const read = '/api/v1/notifications/n1/read';
+
+      // Another login's stays theirs to read.
+      phone.tap(_notice('/lessons/$_coachLesson', login: 'u2', id: 'n1'));
+      await t.pumpAndSettle();
+      expect(app.requestsTo('POST', read), isEmpty);
+
+      phone.tap(_notice('/lessons/$_coachLesson', id: 'n1'));
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.lesson(_coachLesson));
+      expect(app.requestsTo('POST', read), hasLength(1));
+      expect(app.container.read(unreadNoticesProvider), 4);
+    });
+
+    testPhone('that the server does not mark read still opens', (t) async {
+      final phone = FakePushPhone(asked: true);
+      final app = _app(phone);
+      await app.pump(t);
+
+      phone.tap(_notice('/lessons/$_coachLesson', id: 'gone'));
+      await t.pumpAndSettle();
+      expect(_at(app), Routes.lesson(_coachLesson));
+      expect(t.takeException(), isNull);
     });
 
     testPhone('a chat message opens that chat, on its side', (t) async {
@@ -794,6 +836,7 @@ void main() {
         'alarm': 'true',
         'channel': 'requests',
         'user': 'u1',
+        'notice': 'n1',
       })!;
       expect(
         (
@@ -802,6 +845,7 @@ void main() {
           notice.alarm,
           notice.channel,
           notice.login,
+          notice.id,
         ),
         (
           'booking_requested',
@@ -809,6 +853,7 @@ void main() {
           true,
           'requests',
           'u1',
+          'n1',
         ),
       );
       // From a server before the channel and the login.

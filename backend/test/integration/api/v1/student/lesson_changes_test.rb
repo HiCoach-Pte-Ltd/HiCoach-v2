@@ -55,10 +55,10 @@ class StudentLessonChangesApiTest < ActionDispatch::IntegrationTest
   end
 
   test "a lesson's screen says which changes are open now, with the website's words" do
-    assert_equal({ "message" => "Message", "move" => "Move lesson", "cancel" => "Cancel lesson", "take_back" => nil, "no_moves_line" => nil }, ask(dec_19)["buttons"])
+    assert_equal({ "message" => "Message", "coach_page" => "Daniel's page", "move" => "Move lesson", "cancel" => "Cancel lesson", "take_back" => nil, "no_moves_line" => nil }, ask(dec_19)["buttons"])
 
     asked = lisa_asks
-    assert_equal({ "message" => "Message", "move" => nil, "cancel" => nil, "take_back" => "Take back request", "no_moves_line" => nil }, ask(asked)["buttons"])
+    assert_equal({ "message" => "Message", "coach_page" => "Daniel's page", "move" => nil, "cancel" => nil, "take_back" => "Take back request", "no_moves_line" => nil }, ask(asked)["buttons"])
 
     daniel.update!(reschedule_times_limit: 0)
     buttons = ask(dec_19)["buttons"]
@@ -150,7 +150,7 @@ class StudentLessonChangesApiTest < ActionDispatch::IntegrationTest
     body = send_it(lesson, "cancel")
     assert_response :ok
     assert_includes body.dig("lesson", "lines"),
-                    "You cancelled this lesson on Sat 12 Dec. Nothing is charged. 1 h of credit went back to your credits."
+                    "You cancelled this lesson on Sat 12 Dec. Nothing is charged. 1 credit refunded, 1 left."
     assert_equal 60, CreditBatch.sole.left_minutes
   end
 
@@ -172,6 +172,20 @@ class StudentLessonChangesApiTest < ActionDispatch::IntegrationTest
     CardDispute.create!(package_purchase: purchase, airwallex_id: "dst_1", stage: "CHARGEBACK", status: "REQUIRES_RESPONSE",
                         amount_cents: 95_500, opened_at: Time.current)
     assert_equal "Nothing is charged.", ask(lesson, "cancel")["intro_lines"].first
+  end
+
+  # Packages::Chargeback takes no credit for a dispute of part of the payment: staff settle it by hand.
+  test "credit whose package payment the bank has taken back in part comes back, and is said to before and after" do
+    package = Package.create!(coach_profile: daniel, sport: sports(:tennis), hours: 10, price_cents: 95_500)
+    purchase = Packages::Buy.new(PackageLink.create!(coach_profile: daniel, package: package), users(:lisa), now: Time.current).call
+    purchase.update!(charged_cents: 95_500)
+    lesson = create_confirmed(learner: :chloe, payer: users(:lisa), starts_at: t("2026-12-17 09:00"), ends_at: t("2026-12-17 10:00"))
+    CardDispute.create!(package_purchase: purchase, airwallex_id: "dst_1", stage: "CHARGEBACK", status: "REQUIRES_RESPONSE",
+                        amount_cents: 20_000, opened_at: Time.current)
+    assert_equal "Nothing is charged. Your 1 h of credit comes back, and still expires on 11 Dec 2027.", ask(lesson, "cancel")["intro_lines"].first
+    assert_includes send_it(lesson, "cancel").dig("lesson", "lines"),
+                    "You cancelled this lesson on Sat 12 Dec. Nothing is charged. 1 credit refunded, 10 left."
+    assert_equal 600, purchase.credit_batch.reload.left_minutes
   end
 
   test "cancelling says it is done and shows the cancelled lesson; sending it again changes nothing" do
@@ -221,8 +235,12 @@ class StudentLessonChangesApiTest < ActionDispatch::IntegrationTest
     assert_equal [ "Move Sat 19 Dec, 11:00 am", false, "Ask Daniel", "Keep the lesson as it is" ],
                  sheet.values_at("title", "one_time", "button", "keep_label")
     assert_includes sheet["intro_lines"], "Pick one or more times that suit you. Daniel accepts one of them, or declines."
-    # The first 3 days show, and one button opens the rest, as on hicoach.app.
-    assert_equal({ "first_days" => 3, "more_label" => "Show #{sheet['days'].size - 3} more days", "fewer_label" => "Show fewer days" }, sheet["fold"])
+    # The days around the lesson show, with a button for the ones before and one for the ones after, as on hicoach.app.
+    first = sheet.dig("fold", "first_shown")
+    assert_equal [ "Thu 17 Dec", "Sat 19 Dec", "Sun 20 Dec" ], sheet["days"][first, 3].map { _1["label"] }
+    assert_equal({ "first_shown" => first, "first_days" => 3, "earlier_label" => "Show #{first} earlier #{'day'.pluralize(first)}",
+                   "later_label" => "Show #{sheet['days'].size - first - 3} more days", "more_label" => "Show #{sheet['days'].size - 3} more days",
+                   "fewer_label" => "Show fewer days" }, sheet["fold"])
     values = sheet["days"].flat_map { |day| day["slots"].map { _1["value"] } }
     assert_includes values, "2026-12-13T09:00:00+08:00"
     assert_not_includes values, "2026-12-13T08:00:00+08:00"

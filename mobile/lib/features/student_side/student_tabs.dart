@@ -9,6 +9,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/calendar/phone_calendar.dart' show phoneCalendarProvider;
+import '../../core/help_pages.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/pressable.dart';
@@ -74,6 +75,10 @@ class StudentMessagesScreen extends ConsumerWidget {
     final c = context.colors;
     final state = ref.watch(studentChatListProvider);
     final list = state.value;
+    // With no coach at all, the way to find one, as on Home.
+    final find = list != null && list.chats.isEmpty
+        ? ref.watch(studentHomeProvider).value?.findCoach
+        : null;
     const padding = EdgeInsets.fromLTRB(
       HiCoachShape.space20,
       HiCoachShape.space16,
@@ -98,11 +103,14 @@ class StudentMessagesScreen extends ConsumerWidget {
                     onRetry: () => ref.invalidate(studentChatListProvider),
                   )
                 else if (list.chats.isEmpty)
-                  const HcEmptyStateCard(
+                  HcEmptyStateCard(
                     title: 'No messages yet',
                     text:
+                        find?.line ??
                         'To write to a coach, tap Message on one of your '
-                        'lessons or on their card on Home.',
+                            'lessons or on their card on Home.',
+                    actionLabel: find?.button,
+                    onAction: () => context.push(Routes.studentFind),
                   )
                 else
                   HcList(
@@ -269,6 +277,18 @@ class StudentAccountScreen extends ConsumerWidget {
                       name: CloseAccountScreen.title,
                       onTap: () => context.push(Routes.studentCloseAccount),
                     ),
+                  ],
+                ),
+                const SizedBox(height: HiCoachShape.space16),
+                HcList(
+                  children: [
+                    for (final page in HelpPage.values)
+                      _Row(
+                        key: ValueKey('account-${page.name}'),
+                        icon: page.icon,
+                        name: page.title,
+                        onTap: () => page.open(context, ref),
+                      ),
                   ],
                 ),
                 const SizedBox(height: HiCoachShape.space24),

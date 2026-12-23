@@ -20,7 +20,7 @@ class StudentPackages {
   final String title;
   final List<PackageCoach> coaches;
 
-  /// "You have no packages or credit yet.", only with no coach listed.
+  /// "No packages or credit yet", only with no coach listed.
   final String? noneLine;
 
   /// With [noneLine], the way on: "Packages with Daniel Reyes", "Book a lesson
@@ -196,7 +196,7 @@ class PackageOffer {
   final List<LessonFact> rows;
   final PackageDeal? deal;
 
-  /// "Buy 10 hours of tennis".
+  /// "See package".
   final String button;
 
   /// POSTed to pick it: answers the code of the link to buy it through.

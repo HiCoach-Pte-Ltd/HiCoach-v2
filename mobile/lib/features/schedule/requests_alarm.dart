@@ -1,11 +1,13 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/providers.dart';
+import '../../app/push_opening.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
@@ -13,6 +15,8 @@ import '../../core/layout/wide_layout.dart';
 import '../../core/api/api_error.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/models/json_fields.dart';
+import '../notices/notices.dart';
+import '../settings/coach_reviews.dart';
 import 'requests_view.dart';
 import 'schedule_controller.dart';
 import 'schedule_models.dart';
@@ -75,7 +79,44 @@ class _RequestsAlarmState extends ConsumerState<RequestsAlarm>
     super.initState();
     if (!ref.read(requestsAlarmProvider)) return;
     WidgetsBinding.instance.addObserver(this);
-    _tick = Timer.periodic(const Duration(minutes: 1), (_) => _again());
+    _tick = Timer.periodic(const Duration(minutes: 1), (_) => _everyMinute());
+  }
+
+  /// Reads the requests again. When others wait than before (one was taken
+  /// back, which sends no notice), or there is a new notice (the app in a
+  /// browser gets no push), the coach's other screens are read again too, and
+  /// for a notice also what a push reads: the bell, the list of notices, the
+  /// list of lessons and Reviews.
+  Future<void> _everyMinute() async {
+    if (!mounted || !_on) return;
+    final before = ref.read(requestsProvider).value;
+    _again();
+    final List<CoachRequest> now;
+    try {
+      now = await ref.read(requestsProvider.future);
+    } on Object {
+      // Not read: the next minute tries again.
+      return;
+    }
+    if (!mounted || !_on) return;
+    Set<String> ids(List<CoachRequest> list) => {for (final r in list) r.id};
+    final others = before != null && !setEquals(ids(before), ids(now));
+    final news = ref.read(newsProvider.notifier);
+    if (!others && !news.waiting) return;
+    if (news.waiting) {
+      ref.read(unreadNoticesProvider.notifier).refresh();
+      ref
+        ..invalidate(noticesProvider)
+        ..invalidate(lessonListProvider)
+        ..invalidate(coachOwnReviewsProvider);
+    }
+    readLessonsAgain((open) {
+      // Both were read just now.
+      if (open != requestsProvider && open != newsProvider) {
+        ref.invalidate(open);
+      }
+    }, student: false);
+    news.screensRead();
   }
 
   /// Reads the requests again, and looks at the clock again for a snooze
@@ -173,14 +214,13 @@ class _AlarmPanelState extends ConsumerState<_AlarmPanel> {
     if (_snoozing) return;
     setState(() => _snoozing = true);
     final messenger = ScaffoldMessenger.of(context);
+    // Closed by hand meanwhile, the snooze still counts.
+    final snooze = ref.read(requestsSnoozeProvider.notifier);
     try {
       final json = await ref
           .read(apiClientProvider)
           .post('/api/v1/coach/requests/snooze');
-      if (!mounted) return;
-      ref
-          .read(requestsSnoozeProvider.notifier)
-          .set(jsonOptInstant(json, 'snoozed_until'));
+      snooze.set(jsonOptInstant(json, 'snoozed_until'));
     } on ApiError catch (e) {
       if (e.status != 401) _failed(messenger, e.message);
     } on FormatException {

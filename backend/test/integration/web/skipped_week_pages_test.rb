@@ -41,6 +41,24 @@ class WebSkippedWeekPagesTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Ask Daniel"
   end
 
+  test "the skipped week's own page leads to picking another time, until none can be picked" do
+    travel_to(t("2026-12-12 08:45"))
+    lesson = lessons(:chloe_jan_2)
+    Coach::SeriesWeekSkip.new(coach_profiles(:daniel), recurring_series(:chloe_saturdays), dates: [ "2027-01-02" ], now: Time.current).call
+    pick = "/home/weeks/#{SkippedWeeks.for_user(lisa, now: Time.current).find { _1.starts_at == lesson.starts_at }.id}"
+    app = -> { Student::App::LessonScreen.new(Student::LessonPage.new(lesson.reload, lisa, now: Time.current), lisa, now: Time.current).call[:other_times] }
+    sign_in(lisa)
+    get "/home/lessons/#{lesson.id}"
+    assert_includes response.body, "Daniel skipped this week. Nothing is charged."
+    assert_select "a.web-button[href=?]", pick, text: "Pick another time"
+    assert_equal({ label: "Pick another time", address: pick.sub("/home/", "/my/") }, app.call)
+
+    travel_to(lesson.starts_at + SkippedWeeks::PICK_WITHIN)
+    get "/home/lessons/#{lesson.id}"
+    assert_select "a.web-button[href=?]", pick, count: 0
+    assert_nil app.call
+  end
+
   test "the times are grouped by day: the first three days open, the rest one tap away, every time in the form" do
     page_path = path
     days = Student::SkippedWeekPage.new(week, lisa, now: t("2026-12-12 08:45")).days
@@ -93,6 +111,36 @@ class WebSkippedWeekPagesTest < ActionDispatch::IntegrationTest
       assert_includes response.body, ERB::Util.html_escape(Copy.refusal("slot_not_offered"))
     end
     assert_equal 0, Lesson.where(created_via: "skipped_week").count
+  end
+
+  # Spec, "Charging and credits", 13. The page's script puts the amount for the times picked in the form.
+  test "the price changes after the page was read: nothing is asked or held, and the page has the new one and what was picked" do
+    travel_to t("2026-12-12 08:45")
+    page_path = path
+    give_card(lisa)
+    sign_in(lisa)
+    amounts = -> { JSON.parse(css_select("form .web-move-ask [data-week-money]").sole["data-amounts"]) }
+    with_payments do |fake|
+      get page_path
+      assert_equal [ "" ], css_select("form input[type=hidden][name=shown_cents]").map { _1["value"].to_s }, "nothing is picked yet"
+      first = amounts.call.first
+      assert_equal [ 8000, "S$80 is held on your card, not taken." ], first.values_at("shown_cents", "line")
+      recurring_series(:chloe_saturdays).update!(rate_cents: 9000)
+
+      sent = { times: [ first["from"] ], note: "Mornings are best", shown_cents: first["shown_cents"] }
+      post page_path, params: sent
+      assert_redirected_to page_path
+      assert_empty fake.held
+      assert_equal 0, Lesson.where(created_via: "skipped_week").count
+      follow_redirect!
+      assert_select ".web-error", "The price changed. Check the new price and try again."
+      assert_equal [ first["from"] ], css_select("input[name='times[]'][checked]").map { _1["value"] }
+      assert_select "textarea[name=note]", "Mornings are best"
+      assert_equal 9000, amounts.call.first["shown_cents"]
+
+      post page_path, params: sent.merge(shown_cents: 9000)
+      assert_equal 9000, Lesson.find_by!(created_via: "skipped_week").card_payments.sole.amount_cents
+    end
   end
 
   test "someone else's week is not found, and signed out goes to the home" do

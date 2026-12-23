@@ -7,11 +7,13 @@ import 'package:hi_coach/app/router.dart';
 import 'package:hi_coach/core/auth/session_controller.dart';
 import 'package:hi_coach/core/auth/token_store.dart';
 import 'package:hi_coach/core/push/push_phone.dart';
+import 'package:hi_coach/core/widgets/page_band.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/fake_push.dart';
 import '../../support/parse_example.dart';
+import '../../support/slow_answer.dart';
 
 // The Notifications screen (slice 8, piece 10): what this phone allows, the
 // coach's alarm and daily briefing switch, and the line for what can't be
@@ -304,6 +306,8 @@ void main() {
       'switch', (t) async {
     final app = _app(sides: ['student']);
     await _openAsStudent(t, app);
+    // The Ink band of every Account page.
+    expect(find.byType(HcPageBand), findsOneWidget);
     expect(_row('phone-notifications'), 'Notifications / On');
     expect(find.byKey(const ValueKey('phone-alarm')), findsNothing);
     expect(_switch, findsNothing);
@@ -574,5 +578,14 @@ void main() {
       greaterThanOrEqualTo(48),
     );
     semantics.dispose();
+  });
+
+  group('leaving before the answer', () {
+    testPhone('a switch refused is told', (t) async {
+      final app = _app(patch: () => errorReply(422, 'refused'));
+      await _openAsCoach(t, app);
+      await answeredAfter(t, app, _switch, () => goTo(t, app, Routes.home));
+      expect(find.text('test message for refused'), findsOneWidget);
+    });
   });
 }

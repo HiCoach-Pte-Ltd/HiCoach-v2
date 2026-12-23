@@ -14,7 +14,7 @@ module Admin
     # shortcut: the latest 300 messages of that stretch; page them if a dispute's chat is ever longer.
     CHAT_SHOWN = 300
     PLACE_STATUSES = { "confirmed" => "Has a place", "paying" => "Paying for the place",
-                       "giving" => "Giving the place up", "cancelled" => "Left the class" }.freeze
+                       "giving" => "Being given the place", "cancelled" => "Left the class" }.freeze
 
     # The bank reads this. HiCoach has no record of who came to a class, so one that wasn't cancelled is only said to be that.
     CLASS_STATUSES = { "open" => "Class not cancelled", "taken" => "Another booking took the class's time",
@@ -38,7 +38,11 @@ module Admin
     def learner = (@lesson || @place).learner
     def payer = (@purchase || @lesson || @place).payer
     def coach = (@purchase || @record).coach_profile.user
-    def what = @purchase ? "package" : @lesson ? "lesson" : "group class"
+    def what
+      return @lesson ? "lesson" : "group class" unless @purchase
+
+      @purchase.package? ? "package" : "payment"
+    end
 
     # What became of the package's credit, from its batch and the lessons' uses of it.
     def credit
@@ -72,13 +76,18 @@ module Admin
       [ CLASS_STATUSES.fetch(group_class.status), PLACE_STATUSES.fetch(@place.status, @place.status).downcase_first ].join(", ")
     end
 
+    # The coach's earnings are left out, as on a package's evidence: HiCoach's own bookkeeping, not the bank's.
     # A class has no LessonMoney: what the card paid for the place, and a late cancellation's charge.
     def money
-      return LessonMoney.new(@lesson).lines if @lesson
+      return LessonMoney.new(@lesson).payer_lines if @lesson
 
-      [ LessonMoney::Line.new(label: "Charged to the card", value: Copy.money(@payment.charged_cents.to_i)),
+      [ LessonMoney::Line.new(label: "Charged to the card", value: Copy.money(@payment.charged_cents.to_i), at: @payment.taken_early_at || @payment.settled_at),
         (LessonMoney::Line.new(label: "Late cancellation charge", value: Copy.money(@place.late_charge_cents)) if @place.late_charge_cents) ].compact
     end
+
+    # What had gone back to the card already, for the bank: Airwallex's number is the receipt. A package's are with
+    # the package.
+    def refunds = @payment ? @payment.card_refunds.reject(&:failed?).sort_by(&:created_at) : []
 
     def history = LessonTimeline.new(@record).rows
 
@@ -87,10 +96,11 @@ module Admin
       CalendarEvent.where(record_type: @record.class.name, record_id: @record.id).includes(calendar_connection: :user).order(:created_at)
     end
 
-    # The weather, no-show and disagreement reports (LessonReports) and staff changes, oldest first. A class has
-    # none of these: its weather stop and who left are in its history.
+    # The weather, no-show and disagreement reports (LessonReports) and staff changes, oldest first. A class place has
+    # only its student's no-show report: the class's weather stop and who left are in its history.
     def reports
-      return [] unless @lesson
+      return [] if @purchase
+      return [ LessonReports.no_show(@place.no_show_report) ].compact unless @lesson
 
       changes = @lesson.lesson_changes.includes(:staff).map do |change|
         LessonReports::Row.new(at: change.created_at, what: "Changed by HiCoach (#{change.staff.name})", text: change.reason)

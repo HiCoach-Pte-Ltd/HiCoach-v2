@@ -15,12 +15,18 @@ const _chats = '/api/v1/student/chats';
 final studentChatListProvider = FutureProvider.autoDispose<StudentChatList>(
   retry: (_, _) => null,
   (ref) async {
+    // A number that goes up is a message this list doesn't show yet.
+    var loaded = false;
+    ref.listen(unreadMessagesProvider, (before, count) {
+      if (loaded && count > (before ?? count)) ref.invalidateSelf();
+    });
     final list = StudentChatList.fromJson(
       await ref.watch(apiClientProvider).get(_chats),
     );
     if (ref.mounted) {
       ref.read(unreadMessagesProvider.notifier).set(list.unread);
     }
+    loaded = true;
     return list;
   },
 );
@@ -29,7 +35,7 @@ final studentChatListProvider = FutureProvider.autoDispose<StudentChatList>(
 /// watches it. Reading the latest page reads the chat; the screen then asks
 /// for the new unread total. While there is a chat, the live connection is
 /// open and the chat is asked for again on each signal, or every 20 seconds
-/// while the connection can't be made (studentChatLiveProvider).
+/// while the connection can't be made (CableChatLive).
 final studentChatProvider = AsyncNotifierProvider.autoDispose
     .family<StudentChatController, StudentChat, String>(
       StudentChatController.new,
@@ -48,6 +54,9 @@ class StudentChatController extends AsyncNotifier<StudentChat> {
   bool _refreshing = false;
   bool _changedMeanwhile = false;
 
+  /// Read again (the app is back from the background), the chat opens a new
+  /// live connection, also when it can't be read yet, and keeps the earlier
+  /// messages already shown.
   @override
   Future<StudentChat> build() async {
     ref.onDispose(() {
@@ -55,12 +64,13 @@ class StudentChatController extends AsyncNotifier<StudentChat> {
       _live = null;
       _liveFor = null;
     });
+    _listen(state.value?.conversationId);
     final chat = StudentChat.fromJson(
       await ref.watch(apiClientProvider).get(_path),
     );
     _listen(chat.conversationId);
     if (chat.conversationId != null) unawaited(_markRead());
-    return chat;
+    return state.value?.refreshedWith(chat) ?? chat;
   }
 
   /// Opens the live connection once there is a chat to listen to: the first

@@ -7,7 +7,7 @@ module Api
         # text is blank. Answers { note: {text, saved_on} | null }. Without a text at all nothing changes.
         def update
           learner_id = params[:student_id]
-          return render_error(:not_found, "not_found", Copy.refusal("not_found")) unless coach_profile.coach_students.exists?(learner_id: learner_id)
+          return render_error(:not_found, "not_found", Copy.refusal("student_not_found")) unless coach_profile.coach_students.exists?(learner_id: learner_id)
 
           return render_error(:bad_request, "bad_request", "A required parameter is missing.") if text_param(:text).nil?
 

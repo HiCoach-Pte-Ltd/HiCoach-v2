@@ -38,7 +38,7 @@ module Student
 
     def title = "Your children"
     def intro = "Add each child you book lessons for. A coach sees the child's name and the age they reach this year."
-    def none_line = "You haven't added a child yet."
+    def none_line = "You haven't added a child yet"
     def none_hint = "Add one below, and you can then book lessons for them."
     def years = Children.years(@now)
     def name_max = Children::NAME_MAX
@@ -70,7 +70,7 @@ module Student
     def add_title = "Add a child"
     def new_name_label = "Child's name"
     def add_label = "Add child"
-    def keep_label = "Keep it"
+    def keep_label(name) = "Keep #{name}"
 
     # Removing asks first, as the app does: "Remove Ethan?", what it does, then the button.
     def question(label) = "#{label}?"
@@ -82,8 +82,9 @@ module Student
 
     def remove_parent_lines(parent, child)
       first = Copy.first_name(parent.name)
+      in_line = "#{first}'s places in line for #{child.name} are given up. Nothing is charged." if in_line?(parent, child)
       [ "#{parent.name} can no longer book for #{child.name} or see the lessons others book for #{child.name}.",
-        "Lessons #{first} booked stay with #{first}, who still sees them and pays for them. #{first} is told." ]
+        "Lessons #{first} booked stay with #{first}, who still sees them and pays for them. #{first} is told.", in_line ].compact
     end
 
     # Under "Add another parent".
@@ -98,6 +99,8 @@ module Student
     def self.parent_removed_notice(parent, child) = "#{parent.name} is no longer a parent of #{child.name}."
 
     private
+
+    def in_line?(parent, child) = GroupClassWait.waiting.exists?(payer_id: parent.id, learner_id: child.id)
 
     # The rest are only on the list: another parent removed this login as their parent.
     def acting_for = @acting_for ||= Children.acting_for(@user)

@@ -92,6 +92,9 @@
             <% end %>
           </fieldset>
         <% end %>
+        <% if error_at == "book-times" %>
+          <div id="book-times"><%= render "field_error" %></div>
+        <% end %>
         <% unless @custom %>
           <%= render "length_times", page: @page, pick: true, kept: Array(kept["times"]) %>
           <%= render "length_script" %>
@@ -243,6 +246,8 @@
             <ul data-book-picked-list data-weekly="<%= Student::BookingPage::WEEKLY_FROM %>"><% if @custom %><li><%= @custom.span %></li><% end %></ul>
           </div>
           <%= render "money", line: @page.money_line %>
+          <%# What that line says the card pays, once it is about what is picked (_details_script). %>
+          <%= hidden_field_tag :shown_cents, nil, id: nil, autocomplete: "off" %>
           <% if @page.card_line %><p class="web-hint"><%= @page.card_line %></p><% end %>
           <%# autocomplete off: Firefox otherwise keeps the button turned off when the page is read again. %>
           <button type="submit" class="web-button" autocomplete="off"><%= @page.button %></button>
