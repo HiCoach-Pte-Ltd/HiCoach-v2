@@ -47,6 +47,23 @@ namespace :v1 do
     abort error.message
   end
 
+  # After the import: the saved cards that moved from Stripe, from the list Airwallex gives back (Import::V1::Cards).
+  # The list is a CSV file on this machine. Keep it out of the repository and out of chats. Prints counts and v2 ids.
+  #   V1_DATABASE_URL=postgres://... V1_CARDS_LIST=/path/list.csv bin/rails v1:cards            a dry run
+  #   V1_DATABASE_URL=postgres://... V1_CARDS_LIST=/path/list.csv WRITE=1 bin/rails v1:cards    writes to v2
+  desc "Give moved people their saved cards, from Airwallex's list at V1_CARDS_LIST: a dry run unless WRITE=1"
+  task cards: :environment do
+    url = ENV["V1_DATABASE_URL"].presence || abort("Give the restored copy of v1's database: V1_DATABASE_URL=postgres://...")
+    path = ENV["V1_CARDS_LIST"].presence || abort("Give the list Airwallex sent back: V1_CARDS_LIST=/path/list.csv")
+    abort "There is no file at V1_CARDS_LIST." unless File.file?(path)
+
+    Import::V1::Source.connect!(url: url)
+    puts Import::V1::Cards.call(list: File.read(path), write: ENV["WRITE"] == "1")
+  rescue Import::V1::Source::NotReadOnly, Import::V1::Cards::NothingImported, Import::V1::Cards::BadList, Import::V1::Run::Stopped,
+         Import::V1::Quiet::Reached, Import::V1::ContactScrub::Refused => error
+    abort error.message
+  end
+
   # After the import and the fill forward, with v2's job workers still off: the numbers of the go or
   # no-go check (Import::V1::Checks). Reads the copy of v1 and v2 and writes nothing. It ends with an
   # error when a number fails.

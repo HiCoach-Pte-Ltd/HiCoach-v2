@@ -94,6 +94,21 @@ the person's list at Apple.
    WRITE=1 bin/rails v1:fill_forward
    ```
 
+   **Then the saved cards**, if Airwallex has sent its list back (`docs/deploy/joshua-steps.md`, Q). A dry run, then the
+   real run. Read every "left out" line before the real one.
+
+   ```bash
+   V1_DATABASE_URL=postgres://... V1_CARDS_LIST=/path/list.csv bin/rails v1:cards
+   ```
+
+   ```bash
+   V1_DATABASE_URL=postgres://... V1_CARDS_LIST=/path/list.csv WRITE=1 bin/rails v1:cards
+   ```
+
+   The list stays in Google Cloud and never goes into the repository or a chat. The last line names, by v2 login id, the
+   people who still have no card: they are the ones who need to be asked. A second list, for cards added after Stripe's
+   export, is read the same way on any later day.
+
 8. **The numbers of the go or no-go check.**
 
    ```bash

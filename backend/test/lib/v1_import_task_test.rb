@@ -6,20 +6,20 @@ class V1ImportTaskTest < ActiveSupport::TestCase
   include V1Database::Connected
 
   # The last two are never set where these tests run; they are cleared so a stray one can't decide a test.
-  KEYS = %w[V1_DATABASE_URL WRITE V1_TEST_ACCOUNTS HICOACH_REHEARSAL_DATABASE V1_KEEP_EMAILS AIRWALLEX_LIVE HICOACH_STAGING].freeze
+  KEYS = %w[V1_DATABASE_URL V1_CARDS_LIST WRITE V1_TEST_ACCOUNTS HICOACH_REHEARSAL_DATABASE V1_KEEP_EMAILS AIRWALLEX_LIVE HICOACH_STAGING].freeze
 
   setup do
     Rails.application.load_tasks unless Rake::Task.task_defined?("v1:import")
-    Rake::Task["v1:import"].reenable
+    %w[v1:import v1:cards].each { Rake::Task[_1].reenable }
     @saved = KEYS.to_h { [ _1, ENV[_1] ] }
   end
 
   teardown { @saved.each { |key, value| ENV[key] = value } }
 
-  def run_task(**env)
+  def run_task(task = "v1:import", **env)
     KEYS.each { ENV[_1] = nil }
     env.each { |key, value| ENV[key.to_s] = value }
-    capture_io { Rake::Task["v1:import"].invoke }.first
+    capture_io { Rake::Task[task].invoke }.first
   end
 
   test "it needs the address of the copy of v1" do
@@ -107,5 +107,23 @@ class V1ImportTaskTest < ActiveSupport::TestCase
     assert_match "v1 import check", output
     assert_match "NO-GO", output
     assert_equal lessons, Lesson.count
+  end
+
+  test "the saved cards are read from the file it is given, as a dry run unless WRITE=1" do
+    error = assert_raises(SystemExit) { run_task("v1:cards", V1_DATABASE_URL: V1Database.url) }
+    assert_match "V1_CARDS_LIST", error.message
+
+    Import::V1::Source.connect!(V1Database.config)
+    Import::V1::Run.call(write: true)
+    Tempfile.create("list") do |file|
+      file.write("Airwallex consent ID,Airwallex customer ID,Airwallex payment method ID,External Card ID,External customer ID," \
+                 "Migration failure reason,Is verified,Card issuing country\ncst_1,aw_1,mtd_1,pm_lisa,cus_lisa,NULL,TRUE,SG\n")
+      file.flush
+      { nil => [ "1 would be written to v2", 0 ], "1" => [ "1 written to v2", 1 ] }.each do |write, (words, cards)|
+        Rake::Task["v1:cards"].reenable
+        assert_match words, run_task("v1:cards", V1_DATABASE_URL: V1Database.url, V1_CARDS_LIST: file.path, WRITE: write)
+        assert_equal cards, moved(:lisa).payment_cards.count
+      end
+    end
   end
 end
