@@ -37,7 +37,7 @@ class PricesPriceEmailsTest < ActionMailer::TestCase
     assert_equal "Daniel's price for tennis is going up", mail.subject
     assert_includes words(mail), "Your weekly lesson on Mondays at 7:00 pm goes up from S$80 an hour to S$90 an hour from Sun 27 Dec."
     assert_includes words(mail), CANCEL_FREE
-    assert_includes words(mail), "See your lessons: https://hicoach.app/home"
+    assert_includes words(mail), "See your lessons: https://hicoach.app/lessons"
     assert_includes words(mail), "I no longer want to receive reminders: #{Emails.stop_url(users(:ravi_nair))}"
     assert_includes words(email(mails, :lisa)), "Chloe's weekly lesson on Saturdays at 11:00 am goes up"
     assert Notification.where(kind: "price_rise").all?(&:emailed_at)

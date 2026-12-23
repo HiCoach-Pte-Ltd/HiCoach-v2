@@ -17,6 +17,17 @@ class PackageLinks::OfferedTest < ActiveSupport::TestCase
     assert_equal [ lisa, @package, true ], [ link.payer, link.package, link.from_booking_page ]
   end
 
+  test "a package the coach paused, or priced below HiCoach's fee on it, isn't shown and can't be picked" do
+    paused = Package.create!(coach_profile: coach, sport: sports(:tennis), hours: 5, price_cents: 50_000, status: "paused")
+    below = Package.create!(coach_profile: coach, sport: sports(:tennis), hours: 2, price_cents: 18_000)
+    below.update_columns(price_cents: Package.min_price_cents(2) - 1)
+    assert_equal [ @package.id ], offered.offers.map(&:id)
+    [ paused, below ].each do |package|
+      assert_equal "package_not_offered", assert_raises(Requests::Refused) { offered.link_for(package.id) }.code
+    end
+    assert_equal 0, PackageLink.count
+  end
+
   test "no link is made for a student whose account is switched off" do
     lisa.update!(switched_off_at: Time.current)
     refused = assert_raises(Requests::Refused) { offered.link_for(@package.id) }

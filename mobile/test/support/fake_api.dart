@@ -14,6 +14,8 @@ import 'package:hi_coach/core/push/push_devices.dart'
     show fullScreenAskedProvider;
 import 'package:hi_coach/features/auth/court_rally.dart';
 import 'package:hi_coach/features/chat/chat_live.dart';
+import 'package:material_ui/material_ui.dart'
+    show Text, TextButton, ValueChanged, Widget;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 
@@ -103,7 +105,11 @@ class FakeSocialSignIn implements SocialSignIn {
       name: 'Mei Tan',
       authorizationCode: 'apple-code',
     ),
+    this.appleFails,
   });
+
+  /// What [apple] throws, when set.
+  final Object? appleFails;
 
   @override
   final bool googleConfigured;
@@ -116,7 +122,21 @@ class FakeSocialSignIn implements SocialSignIn {
   Future<String?> googleIdToken() async => googleToken;
 
   @override
-  Future<AppleSignInResult?> apple() async => appleResult;
+  Future<AppleSignInResult?> apple() async =>
+      appleFails == null ? appleResult : throw appleFails!;
+
+  @override
+  void prepareBrowser() {}
+
+  /// Stands in for Google's own button: a press answers with [googleToken].
+  @override
+  Widget googleBrowserButton({
+    required double width,
+    required ValueChanged<String?> onAnswer,
+  }) => TextButton(
+    onPressed: () => onAnswer(googleToken),
+    child: const Text("Google's button"),
+  );
 }
 
 /// The live connection, faked: nothing arrives until a test calls [signal].

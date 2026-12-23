@@ -185,6 +185,20 @@ module Requests
       assert_equal 0, CreditUse.count, "the credit is free again"
     end
 
+    test "with no card saved, a code that can't be used is said before a card is asked for" do
+      wednesday = t("2026-12-16 08:00")
+      PromoCode.create!(code: "SUNONLY", percent_off: 50, lessons_to: Date.new(2026, 12, 13))
+      with_payments do
+        assert_equal "card_needed", refusal(sunday).code, "the code can be used"
+        give_credit(marcus, 60)
+        assert_equal "promo_no_card", refusal(sunday).code
+        error = refusal(sunday, wednesday, promo_code: "sunonly")
+        assert_equal [ "promo_code", "SUNONLY is for lessons until Sun 13 Dec." ], [ error.code, error.message ]
+        assert_equal "card_needed", refusal(sunday, wednesday).code, "it comes off Wednesday, which a card pays"
+      end
+      assert_equal [ 0, 0 ], [ PromoCodeUse.count, CreditUse.count ]
+    end
+
     test "credit that pays part: the code takes its half of what the card pays" do
       give_credit(marcus, 30)
       lesson = book(sunday).lessons.sole

@@ -67,7 +67,10 @@ class Push::WordsTest < ActiveSupport::TestCase
                           played_minutes: 30, unplayed_minutes: 30)
     StudentWeatherReport.create!(lesson: lesson, reported_by: lisa, reported_at: now, status: "waiting")
     NoShowReport.create!(lesson: lesson, reported_by: lisa, reported_at: now, status: "waiting")
-    Disagreement.create!(lesson: lesson, opened_by: lisa, side: "student", opened_at: now, reason: "Short", decided_at: now, outcome: "unchanged")
+    Disagreement.create!(lesson: lesson, opened_by: lisa, side: "student", opened_at: now, reason: "Short", decided_at: now, outcome: "refunded",
+                         refunded_minutes: 60, refunded_cents: 8000)
+    CardPayment.create!(lesson: lesson, payer: lisa, payment_card: give_card(lisa), amount_cents: 8000, charged_cents: 8000, status: "charged", intent_id: "int_refunded")
+               .card_refunds.create!(amount_cents: 8000, status: "failed", failure_reason: "refused")
     weekly = GroupClassSeries.create!(coach_profile: coach, sport: sports(:tennis), weekday: 3, start_minute: 480, duration_minutes: 60,
                                       starts_on: Date.new(2026, 12, 16), location_name: "Kallang Tennis Centre", capacity: 4, min_students: 1,
                                       rates: group_class.rates, title: "Beginners' clinic", cancellation_window_hours: 24, weather_step_minutes: 30,
@@ -258,7 +261,7 @@ class Push::WordsTest < ActiveSupport::TestCase
     asked = chloe_lesson
     Lessons::CancelByCoach.new(coach, asked, reason: "student_asked", scope: "this_lesson", now: now).call
     body = Words.for(Notification.find_by!(kind: "lesson_cancelled_by_coach", lesson: asked)).body
-    assert_match(/\ADaniel, because you asked, cancelled Chloe's lesson on Sat 19 Dec, 9:00 am\. /, body)
+    assert_match(/\ADaniel cancelled Chloe's lesson on Sat 19 Dec, 9:00 am because you asked\. /, body)
     [ weather.body, body ].each { assert_no_match(/this lesson/, _1) }
   end
 
@@ -277,13 +280,13 @@ class Push::WordsTest < ActiveSupport::TestCase
                  said(words(lisa, "series_cancelled_by_student", lesson: sunday))
 
     on_sunday = "/my/lessons/#{sunday.id}"
-    assert_equal [ "Late cancellation waived", "1 h of credit comes back for Chloe's lesson on Sun 13 Dec, to book with Daniel again.", on_sunday, false ],
+    assert_equal [ "Late cancellation waived", "1 h of credit comes back for Chloe's lesson on Sun 13 Dec. It pays for booked or new lessons with Daniel.", on_sunday, false ],
                  said(words(lisa, "cancellation_waived", lesson: sunday, data: { minutes: 60, previous_minutes: nil }))
     assert_equal [ "Credit changed", "Daniel changed the credit given back for Chloe's lesson on Sun 13 Dec to 30 min of credit.", on_sunday, false ],
                  said(words(lisa, "cancellation_waived", lesson: sunday, data: { minutes: 30, previous_minutes: 60 }))
     assert_equal [ "Credit taken back", "Daniel took back the credit given back for Chloe's lesson on Sun 13 Dec.", on_sunday, false ],
                  said(words(lisa, "lesson_credit_given", lesson: sunday, data: { minutes: 0, previous_minutes: 60 }))
-    assert_equal [ "Credit given back", "30 min of credit comes back for your lesson on Sat 12 Dec, to book with Daniel again.", "/my/lessons/#{today.id}", false ],
+    assert_equal [ "Credit given back", "30 min of credit comes back for your lesson on Sat 12 Dec. It pays for booked or new lessons with Daniel.", "/my/lessons/#{today.id}", false ],
                  said(words(marcus, "weather_waived", lesson: today, data: { minutes: 30 }))
 
     on_today = "/my/lessons/#{today.id}"
@@ -293,13 +296,13 @@ class Push::WordsTest < ActiveSupport::TestCase
     travel_to t("2026-12-12 09:30")
     Weather::Report.new(coach, today, stopped_at: t("2026-12-12 09:20"), now: Time.current).call
     assert_equal [ "Weather stopped play", "Daniel reported that weather stopped play at 9:20 am in your lesson on Sat 12 Dec: 30 min played. " \
-                                           "30 min of credit comes back to book with Daniel again.", on_today, false ],
+                                           "30 min of credit comes back for booked or new lessons with Daniel.", on_today, false ],
                  said(Words.for(Notification.find_by!(kind: "weather_reported", lesson: today)))
     assert_equal [ "Weather report accepted", "Daniel didn't answer the weather report for your lesson on Sat 12 Dec in time, so it is accepted. " \
-                                              "Weather stopped play at 9:20 am: 30 min played. 0.5 credits refunded, 0.5 left to book with Daniel.", on_today, false ],
+                                              "Weather stopped play at 9:20 am: 30 min played. 0.5 credits refunded, 0.5 left for booked or new lessons with Daniel.", on_today, false ],
                  said(words(marcus, "weather_report_accepted", lesson: today, data: { answered: false }))
     assert_equal "Daniel agreed to the weather report for your lesson on Sat 12 Dec. Weather stopped play at 9:20 am: 30 min played. " \
-                 "0.5 credits refunded, 0.5 left to book with Daniel.", words(marcus, "weather_report_accepted", lesson: today, data: { answered: true }).body
+                 "0.5 credits refunded, 0.5 left for booked or new lessons with Daniel.", words(marcus, "weather_report_accepted", lesson: today, data: { answered: true }).body
     assert_equal [ "Weather report not accepted", "Daniel said no to the weather report for your lesson on Sat 12 Dec, so the lesson is charged in full. " \
                                                   "If you disagree, you can report it for 48 hours after the lesson.", on_today, false ],
                  said(words(marcus, "weather_report_declined", lesson: today, data: { answered: true }))
@@ -337,6 +340,7 @@ class Push::WordsTest < ActiveSupport::TestCase
                  said(words(lisa, "lesson_disagreement_decided", lesson: done))
     assert_equal [ "Disagreement decided", "The lesson with Chloe on Sat 5 Dec, 9:00 am: HiCoach looked into it and the lesson stays as it is.", coach_side, false ],
                  said(words(daniel, "lesson_disagreement_decided", lesson: done))
+    assert_nil words(lisa, "refund_failed", lesson: done), "no refund failed"
 
     moved = { scope: "this_lesson", lessons: [], skipped_dates: [], starts_at: "2026-12-12T10:00:00+08:00", ends_at: "2026-12-12T11:30:00+08:00",
               location_name: "Kallang Tennis Centre", was_starts_at: "2026-12-12T09:00:00+08:00", was_ends_at: "2026-12-12T10:00:00+08:00",
@@ -590,7 +594,7 @@ class Push::WordsTest < ActiveSupport::TestCase
                  said(words(daniel, "student_holiday_set", data: set.merge(to_coach: true)))
     assert_equal [ "Holiday set", "Tom set a holiday for Chloe, Mon 21 – Sun 27 Dec. Cancelled Sat 26 Dec.", "/my/account/holidays", false ],
                  said(words(lisa, "student_holiday_set", data: set.merge(set_by_name: "Tom Moh")))
-    assert_equal "Daniel set a holiday for Chloe, Mon 21 – Sun 27 Dec. Cancelled Sat 26 Dec. Each late cancellation comes back as credit to book with Daniel again.",
+    assert_equal "Daniel set a holiday for Chloe, Mon 21 – Sun 27 Dec. Cancelled Sat 26 Dec. Each late cancellation comes back as credit for booked or new lessons with Daniel.",
                  words(lisa, "student_holiday_set", data: set.merge(set_by_name: "Daniel Reyes", waived: true,
                                                                    lessons: [ set[:lessons].first.merge(charged: true) ])).body
     late = set.merge(lessons: [ set[:lessons].first.merge(charged: true), { starts_at: "2026-12-27T09:00:00+08:00", learner_name: "Chloe", charged: false } ])

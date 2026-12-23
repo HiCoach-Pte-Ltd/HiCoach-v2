@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
@@ -16,6 +17,8 @@ abstract class ChatLive {
   /// again: a new message, the other person has read it, or the connection is
   /// up (something may have been missed while it wasn't). Listening opens the
   /// connection and cancelling closes it, so it is open only while a chat is.
+  /// It closes for good when the app goes to the background, where a message
+  /// that arrives isn't seen; coming back, the app listens anew (AppFrame).
   Stream<void> changes(String conversationId);
 }
 
@@ -103,6 +106,8 @@ class CableChatLive implements ChatLive {
     Timer? asking;
     Timer? quiet;
 
+    AppLifecycleListener? hiding;
+
     late final Future<void> Function() connect;
 
     void tryAgain() {
@@ -129,6 +134,8 @@ class CableChatLive implements ChatLive {
 
     void stop() {
       stopped = true;
+      hiding?.dispose();
+      hiding = null;
       retry?.cancel();
       asking?.cancel();
       quiet?.cancel();
@@ -190,7 +197,13 @@ class CableChatLive implements ChatLive {
       }, onDone: () => lost(opened));
     };
 
-    out = StreamController<void>(onListen: connect, onCancel: stop);
+    out = StreamController<void>(
+      onListen: () {
+        hiding = AppLifecycleListener(onHide: stop);
+        connect();
+      },
+      onCancel: stop,
+    );
     return out.stream;
   }
 }

@@ -21,7 +21,7 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
   test "the link page shows the lesson and the sign-in, and is kept private" do
     at_sample_time { get path }
     assert_response :ok
-    assert_includes response.body, "Chloe&#39;s serve with Daniel Reyes"
+    assert_select ".web-head-about", text: /Daniel Reyes\s*Chloe's serve/
     assert_includes response.body, "S$80"
     assert_includes response.body, "Sign in to accept"
     with_payments { at_sample_time { get path } }
@@ -758,5 +758,55 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
     assert_select "h1", "This time has been taken"
     assert_includes css_select("main").text, "This time was taken before it was confirmed. #{Copy.refusal("coach_off")}"
     assert_select "main a[href*='daniel-reyes']", 0
+  end
+  test "months later the one who booked it reads that the lesson has ended, not to see Daniel then" do
+    at_sample_time do
+      @link.first_lesson.update!(status: "confirmed")
+      @link.update!(claimed_by: users(:lisa), claimed_at: Time.current)
+    end
+    travel_to(t("2027-02-21 09:00")) do
+      sign_in_lisa
+      get path
+      assert_select "h1", "This lesson has ended"
+      assert_includes response.body, "It was on Wed 16 Dec"
+      assert_no_match(/See you on|>Booked</, response.body)
+      assert_select "a.web-button[href='/home/lessons/#{@link.first_lesson.id}']", "See the lesson"
+    end
+  end
+
+  test "Daniel, opening a link he sent, is never told to sign in as his student or to ask himself for a new one" do
+    lesson = @link.first_lesson
+    closed = {
+      -> { lesson.update!(status: "confirmed") } => [ "This lesson is booked", "Your student accepted it. The lesson is in your coach app." ],
+      -> { lesson.update!(status: "cancelled"); @link.update!(closed_reason: "taken") } =>
+        [ "This time has been taken", "This time was taken before it was confirmed. You can send a new lesson for another time." ],
+      -> { @link.update!(closed_reason: nil); Cancellation.create!(lesson: lesson, cancelled_by: coach.user, reason: "coach", inside_window: false, cancelled_at: Time.current) } =>
+        [ "You cancelled this lesson", "You can send a new lesson for another time." ]
+    }
+    at_sample_time do
+      users(:daniel).update!(password: "correct-horse", whatsapp_number: "+6591234567")
+      post "/auth/password", params: { email: users(:daniel).email, password: "correct-horse", return_to: path }
+      closed.each do |change, (title, line)|
+        change.call
+        get path
+        assert_select "h1", title
+        assert_includes css_select("main").text, line
+        assert_select ".web-detail .web-button", count: 0
+      end
+    end
+  end
+
+  test "a new student's link taken back before anyone accepted it reads the same signed in and signed out" do
+    lesson = @link.first_lesson
+    lesson.update!(status: "cancelled", payer: nil)
+    @link.update!(claimed_by: nil)
+    Cancellation.create!(lesson: lesson, cancelled_by: nil, reason: "account_switched_off", inside_window: false, cancelled_at: t("2026-12-12 08:00"))
+    at_sample_time do
+      get path
+      assert_select "h1", "This link has closed"
+      sign_in_lisa
+      get path
+      assert_select "h1", "This link has closed"
+    end
   end
 end

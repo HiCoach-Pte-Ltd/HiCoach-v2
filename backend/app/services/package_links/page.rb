@@ -2,7 +2,7 @@ module PackageLinks
   # What the student's package link page (hicoach.app/p/CODE) shows, and to whom (spec, "Payment
   # links" and "Lesson packages"). States:
   #   open           the package and its price as they are now; sign in, then buy
-  #   other_account  open, but sent to another account; sign out to switch
+  #   other_account  open, but sent to another account (nothing of the package); sign out to switch
   #   yours          open, seen by the coach who sent it
   #   bought         bought, seen by the account that bought it: the credit it has
   #   bought_other   bought, seen by anyone else (no details)
@@ -63,6 +63,9 @@ module PackageLinks
       end
     end
 
+    # Seen by the coach who sent it.
+    def by_coach? = !@user.nil? && @user.id == @coach.user_id
+
     # Closed because the coach's account is switched off: the page offers other coaches.
     def coach_off? = !Identity::Access.bookable?(@coach)
 
@@ -102,13 +105,16 @@ module PackageLinks
         "#{coach_first_name} sent this package to another HiCoach account. Sign out, then sign in with the account it was sent to."
       when :yours then "This is what your student sees. They sign in and buy it here."
       when :bought then "#{coach_first_name} has been told. #{credit_line}"
-      when :bought_other then "Sign in with the account that bought it to see the details."
+      when :bought_other
+        by_coach? ? "Your student bought it. Their credit is in your coach app." : "Sign in with the account that bought it to see the details."
       when :closed
+        return "Nobody can buy through it. You can send a new one from your coach app." if by_coach?
+
         coach_off? ? Copy.refusal("coach_off") : "Ask #{coach_first_name} for a new link if you'd like to buy a package."
       end
     end
 
-    def rows? = %i[open other_account yours bought].include?(state)
+    def rows? = %i[open yours bought].include?(state)
 
     # Label and value pairs for the package: as it is now, or as it was bought. A deal shows the price itself.
     def rows
