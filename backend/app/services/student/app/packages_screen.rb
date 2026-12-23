@@ -8,6 +8,8 @@ module Student
       PATH = "/api/v1/student/packages".freeze
       # Recommended: Claude's choice, 16 Dec 2026.
       NONE_LINE = "No packages or credit yet".freeze
+      # For someone whose credit is all booked, used or past its last day. Recommended: Claude's choice, 23 Dec 2026.
+      NONE_LEFT_LINE = "No credit left to book with".freeze
 
       def initialize(user, now:)
         @user = user
@@ -19,13 +21,15 @@ module Student
         home = Student::Home.new(@user, now: @now)
         theirs = agenda.coaches
         coaches = theirs.filter_map { coach(_1, agenda.credit_lines(_1), home.renewals(_1)) }
-        { title: TITLE, coaches: coaches, none_line: (NONE_LINE if coaches.empty?), next: coaches.empty? ? next_steps(theirs) : [] }
+        { title: TITLE, coaches: coaches, none_line: (none_line if coaches.empty?), next: coaches.empty? ? next_steps(theirs) : [] }
       end
 
       # hicoach.app's card page, which comes back to the home page; nil while payments are off, as that page is.
       def self.card_url = (WebAddress.url("account/card?#{{ return_to: '/home' }.to_query}") if Payments.on?)
 
       private
+
+      def none_line = CreditBatch.exists?(payer: @user) ? NONE_LEFT_LINE : NONE_LINE
 
       # With none, the way on (docs/brand.md, "No dead ends"), each with the app's screen it opens: the packages of
       # their coaches who have some on offer; else booking their coaches; else Find a coach.

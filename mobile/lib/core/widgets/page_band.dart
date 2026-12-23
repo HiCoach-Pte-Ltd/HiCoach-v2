@@ -120,16 +120,90 @@ class HcPageBand extends StatelessWidget {
   }
 }
 
+/// The top of a tab that is a list (docs/brand.md, "One dark area per screen"):
+/// its [title], [about] under it and [trailing] at the right. It stays in place
+/// while the list scrolls. Dark on a phone, drawn on the page on a computer.
+class HcTabBand extends StatelessWidget {
+  const HcTabBand({super.key, required this.title, this.about, this.trailing});
+
+  final String title;
+  final String? about;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.colors;
+    final dark = HcPageBand.darkOf(context);
+    final words = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 2,
+      children: [
+        Semantics(
+          header: true,
+          child: HcWholeText(
+            title,
+            style: HiCoachText.title1.copyWith(color: dark ? c.paper : c.ink),
+          ),
+        ),
+        if (about case final about?)
+          Text(
+            about,
+            style: HiCoachText.label.copyWith(
+              color: dark ? c.greyOnDark : c.grey,
+            ),
+          ),
+      ],
+    );
+    // With large text what is at the right goes under the title.
+    final content = switch (trailing) {
+      null => words,
+      final trailing when HcLayout.largeTextOf(context) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [words, trailing],
+      ),
+      final trailing => Row(
+        children: [
+          Expanded(child: words),
+          trailing,
+        ],
+      ),
+    };
+    if (dark) {
+      return SizedBox(
+        width: double.infinity,
+        child: HcInkBand(
+          padding: const EdgeInsets.symmetric(
+            horizontal: HiCoachShape.space20,
+            vertical: HiCoachShape.space16,
+          ),
+          child: content,
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(
+        HiCoachShape.space20,
+        HiCoachShape.space32,
+        HiCoachShape.space20,
+        0,
+      ),
+      child: SizedBox(width: double.infinity, child: content),
+    );
+  }
+}
+
 /// A word to tap in a page's top, as Skip and Done.
 class HcBandButton extends StatelessWidget {
   const HcBandButton(
     this.label, {
     super.key,
+    this.icon,
     this.semanticsLabel,
     required this.onPressed,
   });
 
   final String label;
+  final IconData? icon;
 
   /// What a screen reader says, where [label] alone is too short.
   final String? semanticsLabel;
@@ -139,13 +213,14 @@ class HcBandButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final dark = HcPageBand.darkOf(context);
-    return TextButton(
+    return TextButton.icon(
       onPressed: onPressed,
+      icon: icon == null ? null : Icon(icon, size: 20),
       style: TextButton.styleFrom(
         foregroundColor: dark ? c.emerald400 : c.emerald700,
         disabledForegroundColor: c.grey,
       ).copyWith(side: hcButtonSide(c, onDark: dark)),
-      child: Text(label, semanticsLabel: semanticsLabel, softWrap: false),
+      label: Text(label, semanticsLabel: semanticsLabel, softWrap: false),
     );
   }
 }
