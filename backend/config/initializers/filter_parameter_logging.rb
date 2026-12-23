@@ -24,7 +24,9 @@ Rails.application.config.filter_parameters += [
   # The times an iPhone says its person is busy (PhoneCalendars): only times are taken, and none is logged.
   /\Aspans\z/,
   # The events of an iPhone's HiCoach calendar (PhoneCalendars.sync): their titles, places and notes.
-  /\Aevents\z/
+  /\Aevents\z/,
+  # What a message from Airwallex is about (Payments::Webhook): it can hold a card's last digits, a phone or an address.
+  /\Adata\z/
 ]
 
 # The Apple callback redirects to an intent URL that repeats those values in its query.

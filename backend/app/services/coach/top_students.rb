@@ -22,7 +22,7 @@ module Coach
     # rows: {name, cents, line, percent}, the highest first; everyone_else: {cents, line, percent} for
     # the rest, or nil. percent is the share of what all students earned the coach, a whole number.
     def earnings
-      totals = StudentEarnings.new(@coach).by_learner(earned_at: @range).select { |_, cents| cents.positive? }
+      totals = StudentEarnings.new(@coach).by_learner(range: @range).select { |_, cents| cents.positive? }
       names = names_of(totals.keys)
       ranked = totals.sort_by { |id, cents| [ -cents, names[id], id ] }
       share = ->(cents) { { cents: cents, line: Copy.money(cents), percent: (cents * 100.0 / totals.values.sum).round } }

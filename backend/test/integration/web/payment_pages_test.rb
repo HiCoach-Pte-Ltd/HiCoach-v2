@@ -113,6 +113,7 @@ class WebPaymentPagesTest < ActionDispatch::IntegrationTest
         assert_not_includes response.body, "Your bank wants to approve"
         get pay_path(lesson)
         assert_includes response.body, "There is nothing to approve for this lesson."
+        assert_select "a.web-button[href='/home']", "Your lessons"
         post "#{pay_path(lesson)}/setup", as: :json
         assert_response :unprocessable_entity
       end
