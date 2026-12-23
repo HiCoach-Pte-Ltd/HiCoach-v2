@@ -62,6 +62,27 @@ class StudentNoShowsTest < ActiveSupport::TestCase
     end
   end
 
+  # Such a report is about a place, so it names no lesson (ForLessonOrClass).
+  test "a report that a coach missed a group class leaves every coach's lessons as they are" do
+    record
+    CoachSport.create!(coach_profile: coach_profiles(:daniel), sport: sports(:tennis), hourly_rate_cents: 8000)
+    give_card(users(:marcus))
+    travel_to t("2026-12-11 08:00") do
+      clinic = { title: "Clinic", starts_at: "2026-12-12T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang", capacity: 4, min_students: 1,
+                 rates: (1..4).map { { students: _1, hourly_rate_cents: 5000 } } }
+      @class = GroupClasses::Create.new(coach_profiles(:daniel), ActionController::Parameters.new(clinic), now: Time.current).call
+      GroupClasses::Join.new(@class, users(:marcus), now: Time.current, myself: true).call
+    end
+    report = travel_to(t("2026-12-12 08:12")) { NoShows::Report.new(users(:marcus), @class.places.sole, now: Time.current).call }
+    %w[waiting accepted].each do |status|
+      report.update!(status: status)
+      assert recorded?, status
+      assert_equal [ lesson ], StudentNoShows.recorded.to_a, status
+    end
+    undo
+    assert open?
+  end
+
   test "not for a lesson weather stopped, however much was played, nor while the student's weather report waits" do
     waiting = StudentWeatherReport.create!(lesson: lesson, reported_by: users(:lisa), reported_at: t("2026-12-12 11:10"),
                                            stopped_at: t("2026-12-12 11:10"), status: "waiting")

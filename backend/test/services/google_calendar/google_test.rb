@@ -126,13 +126,13 @@ class GoogleCalendarGoogleTest < ActiveSupport::TestCase
     google = GoogleCalendar::Google.new(client_id: "the-client", client_secret: "the-secret")
     waits = []
     ask = -> { google.busy("acc", ids: [ "main" ], from: t("2026-12-12 08:00"), to: t("2026-12-19 08:00")) }
-    Net::HTTP.stub(:start, ->(*, **options) { waits << options.values_at(:open_timeout, :read_timeout); raise Net::ReadTimeout }) do
+    Net::HTTP.stub(:start, ->(*, **options) { waits << options.values_at(:open_timeout, :read_timeout, :max_retries); raise Net::ReadTimeout }) do
       assert_raises(GoogleCalendar::Unavailable) { GoogleCalendar.within(3) { ask.call } }
       assert_raises(GoogleCalendar::Unavailable) { GoogleCalendar.within(0) { ask.call } }
       assert_raises(GoogleCalendar::Unavailable) { ask.call }
     end
     assert_equal 2, waits.size, "out of time, Google isn't asked at all"
-    assert_operator waits.first.max, :<=, 3
-    assert_equal [ 5, 20 ], waits.last
+    assert_operator waits.first.first(2).max, :<=, 3
+    assert_equal [ 5, 20, 0 ], waits.last, "Net::HTTP doesn't ask again by itself, which would take twice as long"
   end
 end
