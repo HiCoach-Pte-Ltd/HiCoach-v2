@@ -89,6 +89,15 @@ module StudentHolidays
       assert_equal [ true ], told.sole.data["lessons"].map { _1["charged"] }
     end
 
+    test "a late lesson a promo code paid for in full isn't said to be charged; one its credit pays for is" do
+      code = PromoCode.create!(code: "FREE2", coach_profile: coach, percent_off: 100)
+      lessons(:chloe_today).update!(rate_cents: 8000, reserved_credit_minutes: 0, promo_code: code)
+      set(from: "2026-12-12", to: "2026-12-13")
+      assert_equal "Lisa set a holiday for Chloe, Sat 12 – Sun 13 Dec. Cancelled Sat 12 Dec. " \
+                   "The lesson on Sat 12 Dec is a late cancellation. FREE2 took off the whole price, so nothing is charged.", Push::Words.for(told.sole).body
+      assert_nil Lessons::Payment.new(lessons(:chloe_today).tap { _1.reserved_credit_minutes = 60 }, now: now).late_free_code
+    end
+
     test "no lesson is made in the holiday afterwards, and the weekly lesson carries on after it" do
       set
       made = Series::Extend.new(series, now: t("2026-12-20 03:17")).call

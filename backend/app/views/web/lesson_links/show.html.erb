@@ -151,8 +151,8 @@
 
   <% if @page.still_booked.any? %>
     <a class="web-button" href="/lessons">See your lessons</a>
-  <% elsif @page.lesson_path %>
-    <a class="web-button" href="<%= @page.lesson_path %>">See the lesson</a>
+  <% elsif (lesson_id = @page.lesson_to_see_id) %>
+    <a class="web-button" href="/home/lessons/<%= lesson_id %>">See the lesson</a>
   <% end %>
 
   <%# Message, as the app's action bar has it; the coach's own link and a declined one leave it out (the declined

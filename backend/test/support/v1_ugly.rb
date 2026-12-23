@@ -144,6 +144,9 @@ class V1Ugly
   def credit
     600.times do
       add("wallets", coach_id: one_of(@coaches), student_id: one_of(@students), available_credits: pick([ nil, 0, -2, 0.25, 0.1, 1, 1.5, 3, 10, 9999, 0.001 ]), total_credits: pick([ 0, 10 ]), expired_at: (time(from: -30, to: 700) unless chance(5)))
+      # Credit lessons to come of the same two, most of them booked for the next 4 weeks.
+      wallet = @rows["wallets"].last
+      booking([], start_at: NOW + @random.rand(2..1300) * 30.minutes, coach_id: wallet[:coach_id], student_id: wallet[:student_id], payment_type: "credit", status: "upcoming", sub_total: pick([ 0, 80 ])) if chance(50)
     end
     100.times do
       add("lesson_packages", coach_id: one_of(@coaches), name: pick([ nil, "", "十小时" ]), credits: mostly([ 10, nil, 0, -1, 1, 5, 20, 101 ]), discount_rate: mostly([ 10, nil, 0, 12.5, -5, 100, 150 ]),

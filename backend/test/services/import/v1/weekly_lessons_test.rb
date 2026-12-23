@@ -27,6 +27,18 @@ class Import::V1::WeeklyLessonsTest < ActiveSupport::TestCase
     assert_equal "Tennis", lisa.sport.name
   end
 
+  test "a weekly lesson whose start in v1 is later than its booked weeks starts with the first of them" do
+    read = Import::V1::Source.method(:rows)
+    late = ->(sql) { read.call(sql == Import::V1::WeeklyLessons::WEEKLY ? sql.gsub("r.start_time", "timestamp '2099-12-31'") : sql) }
+    Import::V1::Source.stub(:rows, late) { import }
+
+    lisa = series(:daniel_lisa)
+    assert_operator lisa.starts_on, :<=, Date.new(2027, 3, 2)
+    weeks = Lesson.where(recurring_series: lisa).where.not(series_usual_starts_at: nil)
+    assert weeks.any?
+    assert_empty weeks.reject { Series::Occurrences.new(lisa).for_usual(_1.series_usual_starts_at) }
+  end
+
   test "it takes the coach's rate now, v1's one cancellation window and the student's default address" do
     import
 

@@ -532,7 +532,8 @@ module Student
       return not_charged(cancellation) unless cancellation.charged?
 
       gave = " #{coach_first_name} gave credit back: #{refunded(cancellation.waived_minutes)}." if cancellation.waived_minutes.to_i.positive?
-      "It was a late cancellation, so the lesson is charged.#{gave}"
+      code = Lessons::Payment.new(@lesson, now: @now).late_free_code
+      "It was a late cancellation#{code ? ". #{Copy.code_paid_all(code)}" : ', so the lesson is charged.'}#{gave}"
     end
 
     # "Nothing is charged." and, for a lesson paid with credit, "1 credit refunded, 10 left."
@@ -567,9 +568,8 @@ module Student
     # "Weather stopped play at 10:20 am: 30 min played. 0.5 credits refunded, 3.5 left for booked
     # or new lessons with Daniel."
     def stopped_line(report)
-      played = report.played_minutes.zero? ? "nothing played" : "#{Copy.duration(report.played_minutes)} played"
       back = report.rules_credit_back_minutes
-      [ "Weather stopped play at #{Copy.time(report.stopped_at)}: #{played}.",
+      [ "Weather stopped play at #{Copy.time(report.stopped_at)}#{Weather.played_words(report.played_minutes, report.unplayed_minutes)}",
         ("#{refunded(back)} for booked or new lessons with #{coach_first_name}." if back.positive?) ].compact.join(" ")
     end
 
