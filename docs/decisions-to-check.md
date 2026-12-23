@@ -30,6 +30,7 @@ works, for the ones that have a recommendation.
 | Number | The question | Recommended |
 |---|---|---|
 | #830 | Merge the words that tell moved people the last day to add a card? | Yes |
+| Q19 | Merge seven library updates (#772 to #778)? | Yes |
 
 **Before anyone uses the new HiCoach**
 
@@ -70,6 +71,7 @@ works, for the ones that have a recommendation.
 
 | Number | The question | Recommended |
 |---|---|---|
+| Q20 | A page for each month's figures, with a file for your bookkeeper? | Yes, once you say which figures |
 | Q18 | Should the offensive word filter also read class titles and booking notes? | Yes |
 | P29 | After a student blocks a coach, should the coach's WhatsApp button for that student go? | Yes |
 | Q13 | Hold messages about a missing card from 10 pm until 8 am? | Yes |
@@ -790,6 +792,14 @@ Nothing is waiting here now.
   so moved students would be woken by it. Shall a message that would go between 10 pm and 8 am wait until 8 am? It would
   not wait when the lesson has to be paid for before then. Recommended: yes. Until you answer, starting the timed jobs
   after 8 am on the day of the move avoids it.
+- **Q20. HiCoach's own figures for a month.** The admin panel has no monthly total. A bookkeeper would need, for each month: the
+  fees HiCoach earned, what Airwallex cost, payouts to coaches, the coaches' money and the unused credit still held, refunds
+  and disputes with what HiCoach bore, and what its promo codes cost. Shall Claude build a "Month" page with a file to
+  download? Ask your bookkeeper whether these are the right figures. Recommended: yes.
+- **Q19. Seven library updates.** GitHub's helper opened #772 to #778: newer versions of parts that HiCoach is built from. Claude tried
+  all seven together, and every test passed (5,604 of the server and 2,755 of the app). None closes a known security hole.
+  Claude merges only its own pull requests unless you say otherwise. #776 and #778 (messages to phones) go together, and
+  need a try on a real phone before a release. Recommended: yes.
 - **Q18. Where the word filter reads.** You decided chats, reviews and profiles. A class title is public and a booking note is
   read by the other side, so an offensive word there gets through. Recommended: read those two as well.
 - **Q17. How HiCoach finds out that someone is 18.** You decided on 23 Dec that only people of 18 and over have their own sign-in.
@@ -1228,6 +1238,13 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   switched on. A cancelled lesson still leaves their Google calendar.
 - **S156. Limits on hicoach.app** (#888). Everyone on one home connection counts together. A coach can report a chat as often as a
   student can.
+- **S157. A refund and a dispute** (#894, #914). "The lesson's price" is what the card was charged. A refund that failed counts as
+  given back by the coach, because it came off the wallet. Two disputes of one payment share the limit. Staff settle what
+  is left over by hand, after the dispute has ended.
+- **S158. The S$80 limit on HiCoach's promo codes** (#908, not merged yet). It limits what comes off the price, so HiCoach pays a
+  little less than S$80. An older code over S$80 is limited from its next use, and a new one can't be made.
+- **S159. A small class in expected earnings** (#900). It counts once its last check is done, once it has started, or at once if it
+  was made too late for a check.
 - **S60. Where to write to HiCoach.** Five messages said "write to HiCoach" and gave no address: an account that is
   switched off, one that is closed, unused credit that stops a student or a coach closing their account, and a wallet
   below zero. They now say "write to hello@hicoach.app", the address you gave for the emails on 21 Dec. The messages that
