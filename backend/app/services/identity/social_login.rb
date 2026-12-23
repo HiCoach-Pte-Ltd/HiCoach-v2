@@ -89,7 +89,8 @@ module Identity
         Paused.check_new_account!(email)
         # The app and the page send Apple's name themselves, so it is tidied like any name typed.
         name = name.is_a?(String) ? name.squish.first(User::NAME_MAX) : ""
-        return User.create!(uid_column => uid, email: email, name: name.presence || email.split("@").first, roles: [])
+        # Without one, the start of the email stands in until they answer "Your name" (name_needed), asked before anything else.
+        return User.create!(uid_column => uid, email: email, name: name.presence || email.split("@").first, name_needed: name.blank?, roles: [])
       end
 
       # v1 kept the uid for an account with another email. No new account is made. With one such

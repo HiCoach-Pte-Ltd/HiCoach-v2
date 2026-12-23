@@ -40,7 +40,7 @@ void main() {
     final app = nameApp();
     await app.pump(t);
     expect(find.text('Your name'), findsOneWidget);
-    expect(find.textContaining('from the old app'), findsOneWidget);
+    expect(find.textContaining('have your name yet'), findsOneWidget);
     // Going elsewhere comes back here.
     app.container.read(routerProvider).go(Routes.schedule);
     await t.pumpAndSettle();

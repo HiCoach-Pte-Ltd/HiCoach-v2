@@ -67,6 +67,7 @@ class AdminGroupClassPagesTest < ActionDispatch::IntegrationTest
       assert_equal [ [ "Marcus Tan", "Marcus Tan", "Has a place", "Held on the card: S$60" ],
                      [ "Priya Lim", "Priya Lim", "Has a place", "Held on the card: S$60" ],
                      [ "Sarah Koh", "Sarah Koh", "Has a place", "Held on the card: S$60" ] ], rows("places")
+      assert_includes response.body, "Wed 16 Dec 2026, 8:00 am to 9:00 am"
       assert_select "#places .admin-hint", "3 of 3 joined"
       assert_select "#places a[href=?]", admin_student_path(users(:priya)), "Priya Lim"
       assert_equal [ [ "Lisa Moh", "Asked to be told" ], [ "Alex Tan", "Joins automatically" ] ], rows("waiting-list").map { _1.values_at(0, 2) }
