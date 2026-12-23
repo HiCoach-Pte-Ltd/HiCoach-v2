@@ -2232,7 +2232,7 @@ Earnings dashboard:
     - A late cancellation counts on the day it happens however it is paid: by card, with a package's credit, or for a class by the student who started it. The wallet's row shows that day too.
     - A lesson paid more than a day after it ended counts on the day it is paid: an unpaid lesson paid later, or one HiCoach decides about later. So a year that is over doesn't change when an old debt is paid. Its row in the wallet still shows the lesson's day, as before.
     - The graph by week counts the same way.
-    - "Spent", on staff's page of a student, still counts a card charge on the day the card is charged.
+    - "Spent", on staff's page of a student, still counts a card charge on the day the card is charged. Money taken early counts on the day the bank took it, also once its lesson has ended, and "Payments" on that page shows that day (Joshua's question M153): S$60 taken on 30 December for a lesson on 2 January was spent in December.
   - Weeks and months before the coach's first earning are left out, so a new coach's graph doesn't start with empty months. A week or month with nothing earned after that shows S$0.
   - The graph: a line through each week's or month's earnings, in Emerald, with a dashed line for the average. The current week or month is drawn as an open dot and named "so far" ("Dec so far"), because it isn't over.
   - The figures in words above the graph, so nothing depends on the drawing: the total for the period ("S$4,820 in the last 12 months") and the average ("S$402 a month on average"). The average leaves out the week or month that isn't over; with no full week or month yet there is no average and no dashed line.
