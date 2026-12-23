@@ -79,6 +79,7 @@
 
     <main class="admin-main" id="main">
       <% if current_staff && (late = holds_warning) %><p class="admin-flash admin-flash-error" role="alert"><%= late %></p><% end %>
+      <% if current_staff && !@only_out_of_reach && (lost = out_of_reach.line) %><p class="admin-note"><%= lost %>. <%= link_to "See which", admin_lessons_path(view: "out_of_reach") %></p><% end %>
       <% if notice %><p class="admin-flash" role="status" tabindex="-1" data-said><%= notice %></p><% end %>
       <% if alert %><p class="admin-flash admin-flash-error" role="alert" tabindex="-1" id="refused" data-said data-refused
         data-form="<%= flash[:refused]&.dig("form") %>" data-field="<%= flash[:refused]&.dig("field") %>"><%= alert %></p><% end %>
