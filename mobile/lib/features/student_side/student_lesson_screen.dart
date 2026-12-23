@@ -574,20 +574,11 @@ class _Band extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final lesson = this.lesson;
     return StudentPageBand(
-      status: switch (lesson) {
-        null => null,
-        _ when lesson.booked => HcStatusChip(
-          kind: StatusChipKind.confirmed,
-          label: lesson.status,
-        ),
-        _ => Text(
-          lesson.status,
-          style: HiCoachText.labelStrong.copyWith(color: c.paper),
-        ),
-      },
+      status: lesson == null
+          ? null
+          : HcStatusChip(kind: lesson.chip, label: lesson.status),
       when: lesson?.when,
       about: lesson == null ? null : '${lesson.title}\n${lesson.who}',
     );

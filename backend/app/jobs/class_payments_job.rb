@@ -70,15 +70,18 @@ class ClassPaymentsJob < ApplicationJob
     end
   end
 
+  # Told once, also by two runs at once (as CardHoldsJob#ask_to_approve).
   def ask_to_approve(place, payment)
-    asked = Notification.where(user: place.payer, kind: "class_needs_approval").where("data->>'place_id' = ?", place.id)
-    return if asked.exists?
+    place.with_lock("FOR NO KEY UPDATE") do
+      asked = Notification.where(user: place.payer, kind: "class_needs_approval").where("data->>'place_id' = ?", place.id)
+      next if asked.exists?
 
-    Notify.record(user: place.payer, kind: "class_needs_approval",
-                  data: GroupClasses.place_data(place).merge(
-                    amount_cents: payment.amount_cents, coach_name: place.group_class.coach_profile.user.name,
-                    approve_by: Payments::ClassHold.deadline(place.group_class).in_time_zone.iso8601
-                  ))
+      Notify.record(user: place.payer, kind: "class_needs_approval",
+                    data: GroupClasses.place_data(place).merge(
+                      amount_cents: payment.amount_cents, coach_name: place.group_class.coach_profile.user.name,
+                      approve_by: Payments::ClassHold.deadline(place.group_class).in_time_zone.iso8601
+                    ))
+    end
   end
 
   def finish_joining(now)
