@@ -81,7 +81,7 @@ class ParentLinksTest < ActiveSupport::TestCase
     assert_equal [ :closed, :closed ], [ tom, nil ].map { ParentLinks.state(invite, _1, now: now) }
     assert_no_difference([ "GuardianLink.where(parent: tom).count", "Notification.count" ]) do
       error = refusal { join }
-      assert_equal [ "parent_link_closed", "This link has ended. Ask Lisa for a new one." ], [ error.code, error.message ]
+      assert_equal [ "parent_link_closed", "This link has ended. Ask one of the child's parents for a new one." ], [ error.code, error.message ]
     end
 
     lisa.update_columns(switched_off_at: nil)
@@ -203,7 +203,7 @@ class ParentLinksTest < ActiveSupport::TestCase
 
     assert_equal [ :closed, :closed, :closed ], [ users(:marcus), nil, tom ].map { ParentLinks.state(toms, _1, now: now) }
     error = refusal { ParentLinks.accept(toms, users(:marcus), now: now) }
-    assert_equal [ "parent_link_closed", "This link has ended. Ask Tom for a new one." ], [ error.code, error.message ]
+    assert_equal [ "parent_link_closed", "This link has ended. Ask one of the child's parents for a new one." ], [ error.code, error.message ]
     # Tom himself can't make a new one, so he is told why.
     assert_equal Copy.not_parent("Chloe"), refusal { ParentLinks.accept(toms, tom, now: now) }.message
     assert_equal [ lisa ], ParentLinks.parents(chloe)

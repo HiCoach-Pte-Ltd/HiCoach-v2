@@ -124,6 +124,30 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "the class cancelled while the bank's form is open: the page says the money is let go, not that it is held" do
+    give_card(lisa)
+    with_payments do |fake|
+      travel_to(now) do
+        GroupClasses::Join.new(@class, lisa, now: now, myself: true).call
+        place = @class.places.sole
+        place.card_payments.sole.update!(status: "released")
+        sign_in_lisa
+        post "/account/pay/class/#{place.id}/setup", as: :json
+        intent = response.parsed_body.fetch("intent_id")
+        GroupClasses::Close.call([ @class ], reason: "coach", now: now)
+        fake.approve(intent)
+        post "/account/pay/class/#{place.id}", params: { intent_id: intent }, as: :json
+        assert_response :ok
+        get path
+        assert_includes shown, "Your class on Wed 16 Dec, 8:00 am isn't going ahead, so the S$60 your bank approved isn't taken."
+        assert_not_includes shown, "is held on your card"
+
+        ClassPaymentsJob.perform_now
+        assert_includes fake.released, intent
+      end
+    end
+  end
+
   # What the page's script does: starts the form, the bank approves, and HiCoach is told.
   def approve_on(fake, page_path)
     post "#{page_path}/setup", as: :json
@@ -231,6 +255,12 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
         get path
         assert_includes shown, "Your place is booked"
         assert_includes shown, "December is paid for. From 1 January you pay for each class."
+        # The email's link, opened once it is paid or too late.
+        get page
+        assert_select "main p", "December is paid for."
+        month.update_columns(status: "failed")
+        get page
+        assert_select "main p", "December can't be paid for any more."
 
         month.update!(payer: users(:marcus))
         get page
@@ -339,6 +369,20 @@ class WebClassPaymentPagesTest < ActionDispatch::IntegrationTest
         assert_includes response.body, "/account/pay/class/#{place.id}"
         get path
         assert_includes shown, "You still have something to pay. Pay it before you join."
+      end
+      # Once it is over, its page says why and leads to where it is paid; to nobody else.
+      after = t("2026-12-16 09:30")
+      travel_to(after) do
+        sign_in_lisa
+        get path
+        assert_includes shown, "Chloe's place isn't paid yet: your bank wanted to approve the payment. Pay it on Your card."
+        assert_select "a[href=?]", "/account/card?return_to=#{CGI.escape(path)}", text: "See what's owed"
+        approvals = Student::App::ClassScreen.new(@class, lisa, now: after).call[:approvals]
+        assert_equal [ [ "See what's owed", "https://hicoach.app/account/card" ] ], approvals.map { _1.values_at(:button, :web_url) }
+        assert_empty GroupClasses::Page.new(@class, users(:marcus), now: after).payments_waiting
+        charge.update!(paid_at: after, paid_to: "hicoach")
+        assert_empty GroupClasses::Page.new(@class.reload, lisa, now: after).payments_waiting
+        charge.update!(paid_at: nil, paid_to: nil)
       end
       sign_in_staff
       get admin_unpaid_lessons_path

@@ -28,6 +28,20 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     assert_nil details(:marcus_today).dig(:payment, :credit_left)
   end
 
+  test "a lesson paid with credit from the old app says why the wallet doesn't grow" do
+    note = -> { details(@lesson.reload).dig(:payment, :note) }
+    batch = give_credit(users(:sarah_koh), 60, source: "refund")
+    @lesson = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-15 10:00"), ends_at: t("2026-12-15 11:00"))
+    Credits::TopUp.call(batch)
+    assert_equal [ 60, nil ], [ @lesson.reload.reserved_credit_minutes, note.call ]
+
+    batch.update!(source: "moved")
+    assert_equal "Credit from the old app adds nothing to your wallet.", note.call
+
+    Lessons::CancelByStudent.new(users(:sarah_koh), @lesson, scope: "this_lesson", now: now).call
+    assert_nil note.call, "it went back to the student"
+  end
+
   # Two figures for "left" under one another would say the same twice, or disagree once more credit is used.
   test "a payment line that says what was left has no second line with what is left today" do
     CreditBatch.create!(payer: users(:lisa), coach_profile: coach, sport: sports(:tennis), source: "package", minutes: 150,
@@ -88,6 +102,15 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     # A lesson in another sport doesn't take the tennis notes.
     lessons(:chloe_dec_19).update!(sport: Sport.find_or_create_by!(name: "Pickleball"))
     assert_equal [ nil, nil ], details(:chloe_dec_19)[:notes].values_at(:private, :private_from)
+  end
+
+  test "a previous note is this coach's own about this student, not another coach's and not another student's" do
+    create_confirmed(learner: :chloe, payer: users(:lisa), coach_profile: coach_profiles(:new_coach), starts_at: t("2026-12-18 17:00"),
+                     ends_at: t("2026-12-18 18:00"), coach_private_note: "Ben's own", coach_note_for_student: "Ben's words for Lisa")
+    shown = %i[private private_from for_student for_student_from]
+    assert_equal [ "Unit #12-04, tell the guard it's the tennis coach", "Sat 12 Dec", "Two-handed backhand today. Bring water.", "Sat 12 Dec" ],
+                 details(:chloe_dec_19)[:notes].values_at(*shown)
+    assert_equal [ nil ] * 4, details(:priya_next_sunday)[:notes].values_at(*shown)
   end
 
   test "James Wong's late cancellation offers twelve 5-minute amounts, the last as drawn" do
@@ -154,6 +177,8 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     assert_equal "For Chloe's holiday. Lisa isn't charged.", line.call
     cancellation.update!(reason: "coach_holiday", cancelled_by: users(:daniel), coach_holiday: CoachHoliday.create!(coach_profile: coach, set_at: now, **dates))
     assert_equal "For your holiday, Sat 12 – Mon 14 Dec. Lisa isn't charged.", line.call
+    cancellation.coach_holiday.update!(starts_on: "2026-12-13")
+    assert_equal "For your holiday. Lisa isn't charged.", line.call
   end
 
   test "a code that takes the whole price says there is nothing to pay, and whose code it was" do
@@ -317,9 +342,10 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     assert_equal [ "This lesson only.", "The series stays on Sundays." ], details(:chloe_today).dig(:reschedule, :lines)
   end
 
-  test "the series' next 26 dates to change it until, each with what follows it (review 4)" do
+  test "the series' next 26 dates to change it until, but a skipped one, each with what follows it (review 4)" do
     choices = details(:chloe_today).dig(:series, :until_choices)
-    assert_equal 26, choices.size
+    assert_equal 25, choices.size
+    assert_not_includes choices.pluck(:date), "2026-12-26", "Daniel's holiday skipped it"
     assert_equal({ date: "2026-12-19", label: "Sat 19 Dec", caption: "After it, Chloe's lessons go back to Saturdays at 11:00 am." }, choices.first)
     assert_equal "2027-06-12", choices.last[:date]
   end
@@ -386,6 +412,16 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
   test "a moved lesson says where it was" do
     lessons(:chloe_today).move_to!(t("2026-12-12 16:00"), t("2026-12-12 17:00"))
     assert_equal "2026-12-12T11:00:00+08:00", details(:chloe_today)[:original_starts_at]
+  end
+
+  test "a lesson only made longer, or moved back to its first time, doesn't say it moved" do
+    lesson = lessons(:chloe_today)
+    lesson.move_to!(t("2026-12-12 11:00"), t("2026-12-12 12:30"))
+    assert_nil details(:chloe_today)[:original_starts_at]
+    lesson.move_to!(t("2026-12-12 16:00"), t("2026-12-12 17:00"))
+    assert_equal "2026-12-12T11:00:00+08:00", details(:chloe_today)[:original_starts_at]
+    lesson.move_to!(t("2026-12-12 11:00"), t("2026-12-12 12:00"))
+    assert_nil details(:chloe_today)[:original_starts_at]
   end
 
   test "payment lines: a card lesson, and part credit and part card" do

@@ -224,8 +224,8 @@ module Push
     # What to do about a request that came to nothing, and where: "Pick another time on Daniel's booking page.". Another
     # time for a skipped week is picked on that week's page, while it still can be.
     def pick_again(which, wanted)
-      week = @lesson&.make_up? && SeriesWeek.find_by(recurring_series_id: @lesson.make_up_series_id, usual_starts_at: @lesson.make_up_usual_starts_at)
-      return [ "Pick #{which} time for the skipped week.", "/my/weeks/#{week.id}" ] if week && SkippedWeeks.week(week, Time.current)
+      week = SkippedWeeks.instead_of(@lesson, user, now: Time.current) if @lesson
+      return [ "Pick #{which} time for the skipped week.", "/my/weeks/#{week.id}" ] if week
 
       [ "Pick #{which} time on #{coach_first}'s booking page.", booking_page(wanted) ]
     end
@@ -263,7 +263,7 @@ module Push
       end
       instead = " instead of the skipped #{Copy.day(Date.iso8601(@data['skipped_date']))} lesson" if @data["skipped_date"]
       what = @lesson.for_class? ? "a group class of up to #{@lesson.capacity}" : "a lesson"
-      [ "Booking request", "#{@lesson.learner.name} asked for #{what} #{when_line}#{instead}.",
+      [ "Booking request", "#{asked_for(what, @lesson, Family.asker(@lesson))} #{when_line}#{instead}.",
         answer_screen(@lesson.status == "waiting_for_coach") ]
     end
 
@@ -278,8 +278,16 @@ module Push
       end
       what = series.for_class? ? "a weekly group class of up to #{series.capacity}" : "weekly lessons"
       [ series.for_class? ? "Weekly class request" : "Weekly lesson request",
-        "#{series.learner.name} asked for #{what}, #{Copy.weekday_plural(first.to_date.cwday)} at #{Copy.time(first)}, " \
+        "#{asked_for(what, series, series.payer)}, #{Copy.weekday_plural(first.to_date.cwday)} at #{Copy.time(first)}, " \
         "from #{Copy.day(first)}.", address ]
+    end
+
+    # "Lisa Moh asked for a lesson for Chloe": who asked, and whose it is when that is someone else.
+    def asked_for(what, record, asker)
+      learner = record.learner
+      return "#{learner.name} asked for #{what}" if asker.nil? || learner.user_id == asker.id
+
+      "#{asker.name} asked for #{what} for #{Copy.first_name(learner.name)}"
     end
 
     def reschedule_requested

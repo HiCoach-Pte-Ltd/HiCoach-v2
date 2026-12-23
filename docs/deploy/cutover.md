@@ -29,7 +29,7 @@ also has to start the job each time.
 | Step | Who | Command | About how long | What you should see | Stop if |
 |---|---|---|---|---|---|
 | 1. The old app stops | Joshua, or whoever runs v1 | In v1: the findings, section 5, steps 1 to 5 | Up to an hour: the last lesson's charge comes 30 minutes after it starts **(not measured)** | No lesson that has started is waiting for its charge | A charge or the payout fails |
-| 2. The last copy | The same person | The findings, section 5, steps 6 and 7 | Not measured | The file is uploaded, v1's database is read-only | |
+| 2. The last copy | The same person | The findings, section 5, steps 6 and 7. Write down the minute the copy began | Not measured | The file is uploaded, v1's database is read-only | |
 | 3. v2's jobs off | Joshua | The release workflow, jobs `off` | Not measured | `api.hicoach.app/up/jobs`: "Jobs are not running." | It says they are running |
 | 4. Load the copy | Joshua | `live load` | 5 min 32 s **G** | "Loaded." and counts | STOPPED |
 | 5. Empty v2 | Joshua | `live import empty`, then the staff list | 5 to 8 s, and the backup before it (a few minutes on Google) | "v2 is empty." | It refuses. Deal with what it names first: "If it is a no-go", step 3 |
@@ -40,6 +40,7 @@ also has to start the job each time.
 | 8. The check | Joshua | `live import check` | 24 s **G** | "Every number passes." | "NO-GO", or any line that starts `NO` |
 | 8. The checks by hand | Joshua | Sign-ins, credit, a card | 20 minutes **(a guess)** | Each works | One doesn't |
 | 9b. Photos and videos | Joshua | `live import files-dry`, then `files-write` | 2 to 5 s each for 36 small files | How many were written | Never stops the night: another day is fine |
+| **The last look at the old app** | Whoever runs v1 | The query in "If something is wrong at a step" | A minute **(a guess)** | Every time is before the minute the copy began | One is later |
 | **9. Go or no-go** | **Joshua** | | | | |
 | 9. The old app's holds | Whoever runs v1 | The findings, section 5, step 8. Write each one down first | 10 minutes: only a few lessons **(a guess)** | No hold left in Stripe for a lesson still to come | A hold can't be released |
 | 9. v2's jobs on | Joshua | The release workflow, jobs `on` | Not measured on Google. The jobs answer within 6 s | "Jobs are running." The first emails go out within 5 minutes | They don't start before the time in the check's note |
@@ -334,6 +335,46 @@ writes all of its part or none of it, or goes on from where it was, so nothing i
 Tried on 23 Dec 2026 on Claude's machine: each writing step was killed at several moments and run again, and each was started
 twice at the same time. In the end v2 held the same rows as after a night with no stop. Google Cloud's own part wasn't tried.
 
+## If something is wrong at a step
+
+**Before step 1**, on a phone with Wi-Fi off, open `https://hicoach.app/home`, `https://api.hicoach.app/up` and `https://admin.hicoach.app`. These
+addresses and their certificate are set up days before the night (`live.md`), and nothing in steps 1 to 9 changes them. If one doesn't open, or
+the phone warns about the certificate, **don't begin**: the old app is still open, and another night costs nothing.
+
+**The last look at the old app, just before "Go".** The check compares v2 with the copy, never with the old app itself. So a booking that the
+old app took after the copy is missing in v2, and the check still says "Every number passes." (tried). Whoever runs v1 runs this on the
+old app's own database. It only reads, and the times are Singapore's:
+
+```sql
+SELECT 'bookings' AS what, max(updated_at) + interval '8 hours' AS last_change FROM bookings
+UNION ALL SELECT 'payments', max(updated_at) + interval '8 hours' FROM payment_transactions
+UNION ALL SELECT 'credit', max(updated_at) + interval '8 hours' FROM wallets
+UNION ALL SELECT 'cards', max(updated_at) + interval '8 hours' FROM payment_methods
+UNION ALL SELECT 'weekly lessons', max(updated_at) + interval '8 hours' FROM recurring_lessons
+UNION ALL SELECT 'messages', max(created_at) + interval '8 hours' FROM messages;
+```
+
+Every time must be before the minute the copy began. **(Tried on the made-up copy, not on v1.)**
+
+| What is wrong | How you see it | On or back | Going back loses nothing until |
+|---|---|---|---|
+| The old app won't stop, or its last charge or payout fails | Step 1 | Back: open it again. Nothing has moved | Any time. A payout already sent stays sent, as on any Sunday |
+| The copy fails, or is an old one | `live load` says STOPPED, or the first line of `live import dry` gives a time hours too early | On: take or load it again. Back if it isn't there by 3 am **(a guess: the steps after it need about an hour)** | The old app's holds are released (step 9) |
+| **The old app took a booking after the copy** | The last look, above: a time later than the copy | Before "Go", on: first find how it got in and close that. Then a new copy, `live load`, `live import empty` and everything after it again. Not done by 4 am: back. `live import check` doesn't show a late cancellation even with the new copy loaded, so don't go by it | The old app's holds are released |
+| The same, seen only after "Go" | A student or coach says a lesson is missing | On. Write down who and when, and the coach books it in v2. A package bought that late was paid in Stripe: send Claude the name and the hours | Too late to go back for one booking |
+| The import stops: "stopped and nothing was written" | Step 6. The dry run says it first | Send Claude the lines. Back if it isn't repaired by 4 am | The old app's holds are released |
+| **The jobs are on too early, before the import** | `live import empty` and `write` refuse: "The jobs are on" | On: switch them `off`, wait 5 minutes, run it again. Nobody was in v2 to hear anything | The old app's holds are released |
+| **The jobs are on too early, after the import** | `live import fill` and `check` refuse with the same words. `cards-write` doesn't | On: switch them `off` at once, then `fill`, `cards-write` and `check`. An hour of it, tried: 1 person was asked for a card that came over in the next step, and every number passed. Tell those people they need do nothing. A lesson about 24 hours away can be cancelled in that hour for want of the card (not tried): tell Claude how long the jobs were on, so that it looks. With the cards already in, prices are held too: release the old app's holds for those lessons, or they are held twice | The first email. After it, "Going back", the row "jobs on, not released" |
+| `hicoach.app` or `api.hicoach.app` stops opening during the night | A phone with Wi-Fi off. Try a second phone first | The commands of steps 4 to 8 go on: they don't use these addresses. **No "Go" until all three open.** Not by 4 am: back | The old app's holds are released |
+| A command stops, or Cloud Shell closes | "If a step stops halfway", above | On: run it again | The old app's holds are released |
+| v2's jobs don't start | Step 9: `api.hicoach.app/up/jobs` still says "not running" | Press again (`releases.md`). Back if it isn't running by the time in the check's note | A few lessons in the next 24 hours have no hold in the old app: charge those by hand |
+
+"Back" is always "If it is a no-go", below. Until the old app's holds are released, the only thing in v2 that needs looking after is somebody who
+joined, booked or paid on hicoach.app meanwhile, and `live import empty` names those who paid or joined.
+
+**Tried on 23 Dec 2026 on Claude's machine**, on made-up data: the late booking, the late cancellation, and the jobs on before and after the import. The
+rest is read from the commands and this page. A slow address, a missing certificate and everything about v1 weren't tried.
+
 ## If it is a no-go
 
 Nothing is lost as long as v2's jobs were never switched on: v2 has then emailed nobody and charged nobody, except the one
@@ -432,14 +473,26 @@ a payout and a card that began to say no.
 
 1. **A hold runs out.** The stand-in let each go after 7 days, as most cards do. So for six lessons and two classes nothing was held any more, and
    the card was asked afresh. Two said no: S$140 is owed, and those two coaches wait for it.
-2. **A lesson with no card isn't cancelled a day before.** It is taught, and HiCoach then says nothing is owed. This needs only about 25 hours off. Not
-   repaired yet.
+2. **A lesson with no card isn't cancelled a day before.** It is taught, and HiCoach then says nothing is owed. This needs only 24 hours off. A repair waits
+   for Joshua's answer (M163).
 3. **A class with too few students isn't cancelled** when the jobs were off from 8 pm the evening before until it started. The one student in it
-   was charged. Ask the coach whether the class was held.
-4. **Whoever needs a code by email gets it when the jobs are back**: three days late, and useless.
+   was charged. Ask the coach whether the class was held. A repair waits for Joshua's answer (M164).
+4. **Whoever asks for a code by email gets none** while the jobs are off, so they can't set a new password. They ask again when the jobs are back.
 
-So **don't leave the jobs off for more than a day.** If you must, write to everybody with a lesson in that time, and afterwards send Claude the dates: it
-lists the lessons under 2 and 3.
+**How long the jobs may be off at most: 20 hours, and never from 8 pm until the first class of the next day starts.** Longer than that, something
+can go wrong that doesn't put itself right:
+
+| The jobs were off | What HiCoach can't put right by itself |
+|---|---|
+| From 8 pm the evening before until a class starts: 11 hours for a class at 7 am | 3, above |
+| From 24 hours before a lesson until it starts | 2, above |
+| For about 23 hours from the end of a lesson | 1, above. The money is held 6 days before the lesson, and most cards let go after 7 |
+
+Back on even a minute before the class or the lesson starts, HiCoach still cancels it, free (tried). The 23 hours are worked out, not tried. Every shorter stop
+puts itself right. On the night of the move, go by the time
+`live import check` gives: by then the jobs must be on.
+
+If it was longer, write to everybody with a lesson in that time, and afterwards send Claude the dates: it lists the lessons under 2 and 3.
 
 Not tried: any of this on Google Cloud.
 
@@ -466,6 +519,21 @@ opened the new app. No coach is paid until they add a bank account.
 - **The jobs' first emails go out at night.** With the jobs on at 1:30 am, a student with a lesson at 8 am the next day had
   until 8 am that morning to add a card, and slept through it. The check's note counts these lessons. Ring or message those students and
   coaches yourself before the go.
+
+## The first 24 hours: what staff see
+
+Walked on 23 Dec 2026 on Claude's machine, on made-up data and with a stand-in for Airwallex.
+
+| What happens | What staff see | What to do |
+|---|---|---|
+| Cards are held and lessons charged as they should | Nothing | Nothing |
+| A moved student has no card | Nothing at first. After a lesson is taught unpaid: **Unpaid** in the admin panel | Open Unpaid once a day. HiCoach has emailed the student once, and they can't book until it is paid |
+| **Airwallex refuses a card that moved** | An email, "Error report:", at the first try, with the lesson and a link to the student **(from pull request #1364 on; before it, only a line in the log)** | Ask the student to add their card again, the same day: the lesson is cancelled 24 hours before it starts |
+| Somebody can't sign in | They write to you. The panel doesn't show failed tries | `staff-handbook.md`, section 9 |
+| The jobs' server stops in the middle of a job | Nothing | Nothing. A hold was found again in 2 minutes and not made twice. An email came once, 9 minutes late |
+| The jobs stay stopped | The `/up/jobs` alert by email | `bad-days.md` |
+
+Not tried: what Airwallex really answers for a refused card, and a real Google or Apple sign-in.
 
 ## The first eight days
 
@@ -533,6 +601,13 @@ The line "left out" under v1's bookings gives the reason for each one left out. 
 the credit v1 still shows somebody and v2 doesn't, for each reason (step 8). One gives how many people have a lesson to come that needs a card and have none, and
 how many of those HiCoach never asks, because their first such lesson is more than 20 days after the import. The others
 list what the import left for a person to settle ("Before the night", above).
+
+Three more notes, best read on the rehearsal's check, a week before the night:
+
+- **"credit below zero in v1":** those students start with no credit in v2. What they owe in lessons isn't carried over.
+- **"pairs of lessons to come at the same time with one coach":** both lessons moved. Ask the coach which one stays.
+- **"card lessons to come with no price in v1":** v2 charges the coach's rate for each, as shown beside it. If the lesson was
+  meant to be free, ask Claude before the jobs are turned on.
 
 **"dates to come on which a coach had other hours in v1":** v2 offers the coach's usual hours on these dates. A week before the
 night, from the rehearsal's check, open each coach by the id in the rehearsal site's admin panel (`rehearsal.md`, "Running the
