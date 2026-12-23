@@ -297,6 +297,7 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
   end
 
   test "a holiday that takes someone's lessons and class is one notice, also when its dates are changed" do
+    travel_to now   # the notice names the next class still to come
     first = make_class(repeats: true)
     join(first, :marcus)
     lesson = ->(at) { create_confirmed(learner: :marcus, starts_at: t(at), ends_at: t(at) + 1.hour) }
