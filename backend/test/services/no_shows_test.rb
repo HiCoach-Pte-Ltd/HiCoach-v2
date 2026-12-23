@@ -115,7 +115,8 @@ class NoShowsTest < ActiveSupport::TestCase
   test "while it waits nobody reports weather, and Daniel can't give credit back for the lesson" do
     report
     assert_not Weather::StudentReport.open?(lesson.reload, now: t("2026-12-12 11:20"))
-    assert_equal("not_reportable", refusal { Weather.check_open!(lesson, now: t("2026-12-12 11:20")) })
+    refused = assert_raises(Requests::Refused) { Weather.check_open!(lesson, now: t("2026-12-12 11:20")) }
+    assert_equal [ "not_reportable", "Your student reported that you didn't show up. Answer that report first." ], [ refused.code, refused.message ]
     assert_nil CreditRefund.for(lesson, now: t("2026-12-12 12:30"))
     answer(false)
     assert Weather::StudentReport.open?(lesson.reload, now: t("2026-12-12 11:20"))

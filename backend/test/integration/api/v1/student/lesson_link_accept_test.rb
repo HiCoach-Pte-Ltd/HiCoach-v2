@@ -108,7 +108,7 @@ class StudentLessonLinkAcceptTest < ActionDispatch::IntegrationTest
     give_credit(users(:lisa), 60)
     give_card(users(:lisa))
     with_payments do |fake|
-      assert_equal "This lesson uses 1 h of your credit with Daniel. Nothing is charged to your card.", accept_screen["payment_line"]
+      assert_equal "This lesson uses 1 h of your credit with Daniel. Nothing is charged to your card. Free to cancel until 24 hours before.", accept_screen["payment_line"]
       post path("accept"), headers: auth(:lisa)
       assert_response :ok
       assert_empty fake.held
@@ -132,7 +132,8 @@ class StudentLessonLinkAcceptTest < ActionDispatch::IntegrationTest
   test "with a saved card the price is held on it" do
     give_card(users(:lisa))
     with_payments do |fake|
-      assert_equal "S$80 is held on your card when you accept. It is charged when the lesson ends. This test site only takes test cards.",
+      assert_equal "S$80 is held on your card when you accept. It is charged when the lesson ends. This test site only takes test cards. " \
+                   "Free to cancel until 24 hours before.",
                    accept_screen["payment_line"]
       post path("accept"), headers: auth(:lisa)
       assert_response :ok

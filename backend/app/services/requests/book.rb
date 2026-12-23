@@ -59,7 +59,7 @@ module Requests
   # book_custom_off (the coach has custom times off), book_custom_time (a custom time that can't be
   # read, isn't in 15-minute steps of 30 minutes to 2 hours, or is sent with starts or weekly),
   # book_asked_already (a request of theirs already waits for that time; with again, unless it is
-  # this same request),
+  # this same request; or the child's other parent asked for it for the same child),
   # card_declined, card_hold_unavailable (Airwallex couldn't be reached; nothing is booked),
   # place_pick, detail_needs_place, place_not_found, places_unavailable, link_distance_unmeasured, book_charge_changed,
   # book_price_changed.
@@ -184,6 +184,8 @@ module Requests
         if waiting.nil?
           asked = Waiting.new(@coach, @user)
           refuse("book_asked_already") if runs.any? { asked.overlaps?(_1, _2) }
+          other = Waiting.asked_by_other_parent(@coach, @user, learner, runs)
+          raise Refused.new("book_asked_already", Copy.other_parent_asked(other.name, learner.name)) if other
         end
         next waiting if waiting
 
@@ -299,8 +301,7 @@ module Requests
     # they are paid for once the coach accepts, for the money line. 0 when none of those would cost anything, and
     # while the request would be refused.
     def late_to_cancel
-      late = planned.select { _1.cancellation_window_closes_at < @now }
-      late.any? { _1.reserved_credit_minutes.positive? || Lessons::Payment.new(_1, now: @now).no_trip_card_cents.positive? } ? late.size : 0
+      Student::CancelLine.late(planned, now: @now)
     rescue Refused
       0
     end
@@ -321,7 +322,7 @@ module Requests
       return unless Payments.on?
 
       raised = planned.map { Lessons::Payment.new(_1, now: @now) }.find { _1.raised? && (@repeat || _1.promo_off_cents.zero?) } or return
-      "#{Copy.least_payment(raised.fee)}, so a lesson that costs less takes #{Copy.money(raised.card_cents)} from your card."
+      Copy.least_line(raised)
     rescue Refused
       nil
     end

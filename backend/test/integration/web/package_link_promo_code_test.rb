@@ -213,6 +213,8 @@ class WebPackageLinkPromoCodeTest < ActionDispatch::IntegrationTest
       assert_redirected_to "#{path}?promo_code=SUMMER"
       follow_redirect!
       assert_select "p.web-error", text: Copy.refusal("package_card_declined")
+      change = css_select(".web-error + a.web-button").sole
+      assert_equal [ "Change your card", "/account/card?#{{ return_to: "#{path}?promo_code=SUMMER" }.to_query}" ], [ change.text, change["href"] ]
       assert_select "#buy button[type=submit]:not([formaction])", text: "Pay S$915"
       assert_equal 0, promo.uses.counted.count
     end
