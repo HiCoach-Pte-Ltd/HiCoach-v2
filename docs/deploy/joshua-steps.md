@@ -78,10 +78,10 @@ leaves out the waiting. Rows 1 to 5 are "Today's order", above.
 | | What | Where | Your time | It waits on |
 |---|---|---|---|---|
 | **Weeks before the night** | | | | |
-| 6 | Make the live server, with its jobs off | `live.md`, steps 1 to 6 | About 2 hours | Row 1, and Airwallex's approval of the real account |
-| 7 | Crash reports, Apple's key for closed accounts, and HiCoach as a sender to Apple's private addresses | N, P, V | 50 minutes | Row 6, and your sentence in the privacy policy for N. V waits only for Amazon (`staging.md`, step 10), and must be done before the night |
+| 6 | Make the live server, with its jobs off | `live.md`, steps 1 to 4 | About 50 minutes | Row 1, and Airwallex's approval of the real account |
+| 7 | Crash reports, Apple's key for closed accounts, HiCoach as a sender to Apple's private addresses, and Google and Apple in the coach app's browser version | N, P, V, X | 1 hour | Row 6, and your sentence in the privacy policy for N. X waits for nothing. V waits only for Amazon (`staging.md`, step 10), and must be done before the night |
 | 8 | Rehearse the night on the live server while it is empty, then empty it. The old app keeps running, and v2's jobs stay off the whole time | H, then `cutover.md`, "The night on one page", and S for what only a trial can answer | An evening | Row 6, and Claude beside you |
-| 9 | hicoach.app moves, jobs on, the reviewers' sign-ins, watching. Then PayNow, 10 minutes more | `live.md`, steps 7 to 10. PayNow is W | About 1 hour 15 minutes | Row 8 |
+| 9 | hicoach.app moves, jobs on, the reviewers' sign-ins, watching. Then PayNow, 10 minutes more | `live.md`, steps 5 to 8. PayNow is W | About 45 minutes | Row 8 |
 | 10 | Compare two values so that links open the app. Then send the app to both stores, and hold the release | Y, then O (F is part of it) | About 1 hour | Rows 4, 7 and 9, then the stores |
 | 11 | Put Airwallex's list of cards in, and look each card up | Q, step 5 | 15 minutes | Rows 2 and 6 |
 | 12 | Copy the coaches' photos and videos | R | 20 minutes | Row 6 |
@@ -159,7 +159,7 @@ working days left on it when it gets it: send it on as soon as you have it.
    - Keep it on your computer. **Don't send the list to Claude and don't put it in the code.** Open it and send Claude
      only its first line, the headings, and how many rows it has.
    - Claude checks that HiCoach can read those headings.
-   - Then put it in the live Google project, once that is made (`docs/deploy/live.md`, steps 1, 2 and 6) and has
+   - Then put it in the live Google project, once that is made (`docs/deploy/live.md`, steps 1 to 4) and has
      Airwallex's real keys. Open Google's Cloud Shell (as in B, step 1), press the three dots → **Upload** and choose the
      file. Get the script (`docs/deploy/live.md`, "Get the script") and run these, with the file's own name:
 
@@ -512,7 +512,7 @@ real money moves, and nothing changes in the app.
 You can run it as often as you like. Each run leaves two test charges of S$10, two test refunds (S$4 and S$10) and a test payout of S$10
 in the sandbox.
 
-### U. Google and Apple in the browser version of the coach app (10 minutes, before the night)
+### X. Google and Apple in the browser version of the coach app (10 minutes, before the night)
 
 A coach whose phone is too old for the new app has only the browser, `https://coach.hicoach.app`. Until this is done, a coach who
 joined with Google or Apple can't get in there. The buttons are built and hidden. Do both parts first: a button that shows before its
@@ -545,7 +545,7 @@ No screen in this section was opened from here: the names are from memory and fr
     - What you should see: a small window of Google's or Apple's, and then HiCoach, signed in.
     - If the small window shows an error (Google's says `origin`, Apple's says `redirect`), send Claude a picture of it.
 
-The live server has a Google client of its own: `live.md`, step 3, has these same addresses in it.
+The live server uses this same Google client and Services ID, so what you do here counts for it too (`live.md`, step 3).
 
 ### E. Google Calendar (20 minutes, then Google's review)
 
@@ -610,7 +610,7 @@ send it to Claude, who puts it in `cutover.md`.
 | 1 | **A question first: may the old app be stopped and opened again once, before the night?** A no-go at 4 am rests on how long that takes, and nobody knows | Joshua decides, whoever runs v1 does it | Not before Joshua has said yes, and when. See below | None yet |
 | 2 | **How long a copy of the old app's data takes.** A copy only: nothing in the old app is stopped | Joshua, with Claude | The rehearsal | H |
 | 3 | **Every `live` command**, with its time | Joshua | The rehearsal | `cutover.md`, "The night on one page", from the top. Each command is in its row |
-| 4 | **The jobs on, then off, then on again** | Joshua | Row 9, after the rehearsal is emptied, never while moved people are in it: they would get emails | The clicks are in `live.md`, step 8, item 1, with **The jobs**: `on`. Open `https://api.hicoach.app/up/jobs`: "Jobs are running." Then the same with `off`, and `on` again |
+| 4 | **The jobs on, then off, then on again** | Joshua | Row 9, after the rehearsal is emptied, never while moved people are in it: they would get emails | The clicks are in `live.md`, step 6, item 2, with **The jobs**: `on`. Open `https://api.hicoach.app/up/jobs`: "Jobs are running." Then the same with `off`, and `on` again |
 | 5 | **Going back a version, and forward again** | Joshua | Row 9 | `live.md`, "Going back to the version before" |
 | 6 | **One real card, held and then cancelled.** What does the dashboard call a payment that is held? | Joshua, and a coach who helps | Row 9, once the real Airwallex account is approved | In v2: save your own card and ask the coach for a lesson in 2 to 5 days. Airwallex's dashboard: find the payment, send Claude what it says beside it. In v2: take the request back. The jobs are on, so within 10 minutes the dashboard should show it cancelled |
 | 7 | **One real payout** to a coach who helps. No coach has money in HiCoach on the night itself, so it can't be tried then | Joshua, and the same coach | Row 9, once Airwallex has said yes in writing to paying coaches (J), the Sunday after a test lesson paid with your own card has ended | The coach adds a bank account and asks for the payout. Admin → **Payouts**: approve it. Send Claude what the page says the next day. It can't be called back |
@@ -770,6 +770,16 @@ report:". Google keeps this log for 30 days. A crash report (N) holds no words, 
    not names, emails or phone numbers. Read the sentence before it once before you paste: it is whatever
    the outside service (Google, Airwallex) answered.
 
+**Once, for the test site (2 minutes).** The live server's script leaves addresses of personal links out of Google's request list. The test site
+needs the same, in Cloud Shell. Claude checked the words against Google's own help, and it has not been run yet:
+
+```sh
+gcloud logging sinks update _Default --project hicoach-app --add-exclusion='name=link-codes,filter=httpRequest.requestUrl=~"/(l|lesson_links|parent|emails/stop)/"'
+```
+
+What you should see: "Updated [...]". If it says that `link-codes` is there already, it is done. **To undo it:** the same line with `--remove-exclusions=link-codes` in place
+of `--add-exclusion=...`.
+
 ### M. Changing HiCoach's fee (5 minutes, only when the fee must change)
 
 Only the staff who approve payouts can do it. A change starts at least 14 days ahead, and every coach gets a notice in the app and an email as
@@ -881,7 +891,7 @@ These are the values in hicoach.app's own lists, read on 23 Dec 2026.
 
 ### O. The store release of v2 (about 1 hour of forms, then the stores' reviews)
 
-Do this once the live v2 server is up (`docs/deploy/live.md`, steps 1 to 10), before cutover night: the plan is to send v2 to both stores early and
+Do this once the live v2 server is up (`docs/deploy/live.md`, steps 1 to 8), before cutover night: the plan is to send v2 to both stores early and
 hold its release until that night (`docs/requirements.md`, "Cutover plan"). Apple's rules were read on Apple's
 own site on 23 Dec 2026. App Store Connect and Play Console need a sign-in, so **no button or page name in this
 section was checked on the screen**. Most of Apple's names are from its help pages, opened that day. Google's menus were compared with
@@ -894,6 +904,7 @@ What has to be true first. Each is Claude's to build or yours to decide, not a f
   these when you say that the live server is up.
 - The live server stays on during the review. Apple's reviewer signs in to it.
 - The two sign-ins for the reviewers are on the live server (item 3).
+- The list of offensive words is on the live server, and at least one real coach shows in Find a coach (`docs/deploy/live.md`, step 6).
 - A, "A test build on your phones", went well, with the new app icon and name showing.
 
 **What to paste is ready**, as drafts to read and change first, in the folder `docs/deploy/store/`. Each step below names
@@ -934,11 +945,8 @@ Cover the address and phone number on a screenshot before you send it.
    app without signing in, and new people can only join with Google or Apple. One is a coach with a few lessons
    and a package on sale; the other is a student with those lessons and a chat with that coach. A command makes
    both (`bin/rails reviewers:reset`, built 23 Dec 2026). It has run only on Claude's own machine, never on a server.
-   - Think of two different passwords, 8 characters or more, used nowhere else, and keep them where you keep
-     HiCoach's other passwords. Never put them in a chat or in the code.
-   - Tell Claude when the live server is up. The command reads the passwords from Google Cloud's Secret Manager
-     (`REVIEW_COACH_PASSWORD` and `REVIEW_STUDENT_PASSWORD`), and the names there depend on how the live server is
-     set up: the paste is in `docs/deploy/live.md`, step 8.
+   - `bash live.sh reviewers` makes them (`docs/deploy/live.md`, step 6). Their two passwords were made with the live server, and
+     nobody has seen them: the command says where to read them. Never put them in a chat or in the code.
    - The sign-ins it makes are `coach@app-review.example` (Coach Sample) and `student@app-review.example` (Student
      Sample). Nobody can own an address that ends in `.example`, and HiCoach never emails these two. The coach isn't
      in Find a coach; someone who has the address of the coach's page can still open it.
@@ -979,8 +987,8 @@ Cover the address and phone number on a screenshot before you send it.
      leave out `student-4` and `coach-4`.
    - The words, field by field: `store/texts.md`. Read "Before you paste" at its top.
 9. **Send both, and hold the release.** First check four things, because the reviewers will look for them:
-   - The list of offensive words is on the live server (`docs/deploy/live.md`, `live-blocked-words`). `live.md` says it can
-     wait; for the stores' review it can't. The list never goes in the repository, which is public.
+   - The list of offensive words is on the live server (`docs/deploy/live.md`, step 6, item 1). The list never goes in the
+     repository.
    - The filter reads group classes too. Answer **Q18** in `docs/decisions-to-check.md` with yes, and Claude merges it (#1063) and puts it
      on the live server.
    - The privacy policy on `hicoach.app/privacy` says how long data is kept and how to be deleted.
@@ -1115,7 +1123,7 @@ Steps 1 to 6 were read on Apple's help page on 23 Dec 2026. The names marked * a
 
 Tell Claude how it went. The live server sends from the same address, so this is done once for both.
 
-### W. Switch PayNow on for hicoach.app (10 minutes, after `live.md`, step 8)
+### W. Switch PayNow on for hicoach.app (10 minutes, after `live.md`, step 6)
 
 PayNow is for packages only, and only on hicoach.app in a browser. The app takes cards. Everything works without it, so it never holds
 up the night.
@@ -1130,10 +1138,10 @@ Claude can't sign in to Airwallex, so a button there may be named a little diffe
 3. Open **Payments → Payment methods**, find **PayNow** and press **Activate** or **Enable**.
    - What you should see: PayNow marked as active. If it says that it is being checked, stop here and come back when it is active.
    - If **Payments** still says **Get started**, taking payments isn't approved yet: Q, step 1.
-4. On GitHub open the HiCoach-v2 repository → **Settings → Environments → live**. Under **Environment variables** press **Add**.
+4. On GitHub open the HiCoach-v2 repository → **Settings → Secrets and variables → Actions → Variables → New repository variable**.
    Name `LIVE_PAYNOW`, value `1`. If the name is there already, change its value to `1`.
-5. Open **Actions → Live → Run workflow**. Leave **The jobs** on "as they are" and the coach app unticked. Press **Run workflow**, and
-   approve it if GitHub asks.
+5. Open **Actions → Live → Run workflow**. Type `RELEASE LIVE` in the first box. Leave **The jobs** on "as they are", **Which version** empty and
+   the coach app unticked. Press **Run workflow**.
 6. **See that it works.** Once a coach on the live server has a package for sale, sign in to hicoach.app as a student and open that
    package. The first button says "Pay S$... with PayNow". Press it: a QR code shows. **Don't scan it, unless you mean to pay: it is
    real money.** Press **Not now**.
@@ -1176,7 +1184,7 @@ If one of these ever has to be done again, its clicks are in the page named besi
 - **D.** Airwallex's messages to the test site: step 9. The setting was on in the run of 23 Dec 2026. Nobody has seen a message arrive; Claude looks
   for one during the tries.
 - **D2 and D3.** Apple Pay, Google Pay and PayNow in the sandbox: steps 13 to 15. Done 22 and 23 Dec 2026. hicoach.app needs the same in the real
-  account: PayNow is W, the other two are in `docs/deploy/live.md`, step 8.
+  account: PayNow is W, the other two are in `docs/deploy/live.md`, step 6.
 - Apple's four ticks on the App ID `com.app.hiCoach`: Sign In with Apple, Associated Domains, Push Notifications, Time Sensitive Notifications.
   Done 16 Dec 2026.
 - Firebase's six values in Codemagic (the list at the top of `codemagic.yaml`), and pushes from the test site: step 12. Done 16 Dec 2026.

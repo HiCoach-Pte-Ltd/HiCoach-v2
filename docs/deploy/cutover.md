@@ -48,6 +48,7 @@ also has to start the job each time.
 | **9. Release v2: the last moment to go back** | Joshua | App Store Connect and Google Play | Hours, for the stores to show it **(not checked)** | | Anything looks wrong. There is no way back after this |
 | The next morning: the old app's timed jobs | Whoever runs v1 | The findings, section 5, step 9 | 10 minutes **(a guess)** | None left for a lesson v2 has | |
 | 10. coach.hicoach.app | Joshua | The release workflow, "Publish coach.hicoach.app" ticked | Not measured | A student who signs in there lands on hicoach.app/home | hicoach.app/home doesn't open |
+| 10. "Find a coach", and the website's sign-in | Joshua | `bash live.sh explore open`, then yes to Claude's pull request (`live.md`, "Step 10") | Some minutes each **(not measured)** | hicoach.app/explore shows the coaches. "Student or parent" opens hicoach.app/home | |
 
 **No-go:** "If it is a no-go", below. **How far back can you go, and until when:** "Going back", below.
 
@@ -619,7 +620,8 @@ Five more notes, best read on the rehearsal's check, a week before the night:
 - **"card lessons to come with no price in v1":** v2 charges the coach's rate for each, as shown beside it. If the lesson was
   meant to be free, ask Claude before the jobs are turned on.
 
-**"dates to come on which a coach had other hours in v1":** v2 offers the coach's usual hours on these dates. A week before the
+**"dates to come on which a coach had other hours in v1":** the import moves these hours, so only the few it couldn't tell for sure are
+listed (no hours given, past midnight, or no date). v2 offers the coach's usual hours on them. If the number is 0, there is nothing to do. A week before the
 night, from the rehearsal's check, open each coach by the id in the rehearsal site's admin panel (`rehearsal.md`, "Running the
 import", step 5, says how) and write to them. After the move they block hours with a busy event in the calendar they connected, or the
 whole day with "Set a holiday" in Schedule, which cancels that day's lessons. Extra hours on one date can't be opened: a student
