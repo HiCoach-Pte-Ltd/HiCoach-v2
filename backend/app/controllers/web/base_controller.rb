@@ -12,6 +12,13 @@ module Web
     # Wrong codes and sign-in attempts are slowed down: this many requests a minute from one visitor.
     REQUESTS_A_MINUTE = 30
 
+    # The pages people open before they sign in. Signed in, each person has the usual count. Signed out, everybody
+    # behind a phone network's one address shares one, so it is wider.
+    def self.limit_open_pages(**options)
+      rate_limit to: REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down }, if: -> { session[:user_id] }, **options
+      rate_limit to: 4 * REQUESTS_A_MINUTE, within: 1.minute, by: -> { visitor }, with: -> { slow_down }, unless: -> { session[:user_id] }, **options
+    end
+
     # The tab a signed-in page sits under, of the app's four: :home, :lessons, :messages or :account
     # (layouts/web). A page reached from a tab keeps that tab marked.
     class_attribute :tab, default: :home
