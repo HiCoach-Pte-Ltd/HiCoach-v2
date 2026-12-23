@@ -33,17 +33,18 @@ module Disagreements
     end
 
     # Deletes the files sent 2 years ago or more, and uploads that were never sent. One the bucket
-    # can't delete now is tried again the next day.
+    # can't delete now is tried again the next day. Returns how many were deleted, or nil with no bucket.
     def self.clear_old!(now:, store: MediaStore.current)
       return unless store
 
       old = DisagreementFile.where(attached_at: ..(now - DisagreementFile::KEPT))
       unsent = DisagreementFile.where(attached_at: nil, created_at: ..(now - UNSENT_KEPT))
-      old.or(unsent).find_each do |file|
+      old.or(unsent).find_each.count do |file|
         store.delete(file.key)
         file.destroy!
       rescue MediaStore::Unavailable => e
         Rails.error.report(e, handled: true)
+        false
       end
     end
 

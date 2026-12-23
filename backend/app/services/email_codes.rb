@@ -76,7 +76,7 @@ module EmailCodes
 
   # Codes that ran out are deleted once a day (config/recurring.yml), with the addresses they were for.
   def self.sweep(now: Time.current)
-    EmailCode.where(expires_at: ...now).delete_all
+    Disposal.record!({ email_codes: EmailCode.where(expires_at: ...now).delete_all }, at: now)
   end
 
   def self.keep(purpose, email, code, now)
