@@ -75,7 +75,7 @@ leaves out the waiting. Rows 1 to 5 are "Today's order", above.
 | **Weeks before the night** | | | | |
 | 6 | Make the live server, with its jobs off | `live.md`, steps 1 to 6 | About 2 hours | Row 1, and Airwallex's approval of the real account |
 | 7 | Crash reports, and Apple's key for closed accounts | N, P | 35 minutes | Row 6, and your sentence in the privacy policy for N |
-| 8 | Rehearse the night on the live server while it is empty, then empty it. The old app keeps running, and v2's jobs stay off the whole time | H, then `cutover.md`, "The night on one page" | An evening | Row 6, and Claude beside you |
+| 8 | Rehearse the night on the live server while it is empty, then empty it. The old app keeps running, and v2's jobs stay off the whole time | H, then `cutover.md`, "The night on one page", and S for what only a trial can answer | An evening | Row 6, and Claude beside you |
 | 9 | hicoach.app moves, jobs on, the reviewers' sign-ins, watching | `live.md`, steps 7 to 10 | About 1 hour 15 minutes | Row 8 |
 | 10 | Send the app to both stores, and hold the release | O (F is part of it) | About 1 hour | Rows 4, 7 and 9, then the stores |
 | 11 | Put Airwallex's list of cards in, and look each card up | Q, step 5 | 15 minutes | Rows 2 and 6 |
@@ -480,6 +480,41 @@ Claude asks before the import's checks need fresh counts. Then:
    `bash rehearsal.sh load`, then paste the block when it asks, and press Enter. Wait for "Loaded" (10 to 60 minutes) and send Claude the counts it prints
    (`docs/deploy/rehearsal.md`, "Loading a copy of v1", says what you should see).
 4. AWS console, the same page as step 1: **Actions → Deactivate**.
+
+### S. What only a trial can answer (during the rehearsal, row 8, and the days after it)
+
+Claude tried the night with made-up data on its own machine. These need the real servers and people. Write down each time it took and
+send it to Claude, who puts it in `cutover.md`.
+
+| | What to try | Who | When | The clicks |
+|---|---|---|---|---|
+| 1 | **A question first: may the old app be stopped and opened again once, before the night?** A no-go at 4 am rests on how long that takes, and nobody knows | Joshua decides, whoever runs v1 does it | Not before Joshua has said yes, and when. See below | None yet |
+| 2 | **How long a copy of the old app's data takes.** A copy only: nothing in the old app is stopped | Joshua, with Claude | The rehearsal | H |
+| 3 | **Every `live` command**, with its time | Joshua | The rehearsal | `cutover.md`, "The night on one page", from the top. Each command is in its row |
+| 4 | **The jobs on, then off, then on again** | Joshua | Row 9, after the rehearsal is emptied, never while moved people are in it: they would get emails | The clicks are in `live.md`, step 8, item 1, with **The jobs**: `on`. Open `https://api.hicoach.app/up/jobs`: "Jobs are running." Then the same with `off`, and `on` again |
+| 5 | **Going back a version, and forward again** | Joshua | Row 9 | `live.md`, "Going back to the version before" |
+| 6 | **One real card, held and then cancelled.** What does the dashboard call a payment that is held? | Joshua, and a coach who helps | Row 9, once the real Airwallex account is approved | In v2: save your own card and ask the coach for a lesson in 2 to 5 days. Airwallex's dashboard: find the payment, send Claude what it says beside it. In v2: take the request back. The jobs are on, so within 10 minutes the dashboard should show it cancelled |
+| 7 | **One real payout** to a coach who helps. No coach has money in HiCoach on the night itself, so it can't be tried then | Joshua, and the same coach | Row 9, once Airwallex has said yes in writing to paying coaches (J), the Sunday after a test lesson paid with your own card has ended | The coach adds a bank account and asks for the payout. Admin → **Payouts**: approve it. Send Claude what the page says the next day. It can't be called back |
+| 8 | **How long the stores take to show a release** | Joshua | Can't be tried before the release itself | None. Write down when you pressed Release, and when a phone first offered the update |
+
+**Rows 6 and 7 leave real things on the live server**: a coach who joined, a saved card, a payment, a bank account and a payout. The
+emptying on the night names them and refuses until each is dealt with. So:
+
+- After each try send Claude the payment's and the payout's id. Claude keeps the list for the night's command
+  (`live import empty rows=.. people=.. settled=..`; `cutover.md`, "If it is a no-go", step 3).
+- Before the emptying, save the payout's proof outside HiCoach: the page in Admin → **Payouts**, and Airwallex's own confirmation.
+  HiCoach's record of that real payout is deleted with the rest.
+- The coach who helps joins as any coach does, and joins again after the night if they weren't in the old app. Don't put them on the
+  staff list to get past the emptying: staff can read everybody's chats.
+
+**Number 1, for Joshua to decide.** Stopping the old app means nobody can use HiCoach until it is open again: no booking, no
+cancelling, no chat. Holds and charges that fall due meanwhile come late. How long it lasts is the very thing nobody knows.
+
+- **Yes, once** (recommended, late on an evening with no lessons the next morning, with users told the day before): you know the hour by which a
+  no-go must be called, and that the way back works.
+- **No:** nothing is disturbed. The hour of the no-go is then a guess, and the first try of the way back is the night it is needed.
+
+The last charges and the last payout can't be tried without doing them for real, so they are timed on the night.
 
 ### I. After the move to v2 is checked (15 minutes, once)
 
