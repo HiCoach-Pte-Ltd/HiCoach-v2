@@ -4,7 +4,8 @@ module Student
   # suggestions first (the nearest free times on the skipped day, then the same time on other days:
   # Suggestions::OtherTimes), then every free time of the coach's as long as the weekly lesson, day
   # by day for the next 4 weeks, not sooner than the coach's minimum notice. The student ticks one or
-  # more, up to the coach's limit (SkippedWeeks::Ask.limit), and the coach accepts one or declines.
+  # more, up to the coach's limit (SkippedWeeks::Ask.limit), and the coach accepts one or declines. What the ones
+  # ticked cost is said by the button (amounts).
   # Every sentence is written here; the view shows it as given.
   class SkippedWeekPage
     Day = MovePage::Day
@@ -92,6 +93,21 @@ module Student
       end
     end
 
+    # What asking costs from a start on: shown_cents, which goes back with the request (spec, "Charging and credits",
+    # 13), and line, what the page says by the button; nil for the other parent, whose page has the price already
+    # (intro_lines) and says nothing of the payer's card or credit.
+    Amount = Data.define(:from, :shown_cents, :line)
+
+    # Earliest first: a request goes by the last one that isn't after its earliest time. Empty while payments are off,
+    # when no card pays.
+    def amounts
+      return [] unless Payments.on?
+
+      starts = (suggestions + days.flat_map(&:slots)).map { Time.zone.iso8601(_1.value) }.uniq.sort
+      starts.slice_when { |before, after| [ held_now?(before), @series.rate_for(before) ] != [ held_now?(after), @series.rate_for(after) ] }
+            .map { |same, *| amount(same) }
+    end
+
     def busy_line = MovePage.busy_line(days, @busy)
 
     def none_line
@@ -117,6 +133,23 @@ module Student
     def earliest = SkippedWeeks::Ask.earliest(@coach, @now)
     def dates = @now.in_time_zone.to_date..SkippedWeeks::Ask.last_date(@now)
     def diary = @diary ||= Coach::FreeSlots::Diary.new(@coach, from: dates.first, to: dates.last)
+
+    def held_now?(starts_at) = starts_at <= @now + Lessons::Payment::HOLD_DAYS_BEFORE.days
+
+    def amount(starts_at)
+      ask = SkippedWeeks::Ask.new(@user, @week, times: [ starts_at ], now: @now)
+      Amount.new(from: starts_at.iso8601, shown_cents: ask.shown_cents, line: (money_line(ask.payment, held: held_now?(starts_at)) if ask.pays?))
+    end
+
+    # "S$80 is held on your card, not taken."; "S$80 is paid by card." for a time more than 6 days ahead, held later;
+    # with the credit it uses first, and why the card pays more than the lesson costs. nil when it costs nothing.
+    def money_line(payment, held:)
+      return ("Paid with your credit." if payment.credit_minutes.positive?) if payment.card_cents.zero?
+
+      [ ("#{Copy.duration(payment.credit_minutes)} of your credit is used." if payment.credit_minutes.positive?),
+        "#{Copy.money(payment.card_cents)} is #{held ? 'held on your card, not taken' : 'paid by card'}.",
+        (Copy.least_line(payment) if payment.raised?) ].compact.join(" ")
+    end
 
     # "S$80"; "S$80, or S$90 for a time from Fri 1 Jan" when a price rise starts among the times offered (the lesson
     # takes the rate of its own time: SkippedWeeks::Ask); "S$80 plus a S$10 distance charge".
