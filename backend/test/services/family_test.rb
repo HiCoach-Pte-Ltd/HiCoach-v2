@@ -31,6 +31,9 @@ class FamilyTest < ActiveSupport::TestCase
     assert Family.member?(tom, dec_19)
     assert_not Family.member?(tom, lessons(:alex_next_sunday))
     assert_not Family.member?(users(:alex), dec_19)
+    # Alex has a login of his own, so his lessons are his alone.
+    GuardianLink.create!(parent: tom, learner: learners(:alex))
+    assert_not Family.member?(tom, lessons(:alex_next_sunday))
     assert_equal [ lisa, nil ], [ Family.payer_for(tom, dec_19), Family.payer_for(lisa, dec_19) ]
 
     # A lesson Tom pays for is Lisa's to see as well.

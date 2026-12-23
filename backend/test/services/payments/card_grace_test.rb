@@ -211,6 +211,15 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
     assert_equal "held", booked.card_payments.sole.status
   end
 
+  test "in the 2 weeks after the move, someone new here who took their card off is not reminded" do
+    V1Import.create!(v1_table: "users", v1_id: SecureRandom.uuid, v2_table: "users", v2_id: users(:lisa).id, created_at: now)
+    give_card(sarah)
+    sarah.payment_cards.update_all(status: "disabled")
+    booked
+    with_payments { run_at(now) }
+    assert_empty reminders
+  end
+
   # A lesson that came over as booked, starting less than a day after the import: past its hold's deadline already.
   def soon(starts_at = t("2026-12-13 07:00"))
     @booked ||= create_confirmed(learner: :sarah_koh, starts_at: starts_at, ends_at: starts_at + 1.hour).tap do |lesson|
