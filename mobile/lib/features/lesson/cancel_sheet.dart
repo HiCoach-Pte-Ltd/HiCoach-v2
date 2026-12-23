@@ -290,6 +290,7 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
                         : _weekly
                         ? 'Cancel weekly lesson'
                         : 'Cancel lesson',
+                    textAlign: TextAlign.center,
                   ),
                 ),
                 TextButton(

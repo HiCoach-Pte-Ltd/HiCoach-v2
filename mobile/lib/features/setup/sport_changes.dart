@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/widgets/danger_answer.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/refusal.dart';
@@ -47,11 +48,7 @@ Future<bool> confirmStopTeaching(
           onPressed: () => Navigator.of(context).pop(false),
           child: const Text('Keep it'),
         ),
-        OutlinedButton(
-          onPressed: () => Navigator.of(context).pop(true),
-          style: dangerButtonStyle(context.colors),
-          child: Text('Stop teaching ${sport.name}'),
-        ),
+        HcDangerAnswer('Stop teaching ${sport.name}'),
       ],
     ),
   );

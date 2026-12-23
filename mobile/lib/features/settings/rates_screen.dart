@@ -9,6 +9,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/widgets/danger_answer.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
@@ -221,11 +222,7 @@ class _PlannedRises extends ConsumerWidget {
             onPressed: () => Navigator.of(context).pop(false),
             child: const Text('Keep it'),
           ),
-          OutlinedButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            style: dangerButtonStyle(context.colors),
-            child: const Text('Call it off'),
-          ),
+          const HcDangerAnswer('Call it off'),
         ],
       ),
     );

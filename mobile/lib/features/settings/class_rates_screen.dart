@@ -6,6 +6,7 @@ import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
+import '../../core/widgets/danger_answer.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/refusal.dart';
 import '../links/class_rate_boxes.dart';
@@ -90,11 +91,7 @@ class _ClassRatesScreenState extends ConsumerState<ClassRatesScreen> {
             onPressed: () => Navigator.of(context).pop(false),
             child: const Text('Keep them'),
           ),
-          OutlinedButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            style: dangerButtonStyle(context.colors),
-            child: const Text('Remove'),
-          ),
+          const HcDangerAnswer('Remove'),
         ],
       ),
     );

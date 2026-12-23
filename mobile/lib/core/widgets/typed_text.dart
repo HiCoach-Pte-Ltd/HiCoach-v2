@@ -3,8 +3,7 @@ import 'dart:async';
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../app/theme/hicoach_colors.dart';
-import '../../app/theme/hicoach_theme.dart';
+import 'danger_answer.dart';
 
 /// How many boxes of a page or sheet hold something typed that isn't sent.
 /// Each [HcTextField] counts itself; [HcPhoneBack] and [HcTypedSheet] ask
@@ -89,11 +88,7 @@ Future<bool> askLeaveUnsaved(
             onPressed: () => Navigator.of(context).pop(false),
             child: Text(stay),
           ),
-          OutlinedButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            style: dangerButtonStyle(context.colors),
-            child: const Text('Leave'),
-          ),
+          const HcDangerAnswer('Leave'),
         ],
       ),
     ) ??

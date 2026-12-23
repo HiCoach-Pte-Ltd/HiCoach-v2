@@ -10,8 +10,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../support/button_look.dart';
 import '../../support/fake_api.dart';
+import '../students/students_screen_test.dart' show loadAppFonts;
 import '../../support/parse_example.dart' show readExample;
 import '../lesson/lesson_support.dart';
+import '../../support/small_large.dart';
 import 'links_test.dart'
     show
         FakeSharing,
@@ -1008,6 +1010,7 @@ void main() {
     testPhone('a week of a weekly class asks which classes to cancel', (
       t,
     ) async {
+      await t.runAsync(loadAppFonts);
       const said = 'This class and all future ones are cancelled.';
       final app = await open(
         t,
@@ -1024,6 +1027,13 @@ void main() {
       expect(find.text("Beginners' clinic, every Wednesday"), findsOneWidget);
       expect(find.text('Just this class (Wed 16 Dec)'), findsOneWidget);
 
+      // Taller than the phone, it scrolls to every answer.
+      await smallPhoneLargeText(t);
+      await t.ensureVisible(find.text('Keep the class'));
+      await t.pumpAndSettle();
+      expect(find.text('Keep the class').hitTestable(), findsOneWidget);
+      await t.ensureVisible(find.text('This and all future classes'));
+      await t.pumpAndSettle();
       await tapText(t, 'This and all future classes');
       expect(sentBody(app, 'POST', '$classesPath/$classId/cancel'), {
         'scope': 'all_later',

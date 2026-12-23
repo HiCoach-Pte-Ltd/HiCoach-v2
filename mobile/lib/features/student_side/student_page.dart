@@ -181,12 +181,12 @@ class SureSheet extends StatelessWidget {
               OutlinedButton(
                 onPressed: () => Navigator.of(context).pop(true),
                 style: dangerButtonStyle(c),
-                child: Text(label),
+                child: Text(label, textAlign: TextAlign.center),
               )
             else
               FilledButton(
                 onPressed: () => Navigator.of(context).pop(true),
-                child: Text(label),
+                child: Text(label, textAlign: TextAlign.center),
               ),
             TextButton(
               onPressed: () => Navigator.of(context).pop(false),

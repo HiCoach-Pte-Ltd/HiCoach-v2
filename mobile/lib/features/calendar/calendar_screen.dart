@@ -10,6 +10,7 @@ import '../../core/calendar/apple_calendar_part.dart';
 import '../../core/calendar/apple_calendar_widgets.dart';
 import '../../core/calendar/phone_calendar.dart';
 import '../../core/sharing/sharing.dart';
+import '../../core/widgets/danger_answer.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
@@ -153,11 +154,9 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
             onPressed: () => Navigator.of(context).pop(false),
             child: const Text('Keep it'),
           ),
-          OutlinedButton(
-            key: const ValueKey('calendar-disconnect-sure'),
-            onPressed: () => Navigator.of(context).pop(true),
-            style: dangerButtonStyle(context.colors),
-            child: const Text('Disconnect'),
+          const HcDangerAnswer(
+            'Disconnect',
+            key: ValueKey('calendar-disconnect-sure'),
           ),
         ],
       ),
