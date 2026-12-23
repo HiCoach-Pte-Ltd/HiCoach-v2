@@ -34,6 +34,22 @@ class Push::WordsTest < ActiveSupport::TestCase
     group_class
   end
 
+  test "another time for a skipped week that came to nothing is picked for that week again, not booked as a new lesson" do
+    travel_to now
+    week = Series::SkipWeek.call(recurring_series(:chloe_saturdays), usual_starts_at: t("2026-12-19 11:00"), reason: "coach", by: daniel, now: now)
+    asked = lessons(:chloe_jan_2)
+    asked.update!(status: "declined", recurring_series: nil, series_usual_starts_at: nil,
+                  make_up_series: week.recurring_series, make_up_usual_starts_at: week.usual_starts_at)
+    data = { starts_at: "2027-01-02T11:00:00+08:00" }
+    %w[booking_declined time_taken request_expired].each do |kind|
+      message = words(lisa, kind, lesson: asked, data: data)
+      assert_equal "/my/weeks/#{week.id}", message.address, kind
+      assert_match(/Pick (another|a new) time for the skipped week\.\z/, message.body)
+    end
+    travel_to t("2027-01-17 11:00")   # 4 weeks after it, it can't be made up any more
+    assert_match(/booking page\.\z/, words(lisa, "booking_declined", lesson: asked, data: data).body)
+  end
+
   test "every kind has words, on each side it is recorded for, and every kind but lesson_cancelled_account_off is pushed" do
     travel_to now
     assert_equal Notification::KINDS - Words::NEVER, Words::KINDS

@@ -120,7 +120,7 @@
       <a class="web-action" href="<%= @page.weather_path %>"><%= Student::LessonPage::WEATHER_LABEL %><%= icon(:cloud) %></a>
     <% end %>
     <% if @page.no_show_path %>
-      <a class="web-action" href="<%= @page.no_show_path %>">My coach didn't show up<%= icon(:person_off) %></a>
+      <a class="web-action" href="<%= @page.no_show_path %>"><%= Student::LessonPage::NO_SHOW_LABEL %><%= icon(:person_off) %></a>
     <% end %>
     <% if @page.disagree_path && !@page.disagreement.any? %>
       <a class="web-action" href="<%= @page.disagree_path %>"><%= @page.disagreement.open_label %><%= icon(:flag) %></a>
