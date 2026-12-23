@@ -69,7 +69,7 @@ The steps, with every click, are in `docs/deploy/joshua-steps.md`. The letter is
 | --- | --- | --- |
 | Start the move of saved cards from Stripe | Q | Cutover. It waits about 4 weeks on others |
 | A test build on his phones, then the tries | A | Everything under "On a real phone" below |
-| The Google Calendar key, then Google's approval | E | Google Calendar. Until it is approved, at most 100 people can connect |
+| The Google Calendar key now; Google's approval is asked for right after the night | E | Google Calendar. Until it is approved, at most 100 people can connect |
 | App Store Connect's privacy answers, Google Play's full-screen notice form | O (step 4), G | The store releases |
 | Four emails to Airwallex: what a card check, a payout, a dispute and a refund cost; the answer of 11 Dec in writing; HICOACH on card statements; hicoach.app registered for Apple Pay and Google Pay | J | Before any real payment |
 | Crash reports | N | Knowing when the live app breaks |
@@ -178,8 +178,9 @@ password. No real money moves. Never type a real card.
 - [ ] **11. Installing from a coach's page, on Android.** Remove the app. Open
   `https://hicoach-backend-staging-139369729295.asia-southeast1.run.app/daniel-reyes` and press its Google Play button.
   Install and open: after signing in as Lisa you see Daniel's page.
-- [ ] **12. Google Calendar,** once its key is on the test site (`docs/deploy/joshua-steps.md`, section E). Connect your own
-  Google account as Daniel in the app: you come back to the app by yourself, also on the iPhone.
+- [ ] **12. Google Calendar,** once its key is on the test site (`docs/deploy/joshua-steps.md`, section E).
+  Press **Disconnect** first: Daniel starts as connected to a made-up account. Then connect your own Google account as
+  Daniel in the app: you come back to the app by yourself, also on the iPhone.
 
 "Update required" can't be tried yet: the test site asks nobody to update, and making it ask would lock out both phones.
 

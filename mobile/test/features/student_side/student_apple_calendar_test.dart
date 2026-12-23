@@ -47,6 +47,16 @@ const _path = '/api/v1/student/calendar';
 Map<String, dynamic> _example(String name) =>
     readExample('student_$name')! as Map<String, dynamic>;
 
+/// The sheet before Apple Calendar leaves the other iPhone.
+const _useHere = {
+  'title': 'Use this iPhone instead?',
+  'line':
+      'Using this iPhone turns Apple Calendar off on your other iPhone, and '
+      'the HiCoach calendar leaves it.',
+  'confirm_label': 'Use this iPhone',
+  'keep_label': 'Keep the other iPhone',
+};
+
 /// The test server: Google Calendar connected when [google] (connectable
 /// when [googleOn]); Apple Calendar on for this sign-in when [here], for
 /// another iPhone of the login when [elsewhere].
@@ -98,6 +108,7 @@ class _Server {
             ? {
                 'line': 'Apple Calendar is on, on another iPhone.',
                 'button': 'Use this iPhone',
+                'replace': _useHere,
               }
             : null,
       },
@@ -532,7 +543,17 @@ void main() {
       expect(_key('apple-use'), findsNothing);
       expect(_key('apple-on'), findsNothing);
 
+      // This phone can't look into the other one's HiCoach calendar.
       await _tap(t, 'apple-use-here');
+      expect(
+        _text('${_useHere['line']} ${apple['own_events_line']}'),
+        findsOneWidget,
+      );
+      await _tap(t, 'calendar-sheet-keep');
+      expect(_turnOns(app), isEmpty);
+
+      await _tap(t, 'apple-use-here');
+      await _tap(t, 'calendar-sheet-confirm');
       expect(_turnOns(app), [
         {'phone_id': _phoneId, 'replace': true},
       ]);
