@@ -99,8 +99,10 @@ module LessonLinks
     # The lesson's details show while it is open, or booked for this login.
     def details? = %i[waiting yours other_account confirmed].include?(state)
 
-    # The sentence under the title, or nil.
-    def intro
+    # The sentence under the title, or nil. Someone whose card was charged early for the lesson reads what became of it.
+    def intro = with_money_back(state_line)
+
+    def state_line
       {
         yours: "This is what your student sees. They sign in and accept or decline it here.",
         other_account: other_account_line,
@@ -112,6 +114,7 @@ module LessonLinks
         cancelled: cancelled_intro
       }[state]
     end
+    private :state_line
 
     # "Lisa", when it waits for the child's other parent; else nil.
     def other_parent
@@ -258,6 +261,9 @@ module LessonLinks
       Lessons::Payment.new(lesson, now: now, confirming: user).card_cents.positive?
     end
 
+    # The card named beside the price; not for a lesson whose money has been taken from it already.
+    def paying_card = (card if card_needed? && !(pays_early? && @link.recurring_series.nil?))
+
     # The signed-in person's card, when it can still be charged.
     def card = @user&.usable_card(@now.in_time_zone("Asia/Singapore").to_date)
 
@@ -338,10 +344,14 @@ module LessonLinks
     def decline_sign_in_heading = "Sign in to decline"
 
     # Under the question: it can't be undone, and what follows.
-    def decline_line = "You can't undo this. Nothing is charged, and #{coach_first_name} is told."
+    def decline_line
+      return "You can't undo this. Nothing is charged, and #{coach_first_name} is told." unless paid_early&.held?
+
+      "You can't undo this, and #{coach_first_name} is told. #{comes_back}"
+    end
 
     # Said once the person declined it, on the page and in the app.
-    def declined_notice = "You declined this #{noun}. Nothing is charged."
+    def declined_notice = with_money_back("You declined this #{noun}. Nothing is charged.")
     def message_label = "Message #{coach_first_name}"
     def chat_path = Chat::StudentChat.path(@coach, @user)
 
@@ -360,6 +370,34 @@ module LessonLinks
     private
 
     def payment = @payment ||= Lessons::Payment.new(@lesson, now: @now, confirming: @user)
+
+    # The money Airwallex took early from this login's card for the lesson, when it was only to hold it
+    # (Payments::TakenEarly); nil for none.
+    def paid_early
+      return @paid_early if defined?(@paid_early)
+
+      @paid_early = (Payments::TakenEarly.paid_by(@user, @lesson) if @user)
+    end
+
+    # Whether the lesson is paid with it once accepted: it is what the card pays now, or covers all of the lesson, whatever
+    # credit there is since. Else the lesson costs more than was taken, and the money is credit that pays its part.
+    def pays_early?
+      paid_early&.held? && (paid_early.amount_cents == payment.card_cents || !Payments::TakenEarly.too_little?(paid_early, @lesson, now: @now))
+    end
+
+    # "The S$80 already taken from the card comes back as 1 h of credit."
+    def comes_back = "#{Payments::TakenEarly.back_clause(@lesson, now: @now, taken: paid_early).upcase_first}."
+
+    # words with what became of that money, once this isn't their lesson: in place of "Nothing is charged.", or after
+    # them. A lesson's own page says it already for one they had accepted (cancelled_intro).
+    def with_money_back(words)
+      return words if words.nil? || paid_early.nil? || %i[waiting confirmed yours other_account].include?(state)
+      # The lesson is over and the timer hasn't closed the link yet.
+      return Payments::TakenEarly.in_place(words, comes_back) if paid_early.held?
+      return words if words.include?("already taken from")
+
+      Payments::TakenEarly.said(words, @lesson, taken: paid_early)
+    end
 
     def noun = @link.recurring_series ? "weekly lesson" : "lesson"
 
@@ -433,7 +471,7 @@ module LessonLinks
 
     # "This lesson uses 1 h of your credit with Daniel."; nil with no credit to use.
     def credit_sentence
-      minutes = payment.credit_minutes
+      minutes = pays_early? ? Payments::TakenEarly.credit_beside(@lesson, paid_early.charged_cents, now: @now) : payment.credit_minutes
       return if minutes.zero?
       return "Your credit with #{coach_first_name} is used first." if @link.recurring_series
 
@@ -441,6 +479,22 @@ module LessonLinks
     end
 
     def card_sentence
+      return taken_sentence if paid_early&.held?
+
+      asked_of_card
+    end
+
+    # In place of what is held on accepting: "S$80 was already taken from your card. It pays for this lesson once you accept."
+    def taken_sentence
+      taken = Payments::TakenEarly.taken_line(paid_early)
+      return [ taken, "It becomes credit with #{coach_first_name} once you accept.", asked_of_card ].compact.join(" ") unless pays_early?
+      return "#{taken} It pays for #{credit_sentence ? 'the rest' : 'this lesson'} once you accept." unless @link.recurring_series
+
+      "#{taken} It pays for the first lesson once you accept. Each later lesson's price is held on your card 6 days before it. " \
+        "A lesson is charged when it ends.#{test_site}"
+    end
+
+    def asked_of_card
       cents = payment.card_cents
       if cents.zero? && payment.credit_minutes.positive?
         return unless Payments.on?

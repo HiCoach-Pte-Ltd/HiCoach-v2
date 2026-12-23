@@ -4,7 +4,8 @@
 #   on a 'Paid per lesson' package", 7 Dec 2026), from the day after its last day. Packages::Earn.
 # - A package payment left unfinished (the student closed the page, and Airwallex's message about
 #   it never arrived) is asked about again: one the bank approved gives its credit, and one nobody
-#   finished is given up after 2 days (a renewal: within the hour, below). Packages::Buy.sweep.
+#   finished is given up after 2 days (a renewal: within the hour, below). A price Airwallex holds and won't take is
+#   let go after a day, and the student and staff are told. Packages::Buy.sweep.
 # - A renewal that stopped in the middle is finished or given up, and the student told. Packages::Renew.cut_short.
 # - A package nearly used up is told about, or renewed, if that was missed when its credit was
 #   reserved (Packages::Renew).
@@ -15,18 +16,28 @@
 #   credit above, which can be such money.
 # - What is left in a removed coach's wallet is asked to be paid, 14 days after the removal
 #   (Coach::RemovedPayout).
+#
+# A step that fails is reported, and the ones after it still run.
 class PackageCreditsJob < ApplicationJob
   queue_as :default
 
   def perform
     now = Time.current
-    Packages::Earn.expired(now: now)
+    step("expired_credit") { Packages::Earn.expired(now: now) }
     if Payments.on?
-      Packages::Renew.cut_short(now: now)
-      Packages::Buy.sweep(now: now)
+      step("renewals_cut_short") { Packages::Renew.cut_short(now: now) }
+      step("unfinished_purchases") { Packages::Buy.sweep(now: now) }
     end
-    Packages::Renew.sweep(now: now)
-    Identity::CloseAccount.sweep(now: now)
-    Coach::RemovedPayout.sweep(now: now)
+    step("renewals") { Packages::Renew.sweep(now: now) }
+    step("closed_accounts") { Identity::CloseAccount.sweep(now: now) }
+    step("removed_coaches") { Coach::RemovedPayout.sweep(now: now) }
+  end
+
+  private
+
+  def step(name)
+    yield
+  rescue StandardError => e
+    Rails.error.report(e, handled: true, context: { package_credits_step: name })
   end
 end

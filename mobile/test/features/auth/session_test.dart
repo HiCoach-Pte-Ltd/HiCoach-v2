@@ -347,10 +347,12 @@ void main() {
       WidgetTester t, {
       required String login,
       bool opened = true,
+      bool web = false,
     }) async {
       var over = false;
       final app = TestApp(
         token: 'tok',
+        web: web,
         reply: (o) => over && o.path != '/api/v1/sessions'
             ? errorReply(401, 'sign_in_ran_out')
             : switch (o.path) {
@@ -409,6 +411,17 @@ void main() {
         expect(find.text(said), findsNothing);
       });
     }
+
+    testWidgets('goes back in a browser that was refreshed before', (t) async {
+      t.platformDispatcher.defaultRouteNameTestValue = Routes.schedule;
+      addTearDown(t.platformDispatcher.clearDefaultRouteNameTestValue);
+      final app = await signInAgain(
+        t,
+        login: userJson()['id']! as String,
+        web: true,
+      );
+      expect(at(app), Routes.lesson('7'));
+    });
 
     testWidgets('opens Home for somebody else who signs in', (t) async {
       final app = await signInAgain(t, login: 'somebody-else');
