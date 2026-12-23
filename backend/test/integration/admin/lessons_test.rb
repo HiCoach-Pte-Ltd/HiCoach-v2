@@ -179,6 +179,7 @@ class AdminLessonsPagesTest < ActionDispatch::IntegrationTest
   end
 
   test "the response times page" do
+    travel_to t("2026-12-12 09:00")
     sign_in_staff
     get admin_response_times_path
     assert_response :ok
