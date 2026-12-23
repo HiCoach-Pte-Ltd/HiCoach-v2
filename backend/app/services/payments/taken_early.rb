@@ -169,7 +169,7 @@ module Payments
 
         batch.destroy!
         purchase.reload.destroy!
-        payment.left_over_payment&.destroy!
+        LeftOverPayment.find_by(card_payment_id: payment.id)&.destroy!
         payment.update!(status: "held", settled_at: nil)
       end
     end
