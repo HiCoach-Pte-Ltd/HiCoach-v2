@@ -1,4 +1,5 @@
 require "active_support/core_ext/integer/time"
+require_relative "../../lib/middleware/load_balancer"
 
 Rails.application.configure do
   # Settings specified here will take precedence over those in config/application.rb.
@@ -26,6 +27,9 @@ Rails.application.configure do
 
   # Assume all access to the app is happening through a SSL-terminating reverse proxy.
   config.assume_ssl = true
+
+  # Whose address a request came from, when Google's load balancer passed it on.
+  config.action_dispatch.trusted_proxies = LoadBalancer.trusted_proxies(ENV["LOAD_BALANCER_IPS"])
 
   # Force all access to the app over SSL, use Strict-Transport-Security, and use secure cookies.
   config.force_ssl = true

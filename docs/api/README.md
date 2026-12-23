@@ -1889,6 +1889,7 @@ Sign in as `daniel@example.sg` (the coach) or `lisa.moh@example.sg` (a parent, f
 | `APPLE_TEAM_ID`, `APPLE_SIGN_IN_KEY_ID`, `APPLE_SIGN_IN_KEY` | Apple's team id, and the id and text of a Sign in with Apple key (.p8; Secret Manager in production). They end a person's Sign in with Apple when their account closes (`docs/deploy/joshua-steps.md`, P). Any unset: nothing is asked of Apple and nothing is kept |
 | `APPLE_WEB_CLIENT_ID` | The Apple Services ID the student pages' "Continue with Apple" button uses (also in `APPLE_CLIENT_IDS`); its return URL is `WEB_BASE_URL/auth/apple`. Unset: no Apple button |
 | `WEB_BASE_URL` | Where the student pages live, for links and booking page addresses, for example `https://staging.hicoach.app`. Unset: `https://hicoach.app` |
+| `LOAD_BALANCER_IPS` | The address of the load balancer in front of the server (`docs/deploy/live.md`), or several with commas between, so that a request counts as the person's and not the load balancer's. Unset: none |
 | `MEDIA_BUCKET` | The private Cloud Storage bucket for coaches' photos and videos. Unset: development and tests keep them in memory; production answers `503 media_unavailable` |
 | `MEDIA_SIGNER` | The service account that signs the upload and viewing links: the one the backend runs as, with `roles/iam.serviceAccountTokenCreator` on itself. Needed with `MEDIA_BUCKET` |
 | `GOOGLE_MAPS_API_KEY` | The Google Maps key for place search, allowed the Places API and the Routes API only (`docs/deploy/staging.md`, step 8). Unset: place search answers `503 places_unavailable` |
