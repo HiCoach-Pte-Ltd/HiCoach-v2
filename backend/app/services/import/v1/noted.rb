@@ -18,11 +18,11 @@ module Import
           "    newest booking made: #{time(booking['created_at'])}#{" (#{booking['short_id']})" if booking['short_id'].present?}",
           "    newest message: #{time(message['created_at'])}",
           "    people: #{count(people)}",
-          "    bookings: #{count(bookings)}. #{bookings['packages']} of the #{bookings['n'].to_i - bookings['gone'].to_i} are packages bought, not lessons" ]
+          "    bookings: #{count(bookings)}#{". Of them packages bought, not lessons: #{bookings['packages']}" if bookings['packages'].to_i.positive?}" ]
       end
 
       def self.time(at) = at ? at.in_time_zone.then { "#{Copy.day_time(_1)} #{_1.year}" } : "none"
-      def self.count(row) = "#{row['n'].to_i - row['gone'].to_i}, or #{row['n']} with the deleted ones"
+      def self.count(row) = "#{row['n'].to_i - row['gone'].to_i}#{", or #{row['n']} with the deleted ones" if row['gone'].to_i.positive?}"
       private_class_method :time, :count
     end
   end
