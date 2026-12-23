@@ -461,6 +461,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
       assert_equal [ "Lisa Moh" ], lessons.map { _1.learner.name }.uniq
       follow_redirect!
       assert_select ".web-sent h2", "2 bookings sent"
+      assert_select ".web-sent + .web-home-columns", 1, "right after it, which is what keeps them apart"
       assert_select ".web-sent p", "Daniel has to accept before each lesson is confirmed. You'll be told when Daniel answers."
     end
   end

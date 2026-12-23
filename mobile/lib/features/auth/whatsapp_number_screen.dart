@@ -158,6 +158,10 @@ class _WhatsappNumberScreenState extends ConsumerState<WhatsappNumberScreen> {
       textInputAction: TextInputAction.done,
       maxLength: 30,
       errorText: _error,
+      // Being put right: what Save said no longer holds.
+      onChanged: (_) {
+        if (_error != null) setState(() => _error = null);
+      },
       onSubmitted: (_) => _save(),
     ),
     const SizedBox(height: HiCoachShape.space8),

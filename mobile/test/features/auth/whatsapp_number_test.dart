@@ -98,6 +98,8 @@ void main() {
     expect(app.requestsTo('PATCH', '/api/v1/me'), isEmpty);
 
     await t.enterText(find.byType(TextField), '123');
+    await t.pump();
+    expect(find.text('Type your WhatsApp number.'), findsNothing);
     await t.tap(find.text('Continue'));
     await t.pumpAndSettle();
     expect(find.text('test message for invalid_number'), findsOneWidget);

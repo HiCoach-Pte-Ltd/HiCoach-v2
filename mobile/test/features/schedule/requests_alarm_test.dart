@@ -289,6 +289,17 @@ void main() {
     );
   });
 
+  testPhone('a screen reader finds nothing of the app under the alarm', (
+    t,
+  ) async {
+    await alarmApp(requests: () => waiting(2)).pump(t);
+    final tab = find.bySemanticsLabel(RegExp('^Schedule'));
+    expect(tab, findsNothing);
+    await t.tap(inAlarm(find.byTooltip('Close for now')));
+    await t.pumpAndSettle();
+    expect(tab, findsOneWidget);
+  });
+
   testPhone('a tap beside the alarm, or Escape, closes it', (t) async {
     await alarmApp(requests: () => waiting(4)).pump(t);
     await t.tapAt(const Offset(4, 4));

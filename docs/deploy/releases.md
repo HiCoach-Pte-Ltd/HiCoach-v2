@@ -30,7 +30,9 @@ side on the same database. These rules keep that safe. They come from trying it 
 2. Write down the version the build was made from (the 40 letters and numbers of its commit). Going back needs it.
 3. Write the record of what this app reads again, on that commit, once older apps are no longer let in:
    `REMEMBER_RELEASED_APP=1 bin/rails test test/lib/released_app_test.rb`, in `backend/`.
-4. Raise "Oldest version allowed" (`joshua-steps.md`, K) only once the new version is in that store for everyone.
+4. In the first release after the first three months, take the line "Had the old HiCoach app? Sign in the same way as before."
+   off the sign-in screen (`mobile/lib/features/auth/sign_in_screen.dart`).
+5. Raise "Oldest version allowed" (`joshua-steps.md`, K) only once the new version is in that store for everyone.
 
 ## Going back to an older server
 
