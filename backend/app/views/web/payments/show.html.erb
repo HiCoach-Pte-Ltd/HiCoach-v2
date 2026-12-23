@@ -25,6 +25,7 @@
 
     <% if @approval.reason.nil? %>
       <p><%= @approval.nothing_line %></p>
+      <a class="web-button" href="/home">Your lessons</a>
     <% else %>
       <%# The sentences are the approval's own (Payments::PageBand), which the app's screen reads too. %>
       <section class="web-box" aria-label="Pay">

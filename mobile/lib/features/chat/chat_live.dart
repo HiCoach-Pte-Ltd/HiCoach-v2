@@ -28,23 +28,22 @@ final chatLiveProvider = Provider<ChatLive>(
 );
 
 /// The student's side (piece A8): its own "read" signals are nothing new to
-/// it, and while the connection can't be made the chat is asked for every 20
-/// seconds instead, as hicoach.app's open chat page does (docs/requirements.md,
-/// "The student's chat page").
+/// it.
 final studentChatLiveProvider = Provider<ChatLive>(
   (ref) => CableChatLive(
     api: ref.watch(apiClientProvider),
     open: ref.watch(liveSocketOpenerProvider),
     baseUrl: apiBaseUrl,
     me: 'student',
-    fallback: const Duration(seconds: 20),
   ),
 );
 
 /// The live connection to the HiCoach server (docs/api/README.md, "Live
 /// updates for an open chat"): a ticket from the API opens a web socket, the
 /// chat is subscribed to, and each signal is passed on. A connection that
-/// drops, or can't be made, is tried again after a wait that grows.
+/// drops, goes silent or can't be made is tried again after a wait that
+/// grows; meanwhile the chat is asked for every 20 seconds, as hicoach.app's
+/// open chat page does (docs/requirements.md, "The student's chat page").
 class CableChatLive implements ChatLive {
   CableChatLive({
     required this.api,
@@ -57,7 +56,8 @@ class CableChatLive implements ChatLive {
       Duration(seconds: 15),
       Duration(seconds: 30),
     ],
-    this.fallback,
+    this.fallback = const Duration(seconds: 20),
+    this.silence = const Duration(seconds: 10),
   });
 
   final ApiClient api;
@@ -72,9 +72,13 @@ class CableChatLive implements ChatLive {
   /// How long to wait before each try after a failure; the last one repeats.
   final List<Duration> waits;
 
-  /// While set, a connection that fails makes the chat be asked for this
-  /// often until it is up again. The coach's app has none.
-  final Duration? fallback;
+  /// A connection that fails makes the chat be asked for this often until it
+  /// is up again.
+  final Duration fallback;
+
+  /// The server says something every 3 seconds. A phone that changes network
+  /// isn't told that its connection is gone: one silent for this long is.
+  final Duration silence;
 
   Uri _address(String ticket) {
     final api = Uri.parse(baseUrl);
@@ -97,6 +101,7 @@ class CableChatLive implements ChatLive {
     LiveSocket? socket;
     Timer? retry;
     Timer? asking;
+    Timer? quiet;
 
     late final Future<void> Function() connect;
 
@@ -105,16 +110,28 @@ class CableChatLive implements ChatLive {
       final wait = waits[failures < waits.length ? failures : waits.length - 1];
       failures++;
       retry = Timer(wait, connect);
-      final every = fallback;
-      if (every != null && asking == null) {
-        asking = Timer.periodic(every, (_) => out.add(null));
-      }
+      asking ??= Timer.periodic(fallback, (_) => out.add(null));
+    }
+
+    /// [from] has closed, or is given up on. Once for each socket.
+    void lost(LiveSocket from) {
+      if (!identical(socket, from)) return;
+      socket = null;
+      quiet?.cancel();
+      from.close();
+      tryAgain();
+    }
+
+    void heard(LiveSocket from) {
+      quiet?.cancel();
+      quiet = Timer(silence, () => lost(from));
     }
 
     void stop() {
       stopped = true;
       retry?.cancel();
       asking?.cancel();
+      quiet?.cancel();
       socket?.close();
       socket = null;
     }
@@ -162,15 +179,12 @@ class CableChatLive implements ChatLive {
       }
       if (stopped) return;
       final opened = socket = open(_address(ticket));
-      opened.incoming.listen(
-        (text) {
-          if (!stopped) hear(opened, text);
-        },
-        onDone: () {
-          if (identical(socket, opened)) socket = null;
-          tryAgain();
-        },
-      );
+      heard(opened);
+      opened.incoming.listen((text) {
+        if (!identical(socket, opened)) return;
+        heard(opened);
+        hear(opened, text);
+      }, onDone: () => lost(opened));
     };
 
     out = StreamController<void>(onListen: connect, onCancel: stop);
