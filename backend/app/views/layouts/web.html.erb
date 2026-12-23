@@ -5,6 +5,8 @@
     <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
     <% if @open_to_search %>
       <link rel="canonical" href="<%= @open_to_search %>">
+      <meta name="description" content="<%= content_for(:preview_line) %>">
+      <meta property="og:url" content="<%= @open_to_search %>">
     <% else %>
       <meta name="robots" content="noindex, nofollow">
     <% end %>

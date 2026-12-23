@@ -130,7 +130,7 @@ module Student
     end
     def closed_line = "#{coach_first_name} isn't taking bookings here yet. Message #{coach_first_name} to set up a lesson."
     def stopped_line = Copy.refusal("account_stopped")
-    def owes_line = "A lesson you've had isn't paid for yet. Pay for it on Your card, then book."
+    def owes_line = Copy.refusal("book_payment_owed")
     def card_line = ("You add a card next. Nothing is taken when you add it." if card_needed?)
 
     # Before a time asked for weekly: "Every week from Wed 16 Dec, 7:30 to 8:30 pm".
@@ -434,6 +434,7 @@ module Student
     # The field of the form a refusal is about, by its element's id, so the page opens at it with the reason beside
     # it; the reason of any other refusal is at the top.
     REFUSED_FIELDS = { "child_name" => "book-child-name", "child_birth_year" => "book-child-year",
+                       **%w[book_times slot_not_offered].index_with("book-times"),
                        **%w[promo_code promo_class promo_no_card].index_with("book-promo"),
                        **%w[book_class_place detail_needs_place place_pick place_not_found places_unavailable link_distance_unmeasured
                             book_charge_changed].index_with("book-place") }.freeze
@@ -447,15 +448,17 @@ module Student
     # free: what it says about cancelling (cancel_line).
     def money_line(held_cents = nil, credit: false, split: nil, free: cancel_line)
       return "Paid with your credit. #{free}" if credit
-      return "#{Copy.duration(split.credit_minutes)} of your credit is used. #{rest_line(split.card_cents, held_cents)} #{free}" if split
+      return [ "#{Copy.duration(split.credit_minutes)} of your credit is used.", rest_line(split.card_cents, held_cents), free ].compact.join(" ") if split
       return free if held_cents&.zero? || !Payments.on?
       return "#{Copy.money(held_cents)} is held on your card, not taken. #{free}" if held_cents
 
       "The price of a lesson in the next #{Lessons::Payment::HOLD_DAYS_BEFORE} days is held on your card, not taken. #{free}"
     end
 
-    # What the card pays beside the credit: held now, held later (more than 6 days ahead), or some of each.
+    # What the card pays beside the credit: held now, held later (more than 6 days ahead), or some of each; nil when a
+    # promo code left it nothing to pay.
     private def rest_line(card_cents, held_cents)
+      return if card_cents.zero?
       return "#{Copy.money(card_cents)} is held on your card, not taken." if held_cents == card_cents
       return "#{Copy.money(card_cents)} is paid by card." if held_cents.zero?
 
@@ -512,24 +515,8 @@ module Student
     # What the line says about cancelling. late: how many of the lessons asked for, the earliest ones, are already
     # past the free cancelling (Requests::Book#late_to_cancel); all: whether that is every one of them. noun: "class" for a group class.
     def cancel_line(late = 0, all: false, noun: "lesson")
-      free = "ree to cancel until #{window_line}."
-      return "F#{free}" if late.zero?
-
-      one = late == 1
-      which = if all then one ? "This #{noun} is" : "These #{noun.pluralize} are"
-      else one ? "The first #{noun} is" : "The first #{late} #{noun.pluralize} are"
-      end
-      "#{which} #{late_words}: once #{coach_first_name} accepts, you pay for #{one ? 'it' : 'them'} even if you cancel." \
-        "#{" Later ones are f#{free}" unless all}"
+      CancelLine.words(@coach, late, booked: "once #{coach_first_name} accepts", all: all, noun: noun)
     end
-
-    def late_words
-      return "past free cancelling, #{window_line}" if @coach.cancellation_night_before_minute
-
-      hours = @coach.cancellation_window_hours
-      "less than #{hours} #{'hour'.pluralize(hours)} away"
-    end
-    private :late_words
 
     # Where the form asks for the money line again as it changes.
     def money_path = "#{path}/money"
@@ -555,13 +542,6 @@ module Student
     end
 
     # "24 hours before" or "8 pm the night before".
-    def window_line
-      if @coach.cancellation_night_before_minute
-        "#{CancellationWindow.clock(@coach.cancellation_night_before_minute)} the night before"
-      else
-        hours = @coach.cancellation_window_hours
-        "#{hours} #{'hour'.pluralize(hours)} before"
-      end
-    end
+    def window_line = CancelLine.before(@coach)
   end
 end

@@ -11,7 +11,7 @@ module Admin
                                                           group_class_place: [ :learner, { group_class: { coach_profile: :user } } ] } ],
                                       package_purchase: [ :payer, :sport, :unpaid_charges, :card_refunds, { coach_profile: :user } ],
                                       class_month: [ :payer, :learner, :shares, :card_refunds, { group_class_series: { coach_profile: :user } } ])
-      @open = disputes.still_open.order(Arel.sql("respond_by IS NULL, respond_by, opened_at"))
+      @open = disputes.still_open.order(Arel.sql("status <> 'REQUIRES_RESPONSE', respond_by IS NULL, respond_by, opened_at"))
       @over_count = CardDispute.over.count
       @over = disputes.over.order(updated_at: :desc).limit(params[:over] == "all" ? nil : OVER_SHOWN)
     end

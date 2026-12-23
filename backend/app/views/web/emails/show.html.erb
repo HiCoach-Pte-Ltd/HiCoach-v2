@@ -12,8 +12,8 @@
         a lesson or class and our notice didn't reach your phone.</p>
     </div>
     <div class="web-alert">
-      <p>You may miss important news: a lesson can be cancelled, or your coach's price can go up,
-        without you hearing about it by email. Check your lessons on HiCoach now and then.</p>
+      <p>You may miss important news: a lesson can be cancelled because its payment didn't go through, or
+        your coach's price can go up, without you hearing about it by email. Check your lessons on HiCoach now and then.</p>
     </div>
     <%= form_with url: "/emails/stop/#{params[:token]}/undo", method: :post do %>
       <button type="submit" class="web-button">Turn reminders back on</button>
@@ -28,8 +28,8 @@
         come when your coach's price changes.</p>
     </div>
     <div class="web-alert">
-      <p>If you stop these emails, you may miss important news: a lesson can be cancelled, or your
-        coach's price can go up, without you hearing about it by email.</p>
+      <p>If you stop these emails, you may miss important news: a lesson can be cancelled because its payment
+        didn't go through, or your coach's price can go up, without you hearing about it by email.</p>
     </div>
     <%= form_with url: "/emails/stop/#{params[:token]}", method: :post do %>
       <button type="submit" class="web-button">I no longer want to receive reminders</button>

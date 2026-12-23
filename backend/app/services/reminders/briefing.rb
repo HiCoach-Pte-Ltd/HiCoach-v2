@@ -118,7 +118,7 @@ module Reminders
         Push.send_scheduled(coach_profile.user, KIND, coach_profile.id)
         coach_profile.id
       rescue StandardError => e
-        Rails.logger.error("Briefing for coach #{coach_profile.id} not sent: #{e.class}")
+        Rails.error.report(e, handled: true, context: { not_briefed: "CoachProfile #{coach_profile.id}" })
         nil
       end
     end

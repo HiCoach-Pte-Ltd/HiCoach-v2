@@ -49,6 +49,8 @@ class CardDispute < ApplicationRecord
   # Whether it holds something of the coach's: money off their wallet, or a package's unused credit.
   def off_coach? = credit_minutes.positive? || coach_earnings.sum(:amount_cents).negative?
 
+  def needs_answer? = status == "REQUIRES_RESPONSE"
+
   # An enquiry (RFI, PRE_CHARGEBACK) nobody answered in time isn't over: Airwallex says the bank will most probably go on
   # and take the money.
   def over? = ENDED_STATUSES.include?(status) || (status == "EXPIRED" && TAKEN_STAGES.include?(stage))
