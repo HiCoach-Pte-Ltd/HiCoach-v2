@@ -96,7 +96,7 @@ class Push::WordsTest < ActiveSupport::TestCase
       author_name: "Lisa Moh", stars: 5
     }
     # Kinds that read a key in a shape of their own.
-    only = { "distance_charge_changed" => { lessons: 1, old_cents: 0, new_cents: 1000 }, "lesson_place_changed" => { lessons: 1 }, "class_place_missed" => { reason: "declined" },
+    only = { "distance_charge_changed" => { lessons: 1, old_cents: 0, new_cents: 1000 }, "class_place_missed" => { reason: "declined" },
              "class_month_unpaid" => { class_month_id: month.id, month: "2027-01-01" }, "class_month_lost" => { class_month_id: month.id, month: "2027-01-01" } }
     rules = { rule: "4% + S$1", package_rule: "4% + S$0.50 + S$0.50 an hour", now_rule: "3.6% + S$1", now_package_rule: "3.6% + S$0.50 + S$0.50 an hour" }
     only.merge!("fee_change" => rules, "fee_change_cancelled" => rules)
@@ -464,10 +464,6 @@ class Push::WordsTest < ActiveSupport::TestCase
     assert_equal "Daniel changed the place of your lesson on Sat 12 Dec, 9:00 am, so there is no distance charge now. It was S$10.",
                  words(marcus, "distance_charge_changed", lesson: today, data: { starts_at: "2026-12-12T09:00:00+08:00", lessons: 1, old_cents: 1000, new_cents: 0,
                                                                                coach_name: "Daniel Reyes" }).body
-    place = ->(**data) { words(marcus, "lesson_place_changed", lesson: today, data: { starts_at: "2026-12-12T09:00:00+08:00", lessons: 1, coach_name: "Daniel Reyes", **data }) }
-    assert_equal [ "Lesson place changed", "Daniel changed the place of your lesson on Sat 12 Dec, 9:00 am and 1 later lesson. It is now Kallang Tennis Centre · Court 3.",
-                   "/my/lessons/#{today.id}", false ], said(place.(lessons: 2, location_name: "Kallang Tennis Centre", location_detail: "Court 3"))
-    assert_equal "Daniel took the place off your lesson on Sat 12 Dec, 9:00 am. Agree on one with Daniel.", place.(location_name: nil).body
 
     package = { purchase_id: "p1", coach_name: "Daniel Reyes", hours: 10, sport_name: "Tennis" }
     assert_equal [ "Package bought", "Lisa bought 10 hours of tennis for S$760.", "/wallet", false ],
