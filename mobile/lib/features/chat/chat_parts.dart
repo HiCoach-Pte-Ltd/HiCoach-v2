@@ -57,6 +57,8 @@ class ChatHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final name = this.name;
+    // Large text gives the name and the line a second row before cutting.
+    final large = HcLayout.largeTextOf(context);
     return Container(
       color: c.paper,
       padding: const EdgeInsets.fromLTRB(
@@ -83,7 +85,7 @@ class ChatHeader extends StatelessWidget {
                     header: true,
                     child: Text(
                       name,
-                      maxLines: 1,
+                      maxLines: large ? 2 : 1,
                       overflow: TextOverflow.ellipsis,
                       style: HiCoachText.bodyStrong.copyWith(color: c.ink),
                     ),
@@ -91,7 +93,7 @@ class ChatHeader extends StatelessWidget {
                   if (line case final line?)
                     Text(
                       line,
-                      maxLines: 1,
+                      maxLines: large ? 2 : 1,
                       overflow: TextOverflow.ellipsis,
                       style: HiCoachText.caption.copyWith(color: c.grey),
                     ),
@@ -143,7 +145,7 @@ class ChatMessageList extends StatelessWidget {
     final c = context.colors;
     if (messages.isEmpty) {
       return Center(
-        child: Padding(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.all(HiCoachShape.margin),
           child: Text(
             emptyLine,
@@ -791,9 +793,10 @@ class ChatRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     final hasUnread = unread > 0;
+    final large = HcLayout.largeTextOf(context);
     final nameText = Text(
       name,
-      maxLines: 1,
+      maxLines: large ? 2 : 1,
       overflow: TextOverflow.ellipsis,
       style: HiCoachText.bodyStrong.copyWith(color: c.ink),
     );
@@ -827,7 +830,7 @@ class ChatRow extends StatelessWidget {
                   children: [
                     // With large text, when goes under the name, which
                     // no longer leaves it room beside.
-                    if (HcLayout.largeTextOf(context)) ...[
+                    if (large) ...[
                       nameText,
                       whenText,
                     ] else
@@ -841,7 +844,7 @@ class ChatRow extends StatelessWidget {
                     if (line case final line?)
                       Text(
                         line,
-                        maxLines: 1,
+                        maxLines: large ? 2 : 1,
                         overflow: TextOverflow.ellipsis,
                         style: HiCoachText.caption.copyWith(color: c.grey),
                       ),

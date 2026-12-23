@@ -20,13 +20,6 @@ import '../support/word_split.dart';
 
 const _phone = Size(390, 844);
 
-/// The splits that count: a word broken at its own hyphen ("no-show") reads
-/// as one, and an address too long for the line has nowhere else to go.
-List<String> _brokenWords(WidgetTester t) => [
-  for (final split in splitWords(t))
-    if (!RegExp(r'^"[^"]*(\w-\w|@|/)').hasMatch(split)) split,
-];
-
 /// Schedule with a group class today and one over earlier in the week, and a
 /// connected Apple Calendar with busy times.
 TestApp _busySchedule() => scheduleApp(
@@ -154,7 +147,7 @@ void main() {
     testAt('$name breaks no word in the middle', _phone, 2, (t) async {
       await t.runAsync(loadAppFonts);
       await open(t);
-      expect(_brokenWords(t), isEmpty);
+      expect(brokenWords(t), isEmpty);
     });
   }
 
@@ -187,6 +180,6 @@ void main() {
       requests: readExample('coach_requests') as Map<String, dynamic>,
     ).pump(t);
     expect(find.byType(HcSideMenu), findsOneWidget);
-    expect(_brokenWords(t), isEmpty);
+    expect(brokenWords(t), isEmpty);
   });
 }

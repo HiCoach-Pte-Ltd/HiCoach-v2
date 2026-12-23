@@ -13,6 +13,7 @@ import '../../core/push/push_devices.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
 import '../../core/widgets/section_label.dart';
+import '../../core/widgets/whole_text.dart';
 
 /// The coach's two switches (`GET /api/v1/me/notifications`): the daily
 /// briefing and the notice of a new review.
@@ -162,7 +163,7 @@ class _NotificationSettingsScreenState
                 children: [
                   Semantics(
                     header: true,
-                    child: Text(
+                    child: HcWholeWords(
                       'Notifications',
                       style: HiCoachText.title1.copyWith(color: c.ink),
                     ),
