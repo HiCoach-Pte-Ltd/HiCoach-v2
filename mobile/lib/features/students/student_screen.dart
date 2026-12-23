@@ -312,23 +312,7 @@ class _NoteBoxState extends ConsumerState<_NoteBox>
           ),
           if (_changed && _saved != _from) ...[
             const SizedBox(height: HiCoachShape.space8),
-            HcRefusal(
-              'You changed this on another phone or computer, after you '
-              'opened it. ${note == null ? 'There is no note now.' : 'The note now:'}',
-            ),
-            if (note != null)
-              SelectableText(
-                note.text,
-                style: HiCoachText.bodyText.copyWith(color: c.ink),
-              ),
-            const SizedBox(height: HiCoachShape.space4),
-            Text(
-              note == null
-                  ? 'What you typed is still in the box. Save keeps it.'
-                  : 'What you typed is still in the box. Save puts it in place '
-                        'of this one.',
-              style: HiCoachText.caption.copyWith(color: c.grey),
-            ),
+            HcNoteNow(_saved),
           ],
           const SizedBox(height: HiCoachShape.space8),
           Row(
