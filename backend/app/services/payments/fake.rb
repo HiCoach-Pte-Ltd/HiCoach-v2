@@ -53,7 +53,7 @@ module Payments
       @consents[id] = Consent.new(id: id, status: status, customer_id: intent.customer_id, next_triggered_by: next_triggered_by,
                                   payment_method_id: "mtd_test_#{@count}", brand: brand, last4: last4,
                                   expiry_month: expiry_month, expiry_year: expiry_year, issuer_country: issuer_country,
-                                  wallet: wallet)
+                                  wallet: wallet, first_intent_id: intent_id, created_at: Time.current)
       @intents[intent_id] = intent.with(status: "SUCCEEDED", consent_id: id, issuer_country: issuer_country)
       id
     end
@@ -68,9 +68,15 @@ module Payments
       @consents.fetch(id) { raise Unavailable.new("no such consent", code: "resource_not_found", status: 404) }
     end
 
+    def consents(customer_id)
+      check!
+      @consents.values.select { _1.customer_id == customer_id }
+    end
+
     def disable_consent(id)
       check!
       @disabled << id
+      @consents[id] = @consents[id].with(status: "DISABLED") if @consents.key?(id)
       nil
     end
 
@@ -181,6 +187,20 @@ module Payments
       check!
       id, = @refunds.find { |_, made| made[:intent_id] == intent_id && made[:request_id] == request_id }
       id && refund(id)
+    end
+
+    def refunds_of(intent_id)
+      check!
+      @refunds.select { |_, made| made[:intent_id] == intent_id }.map do |id, made|
+        RefundMade.new(refund: refund(id), request_id: made[:request_id], amount_cents: made[:amount_cents], made_at: made[:made_at])
+      end
+    end
+
+    # A refund staff make in Airwallex's web app: it has no request_id. Its id.
+    def refund_in_web_app(intent_id, amount_cents, state: "ACCEPTED")
+      id = create_refund(intent_id, amount_cents: amount_cents, request_id: "web_#{@count}").id
+      @refunds[id].merge!(request_id: nil, state: state, made_at: Time.current)
+      id
     end
 
     # What happens at Airwallex without HiCoach asking: the card's side accepts a refund, or it fails.

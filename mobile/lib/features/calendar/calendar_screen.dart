@@ -10,6 +10,7 @@ import '../../core/calendar/apple_calendar_part.dart';
 import '../../core/calendar/apple_calendar_widgets.dart';
 import '../../core/calendar/phone_calendar.dart';
 import '../../core/sharing/sharing.dart';
+import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/left_early.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart';
@@ -139,7 +140,8 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
     final sure = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Disconnect Google Calendar?'),
+        scrollable: true,
+        title: const HcDialogTitle('Disconnect Google Calendar?'),
         content: Text(
           accessLost
               ? 'Google stopped HiCoach\'s access, so lessons already in this '
