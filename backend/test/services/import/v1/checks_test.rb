@@ -92,6 +92,43 @@ class Import::V1::ChecksTest < ActiveSupport::TestCase
     assert_not_includes credit.join, "no_credit_left"
   end
 
+  # Priya's credit lesson to come stays behind. Then the old app has also taken Lisa's card for the lesson she asked to cancel.
+  test "it counts what v1 had taken for lessons that didn't move, credit and card" do
+    taken = ->(result) { result.lines.grep(/taken in v1 for lessons/) }
+    priya = "note  taken in v1 for lessons that didn't move, credit_lesson_with_no_usable_wallet: 60 minutes of credit for 1"
+    assert_equal [ priya ], taken.(check)
+
+    own = ActiveRecord::Base.connection
+    %i[lisa_pending_cancel lisa_single].each do |name|
+      own.execute(<<~SQL)
+        INSERT INTO v1.payment_transactions (id, amount, currency, status, transaction_type, user_id, coach_id, payable_type, payable_id, created_at, updated_at)
+        VALUES ('#{SecureRandom.uuid}', 8000, 'sgd', 'succeeded', 'captured', '#{V1Database.id(:lisa)}', '#{V1Database.id("coach-daniel")}',
+                'Booking', '#{V1Database.id("booking-#{name}")}', now(), now())
+      SQL
+    end
+    read = Import::V1::Source.method(:rows)
+    # Read inside this test's own transaction, where the two charges are.
+    rows = lambda do |sql|
+      sql == Import::V1::CreditLeft::TAKEN ? own.select_all(sql.gsub(/(FROM|JOIN) (?=booking|payment)/, '\1 v1.')).to_a : read.call(sql)
+    end
+    result = Import::V1::Source.stub(:rows, rows) { check }
+    assert_equal [ "note  taken in v1 for lessons that didn't move, cancellation_pending_in_v1: S$80 by card for 1", priya ], taken.(result),
+                 "not Lisa's single lesson, which moved"
+  end
+
+  test "it names the logins whose WhatsApp number looks like a Singapore mobile behind another country's code, and changes none" do
+    words = "note  WhatsApp numbers that look like"
+    assert_match(/code: 0\z/, line(check, words))
+
+    moved(:lisa).update_columns(whatsapp_number: "+4491234567")
+    moved(:daniel).update_columns(whatsapp_number: "+447911123456")
+    result = check
+    assert_match(/code: 1\z/, line(result, words))
+    assert_includes result.lines, "    v2 login ids: #{moved(:lisa).id}"
+    assert_equal 1, result.failed
+    assert_equal "+4491234567", moved(:lisa).reload.whatsapp_number
+  end
+
   test "it lists each date to come on which a coach had other hours in v1, by v2 coach id" do
     coach = moved(:daniel).coach_profile.id
     listed = ->(result) { result.lines.drop_while { !_1.start_with?("note  dates to come") }.take_while { _1.start_with?("note  dates to come", "    v2 coach ") } }
