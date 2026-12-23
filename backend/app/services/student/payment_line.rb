@@ -228,8 +228,15 @@ module Student
     # The balance goes with the last thing that happened to the lesson's credit.
     def refunded = (Credits::Said.refunded(minutes_back, left: @subject.credit_left_minutes, whose: whose) if minutes_back)
 
+    # Unless money was taken for it, or may have been (CardPayment.still_checking?).
+    def nothing_charged
+      if CardPayment.still_checking?(@subject) then CardPayment::STILL_CHECKING.delete_suffix(".")
+      elsif !CardPayment.taken_and_settled?(@subject) then "Nothing charged"
+      end
+    end
+
     def nothing_recorded
-      if !to_pay? then "Nothing charged"
+      if !to_pay? then nothing_charged
       elsif free? then "Free"
       elsif still_to_charge? then "Not charged yet"
       elsif Payments.on? then "Not charged through HiCoach"

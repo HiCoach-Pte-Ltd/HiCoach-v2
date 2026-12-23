@@ -55,6 +55,21 @@ class CardPayment < ApplicationRecord
   # The one the money of a lesson or a place was taken with, of its payments as they are loaded: at the end, or early.
   def self.taken(subject) = subject.card_payments.find { _1.status == "charged" } || Payments::TakenEarly.payment(subject)
 
+  STILL_CHECKING = "HiCoach is still checking the payment.".freeze
+
+  # Whether it isn't known, or not settled yet, what became of money asked for a lesson or place that is given up: the
+  # bank may have let Airwallex take it (Payments::AskApprovals), or did, and staff still have to look at it
+  # (LeftOverPayment). Nobody then reads that nothing was charged. Read from its payments as they are loaded.
+  def self.still_checking?(subject) = unfinished(subject).any? { !_1.left_over_payment&.settled? }
+
+  # Money was taken for it, paid for nothing, and staff have settled it since.
+  def self.taken_and_settled?(subject) = unfinished(subject).any? { _1.left_over_payment&.settled? }
+
+  def self.unfinished(subject)
+    subject.card_payments.select { _1.status == "needs_action" && _1.intent_id && _1.payer_id == subject.payer_id }
+  end
+  private_class_method :unfinished
+
   # What was charged, less what nobody earned of it (LeftOverPayment).
   def earned_from_cents = charged_cents - (left_over_payment&.amount_cents || 0)
 

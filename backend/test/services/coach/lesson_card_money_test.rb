@@ -193,6 +193,17 @@ class Coach::LessonCardMoneyTest < ActiveSupport::TestCase
     end
   end
 
+  test "cancelled while Airwallex can't say whether the bank approved the payment, with part paid by credit" do
+    give_card(sarah)
+    booked = lesson(reserved_credit_minutes: 30)
+    with_payments do |fake|
+      fake.needs_action = true
+      hold(booked)
+      Payments::HoldFailed.new(booked, now: now, unsure: true).call
+      assert_match(/\A0\.5 credits refunded.*, HiCoach is still checking the payment\z/, money(booked).first)
+    end
+  end
+
   test "cancelled because Airwallex couldn't be reached: the card isn't blamed" do
     give_card(sarah)
     booked = lesson

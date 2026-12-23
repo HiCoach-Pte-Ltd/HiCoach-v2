@@ -493,7 +493,8 @@ module Student
         end
 
         why = Payments::HoldFailed.no_card?(@lesson) ? "no card was saved" : "the payment for it couldn't be held"
-        "This lesson was cancelled because #{why}. #{not_charged(cancellation)}"
+        "This lesson was cancelled because #{why}. " \
+        "#{still_checking? ? [ CardPayment::STILL_CHECKING, credit_back(cancellation) ].compact.join(" ") : not_charged(cancellation)}"
       when "series_cancelled"
         "This lesson was cancelled because the weekly lessons stopped: the payment couldn't be held " \
         "#{Payments::HoldFailed::SERIES_LIMIT} times. #{"The last time, HiCoach couldn't reach the bank. " if cancellation.out_of_reach?}" \
@@ -506,10 +507,12 @@ module Student
       end
     end
 
+    def still_checking? = CardPayment.still_checking?(@lesson)
+
     # Airwallex couldn't be reached to hold the payment (Payments::OutOfReach): it wasn't their card.
     def out_of_reach_line(cancellation)
-      [ "HiCoach couldn't reach the bank to hold the payment for this lesson, so it's cancelled. " \
-        "Nothing was charged, and nothing is wrong with #{whose_card} card.", credit_back(cancellation) ].compact.join(" ")
+      money = still_checking? ? CardPayment::STILL_CHECKING : "Nothing was charged, and nothing is wrong with #{whose_card} card."
+      [ "HiCoach couldn't reach the bank to hold the payment for this lesson, so it's cancelled. #{money}", credit_back(cancellation) ].compact.join(" ")
     end
 
     # "Daniel cancelled this lesson for the weather on Sat 12 Dec. S$80 is charged to your card. 1 credit refunded, 10 left
