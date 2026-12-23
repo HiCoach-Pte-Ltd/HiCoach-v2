@@ -177,7 +177,10 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal [ [ "waiver", 60 ] ], batches.map { _1.first(2) }
     assert_equal 0, PackagePurchase.count
     assert_left_over 1000, LeftOverPayment::DISTANCE
-    assert_match(/The S\$10 already taken from your card doesn't come back as credit\. HiCoach is asked to settle the S\$10 distance charge in it\./, page.intro)  end
+    assert_match(/The S\$10 already taken from your card doesn't come back as credit\. HiCoach is asked to settle the S\$10 distance charge in it\./, page.intro)
+    LeftOverPayment.sole.update!(settled_at: Time.current)
+    assert_match(/The S\$10 already taken from your card doesn't come back as credit\. 1 credit refunded, 1 left\.\z/, page.intro)
+  end
 
   test "the coach's holiday gives the credit too, and its one notice says so in place of nothing charged" do
     taken

@@ -215,7 +215,7 @@ module Payments
     def self.back_words(money, back, minutes, left, lesson)
       part = LeftOverPayment.why(lesson, left) == LeftOverPayment::DISTANCE ? "the #{Copy.money(left)} distance charge in it" : "the other #{Copy.money(left)}"
       looked_at = "HiCoach is asked to settle #{part}" if left.positive?
-      return "#{money} doesn't come back as credit. #{looked_at}" if minutes.zero?
+      return [ "#{money} doesn't come back as credit", looked_at ].compact.join(". ") if minutes.zero?
 
       [ "#{money} #{back}", looked_at ].compact.join(", and ")
     end
