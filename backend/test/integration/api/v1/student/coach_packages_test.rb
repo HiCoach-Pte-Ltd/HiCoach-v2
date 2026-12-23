@@ -83,7 +83,7 @@ class StudentCoachPackagesTest < ActionDispatch::IntegrationTest
 
     post "/api/v1/student/package_links/#{link.display_code}/buy", headers: @headers, as: :json
     assert_response :ok
-    assert_equal "Daniel has been told. You now have 10 h of tennis credit, expires 11 Dec 2027. Another 3 h is kept for your coming lessons.", body["notice"]
+    assert_equal "Daniel has been told. You now have 10 h of tennis credit. It expires on 11 Dec 2027. Another 3 h is kept for your coming lessons.", body["notice"]
     purchase = PackagePurchase.sole
     assert_equal [ link, lisa, "paid", 10, 95_500 ], [ purchase.package_link, purchase.payer, purchase.status, purchase.hours, purchase.price_cents ]
     assert_equal [ 600, Date.new(2027, 12, 11) ], CreditBatch.where(payer: lisa, coach_profile: coach).sole.then { [ _1.minutes, _1.expires_on ] }

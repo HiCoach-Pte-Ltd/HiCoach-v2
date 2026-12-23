@@ -205,7 +205,7 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_equal [ [ "taken_early", 60 ] ], batches.map { _1.first(2) }
     assert_distance_goes_back
     assert_match(/The S\$90 already taken from your card came back as 1 h of credit for booked or new lessons with Daniel, and the S\$10 distance charge in it goes back to the card\.\z/, page.intro)
-    assert_equal "S$90 was taken from your card. S$80 of it is 1 h of credit with Daniel now. The other S$10 goes back to the card.",
+    assert_equal "S$90 was taken from your card. S$80 of it is 1 h of credit with Daniel now. The S$10 distance charge in it goes back to the card.",
                  Payments::TakenEarly.credited_line(LeftOverPayment.sole.card_payment)
     # The coach's share is the lesson's, not the trip's.
     assert_equal expected(8000), PackagePurchase.sole.coach_cents

@@ -17,7 +17,7 @@
       "parents_line": "Parents: you and Tom Lee.",
       "parents": [
         { "id": "00000000-0000-4000-8000-000000000031", "name": "Tom Lee", "removable": true, "remove_label": "Remove Tom Lee as a parent",
-          "remove_line": "Tom Lee can no longer book for Chloe or see the lessons others book for Chloe. Lessons Tom booked stay with Tom, who still sees them and pays for them. Tom is told." }
+          "remove_line": "Tom Lee can no longer book for Chloe or see the lessons and classes others book for Chloe. Lessons and class places Tom booked stay with Tom, who still sees them and pays for them. Tom is told." }
       ],
       "add_parent": {
         "label": "Add another parent",

@@ -176,7 +176,7 @@ module Payments
         payment.update!(status: "charged", settled_at: @now)
         due = [ amount, payment.charged_cents ].min
         left = payment.charged_cents - due
-        LeftOverPayment.record(payment, left, LeftOverPayment.why(@lesson, left))
+        LeftOverPayment.record(payment, left, LeftOverPayment.why(payment, @lesson, left))
         earn(due) if due.positive?
       end
       payment
