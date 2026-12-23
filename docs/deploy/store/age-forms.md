@@ -16,6 +16,11 @@ ratings**, and **Target audience and content**. Answer from this table. Neither 
 | Gambling, contests, loot boxes, violence, sex, drugs, medical advice | None made by HiCoach |
 | Parental controls, checking a person's age | None. A parent books and pays for a child, and gives the child's year of birth |
 
+**Apple's words for some of the questions** ([its page](https://developer.apple.com/help/app-store-connect/reference/age-ratings-values-and-definitions/), read 24 Dec 2026):
+User-Generated Content: yes. Messaging and Chat: yes. Social Media: no, there is no feed that spreads what people write. Shared Location: no.
+Advertising: no, the banner is HiCoach's own and nobody pays for it. Parental Controls and Age Assurance: no. None of these raises the rating
+by itself. **Don't choose 18+ yourself:** Apple then blocks the app in Singapore for anyone it hasn't confirmed is an adult.
+
 **Which ages is the app for?** (Google: Target audience. Check on the page.) **18 and over** only. You decided on 23 Dec 2026 that 18 is the
 youngest age for having your own sign-in; a child takes lessons through a parent's account. The terms don't say it yet, and
 the app doesn't ask.
