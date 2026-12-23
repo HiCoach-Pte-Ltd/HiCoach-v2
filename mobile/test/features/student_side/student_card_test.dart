@@ -1442,7 +1442,7 @@ void main() {
         '/my/payments/class_places/p1',
       );
       expect(link('/api/v1/student/payments/months/m1').route, isNull);
-      expect(link('/api/v1/student/card').route, isNull);
+      expect(link('/api/v1/student/card').route, Routes.studentCard);
     });
   });
 

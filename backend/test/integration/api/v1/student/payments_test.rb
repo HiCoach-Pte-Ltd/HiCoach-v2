@@ -278,7 +278,8 @@ class StudentPaymentsApiTest < ActionDispatch::IntegrationTest
     lesson = create_confirmed(learner: :chloe, payer: lisa, status: "completed", starts_at: t("2026-12-10 10:00"), ends_at: t("2026-12-10 11:00"))
     UnpaidCharge.create!(lesson: lesson, payer: lisa, amount_cents: 8000, reason: "issuer_declined")
     with_payments { get "/api/v1/student/lessons/#{lesson.id}", headers: auth(:lisa) }
-    assert_equal [ [ "This lesson isn't paid yet: your card was declined. Pay it on Your card." ], nil ], body.values_at("alerts", "approve")
+    assert_equal [ [ "This lesson isn't paid yet: your card was declined. Pay it on Your card." ],
+                   { "label" => "See what's owed", "api_path" => "/api/v1/student/card" } ], body.values_at("alerts", "approve")
   end
 
   test "two lessons whose payments wait for the bank: approving the first goes on to the second, as hicoach.app's page does" do
