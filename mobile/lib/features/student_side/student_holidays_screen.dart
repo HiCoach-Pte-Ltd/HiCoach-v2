@@ -192,6 +192,10 @@ class _StudentHolidaysScreenState extends ConsumerState<StudentHolidaysScreen> {
                 HcEmptyStateCard(
                   title: screen.noneLine ?? '',
                   text: screen.noneHint ?? screen.nobodyLine ?? '',
+                  actionLabel: screen.nobodyLine == null
+                      ? null
+                      : 'Find a coach',
+                  onAction: () => context.push(Routes.studentFind),
                 )
               else
                 for (final holiday in screen.holidays)
