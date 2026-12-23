@@ -177,7 +177,7 @@ void main() {
         },
       );
       await open(t, app);
-      expect(find.text("Couldn't load this step."), findsOneWidget);
+      expect(find.text("Couldn't load this page."), findsOneWidget);
       fail = false;
       await t.tap(find.text('Try again'));
       await t.pumpAndSettle();

@@ -578,10 +578,13 @@ GoRouter buildRouter({
   // A screen to open once the person is signed in, instead of Home: a
   // hicoach.app link's, the coach's page after an install from it, or a
   // calendar screen Google sends the person back to while the app is still
-  // signing back in (a fresh page load, or the phone had closed the app).
+  // signing back in (a fresh page load, or the phone had closed the app). In a
+  // browser any screen, as a refresh starts the app again at its address.
   String? afterSignIn;
   // A hicoach.app link arrived since the app started.
   var linkOpened = false;
+  // [afterSignIn] is only the address a browser was refreshed at.
+  var refreshed = false;
   late final GoRouter router;
 
   router = GoRouter(
@@ -622,9 +625,18 @@ GoRouter buildRouter({
               : _stay;
         }
         afterSignIn = screen;
+        refreshed = false;
       } else if ((s is Restoring || s is RestoreFailed) &&
           _calendarScreens.contains(uri.path)) {
         afterSignIn = uri.toString();
+        refreshed = false;
+      } else if (web && s is Restoring && uri.path != Routes.starting) {
+        afterSignIn = uri.toString();
+        refreshed = true;
+      } else if (refreshed && s is SignedOut) {
+        // Whoever signs in next may be someone else.
+        afterSignIn = null;
+        refreshed = false;
       }
       final waiting = afterSignIn;
       if (s is SignedIn && waiting != null) {

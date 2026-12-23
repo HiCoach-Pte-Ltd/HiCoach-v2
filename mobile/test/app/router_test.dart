@@ -25,6 +25,40 @@ void main() {
     expect(find.text('Home'), findsOneWidget); // the tab
   });
 
+  testWidgets('a browser refreshed on a screen opens that screen again', (
+    t,
+  ) async {
+    t.platformDispatcher.defaultRouteNameTestValue = Routes.schedule;
+    addTearDown(t.platformDispatcher.clearDefaultRouteNameTestValue);
+    final app = TestApp(
+      token: 'tok',
+      web: true,
+      reply: (o) => _meAs(o, ['coach']),
+    );
+    await app.pump(t);
+    expect(app.container.read(routerProvider).state.uri.path, Routes.schedule);
+  });
+
+  testWidgets('a refresh that finds nobody signed in keeps no screen for the '
+      'next person', (t) async {
+    t.platformDispatcher.defaultRouteNameTestValue = Routes.schedule;
+    addTearDown(t.platformDispatcher.clearDefaultRouteNameTestValue);
+    final app = TestApp(
+      web: true,
+      reply: (o) => o.path == '/api/v1/sessions'
+          ? jsonReply(201, sessionJson())
+          : _meAs(o, ['coach']),
+    );
+    await app.pump(t);
+    unawaited(
+      app.container
+          .read(sessionControllerProvider.notifier)
+          .signInWithEmail('daniel@example.sg', 'password'),
+    );
+    await t.pumpAndSettle();
+    expect(app.container.read(routerProvider).state.uri.path, Routes.home);
+  });
+
   testWidgets('signed out, /home sends the person to Sign in', (t) async {
     final app = TestApp(reply: (o) => _meAs(o, ['coach']));
     await app.pump(t);

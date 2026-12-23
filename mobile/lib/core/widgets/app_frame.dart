@@ -344,7 +344,9 @@ class _WideShell extends ConsumerWidget {
             onInvite: () => onGo(Routes.inviteFrom(current ?? 0)),
             onSettings: () => onGo(Routes.settings),
             settingsSelected:
-                uri.path == Routes.settings ||
+                // Its rows' screens too. New lesson opens packageSend.
+                (uri.path.startsWith(Routes.settings) &&
+                    uri.path != Routes.packageSend) ||
                 uri.queryParameters['from'] == 'settings',
           ),
           Expanded(

@@ -1591,6 +1591,7 @@ The app:
 Joshua's answers to the slice 6 questions (plan `docs/superpowers/plans/2026-12-07-slice-6-coach-setup.md`).
 
 - Where the settings live (Decided): tapping the coach's photo or initials at the top of Home opens "Your profile and settings"; on a computer it is also at the bottom of the left menu.
+  - The menu's "Profile and settings" is also marked on every settings screen, and refreshing the browser opens the same screen again, unless nobody is signed in any more. Recommended: Claude's choice, 23 Dec 2026.
 - The "Rate and packages" step (Decided): it sets the hourly rate, and since 9 Dec 2026 it also opens the coach's packages (see "The packages a coach offers").
 - Cancellation window choices (Decided, with shorter windows and a night-before choice added by Joshua): 2, 4, 6, 12, 24, 48 or 72 hours before the lesson, or the night before at a time the coach picks (Decided: on the hour from 6 pm to 10 pm). The night-before window closes at that time on the day before the lesson, Singapore time: "Free to cancel until 8 pm the night before." Confirmed by Joshua, 7 Dec 2026, with how it is offered: the coach first chooses "hours before the lesson" or "a time the night before", then the hours or the time. The default stays 24 hours. A change applies to lessons booked after it; lessons and series already booked keep the window they were booked with (rule 11 of the plan review).
 - Minimum booking notice choices (Decided): none, 1, 2, 3, 6, 12 or 24 hours. The default is none.

@@ -104,7 +104,7 @@ class SetupLoading extends StatelessWidget {
         spacing: HiCoachShape.space16,
         children: [
           Text(
-            "Couldn't load this step.",
+            "Couldn't load this page.",
             style: HiCoachText.bodyStrong.copyWith(color: c.ink),
           ),
           OutlinedButton(onPressed: onRetry, child: const Text('Try again')),
