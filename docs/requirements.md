@@ -402,6 +402,11 @@ Notifications (Decided): only at critical times.
     - What doesn't, because the coach didn't cancel it: a class that closed because too few joined or because the student who started it left, a lesson HiCoach cancelled with an account, and a lesson link nobody had confirmed. A lesson that comes back because the coach takes a holiday away isn't emailed either.
     - When a notice reached the phone: Firebase took it, that phone still allows notifications and is signed in, and it has opened HiCoach in the last 7 days. The last is only for this email: Firebase goes on taking notices for some days for a phone the app was deleted from. Someone with no such phone is emailed at once, anyone else 5 minutes later when the notice didn't get through.
     - "I no longer want to receive reminders" doesn't stop it, and it has no such button. The page behind that button says it still comes.
+  - What became of something the student asked for, by the same rule: when no notice reached their phone (waits for Joshua, question Q27; Recommended: Claude's choice, 23 Dec 2026). Someone who only uses hicoach.app otherwise doesn't know whether to turn up.
+    - What counts: a lesson, weekly lesson or class they asked for, or a lesson they asked to move, that the coach accepts, declines or doesn't answer in time, or whose time someone else gets. It says what the notice in the app says, with one button: "See the lesson", or "Pick another time" when it wasn't booked.
+    - One email for each request. A weekly lesson is one request, and so is each lesson when they ask for several at once.
+    - None when the student accepts a lesson link, because the page says it is booked, and none about a lesson link that closes or a lesson the coach booked for them: they didn't ask for those.
+    - "I no longer want to receive reminders" doesn't stop it either.
   - A change to HiCoach's fee, sent to every coach, since 22 Dec 2026 (see "Changing the fee, built 22 Dec 2026").
   - Package credit paid back when a coach is removed, since 22 Dec 2026 (see "A coach who leaves").
   - An account nobody has used for 3 years, 30 days before it closes, since 22 Dec 2026 (see "Accounts nobody signs in to").

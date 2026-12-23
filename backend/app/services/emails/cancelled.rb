@@ -11,10 +11,12 @@ module Emails
   #   class_cancelled             a class, or a weekly class from a day on, that the coach cancelled, also for
   #                               the weather or a holiday. Not one that closed by itself.
   #
+  # And, by the same rule, what became of something the student asked for (Emails::Answered).
+  #
   # shortcut: only the cancellation is emailed, not a lesson that comes back when the holiday is taken away
   # (coach_holiday_removed), add it once Joshua says so.
   class Cancelled
-    KINDS = %w[lesson_cancelled_by_coach week_skipped coach_holiday coach_holiday_changed class_cancelled].freeze
+    KINDS = %w[lesson_cancelled_by_coach week_skipped coach_holiday coach_holiday_changed class_cancelled].concat(Answered::KINDS).freeze
     CLASS_REASONS = %w[coach weather holiday].freeze
     # Firebase takes a push for a phone whose app was deleted for some days before it knows, so a phone that
     # hasn't opened HiCoach this long doesn't count as reached: better an email too many than none.
@@ -24,7 +26,7 @@ module Emails
 
     def self.about?(notification) = KINDS.include?(notification.kind)
 
-    # Whether this notice says the coach cancelled something, to someone HiCoach can email.
+    # Whether this notice says the coach cancelled something, or answers a request, to someone HiCoach can email.
     def self.wanted?(notification)
       about?(notification) && cancels?(notification) && Emails.can_reach?(notification.user)
     end
@@ -38,6 +40,7 @@ module Emails
       when "coach_holiday" then data["skipped_dates"].present?
       when "coach_holiday_changed" then data["cancelled_dates"].present?
       when "class_cancelled" then CLASS_REASONS.include?(data["reason"])
+      else Answered.wanted?(notification)
       end
     end
 
@@ -105,6 +108,8 @@ module Emails
 
     # What the email says: the notices' own words, with each lesson's day and time.
     def self.message(notifications)
+      return Answered.message(notifications.first) if Answered::KINDS.include?(notifications.first.kind)
+
       said = notifications.sort_by { _1.data["date"].to_s }.filter_map { |notice| (words = Push::Words.for(notice)) && [ notice, words ] }
       return if said.empty?
 
