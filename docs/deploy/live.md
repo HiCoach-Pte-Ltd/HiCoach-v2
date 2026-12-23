@@ -811,7 +811,8 @@ from: `releases.md`, "Going back to an older server".
 
 **When not to go back.** A version can also start to keep something the one before can't read. From the release that keeps money Airwallex took
 early as credit (pull request #899), the older version breaks once one student has such credit: their Home doesn't open, and once some of it is
-used, **the job that charges lessons stops at that lesson and the ones after it aren't charged**. So don't go back past that release. Leave the new version
+used, **the job that charges lessons stops at that lesson and the ones after it aren't charged**. So don't go back past that release (`bad-days.md`, "A release goes wrong",
+names the oldest version that is safe). Leave the new version
 running, tell Claude what is wrong, and release a fix. If you did go back, release the newer version again: the lessons that waited are then charged.
 
 **Data was damaged, not the site.** Tell Claude first. Going back to a point in time makes a new database beside the old one (step 10's

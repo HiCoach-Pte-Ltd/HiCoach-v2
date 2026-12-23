@@ -39,6 +39,7 @@ module Disagreements
     private
 
     # The lesson as it would be paid: booked again, with the credit there is now (Credits::Settle).
+    # shortcut: two small questions to the database for each such lesson on the Disagreements page; load them for the page when hundreds wait.
     def as_charged
       left = Credits.balance(payer_id: @lesson.payer_id, coach_profile_id: @lesson.coach_profile_id, sport_id: @lesson.sport_id, now: @now).minutes
       Lessons::Payment.new(@lesson, now: @now, credit: [ Credits::Settle.wanted_minutes(@lesson), left ].min)
