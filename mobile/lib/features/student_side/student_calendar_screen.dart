@@ -16,6 +16,7 @@ import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/whole_text.dart';
 import '../calendar/calendar_controller.dart' show openGoogleProvider;
+import '../calendar/calendar_models.dart' show calendarConnected;
 import '../lesson/series_scope_sheet.dart' show showLessonSheet;
 import 'account_models.dart';
 import 'student_lesson_screen.dart' show StudentPageBand;
@@ -352,7 +353,7 @@ class _StudentCalendarScreenState extends ConsumerState<StudentCalendarScreen> {
   /// The server's result line. "Connected" goes once the person disconnects
   /// here, also when the screen is read again with the same address.
   String? _resultLine(StudentCalendar screen) =>
-      widget.result == 'connected' && screen.connected == null
+      calendarConnected(widget.result) && screen.connected == null
       ? null
       : screen.resultLine;
 
