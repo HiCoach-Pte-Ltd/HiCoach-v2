@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,6 +14,7 @@ import '../../features/chat/chat_controller.dart';
 import '../../features/notices/notices.dart';
 import '../../features/rain/rain_notice.dart';
 import '../../features/schedule/requests_alarm.dart';
+import '../../features/student_side/student_providers.dart';
 import '../auth/session_controller.dart';
 import '../calendar/phone_calendar_sync.dart';
 import '../layout/wide_layout.dart';
@@ -43,9 +46,15 @@ class _AppFrameState extends ConsumerState<AppFrame>
   /// The app left the screen and hasn't come back to the front yet.
   bool _wasHidden = false;
 
+  /// Looks for news once a minute, in a browser ([_lookForNews]).
+  Timer? _news;
+
   @override
   void initState() {
     super.initState();
+    if (ref.read(isWebProvider)) {
+      _news = Timer.periodic(const Duration(minutes: 1), (_) => _lookForNews());
+    }
     WidgetsBinding.instance.addObserver(this);
     FocusManager.instance.addListener(_showFocused);
     // Each sign-in tells the server about this phone, for push, opens a
@@ -66,7 +75,31 @@ class _AppFrameState extends ConsumerState<AppFrame>
           calendar.run();
         }
       }
+      // The mark the screens opened now start from.
+      if (_news != null && _isStudent(now) && !_isStudent(before)) {
+        ref.read(unreadNoticesProvider.notifier).refresh();
+      }
     }, fireImmediately: true);
+  }
+
+  static bool _isStudent(SessionState? session) =>
+      session is SignedIn && session.side == Side.student;
+
+  /// A browser gets no push. While a student's tab is in view, the bell's
+  /// number is asked for with the mark that says whether there is a new
+  /// notice, and only then are the open screens read again, as after a push.
+  /// A coach's app hears it with the requests (RequestsAlarm).
+  Future<void> _lookForNews() async {
+    if (_wasHidden || !_isStudent(ref.read(sessionControllerProvider))) return;
+    await ref.read(unreadNoticesProvider.notifier).refresh();
+    if (!mounted || !_isStudent(ref.read(sessionControllerProvider))) return;
+    final news = ref.read(newsProvider.notifier);
+    if (!news.waiting) return;
+    ref
+      ..invalidate(noticesProvider)
+      ..invalidate(pastLessonsProvider);
+    readLessonsAgain(ref.invalidate, student: true);
+    news.screensRead();
   }
 
   /// Back at the front: a signed-in coach's or student's unread counts (the
@@ -87,13 +120,21 @@ class _AppFrameState extends ConsumerState<AppFrame>
     final session = ref.read(sessionControllerProvider);
     if (session is SignedIn && session.side != null) {
       ref.read(unreadMessagesProvider.notifier).refresh();
-      ref.read(unreadNoticesProvider.notifier).refresh();
+      final asked = ref.read(unreadNoticesProvider.notifier).refresh();
       // And the list of notices, if it is open.
       ref.invalidate(noticesProvider);
       if (wasHidden) {
         final student = session.side == Side.student;
         readLessonsAgain(ref.invalidate, student: student);
-        if (!student) {
+        if (student) {
+          // Not a second time at the next look for news, unless there was no
+          // connection.
+          asked.then((answered) {
+            if (answered && mounted) {
+              ref.read(newsProvider.notifier).screensRead();
+            }
+          });
+        } else {
           // The Messages list, and an open chat with its live connection: the
           // phone may have cut it in the background without the app hearing.
           ref
@@ -149,6 +190,7 @@ class _AppFrameState extends ConsumerState<AppFrame>
 
   @override
   void dispose() {
+    _news?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     FocusManager.instance.removeListener(_showFocused);
     _router?.routerDelegate.removeListener(_changed);

@@ -20,7 +20,7 @@ class NoticeList
 
   def self.unread(user, now: Time.current) = recent(user, now: now).where(read_at: nil).count
 
-  # A mark that changes with each new notice for the login, for an app without push (the coach app in a
+  # A mark that changes with each new notice for the login, for an app without push (either app in a
   # browser) to know that something happened. Not with one being read. The count is in it because a
   # notice can be saved after a newer one. A digest, so it says neither how many there are nor when.
   # The daily clearing of old notices changes it too, which costs the app one more read.
