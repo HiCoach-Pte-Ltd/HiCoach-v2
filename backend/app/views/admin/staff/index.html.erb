@@ -28,7 +28,8 @@
           <%= staff.approves_payouts? ? "Yes" : "No" %>
           <% if @approver && staff.user_id != current_staff.id %>
             <% if staff.approves_payouts? %>
-              <%= button_to "Take away", approver_admin_staff_path(staff), method: :delete, class: "admin-link-button admin-danger" %>
+              <%= button_to "Take away", approver_admin_staff_path(staff), method: :delete, class: "admin-link-button admin-danger",
+                            form: { onsubmit: "return confirm('Take away the approval from #{j staff.email}? They can no longer send payouts, decide disagreements, remove coaches or change the fee.')" } %>
             <% else %>
               <%= button_to "Let them approve", approver_admin_staff_path(staff), method: :post, class: "admin-link-button",
                             form: { onsubmit: "return confirm('Let #{j staff.email} send payouts, decide disagreements, remove coaches and change the fee?')" } %>

@@ -436,7 +436,7 @@ It prints the one line that deletes the copies of v1's photos and videos, if the
 
 After the go nothing here can be undone without losing what people did since.
 
-**Step 9, go.** First the old app's holds and timed jobs (`cutover.md`, step 9). Then run the workflow with the jobs `on`. The first emails go out within 5 minutes. `https://api.hicoach.app/up/jobs` must say "Jobs are running." Then the reviewers' two sign-ins, if a
+**Step 9, go.** First the old app's holds (`cutover.md`, step 9). Its timed jobs stay until the morning after the release. Then run the workflow with the jobs `on`. The first emails go out within 5 minutes. `https://api.hicoach.app/up/jobs` must say "Jobs are running." Then the reviewers' two sign-ins, if a
 store may still look at the app:
 
 ```sh
