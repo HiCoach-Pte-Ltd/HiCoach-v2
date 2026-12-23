@@ -80,6 +80,28 @@ class GroupClasses::PayingTest < ActiveSupport::TestCase
     end
   end
 
+  test "the page has the prices by class size until the class starts, then the one it came to, and none once it is over" do
+    group_class = make_class
+    %i[marcus priya sarah_koh].each { give_card(users(_1)) }
+    with_payments do
+      %i[marcus priya sarah_koh].each { join(group_class, _1) }
+      screen = ->(at) { Student::App::ClassScreen.new(group_class.reload, users(:priya), now: at).call }
+      price = ->(at) { screen.(at)[:rows].find { _1[:label] == "Price" }&.fetch(:value) }
+      starts = t("2026-12-16 08:00")
+
+      assert_equal "S$50 to S$60 each", price.(starts - 1.minute)
+      assert_includes screen.(starts - 1.minute)[:notes].pluck(:label), "What each student pays"
+      assert_match(/\ADaniel has been told\. You're in/, screen.(starts - 1.minute)[:lines].first)
+
+      assert_equal "S$50 each", price.(starts)
+      assert_empty screen.(starts)[:notes]
+      assert_match(/\AYou're in/, screen.(starts)[:lines].first)
+
+      assert_nil price.(starts + 1.hour), "what was paid is said above"
+      assert_empty screen.(starts + 1.hour)[:notes]
+    end
+  end
+
   # The job's run and another one overlap: the other charges the class at the moment this one goes to
   # charge its first place, which is after this one read that the place wasn't charged yet.
   test "two runs charging one class at once take each place's money once, and nobody is recorded as owing" do

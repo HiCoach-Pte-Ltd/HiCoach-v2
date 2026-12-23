@@ -69,20 +69,22 @@
       <p><%= @page.description %></p>
     <% end %>
     <%= render "web/home/facts", rows: @page.rows, notes: [], maps_url: Places.maps_url(@group_class) %>
-    <div class="web-notes">
-      <div class="web-notes-item web-class-note">
-        <p class="web-notes-label">What each student pays</p>
-        <% [ *@page.price_lines, @page.distance_line, @page.price_note, @page.minimum_line, @page.cancel_line ].compact.each do |line| %>
-          <p><%= line %></p>
+    <% unless @page.started? %>
+      <div class="web-notes">
+        <div class="web-notes-item web-class-note">
+          <p class="web-notes-label">What each student pays</p>
+          <% [ *@page.price_lines, @page.distance_line, @page.price_note, @page.minimum_line, @page.cancel_line ].compact.each do |line| %>
+            <p><%= line %></p>
+          <% end %>
+        </div>
+        <% if @page.prerequisite %>
+          <div class="web-notes-item web-class-note">
+            <p class="web-notes-label">Before you join</p>
+            <p><%= @page.prerequisite %></p>
+          </div>
         <% end %>
       </div>
-      <% if @page.prerequisite %>
-        <div class="web-notes-item web-class-note">
-          <p class="web-notes-label">Before you join</p>
-          <p><%= @page.prerequisite %></p>
-        </div>
-      <% end %>
-    </div>
+    <% end %>
   <% end %>
 
   <% if (invite = @page.invite) %>
