@@ -619,7 +619,8 @@ Five more notes, best read on the rehearsal's check, a week before the night:
 - **"card lessons to come with no price in v1":** v2 charges the coach's rate for each, as shown beside it. If the lesson was
   meant to be free, ask Claude before the jobs are turned on.
 
-**"dates to come on which a coach had other hours in v1":** v2 offers the coach's usual hours on these dates. A week before the
+**"dates to come on which a coach had other hours in v1":** the import moves these hours, so only the few it couldn't tell for sure are
+listed (no hours given, past midnight, or no date). v2 offers the coach's usual hours on them. If the number is 0, there is nothing to do. A week before the
 night, from the rehearsal's check, open each coach by the id in the rehearsal site's admin panel (`rehearsal.md`, "Running the
 import", step 5, says how) and write to them. After the move they block hours with a busy event in the calendar they connected, or the
 whole day with "Set a holiday" in Schedule, which cancels that day's lessons. Extra hours on one date can't be opened: a student

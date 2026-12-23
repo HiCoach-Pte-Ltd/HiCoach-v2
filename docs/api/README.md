@@ -1627,7 +1627,7 @@ The coach's settings (spec, "Coach set-up, 7 Dec 2026"). `200`, example `docs/ap
 
 ### GET /api/v1/coach/weekly_hours, PUT /api/v1/coach/weekly_hours
 
-The weekly hours (design Setup-hours). `200`, example `docs/api/examples/coach_weekly_hours.json`: seven `days`, Monday first, each `{weekday, name, blocks: [{starts, ends, label}], line}` (`line` is "Day off" for a day with no hours, else `null`), plus `line` and `calendar_connected`. PUT `{"days": [{"weekday": 1, "blocks": [{"starts": "07:00", "ends": "10:00"}]}]}` replaces the whole week (a weekday not sent is a day off; blocks that touch are kept as one) and answers the same shape, or `422 invalid_hours`. Lessons already booked stay.
+The weekly hours (design Setup-hours). `200`, example `docs/api/examples/coach_weekly_hours.json`: seven `days`, Monday first, each `{weekday, name, blocks: [{starts, ends, label}], line}` (`line` is "Day off" for a day with no hours, else `null`), plus `line` and `calendar_connected`. `other_dates` are the dates from today on with hours of their own in place of the usual ones (from the old app), each `{date, name, hours}`; `DELETE /api/v1/coach/weekly_hours/other_dates/:date` gives one its usual hours again and answers the same shape (a date with none changes nothing). PUT `{"days": [{"weekday": 1, "blocks": [{"starts": "07:00", "ends": "10:00"}]}]}` replaces the whole week (a weekday not sent is a day off; blocks that touch are kept as one) and answers the same shape, or `422 invalid_hours`. Lessons already booked stay.
 
 ### GET /api/v1/coach/sports, POST /api/v1/coach/sports, PATCH /api/v1/coach/sports/:id, DELETE /api/v1/coach/sports/:id
 

@@ -220,7 +220,8 @@ but anyone who types the address can join with Google or Apple. The emptying wou
 payment of theirs would be real money. So the night has a check that counts them first, and you stop if it isn't 0.
 
 **The emptying also clears what staff typed**: the staff list, a changed fee, promo codes, banners and the oldest app version.
-Put those in after the import, not before.
+Put those in after the import, not before. The old app's 2 banners don't move either: add the ones you still want under **Banners**, which asks
+for the picture, what it says and its dates.
 
 ## Step by step
 

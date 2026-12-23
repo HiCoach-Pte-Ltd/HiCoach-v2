@@ -133,11 +133,10 @@ class Import::V1::ChecksTest < ActiveSupport::TestCase
     coach = moved(:daniel).coach_profile.id
     listed = ->(result) { result.lines.drop_while { !_1.start_with?("note  dates to come") }.take_while { _1.start_with?("note  dates to come", "    v2 coach ") } }
 
-    # Not the date that is over (1 Feb), the Monday with his usual hours (15 Mar), or Nora, who isn't moved.
+    # Not the dates whose hours moved (1 Feb, 8 and 15 Mar), or Nora, who isn't moved.
     result = check
     assert_equal [
-      "note  dates to come on which a coach had other hours in v1 than v2 offers: 4",
-      "    v2 coach #{coach}, Mon 8 Mar 2027: 9:00 to 11:00 am in v1, 7:00 to 9:00 am in v2",
+      "note  dates to come on which a coach had other hours in v1 than v2 offers: 3",
       "    v2 coach #{coach}, Tue 9 Mar 2027: no hours in v1, 6:00 to 7:00 pm in v2. v1 does not say whether the day was blocked",
       "    v2 coach #{coach}, Wed 17 Mar 2027: 11:00 pm to 1:00 am in v1, no hours in v2",
       "    v2 coach #{coach}, a date v1 does not give: no hours in v1"
@@ -146,7 +145,10 @@ class Import::V1::ChecksTest < ActiveSupport::TestCase
 
     # The day itself still counts, and is gone the day after. A holiday the coach has set by then takes the hours away.
     CoachHoliday.create!(coach_profile_id: coach, starts_on: "2027-03-09", ends_on: "2027-03-09", set_at: NOW)
-    assert_match "Mon 8 Mar 2027", listed.(travel_to(t("2027-03-08 23:30")) { Import::V1::Checks.call })[1]
+    # A date that moved is listed once v2 no longer offers its hours.
+    SingleDateHours.where(on: "2027-03-08").delete_all
+    assert_equal "    v2 coach #{coach}, Mon 8 Mar 2027: 9:00 to 11:00 am in v1, 7:00 to 9:00 am in v2",
+                 listed.(travel_to(t("2027-03-08 23:30")) { Import::V1::Checks.call })[1]
     assert_match "Wed 17 Mar 2027", listed.(travel_to(t("2027-03-09 00:30")) { Import::V1::Checks.call })[1]
   end
 
