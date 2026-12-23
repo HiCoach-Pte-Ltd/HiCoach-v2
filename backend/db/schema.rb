@@ -1117,6 +1117,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_12_24_020000) do
     t.datetime "failed_at"
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
+    t.datetime "sending_since"
     t.index ["airwallex_id"], name: "index_payouts_on_airwallex_id", unique: true
     t.index ["request_id"], name: "index_payouts_on_request_id", unique: true
     t.index ["staff_id"], name: "index_payouts_on_staff_id"
