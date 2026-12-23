@@ -666,6 +666,9 @@ module Copy
     date.strftime("%-d %b %Y")
   end
 
+  # As the app says it. provider: "google" or "apple".
+  def self.provider_unavailable(provider) = "#{provider.capitalize} sign-in isn't available right now. Try again in a minute."
+
   # "Sat 12 Dec, 11:00 am".
   def self.day_time(time)
     "#{day(time)}, #{time(time)}"
