@@ -6,7 +6,6 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/widgets/hc_text_field.dart';
-import '../../core/widgets/sheet_answers.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import 'student_models.dart';
 import 'student_page.dart';

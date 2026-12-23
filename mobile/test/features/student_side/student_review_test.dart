@@ -731,6 +731,8 @@ void main() {
       await _open(t, app, Routes.studentReviews('daniel-reyes'));
       expect(find.text('No reviews yet'), findsOneWidget);
       expect(find.text('Older reviews'), findsNothing);
+      await _tap(t, find.text('Book a lesson'));
+      expect(_path(app), Routes.studentBook('daniel-reyes'));
     });
   });
 }

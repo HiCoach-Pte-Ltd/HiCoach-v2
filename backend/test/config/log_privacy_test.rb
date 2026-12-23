@@ -7,6 +7,7 @@ class LogPrivacyTest < ActionDispatch::IntegrationTest
               "birth_year" => "2017", "child_birth_year" => "2017", "child_birth_years" => [ "2017" ],
               "whatsapp_number" => "+65 8000 0000", "mobile" => "+65 8000 0000", "location_name" => "1 Example Road",
               "location_detail" => "Unit 01-01", "trips_start_from" => "1 Example Road", "text" => "See you at the court.",
+              "title" => "Chloe's backhand",
               "note" => "Sore elbow", "reason" => "Not well", "detail" => "Not well", "words" => "A kind coach.", "query" => "Chloe" }.freeze
   # What says which request went wrong stays readable.
   KEPT = { "id" => "7", "lesson_id" => "7", "scope" => "this_lesson", "starts_at" => "2026-12-19T11:00:00+08:00", "platform" => "ios",

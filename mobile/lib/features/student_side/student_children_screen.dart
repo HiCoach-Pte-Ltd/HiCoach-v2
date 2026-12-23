@@ -8,6 +8,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/sharing/sharing.dart';
+import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../lesson/series_scope_sheet.dart' show showLessonSheet;
 import '../links/link_form_widgets.dart' show LinkDropdown;
@@ -146,7 +147,6 @@ class _StudentChildrenScreenState extends ConsumerState<StudentChildrenScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final c = context.colors;
     final state = ref.watch(childrenProvider);
     final screen = state.value;
     final refusal = _refusal;
@@ -170,7 +170,7 @@ class _StudentChildrenScreenState extends ConsumerState<StudentChildrenScreen> {
             ]
           : [
               if (screen.noneLine case final line?)
-                Text(line, style: HiCoachText.bodyText.copyWith(color: c.ink)),
+                HcEmptyStateCard(title: line, text: screen.noneHint ?? ''),
               for (final child in screen.children)
                 _ChildCard(
                   key: ValueKey('child-${child.id}'),

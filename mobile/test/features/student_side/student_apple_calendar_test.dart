@@ -23,6 +23,7 @@ import 'package:material_ui/material_ui.dart'
 import '../../support/fake_api.dart';
 import '../../support/fake_phone_calendar.dart';
 import '../../support/parse_example.dart';
+import '../../support/slow_answer.dart';
 
 // Apple Calendar on the student's calendar screen (slice 9, piece 6; spec,
 // "Slice 9's choices"). The iPhone's calendars are FakePhoneCalendar and the
@@ -395,7 +396,7 @@ void main() {
       expect(_text(useLabel), findsOneWidget);
       expect(_text(googleTitle), findsNothing);
       expect(
-        _text("Connecting Google Calendar isn't available yet."),
+        _text("Connecting Google Calendar isn't available yet"),
         findsNothing,
       );
       expect(_key('calendar-connect'), findsNothing);
@@ -856,4 +857,60 @@ void main() {
       });
     });
   }
+
+  group('leaving before the answer', () {
+    testPhone('Apple Calendar allowed is turned on', (t) async {
+      final server = _Server();
+      final phone = _Phone(
+        calendar: FakePhoneCalendar(
+          allows: CalendarAccess.notAsked,
+          calendars: _calendars,
+          events: _events,
+        ),
+      );
+      final app = _app(server, phone: phone);
+      await _open(t, app);
+      final asked = phone.calendar.askHold = Completer<void>();
+      await _show(t, _key('apple-use'));
+      await t.tap(_key('apple-use'));
+      await t.pump();
+      await goTo(t, app, Routes.studentHome);
+      asked.complete();
+      await t.pumpAndSettle();
+      expect(_turnOns(app), hasLength(1));
+      expect(server.here, isTrue);
+      expect(t.takeException(), isNull);
+    });
+
+    testPhone('Apple Calendar not turned on is told', (t) async {
+      // On another iPhone since the page was read.
+      final server = _Server();
+      final app = _app(server, phone: _Phone());
+      await _open(t, app);
+      server.elsewhere = true;
+      await _show(t, _key('apple-use'));
+      await answeredAfter(
+        t,
+        app,
+        _key('apple-use'),
+        () => goTo(t, app, Routes.studentHome),
+      );
+      expect(find.text('test message for calendar_other_on'), findsOneWidget);
+    });
+
+    testPhone('Apple Calendar turned off is told', (t) async {
+      final server = _Server(here: true);
+      final app = _app(server, phone: _Phone(on: true));
+      await _open(t, app);
+      await _tap(t, 'apple-turn-off');
+      await answeredAfter(
+        t,
+        app,
+        _key('calendar-sheet-confirm'),
+        () => goTo(t, app, Routes.studentHome),
+      );
+      expect(server.here, isFalse);
+      expect(find.text(turnOff['done_line'] as String), findsOneWidget);
+    });
+  });
 }

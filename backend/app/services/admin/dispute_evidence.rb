@@ -80,6 +80,10 @@ module Admin
         (LessonMoney::Line.new(label: "Late cancellation charge", value: Copy.money(@place.late_charge_cents)) if @place.late_charge_cents) ].compact
     end
 
+    # What had gone back to the card already, for the bank: Airwallex's number is the receipt. A package's are with
+    # the package.
+    def refunds = @payment ? @payment.card_refunds.reject(&:failed?).sort_by(&:created_at) : []
+
     def history = LessonTimeline.new(@record).rows
 
     # When HiCoach wrote the lesson or class into someone's "HiCoach" calendar, and where.

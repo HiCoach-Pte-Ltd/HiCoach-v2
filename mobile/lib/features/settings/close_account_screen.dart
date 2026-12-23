@@ -105,6 +105,7 @@ class _CloseAccountScreenState extends ConsumerState<CloseAccountScreen> {
       return SettingsPage(
         title: CloseAccountScreen.title,
         back: widget.back,
+        student: widget.side == Side.student,
         children: [
           if (state.hasError)
             _Failed(onRetry: () => ref.invalidate(_provider))
@@ -127,6 +128,7 @@ class _CloseAccountScreenState extends ConsumerState<CloseAccountScreen> {
     return SettingsPage(
       title: page.title,
       back: widget.back,
+      student: widget.side == Side.student,
       action: confirm == null
           ? null
           : FilledButton(

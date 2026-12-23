@@ -12,7 +12,6 @@ import '../../core/sharing/sharing.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/lesson_action_bar.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
-import '../../core/widgets/sheet_answers.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import '../links/link_form_widgets.dart' show LinkDropdown;
 import '../places/place_field.dart';

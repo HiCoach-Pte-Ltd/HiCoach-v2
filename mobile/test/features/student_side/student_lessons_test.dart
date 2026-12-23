@@ -405,6 +405,40 @@ void main() {
       await app.pump(t);
       await _open(t, app, Routes.studentLessons);
       expect(find.text('Nothing coming up'), findsOneWidget);
+      expect(
+        find.text(
+          "To book a lesson, tap Book on your coach's card on Home, or open "
+          "your coach's link.",
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Find a coach'), findsNothing);
+    });
+
+    testPhone('with no coach at all, leads to Find a coach', (t) async {
+      final app = _app(
+        reply: (o) => switch (o.path) {
+          _homePath => jsonReply(200, {
+            ..._example('home'),
+            'find_coach': {
+              'title': 'No lessons yet',
+              'line': "Find a coach, or open your coach's link.",
+              'button': 'Find a coach',
+            },
+          }),
+          _lessonsPath => jsonReply(200, {'lessons': <Object?>[]}),
+          _ => null,
+        },
+      );
+      await app.pump(t);
+      await _open(t, app, Routes.studentLessons);
+      expect(
+        find.text("Find a coach, or open your coach's link."),
+        findsOneWidget,
+      );
+      await t.tap(find.text('Find a coach'));
+      await t.pumpAndSettle();
+      expect(_path(app), Routes.studentFind);
     });
 
     testPhone('opens only what has a page in the app', (t) async {

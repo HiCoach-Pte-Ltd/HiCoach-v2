@@ -9,6 +9,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/widgets/avatar.dart';
+import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/hc_text_field.dart';
 import '../../core/widgets/ink_band.dart';
 import '../lesson/series_scope_sheet.dart' show showLessonSheet;
@@ -374,7 +375,15 @@ class _ReviewsState extends ConsumerState<StudentReviewsScreen> {
               ),
             ]
           : [
-              RatingLine(page.rating),
+              if (page.reviews.isEmpty)
+                HcEmptyStateCard(
+                  title: page.rating.line,
+                  text: '',
+                  actionLabel: 'Book a lesson',
+                  onAction: () => context.push(Routes.studentBook(widget.slug)),
+                )
+              else
+                RatingLine(page.rating),
               for (final review in page.reviews)
                 ReportableReview(review, slug: widget.slug, words: page.report),
               if (_moreFailed case final failed?) StudentRefusal(failed),

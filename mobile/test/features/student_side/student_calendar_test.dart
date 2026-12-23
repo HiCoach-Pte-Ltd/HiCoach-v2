@@ -15,6 +15,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../support/fake_api.dart';
 import '../../support/parse_example.dart';
+import '../../support/slow_answer.dart';
 import '../links/links_test.dart' show FakeSharing;
 
 // "Google Calendar" in the app (piece A9, 5), on the API's example answers
@@ -214,7 +215,7 @@ void main() {
     expect(find.byKey(const ValueKey('calendar-result')), findsNothing);
     expect(_reads(app), [null]);
 
-    await _tap(t, find.text("Google's page"));
+    await _tap(t, find.text("Open Google's page"));
     expect(sharing.opened, [Uri.parse(part['apple_url'] as String)]);
     expect(t.takeException(), isNull);
   });
@@ -303,7 +304,7 @@ void main() {
     expect(_connect, findsNothing);
     expect(find.text(said), findsNothing);
     expect(
-      find.text("Connecting Google Calendar isn't available yet."),
+      find.text("Connecting Google Calendar isn't available yet"),
       findsOneWidget,
     );
     expect(find.text('See your lessons'), findsOneWidget);
@@ -499,7 +500,7 @@ void main() {
   });
 
   for (final (part, screen, labels) in [
-    ('connected', () => _connected, ["Google's page", 'Disconnect']),
+    ('connected', () => _connected, ["Open Google's page", 'Disconnect']),
     ('connect', () => _accessLost, ['Connect Google Calendar']),
     ('off', () => _off, ['See your lessons']),
   ]) {
@@ -640,6 +641,23 @@ void main() {
       await t.pumpAndSettle();
       expect(_at(app), '${Routes.studentCalendar}?calendar=connected');
       expect(find.text(_results['connected']!), findsOneWidget);
+    });
+  });
+
+  group('leaving before the answer', () {
+    testPhone('Disconnect refused is told', (t) async {
+      final app = _app(
+        reply: (o) => o.method == 'DELETE' ? errorReply(422, 'refused') : null,
+      );
+      await _onCalendar(t, app);
+      await _tap(t, _disconnect);
+      await answeredAfter(
+        t,
+        app,
+        _sure,
+        () => goTo(t, app, Routes.studentHome),
+      );
+      expect(find.text('test message for refused'), findsOneWidget);
     });
   });
 }

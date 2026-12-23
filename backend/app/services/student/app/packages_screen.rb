@@ -7,7 +7,7 @@ module Student
       TITLE = "Your packages".freeze
       PATH = "/api/v1/student/packages".freeze
       # Recommended: Claude's choice, 16 Dec 2026.
-      NONE_LINE = "You have no packages or credit yet.".freeze
+      NONE_LINE = "No packages or credit yet".freeze
 
       def initialize(user, now:)
         @user = user

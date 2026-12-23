@@ -102,6 +102,12 @@ module Packages
                      .find_each { settle(_1, now: now) }
     end
 
+    # What the coach is told when a dispute they read of while it was open is lost (Payments::Chargeback).
+    def self.lost_data(dispute)
+      purchase = dispute.package_purchase
+      package_data(purchase).merge(payer_name: purchase.payer.name, minutes: dispute.credit_minutes, amount_cents: -dispute.coach_earnings.sum(:amount_cents))
+    end
+
     # For HiCoach's staff, beside the disputed amount: what the dispute has done. Nil when nothing.
     def self.note(dispute)
       return "part of the payment: nothing is taken, settle it by hand" unless whole?(dispute)

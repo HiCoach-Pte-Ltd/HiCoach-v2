@@ -350,7 +350,16 @@ Do them in this order. After each one, copy what is printed between the two blan
    What you should see: lines starting `ok` or `NO`, then "Every number passes." or "NO-GO". A `NO`
    line is a finding, not a mistake of yours. What each line means: `docs/deploy/cutover.md`.
 
-6. When you are done for the day:
+6. Who should have a saved card. It writes nothing, and it can be run at any time once a copy of v1 is loaded.
+
+   ```bash
+   bash rehearsal.sh import cards
+   ```
+
+   What you should see: "v1 saved cards. Nothing was written." and a few counts, then the v2 ids of the people who
+   have no card in v2. On the rehearsal site that is everyone, because no card has moved. Added 23 Dec 2026, not run.
+
+7. When you are done for the day:
 
    ```bash
    bash rehearsal.sh stop
@@ -448,6 +457,9 @@ bash rehearsal.sh destroy
 It lists what it will delete and asks you to type `hicoach-rehearsal`. Anything else stops it. It
 deletes the site, the database machine with both databases, the bucket, the key pair, the rehearsal
 secrets and the private network. It doesn't touch the test site, the live v2 or anything on AWS.
+
+The same script has a way for cutover night on the live server, `bash rehearsal.sh live ...`, with its own names, keys and
+bucket. It is in `docs/deploy/live.md`, "The night". Without the word `live` the script never touches the live project.
 
 What `destroy` leaves behind:
 

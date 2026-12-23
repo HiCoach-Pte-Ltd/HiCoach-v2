@@ -473,7 +473,12 @@ module Student
 
     def weekly_renewal_line(book)
       cents = book.weekly_renewal_cents or return
-      "Your package renews each time its credit is used up: #{Copy.money(cents)} is then taken from your card."
+      lessons, each = book.first_weeks_renewals
+      return "Your package renews each time its credit is used up: #{Copy.money(cents)} is then taken from your card." if each.size < 2
+
+      sum = each.uniq.one? ? "#{each.size} x #{Copy.money(each.first)}" : "#{Copy.money(each.sum)} in all"
+      "Your package renews each time its credit is used up. Booking the first #{lessons} weekly lessons renews it " \
+        "#{each.size == 2 ? 'twice' : "#{each.size} times"}: #{sum} is then taken from your card."
     end
 
     # "S$80 a lesson." in front of hicoach.app's money line while the request is weekly, as nothing is held yet to

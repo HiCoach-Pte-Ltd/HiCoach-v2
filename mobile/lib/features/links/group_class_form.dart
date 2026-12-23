@@ -11,6 +11,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/left_early.dart';
 import '../../core/widgets/refusal.dart';
 import '../home/home_controller.dart';
 import '../places/place_field.dart';
@@ -293,6 +294,8 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
     });
     if (missing != null) return;
     setState(() => _sending = true);
+    final messenger = ScaffoldMessenger.of(context);
+    final container = ProviderScope.containerOf(context);
     try {
       final json = await ref
           .read(apiClientProvider)
@@ -322,20 +325,26 @@ class _GroupClassFormState extends ConsumerState<GroupClassForm> {
           );
       final made = GroupClassDetails.fromJson(json);
       // A weekly class takes its time at once: the requests for it are declined.
-      ref
+      container
         ..invalidate(scheduleProvider)
         ..invalidate(requestsProvider)
         ..invalidate(homeControllerProvider);
-      if (mounted) context.go(Routes.groupClassShare(made.id));
-    } on ApiError catch (e) {
-      if (mounted) setState(() => _error = e.message);
-    } on FormatException {
-      if (mounted) {
-        setState(
-          () =>
-              _error = 'The server sent something the app does not understand.',
-        );
+      if (mounted && stillOpen(this)) {
+        context.go(Routes.groupClassShare(made.id));
+      } else {
+        messenger
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Your class is ready. Open it on Schedule to share its link.',
+              ),
+            ),
+          );
       }
+    } on Object catch (e) {
+      if (saidOnceClosed(this, messenger, e)) return;
+      setState(() => _error = refusalMessage(e));
     } finally {
       if (mounted) setState(() => _sending = false);
     }

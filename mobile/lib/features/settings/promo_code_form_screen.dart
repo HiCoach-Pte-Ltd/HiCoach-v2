@@ -14,6 +14,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/left_early.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
 import '../../core/widgets/radio_row.dart';
 import '../../core/widgets/section_label.dart';
@@ -164,6 +165,7 @@ class _PromoCodeFormScreenState extends ConsumerState<PromoCodeFormScreen> {
       _sending = true;
       _error = null;
     });
+    final messenger = ScaffoldMessenger.of(context);
     try {
       await ref.read(promoCodesProvider.notifier).add({
         'code': _code.text,
@@ -175,12 +177,11 @@ class _PromoCodeFormScreenState extends ConsumerState<PromoCodeFormScreen> {
         if (_maxUses.text.trim().isNotEmpty) 'max_uses': _typed(_maxUses.text),
         if (_endsOn case final day?) 'ends_on': isoDate(day),
       });
-      if (!mounted) return;
+      if (!mounted || !stillOpen(this)) return;
       context.canPop() ? context.pop() : context.go(Routes.settingsPromoCodes);
-    } on ApiError catch (e) {
-      if (mounted) setState(() => _error = e.message);
-    } on FormatException {
-      if (mounted) setState(() => _error = _notUnderstood);
+    } on Object catch (e) {
+      if (saidOnceClosed(this, messenger, e)) return;
+      setState(() => _error = refusalMessage(e));
     } finally {
       if (mounted) setState(() => _sending = false);
     }

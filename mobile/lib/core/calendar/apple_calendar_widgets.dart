@@ -47,24 +47,24 @@ Future<bool> askFirst(
 /// `replace_google` sheet when Google Calendar is connected
 /// ([googleConnected]), then iOS's question when iOS hasn't asked yet
 /// ([asking] is told while it shows), and calls [turnOn] with full access
-/// only. Refused or "Add events only" stops there, for the screen to say so
-/// (it reads [appleAccessProvider] again).
+/// only, also when the person has left the screen meanwhile. Refused or "Add
+/// events only" stops there, for the screen to say so (it reads
+/// [appleAccessProvider] again).
 Future<void> useAppleCalendar(
-  BuildContext context,
-  WidgetRef ref, {
+  BuildContext context, {
   required AppleCalendarPart apple,
   required bool googleConnected,
   required bool replace,
   required void Function(bool asking) asking,
   required Future<void> Function({required bool replace}) turnOn,
 }) async {
+  final container = ProviderScope.containerOf(context);
   var replacing = replace;
   if (googleConnected && !replacing) {
     if (!await askFirst(context, apple.replaceGoogle)) return;
-    if (!context.mounted) return;
     replacing = true;
   }
-  final phone = ref.read(phoneCalendarProvider);
+  final phone = container.read(phoneCalendarProvider);
   var access = await phone.access();
   if (access == CalendarAccess.notAsked) {
     asking(true);
@@ -74,8 +74,8 @@ Future<void> useAppleCalendar(
       asking(false);
     }
   }
-  ref.invalidate(appleAccessProvider);
-  if (access != CalendarAccess.full || !context.mounted) return;
+  container.invalidate(appleAccessProvider);
+  if (access != CalendarAccess.full) return;
   await turnOn(replace: replacing);
 }
 

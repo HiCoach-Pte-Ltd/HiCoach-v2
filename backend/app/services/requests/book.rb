@@ -258,6 +258,17 @@ module Requests
       nil
     end
 
+    # The lessons made first once the coach accepts (Series::Extend::AHEAD_DAYS) take their credit at once, so a small
+    # package can renew more than once for them: [ how many lessons, what the card pays each time in cents ].
+    # shortcut: a series that a weekly class ends before its 4th lesson is counted as 4, when that is ever seen.
+    def first_weeks_renewals
+      lessons = planned
+      weeks = Series::Extend::AHEAD_DAYS / 7
+      [ lessons.size * weeks, Packages::Renew.each_cents(credit_batches, lessons.sum { Credits::Settle.wanted_minutes(_1) } * weeks, now: @now) ]
+    rescue Refused
+      [ 0, [] ]
+    end
+
     # How many of the lessons asked for (a weekly lesson: its first ones) are already past their free cancelling, so
     # they are paid for once the coach accepts, for the money line. 0 when none of those would cost anything, and
     # while the request would be refused.

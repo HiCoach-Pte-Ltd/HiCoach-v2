@@ -158,7 +158,7 @@ class WebBookingDetailsTest < ActionDispatch::IntegrationTest
       renews = "This uses the last of your package's credit, so it renews once Daniel accepts: S$160 is then taken from your card."
       assert_equal "Paid with your credit. #{FREE} #{renews}", line(times: [ SUNDAY ])
       assert_equal "#{with_credit(60)} #{held(4000)} #{renews}", line(times: [ WEDNESDAY ], length: "90"), "credit covers a part"
-      weekly = "Your package renews each time its credit is used up: S$160 is then taken from your card."
+      weekly = "Your package renews each time its credit is used up. Booking the first 4 weekly lessons renews it twice: 2 x S$160 is then taken from your card."
       assert_equal "S$80 a lesson. #{FREE} #{weekly}", line(times: [ SUNDAY ], repeat: "1")
       bought.credit_batch.update!(minutes: 120)
       assert_equal "S$80 a lesson. #{FREE} #{weekly}", line(times: [ SUNDAY ], repeat: "1"), "its later weeks use up the rest"

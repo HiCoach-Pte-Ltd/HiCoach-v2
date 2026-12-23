@@ -6,19 +6,15 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
-import '../../core/api/api_error.dart';
 import '../../core/widgets/hc_text_field.dart';
+import '../../core/widgets/left_early.dart';
 import '../../core/widgets/radio_row.dart';
 import '../../core/widgets/refusal.dart';
 import '../../core/widgets/segmented_control.dart';
-import '../../core/widgets/sheet_answers.dart';
 import '../lesson/series_scope_sheet.dart' show SheetGrabber, showLessonSheet;
 import '../places/place_field.dart';
 import 'settings_controller.dart';
 import 'settings_models.dart';
-
-const settingsNotUnderstood =
-    'The server sent something the app does not understand.';
 
 /// The lesson rules picked from a list of choices.
 enum RuleKind {
@@ -91,18 +87,11 @@ class _RuleSheetState extends ConsumerState<_RuleSheet> {
       _error = null;
     });
     final messenger = ScaffoldMessenger.of(context);
-    void failed(String message) {
-      if (saidOnceClosed(this, messenger, message) || !mounted) return;
-      setState(() => _error = message);
-    }
-
     try {
       await ref.read(settingsProvider.notifier).change(choice.body);
-    } on ApiError catch (e) {
-      if (e.status == 401) return;
-      failed(e.message);
-    } on FormatException {
-      failed(settingsNotUnderstood);
+    } on Object catch (e) {
+      if (saidOnceClosed(this, messenger, e)) return;
+      setState(() => _error = refusalMessage(e));
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -298,11 +287,6 @@ class _SurchargeSheetState extends ConsumerState<_SurchargeSheet> {
       _error = null;
     });
     final messenger = ScaffoldMessenger.of(context);
-    void failed(String message) {
-      if (saidOnceClosed(this, messenger, message) || !mounted) return;
-      setState(() => _error = message);
-    }
-
     try {
       await ref.read(settingsProvider.notifier).change({
         'surcharge_tiers': [for (final t in tiers) t.toBody()],
@@ -314,11 +298,9 @@ class _SurchargeSheetState extends ConsumerState<_SurchargeSheet> {
       messenger.showSnackBar(
         const SnackBar(content: Text('Distance surcharges saved')),
       );
-    } on ApiError catch (e) {
-      if (e.status == 401) return;
-      failed(e.message);
-    } on FormatException {
-      failed(settingsNotUnderstood);
+    } on Object catch (e) {
+      if (saidOnceClosed(this, messenger, e)) return;
+      setState(() => _error = refusalMessage(e));
     } finally {
       if (mounted) setState(() => _sending = false);
     }

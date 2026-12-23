@@ -187,7 +187,7 @@
         <a class="web-action" href="<%= chat_path %>"><%= @page.message_label %><%= icon(:messages) %></a>
       <% end %>
       <% leavers.each do |learner| %>
-        <button type="button" class="web-action web-action-danger" popovertarget="leave-<%= learner.id %>"><%= learner.button %><%= icon(:close) %></button>
+        <button type="button" class="web-action web-action-danger" popovertarget="leave-<%= learner.id %>"><%= learner.button %><%= icon(:cancel) %></button>
       <% end %>
     </div>
   <% end %>
