@@ -56,7 +56,7 @@ module Emails
 
     def place_lost
       lines = [ "We couldn't hold the payment for #{whose} place in #{title} on #{day_time}, so the place is given up. " \
-                "Nothing was charged." ]
+                "#{Payments::PlaceMoneyBack.line([ @place ], @place.payer) || "Nothing was charged."}" ]
       lines << "It was the third time, so the later weeks are given up too." if @data["weekly_ended"]
       lines << "Check your card, then join again if there is still space."
       Message.new(subject: "#{whose.upcase_first} place in the class on #{day} is given up", lines: lines,

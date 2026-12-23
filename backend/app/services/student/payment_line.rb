@@ -152,7 +152,7 @@ module Student
 
     def owed
       unpaid = @subject.unpaid_charge
-      return [] if unpaid.nil? || charged
+      return [] if unpaid.nil? || (charged && charged.status != "returned")
 
       amount = Copy.money(unpaid.amount_cents)
       return [ "#{amount} not paid yet" ] unless unpaid.paid?

@@ -12,13 +12,15 @@
 #   without hearing back (Payments::Charge#taken_before?).
 # - credited: the money was taken early, for a lesson that didn't go ahead, and became the payer's credit,
 #   which pays the coach as it is used (its PackagePurchase).
+# - returned: the money, charged_cents, was taken where it was only to be held, for a place in a class that then had
+#   nothing to pay, and goes back to the card (Payments::PlaceMoneyBack).
 #
 # taken_early_at: when Airwallex took the money, where it was only to hold it. Held then means that the money waits for
 # the lesson, not on the card, and charged_cents is what was taken (Payments::TakenEarly).
 class CardPayment < ApplicationRecord
   include ForLessonOrClass
 
-  STATUSES = %w[starting held needs_action failed released charged credited].freeze
+  STATUSES = %w[starting held needs_action failed released charged credited returned].freeze
   OPEN_STATUSES = %w[starting held needs_action].freeze
 
   belongs_to :payer, class_name: "User"
@@ -45,7 +47,12 @@ class CardPayment < ApplicationRecord
   end
 
   # The one the money of a lesson or a place was taken with, of its payments as they are loaded: at the end, or early.
-  def self.taken(subject) = subject.card_payments.find { _1.status == "charged" } || Payments::TakenEarly.payment(subject)
+  def self.taken(subject)
+    subject.card_payments.find { _1.status == "charged" } || Payments::TakenEarly.payment(subject) || subject.card_payments.find { _1.status == "returned" }
+  end
+
+  # Taken, and it paid for nothing: the coach has never been paid from it.
+  def stray? = %w[charged credited].exclude?(status) && left_over_payment.present?
 
   # What was charged, less what nobody earned of it (LeftOverPayment).
   def earned_from_cents = charged_cents - (left_over_payment&.amount_cents || 0)

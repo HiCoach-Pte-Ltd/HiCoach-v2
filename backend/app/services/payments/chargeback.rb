@@ -64,6 +64,7 @@ module Payments
                 "for the #{Copy.money(paid.charged_cents)} they paid"
       end
       by_hand = if dispute.class_month then month_note(paid)
+      elsif dispute.card_payment&.stray? then "settle it by hand. It paid for nothing, so nothing is off the coach's wallet"
       elsif unearned?(dispute) then taken_early_note(paid)
       end
       return [ by_hand, ("#{twice}: look at it by hand" if twice) ].compact.join("; ") if by_hand
@@ -71,9 +72,12 @@ module Payments
       [ wallet_note(dispute), twice, *shared_note(dispute, failed) ].compact.join("; ")
     end
 
-    # Money taken before a lesson (TakenEarly) that the coach has been paid nothing for: nothing comes off their wallet.
+    # Money taken before a lesson (TakenEarly) that the coach has been paid nothing for, or that paid for nothing
+    # (LeftOverPayment): nothing comes off their wallet.
     def self.unearned?(dispute)
       payment = dispute.card_payment
+      return true if payment&.stray?
+
       payment&.taken_early_at.present? && dispute.coach_earnings.none? &&
         (payment.status == "credited" || CoachEarning.where(lesson_id: payment.lesson_id, source: %w[lesson_charge cancellation_charge]).none?)
     end
@@ -139,7 +143,8 @@ module Payments
 
       # Money taken early that became credit has both: the dispute is of the credit (TakenEarly).
       purchase = PackagePurchase.paid.find_by(intent_id: found.intent_id)
-      payment = CardPayment.where(status: "charged").or(CardPayment.where.not(taken_early_at: nil)).find_by(intent_id: found.intent_id) unless purchase
+      payment = CardPayment.where(status: "charged").or(CardPayment.where.not(taken_early_at: nil))
+                           .or(CardPayment.where(id: LeftOverPayment.select(:card_payment_id))).find_by(intent_id: found.intent_id) unless purchase
       month = ClassMonth.paid.find_by(intent_id: found.intent_id) unless payment || purchase
       return unknown(found) unless payment || purchase || month
 
@@ -189,7 +194,8 @@ module Payments
     # What is disputed, never more than was charged; the whole charge when Airwallex gives no
     # amount in Singapore dollars.
     def amount(found, payment)
-      charged = (payment.try(:card_payment) || payment).charged_cents
+      paid = payment.try(:card_payment) || payment
+      charged = paid.charged_cents || paid.left_over_payment.amount_cents
       found.currency == CURRENCY && found.amount_cents.positive? ? [ found.amount_cents, charged ].min : charged
     end
 

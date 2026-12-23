@@ -74,7 +74,7 @@ module GroupClasses
         elsif @scope == "every_week" then "The entire series is cancelled."
         else "The place is cancelled."
         end
-      "#{what} #{Copy.first_name(@coach.user.name)} has been told."
+      [ what, "#{Copy.first_name(@coach.user.name)} has been told.", Payments::PlaceMoneyBack.line(left, @user) ].compact.join(" ")
     end
 
     private

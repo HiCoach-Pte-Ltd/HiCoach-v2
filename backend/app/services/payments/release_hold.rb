@@ -17,8 +17,9 @@ module Payments
       TakenEarly.let_go(@payment, now: @now) if @payment.held? && @payment.taken_early_at
       @payment
     rescue Unavailable
-      # Airwallex won't cancel a payment whose money it took.
-      raise unless TakenEarly.for?(@payment.subject) && @payment.intent_id && Payments.gateway.intent(@payment.intent_id).status == "SUCCEEDED"
+      # Airwallex won't cancel a payment whose money it took. For a place in a class it is only recorded
+      # (PlaceMoneyBack sends it back).
+      raise unless @payment.intent_id && Payments.gateway.intent(@payment.intent_id).status == "SUCCEEDED"
 
       Sync.new(@payment, now: @now).call
       raise unless @payment.taken_early_at || @payment.status == "charged"

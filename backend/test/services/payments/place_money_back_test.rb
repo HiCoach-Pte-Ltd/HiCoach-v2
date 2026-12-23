@@ -1,0 +1,114 @@
+require "test_helper"
+
+# Airwallex took the money for a place in a group class where it was only to hold it (M127): once the place has nothing
+# to pay, it goes back to the card. The class is Wed 16 Dec, 8:00 am, S$60 each for two.
+class PaymentsPlaceMoneyBackTest < ActiveSupport::TestCase
+  setup do
+    travel_to t("2026-12-12 08:45")
+    @bank = Payments.gateway = Payments::Fake.new
+    CoachSport.create!(coach_profile: daniel, sport: sports(:tennis), hourly_rate_cents: 8000)
+    params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, location_name: "Kallang Tennis Centre", capacity: 3,
+               min_students: 2, title: "Clinic", rates: [ 2, 3 ].map { { students: _1, hourly_rate_cents: 6000 } } }
+    @class = GroupClasses::Create.new(daniel, ActionController::Parameters.new(params), now: Time.current).call
+    give_card(sarah)
+    @place = @class.places.create!(learner: learners(:sarah_koh), payer: sarah, status: "confirmed")
+  end
+  teardown { Payments.gateway = nil }
+
+  def daniel = coach_profiles(:daniel)
+  def sarah = users(:sarah_koh)
+
+  # Her bank approves the payment and Airwallex's screen takes it. Airwallex's message says so.
+  def taken
+    intent = Payments::ClassApproval.new(@place, sarah, now: Time.current).start.fetch(:intent_id)
+    @bank.intent_becomes(intent, "SUCCEEDED")
+    # The stand-in bank gives back only what it knows it took.
+    @bank.captured << [ intent, 6000 ]
+    Payments::Sync.new(CardPayment.find_by!(intent_id: intent), now: Time.current).call
+  end
+
+  def leave = GroupClasses::Leave.new(@class, sarah, learner_id: @place.learner_id, scope: "this_class", now: Time.current).then { _1.notice(_1.call) }
+
+  def jobs
+    ClassPaymentsJob.perform_now
+    CardRefundsJob.perform_now
+  end
+
+  def sent_back = @bank.refunds.values.map { _1.values_at(:intent_id, :amount_cents) }
+
+  def assert_all_back(payment)
+    3.times { jobs }
+    assert_equal [ [ payment.intent_id, 6000 ] ], sent_back
+    assert_equal [ "returned", 6000 ], payment.reload.values_at(:status, :charged_cents)
+    assert_empty LeftOverPayment.open
+    assert_empty CoachEarning.where(group_class_place: @place)
+    assert_empty CreditBatch.where(payer: sarah)
+  end
+
+  test "she gives up the place in time: all of it goes back to her card, once, and she is told" do
+    payment = taken
+    jobs
+    assert_empty sent_back, "the place is still hers"
+    assert_equal "The place is cancelled. Daniel has been told. The S$60 already taken from your card goes back to it.", leave
+    assert_all_back(payment)
+    assert_equal "S$60 charged to your card, S$60 is going back", Student::PaymentLine.new(@place.reload, sarah).call
+  end
+
+  test "the coach cancels the class: it goes back, and the class's page says so" do
+    payment = taken
+    GroupClasses::Cancel.new(daniel, @class, reason: "other", scope: "this_class", now: Time.current, note: "Court closed").call
+    assert_match(/Nobody is charged\..*The S\$60 already taken from your card goes back to it\.\z/, GroupClasses::Page.new(@class.reload, sarah, now: Time.current).intro)
+    assert_all_back(payment)
+  end
+
+  test "the place is given up because it has no hold: it goes back, and the email doesn't say that nothing was charged" do
+    payment = taken
+    travel_to t("2026-12-15 08:00")
+    GroupClasses::PlaceLost.new(@place, now: Time.current).call
+    told = Notification.find_by!(user: sarah, kind: "class_place_lost")
+    assert_match(/so the place is given up\. The S\$60 already taken from your card goes back to it\./, Emails::UrgentClass.new(told).message.lines.first)
+    assert_all_back(payment)
+  end
+
+  test "Airwallex's message never came: the job finds the money when the hold can't be let go" do
+    intent = Payments::ClassApproval.new(@place, sarah, now: Time.current).start.fetch(:intent_id)
+    @bank.intent_becomes(intent, "SUCCEEDED")
+    @bank.captured << [ intent, 6000 ]
+    leave
+    assert_all_back(CardPayment.find_by!(intent_id: intent))
+  end
+
+  test "her bank was asked about it: nothing is sent while the bank decides or once it took the money, and it goes back if HiCoach wins" do
+    payment = taken
+    @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: "REQUIRES_RESPONSE", amount_cents: 6000)
+    dispute = Payments::Chargeback.new("dst_1", now: Time.current).call
+    assert_empty dispute.coach_earnings
+    assert_equal "settle it by hand. It paid for nothing, so nothing is off the coach's wallet", Payments::Chargeback.note(dispute)
+    leave
+    jobs
+    assert_empty sent_back
+    assert_equal 1, LeftOverPayment.open.count
+
+    @bank.dispute_becomes("dst_1", intent_id: payment.intent_id, stage: "CHARGEBACK", status: "WON", amount_cents: 6000)
+    Payments::Chargeback.new("dst_1", now: Time.current).call
+    assert_all_back(payment)
+  end
+
+  test "she joins again after it went back: the card is held as for any place" do
+    payment = taken
+    leave
+    assert_all_back(payment)
+    @place.reload.update!(status: "confirmed")
+    ClassPaymentsJob.perform_now
+    assert_equal [ 6000 ], @bank.held.map(&:last)
+    assert_equal [ "held", "returned" ], @place.card_payments.pluck(:status).sort
+  end
+
+  test "money that was owed and came twice stays with staff" do
+    LeftOverPayment.record(taken.tap { LeftOverPayment.delete_all }, 6000, "another payment has already paid for it")
+    leave
+    jobs
+    assert_empty sent_back
+    assert_equal 1, LeftOverPayment.open.count
+  end
+end

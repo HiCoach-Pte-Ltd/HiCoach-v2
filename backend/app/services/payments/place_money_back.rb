@@ -1,0 +1,49 @@
+module Payments
+  # Money Airwallex took for a place in a group class where HiCoach asked it only to hold it (LeftOverPayment): once
+  # the place has nothing to pay, all of it goes back to the card (Joshua, M127). A class has no credit to give back, as a
+  # lesson does (TakenEarly).
+  #
+  # - The place or the class was cancelled, by anyone, or the place was given up. A place cancelled late is still
+  #   charged for, from its hold (GroupClasses::Settle), so this money was on top of it.
+  # - The class is over and the place costs nothing: the coach didn't show up, or weather stopped it before it began.
+  #
+  # Not while the student's bank is dealing with the payment, or once it took it back: it could go back twice. Staff
+  # have it on the Unpaid page until then.
+  module PlaceMoneyBack
+    # Every 5 minutes (ClassPaymentsJob). CardRefundsJob sends the refunds.
+    def self.call(now:)
+      waiting = LeftOverPayment.open.where(why: LeftOverPayment::ONLY_HELD).joins(:card_payment).merge(CardPayment.for_classes)
+      sent = waiting.includes(card_payment: { group_class_place: %i[group_class no_show_report] }).to_a.count { give_back(_1, now) }
+      CardRefundsJob.perform_later if sent.positive?
+    end
+
+    def self.give_back(left, now)
+      payment = left.card_payment
+      return unless nothing_to_pay?(payment.group_class_place)
+
+      payment.with_lock do
+        next if left.reload.settled? || left.card_refund_id || with_the_bank?(payment)
+
+        left.update!(card_refund: payment.card_refunds.create!(amount_cents: left.amount_cents))
+        payment.update!(status: "returned", charged_cents: left.amount_cents, settled_at: now)
+      end
+    end
+    private_class_method :give_back
+
+    def self.nothing_to_pay?(place)
+      group_class = place.group_class
+      place.status == "cancelled" || group_class.status == "cancelled" ||
+        (group_class.settled_at.present? && GroupClasses::Price.place_cents(place).zero?)
+    end
+    def self.with_the_bank?(payment) = payment.card_disputes.any? { _1.money_taken? || !_1.over? }
+    private_class_method :nothing_to_pay?, :with_the_bank?
+
+    # For a student whose place was cancelled: "The S$60 already taken from your card goes back to it." Nil with none.
+    def self.line(places, user)
+      theirs = places.select { _1.payer_id == user.id }.map(&:id)
+      left = LeftOverPayment.where(settled_at: nil, why: LeftOverPayment::ONLY_HELD, card_payments: { group_class_place_id: theirs })
+      cents = left.includes(card_payment: :card_disputes).reject { with_the_bank?(_1.card_payment) }.sum(&:amount_cents)
+      "The #{Copy.money(cents)} already taken from your card goes back to it." if cents.positive?
+    end
+  end
+end
