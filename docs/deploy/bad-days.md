@@ -63,10 +63,15 @@ A release first changes the database, then starts the new version, then stops th
   the admin panel yourself after every release.
 - **What you do.** If one thing fails and the rest works, send Claude the line and wait for a fix. If people can't open pages, book or pay, go
   back a version (`live.md`, "Going back to the version before"). The database stays as it is.
-- **The oldest version that may be started again** on a newer database is `f3493ac96` (pull request #899, 23 Dec 2026), on the test site too. The
+- **The oldest version that may be started again** on a newer database is `ced67f007` (pull request #951, 24 Dec 2026), on the test site too. The
   first live version is newer. So on the live site, never go back to before the first live release. An older one can't read what newer ones
-  write. Before #907, one class no-show report that waits for its answer stops the charge for **every** lesson. A later pull request that can't be
-  gone back from says so and changes this line. If it did happen, release the newer version again: the lessons that waited are then charged.
+  write, and money can go wrong:
+  - before #929, a refund staff settled by hand (by PayNow, say) shows as failed, and **Send again** sends it to the card as well;
+  - before #907, one class no-show report that waits for its answer stops the charge for **every** lesson. Release the newer version again, and
+    the lessons that waited are charged;
+  - before #951, a student who just bought their package by hand can be told that it didn't renew, with a link to buy it again.
+
+  A later pull request that can't be gone back from says so and changes this line.
 - If Claude's pull request says "in two parts", release the first part, wait until it runs, then the second.
 
 **What people notice in a good release.** Nearly nothing. A booking or payment under way is finished if it takes under 10 seconds. One that is cut off
