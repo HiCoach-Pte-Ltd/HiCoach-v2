@@ -1172,6 +1172,8 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('No student with that name.'), findsOneWidget);
       expect(find.text('New student'), findsOneWidget);
+      // Someone only invited isn't on the list: the coach reads where to go.
+      expect(find.textContaining('even if you invited them'), findsOneWidget);
     });
 
     testPhone('a coach with no students yet is not told a search failed', (

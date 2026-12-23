@@ -66,9 +66,11 @@ class _SportStepScreenState extends ConsumerState<SportStepScreen> {
     final sports = state.value;
     return SetupStepScaffold(
       title: 'What do you teach?',
-      line:
-          'Students find you by sport. Add every sport you coach, and tap '
-          'one to change its rate.',
+      line: sports?.sports.any((s) => s.rateLabel != null) ?? false
+          ? 'Students find you by sport. Add every sport you coach, and tap '
+                'one to change its rate.'
+          : 'Students find you by sport. Add every sport you coach. You set '
+                'your rate later.',
       action: FilledButton(
         onPressed: sports == null || sports.sports.isEmpty || _removing
             ? null
