@@ -67,13 +67,14 @@ module GoogleCalendar
     def initialize(id:, name:, main:, hicoach: false) = super
   end
   # An event in the "HiCoach" calendar as Google has it now. status "cancelled": deleted. key: what HiCoach
-  # wrote it for ("Lesson:<id>"), nil for an event the person added themself.
-  Event = Data.define(:id, :status, :summary, :location, :description, :starts_at, :ends_at, :key) do
-    def initialize(key: nil, **) = super
+  # wrote it for ("Lesson:<id>"), nil for an event the person added themself. repeats: the person made it
+  # repeat (HiCoach never does). Google then lists each day of it as an event of its own, whose repeat_of is its id.
+  Event = Data.define(:id, :status, :summary, :location, :description, :starts_at, :ends_at, :key, :repeats, :repeat_of) do
+    def initialize(key: nil, repeats: false, repeat_of: nil, **) = super
 
     # Whether it is still as HiCoach wrote it (CalendarEvent#written).
     def same_as?(written)
-      summary.to_s == written["summary"].to_s && location.to_s == written["location"].to_s &&
+      !repeats && summary.to_s == written["summary"].to_s && location.to_s == written["location"].to_s &&
         description.to_s == written["description"].to_s && starts_at.to_i == Time.iso8601(written["starts_at"]).to_i &&
         ends_at.to_i == Time.iso8601(written["ends_at"]).to_i
     end

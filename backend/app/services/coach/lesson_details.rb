@@ -87,7 +87,7 @@ module Coach
         { credit_minutes: @payment.credit_minutes, card_cents: @payment.card_cents,
           # A lesson paid with credit in the old app says the credit, like any other (Joshua, 23 Dec 2026).
           line: (Copy.old_app_paid(@lesson) if @payment.credit_minutes.zero?) ||
-                LessonDetailLines.payment(@payment, state: state, card_cents: money&.cents, back_minutes: back_minutes(state),
+                LessonDetailLines.payment(@payment, state: state, card_cents: money&.cents, back_minutes: back_minutes,
                                                     given_minutes: @lesson.credit_batches.sum(&:minutes), left: @lesson.credit_left_minutes),
           note: Copy.sentences([ LessonDetailLines.payment_note(money&.note, payer: @payment.payer_first_name, at: money&.at,
                                                                                cents: money&.note_cents),
@@ -96,9 +96,10 @@ module Coach
       end
     end
 
-    # Of the credit a cancelled lesson had, what can be booked with again.
-    def back_minutes(state)
-      return @payment.credit_minutes unless state == :not_charged && @cancellation
+    # Of the credit a lesson that didn't go ahead had, what can be booked with again; nil for a lesson that used it.
+    def back_minutes
+      return unless Credits::Settle.gone_back?(@lesson)
+      return @payment.credit_minutes unless @cancellation
 
       Credits.back_minutes(@lesson, on: Credits.today(@cancellation.cancelled_at))
     end
@@ -147,7 +148,11 @@ module Coach
       lessons = occurrences.lessons_for(weeks.map(&:last))
       weeks.select { |_, occurrence| SeriesWeekSkip.skippable?(series, occurrence, lessons[occurrence.usual_starts_at], @now) }
            .first(SKIP_CHOICES)
-           .map { |date, _| { date: date.iso8601, label: Copy.day(date) } }
+           .map do |date, occurrence|
+             lesson = lessons[occurrence.usual_starts_at]
+             { date: date.iso8601, label: Copy.day(date),
+               penalty_line: (SeriesWeekSkipLines.penalty(date) if lesson && SeriesWeekSkip.penalty_reason(lesson, @now)) }
+           end
     end
 
     # The dates a change for a period can end on, each with what follows it (the next week's pattern).

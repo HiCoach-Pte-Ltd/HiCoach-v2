@@ -404,10 +404,12 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
   test "skip choices: up to 12 weeks that can be skipped, this lesson's own week first" do
     choices = details(:chloe_today).dig(:series, :skip_choices)
     assert_equal 12, choices.size
-    assert_equal({ date: "2026-12-12", label: "Sat 12 Dec" }, choices.first)
+    assert_equal({ date: "2026-12-12", label: "Sat 12 Dec",
+                   penalty_line: "You get 1 penalty point for Sat 12 Dec, because the lesson is less than 24 hours away." }, choices.first)
     # Sat 26 Dec is already skipped (a holiday week), so it is not offered.
     assert_not_includes choices.map { _1[:date] }, "2026-12-26"
-    assert_equal({ date: "2027-03-06", label: "Sat 6 Mar" }, choices.last)
+    assert_equal({ date: "2027-03-06", label: "Sat 6 Mar", penalty_line: nil }, choices.last)
+    assert_equal 1, choices.count { _1[:penalty_line] }
   end
 
   test "a lesson that has started leaves its own week out; a skipped or cancelled week is not offered" do

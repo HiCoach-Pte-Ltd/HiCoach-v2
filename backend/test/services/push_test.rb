@@ -81,6 +81,20 @@ class PushTest < ActiveSupport::TestCase
     assert_no_enqueued_jobs only: PushJob
   end
 
+  test "a push Firebase refuses for HiCoach's own fault is reported at once, and one to a phone it no longer knows isn't" do
+    give_phone(daniel)
+    with_push do |fake|
+      fake.answer(Push::Result.failed("401 THIRD_PARTY_AUTH_ERROR"), Push::Result.failed("404 UNREGISTERED", gone: true))
+      booking_requested
+      assert_error_reported(Push::Refused) { perform_enqueued_jobs(only: PushJob) }
+      assert PushDevice.exists?(user: daniel)
+
+      booking_requested
+      assert_no_error_reported { perform_enqueued_jobs(only: PushJob) }
+      assert_not PushDevice.exists?(user: daniel)
+    end
+  end
+
   test "a switched-off account's cancelled lesson is never pushed" do
     give_phone(users(:priya))
 

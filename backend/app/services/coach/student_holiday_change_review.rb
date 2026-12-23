@@ -51,7 +51,7 @@ module Coach
     end
 
     def self.have_been_told(people)
-      names = people.map { Copy.first_name(_1.name) }.uniq
+      names = StudentHolidayReview.told_names(people)
       " #{names.to_sentence} #{names.one? ? 'has' : 'have'} been told." if names.any?
     end
 

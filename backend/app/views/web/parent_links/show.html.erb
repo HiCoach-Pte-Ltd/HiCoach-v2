@@ -24,5 +24,7 @@
     <div class="web-sign-in-box">
       <%= render "web/shared/sign_in", heading: @page.sign_in_heading, return_to: @page.page_path %>
     </div>
+  <% elsif !@page.open? %>
+    <a class="web-button web-button-secondary" href="/home">Your lessons</a>
   <% end %>
 </div>

@@ -117,7 +117,7 @@ class Import::V1::NoNameTest < ActionDispatch::IntegrationTest
     assert listed, lines.join("\n")
     assert_equal "    v1 coach ids: #{V1Database.id('coach-maya')}", lines[listed + 1]
     # Lisa here, and Tom, who has no name in the made-up v1.
-    assert_includes lines, "note  people who aren't coaches moved without a name, \"New student\" until they give one: 2"
+    assert_includes lines, "note  people who aren't coaches moved without a name, who give one at their first sign-in: 2"
     assert_no_match(/qzx|moh77/i, lines.join)
   end
 end

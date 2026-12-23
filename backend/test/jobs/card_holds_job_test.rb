@@ -192,6 +192,53 @@ class CardHoldsJobTest < ActiveJob::TestCase
     end
   end
 
+  def asked_to_approve(booked) = Notification.where(user: sarah, lesson: booked, kind: "lesson_needs_approval").count
+
+  test "a new card whose bank wants an approval too: the student is told again, once, and not for opening the approval page" do
+    travel_to(now - 1.hour) { give_card(sarah) }
+    booked = lesson
+    with_payments do |fake|
+      fake.needs_action = true
+      2.times { run_job }
+      assert_equal 1, asked_to_approve(booked)
+
+      travel_to(now + 1.hour) do
+        sarah.payment_cards.active.update_all(status: "replaced", replaced_at: Time.current)
+        give_card(sarah)
+        2.times { CardHoldsJob.perform_now }
+      end
+      assert_equal 2, asked_to_approve(booked)
+
+      # The page starts a payment of its own on the same card.
+      travel_to(now + 2.hours) do
+        Payments::Approval.new(booked, sarah, now: Time.current).start
+        CardHoldsJob.perform_now
+      end
+      assert_equal [ 2, 3 ], [ asked_to_approve(booked), booked.card_payments.count ]
+    end
+  end
+
+  test "a hold that was approved and is needed again, for more: the student is told again" do
+    give_card(sarah)
+    booked = lesson
+    with_payments do |fake|
+      fake.needs_action = true
+      run_job
+      travel_to(now + 1.hour) do
+        approval = Payments::Approval.new(booked, sarah, now: Time.current)
+        intent_id = approval.start[:intent_id]
+        fake.approve(intent_id)
+        assert_equal "held", approval.finish(intent_id).status
+        CardHoldsJob.perform_now
+      end
+      assert_equal 1, asked_to_approve(booked)
+
+      booked.update!(surcharge_cents: 1500)
+      travel_to(now + 2.hours) { 2.times { CardHoldsJob.perform_now } }
+      assert_equal [ 2, "needs_action" ], [ asked_to_approve(booked), booked.card_payments.open.sole.status ]
+    end
+  end
+
   test "a hold for less than the lesson now costs is replaced by one for the whole amount" do
     give_card(sarah)
     booked = lesson
