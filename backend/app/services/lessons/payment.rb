@@ -33,7 +33,9 @@ module Lessons
     # lesson and it has no distance charge.
     # For a booking that asks for a group class, the most a place in it can cost, as for a place in any
     # class (GroupClasses::Price); credit doesn't pay for classes.
+    # 0 for a lesson the old app took the money for: it is never paid for twice.
     def card_cents
+      return 0 if lesson.paid_in_old_app
       return GroupClasses::Price.most_cents(lesson) if lesson.for_class?
 
       fee.charge_cents(card_lesson_cents + surcharge_cents)
