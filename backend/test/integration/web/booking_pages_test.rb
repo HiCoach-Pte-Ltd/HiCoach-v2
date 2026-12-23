@@ -755,8 +755,14 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
         assert_response :ok
         assert_select ".web-book-money", /\APaid with your credit\./
         assert_select ".web-card-page p", "Lessons are paid by card, after any credit you have with Daniel. Add yours once and it is used for every lesson you book."
+        alone = "Lessons are paid by card. Add yours once and it is used for every lesson you book."
         get "/account/card"
-        assert_select ".web-card-page p", "Lessons are paid by card. Add yours once and it is used for every lesson you book."
+        assert_select ".web-card-page p", alone
+        # Credit doesn't pay for a class.
+        coach.coach_sports.sole.update!(class_rates: { "2" => 6000, "3" => 5000 })
+        post "#{PAGE}/book", params: { times: [ "2026-12-13T09:00:00+08:00" ], class_size: "3", location_name: "Kallang Tennis Centre" }
+        assert_select "h1", "Your card"
+        assert_select ".web-card-page p", alone
       end
     end
   end

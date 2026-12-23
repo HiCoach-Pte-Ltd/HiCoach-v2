@@ -16,6 +16,21 @@ module Student
       assert_equal "/home/lessons/#{lessons(:chloe_today).id}", item[:path]
     end
 
+    test "a card names the court, and a class's only to those with a place, not to someone waiting for one" do
+      travel_to now
+      lessons(:chloe_today).update!(location_detail: "Court 2")
+      joined, full = %w[Court\ 3 Court\ 5].map do |court|
+        GroupClass.create!(coach_profile: coach, sport: sports(:tennis), starts_at: now + 1.day, ends_at: now + 25.hours, location_name: "Kallang Tennis Centre",
+                           location_detail: court, capacity: 6, rates: [ { students: 1, hourly_rate_cents: 6000 } ])
+      end
+      GroupClassPlace.create!(group_class: joined, learner: learners(:chloe), payer: users(:lisa))
+      wait = GroupClassWait.create!(group_class: full, learner: learners(:chloe), payer: users(:lisa))
+      assert_equal "Condo court, East Coast · Court 2", home(:lisa).next_lesson[:place]
+      cards = App::Cards.new(users(:lisa), now: now)
+      assert_equal "Kallang Tennis Centre · Court 3", cards.booked(joined.places.sole)[:place]
+      assert_equal "Kallang Tennis Centre", cards.wait(Agenda.new(users(:lisa), now: now).waits.find { _1.record == wait })[:place]
+    end
+
     test "the lessons after it reach 4 weeks ahead, soonest first" do
       days = home(:lisa).later_lessons.map { _1[:day] }
       assert_includes days, "Sat 19 Dec"

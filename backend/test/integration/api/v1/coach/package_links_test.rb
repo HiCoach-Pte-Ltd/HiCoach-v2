@@ -104,6 +104,13 @@ class CoachPackageLinksApiTest < ActionDispatch::IntegrationTest
     assert_equal %w[bought], listed.map { _1["status"] }
   end
 
+  test "a link whose package HiCoach's fee has passed says it waits for a price, not that the package is paused" do
+    send_link(student: { new: true })
+    Fee.create!(percent_hundredths: 500, flat_cents: 200, package_flat_cents: @package.price_cents, package_hour_cents: 75, starts_at: t("2027-01-05 00:00"))
+    travel_to t("2027-01-05 09:00")
+    assert_equal [ [ "paused", "Sent Sat 12 Dec 2026 · closed until you raise the package's price" ] ], listed.map { _1.values_at("status", "line") }
+  end
+
   test "cancelling a link closes it for good; one that was bought can't be cancelled" do
     send_link(student: chloe)
     send_link(student: { new: true })

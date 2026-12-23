@@ -480,7 +480,9 @@ module Student
       when "week_skipped" then "#{week_skipped_reason} #{not_charged(cancellation)}"
       when "another_booking_accepted" then TAKEN_LINE
       when "no_answer_from_student" then "Nobody accepted this lesson before it ended. Nothing is charged."
-      when "failed_hold" then "This lesson was cancelled because the payment for it couldn't be held. #{not_charged(cancellation)}"
+      when "failed_hold"
+        why = Payments::HoldFailed.no_card?(@lesson) ? "no card was saved" : "the payment for it couldn't be held"
+        "This lesson was cancelled because #{why}. #{not_charged(cancellation)}"
       when "series_cancelled"
         "This lesson was cancelled because the weekly lessons stopped: the payment couldn't be held " \
         "#{Payments::HoldFailed::SERIES_LIMIT} times. #{not_charged(cancellation)}"
