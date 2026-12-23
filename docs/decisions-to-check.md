@@ -97,6 +97,7 @@ charged in full."
 | Number | The question | Recommended |
 |---|---|---|
 | M129 | One student reports that the coach didn't come to a class, and the coach agrees: does every student in it pay nothing? | Yes |
+| M130 | A student reports rain before a class and the coach doesn't answer: does it go to your staff, in place of free for everybody? | Yes |
 | M147 | The student who started a class loses the place because of a declined card: cancel the class, so that a friend never pays alone? | Yes |
 | M164 | The check for too few students never ran, so a class of 1 may have gone ahead or not: do staff ask the coach before anybody is charged? | Yes |
 
@@ -896,6 +897,10 @@ M149, M150 and M156 are not merged yet. The others are.
   disagreeing are over, the coach has been paid, and staff have no button to give the money back. Shall staff who
   approve payouts be able to? If so, who pays: HiCoach, or the coach? Recommended: yes, and HiCoach pays, because the coach
   was told that the money was theirs.
+- **M130. A student reports rain before a class, and the coach doesn't answer.** You decided that the coach's yes stops the class for
+  everyone. Lisa reports rain before the class, and Daniel says nothing until an hour after it. The class was played in full. As built (#1118),
+  his silence counts as a yes, as for a lesson, so 3 students pay S$0 in place of S$150, and he gets S$0 in place of S$141.60.
+  Recommended: his silence goes to your staff, who ask him, in place of free for everybody. That part isn't built.
 - **M129. The coach didn't come to a class.** Three students pay S$50 each. Lisa reports it and Daniel, the coach, agrees that he
   missed it. As built (#907), Lisa pays nothing, the other two still pay S$50 each, and Daniel gets S$47.20 for
   each of them. A student who had cancelled late still pays too. The choices:
