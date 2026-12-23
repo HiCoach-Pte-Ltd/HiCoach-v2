@@ -10,6 +10,12 @@ class Coach::RequestsTest < ActiveSupport::TestCase
                  requests.map { [ _1[:kind], _1.dig(:lesson, :learner_name) ] }
   end
 
+  test "lessons asked for in one go come in the order of their times" do
+    starts = [ 3, 1, 4, 2 ].map { t("2026-12-2#{_1} 07:00") }
+    starts.each { |at| create_request(learner: :marcus, starts_at: at, ends_at: at + 1.hour, created_at: t("2026-12-11 10:00")) }
+    assert_equal starts.sort, requests.select { _1.dig(:lesson, :learner_name) == "Marcus Tan" }.map { Time.zone.parse(_1.dig(:lesson, :starts_at)) }
+  end
+
   test "the count matches the Home screen's" do
     assert_equal 4, Coach::Requests.waiting_count(coach)
     assert_equal 4, requests.size
