@@ -147,36 +147,38 @@ class AdminLessonsPagesTest < ActionDispatch::IntegrationTest
   end
 
   test "money goes back from a lesson's page once the 48 hours are over, by staff who approve payouts" do
-    lesson = money_lesson
-    CardPayment.create!(lesson: lesson, payer: users(:lisa), payment_card: give_card(users(:lisa)), status: "charged",
-                        amount_cents: 8000, charged_cents: 8000, intent_id: "int_late", settled_at: t("2026-12-10 11:05"))
-    travel_to t("2026-12-12 10:59")
-    sign_in_staff
-    get admin_lesson_path(lesson)
-    assert_not_includes response.body, "Give money back"
+    with_payments do
+      lesson = money_lesson
+      CardPayment.create!(lesson: lesson, payer: users(:lisa), payment_card: give_card(users(:lisa)), status: "charged",
+                          amount_cents: 8000, charged_cents: 8000, intent_id: "int_late", settled_at: t("2026-12-10 11:05"))
+      travel_to t("2026-12-12 10:59")
+      sign_in_staff
+      get admin_lesson_path(lesson)
+      assert_not_includes response.body, "Give money back"
 
-    travel_to t("2026-12-12 11:00")
-    get admin_lesson_path(lesson)
-    assert_includes response.body, "Only staff named to approve payouts can give money back."
-    assert_select "form[action=?]", admin_lesson_give_back_path(lesson), count: 0
-    post admin_lesson_give_back_path(lesson), params: { minutes: 60, words: "The coach left early." }
-    assert_equal 0, CardRefund.count
+      travel_to t("2026-12-12 11:00")
+      get admin_lesson_path(lesson)
+      assert_includes response.body, "Only staff named to approve payouts can give money back."
+      assert_select "form[action=?]", admin_lesson_give_back_path(lesson), count: 0
+      post admin_lesson_give_back_path(lesson), params: { minutes: 60, words: "The coach left early." }
+      assert_equal 0, CardRefund.count
 
-    sign_in_approver
-    get admin_lesson_path(lesson)
-    assert_select "#give-back option", text: "1 h (all of it): S$80 to Lisa's card"
-    post admin_lesson_give_back_path(lesson), params: { minutes: 60, words: "The coach left early." }
-    follow_redirect!
-    text = CGI.unescapeHTML(response.body)
-    [ "S$80 goes back to the card, and HiCoach pays it. Both sides are told.", "Money given back by HiCoach", "The coach left early." ]
-      .each { assert_includes text, _1 }
-    assert_not_includes text, "Give money back"
-    assert_equal 8000, CardRefund.sole.amount_cents
+      sign_in_approver
+      get admin_lesson_path(lesson)
+      assert_select "#give-back option", text: "1 h (all of it): S$80 to Lisa's card"
+      post admin_lesson_give_back_path(lesson), params: { minutes: 60, words: "The coach left early." }
+      follow_redirect!
+      text = CGI.unescapeHTML(response.body)
+      [ "S$80 goes back to the card, and HiCoach pays it. Both sides are told.", "Money given back by HiCoach", "The coach left early." ]
+        .each { assert_includes text, _1 }
+      assert_not_includes text, "Give money back"
+      assert_equal 8000, CardRefund.sole.amount_cents
 
-    CardRefund.sole.update!(status: "failed", failure_reason: "The card is closed")
-    get admin_disagreements_path
-    assert_match(/The card is closed/, response.body)
-    assert_includes response.body, "HiCoach pays it."
+      CardRefund.sole.update!(status: "failed", failure_reason: "The card is closed")
+      get admin_disagreements_path
+      assert_match(/The card is closed/, response.body)
+      assert_includes response.body, "HiCoach pays it."
+    end
   end
 
   test "an unpaid lesson shows what is owed, and a held one what is held" do
