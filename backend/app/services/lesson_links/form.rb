@@ -11,7 +11,8 @@ module LessonLinks
     TITLE_MAX = 60
     PLACE_MAX = 120
 
-    # The student it's for: an existing pair from the coach's students, or a new student.
+    # The student it's for: an existing pair from the coach's students, or a new student. Not a parent another
+    # parent removed, for that child (not_parent).
     Student = Data.define(:learner, :payer, :for_child) do
       def new? = learner.nil?
     end
@@ -103,6 +104,8 @@ module LessonLinks
       # A coach who got onto their own Students list can't send themselves a lesson.
       refuse("link_student") unless pair && pair.payer_id != @coach.user_id
       Identity::Access.check_student!(pair)
+      raise Requests::Refused.new("not_parent", Copy.payer_not_parent(pair.payer.name, pair.learner.name)) if Children.acting([ pair ]).empty?
+
       Student.new(learner: pair.learner, payer: pair.payer, for_child: pair.learner.user_id != pair.payer_id)
     end
 

@@ -129,23 +129,64 @@ start to end.
 
 ### The tries on a test build
 
-Use the test site's sample people: Daniel is the coach and Lisa is the parent. Tell Claude what you saw, also when it
-worked.
+About 30 minutes with an iPhone and an Android phone, between 8 am and 10 pm: at night a request comes without the alarm, on
+purpose. Tick each one, and send Claude the number and what you saw, also when it worked. If you have to stop, stop
+anywhere: the most important are first. How to get the app is in `docs/deploy/joshua-steps.md`, section A.
 
-1. **Notifications, as Daniel.** Allow notifications when asked. Close the app. As Lisa, on another phone or on the web, ask
-   for a lesson. Do it once with the sound on and once on silent. You should see the alarm both times, and hear it only
-   with the sound on.
-2. **The card, as Lisa, with Airwallex's test cards.** (a) Add a card in "Your card": nothing is taken. (b) Use a card
-   whose bank asks for approval: the bank's step opens and comes back to the app. (c) A card from abroad is turned away.
-   (d) Close the card screen halfway: nothing is saved or taken. (e) Look for a "save this card" box on "Approve your
-   payment": there shouldn't be one. (f) See what the form says for the amount when it only adds a card.
-3. **Apple Calendar, on an iPhone, as Daniel.** Turn it on in Settings. Book, accept, move and cancel a lesson, and look at
-   the phone's calendar each time. Delete a lesson there and see it come back. Add a busy hour of your own: that time is
-   crossed out on the booking page. Then turn it on as Lisa, and sign out.
-4. **Google Calendar, once its key is on the test site.** Connect a real Google account as Daniel in the app, and as Lisa on
-   the test site's student pages (Account, Google Calendar). On an iPhone, check that you come back to the app.
-5. **Links.** Tap a coach's page link and a lesson link: each opens the app. On Android, install from the Google Play
-   button on a coach's page: the app opens on that coach.
+The two people are Daniel, the coach (`daniel@example.sg`), and Lisa, a parent (`lisa.moh@example.sg`). They share one
+password. No real money moves. Never type a real card.
+
+**First, about 30 minutes**
+
+- [ ] **1. The app opens, and you can sign in** (4 minutes). Open HiCoach on both phones. Press **Sign in with email**. The
+  iPhone is Daniel, the Android phone is Lisa. On each, press **Continue** under "Turn on notifications", then **Allow**.
+  - You should see: the green HiCoach icon and name, the logo while it starts, then each person's Home with lessons.
+    The first time can take half a minute, because the test site sleeps when nobody uses it.
+  - If it closes by itself, or says there is no connection, stop here and tell Claude.
+- [ ] **2. A request reaches a closed iPhone** (5 minutes). On the iPhone, swipe HiCoach away and lock the phone, with
+  the sound on. On the Android phone, as Lisa, press **Book** beside Daniel, pick a free time and go on until **Book now**.
+    If it asks for a card first, use `4035 5010 0000 0008`, any later date and any 3 digits.
+  - You should see: within a minute a notice on the locked iPhone, with a sound. Tap it: the request opens. Press
+    **Accept**. Lisa's phone then says that the lesson is confirmed.
+- [ ] **3. The alarm on a locked Android phone, on silent** (6 minutes). Sign out on both phones (Daniel: his photo at the
+  top of Home, then the bottom of the page. Lisa: **Account**, at the bottom). Sign in the other way round. As Daniel on
+  Android, press **Open settings** on "Show requests over the lock screen", if it comes, and allow it. Go back to the
+  app, swipe it away, lock the phone and put it on silent. As Lisa on the iPhone, book another time.
+  - You should see: the Android screen lights up with the request over the lock screen, and makes no sound.
+- [ ] **4. A card, and the bank's page** (6 minutes). As Lisa on the iPhone: **Account → Your card → Use a different card**
+  (or **Add a card**).
+  - Close the form halfway: nothing is saved, and the old card is still there.
+  - Card `4012 0003 0000 0088`, any later date, any 3 digits: the bank's page asks for a code. Type `1234`. You should come
+    back to the app by yourself, with the card saved. Nothing is taken.
+  - Card `3569 5999 9909 7585`, from Thailand: it is refused, and the card before it stays.
+  - Tell Claude what the form shows as the amount, and whether it has a "save this card" box.
+- [ ] **5. A hicoach.app link opens the app** (2 minutes). Send yourself `https://hicoach.app/daniel-reyes` in WhatsApp and
+  tap it on both phones. Don't type it into the browser: that never opens an app.
+  - You should see: Daniel's booking page inside the app when you are Lisa. On Android 11 or older the browser opens
+    instead, on purpose. A link copied from the test app starts with the test site's own address, so it opens the browser
+    too.
+- [ ] **6. Sign in with Google and with Apple** (4 minutes). Sign out on both phones. Press **Continue with Google** on
+  Android and **Continue with Apple** on the iPhone, with your own accounts.
+  - You should see: a new account, and "How will you use HiCoach?". Any other sentence: send it to Claude.
+- [ ] **7. Apple Calendar, as Daniel on the iPhone** (4 minutes). Sign in as Daniel. His photo at the top of Home →
+  **Calendar** → **Use Apple Calendar**, and allow full access.
+  - You should see: his coming lessons in the iPhone's Calendar app, in a calendar called HiCoach. Put an hour of your
+    own in another calendar there, then open HiCoach again. Daniel's booking page no longer offers that hour.
+
+**When you have more time**
+
+- [ ] **8. No signal.** As Daniel, switch on Flight mode and open the app. Home shows the lessons as last loaded, with
+  "Last updated" and a time.
+- [ ] **9. A photo.** As Daniel: his photo → **Photo and showcase video**. Pick a photo, then a short video.
+- [ ] **10. More of the calendar.** Move a lesson and cancel one: the iPhone's calendar follows while HiCoach is open. Delete
+  a lesson there: it comes back. Turn it on as Lisa, then sign out: the HiCoach calendar goes away.
+- [ ] **11. Installing from a coach's page, on Android.** Remove the app. Open
+  `https://hicoach-backend-staging-139369729295.asia-southeast1.run.app/daniel-reyes` and press its Google Play button.
+  Install and open: after signing in as Lisa you see Daniel's page.
+- [ ] **12. Google Calendar,** once its key is on the test site (`docs/deploy/joshua-steps.md`, section E). Connect your own
+  Google account as Daniel in the app: you come back to the app by yourself, also on the iPhone.
+
+"Update required" can't be tried yet: the test site asks nobody to update, and making it ask would lock out both phones.
 
 ## Known gaps, left as they are
 

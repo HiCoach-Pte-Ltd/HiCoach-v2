@@ -646,7 +646,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     assert_equal [ "Verified coach", "Verified Coach" ], [ badge.css(".web-sr").text, badge.css("span[aria-hidden=true]").text ]
     line = welcome.css("##{badge['aria-describedby']}").sole
     assert_equal [ "HiCoach has checked this coach's ID and coaching certificate.", "false" ], [ line.text, badge["aria-expanded"] ]
-    assert_equal [ "Balls Provided", "Kid-Friendly", "Court Booking Required" ], welcome.css(".web-book-tags li").map(&:text)
+    assert_equal [ "Balls provided", "Kid-friendly", "Court booking required" ], welcome.css(".web-book-tags li").map(&:text)
 
     # The signed link runs out (Coach::Media::READ_LINK, 6 hours), and only the button and its fallback link
     # carry it: no player, and nothing the browser would fetch, until the button is pressed.
@@ -683,7 +683,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     at_sample_time { get PAGE }
     assert_response :ok, "the link works for a coach who took themselves out of Find a coach"
     assert_select ".web-book-verified", 0, "tags alone don't make the coach verified"
-    assert_equal [ "Court Provided" ], css_select(".web-book-tags li").map(&:text)
+    assert_equal [ "Court provided" ], css_select(".web-book-tags li").map(&:text)
   end
 
   test "signed in, the badge, the tags and the video are in the Ink band with the coach" do
@@ -694,7 +694,7 @@ class WebBookingPagesTest < ActionDispatch::IntegrationTest
     end
     head = css_select("header.web-head").sole
     assert_equal 1, head.css("button.web-book-verified").size
-    assert_equal [ "Kid-Friendly" ], head.css(".web-book-tags li").map(&:text)
+    assert_equal [ "Kid-friendly" ], head.css(".web-book-tags li").map(&:text)
     assert_equal "https://storage.example.test/coaches/#{coach.id}/video/rally.mov?expires_in=21600", head.css("button.web-book-play").sole["data-src"]
   end
 

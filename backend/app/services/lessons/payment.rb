@@ -11,15 +11,17 @@ module Lessons
     # confirming: the login about to confirm a lesson link. The link reserves credit when it is
     # confirmed, so until then the credit that login has with the coach counts as what it would use.
     # The coach's screens pass the lesson's payer, so they say what the student's own page says.
-    def initialize(lesson, now:, confirming: nil)
+    # credit: the minutes of credit to count, in place of what the lesson has (Payments::TakenEarly).
+    def initialize(lesson, now:, confirming: nil, credit: nil)
       @lesson = lesson
       @now = now
       @confirming = confirming
+      @credit = credit
     end
 
     # Credit used for the lesson, in minutes (60 = 1 credit); never more than the lesson's length.
     def credit_minutes
-      [ lesson.reserved_credit_minutes + credit_on_confirming, lesson.duration_minutes ].min
+      @credit || [ lesson.reserved_credit_minutes + credit_on_confirming, lesson.duration_minutes ].min
     end
 
     # What becomes of that credit if the lesson is cancelled free: some of it can have passed its last day. Kept once
