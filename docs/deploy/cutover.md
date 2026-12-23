@@ -151,7 +151,7 @@ the person's list at Apple.
    `bin/rails v1:empty`, which refuses when the jobs are on, or a person or money is there that this night doesn't expect.
    Not `db:drop`: the database refuses it while the web server is connected (tried 23 Dec 2026). No command
    removes only imported rows. A copy imported before 23 Dec 2026 (pull request #723) needs importing
-   again too: it didn't write down which lessons came as booked, so a lesson within 24 hours of the import
+   again too: it didn't write down which lessons came as booked, so a lesson within 48 hours of the import
    is cancelled there instead of going ahead.
 6. **A dry run, then the real run.** Read the dry run's report before the real one.
 
@@ -232,10 +232,10 @@ the person's list at Apple.
    many would be cancelled at the first run of the jobs, how many more in the day after the import, and the
    time the jobs must be running by. A student whose saved card didn't move has none yet, and a lesson must have its card held 24 hours
    before it starts, or by the end of its free cancellation if that is earlier. The first run of the jobs
-   cancels, free, every lesson already past that time, and its student was never asked for a card. For
-   example: the import runs at 1 am, the jobs start at 5 am, and a lesson at 4 am the next day is cancelled.
-   A lesson that starts within 24 hours of the import is safe: it goes ahead, and its student is asked to
-   pay at once.
+   cancels, free, every lesson already past that time, and its student was never asked for a card. A lesson
+   that starts within 48 hours of the import is safe: it goes ahead, and its student is asked to
+   pay at once. So with a free cancellation time of 24 hours, this note says 0 at the first run of the jobs if they start within a day. With 48
+   hours it may not. For example: the import runs at 1 am on Monday, the jobs start at 5 am, and a lesson at 3 am on Wednesday is cancelled.
 9. **Go, as soon as the check passes.** First v1's Stripe holds for lessons still to come are released, and v1's timed jobs
    for them deleted (the findings, section 5, steps 8 and 9), so nobody has the price held twice. Then start v2's jobs,
    soon after the import and well before the time in that
@@ -330,11 +330,14 @@ already paid for card lessons (pull request #904). Without that, more people are
 | 10 am the next day | "Add your card" again, once a day, to whoever still needs one | 4 people |
 | 3:17 am | Weekly lessons get their next week | 1 lesson |
 
+This walk was before lessons in the second 24 hours were kept too (M116). The first of the 2 cancelled lessons now goes ahead,
+and is owed if nobody adds a card.
+
 Nobody else hears anything: 13 emails to 6 people in two days, out of 771 logins. Nobody gets a push until they have
 opened the new app. No coach is paid until they add a bank account.
 
-- **The jobs' first emails go out at night.** With the jobs on at 1:30 am, a student with a lesson at 8 am the next day had
-  until 8 am that morning to add a card, and slept through it. The check's note counts these lessons. Ring or message those students and
+- **The jobs' first emails go out at night.** With the jobs on at 1:30 am, a student whose lesson is early on the third day
+  has about a day to add a card. The check's note counts the lessons with less than that. Ring or message those students and
   coaches yourself before the go.
 
 ## The first eight days
@@ -349,7 +352,7 @@ closing an account. A larger made-up v1: 23 bookings to come and 24 credit balan
 | Notices about a lesson before the move | 0 | 0 |
 | Lessons charged to a card | 3 | 7 |
 | Lessons cancelled because nobody added a card | 8 | 7 |
-| Lessons still owed for (they started within 24 hours of the move) | 2 | 1 |
+| Lessons still owed for (they started within 24 hours of the move; it is 48 now) | 2 | 1 |
 | Moved credit lost | 0 minutes of 5,153 | 0 minutes of 5,153 |
 | Emails | 30, to 6 people | 38, to 8 people |
 

@@ -16,7 +16,7 @@
 #   whose card didn't move, and the lesson is cancelled at its deadline (Joshua, 21 Dec 2026; spec,
 #   "Cards that don't transfer"). For 2 weeks after the move such a payer is told to add a card, at
 #   once and then daily at 10 am, in one notice for all their lessons, and the coach sees "card missing" (Payments::CardGrace). A lesson
-#   that came over as booked for the 24 hours after the move is never cancelled for its card: its payer is asked
+#   that came over as booked for the 48 hours after the move is never cancelled for its card: its payer is asked
 #   to pay at once, and what isn't paid at its end is owed (CardGrace.paid_at_once).
 # - A week of a weekly lesson the coach booked as confirmed, whose payer has no saved card, isn't
 #   cancelled: it is sent to them as a lesson link to accept and pay (Series::WeekAsLink).

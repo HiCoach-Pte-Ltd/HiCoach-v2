@@ -84,7 +84,6 @@ Q21 (#1065), Q22 (#1067), Q24 (#1066), Q26 (#1130), Q27 (#1139), M135 with M4 (#
 |---|---|---|
 | Q16 | The old app's students under 18 who have their own login: how do they come under a parent? | The login becomes the parent's |
 | M133 | A moved student with no card, whose first lesson is more than 20 days after the move, is never asked for one: ask them too? | Yes |
-| M116 | Keep moved lessons in the first 48 hours, not only 24, when there is no card? | Yes |
 | M114, M115 | A lesson under way at the move, and one whose payment can't be told | Staff settle the few by hand |
 | M139 | A student has credit in the old app with a coach who has closed their account: pay it back? | Yes, by hand before the move |
 | Q29 | A switch that closes HiCoach to new bookings and payments for a short while, for the night and for emergencies? | Yes |
@@ -649,13 +648,6 @@ use 10 hours of tennis at S$955.
   the lesson is 6 days away. Someone whose first lesson is more than 20 days after the move is never asked, and the lesson
   is cancelled 24 hours before it starts. `v1:check` counts them. The choices: ask everyone who came across, once the
   lesson is 6 days away, however late it is; or your staff write to them. Recommended: ask them all.
-- **M116. A moved lesson that starts just over 24 hours after the move,** with no card saved. M117 doesn't cover it. One
-  that starts 25 hours after gets about an hour to add a card, perhaps at night, and is then cancelled free. If HiCoach's
-  timed jobs start later than the move, nobody may be asked at all. The night's check says how many lessons that is and
-  the time the jobs must be running by (#762). The other choice is to keep these too, for example any lesson in the
-  first 48 hours. The old app has one free cancellation time for every coach, and it is thought to be 24
-  hours. If it turns out to be longer, more lessons are caught: with 48 hours, one 40 hours after the move is cancelled
-  free at the first run, and the student is never asked. The rehearsal will show which it is.
 - **M118. A card replaced while the bank still wants approval on the old one** (left as it was). When a student adds a new
   card during the lesson, the lesson ends owed and "Pay now" charges the new card once. Charging the new card by
   itself was tried and taken out: a review showed that a payment could get stuck and leave the coach unpaid.
