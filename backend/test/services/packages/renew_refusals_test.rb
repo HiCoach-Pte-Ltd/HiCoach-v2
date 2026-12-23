@@ -134,6 +134,68 @@ module Packages
       end
     end
 
+    test "Airwallex won't cancel it: she is told nothing until it has, and what turns held in the meantime is let go, never taken beside what she bought by hand" do
+      with_payments do |fake|
+        renewal = cut_short(fake, :create_payment)
+        renewal.update!(intent_id: fake.create_payment(customer_id: sarah.airwallex_customer_id, amount_cents: 19_000, order_id: "x"))
+        fake.define_singleton_method(:release) { |_id| raise Payments::Unavailable, "not just now" }
+        2.times { hourly(1.hour) }
+        assert_equal [ "starting", 0 ], [ renewal.reload.status, told("package_renewal_stopped").count ]
+
+        link = PackageLink.create!(coach_profile: renewal.coach_profile, package: renewal.package, payer: sarah)
+        assert Buy.new(link, sarah, now: Time.current).call.paid?
+        fake.approve(renewal.intent_id)
+        fake.singleton_class.remove_method(:release)
+        2.times { hourly(1.hour) }
+        assert_equal [ 19_000 ], fake.captured.map(&:last)
+        assert_equal [ "failed", [ renewal.intent_id ] ], [ renewal.reload.status, fake.released ]
+        assert_equal 1, CreditBatch.where(payer: sarah, package_purchase: PackagePurchase.where(package_link: link)).count
+        assert_equal 1, told("package_renewal_stopped").count
+      end
+    end
+
+    test "the bank wanted to approve it and Airwallex won't cancel: held after all, it is let go, as she was sent a link" do
+      with_payments do |fake|
+        purchase = buy(fake)
+        use_up
+        fake.needs_action = true
+        fake.define_singleton_method(:release) { |_id| raise Payments::Unavailable, "not just now" }
+        Renew.sweep(now: Time.current)
+        fake.singleton_class.remove_method(:release)
+        renewal = purchase.reload.renewal
+        assert_equal [ "starting", 1 ], [ renewal.status, told("package_renewal_needs_approval").count ]
+        fake.approve(renewal.intent_id)
+        Buy.settle(renewal, now: Time.current) # Airwallex's message
+        2.times { hourly(1.hour) }
+        assert_equal [ "failed", "needs_approval", [] ], [ *renewal.reload.values_at(:status, :failure_code), fake.captured ]
+        assert_empty told("package_renewal_stopped"), "she was told already"
+      end
+    end
+
+    test "two hourly jobs that both read the renewal tell her once, with one link" do
+      with_payments do |fake|
+        renewal = cut_short(fake, :create_payment)
+        travel 1.hour
+        both = Array.new(2) { PackagePurchase.find(renewal.id) }
+        assert_difference -> { PackageLink.count }, 1 do
+          both.each { Renew.new(_1.renewed_from, now: Time.current).cut_short(_1) }
+        end
+        assert_equal 1, told("package_renewal_stopped").count
+      end
+    end
+
+    test "Airwallex's message that it was cancelled comes before the hourly job: she is told all the same, once" do
+      with_payments do |fake|
+        renewal = cut_short(fake, :create_payment)
+        renewal.update!(intent_id: fake.create_payment(customer_id: sarah.airwallex_customer_id, amount_cents: 19_000, order_id: "x"))
+        fake.intent_becomes(renewal.intent_id, "CANCELLED")
+        Buy.settle(renewal, now: Time.current)
+        assert_equal [ "failed", "cancelled" ], renewal.reload.values_at(:status, :failure_code)
+        3.times { hourly(1.hour) }
+        assert_equal [ "not_finished" ], told("package_renewal_stopped").map { _1.data["reason"] }
+      end
+    end
+
     test "the cancel's answer is lost: she is still told, once" do
       with_payments do |fake|
         renewal = cut_short(fake, :create_payment)

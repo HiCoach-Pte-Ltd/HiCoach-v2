@@ -30,6 +30,8 @@ module Packages
   class Renew
     NOTICE_MINUTES = 60
     NOT_FINISHED = "not_finished".freeze
+    # What says a renewal didn't go ahead: one of these for each package, never two.
+    NOT_RENEWED = %w[package_renewal_stopped package_renewal_declined package_renewal_needs_approval].freeze
 
     # Whether auto-renew can be switched on or off for it: not renewed yet, still on offer, its credit
     # still bookable, and its payment not back with the payer's bank (nothing renews then).
@@ -47,13 +49,15 @@ module Packages
       end
     end
 
-    # Every hour: a renewal that stopped in the middle, because the server died or Airwallex stopped answering, with
-    # the student told nothing. One the card was held for gives its credit after all (Buy.settle). Any other is given up,
-    # since a renewal is tried once, and the student hears it didn't renew. While Airwallex can't say which it is, nothing
-    # is said and it is asked again an hour later.
+    # Every hour: a renewal that stopped in the middle, because the server died or Airwallex stopped answering. One the
+    # card was held for gives its credit after all (Buy.settle). Any other is given up, since a renewal is tried once, and
+    # the student hears it didn't renew, with a link to buy it: only once Airwallex has cancelled the payment, so what
+    # they then buy is never paid twice. Until it has, nothing is said and it is asked again an hour later. One that
+    # Airwallex's own message ended first is among those that failed in the last day.
     def self.cut_short(now:)
-      PackagePurchase.where(status: "starting", failure_code: nil, created_at: ..(now - 10.minutes))
-                     .where.not(renewed_from_id: nil).includes(:renewed_from).find_each do |renewal|
+      renewals = PackagePurchase.where.not(renewed_from_id: nil).where(created_at: ..(now - 10.minutes))
+      ended = renewals.where(status: "failed", updated_at: (now - 1.day)..).where.not(failure_code: "unavailable") # that one is tried again
+      renewals.where(status: "starting").or(ended).includes(:renewed_from).find_each do |renewal|
         new(renewal.renewed_from, now: now).cut_short(renewal)
       rescue Payments::Unavailable => e
         Rails.logger.warn("Package renewal #{renewal.id}: #{e.message}")
@@ -83,18 +87,12 @@ module Packages
     end
 
     def cut_short(renewal)
-      begin
-        Buy.settle(renewal, now: @now)
-      rescue Buy::NoSuchPayment
-        nil # Buy.give_up knows what to do with it.
-      end
+      Buy.give_up(renewal, renewal.failure_code || NOT_FINISHED, now: @now) if renewal.status == "starting"
       return if renewal.paid?
+      return if Identity::Access.refused_now?(payer) || !Identity::Access.bookable?(@purchase.coach_profile)
 
-      # Before anything that can fail, so the student is told once.
-      PackagePurchase.where(id: renewal.id, status: "starting").update_all(failure_code: NOT_FINISHED)
-      return if paid_after_all?(renewal, NOT_FINISHED)
-
-      stop(NOT_FINISHED) unless Identity::Access.refused_now?(payer) || !Identity::Access.bookable?(@purchase.coach_profile)
+      # Under the lock, so two jobs at once tell the student once.
+      CoachLock.with(@purchase.coach_profile) { stop(NOT_FINISHED) unless told_not_renewed? }
     end
 
     # Why it wouldn't renew now, or nil: Home says it before the last hour is booked (Student::Home).
@@ -208,6 +206,10 @@ module Packages
       reason ? stop(reason) : charge
     end
 
+    def told_not_renewed?
+      Notification.where(user: payer, kind: NOT_RENEWED).exists?([ "data ->> 'purchase_id' = ?", @purchase.id ])
+    end
+
     def stop(reason)
       link = fresh_link if package.on_sale?
       tell("package_renewal_stopped", reason: reason, price_cents: package.price_cents, link_url: link&.url)
@@ -254,7 +256,7 @@ module Packages
     end
 
     # Gives the payment up, unless it was paid meanwhile. When Airwallex can't be asked or won't cancel, the
-    # student is told all the same (nobody would tell them later) and Buy.sweep gives it up; except for one that
+    # student is told all the same, and cut_short gives it up (a hold it finds by then is let go); except for one that
     # was held, which can still turn out paid.
     def paid_after_all?(purchase, code)
       Buy.give_up(purchase, code, now: @now).paid?

@@ -4,7 +4,7 @@
 #   on a 'Paid per lesson' package", 7 Dec 2026), from the day after its last day. Packages::Earn.
 # - A package payment left unfinished (the student closed the page, and Airwallex's message about
 #   it never arrived) is asked about again: one the bank approved gives its credit, and one nobody
-#   finished is given up after 2 days. Packages::Buy.sweep.
+#   finished is given up after 2 days (a renewal: within the hour, below). Packages::Buy.sweep.
 # - A renewal that stopped in the middle is finished or given up, and the student told. Packages::Renew.cut_short.
 # - A package nearly used up is told about, or renewed, if that was missed when its credit was
 #   reserved (Packages::Renew).
