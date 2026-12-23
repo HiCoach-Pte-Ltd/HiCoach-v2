@@ -190,6 +190,7 @@ module Requests
         coach_sport = coach_sport!
         @class_rates = class_rates!(coach_sport)
         code = promo_code!(coach_sport, runs)
+        lesson_for_code(code, planned) if code && !@repeat
         # Last, so whoever is sent to add a card has a request that can go out once it is saved.
         refuse("card_needed", "book_card_needed") if Payments.on? && @user.usable_card(@now.in_time_zone("Asia/Singapore").to_date).nil?
         refuse("book_price_changed") if Payments.on? && @shown && @shown != shown_cents.to_s
@@ -236,12 +237,12 @@ module Requests
     # Credit pays for every lesson asked for, and the card for none of it, for the money line. Not said of a
     # weekly request, whose later lessons the card may pay for, or beside a promo code: promo_line says it.
     def credit_pays?
-      return false if @repeat || @promo
-
-      planned.all? { _1.reserved_credit_minutes.positive? && Lessons::Payment.new(_1, now: @now).card_cents.zero? }
-    rescue Refused
-      false
+      !@repeat && credit_covers?
     end
+
+    # The same for the lessons a weekly request starts with; the card pays for a later one once the credit runs out.
+    # Never while payments are off, when no card pays.
+    def credit_pays_first? = Payments.on? && !class? && credit_covers?
 
     # credit_minutes: the credit the lessons asked for would use; card_cents: what the card pays for the rest of them.
     Split = Data.define(:credit_minutes, :card_cents)
@@ -382,6 +383,14 @@ module Requests
 
     private
 
+    def credit_covers?
+      return false if @promo
+
+      planned.all? { _1.reserved_credit_minutes.positive? && Lessons::Payment.new(_1, now: @now).card_cents.zero? }
+    rescue Refused
+      false
+    end
+
     # Each lesson asked for, with the weeks a weekly request from it makes first once the coach accepts it; without
     # those the coach can't accept, because something else weekly has the time.
     def first_weeks(lessons)
@@ -453,9 +462,17 @@ module Requests
 
     # Counts the use and puts the code on the record that takes it.
     def use_code!(code, records)
-      on = @repeat ? records.first : takes_code(records) || refuse("promo_no_card")
-      PromoCodes::Find.check_time!(code, on.starts_at) unless @repeat
+      on = @repeat ? records.first : lesson_for_code(code, records)
       PromoCodes::Uses.count!(code, payer: @user, on: on)
+    rescue PromoCodes::Refused => e
+      raise Refused.new("promo_code", e.message)
+    end
+
+    # The one of these lessons the code comes off; refuses when credit pays for them all, or the code isn't for its time.
+    def lesson_for_code(code, lessons)
+      on = takes_code(lessons) || refuse("promo_no_card")
+      PromoCodes::Find.check_time!(code, on.starts_at)
+      on
     rescue PromoCodes::Refused => e
       raise Refused.new("promo_code", e.message)
     end

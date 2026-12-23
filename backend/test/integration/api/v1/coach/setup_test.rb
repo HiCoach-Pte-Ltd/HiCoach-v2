@@ -328,6 +328,28 @@ class CoachSetupApiTest < ActionDispatch::IntegrationTest
     assert_response :not_found
   end
 
+  test "a sport with a group class still to come, or a weekly class going on, can't be removed" do
+    ben = coach_profiles(:new_coach)
+    tennis = CoachSport.create!(coach_profile: ben, sport: sports(:tennis), hourly_rate_cents: 8000)
+    refused = "You have Tennis group classes still to come. Cancel them, or let them finish, first."
+    [ false, true ].each do |weekly|
+      travel_to t("2026-12-12 08:45")
+      params = { starts_at: "2026-12-16T08:00:00+08:00", duration_minutes: 60, repeats: weekly, location_name: "Kallang Tennis Centre",
+                 capacity: 2, min_students: 1, rates: [ { students: 1, hourly_rate_cents: 6000 }, { students: 2, hourly_rate_cents: 5000 } ] }
+      group_class = GroupClasses::Create.new(ben, ActionController::Parameters.new(params), now: Time.current).call
+      delete "/api/v1/coach/sports/#{tennis.id}", headers: auth(:new_coach)
+      assert_equal [ 409, "sport_in_use", refused ], [ response.status, error_code, error_message ]
+      group_class.update!(status: "cancelled", cancelled_reason: "coach") unless weekly
+    end
+
+    GroupClass.where(coach_profile: ben).update_all(status: "cancelled")
+    delete "/api/v1/coach/sports/#{tennis.id}", headers: auth(:new_coach)
+    assert_equal [ 409, "sport_in_use" ], [ response.status, error_code ]
+    GroupClassSeries.where(coach_profile: ben).update_all(status: "cancelled")
+    delete "/api/v1/coach/sports/#{tennis.id}", headers: auth(:new_coach)
+    assert_response :ok
+  end
+
   test "until students can book, the set-up path and the booking page say what is missing" do
     ben = coach_profiles(:new_coach)
     missing = lambda do

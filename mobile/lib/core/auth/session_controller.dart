@@ -131,17 +131,22 @@ class RestoreFailed extends SessionState {
 }
 
 class SignedOut extends SessionState {
-  const SignedOut({this.notice});
+  const SignedOut({this.notice, this.ranOut});
 
   /// Why the session ended, in the API's words, when the person should be
-  /// told: their account has been switched off. Shown on the sign-in screen.
+  /// told: their account has been switched off, or their sign-in ran out.
+  /// Shown on the sign-in screen.
   final String? notice;
+
+  /// The login whose sign-in ran out while they were using the app: signing in
+  /// as them again goes back to the screen they were on.
+  final String? ranOut;
 }
 
 class SignedIn extends SessionState {
   /// Opens the [last] side used, when this login still has it; otherwise the
   /// first it has.
-  SignedIn(this.user, {Side? last, this.restored = false})
+  SignedIn(this.user, {Side? last, this.restored = false, this.kept = false})
     : side = user.sides.contains(last) ? last : user.sides.firstOrNull;
 
   final User user;
@@ -151,6 +156,9 @@ class SignedIn extends SessionState {
 
   /// Opened with the sign-in saved on this device, not by signing in now.
   final bool restored;
+
+  /// Opened as the login last loaded, before the server had answered.
+  final bool kept;
 }
 
 final sessionControllerProvider =
@@ -167,6 +175,20 @@ class SessionController extends Notifier<SessionState> {
 
   Future<void>? _expiry;
 
+  DateTime? _openedAt;
+
+  /// How much of [showKeptAfter] is left for the first screen: checking the
+  /// sign-in comes out of the same 5 seconds. Every later screen has them all.
+  Duration takeWait() {
+    final opened = _openedAt;
+    _openedAt = null;
+    if (opened == null) return showKeptAfter;
+    final gone = ref.read(clockProvider)().difference(opened);
+    // Longer ago, or the phone's clock was set: not the first screen's wait.
+    if (gone.isNegative || gone > showKeptAfter * 2) return showKeptAfter;
+    return gone < showKeptAfter ? showKeptAfter - gone : Duration.zero;
+  }
+
   /// Every token is plain letters, digits and signs. The phone refuses to send
   /// anything else, which would read as "Can't reach HiCoach" at every try.
   static final _canBeSent = RegExp(r'^[\x20-\x7e]*$');
@@ -181,6 +203,7 @@ class SessionController extends Notifier<SessionState> {
   Future<void> restore() async {
     state = const Restoring();
     _expiry = null;
+    _openedAt = ref.read(clockProvider)();
     final tokens = ref.read(tokenStoreProvider);
     final String? token;
     try {
@@ -442,7 +465,7 @@ class SessionController extends Notifier<SessionState> {
       final raw = await ref.read(lastLoginStoreProvider).read();
       if (raw == null) return null;
       final user = User.fromJson(jsonDecode(raw) as Map<String, dynamic>);
-      final kept = SignedIn(user, last: await _lastSide());
+      final kept = SignedIn(user, last: await _lastSide(), kept: true);
       return kept.side == Side.coach ? kept : null;
     } on Object {
       return null;
@@ -461,23 +484,23 @@ class SessionController extends Notifier<SessionState> {
     if (now is SignedIn) state = SignedIn(user, last: now.side);
   }
 
-  /// Reads the login again when the app comes back to the front: the name or
-  /// the WhatsApp number may have been changed on another phone or computer.
-  /// With no answer the app keeps what it has.
+  /// Reads the login again when the app comes back from the background: the
+  /// name or the WhatsApp number may have been changed on another phone or
+  /// computer. With no answer the app keeps what it has.
   Future<void> readAgain() async {
     final before = state;
     if (before is! SignedIn) return;
     try {
       final answer = await ref.read(apiClientProvider).get('/api/v1/me');
-      final old = before.user.whatsappNumber;
+      final User(:name, :whatsappNumber) = before.user;
       final user = _userIn(answer);
-      // Something was changed here meanwhile, or nothing was changed at all.
-      if (!identical(state, before) ||
-          (user.name == before.user.name && user.whatsappNumber == old)) {
-        return;
-      }
+      if (user.name == name && user.whatsappNumber == whatsappNumber) return;
+      // Something was changed here meanwhile: that is the newer one.
+      if (!identical(state, before)) return;
       await _keepLogin(answer);
-      if (identical(state, before)) state = SignedIn(user, last: before.side);
+      if (identical(state, before)) {
+        state = SignedIn(user, last: before.side, restored: before.restored);
+      }
     } on Object {
       // Asked again the next time.
     }
@@ -538,12 +561,18 @@ class SessionController extends Notifier<SessionState> {
     }
   }
 
-  /// The API answered 401 to a request sent with [sentToken]. An account that
-  /// has been switched off is told so on the sign-in screen.
+  /// The API answered 401 to a request sent with [sentToken]. Someone whose
+  /// account has been switched off, or whose sign-in ran out, is told so on the
+  /// sign-in screen.
   void onUnauthorized(String? sentToken, ApiError error) => _expiry = expire(
     sentToken,
-    notice: error.code == 'account_switched_off' ? error.message : null,
+    notice: const {'account_switched_off', _ranOut}.contains(error.code)
+        ? error.message
+        : null,
+    ranOut: error.code == _ranOut,
   );
+
+  static const _ranOut = 'sign_in_ran_out';
 
   /// The coach closed their account (`POST /api/v1/coach/account_closure`):
   /// the API has ended every sign-in, so this phone forgets its token and the
@@ -561,7 +590,11 @@ class SessionController extends Notifier<SessionState> {
   /// Forgets the saved token and goes to Sign in, with no error screen, but
   /// only if it is still the token that was refused: a late 401 for an old
   /// token must not sign out a newer sign-in.
-  Future<void> expire(String? sentToken, {String? notice}) async {
+  Future<void> expire(
+    String? sentToken, {
+    String? notice,
+    bool ranOut = false,
+  }) async {
     final tokens = ref.read(tokenStoreProvider);
     try {
       if (await tokens.read() != sentToken) return;
@@ -570,6 +603,10 @@ class SessionController extends Notifier<SessionState> {
       // Storage trouble: still leave the session; the token is refused anyway.
     }
     await _forgetKeptScreens();
-    state = SignedOut(notice: notice);
+    final was = state;
+    state = SignedOut(
+      notice: notice,
+      ranOut: ranOut && was is SignedIn ? was.user.id : null,
+    );
   }
 }

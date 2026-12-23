@@ -121,11 +121,18 @@ class Api::V1::SessionsTest < ActionDispatch::IntegrationTest
     assert_response :ok
   end
 
-  test "a token that has expired is refused" do
+  test "a token that has expired is refused, and says why" do
     token = sign_in(:daniel)
     travel 31.days do
       get "/api/v1/me", headers: bearer(token)
       assert_response :unauthorized
+      assert_equal({ "code" => "sign_in_ran_out",
+                     "message" => "You were signed out, because it has been 30 days since you signed in. Sign in again to carry on " \
+                                  "and to get notices on your phone." }, response.parsed_body["error"])
+
+      # Not one that HiCoach never signed.
+      get "/api/v1/me", headers: bearer("#{token[0..-6]}AAAAA")
+      assert_equal "unauthorized", response.parsed_body.dig("error", "code")
     end
   end
 

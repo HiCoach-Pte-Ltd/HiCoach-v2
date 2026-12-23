@@ -82,8 +82,8 @@ module Identity
       Rails.error.report(e, handled: true)
     end
 
-    # The "password was changed" email. with_code: false when the old password was typed (ChangePassword). The reset already stands, so a queue that can't take the
-    # email must not turn it into an error: the person is signed in, and the failure is logged.
+    # The "password was changed" email. with_code: false when the old password was typed (ChangePassword). The new
+    # password already stands, so a queue that can't take the email must not turn it into an error: the failure is logged.
     def self.tell(user, with_code: true)
       CodeMailer.password_changed(user, with_code: with_code).deliver_later if Emails.on? && !Emails.sample?(user)
     rescue StandardError => e

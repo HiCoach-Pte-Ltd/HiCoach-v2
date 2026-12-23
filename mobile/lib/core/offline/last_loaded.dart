@@ -77,7 +77,8 @@ const showKeptAfter = Duration(seconds: 5);
 /// for that login is returned instead and [since] says when it was loaded;
 /// any other failure, or no copy, is rethrown.
 ///
-/// A screen that opens gets the copy after [showKeptAfter] too. The answer
+/// A screen that opens gets the copy after [showKeptAfter] too, counted from
+/// the start of the app for the first one. The answer
 /// takes its place as soon as it comes.
 Future<Map<String, dynamic>> loadOrLastKept(
   Ref ref, {
@@ -104,7 +105,7 @@ Future<Map<String, dynamic>> loadOrLastKept(
   try {
     final json = await (ref.isFirstBuild && userId != null
         ? answer.timeout(
-            showKeptAfter,
+            ref.read(sessionControllerProvider.notifier).takeWait(),
             onTimeout: () async {
               early = await LastLoaded.read(store, userId);
               if (early == null) return answer;
@@ -154,6 +155,12 @@ class OfflineSince extends Notifier<DateTime?> {
 
   void set(DateTime? at) => state = at;
 }
+
+/// When the open screens were last read, while they couldn't be read again
+/// (AppFrame). Home and Schedule of the coach say so by themselves.
+final screensOldSinceProvider = NotifierProvider<OfflineSince, DateTime?>(
+  OfflineSince.new,
+);
 
 /// The coach's Home, as last loaded.
 final homeOfflineSinceProvider = NotifierProvider<OfflineSince, DateTime?>(
