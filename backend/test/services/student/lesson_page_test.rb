@@ -104,10 +104,16 @@ module Student
     end
 
     test "a payment that couldn't be held, and the third one that stops the weekly lessons" do
+      CardPayment.create!(payer: users(:lisa), lesson: lesson, payment_card: give_card(users(:lisa)), amount_cents: 8000, status: "failed")
       travel_to(now) { Payments::HoldFailed.new(lesson, now: now).call }
       assert_equal "This lesson was cancelled because the payment for it couldn't be held. Nothing is charged.", said
       lesson.cancellation.update_columns(reason: "series_cancelled")
       assert_equal "This lesson was cancelled because the weekly lessons stopped: the payment couldn't be held 3 times. Nothing is charged.", said
+    end
+
+    test "cancelled because no card was saved says so" do
+      travel_to(now) { Payments::HoldFailed.new(lesson, now: now).call }
+      assert_equal "This lesson was cancelled because no card was saved. Nothing is charged.", said
     end
 
     # The coach's cancelling and what a coach's holiday does say it as the student's own cancelling does, also in
@@ -122,6 +128,7 @@ module Student
                    intro.(users(:lisa))
       tom = User.create!(name: "Tom Moh", email: "tom.moh@example.sg")
       assert_includes intro.(tom), "Nothing is charged. 1 of Lisa's credits refunded."
+      CardPayment.create!(payer: users(:lisa), lesson: booked, payment_card: give_card(users(:lisa)), amount_cents: 8000, status: "failed")
       { "coach_no_show" => "This lesson was cancelled because Daniel didn't show up.",
         "coach_holiday" => "This lesson was cancelled for Daniel's holiday.", "week_skipped" => "This week was skipped.",
         "failed_hold" => "This lesson was cancelled because the payment for it couldn't be held.",
