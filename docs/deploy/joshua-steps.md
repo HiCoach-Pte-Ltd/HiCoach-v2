@@ -732,6 +732,9 @@ be deleted. Step 9 has you check both.
 10. **Cutover night**, only after "Go" (`docs/deploy/cutover.md`, step 9): App Store Connect → the version, which says "Pending
     Developer Release" → **Release This Version** → **Confirm**; Play Console → **Publishing overview →
     Publish changes**. A release can take some hours to reach every phone.
+    **Release to everyone at once, and never halt this first release.** The old app stops that night, so anyone kept waiting has no app that
+    works, and by Google's help a halted release gives new phones the version before, which is the old app. If something is wrong,
+    release a repair (`releases.md`, "A fault in the app"). Google's page itself couldn't be opened from here on 23 Dec, only an extract of it.
 11. Then section 7 below: the advertising ID and location answers.
 
 ### P. Ending Sign in with Apple when an account closes: Apple's key (15 minutes, before the store release)

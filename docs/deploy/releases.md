@@ -68,6 +68,7 @@ The times come from where the last column says. Those marked "not checked" are n
 **A store can't put the version before back on a phone.** Google can stop a release that is on its way: who has it keeps it, and new
 phones get the one before. **Never do that with the first v2 release:** the one before is the old app, which no longer works after the move.
 Release a repair instead, and don't use steps for the first release for the same reason.
+This is from extracts of Google's help; the page itself couldn't be opened from here on 23 Dec.
 
 ### What can be turned off from the server, today
 
