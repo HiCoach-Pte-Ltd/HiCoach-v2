@@ -83,8 +83,14 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen>
       _sending = button ?? path;
       _refusal = null;
     });
+    final messenger = ScaffoldMessenger.of(context);
     try {
-      await ref.read(_provider.notifier).change(path, body: body);
+      await changeLesson(
+        this,
+        _provider,
+        landsAt,
+        (lesson) => lesson.change(path, body: body),
+      );
     } on Object catch (e) {
       if (!mounted || (e is ApiError && e.status == 401)) return;
       if (e is ApiError && e.status == 404) {
@@ -95,8 +101,8 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen>
       // this very tap, whose answer was lost. Then its buttons are gone and
       // the page says how it stands.
       final now = await ref.read(_provider.notifier).readAgain();
-      if (!mounted) return;
       if (answerLost(e) && now != null && !_offered(now).contains(at)) return;
+      if (saidOnceClosed(this, messenger, e)) return;
       setState(() => _refusal = (message: refusalMessage(e), at: at));
     } finally {
       if (mounted) setState(() => _sending = null);
@@ -119,12 +125,14 @@ class _StudentLessonScreenState extends ConsumerState<StudentLessonScreen>
 
   /// Opens the cancel sheet or the move screen. Left with the lesson as it was,
   /// it is read once more: the change may have been made and its answer, and
-  /// the read after it, lost.
+  /// the read after it, lost. One still on its way shows its own answer.
   Future<void> _change(Future<void> Function() open) async {
     setState(() => _refusal = null);
     final before = ref.read(_provider).value;
     await open();
-    if (mounted && identical(ref.read(_provider).value, before)) {
+    if (mounted &&
+        identical(ref.read(_provider).value, before) &&
+        !ref.read(_provider.notifier).changing) {
       ref.invalidate(_provider);
     }
   }

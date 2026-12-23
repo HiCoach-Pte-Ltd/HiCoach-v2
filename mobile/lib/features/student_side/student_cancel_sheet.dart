@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/router.dart';
 import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
@@ -52,18 +53,22 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
       _refusal = null;
     });
     final note = _note.text.trim();
+    final messenger = ScaffoldMessenger.of(context);
     try {
-      await ref
-          .read(studentLessonProvider(widget.id).notifier)
-          .change(
-            'cancel',
-            body: {
-              'scope': ?sheet.scope,
-              'shown_cost': ?sheet.shownCost,
-              if (note.isNotEmpty) 'note': note,
-            },
-          );
-      if (mounted) Navigator.of(context).pop();
+      final open = await changeLesson(
+        this,
+        studentLessonProvider(widget.id),
+        Routes.studentLesson(widget.id),
+        (lesson) => lesson.change(
+          'cancel',
+          body: {
+            'scope': ?sheet.scope,
+            'shown_cost': ?sheet.shownCost,
+            if (note.isNotEmpty) 'note': note,
+          },
+        ),
+      );
+      if (open && mounted) Navigator.of(context).pop();
     } on Object catch (e) {
       if (!mounted || (e is ApiError && e.status == 401)) return;
       if (e is ApiError && e.status == 404) return _gone(e.message);
@@ -73,12 +78,13 @@ class _CancelSheetState extends ConsumerState<_CancelSheet> {
         final now = await ref
             .read(studentLessonProvider(widget.id).notifier)
             .readAgain();
-        if (!mounted) return;
         if (now != null && now.buttons.cancel == null) {
           // Still booked, so not cancelled: it has started, say.
-          if (now.booked) sayRefusal(context, e);
-          return Navigator.of(context).pop();
+          if (now.booked) sayNotice(messenger, refusalMessage(e));
+          if (mounted && stillOpen(this)) Navigator.of(context).pop();
+          return;
         }
+        if (saidOnceClosed(this, messenger, e)) return;
       }
       setState(() {
         _sending = false;
