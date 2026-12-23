@@ -83,7 +83,7 @@ module Student
         { money_line: money_line, promo_line: book.promo_line,
           title: runs.one? ? Copy.day_time(runs.first.first) : "#{runs.size} lessons",
           line: "#{what}, #{size ? "a group class of up to #{size}" : "#{price}#{' each' unless runs.one?}"}",
-          weekly: (weekly(page, runs, price, book.promo_line_if_weekly, book.late_to_cancel) unless repeat || custom) }
+          weekly: (weekly(page, runs, price, [ book.promo_line_if_weekly, page.weekly_renewal_line(book) ], book.late_to_cancel) unless repeat || custom) }
       end
 
       # What the app shows once the request is sent: the website's green tick (sent; its steps are the screen's) and
@@ -200,11 +200,11 @@ module Student
       # price of its own (price nil).
       # promo: what the promo code typed takes off a weekly lesson. late: how many of the first lessons can't be
       # cancelled free any more.
-      def self.weekly(page, runs, price, promo, late)
+      def self.weekly(page, runs, price, money_lines, late)
         one = runs.one?
         noun = price ? "lesson" : "class"
         { question: one ? "Make this a weekly #{noun}?" : "Make these weekly #{noun.pluralize}?",
-          lines: [ *runs.map { |from, to| "Every #{from.strftime('%A')}, #{Copy.times(from, to)}, with #{page.coach_first_name}#{", at #{price} a lesson" if price}." }, promo,
+          lines: [ *runs.map { |from, to| "Every #{from.strftime('%A')}, #{Copy.times(from, to)}, with #{page.coach_first_name}#{", at #{price} a lesson" if price}." }, *money_lines,
                    late.zero? ? "Each #{noun} is free to cancel until #{page.window_line}." : page.cancel_line(late, noun: noun) ].compact,
           yes_label: REPEAT_LABEL, no_label: one ? "Just this #{noun}" : "Just these #{noun.pluralize}" }
       end
