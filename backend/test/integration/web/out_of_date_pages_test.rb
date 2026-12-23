@@ -77,6 +77,21 @@ class WebOutOfDatePagesTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # Not all of the form, as on the pages below: what else it showed may have changed since.
+  test "what is written in a large box is kept in the tab on the other pages" do
+    lesson = "/home/lessons/#{lessons(:chloe_today).id}"
+    pages = [ "/chat/daniel-reyes", "#{PAGE}/report", "#{lesson}/cancel?scope=this_lesson" ]
+    at_sample_time do
+      sign_in
+      pages.each do |page|
+        get page
+        assert_response :ok, page
+        assert_select "form[data-keep-text='#{lisa.id}'] textarea", 1, page
+        assert_select "script", { text: /form\[data-keep-text\]/, count: 1 }, page
+      end
+    end
+  end
+
   # The keeping itself is the browser's (web/shared/_keep_script): each form a person books, joins or buys with is
   # marked for it, and the page has the script signed out too, where the sign-in that ran out is said.
   test "what is picked and typed is kept in the tab on every page that books, joins or buys" do

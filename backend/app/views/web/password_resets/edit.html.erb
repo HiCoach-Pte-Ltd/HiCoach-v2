@@ -46,5 +46,8 @@
   <%# After the form: at large text it pushed the box for the code out of sight. %>
   <div class="web-lines web-lines-quiet">
     <p>Signed up with Google or Apple? There is no password to set. Go back and continue with Google or Apple.</p>
+    <%# The same for every email, so it tells nobody who has an account. %>
+    <p>No email after a few minutes? Check the address above, or go back and try another one you use.
+      If you can't open that inbox, write to <%= Emails::HELP %>.</p>
   </div>
 </div>

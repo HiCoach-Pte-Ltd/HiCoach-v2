@@ -181,6 +181,22 @@ class FamilyTest < ActiveSupport::TestCase
     assert_equal t("2026-12-19 11:00"), dec_19.reload.starts_at
   end
 
+  test "the time Tom asked for goes to someone else: both parents hear it, and the lesson stays" do
+    request = ask(tom, t("2026-12-13 09:00"))
+    booking = create_request(learner: :marcus, starts_at: t("2026-12-13 09:00"), ends_at: t("2026-12-13 10:00"))
+    Requests::AcceptBooking.new(coach, booking, now: now).call
+    assert_equal [ "declined", t("2026-12-19 11:00") ], [ request.reload.status, dec_19.reload.starts_at ]
+    assert_equal [ lisa, tom ].sort_by(&:id), Notification.where(kind: "time_taken", lesson: dec_19).map(&:user).sort_by(&:id)
+  end
+
+  test "both parents hear what Daniel says to a weather report, whoever made it" do
+    { "weather_report_accepted" => [ today, true ], "weather_report_declined" => [ dec_19, false ] }.each do |kind, (lesson, agree)|
+      Weather::StudentReport.new(tom, lesson, stopped_at: nil, now: lesson.starts_at - 1.hour).call
+      Weather::AnswerStudentReport.new(lesson, agree: agree, now: lesson.starts_at - 50.minutes, by: daniel).call
+      assert_equal [ lisa, tom ].sort_by(&:id), Notification.where(kind: kind, lesson: lesson).map(&:user).sort_by(&:id)
+    end
+  end
+
   test "Tom answers Daniel's request to move a lesson, and Lisa is told" do
     request = propose(t("2026-12-13 09:00"))
     assert_equal request, Student::RequestCard.for(today, tom, now: now).request

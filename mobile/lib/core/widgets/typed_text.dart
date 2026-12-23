@@ -115,10 +115,7 @@ Future<bool> askLeaveUnsaved(
             onPressed: () => Navigator.of(context).pop(false),
             child: Text(stay),
           ),
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Leave'),
-          ),
+          const HcDangerAnswer('Leave'),
         ],
       ),
     ) ??
