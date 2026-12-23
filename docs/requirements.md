@@ -783,6 +783,7 @@ Decided: a new slot follows the same short-notice rules as a new booking, includ
 Reminders follow the same reminder schedule as booking requests (Decided; see Booking a lesson). Current app: only the student or an admin can reschedule.
 
 - On the coach's Reschedule screen, and in the other times for a taken week, a day in one of the coach's holidays says "Holiday" where a day off says "Day off", and lists no times. It used to show the day's hours with every time crossed out and "Crossed out: busy" (Recommended: Claude's choice, 23 Dec 2026).
+- A coach who hasn't set weekly hours sees "You haven't set your weekly hours yet, so there are no times to pick here." and "Set your hours" on the Reschedule screen, where every day said "Day off" (Recommended: Claude's choice, 24 Dec 2026).
 - "Lesson moved." and "Lesson confirmed." are said once the screen shows the new time, or after 5 seconds when it is slow to come (Recommended: Claude's choice, 23 Dec 2026).
 
 ### Cancellations
