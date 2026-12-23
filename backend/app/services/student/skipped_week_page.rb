@@ -94,8 +94,8 @@ module Student
     end
 
     # What asking costs from a start on: shown_cents, which goes back with the request (spec, "Charging and credits",
-    # 13), and line, what the page says by the button; nil for the other parent, whose page has the price already
-    # (intro_lines) and says nothing of the payer's card or credit.
+    # 13), and line, what the page says by the button. The other parent, whose page has the price already (intro_lines),
+    # reads only who pays for a time past free cancelling, and nothing of the payer's card, credit or package.
     Amount = Data.define(:from, :shown_cents, :line)
 
     # Earliest first: a request goes by the last one that isn't after its earliest time. Empty while payments are off,
@@ -104,8 +104,7 @@ module Student
       return [] unless Payments.on?
 
       starts = (suggestions + days.flat_map(&:slots)).map { Time.zone.iso8601(_1.value) }.uniq.sort
-      starts.slice_when { |before, after| [ held_now?(before), @series.rate_for(before) ] != [ held_now?(after), @series.rate_for(after) ] }
-            .map { |same, *| amount(same) }
+      starts.slice_when { |before, after| kind_of_time(before) != kind_of_time(after) }.map { |same, *| amount(same) }
     end
 
     def busy_line = MovePage.busy_line(days, @busy)
@@ -136,26 +135,42 @@ module Student
 
     def held_now?(starts_at) = starts_at <= @now + Lessons::Payment::HOLD_DAYS_BEFORE.days
 
+    def late?(starts_at) = @series.cancellation_window_closes_before(starts_at) < @now
+    def kind_of_time(starts_at) = [ held_now?(starts_at), late?(starts_at), @series.rate_for(starts_at) ]
+
     def amount(starts_at)
       ask = SkippedWeeks::Ask.new(@user, @week, times: [ starts_at ], now: @now)
-      Amount.new(from: starts_at.iso8601, shown_cents: ask.shown_cents, line: (money_line(ask.payment, held: held_now?(starts_at)) if ask.pays?))
+      payment = ask.payment
+      mine = ask.pays?
+      lines = [ (money_line(payment, held: held_now?(starts_at)) if mine), late_line(payment, mine: mine),
+                RenewalLine.words(ask.renewals, coach_first_name), (Copy.least_line(payment) if mine && payment.raised?) ]
+      Amount.new(from: starts_at.iso8601, shown_cents: ask.shown_cents, line: lines.compact.join(" ").presence)
+    end
+
+    # The booking page's words for a time already past free cancelling; nil for one that isn't, or costs nothing.
+    def late_line(payment, mine:)
+      return if CancelLine.late([ payment.lesson ], now: @now).zero?
+
+      CancelLine.late_time(@series, several: !one_time?, booked: "once #{coach_first_name} accepts",
+                                    pays: mine ? "you pay" : "#{Copy.first_name(@series.payer.name)} pays")
     end
 
     # "S$80 is held on your card, not taken."; "S$80 is paid by card." for a time more than 6 days ahead, held later;
-    # with the credit it uses first, and why the card pays more than the lesson costs. nil when it costs nothing.
+    # with the credit it uses first. nil when it costs nothing.
     def money_line(payment, held:)
       return ("Paid with your credit." if payment.credit_minutes.positive?) if payment.card_cents.zero?
 
       [ ("#{Copy.duration(payment.credit_minutes)} of your credit is used." if payment.credit_minutes.positive?),
-        "#{Copy.money(payment.card_cents)} is #{held ? 'held on your card, not taken' : 'paid by card'}.",
-        (Copy.least_line(payment) if payment.raised?) ].compact.join(" ")
+        "#{Copy.money(payment.card_cents)} is #{held ? 'held on your card, not taken' : 'paid by card'}." ].compact.join(" ")
     end
 
-    # "S$80"; "S$80, or S$90 for a time from Fri 1 Jan" when a price rise starts among the times offered (the lesson
-    # takes the rate of its own time: SkippedWeeks::Ask); "S$80 plus a S$10 distance charge".
+    # "S$80"; "S$80, or S$90 if every time you pick is on or after Fri 1 Jan" when a price rise starts among the times
+    # offered (the lesson takes the rate of its earliest time, and keeps it when the coach accepts a later one:
+    # SkippedWeeks::Ask); "S$80 plus a S$10 distance charge".
     def price
       now, later = [ earliest, dates.last.end_of_day ].map { price_cents(_1) }
-      [ Copy.money(now), (", or #{Copy.money(later)} for a time from #{Copy.day(@series.next_rate_from)}," if later != now),
+      from = Copy.day(@series.next_rate_from) if later != now
+      [ Copy.money(now), (", or #{Copy.money(later)} #{one_time? ? "for a time from #{from}" : "if every time you pick is on or after #{from}"}," if from),
         (" plus a #{Copy.money(@series.surcharge_cents)} distance charge" if @series.surcharge_cents.positive?) ].join.chomp(",")
     end
 

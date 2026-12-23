@@ -371,17 +371,18 @@ Airwallex and the login in Amazon by hand. Forgotten, it costs about US$1 a mont
 In `https://console.cloud.google.com`, project **`hicoach-app`** (not the new one): **APIs & Services → Credentials → Create
 credentials → OAuth client ID**, type **Web application**, twice.
 
-1. Name `HiCoach live pages`. **Authorized JavaScript origins**: `https://hicoach.app` and `https://admin.hicoach.app`. No
-   redirect address. Copy the client ID.
+1. Name `HiCoach live pages`. **Authorized JavaScript origins**: `https://hicoach.app`, `https://admin.hicoach.app` and
+   `https://coach.hicoach.app`. No redirect address. Copy the client ID.
 2. Name `HiCoach live calendar`. **Authorized redirect URIs**: `https://hicoach.app/calendar/google/return`. Copy the client ID
    and secret. The rest is `staging.md`, step 11, including Google's approval, which takes days. It can come later.
 
 Apple, at `https://developer.apple.com/account` → **Certificates, Identifiers & Profiles → Identifiers**: open HiCoach's
 Services ID → **Sign in with Apple → Configure**, and add:
 
-- domains `hicoach.app` and `api.hicoach.app`;
-- return addresses `https://hicoach.app/auth/apple` (the student pages) and
-  `https://api.hicoach.app/api/v1/sessions/apple/callback` (Android).
+- domains `hicoach.app`, `api.hicoach.app` and `coach.hicoach.app`;
+- return addresses `https://hicoach.app/auth/apple` (the student pages),
+  `https://api.hicoach.app/api/v1/sessions/apple/callback` (Android) and `https://coach.hicoach.app/` (the coach app in the
+  browser, with its last `/`).
 
 **Add, don't replace**: the test site's addresses and v1's stay. In the same place, under **Services → Sign in with Apple for
 Email Communication**, check that `hicoach.app` is registered as a sender. Without it, codes to Apple's private addresses don't arrive.
@@ -1087,7 +1088,9 @@ jobs:
       - name: Build the coach app for the browser
         run: |
           flutter pub get
-          flutter build web --release --dart-define=API_BASE_URL=https://api.hicoach.app --dart-define=STUDENTS_ON_WEBSITE=true
+          flutter build web --release --dart-define=API_BASE_URL=https://api.hicoach.app --dart-define=STUDENTS_ON_WEBSITE=true \
+            --dart-define=GOOGLE_CLIENT_ID=${{ vars.LIVE_GOOGLE_WEB_CLIENT_ID }} \
+            --dart-define=APPLE_SERVICE_ID=${{ vars.LIVE_APPLE_WEB_CLIENT_ID }}
 
       - name: Set up Node.js for the Firebase CLI
         uses: actions/setup-node@v7

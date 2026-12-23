@@ -387,6 +387,25 @@ void main() {
       expect(path(app), '/students');
     });
 
+    testPhone("the phone's own Back asks once on a page opened by its "
+        'address', (t) async {
+      final app = await openChloe(t);
+      final router = app.container.read(routerProvider)..go(Routes.home);
+      await t.pumpAndSettle();
+      router.go('/students/$_chloe');
+      await t.pumpAndSettle();
+      expect(router.canPop(), isFalse);
+      await t.enterText(find.byType(TextField), 'Serve is better');
+      await t.pump();
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(find.text(question), findsOneWidget);
+      await t.tap(find.text('Leave'));
+      await t.pumpAndSettle();
+      expect(find.text(question), findsNothing);
+      expect(path(app), '/students');
+    });
+
     testPhone('going to another screen asks too', (t) async {
       final app = await typed(t);
       app.container.read(routerProvider).go(Routes.schedule);

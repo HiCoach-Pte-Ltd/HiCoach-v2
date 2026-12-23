@@ -188,7 +188,7 @@ module Payments
                                                 source_currency: CURRENCY, transfer_method: "LOCAL",
                                                 reason: "professional_business_services"))
     rescue Unavailable => e
-      raise unless e.status == 400
+      raise if e.status != 400 || REQUEST_USED.include?(e.code)
 
       raise PayoutRefused, e.message
     end

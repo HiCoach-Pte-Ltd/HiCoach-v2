@@ -135,6 +135,11 @@ is safe: it stays on this list, not in the coach's wallet.
   or change it. Never ask for it in a chat.
 - When that line is gone, an approver presses "Send again now", or leaves it for Sunday's list. The question names
   the new account.
+- If the row says **"Can be sent again from 4:35 pm"**, wait until then. HiCoach first makes sure that Airwallex didn't
+  make the payout after all. If Airwallex did, "Nothing was sent" names the coach, and the page then shows that
+  payout under "With Airwallex" or "Lately".
+- If the reason is **"Airwallex says it had this before, but shows nothing for it"**, look in Airwallex under
+  Transfers first. Send it again only when it isn't there. Ask Joshua if you aren't sure.
 
 **Can't be undone:** a payout sent again to the wrong account. Wait for the new one.
 
