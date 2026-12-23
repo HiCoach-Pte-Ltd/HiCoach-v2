@@ -58,12 +58,16 @@ class CoachHoliday {
 }
 
 /// The coach's own holidays that haven't ended, soonest first.
-final coachHolidaysProvider = FutureProvider.autoDispose<List<CoachHoliday>>((
-  ref,
-) async {
-  final json = await ref.read(apiClientProvider).get('/api/v1/coach/holidays');
-  return CoachHoliday.listFromJson(json);
-});
+final coachHolidaysProvider = FutureProvider.autoDispose<List<CoachHoliday>>(
+  // A failed load shows "Try again" at once, as on the other screens.
+  retry: (_, _) => null,
+  (ref) async {
+    final json = await ref
+        .read(apiClientProvider)
+        .get('/api/v1/coach/holidays');
+    return CoachHoliday.listFromJson(json);
+  },
+);
 
 /// Whether [day] is in one of the coach's holidays other than [exceptId]: the
 /// ones listed under "Your holidays", and those Schedule shows. A holiday
