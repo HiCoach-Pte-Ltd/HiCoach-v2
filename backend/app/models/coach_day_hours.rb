@@ -7,4 +7,7 @@ class CoachDayHours < ApplicationRecord
 
   # 24 Coach::OpenHours::Split, one for each hour.
   def hours = lessons_seconds.zip(travel_seconds, free_seconds).map { |l, t, f| Coach::OpenHours::Split.new(lessons: l, travel: t, free: f) }
+
+  # The whole day's.
+  def total = Coach::OpenHours::Split.new(lessons: lessons_seconds.sum, travel: travel_seconds.sum, free: free_seconds.sum)
 end

@@ -46,7 +46,10 @@ module Push
 
       # The group classes it took too, in their own notice's words, which needn't say again that the coach is away.
       def holiday_classes
-        Array(@data["classes"]).filter_map { Words.for(Notification.new(user: user, kind: "class_cancelled", data: _1))&.body&.sub("#{holiday_coach} is away then. ", "") }
+        Array(@data["classes"]).filter_map do |data|
+          about = Notification.new(user: user, kind: "class_cancelled", data: data, created_at: @notification.created_at)
+          Words.for(about)&.body&.sub("#{holiday_coach} is away then. ", "")
+        end
       end
 
       # Removing a holiday deletes it, so the notice carries the coach's name.

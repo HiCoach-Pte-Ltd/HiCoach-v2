@@ -14,6 +14,7 @@
     {
       "id": "8a1d3e70-2b4f-4f6a-8c11-6e2a9d5b0c01",
       "text": "Hi Daniel, is Saturday's lesson still on if it rains in the morning?",
+      "parts": null,
       "sent_by": "student",
       "mine": false,
       "from": null,
@@ -26,6 +27,7 @@
     {
       "id": "8a1d3e70-2b4f-4f6a-8c11-6e2a9d5b0c02",
       "text": "Hi Lisa, yes. If the court is wet I'll message you by 10.",
+      "parts": null,
       "sent_by": "coach",
       "mine": true,
       "from": null,
@@ -38,6 +40,7 @@
     {
       "id": "8a1d3e70-2b4f-4f6a-8c11-6e2a9d5b0c03",
       "text": "Great, see you at 11.",
+      "parts": null,
       "sent_by": "student",
       "mine": false,
       "from": null,
@@ -50,6 +53,7 @@
     {
       "id": "8a1d3e70-2b4f-4f6a-8c11-6e2a9d5b0c04",
       "text": "Hi both, HiCoach here. Lisa's package was topped up.",
+      "parts": null,
       "sent_by": "staff",
       "mine": false,
       "from": "HiCoach",
