@@ -124,8 +124,8 @@ v1 coach ...". It gives ids and no names, because Google keeps what it prints in
 Apple Pay on hicoach.app needs `docs/deploy/staging.md`, step 13, done again in the real Airwallex account once
 v2 answers on that address. Leave `AIRWALLEX_APPLE_PAY` off until then: cards work without it.
 Google Pay is the same with step 14 and `AIRWALLEX_GOOGLE_PAY`.
-PayNow for packages is the same with step 15, item 1, and `AIRWALLEX_PAYNOW`. Leave it off until it has been tried on the
-test site: nothing about it has been yet.
+PayNow for packages: `docs/deploy/joshua-steps.md`, W. It was tried on the test site on 23 Dec 2026; what wasn't tried is in
+`docs/deploy/staging.md`, step 15.
 
 Crash reports: put `SENTRY_DSN` on the live backend, the same value as the test site's `STAGING_SENTRY_DSN`
 (`docs/deploy/joshua-steps.md`, N), once the privacy policy says so (N, "Before you start"). Without it nothing breaks,
