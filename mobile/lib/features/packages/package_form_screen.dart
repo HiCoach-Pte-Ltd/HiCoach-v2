@@ -311,8 +311,8 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
         scrollable: true,
         title: const HcDialogTitle('Delete this package?'),
         content: Text(
-          'No one can buy ${package.title} again. Students who already '
-          'bought it keep their credit.',
+          'No one can buy ${package.title} again, and it stops renewing by '
+          'itself. Students who already bought it keep their credit.',
         ),
         actions: [
           TextButton(
@@ -366,8 +366,10 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
       title: package?.title ?? 'New package',
       line: package == null
           ? 'Hours of one sport for one price.'
-          : 'A change is for students who buy from now on. Credit already '
-                'bought stays as it is.',
+          : 'A change is for students who buy from now on, and for packages '
+                'that renew by themselves. If the price goes up, those '
+                'students are asked first. Credit already bought stays as it '
+                'is.',
       action: preview == null
           ? FilledButton(
               onPressed: _busy ? null : () => _check(package),
@@ -497,8 +499,8 @@ class _PackageFormScreenState extends ConsumerState<PackageFormScreen> {
           Text(
             package.paused
                 ? 'Paused: no one can buy it until you put it back.'
-                : 'Pausing stops new purchases. You can put it back any '
-                      'time.',
+                : 'Pausing stops new purchases, and packages that renew by '
+                      'themselves. You can put it back any time.',
             style: HiCoachText.label.copyWith(color: c.grey),
           ),
           const SizedBox(height: HiCoachShape.space8),

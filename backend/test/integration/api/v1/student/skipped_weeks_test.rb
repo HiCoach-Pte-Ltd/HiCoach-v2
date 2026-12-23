@@ -95,7 +95,7 @@ class StudentSkippedWeeksApiTest < ActionDispatch::IntegrationTest
     assert_match(/\ADaniel has no free times before .+\. Message Daniel to find a time\.\z/, body["none_line"])
   end
 
-  test "asking with one time: a booking that waits for Daniel; sent again, it is refused and nothing is asked twice" do
+  test "asking with one time: a booking that waits for Daniel; sent again, it answers the same and nothing is asked twice" do
     time = free_times(1)
     ask(time, note: "Mornings are best")
     assert_response :ok
@@ -107,7 +107,15 @@ class StudentSkippedWeeksApiTest < ActionDispatch::IntegrationTest
     assert_equal [ Time.zone.iso8601(time.first), "Mornings are best", 0 ], [ lesson.starts_at, lesson.student_note_for_coach, lesson.booking_times.count ]
     before = booked
 
-    ask(time, note: "Mornings are best")
+    first = body
+    [ "Mornings are best", nil ].each do |note|
+      ask(time, note: note)
+      assert_response :ok
+      assert_equal first, body
+      assert_equal before, booked
+    end
+    # Another time isn't what was asked.
+    ask([ "2026-12-14T07:00:00+08:00" ])
     assert_response :conflict
     assert_equal [ "week_not_open", "Another time can't be picked for that week any more." ], error
     assert_equal before, booked
@@ -143,7 +151,8 @@ class StudentSkippedWeeksApiTest < ActionDispatch::IntegrationTest
       before = booked
 
       ask(time)
-      assert_response :conflict
+      assert_response :ok
+      assert_equal asked.sole.id, body.dig("lesson", "id")
       assert_equal before, booked
       assert_equal 1, fake.held.size
     end
@@ -199,7 +208,8 @@ class StudentSkippedWeeksApiTest < ActionDispatch::IntegrationTest
       before = booked
 
       ask(time)
-      assert_response :conflict
+      assert_response :ok
+      assert_equal asked.sole.id, body.dig("lesson", "id")
       assert_equal before, booked
       assert_empty fake.held
     end
@@ -218,8 +228,11 @@ class StudentSkippedWeeksApiTest < ActionDispatch::IntegrationTest
       assert_equal "https://hicoach.app/account/pay/#{lesson.id}?return_to=%2Fhome%2Flessons%2F#{lesson.id}", body.dig("approve", "web_url")
       assert_includes body.dig("lesson", "alerts"), body.dig("approve", "line")
 
+      approve = body["approve"]
+
       ask(time)
-      assert_response :conflict
+      assert_response :ok
+      assert_equal approve, body["approve"]
       assert_equal 1, CardPayment.count
     end
   end
