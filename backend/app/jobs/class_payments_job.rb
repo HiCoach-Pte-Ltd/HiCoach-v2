@@ -115,9 +115,11 @@ class ClassPaymentsJob < ApplicationJob
 
   def release(now)
     # Not money Airwallex has taken: it can't be let go, and staff have it on their list (LeftOverPayment).
+    # Money taken early for a place that is another payer's by now never pays for it, or that payer's own card isn't held.
     given_up = CardPayment.open.where.missing(:left_over_payment).joins(group_class_place: :group_class)
                           .where("(group_class_places.status = 'cancelled' AND group_class_places.late_charge_cents IS NULL) " \
-                                 "OR group_class_places.monthly OR (group_classes.status <> 'open' AND " \
+                                 "OR group_class_places.monthly OR (card_payments.taken_early_at IS NOT NULL AND card_payments.payer_id <> group_class_places.payer_id) " \
+                                 "OR (group_classes.status <> 'open' AND " \
                                  "(group_classes.cancelled_reason IS DISTINCT FROM 'starter' OR group_class_places.late_charge_cents IS NULL))")
     given_up.find_each do |payment|
       trying("hold #{payment.id} not released") { Payments::ReleaseHold.new(payment, now: now).call }
