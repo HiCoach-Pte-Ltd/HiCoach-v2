@@ -7,7 +7,8 @@ class AskApprovalsTest < ActiveJob::TestCase
   def sarah = users(:sarah_koh)
   def deadline = t("2026-12-14 10:00")
   def ends = t("2026-12-15 11:00")
-  def booked(**attributes) = create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-15 10:00"), ends_at: ends, **attributes)
+  # Booked on Sat 12 Dec: a lesson accepted or moved later waits from then (AskApprovals#wait_for_hold?).
+  def booked(**attributes) = travel_to(t("2026-12-12 09:00")) { create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-15 10:00"), ends_at: ends, **attributes) }
   def told(user, kind) = Notification.where(user: user, kind: kind).count
   def cents(lesson) = CoachEarning.where(lesson: lesson).sum(:amount_cents)
 
@@ -123,6 +124,33 @@ class AskApprovalsTest < ActiveJob::TestCase
       assert_empty fake.held
       assert_empty fake.captured
     end
+  end
+
+  # Moved at noon on Sat 12 Dec, past its deadline already, with an approval nobody has heard of and Airwallex out of reach.
+  def assert_decided(starts:, kept:, cancelled:)
+    lesson = booked
+    with_payments do |fake|
+      intent = open_form(fake, lesson)
+      travel_to(t("2026-12-12 12:00")) { lesson.update!(starts_at: t(starts), ends_at: t(starts) + 1.hour) }
+      fake.down = true
+      jobs(t(kept))
+      assert_equal "confirmed", lesson.reload.status
+      jobs(t(cancelled))
+      assert_equal "cancelled", lesson.reload.status
+
+      fake.down = false
+      fake.approve(intent)
+      jobs(t(cancelled) + 5.minutes)
+      assert_empty fake.held
+    end
+  end
+
+  test "a lesson moved into its last day waits 30 minutes from then" do
+    assert_decided starts: "2026-12-12 18:00", kept: "2026-12-12 12:29", cancelled: "2026-12-12 12:30"
+  end
+
+  test "one that starts sooner than that is decided 10 minutes before it starts" do
+    assert_decided starts: "2026-12-12 12:25", kept: "2026-12-12 12:14", cancelled: "2026-12-12 12:15"
   end
 
   test "a payment nobody approved is still cancelled at the deadline, not later" do
@@ -249,6 +277,18 @@ class AskApprovalsTest < ActiveJob::TestCase
       jobs(t("2026-12-12 10:10"))
       assert_equal [ lisa ], CardPayment.where(status: "held").map(&:payer)
       assert_equal 1, fake.held.size
+    end
+  end
+
+  test "money taken from the first parent for a place that is the other's now is there for staff, once" do
+    lisa = users(:lisa)
+    give_card(lisa)
+    with_payments do |fake|
+      place, intent = place_form(fake)
+      fake.intent_becomes(intent, "SUCCEEDED")
+      place.update!(payer: lisa)
+      2.times { jobs(t("2026-12-12 10:10")) }
+      assert_equal [ [ intent, sarah ] ], LeftOverPayment.all.map { [ _1.card_payment.intent_id, _1.card_payment.payer ] }
     end
   end
 

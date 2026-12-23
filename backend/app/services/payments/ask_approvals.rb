@@ -4,13 +4,18 @@ module Payments
   # it; when neither reached HiCoach, nobody asked again, and a student who had approved in time lost their lesson, or
   # still owed for it (23 Dec 2026). What it answers is recorded as after a message (Sync).
   #
-  # A payment of a login that isn't the payer any more is left alone: held, it would be taken for the payer's.
+  # A payment of a login that isn't the payer any more is left alone while it is held: it would be taken for the payer's.
+  # Taken, it is recorded as after a message, so that staff hear of it, and the payer's own lesson or place waits for none of it.
   class AskApprovals
     # How long nothing is decided on a guess: when Airwallex can't be asked, what is waiting is left as it is until this
     # long after it would have been cancelled, let go or called unpaid. Then the usual rule holds, whatever the reason
     # (PlaceHold.deadline). A class's place waits at least an hour before the 8 pm check that counts the paid places
     # (ClassHold::BEFORE_NIGHT_CHECK), so this must stay shorter than that.
     WAIT = 30.minutes
+
+    # A lesson accepted or moved in its last day is past its deadline already: it waits from then, and is decided this
+    # long before it starts, two runs of the job.
+    BEFORE_START = 10.minutes
 
     # payments: CardPayments; those waiting for the bank are picked from them.
     def initialize(payments, now:)
@@ -22,17 +27,23 @@ module Payments
     # Whether the lesson or place is left as it is this time. since: when it would otherwise be decided.
     def wait?(subject, since:) = @unsure.include?(subject) && @now < since + WAIT
 
+    # The same for a booked lesson that needs its hold. updated_at: when it was accepted or moved, at the earliest.
+    def wait_for_hold?(lesson)
+      wait?(lesson, since: [ PlaceHold.deadline(lesson), lesson.updated_at ].max) && @now < lesson.starts_at - BEFORE_START
+    end
+
     private
 
     def ask(payment)
-      return if payment.subject.payer_id && payment.subject.payer_id != payment.payer_id
+      anothers = payment.subject.payer_id && payment.subject.payer_id != payment.payer_id
+      return if anothers && Payments.gateway.intent(payment.intent_id).status != "SUCCEEDED"
 
       Sync.new(payment, now: @now).call
     rescue Unavailable => e
-      @unsure << payment.subject
+      @unsure << payment.subject unless anothers
       Rails.logger.warn("Payment #{payment.id} waiting for the bank not asked about: #{e.message}")
     rescue StandardError => e
-      @unsure << payment.subject
+      @unsure << payment.subject unless anothers
       Rails.error.report(e, handled: true, context: { approval_not_asked_about: "Payment #{payment.id}" })
     end
   end
