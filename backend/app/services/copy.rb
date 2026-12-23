@@ -39,6 +39,8 @@ module Copy
     # invalid_date, for the reschedule picker's date
     "picker_date" => "Pick a date the picker shows.",
     "not_cancellable" => "That lesson can't be cancelled: it has started, or it isn't booked.",
+    # not_cancellable, not_reschedulable and not_editable, once the lesson is cancelled (lesson_refusal)
+    "already_cancelled" => "This lesson is already cancelled.",
     "cancel_cost_changed" => "What cancelling costs has changed, so nothing is cancelled yet. Check it and press again.",
     # invalid_scope, for the cancel sheet
     "cancel_scope" => "That isn't one of the ways to cancel this lesson.",
@@ -285,6 +287,9 @@ module Copy
   def self.refusal(code)
     REFUSALS.fetch(code).sub(LOWEST_RATE) { money(CoachSport.rate_range.min) }
   end
+
+  # Why a lesson can't be cancelled, moved or changed now. The other person may have cancelled it a moment ago.
+  def self.lesson_refusal(code, lesson) = refusal(lesson.status == "cancelled" ? "already_cancelled" : code)
 
   # A package's price is at least its own fee and at most S$1,000 for each of its hours (package_price).
   def self.package_price(min_cents, max_cents)
