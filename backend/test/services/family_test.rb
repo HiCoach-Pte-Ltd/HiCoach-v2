@@ -53,6 +53,7 @@ class FamilyTest < ActiveSupport::TestCase
     assert_equal [ "cancelled", lisa, tom, "student", true ],
                  [ today.status, today.payer, cancellation.cancelled_by, cancellation.reason, cancellation.charged? ]
     assert Notification.exists?(user: daniel, kind: "lesson_cancelled_by_student", lesson: today)
+    assert_equal "Tom", Coach::LessonDetails.new(coach, today, now: now).call.dig(:cancellation, :cancelled_by_name), "the coach reads who cancelled"
     note = told.sole
     assert_equal today, note.lesson
     assert_equal [ "cancelled", "Tom Lee", "Chloe", "2026-12-12T11:00:00+08:00", "this_lesson", [ true ] ],
@@ -75,6 +76,7 @@ class FamilyTest < ActiveSupport::TestCase
     request = ask(tom, t("2026-12-13 09:00"))
     assert_equal [ tom, "waiting" ], [ request.requested_by, request.status ]
     assert Notification.exists?(user: daniel, kind: "reschedule_requested", lesson: dec_19)
+    assert_equal "Tom", Coach::LessonDetails.new(coach, dec_19, now: now).call.dig(:reschedule, :requested_by_name), "the coach reads who asked"
     assert_equal [ "asked_to_move", "Tom Lee", "Chloe", "2026-12-19T11:00:00+08:00", "2026-12-13T09:00:00+08:00" ],
                  told.sole.data.values_at("change", "parent_name", "learner_name", "starts_at", "new_starts_at")
 
@@ -82,6 +84,7 @@ class FamilyTest < ActiveSupport::TestCase
 
     answer(request, by: daniel, accept: true)
     assert_equal t("2026-12-13 09:00"), dec_19.reload.starts_at
+    assert_equal daniel, LessonEvent.for(dec_19).find_by!(kind: "moved").user, "the history says who said yes"
     assert_equal [ lisa, tom ].sort_by(&:id), Notification.where(kind: "reschedule_accepted", lesson: dec_19).map(&:user).sort_by(&:id)
     assert_equal 1, told.count
   end
@@ -98,6 +101,7 @@ class FamilyTest < ActiveSupport::TestCase
     assert_nil Student::RequestCard.for(today, users(:alex), now: now)
     answer(request, by: tom, accept: true)
     assert_equal [ "accepted", tom ], [ request.reload.status, request.answered_by ]
+    assert_equal "Tom", Coach::LessonDetails.new(coach, today.reload, now: now).call.dig(:reschedule, :answered_by_name)
     assert_equal t("2026-12-13 09:00"), today.reload.starts_at
     assert Notification.exists?(user: daniel, kind: "reschedule_accepted", lesson: today)
     assert_equal [ "accepted_move", "Tom Lee", "2026-12-13T09:00:00+08:00" ], told.sole.data.values_at("change", "parent_name", "new_starts_at")

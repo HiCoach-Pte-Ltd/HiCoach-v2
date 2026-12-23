@@ -4,7 +4,7 @@ module Series
   module SkipWeek
     # Records the skipped week. When that week's lesson exists and is still open, it is cancelled:
     # week_skipped (free, reserved credits back), or coach_holiday when a coach holiday skips it, or
-    # student_holiday when the student's own holiday does (charged inside the window; by: who set it). The
+    # student_holiday when the student's own holiday does (charged inside the window). by: who set the holiday, or the coach who skipped it. The
     # payer is told the week's time, the skip's reason and the week's usual date (week_skipped), for a
     # coach holiday's week too. The one exception is tell: false, which Holidays::Set passes because it
     # tells each payer once itself. A cancelled lesson's waiting reschedule

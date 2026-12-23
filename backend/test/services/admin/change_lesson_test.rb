@@ -75,6 +75,7 @@ class AdminChangeLessonTest < ActiveSupport::TestCase
     request = RescheduleRequest.find_by!(lesson: lessons(:chloe_dec_19))
     assert_equal [ "accepted", "all_later", @sam, @sam ], [ request.status, request.scope, request.requested_by, request.answered_by ]
     assert_equal "all_later", record.scope
+    assert_equal [ @sam, @sam ], %i[chloe_dec_19 chloe_jan_2].map { LessonEvent.for(lessons(_1)).find_by!(kind: "moved").user }
     assert_equal 2, Notification.find_by!(user: lisa, kind: "lesson_changed_by_hicoach").data["lessons"]
   end
 
