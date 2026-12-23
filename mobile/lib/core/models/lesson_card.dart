@@ -248,13 +248,14 @@ class LessonCard {
     required this.series,
     required this.reschedule,
     this.learnerAge,
+    String? placeLine,
     this.privateNoteFrom,
     this.rain,
     this.money,
     this.credit,
     this.weatherStopped = false,
     this.cardMissing = false,
-  });
+  }) : placeLine = placeLine ?? locationName;
 
   final String id;
   final DateTime startsAt;
@@ -266,6 +267,10 @@ class LessonCard {
   final String? learnerAge;
   final String? payerName;
   final String? locationName;
+
+  /// The place with its court or meeting point: "Kallang Tennis Centre · Court
+  /// 3". The place alone from a server from before it was sent.
+  final String? placeLine;
   final String? privateNote;
 
   /// Set when [privateNote] is the note from the student's previous lesson,
@@ -317,6 +322,7 @@ class LessonCard {
       learnerAge: _optString(json, 'learner_age', required: false),
       payerName: _optString(json, 'payer_name'),
       locationName: _optString(json, 'location_name'),
+      placeLine: _optString(json, 'place_line', required: false),
       privateNote: _optString(json, 'private_note'),
       // Read only when sent, so a response from before it existed still loads.
       privateNoteFrom: json.containsKey('private_note_from')
