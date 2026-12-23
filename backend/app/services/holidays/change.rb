@@ -226,9 +226,11 @@ module Holidays
       change_record!
       @back.each { bring_back(_1) }
       @away.each { _1.update!(reason: "student_holiday", coach_holiday: nil) }
+      added = Set.children(added_previews.flat_map(&:items), @holiday.coach_profile)
       added_previews.each { Holidays::Set.apply(_1, @holiday, now: @now) }
       @back.map(&:series).uniq.each { Series::Extend.new(_1, now: @now).call }
       tell
+      tell_other_parents(added)
     end
 
     def change_record!
@@ -269,6 +271,12 @@ module Holidays
                               cancelled_dates: rows.flat_map { _1[:cancelled] }.map { _1.in_time_zone.to_date.iso8601 }.uniq.sort,
                               learners: rows.map { { name: _1[:learner].name, back: Holidays::Set.days(_1[:back]), cancelled: Holidays::Set.days(_1[:cancelled]) } } })
       end
+    end
+
+    def tell_other_parents(added)
+      back = @back.map { OtherParents::Child.new(learner: _1.series.learner, payer: _1.series.payer, coach: @holiday.coach_profile, times: [ _1.starts_at ]) }
+      OtherParents.tell("back", back)
+      OtherParents.tell("cancelled", added)
     end
 
     def done

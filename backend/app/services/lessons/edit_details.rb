@@ -25,7 +25,9 @@ module Lessons
     SCOPES = %w[this_lesson all_later].freeze
     EDITABLE_STATUSES = %w[confirmed waiting_for_student].freeze
 
-    def initialize(coach_profile, lesson, params, now:)
+    # quiet: the caller tells the family itself.
+    def initialize(coach_profile, lesson, params, now:, quiet: false)
+      @quiet = quiet
       @coach = coach_profile
       @lesson = lesson
       @params = params
@@ -46,6 +48,7 @@ module Lessons
         tell_payer(repriced) if repriced.any?
         lessons.zip(charges) { |lesson, charge| lesson.update!(changes.merge(charge)) }
         series&.update!(changes.slice(*SERIES_FIELDS).merge(series_charge))
+        tell_other_parents(series) if %i[location_name place_id location_detail].any? { @lesson.saved_change_to_attribute?(_1) }
         lessons
       end
     end
@@ -150,6 +153,13 @@ module Lessons
                     data: { starts_at: lesson.starts_at.in_time_zone.iso8601, lessons: repriced.size,
                             old_cents: lesson.surcharge_cents, new_cents: charge[:surcharge_cents],
                             coach_name: @coach.user.name })
+    end
+
+    # Not of a lesson link nobody has accepted, nor when staff change it (Admin::ChangeLesson tells every parent).
+    def tell_other_parents(series)
+      return if @quiet || @lesson.status != "confirmed"
+
+      OtherParents.tell_of("place", @lesson, place: Places.words(@lesson.location_name, @lesson.location_detail), weekly: !series.nil? || nil)
     end
 
     def later(series)

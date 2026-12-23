@@ -53,6 +53,8 @@ module Requests
         Family.told_of_answer(@lesson).each { Notify.record(user: _1, kind: "booking_accepted", lesson: @lesson, data: data) }
         next Result.new(lesson: @lesson, declined_names: made.declined_names) if made
 
+        OtherParents.tell_of("booked", @lesson, told: Family.told_of_answer(@lesson))
+
         declined = DeclineCompeting.call(@coach, starts_at: @lesson.starts_at, ends_at: @lesson.ends_at, except: @lesson, now: @now)
         Result.new(lesson: @lesson, declined_names: declined)
       end

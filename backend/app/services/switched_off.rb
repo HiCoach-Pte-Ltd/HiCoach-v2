@@ -328,6 +328,8 @@ module SwitchedOff
       [ about.coach_profile.user, about.payer ].compact.uniq.reject { Identity::Access.refused?(_1) }.each do |user|
         Notify.record(user: user, kind: NOTICE, lesson: (lessons.first unless series), series: series, data: data)
       end
+      child = OtherParents::Child.new(learner: about.learner, payer: about.payer, coach: about.coach_profile, times: [ starts_at ])
+      OtherParents.tell("cancelled", [ child ], lesson: (lessons.first unless series), series: series, weekly: !series.nil? || nil)
     end
 
     def leave_classes

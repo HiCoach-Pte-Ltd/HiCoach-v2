@@ -189,6 +189,7 @@ module Lessons
       refuse_unless_reserved!(lesson)
       Requests::DeclineCompeting.call(@coach, starts_at: lesson.starts_at, ends_at: lesson.ends_at, except: lesson, now: @now)
       tell(lesson)
+      OtherParents.tell_of("booked", lesson)
       lesson
     end
 

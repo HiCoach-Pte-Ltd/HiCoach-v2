@@ -38,6 +38,7 @@ module Push
     include Classes
     include Money
     include People
+    include OtherParents
 
     NEVER = %w[lesson_cancelled_account_off].freeze
     COACH_ALARMS = %w[booking_requested series_requested reschedule_requested student_weather_reported no_show_reported
