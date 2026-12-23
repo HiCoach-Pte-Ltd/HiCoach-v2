@@ -25,11 +25,12 @@ The rest of this file can wait. These can't be settled without you. Each has mor
 You can answer several in one message, for example "Q4 yes, M42 yes, P22 only approvers". "All as recommended" also
 works, for the ones that have a recommendation.
 
-**Can go live today**
+**Can be done today**
 
 | Number | The question | Recommended |
 |---|---|---|
 | #670 | Publish the website fixes to the live hicoach.app? | Yes |
+| #830 | Merge the words that tell moved people the last day to add a card? | Yes |
 
 **Before anyone uses the new HiCoach**
 
@@ -50,6 +51,7 @@ works, for the ones that have a recommendation.
 |---|---|---|
 | M110 | In the old app, does "No Credits" mean that the student lost that hour? | None: only you know |
 | M116 | Keep moved lessons in the first 48 hours, not only 24, when there is no card? | Yes |
+| M119 | Use a student's moved credit for moved lessons that were booked on a card? | Yes |
 | M111 | Can a coach give credit in the new app for a lesson paid for in the old one? | Yes, for 2 weeks, as built |
 | M114, M115 | A lesson under way at the move, and one whose payment can't be told | Staff settle the few by hand |
 
@@ -522,6 +524,11 @@ use 10 hours of tennis at S$955.
 - **M118. A card replaced while the bank still wants approval on the old one** (left as it was). When a student adds a new
   card during the lesson, the lesson ends owed and "Pay now" charges the new card once. Charging the new card by
   itself was tried and taken out: a review showed that a payment could get stuck and leave the coach unpaid.
+- **M119. A moved lesson booked on a card, when the student also has credit with that coach.** Lisa has 5 h 50 min of
+  credit, and a lesson next week that she booked on her card in the old app. Her card didn't move. If she adds none,
+  the lesson is cancelled, though her credit would cover it. In the new app, credit bought later is used for lessons
+  already booked (your words of 12 Dec); credit that moved isn't. Shall it be? Yes: her credit pays, and she needs no
+  card. No: as it is now. Recommended: yes. Not built until you answer.
 - **M114. A lesson under way at the moment of the move.** As it stands, it ends with nothing charged and the coach unpaid.
   The move is planned for the night, so there may be none. The other choice is that staff settle it by hand.
 - **M115. A moved lesson whose payment can't be told,** for example one the old app refunded. As it stands, the coach
@@ -972,6 +979,8 @@ Each is marked "Recommended: Claude's choice" in `docs/requirements.md`.
   what will be charged or given back was checked against what happens, and these were corrected. No sum has changed.
   Two examples: booking the last credit of a package that renews now names what the card will pay for the next one,
   and cancelling says when credit that comes back has already expired.
+- **S128. A pop-up closed too early** (#828). When a cancellation, a move or a report is refused after its pop-up was closed,
+  the app says so on the page. Before, a student could think a lesson was cancelled when it was not.
 - **S60. Where to write to HiCoach.** Five messages said "write to HiCoach" and gave no address: an account that is
   switched off, one that is closed, unused credit that stops a student or a coach closing their account, and a wallet
   below zero. They now say "write to hello@hicoach.app", the address you gave for the emails on 21 Dec. The messages that
