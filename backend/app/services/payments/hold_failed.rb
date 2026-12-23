@@ -13,12 +13,8 @@ module Payments
   class HoldFailed
     SERIES_LIMIT = 3
 
-    # Whether the lesson was cancelled because its payer had no card saved, as the two were told (tell). False once
-    # those notices are deleted; the pages then say only that the payment couldn't be held.
-    def self.no_card?(lesson)
-      told = Notification.where(lesson: lesson, kind: "lesson_hold_failed").order(:created_at).last
-      told.present? && told.data["no_card"] == true && !told.data["card_failed"]
-    end
+    # Whether a lesson this cancelled had no card to try. A hold that was tried left a CardPayment, whatever became of it.
+    def self.no_card?(lesson) = lesson.card_payments.none?
 
     def initialize(lesson, now:, by: nil)
       @lesson = lesson

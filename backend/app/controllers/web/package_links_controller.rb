@@ -70,12 +70,15 @@ module Web
     # POST /p/:code/paynow {promo_code, auto_renew, shown_cents}: as setup, for the PayNow code in the buy box.
     def paynow = open_form(purchase(Packages::PayNow), sorry: "paynow_unavailable")
 
-    # POST /p/:code/pay {intent_id}: the form finished; check with Airwallex, take the money, give the credit.
+    # POST /p/:code/pay {intent_id}: the form finished; check with Airwallex, take the money, give the credit. When the
+    # link closed meanwhile, reload says to open the page again: it no longer asks for the bank's approval, and says why.
     def pay
       purchase.finish(params[:intent_id])
       render json: { done: true }
     rescue Requests::Refused => e
-      render json: { error: e.message }, status: :unprocessable_entity
+      closed = e.code == Packages::Buy::LINK_CLOSED
+      flash[:buy_error] = e.message if closed
+      render json: { error: e.message, reload: closed }, status: :unprocessable_entity
     rescue Payments::Unavailable => e
       unavailable(e)
     end

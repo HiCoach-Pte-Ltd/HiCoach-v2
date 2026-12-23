@@ -148,9 +148,9 @@ module Coach
       cancellation = @lesson.cancellation
       return after_the_end if cancellation&.charged?
 
-      return Money.new(state: :not_charged) unless cancellation&.reason == "failed_hold"
-
-      Money.new(state: :not_charged, note: Payments::HoldFailed.no_card?(@lesson) ? :no_card_cancelled : :hold_failed)
+      Money.new(state: :not_charged, note: (hold_failed if cancellation&.reason == "failed_hold"))
     end
+
+    def hold_failed = Payments::HoldFailed.no_card?(@lesson) ? :hold_no_card : :hold_failed
   end
 end

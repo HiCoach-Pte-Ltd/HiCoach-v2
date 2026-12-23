@@ -505,6 +505,41 @@ real money moves, and nothing changes in the app.
 You can run it as often as you like. Each run leaves two test charges of S$10, two test refunds (S$4 and S$10) and a test payout of S$10
 in the sandbox.
 
+### U. Google and Apple in the browser version of the coach app (10 minutes, before the night)
+
+A coach whose phone is too old for the new app has only the browser, `https://coach.hicoach.app`. Until this is done, a coach who
+joined with Google or Apple can't get in there. The buttons are built and hidden. Do both parts first: a button that shows before its
+part is done fails for everybody who presses it. Nothing here is secret, and nothing here touches the old app.
+
+No screen in this section was opened from here: the names are from memory and from `staging.md`, step 4.
+
+**Google**
+
+1. Open `https://console.cloud.google.com/apis/credentials?project=hicoach-app`.
+2. Under **OAuth 2.0 Client IDs** press **HiCoach student pages (staging)**.
+3. Under **Authorized JavaScript origins** press **Add URI** and paste `https://coach.hicoach.app`, with nothing after `.app`. Leave
+   every address that is there, and leave the redirect addresses alone.
+4. Press **Save**. Google can take from 5 minutes to a few hours to use it.
+
+**Apple**
+
+5. Open `https://developer.apple.com/account/resources/identifiers/list/serviceId` and press HiCoach's Services ID.
+6. Beside **Sign in with Apple** press **Configure**, then the **+** beside **Website URLs**.
+7. **Domains and Subdomains**: `coach.hicoach.app`. **Return URLs**: `https://coach.hicoach.app/`. The last `/` matters: Apple
+   refuses an address that differs by one letter. Add these two, and take nothing away.
+8. Press **Next**, **Done**, then **Continue** and **Save**.
+
+**Then**
+
+9. **The last step of the set-up: tell Claude** "switch on Google and Apple in the coach app's browser version". The buttons stay
+   hidden until then: Claude adds the two ids to `.github/workflows/staging.yml`, where they aren't yet (23 Dec 2026).
+10. When Claude says it is on, open `https://coach.hicoach.app` on a computer and press **Continue with Google**, then sign out and do
+    the same with **Continue with Apple**.
+    - What you should see: a small window of Google's or Apple's, and then HiCoach, signed in.
+    - If the small window shows an error (Google's says `origin`, Apple's says `redirect`), send Claude a picture of it.
+
+The live server has a Google client of its own: `live.md`, step 3, has these same addresses in it.
+
 ### E. Google Calendar (20 minutes, then Google's review)
 
 Not done yet: on 23 Dec 2026 the test site ran without the key.

@@ -30,8 +30,6 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
       assert_equal [ now, t("2026-12-13 10:00") ], reminders.pluck(:created_at)
 
       run_at(t("2026-12-14 10:00"))
-      assert_equal "The lesson was cancelled because Sarah had no card saved.",
-                   Coach::LessonDetails.new(booked.coach_profile, booked.reload, now: t("2026-12-14 10:01")).call.dig(:payment, :note)
     end
     assert_equal 2, reminders.count
     assert_equal "failed_hold", booked.reload.cancellation.reason
@@ -40,6 +38,13 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
                  "Add a card, then book again.", told[sarah].body
     assert_equal "Sarah has no card saved, so the lesson with Sarah Koh on Tue 15 Dec, 10:00 am is cancelled. Nothing was charged.",
                  told[users(:daniel)].body
+    with_payments do
+      note = -> { Coach::LessonDetails.new(booked.coach_profile, booked.reload, now: t("2026-12-14 11:00")).call.dig(:payment, :note) }
+      assert_equal "The lesson was cancelled because Sarah had no saved card.", note.call
+      give_card(sarah)
+      CardPayment.create!(payer: sarah, lesson: booked, payment_card: sarah.payment_cards.sole, amount_cents: 8000, status: "failed")
+      assert_equal "The lesson was cancelled because Sarah's card couldn't be held.", note.call
+    end
   end
 
   test "the coach reads by when the card is needed, not that HiCoach won't take the payment" do
@@ -226,6 +231,15 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
     with_payments { run_at(now) }
     assert_empty reminders
     assert_equal "held", booked.card_payments.sole.status
+  end
+
+  test "in the 2 weeks after the move, someone new here who took their card off is not reminded" do
+    V1Import.create!(v1_table: "users", v1_id: SecureRandom.uuid, v2_table: "users", v2_id: users(:lisa).id, created_at: now)
+    give_card(sarah)
+    sarah.payment_cards.update_all(status: "disabled")
+    booked
+    with_payments { run_at(now) }
+    assert_empty reminders
   end
 
   # A lesson that came over as booked, starting less than a day after the import: past its hold's deadline already.
