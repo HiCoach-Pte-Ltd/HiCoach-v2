@@ -52,6 +52,22 @@ class MoneyGoesBackStoryTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a disagreement: the card refuses what goes back, and staff send it again" do
+    story do
+      taught
+      decide(disagree, "refunded-30")
+      CardRefundsJob.perform_now
+      @airwallex.refund_becomes(@airwallex.refunds.keys.sole, "FAILED", failure_reason: "Card closed")
+      CardRefundsJob.perform_now
+      assert_predicate CardRefund.sole, :failed?
+      books_agree(t("2026-12-17 14:00"))
+      Payments::SendRefund.again!(CardRefund.sole, by: @staff)
+      CardRefundsJob.perform_now
+      books_agree(t("2026-12-17 15:00"))
+      assert_equal fee, hicoach_keeps(@airwallex)
+    end
+  end
+
   test "a disagreement: a lesson that wasn't charged is charged after all" do
     story do
       book

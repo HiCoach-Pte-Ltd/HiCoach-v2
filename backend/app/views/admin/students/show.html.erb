@@ -44,9 +44,10 @@
 <section class="admin-card" id="year">
   <h2 class="admin-subtitle">This year so far</h2>
   <p>Cancelled by them: <strong><%= @page.cancellation_line %></strong>.
-    Spent: <strong><%= Copy.money(@page.spent_cents) %></strong>.</p>
+    Spent: <strong><%= Copy.signed_money(@page.spent_cents) %></strong>.</p>
   <p class="admin-hint">Lessons for a day this year, for them and their children. Spent is what was charged to their cards for
-    lessons and packages, less money their bank took back in a dispute.</p>
+    lessons and packages, less money their bank took back in a dispute and what HiCoach sent back to the card. It is below zero
+    when more went back than was charged this year.</p>
 </section>
 
 <% if @page.owed.any? %>
