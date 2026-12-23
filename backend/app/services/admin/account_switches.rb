@@ -43,6 +43,8 @@ module Admin
         CoachProfile.where(user_id: user.id).update_all(removed_at: nil)
         AccountSwitch.create!(user: user, staff: by, action: "switched_on", created_at: now)
       end
+      # Their Google Calendar wasn't read while the account was off: what they were busy with may have changed.
+      CalendarBusyJob.perform_later(user_id: user.id)
       user
     end
 
