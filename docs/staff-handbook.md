@@ -53,6 +53,7 @@ approvers. A few buttons are only for them, and other staff see the page without
 | Make or stop a promo code | Hide a review, remove a photo or video, deal with reports |
 | Change the fee | Change a booked lesson, make credit last longer |
 | Name another approver | Add or remove staff, write in a chat as HiCoach |
+| | Change App versions, Banners and Sports: read [the other pages](#18-the-other-pages) first |
 
 **Finding a person.** Coaches and Students each have a search by name, email or WhatsApp number. **Lessons**
 finds a lesson by either person. A lesson's page shows every step with its time and who did it. Read it before
@@ -444,7 +445,7 @@ email address can't be changed by them or by you, so tell Joshua. To have their 
 | **Response times** | How fast coaches answer. Read only. | The night isn't counted. |
 | **Sports** | Coaches type their own sports. "Rename" corrects a misspelling, and "Merge" puts a double one into the right one. | A merge can't be undone. If a coach has both, the page asks which of the two to keep. |
 | **Banners** | The picture at the top of Find a coach, with its first and last day. | Everybody sees it from the first day. Agree it with Joshua first. |
-| **App versions** | The oldest version of the app that still works. | Older phones can't use HiCoach until they update. Only when Joshua asks for it. |
+| **App versions** | The oldest version of the app that still works. | Older phones can't use HiCoach until they update. Only when Joshua asks for it. It asks before it saves, and the Staff page keeps who changed it. |
 | **Staff** | Who can sign in. Add a new colleague by their @hicoach.app address. | Press "Remove" the day somebody leaves: it signs them out at their next click. |
 
 ## 19. The first week after the move
