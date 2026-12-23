@@ -18,6 +18,8 @@ class WebPageFrameTest < ActionDispatch::IntegrationTest
       assert_includes response.body, %(<a href="https://hicoach.app/#{page}" target="_blank" rel="noopener">)
     end
     assert_includes response.body, %(<nav class="web-foot-links" aria-label="Help and terms">)
+    # The coaches' line ("Coach more. Chase less.") isn't for students and parents (Joshua, 23 Dec 2026).
+    assert_equal "HiCoach", css_select(".web-foot p").text
   end
 
   test "the website's pages are on hicoach.app even when the student pages run somewhere else" do
@@ -33,6 +35,14 @@ class WebPageFrameTest < ActionDispatch::IntegrationTest
     get "/home"
     assert_select "#web-sending[role=status]", 1
     assert_select "script", text: /addEventListener\("submit".*if \(sent\) \{ event\.preventDefault\(\); return; \}.*One moment.*addEventListener\("pageshow"/m
+  end
+
+  test "a page with two sign-out buttons names each part of the page once" do
+    post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: "/home" }
+    get "/account"
+    assert_select "form[action='/auth']", minimum: 2
+    ids = css_select("[id]").map { _1["id"] }
+    assert_equal ids.uniq, ids
   end
 
   test "the sign-in pop-up opens from its link, so Shift+Tab goes back to the link and not to the page behind" do
@@ -61,6 +71,13 @@ class WebPageFrameTest < ActionDispatch::IntegrationTest
     assert_includes response.body, "Apple's sign-in is still loading. Try again in a moment."
   ensure
     ENV["APPLE_WEB_CLIENT_ID"] = before
+  end
+
+  test "without JavaScript the sign-in box says what Google and Apple need, and nothing about them when they aren't set up" do
+    with_google { get "/home" }
+    assert_select ".web-sign-in noscript", text: /signing in with Google\? Turn on JavaScript in your browser\./
+    get "/home"
+    assert_select ".web-sign-in noscript", 0
   end
 
   test "\"or\" stands between the buttons and the email row, and is gone when email is the only way in" do

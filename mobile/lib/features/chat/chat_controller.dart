@@ -24,6 +24,11 @@ class ChatListController extends AsyncNotifier<ChatList> {
   @override
   Future<ChatList> build() async {
     final api = ref.watch(apiClientProvider);
+    // A number that goes up is a message this list doesn't show yet.
+    ref.listen(unreadMessagesProvider, (before, count) {
+      if (state.isLoading || count <= (before ?? count)) return;
+      ref.invalidateSelf();
+    });
     final shown = state.value?.chats.length ?? 0;
     var list = ChatList.fromJson(await api.get(_chats));
     while (list.chats.length < shown) {
@@ -211,7 +216,11 @@ final chatPeopleProvider = FutureProvider.autoDispose
       // A name typed goes in the body, out of the address, which servers log.
       final answer = query.isEmpty
           ? await api.get('$_chats/people')
-          : await api.post('$_chats/people', body: {'query': query});
+          : await api.post(
+              '$_chats/people',
+              body: {'query': query},
+              asks: true,
+            );
       return jsonList(answer, 'people', ChatPerson.fromJson);
     });
 

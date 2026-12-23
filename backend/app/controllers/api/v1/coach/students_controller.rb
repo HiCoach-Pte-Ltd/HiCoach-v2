@@ -19,14 +19,14 @@ module Api
         # learner is the coach's student.
         def show
           page = ::Coach::StudentPage.new(coach_profile, params[:id]).call
-          return render_error(:not_found, "not_found", Copy.refusal("not_found")) unless page
+          return render_error(:not_found, "not_found", Copy.refusal("student_not_found")) unless page
 
           render json: page
         end
 
         # GET /api/v1/coach/students/:id/history?page=2: the next 20 of the student's finished lessons.
         def history
-          return render_error(:not_found, "not_found", Copy.refusal("not_found")) unless coach_profile.coach_students.exists?(learner_id: params[:id])
+          return render_error(:not_found, "not_found", Copy.refusal("student_not_found")) unless coach_profile.coach_students.exists?(learner_id: params[:id])
 
           render json: ::Coach::StudentHistory.new(coach_profile, params[:id], page: params[:page]).call
         end

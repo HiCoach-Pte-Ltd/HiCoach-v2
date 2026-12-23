@@ -98,4 +98,14 @@ class CopyTest < ActiveSupport::TestCase
   test "a lesson length as a word before a noun: whole hours in hours, else minutes" do
     assert_equal [ "1-hour", "2-hour", "90-minute", "45-minute", "150-minute" ], [ 60, 120, 90, 45, 150 ].map { Copy.lesson_length(_1) }
   end
+
+  # Seen in the browser, 23 Dec 2026: a lesson Mei paid for with a package said "it is charged in full".
+  test "what a lesson that went ahead costs names the credit, the card, or both" do
+    said = ->(lesson, **more) { Copy.full_charge(lesson, now: t("2026-12-12 09:15"), **more) }
+    card, credit = lessons(:marcus_today), lessons(:chloe_today)
+    assert_equal [ "it is charged in full", "the lesson is charged in full" ], [ said.(card), said.(card, it: "the lesson") ]
+    assert_equal "1 h of credit is used", said.(credit)
+    credit.reserved_credit_minutes = 30
+    assert_equal "30 min of credit is used and S$40 is charged", said.(credit)
+  end
 end

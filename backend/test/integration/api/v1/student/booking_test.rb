@@ -103,7 +103,7 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     # with its words and line, and the tags in CoachProfile::TAGS order.
     assert_equal [ "https://storage.example.test/#{key}?expires_in=21600", "Watch Daniel's video", true,
                    { "label" => "Verified Coach", "spoken" => "Verified coach", "line" => "HiCoach has checked this coach's ID and coaching certificate.", "seal" => true },
-                   [ "Balls Provided", "Kid-Friendly" ] ],
+                   [ "Balls provided", "Kid-friendly" ] ],
                  screen["coach"].values_at("video_url", "video_label", "verified", "badge", "tags")
     assert_equal [ [ 30, "30 min", false ], [ 60, "1 h", true ], [ 90, "1 h 30 min", false ], [ 120, "2 h", false ] ],
                  screen["lengths"].map { _1.values_at("minutes", "label", "current") }
@@ -115,7 +115,7 @@ class StudentBookingApiTest < ActionDispatch::IntegrationTest
     nine = starts.find { _1["starts_at"] == SUNDAY }
     assert_equal [ true, "Sun 13 Dec, 9:00 to 10:00 am", "2026-12-13T10:00:00+08:00" ], nine.values_at("free", "span", "ends_at")
     assert_equal "Daniel isn't free 8:00 to 9:00 am.", starts.find { _1["starts_at"] == "2026-12-13T08:00:00+08:00" }["taken_line"], "Priya's lesson"
-    assert_equal [ [ "", "Me" ], [ learners(:chloe).id, "Chloe" ], [ "new", "A new child" ] ], screen["people"].map { _1.values_at("id", "name") }
+    assert_equal [ [ learners(:chloe).id, "Chloe" ], [ "", "Me" ], [ "new", "A new child" ] ], screen["people"].map { _1.values_at("id", "name") }
     assert_equal [ "Set a custom time", "Repeat every week", FREE, "Book now", 12, 300 ],
                  [ screen["custom_label"], screen["repeat_label"], screen["money_line"], screen["button"], screen["max_times"], screen.dig("note", "max") ]
     assert_equal({ "place" => "Place", "court" => "Court booking", "note" => "Title and note" }, screen["rows"])

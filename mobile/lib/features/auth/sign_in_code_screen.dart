@@ -61,10 +61,7 @@ class _SignInCodeScreenState extends ConsumerState<SignInCodeScreen> {
         if (mounted) context.pop(e.message);
         return;
       }
-      error = switch (e.code) {
-        'invalid_code' || 'too_many_tries' || 'network_error' => e.message,
-        _ => 'Something went wrong. Try again.',
-      };
+      error = e.message;
     } on Object {
       error = 'Something went wrong. Try again.';
     }

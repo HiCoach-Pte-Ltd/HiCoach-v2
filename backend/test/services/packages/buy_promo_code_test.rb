@@ -285,6 +285,17 @@ module Packages
       end
     end
 
+    test "another code typed while the bank is waited for is the one that comes off, not the code kept" do
+      ten = code("TENPC", percent_off: 10)
+      with_payments do |fake|
+        fake.needs_action = true
+        assert_raises(Requests::Refused) { buy("SUMMER").call }
+        setup = buy("TENPC").start
+        # 10% of S$955 is S$95.50, so S$859.50; SUMMER would make it S$915.
+        assert_equal [ 85_950, 0, 1 ], [ fake.intent(setup[:intent_id]).amount_cents, uses, uses(ten) ]
+      end
+    end
+
     test "a kept code never comes off a price the student didn't press: the package's price changed while the bank was waited for" do
       ten = code("TENPC", percent_off: 10)
       with_payments do |fake|

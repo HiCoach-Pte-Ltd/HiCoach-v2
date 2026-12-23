@@ -11,16 +11,17 @@ module Coach
     def cents(range) = lessons(range).sum { |_, cents| cents } + class_cents(range)
 
     # [[lesson, cents]] for the confirmed lessons in the range, not charged yet (a lesson is charged
-    # at its end time): the card's part after the fee, its distance charge included, and the credit it
-    # holds at what that credit will put in the wallet (a "Paid per lesson" package's share; nothing
-    # for credit that was paid upfront or given back).
+    # at its end time): the card's part after the fee, its distance charge included, what HiCoach pays for
+    # a code of its own, and the credit it holds at what that credit will put in the wallet (a "Paid per
+    # lesson" package's share; nothing for credit that was paid upfront or given back).
     def lessons(range)
       lessons = Lesson.where(coach_profile: @coach, status: "confirmed", starts_at: range)
-                      .where("ends_at > ?", @now).includes(:payer).to_a
+                      .where("ends_at > ?", @now).includes(:payer, :promo_code).to_a
       credit = LessonCredit.for(lessons, now: @now)
       lessons.map do |lesson|
-        card_cents = Lessons::Payment.new(lesson, now: @now).card_cents
-        [ lesson, (card_cents.positive? ? lesson.fee.coach_receives_cents(card_cents) : 0) + credit.dig(lesson.id, :wallet_cents).to_i ]
+        payment = Lessons::Payment.new(lesson, now: @now)
+        card = payment.card_cents.positive? ? lesson.fee.coach_receives_cents(payment.card_cents) : 0
+        [ lesson, card + payment.hicoach_pays_cents + credit.dig(lesson.id, :wallet_cents).to_i ]
       end
     end
 

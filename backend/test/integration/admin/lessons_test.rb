@@ -113,6 +113,16 @@ class AdminLessonsPagesTest < ActionDispatch::IntegrationTest
     assert_match(/Charged to the card\s*S\$80\b/, money_section)
     assert_match(/Coach's earning\s*S\$76\.12/, money_section)
     assert_no_match(/Owed|Held on the card/, money_section)
+    assert_match(/S\$80\s+· Thu 10 Dec 2026, 11:05 am/, money_section, "when the card was charged")
+  end
+
+  test "a debt a staff member settled says who did it and when" do
+    lesson = money_lesson
+    UnpaidCharge.create!(lesson: lesson, payer: users(:lisa), amount_cents: 8000, reason: "card_declined",
+                         paid_at: t("2026-12-10 15:00"), paid_to: "hicoach", marked_paid_by: users(:marcus))
+    sign_in_staff
+    get admin_lesson_path(lesson)
+    assert_match(/paid to HiCoach outside the app\s+· Thu 10 Dec 2026, 3:00 pm, #{users(:marcus).name}/, money_section)
   end
 
   test "a lesson paid with credit shows the credit and no card amount" do

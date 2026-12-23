@@ -16,7 +16,6 @@ import '../../core/push/lock_screen.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/empty_state_card.dart';
 import '../../core/widgets/lesson_card.dart';
-import '../../core/widgets/new_lesson_button.dart';
 import '../../core/widgets/package_progress.dart';
 import '../../core/widgets/page_list.dart';
 import '../../core/widgets/pressable.dart';
@@ -46,7 +45,7 @@ class RequestsView extends StatelessWidget {
         HiCoachShape.space20,
         HiCoachShape.space16,
         HiCoachShape.space20,
-        HiCoachShape.space16 + NewLessonButton.clearance,
+        HiCoachShape.space16,
       ),
       children: [
         if (requests.isEmpty)
@@ -141,6 +140,9 @@ class _RequestCardListState extends ConsumerState<RequestCardList> {
         _picked.remove(request.id);
       });
     }
+    if (accept && result.ok) {
+      await lessonReadAgain(container, request.lesson.id);
+    }
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(result.message)));
@@ -214,6 +216,7 @@ class _RequestCardListState extends ConsumerState<RequestCardList> {
         ? lineNames([
             for (final r in widget.requests) ...[
               r.learnerName,
+              if (r.groupClass == null) ?r.lesson.payerName,
               ...r.alsoRequestedBy,
             ],
           ])
@@ -407,6 +410,14 @@ class _RequestCard extends StatelessWidget {
                               ),
                             ),
                           ),
+                          // Which parent it is, for a child.
+                          if (lesson.payerName case final payer?)
+                            Text(
+                              'Paid by ${nameOf(payer)}',
+                              style: HiCoachText.caption.copyWith(
+                                color: c.grey,
+                              ),
+                            ),
                           if (sameTime != null)
                             Text(
                               sameTime.historyLine,
@@ -451,8 +462,15 @@ class _RequestCard extends StatelessWidget {
                   _Line(icon: Symbols.groups_rounded, text: line)
                 else
                   Text(line, style: HiCoachText.label.copyWith(color: c.grey)),
+              if (request.sportLine case final line? when !onLesson)
+                _Line(icon: Symbols.sports_rounded, text: line),
               if (place != null && !onLesson)
                 _Line(icon: Symbols.location_on_rounded, text: place),
+              if (request.placeLine case final line? when !onLesson)
+                if (place == null)
+                  _Line(icon: Symbols.location_on_rounded, text: line)
+                else
+                  Text(line, style: HiCoachText.label.copyWith(color: c.grey)),
               if (report != null) ...[
                 _Line(icon: report.kind.icon, text: report.line),
                 _Line(

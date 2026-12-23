@@ -18,7 +18,7 @@ class Explore::SearchTest < ActiveSupport::TestCase
 
     assert_equal [ coach.id, "ada-low", "Ada Low", true ], card.to_h.values_at(:coach_id, :slug, :name, :badge).then { |id, slug, name, badge| [ id, slug, name, badge.seal ] }
     assert_equal [ { key: "pickleball", name: "Pickleball", rate_cents: 6000 }, { key: "tennis", name: "Tennis", rate_cents: 8000 } ], card.sports
-    assert_equal [ { key: "balls_provided", label: "Balls Provided" }, { key: "kid_friendly", label: "Kid-Friendly" } ], card.tags,
+    assert_equal [ { key: "balls_provided", label: "Balls provided" }, { key: "kid_friendly", label: "Kid-friendly" } ], card.tags,
                  "tags come in the order of CoachProfile::TAGS"
     assert_nil card.distance_km
     assert_nil card.photo_link
@@ -85,7 +85,7 @@ class Explore::SearchTest < ActiveSupport::TestCase
     assert_equal 3, names(tags: []).size
   end
 
-  test "Group Lessons also finds a coach with an open class to come, and their card shows the tag" do
+  test "Group lessons also finds a coach with an open class to come, and their card shows the tag" do
     make_coach("Ticked It", tags: %w[group_lessons])
     make_class(make_coach("Has A Class", tags: %w[kid_friendly]), "Clinic")
     make_class(make_coach("Link Only"), "Private clinic", listed: false)
@@ -93,7 +93,7 @@ class Explore::SearchTest < ActiveSupport::TestCase
     assert_equal [ "Has A Class", "Ticked It" ], names(tags: %w[group_lessons]).sort
     assert_equal [ "Has A Class" ], names(tags: %w[kid_friendly group_lessons])
     card = Explore::Search.call.cards.find { _1.name == "Has A Class" }
-    assert_equal [ "Kid-Friendly", "Group Lessons" ], card.tags.map { _1[:label] }
+    assert_equal [ "Kid-friendly", "Group lessons" ], card.tags.map { _1[:label] }
     assert_equal [ "Ticked It" ], names(tags: %w[group_lessons], now: NOW + 3.days), "once the class is over only the ticked tag counts"
   end
 
@@ -179,7 +179,7 @@ class Explore::SearchTest < ActiveSupport::TestCase
   test "each card carries its coach's rating, read for the whole page in one query of the reviews" do
     review_queries = lambda do
       found = 0
-      counter = ->(*, payload) { found += 1 if payload[:sql].include?('"reviews"') && !payload[:cached] }
+      counter = ->(*, payload) { found += 1 if payload[:sql].include?('"reviews"') && !payload[:cached] && payload[:name] != "SCHEMA" }
       ActiveSupport::Notifications.subscribed(counter, "sql.active_record") { search }
       found
     end
