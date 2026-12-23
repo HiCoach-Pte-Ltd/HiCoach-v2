@@ -199,6 +199,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
     builder: (state) => LessonListView(
       kind: kind,
       state: state,
+      now: ref.watch(clockProvider)(),
       onMore: () => ref.read(lessonListProvider(kind).notifier).loadMore(),
     ),
   );

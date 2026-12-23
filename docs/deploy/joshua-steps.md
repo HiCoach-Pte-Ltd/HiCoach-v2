@@ -17,10 +17,15 @@ build. The build takes about 45 minutes, and rows 1 to 3 fit into that time. Not
 | 1 | Answer the open questions. "All as recommended" is an answer. Four have no recommendation: Live 4, Q3, M146, and Q33, which row 2 answers | `docs/decisions-to-check.md`, "Start here". If you only have a few minutes: Live 1 to 8, Q1, Q9 and Q23 | 15 minutes | Live 1 to 8: making the live server. Q1 and Q23: the stores' reviews. Q23 also crash reports (N). Q9: Apple's key (P) |
 | 2 | See whether Airwallex has approved the real account. Once it has, ask Airwallex and Stripe to move the saved cards, at least 5 weeks before the night | Q, step 1, then steps 2 and 3 on one day | 10 minutes, and 30 for the cards | The live server and every real payment. The cards are the longest wait before the night |
 | 3 | Send Airwallex the four emails, number 2 first | J | 15 minutes | The first real payment and the first payout wait for its written yes |
-| 4 | The test build on your phones, then the tries. It takes the place of today's HiCoach on that phone | A, "Before you start", then from step 4. After the build, Apple can need 30 minutes more | 15 minutes, then 30 | You find what is wrong on a phone before Apple and Google do |
+| 4 | The test build on your phones. **First the try over the old app,** on a phone that still has the old HiCoach: once the test app is on it, you would have to install the old one again. Then the other tries. The test app takes the place of today's HiCoach on that phone | A: "Before you start", then "The try over the old app", which sends you to steps 4 and 5, then step 6. After the build, Apple can need 30 minutes more | 15 minutes for steps 4 and 5, 15 for the try over the old app, then 30 | You find what is wrong on a phone before Apple and Google do |
 | 5 | Google Calendar | E, items 1 and 2 | 20 minutes | Trying it, and practising the video for Google's approval (E, item 3) |
 
-**Also today, 2 minutes:** put the website's repairs on hicoach.app, as you decided on 23 Dec (T).
+**Also today, in any order**
+
+| What you do | The clicks | Your time | What you see when it worked |
+|---|---|---|---|
+| Put the website's repairs on hicoach.app, as you decided on 23 Dec | T | 2 minutes | A green "Get the app" button on hicoach.app |
+| Six checks on Airwallex's test site: is anybody charged, refunded or paid out twice when an answer gets lost? Needed before the first real payment, not before the test build | C2, one paste | 5 minutes | "All 6 are right. Nothing more to do." Send Claude everything it printed, whatever the last line says |
 
 **What waits for somebody else's yes**
 
@@ -87,9 +92,10 @@ leaves out the waiting. Rows 1 to 5 are "Today's order", above.
 | 15 | The night | `cutover.md`, "The night on one page" | 1 am to 5 am is the plan | Rows 6 to 14. Without the cards or the photos it can still go ahead |
 | 16 | The first two days: look at what the jobs did | `cutover.md`, "The first two days" | A few minutes, morning and evening | |
 | 17 | The first Sunday: approve the payouts | `docs/staff-handbook.md`, 2 | 10 minutes | |
-| 18 | A week after: take the rehearsal copy down, and correct two answers on Google Play | I, and section 7 near the end of this page | 30 minutes | Claude, saying that the check is finished |
+| 18 | Ask Google to approve the calendar connection, with a video of 5 minutes | `google-calendar-approval.md` | 45 minutes | Row 15, the live key for Google Calendar, and its check of the name and logo |
+| 19 | A week after: take the rehearsal copy down, and correct two answers on Google Play | I, and section 7 near the end of this page | 30 minutes | Claude, saying that the check is finished |
 
-The times in rows 1, 3, 8, 13, 16 and 17 are guesses. The others are the ones the pages themselves give.
+The times in rows 1, 3, 8, 13, 16, 17 and 18 are guesses. The others are the ones the pages themselves give.
 
 **Only if it is needed:** G (Google Play asks about full-screen notices), K (make old versions of the app update), L (something
 looks wrong on the server), M (the fee changes). What is done is listed at the end of the page.
@@ -320,7 +326,7 @@ gives the names of the files. Only coaches' photos and intro videos are copied: 
 4. Tell Claude the two numbers. Putting the files into v2 is `docs/deploy/cutover.md`, step 9b. After it has worked, delete
    the copies: `gcloud storage rm -r gs://hicoach-live-v1-files`.
 
-### A. A test build on your phones (15 minutes of yours, about 45 minutes of waiting, then 30 minutes of tries)
+### A. A test build on your phones (about 45 minutes of waiting, then an hour of yours)
 
 You tell Claude to start it, or press one button on Codemagic. It builds the app for both phones and sends the iPhone app to
 TestFlight and the Android app to Google Play's internal testing. Nothing goes to the public. Claude has no phone, so the tries are yours.
@@ -352,6 +358,7 @@ Codemagic's and Google's were compared with extracts of their help pages. If one
 **The steps**
 
 Claude can do steps 1 to 3: tell it "start the test build", in a session that runs in the Default environment. Then go on with step 4.
+**If the phone still has the old HiCoach, read "The try over the old app" below first.** It has to be done before steps 4.4 and 5.4.
 
 1. On a computer, open `https://codemagic.io/apps` and sign in.
 2. Open **HiCoach-v2** and press **Start new build**. Choose the branch **main** and the workflow **Release candidate →
@@ -449,6 +456,37 @@ hidden on tablets, the picture that shows when a link is shared, and answers tha
 4. What you should see: a purple **Merged**. Wait until the top row of
    `https://github.com/HiCoach-Pte-Ltd/HiCoach-v2/actions/workflows/website.yml` has a green tick. Then `https://hicoach.app`, on a
    tablet held upright, has a green "Get the app" button with its words. If it doesn't, tell Claude.
+
+### C2. Six checks on Airwallex's test site, in one command (5 minutes, on a computer)
+
+Not run yet (23 Dec 2026): Claude tried it only against a stand-in for Airwallex and one for Google Cloud.
+
+What it shows: that nobody is charged, refunded or paid out twice when an answer from Airwallex gets lost. HiCoach asks again then,
+and counts on Airwallex saying no in certain words. Those words are from Airwallex's own pages, and nobody has seen the real ones. No
+real money moves, and nothing changes in the app.
+
+1. Once only: the test site needs a saved test card. Open `https://hicoach-backend-staging-139369729295.asia-southeast1.run.app/account/card`,
+   signed in as a student. If it shows a card that you typed in there, go to step 2. If not, add Airwallex's test card
+   `4035 5010 0000 0008`, with any later date and any 3 digits. A card added with Apple Pay or Google Pay isn't used.
+2. Open Cloud Shell ("Four things that come back in many steps", above). The newest row on
+   `https://github.com/HiCoach-Pte-Ltd/HiCoach-v2/actions/workflows/staging.yml` must have a green tick. Then paste this and press Enter:
+
+   ```sh
+   curl -fsSL https://raw.githubusercontent.com/HiCoach-Pte-Ltd/HiCoach-v2/main/deploy/staging/airwallex-checks.sh -o airwallex-checks.sh && bash airwallex-checks.sh
+   ```
+
+3. Wait about 3 minutes. It prints the six checks. Each says what should come out, what came out, and **right** or **tell Claude**.
+   The last line is one of these:
+   - "All 6 are right. Nothing more to do." Still copy everything it printed and send it to Claude.
+   - "Not right yet", with the numbers. Copy everything it printed and send it to Claude. If a check says
+     "Not tried" and to save a test card, do step 1 first and paste the line from step 2 again.
+   - Anything else, or nothing after 5 minutes: send Claude all of it.
+
+   Some lines may start with "For Claude". You don't have to read or choose: paste all of it, whatever the last line says. It holds no key
+   and no card.
+
+You can run it as often as you like. Each run leaves two test charges of S$10, two test refunds (S$4 and S$10) and a test payout of S$10
+in the sandbox.
 
 ### E. Google Calendar (20 minutes, then Google's review)
 
@@ -559,6 +597,43 @@ what each answer unlocks. All four can go today, and number 2 matters most.
 
 When an answer comes, paste it to Claude without the account ID.
 
+### U. The real Airwallex key: which boxes to tick (10 minutes, just before `live.md` asks for it)
+
+Airwallex no longer makes keys that may do everything. A new key can do only what you tick, so a forgotten box stops part of
+HiCoach. The names below are from Airwallex's own pages, read on 23 Dec 2026:
+[how to make a key](https://www.airwallex.com/docs/developer-tools/api/manage-api-keys) and
+[what each box allows](https://www.airwallex.com/docs/developer-tools/api/api-key-scopes). Nobody at HiCoach has seen the screen
+itself, so its order may differ.
+
+1. Sign in to the **real** Airwallex account, not the sandbox, as its owner or an admin. Open **Settings → Developer → API keys** and click
+   **New scoped API key**.
+2. **API key name:** `HiCoach live server`.
+3. Go to **Account-level permissions**. Under **Account(s)** pick **one** account: the one HiCoach's money comes into. Never "Select all",
+   and never two. HiCoach doesn't tell Airwallex which account it means, and with two on the key Airwallex refuses everything.
+4. Under **Resources**, tick these six and nothing else. Leave **Organization-level permissions** empty.
+
+   | Group on Airwallex's page | Resource | Tick | What HiCoach does with it | Without it |
+   |---|---|---|---|---|
+   | Payment Acceptance | **Payment Acceptance** | Read and Write | Saves cards, holds, takes and gives back money, PayNow | Nobody can add a card or pay, and lessons with no hold are cancelled when their time comes. **There may be no email about it** |
+   | Payment Acceptance | **Payment Disputes** | Read | Looks up a payment that a student disputes with their bank | The dispute isn't on the Disputes page, and its money isn't taken off the coach's wallet. **There may be no email about it** |
+   | Core Resources | **Balances** | Read | Reads how much there is to pay coaches from. Also how HiCoach checks every hour that Airwallex answers | No payout can be approved. You get an email that says "Airwallex can't be reached", though cards work |
+   | Payouts | **Beneficiaries** | Read and Write | Saves and removes a coach's bank account | No coach can add a bank account |
+   | Payouts | **Transfers** | Read and Write | Sends a payout and asks whether it arrived | An approved payout stays on its way and never leaves. **There may be no email about it** |
+   | Finance | **Financial Transactions** | Read | Nothing yet. A daily check of HiCoach's money against Airwallex's list is being built, and needs it | That daily check can't run |
+
+5. If it offers a list of allowed addresses (Airwallex calls it IP whitelisting), leave it empty. The live server has no fixed address, and
+   a list would lock it out.
+6. Click **Create**. Copy the **API key** straight away, because Airwallex shows it only once, and the **Client ID** that belongs to this key.
+   They go into the Cloud Shell paste in `live.md`, which keeps them in Secret Manager. Never put them in a chat, an email or the code.
+
+**A box was forgotten?** On the same page press the three dots beside the key, then **Edit API key**, and tick it. The key stays the same, so there
+is nothing to paste again. HiCoach treats "not allowed" as "Airwallex didn't answer": it keeps what it had to do and tries again, and never counts a payment or
+a payout as refused for it. Only lessons already cancelled for having no hold stay cancelled.
+
+**How you know every box is right:** the Payouts page in the admin panel shows a balance (Balances), and S, rows 6 and 7, work: one
+real card, and one real payout to a coach (Payment Acceptance, Beneficiaries and Transfers). Nothing tries Payment Disputes before the
+first real dispute, so look at that box twice.
+
 ### K. Making old versions of the app update (2 minutes, only when an old version must stop working)
 
 Use this after launch, when a version of the app must no longer be used. Everyone on an older version then sees "Update HiCoach" with one
@@ -585,6 +660,10 @@ or a newer one, so everyone would be locked out. Check the version number, or wa
 in the store and at least one phone has it.
 
 To undo it: clear the box and press **Save**. The page then says "Every version is allowed."
+
+**Telling people without locking anyone out (1 minute).** On the same page, under "The line on top of the app": write what isn't working and
+what to do instead, press **Put it up**, then **OK**. It shows on top of every screen the next time the app is opened. Do it for iPhones and
+for Android phones separately. Press **Take it down** when it is over.
 
 ### L. Reading what went wrong on the server (3 minutes, only when something looks wrong)
 
@@ -757,7 +836,9 @@ Q18, and the privacy policy doesn't say how long data is kept or how to be delet
    save it earlier.
 6. **Age rating**: App Store Connect → HiCoach → **App Information**, under **Age Ratings** → **Edit** (or **Set Up Age Ratings**), and
    Play Console → **Monitor and improve → Policy and programs → App content → Content ratings** and **Target audience and
-   content**. Answer from `store/age-forms.md`.
+   content**. Answer from `store/age-forms.md`. In Apple's form, don't choose 18+ yourself: Apple then stops everyone in Singapore from
+   downloading HiCoach until it has confirmed that they are adults, and some parents would be turned away
+   ([Apple, 24 Feb 2026](https://developer.apple.com/news/?id=f5zj08ey), read 24 Dec 2026).
 7. **Encryption.** If a build says "Missing Compliance" in **TestFlight**, answer as in A, step 4. It is a declaration to Apple, so it is
    yours. The card screens are Airwallex's. Once you have answered Q3, Claude can put the answer into the app, and Apple stops asking.
 8. **Pictures and words.** The store pictures are still v1's, and they have to show v2. The new ones are in
@@ -791,6 +872,9 @@ Q18, and the privacy policy doesn't say how long data is kept or how to be delet
 10. **Cutover night**, only after "Go" (`docs/deploy/cutover.md`, step 9): App Store Connect → the version, which says "Pending
     Developer Release" → **Release This Version** → **Confirm**; Play Console → **Publishing overview →
     Publish changes**. A release can take some hours to reach every phone.
+    **Release to everyone at once, and never halt this first release.** The old app stops that night, so anyone kept waiting has no app that
+    works, and by Google's help a halted release gives new phones the version before, which is the old app. If something is wrong,
+    release a repair (`releases.md`, "A fault in the app"). Google's page itself couldn't be opened from here on 23 Dec, only an extract of it.
 11. Then section 7 below: the advertising ID and location answers.
 
 ### P. Ending Sign in with Apple when an account closes: Apple's key (15 minutes, before the store release)
