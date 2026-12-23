@@ -49,6 +49,16 @@ class AdminDisputeEvidenceTest < ActionDispatch::IntegrationTest
     assert_equal [ [ @staff.id, chat.id ] ], ChatOpening.pluck(:staff_id, :conversation_id)
   end
 
+  test "the bank reads when the card was charged and that no place was set, and nothing of the coach's wallet" do
+    @dispute.card_payment.update!(settled_at: t("2026-12-08 11:05"))
+    @lesson.update_columns(location_name: nil, location_detail: nil)
+    CoachEarning.create!(coach_profile: @lesson.coach_profile, lesson: @lesson, amount_cents: 7612, source: "lesson_charge", earned_at: t("2026-12-08 11:05"))
+    evidence
+    assert_select "dd", "S$80 · Tue 8 Dec 2026, 11:05 am"
+    assert_select "dd", "no place was set"
+    assert_no_match(/earning|76\.12/, response.body)
+  end
+
   test "the coach's record that the student didn't show up is among the reports" do
     StudentNoShows.record(@lesson, now: t("2026-12-08 10:20"))
     evidence

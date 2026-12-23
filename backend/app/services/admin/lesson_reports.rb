@@ -51,7 +51,7 @@ module Admin
 
       [ Row.new(at: it.opened_at, what: "Disagreement opened by the #{it.side}", text: it.reason),
         (Row.new(at: it.replied_at, what: "Reply", text: it.reply) if it.replied_at),
-        (Row.new(at: it.decided_at, what: "HiCoach's decision", text: it.decision) if it.decided_at) ].compact
+        (Row.new(at: it.decided_at, what: [ "HiCoach's decision", ("(#{it.decided_by.name})" if it.decided_by) ].compact.join(" "), text: it.decision) if it.decided_at) ].compact
     end
 
     def files

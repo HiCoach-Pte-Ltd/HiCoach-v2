@@ -173,8 +173,8 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
       at_sample_time do
         post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: path }
         get path
-        assert_includes response.body, "A lesson you've had isn't paid for yet."
-        assert_includes response.body, "Pay for it"
+        assert_includes response.body, "You still have something to pay."
+        assert_select "a.web-button", text: "See what's owed"
         assert_includes response.body, "/account/card?return_to=#{path}"
 
         post "#{path}/confirm"
