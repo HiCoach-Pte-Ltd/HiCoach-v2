@@ -1309,6 +1309,17 @@ void main() {
       });
     }
 
+    testPhone('waits for a new child to have a name and a birth year', (
+      t,
+    ) async {
+      final app = await _book(t, _app(details: _details(weekly: true)));
+      await _toDetails(t);
+      await _tapText(t, 'A new child');
+      await _ask(t);
+      expect(find.text('Make this a weekly lesson?'), findsNothing);
+      expect(_requests(app, 'POST', _booking), hasLength(1));
+    });
+
     testPhone('is not asked when the API has none to ask', (t) async {
       final app = await _book(t, _app(details: _details()));
       await _toDetails(t);

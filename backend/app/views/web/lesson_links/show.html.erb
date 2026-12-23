@@ -126,7 +126,7 @@
     <a class="web-button" href="<%= @page.chat_path %>"><%= @page.message_label %></a>
   <% end %>
 
-  <% if state == :other_account || (state == :booked && current_user) %>
+  <% if (state == :other_account && !@page.other_parent) || (state == :booked && current_user) %>
     <%= form_with url: "/auth", method: :delete do %>
       <%= hidden_field_tag :return_to, request.path %>
       <button type="submit" class="web-button web-button-secondary">Sign out</button>
