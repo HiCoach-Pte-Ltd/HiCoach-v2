@@ -128,7 +128,13 @@ class StudentLessonsApiTest < ActionDispatch::IntegrationTest
     assert_equal [ group_class.id, "booked", "1 h 30 min", "Beginners' clinic with Daniel", "Priya", "Kallang Tennis Centre" ],
                  place.values_at("id", "state", "length", "title", "who", "place")
     wait = ask("lessons")["lessons"].find { _1["kind"] == "group_class" }
-    assert_equal [ "waiting_list", "Chloe", "Full. You're on the waiting list." ], wait.values_at("state", "who", "line")
+    assert_equal [ "waiting_list", "Chloe", "Full. Chloe is on the waiting list." ], wait.values_at("state", "who", "line")
+
+    # She asked to be told: once a place is open the card says so, as the class's page does.
+    GroupClassWait.sole.update!(way: "tell")
+    GroupClassPlace.sole.update!(status: "cancelled", cancelled_at: Time.current)
+    wait = ask("lessons")["lessons"].find { _1["kind"] == "group_class" }
+    assert_equal "There's a place now. Open the class to take it.", wait["line"]
   end
 
   test "someone new has an empty Home and Lessons" do
