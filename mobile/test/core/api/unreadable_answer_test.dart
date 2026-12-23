@@ -20,7 +20,6 @@ const _left = {
   'schedule/schedule_controller.dart',
   'settings/promo_codes_screen.dart',
   'settings/rates_screen.dart',
-  'students/student_screen.dart',
 };
 
 void main() {

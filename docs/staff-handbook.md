@@ -38,7 +38,21 @@ tell Joshua, so this can be corrected.
 no, someone on the team adds your address on the **Staff** page.
 
 **Start with the numbers.** The links at the top carry a number when something waits: "Payouts (3)",
-"Disagreements (1)". On a phone they are behind "Menu". Go through the ones with a number each day.
+"Disagreements (1)". On a phone they are behind "Menu". Go through them each day, in this order:
+
+1. **Chats, Coaches and Reviews**, when they have a number: somebody reported something. If a child is involved or
+   somebody may be in danger, everything else waits ([section 8](#8-someone-reports-a-chat-a-profile-or-a-review)).
+2. **Disputes**: after its "Answer by" day the bank decides without us. The nearest day is on top
+   ([section 7](#7-the-bank-took-a-payment-back)).
+3. **Payouts**. Open it every day, also without a number: "Sent more than once", "Waiting too long" and "Closed and removed
+   accounts that need you" have none. The number is only what is to be sent now ([section 2](#2-it-is-sunday-the-payouts)
+   and [section 3](#3-a-payout-failed)).
+4. **Disagreements**: first the refunds that didn't go through, then what is to be decided
+   ([section 5](#5-the-two-disagree-about-a-lesson)).
+5. **Unpaid**: the student can't book until it is settled ([section 6](#6-a-lesson-wasnt-paid-for)).
+
+A case leaves the number once it is dealt with, a dispute once Airwallex has your answer. Only the old app's lessons
+under "To give back by hand" stay in it for 14 days, whatever you did.
 
 **A red line at the top about card holds** ("Card holds last checked 4 h ago: lessons may go unheld.") means
 HiCoach's timed work has stopped. Tell Joshua at once. You can't fix it from the panel.
@@ -322,7 +336,7 @@ until 14 days after the last one. Staff can add or remove a point on the coach's
 | They came from the old app and now press Google or Apple | If that Google or Apple account has another email than their HiCoach account, a code goes to the HiCoach account's email, once. They type it in. With the same email there is no code. |
 | "Too many tries with this email. Try again in 15 minutes." | The password was tried 10 times. Wait 15 minutes, or press "Forgot password?" now. |
 | "Too many tries from this connection. Try again in an hour." | Too many tries on one Wi-Fi, maybe by other people. Turn Wi-Fi off and try with the phone's own internet, or wait. |
-| "That is the most codes for one email in a day. Try again tomorrow." | Five codes were asked for. The newest one works for 15 minutes. After that, wait until tomorrow. You can't lift this. |
+| "That is the most codes for one email in a day. The newest one works for 15 minutes. After that, try again tomorrow." | Five codes were asked for. You can't lift this. |
 | The code isn't accepted | Only the newest code works, for 15 minutes, and 5 wrong tries end it. Ask for a new one. |
 | The app says "Update HiCoach" | Their app is too old. Update it in the App Store or Google Play. |
 
