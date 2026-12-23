@@ -674,11 +674,11 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
         Lessons::CancelByCoach.new(daniel, lesson, reason: "weather", scope: "this_lesson", now: Time.current).call
       end
       3.times { jobs }
-      assert_distance_goes_back(3000)
       assert_equal [ "charged", 3000 ], payment.reload.values_at(:status, :charged_cents)
       assert_empty earnings
       assert_empty UnpaidCharge.where(lesson: lesson)
-      assert_nothing_more_asked
+      assert_empty @bank.held + @bank.captured
+      assert_distance_goes_back(3000)
     end
   end
 
