@@ -37,6 +37,7 @@ module Reviews
       # a null character can't be stored at all.
       words = words&.delete("\u0000")&.gsub("\r\n", "\n")&.strip.presence
       raise Requests::Refused.new("review_words", WORDS_LINE) if words && words.length > Review::WORDS_MAX
+      BlockedWords.check!(words, code: "review_words")
 
       # Anything sent that isn't a plain no counts as yes, the side that hides more; nil when it wasn't sent.
       anonymous = ActiveModel::Type::Boolean.new.cast(anonymous)

@@ -28,6 +28,8 @@ module Chat
       body = @text.to_s.delete("\u0000").strip
       refuse("message_empty") if body.empty?
       refuse("message_too_long") if body.length > Message::MAX_LENGTH
+      # Not a card, whose words are HiCoach's own, nor staff.
+      BlockedWords.check!(body, code: "invalid_message") unless @card || @as == "staff"
 
       message = @conversation.with_lock do
         Blocks.check!(@conversation, @as) unless @as == "staff"
