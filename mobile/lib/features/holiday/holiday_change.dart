@@ -58,7 +58,6 @@ class HolidayChange {
     required this.afterEndsOn,
     required this.warning,
     required this.back,
-    required this.backLine,
     required this.staying,
     required this.stayingLine,
     required this.cancelled,
@@ -82,7 +81,6 @@ class HolidayChange {
   /// The series lessons that come back, as they will be (an empty id for a
   /// week whose lesson is not made yet).
   final List<LessonCard> back;
-  final String? backLine;
 
   /// The lessons in the freed days that stay cancelled.
   final List<StayingLesson> staying;
@@ -109,7 +107,6 @@ class HolidayChange {
       afterEndsOn: after == null ? null : jsonDate(after, 'ends_on'),
       warning: jsonOptString(json, 'warning'),
       back: jsonList(json, 'back', _card),
-      backLine: jsonOptString(json, 'back_line'),
       staying: jsonList(json, 'staying', StayingLesson.fromJson),
       stayingLine: jsonOptString(json, 'staying_line'),
       cancelled: jsonList(json, 'cancelled', HolidayLesson.fromJson),
