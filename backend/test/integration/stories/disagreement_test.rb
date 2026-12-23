@@ -367,7 +367,7 @@ class DisagreementStoryTest < ActionDispatch::IntegrationTest
                                                                     params: { text: "I was on court from 8:50, ask the caretaker." }
           end
           assert_response :ok, "Daniel couldn't report the no-show: #{response.body}"
-          told = [ "Disagreement", "Daniel disagrees about Chloe's lesson on Wed 16 Dec, 9:00 am. Send your side." ]
+          told = [ "Disagreement", "Daniel disagrees about Chloe's lesson on Wed 16 Dec, 9:00 am. Send your side, then HiCoach decides." ]
           assert_equal [ told + [ "/my/lessons/#{lesson.id}/disagreement" ] ], pushed(push, lisa)
           assert_includes notices(lisa_headers), told + [ "student" ]
         end

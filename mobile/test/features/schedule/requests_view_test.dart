@@ -713,6 +713,10 @@ void main() {
       RegExp('^Booking request from James Wu'),
     );
     expect(t.getSemantics(card), isSemantics(isButton: true));
+    expect(
+      find.bySemanticsLabel(RegExp('^Weekly lesson request from Sarah Koh')),
+      findsOneWidget,
+    );
     handle.dispose();
   });
 
