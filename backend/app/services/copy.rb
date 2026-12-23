@@ -5,6 +5,10 @@ module Copy
   # Stands in a refusal's sentence for the lowest hourly rate, which follows HiCoach's fee (refusal).
   LOWEST_RATE = "{lowest rate}".freeze
 
+  # Begins every line that stops someone who owes (UnpaidCharge) from booking, joining or buying. It names no lesson:
+  # what is owed can be a lesson cancelled late, a class place or credit used from a package.
+  OWES = "You still have something to pay.".freeze
+
   # The sentence shown with each refusal code (Requests::Refused), shared by the journey services.
   REFUSALS = {
     "invalid_date" => "That date isn't one of the series' weeks.",
@@ -49,8 +53,8 @@ module Copy
     # not_waiting, for the coach's answer to a student's weather report
     "weather_answered" => "That weather report has already been answered.",
     # not_reportable and not_waiting, for a report that the coach didn't show up (NoShows)
-    "no_show_not_reportable" => "You can report that your coach didn't show up once, from 10 minutes into the lesson until it ends.",
-    "class_no_show_not_reportable" => "You can report that your coach didn't show up once for each place, from 10 minutes into the class until it ends.",
+    "no_show_not_reportable" => "You can report once that your coach didn't show up, from 10 minutes into the lesson until it ends.",
+    "class_no_show_not_reportable" => "You can report once for each place that your coach didn't show up, from 10 minutes into the class until it ends.",
     # not_waiting, for the coach's choice about a lesson whose hold was lost (Payments::AnswerLostHold)
     "lost_hold_answered" => "There's nothing to choose for this lesson any more: you've answered, the payment is held again, or it has started.",
     # not_waiting, for the coach's choice about a student who cancelled a class late (GroupClasses::AnswerLateCancel)
@@ -131,7 +135,7 @@ module Copy
     "class_wait_card_needed" => "Add a card to join automatically, or pick \"Tell me when there's a place\".",
     "class_card_declined" => "Your card was declined, so nobody has joined. Change your card, then join again.",
     "class_not_monthly" => "This class is paid for each time, not monthly.",
-    "class_payment_owed" => "A lesson you've had isn't paid for yet. Pay for it on Your card, then join.",
+    "class_payment_owed" => "#{OWES} Pay it on Your card, then join.",
     # Warnings on New lesson: they don't stop the link
     "outside_hours" => "Outside your weekly hours.",
     "text_too_long" => "Keep the title to 60 characters, the place to 120 and each note to 300.",
@@ -145,6 +149,13 @@ module Copy
     # Chat
     "message_empty" => "Type a message.",
     "message_too_long" => "Keep a message to 2,000 characters.",
+    # A student's or parent's, for something of another login: their app has no "schedule", as the coach's has.
+    "lesson_not_yours" => "That lesson isn't one of yours.",
+    "class_not_yours" => "That class isn't one of yours.",
+    "request_not_yours" => "That request isn't one of yours.",
+    "package_not_yours" => "That package isn't one of yours.",
+    "payment_not_yours" => "That payment isn't one of yours.",
+    "holiday_gone" => "That holiday isn't on your list any more.",
     "chat_not_found" => "That chat isn't one of yours.",
     "review_not_found" => "That review isn't there any more.",
     "coach_not_found" => "That coach's page isn't open.",
@@ -202,8 +213,8 @@ module Copy
     "account_stopped" => "Your account can't book right now. Message HiCoach on WhatsApp at #{WhatsappNumber.hicoach}.",
     # The coach's account is switched off (Identity::Access). The student is told no more than this.
     "coach_off" => "This coach isn't taking bookings on HiCoach right now.",
-    "book_payment_owed" => "A lesson you've had isn't paid for yet. Pay for it on Your card, then book.",
-    "payment_owed" => "A lesson you've had isn't paid for yet. Pay for it on Your card, then confirm again.",
+    "book_payment_owed" => "#{OWES} Pay it on Your card, then book.",
+    "payment_owed" => "#{OWES} Pay it on Your card, then confirm again.",
     "payment_not_taken" => "That payment didn't go through. Try a different card.",
     "card_not_saved" => "That card wasn't saved. Try adding it again.",
     "card_not_singapore" => "HiCoach only takes cards issued in Singapore. Use a card from a Singapore bank.",
@@ -262,7 +273,7 @@ module Copy
     "package_link_bought" => "A student has already bought through this link.",
     "package_link_closed" => "This package can't be bought through this link any more.",
     "package_not_offered" => "That package isn't on offer any more.",
-    "package_owed" => "A lesson you've had isn't paid for yet. Pay for it on Your card before you buy a package.",
+    "package_owed" => "#{OWES} Pay it on Your card before you buy a package.",
     "package_renewing" => "This package is already renewing for you, so nothing is taken here. Come back in an hour: if you don't have the new credit by then, you can buy it here.",
     "package_card_needed" => "Add a card before you buy.",
     "renew_card_needed" => "Add a card to turn it on.",
@@ -346,6 +357,11 @@ module Copy
 
   # Children (spec, "Parents and children", 9 Dec 2026).
   def self.child_birth_year(name) = "Choose #{name}'s birth year."
+  # The other parent already asked for that time for the same child (book_asked_already).
+  def self.other_parent_asked(parent, child)
+    "#{first_name(parent)} already asked for that time for #{child}. It is on Home, under \"Waiting for your coach\"."
+  end
+
   def self.child_twice(name) = "You already have a child called #{name}."
   def self.child_in_use(name) = "#{name} has had a lesson or class booked, so #{name} can't be removed."
 
@@ -749,8 +765,9 @@ module Copy
   BUSY_LABELS = { "google" => "Busy · Google Calendar", "iphone" => "Busy · Apple Calendar" }.freeze
   def self.busy_label(connection) = (BUSY_LABELS[connection.provider] if connection)
 
-  # The warning on New lesson when the coach's calendar is busy then.
-  def self.calendar_busy(google:) = "Your #{calendar_name(google)} is busy then."
+  # The warning on New lesson, and on a request, when the coach's calendar is busy then. at: of several times or
+  # weeks, the ones it is busy at: "Your Google Calendar is busy on Wed 20 Jan and Wed 27 Jan."
+  def self.calendar_busy(google:, at: nil) = "Your #{calendar_name(google)} is busy #{at ? "on #{at.to_sentence}" : 'then'}."
 
   # The line saying which calendars the lesson leaves, or nil when nobody has connected one.
   # students: the first names of the students whose calendars are connected. google: every calendar

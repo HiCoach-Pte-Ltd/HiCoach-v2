@@ -93,7 +93,6 @@ class HcStatusChip extends StatelessWidget {
     final c = context.colors;
     // (fill, text, border, dashed border, icon) as in bundle.css .hc-chip--*
     final (fill, textColor, border, dashed, iconColor) = switch (kind) {
-      StatusChipKind.requested => (c.ink, c.paper, c.ink, false, c.emerald400),
       StatusChipKind.confirmed => (
         c.emerald100,
         c.emerald800,
@@ -108,7 +107,10 @@ class HcStatusChip extends StatelessWidget {
         true,
         c.grey,
       ),
-      StatusChipKind.waitingForYou || StatusChipKind.rescheduleRequested => (
+      // The reader has to answer.
+      StatusChipKind.requested ||
+      StatusChipKind.waitingForYou ||
+      StatusChipKind.rescheduleRequested => (
         c.amberSoft,
         c.amberDeep,
         c.amber,

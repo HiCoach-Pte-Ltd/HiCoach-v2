@@ -15,12 +15,18 @@ const _chats = '/api/v1/student/chats';
 final studentChatListProvider = FutureProvider.autoDispose<StudentChatList>(
   retry: (_, _) => null,
   (ref) async {
+    // A number that goes up is a message this list doesn't show yet.
+    var loaded = false;
+    ref.listen(unreadMessagesProvider, (before, count) {
+      if (loaded && count > (before ?? count)) ref.invalidateSelf();
+    });
     final list = StudentChatList.fromJson(
       await ref.watch(apiClientProvider).get(_chats),
     );
     if (ref.mounted) {
       ref.read(unreadMessagesProvider.notifier).set(list.unread);
     }
+    loaded = true;
     return list;
   },
 );
@@ -29,7 +35,7 @@ final studentChatListProvider = FutureProvider.autoDispose<StudentChatList>(
 /// watches it. Reading the latest page reads the chat; the screen then asks
 /// for the new unread total. While there is a chat, the live connection is
 /// open and the chat is asked for again on each signal, or every 20 seconds
-/// while the connection can't be made (studentChatLiveProvider).
+/// while the connection can't be made (CableChatLive).
 final studentChatProvider = AsyncNotifierProvider.autoDispose
     .family<StudentChatController, StudentChat, String>(
       StudentChatController.new,

@@ -209,6 +209,7 @@ void main() {
         find.byKey(const ValueKey('reviews-older')),
         300,
       );
+      await t.pumpAndSettle();
       await t.tap(find.byKey(const ValueKey('reviews-older')));
       await t.pumpAndSettle();
       expect(find.text('Ana21 T.'), findsOneWidget);

@@ -84,9 +84,9 @@ void main() {
         // Done: outlined in green, as Cancelled is in red.
         (StatusChipKind.completed, c.emerald700, c.paper),
         (StatusChipKind.stoppedByWeather, c.line, c.paper2),
-        (StatusChipKind.requested, c.ink, c.ink),
         (StatusChipKind.cancelled, c.danger, c.paper),
         // Amber: the coach has to answer it.
+        (StatusChipKind.requested, c.amber, c.amberSoft),
         (StatusChipKind.rescheduleRequested, c.amber, c.amberSoft),
       ]) {
         await t.pumpWidget(wrap(HcStatusChip(kind: kind)));
