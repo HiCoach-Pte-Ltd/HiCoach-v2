@@ -540,7 +540,7 @@ void main() {
     await _open(t, app, '${Routes.studentFind}?sport=tennis');
     // The whole card in one, its name first.
     final card = find.bySemanticsLabel(
-      RegExp(r'^Ada Low\nNo reviews yet\nTennis, S\$70 an hour\nKid-Friendly$'),
+      RegExp(r'^Ada Low\nNo reviews yet\nTennis, S\$70 an hour\nKid-friendly$'),
     );
     expect(card, findsOneWidget);
     expect(t.getSemantics(card), isSemantics(isButton: true));
