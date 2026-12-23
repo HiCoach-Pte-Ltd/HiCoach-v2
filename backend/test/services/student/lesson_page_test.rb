@@ -31,6 +31,13 @@ module Student
       assert_equal "Paid in the old app", price.call
     end
 
+    test "a lesson of an earlier year says its year; one still to come doesn't" do
+      heading = ->(at) { LessonPage.new(lesson, users(:lisa), now: t(at)).heading }
+      assert_equal "Sat 19 Dec, 11:00 am", heading.("2026-12-31 23:30")
+      assert_equal "Sat 19 Dec 2026, 11:00 am", heading.("2027-01-01 00:30")
+      assert_equal "Sat 2 Jan, 11:00 am", LessonPage.new(lessons(:chloe_jan_2), users(:lisa), now: t("2026-12-31 23:30")).heading
+    end
+
     test "every reason a lesson can be cancelled for is said, with what it costs" do
       Cancellation::REASONS.each do |reason|
         Cancellation.transaction(requires_new: true) do
