@@ -47,6 +47,21 @@ class PaymentsCardGraceTest < ActiveJob::TestCase
     end
   end
 
+  test "the coach reads by when the card is needed, not that HiCoach won't take the payment" do
+    note = ->(at) { Coach::LessonDetails.new(booked.coach_profile, booked.reload, now: at).call.dig(:payment, :note) }
+    moved
+    with_payments do
+      # Before the hold is due, once it is, and with a customer at Airwallex but still no card.
+      without = "Sarah has no card saved yet. Without one by Mon 14 Dec, 10:00 am, the lesson is cancelled."
+      assert_equal without, note.call(t("2026-12-08 09:00"))
+      assert_equal without, note.call(now)
+      sarah.update!(airwallex_customer_id: "cus_sarah")
+      assert_equal without, note.call(now)
+      give_card(sarah)
+      assert_match(/\AThe card isn't held yet\./, note.call(now))
+    end
+  end
+
   test "someone whose first hold falls due after the 2 weeks is counted as never asked, and isn't" do
     travel_to(now)
     moved

@@ -13,6 +13,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/layout/wide_layout.dart';
 import '../../core/api/api_error.dart';
+import '../../core/app_in_view.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/models/json_fields.dart';
 import '../notices/notices.dart';
@@ -29,7 +30,7 @@ import 'schedule_models.dart';
 /// time). Closing hides it on this device until a new request arrives or the
 /// app comes back to the front.
 ///
-/// While the app is open it asks again every minute and whenever the app
+/// While the app is in view it asks again every minute and whenever the app
 /// comes back to the front, so a request that arrives meanwhile brings the
 /// pop-up up, and a snooze that runs out brings it back.
 class RequestsAlarm extends ConsumerStatefulWidget {
@@ -97,7 +98,7 @@ class _RequestsAlarmState extends ConsumerState<RequestsAlarm>
   /// for a notice also what a push reads: the bell, the list of notices, the
   /// list of lessons and Reviews.
   Future<void> _everyMinute() async {
-    if (!mounted || !_on) return;
+    if (!mounted || !_on || !appInView) return;
     final before = ref.read(requestsProvider).value;
     _again();
     final List<CoachRequest> now;
