@@ -298,6 +298,7 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
 
   # Weeks are made 4 weeks ahead, so a holiday near or past the last of them leaves no later class to name.
   test "a holiday that reaches past the weeks made says when the class is back, and the coach reads of the later weeks" do
+    travel_to now   # the notice names the next class still to come
     first = make_class(repeats: true)                                          # Wed 16, 23 and 30 Dec and 6 Jan, 8:00 am
     series = first.group_class_series
     join(first, :marcus)
@@ -313,7 +314,7 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
     week = series.group_classes.find_by!(starts_at: t("2027-01-06 08:00"))
     assert_equal back, page(week, :marcus).intro
     told = Notification.where(user: users(:marcus), kind: "class_cancelled").sole
-    assert_equal "Beginners' clinic is cancelled on Wed 6 Jan, 8:00 am. #{back}", travel_to(now) { Push::Words.for(told).body }
+    assert_equal "Beginners' clinic is cancelled on Wed 6 Jan, 8:00 am. #{back}", Push::Words.for(told).body
 
     series.reload.update!(ends_on: Date.new(2027, 1, 20))
     assert_equal "Daniel is away then. Nobody is charged. Ask Daniel if another class is coming up.", page(week, :marcus).intro
