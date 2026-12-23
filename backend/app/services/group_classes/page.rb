@@ -70,7 +70,7 @@ module GroupClasses
         joined: my_names.one? ? "Your place is booked" : "Your places are booked",
         waiting: waiting_title,
         full: "This class is full",
-        started: "This class has started",
+        started: @group_class.ends_at <= @now ? "This class has ended" : "This class has started",
         taken: "This time has been taken",
         cancelled: cancelled_title
       }.fetch(state)
@@ -116,13 +116,13 @@ module GroupClasses
     def missed? = state == :joined && my_places.any? && my_places.all?(&:missed_by_coach?)
 
     # What each of its places cost, as History says it: "S$50 charged to your card.", or for a child
-    # "Mira: S$50 charged to your card."
+    # "Mira: S$50 charged to your card." Then why the price is for more students than were in it.
     def paid_line
       lines = my_places.reject(&:missed_by_coach?).filter_map do |place|
         paid = Student::PaymentLine.new(place, @user).call
         "#{"#{Copy.first_name(place.learner.name)}: " unless own?(place)}#{paid}." if paid
       end
-      lines.join(" ").presence
+      [ *lines, *counted_line ].join(" ") if lines.any?
     end
 
     # One of this account's learners in the class, and what cancelling their place asks.
@@ -367,6 +367,17 @@ module GroupClasses
       end
       [ note, Price.least_line(@group_class) ].compact.join(" ")
     end
+
+    # "1 student cancelled late and still counted, so the price is the one for 4 students.", beside what this
+    # account paid, or nil: the page shows only those who were in the class (LateCancel).
+    def counted_line
+      counted = @group_class.counted
+      late = counted - @joined
+      return unless late.positive?
+
+      "#{late} #{'student'.pluralize(late)} cancelled late and still counted, so the price is the one for #{counted} students."
+    end
+    private :counted_line
 
     # "This class needs at least 3 students. If fewer have joined by 8 pm the night before, it is
     # cancelled and nobody is charged.", or nil when one student is enough. Once the class has had its last
