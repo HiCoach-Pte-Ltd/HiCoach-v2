@@ -497,6 +497,18 @@ Rails.application.routes.draw do
   # Airwallex's messages to HiCoach (webhooks): app/controllers/webhooks.
   post "webhooks/airwallex", to: "webhooks/airwallex#create", format: false
 
+  # The live server also answers on admin.hicoach.app and api.hicoach.app (ADMIN_HOST, above). The student pages are
+  # on hicoach.app alone: anything else asked of the panel's host goes to the panel's start, and a page asked of the
+  # API's host to the same page on hicoach.app.
+  if ENV["ADMIN_HOST"].present?
+    elsewhere = lambda do |request|
+      request.host != URI(WebAddress.base).host && !request.path.start_with?("/api/", "/rails/")
+    end
+    match "(*page)", via: :all, format: false, constraints: elsewhere, to: redirect(status: 302) { |_, request|
+      request.host == ENV["ADMIN_HOST"] ? "/" : "#{WebAddress.base}#{request.fullpath}"
+    }
+  end
+
   # The pages students open in a browser (app/controllers/web): lesson links, group class links and signing in.
   scope module: :web, format: false do
     # Where Google sends someone back after connecting their calendar: a coach goes on to the coach
