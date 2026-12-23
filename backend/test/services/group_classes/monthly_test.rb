@@ -359,6 +359,7 @@ class GroupClasses::MonthlyTest < ActiveSupport::TestCase
       assert_equal [ 3600, paid ], [ refund.amount_cents, refund.class_month ]
       CardRefundsJob.perform_now
       assert_equal [ 3600 ], fake.refunds.values.map { _1[:amount_cents] }
+      assert_empty told(:marcus, "refund_failed")
       run_job(t("2026-12-17 10:10"))
       start_january
       assert_equal 1, CardRefund.count
@@ -465,6 +466,41 @@ class GroupClasses::MonthlyTest < ActiveSupport::TestCase
       assert_equal [ [], [ 10_800 ] ], [ fake.held, fake.captured.map(&:last) ], "the hold on the class is let go"
       run_job(t("2026-12-16 09:00"))
       assert_equal [ 10_800 ], fake.captured.map(&:last)
+    end
+  end
+
+  test "the payer hears once that the money for a class of the paid month didn't go back" do
+    with_payments do |fake|
+      paid = paid_december
+      cancel(week("2026-12-23"))
+      run_job(t("2026-12-17 10:05"))
+      fake.refuse_refund = true
+      2.times do
+        CardRefundsJob.perform_now
+        assert_equal "failed", CardRefund.sole.status
+        CardRefund.sole.update!(status: "starting")
+      end
+      notice = Notification.where(kind: "refund_failed").sole
+      assert_equal [ users(:marcus), "Refund didn't go through",
+                     "S$36 of what you paid for your place in #{@series.shown_title} in December couldn't be sent back to your card.",
+                     "/my/classes/#{week("2026-12-23").id}" ],
+                   [ notice.user, notice.title, notice.body, Push::Words.for(notice).address ]
+      paid.update!(learner: learners(:chloe))
+      notice.update_columns(title: nil, body: nil)
+      assert_includes Push::Words.for(notice).body, "for Chloe's place in"
+    end
+  end
+
+  test "the payer hears that the money for a month given up didn't go back" do
+    with_payments do |fake|
+      paid = paid_december
+      GroupClasses::PayMonth.fail!(paid, "abandoned", let_go: false)
+      GroupClasses::PayMonth.settle(paid, now: now)
+      fake.refuse_refund = true
+      CardRefundsJob.perform_now
+      notice = Notification.where(kind: "refund_failed").sole
+      assert_equal [ users(:marcus), "The S$108 you paid for your place in #{@series.shown_title} in December couldn't be sent back to your card.", "/my/home" ],
+                   [ notice.user, notice.body, Push::Words.for(notice).address ]
     end
   end
 
