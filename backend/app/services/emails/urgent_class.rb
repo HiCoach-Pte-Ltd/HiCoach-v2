@@ -96,7 +96,7 @@ module Emails
       if @data["amount_cents"]
         lines << "It's charged to your card like any class, when the class ends: #{Copy.money(@data['amount_cents'])} at most#{' each week' if every_week}."
       end
-      lines << "If it doesn't suit any more, cancel it on the class's page. That's free until #{Copy.day_time(free_until)}."
+      lines << "If it doesn't suit any more, cancel it on the class's page.#{cancelling}"
       path = @class.weekly? && !every_week ? GroupClasses::Page.week_path(@class) : "/g/#{@class.shared_code}"
       Message.new(subject: "#{who_is.upcase_first} in the class on #{day}", lines: lines, button: "See the class",
                   url: WebAddress.url(path.delete_prefix("/")))
@@ -104,6 +104,13 @@ module Emails
 
     # "you're", or "Chloe is" for a parent.
     def who_is = whose == "your" ? "you're" : "#{Copy.first_name(@place.learner.name)} is"
+
+    # As it is when the email is sent, which can be hours after they got the place.
+    def cancelling
+      return " That's free until #{Copy.day_time(free_until)}." if free_until >= Time.current
+
+      " It's too late to cancel the class on #{day} for free, so you still pay for that one." if GroupClasses::LateCancel.late?(@place, now: Time.current)
+    end
 
     # An hour after they got it, or when free cancellation ends if that is later.
     def free_until = [ Time.zone.parse(@data.fetch("free_until")), @class.cancellation_window_closes_at ].max

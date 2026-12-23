@@ -146,6 +146,20 @@ class CoachPriceChangesApiTest < ActionDispatch::IntegrationTest
     assert_equal 0, Notification.where(kind: "rate_rise_for_new_bookings").count
   end
 
+  test "a drop reaches only lessons still to come, and never raises one that costs less already" do
+    lessons(:ravi_nair_dec_28).update!(rate_cents: 6000)
+    travel_to(t("2026-12-12 11:30")) { change_rate(7000, applies_to: "all_series") }   # Chloe's lesson has started
+    assert_response :ok
+    assert_equal [ 8000, 7000, 6000 ], rates(:chloe_today, :chloe_dec_19, :ravi_nair_dec_28)
+  end
+
+  test "calling a rise off leaves a lesson at the price it was given another way" do
+    at_sample_time { change_rate(9000, applies_to: "all_series") }
+    lessons(:ravi_nair_dec_28).update!(rate_cents: 6000)
+    at_sample_time { change_rate(8000, applies_to: "all_series") }
+    assert_equal [ 8000, 6000 ], rates(:chloe_jan_2, :ravi_nair_dec_28)
+  end
+
   test "a new rate for new bookings only leaves every recurring class as it is" do
     at_sample_time { change_rate(9000) }
     assert_response :ok

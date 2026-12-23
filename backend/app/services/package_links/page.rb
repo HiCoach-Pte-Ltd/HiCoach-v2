@@ -292,10 +292,12 @@ module PackageLinks
       return unless @user
 
       tries = PackagePurchase.where(package_link: @link, payer: @user, paynow: true, status: "failed")
-      cents = CardRefund.where(package_purchase: tries).sum(:amount_cents)
-      return unless cents.positive?
-
-      "The #{Copy.money(cents)} you paid by PayNow is going back to the bank account you paid from. It can take a few days to show."
+      failed, others = CardRefund.where(package_purchase: tries).partition(&:failed?)
+      settled, stuck = failed.partition(&:settled_by_hand?)
+      going, stuck, settled = [ others, stuck, settled ].map { |refunds| refunds.sum(&:amount_cents) }
+      [ ("The #{Copy.money(going)} you paid by PayNow is going back to the bank account you paid from. It can take a few days to show." if going.positive?),
+        ("The #{Copy.money(stuck)} you paid by PayNow couldn't be sent back to the bank account you paid from." if stuck.positive?),
+        ("The #{Copy.money(settled)} you paid by PayNow was settled another way." if settled.positive?) ].compact.join(" ").presence
     end
 
     # Above Airwallex's form, and in the app's step, when the bank wants to approve the payment with the student.

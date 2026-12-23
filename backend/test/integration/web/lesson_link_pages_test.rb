@@ -422,6 +422,25 @@ class WebLessonLinkPagesTest < ActionDispatch::IntegrationTest
     assert_equal "waiting_for_student", @link.lesson.reload.status
   end
 
+  # A home's block and unit number: whoever the link was passed on to can open the page.
+  test "the unit or court number shows only to who the link is for, once signed in" do
+    @link.lesson.update!(location_name: "Riverside Condo", location_detail: "Blk 12 #04-05")
+    at_sample_time do
+      get path
+      assert_includes response.body, "Riverside Condo"
+      assert_not_includes response.body, "#04-05"
+
+      post "/auth/password", params: { email: users(:daniel_two).email, password: "correct-horse", return_to: path }
+      get path
+      assert_includes response.body, "This link is for another account"
+      assert_not_includes response.body, "#04-05"
+
+      sign_in_lisa
+      get path
+      assert_includes response.body, "Blk 12 #04-05"
+    end
+  end
+
   test "a return address on another site is ignored" do
     at_sample_time { post "/auth/password", params: { email: users(:lisa).email, password: "correct-horse", return_to: "//evil.example" } }
     assert_redirected_to "/home"

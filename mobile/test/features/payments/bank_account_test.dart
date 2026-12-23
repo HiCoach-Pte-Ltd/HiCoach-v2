@@ -382,6 +382,8 @@ void main() {
     await _save(t);
     await t.tap(find.widgetWithText(TextButton, 'Replace'));
     await t.pumpAndSettle();
+    // The page under this one reads its news again as this one goes.
+    await t.pumpAndSettle();
     expect(app.requestsTo('PUT', _bankAccount).single.data, {
       'bank': 'ocbc',
       'account_number': '1234567890',
