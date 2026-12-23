@@ -75,21 +75,24 @@ module Coach
       call
     end
 
-    # Takes the photo or video down. Returns call.
-    def remove!(kind)
+    # Takes the photo or video down. Returns call. seen: the file staff looked at; one the coach put in its place since
+    # stays (nil: whichever is there).
+    def remove!(kind, seen: nil)
       spec_for(kind)
-      replace(kind, nil)
+      replace(kind, nil, seen: seen)
       call
     end
 
     private
 
-    def replace(kind, key)
+    def replace(kind, key, seen: nil)
       column = :"#{kind}_key"
       old = nil
       CoachLock.with(@coach) do
         @coach.reload
         old = @coach[column]
+        refuse("media_changed", "Nothing was removed: the coach changed this #{kind} after your page was opened. Look at the new one below first.") if seen && old && old != seen
+
         @coach.update!(column => key)
       end
       discard(old) if old && old != key
