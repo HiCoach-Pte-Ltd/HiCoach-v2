@@ -282,7 +282,7 @@ class WebExplorePagesTest < ActionDispatch::IntegrationTest
     assert_operator response.body.index("explore-coaches"), :<, response.body.index("explore-classes"), "under the coaches"
 
     get "/explore?sport=pickleball"
-    assert_select "section.web-explore-classes .web-empty-text", "No group classes to join yet."
+    assert_select "section.web-explore-classes .web-empty-text", "None to join yet."
     assert_select "a[href='#explore-classes']", 0
 
     make_coach("Coach 21")

@@ -85,7 +85,7 @@ module Packages
 
       notice = refund.with_lock do
         payer = refund.paid.payer
-        last = Notification.where(user: payer, kind: "package_paid_back").where("data->>'refund_id' = ?", refund.id).order(:created_at).last
+        last = last_told(refund)
         now = stands(refund)
         next if last.nil? || now.nil? || Identity::Access.refused?(payer)
 
@@ -93,12 +93,15 @@ module Packages
         # Staff also mark one as settled when the bank paid it all: nothing new for the payer.
         next if before == now[:stands] || (before == "bank_paid" && now[:stands] == "settled")
 
-        Notify.record(user: payer, kind: "package_paid_back", data: last.data.except("stands", "bank_cents").merge(now, again: true))
+        Notify.record(user: payer, kind: "package_paid_back", data: last.data.symbolize_keys.except(:stands, :bank_cents).merge(now, again: true))
       end
       email([ notice ]) if notice
     rescue StandardError => e
       Rails.error.report(e, handled: true, context: { paid_back_not_told: "CardRefund #{refund.id}" })
     end
+
+    # Whether package_paid_back tells the payer why this refund isn't sent, so that refund_failed doesn't say it as well.
+    def self.says_why?(refund) = refund.package_purchase&.paid? && last_told(refund).present? && stands(refund).present?
 
     # What `minutes` of a batch's unused credit are worth, in cents.
     def self.worth(batch, minutes)
@@ -169,6 +172,10 @@ module Packages
       row.purchase.card_refunds.create!(amount_cents: row.cents)
     end
 
+    def self.last_told(refund)
+      Notification.where(user: refund.paid.payer, kind: "package_paid_back").where("data->>'refund_id' = ?", refund.id).order(:created_at).last
+    end
+
     # Where the money is, for the payer: "going_back", "bank_open" (their bank hasn't decided), "bank_paid" (it gave them the
     # whole payment), "to_settle" (it gave part, or the refund is made at Airwallex: staff settle it), "settled" (they did).
     # Nil when nothing stops it and it isn't sent yet, or when it failed for another reason.
@@ -204,6 +211,6 @@ module Packages
     rescue StandardError => e
       Rails.error.report(e, handled: true, context: { paid_back_not_emailed: "User #{user&.id}" })
     end
-    private_class_method :open_batches, :paid_for?, :coming_back, :one, :send_back, :stands, :tell, :email
+    private_class_method :open_batches, :paid_for?, :coming_back, :one, :send_back, :last_told, :stands, :tell, :email
   end
 end

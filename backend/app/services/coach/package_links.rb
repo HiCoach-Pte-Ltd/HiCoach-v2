@@ -46,9 +46,17 @@ module Coach
       status ||= link.package.on_sale? ? "waiting" : "paused"
       { id: link.id, package_id: link.package_id,
         title: Copy.package_title(purchase&.hours || link.package.hours, link.package.sport.name),
-        student: link.learner&.name || purchase&.payer&.name || "New student",
+        student: sent_to(link) || purchase&.payer&.name || "New student",
         status: status, line: line(link, purchase, status),
         share: (::PackageLinks::Share.call(link) unless purchase) }
+    end
+
+    # "Lisa Moh, for Chloe", or the name alone for a student with their own login; nil for a new student.
+    def sent_to(link)
+      return unless link.learner
+      return link.learner.name if link.payer.nil? || link.learner.user_id == link.payer_id
+
+      "#{link.payer.name}, for #{link.learner.name}"
     end
 
     def line(link, purchase, status)

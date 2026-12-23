@@ -184,12 +184,19 @@ module Packages
       send_refunds
       refund = refunds(purchase).sole
       assert_equal [ "failed", "Airwallex wouldn't make the refund (refused)" ], [ refund.status, refund.failure_reason ]
+      not_sent = -> { Notification.where(kind: "refund_failed").map { [ _1.user, _1.title, _1.body, Push::Words.for(_1).address ] } }
+      once = [ [ sarah, "Refund didn't go through",
+                 "S$915.12 for what wasn't used of your 10 hours of tennis with Daniel couldn't be sent back to the card you paid with.", "/my/packages" ] ]
+      assert_equal once, not_sent.call
 
       @fake.refuse_refund = false
       Payments::SendRefund.again!(refund, by: nina)
       send_refunds
       assert_equal "sent", refund.reload.status
       assert_equal [ [ purchase.intent_id, 91_512 ] ], sent
+      @fake.refund_becomes(refund.airwallex_id, "FAILED", failure_reason: "insufficient balance")
+      CardRefundsJob.perform_now
+      assert_equal [ "failed", once ], [ refund.reload.status, not_sent.call ], "not told again when it fails again"
     end
 
     # --- Her bank has the payment, or asks about it ---
@@ -226,6 +233,7 @@ module Packages
       refund = refunds(purchase).sole
       assert_equal [ "failed", 64_059, [ -64_059 ] ], [ refund.status, refund.amount_cents, taken_off(purchase) ]
       assert_empty sent
+      assert_empty Notification.where(kind: "refund_failed"), "one notice of it, not two"
       assert_equal [ "Daniel Reyes is no longer on HiCoach, so your 7 h of tennis credit with Daniel can't be used. #{DUE}" ], heard
       assert_includes CardRefund.waiting_for_staff, refund, "staff read it on Disagreements"
 
@@ -242,6 +250,17 @@ module Packages
       assert_equal [ [ purchase.intent_id, 64_059 ] ], sent
       assert_equal [ "#{MONEY} is going back to the card you paid with. It can take a few days to show." ], heard.drop(1)
       assert_equal [ "Money for your credit with Daniel", "/my/packages" ], Push::Words.new(told(sarah).order(:created_at).last).message.then { [ _1.title, _1.address ] }
+    end
+
+    test "her bank drops it and Airwallex then refuses the refund: she is told that it couldn't be sent, once" do
+      purchase = removed_while_disputed
+      later
+      bank(purchase, "RFI", "REVERSED")
+      @fake.refuse_refund = true
+      2.times { send_again(refunds(purchase).sole) }
+      assert_equal [ "S$640.59 for what wasn't used of your 10 hours of tennis with Daniel couldn't be sent back to the card you paid with." ],
+                   Notification.where(user: sarah, kind: "refund_failed").map(&:body)
+      assert_equal [ 1, [] ], [ heard.size, sent ]
     end
 
     test "her bank gives her the whole payment: she is told that HiCoach sends nothing as well, once" do
@@ -270,6 +289,29 @@ module Packages
       Payments::SendRefund.by_hand!(refunds(purchase).sole, note: "Refunded in Airwallex's web app.", by: nina, now: Time.current)
       assert_equal [ "#{MONEY} was settled another way. If you don't know how, message HiCoach on WhatsApp at #{WhatsappNumber.hicoach}." ], heard.drop(1)
       assert_empty sent
+    end
+
+    test "Airwallex made the refund after all when staff come to settle it: she is told that it is going back, not that it was settled" do
+      purchase = buy(payout: "upfront")
+      remove
+      @fake.lose_answer = true
+      send_refunds   # Airwallex makes it and its answer is lost
+      @fake.lose_answer = false
+      later(5.minutes)
+      bank(purchase, "RFI", "REQUIRES_RESPONSE")
+      @fake.stub(:find_refund, nil) { CardRefundsJob.perform_now }   # its list doesn't show it yet
+      assert_match(/It can't go back to your card while your bank looks at/, heard.last)
+
+      later
+      bank(purchase, "RFI", "EXPIRED")
+      refund = refunds(purchase).sole
+      settle = -> { Payments::SendRefund.by_hand!(refund, note: "Sent by PayNow.", by: nina, now: Time.current) }
+      @fake.stub(:find_refund, ->(*) { raise Payments::Unavailable, "down" }) { assert_raises(Admin::Refused, &settle) }
+      assert_equal 2, heard.size, "nothing was marked, so nothing is told"
+      assert_match(/\AAirwallex made this refund after all/, assert_raises(Admin::Refused, &settle).message)
+      assert_nil refund.reload.settled_at
+      assert_equal [ "S$915.12 for your 10 h of tennis credit with Daniel is going back to the card you paid with. It can take a few days to show." ], heard.drop(2)
+      assert_equal 1, sent.size
     end
 
     test "her bank already gave her part of the payment: HiCoach checks what is still due, and nothing is sent by itself" do

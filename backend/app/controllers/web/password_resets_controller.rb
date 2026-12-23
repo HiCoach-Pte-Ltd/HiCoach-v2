@@ -40,12 +40,14 @@ module Web
 
     def too_many_tries(message) = refuse(message)
 
-    # Back to the page the form was on, with the reason.
+    # Back to the page the form was on, with the reason. "Send a new code" is on the page that takes the code: past the
+    # day's limit the newest code can still be typed there.
     def refuse(message)
       flash[:reset_error] = message
-      # The form shows the email again (only `create` has one to show).
-      flash[:reset_typed] = text(:email).first(254) if action_name == "create"
-      page = action_name == "create" ? forgot_password_page_path(return_to: return_path) : reset_password_page_path(return_to: return_path)
+      asked = action_name == "create" && !params[:again]
+      # The form shows the email again (only the first page has one to show).
+      flash[:reset_typed] = text(:email).first(254) if asked
+      page = asked ? forgot_password_page_path(return_to: return_path) : reset_password_page_path(return_to: return_path)
       redirect_to page, status: :see_other
     end
   end

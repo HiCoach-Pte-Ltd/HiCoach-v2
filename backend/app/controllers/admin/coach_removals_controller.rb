@@ -6,11 +6,14 @@ module Admin
     def create
       paid = CoachRemovals.remove(coach, reason: text_param(:reason), by: current_staff, now: Time.current)
       students = paid.map(&:payer).uniq.size
-      back = if paid.empty? then "No student had unused package credit to pay back."
-      else "#{Copy.money(paid.sum(&:cents))} is going back to #{students == 1 ? '1 student' : "#{students} students"}."
+      credit_left = CoachRemovals.plan(coach, now: Time.current).left_line
+      back = if paid.any? then "#{Copy.money(paid.sum(&:cents))} is going back to #{students == 1 ? '1 student' : "#{students} students"}."
+      elsif credit_left then "No money goes back."
+      else "No student had unused package credit to pay back."
       end
       waits = paid.select(&:waits).sum(&:cents)
       back += " #{Copy.money(waits)} of it isn't sent yet, because of a dispute with the bank: see below." if waits.positive?
+      back = "#{back} #{credit_left} They are named below, under \"Credit that is not paid back\"." if credit_left
       left = SwitchedOff::Booked.new(coach.user, now: Time.current).left_line
       redirect_to page, **(left ? { alert: "#{name} is removed. #{back} #{AccountSwitchesController::LEFT}" } : { notice: "#{name} is removed. #{back}" })
     rescue Refused => e

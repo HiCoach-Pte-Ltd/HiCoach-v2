@@ -12,9 +12,8 @@ module Admin
 
     def rows
       events = LessonEvent.for(@record).in_order.includes(:user).to_a
-      return old_rows if events.empty?
-
-      events.map { row(_1, events) }
+      rows = events.empty? ? old_rows : events.map { row(_1, events) }
+      (rows + waived).sort_by.with_index { |row, i| [ row.at, i ] }
     end
 
     private
@@ -29,7 +28,7 @@ module Admin
       when "made" then made_words(data)
       when "accepted" then data["from"] == "waiting_for_student" ? "Student confirmed the lesson link" : "Coach accepted"
       when "declined" then data["reason"] == "link_declined" ? "Student declined the lesson link" : "Coach declined"
-      when "back_on" then "Back on (a holiday was removed or changed)"
+      when "back_on" then charged_after_all?(event) ? "Back on (HiCoach decided to charge it after all)" : "Back on (a holiday was removed or changed)"
       when "moved" then "Moved from #{time(data['from'])} to #{time(data['to'])}"
       when "cancelled" then cancelled_words(data)
       when "expired" then "Nobody answered in time"
@@ -63,8 +62,28 @@ module Admin
       why.empty? ? "Cancelled" : "Cancelled (#{why})"
     end
 
+    # The coach gave credit back on a late cancellation: "Coach waived the late cancellation: 30 min of the 1 h given
+    # back as credit".
+    # shortcut: only the amount as it is now, with the day of its last change, as nothing keeps the earlier ones; record
+    # each change as a LessonEvent when staff need them.
+    def waived
+      late = @record.cancellation unless @class
+      return [] unless late&.late? && late.waived_minutes
+
+      all = Copy.duration(@record.duration_minutes)
+      given = late.waived_minutes == @record.duration_minutes ? "all #{all}" : "#{Copy.duration(late.waived_minutes)} of the #{all}"
+      [ Row.new(at: late.waived_at, what: "Coach waived the late cancellation: #{given} given back as credit", who: late.waived_by&.name, took: nil, old: false) ]
+    end
+
+    # A lesson cancelled because the coach didn't show up, booked again by staff's decision (Disagreements::ChargeAfterAll).
+    # Its lesson is over by then, so no holiday can bring it back later.
+    def charged_after_all?(event)
+      !@class && @record.disagreement&.outcome == "charged" && event.at >= @record.ends_at
+    end
+
     def who(event)
       return event.user.name if event.user
+      return @record.disagreement.decided_by&.name if event.kind == "back_on" && charged_after_all?(event)
       return "HiCoach" if event.kind.in?(%w[cancelled expired taken])
 
       nil
