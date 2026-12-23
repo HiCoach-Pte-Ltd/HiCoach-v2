@@ -1,7 +1,10 @@
+import 'dart:convert';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../app/providers.dart';
 import '../../core/api/api_client.dart';
+import '../../core/api/send_once.dart';
 import '../../core/models/json_fields.dart';
 import '../setup/setup_controller.dart';
 import 'package_models.dart';
@@ -13,6 +16,8 @@ final packagesProvider =
     );
 
 class PackagesController extends AsyncNotifier<CoachPackages> {
+  final _once = SendOnce();
+
   @override
   Future<CoachPackages> build() async {
     final json = await ref
@@ -29,20 +34,26 @@ class PackagesController extends AsyncNotifier<CoachPackages> {
     required PackagePrice price,
     required int expiryWeeks,
     required String payout,
-  }) => _apply(
-    ref
-        .read(apiClientProvider)
-        .post(
-          '/api/v1/coach/packages',
-          body: {
-            'sport_id': sportId,
-            'hours': hours,
-            ...price.fields,
-            'expiry_weeks': expiryWeeks,
-            'payout': payout,
-          },
-        ),
-  );
+  }) {
+    final api = ref.read(apiClientProvider);
+    final body = {
+      'sport_id': sportId,
+      'hours': hours,
+      ...price.fields,
+      'expiry_weeks': expiryWeeks,
+      'payout': payout,
+    };
+    Set<String> ids(CoachPackages all) => {for (final p in all.packages) p.id};
+    return _once(
+      'package ${jsonEncode(body)}',
+      before: switch (state.value) {
+        final shown? => ids(shown),
+        null => null,
+      },
+      now: () async => ids(await _read(api)),
+      send: () => _apply(api.post('/api/v1/coach/packages', body: body)),
+    );
+  }
 
   /// Changes what is given: the price, the weeks, the payout, or the
   /// [status] (`active` or `paused`). It reaches later purchases only.
@@ -79,21 +90,45 @@ class PackagesController extends AsyncNotifier<CoachPackages> {
     String? learnerId,
     String? payerId,
   }) async {
-    final json = await ref
-        .read(apiClientProvider)
-        .post(
-          '/api/v1/coach/package_links',
-          body: {
-            'package_id': packageId,
-            'student': learnerId == null || payerId == null
-                ? {'new': true}
-                : {'learner_id': learnerId, 'payer_id': payerId},
-          },
-        );
-    final link = PackageLinkSent.fromJson(jsonMap(json, 'link'));
+    final api = ref.read(apiClientProvider);
+    final body = {
+      'package_id': packageId,
+      'student': learnerId == null || payerId == null
+          ? {'new': true}
+          : {'learner_id': learnerId, 'payer_id': payerId},
+    };
+    Set<String> ids(CoachPackages all) => {
+      for (final l in all.links)
+        if (l.packageId == packageId) l.id,
+    };
+    late CoachPackages latest;
+    final sent = await _once(
+      'link ${jsonEncode(body)}',
+      before: switch (state.value) {
+        final shown? => ids(shown),
+        null => null,
+      },
+      now: () async => ids(latest = await _read(api)),
+      send: () async {
+        final json = await api.post('/api/v1/coach/package_links', body: body);
+        return PackageLinkSent.fromJson(jsonMap(json, 'link'));
+      },
+    );
     // The list of links sent is read again.
     if (ref.mounted) ref.invalidateSelf();
-    return link;
+    return sent is PackageLinkSent
+        ? sent
+        : latest.links.firstWhere((l) => l.id == sent);
+  }
+
+  /// The packages and links as the API now has them, shown at once.
+  Future<CoachPackages> _read(ApiClient api) async {
+    final now = CoachPackages.fromJson(await api.get('/api/v1/coach/packages'));
+    if (ref.mounted) {
+      state = AsyncData(now);
+      setupChanged(ref);
+    }
+    return now;
   }
 
   /// Cancels a link nobody has bought through: it closes for good.

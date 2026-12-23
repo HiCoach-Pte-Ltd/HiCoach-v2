@@ -20,7 +20,7 @@ void main() {
 
   /// Sends [what]: the server keeps it when [arrives], and [error] is what the
   /// app sees; [blind] when looking fails too.
-  Future<String?> press({
+  Future<Object?> press({
     String what = 'hello',
     bool arrives = true,
     Object? error,
@@ -38,6 +38,7 @@ void main() {
       sends++;
       if (arrives) server.add('new $sends');
       if (error != null) throw error;
+      return null;
     },
   );
 

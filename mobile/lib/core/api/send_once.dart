@@ -11,15 +11,15 @@ class SendOnce {
   /// [send]s [what] (told apart from another by these words). [before] is the
   /// ids of what looks like it on screen, null when that isn't loaded and is
   /// asked for first; [now] those the server has.
-  /// Returns the id of one that arrived although its answer was lost, null
-  /// when [send] was answered. Throws what [send] threw when it isn't there,
+  /// Returns what [send] answered, or the id of one that arrived although its
+  /// answer was lost. Throws what [send] threw when it isn't there,
   /// and what [now] threw when the second press can't look: nothing is then
   /// sent.
-  Future<String?> call(
+  Future<Object?> call(
     String what, {
     required Set<String>? before,
     required Future<Set<String>> Function() now,
-    required Future<void> Function() send,
+    required Future<Object?> Function() send,
   }) async {
     final again = _lost?.what == what;
     final known = again ? _lost!.before : before ?? await now();
@@ -35,8 +35,7 @@ class SendOnce {
     }
     _lost = null;
     try {
-      await send();
-      return null;
+      return await send();
     } on Object catch (e) {
       if (!answerLost(e) || neverSent(e)) rethrow;
       _lost = (what: what, before: known);
