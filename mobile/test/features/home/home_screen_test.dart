@@ -218,7 +218,7 @@ void main() {
     final app = appWith(home());
     await app.pump(t);
     for (final s in [
-      'Saturday 12 December',
+      'Sat 12 Dec',
       'Morning, Daniel',
       '2 lessons',
       'Marcus Tan',
@@ -1003,7 +1003,7 @@ void main() {
       }
       expect(find.byType(CircularProgressIndicator), findsOneWidget);
       expect(find.text('Home'), findsOneWidget);
-      expect(find.text('Saturday 12 December'), findsOneWidget);
+      expect(find.text('Sat 12 Dec'), findsOneWidget);
       expect(find.text('Couldn\'t load your day.'), findsNothing);
 
       answer.complete(jsonReply(200, home()));
