@@ -143,7 +143,7 @@ class Coach::LessonCardMoneyTest < ActiveSupport::TestCase
       payment = Payments::Charge.new(waiting, now: ended_at).call
       waiting.update!(status: "completed")
       Payments::Unpaid.record(waiting, payment, now: ended_at)
-      assert_equal [ "30 min of credit used, S$40 not paid yet",
+      assert_equal [ "0.5 credits used, S$40 not paid yet",
                      "Sarah's bank wanted Sarah to approve the payment. Sarah can't book again until it's paid, " \
                      "and you're paid once the money arrives." ], money(waiting, at: ended_at)
     end

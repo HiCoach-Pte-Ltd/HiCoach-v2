@@ -329,8 +329,8 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     # for the bookings and one for the reschedule requests. 27 with "Outside your weekly hours": the
     # weekly hours, read once for all the bookings. 28 with the lessons taught to students in a
     # same-time stack: one more for the whole list. 29 with the fee the lessons were booked at: read
-    # once for the process (Fees.find).
-    assert_operator count, :<=, 29
+    # once for the process (Fees.find). 30 with students' no-show reports about group classes: one more.
+    assert_operator count, :<=, 30
   end
 
   test "another series request adds no query" do

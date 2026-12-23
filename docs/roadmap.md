@@ -48,9 +48,7 @@ that nobody builds it twice. Take a row out when it merges.
 | Piece | Branch |
 | --- | --- |
 | Money taken early is kept as the lesson's payment (M42) | `claude/money-taken-early` |
-| At most S$80 from HiCoach for each use of its own promo codes (M8) | `claude/promo-code-cap` |
 | "1 credit used, 9 left" on a lesson and in the credit history | `claude/credit-used-words` |
-| An email when the coach cancels and no notice reached the student's phone (Q4) | `claude/cancelled-email` |
 | A list of offensive words (Q1) | Built and off. Waits for Joshua to approve the list |
 | A student reports that the coach didn't come to a class, or that it rained | `claude/class-reports` |
 | Design changes D1 to D8 and D11 | `claude/design-d7-d8-d11`, then `claude/design-d1-to-d6` |
