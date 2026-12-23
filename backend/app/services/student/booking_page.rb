@@ -488,7 +488,7 @@ module Student
     def request_money_line(book)
       late = book.late_to_cancel
       free = cancel_line(late, all: late.positive? && !book.weekly? && late == book.asked.runs.size, noun: book.class? ? "class" : "lesson")
-      [ other_plans_line(book), money_line(book.held_cents, credit: book.credit_pays?, split: book.split, free: free, booked: (booked_credit_line unless book.class?)), renewal_line(book), book.least_line ].compact.join(" ")
+      [ other_plans_line(book), (weekly_credit_line(book) if book.weekly?), money_line(book.held_cents, credit: book.credit_pays?, split: book.split, free: free, booked: (booked_credit_line unless book.class?)), renewal_line(book), book.least_line ].compact.join(" ")
     end
 
     def other_plans_line(book)
@@ -516,11 +516,19 @@ module Student
         "#{RenewalLine.sum(each)} is then taken from your card."
     end
 
+    # How a weekly lesson is paid when credit pays for the first; nil otherwise. "If", as a package that renews
+    # may never run out.
+    def weekly_credit_line(book)
+      return unless book.credit_pays_first?
+
+      "Paid with your credit, and by card if the credit runs out: #{Copy.money(book.weekly_lesson_cents)} a lesson."
+    end
+
     # "S$80 a lesson." in front of hicoach.app's money line while the request is weekly, as nothing is held yet to
     # name the price, with the distance charge shown counted in, as the held amount has it; nil for a group class, or
-    # when the promo code's sentence has the price. The app's heading says it.
+    # when the promo code's sentence or weekly_credit_line has the price. The app's heading says it.
     def weekly_price_line(book)
-      return if !book.weekly? || book.class? || book.promo_line_if_weekly
+      return if !book.weekly? || book.class? || book.promo_line_if_weekly || book.credit_pays_first?
 
       book.weekly_lesson_cents&.then { "#{Copy.money(_1)} a lesson." }
     end
