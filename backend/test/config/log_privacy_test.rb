@@ -33,9 +33,36 @@ class LogPrivacyTest < ActionDispatch::IntegrationTest
                  filter.filter("X-Goog-Signature" => "ab12", "X-Goog-Expires" => "300"))
   end
 
+  test "a message from Airwallex is logged without what it is about" do
+    log = logged do
+      post "/webhooks/airwallex", params: { id: "evt_1", data: { object: { phone_number: "+6590000001", card: { last4: "4242" } } } }, as: :json
+    end
+    assert_includes log, '"id" => "evt_1", "data" => "[FILTERED]"'
+    assert_no_match(/6590000001|4242/, log)
+  end
+
+  test "a request that isn't JSON is refused in words that don't quote it" do
+    request = ActionDispatch::Request.new(Rack::MockRequest.env_for("/", method: "POST", input: '{"password":my-own-password}', "CONTENT_TYPE" => "application/json"))
+    error = assert_raises(ActionDispatch::Http::Parameters::ParseError) { request.request_parameters }
+    assert_equal "the request isn't JSON", error.cause.message
+    assert_not_includes error.full_message, "my-own-password"
+  end
+
+  test "a database error says what is wrong and not whose row it was" do
+    insert = "INSERT INTO users (email, name, created_at, updated_at) VALUES"
+    [ [ ActiveRecord::NotNullViolation, "('zephyrine@example.sg', NULL, now(), now())", 'null value in column "name" of relation "users"' ],
+      [ ActiveRecord::RecordNotUnique, "('#{users(:lisa).email}', 'Zephyrine', now(), now())", "index_users_on_email" ] ].each do |kind, values, says|
+      error = assert_raises(kind) { User.transaction(requires_new: true) { User.connection.execute("#{insert} #{values}") } }
+      assert_includes error.message, says
+      assert_no_match(/#{users(:lisa).email}|zephyrine/i, error.message)
+    end
+  end
+
   test "a request writes no name or birth year to the log" do
-    log = logged { post "/api/v1/student/children", params: { name: "Zephyrine", birth_year: 2017 }, headers: bearer(sign_in(:lisa)), as: :json }
-    assert_response :created
+    log = logged do
+      post "/api/v1/student/children", params: { name: "Zephyrine", birth_year: 2017 }, headers: bearer(sign_in(:lisa)), as: :json
+      assert_response :created
+    end
     sent = log.lines.grep(/Parameters:/).last
     assert_includes sent, '"name" => "[FILTERED]", "birth_year" => "[FILTERED]"'
     assert_not_includes log, "Zephyrine"
@@ -43,7 +70,7 @@ class LogPrivacyTest < ActionDispatch::IntegrationTest
 
   private
 
-  # What the server writes to its log during the block.
+  # What the server writes to its log meanwhile.
   def logged
     log = StringIO.new
     logger = ActiveSupport::Logger.new(log)

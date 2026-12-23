@@ -1294,12 +1294,12 @@ class _MoneyBand extends StatelessWidget {
   /// Shown once the coach has earned something or has money in the wallet;
   /// before that, Home shows "Invite a student" instead.
   static bool shows(HomeSummary s) =>
-      s.earnedCents != null || s.walletCents > 0 || s.pendingCents > 0;
+      s.earnedCents != null || s.walletCents != 0 || s.pendingCents != 0;
 
   /// "S$76.12 pending" under the wallet, so Home's figure reads as the
   /// Wallet tab's available amount; null with nothing pending.
-  String? get _pendingLine => summary.pendingCents > 0
-      ? '${SgFormat.money(summary.pendingCents)} pending'
+  String? get _pendingLine => summary.pendingCents != 0
+      ? '${SgFormat.signedMoney(summary.pendingCents)} pending'
       : null;
 
   /// The Wallet's words, "Withdraw by Sat 19 Dec, 11:59 pm to be paid on Sun
@@ -1320,8 +1320,8 @@ class _MoneyBand extends StatelessWidget {
     final c = context.colors;
     final earned = summary.earnedCents;
     final best = summary.bestMonthCents;
-    final showMonth = earned != null && best != null && best > 0;
-    final wallet = SgFormat.money(summary.walletCents);
+    final showMonth = earned != null && earned >= 0 && best != null && best > 0;
+    final wallet = SgFormat.signedMoney(summary.walletCents);
     final large = HcLayout.largeTextOf(context);
     return Container(
       width: double.infinity,
@@ -1370,7 +1370,7 @@ class _MoneyBand extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         first: _Figure(
                           label: 'Month to date',
-                          amount: SgFormat.money(earned),
+                          amount: SgFormat.signedMoney(earned),
                           big: true,
                           caption: summary.bookedCents > 0
                               ? '${SgFormat.money(summary.bookedCents)} expected from booked lessons'

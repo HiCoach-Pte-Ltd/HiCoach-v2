@@ -38,7 +38,7 @@ module Api
         def find_place
           @place = Family.places(current_user).confirmed.includes(:learner, group_class: { coach_profile: :user })
                          .find_by(group_class_id: params[:id], learner_id: params[:learner_id])
-          not_found unless @place
+          not_found("class_not_yours") unless @place
         end
       end
     end
