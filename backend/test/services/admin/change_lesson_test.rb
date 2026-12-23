@@ -57,6 +57,46 @@ class AdminChangeLessonTest < ActiveSupport::TestCase
                  refused(one_off, starts_at: t("2026-12-18 09:00"), scope: "all_later")
   end
 
+  test "the form's line about a longer lesson says what CardHoldsJob then does when the card says no" do
+    with_payments do |fake|
+      line = ->(at) { Admin::ChangeLesson.longer_line(one_off.reload, now: t(at)) }
+      assert_nil line.(NOW), "no saved card"
+      give_card(lisa)
+      assert_equal "A longer lesson needs a bigger hold on Lisa Moh's card. If the card says no, the lesson is cancelled.", line.(NOW)
+      later = one_off.dup.tap { _1.update!(starts_at: t("2026-12-17 10:00"), ends_at: t("2026-12-17 11:00")) }
+      hold = -> { CardHoldsJob.perform_now }
+      travel_to(t(NOW), &hold)
+
+      held = "S$80 is held on Lisa Moh's card now. A longer lesson that costs more needs a bigger hold. If the card says no, "
+      assert_equal "#{held}the lesson is cancelled.", line.(NOW)
+      # From 24 hours before the lesson the coach is asked instead.
+      assert_equal "#{held}Daniel Reyes is asked whether to teach it anyway.", line.("2026-12-15 10:00")
+
+      fake.decline_with = "do_not_honor"
+      change(later, minutes: 90)
+      travel_to(t(NOW), &hold)
+      assert_equal [ "cancelled", "failed_hold" ], [ later.reload.status, later.cancellation.reason ]
+      change(one_off, minutes: 90, now: "2026-12-15 10:00")
+      travel_to(t("2026-12-15 10:00"), &hold)
+      assert_equal [ "confirmed", "waiting" ], [ one_off.reload.status, LostHold.find_by!(lesson: one_off).status ]
+      assert_equal "A longer lesson needs a bigger hold on Lisa Moh's card. If the card says no, Daniel Reyes is asked whether to teach it anyway.",
+                   line.("2026-12-15 10:01")
+    end
+  end
+
+  test "no line about a longer lesson where it wouldn't be true" do
+    give_card(lisa)
+    line = -> { Admin::ChangeLesson.longer_line(one_off.reload, now: t(NOW)) }
+    assert_nil line.call, "payments are off"
+    with_payments do
+      assert line.call
+      one_off.update!(ends_at: one_off.starts_at + 3.hours)
+      assert_nil line.call, "3 h is the longest"
+      one_off.update!(ends_at: one_off.starts_at + 1.hour, reserved_credit_minutes: 60)
+      assert_nil line.call, "credit pays for all of it"
+    end
+  end
+
   test "this lesson of a weekly lesson: only its week moves" do
     change(lessons(:chloe_dec_19), starts_at: t("2026-12-18 11:00"))
 

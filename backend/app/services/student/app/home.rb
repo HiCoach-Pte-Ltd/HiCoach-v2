@@ -35,14 +35,14 @@ module Student
       # hicoach.app's Home, for what both say the same way.
       def web_home = @web_home ||= Student::Home.new(@user, now: @now)
 
-      # The payments their bank wants to approve with them, each with the approval screen it opens (the payments
-      # API), as hicoach.app's Home lists them; nil with none.
+      # The payments their bank wants to approve with them, or whose hold was lost, each with the approval screen it
+      # opens (the payments API), as hicoach.app's Home lists them; nil with none.
       def to_approve
         approvals = web_home.to_approve
         return if approvals.empty?
 
         { title: web_home.to_approve_title,
-          payments: approvals.map { { line: _1.home_line, approve: { label: LessonPage::APPROVE_LABEL, api_path: PaymentScreen.path(_1.lesson) } } } }
+          payments: approvals.map { { line: _1.home_line, approve: { label: web_home.approve_label(_1), api_path: PaymentScreen.path(_1.lesson) } } } }
       end
 
       def waiting_for_you

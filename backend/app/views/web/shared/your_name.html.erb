@@ -22,7 +22,7 @@
     <button type="submit" class="web-button">Continue</button>
   <% end %>
   <%= form_with url: "/auth", method: :delete, class: "web-keep-form" do %>
-    <%= hidden_field_tag :return_to, "/home" %>
+    <%= hidden_field_tag :return_to, "/home", id: nil %>
     <button type="submit" class="web-keep">Sign out</button>
   <% end %>
 </div>

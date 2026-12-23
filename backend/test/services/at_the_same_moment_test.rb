@@ -206,7 +206,7 @@ class AtTheSameMomentTest < ActiveSupport::TestCase
     cancels = ->(parent) { -> { Lessons::CancelByStudent.new(parent, Lesson.find(lesson.id), scope: "this_lesson", now: now).call } }
     answers = at_once(cancels.(ann), cancels.(ben),
                       -> { Reschedules::Answer.new(RescheduleRequest.find(move.id), by: ben, accept: true, now: now, starts_at: t("2027-01-07 15:00")).call })
-    assert_equal [ :done, Copy.refusal("not_cancellable"), Copy.refusal("not_waiting") ].sort_by(&:to_s), answers.sort_by(&:to_s)
+    assert_equal [ :done, "This lesson is already cancelled.", Copy.refusal("not_waiting") ].sort_by(&:to_s), answers.sort_by(&:to_s)
     assert_equal [ "cancelled", t("2027-01-07 10:00"), 1 ], [ anns.status, anns.starts_at, Cancellation.count ]
     assert_not_includes %w[waiting accepted], move.reload.status
     assert_books("2027-01-07 17:00")

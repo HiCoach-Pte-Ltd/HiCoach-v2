@@ -434,6 +434,7 @@ module Student
     # The field of the form a refusal is about, by its element's id, so the page opens at it with the reason beside
     # it; the reason of any other refusal is at the top.
     REFUSED_FIELDS = { "child_name" => "book-child-name", "child_birth_year" => "book-child-year",
+                       **%w[book_times slot_not_offered].index_with("book-times"),
                        **%w[promo_code promo_class promo_no_card].index_with("book-promo"),
                        **%w[book_class_place detail_needs_place place_pick place_not_found places_unavailable link_distance_unmeasured
                             book_charge_changed].index_with("book-place") }.freeze
@@ -464,11 +465,16 @@ module Student
       "#{Copy.money(card_cents)} is paid by card: #{Copy.money(held_cents)} of it is held now, not taken."
     end
 
-    # The money line for a request (a Requests::Book) as it stands.
+    # The money line for a request (a Requests::Book) as it stands, after what else the student has on then.
     def request_money_line(book)
       late = book.late_to_cancel
       free = cancel_line(late, all: late.positive? && !book.weekly? && late == book.asked.runs.size, noun: book.class? ? "class" : "lesson")
-      [ money_line(book.held_cents, credit: book.credit_pays?, split: book.split, free: free), renewal_line(book), book.least_line ].compact.join(" ")
+      [ other_plans_line(book), money_line(book.held_cents, credit: book.credit_pays?, split: book.split, free: free), renewal_line(book), book.least_line ].compact.join(" ")
+    end
+
+    def other_plans_line(book)
+      asked = book.asked if @user
+      OtherPlans.new(@user, book.known_learner, @coach, asked.runs).line if asked
     end
 
     def renewal_line(book)
@@ -514,24 +520,8 @@ module Student
     # What the line says about cancelling. late: how many of the lessons asked for, the earliest ones, are already
     # past the free cancelling (Requests::Book#late_to_cancel); all: whether that is every one of them. noun: "class" for a group class.
     def cancel_line(late = 0, all: false, noun: "lesson")
-      free = "ree to cancel until #{window_line}."
-      return "F#{free}" if late.zero?
-
-      one = late == 1
-      which = if all then one ? "This #{noun} is" : "These #{noun.pluralize} are"
-      else one ? "The first #{noun} is" : "The first #{late} #{noun.pluralize} are"
-      end
-      "#{which} #{late_words}: once #{coach_first_name} accepts, you pay for #{one ? 'it' : 'them'} even if you cancel." \
-        "#{" Later ones are f#{free}" unless all}"
+      CancelLine.words(@coach, late, booked: "once #{coach_first_name} accepts", all: all, noun: noun)
     end
-
-    def late_words
-      return "past free cancelling, #{window_line}" if @coach.cancellation_night_before_minute
-
-      hours = @coach.cancellation_window_hours
-      "less than #{hours} #{'hour'.pluralize(hours)} away"
-    end
-    private :late_words
 
     # Where the form asks for the money line again as it changes.
     def money_path = "#{path}/money"
@@ -557,13 +547,6 @@ module Student
     end
 
     # "24 hours before" or "8 pm the night before".
-    def window_line
-      if @coach.cancellation_night_before_minute
-        "#{CancellationWindow.clock(@coach.cancellation_night_before_minute)} the night before"
-      else
-        hours = @coach.cancellation_window_hours
-        "#{hours} #{'hour'.pluralize(hours)} before"
-      end
-    end
+    def window_line = CancelLine.before(@coach)
   end
 end
