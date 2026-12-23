@@ -110,7 +110,7 @@ module Web
       render partial: "custom_panel", locals: { custom: @custom }
     end
 
-    # GET /:slug/money?times[]=&length=&sport_id=&repeat=&class_size=&place_ticket=&place_charge_cents=&promo_code=
+    # GET /:slug/money?times[]=&length=&sport_id=&repeat=&class_size=&place_ticket=&place_charge_cents=&promo_code=&learner_id=
     # (or day, starts and minutes for a custom time): the line above "Book now" about the money and
     # cancelling, from what Requests::Book would hold for that request, after what a promo code typed would
     # take off or why it can't be used. The page puts it in place as the form changes. Nothing is saved.
@@ -122,7 +122,7 @@ module Web
       book = ::Requests::Book.new(current_user, @coach, times: times_param, length: params[:length], now: now, custom: custom_param,
                                                         sport_id: params[:sport_id], repeat: params[:repeat], class_size: params[:class_size],
                                                         place_ticket: params[:place_ticket], place_charge_cents: params[:place_charge_cents],
-                                                        promo_code: text_param(:promo_code))
+                                                        promo_code: text_param(:promo_code), learner_id: params[:learner_id])
       render partial: "money", locals: { line: money_words(page, book), shown_cents: book.shown_cents }
     end
 

@@ -36,7 +36,7 @@ module Series
 
         today = @now.in_time_zone.to_date
         occurrences = Occurrences.new(@series)
-        weeks = occurrences.between(@now, (today + AHEAD_DAYS).in_time_zone)
+        weeks = weeks_ahead(occurrences)
         with_lessons = occurrences.lessons_for(weeks)
         made = weeks.filter_map do |occurrence|
           next if occurrence.status == "skipped" || with_lessons.key?(occurrence.usual_starts_at)
@@ -50,7 +50,13 @@ module Series
       end
     end
 
+    # The weeks `call` would make a lesson for if the series, waiting or not saved yet, were active: none of its
+    # lessons is made, and no week is skipped.
+    def weeks_to_make = weeks_ahead(Occurrences.new(@series)).reject { _1.status == "skipped" || skip_reason(_1) }
+
     private
+
+    def weeks_ahead(occurrences) = occurrences.between(@now, (@now.in_time_zone.to_date + AHEAD_DAYS).in_time_zone)
 
     # Past its end date, with no lesson still to come (a last week moved later keeps it running).
     def over?(today)
@@ -60,16 +66,19 @@ module Series
 
     # The lesson created, or nil when the week is skipped.
     def create_or_skip(occurrence)
-      date = occurrence.starts_at.to_date
-      reason, holiday =
-        if (holiday = CoachHoliday.overlapping(@series.coach_profile_id, occurrence.starts_at, occurrence.ends_at)) then [ "holiday", holiday ]
-        elsif student_holiday_on?(date) then [ "student_holiday" ]
-        elsif taken?(occurrence) then [ "taken" ]
-        end
+      reason, holiday = skip_reason(occurrence)
       return create_lesson(occurrence) unless reason
 
       SkipWeek.call(@series, usual_starts_at: occurrence.usual_starts_at, reason: reason, holiday: holiday, now: @now)
       nil
+    end
+
+    # Why the week can't have a lesson, with the coach's holiday when it is that; nil when it can.
+    def skip_reason(occurrence)
+      if (holiday = CoachHoliday.overlapping(@series.coach_profile_id, occurrence.starts_at, occurrence.ends_at)) then [ "holiday", holiday ]
+      elsif student_holiday_on?(occurrence.starts_at.to_date) then [ "student_holiday" ]
+      elsif taken?(occurrence) then [ "taken" ]
+      end
     end
 
     # The learner's own holiday covers every coach; one a coach set covers only that coach.

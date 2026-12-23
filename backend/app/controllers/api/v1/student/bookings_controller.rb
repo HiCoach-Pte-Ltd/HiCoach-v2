@@ -24,9 +24,9 @@ module Api
           render json: ::Student::App::Booking.custom(time)
         end
 
-        # GET /api/v1/student/coaches/:slug/booking/details {as POST, but who it is for and the place's words}
+        # GET /api/v1/student/coaches/:slug/booking/details {as POST, but a new child's name and the place's words}
         def details
-          render json: ::Student::App::Booking.details(page, book, repeat: book_repeat?, custom: custom_param, class_size: params[:class_size])
+          render json: ::Student::App::Booking.details(page, book(learner_id: params[:learner_id]), repeat: book_repeat?, custom: custom_param, class_size: params[:class_size])
         end
 
         # POST /api/v1/student/coaches/:slug/booking/place {ticket, session}: the place picked, with the

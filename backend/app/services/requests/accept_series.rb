@@ -69,6 +69,19 @@ module Requests
       end
     end
 
+    # The weeks whose lessons accepting makes at once (Series::Extend::AHEAD_DAYS), found by the same steps, with
+    # nothing saved and nobody told: for a request that isn't sent yet (Requests::Book#first_weeks_renewals).
+    # Raises Refused where a weekly class or another weekly lesson has the time. holds and classes: what the coach's
+    # weekly lessons and classes hold (Series::Holds.checker, GroupClasses::WeeklyHolds.checker), read once by a caller
+    # that asks about several weekly times.
+    def first_weeks(holds:, classes:)
+      @holds = holds
+      @classes = classes
+      stop_before_weekly_class!
+      held = held_weeks!.map(&:usual_starts_at)
+      Series::Extend.new(@series, now: @now, links_take_time: false).weeks_to_make.reject { held.include?(_1.usual_starts_at) }
+    end
+
     private
 
     def refuse_unless_waiting!
@@ -96,7 +109,7 @@ module Requests
     # or refuses it, naming the class, when there is no room before it. The end date is saved when
     # the series becomes active.
     def stop_before_weekly_class!
-      stop = Series::Clash.stop_for_class(@coach, occurrences, from: @now)
+      stop = Series::Clash.stop_for_class(@coach, occurrences, from: @now, checker: @classes || GroupClasses::WeeklyHolds.checker(@coach))
       return unless stop
       raise Refused.new("held_by_class", Copy.held_by_class(stop.class_series)) unless stop.ends_on
 
@@ -114,7 +127,7 @@ module Requests
     # the weeks held on the way there (the other series moved for a period, or for one week) are
     # returned, to be skipped.
     def held_weeks!
-      checker = Series::Holds.checker(@coach, except: @series.id)
+      checker = @holds || Series::Holds.checker(@coach, except: @series.id)
       settled = [ occurrences.settled_on, @now.in_time_zone.to_date, checker.settled_on ].compact.max
       for_good_from = (settled + PATTERN_BACK_DAYS).in_time_zone
       last = settled + Series::Clash::SETTLED_MARGIN_DAYS
