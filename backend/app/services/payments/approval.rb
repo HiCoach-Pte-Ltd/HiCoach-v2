@@ -132,7 +132,7 @@ module Payments
       return "Payment for #{when_line} approved. #{TakenEarly.credited_line(payment)}" if payment.status == "credited"
 
       money = Copy.money(payment.amount_cents)
-      return "Your #{noun} on #{when_line} isn't going ahead, so the #{money} your bank approved isn't taken. The hold on your card is let go within a few minutes." if called_off?
+      return "#{whose.upcase_first} #{noun} on #{when_line} isn't going ahead, so the #{money} your bank approved isn't taken. The hold on your card is let go within a few minutes." if called_off?
 
       "Payment for #{when_line} approved. #{money} is held on your card, not taken."
     end

@@ -131,8 +131,17 @@ module Push
     end
 
     # A request's notice is useful until the request runs out, and one to approve a payment, or of rain, until it is
-    # over; every other for a day.
-    def expires_at = answer_by || @notification.over_at || @notification.created_at + USEFUL_FOR
+    # over; every other for a day, or until the time it names has passed.
+    def expires_at = answer_by || @notification.over_at || [ named_time, @notification.created_at + USEFUL_FOR ].compact.min
+
+    # The words are as they were when it was recorded, so sent late this one would tell of a time that has gone: when a
+    # booked lesson starts, or by when a card is asked for.
+    def named_time
+      case @kind
+      when "booking_accepted", "reschedule_accepted" then @lesson&.starts_at
+      when "lesson_card_missing" then @data["add_by"] && Time.zone.parse(@data["add_by"])
+      end
+    end
 
     # When the request the notice is about runs out; nil when it is about none, or the request to move is closed.
     def answer_by

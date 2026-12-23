@@ -1,7 +1,7 @@
 module Coach
   # The coach's weekly hours (design Setup-hours): the times students can book, as blocks on each
-  # weekday. Saving replaces the whole week; a weekday not sent is a day off. Lessons already booked
-  # stay where they are.
+  # weekday. Saving replaces the whole week (a weekday not sent is a day off), or only the days the coach
+  # changed. Lessons already booked stay where they are.
   #
   # A block starts and ends on the hour or half hour, is at least an hour long (lessons are booked by
   # the hour) and doesn't overlap another block that day; up to 6 blocks a day. Blocks that touch are kept as
@@ -28,11 +28,13 @@ module Coach
         calendar_connected: @coach.user.calendar_connections.exists? }
     end
 
-    # days: [{weekday: 1..7, blocks: [{starts: "07:00", ends: "10:00"}]}]. Returns call.
-    def replace!(days)
-      blocks = read(days)
+    # days: [{weekday: 1..7, blocks: [{starts: "07:00", ends: "10:00"}]}]. changed: the weekdays the coach changed on
+    # their screen; the others stay as they are now, as another phone may have changed them since (nil: all). Returns call.
+    def replace!(days, changed: nil)
+      changed = (1..7).to_a & (changed.is_a?(Array) ? changed : (1..7).to_a)
+      blocks = read(days).select { |weekday, _from, _to| changed.include?(weekday) }
       CoachLock.with(@coach) do
-        @coach.weekly_availabilities.delete_all
+        @coach.weekly_availabilities.where(weekday: changed).delete_all
         blocks.each { |weekday, from, to| @coach.weekly_availabilities.create!(weekday: weekday, start_minute: from, end_minute: to) }
       end
       @coach.weekly_availabilities.reset

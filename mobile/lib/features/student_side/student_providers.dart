@@ -738,12 +738,18 @@ class ChildrenController extends AsyncNotifier<ChildrenScreen> {
     (api) => api.post(_children, body: {'name': name, 'birth_year': birthYear}),
   );
 
-  Future<String> change(String id, String name, int? birthYear) => _change(
-    (api) => api.patch(
-      '$_children/$id',
-      body: {'name': name, 'birth_year': birthYear},
-    ),
-  );
+  /// Sends only what was changed on [child]'s card: the rest may be newer on
+  /// the server, changed on another phone or by the other parent.
+  Future<String> change(ChildEntry child, String name, int? birthYear) =>
+      _change(
+        (api) => api.patch(
+          '$_children/${child.id}',
+          body: {
+            if (name != child.name) 'name': name,
+            if (birthYear != child.birthYear) 'birth_year': birthYear,
+          },
+        ),
+      );
 
   Future<String> remove(String id) =>
       _change((api) => api.delete('$_children/$id'));

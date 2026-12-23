@@ -121,6 +121,7 @@ class ClassNoShowTest < ActionDispatch::IntegrationTest
     post "/api/v1/coach/group_classes/#{@class.id}/no_show_reports/#{place.id}/agree", headers: auth(:daniel), as: :json
     assert_response :ok
     assert_equal [ [ "Chloe", nil ] ], body.dig("group_class", "no_show_reports").map { _1.values_at("learner_name", "answer_by_line") }
+    assert_same_when_sent_again
     post "/api/v1/coach/group_classes/#{@class.id}/no_show_reports/#{place.id}/decline", headers: auth(:daniel), as: :json
     assert_equal [ 409, "not_waiting" ], [ response.status, body.dig("error", "code") ]
 
