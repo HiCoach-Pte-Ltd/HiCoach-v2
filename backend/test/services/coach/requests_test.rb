@@ -21,6 +21,23 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     assert_equal 4, requests.size
   end
 
+  # The student picks who books the court and may leave the place to agree; the coach has to know before the day.
+  test "a request says no place is agreed yet, who books the court and, with several sports, which one" do
+    james = lessons(:james_wu_request)
+    lines = -> { entry("James Wu").values_at(:sport_line, :place_line) }
+    assert_equal [ nil, nil ], lines.call
+    james.update!(court_booker: "coach")
+    assert_equal [ nil, "You book the court" ], lines.call
+    james.update!(court_booker: "student", location_name: nil)
+    assert_equal [ nil, "No place agreed yet. James books the court" ], lines.call
+
+    recurring_series(:sarah_koh_wednesdays).update!(court_booker: nil, location_name: nil)
+    CoachSport.create!(coach_profile: coach, sport: Sport.create!(name: "Pickleball"), hourly_rate_cents: 6000)
+    CoachSport.create!(coach_profile: coach, sport: sports(:tennis), hourly_rate_cents: 8000) unless coach.coach_sports.many?
+    assert_equal [ "Tennis", "No place agreed yet" ], entry("Sarah Koh").values_at(:sport_line, :place_line)
+    assert_equal [ nil, nil ], entry("Alex Tan").values_at(:sport_line, :place_line)
+  end
+
   test "a request says when the coach's calendar has become busy then, and accepting still works" do
     now = t("2026-12-12 08:45")
     line = ->(name) { Coach::Requests.new(coach).call(now: now)[:requests].find { _1.dig(:lesson, :learner_name) == name }[:outside_hours_line] }
@@ -368,7 +385,8 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     # same-time stack: one more for the whole list. 29 with the fee the lessons were booked at: read
     # once for the process (Fees.find). 30 with students' no-show reports about group classes: one more.
     # 32 with the times the coach's calendar is busy: the coach's login and those times, read once.
-    assert_operator count, :<=, 32
+    # 33 with whether the coach teaches several sports, asked once.
+    assert_operator count, :<=, 33
   end
 
   test "another series request adds no query" do

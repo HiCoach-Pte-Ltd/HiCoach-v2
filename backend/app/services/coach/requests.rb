@@ -233,7 +233,28 @@ module Coach
       { kind: entry.kind, id: entry.id, lesson: entry.card, learner_photo_url: entry.learner.photo_url,
         student_note: entry.note.presence, series: entry.series, change: entry.change, times: times(entry),
         make_up_line: make_up_line(entry), class_lines: class_lines(entry), also_requested_by: also_requested_by(entry, all),
-        outside_hours_line: time_line(entry), same_time: same_time(entry) }
+        outside_hours_line: time_line(entry), sport_line: sport_line(entry), place_line: place_line(entry), same_time: same_time(entry) }
+    end
+
+    # Which sport is asked for, for a coach who teaches more than one; nil for a request to move a lesson.
+    def sport_line(entry)
+      return if entry.kind == "reschedule"
+
+      @several_sports = @coach.coach_sports.many? if @several_sports.nil?
+      entry.request.sport.name if @several_sports
+    end
+
+    # Beside the place: "No place agreed yet. You book the court". nil for a request to move a lesson, and when the
+    # place is there and the student didn't say who books the court.
+    def place_line(entry)
+      return if entry.kind == "reschedule"
+
+      asked = entry.request
+      court = case asked.court_booker
+      when "coach" then "You book the court"
+      when "student" then "#{Copy.first_name(asked.payer.name)} books the court"
+      end
+      [ ("No place agreed yet" unless asked.location_name), court ].compact.join(". ").presence
     end
 
     # What the coach should know about the time before they accept, which neither stops: "Outside your weekly hours. Your

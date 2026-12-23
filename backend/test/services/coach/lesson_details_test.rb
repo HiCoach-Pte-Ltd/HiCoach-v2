@@ -156,6 +156,14 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     assert_equal "For your holiday, Sat 12 – Mon 14 Dec. Lisa isn't charged.", line.call
   end
 
+  test "a code that takes the whole price says there is nothing to pay, and whose code it was" do
+    lesson = lessons(:priya_next_sunday)
+    lesson.update!(promo_code: PromoCode.create!(code: "FREEHIT", percent_off: 100, coach_profile: coach))
+    assert_equal [ "Nothing to pay", "Priya used your code FREEHIT: S$80 off." ], details(lesson)[:payment].values_at(:line, :note)
+    lesson.update!(promo_code: nil, rate_cents: 0)
+    assert_nil details(lesson).dig(:payment, :line)
+  end
+
   def cancelled_by_coach(reason, inside_window:, detail: nil, note: nil)
     lesson = lessons(:priya_next_sunday)
     lesson.update!(status: "cancelled")
