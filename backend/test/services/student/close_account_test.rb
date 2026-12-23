@@ -205,7 +205,7 @@ module Student
 
       with_payments do
         assert_equal [ "A lesson or class you booked that ended, or was cancelled late, is still being charged.",
-                       "Nothing to do. This takes a few minutes, or longer while a report about the lesson waits. Then try again." ], item("my_settling")
+                       "Nothing to do. This takes a few minutes, or longer while a report about it waits. Then try again." ], item("my_settling")
         assert_nil address("my_settling")
         assert_equal %w[my_settling], codes
         assert_not_closed
