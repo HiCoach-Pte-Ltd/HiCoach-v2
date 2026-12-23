@@ -147,7 +147,11 @@ module Coach
       lessons = occurrences.lessons_for(weeks.map(&:last))
       weeks.select { |_, occurrence| SeriesWeekSkip.skippable?(series, occurrence, lessons[occurrence.usual_starts_at], @now) }
            .first(SKIP_CHOICES)
-           .map { |date, _| { date: date.iso8601, label: Copy.day(date) } }
+           .map do |date, occurrence|
+             lesson = lessons[occurrence.usual_starts_at]
+             { date: date.iso8601, label: Copy.day(date),
+               penalty_line: (SeriesWeekSkipLines.penalty(date) if lesson && SeriesWeekSkip.penalty_reason(lesson, @now)) }
+           end
     end
 
     # The dates a change for a period can end on, each with what follows it (the next week's pattern).
