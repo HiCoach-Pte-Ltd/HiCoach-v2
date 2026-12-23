@@ -191,7 +191,7 @@ class StudentPackagesApiTest < ActionDispatch::IntegrationTest
     give_card(lisa)
 
     get PACKAGES, headers: lisa_headers
-    assert_equal [ [], "No packages or credit yet" ], [ body["coaches"], body["none_line"] ]
+    assert_equal [ [], "No credit left to book with" ], [ body["coaches"], body["none_line"] ]
     assert_equal [ { "label" => "Packages with Daniel Reyes", "address" => "/my/coaches/daniel-reyes/packages" } ], body["next"]
 
     # Nothing to buy from Daniel: booking a lesson with them is the way on.
