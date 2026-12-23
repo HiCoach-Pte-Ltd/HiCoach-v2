@@ -57,6 +57,33 @@ class GroupClasses::StudentWeatherTest < ActiveSupport::TestCase
     end
   end
 
+  test "the coach agrees as the charging job already has the class in hand: each pays S$25, not S$50" do
+    with_payments do
+      everyone_joins
+      report
+      in_hand = GroupClass.find(@class.id)
+      in_hand.shown_places.load
+      answer(true)
+      travel_to(at("09:00")) { GroupClasses::Settle.new(in_hand, now: at("09:00")).call }
+      assert_equal({ "Marcus" => 2500, "Priya" => 2500, "Chloe" => 2500 }, charged)
+    end
+  end
+
+  test "the coach agrees between the job's look at the report and at the class: each pays S$25" do
+    with_payments do
+      everyone_joins
+      report
+      in_hand = GroupClass.find(@class.id)
+      agree = -> { Weather::AnswerStudentReport.new(place, agree: true, now: Time.current, by: daniel).call }
+      in_hand.define_singleton_method(:waiting_weather_report) do
+        agree.call
+        super()
+      end
+      travel_to(at("09:00")) { GroupClasses::Settle.new(in_hand, now: at("09:00")).call }
+      assert_equal({ "Marcus" => 2500, "Priya" => 2500, "Chloe" => 2500 }, charged)
+    end
+  end
+
   test "nobody is charged while it waits; unanswered an hour after the class it is accepted" do
     with_payments do
       everyone_joins

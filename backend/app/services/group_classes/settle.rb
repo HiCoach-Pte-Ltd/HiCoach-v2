@@ -20,8 +20,11 @@ module GroupClasses
     # Raises Payments::Unavailable when Airwallex can't be reached: those charged stay charged and
     # the next call carries on.
     def call
-      return if @class.waiting_weather_report
+      # As it is now, not as the caller read it: the answer to a report changes the price. The class again after the report,
+      # so an answer that comes between the two is seen.
+      return if @class.reload.waiting_weather_report
 
+      @class.reload
       places = @class.status == "cancelled" ? @class.places.late : @class.places.paid_for
       waiting = places.where(monthly: false).includes(:payer, :no_show_report).order(:created_at, :id).reject { finish(_1) }
       @class.update!(settled_at: @now) if waiting.empty?
