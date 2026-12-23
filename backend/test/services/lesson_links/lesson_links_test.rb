@@ -192,6 +192,33 @@ module LessonLinks
       assert_nil lesson.lesson_link.closed_reason
     end
 
+    # A coach's regular didn't press Accept, and every week of the weekly lesson went without a word.
+    test "a link that runs out tells the coach once, and nobody else" do
+      expire = ->(at) { Expire.new(now: t(at)).call }
+      told = -> { Notification.where(kind: "link_expired").order(:created_at).map { [ _1.user, Push::Words.for(_1).body ] } }
+      create
+      weekly = create(starts_at: "2026-12-17T09:00:00+08:00", repeats: true)
+      create(student: { new: true }, starts_at: "2026-12-18T09:00:00+08:00")
+      expire.("2026-12-16 08:59")
+      assert_empty told.call
+
+      3.times { expire.("2026-12-18 10:00") }
+      assert_equal "cancelled", weekly.recurring_series.reload.status
+      assert_equal [ [ users(:daniel), "Lisa didn't accept the lesson on Wed 16 Dec, 8:00 am in time, so it wasn't booked." ],
+                     [ users(:daniel), "Lisa didn't accept your weekly lesson, Thursdays at 9:00 am, in time, so none of its lessons are booked. Send a new link if you still want it." ],
+                     [ users(:daniel), "Nobody accepted the lesson on Fri 18 Dec, 9:00 am in time, so it wasn't booked." ] ], told.call
+    end
+
+    test "a link the coach took back, or that was declined or accepted, never says it ran out" do
+      give_card(users(:lisa))
+      back = create.lesson
+      Lessons::CancelByCoach.new(coach, back, reason: nil, scope: "this_lesson", now: now).call
+      Decline.new(create(starts_at: "2026-12-17T09:00:00+08:00"), users(:lisa), now: now).call
+      Confirm.new(create(starts_at: "2026-12-18T09:00:00+08:00"), users(:lisa), now: now).call
+      Expire.new(now: t("2026-12-20 10:00")).call
+      assert_equal 0, Notification.where(kind: "link_expired").count
+    end
+
     test "the coach withdraws a series link: the whole link closes; a new student's link tells nobody" do
       link = create(student: { new: true }, starts_at: "2026-12-17T09:00:00+08:00", repeats: true)
       first = link.recurring_series.lessons.order(:starts_at).first

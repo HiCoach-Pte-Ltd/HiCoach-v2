@@ -27,29 +27,32 @@ module Series
 
     class Checker
       def initialize(series_list)
-        lessons = Lesson.where(recurring_series_id: series_list.map(&:id)).where.not(series_usual_starts_at: nil)
-                        .pluck(:recurring_series_id, :series_usual_starts_at)
-                        .group_by(&:first).transform_values { |rows| rows.map(&:last).to_set }
-        @series = series_list.map { [ _1, Occurrences.new(_1), lessons.fetch(_1.id, Set.new) ] }
+        @series = series_list.map { [ _1, Occurrences.new(_1) ] }
       end
 
       # The latest date any of the series changes its weekly pattern or has lessons created to, or nil.
       def settled_on
-        @series.flat_map { |s, occurrences, _| [ occurrences.settled_on, s.lessons_created_until ] }.compact.max
+        @series.flat_map { |s, occurrences| [ occurrences.settled_on, s.lessons_created_until ] }.compact.max
       end
 
-      def holder(starts_at, ends_at) = @series.find { weeks_held(_1, starts_at, ends_at).any? }&.first
+      def holder(starts_at, ends_at)
+        @series.find { |s, occurrences| Holds.held_weeks(s, occurrences, starts_at, ends_at).any? { !made.include?([ s.id, _1.usual_starts_at ]) } }&.first
+      end
 
       # [series, starts_at, ends_at] of every week held that shares a minute with the time, the oldest series first.
+      # Asked once for a long time, so it reads only the lessons from the first of the weeks on, most often none.
       def holds(starts_at, ends_at)
-        @series.flat_map { |entry| weeks_held(entry, starts_at, ends_at).map { [ entry.first, _1.starts_at, _1.ends_at ] } }
+        weeks = @series.flat_map { |s, occurrences| Holds.held_weeks(s, occurrences, starts_at, ends_at).map { [ s, _1 ] } }
+        from = weeks.map { _2.usual_starts_at }.min || ends_at
+        with_lessons = lessons_made.where(series_usual_starts_at: from..).pluck(:recurring_series_id, :series_usual_starts_at).to_set
+        weeks.reject { |s, week| with_lessons.include?([ s.id, week.usual_starts_at ]) }.map { |s, week| [ s, week.starts_at, week.ends_at ] }
       end
 
       private
 
-      def weeks_held((series, occurrences, weeks_with_lessons), starts_at, ends_at)
-        Holds.held_weeks(series, occurrences, starts_at, ends_at).reject { weeks_with_lessons.include?(_1.usual_starts_at) }
-      end
+      # [series id, usual start] of every week that has a lesson, read once for all the times holder is asked about.
+      def made = @made ||= lessons_made.where.not(series_usual_starts_at: nil).pluck(:recurring_series_id, :series_usual_starts_at).to_set
+      def lessons_made = Lesson.where(recurring_series_id: @series.map { _1.first.id })
     end
 
     def self.active(coach_profile, except)
