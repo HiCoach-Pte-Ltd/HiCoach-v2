@@ -10,6 +10,13 @@ module Coach
       lesson.title.presence || "#{lesson.sport.name} #{lesson.for_class? ? 'group class' : 'lesson'}"
     end
 
+    # For another time for a skipped week: "Instead of Chloe's Sat 26 Dec lesson, which was skipped."; nil for any other.
+    def self.make_up(lesson)
+      return unless lesson.make_up?
+
+      "Instead of #{Copy.first_name(lesson.learner.name)}'s #{Copy.day(lesson.make_up_usual_starts_at)} lesson, which was skipped."
+    end
+
     # How the lesson is paid, by its state (nil when nothing is paid):
     # - open:        "1 h of credit reserved from Lisa's package", "S$80 on James's card",
     #                "1 h of credit reserved, S$40 on Ravi's card"

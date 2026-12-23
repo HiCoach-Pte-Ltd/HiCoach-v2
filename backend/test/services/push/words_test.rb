@@ -297,6 +297,17 @@ class Push::WordsTest < ActiveSupport::TestCase
                  words(daniel, "lesson_changed_by_hicoach", lesson: today, data: moved.merge(scope: "all_later", starts_at: moved[:was_starts_at],
                                                                                             ends_at: moved[:was_ends_at])).body
 
+    # Another court at the same place. Only those who read it on the lesson's page have it in the words.
+    court = moved.merge(starts_at: moved[:was_starts_at], ends_at: moved[:was_ends_at], was_location_name: "Kallang Tennis Centre",
+                        was_location_detail: "Court 2", location_detail: "Court 3")
+    body = ->(user, data) { words(user, "lesson_changed_by_hicoach", lesson: today, data: data).body }
+    assert_equal "HiCoach changed your lesson on Sat 12 Dec, 9:00 am: it is now at Kallang Tennis Centre · Court 3.", body.(marcus, court)
+    assert_equal "HiCoach changed the lesson with Marcus Tan on Sat 12 Dec, 9:00 am: it is now at Kallang Tennis Centre · Court 3.", body.(daniel, court)
+    assert_equal "HiCoach changed your lesson on Sat 12 Dec, 9:00 am: it is now at Kallang Tennis Centre.", body.(marcus, court.merge(location_detail: nil))
+    stranger = body.(lisa, court)
+    assert_no_match(/Court/, stranger)
+    assert_no_match(/it is now/, stranger)
+
     put_back = { line: "Your lesson with Marcus Tan on Sat 12 Dec, 9:00 am was put back.", record_type: "Lesson", record_id: today.id }
     assert_equal [ "Back in your Google Calendar", "Your lesson with Marcus Tan on Sat 12 Dec, 9:00 am was put back.", "/lessons/#{today.id}", false ],
                  said(words(daniel, "calendar_event_restored", lesson: today, data: put_back))

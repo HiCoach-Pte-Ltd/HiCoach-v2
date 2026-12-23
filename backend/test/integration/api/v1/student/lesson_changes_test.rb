@@ -221,8 +221,12 @@ class StudentLessonChangesApiTest < ActionDispatch::IntegrationTest
     assert_equal [ "Move Sat 19 Dec, 11:00 am", false, "Ask Daniel", "Keep the lesson as it is" ],
                  sheet.values_at("title", "one_time", "button", "keep_label")
     assert_includes sheet["intro_lines"], "Pick one or more times that suit you. Daniel accepts one of them, or declines."
-    # The first 3 days show, and one button opens the rest, as on hicoach.app.
-    assert_equal({ "first_days" => 3, "more_label" => "Show #{sheet['days'].size - 3} more days", "fewer_label" => "Show fewer days" }, sheet["fold"])
+    # The days around the lesson show, with a button for the ones before and one for the ones after, as on hicoach.app.
+    first = sheet.dig("fold", "first_shown")
+    assert_equal [ "Thu 17 Dec", "Sat 19 Dec", "Sun 20 Dec" ], sheet["days"][first, 3].map { _1["label"] }
+    assert_equal({ "first_shown" => first, "first_days" => 3, "earlier_label" => "Show #{first} earlier #{'day'.pluralize(first)}",
+                   "later_label" => "Show #{sheet['days'].size - first - 3} more days", "more_label" => "Show #{sheet['days'].size - 3} more days",
+                   "fewer_label" => "Show fewer days" }, sheet["fold"])
     values = sheet["days"].flat_map { |day| day["slots"].map { _1["value"] } }
     assert_includes values, "2026-12-13T09:00:00+08:00"
     assert_not_includes values, "2026-12-13T08:00:00+08:00"
