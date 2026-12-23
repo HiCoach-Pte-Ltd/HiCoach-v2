@@ -132,6 +132,22 @@ module LessonLinks
       assert_includes page(link, tom).rows, [ "For", "Mia Lee" ]
     end
 
+    test "a link for a child the parent already has books that child, not a second one of the name" do
+      ParentLinks.accept(ParentLinks.create(users(:lisa), learners(:chloe), now: now), tom, now: now)
+      link = make_link(student: { new: true, for_child: true })
+      confirm(link, users(:lisa), learner_name: "chloe", birth_year: "2017")
+      assert_equal learners(:chloe), link.lesson.reload.learner
+      assert_equal [ "Chloe" ], Children.of(users(:lisa)).map(&:name)
+      assert_includes Family.lessons(tom), link.lesson
+
+      # Tom paid for a lesson, then Lisa removed him: he can't book for Chloe this way either.
+      create_confirmed(learner: :chloe, starts_at: t("2026-12-20 09:00"), ends_at: t("2026-12-20 10:00"), payer: tom)
+      ParentLinks.remove(users(:lisa), learners(:chloe), tom.id)
+      link = make_link(starts_at: "2026-12-18T08:00:00+08:00", student: { new: true, for_child: true })
+      assert_equal "not_parent", refusal_code { confirm(link, tom, learner_name: "Chloe", birth_year: "2017") }
+      assert_equal [ "waiting_for_student", nil ], [ link.lesson.reload.status, link.reload.claimed_by ]
+    end
+
     test "a link that leaves the place to the student needs it" do
       link = make_link(place_chosen_by: "student", location_name: "")
       assert page(link, users(:lisa)).needs_place?
