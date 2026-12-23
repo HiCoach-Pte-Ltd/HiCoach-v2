@@ -53,6 +53,30 @@ namespace :v1 do
     abort error.message
   end
 
+  # After the import: coaches' real photos and intro videos, from a folder that holds copies of v1's files, each under
+  # its v1 name (Import::V1::Files). Without a folder it prints the names of the files to copy, which are random letters.
+  #   V1_DATABASE_URL=postgres://... bin/rails v1:files                              the names, a line each: "file: ..."
+  #   V1_DATABASE_URL=postgres://... V1_FILES_DIR=/path bin/rails v1:files            a dry run: counts, nothing written
+  #   V1_DATABASE_URL=postgres://... V1_FILES_DIR=/path WRITE=1 bin/rails v1:files    puts them in v2's storage
+  desc "Move coaches' photos and intro videos from copies of v1's files at V1_FILES_DIR: a dry run unless WRITE=1"
+  task files: :environment do
+    url = ENV["V1_DATABASE_URL"].presence || abort("Give the restored copy of v1's database: V1_DATABASE_URL=postgres://...")
+    folder = ENV["V1_FILES_DIR"].presence
+    abort "There is no folder at V1_FILES_DIR." if folder && !File.directory?(folder)
+
+    Import::V1::Source.connect!(url: url)
+    if folder
+      puts Import::V1::Files.call(folder: folder, write: ENV["WRITE"] == "1")
+    else
+      names = Import::V1::Files.wanted
+      puts "Files to copy from v1's storage: #{names.size}. Nothing was written.", names.map { "file: #{_1}" }
+    end
+  rescue Import::V1::Source::NotReadOnly, Import::V1::Files::NothingImported, Import::V1::Files::NoPlace, Import::V1::ContactScrub::Refused => error
+    abort error.message
+  rescue MediaStore::Unavailable
+    abort "v2's storage can't be reached now. What was moved so far stays. Run it again."
+  end
+
   # Who should have a saved card once Stripe's cards are at Airwallex (Import::V1::SavedCards). Before the import, to
   # compare with Stripe's export; after it, to see who still has none in v2. Writes nothing, prints counts and v2 ids.
   #   V1_DATABASE_URL=postgres://... bin/rails v1:cards_expected

@@ -188,6 +188,14 @@ module Student
       BookingPage.other_times_query(coach, @lesson.starts_at, @lesson.duration_minutes) unless @lesson.make_up?
     end
 
+    # A week of a weekly lesson that was skipped, while another time can still be picked for it (SkippedWeeks::Week,
+    # whose page picks one); else nil.
+    def skipped_week
+      return @skipped_week if defined?(@skipped_week)
+
+      @skipped_week = (SkippedWeeks.find(@user, skipped_record.id, now: @now) if skipped_record)
+    end
+
     # Where "Take back request" posts, for a booking the coach hasn't answered; else nil.
     def take_back_path
       "/home/lessons/#{@lesson.id}/take_back" if Requests::TakeBack.open?(@lesson, @user)
@@ -339,7 +347,7 @@ module Student
       [
         ([ "Times", @lesson.times.map { Copy.day_time(_1.starts_at) }.join("; ") ] if offers_several?),
         ([ "Repeats", repeats_line ] if weekly?),
-        ([ "Place", @lesson.location_name || "Agree with #{coach_first_name}" ] if @lesson.location_name || !past?),
+        ([ "Place", Places.line(@lesson) || "Agree with #{coach_first_name}" ] if @lesson.location_name || !past?),
         ([ "Court", court_line ] if court_line),
         ([ "Paid by", other_payer.name ] if other_payer),
         *price_rows,
@@ -518,10 +526,12 @@ module Student
     # Why this week of the weekly lessons was skipped, as the page for picking another time says it:
     # "Daniel skipped this week."
     def week_skipped_reason
-      record = @lesson.series_weeks.find { _1.status == "skipped" } or return "This week was skipped."
+      record = skipped_record or return "This week was skipped."
       week = SkippedWeeks::Week.new(record: record, series: record.recurring_series, starts_at: nil, ends_at: nil, pick_by: nil)
       SkippedWeekPage.reason(week, @user).upcase_first
     end
+
+    def skipped_record = @lesson.series_weeks.find { _1.status == "skipped" }
 
     # "S$80 is held on your card, not taken." while a booking's hold waits with it; else nil. A hold
     # for more than the card now pays (credit came after it) says what is taken from it, and one with

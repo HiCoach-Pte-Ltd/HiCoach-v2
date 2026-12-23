@@ -166,6 +166,19 @@ the person's list at Apple.
    (`bin/rails reviewers:reset`; `docs/deploy/joshua-steps.md`, O, item 3), after the check above so its
    counts stay v1's. **No-go:** v2 is not released, v1's database is made writable again and its
    API and jobs are turned back on, and v2 is emptied (step 5) before the next try.
+9b. **Coaches' photos and videos**, once v1's files are copied (`docs/deploy/joshua-steps.md`, R). After step 8 and before
+   the release if there is time. It can also be run on a later day, and again. `V1_FILES_DIR` is the folder with the copies.
+
+   ```bash
+   V1_DATABASE_URL=postgres://... V1_FILES_DIR=/path bin/rails v1:files
+   ```
+
+   ```bash
+   V1_DATABASE_URL=postgres://... V1_FILES_DIR=/path WRITE=1 bin/rails v1:files
+   ```
+
+   The first is a dry run: it opens and checks every file and keeps none. Read its "left out" lines. `not_in_the_folder`
+   means a file wasn't copied, `broken_file` that the copy isn't what v1 has.
 10. **After a go: coach.hicoach.app sends students and parents to hicoach.app.** First open
     `https://hicoach.app/home` in a browser and see v2's sign-in page: until v2 answers there, a student
     would be sent to a page that doesn't exist. Then publish the coach app for the browser, built with
@@ -183,8 +196,8 @@ the person's list at Apple.
     - To check: sign in as a student at coach.hicoach.app and land on hicoach.app/home. Sign in as someone
       who is both a coach and a student and stay. To undo it, publish again without the value.
 
-Files (photos and videos) and saved cards are pieces 10 and 11 of the import plan. Files need read access to v1's
-storage. Cards need the list Airwallex returns, which step 7 reads.
+Files (photos and videos) and saved cards are pieces 10 and 11 of the import plan. Files are step 9b. Cards need the list
+Airwallex returns, which step 7 reads.
 
 ## What the check's lines mean
 

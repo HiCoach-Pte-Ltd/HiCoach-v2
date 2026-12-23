@@ -55,7 +55,8 @@ class _StudentCoachPackagesScreenState
         await ref.read(apiClientProvider).post(offer.apiPath),
         'code',
       );
-      if (!mounted) return;
+      // Left meanwhile: no package over the page they are on now.
+      if (!stillOpen(this)) return;
       setState(() => _picking = null);
       await router.push(Routes.studentPackageLink(code));
     } on Object catch (e) {

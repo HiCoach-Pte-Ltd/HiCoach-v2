@@ -442,3 +442,25 @@ CREATE TABLE stripe_credentials (
   created_at timestamp(6) NOT NULL,
   updated_at timestamp(6) NOT NULL
 );
+
+-- Rails' own two tables (Active Storage). v1's ids are uuids everywhere the findings show one.
+CREATE TABLE active_storage_blobs (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  key varchar NOT NULL,
+  filename varchar NOT NULL,
+  content_type varchar,
+  metadata text,
+  service_name varchar NOT NULL,
+  byte_size bigint NOT NULL,
+  checksum varchar,
+  created_at timestamp(6) NOT NULL
+);
+
+CREATE TABLE active_storage_attachments (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  name varchar NOT NULL,
+  record_type varchar NOT NULL,
+  record_id uuid NOT NULL,
+  blob_id uuid NOT NULL,
+  created_at timestamp(6) NOT NULL
+);

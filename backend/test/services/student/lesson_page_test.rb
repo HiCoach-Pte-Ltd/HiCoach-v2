@@ -14,6 +14,13 @@ module Student
       lesson.update!(status: "cancelled")
     end
 
+    test "the place comes with the court or meeting point the coach's app shows" do
+      place = -> { LessonPage.new(lesson.reload, users(:lisa), now: now).rows.to_h["Place"] }
+      assert_equal lesson.location_name, place.call
+      lesson.update!(location_detail: "Court 3")
+      assert_equal "#{lesson.location_name} · Court 3", place.call
+    end
+
     test "every reason a lesson can be cancelled for is said, with what it costs" do
       Cancellation::REASONS.each do |reason|
         Cancellation.transaction(requires_new: true) do

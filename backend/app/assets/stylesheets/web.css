@@ -1295,7 +1295,7 @@ button.web-action { cursor: pointer; }
 .web-detail .web-button[hidden], .web-detail .web-keep[hidden] { display: none; }
 /* PayNow in the package's buy box (web/package_links/_paynow): a line under it sets it apart from paying by
    card. Once its code is open the rest of the box is put away. */
-.web-paynow { display: flex; flex-direction: column; gap: var(--space-3); padding-bottom: var(--space-4); border-bottom: 1px solid var(--line); }
+.web-paynow { display: flex; flex-direction: column; gap: var(--space-3); scroll-margin-top: var(--space-4); padding-bottom: var(--space-4); border-bottom: 1px solid var(--line); }
 .web-paynow[hidden], .web-paynow > [hidden], .web-paynow-open > :not(.web-paynow) { display: none; }
 .web-paynow-open > .web-paynow { padding-bottom: 0; border-bottom: 0; }
 .web-detail .web-paynow .web-keep { margin-top: 0; }
