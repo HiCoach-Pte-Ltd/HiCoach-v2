@@ -209,6 +209,24 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
     assert_equal 0, coach.penalty_points.where.not(lesson_id: nil).count
   end
 
+  test "a class nobody is in any more gets no point, on its own or as the first week of a weekly class that is cancelled" do
+    left = make_class                                                           # Wed 16 Dec, 8:00 am
+    join(left, :marcus)
+    leave(left, :marcus, marcus)
+    result = cancel(left, at: t("2026-12-16 07:00"))
+    assert_equal [ 0, "Class cancelled." ], [ result.points, result.said ]
+
+    first = make_class(repeats: true, starts_at: "2026-12-17T08:00:00+08:00", title: "Thursday clinic")
+    join(first, :marcus)
+    leave(first, :marcus, marcus)
+    assert_equal first.group_class_series.group_classes.count - 1, places_of(marcus, first.group_class_series), "still in every later week"
+    at = t("2026-12-17 07:00")
+    assert_nil details(first, at: at)[:cancel_choices].last[:reasons].sole[:penalty_line]
+    result = cancel(first, scope: "all_later", at: at)
+    assert_equal [ 0, "This class and all future ones are cancelled. Marcus Tan has been told." ], [ result.points, result.said ]
+    assert_equal 0, coach.penalty_points.count
+  end
+
   test "cancelling one week of a weekly class frees that week only" do
     first = make_class(repeats: true)
     series = first.group_class_series
@@ -499,6 +517,38 @@ class GroupClasses::CancelLeaveTest < ActiveSupport::TestCase
       assert_equal [ "CancelSmallClassesJob", "every 5 minutes" ], config.fetch(env).fetch("cancel_small_classes").values_at("class", "schedule")
       assert_not config.fetch(env).key?("check_class_windows")
     end
+  end
+
+  test "one week's own title stays with that week: what is about every week says the weekly class's" do
+    first = make_class(repeats: true)
+    first.update!(title: "Serves night")
+    assert_equal "Beginners' clinic with Daniel Reyes", page(first, :marcus).title
+    share = GroupClasses::Share.call(first)
+    assert_equal "Beginners' clinic with Daniel Reyes", share[:heading]
+    assert_includes share[:message], "I'm running a weekly group class, Beginners' clinic: every Wednesday"
+
+    join(first, :marcus)
+    joined = page(first, :marcus)
+    assert_includes joined.intro, "You're in Beginners' clinic every Wednesday, 8:00 am."
+    assert_equal "Serves night", joined.who_line
+    leave(first, :marcus, marcus)
+    leave(first, :marcus, marcus, scope: "every_week")
+    assert_equal [ [ "class_joined", "Beginners' clinic" ], [ "class_left", "Serves night" ], [ "class_left", "Beginners' clinic" ] ],
+                 Notification.where(user: users(:daniel)).order(:created_at).map { [ _1.kind, _1.data["title"] ] }
+  end
+
+  test "a weekly class's page names the days with no class, cancelled or skipped" do
+    first = make_class(repeats: true)
+    off = -> { page(first, :marcus).rows.to_h["No class on"] }
+    assert_nil off.call
+    started = GroupClasses::Page.new(first, users(:marcus), now: first.starts_at)
+    assert_equal [ nil, "Wed 16 Dec" ], started.rows.to_h.values_at("Next class", "This class")
+    weeks = first.group_class_series.group_classes.order(:starts_at).to_a
+    cancel(weeks[1])
+    assert_equal "Wed 23 Dec", off.call
+    weeks[3].destroy!
+    assert_equal "Wed 23 Dec and Wed 6 Jan", off.call
+    assert_not_includes GroupClasses::Page.new(first, users(:marcus), now: first.starts_at).rows.to_h, "No class on"
   end
 
   test "the page asks before cancelling a place: just this class or the entire series for a weekly class" do

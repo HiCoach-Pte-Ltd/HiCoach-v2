@@ -55,18 +55,18 @@ module Push
         [ "Lesson not booked", "#{coach_first} couldn't take #{whose} lesson on #{Copy.day_time(@lesson.starts_at)}. Nothing is charged. #{again}", address ]
       end
 
-      # The coach accepted someone else for the time a booking, a weekly request, a lesson link or a request
+      # The coach accepted someone else, or made a class, for the time a booking, a weekly request, a lesson link or a request
       # to move a lesson wanted (the link page's "This time has been taken"). A lesson that was to move stays.
       def time_taken
         wanted = Copy.day_time(at("starts_at"))
         if @lesson&.status == "confirmed"
-          return [ "This time has been taken", "Someone else booked #{wanted} with #{coach_first} first, so #{whose} lesson stays on " \
+          return [ "This time has been taken", "#{wanted} with #{coach_first} was taken first, so #{whose} lesson stays on " \
                                                "#{Copy.day_time(@lesson.starts_at)}.", "/my/lessons/#{@lesson.id}" ]
         end
         return unless coach_profile
 
         again, address = pick_again("a new", at("starts_at"))
-        [ "This time has been taken", "Someone else booked #{wanted} with #{coach_first} before it was confirmed. Nothing is charged. #{again}", address ]
+        [ "This time has been taken", "#{wanted} with #{coach_first} was taken before it was confirmed. Nothing is charged. #{again}", address ]
       end
 
       # The coach didn't answer by the deadline, so the booking or the weekly request is cancelled.
