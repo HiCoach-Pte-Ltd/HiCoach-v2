@@ -3345,10 +3345,10 @@ For the night of the move and for a serious fault. Every line is Recommended: Cl
 - While it is on, nothing new starts, in the app or on hicoach.app: no booking, class place or waiting list, package, saved card, coach's lesson or package link, or new account. A package doesn't renew and a waiting list gives no place; both are taken up within the hour after it opens.
 - What is booked goes on. People see, move and cancel their lessons, answer requests that were sent before, and write in chats. A payment or a bank's approval that was under way is finished, and Airwallex's messages are taken in.
 - Second choice, "Nobody can sign in either", for the night of the move. Whoever is signed in stays signed in.
-- Third choice, "Hold and charge no card for what is booked". Recommended off: a lesson without its hold isn't safely paid, and one whose card says no within a day of it is cancelled. It is for when the amounts themselves are wrong. What waited is held and charged once HiCoach opens.
+- Third choice, "Hold and charge no card for what is booked". Recommended off: a lesson without its hold isn't safely paid, and one whose card says no within a day of it is cancelled. It is for when the amounts themselves are wrong. What waited is held and charged, once each, by the first run after HiCoach opens or the tick is taken away. Whoever ticks it is asked first, with how many lessons and class places would wait for a hold and for their charge in the next 24 hours. A run already under way when it is ticked finishes.
 - HiCoach's staff, and up to 10 people whose emails staff type in, use HiCoach as usual.
 - What people read: "HiCoach is closed for a short while, so nothing was booked, bought or saved. Try again later." At sign-in: "HiCoach is closed for a short while. You can sign in again once it is open." On top of every page of hicoach.app: "HiCoach is closed for a short while. You can see what is booked, but not book, buy or save a card." The app shows the first two when somebody presses the button, versions already on phones too; it has no line on top of its screens.
-- The admin panel and the health checks work as always. Emptying v2 (`v1:empty`) keeps it closed.
+- Every page of the admin panel says since when HiCoach is closed. The admin panel and the health checks work as always. Emptying v2 (`v1:empty`) keeps it closed.
 
 ### Building the apps from Windows (Decided: Codemagic's individual plan)
 

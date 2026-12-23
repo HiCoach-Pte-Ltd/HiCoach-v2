@@ -27,7 +27,7 @@
   <section class="admin-card" aria-labelledby="pause-form">
     <h2 class="admin-subtitle" id="pause-form"><%= @pause ? "Change how it is closed" : "Close it" %></h2>
     <%= form_with url: admin_pauses_path, class: "admin-stack-form",
-                  html: { onsubmit: ("return confirm('Close HiCoach now? Nobody can book, buy or save a card until you open it again.')" unless @pause) } do %>
+                  html: { onsubmit: "return #{'!this.cards_stopped.checked || ' if @pause}confirm(#{"'Close HiCoach now? Nobody can book, buy or save a card until you open it again.' + " unless @pause}(this.cards_stopped.checked ? '#{"\\n\\n" unless @pause}Hold and charge no card? #{j @waiting}' : ''))" } do %>
       <label class="admin-field">
         <span class="admin-label">Why (only staff see this)</span>
         <textarea name="reason" rows="2" maxlength="<%= Pause::REASON_MAX %>" required><%= @boxes[:reason] %></textarea>
@@ -37,9 +37,10 @@
         <p class="admin-hint" id="pause-sign-in">For the night of the move. Anyone already signed in stays signed in.</p>
       </div>
       <div class="admin-field">
-        <label><input type="checkbox" name="cards_stopped" value="1" aria-describedby="pause-cards" <%= "checked" if @boxes[:cards_stopped] %>> Hold and charge no card for what is booked</label>
+        <label><input type="checkbox" name="cards_stopped" value="1" aria-describedby="pause-cards pause-waiting" <%= "checked" if @boxes[:cards_stopped] %>> Hold and charge no card for what is booked</label>
         <p class="admin-hint" id="pause-cards">Only when the amounts themselves are wrong. Lessons that end meanwhile are charged
           once you open HiCoach. A lesson that starts within a day may be cancelled then, if its card says no.</p>
+        <p class="admin-note" id="pause-waiting"><%= @waiting %></p>
       </div>
       <label class="admin-field">
         <span class="admin-label">Let these people in (their emails, one on each line; staff always are)</span>

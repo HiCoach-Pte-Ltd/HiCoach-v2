@@ -49,8 +49,8 @@ class CardChargesJobTest < ActiveJob::TestCase
       assert_empty booked.card_payments
 
       pause.update!(cards_stopped: false)
-      travel_to(booked_at) { CardHoldsJob.perform_now }
-      assert_equal "held", booked.card_payments.sole.status
+      2.times { travel_to(booked_at) { CardHoldsJob.perform_now } }
+      assert_equal [ "held", 1 ], [ booked.card_payments.sole.status, fake.held.size ]
 
       pause.update!(cards_stopped: true)
       run_at("2026-12-15 11:05")
@@ -58,9 +58,8 @@ class CardChargesJobTest < ActiveJob::TestCase
       assert_empty fake.captured
 
       pause.update!(ended_at: t("2026-12-15 18:00"))
-      run_at("2026-12-15 18:05")
-      assert_equal "completed", booked.reload.status
-      assert_equal 1, fake.captured.size
+      2.times { run_at("2026-12-15 18:05") }
+      assert_equal [ "completed", 1, 1 ], [ booked.reload.status, fake.captured.size, CoachEarning.where(lesson: booked).count ]
     end
   end
 

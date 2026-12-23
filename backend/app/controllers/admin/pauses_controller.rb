@@ -9,6 +9,7 @@ module Admin
       @pause = Paused.standing
       @past = Pause.where.not(ended_at: nil).includes(:started_by, :ended_by).order(started_at: :desc).limit(50)
       @approver = StaffMember.approves_payouts?(current_staff)
+      @waiting = Pauses::Waiting.new(now: Time.current).line if @approver
       # What was typed before a refusal, or how it is closed now.
       typed = params.key?(:reason)
       @boxes = { reason: typed ? text_param(:reason) : @pause&.reason,

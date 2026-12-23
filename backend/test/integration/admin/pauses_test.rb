@@ -30,6 +30,21 @@ class AdminPausesTest < ActionDispatch::IntegrationTest
     assert_equal "HiCoach is open already.", flash[:alert]
   end
 
+  test "whoever stops the cards is told first how many lessons that leaves waiting" do
+    give_card(users(:sarah_koh))
+    booked = ->(at) { create_confirmed(learner: :sarah_koh, starts_at: t(at), ends_at: t(at) + 1.hour) }
+    travel_to(t("2026-12-14 12:00")) do
+      sign_in_approver
+      # Ends within the day; its last moment passes within the day; due for a hold only; and too far off for one.
+      [ "2026-12-14 15:00", "2026-12-16 09:00", "2026-12-21 09:00", "2026-12-21 13:00" ].each(&booked)
+      create_confirmed(learner: :sarah_koh, starts_at: t("2026-12-14 17:00"), ends_at: t("2026-12-14 18:00"), reserved_credit_minutes: 60)
+      with_payments { get "/admin/pauses" }
+      said = "3 would wait for a hold, 2 of them past the last moment for it, and 1 would end and wait for the charge."
+      assert_select "#pause-waiting", /#{said}/
+      assert_includes css_select("form.admin-stack-form").sole["onsubmit"], said
+    end
+  end
+
   test "no reason, or an address that isn't one, closes nothing and keeps what was typed" do
     sign_in_approver
     post "/admin/pauses", params: { reason: " ", let_in: "lisa@example.com" }
