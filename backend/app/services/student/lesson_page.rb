@@ -476,7 +476,7 @@ module Student
         charge = late_charge(cancellation)
         why = Copy.cancel_detail("student", cancellation.detail)
         [ cancelled, ("Reason: #{why}." if why), charge ].compact.join(" ")
-      when "no_answer_from_coach" then "#{coach_first_name} didn't answer in time. Nothing is charged."
+      when "no_answer_from_coach" then [ "#{coach_first_name} didn't answer in time.", not_charged(cancellation) ].compact.join(" ")
       when "request_withdrawn" then "#{who_did(cancellation.cancelled_by)} took this request back on #{on}. Nothing is charged."
       when "link_declined" then "#{who_did(cancellation.cancelled_by)} declined #{this_lesson(on)}. Nothing is charged."
       when "student_holiday" then holiday_line(cancellation)
@@ -501,7 +501,7 @@ module Student
       when SwitchedOff::REASON then SwitchedOff::LINE
       when "coach"
         why = [ Copy.cancel_detail("coach", cancellation.detail), cancellation.note.presence ].compact
-        [ "#{coach_first_name} cancelled #{this_lesson(on)}. #{not_charged(cancellation)}",
+        [ "#{coach_first_name} cancelled #{this_lesson(on)}.", not_charged(cancellation),
           ("#{coach_first_name}'s reason: #{why.join('. ')}" if why.any?) ].compact.join(" ")
       end
     end
@@ -549,8 +549,11 @@ module Student
       "It was a late cancellation#{code ? ". #{Copy.code_paid_all(code)}" : ', so the lesson is charged.'}#{gave}"
     end
 
-    # "Nothing is charged." and, for a lesson paid with credit, "1 credit refunded, 10 left."
-    def not_charged(cancellation) = [ "Nothing is charged.", credit_back(cancellation) ].compact.join(" ")
+    # "Nothing is charged." and, for a lesson paid with credit, "1 credit refunded, 10 left." A lesson cancelled in the
+    # old app says nothing of a charge (Cancellation#in_old_app?), so nil when it had no credit either.
+    def not_charged(cancellation)
+      [ ("Nothing is charged." unless cancellation.in_old_app?), credit_back(cancellation) ].compact.join(" ").presence
+    end
 
     def credit_back(cancellation)
       minutes = Credits.back_minutes(@lesson, on: Credits.today(cancellation.cancelled_at))

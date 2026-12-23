@@ -226,7 +226,7 @@ module Student
     def refunded = (Credits::Said.refunded(minutes_back, left: @subject.credit_left_minutes, whose: whose) if minutes_back)
 
     def nothing_recorded
-      if !to_pay? then "Nothing charged"
+      if !to_pay? then ("Nothing charged" unless lesson? && @subject.cancellation&.in_old_app?)
       elsif free? then "Free"
       elsif still_to_charge? then "Not charged yet"
       elsif Payments.on? then "Not charged through HiCoach"

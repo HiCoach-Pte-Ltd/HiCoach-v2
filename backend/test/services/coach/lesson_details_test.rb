@@ -42,6 +42,18 @@ class Coach::LessonDetailsTest < ActiveSupport::TestCase
     assert_nil note.call, "it went back to the student"
   end
 
+  test "a lesson cancelled in the old app says nothing of a charge, which v2 doesn't know" do
+    lesson = lessons(:marcus_today)
+    Cancellation.create!(lesson: lesson, reason: "coach", inside_window: false, cancelled_at: now - 1.day, cancelled_by: coach.user, detail: "unwell")
+    lesson.update!(status: "cancelled")
+    money = -> { details(lesson.reload).then { [ _1.dig(:cancellation, :reason_line), _1.dig(:payment, :line) ] } }
+    assert_equal [ "Your reason: Sick. Marcus isn't charged.", "Nothing charged to Marcus's card" ], money.call
+
+    V1Import.create!(v1_table: "bookings", v1_id: SecureRandom.uuid, v2_table: "lessons", v2_id: lesson.id, created_at: now)
+    assert_equal [ "Your reason: Sick.", nil ], money.call
+    with_payments { assert_equal [ "Your reason: Sick.", nil ], money.call }
+  end
+
   # Two figures for "left" under one another would say the same twice, or disagree once more credit is used.
   test "a payment line that says what was left has no second line with what is left today" do
     CreditBatch.create!(payer: users(:lisa), coach_profile: coach, sport: sports(:tennis), source: "package", minutes: 150,

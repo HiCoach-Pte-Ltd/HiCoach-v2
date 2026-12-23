@@ -27,6 +27,8 @@ module Admin
       UnpaidCharge::NOBODY => "let go when HiCoach decided a disagreement", UnpaidCharge::CREDIT => "paid with a renewed package's credit"
     }.freeze
 
+    IN_OLD_APP = "Cancelled in the old app: look there for its payment".freeze
+
     def initialize(lesson)
       @lesson = lesson
     end
@@ -41,9 +43,9 @@ module Admin
 
     private
 
-    # A lesson moved from the old app has no payment records here: whether the old app was paid for it.
+    # A lesson moved from the old app has no payment records here: whether the old app was paid for it, or where to look.
     def old_app
-      paid = Copy.old_app_paid(@lesson)
+      paid = Copy.old_app_paid(@lesson) || (IN_OLD_APP if @lesson.cancellation&.in_old_app?)
       Line.new("Payment", paid) if paid
     end
 
