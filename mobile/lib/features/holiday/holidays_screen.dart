@@ -8,11 +8,11 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
-import '../../core/widgets/page_list.dart';
+import '../../core/widgets/page_band.dart';
 import '../../core/widgets/whole_text.dart';
 import 'coach_holidays.dart';
 import 'holiday_change_controller.dart';
-import 'holiday_dates_screen.dart' show HolidayHeader;
+import 'holiday_dates_screen.dart' show holidayBand;
 
 const _months = [
   'Jan',
@@ -46,75 +46,47 @@ class HolidaysScreen extends ConsumerWidget {
     // Kept while Change dates or Remove is open from here.
     ref.watch(holidayChangeControllerProvider);
     final list = holidays.value;
-    return Scaffold(
-      backgroundColor: c.paper,
-      body: SafeArea(
-        child: Column(
-          children: [
-            const HolidayHeader(),
-            Expanded(
-              child: HcPageList(
-                padding: const EdgeInsets.fromLTRB(
-                  HiCoachShape.space20,
-                  HiCoachShape.space8,
-                  HiCoachShape.space20,
-                  HiCoachShape.space32,
-                ),
-                children: [
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      'Your holidays',
-                      style: HiCoachText.title1.copyWith(color: c.ink),
-                    ),
-                  ),
-                  const SizedBox(height: HiCoachShape.space8),
-                  Text(
-                    "The days you're away. Your lessons on them are cancelled, "
-                    'and no one can book you.',
-                    style: HiCoachText.bodyText.copyWith(color: c.grey),
-                  ),
-                  const SizedBox(height: HiCoachShape.space20),
-                  if (list == null)
-                    holidays.hasError && !holidays.isLoading
-                        ? _Problem(
-                            text: holidays.error is ApiError
-                                ? (holidays.error! as ApiError).message
-                                : "Couldn't load your holidays.",
-                            onRetry: () =>
-                                ref.invalidate(coachHolidaysProvider),
-                          )
-                        : Padding(
-                            padding: const EdgeInsets.symmetric(
-                              vertical: HiCoachShape.space24,
-                            ),
-                            child: Center(
-                              child: CircularProgressIndicator(
-                                color: c.emerald700,
-                              ),
-                            ),
-                          )
-                  else if (list.isEmpty)
-                    const _NoHolidays()
-                  else ...[
-                    for (final h in list) ...[
-                      _HolidayCard(holiday: h, highlighted: h.id == highlight),
-                      const SizedBox(height: HiCoachShape.space12),
-                    ],
-                    const SizedBox(height: HiCoachShape.space4),
-                    OutlinedButton.icon(
-                      key: const ValueKey('holiday-add'),
-                      onPressed: () => context.push(Routes.holiday),
-                      icon: const Icon(Symbols.add_rounded, size: 20),
-                      label: const Text('Add another holiday'),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ],
-        ),
+    return HcInnerPage(
+      band: holidayBand(
+        context,
+        title: 'Your holidays',
+        about:
+            "The days you're away. Your lessons on them are cancelled, "
+            'and no one can book you.',
       ),
+      children: [
+        if (list == null)
+          holidays.hasError && !holidays.isLoading
+              ? _Problem(
+                  text: holidays.error is ApiError
+                      ? (holidays.error! as ApiError).message
+                      : "Couldn't load your holidays.",
+                  onRetry: () => ref.invalidate(coachHolidaysProvider),
+                )
+              : Padding(
+                  padding: const EdgeInsets.symmetric(
+                    vertical: HiCoachShape.space24,
+                  ),
+                  child: Center(
+                    child: CircularProgressIndicator(color: c.emerald700),
+                  ),
+                )
+        else if (list.isEmpty)
+          const _NoHolidays()
+        else ...[
+          for (final h in list) ...[
+            _HolidayCard(holiday: h, highlighted: h.id == highlight),
+            const SizedBox(height: HiCoachShape.space12),
+          ],
+          const SizedBox(height: HiCoachShape.space4),
+          OutlinedButton.icon(
+            key: const ValueKey('holiday-add'),
+            onPressed: () => context.push(Routes.holiday),
+            icon: const Icon(Symbols.add_rounded, size: 20),
+            label: const Text('Add another holiday'),
+          ),
+        ],
+      ],
     );
   }
 }
@@ -136,7 +108,7 @@ class _HolidayCard extends ConsumerWidget {
     return Container(
       key: ValueKey('holiday-${h.id}'),
       decoration: BoxDecoration(
-        color: c.paper2,
+        color: c.paper,
         borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
         border: Border.all(
           color: highlighted ? c.emerald500 : c.line,
@@ -322,7 +294,7 @@ class _NoHolidays extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(HiCoachShape.space20),
       decoration: BoxDecoration(
-        color: c.paper2,
+        color: c.paper,
         border: Border.all(color: c.line),
         borderRadius: BorderRadius.circular(HiCoachShape.radiusMd),
       ),

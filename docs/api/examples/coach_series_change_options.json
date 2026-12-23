@@ -29,6 +29,7 @@
     {
       "date": "2026-12-13",
       "day_off": false,
+      "holiday": false,
       "hours": [
         {
           "starts_at": "2026-12-13T07:00:00+08:00",
@@ -89,6 +90,7 @@
     {
       "date": "2026-12-14",
       "day_off": false,
+      "holiday": false,
       "hours": [
         {
           "starts_at": "2026-12-14T07:00:00+08:00",
@@ -178,6 +180,7 @@
     {
       "date": "2026-12-15",
       "day_off": false,
+      "holiday": false,
       "hours": [
         {
           "starts_at": "2026-12-15T17:00:00+08:00",
@@ -233,6 +236,7 @@
     {
       "date": "2026-12-16",
       "day_off": false,
+      "holiday": false,
       "hours": [
         {
           "starts_at": "2026-12-16T07:00:00+08:00",
@@ -322,6 +326,7 @@
     {
       "date": "2026-12-17",
       "day_off": false,
+      "holiday": false,
       "hours": [
         {
           "starts_at": "2026-12-17T17:00:00+08:00",
@@ -392,6 +397,7 @@
     {
       "date": "2026-12-18",
       "day_off": true,
+      "holiday": false,
       "hours": [],
       "hours_line": null,
       "slots": [],

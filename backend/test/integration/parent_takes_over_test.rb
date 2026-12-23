@@ -85,8 +85,10 @@ class ParentTakesOverTest < ActionDispatch::IntegrationTest
     sign_in_staff
     get "/admin/students/#{lisa.id}"
     assert_select "#parent h2", "Under 18 in the old app"
-    delete "/admin/students/#{lisa.id}/parent_question"
+    # Pressed twice, it is kept once.
+    2.times { delete "/admin/students/#{lisa.id}/parent_question" }
     assert_not lisa.reload.parent_needed
+    assert_equal [ "Said that Lisa Moh is 18 or over" ], StaffAction.pluck(:words)
     get "/admin/students/#{lisa.id}"
     assert_select "#parent", 0
   end

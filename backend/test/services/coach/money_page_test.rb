@@ -45,6 +45,26 @@ module Coach
       assert_nil page[:next_month]
     end
 
+    test "a group class counts for the time played, as a lesson does, and not at all when the coach came for nobody in it" do
+      group_class = lambda do |starts_at, learners, **attributes|
+        made = GroupClass.create!(coach_profile: coach, sport: sports(:tennis), starts_at: t(starts_at), ends_at: t(starts_at) + 1.hour, capacity: 4,
+                                  min_students: 2, location_name: "Kallang Tennis Centre", cancellation_window_hours: 24,
+                                  rates: [ 2, 3, 4 ].map { { students: _1, hourly_rate_cents: 6000 } }, **attributes)
+        learners.map { GroupClassPlace.create!(group_class: made, learner: learners(_1), payer: users(:lisa), status: "confirmed") }
+      end
+      missed = ->(place) { NoShowReport.create!(group_class_place: place, reported_by: users(:lisa), reported_at: place.group_class.starts_at + 15.minutes, status: "accepted") }
+      figures = -> { money[:figures].map(&:values) }
+
+      group_class.("2026-12-01 09:00", %i[chloe priya], weather_stopped_at: t("2026-12-01 09:20"), weather_played_minutes: 30)
+      assert_equal [ [ "0.5", "hours taught" ], [ "1", "lesson given" ] ], figures.call
+
+      places = group_class.("2026-12-02 09:00", %i[chloe priya])
+      missed.(places.first)
+      assert_equal [ [ "1.5", "hours taught" ], [ "2", "lessons given" ] ], figures.call, "the coach was there for Priya"
+      missed.(places.last)
+      assert_equal [ [ "0.5", "hours taught" ], [ "1", "lesson given" ] ], figures.call
+    end
+
     test "this month: earned, expected, hours and lessons, and the way to the month before" do
       taught("2026-11-10 17:00")
       taught("2026-12-01 17:00")

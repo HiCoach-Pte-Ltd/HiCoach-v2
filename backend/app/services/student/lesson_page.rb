@@ -125,7 +125,7 @@ module Student
       when "declined"
         Payments::TakenEarly.said(@lesson.cancellation&.reason == "another_booking_accepted" ? TAKEN_LINE : "#{coach_first_name} couldn't take this time.", @lesson, whose: whose_card)
       when "cancelled" then Payments::TakenEarly.said(cancelled_line, @lesson, whose: whose_card)
-      when "confirmed" then [ booked_by_coach_line, (Payments::TakenEarly.paid_line(@lesson, whose: whose_card) if booked?) ].compact.join(" ").presence
+      when "confirmed" then [ booked_by_coach_line || free_to_cancel_line, (Payments::TakenEarly.paid_line(@lesson, whose: whose_card) if booked?) ].compact.join(" ").presence
       end
     end
 
@@ -139,6 +139,12 @@ module Student
       whose = @user.id == @lesson.payer_id ? "your" : "#{Copy.first_name(@lesson.payer.name)}'s"
       paid = ", paid with #{whose} credit" if @lesson.reserved_credit_minutes >= @lesson.duration_minutes
       "#{coach_first_name} booked this #{'weekly ' if @lesson.recurring_series_id}lesson#{paid}. Free to cancel until #{Copy.day_time(free_until)}."
+    end
+
+    # "Free to cancel until Fri 8 Jan, 9:00 am.", on a booked lesson until then.
+    def free_to_cancel_line
+      free_until = @lesson.free_to_cancel_until
+      "Free to cancel until #{Copy.day_time(free_until)}." if booked? && @now <= free_until
     end
 
     # The coach's request to move the lesson, waiting for this login's answer; or nil.
@@ -249,10 +255,7 @@ module Student
       record = @lesson.lost_hold
       return if other_payer || !record&.unresolved?(@now)
 
-      next_step = if record.waiting? then "Fix it now: until it's held, #{coach_first_name} can call the lesson off."
-      else "#{coach_first_name} is still teaching it. Fix it now, or your card is tried again when the lesson ends."
-      end
-      "We can't hold the payment for this lesson any more. #{next_step}"
+      "We can't hold the payment for this lesson any more. #{record.next_step(coach_first_name)}"
     end
 
     # A lesson link still waiting for the student is confirmed on its own page, and a booking that became
@@ -311,7 +314,7 @@ module Student
       if report&.answerable?
         who = report.reported_by_id == @user.id ? "You" : Copy.first_name(report.reported_by.name)
         "#{who} reported that #{coach_first_name} didn't show up. #{coach_first_name} can answer until #{report.answer_by_words}. " \
-          "If #{coach_first_name} doesn't, the lesson is cancelled and nothing is charged."
+          "If #{coach_first_name} doesn't, the lesson is cancelled and #{NoShowPage.money(@lesson)}."
       elsif report&.status == "declined" && !@lesson.refunded_by_hicoach?
         charge = Cancellations::Rules.free?(@lesson) ? "" : ", so it is charged in full"
         [ "#{coach_first_name} says the lesson went ahead#{charge}.", report_later_line ].compact.join(" ")
@@ -392,7 +395,8 @@ module Student
       return if @lesson.status == "declined" || (@lesson.status == "cancelled" && !@lesson.cancellation&.charged?)
 
       payment = Lessons::Payment.new(@lesson, now: @now)
-      "#{payment.promo_code.code}: #{Copy.money(payment.promo_off_cents)} off" if payment.promo_off_cents.positive?
+      off = payment.promo_off_in_all_cents
+      "#{payment.promo_code.code}: #{Copy.money(off)} off" if off.positive?
     end
 
     def note_for_student = @lesson.coach_note_for_student.presence
@@ -573,7 +577,7 @@ module Student
 
     def court_line
       case @lesson.court_booker
-      when "student" then "You book it"
+      when "student" then other_payer ? "#{Copy.first_name(other_payer.name)} books it" : "You book it"
       when "coach" then "#{coach_first_name} books it"
       end
     end

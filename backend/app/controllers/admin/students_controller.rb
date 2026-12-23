@@ -22,7 +22,10 @@ module Admin
     # (Identity::ParentTakesOver).
     def parent_question
       user = Students.all.find(params[:id])
-      user.update!(parent_needed: false)
+      if user.parent_needed
+        user.update!(parent_needed: false)
+        keep_action("Said that #{user.name} is 18 or over")
+      end
       redirect_to admin_student_path(user, anchor: "parent"), notice: "#{user.name} isn't asked for a parent any more."
     end
   end

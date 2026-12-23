@@ -138,6 +138,9 @@ class WebHomePagesTest < ActionDispatch::IntegrationTest
       get "/home/lessons/#{lessons(:marcus_today).id}"
     end
     assert_response :not_found
+    assert_select "h1", "This lesson isn't one of yours"
+    assert_select "p", "If it was booked with another account, sign in with that one."
+    assert_select "a.web-button", text: "Go to your lessons"
   end
 
   test "signed out, a lesson's page goes to the home" do

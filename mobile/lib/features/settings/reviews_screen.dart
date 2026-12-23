@@ -1,5 +1,4 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_symbols_icons/symbols.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -8,9 +7,8 @@ import '../../app/theme/hicoach_colors.dart';
 import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
-import '../../core/layout/wide_layout.dart';
 import '../../core/widgets/empty_state_card.dart';
-import '../../core/widgets/page_list.dart';
+import '../../core/widgets/page_band.dart';
 import '../lesson/series_scope_sheet.dart' show showLessonSheet;
 import '../student_side/report_widgets.dart' show ReportSheet;
 import '../student_side/review_widgets.dart';
@@ -78,90 +76,24 @@ class _ReviewsScreenState extends ConsumerState<ReviewsScreen> {
     final state = ref.watch(coachOwnReviewsProvider);
     final page = state.value;
     final error = state.error;
-    return Scaffold(
-      backgroundColor: c.paper2,
-      body: SafeArea(
-        bottom: false,
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: ConstrainedBox(
-            // On a computer the list keeps a readable width.
-            constraints: BoxConstraints(
-              maxWidth: HcLayout.wideOf(context) ? 720 : double.infinity,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    HiCoachShape.space8,
-                    HiCoachShape.space4,
-                    HiCoachShape.space20,
-                    HiCoachShape.space8,
-                  ),
-                  child: Row(
-                    children: [
-                      IconButton(
-                        tooltip: 'Back',
-                        onPressed: () => context.canPop()
-                            ? context.pop()
-                            : context.go(Routes.settings),
-                        icon: Icon(Symbols.chevron_left_rounded, color: c.ink),
-                      ),
-                      const SizedBox(width: HiCoachShape.space4),
-                      if (page != null)
-                        Expanded(
-                          child: Semantics(
-                            header: true,
-                            child: Text(
-                              page.title,
-                              style: HiCoachText.title1.copyWith(color: c.ink),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: RefreshIndicator(
-                    color: c.emerald700,
-                    backgroundColor: c.paper,
-                    onRefresh: () =>
-                        ref.refresh(coachOwnReviewsProvider.future),
-                    child: HcPageList(
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      padding: const EdgeInsets.fromLTRB(
-                        HiCoachShape.space20,
-                        HiCoachShape.space8,
-                        HiCoachShape.space20,
-                        HiCoachShape.space32,
-                      ),
-                      children: [
-                        if (page != null)
-                          ..._list(page)
-                        else if (error != null)
-                          ..._failed(error)
-                        else
-                          Padding(
-                            padding: const EdgeInsets.only(
-                              top: HiCoachShape.space40,
-                            ),
-                            child: Center(
-                              child: CircularProgressIndicator(
-                                color: c.emerald700,
-                                semanticsLabel: 'Loading your reviews',
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
+    return HcInnerPage(
+      band: HcPageBand(
+        onBack: () => leavePage(context, Routes.settings),
+        title: page?.title,
       ),
+      onRefresh: () => ref.refresh(coachOwnReviewsProvider.future),
+      fill: page == null && error == null
+          ? CircularProgressIndicator(
+              color: c.emerald700,
+              semanticsLabel: 'Loading your reviews',
+            )
+          : null,
+      children: [
+        if (page != null)
+          ..._list(page)
+        else if (error != null)
+          ..._failed(error),
+      ],
     );
   }
 

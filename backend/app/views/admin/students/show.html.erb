@@ -180,6 +180,8 @@
   <% end %>
 </section>
 
+<%= render "admin/students/payments", user: user, payments: @page.payments %>
+
 <% [ [ "Upcoming lessons", @page.upcoming, "None booked." ], [ "Past lessons", @page.past, "None yet." ] ].each do |title, lessons, none| %>
   <% upcoming = title == "Upcoming lessons" %>
   <section class="admin-card" id="<%= upcoming ? "upcoming" : "past" %>">

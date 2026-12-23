@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/widgets.dart'
     show BoxDecoration, DecoratedBox, Size, Text, TextDecoration, ValueKey;
@@ -103,7 +105,7 @@ void main() {
       'Chloe (Lisa Moh)',
       '9 this year',
       'Lisa books the court',
-      "1 h of credit reserved from Lisa's package",
+      "1 h of Lisa's credit reserved",
       'Only you see this',
       'Reschedule',
       'Message',
@@ -119,7 +121,6 @@ void main() {
       'Chloe has school team trials in January.',
       'Confirmed',
       'Every Sat',
-      'Lesson',
     ]) {
       expect(find.text(s), findsOneWidget, reason: s);
     }
@@ -193,7 +194,7 @@ void main() {
   });
 
   // Message asks for the chat with whoever pays for the lesson. Here the API
-  // has none to give, so the reason shows and Go back returns to the lesson
+  // has none to give, so the reason shows and Back returns to the lesson
   // (the chat itself is in test/features/chat).
   for (final label in ['Message']) {
     testPhone('$label asks for the chat of the lesson, and back returns', (
@@ -208,7 +209,7 @@ void main() {
       });
       expect(find.text('test message for not_found'), findsOneWidget);
       expect(find.text("Chloe's backhand"), findsNothing);
-      await t.tap(find.text('Go back'));
+      await t.tap(find.byTooltip('Back'));
       await t.pumpAndSettle();
       expect(find.text("Chloe's backhand"), findsOneWidget);
     });
@@ -245,6 +246,24 @@ void main() {
     expect(find.text('Reschedule'), findsNothing);
     expect(find.text('Message'), findsOneWidget);
     expect(find.text('Cancel'), findsOneWidget);
+  });
+
+  testPhone('skipping a lesson that costs a penalty point says so first', (
+    t,
+  ) async {
+    await pumpLesson(t);
+    await t.tap(find.text('Skip a week'));
+    await t.pumpAndSettle();
+    const line =
+        'You get 1 penalty point for Sat 12 Dec, because the lesson is less '
+        'than 24 hours away.';
+    expect(find.text(line), findsNothing);
+    await t.tap(find.text('Sat 19 Dec'));
+    await t.pump();
+    expect(find.text(line), findsNothing);
+    await t.tap(find.text('Sat 12 Dec'));
+    await t.pump();
+    expect(find.text(line), findsOneWidget);
   });
 
   testPhone('a lesson in place of a skipped one says which', (t) async {
@@ -572,6 +591,30 @@ void main() {
       );
     });
 
+    testPhone('"Lesson moved." waits until the page has the new time', (
+      t,
+    ) async {
+      late final TestApp app;
+      final read = Completer<void>();
+      app = await pumpLesson(
+        t,
+        change: studentAsked,
+        answerReply: (o) {
+          app.adapter.hold = read.future;
+          return answered(o);
+        },
+      );
+      await t.ensureVisible(find.text('Accept new time'));
+      await t.tap(find.text('Accept new time'));
+      await t.pump(const Duration(milliseconds: 100));
+      await t.pump(const Duration(seconds: 1));
+      expect(find.text('Lesson moved.'), findsNothing);
+      read.complete();
+      app.adapter.hold = null;
+      await t.pumpAndSettle();
+      expect(find.text('Lesson moved.'), findsOneWidget);
+    });
+
     testPhone('Decline tells the student the lesson stays', (t) async {
       final app = await pumpLesson(
         t,
@@ -743,10 +786,7 @@ void main() {
         ..remove('note')
         ..remove('credit_left'),
     );
-    expect(
-      find.text("1 h of credit reserved from Lisa's package"),
-      findsOneWidget,
-    );
+    expect(find.text("1 h of Lisa's credit reserved"), findsOneWidget);
   });
 
   testPhone('a lesson with a distance charge shows it in its own row', (

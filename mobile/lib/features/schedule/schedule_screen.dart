@@ -104,9 +104,10 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
         builder: (context, box) => Column(
           children: [
             // With large text on a small phone the header alone could fill
-            // the screen: it keeps to half and scrolls inside that.
+            // the screen: it keeps to three fifths, which holds all of it at
+            // the usual text size, and scrolls inside that.
             ConstrainedBox(
-              constraints: BoxConstraints(maxHeight: box.maxHeight / 2),
+              constraints: BoxConstraints(maxHeight: box.maxHeight * 0.6),
               child: SingleChildScrollView(
                 primary: false,
                 child: _Header(
@@ -135,9 +136,6 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
             ),
           ],
         ),
-      ),
-      floatingActionButton: const NewLessonButton(
-        tabIndex: HcTabBar.scheduleIndex,
       ),
       bottomNavigationBar: HcTabBar(
         currentIndex: HcTabBar.scheduleIndex,
@@ -306,6 +304,7 @@ class _Header extends StatelessWidget {
           ? _wide(context)
           : _column(
               Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: HiCoachShape.space12,
                 children: [
                   // With large text Day and Week go under the title, which
@@ -330,6 +329,7 @@ class _Header extends StatelessWidget {
                         SizedBox(width: 144, child: _views()),
                       ],
                     ),
+                  const NewLessonButton(tabIndex: HcTabBar.scheduleIndex),
                   HcSegmentedControl(
                     segments: [
                       HcSegment(
