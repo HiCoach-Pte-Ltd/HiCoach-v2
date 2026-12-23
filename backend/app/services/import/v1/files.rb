@@ -153,13 +153,16 @@ module Import
       # Under a name made from v1's, so a run that stopped halfway writes over its own file and leaves no second one.
       def keep(row, data, type, extension)
         coach = coach_of(row)
-        column = "#{kind(row)}_key"
         key = "coaches/#{coach.id}/#{kind(row)}/#{Digest::UUID.uuid_v5(Digest::UUID::OID_NAMESPACE, row['key'])}.#{extension}"
         @store.write(key, data, content_type: type)
         shown = ApplicationRecord.transaction do
-          CoachProfile.where(id: coach.id, column => nil).update_all(column => key, updated_at: Time.current).tap do |changed|
-            V1Import.insert_all!([ { v1_table: "active_storage_blobs", v1_id: v1_id(row), v2_table: "coach_profiles", v2_id: coach.id, created_at: Time.current } ]) if changed == 1
+          free = CoachProfile.where(id: coach.id)
+          now = Time.current
+          changed = if kind(row) == "photo" then free.where(photo_key: nil).update_all(photo_key: key, updated_at: now)
+          else free.where(video_key: nil).update_all(video_key: key, updated_at: now)
           end
+          V1Import.insert_all!([ { v1_table: "active_storage_blobs", v1_id: v1_id(row), v2_table: "coach_profiles", v2_id: coach.id, created_at: now } ]) if changed == 1
+          changed
         end
         return :written if shown == 1
 
