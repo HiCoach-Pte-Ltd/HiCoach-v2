@@ -10,6 +10,7 @@ import '../../app/theme/hicoach_text.dart';
 import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/layout/wide_layout.dart';
+import '../../core/widgets/page_band.dart';
 import '../../core/widgets/page_list.dart';
 import '../../core/widgets/tab_bar.dart';
 import 'students_controller.dart';
@@ -44,7 +45,6 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     final overview = state.value;
     final signedOut =
         state.error is ApiError && (state.error! as ApiError).status == 401;
-    final wide = HcLayout.wideOf(context);
 
     final List<Widget> children;
     if (overview != null) {
@@ -75,44 +75,40 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     return Scaffold(
       backgroundColor: c.paper2,
       body: SafeArea(
+        top: false,
         bottom: false,
         child: Align(
-          // On a computer the list keeps a phone's width beside the menu.
-          alignment: wide ? Alignment.topLeft : Alignment.topCenter,
+          alignment: Alignment.topCenter,
           child: ConstrainedBox(
+            // On a computer the list is one column in the middle, as every
+            // page that is one column.
             constraints: BoxConstraints(
-              maxWidth: wide ? 440 + 2 * HiCoachShape.space32 : double.infinity,
+              maxWidth: HcLayout.wideOf(context)
+                  ? wideReadingWidth
+                  : double.infinity,
             ),
-            child: RefreshIndicator(
-              color: c.emerald700,
-              backgroundColor: c.paper,
-              onRefresh: () => ref.refresh(studentsOverviewProvider.future),
-              child: HcPageList(
-                physics: const AlwaysScrollableScrollPhysics(),
-                padding: EdgeInsets.fromLTRB(
-                  wide ? HiCoachShape.space32 : HiCoachShape.margin,
-                  wide ? HiCoachShape.space32 : HiCoachShape.space20,
-                  wide ? HiCoachShape.space32 : HiCoachShape.margin,
-                  HiCoachShape.space24,
-                ),
-                children: [
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      'Students',
-                      style: HiCoachText.title1.copyWith(color: c.ink),
+            child: Column(
+              children: [
+                HcTabBand(title: 'Students', about: overview?.countLine),
+                Expanded(
+                  child: RefreshIndicator(
+                    color: c.emerald700,
+                    backgroundColor: c.paper,
+                    onRefresh: () =>
+                        ref.refresh(studentsOverviewProvider.future),
+                    child: HcPageList(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(
+                        HiCoachShape.space20,
+                        HiCoachShape.space20,
+                        HiCoachShape.space20,
+                        HiCoachShape.space24,
+                      ),
+                      children: children,
                     ),
                   ),
-                  if (overview != null) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      overview.countLine,
-                      style: HiCoachText.label.copyWith(color: c.grey),
-                    ),
-                  ],
-                  ...children,
-                ],
-              ),
+                ),
+              ],
             ),
           ),
         ),
@@ -131,7 +127,6 @@ class _StudentsScreenState extends ConsumerState<StudentsScreen> {
     if (overview.students.isEmpty) return [const _NoStudents()];
     final shown = overview.students.where((s) => s.matches(_query)).toList();
     return [
-      const SizedBox(height: HiCoachShape.space16),
       TextField(
         controller: _search,
         onChanged: (v) => setState(() => _query = v),
@@ -175,7 +170,6 @@ class _NoStudents extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = context.colors;
     return Container(
-      margin: const EdgeInsets.only(top: HiCoachShape.space16),
       padding: const EdgeInsets.fromLTRB(
         HiCoachShape.space20,
         HiCoachShape.space24,

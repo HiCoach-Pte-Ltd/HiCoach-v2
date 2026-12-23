@@ -59,6 +59,18 @@ class WebBookingDetailsTest < ActionDispatch::IntegrationTest
     assert_equal FREE, line(times: [ SUNDAY ])
   end
 
+  test "a child who is away, or has a lesson with another coach then, is said first, and Lisa can still book" do
+    GuardianLink.create!(parent: lisa, learner: learners(:chloe))
+    StudentHoliday.create!(learner: learners(:chloe), set_by: lisa, starts_on: "2026-12-13", ends_on: "2026-12-14")
+    create_confirmed(learner: :chloe, coach_profile: coach_profiles(:mei), payer: lisa, starts_at: t("2026-12-16 07:30"), ends_at: t("2026-12-16 08:30"))
+    at_sample_time { sign_in_as_lisa }
+    asked = { times: [ SUNDAY, WEDNESDAY ], learner_id: learners(:chloe).id }
+    assert_equal "Chloe is away 13 to 14 Dec. Chloe also has a lesson with Mei on Wed 16 Dec, 7:30 am. #{FREE}", line(asked)
+    assert_equal FREE, line(asked.merge(times: [ NEXT_WEDNESDAY ]))
+    assert_equal FREE, line(asked.except(:learner_id)), "Lisa's own lesson"
+    assert_difference("Lesson.where(status: 'waiting_for_coach').count", 2) { at_sample_time { post "#{PAGE}/book", params: asked } }
+  end
+
   test "a lesson in the next 6 days says what is held, and it is what booking holds" do
     with_payments do
       at_sample_time do
@@ -199,7 +211,13 @@ class WebBookingDetailsTest < ActionDispatch::IntegrationTest
       assert_equal "Paid with your credit. #{FREE}", line(times: [ SUNDAY ]), "credit covers it"
       assert_equal "Paid with your credit. #{FREE}", line(times: [ NEXT_WEDNESDAY ]), "also when no hold would be due yet"
       assert_equal "S$80 a lesson. #{FREE}", line(times: [ SUNDAY ], repeat: "1"), "the card may pay for later weeks"
-      assert_equal "NOSUCH isn't a code we know. Check the spelling. #{FREE}", line(times: [ SUNDAY ], promo_code: "NOSUCH")
+      assert_equal "NOSUCH isn't a code we know. Check the spelling. #{with_credit(60)} #{FREE}", line(times: [ SUNDAY ], promo_code: "NOSUCH")
+      PromoCode.create!(code: "HALF50", coach_profile: coach, percent_off: 50, weekly_weeks: 1)
+      PromoCode.create!(code: "FREE100", coach_profile: coach, percent_off: 100, weekly_weeks: 1)
+      assert_equal "This lesson is S$20 (S$20 off with HALF50). #{with_credit(60)} #{held(2000)}",
+                   line(times: [ WEDNESDAY ], length: "90", promo_code: "HALF50")
+      assert_equal "This lesson is S$0 (S$40 off with FREE100). #{with_credit(60)} #{FREE}",
+                   line(times: [ WEDNESDAY ], length: "90", promo_code: "FREE100"), "the credit it takes is said when the card pays nothing"
       assert_equal "#{with_credit(60)} #{held(500)}", line(times: [ SUNDAY ], place_ticket: "x", place_charge_cents: 500), "a distance charge is always the card's"
       assert_equal "#{with_credit(60)} #{held(4000)}", line(times: [ WEDNESDAY ], length: "90"), "credit covers 1 h of 1 h 30 min"
       assert_equal "#{with_credit(60)} S$40 is paid by card. #{FREE}", line(times: [ NEXT_WEDNESDAY ], length: "90"), "held later, 6 days before"

@@ -1,4 +1,5 @@
 require "test_helper"
+require "minitest/mock"
 
 # A student's or parent's own Google Calendar (Joshua, 10 Dec 2026): the lessons and classes they pay
 # for go into a "HiCoach" calendar there, named for the coach, and one they delete stays deleted.
@@ -102,6 +103,24 @@ class GoogleCalendarStudentCalendarTest < ActiveSupport::TestCase
     end
   end
 
+  test "an event the student makes repeat is left, every day of it, until the lesson changes" do
+    google do |fake|
+      write
+      lesson = lessons(:chloe_today)
+      event_id = row_for(lesson).google_event_id
+      fake.coach_repeats(calendar, event_id)
+      fake.writes.clear
+      2.times { write }
+      assert_empty fake.writes
+
+      lesson.update!(title: "Volleys")
+      write
+      assert_not fake.made.fetch(calendar).key?(event_id)
+      event = fake.made.fetch(calendar).fetch(row_for(lesson).google_event_id)
+      assert_equal [ false, "[HiCoach] Chloe's Volleys with Daniel" ], [ event.repeats, event.summary ]
+    end
+  end
+
   test "saving a lesson brings the paying student's calendar up to date too" do
     google do
       assert_enqueued_with(job: CalendarEventsJob, args: [ connection.id ]) { lessons(:chloe_today).update!(title: "Volleys") }
@@ -121,6 +140,31 @@ class GoogleCalendarStudentCalendarTest < ActiveSupport::TestCase
                      "Connect it again to fix this.", "/my/account/calendar" ],
                    [ notice.side, notice.title, notice.body, Push::Words.for(notice).address ]
       assert_empty ActionMailer::Base.deliveries
+    end
+  end
+
+  test "access ended while the token held still has time on it is told by the next reading, not when the token runs out" do
+    google do |fake|
+      connection.update!(access_token: "held", token_expires_at: now + 50.minutes, blocking_ids: [ "mine" ],
+                         calendars: [ { "id" => "mine", "name" => "Mine", "main" => true } ])
+      fake.lost = true
+      assert_raises(GoogleCalendar::AccessLost) { GoogleCalendar::BusyTimes.new(connection, now: now).call }
+      assert connection.reload.access_lost?
+      assert_equal 1, Notification.where(user: lisa, kind: "calendar_access_lost").count
+    end
+  end
+
+  test "writing lessons finds it too; a token Google refuses while it still gives another is only replaced" do
+    google do |fake|
+      connection.update!(access_token: "held", token_expires_at: now + 50.minutes)
+      refused = ->(token, *, **) { raise GoogleCalendar::AccessLost, "401" if token == "held" }
+      fake.stub(:events, refused) { fake.stub(:create_calendar, refused) { assert_raises(GoogleCalendar::Unavailable) { write } } }
+      assert_not connection.reload.access_lost?
+      assert_not_equal "held", connection.access_token
+
+      fake.lost = true
+      assert_raises(GoogleCalendar::AccessLost) { write }
+      assert connection.reload.access_lost?
     end
   end
 
