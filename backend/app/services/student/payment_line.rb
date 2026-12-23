@@ -9,7 +9,7 @@ module Student
     # The records call reads, to load with a list of lessons or places.
     LESSON_RECORDS = [ :payer, :cancellation, :unpaid_charge, :credit_batches, :lost_hold, :disagreement,
                        { card_payments: %i[card_refunds card_disputes] } ].freeze
-    PLACE_RECORDS = [ :payer, :unpaid_charge, :month_share, :no_show_report, { card_payments: %i[card_refunds card_disputes] } ].freeze
+    PLACE_RECORDS = [ :payer, :unpaid_charge, :month_share, :no_show_report, :disagreement, { card_payments: %i[card_refunds card_disputes] } ].freeze
 
     # subject: a Lesson or a GroupClassPlace.
     def initialize(subject, user)
@@ -77,9 +77,11 @@ module Student
     def charged = @charged ||= @subject.card_payments.find { _1.status == "charged" }
 
     # A class the month's payment covers: "Paid monthly", or with the coach cancelling it "Paid monthly, S$45 came off a
-    # later month".
+    # later month", or with HiCoach giving some of it back "Paid monthly, S$20 went back to your card".
     def monthly
       share = @subject.month_share
+      back = @subject.disagreement&.refunded_cents.to_i
+      return "Paid monthly, #{Copy.money(back)} went back to #{yours? ? 'your' : "#{payer_name}'s"} card" if back.positive?
       return "Paid monthly" unless share&.status == "back"
 
       went = if share.taken_off_id then "came off a later month"

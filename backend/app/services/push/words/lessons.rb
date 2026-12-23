@@ -158,7 +158,8 @@ module Push
         report = class_place&.no_show_report or return
         words = GroupClasses::NoShowWords.new(report)
         if coach?
-          said = "You didn't answer #{no_show_by}'s report in time, so #{words.unpaid_line} in #{class_title} on #{Copy.day_time(class_starts)}."
+          said = "You didn't answer #{no_show_by}'s report in time, so #{words.unpaid_line} in #{class_title} on #{Copy.day_time(class_starts)}. " \
+                 "#{Disagreements::Page.later_line("class")}"
         else
           late = "#{coach_first} didn't answer in time. " unless @data["answered"]
           said = "#{late}#{coach_first} didn't show up for #{class_title} on #{Copy.day_time(class_starts)}, so #{words.nothing_charged(user)}."
@@ -170,34 +171,54 @@ module Push
         report = class_place&.no_show_report or return
         after = GroupClasses::NoShowWords.new(report).if_went_ahead(user)
         [ "No-show report declined", "#{coach_first} says #{class_title} on #{Copy.day_time(class_starts)} went ahead#{", so #{after}" if after}. " \
-                                     "#{GroupClasses::NoShowWords.wrong_line}", class_screen ]
+                                     "#{Disagreements::Page.later_line("class")}", class_screen ]
       end
 
       # A disagreement going on, told to the other side (Disagreements::Page has the words).
 
-      def lesson_disagreement_answered
-        return unless @lesson
+      # The class ones (a student's place, GroupClasses.place_data) open the class's screen, which has it.
+      def class_disagreed(by)
+        return unless class_place
 
-        [ "Disagreement", "#{Copy.first_name(@data.fetch('by'))} sent their side about #{lesson_ref} on #{Copy.day_time(@lesson.starts_at)}. " \
+        asked = coach? && Disagreement.for_coach_to_answer.exists?(group_class_place_id: class_place.id)
+        [ "Disagreement", "#{by} disagrees about #{disagreed_about}. Send your side, then HiCoach decides.", asked ? REQUESTS : class_screen ]
+      end
+
+      def lesson_disagreement_answered
+        return unless @lesson || class_place
+
+        [ "Disagreement", "#{Copy.first_name(@data.fetch('by'))} sent their side about #{disagreed_about}. " \
                           "HiCoach has both sides and decides next.", disagreement_screen ]
       end
 
       def lesson_disagreement_files_added
-        return unless @lesson
+        return unless @lesson || class_place
 
-        [ "Disagreement", "#{Copy.first_name(@data.fetch('by'))} added photos or PDFs about #{lesson_ref} on #{Copy.day_time(@lesson.starts_at)}.",
+        [ "Disagreement", "#{Copy.first_name(@data.fetch('by'))} added photos or PDFs about #{disagreed_about}.",
           disagreement_screen ]
       end
 
       # Each side's decided line: "HiCoach looked into it. S$80 goes back to your card. ..."
       def lesson_disagreement_decided
-        return unless @lesson&.disagreement&.decided?
+        about = @lesson || class_place
+        return unless about&.disagreement&.decided?
 
-        line = Disagreements::Page.new(@lesson, side: coach? ? "coach" : "student", viewer: user, now: Time.current).line
-        [ "Disagreement decided", "#{lesson_ref.upcase_first} on #{Copy.day_time(@lesson.starts_at)}: #{line}", disagreement_screen ]
+        line = Disagreements::Page.for(about, side: coach? ? "coach" : "student", viewer: user, now: Time.current).line
+        [ "Disagreement decided", "#{disagreed_about.upcase_first}: #{line}", disagreement_screen ]
       end
 
-      def disagreement_screen = coach? ? "/lessons/#{@lesson.id}" : "/my/lessons/#{@lesson.id}/disagreement"
+      def disagreement_screen
+        return class_screen unless @lesson
+
+        coach? ? "/lessons/#{@lesson.id}" : "/my/lessons/#{@lesson.id}/disagreement"
+      end
+
+      # "Chloe's lesson on Sat 12 Dec, 11:00 am", or "your place in Beginners' clinic on Wed 16 Dec, 8:00 am".
+      def disagreed_about
+        return "#{lesson_ref} on #{Copy.day_time(@lesson.starts_at)}" if @lesson
+
+        "#{named(@data.fetch('learner_name'))} place in #{class_title} on #{Copy.day_time(class_starts)}"
+      end
 
       # HiCoach's staff moved a lesson, changed its length or its place (Admin::ChangeLesson), for both sides.
       def lesson_changed_by_hicoach

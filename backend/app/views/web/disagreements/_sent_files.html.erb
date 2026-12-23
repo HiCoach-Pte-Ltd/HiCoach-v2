@@ -2,7 +2,7 @@
 <% if files.any? %>
   <ul class="web-files">
     <% files.each do |file| %>
-      <li><a href="/home/lessons/<%= lesson_id %>/disagree/files/<%= file[:id] %>" target="_blank" rel="noopener"><%= file[:label] %></a></li>
+      <li><a href="<%= path %>/files/<%= file[:id] %>" target="_blank" rel="noopener"><%= file[:label] %></a></li>
     <% end %>
   </ul>
 <% end %>

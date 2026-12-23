@@ -21,6 +21,9 @@ module Disagreements
 
     CHANGED = "This lesson's payment changed a moment ago. Look at it again, then decide.".freeze
 
+    # For a lesson, or for a student's place in a group class.
+    def self.for(subject, now:) = (subject.is_a?(GroupClassPlace) ? ClassGiveBack : self).new(subject, now: now)
+
     def initialize(lesson, now:)
       @lesson = lesson
       @now = now
@@ -31,17 +34,17 @@ module Disagreements
     def problem
       return @problem if defined?(@problem)
 
-      @problem = if @lesson.status == "confirmed" || (charged_for? && (@lesson.card_payments.any?(&:held?) || still_to_charge?))
-        "This lesson isn't charged yet, so there is nothing to give back. Try again a few minutes after it ends."
-      elsif !charged_for? then "Nothing was charged for this lesson, so there is nothing to give back."
+      @problem = if charge_to_come?
+        "This #{noun} isn't charged yet, so there is nothing to give back. Try again a few minutes after it ends."
+      elsif !charged_for? then "Nothing was charged for this #{noun}, so there is nothing to give back."
       elsif paid_outside?
-        "#{payer_name} paid for this lesson outside the app, so it can't go back to a card. Give the money back yourself."
+        "#{payer_name} paid for this #{noun} outside the app, so it can't go back to a card. Give the money back yourself."
       elsif disputed?
         "#{payer_name} disputed this payment with the bank, so it can't go back to the card from here. See Disputes."
-      elsif @lesson.paid_in_old_app
+      elsif paid_in_old_app
         "#{payer_name} paid for this lesson in the old app, so nothing can go back from here. Give a card payment back in Stripe yourself."
-      elsif @lesson.paid_in_old_app == false then "This lesson wasn't paid for in the old app, so there is nothing to give back."
-      elsif steps.empty? then "There is nothing left to give back for this lesson."
+      elsif paid_in_old_app == false then "This lesson wasn't paid for in the old app, so there is nothing to give back."
+      elsif steps.empty? then "There is nothing left to give back for this #{noun}."
       end
     end
 
@@ -63,29 +66,43 @@ module Disagreements
     # disagreement locked. Raises Admin::Refused; Payments::Unavailable when a hold still open on an
     # unpaid lesson can't be let go.
     def call(disagreement, minutes, by:)
-      # A lesson being booked takes credit under the same lock.
-      CreditBatch.where(lesson_id: @lesson.id).lock.load
+      lock_credit
       raise Admin::Refused, problem if problem
-      raise Admin::Refused, "Pick how much of the lesson goes back." unless steps.include?(minutes)
+      raise Admin::Refused, "Pick how much of the #{noun} goes back." unless steps.include?(minutes)
 
       back = amounts(minutes)
       disagreement.update!(refunded_minutes: minutes, refunded_cents: back.card_cents, refunded_credit_minutes: back.credit_minutes,
                            credit_taken_back_minutes: given_batches.sum(&:minutes) - already_used)
-      Credits::Settle.new(@lesson, now: @now).call
-      charged.card_refunds.create!(amount_cents: back.card_cents) if back.card_cents.positive?
+      settle_credit
+      send_to_card(back.card_cents) if back.card_cents.positive?
       let_go_of_what_is_owed(by, minutes, back) if back.owed_cents.positive?
       take_off_wallet(back.coach_cents) if back.coach_cents.positive?
     end
 
     private
 
+    def noun = "lesson"
     def length = @lesson.duration_minutes
     def payer_name = @payment.payer_first_name
     def charged = @charged ||= @lesson.card_payments.find { _1.status == "charged" }
     def unpaid = @lesson.unpaid_charge
     def owing = (unpaid unless unpaid.nil? || unpaid.paid?)
     def paid_outside? = UnpaidCharge::PAID_TO.include?(unpaid&.paid_to)
-    def disputed? = charged.present? && charged.card_disputes.any? { _1.money_taken? || !_1.over? }
+    def disputed? = charged.present? && charged.card_disputes.any?(&:with_bank?)
+
+    # What is charged for it hasn't been taken yet, but is about to be.
+    def charge_to_come?
+      @lesson.status == "confirmed" || (charged_for? && (@lesson.card_payments.any?(&:held?) || still_to_charge?))
+    end
+
+    def paid_in_old_app = @lesson.paid_in_old_app
+    def credit_paid_minutes = @payment.credit_minutes
+    def send_to_card(cents) = charged.card_refunds.create!(amount_cents: cents)
+    # A lesson being booked takes credit under the same lock.
+    def lock_credit = CreditBatch.where(lesson_id: @lesson.id).lock.load
+    def settle_credit = Credits::Settle.new(@lesson, now: @now).call
+    # What the card paid for it.
+    def paid_by_card_cents = charged&.charged_cents
 
     def charged_for?
       @lesson.payer_id.present? && !Cancellations::Rules.free?(@lesson) &&
@@ -103,16 +120,16 @@ module Disagreements
 
     def amounts(minutes)
       back = [ minutes - already_used, 0 ].max
-      by_card = length - @payment.credit_minutes
+      by_card = length - credit_paid_minutes
       from_card = [ back, by_card ].min
-      credit = [ back - from_card, @payment.credit_minutes ].min
+      credit = [ back - from_card, credit_paid_minutes ].min
       return Amounts.new(card_cents: 0, owed_cents: 0, credit_minutes: 0, coach_cents: 0) if back.zero? || (owing && already_used.positive?)
       if owing
         covered = owing.covered? ? owing.fee.coach_receives_cents(owing.amount_cents) : 0
         return Amounts.new(card_cents: 0, owed_cents: owing.amount_cents, credit_minutes: credit, coach_cents: covered)
       end
 
-      cents = charged ? card_cents(from_card, whole: minutes == length, by_card: by_card) : 0
+      cents = paid_by_card_cents ? card_cents(from_card, whole: minutes == length, by_card: by_card) : 0
       Amounts.new(card_cents: cents, owed_cents: 0, credit_minutes: credit, coach_cents: cents)
     end
 
@@ -143,7 +160,7 @@ module Disagreements
       unpaid.with_lock do
         fresh = amounts(minutes)
         still = [ fresh.owed_cents, fresh.coach_cents ] == [ back.owed_cents, back.coach_cents ]
-        raise Admin::Refused, CHANGED unless still && !Payments::Unpaid.card_paying?(unpaid)
+        raise Admin::Refused, CHANGED.sub("lesson", noun) unless still && !Payments::Unpaid.card_paying?(unpaid)
 
         unpaid.update!(paid_at: @now, paid_to: UnpaidCharge::NOBODY, marked_paid_by: by)
       end
@@ -151,7 +168,7 @@ module Disagreements
 
     def take_off_wallet(cents)
       coach = @lesson.coach_profile
-      CoachEarning.create!(coach_profile: coach, lesson: @lesson, source: "refund", amount_cents: -cents, earned_at: @now)
+      CoachEarning.about(@lesson).create!(coach_profile: coach, source: "refund", amount_cents: -cents, earned_at: @now)
       Payments::Chargeback.recover(coach, @now)
     end
   end

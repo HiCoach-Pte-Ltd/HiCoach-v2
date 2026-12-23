@@ -59,6 +59,13 @@ module StudentHolidays
     User.where(id: ids.compact).order(:id).to_a
   end
 
+  # The same about a Lesson, or a place in a group class: whoever pays for the place, and whoever paid the month that
+  # covers it, are told too.
+  def self.told_about(subject)
+    told = told(subject.learner)
+    subject.is_a?(GroupClassPlace) ? told | [ subject.payer, subject.month_payer ].compact : told
+  end
+
   # Every coach the learner has a lesson, a weekly lesson or a class place with, in one fixed order.
   def self.coaches_of(learner)
     ids = Lesson.where(learner_id: learner.id).distinct.pluck(:coach_profile_id) |

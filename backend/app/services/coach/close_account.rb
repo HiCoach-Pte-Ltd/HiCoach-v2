@@ -286,8 +286,11 @@ module Coach
     end
 
     def deciding
-      count = Disagreement.undecided.joins(:lesson).where(lessons: { coach_profile_id: @coach.id }).count
-      Item.new("deciding", "HiCoach is still deciding about #{some(count, 'lesson')}.", "You can close once HiCoach has decided.") if count.positive?
+      open = Disagreement.undecided.of_coach(@coach)
+      counts = { "lesson" => open.for_lessons.count, "class place" => open.for_classes.count }.select { _2.positive? }
+      return if counts.empty?
+
+      Item.new("deciding", "HiCoach is still deciding about #{counts.map { |what, count| some(count, what) }.to_sentence}.", "You can close once HiCoach has decided.")
     end
 
     def owed

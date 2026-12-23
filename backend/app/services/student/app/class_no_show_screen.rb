@@ -11,12 +11,17 @@ module Student
         @page = ClassNoShowPage.new(place, user)
       end
 
-      def call
-        group_class = @place.group_class
+      # Which class it is, whose place and which coach.
+      def self.top(place, user, now:)
+        group_class = place.group_class
         coach = group_class.coach_profile
-        { id: group_class.id, when: "#{Words.day(group_class.starts_at, @now)}, #{Copy.time(group_class.starts_at)}", about: Words.group_class(group_class),
-          who: [ Words.who(@place.learner, @user), Copy.duration(group_class.duration_minutes) ].compact.join(", "),
-          coach: { id: coach.id, slug: coach.slug, name: coach.user.name, first_name: Copy.first_name(coach.user.name), photo_url: coach.photo_link },
+        { id: group_class.id, when: "#{Words.day(group_class.starts_at, now)}, #{Copy.time(group_class.starts_at)}", about: Words.group_class(group_class),
+          who: [ Words.who(place.learner, user), Copy.duration(group_class.duration_minutes) ].compact.join(", "),
+          coach: { id: coach.id, slug: coach.slug, name: coach.user.name, first_name: Copy.first_name(coach.user.name), photo_url: coach.photo_link } }
+      end
+
+      def call
+        { **self.class.top(@place, @user, now: @now),
           title: @page.title, intro_lines: @page.intro_lines, button: @page.button, back_label: @page.keep_label }
       end
     end

@@ -4,6 +4,9 @@ module Disagreements
   # booked again and then charged like any other lesson: CardChargesJob does it within 5 minutes of
   # its end, credit first, then the card, and a card that says no leaves it unpaid.
   class ChargeAfterAll
+    # For a lesson, or for a student's place in a group class.
+    def self.for(subject, now:) = (subject.is_a?(GroupClassPlace) ? ClassChargeAfterAll : self).new(subject, now: now)
+
     def initialize(lesson, now:)
       @lesson = lesson
       @now = now
@@ -25,7 +28,7 @@ module Disagreements
     end
 
     # Call it inside CoachLock, with the disagreement locked. Raises Admin::Refused.
-    def call
+    def call(_disagreement)
       raise Admin::Refused, "Only a lesson cancelled because the coach didn't show up can be charged after all." unless open?
 
       @lesson.cancellation.destroy!

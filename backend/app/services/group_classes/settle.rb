@@ -27,8 +27,9 @@ module GroupClasses
     private
 
     # Nothing more to do for it: never set up to pay by card, owed for, or charged.
+    # One HiCoach decided is charged after all is owed for without a card, as a lesson is.
     def settled?(place)
-      place.payer.airwallex_customer_id.nil? || place.unpaid_charge.present? || place.card_payments.exists?(status: "charged")
+      (place.payer.airwallex_customer_id.nil? && !place.charged_after_all?) || place.unpaid_charge.present? || place.card_payments.exists?(status: "charged")
     end
 
     # True once nothing more is to do for the place; false for one that waits for its payer's account

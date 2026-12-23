@@ -3,6 +3,9 @@
 # the other side can answer once (replied_by, reply), and HiCoach's staff decide (decided_by,
 # outcome, and decision: what they tell both sides). A lesson has one at most, and the decision ends
 # it. While it is open the coach's pay for the lesson stays pending (Coach::Wallet).
+# It can be about one student's place in a group class instead, by the same rules (Joshua, 9 Dec 2026: "everything
+# else should just follow the same rules as a normal lesson"): the student reported that the coach didn't show up, and
+# one of them disagrees with how that was answered. What staff decide moves the money of that place alone.
 class Disagreement < ApplicationRecord
   SIDES = %w[student coach].freeze
   # - unchanged: the lesson and its charge stay as they are.
@@ -14,7 +17,8 @@ class Disagreement < ApplicationRecord
   OUTCOMES = %w[unchanged refunded charged].freeze
   MAX_LENGTH = 1000
 
-  belongs_to :lesson
+  include ForLessonOrClass
+
   belongs_to :opened_by, class_name: "User"
   belongs_to :replied_by, class_name: "User", optional: true
   belongs_to :decided_by, class_name: "User", optional: true
@@ -27,9 +31,14 @@ class Disagreement < ApplicationRecord
   validates :reason, presence: true, length: { maximum: MAX_LENGTH }
   validates :reply, :decision, length: { maximum: MAX_LENGTH }
   validates :outcome, inclusion: { in: OUTCOMES }, allow_nil: true
-  validates :lesson_id, uniqueness: true
+  validates :lesson_id, :group_class_place_id, uniqueness: true, allow_nil: true
+  validate :for_one_thing
 
   scope :undecided, -> { where(decided_at: nil) }
+  scope :of_coach, lambda { |coach|
+    left_joins(:lesson, group_class_place: :group_class)
+      .where("lessons.coach_profile_id = :id OR group_classes.coach_profile_id = :id", id: coach.id)
+  }
   # Those the coach is asked for their side of.
   scope :for_coach_to_answer, -> { undecided.where(side: "student", replied_at: nil) }
 

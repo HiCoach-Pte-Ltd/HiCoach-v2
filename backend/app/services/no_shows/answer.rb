@@ -59,10 +59,9 @@ module NoShows
 
     def answer(report, status)
       report.update!(status: status, answered_at: @now, answered_by: @by)
-      told = StudentHolidays.told(@subject.learner).to_a
-      told |= [ @subject.payer, @subject.month_payer ].compact unless lesson?
+      told = StudentHolidays.told_about(@subject)
       told += [ coach.user ] unless @by
-      told.each { NoShows.notify(_1, "no_show_#{status}", @subject, { answered: !@by.nil? }) }
+      told.each { Notify.about(@subject, user: _1, kind: "no_show_#{status}", data: { answered: !@by.nil? }) }
     end
   end
 end

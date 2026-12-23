@@ -2,7 +2,7 @@
     the form then sends only their ids (file_ids). form: Disagreements::Page#files_form; kept: uploads that
     arrived before the form was shown again; needed: whether the form is for files only. The page
     renders add_files_script after the form. %>
-<div id="files" data-path="<%= lesson_path %>/disagree/files" data-left="<%= form[:left] %>" data-max="<%= form[:max_bytes] %>" data-needed="<%= needed %>">
+<div id="files" data-path="<%= disagree_path %>/files" data-left="<%= form[:left] %>" data-max="<%= form[:max_bytes] %>" data-needed="<%= needed %>">
   <p class="web-label" id="files-title"><%= needed ? "Your files" : "Photos or PDFs, if you have any" %></p>
   <p class="web-hint" id="files-line"><%= form[:line] %></p>
   <ul class="web-files web-files-picked" id="files-list" aria-live="polite">

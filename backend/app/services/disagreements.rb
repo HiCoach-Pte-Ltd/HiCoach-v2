@@ -2,6 +2,10 @@
 # Dec 2026): the student's family or the coach says why (Write), the other side can answer once
 # (Write again), and HiCoach's staff decide (Decide). Files are the photos and PDFs each side adds.
 # Page has every sentence each side sees.
+#
+# lesson can be a student's place in a group class instead (GroupClassPlace; Joshua, 9 Dec 2026: "everything else
+# should just follow the same rules as a normal lesson"): a place whose student reported that the coach didn't show up,
+# and nothing else about it. What is decided moves the money of that place alone.
 module Disagreements
   # The contest window: this long after the lesson's end time.
   HOURS = Coach::Wallet::CONTEST_HOURS
@@ -22,6 +26,7 @@ module Disagreements
   # the coach's answer: there is nothing settled to disagree with yet.
   def self.open?(lesson, side:, now:)
     return false if lesson.disagreement || now >= self.until(lesson)
+    return place_open?(lesson, side, now) if lesson.is_a?(GroupClassPlace)
 
     case lesson.status
     when "confirmed", "completed" then now >= lesson.ends_at && !report_waiting?(lesson)
@@ -43,8 +48,25 @@ module Disagreements
 
   # Tells the other side of what this one (side, by) did.
   def self.tell_other_side(lesson, side:, by:, kind:)
-    told = side == "coach" ? StudentHolidays.told(lesson.learner) : [ lesson.coach_profile.user ]
-    told.each { Notify.record(user: _1, kind: kind, lesson: lesson, data: { by: by.name }) }
+    told = side == "coach" ? StudentHolidays.told_about(lesson) : [ lesson.coach_profile.user ]
+    told.each { Notify.about(lesson, user: _1, kind: kind, data: { by: by.name }) }
+  end
+
+  # What sending is refused with (Requests::Refused): a class is named as one.
+  def self.refused(code, lesson)
+    Requests::Refused.new(code, Copy.refusal(lesson.is_a?(GroupClassPlace) ? "class_#{code}" : code))
+  end
+
+  # A place in a class, once its student's report is answered. The coach said they were there: either side from the
+  # class's end. The coach agreed, or never answered: the coach alone, at once, as for a cancelled lesson.
+  def self.place_open?(place, side, now)
+    return false unless place.status == "confirmed" && place.group_class.status == "open"
+
+    case place.no_show_report&.status
+    when "declined" then now >= place.ends_at
+    when "accepted" then side == "coach"
+    else false
+    end
   end
 
   def self.report_waiting?(lesson)
@@ -58,5 +80,5 @@ module Disagreements
     STUDENT_REASONS.include?(cancellation.reason) && cancellation.charged? &&
       cancellation.cancelled_by_id == lesson.coach_profile.user_id
   end
-  private_class_method :report_waiting?, :can_disagree_with?
+  private_class_method :place_open?, :report_waiting?, :can_disagree_with?
 end

@@ -20,7 +20,7 @@ module NoShows
         raise Requests::Refused.new("not_waiting", Copy.refusal("no_show_answered")) unless report
 
         report.update!(status: "withdrawn", answered_at: @now)
-        NoShows.notify(coach.user, "no_show_withdrawn", @subject)
+        Notify.about(@subject, user: coach.user, kind: "no_show_withdrawn")
         report
       end
     end

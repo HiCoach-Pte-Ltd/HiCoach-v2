@@ -65,7 +65,7 @@ module Coach
     private
 
     def dispute_open?
-      Disagreement.undecided.joins(:lesson).exists?(lessons: { coach_profile_id: @coach.id }) ||
+      Disagreement.undecided.of_coach(@coach).exists? ||
         CardDispute.where.not(status: CardDispute::OVER_STATUSES).any? { _1.coach_profile == @coach }
     end
   end

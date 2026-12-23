@@ -17,11 +17,11 @@ module Disagreements
 
     # What staff can pick for this disagreement: [ label, choice ].
     def self.choices(disagreement, now:)
-      lesson = disagreement.lesson
-      charge = ChargeAfterAll.new(lesson, now: now)
+      lesson = disagreement.subject
+      charge = ChargeAfterAll.for(lesson, now: now)
       [ [ UNCHANGED, "unchanged" ],
         ([ charge.label, "charged" ] if charge.open?),
-        *GiveBack.new(lesson, now: now).choices.map { |minutes, label| [ "Give back #{label}", "refunded-#{minutes}" ] } ].compact
+        *GiveBack.for(lesson, now: now).choices.map { |minutes, label| [ "Give back #{label}", "refunded-#{minutes}" ] } ].compact
     end
 
     def initialize(disagreement, choice:, decision:, by:, now:)
@@ -41,13 +41,13 @@ module Disagreements
         raise Admin::Refused, "Type why, in up to 1,000 characters. The student and the coach both read it."
       end
 
-      CoachLock.with(@disagreement.lesson.coach_profile) do
+      CoachLock.with(@disagreement.subject.coach_profile) do
         @disagreement.with_lock do
           raise Admin::Refused, "That disagreement is decided already." if @disagreement.decided?
 
           @disagreement.update!(outcome: @outcome, decision: @decision, decided_by: @by, decided_at: @now)
-          carry_out(@disagreement.lesson)
-          tell(@disagreement.lesson)
+          carry_out(@disagreement.subject)
+          tell(@disagreement.subject)
         end
       end
       CardRefundsJob.perform_later if @disagreement.refunded_cents.positive?
@@ -58,16 +58,16 @@ module Disagreements
 
     def carry_out(lesson)
       case @outcome
-      when "refunded" then GiveBack.new(lesson, now: @now).call(@disagreement, @minutes.to_i, by: @by)
-      when "charged" then ChargeAfterAll.new(lesson, now: @now).call
+      when "refunded" then GiveBack.for(lesson, now: @now).call(@disagreement, @minutes.to_i, by: @by)
+      when "charged" then ChargeAfterAll.for(lesson, now: @now).call(@disagreement)
       end
     end
 
     def tell(lesson)
-      [ lesson.coach_profile.user, *StudentHolidays.told(lesson.learner) ].uniq.each do |user|
-        Notify.record(user: user, kind: "lesson_disagreement_decided", lesson: lesson,
-                      data: { outcome: @outcome, refunded_cents: @disagreement.refunded_cents,
-                              refunded_credit_minutes: @disagreement.refunded_credit_minutes })
+      [ lesson.coach_profile.user, *StudentHolidays.told_about(lesson) ].uniq.each do |user|
+        Notify.about(lesson, user: user, kind: "lesson_disagreement_decided",
+                             data: { outcome: @outcome, refunded_cents: @disagreement.refunded_cents,
+                                     refunded_credit_minutes: @disagreement.refunded_credit_minutes })
       end
     end
   end

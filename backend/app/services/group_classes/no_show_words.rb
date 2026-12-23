@@ -22,7 +22,7 @@ module GroupClasses
     def answer_by_line = "Answer by #{@report.answer_by_words}. If you don't, #{unanswered}."
 
     # Once it is settled, on the class's screen: "You agreed that you didn't show up for Chloe, so Lisa isn't charged."
-    # nil for one taken back.
+    # nil for one taken back, or decided the other way by HiCoach.
     def settled_line
       case @report.status
       when "accepted"
@@ -37,7 +37,8 @@ module GroupClasses
 
     # --- For the student or a parent ----------------------------------------------------------------
 
-    # How the report stands, for this login; nil for one taken back.
+    # How the report stands, for this login; nil for one taken back, and once HiCoach decided against how it was
+    # answered: the disagreement says it (Disagreements::ClassPage).
     def student_line(user)
       case @report.status
       when "waiting"
@@ -45,7 +46,10 @@ module GroupClasses
         "#{who} reported that #{coach} didn't show up#{" for #{student}" unless own?(user)}. #{coach} can answer until #{@report.answer_by_words}. " \
           "If #{coach} doesn't, #{nothing_charged(user)}."
       when "accepted" then "#{coach} didn't show up#{" for #{student}" unless own?(user)}, so #{nothing_charged(user)}."
-      when "declined" then "#{went_ahead_line(user)} #{self.class.wrong_line}"
+      when "declined"
+        return if @place.disagreement&.refunded?
+
+        "#{went_ahead_line(user)}#{" #{Disagreements::Page.later_line("class")}" if can_disagree_later?}"
       end
     end
 
@@ -71,14 +75,13 @@ module GroupClasses
       "the money for this class goes back to #{payer.nil? || payer == user ? 'your' : "#{Copy.first_name(payer.name)}'s"} card"
     end
 
-    # shortcut: a class has no "Tell HiCoach what happened" form yet, so HiCoach is written to, until disagreements
-    # (Disagreements) take a class place too.
-    def self.wrong_line = "If that's not right, write to #{Emails::HELP}."
-
     # "your", or "Chloe's".
     def whose(user) = own?(user) ? "your" : "#{student}'s"
 
     private
+
+    # Said while there is no "Report" button yet, as on a lesson's page.
+    def can_disagree_later? = Time.current < @class.ends_at && @place.disagreement.nil?
 
     # As for a lesson (Cancellations::Rules.free?): a class that costs nothing.
     def free? = !@place.monthly && Price.final_cents(@class).zero?

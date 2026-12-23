@@ -229,6 +229,24 @@ module GroupClasses
       end
     end
 
+    # Reporting a problem with one of this account's places, once its report is answered (Disagreements::Page), or what
+    # was written about it. label: "Report", or "Report for Chloe" for an account with more places. path: hicoach.app's.
+    Disagreed = Data.define(:page, :label, :path)
+
+    def disagreements = disagreed.select { _1.page.any? }
+
+    # The places nobody has written about that this account can report.
+    def disagree_buttons = disagreed.select { !_1.page.any? && _1.page.writable? }
+
+    def disagreed
+      @disagreed ||= my_places.select(&:no_show_report).map do |place|
+        page = Disagreements::Page.for(place, side: "student", viewer: @user, now: @now)
+        whose = " for #{own?(place) ? 'me' : Copy.first_name(place.learner.name)}" unless my_places.one?
+        Disagreed.new(page: page, label: "#{page.open_label}#{whose}", path: "/home/classes/#{place.id}/disagree")
+      end
+    end
+    private :disagreed
+
     def details? = %i[open joined waiting full].include?(state)
 
     # A place this account got from the waiting list late, which can still be given up free.

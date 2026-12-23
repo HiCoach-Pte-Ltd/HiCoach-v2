@@ -43,7 +43,7 @@ module NoShows
         # One taken back is used again.
         report = NoShowReport.about(@subject).first_or_initialize
         report.update!(reported_by: @user, reported_at: @now, status: "waiting", answered_at: nil, answered_by: nil)
-        NoShows.notify(coach.user, "no_show_reported", @subject, { answer_by: report.answer_by.in_time_zone.iso8601 })
+        Notify.about(@subject, user: coach.user, kind: "no_show_reported", data: { answer_by: report.answer_by.in_time_zone.iso8601 })
         report
       end
     end
