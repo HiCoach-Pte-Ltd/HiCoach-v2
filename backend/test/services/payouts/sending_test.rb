@@ -258,10 +258,86 @@ class PayoutsSendingTest < ActiveSupport::TestCase
       send_job(payout)
       fake.refuse_payout = false
       assert_equal 1, told("payout_failed")
-      again = travel_to(sunday + 3.minutes) { Payouts::Approve.new(staff: approver, now: Time.current).call.sole }
-      travel_to(sunday + 4.minutes) { [ stale, again ].each { Payouts::Send.new(_1, now: Time.current).call } }
+      again = travel_to(sunday + 40.minutes) { Payouts::Approve.new(staff: approver, now: Time.current).call.sole }
+      travel_to(sunday + 41.minutes) { [ stale, again ].each { Payouts::Send.new(_1, now: Time.current).call } }
       assert_equal [ [ again.request_id, 139_956 ] ], fake.payouts.values.map { _1.values_at(:request_id, :amount_cents) }
       assert_equal %w[failed sent], [ payout.reload.status, again.reload.status ]
+    end
+  end
+
+  # The transfer is made, its answer is lost and Airwallex's list doesn't show it; then another refusal, such as a low
+  # balance, or HiCoach removing the coach, ends the payout.
+  { "a refusal" => ->(fake, _) { fake.refuse_payout = true },
+    "the coach's removal" => ->(_, coach) { coach.update!(removed_at: Time.current) } }.each do |what, ends|
+    test "a transfer nobody heard of, then #{what}: the payout can't be approved again under a new number" do
+      with_payments do |fake|
+        payout = approved
+        approve = -> { Payouts::Approve.new(staff: approver, now: Time.current).call }
+        fake.lose_answer = true
+        send_job(payout)
+        fake.lose_answer = false
+        ends.call(fake, daniel)
+        fake.stub(:find_payout, nil) { every_five_minutes(sunday + 5.minutes) }
+        fake.refuse_payout = false
+        daniel.update!(removed_at: nil)
+        assert_equal [ "failed", nil ], payout.reload.values_at(:status, :airwallex_id)
+
+        travel_to(sunday + 34.minutes) do
+          assert_match(/\ACan be sent again from .+ am\. HiCoach first makes sure/, Payouts::List.new(now: Time.current).due.sole.waits_for)
+          assert_equal "There is nothing to send.", assert_raises(Admin::Refused, &approve).message
+        end
+        travel_to(sunday + 36.minutes) do
+          fake.stub(:find_payout, ->(_) { raise Payments::Unavailable, "down" }) do
+            assert_match(/\AAirwallex couldn't be reached to check .+ Nothing was sent/, assert_raises(Admin::Refused, &approve).message)
+          end
+          assert_match(/\ANothing was sent: Airwallex already had a payout to Daniel Reyes\./, assert_raises(Admin::Refused, &approve).message)
+        end
+        assert_equal [ [ payout.id ], "sent", "sending", [ 139_956 ] ],
+                     [ Payout.pluck(:id), payout.reload.status, payout.withdrawal.reload.status, paid_out(fake) ]
+      end
+    end
+  end
+
+  test "an earlier payout that was made after all counts, also with a failed one after it" do
+    with_payments do |fake|
+      first = approved
+      fake.refuse_payout = true
+      send_job(first)
+      second = travel_to(sunday + 1.hour) { Payouts::Approve.new(staff: approver, now: Time.current).call.sole }
+      send_job(second, at: sunday + 1.hour)
+      fake.refuse_payout = false
+      made = fake.send_payout(recipient_id: "r", amount_cents: 139_956, request_id: first.request_id, reference: "x")
+
+      travel_to(sunday + 2.hours) do
+        assert_raises(Admin::Refused) { Payouts::Approve.new(staff: approver, now: Time.current).call }
+        assert_equal [ %w[sent failed], "sending", 0 ], [ [ first, second ].map { _1.reload.status }, first.withdrawal.reload.status, Payouts::List.due_count(Time.current) ]
+      end
+      fake.payout_becomes(made.id, "PAID")
+      every_five_minutes(sunday + 3.hours)
+      assert_equal [ "paid", "paid", [ 139_956 ] ], [ first.reload.status, first.withdrawal.reload.status, paid_out(fake) ]
+    end
+  end
+
+  test "a number Airwallex calls used, with nothing to show for it after a day, is for staff to look at" do
+    with_payments do |fake|
+      payout = approved
+      fake.define_singleton_method(:send_payout) { |**| raise Payments::Unavailable.new("used", code: "request_id_duplicate", status: 400) }
+      send_job(payout)
+      every_five_minutes(sunday + 23.hours)
+      assert_equal "starting", payout.reload.status
+      2.times { every_five_minutes(sunday + 25.hours) }
+      assert_equal [ "failed", Payments::NOTHING_SHOWN, 1 ], [ *payout.reload.values_at(:status, :failure_reason), told("payout_failed") ]
+      assert_equal 1, Payouts::List.due_count(sunday + 25.hours)
+    end
+  end
+
+  test "a payout Airwallex made and the coach's bank turned away can be sent again at once" do
+    with_payments do |fake|
+      payout = approved
+      send_job(payout)
+      fake.payout_becomes(payout.reload.airwallex_id, "FAILED", failure_reason: "Account closed")
+      every_five_minutes(sunday + 5.minutes)
+      assert_equal 1, travel_to(sunday + 6.minutes) { Payouts::Approve.new(staff: approver, now: Time.current).call }.size
     end
   end
 

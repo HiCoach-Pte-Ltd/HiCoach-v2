@@ -37,7 +37,5 @@
     </tbody>
   </table>
   </div>
-  <% if @rows.size == Admin::Students::LIST_SIZE %>
-    <p class="admin-hint">The newest <%= Admin::Students::LIST_SIZE %> are shown. Search to find someone else.</p>
-  <% end %>
+  <%= cut_short @students, "newest", "Search to find someone else." %>
 <% end %>

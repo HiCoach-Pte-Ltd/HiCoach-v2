@@ -28,6 +28,7 @@ tell Joshua, so this can be corrected.
 16. [A student says money was taken twice](#16-a-student-says-money-was-taken-twice)
 17. [Someone asks for a copy of their data](#17-someone-asks-for-a-copy-of-their-data)
 18. [The other pages](#18-the-other-pages)
+19. [The first week after the move](#19-the-first-week-after-the-move)
 
 ## Before you start
 
@@ -131,6 +132,11 @@ is safe: it stays on this list, not in the coach's wallet.
   or change it. Never ask for it in a chat.
 - When that line is gone, an approver presses "Send again now", or leaves it for Sunday's list. The question names
   the new account.
+- If the row says **"Can be sent again from 4:35 pm"**, wait until then. HiCoach first makes sure that Airwallex didn't
+  make the payout after all. If Airwallex did, "Nothing was sent" names the coach, and the page then shows that
+  payout under "With Airwallex" or "Lately".
+- If the reason is **"Airwallex says it had this before, but shows nothing for it"**, look in Airwallex under
+  Transfers first. Send it again only when it isn't there. Ask Joshua if you aren't sure.
 
 **Can't be undone:** a payout sent again to the wrong account. Wait for the new one.
 
@@ -445,3 +451,44 @@ email address can't be changed by them or by you, so tell Joshua. To have their 
 | **Banners** | The picture at the top of Find a coach, with its first and last day. | Everybody sees it from the first day. Agree it with Joshua first. |
 | **App versions** | The oldest version of the app that still works. | Older phones can't use HiCoach until they update. Only when Joshua asks for it. |
 | **Staff** | Who can sign in. Add a new colleague by their @hicoach.app address. | Press "Remove" the day somebody leaves: it signs them out at their next click. |
+
+## 19. The first week after the move
+
+People come from the old app and most haven't been told everything. Three questions will come most. Find the person
+on **Students** first, with the email they used in the old app.
+
+**"Where is my card?"** Look at "Credit and cards" on their page.
+
+| What you see | What to tell them |
+|---|---|
+| A card "In use" | It is there. Nothing to do. |
+| No card | Saved cards don't all move. They add theirs once: Account, then "Your card". |
+
+Without a card, a lesson to pay by card is cancelled 24 hours before it starts, or earlier with a coach whose free
+cancelling ends earlier, and nothing is charged. A lesson that starts within 24 hours of the move goes ahead anyway, and is charged once it has ended and they have added a card.
+They get an email about it, and another each day.
+
+**"Where is my credit?"**
+
+| What you see | What to tell them |
+|---|---|
+| "Moved from the old app" with hours left | It is there, on Home, with the coach's name. |
+| No credit left, and lessons to come | Weekly lessons are booked 4 weeks ahead and hold the credit. Each one says "1 h of credit". Cancelled in time, it comes back. |
+| Neither | It may be credit that doesn't move: with a coach who closed their account, or with no last day. Don't promise anything. Send Joshua their name, the coach and the hours they say they had. |
+
+**"I can't sign in", or "my account is empty".**
+
+1. Ask which email they used in the old app, and how: a password, Google or Apple. Their old password still works.
+2. Go through [section 9](#9-someone-cant-sign-in).
+3. An empty account, made after the move, means they came in with another email. They sign out and use the old one. A code
+   goes to the old email, so they must be able to read it.
+4. Nobody with the old email either? Some accounts didn't move: closed ones, ones whose email was never confirmed, and
+   people who had two accounts with the same email. Send Joshua the email. Don't tell the person that the old app
+   knew it: someone else may be asking.
+
+**A parent sees only their own name on the lessons.** The old app had no children, so every lesson carries the name of the
+login. They can add a child under Account, "Your children", for new lessons. The lessons already booked keep the
+parent's name.
+
+**A coach on hicoach.app sees no lessons.** That is the students' side. Coaches use the HiCoach app, or
+coach.hicoach.app on a computer.

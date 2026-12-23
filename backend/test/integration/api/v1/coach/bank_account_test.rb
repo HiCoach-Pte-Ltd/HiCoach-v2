@@ -86,6 +86,31 @@ class CoachBankAccountApiTest < ActionDispatch::IntegrationTest
     end
   end
 
+  # The coach is told it failed, but the account is saved, and the next payout goes to it.
+  test "an account the database saved, with only its answer lost, keeps its place at Airwallex" do
+    with_lock = CoachLock.method(:with)
+    saved_but_unanswered = lambda do |coach, &block|
+      with_lock.call(coach, &block)
+      raise ActiveRecord::ConnectionFailed, "the database didn't answer in 35 seconds"
+    end
+    with_payments do |fake|
+      CoachLock.stub(:with, saved_but_unanswered) do
+        assert_raises(ActiveRecord::ConnectionFailed) { save :other_coach, bank: "uob", account_number: "1234567890" }
+      end
+      assert_equal [ mei.bank_accounts.current.sole.recipient_id ], fake.recipients.keys - fake.deleted_recipients
+    end
+  end
+
+  test "an account that couldn't be saved leaves nothing at Airwallex" do
+    with_payments do |fake|
+      CoachLock.stub(:with, ->(*) { raise ActiveRecord::Deadlocked, "deadlock detected" }) do
+        assert_raises(ActiveRecord::Deadlocked) { save :other_coach, bank: "uob", account_number: "1234567890" }
+      end
+      assert_empty fake.recipients.keys - fake.deleted_recipients
+      assert_equal 1, fake.deleted_recipients.size
+    end
+  end
+
   test "details that can't be right are refused before anything is sent" do
     with_payments do |fake|
       save :other_coach, bank: "", account_number: "5012345678"

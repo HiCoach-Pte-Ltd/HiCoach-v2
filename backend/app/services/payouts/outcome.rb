@@ -11,8 +11,8 @@ module Payouts
   # "Not made" is written only while the payout is still "starting": a late one never overwrites a payout that
   # Airwallex has.
   #
-  # Only a withdrawal's latest payout moves the withdrawal, so a late word about an old failed
-  # transfer can't undo one sent since.
+  # A payout moves its withdrawal unless a later one is on its way or paid, so a late word about an old failed
+  # transfer can't undo one sent since, and one that was made after all counts.
   class Outcome
     def initialize(payout, now:)
       @payout = payout
@@ -51,7 +51,7 @@ module Payouts
                         paid_at: (@payout.paid_at || @now if status == "paid"),
                         failed_at: (@payout.failed_at || @now if status == "failed"))
         # A late word about one whose money all went back changes only the payout's own record.
-        if !withdrawal.used_up? && @payout.id == withdrawal.payouts.order(:created_at, :id).last.id
+        if !withdrawal.used_up? && withdrawal.payouts.where(created_at: @payout.created_at..).where.not(id: @payout.id).all?(&:failed?)
           follow(withdrawal, withdrawal_status)
           tell_coach(withdrawal, withdrawal_status) if was != status
         end

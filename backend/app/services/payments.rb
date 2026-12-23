@@ -66,6 +66,24 @@ module Payments
   # pages, 23 Dec 2026; not heard from it yet). It means that an earlier try got there, never that nothing was made.
   REQUEST_USED = %w[request_id_duplicate duplicate_request].freeze
 
+  # How long Airwallex gets to show a transfer or a refund whose answer was lost, before staff can send the money
+  # another way (Claude's choice, 24 Dec 2026: how late its lists can be isn't known).
+  SHOWS_WITHIN = 30.minutes
+
+  # An Airwallex that says a request_id was used, and still shows nothing for it after this, has nothing to wait for:
+  # staff are to look there.
+  NOTHING_SHOWN_AFTER = 1.day
+  NOTHING_SHOWN = "Airwallex says it had this before, but shows nothing for it. Look in Airwallex before you do anything else: " \
+                  "the money may have gone.".freeze
+
+  # Whether that is so for one asked for since then. It is reported once, as it is then recorded as failed.
+  def self.nothing_shown?(error, since:)
+    return false unless REQUEST_USED.include?(error.code) && since < NOTHING_SHOWN_AFTER.ago
+
+    Rails.error.report(error, handled: true, context: { airwallex_shows_nothing_for_what_was_asked: since.iso8601 })
+    true
+  end
+
   # HiCoach won't ask Airwallex: the payer's account is switched off, and no card of a switched-off
   # account is held or charged (Joshua, 12 Dec 2026; Identity::Access.check_payer!). It is an
   # Unavailable, so everything that leaves a hold or a charge for its next run when Airwallex can't be
