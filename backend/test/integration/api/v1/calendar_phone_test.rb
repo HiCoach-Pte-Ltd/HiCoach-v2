@@ -85,11 +85,12 @@ class Api::V1::CalendarPhoneTest < ActionDispatch::IntegrationTest
   end
 
   test "in place of Google Calendar while Google is down, it says the lessons may still be there" do
+    travel_to now
     connection = calendar_connections(:daniel)
     connection.update!(access_token: "acc", refresh_token: "ref", token_expires_at: 1.year.from_now)
     token = sign_in(:daniel)
     with_google_calendar do |google|
-      travel_to(now) { GoogleCalendar::WriteLessons.new(connection, now: now).call }
+      GoogleCalendar::WriteLessons.new(connection, now: now).call
       google.down = true
       turn_on(token, replace: true)
     end

@@ -154,6 +154,7 @@ class WebCalendarPagesTest < ActionDispatch::IntegrationTest
   end
 
   test "disconnecting while Google is down says the lessons may still be there, and how to remove them" do
+    travel_to t("2026-12-12 08:45")
     connection = calendar_connections(:lisa)
     connection.update!(access_token: "acc", refresh_token: "ref", token_expires_at: 1.year.from_now)
     with_google_calendar do |google|
@@ -169,6 +170,7 @@ class WebCalendarPagesTest < ActionDispatch::IntegrationTest
   end
 
   test "another Google account while Google won't take the first one's lessons away: the page says where they are and how to remove them" do
+    travel_to t("2026-12-12 08:45")
     connection = calendar_connections(:lisa)
     connection.update!(access_token: "acc", refresh_token: "ref", token_expires_at: 1.year.from_now)
     with_google_calendar do |google|

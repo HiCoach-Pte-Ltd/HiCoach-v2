@@ -25,7 +25,9 @@ class BadDaysTest < ActiveSupport::TestCase
   # The other jobs that move money were each tried like this by hand, at every line they pass (#1031).
   test "a mistake in the code just after a payout is sent, and LostJobs runs the job again after a release" do
     ActiveRecord::Schema.verbose = false
-    load Rails.root.join("db/queue_schema.rb") # in a database of its own, which the tests don't have
+    # In a database of its own, which the tests don't have. At today's date: loading refuses when a migration is dated a
+    # day or more after "now".
+    travel_back { load Rails.root.join("db/queue_schema.rb") }
     [ SolidQueue::Job, SolidQueue::FailedExecution, SolidQueue::ReadyExecution, SolidQueue::Process ].each(&:reset_column_information)
     again = []
     send = @bank.method(:send_payout)
