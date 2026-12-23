@@ -106,7 +106,13 @@ Map<String, dynamic> _details([String price = r'S$80']) => {
   'weekly': null,
 };
 
-TestApp _app(_Server server, {FakePushPhone? phone, CardForm? form}) => TestApp(
+TestApp _app(
+  _Server server, {
+  FakePushPhone? phone,
+  CardForm? form,
+  bool web = false,
+}) => TestApp(
+  web: web,
   token: 'saved',
   reply: (o) async {
     if (o.method == 'POST') await server.hold?.future;
@@ -224,6 +230,27 @@ void main() {
       final app = await details(t, server);
       server.answers['GET $_booking'] = _times(free: {'17:00'});
       await awayAndBack(t);
+      expect(find.text('$gone Pick another time.'), findsOneWidget);
+      await _tapText(t, '5:00 pm');
+      await _tapText(t, 'Next');
+      expect(find.text('Backhand please'), findsWidgets);
+      expect(_count(app, 'POST', _booking), 0);
+    });
+
+    _testPhone('in a browser, news a minute later does the same', (t) async {
+      const unread = 'GET /api/v1/notifications/unread';
+      final server = _Server()
+        ..answers[unread] = {'unread': 0, 'news_mark': 'one'};
+      final app = _app(server, web: true);
+      await _open(t, app, Routes.studentBook(_slug));
+      await _tapText(t, '7:00 am');
+      await _tapText(t, 'Next');
+      await _tapText(t, 'Title and note');
+      await typeIn(t, 'Note for Daniel', 'Backhand please');
+      server.answers['GET $_booking'] = _times(free: {'17:00'});
+      server.answers[unread] = {'unread': 1, 'news_mark': 'two'};
+      await t.pump(const Duration(minutes: 1));
+      await settle(t);
       expect(find.text('$gone Pick another time.'), findsOneWidget);
       await _tapText(t, '5:00 pm');
       await _tapText(t, 'Next');

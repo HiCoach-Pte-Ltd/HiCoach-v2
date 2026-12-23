@@ -93,7 +93,7 @@ void readLessonsAgain(
           earningsTrendProvider,
           scheduleProvider,
           requestsProvider,
-          coachNewsProvider,
+          newsProvider,
           lessonDetailsProvider,
           coach_class.groupClassProvider,
           studentsOverviewProvider,
@@ -322,7 +322,7 @@ class PushOpening {
         // read, now or at the next check.
         _ref
           ..invalidate(requestsProvider)
-          ..invalidate(coachNewsProvider)
+          ..invalidate(newsProvider)
           ..invalidate(homeControllerProvider);
       case PushFamily.chat:
         _ref.read(unreadMessagesProvider.notifier).refresh();
