@@ -202,8 +202,8 @@ class SessionController extends Notifier<SessionState> {
 
   /// Checks a saved token. 200 signs in, 401 clears it, anything else
   /// (no connection, server trouble, an answer the app cannot read) keeps it
-  /// and waits for a retry. With no connection a coach still gets in, as the
-  /// login last loaded: their Home and Schedule are kept on the phone
+  /// and waits for a retry. With no connection they still get in, as the
+  /// login last loaded: Home, and a coach's Schedule, are kept on the phone
   /// (docs/requirements.md, "No signal"), also when no answer has come after
   /// [showKeptAfter]. A sign-in the server has ended closes at the first
   /// answer.
@@ -239,7 +239,7 @@ class SessionController extends Notifier<SessionState> {
       final body = await answer.timeout(
         showKeptAfter,
         onTimeout: () async {
-          early = await _keptCoach();
+          early = await _keptLogin();
           return early == null ? answer : const {};
         },
       );
@@ -252,7 +252,7 @@ class SessionController extends Notifier<SessionState> {
       final user = await _keepLogin(body);
       state = SignedIn(user, last: await _lastSide(), restored: true);
     } on ApiError catch (e) {
-      final kept = e.status == 0 ? await _keptCoach() : null;
+      final kept = e.status == 0 ? await _keptLogin() : null;
       if (e.status == 401) {
         // The API client has already reported this 401; wait for that.
         await (_expiry ?? expire(token));
@@ -481,15 +481,15 @@ class SessionController extends Notifier<SessionState> {
     return user;
   }
 
-  /// The login kept from before, when it opens on the coach's side; else null
-  /// (none, unreadable, or the student's side, which keeps no screens).
-  Future<SignedIn?> _keptCoach() async {
+  /// The login kept from before; null when there is none, it can't be read or
+  /// it has no side to open on.
+  Future<SignedIn?> _keptLogin() async {
     try {
       final raw = await ref.read(lastLoginStoreProvider).read();
       if (raw == null) return null;
       final user = User.fromJson(jsonDecode(raw) as Map<String, dynamic>);
       final kept = SignedIn(user, last: await _lastSide(), kept: true);
-      return kept.side == Side.coach ? kept : null;
+      return kept.side == null ? null : kept;
     } on Object {
       return null;
     }
@@ -542,6 +542,7 @@ class SessionController extends Notifier<SessionState> {
       ref.read(lastLoginStoreProvider),
       ref.read(lastHomeStoreProvider),
       ref.read(lastScheduleStoreProvider),
+      ref.read(lastStudentHomeStoreProvider),
     ]) {
       try {
         await store.clear();

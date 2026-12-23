@@ -225,6 +225,7 @@ class TestApp {
   final TokenStore lastLogin = InMemoryTokenStore();
   final TokenStore lastHome = InMemoryTokenStore();
   final TokenStore lastSchedule = InMemoryTokenStore();
+  final TokenStore lastStudentHome = InMemoryTokenStore();
   final FakeAdapter adapter;
   final SocialSignIn social;
 
@@ -268,6 +269,7 @@ class TestApp {
       lastLoginStoreProvider.overrideWithValue(lastLogin),
       lastHomeStoreProvider.overrideWithValue(lastHome),
       lastScheduleStoreProvider.overrideWithValue(lastSchedule),
+      lastStudentHomeStoreProvider.overrideWithValue(lastStudentHome),
       socialSignInProvider.overrideWithValue(social),
       dioProvider.overrideWithValue(Dio()..httpClientAdapter = adapter),
       clockProvider.overrideWithValue(
