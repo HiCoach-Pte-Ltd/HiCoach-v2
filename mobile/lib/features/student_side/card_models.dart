@@ -43,6 +43,15 @@ String? paymentRouteFor(String apiPath) {
   };
 }
 
+/// "Your last payment didn't go through", what it was for and why, and the
+/// button to that lesson or class with the app's address of it.
+typedef LastFailed = ({
+  String title,
+  String line,
+  String button,
+  String address,
+});
+
 /// "Your card": the saved card, what is owed, and the words around them.
 /// While payments are off on the server only [title] and [offLine] are set.
 class CardScreen {
@@ -61,6 +70,18 @@ class CardScreen {
       noneLine = jsonOptString(j, 'none_line'),
       owed = switch (jsonOptMap(j, 'owed')) {
         final o? => Owed.fromJson(o),
+        null => null,
+      },
+      // Sent since 23 Dec 2026; an older server leaves it out.
+      lastFailed = switch (j.containsKey('last_failed')
+          ? jsonOptMap(j, 'last_failed')
+          : null) {
+        final f? => (
+          title: jsonString(f, 'title'),
+          line: jsonString(f, 'line'),
+          button: jsonString(f, 'button'),
+          address: jsonString(f, 'address'),
+        ),
         null => null,
       },
       shownCents = jsonShownCents(j),
@@ -91,6 +112,9 @@ class CardScreen {
 
   /// What is still owed; null with nothing.
   final Owed? owed;
+
+  /// The last payment on the card, when it didn't go through; else null.
+  final LastFailed? lastFailed;
 
   /// What "Pay now", or a card added here, takes; sent back with either. 0
   /// with nothing owed.

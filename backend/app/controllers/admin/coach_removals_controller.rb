@@ -6,9 +6,12 @@ module Admin
     def create
       paid = CoachRemovals.remove(coach, reason: text_param(:reason), by: current_staff, now: Time.current)
       students = paid.map(&:payer).uniq.size
-      back = if paid.empty? then "No student had unused package credit to pay back."
-      else "#{Copy.money(paid.sum(&:cents))} is going back to #{students == 1 ? '1 student' : "#{students} students"}."
+      credit_left = CoachRemovals.plan(coach, now: Time.current).left_line
+      back = if paid.any? then "#{Copy.money(paid.sum(&:cents))} is going back to #{students == 1 ? '1 student' : "#{students} students"}."
+      elsif credit_left then "No money goes back."
+      else "No student had unused package credit to pay back."
       end
+      back = "#{back} #{credit_left} They are named below, under \"Credit that is not paid back\"." if credit_left
       left = SwitchedOff::Booked.new(coach.user, now: Time.current).left_line
       redirect_to page, **(left ? { alert: "#{name} is removed. #{back} #{AccountSwitchesController::LEFT}" } : { notice: "#{name} is removed. #{back}" })
     rescue Refused => e
@@ -17,7 +20,7 @@ module Admin
 
     # POST /admin/coaches/:coach_id/removal/refunds/:refund_id/again
     def refund_again
-      refund = CardRefund.failed.where(package_purchase_id: coach.package_purchases.select(:id)).find(params[:refund_id])
+      refund = CardRefund.where(package_purchase_id: coach.package_purchases.select(:id)).find(params[:refund_id])
       Payments::SendRefund.again!(refund, by: current_staff)
       redirect_to page, notice: "#{Copy.money(refund.amount_cents)} is being sent back to the card again."
     rescue Refused => e

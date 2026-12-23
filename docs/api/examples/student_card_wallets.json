@@ -5,6 +5,7 @@
   "card": null,
   "none_line": "Lessons are paid by card. Add yours once and it is used for every lesson you book.",
   "owed": null,
+  "last_failed": null,
   "shown_cents": 0,
   "add_button": "Add a card",
   "opening_label": "Opening the card form",

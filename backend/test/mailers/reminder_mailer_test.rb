@@ -54,6 +54,15 @@ class ReminderMailerTest < ActionMailer::TestCase
     end
   end
 
+  # Ink on a mail app's own dark background can't be read, so every email brings its own.
+  test "every email sets its background with its text's colours, for a mail app in dark mode" do
+    [ email_for("lesson_unpaid", amount_cents: 8000), CodeMailer.code("a@example.sg", "Marcus", "482913", EmailCodes::PURPOSES["password_reset"]) ].each do |mail|
+      page = Nokogiri::HTML5(mail.html_part.body.to_s)
+      assert_select page, "meta[name=color-scheme][content=light]"
+      page.css("p").each { |line| assert line.ancestors("div[style*='background: #FFFFFF']").any?, line.text }
+    end
+  end
+
   test "a lesson that isn't paid for: how much, and that booking waits for it" do
     mail = email_for("lesson_unpaid", amount_cents: 8000)
     assert_equal "Your lesson on Sat 12 Dec isn't paid for yet", mail.subject
@@ -117,13 +126,15 @@ class ReminderMailerTest < ActionMailer::TestCase
     job.define_singleton_method(:perform) { |*, **| raise Net::OpenTimeout }
     assert_enqueued_with(job: SendEmailJob) { job.perform_now }
 
-    # Down for hours: tried again for about 4 hours, whatever way it can't be reached, and then it is an error.
+    # Down for hours: tried again for about 11 hours, at least every hour, whatever way it can't be reached, and then it is an error.
     [ Errno::ECONNREFUSED, SocketError, EOFError ].each do |down|
       clear_enqueued_jobs
       job = SendEmailJob.new("ReminderMailer", "urgent", "deliver_now", args: [])
       job.define_singleton_method(:perform) { |*, **| raise down }
-      9.times { job.perform_now }
-      assert_in_delta 4.hours, enqueued_jobs.sum { Time.zone.parse(_1["scheduled_at"]) - Time.current }, 1.hour
+      17.times { job.perform_now }
+      waits = enqueued_jobs.map { Time.zone.parse(_1["scheduled_at"]) - Time.current }
+      assert_in_delta 11.5.hours, waits.sum, 1.5.hours
+      assert_operator waits.max, :<, 70.minutes
       assert_raises(down) { job.perform_now }
     end
   end

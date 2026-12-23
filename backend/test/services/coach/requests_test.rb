@@ -102,6 +102,15 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     assert_equal "Earns the same as Priya", entry("James Wu")[:same_time][:compare_line]
   end
 
+  test "a request paid with credit and one paid by card say how each pays; one paid with both is not compared" do
+    lines = -> { [ "James Wu", "Priya Lim" ].map { entry(_1)[:same_time][:compare_line] } }
+    lessons(:priya_request).update!(reserved_credit_minutes: 60)
+    assert_equal [ "Pays by card; Priya pays with credit", "Paid with credit; James pays by card" ], lines.call
+    lessons(:priya_request).update!(reserved_credit_minutes: 30)
+    assert_equal [ nil, nil ], lines.call
+    assert_equal "Paid with 30 min of credit, then by card", entry("Priya Lim").dig(:lesson, :credit, :line)
+  end
+
   test "accepting from a stack asks first until the coach says not to" do
     assert entry("James Wu")[:same_time][:confirm]
     coach.update!(confirm_same_time_accept: false)
@@ -307,7 +316,7 @@ class Coach::RequestsTest < ActiveSupport::TestCase
     sarah = entry("Sarah Koh")
     series = recurring_series(:sarah_koh_wednesdays)
     assert_equal({ id: series.id, starts_at: "2026-12-16T19:00:00+08:00", ends_at: "2026-12-16T20:00:00+08:00",
-                   learner_name: "Sarah Koh", learner_age: nil, payer_name: nil, location_name: "Condo court, Tiong Bahru",
+                   learner_name: "Sarah Koh", learner_age: nil, payer_name: nil, location_name: "Condo court, Tiong Bahru", place_line: "Condo court, Tiong Bahru",
                    private_note: nil, private_note_from: nil, status: "waiting_for_coach", late_cancellation: false, weather_stopped: false,
                    rain: nil, money: { line: "You earn S$76.12 per lesson paid by card", card_cents: 8000, coach_receives_cents: 7612 },
                    credit: nil, card_missing: false, series: { weekday: 3, starts_on: "2026-12-16" }, reschedule: nil },
