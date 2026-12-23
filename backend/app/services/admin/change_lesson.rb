@@ -80,7 +80,7 @@ module Admin
       return if parts.empty?
 
       deadline = Payments::PlaceHold.deadline(lesson)
-      cancelled = now < deadline ? "on #{Copy.day_time(deadline)}, unless they add a card before" : "within minutes, unless they add a card first"
+      cancelled = now < deadline ? "on #{Copy.day_time(deadline)}, unless they add a card before" : "within 5 minutes, unless they add a card first"
       "#{payer.name} has no card, so the card's part of a longer lesson can't be held: #{parts.to_sentence(last_word_connector: " and ")}. " \
         "It is then cancelled #{cancelled}. A new day or time changes when."
     end

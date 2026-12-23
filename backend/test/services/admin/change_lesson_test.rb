@@ -91,7 +91,7 @@ class AdminChangeLessonTest < ActiveSupport::TestCase
       line = ->(at) { Admin::ChangeLesson.longer_line(one_off.reload, now: t(at)) }
       cant = "Lisa Moh has no card, so the card's part of a longer lesson can't be held: S$40 for 2 h, S$80 for 2 h 30 min and S$120 for 3 h. "
       assert_equal "#{cant}It is then cancelled on Tue 15 Dec, 10:00 am, unless they add a card before. A new day or time changes when.", line.(NOW)
-      assert_equal "#{cant}It is then cancelled within minutes, unless they add a card first. A new day or time changes when.", line.("2026-12-15 10:00")
+      assert_equal "#{cant}It is then cancelled within 5 minutes, unless they add a card first. A new day or time changes when.", line.("2026-12-15 10:00")
       assert_equal [ t("2026-12-16 11:00"), 60 ], [ one_off.reload.ends_at, one_off.reserved_credit_minutes ], "asking changes nothing"
 
       change(one_off, minutes: 90)
