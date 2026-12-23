@@ -76,6 +76,7 @@ module Emails
       lines = [ "We couldn't hold the payment for #{whose} place in #{title} on #{day_time}, so the place is given up. " \
                 "Nothing was charged." ]
       lines << "It was the third time, so the later weeks are given up too." if @data["weekly_ended"]
+      lines << "#{whose == "your" ? "You keep" : "#{Copy.first_name(@place.learner.name)} keeps"} the other weeks." if @data["keeps_other_weeks"]
       lines << "Check your card, then join again if there is still space."
       Message.new(subject: "#{whose.upcase_first} place in the class on #{day} is given up", lines: lines,
                   button: "Check your card", url: WebAddress.url("account/card?return_to=/g/#{@class.shared_code}"))

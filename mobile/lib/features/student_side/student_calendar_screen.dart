@@ -65,6 +65,9 @@ class _StudentCalendarScreenState extends ConsumerState<StudentCalendarScreen> {
   /// "Apple Calendar turned off." once it is.
   String? _done;
 
+  /// Lessons may still be in Google Calendar, in the server's words.
+  String? _left;
+
   /// An Apple Calendar change failed other than by a refusal (the phone's
   /// storage, or the screen read again after it): the failed line with Try
   /// again.
@@ -99,6 +102,7 @@ class _StudentCalendarScreenState extends ConsumerState<StudentCalendarScreen> {
     _refusal = null;
     _appleRefusal = null;
     _done = null;
+    _left = null;
     _failed = false;
   }
 
@@ -178,7 +182,7 @@ class _StudentCalendarScreenState extends ConsumerState<StudentCalendarScreen> {
     final apple = screen.apple;
     if (apple != null &&
         apple.on &&
-        !await askFirst(context, apple.replaceApple)) {
+        !await askBeforeAppleGoes(context, apple, apple.replaceApple)) {
       return;
     }
     if (!mounted) return;
@@ -205,11 +209,22 @@ class _StudentCalendarScreenState extends ConsumerState<StudentCalendarScreen> {
             ) ??
             false;
         if (!sure) return;
-        final notice = await calendar.disconnect();
+        final said = await calendar.disconnect();
+        if (said.left) return _sayLeft(messenger, said.notice);
         messenger
           ..hideCurrentSnackBar()
-          ..showSnackBar(SnackBar(content: Text(notice)));
+          ..showSnackBar(SnackBar(content: Text(said.notice)));
       });
+
+  /// Lessons may still be in Google Calendar: said on the screen, where it can
+  /// be read in peace, or over the page a person who left it is on.
+  void _sayLeft(ScaffoldMessengerState messenger, String notice) {
+    if (stillOpen(this)) {
+      setState(() => _left = notice);
+    } else {
+      messenger.showSnackBar(SnackBar(content: Text(notice)));
+    }
+  }
 
   /// "Use Apple Calendar" (or "Use this iPhone", [replace]), as
   /// [useAppleCalendar] does it.
@@ -217,8 +232,9 @@ class _StudentCalendarScreenState extends ConsumerState<StudentCalendarScreen> {
     StudentCalendar screen,
     AppleCalendarPart apple, {
     bool replace = false,
-  }) => _runApple(
-    (calendar) => useAppleCalendar(
+  }) => _runApple((calendar) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final notice = await useAppleCalendar(
       context,
       apple: apple,
       googleConnected: screen.googleConnected,
@@ -227,12 +243,20 @@ class _StudentCalendarScreenState extends ConsumerState<StudentCalendarScreen> {
         if (mounted) setState(() => _asking = asking);
       },
       turnOn: calendar.useApple,
-    ),
-  );
+    );
+    if (notice != null) _sayLeft(messenger, notice);
+  });
 
   void _turnOffApple(AppleCalendarPart apple) => _runApple((calendar) async {
     final messenger = ScaffoldMessenger.of(context);
-    if (!await askFirst(context, apple.turnOff, danger: true)) return;
+    if (!await askBeforeAppleGoes(
+      context,
+      apple,
+      apple.turnOff,
+      danger: true,
+    )) {
+      return;
+    }
     await calendar.turnOffApple();
     if (stillOpen(this)) {
       setState(() => _done = apple.doneLine);
@@ -258,7 +282,10 @@ class _StudentCalendarScreenState extends ConsumerState<StudentCalendarScreen> {
         return ref.refresh(_provider.future);
       },
       band: StudentPageBand(
-        when: apple?.rowLabel ?? screen?.title,
+        when:
+            apple?.rowLabel ??
+            screen?.title ??
+            (iphone ? 'Calendar' : 'Google Calendar'),
         // On an iPhone the intro is Google's part's own.
         about: apple == null ? screen?.intro : null,
         back: Routes.studentAccount,
@@ -289,6 +316,12 @@ class _StudentCalendarScreenState extends ConsumerState<StudentCalendarScreen> {
                   key: const ValueKey('apple-done'),
                   text: done,
                   good: true,
+                ),
+              if (_left case final left?)
+                _Note(
+                  key: const ValueKey('lessons-left'),
+                  text: left,
+                  good: false,
                 ),
               if (apple == null)
                 ..._google(screen)
