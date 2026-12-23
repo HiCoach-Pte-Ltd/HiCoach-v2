@@ -232,10 +232,15 @@ module GroupClasses
     # or, for the second check, "Cancelled: fewer than 3 students were in it when your cancellation
     # window closed. Nobody was charged."
     def self.too_few_line(group_class)
-      fewer = "fewer than #{group_class.min_students == 1 ? '1 student' : "#{group_class.min_students} students"}"
-      return "Cancelled: #{fewer} were in it when your cancellation window closed. Nobody was charged." if group_class.window_checked_at
+      "Cancelled: #{too_few_why(group_class.min_students, at_window: group_class.window_checked_at.present?)}. Nobody was charged."
+    end
 
-      "Cancelled: #{fewer} had joined by #{MINIMUM_CHECK} the night before. Nobody was charged."
+    # "fewer than 3 students had joined by 8 pm the night before"; of a class that runs with 1, "nobody had joined ...".
+    def self.too_few_why(minimum, at_window:)
+      fewer = "fewer than #{minimum} students" if minimum > 1
+      return "#{fewer ? "#{fewer} were" : 'nobody was'} in it when your cancellation window closed" if at_window
+
+      "#{fewer || 'nobody'} had joined by #{MINIMUM_CHECK} the night before"
     end
 
     # Once it has started nobody can join, so what is said while it fills goes; once it has ended, only that is said.
