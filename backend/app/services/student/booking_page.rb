@@ -445,11 +445,15 @@ module Student
     # says when a price is held. "S$80 is held on your card, not taken. Free to cancel until 24
     # hours before." only when something is held at booking; else only the cancelling. credit: credit pays for
     # all of it (Requests::Book#credit_pays?). split: it pays for a part and the card for the rest (Requests::Book#split).
-    # free: what it says about cancelling (cancel_line).
-    def money_line(held_cents = nil, credit: false, split: nil, free: cancel_line)
+    # free: what it says about cancelling (cancel_line). booked: why the card pays, for someone whose credit is all on
+    # lessons they have booked (Agenda#booked_credit_line).
+    def money_line(held_cents = nil, credit: false, split: nil, free: cancel_line, booked: booked_credit_line)
       return "Paid with your credit. #{free}" if credit
       return [ "#{Copy.duration(split.credit_minutes)} of your credit is used.", rest_line(split.card_cents, held_cents), free ].compact.join(" ") if split
-      return free if held_cents&.zero? || !Payments.on?
+      return free unless Payments.on?
+
+      free = [ free, booked ].compact.join(" ")
+      return free if held_cents&.zero?
       return "#{Copy.money(held_cents)} is held on your card, not taken. #{free}" if held_cents
 
       "The price of a lesson in the next #{Lessons::Payment::HOLD_DAYS_BEFORE} days is held on your card, not taken. #{free}"
@@ -465,11 +469,13 @@ module Student
       "#{Copy.money(card_cents)} is paid by card: #{Copy.money(held_cents)} of it is held now, not taken."
     end
 
-    # The money line for a request (a Requests::Book) as it stands.
+    def booked_credit_line = (Agenda.new(@user, now: @now).booked_credit_line(@coach) if @user)
+
+    # The money line for a request (a Requests::Book) as it stands. Credit doesn't pay for a class, so there it isn't named.
     def request_money_line(book)
       late = book.late_to_cancel
       free = cancel_line(late, all: late.positive? && !book.weekly? && late == book.asked.runs.size, noun: book.class? ? "class" : "lesson")
-      [ money_line(book.held_cents, credit: book.credit_pays?, split: book.split, free: free), renewal_line(book), book.least_line ].compact.join(" ")
+      [ money_line(book.held_cents, credit: book.credit_pays?, split: book.split, free: free, booked: (booked_credit_line unless book.class?)), renewal_line(book), book.least_line ].compact.join(" ")
     end
 
     def renewal_line(book)

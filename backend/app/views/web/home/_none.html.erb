@@ -3,7 +3,7 @@
 <section class="web-empty">
   <h2 class="web-empty-title"><%= title %></h2>
   <% if Student::Home.find_coach?(current_user) %>
-    <p class="web-empty-text"><%= Student::Home::FIND_LINE %></p>
+    <p class="web-empty-text"><%= Student::Home.find_line %></p>
     <a class="web-button" href="/explore"><%= Explore::Words::TITLE %></a>
   <% else %>
     <p class="web-empty-text"><%= line %></p>

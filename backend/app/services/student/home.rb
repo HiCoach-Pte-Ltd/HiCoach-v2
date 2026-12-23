@@ -11,6 +11,16 @@ module Student
     # The app's Home for someone with no coach at all (HasCoach; slice 11, gap choice 3), with the button to
     # Find a coach (Recommended: Claude's choice, 14 Dec 2026).
     FIND_LINE = "Find a coach, or open your coach's link.".freeze
+    # Said to everyone with no coach for some weeks after the move from the old app: somebody whose account didn't move,
+    # or who signed in with another email, gets a new, empty one. It is the same for every email, so it tells nobody
+    # who the old app knew. It ends by itself.
+    OLD_APP_LINE = "Used HiCoach before? If your lessons aren't here, sign in with the email you used then, or write to #{Emails::HELP}.".freeze
+    OLD_APP_SHOWN = 8.weeks
+
+    def self.find_line(now: Time.current)
+      moved_at = V1Import.pick(:created_at)
+      [ FIND_LINE, (OLD_APP_LINE if moved_at && now < moved_at + OLD_APP_SHOWN) ].compact.join(" ")
+    end
 
     # Whether Home offers "Find a coach": only to someone who has no coach yet (HasCoach).
     def self.find_coach?(user) = !HasCoach.call(user)
@@ -21,7 +31,7 @@ module Student
       group_class.weekly? && (!every_week || group_class.starts_at <= Time.current) ? GroupClasses::Page.week_path(group_class) : "/g/#{group_class.shared_code}"
     end
     # One of the student's coaches: where to book and to message them, and the credit the student
-    # has with them ("3 h of credit until 1 Oct"; Agenda#credit_lines).
+    # has with them ("3 h of credit until 1 Oct"; Agenda#coach_credit_lines).
     # closed_line: said in place of "Book" and "Message" for a coach who can't be booked now.
     # not_renewed: the packages of theirs that didn't renew lately (NotRenewed).
     # review: "Rate Daniel" or "Change your review" (ReviewPage.link), once a lesson has been taught; or nil.
@@ -125,7 +135,7 @@ module Student
         found.map do |coach|
           name = coach.user.name
           CoachCard.new(name: name, first_name: Copy.first_name(name), photo_url: coach.photo_link,
-                        booking_path: "/#{coach.slug}", chat_path: "/chat/#{coach.slug}", credit_lines: @agenda.credit_lines(coach),
+                        booking_path: "/#{coach.slug}", chat_path: "/chat/#{coach.slug}", credit_lines: @agenda.coach_credit_lines(coach),
                         renewals: renewals(coach), not_renewed: not_renewed(coach), closed_line: (Copy.refusal("coach_off") unless Identity::Access.bookable?(coach)),
                         review: reviews[coach.id])
         end
