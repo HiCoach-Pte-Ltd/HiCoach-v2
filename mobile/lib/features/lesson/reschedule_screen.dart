@@ -12,6 +12,7 @@ import '../../core/api/api_error.dart';
 import '../../core/format/sg_format.dart';
 import '../../core/widgets/avatar.dart';
 import '../../core/widgets/day_strip.dart';
+import '../../core/widgets/label_and_value.dart';
 import '../../core/widgets/section_label.dart';
 import '../../core/widgets/list_row.dart';
 import '../../core/widgets/milestone_row.dart' show HcList;
@@ -390,8 +391,8 @@ class _Picker extends ConsumerWidget {
     final t = SgFormat.toSingapore(options.lesson.startsAt);
     final own = DateTime.utc(t.year, t.month, t.day);
     return days.where((d) => d.date == day).firstOrNull ??
-        days.where((d) => d.date == own && !d.dayOff).firstOrNull ??
-        days.firstWhere((d) => !d.dayOff, orElse: () => days.first);
+        days.where((d) => d.date == own && d.offWord == null).firstOrNull ??
+        days.firstWhere((d) => d.offWord == null, orElse: () => days.first);
   }
 
   @override
@@ -594,7 +595,8 @@ class _Week extends StatelessWidget {
                 name: SgFormat.day(d.date).split(' ').first,
                 date: '${d.date.day}',
                 label: SgFormat.day(d.date),
-                off: d.dayOff,
+                off: d.offWord != null,
+                offWord: d.offWord ?? '',
                 today: d.date == today,
               ),
           ],
@@ -626,27 +628,27 @@ class _Times extends StatelessWidget {
     final c = context.colors;
     final slots = day.slots;
     final next = day.nextFree;
+    final heading = HcSectionLabel(
+      '${SgFormat.day(day.date)} · ${options.lengthLine}',
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: HiCoachShape.space8,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.baseline,
-          textBaseline: TextBaseline.alphabetic,
-          children: [
-            Expanded(
-              child: HcSectionLabel(
-                '${SgFormat.day(day.date)} · ${options.lengthLine}',
-              ),
-            ),
-            Text(
+        if (slots.isEmpty)
+          heading
+        else
+          HcLabelAndValue(
+            gap: 0,
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            label: heading,
+            value: Text(
               'Crossed out: busy',
               style: HiCoachText.caption.copyWith(color: c.grey),
             ),
-          ],
-        ),
+          ),
         Text(
-          day.hoursLine ?? 'Day off',
+          day.offWord ?? day.hoursLine ?? '',
           style: HiCoachText.caption.copyWith(color: c.grey),
         ),
         if (day.noFreeLine != null)

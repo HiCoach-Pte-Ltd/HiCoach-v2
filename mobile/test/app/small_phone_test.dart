@@ -64,12 +64,7 @@ void main() {
       final h = t.ensureSemantics();
       await t.runAsync(loadAppFonts);
       await openCoach(t, coachApp(), route);
-      // shortcut: "Day off" and the heading beside "Crossed out: busy" still
-      // split on Moving a lesson; mend them and check it too once #1003, which
-      // rewrites both lines, is in.
-      if (route != Routes.reschedule('l1')) {
-        expect(brokenWords(t), isEmpty);
-      }
+      expect(brokenWords(t), isEmpty);
       expect(_cut(t), isEmpty);
       _controlsAreFine(t);
       await expectLater(t, meetsGuideline(textContrastGuideline));

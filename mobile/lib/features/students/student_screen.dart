@@ -13,6 +13,7 @@ import '../../app/theme/hicoach_theme.dart';
 import '../../core/api/api_error.dart';
 import '../../core/auth/session_controller.dart';
 import '../../core/format/sg_format.dart';
+import '../../core/widgets/class_card.dart';
 import '../../core/widgets/dialogs.dart';
 import '../../core/widgets/lesson_card.dart';
 import '../../core/widgets/not_loaded.dart';
@@ -73,12 +74,31 @@ class StudentScreen extends ConsumerWidget {
   ) {
     final c = context.colors;
     final empty = HiCoachText.label.copyWith(color: c.grey);
-    // The lesson may be changed there (moved, cancelled, its charge waived),
-    // so the page is read again on the way back.
-    Future<void> open(String lessonId) async {
-      await context.push(Routes.lesson(lessonId));
+    // The lesson or class may be changed there (moved, cancelled, its charge
+    // waived), so the page is read again on the way back.
+    Future<void> open(String route) async {
+      await context.push(route);
       if (context.mounted) ref.invalidate(studentPageProvider(learnerId));
     }
+
+    final comingUp = <(DateTime, Widget)>[
+      for (final lesson in page.comingUp)
+        (
+          lesson.startsAt,
+          HcLessonCard(
+            lesson: lesson,
+            onTap: () => open(Routes.lesson(lesson.id)),
+          ),
+        ),
+      for (final groupClass in page.classesComingUp)
+        (
+          groupClass.startsAt,
+          HcClassCard(
+            groupClass: groupClass,
+            onTap: () => open(Routes.groupClass(groupClass.id)),
+          ),
+        ),
+    ]..sort((a, b) => a.$1.compareTo(b.$1));
 
     return [
       StudentCard(student: page.student, packagesOnOffer: page.packagesOnOffer),
@@ -89,19 +109,19 @@ class StudentScreen extends ConsumerWidget {
       const SizedBox(height: HiCoachShape.space24),
       const HcSectionLabel('Coming up'),
       const SizedBox(height: HiCoachShape.space8),
-      if (page.comingUp.isEmpty) Text('Nothing booked', style: empty),
-      // The lesson card shows the time, not the day, so the day goes above.
-      for (final lesson in page.comingUp) ...[
+      if (comingUp.isEmpty) Text('Nothing booked', style: empty),
+      // A card shows the time, not the day, so the day goes above.
+      for (final (startsAt, card) in comingUp) ...[
         Padding(
           padding: const EdgeInsets.only(left: 2, bottom: HiCoachShape.space4),
           child: Text(
-            SgFormat.day(SgFormat.toSingapore(lesson.startsAt)),
+            SgFormat.day(SgFormat.toSingapore(startsAt)),
             style: HiCoachText.labelStrong.copyWith(color: c.ink),
           ),
         ),
         Padding(
           padding: const EdgeInsets.only(bottom: HiCoachShape.space12),
-          child: HcLessonCard(lesson: lesson, onTap: () => open(lesson.id)),
+          child: card,
         ),
       ],
       const SizedBox(height: HiCoachShape.space12),
@@ -110,7 +130,15 @@ class StudentScreen extends ConsumerWidget {
       if (page.history.isEmpty)
         Text('No lessons yet', style: empty)
       else
-        _History(rows: page.history, thisYear: thisYear, onOpen: open),
+        _History(
+          rows: page.history,
+          thisYear: thisYear,
+          onOpen: (row) => open(
+            row.classTitle == null
+                ? Routes.lesson(row.id)
+                : Routes.groupClass(row.id),
+          ),
+        ),
       if (page.nextPage != null) ...[
         const SizedBox(height: HiCoachShape.space12),
         _ShowMore(learnerId: learnerId),
@@ -323,7 +351,7 @@ class _History extends StatelessWidget {
 
   final List<HistoryRow> rows;
   final int thisYear;
-  final void Function(String lessonId) onOpen;
+  final void Function(HistoryRow row) onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -343,7 +371,7 @@ class _History extends StatelessWidget {
             _HistoryRowTile(
               row: row,
               thisYear: thisYear,
-              onTap: () => onOpen(row.id),
+              onTap: () => onOpen(row),
             ),
           ],
         ],
@@ -396,6 +424,11 @@ class _HistoryRowTile extends StatelessWidget {
                     SgFormat.times(start, end),
                     style: HiCoachText.caption.copyWith(color: c.grey),
                   ),
+                  if (row.classTitle case final title?)
+                    Text(
+                      title,
+                      style: HiCoachText.caption.copyWith(color: c.grey),
+                    ),
                   if (place != null)
                     Text(
                       place,

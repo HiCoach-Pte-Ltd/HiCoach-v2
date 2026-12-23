@@ -45,10 +45,17 @@ class HcWholeText extends StatelessWidget {
 /// An address (an email, a link) still breaks: shrunk to one line, it would be
 /// too small to read.
 class HcWholeWords extends StatelessWidget {
-  const HcWholeWords(this.text, {super.key, required this.style, this.width});
+  const HcWholeWords(
+    this.text, {
+    super.key,
+    required this.style,
+    this.width,
+    this.textAlign,
+  });
 
   final String text;
   final TextStyle style;
+  final TextAlign? textAlign;
 
   /// The space it has, for a parent that can't measure it (an
   /// [IntrinsicHeight]).
@@ -56,7 +63,9 @@ class HcWholeWords extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (!HcLayout.largeTextOf(context)) return Text(text, style: style);
+    if (!HcLayout.largeTextOf(context)) {
+      return Text(text, style: style, textAlign: textAlign);
+    }
     return switch (width) {
       final width? => _fitted(context, width),
       null => LayoutBuilder(builder: (c, box) => _fitted(c, box.maxWidth)),
@@ -76,7 +85,12 @@ class HcWholeWords extends StatelessWidget {
       if (widest <= width - 1) break;
       scale *= (width - 1) / widest;
     }
-    return Text(text, style: style, textScaler: TextScaler.linear(scale));
+    return Text(
+      text,
+      style: style,
+      textAlign: textAlign,
+      textScaler: TextScaler.linear(scale),
+    );
   }
 
   double _widest(TextStyle style, TextScaler scaler) {
