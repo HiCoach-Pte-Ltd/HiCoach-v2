@@ -38,6 +38,9 @@
 #   after the hold was placed (Credits::TopUp). When the credit pays for part of the lesson the hold
 #   stays as it is, and only the card's part is taken from it at the end (Payments::Charge).
 #
+# - Before any of it, Airwallex is asked about each payment that waits for the student's bank (Payments::AskApprovals), so
+#   none that was approved is cancelled or let go because the message about it was lost.
+#
 # Places in group classes have their own job (ClassPaymentsJob).
 #
 # When Airwallex can't be reached, a release is left for the next run. A lesson or a hold that fails for another
@@ -56,6 +59,7 @@ class CardHoldsJob < ApplicationJob
     return unless Payments.on?
 
     now = Time.current
+    @asked = Payments::AskApprovals.new(CardPayment.for_lessons, now: now)
     renew(now)
     place(now)
     forget_settled(now)
@@ -105,6 +109,8 @@ class CardHoldsJob < ApplicationJob
       next if Payments::PlaceHold.left_alone?(lesson)
 
       lost = LostHold.payment_for(lesson)
+      next if lost.nil? && @asked.wait_for_hold?(lesson)
+
       at_once = Payments::CardGrace.paid_at_once?(lesson)
       payment = try_hold(lesson, now, lost, at_once: at_once)
       next if payment&.held?
@@ -182,6 +188,7 @@ class CardHoldsJob < ApplicationJob
   def release(now)
     CardPayment.open.for_lessons.includes(lesson: :cancellation).find_each do |payment|
       next unless left_over?(payment, now)
+      next if @asked.wait?(payment.subject, since: payment.updated_at + LEFT_BEHIND_AFTER)
 
       Payments::ReleaseHold.new(payment, now: now).call
     rescue Payments::Unavailable => e

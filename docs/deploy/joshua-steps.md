@@ -10,7 +10,7 @@ A step that needs one asks for it in Cloud Shell or on the company's own page. W
 ## Today's order (23 Dec 2026)
 
 **First, tell Claude "yes to P26, then start the test build".** P26 adds a sentence about the camera, and without it Apple may not take the
-build. The build takes about 45 minutes, and rows 1 to 3 fit into that time. Nothing here stops or changes the old app.
+build. With Apple's part it takes about 45 minutes, and rows 1 to 3 fit into that time. Nothing here stops or changes the old app.
 
 | | What you do | The clicks | Your time | What it unlocks |
 |---|---|---|---|---|
@@ -79,7 +79,7 @@ leaves out the waiting. Rows 1 to 5 are "Today's order", above.
 |---|---|---|---|---|
 | **Weeks before the night** | | | | |
 | 6 | Make the live server, with its jobs off | `live.md`, steps 1 to 6 | About 2 hours | Row 1, and Airwallex's approval of the real account |
-| 7 | Crash reports, and Apple's key for closed accounts | N, P | 35 minutes | Row 6, and your sentence in the privacy policy for N |
+| 7 | Crash reports, Apple's key for closed accounts, and HiCoach as a sender to Apple's private addresses | N, P, V | 50 minutes | Row 6, and your sentence in the privacy policy for N. V waits only for Amazon (`staging.md`, step 10), and must be done before the night |
 | 8 | Rehearse the night on the live server while it is empty, then empty it. The old app keeps running, and v2's jobs stay off the whole time | H, then `cutover.md`, "The night on one page", and S for what only a trial can answer | An evening | Row 6, and Claude beside you |
 | 9 | hicoach.app moves, jobs on, the reviewers' sign-ins, watching | `live.md`, steps 7 to 10 | About 1 hour 15 minutes | Row 8 |
 | 10 | Send the app to both stores, and hold the release | O (F is part of it) | About 1 hour | Rows 4, 7 and 9, then the stores |
@@ -330,9 +330,12 @@ gives the names of the files. Only coaches' photos and intro videos are copied: 
 You tell Claude to start it, or press one button on Codemagic. It builds the app for both phones and sends the iPhone app to
 TestFlight and the Android app to Google Play's internal testing. Nothing goes to the public. Claude has no phone, so the tries are yours.
 
-**What is known (23 Dec 2026).** Both apps built and were signed on Codemagic on 18 Dec (its builds 9 and 11). Build 12, on
-19 Dec, reached Google Play. Nobody wrote down whether its iPhone app arrived in TestFlight, or any try on a phone. Since
-then the icon, the name, the launch screen, one notice icon, Apple's privacy file, one small library and the iPhone's side of
+**What is known (23 Dec 2026).** Both apps built and were signed on Codemagic on 18 Dec (its builds 9 and 11). Builds 12
+and 13 sent both apps off and then turned red at **Publishing**. Apple took the iPhone app both times, so it may be in TestFlight. **Don't install it over
+today's HiCoach**: it is from 18 Dec, before the app was made safe for a phone that has the old one. Wait for the next build. Google
+Play had the Android app of build 12. No try on a phone was written down. The way both apps are handed over was mended on 24 Dec, and only
+the next build can show that it works. Since build 13 the icon, the name, the launch screen, one notice icon, Apple's privacy
+file, one small library and the iPhone's side of
 Apple Calendar (`AppDelegate.swift`) have changed.
 **The Android app of 23 Dec builds:** Claude ran Codemagic's own Android step on its machine, with a throwaway key, and the
 app opened to its sign-in page and the email sign-in on a pretend phone (Android 11). The iPhone app can't be built without a
@@ -368,7 +371,10 @@ Claude can do steps 1 to 3: tell it "start the test build", in a session that ru
    TestFlight + Play internal testing**, then press **Start new build**.
    - What you should see: a list of steps that turn green one by one. You can close the page. Codemagic emails
      the HiCoach Google account when it ends.
-3. Wait about 45 minutes. If a step turns red, find it in "If a step turns red" below.
+3. Wait about 25 minutes. If a step turns red, find it in "If a step turns red" below.
+   - **A green build doesn't yet mean that the Android app arrived.** Click the step **Send the Android app to Google Play**. Its last
+     line says **ARRIVED at Google Play**, or **NOT SENT to Google Play**. With the second, go to "Two more things can happen after
+     a green build" below.
 4. **The iPhone.**
    1. On the computer, open `https://appstoreconnect.apple.com` → **Apps** → **HiCoach** → **TestFlight**. The new build is
       under **2.0.0** (in the menu on the left, under **Builds**, press **iOS**). "Processing" is normal for up to 30 minutes.
@@ -420,14 +426,14 @@ HiCoach back first ("Before you start" says how).
 
 **If a step turns red**
 
-Nothing is broken: the build stopped before it sent anything, unless the red step is **Publishing**. Click the red step to
+Nothing is broken, and nothing reached the public. The Android app may be in Play Console already, as a draft. Click the red step to
 see its last lines.
 
 | The red step | What it means | What you do |
 |---|---|---|
 | Any step, with "signing", "certificate", "profile" or "doesn't include" | Codemagic can't sign the iPhone app, or its signing profile is older than what the app asks for | Step 1b, near the end of this page, then start again |
 | Work out the next build number, with "agreement" | Apple wants a new agreement accepted | `https://developer.apple.com/account` and App Store Connect → **Business**: read and accept what waits there. Then start again |
-| Publishing, with "full-screen intent" | Google Play wants its form about full-screen notices | G, then start again |
+| Send the Android app to Google Play, with "full-screen intent" | Google Play wants its form about full-screen notices. The build stays green | G, then send the app by hand, without a new build ("Two more things can happen after a green build" below) |
 | Check app settings are present | A value is missing in Codemagic. The line that starts with STOPPED names it | "The step that checks the settings" below, then start again |
 
 **Anything else:** start again once, because a download or a test can fail by chance. If the same step is red again, tell
@@ -454,10 +460,12 @@ Two more things can happen after a green build:
 
 - **An email from Apple with "ITMS-" and a number.** Apple found something in the iPhone app, and it won't show in
   TestFlight. Send Claude the whole email. With **ITMS-90683** and `NSCameraUsageDescription`, it is P26 above.
-- **A line about "beta review" that failed.** Codemagic also asks Apple to look at the app for testers outside HiCoach. You
-  are an internal tester, so you don't need it.
+- **The step "Send the Android app to Google Play" says NOT SENT to Google Play.** The iPhone app isn't touched by it, and you don't need a new build.
+  Send Claude the step's last lines first. If Claude says so: on the build's page, under **Artifacts**, download the file that ends in
+  `.aab`. In step 5.1, press **Create new release** and drop the file there. Then go on with step 5.2.
 
-Each try uses about 45 of the 500 free minutes a month. Claude can also start the build, and read what went wrong, in a
+Each try uses about 20 of Codemagic's 250 free minutes a month. They start again on the 1st. On 24 Dec about 34 were left for December,
+so there is probably time for one try before 1 January. Claude can also start the build, and read what went wrong, in a
 session that runs in the Default environment: the Codemagic token is only there.
 
 ### T. Put the website's repairs on hicoach.app (2 minutes)
@@ -1050,6 +1058,45 @@ place on their iPhone.
 
 To switch it off: delete the GitHub variable and run the Staging workflow again. Accounts then close as today.
 
+### V. Apple's private addresses: let HiCoach's email through (15 minutes, before the night)
+
+Someone who signs in with Apple can hide their email. HiCoach then has an address that ends in `@privaterelay.appleid.com`, and Apple
+passes on only what comes from a sender it knows. Until HiCoach is on Apple's list, none of its email reaches these people. The worst case
+is somebody from the old app who needs an emailed code to get in: it never arrives, and their lessons and credit stay out of reach.
+
+**Needed before:** the night (row 15). From then on moved people sign in, and some are sent a code. It touches nothing in the old app.
+
+**Before you start:** Amazon must show `hicoach.app` as **Verified** (`staging.md`, step 10, part A). Its three records are what
+proves to Apple that an email is really from HiCoach.
+
+Steps 1 to 6 were read on Apple's help page on 23 Dec 2026. The names marked * are from memory. **No screen in this section was opened from here.**
+
+1. Open `https://developer.apple.com/account/resources` and sign in as the Account Holder or an Admin.
+2. Press **Services** on the left, then **Configure** under **Sign in with Apple for Email Communication**.
+3. Look at the table under **Email Sources**. If `hicoach.app` is in it already, go on with step 6. Leave every other line as it is: the old
+   app may use it.
+4. Press the **+** beside **Email Sources**. Type `hicoach.app`, with nothing before or after it, and press **Next**.
+5. Check what it shows and press **Register**.
+6. **What you should see:** `hicoach.app` in the table, and beside it whether it passed the **SPF** check. SPF is a line in the domain's records
+   that names who may send its email.
+   - Passed: go on with step 7.
+   - Not passed: **change nothing in the domain's records**, because HiCoach's own @hicoach.app mail uses them. Send Claude a picture of the
+     table. Apple also accepts the proof from Amazon's three records, so do step 7 all the same: it tells whether email gets through.
+
+**Try it.** Amazon has to have said yes to sending to everyone first (`staging.md`, step 10, part B, 2).
+
+7. On your iPhone, open the test site's student pages,
+   `https://hicoach-backend-staging-139369729295.asia-southeast1.run.app/home`. Press **Continue with Apple** and choose **Hide My Email**\*. If
+   Apple doesn't ask, you have signed in to HiCoach with this Apple Account before: go on with step 8 and see which address it shows.
+8. On the iPhone: **Settings →** your name **→ Sign in with Apple**\* **→ HiCoach**. Copy the address that ends in
+   `@privaterelay.appleid.com`. If there is none, you shared your real email, and this Apple Account can't try it. Tell Claude.
+9. On a computer, open `https://console.aws.amazon.com/ses`, with **Singapore** at the top right. Then **Identities → hicoach.app → Send test
+   email**\*. From: `no-reply`\*. Scenario: **Custom**\*. Recipient: the address from step 8. Any subject and text. Press **Send test email**\*.
+10. **What you should see:** the email in your own inbox within a few minutes, from no-reply@hicoach.app. Look in spam too.
+    Nothing after 15 minutes: send Claude a picture of Apple's table from step 6 and of what Amazon showed after sending.
+
+Tell Claude how it went. The live server sends from the same address, so this is done once for both.
+
 ## 1b. Renew the signing profile Codemagic keeps (5 minutes, only when a build asks for it)
 
 Do it when a build says the profile "doesn't include" something, or can't find a profile. The profile also ends by itself after a year.
@@ -1071,7 +1118,7 @@ It was last done by 18 Dec 2026.
   1. **Advertising ID**: change the answer to **No**. The new app asks for no such permission and has no ads or analytics in it (checked in
      the 2.0.0 app, 18 Dec 2026).
   2. **Location permissions**: check that Play no longer lists it. The new app never asks where the phone is.
-  3. Tell Claude. It then sets `submit_as_draft` in `codemagic.yaml` back to `false`, so that test builds publish themselves.
+  3. Tell Claude. It then takes `--draft` out of `codemagic.yaml`, so that test builds publish themselves.
 
 ## Already done, nothing to do
 

@@ -90,6 +90,31 @@ class LinkMoneyTakenEarlyTest < ActionDispatch::IntegrationTest
     assert_empty told
   end
 
+  # Accept failed with an error the first time, and worked the second.
+  test "credit for part of the lesson came after the money was taken: Sarah presses Accept once, and the money pays" do
+    [ true, false ].each_with_index do |new_app, i|
+      start_again
+      made = paid_early(link(starts_at: t("2026-12-17 #{10 + (2 * i)}:00").iso8601))
+      CreditBatch.create!(payer: sarah, coach_profile: daniel, sport: sports(:tennis), source: "waiver", minutes: 30, added_at: now, expires_on: "2027-06-30")
+      LessonLinks::Confirm.new(made, sarah, now: now, learner_name: "Sarah Koh", shown_cents: (page(made).shown_cents if new_app)).call
+      booked = made.first_lesson.reload
+      assert_equal [ "confirmed", 0, [ [ "held", 8000 ] ] ], [ booked.status, booked.reserved_credit_minutes, booked.card_payments.pluck(:status, :charged_cents) ]
+      assert_equal [ [ "waiver", 30, 0 ] ], CreditBatch.where(payer: sarah).map { [ _1.source, _1.minutes, _1.taken_minutes ] }
+    end
+  end
+
+  test "the money paid beside credit, and more credit came since: together they pay for all of it, and the card is asked for nothing" do
+    give = ->(minutes) { CreditBatch.create!(payer: sarah, coach_profile: daniel, sport: sports(:tennis), source: "waiver", minutes: minutes, added_at: now, expires_on: "2027-06-30") }
+    give.(30)
+    made = paid_early(link)
+    give.(15)
+    LessonLinks::Confirm.new(made, sarah, now: now, learner_name: "Sarah Koh").call
+    booked = made.first_lesson.reload
+    assert_equal [ "confirmed", 60, [ [ "credited", 4000 ] ] ], [ booked.status, booked.reserved_credit_minutes, booked.card_payments.pluck(:status, :charged_cents) ]
+    # 45 min given and 30 min for the S$40, less the lesson.
+    assert_equal 15, Credits.balance(payer_id: sarah.id, coach_profile_id: daniel.id, sport_id: sports(:tennis).id, now: now).minutes
+  end
+
   test "money that paid for the part beside Sarah's credit: the page names both" do
     CreditBatch.create!(payer: sarah, coach_profile: daniel, sport: sports(:tennis), source: "waiver", minutes: 30, added_at: now, expires_on: "2027-06-30")
     made = paid_early(link)

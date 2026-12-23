@@ -646,7 +646,8 @@ class WebPackageLinkPagesTest < ActionDispatch::IntegrationTest
         first.credit_batch.update!(minutes: 60)
         sign_in
         get path
-        line = "You already have this package, and it renews automatically. It is down to its last hour: once that is booked, S$955 is taken from your card."
+        line = "You already have this package, and it renews automatically. It is down to its last hour: once that is booked, S$955 is taken from your card. " \
+               "Your weekly lesson can book it by itself, as soon as Sun 13 Dec."
         assert_select "#buy p.web-money", text: line, count: 1
         assert_operator response.body.index("You already have this package"), :<, response.body.index('id="paynow-start"')
         assert_operator response.body.index("You already have this package"), :<, response.body.index('id="buy-pay"')
