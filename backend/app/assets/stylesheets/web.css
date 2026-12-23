@@ -643,7 +643,7 @@ a.web-past:active, a.web-chat-row:active, a.web-row-link:active { background: va
   padding: var(--space-2) var(--gutter) var(--space-6); background: var(--ink); color: var(--paper);
   border-radius: 0 0 var(--radius-lg) var(--radius-lg);
 }
-.web-head-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.web-head-top { display: flex; flex-wrap: wrap; align-items: center; min-height: 48px; justify-content: space-between; gap: var(--space-2); }
 /* The arrow sits on the text's edge, as in the drawing; the 48px target reaches past it. */
 .web-head-back {
   display: inline-flex; align-items: center; gap: 2px; min-height: 48px; margin-left: -10px; padding: 0 var(--space-3) 0 var(--space-1);
@@ -1225,7 +1225,7 @@ a.web-time { text-decoration: none; }
 .web-field input[aria-invalid="true"], .web-field select[aria-invalid="true"] { border-color: var(--danger); }
 .web-box .web-who > legend { margin-bottom: 0; }
 
-/* "Remove Ethan?": what it does, the Danger button, then "Keep it". */
+/* "Remove Ethan?": what it does, the Danger button, then "Keep Ethan". */
 .web-sure p { margin: 0 0 var(--space-2); }
 
 /* Google Calendar: connected says so with a tick; switched off, the empty card leads on to Lessons. */

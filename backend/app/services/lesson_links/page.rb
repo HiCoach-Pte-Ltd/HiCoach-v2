@@ -160,6 +160,12 @@ module LessonLinks
       @still_booked ||= @link.recurring_series.lessons.where(status: "confirmed").where("ends_at > ?", @now).order(:starts_at).to_a
     end
 
+    # The page of a lesson this login accepted here and that was cancelled since: it has the reason and what
+    # became of the money. A weekly lesson's page says what is still booked instead.
+    def cancelled_lesson_path
+      "/home/lessons/#{@lesson.id}" if state == :cancelled && @user && @link.claimed_by_id == @user.id && !@link.recurring_series
+    end
+
     # The court or meeting point (it can be a home's unit number) is for the people the link is for, once signed in:
     # anyone the link was passed on to can open the page.
     def place_line
