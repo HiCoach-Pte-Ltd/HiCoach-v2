@@ -39,8 +39,9 @@ module Student
       def button_line = now_cents ? "#{button} and pay #{Copy.money(now_cents)}" : button
     end
 
-    # A package that didn't renew, or whose payment by hand was let go (Packages::Buy.sweep): why, in the words of the notice the app has, and the page where it is bought again,
-    # with that page's button; no button when there is nothing to buy.
+    # A package that didn't renew, or whose payment by hand was let go (Packages::Buy.sweep): why, in the words of the
+    # notice the app has, and the page where it is bought again, with that page's button; no button when there is
+    # nothing to buy.
     NotRenewed = Data.define(:line, :button, :path)
     # The app and its notices aren't on the website, so Home says it for this long, or until the package is bought again.
     NOT_RENEWED_SHOWN = 4.weeks
