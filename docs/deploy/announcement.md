@@ -15,13 +15,24 @@ Each draft says only what the plan says today. None of them makes a promise abou
 
 Check these on the day you send. The drafts are wrong if one of them has changed:
 
-- **Cards.** The drafts tell every student to add their card again, because moving saved cards isn't built
-  (`cutover.md`, "The night, in order"). If Airwallex does bring the cards over, send the part about cards only to the
-  students whose card didn't move, as the spec says.
-- **Photos and videos.** Moving them isn't built either, so the coaches' drafts ask for them again. If they do move,
-  take that line out.
+- **Cards.** Each student gets one of two versions, "The card moved" or "The card didn't move" (the table below). For the
+  coaches, keep one of the two lines marked CARDS.
+- **Photos and videos.** Keep one of the two lines marked PHOTOS in the coaches' drafts. Keep "moved" only after the
+  photos have been copied, or when a dry run says they will be (`cutover.md`, "The night, in order").
 - **Weekly lessons the import sets aside.** A few don't move, and `cutover.md` ("Before the night", item 6) lists them.
   Write to those coaches yourself, with the name and time of each lesson.
+
+**Which version a student or parent gets**
+
+| Their card in the old app | Version |
+|---|---|
+| In Airwallex's list with no failure reason, verified, and issued in Singapore | The card moved |
+| In the list, but not all of that. Or not in the list | The card didn't move |
+| They never saved one | The card didn't move, without the sentence "Your saved card couldn't be moved." |
+| You aren't sure | The card didn't move. If it did move, they see it already there |
+
+Airwallex's list hasn't come back by the day you send? Then everyone gets "The card didn't move". How to find the people in
+the list is in `joshua-steps.md`, Q.
 
 ## Who sends it, to whom and how
 
@@ -36,6 +47,8 @@ Check these on the day you send. The drafts are wrong if one of them has changed
   HiCoach's number, so the email is the one that counts. Don't make a group: everyone in it sees everyone's number.
 
 ## Coaches: email
+
+Where a line starts with *CARDS* or *PHOTOS*, keep the one that is true, delete the other, and delete the words in italics.
 
 **Subject:** HiCoach is moving to a new app on `[NIGHT]`
 
@@ -53,17 +66,20 @@ Check these on the day you send. The drafts are wrong if one of them has changed
 > - Your students, and the lesson credit they have left with you.
 > - Your hours, rate, packages and reviews.
 > - Your chats from the last 2 years, without photos or files.
+> - *PHOTOS, moved:* Your profile photo and your intro video.
 >
 > **What you need to do after the move**
 > 1. Update HiCoach from the App Store or Google Play.
 > 2. Sign in, and check your lessons for the next 4 weeks.
 > 3. Add your bank account in Wallet. You need it before your first withdrawal in the new app.
 > 4. Add your WhatsApp number when the app asks for it.
-> 5. Add your photo and video again.
+> 5. *PHOTOS, not moved:* Add your photo and video again.
 >
 > Lessons that end before the move are paid out the way they are now.
 >
-> Your students get their own message. They need to add their card again, so it helps if you remind them.
+> *CARDS, moved:* Your students get their own message. Most of their saved cards move too. We tell the few whose card didn't.
+>
+> *CARDS, not moved:* Your students get their own message. They need to add their card again, so it helps if you remind them.
 >
 > If something is missing or looks wrong, write to hello@hicoach.app or WhatsApp us at 9737 5966.
 >
@@ -76,17 +92,51 @@ Check these on the day you send. The drafts are wrong if one of them has changed
 >
 > HiCoach is off from `[OFF FROM]` to `[BACK AT]`. Booked lessons stay booked.
 >
-> Your lessons, students, their credit, your hours, rate, packages, reviews and chats move by themselves.
+> *PHOTOS, moved:* Your lessons, students, their credit, your hours, rate, packages, reviews, chats, photo and video move by themselves.
+>
+> *PHOTOS, not moved:* Your lessons, students, their credit, your hours, rate, packages, reviews and chats move by themselves.
 >
 > After the move, please:
 > 1. Update the app and sign in as you do now.
 > 2. Check your lessons for the next 4 weeks.
 > 3. Add your bank account in Wallet, before your first withdrawal.
-> 4. Add your photo and video again.
+> 4. *PHOTOS, not moved:* Add your photo and video again.
 >
-> Your students need to add their card again, so please remind them. If anything looks wrong, reply here or write to hello@hicoach.app.
+> *CARDS, moved:* Most of your students' cards move too, and we tell the few whose card didn't.
+>
+> *CARDS, not moved:* Your students need to add their card again, so please remind them.
+>
+> If anything looks wrong, reply here or write to hello@hicoach.app.
 
-## Students and parents: email
+## Students and parents: email, the card moved
+
+**Subject:** HiCoach is moving on `[NIGHT]`
+
+> Hi `[NAME]`,
+>
+> On `[NIGHT]` we're moving HiCoach to a new app. It replaces the one on your phone.
+>
+> **When HiCoach is off**
+> From `[OFF FROM]` to `[BACK AT]`, nobody can open HiCoach or book. Your booked lessons stay booked.
+>
+> **What moves by itself**
+> - Your account. Sign in as you do now, with the same email and password, or with Google or
+>   Apple. The first time, we may email you a code to check it's you.
+> - Your booked lessons and weekly lessons.
+> - Your saved card. You don't need to add it again. Your bank may still ask you to approve a payment.
+> - The lesson credit you have left with each coach, and the date it lasts until.
+> - Your reviews, and your chats from the last 2 years, without photos or files.
+>
+> **What you need to do after the move**
+> 1. Update HiCoach from the App Store or Google Play.
+> 2. Sign in, and check your lessons for the next 4 weeks.
+>
+> If something is missing or looks wrong, write to hello@hicoach.app or WhatsApp us at 9737 5966.
+>
+> Joshua
+> HiCoach
+
+## Students and parents: email, the card didn't move
 
 **Subject:** HiCoach is moving on `[NIGHT]`: please add your card again
 
@@ -106,7 +156,7 @@ Check these on the day you send. The drafts are wrong if one of them has changed
 >
 > **What you need to do after the move**
 > 1. Update HiCoach from the App Store or Google Play.
-> 2. Sign in, open Account, then Your card, and add your card. Saved cards don't move.
+> 2. Sign in, open Account, then Your card, and add your card. Your saved card couldn't be moved.
 >
 > Please add your card on the first day. A lesson that is paid by card needs one at least 24 hours before it starts, or
 > earlier if your coach's free cancellation ends sooner. Without a card by then, the lesson is cancelled. A lesson in the
@@ -117,13 +167,27 @@ Check these on the day you send. The drafts are wrong if one of them has changed
 > Joshua
 > HiCoach
 
-## Students and parents: WhatsApp
+## Students and parents: WhatsApp, the card moved
 
 > Hi `[NAME]`, it's Joshua from HiCoach. On `[NIGHT]` we're moving to a new HiCoach app.
 >
 > HiCoach is off from `[OFF FROM]` to `[BACK AT]`. Booked lessons stay booked.
 >
-> Your lessons, credit, chats and reviews move by themselves. Your saved card doesn't.
+> Your lessons, credit, chats, reviews and saved card move by themselves. You don't need to add your card again, but your bank may still ask you to approve a payment.
+>
+> After the move, please:
+> 1. Update the app and sign in as you do now.
+> 2. Check your lessons for the next 4 weeks.
+>
+> If anything looks wrong, reply here or write to hello@hicoach.app.
+
+## Students and parents: WhatsApp, the card didn't move
+
+> Hi `[NAME]`, it's Joshua from HiCoach. On `[NIGHT]` we're moving to a new HiCoach app.
+>
+> HiCoach is off from `[OFF FROM]` to `[BACK AT]`. Booked lessons stay booked.
+>
+> Your lessons, credit, chats and reviews move by themselves. Your saved card couldn't be moved.
 >
 > After the move, please:
 > 1. Update the app and sign in as you do now.

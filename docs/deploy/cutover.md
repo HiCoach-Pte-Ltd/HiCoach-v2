@@ -20,6 +20,16 @@ set up. Claude never changes v1 and never deploys: the v1 steps are Joshua's, or
 from HiCoach's number, one message for each person. The drafts for coaches and for students and parents, with the
 blanks to fill in and what to check first, are in `docs/deploy/announcement.md`. Nothing in v2 sends them.
 
+**Five weeks before: ask for the saved cards.** Stripe and Airwallex need about 4 weeks between them
+(`docs/deploy/joshua-steps.md`, Q). What it changes that night:
+
+| | Moved | Not moved |
+|---|---|---|
+| **Cards** | Step 7 reads Airwallex's list. A student whose card is in it has nothing to do. Send "The card moved" to them and "The card didn't move" to the rest. | Leave the cards out of step 7. Everyone who pays by card adds it again: send "The card didn't move" to all. |
+| **Photos and videos** | Coaches keep their photo and intro video. Keep the lines "PHOTOS, moved". | Coaches add both again in the app. Keep the lines "PHOTOS, not moved". |
+
+Neither stops the night. Both can still be done on a later day, and a card or photo someone added in v2 by then stays.
+
 Settle these in v1, by hand, in the week before. The import leaves each of them out and counts it,
 and `v1:check` fails while v1 still owes a refund.
 
@@ -135,8 +145,9 @@ the person's list at Apple.
     - To check: sign in as a student at coach.hicoach.app and land on hicoach.app/home. Sign in as someone
       who is both a coach and a student and stay. To undo it, publish again without the value.
 
-Files (photos and videos) and saved cards are pieces 10 and 11 of the import plan. Neither is built:
-files need read access to v1's storage, and cards need the list Airwallex returns.
+Files (photos and videos) and saved cards are pieces 10 and 11 of the import plan. Files need read access to v1's
+storage. Cards need the list Airwallex returns, and the step that reads it is written and waits for its money review
+(pull request #858).
 
 ## What the check's lines mean
 
