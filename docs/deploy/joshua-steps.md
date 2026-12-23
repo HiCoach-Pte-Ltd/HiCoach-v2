@@ -606,9 +606,10 @@ Before you start:
    - Leave **Data Scrubber** and **Use Default Scrubbers** on.
    - Under **Advanced Data Scrubbing**, press **Add Rule**: Method **Remove**, Data Type **Anything**, Source
      `$user.geo.**`, then **Save Rule**. (Sentry otherwise works out a rough place from the address.)
-6. The server's DSN. In GitHub, HiCoach-v2 → **Settings → Secrets and variables → Actions → Variables → New
-   repository variable**, name `STAGING_SENTRY_DSN`, value the DSN of `hicoach-server`. Then **Actions →
-   Staging → Run workflow**. A DSN isn't a password: it can only be used to send reports in.
+6. The server's DSN. In GitHub, HiCoach-v2 → **Settings → Secrets and variables → Actions → Secrets → New
+   repository secret**, name `STAGING_SENTRY_DSN`, value the DSN of `hicoach-server`. Then **Actions →
+   Staging → Run workflow**. A DSN isn't a password: it can only be used to send reports in. It goes under
+   Secrets because anyone can read this repository's logs, and a variable is shown in them.
 7. The app's DSN. In Codemagic → **Teams → Global variables and secrets**, group `hicoach_app_config`, add
    `SENTRY_DSN` with the DSN of `hicoach-app`. It is in the next build you start (A above).
 8. What you should see: nothing, until something goes wrong. Then a line under **Issues** in Sentry, and an
