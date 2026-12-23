@@ -124,6 +124,23 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
     end
   end
 
+  test "a check that couldn't ask about every payout says so, whatever was wrong" do
+    with_payments do |fake|
+      asked
+      sign_in_approver
+      travel_to t(SUNDAY) do
+        approve(count: 1, total_cents: 139_956)
+        perform_enqueued_jobs
+        [ Payments::OutOfReach, Payments::Unavailable, KeyError ].each do |fault|
+          fake.stub(:payout, ->(*) { raise fault, "no" }) { capture_error_reports { post check_admin_payouts_path } }
+          shown = CGI.unescapeHTML(back_on_the_page)
+          assert_includes shown, "HiCoach couldn't check every payout with Airwallex. It asks again by itself every 5 minutes.", fault.name
+          assert_not_includes shown, "Checked with Airwallex."
+        end
+      end
+    end
+  end
+
   test "a list that changed since the page was opened isn't sent, and nothing is sent twice" do
     with_payments do |fake|
       asked
@@ -270,8 +287,8 @@ class AdminPayoutsTest < ActionDispatch::IntegrationTest
         # It asks first, with the amount and the account, and sends only the amount it asked about.
         assert_not_includes page, "changed their bank account since"
         again = css_select("form[action='#{send_again_admin_payout_path(withdrawal)}']").sole
-        assert_includes again["onsubmit"].delete("\\"), "Send S$1,399.56 again, to Daniel Reyes's UOB account ending 7890? This can't be taken back"
-        assert_includes css_select("#approve form[action='#{approve_admin_payouts_path}']").sole["onsubmit"].delete("\\"), "Send S$1,399.56 in 1 payout?"
+        assert_includes again["data-ask"], "Send S$1,399.56 again, to Daniel Reyes's UOB account ending 7890? This can't be taken back"
+        assert_includes css_select("#approve form[action='#{approve_admin_payouts_path}']").sole["data-ask"], "Send S$1,399.56 in 1 payout?"
         asked = again.css("input[type=hidden]").to_h { [ _1["name"], _1["value"] ] }
         # Another amount, or the account the coach had before, is not what was asked about.
         [ { "total_cents" => 100_000 }, { "bank_account_id" => old_account.id } ].each do |stale|

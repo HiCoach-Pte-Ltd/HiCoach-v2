@@ -24,3 +24,14 @@
     <a class="web-keep" href="<%= reset_password_page_path(return_to: return_path) %>">I have a code already</a>
   <% end %>
 </div>
+
+<script>
+  // The email typed in the sign-in box (web/shared/_sign_in), once.
+  (function () {
+    try {
+      var typed = sessionStorage.getItem("forgot-email"), email = document.querySelector(".web-form input[name=email]");
+      sessionStorage.removeItem("forgot-email");
+      if (typed && !email.value) email.value = typed.slice(0, email.maxLength);
+    } catch (_) {}
+  })();
+</script>

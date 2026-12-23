@@ -21,10 +21,12 @@ const _coachLessonPath = '/api/v1/coach/lessons/$_coachLesson';
 void main() {
   late String status;
   late bool offline;
+  late String number;
 
   setUp(() {
     status = 'Waiting for Daniel';
     offline = false;
+    number = '+6591234567';
   });
 
   TestApp app(String side, {FakePushPhone? phone}) => TestApp(
@@ -32,7 +34,7 @@ void main() {
     lastSide: InMemoryTokenStore()..write(side),
     reply: (o) => switch ((o.method, o.path)) {
       ('GET', '/api/v1/me') => jsonReply(200, {
-        'user': userJson(sides: [side]),
+        'user': userJson(sides: [side], whatsappNumber: number),
       }),
       ('GET', _requestPath) when offline => errorReply(503, 'unavailable'),
       ('GET', _requestPath) => jsonReply(200, {
@@ -45,6 +47,19 @@ void main() {
         200,
         readExample('student_home'),
       ),
+      ('GET', '/api/v1/coach/settings') => jsonReply(
+        200,
+        readExample('coach_settings'),
+      ),
+      ('GET', '/api/v1/coach/weekly_hours') => jsonReply(
+        200,
+        readExample('coach_weekly_hours'),
+      ),
+      ('GET', '/api/v1/me/notifications') => jsonReply(200, {
+        'coach': true,
+        'daily_briefing': true,
+        'review_notices': true,
+      }),
       ('GET', '/api/v1/coach/home') => jsonReply(
         200,
         readExample('coach_home'),
@@ -134,6 +149,36 @@ void main() {
     await awayAndBack(t);
     expect(asked(a, _childrenPath), 2);
   });
+
+  testWidgets("a coach's number changed on another phone shows in Settings", (
+    t,
+  ) async {
+    final a = app('coach');
+    await open(t, a, Routes.settings);
+    expect(find.text('+65 9123 4567'), findsOneWidget);
+    number = '+6587654321';
+    await awayAndBack(t);
+    expect(find.text('+65 8765 4321'), findsOneWidget);
+    expect(a.container.read(routerProvider).state.uri.path, Routes.settings);
+  });
+
+  for (final (what, address, path) in [
+    ('settings', Routes.settings, '/api/v1/coach/settings'),
+    ('weekly hours', Routes.setupHours, '/api/v1/coach/weekly_hours'),
+    (
+      'notification switches',
+      Routes.settingsNotifications,
+      '/api/v1/me/notifications',
+    ),
+  ]) {
+    testWidgets("the coach's $what are read again", (t) async {
+      final a = app('coach');
+      await open(t, a, address);
+      final before = asked(a, path);
+      await awayAndBack(t);
+      expect(asked(a, path), before + 1);
+    });
+  }
 
   testWidgets("the coach's lesson is read again", (t) async {
     final a = app('coach');

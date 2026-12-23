@@ -145,7 +145,27 @@ class Push::WordsTest < ActiveSupport::TestCase
     assert_equal t("2026-12-14 18:00"), until_of.(lisa, "lesson_needs_approval", lesson: lesson, data: { approve_by: "2026-12-14T18:00:00+08:00", amount_cents: 8000 })
     assert_equal t("2026-12-12 09:00"), until_of.(marcus, "rain_before_lesson", lesson: today, data: { starts_at: "2026-12-12T09:00:00+08:00" })
 
-    assert_equal a_day, until_of.(marcus, "booking_accepted", lesson: today)
+    assert_equal a_day, until_of.(marcus, "booking_declined", lesson: today)
+  end
+
+  test "a push sent late never tells of a time that has gone: a booked or moved lesson that has started, a time to add a card by" do
+    travel_to now
+    lesson = chloe_lesson
+    until_of = ->(*args, **with) { words(*args, **with).expires_at }
+
+    %w[booking_accepted reschedule_accepted].each do |kind|
+      at = ->(its) { { starts_at: its.starts_at.iso8601 } }
+      assert_equal t("2026-12-12 09:00"), until_of.(marcus, kind, lesson: today, data: at.(today)), "#{kind}: it starts in 15 minutes"
+      assert_equal now + 24.hours, until_of.(lisa, kind, lesson: lesson, data: at.(lesson)), "#{kind}: it starts next week"
+    end
+    assert_equal t("2026-12-12 18:00"), until_of.(lisa, "lesson_card_missing", lesson: lesson, data: { add_by: "2026-12-12T18:00:00+08:00" })
+    assert_equal now + 24.hours, until_of.(lisa, "lesson_card_missing", lesson: lesson, data: { add_by: "2026-12-18T09:00:00+08:00" })
+    assert_equal now + 24.hours, until_of.(lisa, "lesson_card_missing", lesson: lesson, data: { pay_now: true, amount_cents: 8000 })
+
+    notice = Notify.record(user: marcus, kind: "booking_accepted", lesson: today)
+    phone = give_phone(marcus)
+    Push.deliver(notice, phone, now: t("2026-12-12 09:05"))
+    assert_equal "expired", PushMessage.find_by!(notification: notice).outcome
   end
 
   test "bookings, weekly lessons and lesson links: the family hears the coach's answer, the coach what a student did with a link" do
@@ -363,6 +383,15 @@ class Push::WordsTest < ActiveSupport::TestCase
                  words(daniel, "lesson_changed_by_hicoach", lesson: today, data: moved.merge(scope: "all_later", starts_at: moved[:was_starts_at],
                                                                                             ends_at: moved[:was_ends_at])).body
 
+    # The distance charge that changes with the place, for whoever pays.
+    charge = moved.merge(starts_at: moved[:was_starts_at], ends_at: moved[:was_ends_at])
+    said_of = ->(**more) { words(marcus, "lesson_changed_by_hicoach", lesson: today, data: charge.merge(more)).body.split("Kallang Tennis Centre. ").last }
+    assert_equal "There is no distance charge now. It was S$10.", said_of.(was_surcharge_cents: 1000, surcharge_cents: 0)
+    assert_equal "The later lessons change with it. The distance charge is now S$30 a lesson. It was S$10.",
+                 said_of.(scope: "all_later", was_surcharge_cents: 1000, surcharge_cents: 3000)
+    assert_equal "The later lessons change with it. The distance charge for the later lessons is now S$30 a lesson.",
+                 said_of.(scope: "all_later", was_surcharge_cents: 0, surcharge_cents: 3000, surcharge_later_only: true)
+
     # Another court at the same place. Only those who read it on the lesson's page have it in the words.
     court = moved.merge(starts_at: moved[:was_starts_at], ends_at: moved[:was_ends_at], was_location_name: "Kallang Tennis Centre",
                         was_location_detail: "Court 2", location_detail: "Court 3")
@@ -566,7 +595,7 @@ class Push::WordsTest < ActiveSupport::TestCase
                  [ not_bought.(nil).body, not_bought.(nil).address ]
     waiting = package.merge(reason: "waiting")
     assert_equal [ "Your package with Daniel hasn't renewed yet", "A payment for your 10 hours of tennis with Daniel is still being checked with the bank. " \
-                                                                  "Until we know what became of it, nothing more is taken from your card. We tell you then.", "/my/packages", false ],
+                                                                  "Until we know what became of it, nothing more is taken for this package. We tell you then.", "/my/packages", false ],
                  said(words(lisa, "package_renewal_waiting", data: waiting))
     assert_equal [ "Your package with Daniel is paid", "Your payment of S$760 for 10 hours of tennis with Daniel went through, and you have the credit.", "/my/packages", false ],
                  said(words(lisa, "package_renewal_waiting", data: package.merge(reason: "paid", price_cents: 76_000)))
@@ -654,7 +683,7 @@ class Push::WordsTest < ActiveSupport::TestCase
 
     assert_equal [ "Tom joined as Chloe's parent", "Tom can now see, move and cancel Chloe's lessons.", "/my/account/children", false ],
                  said(words(lisa, "parent_joined", data: { learner_name: "Chloe", parent_name: "Tom Moh" }))
-    assert_equal [ "Removed as a parent", "Tom removed you as a parent of Chloe. Lessons you booked stay yours.", "/my/home", false ],
+    assert_equal [ "Removed as a parent", "Tom removed you as a parent of Chloe. Lessons and class places you booked stay yours.", "/my/home", false ],
                  said(words(lisa, "parent_removed", data: { learner_name: "Chloe", parent_name: "Tom Moh" }))
   end
 

@@ -107,7 +107,7 @@ module Payments
     def home_line
       return lost_home_line if hold_lost?
 
-      money = "Your bank wants to approve the payment for your #{noun} on #{when_line}."
+      money = "Your bank wants to approve the payment for #{whose} #{noun} on #{when_line}."
       return "#{money} #{deadline_line}" if deadline_line
       return "#{money} Approve it now, so the lesson can go ahead when #{Copy.first_name(coach_name)} accepts." if reason == :booking
 
@@ -129,7 +129,7 @@ module Payments
       return "Payment for #{when_line} approved. #{TakenEarly.credited_line(payment)}" if payment.status == "credited"
 
       money = Copy.money(payment.amount_cents)
-      return "Your #{noun} on #{when_line} isn't going ahead, so the #{money} your bank approved isn't taken. The hold on your card is let go within a few minutes." if called_off?
+      return "#{whose.upcase_first} #{noun} on #{when_line} isn't going ahead, so the #{money} your bank approved isn't taken. The hold on your card is let go within a few minutes." if called_off?
 
       "Payment for #{when_line} approved. #{money} is held on your card, not taken."
     end
@@ -179,13 +179,19 @@ module Payments
 
     private
 
+    # "your", or "Chloe's" when it is a child's.
+    def whose = Emails.whose(@lesson.learner, @user)
+
     def lost_home_line
-      "We can't hold the payment for your #{noun} on #{when_line} any more. #{@lesson.lost_hold.next_step(Copy.first_name(coach_name))}"
+      "We can't hold the payment for #{whose} #{noun} on #{when_line} any more. #{@lesson.lost_hold.next_step(Copy.first_name(coach_name))}"
     end
+
+    # "your", or "Chloe's" for a child, as the notices say it.
+    def whose = @lesson.learner.user_id == @user.id ? "your" : "#{Copy.first_name(@lesson.learner.name)}'s"
 
     def called_off? = %w[cancelled declined].include?(@lesson.reload.status) && !@lesson.cancellation&.charged?
     def mine? = @lesson.payer_id == @user.id
-    def paid_for = { lesson: @lesson }
+    def paid_for = { lesson: @lesson, surcharge_cents: Lessons::Payment.new(@lesson, now: @now).surcharge_cents }
 
     # The lesson link this login may confirm, when this is the lesson it books.
     def link

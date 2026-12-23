@@ -104,8 +104,7 @@ module GoogleCalendar
     end
 
     def put(calendar_id, draft, row, found)
-      return CalendarEvent.create!(calendar_connection: @connection, record_type: draft.key.first, record_id: draft.key.last,
-                                   google_event_id: @client.insert_event(@token, calendar_id, draft), written: draft.written) unless row
+      return write_first(calendar_id, draft) unless row
 
       event = found[row.google_event_id] || @client.event(@token, calendar_id, row.google_event_id)
       if event.nil? || event.status == "cancelled"
@@ -117,6 +116,16 @@ module GoogleCalendar
       elsif row.written != draft.written
         rewrite(calendar_id, draft, row, event)
       end
+    end
+
+    def write_first(calendar_id, draft)
+      id = @client.insert_event(@token, calendar_id, draft)
+      CalendarEvent.create!(calendar_connection: @connection, record_type: draft.key.first, record_id: draft.key.last,
+                            google_event_id: id, written: draft.written)
+    rescue ActiveRecord::InvalidForeignKey
+      # They disconnected meanwhile: this one, which Disconnect doesn't know of, goes too.
+      @client.delete_event(@token, calendar_id, id)
+      raise Unavailable, "disconnected while lessons were being written"
     end
 
     # A lesson in a student's calendar: written, and rewritten when the lesson changes, but never put

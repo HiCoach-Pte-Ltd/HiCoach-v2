@@ -115,13 +115,14 @@ class StudentWeatherApiTest < ActionDispatch::IntegrationTest
     assert_equal 1, Notification.where(user: users(:daniel), kind: "student_weather_reported").count
   end
 
-  test "sent twice by a bad connection: the second is refused, and nothing is reported, told or credited twice" do
+  test "sent twice by a bad connection: it answers as the first time, and nothing is reported, told or credited twice" do
     travel_to t("2026-12-12 11:25")
     report("2026-12-12T11:20:00+08:00")
     assert_response :ok
+    assert_same_when_sent_again
     before = changed
 
-    report("2026-12-12T11:20:00+08:00")
+    report("2026-12-12T11:15:00+08:00")
     assert_equal [ 409, "not_reportable", "Weather can be reported once for a lesson, from 1.5 hours before it starts until it ends." ],
                  [ response.status, *error ]
     assert_equal before, changed
@@ -130,6 +131,7 @@ class StudentWeatherApiTest < ActionDispatch::IntegrationTest
     travel_to t("2026-12-12 11:30")
     post "/api/v1/coach/lessons/#{lesson.id}/weather_report/agree", headers: auth(:daniel), as: :json
     assert_response :ok
+    assert_same_when_sent_again
     assert_equal [ [ users(:lisa).id, "weather", 30 ] ], CreditBatch.where(source: "weather").pluck(:payer_id, :source, :minutes)
     before = changed
     report("2026-12-12T11:20:00+08:00")
@@ -171,6 +173,7 @@ class StudentWeatherApiTest < ActionDispatch::IntegrationTest
     travel_to t("2026-12-12 11:30")
     post "/api/v1/coach/lessons/#{lesson.id}/weather_report/decline", headers: auth(:daniel), as: :json
     assert_response :ok
+    assert_same_when_sent_again
     assert_includes lesson_screen["lines"], "Daniel said no to the weather report, so 1 h of credit is used." \
                                            " If you disagree, you can report it for 48 hours after the lesson."
     assert_nil body["report_weather"]
