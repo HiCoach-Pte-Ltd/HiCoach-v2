@@ -798,6 +798,14 @@ its file. `guidelines.md` there compares the app with both stores' rules. Three 
 list of offensive words isn't on the live server yet, the filter doesn't read what coaches write about a group class until your yes to
 Q18, and the privacy policy doesn't say how long data is kept or how to be deleted. Step 9 has you check all three.
 
+**Before anything else: is HiCoach registered on Android? (2 minutes, any day; best this week)**
+
+Since 30 Sep 2026 an Android phone in Singapore installs and updates an app from Google Play only if Google has registered it to a checked developer. Google says it did this by itself for 99% of
+the apps on Play, and asks everyone to look ([its guide](https://developer.android.com/developer-verification/guides/google-play-console), read 24 Dec 2026).
+
+- Play Console → **Home**, then **Android developer verification** **(names not checked on the screen)**. The status stands beside each app.
+- What you want to see beside HiCoach: that it is registered. If it says anything else, send Claude a screenshot before you change anything.
+
 **The order**
 
 1. Tell Claude "start the store build", or start it yourself (A, steps 1 to 3). The build number sets itself. The version is 2.0.0, above
@@ -836,7 +844,8 @@ Q18, and the privacy policy doesn't say how long data is kept or how to be delet
    save it earlier.
 6. **Age rating**: App Store Connect → HiCoach → **App Information**, under **Age Ratings** → **Edit** (or **Set Up Age Ratings**), and
    Play Console → **Monitor and improve → Policy and programs → App content → Content ratings** and **Target audience and
-   content**. Answer from `store/age-forms.md`. In Apple's form, don't choose 18+ yourself: Apple then stops everyone in Singapore from
+   content**. Answer from `store/age-forms.md`. **App content** may also ask about financial features, health, news and government apps. HiCoach
+   is none of these, but send Claude a screenshot of the financial and health questions before you answer: their words couldn't be read from here. In Apple's form, don't choose 18+ yourself: Apple then stops everyone in Singapore from
    downloading HiCoach until it has confirmed that they are adults, and some parents would be turned away
    ([Apple, 24 Feb 2026](https://developer.apple.com/news/?id=f5zj08ey), read 24 Dec 2026).
 7. **Encryption.** If a build says "Missing Compliance" in **TestFlight**, answer as in A, step 4. It is a declaration to Apple, so it is

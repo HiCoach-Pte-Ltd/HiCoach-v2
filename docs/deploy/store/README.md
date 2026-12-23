@@ -8,6 +8,7 @@ section O of `docs/deploy/joshua-steps.md`; it says which of these files each st
 | `texts.md` | Name, subtitle, descriptions, keywords and what's new |
 | `reviewer-notes.md` | The notes and sign-ins for both stores' reviewers |
 | `privacy-forms.md` | Apple's App Privacy and Google's Data safety, question by question. For Joshua |
+| `words-to-approve.md` | Two short texts for the terms and the policy. A proposal, not in use. For Joshua |
 | `privacy-policy-proposal.md` | Words proposed for the privacy policy, each with its source. Not the policy |
 | `age-forms.md` | The facts for both age ratings |
 | `guidelines.md` | The app beside Apple's and Google's rules: what is fine, what could be refused, what wasn't checked |
