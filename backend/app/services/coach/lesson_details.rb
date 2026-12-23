@@ -82,7 +82,8 @@ module Coach
     # While payments are on and part is paid by card, the line and the note under it say what has
     # really happened on the card (LessonCardMoney); otherwise the line is the projection.
     # credit_left: what the payer can still book with, "Lisa has 2 h of tennis credit left, expires
-    # 31 Oct 2027", or nil with none.
+    # 31 Oct 2027", or nil with none. Nil too when the line says what was left right after this lesson: a second
+    # figure under it would be the same one again, or another one once more credit is used.
     def payment
       @payment_hash ||= begin
         money = LessonCardMoney.new(@lesson, @payment, now: @now).call
@@ -95,9 +96,11 @@ module Coach
           note: Copy.sentences([ LessonDetailLines.payment_note(money&.note, payer: @payment.payer_first_name, at: money&.at,
                                                                                cents: money&.note_cents),
                                  LessonDetailLines.promo_note(@payment) ].compact.join(" ").presence),
-          credit_left: credit_left }
+          credit_left: (credit_left unless left_said?(state)) }
       end
     end
+
+    def left_said?(state) = @lesson.credit_left_minutes && !%i[waiting open held].include?(state) && back_minutes != 0
 
     # Of the credit a lesson that didn't go ahead had, what can be booked with again; nil for a lesson that used it.
     def back_minutes
