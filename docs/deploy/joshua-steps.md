@@ -20,7 +20,12 @@ build. The build takes about 45 minutes, and rows 1 to 3 fit into that time. Not
 | 4 | The test build on your phones. **First the try over the old app,** on a phone that still has the old HiCoach: once the test app is on it, you would have to install the old one again. Then the other tries. The test app takes the place of today's HiCoach on that phone | A: "Before you start", then "The try over the old app", which sends you to steps 4 and 5, then step 6. After the build, Apple can need 30 minutes more | 15 minutes for steps 4 and 5, 15 for the try over the old app, then 30 | You find what is wrong on a phone before Apple and Google do |
 | 5 | Google Calendar | E, items 1 and 2 | 20 minutes | Trying it, and practising the video for Google's approval (E, item 3) |
 
-**Also today, 2 minutes:** put the website's repairs on hicoach.app, as you decided on 23 Dec (T).
+**Also today, in any order**
+
+| What you do | The clicks | Your time | What you see when it worked |
+|---|---|---|---|
+| Put the website's repairs on hicoach.app, as you decided on 23 Dec | T | 2 minutes | A green "Get the app" button on hicoach.app |
+| Six checks on Airwallex's test site: is anybody charged, refunded or paid out twice when an answer gets lost? Needed before the first real payment, not before the test build | C2, one paste | 5 minutes | "All 6 are right. Nothing more to do." Any other ending: send Claude everything it printed |
 
 **What waits for somebody else's yes**
 
@@ -452,6 +457,34 @@ hidden on tablets, the picture that shows when a link is shared, and answers tha
    `https://github.com/HiCoach-Pte-Ltd/HiCoach-v2/actions/workflows/website.yml` has a green tick. Then `https://hicoach.app`, on a
    tablet held upright, has a green "Get the app" button with its words. If it doesn't, tell Claude.
 
+### C2. Six checks on Airwallex's test site, in one command (5 minutes, on a computer)
+
+Not run yet (23 Dec 2026): Claude tried it only against a stand-in for Airwallex and one for Google Cloud.
+
+What it shows: that nobody is charged, refunded or paid out twice when an answer from Airwallex gets lost. HiCoach asks again then,
+and counts on Airwallex saying no in certain words. Those words are from Airwallex's own pages, and nobody has seen the real ones. No
+real money moves, and nothing changes in the app.
+
+1. Once only: the test site needs a saved test card. Open `https://hicoach-backend-staging-139369729295.asia-southeast1.run.app/account/card`,
+   signed in as a student. If it shows a card that you typed in there, go to step 2. If not, add Airwallex's test card
+   `4035 5010 0000 0008`, with any later date and any 3 digits. A card added with Apple Pay or Google Pay isn't used.
+2. Open Cloud Shell ("Four things that come back in many steps", above). The newest row on
+   `https://github.com/HiCoach-Pte-Ltd/HiCoach-v2/actions/workflows/staging.yml` must have a green tick. Then paste this and press Enter:
+
+   ```sh
+   curl -fsSL https://raw.githubusercontent.com/HiCoach-Pte-Ltd/HiCoach-v2/main/deploy/staging/airwallex-checks.sh -o airwallex-checks.sh && bash airwallex-checks.sh
+   ```
+
+3. Wait about 3 minutes. It prints the six checks. Each says what should come out, what came out, and **right** or **tell Claude**.
+   The last line is one of these:
+   - "All 6 are right. Nothing more to do."
+   - "Not right yet", with the numbers. Copy everything it printed and send it to Claude. It holds no key and no card. If a check says
+     "Not tried" and to save a test card, do step 1 first and paste the line from step 2 again.
+   - Anything else, or nothing after 5 minutes: send Claude all of it.
+
+You can run it as often as you like. Each run leaves two test charges of S$10, two test refunds (S$4 and S$10) and a test payout of S$10
+in the sandbox.
+
 ### E. Google Calendar (20 minutes, then Google's review)
 
 Not done yet: on 23 Dec 2026 the test site ran without the key.
@@ -587,6 +620,10 @@ or a newer one, so everyone would be locked out. Check the version number, or wa
 in the store and at least one phone has it.
 
 To undo it: clear the box and press **Save**. The page then says "Every version is allowed."
+
+**Telling people without locking anyone out (1 minute).** On the same page, under "The line on top of the app": write what isn't working and
+what to do instead, press **Put it up**, then **OK**. It shows on top of every screen the next time the app is opened. Do it for iPhones and
+for Android phones separately. Press **Take it down** when it is over.
 
 ### L. Reading what went wrong on the server (3 minutes, only when something looks wrong)
 
@@ -793,6 +830,9 @@ Q18, and the privacy policy doesn't say how long data is kept or how to be delet
 10. **Cutover night**, only after "Go" (`docs/deploy/cutover.md`, step 9): App Store Connect → the version, which says "Pending
     Developer Release" → **Release This Version** → **Confirm**; Play Console → **Publishing overview →
     Publish changes**. A release can take some hours to reach every phone.
+    **Release to everyone at once, and never halt this first release.** The old app stops that night, so anyone kept waiting has no app that
+    works, and by Google's help a halted release gives new phones the version before, which is the old app. If something is wrong,
+    release a repair (`releases.md`, "A fault in the app"). Google's page itself couldn't be opened from here on 23 Dec, only an extract of it.
 11. Then section 7 below: the advertising ID and location answers.
 
 ### P. Ending Sign in with Apple when an account closes: Apple's key (15 minutes, before the store release)

@@ -151,15 +151,15 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     assert_nil Coach::LessonCardMoney.new(late, Lessons::Payment.new(late, now: Time.current), now: Time.current).call.note
   end
 
-  # The S$10 for a trip nobody made is on its way back to the card, once, and staff have nothing to settle.
-  def assert_distance_goes_back
+  # The money for a trip nobody made is on its way back to the card, once, and staff have nothing to settle.
+  def assert_distance_goes_back(cents = 1000)
     left = LeftOverPayment.sole
-    assert_equal [ 1000, LeftOverPayment::DISTANCE, CardRefund.sole ], [ left.amount_cents, left.why, left.card_refund ]
+    assert_equal [ cents, LeftOverPayment::DISTANCE, CardRefund.sole ], [ left.amount_cents, left.why, left.card_refund ]
     assert_empty LeftOverPayment.open
     # The stand-in bank gives back only what it knows it took.
     @bank.captured << [ left.card_payment.intent_id, left.card_payment.charged_cents ]
     2.times { CardRefundsJob.perform_now }
-    assert_equal [ [ left.card_payment.intent_id, 1000 ] ], @bank.refunds.values.map { _1.values_at(:intent_id, :amount_cents) }
+    assert_equal [ [ left.card_payment.intent_id, cents ] ], @bank.refunds.values.map { _1.values_at(:intent_id, :amount_cents) }
   end
 
   def assert_left_over(cents, why)
@@ -659,6 +659,27 @@ class PaymentsTakenEarlyTest < ActiveSupport::TestCase
     finish
     assert_equal [ [ "lesson_charge", expected(8000) ] ], earnings
     assert_nothing_more_asked
+  end
+
+  { "she cancels late" => "2026-12-17 08:00", "Daniel cancels for the weather" => nil }.each do |how, late|
+    test "only the distance charge was taken, as credit paid for the lesson, and #{how}: the credit pays Daniel, and the charge goes back to the card" do
+      CreditBatch.create!(payer: sarah, coach_profile: daniel, sport: lesson(surcharge_cents: 3000, surcharge_km: 12).sport, source: "waiver",
+                          minutes: 60, added_at: Time.current, expires_on: Date.new(2027, 12, 1))
+      Credits::Settle.new(lesson, now: Time.current).call
+      payment = taken
+      assert_equal [ 60, 3000 ], [ lesson.reload.reserved_credit_minutes, payment.charged_cents ]
+      if late then cancel(at: t(late))
+      else
+        travel_to t("2026-12-17 08:00")
+        Lessons::CancelByCoach.new(daniel, lesson, reason: "weather", scope: "this_lesson", now: Time.current).call
+      end
+      3.times { jobs }
+      assert_distance_goes_back(3000)
+      assert_equal [ "charged", 3000 ], payment.reload.values_at(:status, :charged_cents)
+      assert_empty earnings
+      assert_empty UnpaidCharge.where(lesson: lesson)
+      assert_nothing_more_asked
+    end
   end
 
   test "a new place keeps the distance charge the lesson was paid with" do
