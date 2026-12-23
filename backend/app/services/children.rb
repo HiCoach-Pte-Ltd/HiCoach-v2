@@ -58,6 +58,17 @@ module Children
     year if year && years(now).include?(year)
   end
 
+  # The login's child whose lesson was made last, with this coach before any other; nil when it was the login's own, or
+  # none. Who a booking or a class's form starts with.
+  def self.booked_last(user, coach)
+    children = acting_for(user)
+    return if children.empty?
+
+    lessons = Lesson.where(learner_id: [ *children.map(&:id), *user.learners.map(&:id) ])
+    latest = (lessons.where(coach_profile: coach).order(:created_at).last || lessons.order(:created_at).last)&.learner_id
+    children.find { _1.id == latest }
+  end
+
   # Adds a child on "Your children".
   def self.add(user, name:, birth_year:, now:)
     name = name!(name)

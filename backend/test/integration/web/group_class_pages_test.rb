@@ -588,9 +588,22 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
       get path
     end
     assert_select ".web-head-back[href='/lessons']", text: "Lessons"
-    assert_select "form.web-box label.web-toggle input[type=checkbox][name=myself][checked]"
+    assert_select "form.web-box label.web-toggle input[type=checkbox][name=myself]"
     assert_select "form.web-box details.web-who-children:not([open]) summary", text: "Add a child"
     assert_select "form.web-box button[type=submit]", text: "Join the class", count: 1
+  end
+
+  test "'Me' starts off for Lisa, whose latest lesson was Chloe's, and on again once she had one herself" do
+    at_sample_time do
+      sign_in_on_the_page(:lisa)
+      get path
+      assert_select "input[name=myself]:not([checked])"
+      Lesson.update_all(created_at: now - 1.day)
+      lessons(:chloe_today).dup.update!(learner: Learner.create!(user: users(:lisa), name: "Lisa Moh"), recurring_series: nil,
+                                        starts_at: t("2026-12-20 10:00"), ends_at: t("2026-12-20 11:00"), created_at: now)
+      get path
+      assert_select "input[name=myself][checked]"
+    end
   end
 
   test "a refused join says why first on the page, with the children's fields open" do
@@ -627,7 +640,7 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
       assert_equal [ "2017" ], css_select("select[name='child_birth_years[]'] option[selected]").map { _1["value"] }
 
       get path
-      assert_select "input[name=myself][checked]"
+      assert_equal [ nil, nil, nil ], css_select("input[name='child_names[]']").map { _1["value"].presence }, "opened afresh it is empty"
     end
   end
 
@@ -637,7 +650,7 @@ class WebGroupClassPagesTest < ActionDispatch::IntegrationTest
       sign_in_on_the_page(:lisa)
       Children.add(users(:lisa), name: "Ethan", birth_year: 2019, now: now)
       get path
-      assert_equal %w[1], ticked.call, "nobody has a place yet"
+      assert_empty ticked.call, "nobody has a place yet, and Lisa's lessons are her children's"
 
       post "#{path}/join", params: { children: [ "Chloe" ] }
       get path

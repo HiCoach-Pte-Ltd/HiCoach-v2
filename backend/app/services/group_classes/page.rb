@@ -499,9 +499,9 @@ module GroupClasses
     # For someone who isn't in it yet, who joins a weekly class every week.
     def spaces_for_new = @series ? [ spaces_here, @series.capacity - @reads.every_week(@series) ].min : spaces_here
 
-    # Ticked to start with, unless the family has a place already, only its children wait for one, or everybody in the
-    # class is a child: a parent there for a child would join the class themselves with one press.
-    def myself_ticked? = (my_places + my_members).empty? && (my_waits.empty? || my_waits.any? { own?(_1) }) && !only_children?
+    # Ticked to start with, unless the family has a place already, only its children wait for one, or it looks like a
+    # child's class (for_a_child?): a parent there for a child would join the class themselves with one press.
+    def myself_ticked? = (my_places + my_members).empty? && (my_waits.empty? || my_waits.any? { own?(_1) }) && !for_a_child?
 
     # The one child ticked to start with: when another of the family's children has a place or is in line, and only
     # this one hasn't. A place costs money, so with several left the page doesn't guess.
@@ -523,10 +523,13 @@ module GroupClasses
     end
 
     # The same on the waiting list's form: not when anyone in the family is in the class or in line already.
-    def myself_waits? = ((@series ? my_members : my_places) + my_waits).empty? && !only_children?
+    def myself_waits? = ((@series ? my_members : my_places) + my_waits).empty? && !for_a_child?
 
-    # Whether somebody is in the class (a weekly one: every week) and all of them are children, who have no login.
-    def only_children?
+    # Whether the login's latest lesson was a child's, as the booking page starts with that child, or somebody is in the
+    # class (a weekly one: every week) and all of them are children, who have no login.
+    def for_a_child?
+      return true if @user && Children.booked_last(@user, @coach)
+
       theirs = @series ? GroupClassMember.confirmed.where(group_class_series: @series) : GroupClassPlace.confirmed.where(group_class: @group_class)
       logins = Learner.where(id: theirs.select(:learner_id)).pluck(:user_id)
       logins.present? && logins.none?
