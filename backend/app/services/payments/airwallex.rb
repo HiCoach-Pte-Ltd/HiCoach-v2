@@ -228,19 +228,19 @@ module Payments
     end
 
     def payments_made(from:)
-      listed("/api/v1/pa/payment_intents?from_created_at=#{from.utc.iso8601}&page_size=100") { |found, page| "page_num=#{page}" if found["has_more"] }.map do |item|
+      listed("/api/v1/pa/payment_intents?from_created_at=#{from.utc.iso8601}", size: 100, more: "has_more") { |_, page| "page_num=#{page}" }.map do |item|
         PaymentMade.new(id: item.fetch("id"), status: item["status"], order_id: item["merchant_order_id"].to_s, customer_id: item["customer_id"],
                         amount_cents: cents(item["amount"]), taken_cents: cents(item["captured_amount"] || item["amount"]), at: utc(item))
       end
     end
 
-    # Its pages have bookmarks in place of numbers (Airwallex's Transfers page, 23 Dec 2026).
+    # Its pages have bookmarks in place of numbers, and hold 2,000 unless asked for fewer (Airwallex's Transfers page, 23 Dec 2026).
     def payouts_made(from:)
-      listed("/api/v1/transfers?from_created_at=#{from.utc.iso8601}&page_size=100", version: PAYOUTS_VERSION) do |found, _|
-        "page=#{URI.encode_www_form_component(found['page_after'])}" if found["page_after"].present?
+      listed("/api/v1/transfers?from_created_at=#{from.utc.iso8601}", size: 1000, more: "page_after", version: PAYOUTS_VERSION) do |bookmark, _|
+        "page=#{URI.encode_www_form_component(bookmark)}"
       end.map do |item|
         PayoutMade.new(id: item.fetch("id"), status: item["status"], request_id: item["request_id"], recipient_id: item["beneficiary_id"],
-                       amount_cents: cents(item["transfer_amount"]), at: utc(item))
+                       amount_cents: cents(item["transfer_amount"]), reference: item["reference"], at: utc(item))
       end
     end
 
@@ -255,17 +255,23 @@ module Payments
 
     private
 
-    # Every page of one of Airwallex's lists, or Unavailable: half a list would read as if the rest weren't there. The
-    # block says what asks for the page after this answer (its number is given), or nil after the last.
-    def listed(path, version: nil)
-      all = []
+    # Every page of one of Airwallex's lists, each thing in it once, or Unavailable: half a list would read as if the rest
+    # weren't there. `more` is the field that says whether a page follows. The block is given it and the next page's
+    # number, and says how to ask for that page.
+    def listed(path, size:, more:, version: nil)
+      all = {}
       asks = nil
       (1..LIST_PAGES).each do |following|
-        found = get([ path, asks ].compact.join("&"), version: version)
-        raise Unavailable, "a list that can't be read" unless found.is_a?(Hash) && found["items"].is_a?(Array)
+        found = get([ path, "page_size=#{size}", asks ].compact.join("&"), version: version)
+        items = found["items"] if found.is_a?(Hash)
+        # A full page that doesn't say whether more follow may have left some out.
+        raise Unavailable, "a list that can't be read" if !items.is_a?(Array) || (items.size >= size && !found.key?(more))
 
-        all.concat(found["items"])
-        return all if found["items"].empty? || (asks = yield(found, following)).nil?
+        # Something new moves the others to the next page while this reads, so one can come twice. The later answer counts.
+        items.each { all[it.fetch("id")] = it }
+        return all.values if items.empty? || found[more].blank?
+
+        asks = yield(found[more], following)
       end
       raise Unavailable, "more than is read at once"
     end

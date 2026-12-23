@@ -280,7 +280,7 @@ module Payments
     def payouts_made(from:)
       check!
       @payouts.select { |id, _| @made[id]&.>=(from) }.map do |id, made|
-        PayoutMade.new(id: id, status: made[:state], request_id: made[:request_id], recipient_id: made[:recipient_id], amount_cents: made[:amount_cents], at: @made[id])
+        PayoutMade.new(id: id, status: made[:state], request_id: made[:request_id], recipient_id: made[:recipient_id], amount_cents: made[:amount_cents], reference: made[:reference], at: @made[id])
       end
     end
 

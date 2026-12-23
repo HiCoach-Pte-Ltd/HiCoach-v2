@@ -91,7 +91,7 @@ card in the lost hours isn't sent again: the page says how much already went bac
    gcloud run services update hicoach-live-web --project hicoach-live --region asia-southeast1 --ingress internal
    ```
 
-3. **Choose the time with Claude:** the last minute when all was well, at most 7 days ago. Write it down. Every hour further back is more to put right by hand.
+3. **Choose the time with Claude:** the last minute when all was well, at most 7 days ago. **Write it down**: steps 4 and 6 both ask for it, and it must be the same. Every hour further back is more to put right by hand.
 4. **Make the database as it was then**, beside the damaged one (10 to 15 minutes or more). The damaged one stays: the lost hours can still be read in it.
 
    ```sh
@@ -103,20 +103,34 @@ card in the lost hours isn't sent again: the page says how much already went bac
    )
    ```
 
-   If Google says that `hicoach-live` isn't there, stop: a deleted database comes back another way. Tell Claude.
-5. **Point HiCoach at it.** GitHub → HiCoach-v2 → **Settings → Secrets and variables → Actions → Variables → New repository variable**. Name `LIVE_CLOUD_SQL`, value
-   `hicoach-live:asia-southeast1:hicoach-live-2`. Then run **Live** as in the top of this page, with the jobs `off`. This also opens the site again.
-6. **Ask what Airwallex did since.** It only reads:
+   If Google says that `hicoach-live` isn't there, stop: a deleted database comes back another way. Tell Claude. If it says that it takes longer than
+   expected, it goes on by itself. Wait until this says `RUNNABLE`, before step 5:
 
    ```sh
+   gcloud sql instances describe hicoach-live-2 --project hicoach-live --format='value(state)'
+   ```
+
+5. **Point HiCoach at it.** GitHub → HiCoach-v2 → **Settings → Secrets and variables → Actions → Variables → New repository variable**. Name `LIVE_CLOUD_SQL`, value
+   `hicoach-live:asia-southeast1:hicoach-live-2`. Then run **Live** as in the top of this page, with the jobs `off`. This also opens the site again.
+   It worked when the run is green and its page says "Jobs: OFF". Red? Look for a typing mistake in the value, and run it again. Step 6 says which database is used.
+6. **Ask what Airwallex did since.** It only reads. The first line gets the newest `live.sh`: an older one doesn't know this.
+
+   ```sh
+   curl -fsSL https://raw.githubusercontent.com/HiCoach-Pte-Ltd/HiCoach-v2/main/deploy/live/setup.sh -o live.sh
    bash live.sh lost-hours
    ```
+
+   It asks for the time of step 3. It stops when HiCoach still uses the damaged database, and says `TOO EARLY` when that time can't be right: then give nothing
+   back, and run it again with the right one.
 
 7. **Put each line right.** This is the one day when you do it by hand in Airwallex's web app. Look up the payment's id there:
    - `CANCEL IT`: cancel the payment. The money on the card is free again.
    - `GIVE BACK`: refund exactly that amount. HiCoach then takes it once more, once. If the card says no by then, the lesson shows as owed.
-   - `HOLD BACK`: in the admin panel, **Payouts → Hold back**, with the reason "Sent already" and the transfer's id. Never release it. If it isn't on the page yet, look
-     again before you approve anything, for some weeks. Claude enters these payouts in HiCoach later. Until then that coach's wallet says that the money is still to come.
+   - `WAIT`: somebody may still be paying it. Cancel it, or run step 6 again in an hour.
+   - `LOOK AT IT`: nothing was held or taken. Cancel it if Airwallex shows a button for that. If not, leave it: it doesn't stop you.
+   - `HOLD BACK`: in the admin panel, **Payouts → Hold back**, **every** payout to that coach, whatever the amount, with the reason "Sent already" and the transfer's id.
+     A bigger one has the same money in it. If none is on the page yet, look again before you approve anything. Release none until Claude has entered the sent
+     one in HiCoach. Until then that coach's wallet says that the money is still to come.
 
    Then run step 6 again, until it says "Nothing is left" or "The payments are right". **One that is forgotten is charged twice.**
 8. **Tell people**, with the text below. Give them some hours to do again what is lost, cancelled lessons above all.

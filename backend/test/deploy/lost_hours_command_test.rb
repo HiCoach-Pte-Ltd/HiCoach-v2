@@ -11,9 +11,16 @@ class LostHoursCommandTest < ActiveSupport::TestCase
     @fake = Dir.mktmpdir
     FileUtils.mkdir_p(File.join(@fake, "things"))
     File.write(File.join(@fake, "things/projects--hicoach-live"), "")
-    File.write(File.join(@fake, "web.json"), "{}")
+    uses("hicoach-live-2")
   end
   teardown { FileUtils.rm_rf(@fake) }
+
+  def uses(database, web: database)
+    { "task.json" => database, "web.json" => web }.each do |file, name|
+      annotations = name ? { "run.googleapis.com/cloudsql-instances" => "hicoach-live:asia-southeast1:#{name}" } : {}
+      File.write(File.join(@fake, file), JSON.pretty_generate(spec: { template: { metadata: { annotations: annotations } } }))
+    end
+  end
 
   def run_it(at, list, **env)
     File.write(File.join(@fake, "task-said"), list)
@@ -27,6 +34,22 @@ class LostHoursCommandTest < ActiveSupport::TestCase
     assert well, said
     assert_match(/GIVE BACK S\$80.00: it was taken.\nNOT YET: 1 to put right/, said)
     assert_match(/jobs execute hicoach-live-task .*--args=airwallex:lost_hours --update-env-vars=BACK_TO=2026-12-24 14:05/, File.read(File.join(@fake, "calls")).delete("\\"))
+  end
+
+  test "it asks nothing while HiCoach still uses the damaged database, which would say that nothing is left" do
+    nothing = "Nothing is left to put right at Airwallex. 0 named.\n"
+    [ [ "hicoach-live", {} ], [ "hicoach-live-2", { web: "hicoach-live" } ] ].each do |database, web|
+      uses(database, **web)
+      said, well = run_it("2026-12-24 14:05", nothing)
+      assert_not well, said
+      assert_match(/still uses the damaged database.*Do step 5 first/, said)
+      assert_no_match(/Nothing is left/, said)
+    end
+    uses(nil)
+    said, well = run_it("2026-12-24 14:05", nothing)
+    assert_not well
+    assert_match(/Couldn't see which database/, said)
+    assert_no_match(/execute/, File.read(File.join(@fake, "calls")))
   end
 
   test "no list, half a list or a task that failed never reads as nothing to do" do

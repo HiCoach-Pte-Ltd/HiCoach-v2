@@ -9,6 +9,11 @@ module Payments
     # A payment is made at Airwallex a moment before HiCoach saves its id. So one made just before the time it went back
     # to can be forgotten too, and one made just now is about to be known.
     JUST_MADE = 10.minutes
+    # Never less than this is read: a database can go back 7 days, and whoever typed too late a time must be told.
+    READS = 8.days
+    # Nothing is held or taken of these. After an hour nobody still has the card page open to finish one.
+    NOTHING_HELD = %w[REQUIRES_PAYMENT_METHOD REQUIRES_CUSTOMER_ACTION].freeze
+    FINISHED_AFTER = 1.hour
     # Transfers that sent nothing.
     NOT_SENT = %w[FAILED CANCELLED].freeze
 
@@ -21,25 +26,42 @@ module Payments
     # The sentences. The last one says whether anything is left to do, and how many are named (live.sh counts them).
     # Raises Unavailable when Airwallex can't be read whole.
     def call
-      undo = payments.filter_map { |payment| to_undo(payment) }
+      early = too_early
+      return early << "NOT YET: #{early.size} from before the time you typed. Is that time right? It must be the one the database went back to. " \
+                      "If it is, tell Claude. Give nothing back yet. The jobs stay off. #{early.size} named." if early.any?
+
+      left, undo = payments.filter_map { |payment| to_undo(payment) }.partition { _1.start_with?("LOOK AT IT") }
       hold = payouts.map { |payout| to_hold(payout) }
       others = unknown_payments.size - payments.size
-      lines = undo + hold
+      lines = undo + left + hold
       lines << "#{others} more that HiCoach didn't make. Leave them, and tell Claude." if others.positive?
       lines << if undo.any? then "NOT YET: #{undo.size} to put right in Airwallex's web app. Then run this again. The jobs stay off."
       elsif @new.any? then "NOT YET: something was made in the last 10 minutes. Run this again in 10 minutes. The jobs stay off."
       elsif hold.any? then "The payments are right. Hold back every payout named here before the jobs are on. They stay in this list."
       else "Nothing is left to put right at Airwallex."
       end
-      lines[-1] += " #{undo.size + hold.size} named."
+      lines[-1] += " #{undo.size + left.size + hold.size} named."
       lines
     end
 
     private
 
-    def unknown_payments
-      @unknown_payments ||= begin
-        made = @gateway.payments_made(from: @since - JUST_MADE).select { _1.amount_cents.positive? && _1.status != "CANCELLED" }
+    def read_from = [ @since - JUST_MADE, @now - READS ].min
+    def before?(made) = made.at < @since - JUST_MADE
+
+    # Money that HiCoach should know: it is from before the time it went back to. So that time is wrong, or something else is.
+    def too_early
+      paid = all_unknown_payments.select { before?(_1) && _1.order_id.match?(OURS) && !NOTHING_HELD.include?(_1.status) && to_undo(_1) }
+      sent = all_unknown_payouts.select { before?(_1) && [ nil, ::Payouts::REFERENCE ].include?(_1.reference) }
+      paid.map { "TOO EARLY: #{sgd(_1.amount_cents)} on a card. Payment #{_1.id}, #{at(_1)}." } +
+        sent.map { "TOO EARLY: #{sgd(_1.amount_cents)} sent to a coach. Transfer #{_1.id}, #{at(_1)}." }
+    end
+
+    def unknown_payments = all_unknown_payments.reject { before?(_1) }
+
+    def all_unknown_payments
+      @all_unknown_payments ||= begin
+        made = @gateway.payments_made(from: read_from).select { _1.amount_cents.positive? && _1.status != "CANCELLED" }
         known = [ CardPayment, PackagePurchase, ClassMonth ].flat_map { |kind| kind.where(intent_id: made.map(&:id)).pluck(:intent_id) }
         @new, made = made.reject { known.include?(_1.id) }.partition { _1.at > @now - JUST_MADE }
         made.sort_by(&:at)
@@ -57,9 +79,18 @@ module Payments
         return unless left.positive?
 
         "GIVE BACK #{sgd(left)}: it was taken"
-      else "CANCEL IT: #{sgd(payment.amount_cents)}, nothing is held yet"
+      when *NOTHING_HELD
+        if payment.at <= @now - FINISHED_AFTER
+          "LOOK AT IT: nothing is held or taken of #{sgd(payment.amount_cents)}. Cancel it if Airwallex lets you, or leave it"
+        else unfinished(payment)
+        end
+      else unfinished(payment)
       end
       "#{what}. Payment #{payment.id}, #{at(payment)}, for a #{payment.order_id[OURS, 1].tr('-', ' ')}. #{student(payment)}"
+    end
+
+    def unfinished(payment)
+      "WAIT: #{sgd(payment.amount_cents)}, not finished yet. Cancel it if Airwallex lets you, or run this again in an hour. Still here then? Tell Claude"
     end
 
     def student(payment)
@@ -67,20 +98,24 @@ module Payments
       id ? "Student: admin.hicoach.app/students/#{id}" : "The student isn't in HiCoach any more."
     end
 
-    def payouts
-      made = @gateway.payouts_made(from: @since - JUST_MADE).reject { NOT_SENT.include?(_1.status) }
+    def payouts = all_unknown_payouts.reject { before?(_1) }
+
+    def all_unknown_payouts
+      @all_unknown_payouts ||= unknown_to_us(@gateway.payouts_made(from: read_from).reject { NOT_SENT.include?(_1.status) })
+    end
+
+    def unknown_to_us(made)
       known = Payout.where(airwallex_id: made.map(&:id)).or(Payout.where(request_id: made.map(&:request_id))).pluck(:airwallex_id, :request_id).flatten
       made.reject { known.include?(_1.id) || known.include?(_1.request_id) }.sort_by(&:at)
     end
 
     def to_hold(payout)
       coach = CoachBankAccount.where(recipient_id: payout.recipient_id).pick(:coach_profile_id)
-      asked = coach && Withdrawal.to_send.exists?(coach_profile_id: coach, amount_cents: payout.amount_cents)
-      where = if asked then "Hold it back now at admin.hicoach.app/payouts"
-      else "It isn't on the Payouts page yet: hold it back when the coach asks for it again"
-      end
-      "HOLD BACK #{sgd(payout.amount_cents)}: it was sent to the coach already. #{where}. Transfer #{payout.id}, #{at(payout)}. " \
-        "#{coach ? "Coach: admin.hicoach.app/coaches/#{coach}" : "The coach's bank account isn't in HiCoach any more."}"
+      # Whatever the amount: with other lessons in it, the next payout is bigger and still has this money in it.
+      waits = coach && Withdrawal.to_send.exists?(coach_profile_id: coach)
+      "HOLD BACK every payout to this coach until Claude has entered this one: #{sgd(payout.amount_cents)} was sent already. " \
+        "#{waits ? 'One waits now at' : 'None waits yet: look again before each approval at'} admin.hicoach.app/payouts. Transfer #{payout.id}, #{at(payout)}. " \
+        "#{coach ? "Coach: admin.hicoach.app/coaches/#{coach}" : "The coach's bank account isn't in HiCoach any more: Airwallex shows the name."}"
     end
 
     def at(made) = made.at.in_time_zone.strftime("%-d %b %H:%M")

@@ -130,7 +130,7 @@ module Payments
 
   # A payment and a transfer as Airwallex lists them, for LostHours. taken_cents: what was taken of a payment.
   PaymentMade = Data.define(:id, :status, :order_id, :customer_id, :amount_cents, :taken_cents, :at)
-  PayoutMade = Data.define(:id, :status, :request_id, :recipient_id, :amount_cents, :at)
+  PayoutMade = Data.define(:id, :status, :request_id, :recipient_id, :amount_cents, :reference, :at)
 
   # One of a payment's refunds: how much, when, and the request_id of whoever asked for it.
   RefundMade = Data.define(:refund, :request_id, :amount_cents, :made_at)

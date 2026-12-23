@@ -158,7 +158,7 @@ case "$kind $verb" in
     ;;
   "run_revisions describe") [ -e "$FAKE/$name.json" ] || no "Cannot find revision"; cat "$FAKE/$name.json" ;;
   "run_worker-pools list") if [ -e "$FAKE/jobs-on" ]; then echo '[{"metadata": {"name": "hicoach-live-jobs"}}]'; else echo '[]'; fi ;;
-  "run_jobs describe") [ -e "$FAKE/web.json" ] || no "NOT_FOUND: Cannot find job" ;;
+  "run_jobs describe") [ -e "$FAKE/web.json" ] || no "NOT_FOUND: Cannot find job"; if [ -e "$FAKE/task.json" ]; then cat "$FAKE/task.json"; fi ;;
   "run_jobs_executions list") echo task-7 ;;
   "logging read")
     if [[ "$*" == *task-7* ]]; then cat "$FAKE/task-said" 2> /dev/null || true; exit 0; fi

@@ -1305,7 +1305,15 @@ restore_done() {
 
 lost_hours() {
   need_project
-  local at runs result=0 said named
+  local at runs result=0 said named kind thing uses
+  # The damaged database knows every payment of the lost hours, so asked about them it says that nothing is left.
+  for kind in "jobs $TASK" "services $WEB"; do
+    read -r kind thing <<< "$kind"
+    uses=$(gcloud run "$kind" describe "$thing" --region="$REGION" --project "$PROJECT" --format=json | grep -oE '"run.googleapis.com/cloudsql-instances": *"[^"]+"' | head -n 1 | cut -d '"' -f 4) || uses=""
+    [ -n "$uses" ] || halt "Couldn't see which database HiCoach uses. Nothing was read. Wait a minute and run it again."
+    [ "$uses" != "$PROJECT:$REGION:$DATABASE" ] || halt "HiCoach still uses the damaged database, $DATABASE. Do step 5 first (docs/deploy/bad-days.md): LIVE_CLOUD_SQL, then the release. Nothing was read."
+  done
+  say "HiCoach uses the database $uses."
   read -r -p "The time the database went back to, Singapore time (like 2026-12-24 14:05): " at || true
   # The same time read by a clock, so 14:65 or 31 November stops here.
   [ -n "$at" ] && [ "$(TZ=Asia/Singapore date -d "$at" '+%Y-%m-%d %H:%M' 2> /dev/null)" = "$at" ] || halt "That isn't a time like 2026-12-24 14:05. Nothing was read."
@@ -1319,7 +1327,7 @@ lost_hours() {
   say "$said"
   # The last line says how many are named. No list, or half of one, must never read as "nothing to do".
   named=$(sed -nE 's/^(NOT YET|The payments are right|Nothing is left).* ([0-9]+) named\.$/\2/p' <<< "$said")
-  if [ "$result" != 0 ] || [ "$named" != "$(grep -cE '^(CANCEL IT|GIVE BACK|HOLD BACK)' <<< "$said" || true)" ]; then
+  if [ "$result" != 0 ] || [ "$named" != "$(grep -cE '^(CANCEL IT|GIVE BACK|HOLD BACK|LOOK AT IT|WAIT|TOO EARLY)' <<< "$said" || true)" ]; then
     halt "The list didn't come, or not all of it. That does NOT mean that nothing is left. Wait a minute and run it again. Twice the same: send Claude these lines. The jobs stay off."
   fi
 }

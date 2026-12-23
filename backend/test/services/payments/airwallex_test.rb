@@ -444,14 +444,30 @@ class PaymentsAirwallexTest < ActiveSupport::TestCase
     assert_equal 8000, second.taken_cents
     assert_equal "/api/v1/pa/payment_intents?from_created_at=2026-12-13T16:00:00Z&page_size=100&page_num=1", @requests.last.path
 
-    sent = { id: "tfr_1", status: "PAID", request_id: "req-1", beneficiary_id: "ben_1", transfer_amount: 76.12, created_at: "2026-12-15T03:02:00+0000" }
+    # One that moved to the next page while the list was read comes once, as it was last.
+    @replies.push(reply(200, has_more: true, items: [ made.("int_1", status: "REQUIRES_CAPTURE") ]), reply(200, has_more: false, items: [ made.("int_1") ]))
+    assert_equal [ [ "int_1", "SUCCEEDED" ] ], @gateway.payments_made(from: t("2026-12-14 00:00")).map { [ _1.id, _1.status ] }
+
+    sent = { id: "tfr_1", status: "PAID", request_id: "req-1", beneficiary_id: "ben_1", reference: "HiCoach payout", transfer_amount: 76.12, created_at: "2026-12-15T03:02:00+0000" }
     # Its last page can still carry a bookmark: an empty page after it is the end.
     @replies.push(reply(200, page_after: "a b", items: [ sent ]), reply(200, page_after: "c", items: []))
-    assert_equal [ [ "tfr_1", "PAID", "req-1", "ben_1", 7612, t("2026-12-15 11:02") ] ], @gateway.payouts_made(from: t("2026-12-14 00:00")).map(&:deconstruct)
-    assert_equal "/api/v1/transfers?from_created_at=2026-12-13T16:00:00Z&page_size=100&page=a+b", @requests.last.path
+    assert_equal [ [ "tfr_1", "PAID", "req-1", "ben_1", 7612, "HiCoach payout", t("2026-12-15 11:02") ] ], @gateway.payouts_made(from: t("2026-12-14 00:00")).map(&:deconstruct)
+    assert_equal "/api/v1/transfers?from_created_at=2026-12-13T16:00:00Z&page_size=1000&page=a+b", @requests.last.path
 
     @replies.push(reply(200, []))
     assert_raises(Payments::Unavailable) { @gateway.payments_made(from: t("2026-12-14 00:00")) }
+  end
+
+  test "a full page that doesn't say whether more follow is no whole list" do
+    items = ->(count) { Array.new(count) { { id: "it_#{_1}", amount: 80, transfer_amount: 80, created_at: "2026-12-15T03:02:00+0000" } } }
+    from = t("2026-12-14 00:00")
+    @replies.push(signed_in, reply(200, items: items.(100)))
+    assert_raises(Payments::Unavailable) { @gateway.payments_made(from: from) }
+    @replies.push(reply(200, items: items.(1000)))
+    assert_raises(Payments::Unavailable) { @gateway.payouts_made(from: from) }
+
+    @replies.push(reply(200, has_more: false, items: items.(100)), reply(200, page_after: nil, items: items.(1000)), reply(200, items: items.(3)))
+    assert_equal [ 100, 1000, 3 ], [ @gateway.payments_made(from: from), @gateway.payouts_made(from: from), @gateway.payouts_made(from: from) ].map(&:size)
   end
 
   test "the id of a payment's last try is read" do
