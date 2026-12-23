@@ -185,7 +185,7 @@ module Push
 
       def parent_removed
         [ "Removed as a parent", "#{Copy.first_name(@data.fetch('parent_name'))} removed you as a parent of " \
-                                 "#{Copy.first_name(@data.fetch('learner_name'))}. Lessons you booked stay yours.", "/my/home" ]
+                                 "#{Copy.first_name(@data.fetch('learner_name'))}. Lessons and class places you booked stay yours.", "/my/home" ]
       end
 
       # Reviews (slice 11, piece 4): the coach told of a new review, "Lisa rated you 5 stars.", from the

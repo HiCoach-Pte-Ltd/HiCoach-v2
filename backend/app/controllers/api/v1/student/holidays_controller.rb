@@ -33,8 +33,9 @@ module Api
           return unless (learners = find_learners)
 
           set = ::StudentHolidays::Set.new(current_user, learners: learners, **dates, now: Time.current)
-          set.call
-          answer(::Student::HolidaysPage.set_notice(set.plan), :created)
+          again = nil
+          once(done: -> { again = sent_again.holiday(learners, **dates, now: Time.current) }) { set.call }
+          answer(::Student::HolidaysPage.set_notice(again || set.plan), :created)
         end
 
         # GET /api/v1/student/holidays/:id/change_preview: removing it, or, with starts_on and ends_on,

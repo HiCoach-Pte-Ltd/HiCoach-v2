@@ -241,10 +241,10 @@ class CalendarWordsIntegrationTest < ActionDispatch::IntegrationTest
     assert_select ".web-notice", "Apple Calendar turned off."
     assert_select "form[action='#{PAGE}/turn_off']", 0
 
-    # A second time has nothing to turn off and says nothing.
+    # Pressed again after a lost answer, it says the same.
     post "#{PAGE}/turn_off"
     follow_redirect!
-    assert_select ".web-notice", 0
+    assert_select ".web-notice", "Apple Calendar turned off."
   end
 
   test "hicoach.app's calendar page with Google Calendar on, or neither: no Apple line" do

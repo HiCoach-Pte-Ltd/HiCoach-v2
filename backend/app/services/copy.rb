@@ -203,7 +203,8 @@ module Copy
     "book_sport" => "Pick one of the sports this coach teaches.",
     "book_court" => "Choose who books the court, or leave it for later.",
     "book_who" => "Pick who the lesson is for.",
-    "book_times" => "Pick at least one time, and no more than 12.",
+    "book_times" => "Pick at least one time.",
+    "book_times_most" => "Pick no more than 12 times.",
     "book_length" => "Pick how long the lesson is: 30 min, 1 h, 1 h 30 min or 2 h.",
     "book_overlap" => "Two of the times you picked overlap. Pick times that don't.",
     "book_custom_off" => "This coach doesn't take custom times. Pick one of the times shown.",
@@ -284,7 +285,7 @@ module Copy
     "package_not_offered" => "That package isn't on offer any more.",
     "package_owed" => "#{OWES} Pay it on Your card before you buy a package.",
     "package_renewing" => "This package is already renewing for you, so nothing is taken here. You usually have the new credit within an hour. If it takes longer than a day, we tell you.",
-    "package_renewing_late" => "A payment for this package is still being checked with the bank. Until we know what became of it, nothing more is taken from your card. We tell you then.",
+    "package_renewing_late" => "A payment for this package is still being checked with the bank. Until we know what became of it, nothing more is taken for this package. We tell you then.",
     # To a press that waited for the one before it, when that wait was stopped (Packages::Buy#locked).
     "package_still_checked" => "A payment for this package is still being checked, so it may or may not go through. Look here again in a minute before you pay.",
     "package_bought_other_link" => "You bought this package through another link, and you have the credit. Nothing more is taken.",
@@ -654,7 +655,7 @@ module Copy
   # 5 -> "5 min", 60 -> "1 h", 75 -> "1 h 15 min".
   def self.duration(minutes)
     hours, rest = minutes.divmod(60)
-    [ ("#{hours} h" if hours.positive?), ("#{rest} min" if rest.positive? || hours.zero?) ].compact.join(" ")
+    [ ("#{hours.to_fs(:delimited)} h" if hours.positive?), ("#{rest} min" if rest.positive? || hours.zero?) ].compact.join(" ")
   end
 
   # A lesson's length before a noun: whole hours in hours, else minutes. 60 -> "1-hour",
@@ -695,6 +696,11 @@ module Copy
   # "Sat 12 Dec, 11:00 am".
   def self.day_time(time)
     "#{day(time)}, #{time(time)}"
+  end
+
+  # Until when something can be answered: "1:00 pm", or "Fri 25 Dec, 12:30 am" when that isn't the day it was asked on.
+  def self.until_time(time, asked_at:)
+    time.in_time_zone.to_date == asked_at.in_time_zone.to_date ? time(time) : day_time(time)
   end
 
   # "6:00 to 7:00 pm", or "11:30 am to 12:30 pm" across noon (times in Singapore time).
