@@ -467,28 +467,35 @@ class _Hero extends StatelessWidget {
                 const SizedBox(height: HiCoachShape.space40),
                 Semantics(
                   header: true,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Your lessons.',
-                        style: HiCoachText.displayLarge.copyWith(
-                          color: c.paper,
+                  // Three whole lines of one size: with very large text on a
+                  // small phone they are drawn smaller, never broken inside
+                  // a word ("Your bu / siness.").
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Your lessons.',
+                          style: HiCoachText.displayLarge.copyWith(
+                            color: c.paper,
+                          ),
                         ),
-                      ),
-                      Text(
-                        'Your business.',
-                        style: HiCoachText.displayLarge.copyWith(
-                          color: c.paper,
+                        Text(
+                          'Your business.',
+                          style: HiCoachText.displayLarge.copyWith(
+                            color: c.paper,
+                          ),
                         ),
-                      ),
-                      Text(
-                        'Full control.',
-                        style: HiCoachText.displayLarge.copyWith(
-                          color: c.emerald400,
+                        Text(
+                          'Full control.',
+                          style: HiCoachText.displayLarge.copyWith(
+                            color: c.emerald400,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
                 const SizedBox(height: HiCoachShape.space12),
