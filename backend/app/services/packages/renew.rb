@@ -99,6 +99,23 @@ module Packages
       batches.filter_map(&:package_purchase).lazy.filter_map { new(_1, now: now).price_when_used_up_cents }.first if Payments.on?
     end
 
+    # What the card pays, in cents, each time one of these packages renews while lessons take `minutes` of credit, the
+    # renewed packages' own credit counted in: an entry for each renewal. Empty when nothing renews.
+    def self.each_cents(batches, minutes, now:)
+      return [] unless Payments.on?
+
+      queue = batches.map { |batch| [ batch.left_minutes, batch.package_purchase && new(batch.package_purchase, now: now) ] }
+      taken = []
+      while (left, renewal = queue.shift) && (minutes -= left) >= 0
+        cents = renewal&.price_when_used_up_cents or next
+        taken << cents
+        queue << [ renewal.minutes_each, renewal ]
+      end
+      taken
+    end
+
+    def minutes_each = @purchase.minutes
+
     def price_when_used_up_cents
       return unless @purchase.paid? && @purchase.auto_renew && @purchase.renewed_at.nil?
 
